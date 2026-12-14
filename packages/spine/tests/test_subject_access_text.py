@@ -642,6 +642,10 @@ class TestLinearTimeScaling(unittest.TestCase):
                 "reporter-of:(x" * n_small,
                 "reporter-of:(x" * n_large,
             ),
+            "dot_chained_phones": (
+                _j("201-", "555-", "0142.") * n_small,
+                _j("201-", "555-", "0142.") * n_large,
+            ),
         }
         for name, (small, large) in workloads.items():
             with self.subTest(workload=name):
@@ -892,6 +896,177 @@ class TestRound2AttackerRegressions(unittest.TestCase):
         self.assertNotIn("0142", out)
         self.assertEqual(find_residual_leaks(out, redaction_marker="REDACTED"), ())
         self.assertEqual(redact_text(out, redaction_marker="REDACTED"), out)
+
+
+class TestSideKickRound1Regressions(unittest.TestCase):
+    """Red-first regressions for all 5 Side-Kick Round 1 findings on PR #2679."""
+
+    def test_finding1_p0_implicated_precedence_non_ascii_nfc_nfd_uuid_and_idd_00(self):
+        # Non-ASCII case (email)
+        out1 = redact_text(
+            "Email Jos\u00c9@example.org now.",
+            own_identities=("Jos\u00c9@example.org",),
+            implicated_identities=("jos\u00e9@example.org",),
+        )
+        self.assertEqual(out1, f"Email {DEFAULT_REDACTION_MARKER} now.")
+        self.assertEqual(
+            find_residual_leaks(
+                out1,
+                own_identities=("Jos\u00c9@example.org",),
+                implicated_identities=("jos\u00e9@example.org",),
+            ),
+            (),
+        )
+
+        # Non-ASCII case (reporter-of:)
+        out2 = redact_text(
+            "See reporter-of:Case-\u00c9-1.",
+            own_report_ids=("Case-\u00c9-1",),
+            implicated_identities=("case-\u00e9-1",),
+        )
+        self.assertEqual(out2, f"See {DEFAULT_REDACTION_MARKER}.")
+
+        # NFC vs NFD
+        out3 = redact_text(
+            "Mail jos\u00e9@example.org now.",
+            own_identities=("jos\u00e9@example.org",),
+            implicated_identities=("jose\u0301@example.org",),
+        )
+        self.assertEqual(out3, f"Mail {DEFAULT_REDACTION_MARKER} now.")
+
+        # Reverse NFC vs NFD (NFD in text, NFC in implicated)
+        out3b = redact_text(
+            "Mail jose\u0301@example.org now.",
+            own_identities=("jose\u0301@example.org",),
+            implicated_identities=("jos\u00e9@example.org",),
+        )
+        self.assertEqual(out3b, f"Mail {DEFAULT_REDACTION_MARKER} now.")
+
+        # Greek §3.13 D145/D146 fixed-point casefold (U+1FB7)
+        out_gr = redact_text(
+            "See reporter-of:case-\u1fb7.",
+            own_report_ids=("case-\u1fb7",),
+            implicated_identities=("case-\u03b1\u0342\u03b9",),
+        )
+        self.assertEqual(out_gr, f"See {DEFAULT_REDACTION_MARKER}.")
+
+        # Compact vs hyphenated UUID (both directions)
+        u_compact = "550e8400e29b41d4a716446655440000"
+        u_hyphen = "550e8400-e29b-41d4-a716-446655440000"
+        out4a = redact_text(
+            f"See reporter-of:{u_compact}.",
+            own_report_ids=(u_compact,),
+            implicated_identities=(u_hyphen,),
+        )
+        self.assertEqual(out4a, f"See {DEFAULT_REDACTION_MARKER}.")
+        out4b = redact_text(
+            f"See reporter-of:{u_hyphen}.",
+            own_report_ids=(u_hyphen,),
+            implicated_identities=(u_compact,),
+        )
+        self.assertEqual(out4b, f"See {DEFAULT_REDACTION_MARKER}.")
+
+        # IDD 00<cc> vs +<cc> E.164 (both directions)
+        idd_uk = _j("0044 ", "20 ", "555 ", "0199")
+        plus_uk = _j("+44 ", "20 ", "555 ", "0199")
+        out5a = redact_text(
+            f"Dial {idd_uk} now.",
+            own_identities=(idd_uk,),
+            implicated_identities=(plus_uk,),
+        )
+        self.assertEqual(out5a, f"Dial {DEFAULT_REDACTION_MARKER} now.")
+        out5b = redact_text(
+            f"Dial {plus_uk} now.",
+            own_identities=(plus_uk,),
+            implicated_identities=(idd_uk,),
+        )
+        self.assertEqual(out5b, f"Dial {DEFAULT_REDACTION_MARKER} now.")
+
+    def test_finding2_p1_non_ascii_and_combining_mark_emails_and_handles(self):
+        cases = [
+            ("Contact bob@ex\u0308ample.org now.", "bob"),
+            ("Contact bob@a\u0308b.org now.", "bob"),
+            ("Contact \u0930\u093e\u0939\u0941\u0932\u093e@example.org now.", "\u0930\u093e\u0939\u0941\u0932\u093e"),
+            ("Contact an\u0308@example.org now.", "an\u0308"),
+            ("Mail jose\u0301@example.org now.", "jose\u0301"),
+            ("Ping @\u00e9lan today.", "\u00e9lan"),
+            ("Ping @e\u0301lan today.", "e\u0301lan"),
+            ("Ping @\u0438\u0432\u0430\u043d today.", "\u0438\u0432\u0430\u043d"),
+            ("Ping @\u0930\u093e\u0939\u0941\u0932 today.", "\u0930\u093e\u0939\u0941\u0932"),
+            ("Ping @jos\u00e9 today.", "jos\u00e9"),
+            ("Ask @jos\u00e9. Not @\u00e9lan!", "jos\u00e9"),
+        ]
+        for text, secret in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn(secret, out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+    def test_finding3_p1_phone_post_period_short_hex_suffix_and_combining_diacritic(self):
+        cases = [
+            _j("Call me.", "201", "555", "0142"),
+            _j("Call me.", "201-", "555-", "0142"),
+            _j("Call ", "201", "555", "0142", "dad"),
+            _j("Call ", "201", "555", "0142", "a"),
+            _j("Dial ", "201\u0301-", "555-", "0142 now."),
+            _j("Dial 2\u0301", "0\u0308", "1\u0301-", "555-", "0142 now."),
+        ]
+        for text in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn("555", out)
+                self.assertNotIn("0142", out)
+                self.assertEqual(find_residual_leaks(out), ())
+
+        # Long hex digests and decimal fractions remain preserved
+        safe = [
+            "Digest 2015550142deadbeef verified.",
+            "Ratio 3.14159265 verified.",
+        ]
+        for s in safe:
+            with self.subTest(safe=s):
+                self.assertEqual(redact_text(s), s)
+                self.assertEqual(find_residual_leaks(s), ())
+
+    def test_finding4_p1_synthesis_capable_markers_rejected_and_deep_nesting_never_drifts(self):
+        # Synthesis-capable delimiter/keyword/syntax markers rejected fail-closed
+        for bad_marker in ("at", "AT", "[at]", "(at)", "dot", "[dot]", "tel", "mailto", "x", "ext", "123", "a@b", "a:b"):
+            with self.subTest(bad_marker=bad_marker):
+                with self.assertRaises(ValueError):
+                    redact_text("hello", redaction_marker=bad_marker)
+                with self.assertRaises(ValueError):
+                    scan_text_spans("hello", redaction_marker=bad_marker)
+
+        # Accepted custom markers must NEVER drift even at depth 25+
+        phone = _j("(", "201) ", "555-", "0142")
+        deep_cases = [
+            ("@" * 25) + phone,
+            ("(" * 25) + phone + (") at (example.org)" * 25),
+            ("u " * 25) + phone + (" d.org" * 25),
+        ]
+        for marker in (DEFAULT_REDACTION_MARKER, "REDACTED", "_REDACTED_", "---REDACTED---", "<MASKED>", "(MASKED)"):
+            for sample in deep_cases:
+                with self.subTest(marker=marker, sample=sample[:30]):
+                    out = redact_text(sample, redaction_marker=marker)
+                    self.assertNotIn("555", out)
+                    self.assertEqual(find_residual_leaks(out, redaction_marker=marker), ())
+
+    def test_finding5_p2_quoted_at_dot_double_encoded_at_and_pct2e_in_obf_domain(self):
+        cases = [
+            ('Reach bob "at" example "dot" org soon.', "bob"),
+            ("Reach bob 'at' example 'dot' org soon.", "bob"),
+            ("Reach bob%2540example.org now.", "bob"),
+            ("Reach bob [at] example%2eorg now.", "bob"),
+        ]
+        for text, secret in cases:
+            with self.subTest(text=repr(text)):
+                out = redact_text(text)
+                self.assertIn(DEFAULT_REDACTION_MARKER, out)
+                self.assertNotIn(secret, out)
+                self.assertNotIn("example", out)
+                self.assertEqual(find_residual_leaks(out), ())
 
 
 if __name__ == "__main__":

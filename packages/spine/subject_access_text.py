@@ -87,6 +87,33 @@ def _ascii_lower(text: str) -> str:
     return text.translate(_ASCII_LOWER_TABLE)
 
 
+def _implicated_fold(text: str) -> str:
+    """Unicode §3.13 D145/D146 compatibility caseless closure (implicated matching ONLY)."""
+    if text.isascii():
+        return text.translate(_ASCII_LOWER_TABLE)
+    s = unicodedata.normalize("NFKD", text).casefold()
+    s = unicodedata.normalize("NFKD", s).casefold()
+    return unicodedata.normalize("NFKC", s)
+
+
+def _is_combining_mark(ch: str) -> bool:
+    """True for Unicode combining marks (Mn / Mc) with O(1) ASCII fast-path."""
+    return ord(ch) >= 128 and unicodedata.category(ch) in ("Mn", "Mc")
+
+
+def _uuid_variants(text: str) -> tuple[str, ...]:
+    """Return compact 32-hex and hyphenated 36-char UUID variants if text is a UUID/reporter-of:UUID."""
+    low = _ascii_lower(text.strip())
+    core = low[12:].strip() if low.startswith("reporter-of:") else low
+    if len(core) == 32 and all(c in _HEX_CHARS for c in core):
+        hyph = f"{core[0:8]}-{core[8:12]}-{core[12:16]}-{core[16:20]}-{core[20:32]}"
+        return (core, hyph, f"reporter-of:{core}", f"reporter-of:{hyph}")
+    if len(core) == 36 and _is_uuid_at(core, 0, 36):
+        comp = core.replace("-", "")
+        return (core, comp, f"reporter-of:{core}", f"reporter-of:{comp}")
+    return ()
+
+
 # ---------------------------------------------------------------------------
 # Unicode projection tables (full Default_Ignorable, digits, seps, homoglyphs)
 # ---------------------------------------------------------------------------
@@ -515,6 +542,22 @@ def _phone_canonical_keys(
     if has_plus and len(digits) == 11 and digits.startswith("1"):
         loose.append(digits[1:])
 
+    # IDD 00<cc> <-> +<cc> bridge ONLY for implicated matching (never own allowlist!)
+    if not has_plus and digits.startswith("00") and 9 <= len(digits) <= 15 and digits[2] != "0":
+        idd_rest = digits[2:]
+        loose.append(f"+{idd_rest}")
+        loose.append(idd_rest)
+        if ext:
+            loose.append(f"+{idd_rest};ext={ext}")
+        if len(groups) >= 2 and groups[0].startswith("00") and len(groups[0]) >= 3 and groups[1].startswith("0"):
+            idd_trunk = groups[0][2:] + groups[1][1:] + "".join(groups[2:])
+            loose.append(f"+{idd_trunk}")
+            loose.append(idd_trunk)
+    elif has_plus and len(digits) <= 13:
+        loose.append(f"00{digits}")
+        if stripped and len(stripped) <= 13:
+            loose.append(f"00{stripped}")
+
     strict_t = tuple(dict.fromkeys(strict))
     loose_t = tuple(dict.fromkeys(loose))
     if ext:
@@ -535,6 +578,8 @@ def _parse_phone_shape(raw: str) -> tuple[bool, str, tuple[str, ...], int] | Non
     for ch in pv:
         if ch in _ASCII_DIGITS:
             cur.append(ch)
+        elif _is_combining_mark(ch):
+            continue
         else:
             if cur:
                 if in_paren and len(groups) == 1 and cur[0] == "0":
@@ -943,10 +988,21 @@ def _is_valid_dotted_domain(dom: str) -> bool:
     for lbl in labels:
         if not lbl or lbl[0] == "-" or lbl[-1] == "-":
             return False
+        if not any(c in _ALNUM or (ord(c) >= 128 and c.isalpha()) for c in lbl):
+            return False
     tld = labels[-1]
-    if not (2 <= len(tld) <= 24):
-        return False
-    return all(c in _ASCII_LETTERS for c in tld)
+    if all(c in _ASCII_LETTERS for c in tld):
+        return 2 <= len(tld) <= 24
+    # Support IDN / combining-mark TLDs (at least 2 base letters, no digits/punctuation)
+    base_letters = 0
+    for c in tld:
+        if c in _ASCII_LETTERS or (ord(c) >= 128 and c.isalpha()):
+            base_letters += 1
+        elif _is_combining_mark(c):
+            continue
+        else:
+            return False
+    return 2 <= base_letters <= 24
 
 
 def _is_valid_pct_domain(dom: str) -> bool:
@@ -954,11 +1010,15 @@ def _is_valid_pct_domain(dom: str) -> bool:
         return False
     if "." in dom:
         return _is_valid_dotted_domain(dom)
-    return len(dom) >= 2 and any(c in _ASCII_LETTERS for c in dom)
+    return len(dom) >= 2 and any(c in _ASCII_LETTERS or (ord(c) >= 128 and c.isalpha()) for c in dom)
 
 
 def _is_email_local_char(ch: str) -> bool:
-    return ch in _EMAIL_LOCAL_CHARS or (ord(ch) >= 128 and ch.isalpha())
+    return ch in _EMAIL_LOCAL_CHARS or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc")))
+
+
+def _is_email_domain_char(ch: str) -> bool:
+    return ch in _EMAIL_DOMAIN_CHARS or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc")))
 
 
 def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
@@ -973,13 +1033,16 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
         at_len = 0
         if ch == "@":
             at_len = 1
-        elif ch == "%" and s.startswith("%40", pos):
-            at_len = 3
-        else:
+        elif ch == "%":
+            if s.startswith("%40", pos):
+                at_len = 3
+            elif s.startswith("%2540", pos):
+                at_len = 5
+        if at_len == 0:
             pos += 1
             continue
 
-        is_pct = at_len == 3
+        is_pct = at_len > 1
         is_quoted_local = False
         # Scan left bounded by floor (pairwise disjoint -> strict O(N))
         l_start = pos
@@ -997,6 +1060,8 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
             while l_start > floor and _is_email_local_char(s[l_start - 1]):
                 if l_start - 3 >= floor and s[l_start - 3:l_start] == "%40":
                     break
+                if l_start - 5 >= floor and s[l_start - 5:l_start] == "%2540":
+                    break
                 l_start -= 1
             while l_start < pos and s[l_start] == ".":
                 l_start += 1
@@ -1006,13 +1071,13 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
             pos = floor
             continue
 
-        # Scan right over domain chars + percent-encoded dot (%2e)
+        # Scan right over domain chars (including Unicode letters & combining marks) + %2e
         dom_start = pos + at_len
         dom_end = dom_start
         has_pct_dot = False
         while dom_end < n:
             dch = s[dom_end]
-            if dch in _EMAIL_DOMAIN_CHARS:
+            if _is_email_domain_char(dch):
                 dom_end += 1
             elif dch == "%" and s.startswith("%2e", dom_end):
                 has_pct_dot = True
@@ -1022,7 +1087,8 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
 
         # Glued email chain (e.g. "a@example.org" * K): consume entire chain in one O(N) sweep!
         if dom_end > dom_start and dom_end < n and (
-            s[dom_end] == "@" or (s[dom_end] == "%" and s.startswith("%40", dom_end))
+            s[dom_end] == "@"
+            or (s[dom_end] == "%" and (s.startswith("%40", dom_end) or s.startswith("%2540", dom_end)))
         ):
             chain_end = dom_end
             saw_valid = False
@@ -1031,12 +1097,17 @@ def _scan_plain_emails(proj: _ProjectedText) -> list[_RawSpan]:
                     chain_end += 1
                 elif s[chain_end] == "%" and s.startswith("%40", chain_end):
                     chain_end += 3
+                elif s[chain_end] == "%" and s.startswith("%2540", chain_end):
+                    chain_end += 5
                 else:
                     break
                 seg_start = chain_end
                 while chain_end < n and (
                     _is_email_local_char(s[chain_end])
-                    and not (s[chain_end] == "%" and s.startswith("%40", chain_end))
+                    and not (
+                        s[chain_end] == "%"
+                        and (s.startswith("%40", chain_end) or s.startswith("%2540", chain_end))
+                    )
                 ):
                     chain_end += 1
                 seg_trim = chain_end
@@ -1169,10 +1240,19 @@ def _tokenize_for_obfuscated_email(s: str) -> list[tuple[int, int, int]]:
     i = 0
     while i < n:
         ch = s[i]
-        if ch in _WORD_CHARS or (ord(ch) >= 128 and ch.isalpha()):
+        if ch == "%" and s.startswith("%2e", i):
+            tokens.append((_TK_DOT, i, i + 3))
+            i += 3
+        elif ch in _WORD_CHARS or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc"))):
             j = i + 1
-            while j < n and (s[j] in _WORD_CHARS or (ord(s[j]) >= 128 and s[j].isalpha())):
-                j += 1
+            while j < n:
+                cj = s[j]
+                if cj == "%" and s.startswith("%2e", j):
+                    break
+                if cj in _WORD_CHARS or (ord(cj) >= 128 and (cj.isalpha() or unicodedata.category(cj) in ("Mn", "Mc"))):
+                    j += 1
+                else:
+                    break
             tokens.append((_TK_WORD, i, j))
             i = j
         elif ch == ".":
@@ -1227,12 +1307,19 @@ def _skip_ws_left(tokens: list[tuple[int, int, int]], idx: int, floor_tok: int, 
 def _match_bracketed_at_or_dot(
     s: str, tokens: list[tuple[int, int, int]], idx: int, word: str, sym_tk: int
 ) -> int:
-    """Match [at]/(at)/[@]/(@) or [dot]/(dot)/[.]/(.). Returns end tok idx or -1."""
+    """Match [at]/(at)/[@]/(@)/"at"/'at' or [dot]/(dot)/[.]/(.)/"dot"/'dot'. Returns end tok idx or -1."""
     tlen = len(tokens)
-    if idx >= tlen or tokens[idx][0] != _TK_OPEN:
+    if idx >= tlen:
         return -1
-    open_ch = s[tokens[idx][1]]
-    close_expected = _BRACKET_MATCH[open_ch]
+    tk0 = tokens[idx][0]
+    if tk0 == _TK_OPEN:
+        close_expected = _BRACKET_MATCH[s[tokens[idx][1]]]
+        close_tk = _TK_CLOSE
+    elif tk0 == _TK_QUOTE:
+        close_expected = s[tokens[idx][1]]
+        close_tk = _TK_QUOTE
+    else:
+        return -1
     cur = _skip_ws(tokens, idx + 1, allow_nl=True)
     if cur >= tlen:
         return -1
@@ -1243,7 +1330,7 @@ def _match_bracketed_at_or_dot(
     elif tk != sym_tk:
         return -1
     cur = _skip_ws(tokens, cur + 1, allow_nl=True)
-    if cur >= tlen or tokens[cur][0] != _TK_CLOSE or s[tokens[cur][1]] != close_expected:
+    if cur >= tlen or tokens[cur][0] != close_tk or s[tokens[cur][1]] != close_expected:
         return -1
     return cur + 1
 
@@ -1437,9 +1524,10 @@ def _parse_obf_domain(
 def _match_bracketed_dot_left(
     s: str, tokens: list[tuple[int, int, int]], close_idx: int, floor_tok: int
 ) -> int:
-    """Match [dot]/(dot)/[.]/(.) ending at close_idx (moving left). Returns start tok idx or -1."""
-    if close_idx < floor_tok or tokens[close_idx][0] != _TK_CLOSE:
+    """Match [dot]/(dot)/[.]/(.)/"dot"/'dot' ending at close_idx (moving left). Returns start tok idx or -1."""
+    if close_idx < floor_tok or tokens[close_idx][0] not in (_TK_CLOSE, _TK_QUOTE):
         return -1
+    close_tk = tokens[close_idx][0]
     close_ch = s[tokens[close_idx][1]]
     j = _skip_ws_left(tokens, close_idx - 1, floor_tok, allow_nl=True)
     if j < floor_tok:
@@ -1451,9 +1539,11 @@ def _match_bracketed_dot_left(
     elif tk != _TK_DOT:
         return -1
     j = _skip_ws_left(tokens, j - 1, floor_tok, allow_nl=True)
-    if j < floor_tok or tokens[j][0] != _TK_OPEN:
+    if j < floor_tok:
         return -1
-    if _BRACKET_MATCH[s[tokens[j][1]]] != close_ch:
+    if close_tk == _TK_QUOTE:
+        return j if (tokens[j][0] == _TK_QUOTE and s[tokens[j][1]] == close_ch) else -1
+    if tokens[j][0] != _TK_OPEN or _BRACKET_MATCH[s[tokens[j][1]]] != close_ch:
         return -1
     return j
 
@@ -1558,7 +1648,7 @@ def _scan_obfuscated_emails(proj: _ProjectedText, norm_marker: str) -> list[_Raw
         is_explicit_at = False
         is_upper_at = False
 
-        if tokens[i][0] == _TK_OPEN:
+        if tokens[i][0] in (_TK_OPEN, _TK_QUOTE):
             at_end = _match_bracketed_at_or_dot(s, tokens, i, "at", _TK_AT)
             if at_end >= 0:
                 is_explicit_at = True
@@ -1725,16 +1815,16 @@ def _is_ipv4(groups: list[str], seps: list[str]) -> bool:
     return all(1 <= len(g) <= 3 and int(g) <= 255 for g in groups)
 
 
-def _is_hex_continuation(norm: str, pos: int, n: int) -> bool:
-    """True if norm[pos:] begins a pure hex token [0-9a-f]+ (for unformatted single-group runs)."""
-    if pos >= n or norm[pos] not in _HEX_LETTERS:
+def _is_hex_continuation(norm: str, start_pos: int, end_pos: int, n: int) -> bool:
+    """True if norm[start_pos:] is a genuine >=16-char pure hex digest [0-9a-f]+."""
+    if end_pos >= n or norm[end_pos] not in _HEX_LETTERS:
         return False
-    cur = pos
+    cur = end_pos
     while cur < n and norm[cur] in _ALNUM:
         if norm[cur] not in _HEX_CHARS:
             return False
         cur += 1
-    return True
+    return (cur - start_pos) >= 16
 
 
 def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozenset()) -> list[_RawSpan]:
@@ -1744,6 +1834,7 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
     n = len(pv)
     out: list[_RawSpan] = []
     pos = 0
+    prev_phone_end = -1
 
     while pos < n:
         # Skip UUIDs (both hex and all-numeric 8-4-4-4-12) in O(1)
@@ -1757,11 +1848,21 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
             pos += 1
             continue
 
-        # Left boundary check for bare digit starts (allow right after email/URI spans!)
+        # Left boundary check for bare digit starts: only <digit>. (not immediately after
+        # a previously matched phone!) is a decimal fraction — never <alpha>.!
         if ch in _ASCII_DIGITS:
+            after_prev_phone_dot = (
+                prev_phone_end > 0 and pos == prev_phone_end + 1 and norm[pos - 1] == "."
+            )
+            is_decimal_dot = (
+                not after_prev_phone_dot
+                and pos >= 2
+                and norm[pos - 1] == "."
+                and norm[pos - 2] in _ASCII_DIGITS
+            )
             if (
                 pos > 0
-                and (norm[pos - 1] in _ALNUM or norm[pos - 1] == ".")
+                and (norm[pos - 1] in _ALNUM or is_decimal_dot)
                 and pos not in extra_boundaries
             ):
                 pos += 1
@@ -1799,6 +1900,7 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
         total_digits = 0
         has_paren = False
         has_unmatched_rparen = False
+        has_combining_digit = False
         trunk_zero_idx = -1
         last_end = cur
 
@@ -1811,12 +1913,20 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                 else:
                     break
 
-            d_start = cur
-            while cur < n and pv[cur] in _ASCII_DIGITS:
-                cur += 1
-            d_len = cur - d_start
+            d_chars: list[str] = []
+            while cur < n:
+                if pv[cur] in _ASCII_DIGITS:
+                    d_chars.append(pv[cur])
+                    cur += 1
+                elif d_chars and _is_combining_mark(pv[cur]):
+                    has_combining_digit = True
+                    cur += 1
+                else:
+                    break
+            d_len = len(d_chars)
             if d_len == 0:
                 break
+            d_str = "".join(d_chars)
 
             just_closed_paren = False
             if opened:
@@ -1825,7 +1935,7 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                 cur += 1
                 has_paren = True
                 just_closed_paren = True
-                if has_plus and len(groups) == 1 and pv[d_start] == "0":
+                if has_plus and len(groups) == 1 and d_str[0] == "0":
                     trunk_zero_idx = 1
             elif len(groups) == 0 and not has_plus and 2 <= d_len <= 5 and cur < n and pv[cur] == ")":
                 cur += 1
@@ -1835,9 +1945,13 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
             if groups and total_digits + d_len > 15:
                 break
 
-            groups.append(pv[d_start:d_start + d_len])
+            groups.append(d_str)
             total_digits += d_len
             last_end = cur
+
+            # Real phone numbers have at most 6 digit groups (prevents 1.1.1.1.1.1.1 version floods)
+            if len(groups) >= 6:
+                break
 
             # Stop after a complete non-+ NANP 3-3-4 phone before a space
             if (
@@ -1909,13 +2023,14 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
         ext_digits = _extract_extension_digits(conf, last_end, ext_end) if ext_end > last_end else ""
         final_end = ext_end
 
-        # Restrict hex-continuation guard strictly to unformatted single-group runs
+        # Restrict hex-continuation guard strictly to >=16-char unformatted pure hex digests
         if (
             len(groups) == 1
             and not has_plus
             and not has_paren
+            and not has_combining_digit
             and not proj.is_stealth(pos, final_end)
-            and _is_hex_continuation(norm, final_end, n)
+            and _is_hex_continuation(norm, pos, final_end, n)
         ):
             pos = max(final_end, pos + 1)
             continue
@@ -1930,12 +2045,14 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                     total_digits == 7 and groups[0].startswith("55501")
                 )
         else:
-            if 7 <= total_digits <= 15:
+            if 7 <= total_digits <= 15 and len(groups) <= 6:
                 if has_plus or has_paren or has_unmatched_rparen or bool(ext_digits):
                     valid = True
                 elif _is_date_or_year_range(groups, seps):
                     valid = False
                 elif _is_ipv4(groups, seps):
+                    valid = False
+                elif all(sp == "." for sp in seps) and len(groups) > 4:
                     valid = False
                 elif len(groups) == 2 and seps == ["."]:
                     # Allow 3.4 / 4.4 / 3.7 dotted phones (e.g. 555.0142, 201.5550142); reject decimals like 3.14159265
@@ -1962,6 +2079,7 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
             )
             is_clean = (
                 not is_pct_plus
+                and not has_combining_digit
                 and not proj.is_stealth(pos, final_end)
                 and not has_unmatched_rparen
                 and not bool(ext_digits)
@@ -1978,6 +2096,7 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
                     extra_keys=all_keys,
                 )
             )
+            prev_phone_end = final_end
             pos = final_end
         else:
             pos = max(last_end, pos + 1)
@@ -1989,10 +2108,18 @@ def _scan_phones(proj: _ProjectedText, extra_boundaries: frozenset[int] = frozen
 # Detector 5: Single-Pass O(N) @handle Scanner
 # ---------------------------------------------------------------------------
 
+def _is_handle_body_char(ch: str) -> bool:
+    return (
+        ch in _HANDLE_BODY_CHARS
+        or (ord(ch) >= 128 and (ch.isalpha() or unicodedata.category(ch) in ("Mn", "Mc")))
+    )
+
+
 def _scan_handles(
     proj: _ProjectedText,
     email_spans: list[_RawSpan],
     extra_boundaries: frozenset[int] = frozenset(),
+    norm_marker: str = "",
 ) -> list[_RawSpan]:
     s = proj.confusable
     n = len(s)
@@ -2013,10 +2140,13 @@ def _scan_handles(
             pos = email_spans[ei].norm_end
             continue
 
-        # Only ASCII alnum directly before '@' blocks a handle (allow '.', '_', '-', etc.!)
+        # Only alnum/Unicode letter/mark directly before '@' blocks a handle (allow '.', '_', '-', etc.!)
         if (
             idx > 0
-            and s[idx - 1] in _ALNUM
+            and (
+                s[idx - 1] in _ALNUM
+                or (ord(s[idx - 1]) >= 128 and (s[idx - 1].isalpha() or unicodedata.category(s[idx - 1]) in ("Mn", "Mc")))
+            )
             and idx != prev_handle_end
             and idx not in extra_boundaries
         ):
@@ -2026,15 +2156,20 @@ def _scan_handles(
         cur = idx + 1
         while cur < n:
             ch = s[cur]
-            if ch in _HANDLE_BODY_CHARS:
+            if _is_handle_body_char(ch):
                 cur += 1
-            elif ch in (".", "-") and cur + 1 < n and s[cur + 1] in _HANDLE_BODY_CHARS:
+            elif ch in (".", "-") and cur + 1 < n and _is_handle_body_char(s[cur + 1]):
                 cur += 1
             else:
                 break
 
         body = s[idx + 1:cur]
-        if len(body) >= 2 and any(c in _ASCII_LETTERS for c in body):
+        if norm_marker and body == norm_marker:
+            pos = cur
+            continue
+        base_len = sum(1 for c in body if not _is_combining_mark(c))
+        has_letter = any(c in _ASCII_LETTERS or (ord(c) >= 128 and c.isalpha()) for c in body)
+        if base_len >= 2 and has_letter:
             out.append(
                 _RawSpan(
                     norm_start=idx,
@@ -2226,6 +2361,7 @@ def _scan_reporter_refs(
                     and "@" not in rid_norm
                     and "%40" not in rid_norm
                 )
+                extra_r = (rid_norm, *_uuid_variants(rid_norm))
                 out.append(
                     _RawSpan(
                         norm_start=idx,
@@ -2233,7 +2369,7 @@ def _scan_reporter_refs(
                         kind="reporter_ref",
                         canonical=f"reporter-of:{rid_norm}",
                         allowable=is_clean,
-                        extra_keys=(rid_norm,),
+                        extra_keys=extra_r,
                     )
                 )
 
@@ -2275,7 +2411,7 @@ def _scan_raw_all(proj: _ProjectedText, norm_marker: str) -> list[_RawSpan]:
 
     uris = _scan_uris(proj, mid_ends)
     handle_ends = mid_ends | frozenset(sp.norm_end for sp in uris)
-    handles = _scan_handles(proj, plain_emails, handle_ends)
+    handles = _scan_handles(proj, plain_emails, handle_ends, norm_marker)
 
     span_end_by_start: dict[int, int] = {}
     for sp in (*plain_emails, *obf_emails, *phones, *uris, *handles):
@@ -2334,6 +2470,16 @@ def _build_identity_sets(
         if low and low != norm_marker:
             own_report_keys.add(low)
 
+    def _add_imp_key(val: str) -> None:
+        if not val:
+            return
+        implicated_keys.add(val)
+        folded = _implicated_fold(val)
+        if folded:
+            implicated_keys.add(folded)
+        for uv in _uuid_variants(val):
+            implicated_keys.add(uv)
+
     for raw in implicated_identities:
         stripped = raw.strip()
         if not stripped:
@@ -2341,17 +2487,17 @@ def _build_identity_sets(
         proj = _ProjectedText(stripped)
         for view in (_ascii_lower(stripped), proj.norm.strip(), proj.confusable.strip()):
             if view:
-                implicated_keys.add(view)
+                _add_imp_key(view)
                 if view.startswith("reporter-of:"):
-                    implicated_keys.add(view[12:].strip())
+                    _add_imp_key(view[12:].strip())
         for pk in _extract_implicated_phone_keys(stripped):
-            implicated_keys.add(pk)
+            _add_imp_key(pk)
         # Run the canonical scanner on implicated entries so obfuscated emails,
         # percent-encoded emails, URIs, fragments, and handles resolve identically!
         for sp in _scan_raw_all(proj, ""):
-            implicated_keys.add(sp.canonical)
+            _add_imp_key(sp.canonical)
             for ek in sp.extra_keys:
-                implicated_keys.add(ek)
+                _add_imp_key(ek)
         if (
             ":" in proj.confusable
             or "whatsapp.com" in proj.confusable
@@ -2360,7 +2506,7 @@ def _build_identity_sets(
             or "telegram.me" in proj.confusable
         ):
             for ek in _extract_uri_extra_keys(proj.confusable.strip()):
-                implicated_keys.add(ek)
+                _add_imp_key(ek)
 
     return own_id_keys, own_e164_keys, own_local_phone_keys, own_report_keys, implicated_keys
 
@@ -2396,13 +2542,32 @@ def _is_allowed_own(
     return False
 
 
+_FORBIDDEN_MARKER_WORDS: frozenset[str] = frozenset(
+    {
+        "at", "dot", "ext", "extension", "isub", "x",
+        "tel", "sms", "smsto", "mms", "mmsto", "mailto", "callto",
+        "facetime", "facetime-audio", "skype", "sip", "sips",
+        "whatsapp", "tg", "viber", "http", "https", "reporter-of",
+    }
+)
+_FORBIDDEN_MARKER_CHARS = frozenset("@:/.?#+;%")
+
+
 def _validate_redaction_marker(marker: object) -> str:
     m = _validate_exact_str(marker, "redaction_marker")
     proj = _ProjectedText(m)
-    if not proj.norm.strip():
+    stripped = proj.confusable.strip()
+    if not stripped:
         raise ValueError("redaction_marker must contain visible non-whitespace characters")
     if len(proj.norm) != len(m):
         raise ValueError("redaction_marker must not contain invisible or ignorable characters")
+    if any(ch in _FORBIDDEN_MARKER_CHARS for ch in stripped):
+        raise ValueError("redaction_marker must not contain identifier/URI delimiter characters")
+    if stripped[0] in _ASCII_DIGITS or stripped[-1] in _ASCII_DIGITS:
+        raise ValueError("redaction_marker must not start or end with a digit")
+    unwrapped = stripped.strip("()[]{}<>\"'_- ")
+    if stripped in _FORBIDDEN_MARKER_WORDS or unwrapped in _FORBIDDEN_MARKER_WORDS:
+        raise ValueError("redaction_marker must not be an identifier or obfuscation keyword")
     if _scan_raw_all(proj, ""):
         raise ValueError("redaction_marker must not itself match a redactable identifier")
     return m
@@ -2503,8 +2668,20 @@ def scan_text_spans(
 
         all_keys = tuple(dict.fromkeys(keys_list))
 
-        # W6-3 Priority Law: implicated_identities ALWAYS wins!
-        is_implicated = bool(implicated_keys) and any(k in implicated_keys for k in all_keys)
+        # W6-3 Priority Law: implicated_identities ALWAYS wins (with Unicode §3.13 closure & UUID parity)!
+        is_implicated = False
+        if implicated_keys:
+            for k in all_keys:
+                if k in implicated_keys:
+                    is_implicated = True
+                    break
+                if not k.isascii() and _implicated_fold(k) in implicated_keys:
+                    is_implicated = True
+                    break
+                if len(k) in (32, 36, 44, 48):
+                    if any(uv in implicated_keys for uv in _uuid_variants(k)):
+                        is_implicated = True
+                        break
         is_allowed = (
             not is_implicated
             and m_allowable
@@ -2550,8 +2727,9 @@ def redact_text(
     out = _apply_spans(text, spans, redaction_marker)
 
     # Converge unconditionally until zero residual leaks remain (handles arbitrary
-    # custom markers such as _REDACTED_ / ---REDACTED--- and boundary synthesis).
-    for _ in range(16):
+    # valid custom markers such as _REDACTED_ / ---REDACTED--- and deep nesting).
+    seen_outputs: set[str] = {out}
+    while True:
         residual = scan_text_spans(
             out,
             redaction_marker=redaction_marker,
@@ -2562,8 +2740,9 @@ def redact_text(
         if not residual:
             break
         nxt = _apply_spans(out, residual, redaction_marker)
-        if nxt == out:
-            break
+        if nxt in seen_outputs:
+            raise ValueError("redaction failed to converge without residual leaks")
+        seen_outputs.add(nxt)
         out = nxt
 
     return out
