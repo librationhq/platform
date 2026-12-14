@@ -41,7 +41,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
-from packages.spine.api import receipt_door, session
+from packages.spine.api import receipt_door, session, webhook_auth
 from packages.spine.console.queue import (
     EvidenceRow, QueuePage, read_evidence, read_queue)
 from packages.spine.intake.damper import submit_report
@@ -68,6 +68,25 @@ class Refusal(BaseModel):
     detail: str
 
 
+async def _webhook_auth_override(request: Request) -> JSONResponse | None:
+    """Enforce provider webhook signature verification before body-parse or
+    validation refusals on `/webhooks/sms/inbound` and `/webhooks/email/events`."""
+    endpoint = request.scope.get("endpoint")
+    if endpoint is not sms_inbound and endpoint is not email_events:
+        return None
+    try:
+        if endpoint is sms_inbound:
+            await webhook_auth.verify_sms_webhook(request)
+        else:
+            await webhook_auth.verify_email_webhook(request)
+    except HTTPException as auth_exc:
+        return JSONResponse(
+            status_code=auth_exc.status_code,
+            content={"detail": auth_exc.detail},
+        )
+    return None
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_refused(request: Request, exc: RequestValidationError):
     """Every validation refusal, on every route, gives back nothing the caller
@@ -88,6 +107,9 @@ async def validation_refused(request: Request, exc: RequestValidationError):
     validator's sentence or a fixed one (a pydantic message can quote the
     input; `uuid_parsing` names the character it failed on).
     """
+    auth_refusal = await _webhook_auth_override(request)
+    if auth_refusal is not None:
+        return auth_refusal
     endpoint = request.scope.get("endpoint")
     if endpoint is create_report:
         return JSONResponse(status_code=422, content={"detail": "Invalid report input."})
@@ -172,6 +194,10 @@ def _report_form_available(request: Request) -> bool:
 
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == HTTPStatus.BAD_REQUEST:
+        auth_refusal = await _webhook_auth_override(request)
+        if auth_refusal is not None:
+            return auth_refusal
     # Issue #2262: `console_spa` is a GET-only `/{spa_path:path}` catch-all
     # registered last so real routes match first and the route census keeps
     # seeing one stock APIRoute. When no earlier route matched and a non-GET
@@ -489,12 +515,13 @@ SMS_STOP_ALL_REPLY = (f"{SMS_SAFETY_LINE} {SMS_STOP_ALL_DRAFT} "
 class SmsInboundIn(BaseModel):
     """The inbound webhook's body — fake-Twilio shape (From/Body), typed.
 
-    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY:** the real
-    endpoint validates Twilio's request signature at the wire gate (the
-    founder's creds); until then anything that can reach this port can
-    claim any From number. That is why the STOP reply is an anti-oracle,
-    why a match never raises the TIER, and why nothing here sends — the
-    reply is RETURNED text the outbound seam carries later.
+    Signature verification (`webhook_auth.verify_sms_webhook`) enforces
+    `X-Twilio-Signature` and/or `X-Libration-Signature` whenever
+    `SPINE_SMS_WEBHOOK_SECRET` or `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is set,
+    failing closed before validation or any DB touch. Unconfigured local
+    sandbox runs stay open so existing fixtures work without credentials.
+    The STOP reply remains an anti-oracle, a match never raises the TIER,
+    and nothing here sends — the reply is RETURNED text.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -531,17 +558,12 @@ ESP_EVENTS = {"delivery": "delivered", "bounce": "failed",
 class EmailEventIn(BaseModel):
     """An ESP delivery-event callback — SES-shaped, typed, minimal.
 
-    **UNAUTHENTICATED IN THE SANDBOX, AND SAID PLAINLY** (the sibling
-    SMS webhook's own honesty): anything that can reach this port can
-    claim any provider ref. SES signs its SNS envelopes and the real
-    endpoint verifies that signature — deferred to WIRE_GATE_CHECKLIST
-    **2c** (the SES domain + sending identity, whose "MY MOVE" line
-    already names this webhook), on the same footing as **2b**'s Twilio
-    signature validation for the inbound SMS door. That is why the
-    response below is an anti-oracle, why a repeat changes nothing, and
-    why the worst a spoofer can do is move a row it already knows the
-    ref of ALONG A LAWFUL EDGE — never invent one, never delete one,
-    never learn one it did not already have.
+    Signature verification (`webhook_auth.verify_email_webhook`) enforces
+    `X-Libration-Signature` (HMAC-SHA256 over raw body bytes) whenever
+    `SPINE_EMAIL_WEBHOOK_SECRET` or `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is set,
+    failing closed before validation or any DB touch. Unconfigured local
+    sandbox runs stay open so existing fixtures work without credentials.
+    The response remains an anti-oracle and a repeat changes nothing.
 
     **THE FULL SNS ENVELOPE IS NOT PARSED HERE, AND THAT IS NOT
     PRETENDING.** SES posts a nested JSON document (a Message string
@@ -1387,7 +1409,10 @@ NOTICE_DRAFTS = {
 
 @app.post("/webhooks/sms/inbound", response_model=SmsInboundOut, responses={
     400: {"model": Refusal, "description": "Invalid inbound message."}})
-def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
+def sms_inbound(
+    body: SmsInboundIn,
+    _verified: None = Depends(webhook_auth.verify_sms_webhook),
+) -> SmsInboundOut:
     """D4 — the inbound half of the founder's channel pivot. A member
     texts the campus number; the message walks THE SAME damped intake
     path as the web form — same tripwire, same damper, same sealed
@@ -1564,7 +1589,10 @@ def sms_inbound(body: SmsInboundIn) -> SmsInboundOut:
 
 
 @app.post("/webhooks/email/events", response_model=EmailEventOut)
-def email_events(body: EmailEventIn) -> EmailEventOut:
+def email_events(
+    body: EmailEventIn,
+    _verified: None = Depends(webhook_auth.verify_email_webhook),
+) -> EmailEventOut:
     """THE ESP's HALF OF THE EMAIL LADDER — where an email row earns the
     rung its own recipient's mail server grants it.
 
@@ -1578,9 +1606,13 @@ def email_events(body: EmailEventIn) -> EmailEventOut:
     CHANNEL off the row; this route only translates the provider's own
     event names into the record's ratified words.
 
-    **UNAUTHENTICATED IN THE SANDBOX** — see `EmailEventIn`; the SES/SNS
-    signature check is WIRE_GATE_CHECKLIST **2c**, beside **2b**'s Twilio
-    signature validation for the SMS door. Three consequences, all
+    **SIGNATURE-VERIFIED WHEN CONFIGURED** — see `EmailEventIn` and
+    `webhook_auth.verify_email_webhook`. Whenever `SPINE_EMAIL_WEBHOOK_SECRET`
+    or `SPINE_WEBHOOK_REQUIRE_SIGNATURE` is set, this route fails closed before
+    validation or any DB touch (`403` on missing/invalid `X-Libration-Signature`,
+    `503` on misconfiguration); unconfigured local sandbox runs stay open for
+    existing fixtures, while full SES/SNS envelope unpacking and certificate
+    verification remains WIRE_GATE_CHECKLIST **2c**. Three consequences, all
     deliberate:
 
       * **NO ENUMERATION ORACLE.** An event about a ref this record has
