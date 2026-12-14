@@ -37,10 +37,18 @@ from packages.spine.understand.runs import Prompt
 
 
 def _has_forbidden_control_char(value: str) -> bool:
-    return any(
-        ord(c) < 0x20 or ord(c) == 0x7F or c in "\u2028\u2029"
-        for c in value
-    )
+    for c in value:
+        code = ord(c)
+        if (
+            code < 0x20
+            or 0x7F <= code <= 0x9F
+            or code in (0x2028, 0x2029)
+            or 0x202A <= code <= 0x202E
+            or 0x2066 <= code <= 0x2069
+            or 0xD800 <= code <= 0xDFFF
+        ):
+            return True
+    return False
 
 
 def _require_visible_single_line_str(name: str, value: str) -> str:
