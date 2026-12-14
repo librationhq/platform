@@ -14,7 +14,13 @@ import {
   type Seat,
   type SeriousEventPosture,
 } from './SeriousEvent'
-import { SessionEnds } from './session'
+import { Drafts, SeatMemoryScope, SessionEnds, useSeatMemory } from './session'
+import type { ReactNode } from 'react'
+
+function SeatDraftHarness({ seatHandle, children }: { seatHandle: string | null; children: ReactNode }) {
+  const store = useSeatMemory(seatHandle)
+  return <Drafts.Provider value={store}>{children}</Drafts.Provider>
+}
 
 const APPROVER: Seat = {
   handle: 'dean-rivera',
@@ -535,5 +541,516 @@ describe('SeriousEvent — WCAG 2.2 AA & axe-core accessibility', () => {
     await screen.findByText('active')
     fireEvent.click(screen.getByRole('button', { name: /renew/i }))
     expect((await axe.run(activeView.container)).violations).toEqual([])
+  })
+})
+
+describe('SeriousEvent — Finding 1: draft persistence of TTL and zone across remount', () => {
+  it('preserves ActivateForm zone and TTL across unmount/remount under SeatMemoryScope and clears all on 200 OK', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
+        return jsonResponse(ACTIVE_ZONED_POSTURE)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Power outage in North Quad' },
+    })
+    fireEvent.change(screen.getByLabelText(/duration \(minutes\)/i), {
+      target: { value: '15' },
+    })
+    fireEvent.change(screen.getByLabelText(/zone scope/i), {
+      target: { value: 'north-quad' },
+    })
+
+    // Simulate navigating away to /emergency-help (SeriousEvent unmounts while SeatMemoryScope lives)
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console"><p>Emergency help</p></main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    // Return to /console (SeriousEvent remounts)
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    const reasonInput = screen.getByLabelText(/why serious-event mode is needed/i) as HTMLTextAreaElement
+    const ttlInput = screen.getByLabelText(/duration \(minutes\)/i) as HTMLInputElement
+    const zoneInput = screen.getByLabelText(/zone scope/i) as HTMLInputElement
+    expect(reasonInput.value).toBe('Power outage in North Quad')
+    expect(ttlInput.value).toBe('15')
+    expect(zoneInput.value).toBe('north-quad')
+
+    // Confirm sends the preserved scoped payload, never silently widened to campus-wide / 60
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    await screen.findByText('active')
+
+    const postCall = fetchMock.mock.calls.find(
+      ([u, i]) => String(u) === '/api/console/send-posture/serious-event/activate' && i?.method === 'POST',
+    )
+    expect(JSON.parse(String(postCall![1]?.body))).toEqual({
+      reason: 'Power outage in North Quad',
+      ttl_minutes: 15,
+      scope_zone: 'north-quad',
+    })
+
+    // After 200 OK, all drafts (reason, ttl, zone) are cleared back to defaults
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    expect((screen.getByLabelText(/why serious-event mode is needed/i) as HTMLTextAreaElement).value).toBe('')
+    expect((screen.getByLabelText(/duration \(minutes\)/i) as HTMLInputElement).value).toBe(String(DEFAULT_TTL_MINUTES))
+    expect((screen.getByLabelText(/zone scope/i) as HTMLInputElement).value).toBe('')
+  })
+
+  it('keeps an explicitly cleared TTL empty and disarmed across remount instead of snapping back to 60', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(INACTIVE_POSTURE))
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Checking cleared ttl' },
+    })
+    fireEvent.change(screen.getByLabelText(/duration \(minutes\)/i), {
+      target: { value: '' },
+    })
+    expect((screen.getByRole('button', { name: /hold to activate serious-event mode/i }) as HTMLButtonElement).disabled).toBe(true)
+
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console"><p>Away</p></main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    expect((screen.getByLabelText(/duration \(minutes\)/i) as HTMLInputElement).value).toBe('')
+    expect((screen.getByRole('button', { name: /hold to activate serious-event mode/i }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('preserves RenewForm TTL across remount under SeatMemoryScope', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse(ACTIVE_CAMPUS_POSTURE))
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /renew/i }))
+    fireEvent.change(screen.getByLabelText(/why this window needs renewal/i), {
+      target: { value: 'Perimeter check ongoing' },
+    })
+    fireEvent.change(screen.getByLabelText(/renewal duration \(minutes\)/i), {
+      target: { value: '25' },
+    })
+
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console"><p>Away</p></main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /renew/i }))
+    expect((screen.getByLabelText(/why this window needs renewal/i) as HTMLTextAreaElement).value).toBe('Perimeter check ongoing')
+    expect((screen.getByLabelText(/renewal duration \(minutes\)/i) as HTMLInputElement).value).toBe('25')
+  })
+})
+
+describe('SeriousEvent — Finding 2: 200 OK with malformed body does not lie refused or keep stale posture', () => {
+  it('re-reads authoritative posture on 200 OK malformed activate reply without claiming refusal', async () => {
+    let getCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        getCount += 1
+        return jsonResponse(getCount === 1 ? INACTIVE_POSTURE : ACTIVE_CAMPUS_POSTURE)
+      }
+      if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
+        return jsonResponse({ unexpected: true }, 200)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Gas odor confirmed' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+
+    expect(await screen.findByText('active')).toBeTruthy()
+    expect(getCount).toBe(2)
+    expect(document.body.textContent).not.toMatch(/was refused/i)
+  })
+
+  it('fails closed to could not read (never stale posture or refused) when follow-up GET after truncated 200 OK fails', async () => {
+    const modeId = ACTIVE_CAMPUS_POSTURE.episodes[0].mode_id
+    let getCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        getCount += 1
+        if (getCount === 1) return jsonResponse(ACTIVE_CAMPUS_POSTURE)
+        return new Response('upstream error', { status: 500 })
+      }
+      if (url === `/api/console/send-posture/serious-event/${modeId}/stand-down` && init?.method === 'POST') {
+        return new Response('{"truncated":', { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /stand down/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode can stand down/i), {
+      target: { value: 'All clear from fire marshal' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to stand down serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+
+    expect(await screen.findByText('could not read')).toBeTruthy()
+    expect(screen.queryByText('active')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/was refused/i)
+  })
+})
+
+describe('SeriousEvent — Finding 3: distinct episode-scoped accessible names (Issue 1090)', () => {
+  it('gives every multi-episode toggle, input, hold, and confirm control a unique episode-scoped accessible name', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(ACTIVE_ZONED_POSTURE))
+    const { container } = render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    await screen.findByText('active')
+
+    const ep1Id = ACTIVE_ZONED_POSTURE.episodes[0].mode_id
+    const ep2Id = ACTIVE_ZONED_POSTURE.episodes[1].mode_id
+
+    const renewEp1 = screen.getByRole('button', { name: new RegExp(`north-quad.*${ep1Id}.*renew`, 'i') })
+    const renewEp2 = screen.getByRole('button', { name: new RegExp(`cadwell-commons.*${ep2Id}.*renew`, 'i') })
+    const standDownEp1 = screen.getByRole('button', { name: new RegExp(`north-quad.*${ep1Id}.*stand down`, 'i') })
+    const standDownEp2 = screen.getByRole('button', { name: new RegExp(`cadwell-commons.*${ep2Id}.*stand down`, 'i') })
+    expect(renewEp1).not.toBe(renewEp2)
+    expect(standDownEp1).not.toBe(standDownEp2)
+
+    fireEvent.click(renewEp1)
+    fireEvent.click(standDownEp2)
+
+    const renewReason = screen.getByRole('textbox', {
+      name: new RegExp(`north-quad.*${ep1Id}.*why this window needs renewal`, 'i'),
+    })
+    const renewTtl = screen.getByRole('textbox', {
+      name: new RegExp(`north-quad.*${ep1Id}.*renewal duration \\(minutes\\)`, 'i'),
+    })
+    const standDownReason = screen.getByRole('textbox', {
+      name: new RegExp(`cadwell-commons.*${ep2Id}.*why serious-event mode can stand down`, 'i'),
+    })
+    expect(renewTtl).toBeTruthy()
+
+    // Typing into the textbox must not change its accessible name or leak typed text into its name
+    fireEvent.change(renewReason, { target: { value: 'Secret operator rationale' } })
+    expect(screen.getByRole('textbox', {
+      name: new RegExp(`north-quad.*${ep1Id}.*why this window needs renewal`, 'i'),
+    })).toBe(renewReason)
+
+    fireEvent.change(standDownReason, { target: { value: 'Steam line repaired' } })
+
+    const renewHold = screen.getByRole('button', {
+      name: new RegExp(`north-quad.*${ep1Id}.*hold to renew serious-event mode`, 'i'),
+    })
+    const standDownHold = screen.getByRole('button', {
+      name: new RegExp(`cadwell-commons.*${ep2Id}.*hold to stand down serious-event mode`, 'i'),
+    })
+
+    fireEvent.keyDown(renewHold, { key: 'Enter' })
+    const renewGroup = screen.getByRole('group', {
+      name: new RegExp(`north-quad.*${ep1Id}.*confirm: renew serious-event mode`, 'i'),
+    })
+    expect(within(renewGroup).getByRole('button', {
+      name: new RegExp(`north-quad.*${ep1Id}.*confirm: renew serious-event mode`, 'i'),
+    })).toBeTruthy()
+
+    fireEvent.keyDown(standDownHold, { key: 'Enter' })
+    const standDownGroup = screen.getByRole('group', {
+      name: new RegExp(`cadwell-commons.*${ep2Id}.*confirm: stand down serious-event mode`, 'i'),
+    })
+    expect(within(standDownGroup).getByRole('button', {
+      name: new RegExp(`cadwell-commons.*${ep2Id}.*confirm: stand down serious-event mode`, 'i'),
+    })).toBeTruthy()
+
+    const ids = [...container.querySelectorAll('[id]')].map((el) => el.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect((await axe.run(container)).violations).toEqual([])
+  })
+})
+
+describe('SeriousEvent — Finding 4: standing refusals across remount & episode in-flight mutex', () => {
+  it('disables both Renew and Stand down toggles while either POST is in flight (including across remount)', async () => {
+    const modeId = ACTIVE_CAMPUS_POSTURE.episodes[0].mode_id
+    let resolveRenew!: (r: Response) => void
+    const renewPending = new Promise<Response>((resolve) => { resolveRenew = resolve })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(ACTIVE_CAMPUS_POSTURE)
+      }
+      if (url === `/api/console/send-posture/serious-event/${modeId}/renew` && init?.method === 'POST') {
+        return renewPending
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /renew/i }))
+    fireEvent.change(screen.getByLabelText(/why this window needs renewal/i), {
+      target: { value: 'Still evacuating' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to renew serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+
+    await waitFor(() => {
+      expect((screen.getByRole('button', { name: /stand down$/i }) as HTMLButtonElement).disabled).toBe(true)
+      expect((screen.getByRole('button', { name: /renew$/i }) as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    // Unmount and remount while POST .../renew is still in flight
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console"><p>Away</p></main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    await screen.findByText('active')
+    expect((screen.getByRole('button', { name: /renew/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /stand down/i }) as HTMLButtonElement).disabled).toBe(true)
+
+    await act(async () => {
+      resolveRenew(jsonResponse({ detail: 'serious-event mode renewal chain reached its cap of 3 renewals' }, 409))
+      await Promise.resolve()
+    })
+
+    // Refusal surfaces visibly even with the Renew form collapsed!
+    expect(await screen.findByText('serious-event mode renewal chain reached its cap of 3 renewals')).toBeTruthy()
+    expect((screen.getByRole('button', { name: /renew/i }) as HTMLButtonElement).disabled).toBe(false)
+    expect((screen.getByRole('button', { name: /stand down/i }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('surfaces an Activate 403 refusal settled while unmounted without reopening the form', async () => {
+    let resolveActivate!: (r: Response) => void
+    const activatePending = new Promise<Response>((resolve) => { resolveActivate = resolve })
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
+        return activatePending
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Gas leak at Halvorsen Hall' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate serious-event mode/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+
+    // Unmount while POST /activate is in flight
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console"><p>Away</p></main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    await act(async () => {
+      resolveActivate(jsonResponse({ detail: 'shield seats cannot activate serious-event mode (Ruling 140)' }, 403))
+      await Promise.resolve()
+    })
+
+    // Return to /console — form is collapsed, yet refusal is immediately visible
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+
+    expect(await screen.findByText('shield seats cannot activate serious-event mode (Ruling 140)')).toBeTruthy()
+  })
+})
+
+describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false timer cancellation', () => {
+  it('does not swallow the next mouse click to open Confirm after a refused Space-hold', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/console/send-posture/serious-event' && !init?.method) {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
+        return jsonResponse({ detail: 'campus already has an active episode for this zone' }, 409)
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Power outage in North Quad' },
+    })
+
+    const holdBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+    vi.useFakeTimers()
+    fireEvent.keyDown(holdBtn, { key: ' ' })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    fireEvent.keyUp(holdBtn, { key: ' ' })
+    vi.useRealTimers()
+
+    expect(await screen.findByText('campus already has an active episode for this zone')).toBeTruthy()
+
+    // First click immediately opens the Confirm step instead of being swallowed
+    fireEvent.click(holdBtn)
+    expect(screen.getByRole('group')).toBeTruthy()
+  })
+
+  it('cancels an armed hold timer if ready flips false before HOLD_MS elapses', async () => {
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse(INACTIVE_POSTURE))
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Gas leak in Halvorsen Hall' },
+    })
+
+    const ttlInput = screen.getByLabelText(/duration \(minutes\)/i)
+    const holdBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+
+    vi.useFakeTimers()
+    fireEvent.pointerDown(holdBtn)
+    act(() => { vi.advanceTimersByTime(HOLD_MS - 200) })
+
+    // Flip ready -> false while hold timer is armed
+    fireEvent.change(ttlInput, { target: { value: '0' } })
+    await act(async () => {
+      vi.advanceTimersByTime(HOLD_MS)
+      await Promise.resolve()
+    })
+    vi.useRealTimers()
+
+    // Only the initial GET was called — no POST fired
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -102,6 +102,15 @@ function parseTtlMinutes(raw: string): number | null {
   return n
 }
 
+function encodeTtlDraft(raw: string): string {
+  return `=${raw}`
+}
+
+function decodeTtlDraft(stored: string): string {
+  if (stored === '') return String(DEFAULT_TTL_MINUTES)
+  return stored.startsWith('=') ? stored.slice(1) : stored
+}
+
 function parseScopeZone(
   raw: string,
 ): { ok: true; value: string | null } | { ok: false } {
@@ -191,7 +200,7 @@ async function postSeriousEvent(
   fallback: string,
   answer: (r: Response) => Response,
   onResponse?: (r: Response) => void,
-): Promise<SeriousEventPosture> {
+): Promise<SeriousEventPosture | null> {
   const r = answer(await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -205,20 +214,23 @@ async function postSeriousEvent(
   }
   const next: unknown = await r.json().catch(() => null)
   if (!isValidPosture(next)) {
-    throw new Error(`${fallback}: unexpected response shape`)
+    return null
   }
   return next
 }
 
 const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
 
+type HoldNamed = { act: string; name: string }
+
 function HoldToSign(
-  { ready, label, small, weight, onCommit }:
+  { ready, label, small, weight, named, onCommit }:
   {
     ready: boolean
     label: string
     small: string
     weight: string
+    named?: HoldNamed
     onCommit: () => Promise<boolean>
   },
 ) {
@@ -229,7 +241,10 @@ function HoldToSign(
   const confirmingRef = useRef(false)
   const inFlight = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const holdSource = useRef<'pointer' | 'key' | null>(null)
   const held = useRef(false)
+  const readyRef = useRef(ready)
+  readyRef.current = ready
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
@@ -237,9 +252,11 @@ function HoldToSign(
   const stop = useCallback(() => {
     if (timer.current !== null) clearTimeout(timer.current)
     timer.current = null
+    holdSource.current = null
     setHolding(false)
   }, [])
   useEffect(() => stop, [stop])
+  useEffect(() => { if (!ready) stop() }, [ready, stop])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   useEffect(() => {
     if (!sending && !ready) returnFocus.current = false
@@ -265,13 +282,17 @@ function HoldToSign(
   }
 
   const commit = () => {
+    const source = holdSource.current
     stop()
-    held.current = true
+    if (!readyRef.current) return
+    if (source === 'pointer') held.current = true
     void send()
   }
 
-  function start() {
+  function start(source: 'pointer' | 'key') {
     if (!ready || inFlight.current || timer.current !== null) return
+    if (source === 'pointer') held.current = false
+    holdSource.current = source
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
@@ -315,15 +336,19 @@ function HoldToSign(
     }
   }
 
+  const confirmId = named ? `${named.act}-confirm` : undefined
+
   return (
     <div className="actrow">
       <button
         type="button"
         ref={control}
+        id={named?.act}
         className={`fill signhold${holding ? ' holding' : ''}`}
         disabled={!ready}
+        aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         aria-describedby={weightId}
-        onPointerDown={start}
+        onPointerDown={() => start('pointer')}
         onPointerUp={stop}
         onPointerLeave={stop}
         onPointerCancel={stop}
@@ -336,7 +361,7 @@ function HoldToSign(
             ev.preventDefault()
             if (!ev.repeat) openStep()
           }
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start() }
+          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start('key') }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
         onBlur={stop}
@@ -349,7 +374,8 @@ function HoldToSign(
       {confirming && (
         <div
           role="group"
-          aria-label={CONFIRM(label)}
+          aria-label={named ? undefined : CONFIRM(label)}
+          aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
           tabIndex={-1}
           ref={stepRef}
           className="confirmstep"
@@ -371,6 +397,8 @@ function HoldToSign(
           <small>{small}</small>{' '}
           <button
             type="button"
+            id={confirmId}
+            aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
             disabled={sending}
             onClick={() => { void confirm() }}
           >
@@ -384,10 +412,14 @@ function HoldToSign(
 }
 
 function ActivateForm(
-  { seat, onUpdated, onSettled, onClose }:
+  { seat, route, sending, once, setRefused, onUpdated, onSettled, onClose }:
   {
     seat: Seat
-    onUpdated: (next: SeriousEventPosture) => void
+    route: string
+    sending: boolean
+    once: (send: () => Promise<void>) => Promise<void>
+    setRefused: (message: string | null, authAtEpoch?: number) => void
+    onUpdated: (next: SeriousEventPosture | null) => void
     onSettled: () => void
     onClose: () => void
   },
@@ -400,13 +432,10 @@ function ActivateForm(
   const ttlErrId = `${baseId}-ttl-err`
   const zoneErrId = `${baseId}-zone-err`
 
-  const route = '/api/console/send-posture/serious-event/activate'
   const [reason, setReason] = useDraft('serious-event:activate')
-  const answer = useAct(setReason)
-  const [sending, once] = useInFlight(route)
-  const [refused, setRefused] = useRefusal(route)
-  const [ttlRaw, setTtlRaw] = useState(String(DEFAULT_TTL_MINUTES))
-  const [zoneRaw, setZoneRaw] = useState('')
+  const [ttlDraft, setTtlDraft] = useDraft('serious-event:activate:ttl')
+  const [zoneRaw, setZoneRaw] = useDraft('serious-event:activate:zone')
+  const answer = useAct(setReason, setTtlDraft, setZoneRaw)
   const [reasonTouched, setReasonTouched] = useState(false)
   const mounted = useRef(true)
 
@@ -415,6 +444,7 @@ function ActivateForm(
     return () => { mounted.current = false }
   }, [])
 
+  const ttlRaw = decodeTtlDraft(ttlDraft)
   const rProblem = reasonProblem(reason)
   const ttl = parseTtlMinutes(ttlRaw)
   const zone = parseScopeZone(zoneRaw)
@@ -437,8 +467,8 @@ function ActivateForm(
         )
         accepted = true
         if (mounted.current) {
-          onUpdated(next)
           onClose()
+          onUpdated(next)
         } else {
           onSettled()
         }
@@ -485,7 +515,10 @@ function ActivateForm(
         disabled={sending}
         aria-invalid={ttl === null ? true : undefined}
         aria-describedby={ttl === null ? ttlErrId : undefined}
-        onChange={(e) => { setRefused(null); setTtlRaw(e.target.value) }}
+        onChange={(e) => {
+          setRefused(null)
+          setTtlDraft(encodeTtlDraft(e.target.value))
+        }}
       />
       {ttl === null && (
         <p className="sehint" id={ttlErrId}>
@@ -526,33 +559,36 @@ function ActivateForm(
       >
         Close form
       </button>
-      {refused && <p className="refused" role="status">{refused}</p>}
     </div>
   )
 }
 
 function RenewForm(
-  { episode, seat, onUpdated, onSettled, onClose }:
+  { episode, episodeNameIds, seat, route, sending, once, setRefused, onUpdated, onSettled, onClose }:
   {
     episode: SeriousEventEpisode
+    episodeNameIds: string
     seat: Seat
-    onUpdated: (next: SeriousEventPosture) => void
+    route: string
+    sending: boolean
+    once: (send: () => Promise<void>) => Promise<void>
+    setRefused: (message: string | null, authAtEpoch?: number) => void
+    onUpdated: (next: SeriousEventPosture | null) => void
     onSettled: () => void
     onClose: () => void
   },
 ) {
   const baseId = useId()
   const reasonId = `${baseId}-reason`
+  const reasonLabelId = `${baseId}-reason-label`
   const ttlId = `${baseId}-ttl`
+  const ttlLabelId = `${baseId}-ttl-label`
   const reasonErrId = `${baseId}-reason-err`
   const ttlErrId = `${baseId}-ttl-err`
 
-  const route = `/api/console/send-posture/serious-event/${encodeURIComponent(episode.mode_id)}/renew`
   const [reason, setReason] = useDraft(`serious-event:renew:${episode.mode_id}`)
-  const answer = useAct(setReason)
-  const [sending, once] = useInFlight(route)
-  const [refused, setRefused] = useRefusal(route)
-  const [ttlRaw, setTtlRaw] = useState(String(DEFAULT_TTL_MINUTES))
+  const [ttlDraft, setTtlDraft] = useDraft(`serious-event:renew:${episode.mode_id}:ttl`)
+  const answer = useAct(setReason, setTtlDraft)
   const [reasonTouched, setReasonTouched] = useState(false)
   const mounted = useRef(true)
 
@@ -561,6 +597,7 @@ function RenewForm(
     return () => { mounted.current = false }
   }, [])
 
+  const ttlRaw = decodeTtlDraft(ttlDraft)
   const rProblem = reasonProblem(reason)
   const ttl = parseTtlMinutes(ttlRaw)
   const ready = hasVisibleCharacter(reason) && rProblem === null
@@ -582,8 +619,8 @@ function RenewForm(
         )
         accepted = true
         if (mounted.current) {
-          onUpdated(next)
           onClose()
+          onUpdated(next)
         } else {
           onSettled()
         }
@@ -596,7 +633,7 @@ function RenewForm(
 
   return (
     <div className="seform">
-      <label className="reasonlabel" htmlFor={reasonId}>
+      <label className="reasonlabel" htmlFor={reasonId} id={reasonLabelId}>
         Why this window needs renewal
       </label>
       <textarea
@@ -605,6 +642,7 @@ function RenewForm(
         className="reasonin"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${episodeNameIds} ${reasonLabelId}`}
         aria-invalid={reasonTouched && rProblem !== null ? true : undefined}
         aria-describedby={reasonTouched && rProblem !== null ? reasonErrId : undefined}
         onChange={(e) => {
@@ -618,7 +656,7 @@ function RenewForm(
         <p className="sehint" id={reasonErrId}>{rProblem}</p>
       )}
 
-      <label className="reasonlabel" htmlFor={ttlId}>
+      <label className="reasonlabel" htmlFor={ttlId} id={ttlLabelId}>
         Renewal duration (minutes)
       </label>
       <input
@@ -628,9 +666,13 @@ function RenewForm(
         className="reasonin mono"
         value={ttlRaw}
         disabled={sending}
+        aria-labelledby={`${episodeNameIds} ${ttlLabelId}`}
         aria-invalid={ttl === null ? true : undefined}
         aria-describedby={ttl === null ? ttlErrId : undefined}
-        onChange={(e) => { setRefused(null); setTtlRaw(e.target.value) }}
+        onChange={(e) => {
+          setRefused(null)
+          setTtlDraft(encodeTtlDraft(e.target.value))
+        }}
       />
       {ttl === null && (
         <p className="sehint" id={ttlErrId}>
@@ -643,6 +685,7 @@ function RenewForm(
         label="Hold to renew serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded renewal`}
         weight="Extends this serious-event window within the renewal and 480-minute caps."
+        named={{ act: `se-renew-hold-${episode.mode_id}`, name: episodeNameIds }}
         onCommit={submit}
       />
       <button
@@ -653,30 +696,32 @@ function RenewForm(
       >
         Close form
       </button>
-      {refused && <p className="refused" role="status">{refused}</p>}
     </div>
   )
 }
 
 function StandDownForm(
-  { episode, seat, onUpdated, onSettled, onClose }:
+  { episode, episodeNameIds, seat, route, sending, once, setRefused, onUpdated, onSettled, onClose }:
   {
     episode: SeriousEventEpisode
+    episodeNameIds: string
     seat: Seat
-    onUpdated: (next: SeriousEventPosture) => void
+    route: string
+    sending: boolean
+    once: (send: () => Promise<void>) => Promise<void>
+    setRefused: (message: string | null, authAtEpoch?: number) => void
+    onUpdated: (next: SeriousEventPosture | null) => void
     onSettled: () => void
     onClose: () => void
   },
 ) {
   const baseId = useId()
   const reasonId = `${baseId}-reason`
+  const reasonLabelId = `${baseId}-reason-label`
   const reasonErrId = `${baseId}-reason-err`
 
-  const route = `/api/console/send-posture/serious-event/${encodeURIComponent(episode.mode_id)}/stand-down`
   const [reason, setReason] = useDraft(`serious-event:stand-down:${episode.mode_id}`)
   const answer = useAct(setReason)
-  const [sending, once] = useInFlight(route)
-  const [refused, setRefused] = useRefusal(route)
   const [reasonTouched, setReasonTouched] = useState(false)
   const mounted = useRef(true)
 
@@ -703,8 +748,8 @@ function StandDownForm(
         )
         accepted = true
         if (mounted.current) {
-          onUpdated(next)
           onClose()
+          onUpdated(next)
         } else {
           onSettled()
         }
@@ -717,7 +762,7 @@ function StandDownForm(
 
   return (
     <div className="seform">
-      <label className="reasonlabel" htmlFor={reasonId}>
+      <label className="reasonlabel" htmlFor={reasonId} id={reasonLabelId}>
         Why serious-event mode can stand down
       </label>
       <textarea
@@ -726,6 +771,7 @@ function StandDownForm(
         className="reasonin"
         value={reason}
         disabled={sending}
+        aria-labelledby={`${episodeNameIds} ${reasonLabelId}`}
         aria-invalid={reasonTouched && rProblem !== null ? true : undefined}
         aria-describedby={reasonTouched && rProblem !== null ? reasonErrId : undefined}
         onChange={(e) => {
@@ -744,6 +790,7 @@ function StandDownForm(
         label="Hold to stand down serious-event mode"
         small={`signs ${signerName(seat)} · reason required · ends window`}
         weight="Ends this serious-event window immediately and records the stand-down."
+        named={{ act: `se-stand-down-hold-${episode.mode_id}`, name: episodeNameIds }}
         onCommit={submit}
       />
       <button
@@ -754,7 +801,6 @@ function StandDownForm(
       >
         Close form
       </button>
-      {refused && <p className="refused" role="status">{refused}</p>}
     </div>
   )
 }
@@ -766,24 +812,38 @@ function EpisodeItem(
     seat: Seat | null
     canAct: boolean
     now: () => Date
-    onUpdated: (next: SeriousEventPosture) => void
+    onUpdated: (next: SeriousEventPosture | null) => void
     onSettled: () => void
   },
 ) {
   const [panel, setPanel] = useState<'none' | 'renew' | 'stand-down'>('none')
   const left = remainingMinutes(episode.expires_at, now)
 
+  const scopeId = `se-scope-${episode.mode_id}`
+  const idRef = `se-id-${episode.mode_id}`
+  const episodeNameIds = `${scopeId} ${idRef}`
+  const renewToggleId = `se-renew-toggle-${episode.mode_id}`
+  const standDownToggleId = `se-stand-down-toggle-${episode.mode_id}`
+
+  const renewRoute = `/api/console/send-posture/serious-event/${encodeURIComponent(episode.mode_id)}/renew`
+  const standDownRoute = `/api/console/send-posture/serious-event/${encodeURIComponent(episode.mode_id)}/stand-down`
+  const [renewSending, onceRenew] = useInFlight(renewRoute)
+  const [standDownSending, onceStandDown] = useInFlight(standDownRoute)
+  const [renewRefused, setRenewRefused] = useRefusal(renewRoute)
+  const [standDownRefused, setStandDownRefused] = useRefusal(standDownRoute)
+  const episodeBusy = renewSending || standDownSending
+
   return (
     <div className="seep">
       <div className="kv">
         <span className="k">Scope</span>
-        <span className="v mono">
+        <span className="v mono" id={scopeId}>
           {episode.scope_zone === null ? 'campus-wide' : episode.scope_zone}
         </span>
       </div>
       <div className="kv">
         <span className="k">Episode</span>
-        <span className="v mono">{episode.mode_id}</span>
+        <span className="v mono" id={idRef}>{episode.mode_id}</span>
       </div>
       <div className="kv">
         <span className="k">Activated by</span>
@@ -809,14 +869,20 @@ function EpisodeItem(
         <div className="seacts">
           <button
             type="button"
+            id={renewToggleId}
             className="ghost freezecover"
+            disabled={episodeBusy}
+            aria-labelledby={`${episodeNameIds} ${renewToggleId}`}
             onClick={() => setPanel((p) => (p === 'renew' ? 'none' : 'renew'))}
           >
             Renew
           </button>
           <button
             type="button"
+            id={standDownToggleId}
             className="ghost freezecover"
+            disabled={episodeBusy}
+            aria-labelledby={`${episodeNameIds} ${standDownToggleId}`}
             onClick={() => setPanel((p) => (p === 'stand-down' ? 'none' : 'stand-down'))}
           >
             Stand down
@@ -826,7 +892,12 @@ function EpisodeItem(
       {canAct && seat && panel === 'renew' && (
         <RenewForm
           episode={episode}
+          episodeNameIds={episodeNameIds}
           seat={seat}
+          route={renewRoute}
+          sending={episodeBusy}
+          once={onceRenew}
+          setRefused={setRenewRefused}
           onUpdated={onUpdated}
           onSettled={onSettled}
           onClose={() => setPanel('none')}
@@ -835,12 +906,19 @@ function EpisodeItem(
       {canAct && seat && panel === 'stand-down' && (
         <StandDownForm
           episode={episode}
+          episodeNameIds={episodeNameIds}
           seat={seat}
+          route={standDownRoute}
+          sending={episodeBusy}
+          once={onceStandDown}
+          setRefused={setStandDownRefused}
           onUpdated={onUpdated}
           onSettled={onSettled}
           onClose={() => setPanel('none')}
         />
       )}
+      {renewRefused && <p className="refused" role="status">{renewRefused}</p>}
+      {standDownRefused && <p className="refused" role="status">{standDownRefused}</p>}
     </div>
   )
 }
@@ -858,6 +936,20 @@ export function SeriousEvent(
   const [activating, setActivating] = useState(false)
   const read = useConsoleRead()
   const [acted, markActed] = useActed('serious-event')
+  const activateRoute = '/api/console/send-posture/serious-event/activate'
+  const [activateSending, onceActivate] = useInFlight(activateRoute)
+  const [activateRefused, setActivateRefused] = useRefusal(activateRoute)
+
+  const handleUpdated = useCallback((next: SeriousEventPosture | null) => {
+    if (next !== null) {
+      setPosture(next)
+      setUnread(false)
+    } else {
+      setPosture(null)
+      setUnread(false)
+      markActed()
+    }
+  }, [markActed])
 
   useEffect(() => {
     if (!reading) return
@@ -922,7 +1014,7 @@ export function SeriousEvent(
               seat={seat}
               canAct={perm === 'allowed'}
               now={now}
-              onUpdated={setPosture}
+              onUpdated={handleUpdated}
               onSettled={markActed}
             />
           ))}
@@ -943,6 +1035,7 @@ export function SeriousEvent(
             <button
               type="button"
               className="ghost freezecover"
+              disabled={activateSending}
               onClick={() => setActivating(true)}
             >
               Activate serious-event mode
@@ -951,13 +1044,18 @@ export function SeriousEvent(
           {perm === 'allowed' && seat && activating && (
             <ActivateForm
               seat={seat}
-              onUpdated={setPosture}
+              route={activateRoute}
+              sending={activateSending}
+              once={onceActivate}
+              setRefused={setActivateRefused}
+              onUpdated={handleUpdated}
               onSettled={markActed}
               onClose={() => setActivating(false)}
             />
           )}
         </>
       )}
+      {activateRefused && <p className="refused" role="status">{activateRefused}</p>}
     </div>
   )
 }
