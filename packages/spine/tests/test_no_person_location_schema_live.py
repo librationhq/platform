@@ -108,6 +108,15 @@ ALLOWED_INFO_SCHEMA_TABLES: dict[str, frozenset[str]] = {
     }),
 }
 
+#: Exact SQL-standard `AS LOCATOR` initdb column tokens on the two authentic
+#: `information_schema` views that carry them (`parameters` and `routines`).
+#: Any other forbidden term (including `latitude`, `geo`, `client_ip`, or any
+#: string literal such as `'as_locator'`) in those views still fails closed.
+ALLOWED_INFO_SCHEMA_VIEW_LOCATOR_TERMS: dict[tuple[str, str], frozenset[str]] = {
+    ("information_schema", "parameters"): frozenset({"as_locator"}),
+    ("information_schema", "routines"): frozenset({"as_locator", "result_cast_as_locator"}),
+}
+
 #: Exact finite `(proname, identity_args)` allowlist of authentic `pgcrypto`
 #: C-language functions in `public` backed by `$libdir/pgcrypto` (PG18 1.3/1.4).
 ALLOWED_PGCRYPTO_C_PROCS: frozenset[tuple[str, str]] = frozenset({
@@ -128,7 +137,7 @@ ALLOWED_PGCRYPTO_C_PROCS: frozenset[tuple[str, str]] = frozenset({
     ("gen_salt", "text, integer"),
     ("hmac", "bytea, bytea, text"),
     ("hmac", "text, text, text"),
-    ("pgp_armor_headers", "text"),
+    ("pgp_armor_headers", "text, OUT key text, OUT value text"),
     ("pgp_key_id", "bytea"),
     ("pgp_pub_decrypt", "bytea, bytea"),
     ("pgp_pub_decrypt", "bytea, bytea, text"),
@@ -1288,7 +1297,12 @@ def audit_live_catalog(conn) -> list[str]:
             violations.append(f"forbidden relation name ({relkind}): {ns}.{relname} matched {bad}")
 
     for _relid, ns, relname, relkind, attname, atttypid, fmt_type in columns:
-        bad_col = find_forbidden_location_terms(attname)
+        allowed_col_terms = (
+            ALLOWED_INFO_SCHEMA_VIEW_LOCATOR_TERMS.get((ns, relname), frozenset())
+            if relkind == "v"
+            else frozenset()
+        )
+        bad_col = [t for t in find_forbidden_location_terms(attname) if t not in allowed_col_terms]
         if bad_col:
             violations.append(f"forbidden column name ({relkind}): {ns}.{relname}.{attname} matched {bad_col}")
         unwrapped = unwrap_underlying_types(atttypid, type_map, composite_attrs)
@@ -1331,7 +1345,15 @@ def audit_live_catalog(conn) -> list[str]:
             violations.append(f"forbidden statistics: {ns}.{tblname}.{stxname} matched {bad}")
 
     for ns, viewname, relkind, viewdef in _fetch(conn, SQL_VIEWS_AND_MATVIEWS):
-        bad = find_forbidden_location_terms(viewdef or "", is_sql=True)
+        allowed_view_terms = (
+            ALLOWED_INFO_SCHEMA_VIEW_LOCATOR_TERMS.get((ns, viewname), frozenset())
+            if relkind == "v"
+            else frozenset()
+        )
+        bad = [
+            t for t in find_forbidden_location_terms(viewdef or "", is_sql=True)
+            if t not in allowed_view_terms
+        ]
         if bad:
             kind = "matview" if relkind == "m" else "view"
             violations.append(f"forbidden {kind} definition: {ns}.{viewname} matched {bad}")
@@ -1527,6 +1549,42 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             SQL_FUNCTIONS: [("information_schema", "_pg_char_max_length", "f", "sql", "typid oid, typmod integer", "integer", "", "SELECT '{}'::jsonb ->> 'latitude'")],
         }))
         self.assertTrue(any("forbidden function (f/sql): information_schema._pg_char_max_length" in v for v in v_is_fn), v_is_fn)
+
+        # Surgical pin: authentic SQL-standard `as_locator` / `result_cast_as_locator`
+        # columns & view aliases on information_schema.{parameters,routines} pass,
+        # while any other forbidden term or string literal in those views fails closed.
+        authentic_is_cols = list(_FakeConn()._responses[SQL_COLUMNS]) + [
+            (2001, "information_schema", "parameters", "v", "as_locator", 25, "text"),
+            (2002, "information_schema", "routines", "v", "as_locator", 25, "text"),
+            (2002, "information_schema", "routines", "v", "result_cast_as_locator", 25, "text"),
+        ]
+        authentic_is_views = [
+            ("information_schema", "parameters", "v", "SELECT 'NO'::text AS as_locator"),
+            ("information_schema", "routines", "v", "SELECT 'NO'::text AS as_locator, 'NO'::text AS result_cast_as_locator"),
+        ]
+        self.assertEqual(
+            audit_live_catalog(_FakeConn({SQL_COLUMNS: authentic_is_cols, SQL_VIEWS_AND_MATVIEWS: authentic_is_views})),
+            [],
+        )
+        v_is_tampered_routines = audit_live_catalog(_FakeConn({
+            SQL_VIEWS_AND_MATVIEWS: [
+                ("information_schema", "routines", "v", "SELECT 'latitude' AS as_locator"),
+            ],
+        }))
+        self.assertTrue(
+            any("forbidden view definition: information_schema.routines" in v for v in v_is_tampered_routines),
+            v_is_tampered_routines,
+        )
+        v_is_literal_locator = audit_live_catalog(_FakeConn({
+            SQL_VIEWS_AND_MATVIEWS: [
+                ("information_schema", "routines", "v", "SELECT '{}'::jsonb ->> 'as_locator'"),
+            ],
+        }))
+        self.assertTrue(
+            any("forbidden view definition: information_schema.routines" in v for v in v_is_literal_locator),
+            v_is_literal_locator,
+        )
+        self.assertIn(("pgp_armor_headers", "text, OUT key text, OUT value text"), ALLOWED_PGCRYPTO_C_PROCS)
 
     def test_type_graph_catches_row_types_nested_wrappers_and_fails_closed(self) -> None:
         base_types = list(_FakeConn()._responses[SQL_TYPE_GRAPH]) + [
