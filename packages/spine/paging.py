@@ -193,14 +193,6 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     DATABASE's clock against its own stamps, one clock for the durable
     machinery (`escalation.sweep_stale`'s law).
     """
-    moment = now if now is not None else datetime.now(timezone.utc)
-    regime = window_at(moment)
-    if not isinstance(regime, str) or not (
-            str.__eq__(regime, "business_hours")
-            or str.__eq__(regime, "after_hours")):
-        raise ValueError(
-            "window_at must return 'business_hours' or 'after_hours', "
-            f"got {regime!r}")
     out: dict = {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0,
                  "high_need_pages": 0}
     with conn.cursor() as cur:
@@ -405,6 +397,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
     # ANY-HOUR by his ruling) ─────────────────────────────────────────
+    moment = now if now is not None else datetime.now(timezone.utc)
+    regime = window_at(moment)
+    if not isinstance(regime, str) or not (
+            str.__eq__(regime, "business_hours")
+            or str.__eq__(regime, "after_hours")):
+        raise ValueError(
+            "window_at must return 'business_hours' or 'after_hours', "
+            f"got {regime!r}")
     if str.__eq__(regime, "business_hours"):
         out["reason"] = "window_open"
         return _finish()

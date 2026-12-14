@@ -1,20 +1,26 @@
 """Zero-DB witnesses for #2518, #2519, and #2521 (paging & page delivery).
 
 Failure modes proved without a database:
-  #2518  `paging.sweep_pages` accepts only exact `'business_hours'` or
-         `'after_hours'` strings from `window_at(moment)`, raising `ValueError`
-         before any database read or sweep write on malformed, miscased, blank,
-         `None`, non-string, or `__eq__`-spoofing returns.
+  #2518  `paging.sweep_pages` runs window-blind (`_stale_arm`) and ANY-HOUR
+         (`_high_need_arm`, `_no_seat_arm`) arms BEFORE evaluating
+         `window_at(moment)`, then strictly requires exact `'business_hours'`
+         or `'after_hours'` strings at the window gate, raising `ValueError`
+         on malformed, miscased, blank, `None`, non-string, or `__eq__`-spoofing
+         returns (and propagating naive-`now` `ValueError`) BEFORE running any
+         of the 4 after-hours arms.
   #2519  (a) `page_delivery.beat` (when `wire is not None`) and
-         `page_delivery.deliver_due` validate `wire.wire` against 0134's
-         `^[a-z][a-z0-9_]{0,31}$` (ASCII, no trailing newline) before any
-         database action or wire open.
-         (b) `page_delivery._attempt_open` validates `provider_ref` as a string
-         with a visible character (`reasons.has_visible_character`); `None`,
-         non-string, empty, whitespace, and invisible-only refs settle cleanly
-         as `outcome='unknown', provider_ref=None, answered=False` (tripping
-         `Judgment` when slow), and `out['sent']` increments only after
-         `_settle()` commits a settled row (never on failure or fence loss).
+         `page_delivery.deliver_due` validate `wire.wire` as exact `str`
+         matching 0134's `^[a-z][a-z0-9_]{0,31}$` (ASCII, no trailing newline,
+         no `str`-subclass `__str__` spoofing) before any database action or
+         wire open, and `beat()` reads `wire.wire` ONCE so a mutating property
+         cannot flip between `beat()` and delivery.
+         (b) `page_delivery._attempt_open` validates `provider_ref` as exact
+         `str` with no NUL bytes, valid UTF-8 (no lone surrogates), and a
+         visible character (`reasons.has_visible_character`); any invalid ref
+         settles cleanly as `outcome='unknown', provider_ref=None,
+         answered=False` (tripping `Judgment` when slow), and `out['sent']`
+         increments only after `_settle()` commits a settled row (never on
+         failure or fence loss).
   #2521  `paging.acknowledge_page` and `page_delivery.record_manual_fallback`
          return canonical `page_id` from SQL `RETURNING` and write canonical
          `str(returned_page_id)` into staged `page.acknowledged` and
@@ -41,6 +47,7 @@ TENANT = "00000000-0000-4000-8000-000000002518"
 ONCALL = "night-desk-2518"
 EP_ONCALL = "+12015550171"
 FIXED_NOW = datetime(2026, 12, 14, 15, 0, tzinfo=timezone.utc)
+NAIVE_NOW = datetime(2026, 12, 14, 15, 0)
 
 
 class _VirtualClock:
@@ -147,6 +154,30 @@ class _EqAlwaysTrueStr(str):
         return True
 
 
+class _SpoofWireStr(str):
+    """`str` subclass matching the regex on its buffer, spoofing `__str__`."""
+
+    def __str__(self):
+        return "BAD\nWIRE"
+
+
+class _SpoofVisibleEmptyStr(str):
+    """`str` subclass with empty buffer that spoofs `has_visible_character`."""
+
+    def __iter__(self):
+        return iter("X")
+
+    def __bool__(self):
+        return True
+
+
+class _SpoofBadStrMethod(str):
+    """`str` subclass with visible buffer whose `__str__` returns empty."""
+
+    def __str__(self):
+        return ""
+
+
 class _BadWire:
     """Wire carrying an arbitrary `.wire` attribute and tracking opens."""
 
@@ -163,6 +194,21 @@ class _BadWire:
     def send(self, *, endpoint, body, client_ref):
         self.sent += 1
         raise AssertionError("wire.send must not be called")
+
+
+class _MutatingWire:
+    """Wire whose `.wire` property flips from valid to invalid on read 2."""
+
+    def __init__(self):
+        self.wire_reads = 0
+
+    @property
+    def wire(self):
+        self.wire_reads += 1
+        return "fake" if self.wire_reads == 1 else "BAD_SECOND_READ"
+
+    def send(self, *, endpoint, body, client_ref):
+        return "SM-mutating-ok-1"
 
 
 class _OpenResult:
@@ -185,9 +231,41 @@ class _OpenResult:
 
 
 class Issue2518WindowRegimeTest(unittest.TestCase):
-    """#2518: `sweep_pages` rejects any regime outside the two exact strings."""
+    """#2518: window-blind/any-hour arms run first; window gate fails closed."""
 
-    def test_invalid_window_regimes_raise_before_any_db_activity(self):
+    def _conn_for_pre_window_arms(self):
+        stale_pid = uuid.uuid4()
+        stale_subject = uuid.uuid4()
+        stale_card = uuid.uuid4()
+        hn_task = uuid.uuid4()
+        hn_card = uuid.uuid4()
+        hn_notice = uuid.uuid4()
+        hn_page = uuid.uuid4()
+        req_id = uuid.uuid4()
+        req_salt = b"fictional-salt-2518"
+        req_page = uuid.uuid4()
+        return _ScriptedConn(
+            ones=[
+                ({"minutes": 15},),         # _ack_minutes
+                (stale_pid,),               # _stale_arm UPDATE RETURNING
+                None,                       # _cascade -> none_configured
+                (ONCALL, "seam"),           # oncall_contacts
+                (hn_page, FIXED_NOW),       # _high_need_arm _page INSERT
+                (1,),                       # _no_seat_arm FOR SHARE check
+                (req_page, FIXED_NOW),      # _no_seat_arm _page INSERT
+            ],
+            alls=[
+                [(stale_pid, "escalation_task", stale_subject,
+                  stale_card, FIXED_NOW)],  # _stale_arm SELECT
+                [(hn_task, hn_card, hn_notice)],  # _high_need_arm SELECT
+                [(req_id, req_salt)],       # _no_seat_arm RECORD_KIND SELECT
+                [],                         # _no_seat_arm already paged
+                [],                         # _no_seat_arm FLOOD_KIND SELECT
+                [],                         # _no_seat_arm flood already paged
+            ],
+        )
+
+    def test_invalid_window_regimes_run_any_hour_arms_then_raise_before_after_hours(self):
         bad_regimes = (
             None,
             "",
@@ -213,20 +291,56 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
         )
         for bad in bad_regimes:
             with self.subTest(regime=repr(bad)):
-                conn = _NoTouchConn()
+                conn = self._conn_for_pre_window_arms()
                 seen_moments = []
 
-                def window_at(moment):
+                def window_at(moment, val=bad):
                     seen_moments.append(moment)
-                    return bad
+                    return val
 
-                with self.assertRaises(ValueError):
-                    paging.sweep_pages(
-                        conn, tenant_id=TENANT, window_at=window_at,
-                        now=FIXED_NOW)
+                with mock.patch.object(paging, "assert_session_tenant"), \
+                        mock.patch.object(paging, "anyone_can_read",
+                                          return_value=False):
+                    with self.assertRaises(ValueError):
+                        paging.sweep_pages(
+                            conn, tenant_id=TENANT, window_at=window_at,
+                            now=FIXED_NOW)
                 self.assertEqual(seen_moments, [FIXED_NOW])
-                self.assertEqual(conn.cursor_calls, 0)
-                self.assertEqual(conn.transaction_calls, 0)
+                sqls = "\n".join(sql for sql, _ in conn.cur.calls)
+                # Window-blind stale arm + ANY-HOUR high-need & no-seat arms
+                # ALL executed and committed before the window gate failed.
+                self.assertIn("SET stale_sealed_at = now()", sqls)
+                self.assertIn("FROM spine.restore_reach_tasks", sqls)
+                self.assertIn("FROM spine.record_requests", sqls)
+                self.assertEqual(conn.transactions, 3)
+                # ZERO after-hours arms ran.
+                self.assertNotIn("FROM spine.escalation_tasks", sqls)
+                self.assertNotIn("FROM spine.appeal_clocks", sqls)
+                self.assertNotIn("FROM spine.staging_quarantine", sqls)
+
+    def test_naive_now_runs_any_hour_arms_before_window_at_raises(self):
+        conn = self._conn_for_pre_window_arms()
+
+        def strict_window(moment):
+            if moment.tzinfo is None:
+                raise ValueError("window_at needs an aware datetime")
+            return "business_hours"
+
+        with mock.patch.object(paging, "assert_session_tenant"), \
+                mock.patch.object(paging, "anyone_can_read",
+                                  return_value=False):
+            with self.assertRaises(ValueError):
+                paging.sweep_pages(
+                    conn, tenant_id=TENANT, window_at=strict_window,
+                    now=NAIVE_NOW)
+        sqls = "\n".join(sql for sql, _ in conn.cur.calls)
+        self.assertIn("SET stale_sealed_at = now()", sqls)
+        self.assertIn("FROM spine.restore_reach_tasks", sqls)
+        self.assertIn("FROM spine.record_requests", sqls)
+        self.assertEqual(conn.transactions, 3)
+        self.assertNotIn("FROM spine.escalation_tasks", sqls)
+        self.assertNotIn("FROM spine.appeal_clocks", sqls)
+        self.assertNotIn("FROM spine.staging_quarantine", sqls)
 
     def test_valid_business_hours_and_after_hours_keep_window_gate(self):
         # business_hours: calls window_at once, returns reason='window_open',
@@ -312,6 +426,7 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
         123,
         b"fake",
         ["fake"],
+        _SpoofWireStr("fake"),
     )
 
     def test_beat_rejects_invalid_wire_name_before_any_db_or_wire_action(self):
@@ -359,6 +474,45 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 page_delivery.deliver_due(conn, tenant_id=TENANT, wire=wire)
             self.assertEqual(conn.cursor_calls, 0)
+
+    def test_beat_reads_wire_name_once_and_ignores_post_validation_mutation(self):
+        page_id = uuid.uuid4()
+        attempt_id = uuid.uuid4()
+        conn = _ScriptedConn(
+            ones=[
+                (True,),                   # synthetic tenant
+                (1, ONCALL, EP_ONCALL),    # beat _roster
+                (1, ONCALL, EP_ONCALL),    # _deliver_due _roster
+                None,                      # _deliver_due _roster_backup
+                (None, None),              # _lock_page
+                (attempt_id,),             # INSERT attempt RETURNING
+            ],
+            alls=[
+                [],                        # escalate_due
+                [],                        # expire_backups
+                [],                        # expired leases
+                [],                        # resends
+                [],                        # backups
+                [(page_id, "escalation_task", ONCALL, True, False)],  # due
+            ],
+        )
+        wire = _MutatingWire()
+        with mock.patch.object(page_delivery, "assert_session_tenant"), \
+                mock.patch.object(page_delivery, "send_frozen",
+                                  return_value=(False, False)), \
+                mock.patch.object(page_delivery, "_settle",
+                                  return_value=page_id):
+            out = page_delivery.beat(
+                conn, tenant_id=TENANT, wire=wire,
+                judgment=page_delivery.Judgment(clock=_VirtualClock()))
+        self.assertEqual(wire.wire_reads, 1)
+        self.assertEqual(out["sent"], 1)
+        self.assertEqual(out["accepted"], 1)
+        insert_calls = [
+            params for sql, params in conn.cur.calls
+            if "INSERT INTO spine.page_delivery_attempts" in sql]
+        self.assertEqual(len(insert_calls), 1)
+        self.assertEqual(insert_calls[0]["wire_name"], "fake")
 
     def test_valid_wire_names_and_beat_wire_none_are_accepted(self):
         for good in ("a", "fake", "a" + "0" * 31, "twilio_fake_1"):
@@ -433,6 +587,12 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
             "\u200d",
             "\ufeff",
             "\u3000",
+            "SM-123\x00",
+            "\x00SM-123",
+            "SM-123\ud800",
+            "SM-123\udfff",
+            _SpoofVisibleEmptyStr(""),
+            _SpoofBadStrMethod("SM-123"),
             123,
             b"SM-bytes",
             ["SM-list"],
@@ -449,7 +609,7 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
                 self.assertEqual(out["sent"], 1)
                 self.assertTrue(
                     judgment.found,
-                    "slow blank/None provider_ref must be judged unanswered")
+                    "slow invalid provider_ref must be judged unanswered")
 
     def test_valid_provider_ref_settles_accepted_and_does_not_trip_judgment(self):
         out, settles, judgment = self._run_attempt_open(
