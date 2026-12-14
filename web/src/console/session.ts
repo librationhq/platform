@@ -127,6 +127,14 @@ type SeatMemoryBacking = {
    *  any older recheck with `seq <= confirmedCheckSeq` is superseded and
    *  ignored on confirm, end, or seat-switch (ATTACK_1A..1E). */
   confirmedCheckSeq: number
+  /** Highest Mount #2 `confirmedRefreshSeq` observed while awaiting an older
+   *  in-flight 401 recheck: immediately supersedes pre-mount `refused=false`
+   *  focus/visibility checks (`seq <= confirmedNonRefusedSeq`) without
+   *  superseding the awaited `recheckInFlight` itself. */
+  confirmedNonRefusedSeq: number
+  /** Deferred Mount #2 `confirmedRefreshSeq` applied to `confirmedCheckSeq`
+   *  once the awaited `recheckInFlight` confirms `200 OK`. */
+  deferredRefreshConfirmSeq: number
   /** Latched whenever a 401 triggers a seam check (or an unmounted recheck
    *  settles 401/switch) until a live shell confirms the session (`200 OK`) or
    *  transitions to `{ at: 'out', ended: true }`.
@@ -169,7 +177,7 @@ function isRecheckLive(
   if (expectedGen !== backing.sessionGen || backing.lastSeat !== seatKey) return false
   if (backing.closingGen === expectedGen) return false
   if (seq <= backing.confirmedCheckSeq) return false
-  if (!requirePending) return true
+  if (!requirePending) return seq > backing.confirmedNonRefusedSeq
   const pending = backing.pendingSessionCheck
   return pending !== null && pending.seat === seatKey && pending.gen === expectedGen
 }
@@ -192,6 +200,8 @@ function makeBacking(): SeatMemoryBacking {
     lastState: null,
     sessionCheckSeq: 0,
     confirmedCheckSeq: 0,
+    confirmedNonRefusedSeq: 0,
+    deferredRefreshConfirmSeq: 0,
     pendingSessionCheck: null,
     recheckInFlight: null,
     liveSeat: null,
@@ -451,6 +461,7 @@ export function useSeatSession<W = unknown>(
     backing.sessionGen += 1
     backing.lastState = 'out'
     backing.recheckInFlight = null
+    backing.deferredRefreshConfirmSeq = 0
     backing.refusals.clear()
     backing.authRefusals.clear()
     backing.flags.clear()
@@ -459,6 +470,7 @@ export function useSeatSession<W = unknown>(
     if (backing.lastState === 'out') {
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
+      backing.deferredRefreshConfirmSeq = 0
       backing.refusals.clear()
       backing.authRefusals.clear()
       backing.flags.clear()
@@ -469,6 +481,7 @@ export function useSeatSession<W = unknown>(
       backing.sessionGen += 1
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
+      backing.deferredRefreshConfirmSeq = 0
       backing.refusals.clear()
       backing.authRefusals.clear()
       backing.flags.clear()
@@ -523,17 +536,28 @@ export function useSeatSession<W = unknown>(
             // An active recheck from before route unmount is still in flight:
             // await its settlement routed through `backing` (R3-A4). Advance
             // `confirmedCheckSeq` past strictly older checks without
-            // superseding `inFlight.seq` itself (CROSS-MOUNT-1E-500/401).
+            // superseding `inFlight.seq` itself (CROSS-MOUNT-1E-500/401), while
+            // recording `confirmedRefreshSeq` for non-refused `look()` checks
+            // and deferred promotion once `inFlight` confirms.
             if (confirmedRefreshSeq > 0) {
               const superseded = Math.min(inFlight.seq, confirmedRefreshSeq) - 1
               if (superseded > backing.confirmedCheckSeq) {
                 backing.confirmedCheckSeq = superseded
               }
+              if (confirmedRefreshSeq > backing.confirmedNonRefusedSeq) {
+                backing.confirmedNonRefusedSeq = confirmedRefreshSeq
+              }
+              if (confirmedRefreshSeq > backing.deferredRefreshConfirmSeq) {
+                backing.deferredRefreshConfirmSeq = confirmedRefreshSeq
+              }
             }
           } else if (confirmedRefreshSeq >= pending.refreshMinSeq) {
             // Mount #2's fresh `/whoami` started strictly after the 401 (and
             // any unmounted recheck failure) and confirmed `seat` (R3-A2).
-            backing.confirmedCheckSeq = Math.max(backing.confirmedCheckSeq, confirmedRefreshSeq)
+            backing.confirmedCheckSeq = Math.max(
+              backing.confirmedCheckSeq, confirmedRefreshSeq, backing.deferredRefreshConfirmSeq,
+            )
+            backing.deferredRefreshConfirmSeq = 0
             backing.pendingSessionCheck = null
             backing.recheckInFlight = null
             clearAuthRefusals(backing.sessionGen)
@@ -546,11 +570,15 @@ export function useSeatSession<W = unknown>(
         } else {
           backing.pendingSessionCheck = null
           backing.recheckInFlight = null
+          backing.deferredRefreshConfirmSeq = 0
         }
       } else if (confirmedRefreshSeq > 0) {
         // Fresh Mount #2 `/whoami 200 OK` supersedes any pre-mount check
         // (including an in-flight focus/visibility `look()` with `refused=false`).
-        backing.confirmedCheckSeq = Math.max(backing.confirmedCheckSeq, confirmedRefreshSeq)
+        backing.confirmedCheckSeq = Math.max(
+          backing.confirmedCheckSeq, confirmedRefreshSeq, backing.deferredRefreshConfirmSeq,
+        )
+        backing.deferredRefreshConfirmSeq = 0
       }
     } else {
       backing.liveSeat = null
@@ -566,6 +594,7 @@ export function useSeatSession<W = unknown>(
           && pending.seat === backing.lastSeat
         backing.pendingSessionCheck = null
         backing.recheckInFlight = null
+        backing.deferredRefreshConfirmSeq = 0
         if (state === 'out') backing.endedFromGen = null
         if (matches) onPendingError()
       }
@@ -648,6 +677,7 @@ export function useSeatSession<W = unknown>(
     backing.endedFromGen = null
     backing.pendingSessionCheck = null
     backing.recheckInFlight = null
+    backing.deferredRefreshConfirmSeq = 0
     backing.authRefusals.clear()
     const hadRefusals = backing.refusals.size > 0
     const hadFlags = backing.flags.size > 0
@@ -679,14 +709,20 @@ export function useSeatSession<W = unknown>(
   const finishRecheckConfirmed = useCallback((
     seatKey: string, expectedGen: number, seq: number, refused = true,
   ) => {
-    if (backing.recheckInFlight && backing.recheckInFlight.seq <= seq) {
+    if (backing.recheckInFlight?.seq === seq) {
       backing.recheckInFlight = null
     }
     if (!isRecheckLive(backing, seatKey, expectedGen, seq, refused)) return
     // Optimistic confirmation must not wipe newer outstanding 401 refusals
     // (`pending.seq > seq`, R1-P1-1).
     if (backing.pendingSessionCheck !== null && backing.pendingSessionCheck.seq > seq) return
-    backing.confirmedCheckSeq = Math.max(backing.confirmedCheckSeq, seq)
+    if (backing.recheckInFlight && backing.recheckInFlight.seq <= seq) {
+      backing.recheckInFlight = null
+    }
+    backing.confirmedCheckSeq = Math.max(
+      backing.confirmedCheckSeq, seq, backing.deferredRefreshConfirmSeq,
+    )
+    backing.deferredRefreshConfirmSeq = 0
     backing.pendingSessionCheck = null
     clearAuthRefusals(expectedGen)
   }, [backing, clearAuthRefusals])
@@ -712,6 +748,7 @@ export function useSeatSession<W = unknown>(
       backing.closingSeq = seq
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
+      backing.deferredRefreshConfirmSeq = 0
       backing.onForceEnd()
     } else if (backing.liveState === 'error' && backing.onPendingError) {
       if (transportError && newerInFlight) return
@@ -719,6 +756,7 @@ export function useSeatSession<W = unknown>(
       backing.closingSeq = seq
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
+      backing.deferredRefreshConfirmSeq = 0
       backing.onPendingError()
     } else {
       // Unmounted (/emergency-help) or still in `loading`: if a newer recheck
@@ -728,6 +766,7 @@ export function useSeatSession<W = unknown>(
       // supersedes it while bumping `refreshMinSeq` so a Mount #2 `refresh()`
       // started before settlement cannot override this unmounted 401.
       if (newerInFlight) return
+      backing.deferredRefreshConfirmSeq = 0
       const prev = backing.pendingSessionCheck
       const prevMatches = prev !== null && prev.seat === seatKey && prev.gen === expectedGen
       const nextRefreshMin = ++backing.sessionCheckSeq
@@ -747,13 +786,21 @@ export function useSeatSession<W = unknown>(
     if (backing.recheckInFlight?.seq === seq) backing.recheckInFlight = null
     if (!isRecheckLive(backing, seatKey, expectedGen, seq, refused)) return
     if (backing.pendingSessionCheck !== null && backing.pendingSessionCheck.seq > seq) return
-    if (backing.liveState === 'in' && backing.liveSeat === seatKey && backing.onSeatSwitch) {
+    if (
+      backing.onSeatSwitch
+      && (
+        (backing.liveState === 'in' && backing.liveSeat === seatKey)
+        || backing.liveState === 'error'
+      )
+    ) {
       backing.closingGen = expectedGen
       backing.closingSeq = seq
       backing.pendingSessionCheck = null
       backing.recheckInFlight = null
+      backing.deferredRefreshConfirmSeq = 0
       backing.onSeatSwitch(nextWho)
     } else {
+      backing.deferredRefreshConfirmSeq = 0
       const prev = backing.pendingSessionCheck
       const prevMatches = prev !== null && prev.seat === seatKey && prev.gen === expectedGen
       const nextRefreshMin = ++backing.sessionCheckSeq

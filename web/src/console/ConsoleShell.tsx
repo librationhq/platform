@@ -213,7 +213,7 @@ function useSeat(captureCheckSeqRef: { current: () => number }): {
       ? { at: 'out', ended: true } : now))
   }, [])
   const switchSeat = useCallback((who: WhoAmI) => {
-    setSeat((now) => (now.at === 'in' ? { at: 'in', who } : now))
+    setSeat((now) => (now.at === 'in' || now.at === 'error' ? { at: 'in', who } : now))
   }, [])
   return {
     seat, refresh, recheck, endFromError, endLive, switchSeat,

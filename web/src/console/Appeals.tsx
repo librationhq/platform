@@ -855,7 +855,7 @@ export function Appeals({
   seat: Seat | null
   now?: () => number
 }) {
-  const [listing, setListing] = useState<{ seat: string; data: Listing | 'failed' } | null>(null)
+  const [listing, setListing] = useState<{ seat: string; acted: number; data: Listing | 'failed' } | null>(null)
   const store = useContext(Drafts)
   const [notices, setNotices] = useState<NoticeMap>(() =>
     store ? parseNotices(store.refusal(SAID_KEY)) : emptyNotices(),
@@ -926,17 +926,21 @@ export function Appeals({
     }
   }, [])
 
-  const load = useCallback((forSeat: string) => {
+  const load = useCallback((forSeat: string, forActed: number) => {
     const seq = ++reqSeq.current
     read('/api/console/appeals')
       .then(async (r) => {
         if (!r.ok) throw new Error(String(r.status))
         const body: unknown = await r.json()
         if (!valid(body)) throw new Error('incomplete')
-        if (!unmounted.current && seq === reqSeq.current) setListing({ seat: forSeat, data: body })
+        if (!unmounted.current && seq === reqSeq.current) {
+          setListing({ seat: forSeat, acted: forActed, data: body })
+        }
       })
       .catch(() => {
-        if (!unmounted.current && seq === reqSeq.current) setListing({ seat: forSeat, data: 'failed' })
+        if (!unmounted.current && seq === reqSeq.current) {
+          setListing({ seat: forSeat, acted: forActed, data: 'failed' })
+        }
       })
     return () => {
       if (reqSeq.current === seq) reqSeq.current += 1
@@ -953,7 +957,7 @@ export function Appeals({
       clearAllNotices()
     }
     if (!seatHandle) return
-    return load(seatHandle)
+    return load(seatHandle, acted)
   }, [seatHandle, acted, load, clearAllNotices])
 
   // Never overlay a stale refusal or old success notice onto a failed read (issue 2830b).
@@ -963,14 +967,21 @@ export function Appeals({
   const shownSaidRef = useRef(shownSaid)
   shownSaidRef.current = shownSaid
 
-  // Record notices that have actually been rendered on this mounted instance
-  // so unmount cleanup clears them without dropping unseen settlements.
+  // Record notices that have actually been rendered against the current
+  // settled listing on this mounted instance so unmount cleanup clears them
+  // without dropping unseen settlements (or retry notices whose listing fails).
   useEffect(() => {
-    if (!seatHandle || listing === null || listing.seat !== seatHandle || listing.data === 'failed') return
+    if (
+      !seatHandle
+      || listing === null
+      || listing.seat !== seatHandle
+      || listing.acted !== acted
+      || listing.data === 'failed'
+    ) return
     for (const [id, entry] of Object.entries(notices)) {
       presentedRef.current.set(id, JSON.stringify(entry))
     }
-  }, [seatHandle, listing, notices])
+  }, [seatHandle, listing, acted, notices])
 
   useEffect(() => {
     if (!landAfterSuccess.current) return
@@ -981,6 +992,7 @@ export function Appeals({
   }, [listing])
 
   const clearNoticeFor = useCallback((appealId: string) => {
+    presentedRef.current.delete(appealId)
     updateNotices((prev) => {
       if (!Object.hasOwn(prev, appealId)) return prev
       const next = cloneNotices(prev)

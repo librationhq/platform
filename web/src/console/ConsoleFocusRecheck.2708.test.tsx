@@ -359,4 +359,128 @@ describe('issue 2708 — focus/visibilitychange look() routes through RecheckHoo
     await waitFor(() => expect(whoamiCalls).toBe(4))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeTruthy())
   })
+
+  it('W1: unmounted focus look() resolving 200 OK LEAD while Mount 2 is in error transitions cleanly to LEAD instead of stranding in error', async () => {
+    let whoamiCalls = 0
+    const look1 = held()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) {
+        whoamiCalls += 1
+        if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+        if (whoamiCalls === 2) return look1.promise
+        // Mount 2 initial refresh hits transient 500 -> liveState='error'
+        return Promise.resolve(new Response('transient mount2 500', { status: 500 }))
+      }
+      return Promise.resolve(seated(url))
+    })
+
+    const view = await openConsole()
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(whoamiCalls).toBe(2))
+
+    // Unmount Mount 1 while look1 (seq=1, refused=false) is still in flight
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+
+    // Mount 2 returns and enters liveState='error' on transient 500
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(masthead(view.container)).toBe('the seat could not be read'))
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // look1 now resolves 200 OK LEAD -> Mount 2 MUST switch cleanly from 'error' to LEAD
+    await act(async () => { look1.resolve(json(LEAD)) })
+    await waitFor(() => {
+      expect(masthead(view.container),
+        'W1: finishRecheckSwitched missed liveState=error and stranded Mount 2 in error instead of switching to LEAD')
+        .toBe(LEAD.seat)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  for (const order of ['look2-before-seam1', 'look2-after-seam1'] as const) {
+    for (const staleOutcome of ['401', 'switch-lead'] as const) {
+      it(`W2 (${order}, ${staleOutcome}): Mount 2 refresh(refreshSeq=2) confirming DEAN supersedes pre-mount look2 (seq=2) while seam1 (seq=1) is in flight`, async () => {
+        let whoamiCalls = 0
+        let firstAppealsRead = true
+        const heldAppeals401 = held()
+        const seam1 = held()
+        const look2 = held()
+        vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+          const url = String(input)
+          if (url.endsWith('/session/whoami')) {
+            whoamiCalls += 1
+            if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+            if (whoamiCalls === 2) return seam1.promise
+            if (whoamiCalls === 3) return look2.promise
+            // Mount 2 refresh (whoami #4) confirms DEAN strictly after seam1 and look2 began
+            return Promise.resolve(json(DEAN))
+          }
+          if (url.endsWith('/appeals') && firstAppealsRead) {
+            firstAppealsRead = false
+            return heldAppeals401.promise
+          }
+          return Promise.resolve(seated(url))
+        })
+
+        const view = await openConsole()
+        await waitFor(() => expect(view.container.querySelector('.freezebox .freezecover')).toBeTruthy())
+        fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+        fireEvent.change(view.container.querySelector('.freezebox .reasonin')!,
+          { target: { value: `dean draft w2 ${order} ${staleOutcome}` } })
+
+        // Trigger seam1 (seq=1, refused=true) via 401 on a console read
+        await act(async () => { heldAppeals401.resolve(json({ detail: SEAM }, 401)) })
+        await waitFor(() => expect(whoamiCalls).toBe(2))
+
+        // Trigger look2 (seq=2, refused=false) via window focus while seam1 is still in flight
+        await act(async () => { window.dispatchEvent(new Event('focus')) })
+        await waitFor(() => expect(whoamiCalls).toBe(3))
+
+        // Unmount Mount 1 while BOTH seam1 (seq=1) and look2 (seq=2) are in flight
+        await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+        await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+
+        // Mount 2 mounts and confirms DEAN via refresh(refreshSeq=2)
+        await act(async () => { router.history.back() })
+        await waitFor(() => expect(whoamiCalls).toBe(4))
+        await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+
+        const settleLook2 = async () => {
+          await act(async () => {
+            look2.resolve(staleOutcome === '401' ? json({ detail: SEAM }, 401) : json(LEAD))
+          })
+          await act(async () => { await Promise.resolve() })
+        }
+        const settleSeam1 = async () => {
+          await act(async () => { seam1.resolve(json(DEAN)) })
+          await act(async () => { await Promise.resolve() })
+        }
+
+        if (order === 'look2-before-seam1') {
+          await settleLook2()
+          expect(masthead(view.container),
+            `W2 (${order}, ${staleOutcome}): stale pre-mount look2 evicted or overwrote Mount 2 before seam1 settled`)
+            .toBe(DEAN.seat)
+          expect(screen.queryByRole('alert')).toBeNull()
+          await settleSeam1()
+        } else {
+          await settleSeam1()
+          await settleLook2()
+        }
+
+        expect(masthead(view.container),
+          `W2 (${order}, ${staleOutcome}): stale pre-mount look2 evicted or overwrote Mount 2`)
+          .toBe(DEAN.seat)
+        expect(screen.queryByRole('alert')).toBeNull()
+
+        // Verify unsent draft was NOT wiped by stale switch
+        if (!view.container.querySelector('.freezebox .reasonin')) {
+          fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+        }
+        expect((view.container.querySelector('.freezebox .reasonin') as HTMLInputElement).value)
+          .toBe(`dean draft w2 ${order} ${staleOutcome}`)
+      })
+    }
+  }
 })

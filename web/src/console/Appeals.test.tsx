@@ -1889,4 +1889,69 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     await waitFor(() => expect(screen.queryByText('No open appeals.')).toBeTruthy())
     expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
   })
+
+  it('W3 (issue 2830): clearNoticeFor clears presentedRef so an unseen repeat notice after retry + failed listing hydrates on Mount 2', async () => {
+    const staleMsg = 'A colleague already answered this appeal.'
+    let postCount = 0
+    let getMode: 'row' | 'fail' | 'empty' = 'row'
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        postCount += 1
+        if (postCount === 2) getMode = 'fail'
+        return Promise.resolve(json({ detail: staleMsg }, 409))
+      }
+      if (url.endsWith('/api/console/appeals')) {
+        if (getMode === 'fail') return Promise.resolve(json({ detail: 'temporary read error' }, 500))
+        if (getMode === 'empty') return Promise.resolve(json({ appeals: [] }))
+        return Promise.resolve(json({ appeals: [anchoredHeldByMe()] }))
+      }
+      return Promise.resolve(json({ detail: 'not found' }, 404))
+    })
+
+    function Harness({ show }: { show: boolean }) {
+      return (
+        <MemoryHost>
+          {show ? <Appeals seat={SEAT} now={() => NOW.getTime()} /> : <p>away</p>}
+        </MemoryHost>
+      )
+    }
+
+    const { rerender, container } = render(<Harness show />)
+    const row = await screen.findByRole('article')
+
+    // Attempt 1: 409 staleMsg with healthy listing -> presentedRef records APPEAL_1 -> entry
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'First attempt.' } })
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(within(row).getByText(staleMsg)).toBeTruthy())
+
+    // Edit row -> calls clearNoticeFor(APPEAL_1), which MUST also delete APPEAL_1 from presentedRef
+    fireEvent.change(within(row).getByRole('textbox'), { target: { value: 'Second attempt after edit.' } })
+    await waitFor(() => expect(within(row).queryByText(staleMsg)).toBeNull())
+
+    // Attempt 2: repeat 409 with identical staleMsg, followed by GET /api/console/appeals 500
+    // so the repeat notice is NEVER shown to the operator on Mount 1
+    fireEvent.click(within(row).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(screen.queryByText('Open appeals could not be read from this seat.')).toBeTruthy())
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+
+    // Unmount Mount 1 and remount Mount 2 with healthy empty listing -> unseen repeat notice MUST hydrate!
+    getMode = 'empty'
+    rerender(<Harness show={false} />)
+    expect(screen.getByText('away')).toBeTruthy()
+    rerender(<Harness show />)
+    await waitFor(() => expect(screen.queryByText('No open appeals.')).toBeTruthy())
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent,
+      'W3: clearNoticeFor left stale presentedRef entry and unmount cleanup dropped the unseen repeat notice')
+      .toBe(staleMsg)
+
+    // Once Mount 2 has presented the repeat notice, Mount 3 starts calm & empty
+    rerender(<Harness show={false} />)
+    rerender(<Harness show />)
+    await waitFor(() => expect(screen.queryByText('No open appeals.')).toBeTruthy())
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+  })
 })
