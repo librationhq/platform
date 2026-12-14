@@ -410,7 +410,7 @@ const BAN_IDS = new Set(['WebSocket','XMLHttpRequest','sendBeacon','eval','Funct
 const BAN_PROPS = new Set(['constructor','sendBeacon','innerHTML','outerHTML','insertAdjacentHTML','srcdoc',
   'dangerouslySetInnerHTML','serviceWorker','setAttribute','setAttributeNS','setProperty',
   'createElement','createElementNS','write','writeln','open','assign','cssText','createContextualFragment','replaceSync',
-  'defaultView','contentWindow','contentDocument','backgroundImage','background'])
+  'defaultView','contentWindow','contentDocument','backgroundImage','background','style'])
 const BAN_WRITE_PROPS = new Set(['src','href','action','formAction','poster','srcset','srcSet','ping','hostname','host','protocol','port','location'])
 const BAN_JSX = new Set(['script','iframe','object','embed','base','applet','portal','link','meta','style'])
 const BAN_CE_LIT = new Set([...BAN_JSX,'form','img','audio','video','source'])
@@ -597,6 +597,11 @@ function auditShipped(file, text, out) {
     const ln = () => `${file}:${lineOf(sf, n)}`
     if (ts.isNamespaceImport(n)) out.push(`${ln()}: namespace import forbidden in shipped code`)
     if (ts.isExportDeclaration(n) && n.moduleSpecifier) out.push(`${ln()}: re-export with moduleSpecifier forbidden in shipped code`)
+    if (ts.isExportSpecifier(n)) {
+      const local = checker.getExportSpecifierLocalTargetSymbol(n)
+      if (local && (hookSyms.has(local) || ceSyms.has(local) || cloneSyms.has(local) || readSyms.has(local)))
+        out.push(`${ln()}: re-exporting protected symbol ${n.getText(sf)} forbidden`)
+    }
     if (ts.isImportDeclaration(n) && n.moduleSpecifier && ts.isStringLiteral(n.moduleSpecifier)) {
       const sp = n.moduleSpecifier.text
       if (sp.startsWith('.')) { if (badImport(file, sp)) out.push(`${ln()}: shipped imports harness/test ${sp}`) }
@@ -985,10 +990,15 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             "prop_eval": "export const f = (w: any) => w.eval('1')",
             "prop_ws": "export const f = (w: any) => new w.WebSocket('/x')",
             "style_bg_img": "export const f = () => { document.body.style.backgroundImage = 'none' }",
+            "style_mask_img": "export const f = (el: HTMLElement) => { el.style.maskImage = 'none' }",
+            "style_list_img": "export const f = (el: HTMLElement) => { el.style.listStyleImage = 'none' }",
             "img_src_write": "export const f = (img: HTMLImageElement) => { img.src = '/x' }",
             "reexp_session": "export { useConsoleRead } from './console/session'",
             "reexp_react": "export { createElement } from 'react'",
             "reexp_clone": "export { cloneElement } from 'react'",
+            "reexp_shorthand_hook": "import { useConsoleRead as myHook } from './console/session'\nexport { myHook }",
+            "reexp_shorthand_ce": "import { createElement as mk } from 'react'\nexport { mk }",
+            "reexp_shorthand_clone": "import { cloneElement as cl } from 'react'\nexport { cl }",
             "hook_alias_exp": "import { useConsoleRead } from './console/session'\nexport const myHook = useConsoleRead",
             "destruct_str_fetch": "export const f = (w: any) => { const { 'fetch': g } = w; return g }",
             "destruct_str_beacon": "export const f = (n: any) => { const { 'sendBeacon': sb } = n; return sb }",
