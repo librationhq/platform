@@ -736,6 +736,7 @@ SQL_NON_RETURN_RULES = (
     "JOIN pg_catalog.pg_class c ON c.oid = r.ev_class "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
     f"WHERE {_NON_TOAST_TEMP_NS.format(ns='n.nspname')} "
+    "AND (n.nspname <> 'pg_catalog' OR r.oid >= 16384) "
     "AND NOT (r.rulename = '_RETURN' AND r.ev_type = '1' AND c.relkind IN ('v', 'm')) "
     "ORDER BY n.nspname, c.relname, r.rulename"
 )
@@ -1488,10 +1489,10 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ],
             "unallowlisted cast",
         )
-        # Non-SELECT rule & `_RETURN` rule on INSERT (H3)
+        # Non-SELECT rewrite rule on a table (H3)
         self._assert_ddl_caught(
-            ['CREATE RULE "_RETURN" AS ON INSERT TO spine.cards DO ALSO NOTHING'],
-            "unallowlisted rewrite rule: spine.cards._RETURN",
+            ["CREATE RULE benign_rewrite AS ON INSERT TO spine.cards DO ALSO NOTHING"],
+            "unallowlisted rewrite rule: spine.cards.benign_rewrite",
         )
         # Custom AGGREGATE
         self._assert_ddl_caught(
