@@ -1205,7 +1205,19 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         def _make_conn(is_shield: bool):
             cur = mock.MagicMock()
             cur.__enter__.return_value = cur
-            cur.fetchone.return_value = (is_shield,)
+
+            def _exec(sql, params=None):
+                s = " ".join(str(sql).split())
+                if s == "SHOW transaction_isolation":
+                    cur.fetchone.return_value = ("read committed",)
+                elif "FROM spine.operators o" in s and "o.active" in s:
+                    cur.fetchone.return_value = (True,)
+                elif "shield_officer" in s and "shield_backup" in s:
+                    cur.fetchone.return_value = (is_shield,)
+                else:
+                    cur.fetchone.return_value = None
+
+            cur.execute.side_effect = _exec
             conn = mock.MagicMock()
             conn.cursor.return_value = cur
             return conn
@@ -1214,6 +1226,8 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
             return handle in ("dean-rivera", "dual-shield") and role == "approver"
 
         with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
+            "packages.spine.roles.assert_session_tenant"
+        ), mock.patch(
             "packages.spine.notify.serious_event.roles.holds", side_effect=holds_approver
         ):
             self.assertEqual(
@@ -1265,6 +1279,9 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         cur.__enter__.return_value = cur
         cur.execute.side_effect = lambda sql, params=None: executed_sql.append(sql)
         conn = mock.MagicMock()
+        conn.autocommit = True
+        conn.closed = False
+        conn.info.transaction_status = 0
         conn.transaction.return_value.__enter__.return_value = None
         conn.cursor.return_value = cur
 
@@ -1426,13 +1443,26 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         missing_id = "00000000-0000-4000-8000-000000000999"
         cur = mock.MagicMock()
         cur.__enter__.return_value = cur
-        # First query checks role existence -> False; mode lookup must never even execute
-        cur.fetchone.return_value = (False,)
+        # First query checks active non-shield operator + role existence -> False; mode lookup must never even execute
+        def _exec_unauth(sql, params=None):
+            s = " ".join(str(sql).split())
+            if s == "SHOW transaction_isolation":
+                cur.fetchone.return_value = ("read committed",)
+            elif "FROM spine.operators o" in s and "o.active" in s:
+                cur.fetchone.return_value = (True,)
+            elif "shield_officer" in s and "shield_backup" in s and "FROM spine.operator_roles r JOIN spine.operators" not in s:
+                cur.fetchone.return_value = (False,)
+            else:
+                cur.fetchone.return_value = (False,)
+
+        cur.execute.side_effect = _exec_unauth
         conn = mock.MagicMock()
         conn.transaction.return_value.__enter__.return_value = None
         conn.cursor.return_value = cur
 
-        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
+            "packages.spine.roles.assert_session_tenant"
+        ):
             with self.assertRaises(se.SeriousEventUnauthorized):
                 se.renew_serious_event_mode(
                     conn,
@@ -1543,22 +1573,37 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         )
 
         # Missing mode_id -> SeriousEventNotFound
-        cur_miss = mock.MagicMock()
-        cur_miss.__enter__.return_value = cur_miss
-        cur_miss.fetchone.side_effect = [(True,), None]
-        conn_miss = mock.MagicMock()
-        conn_miss.transaction.return_value.__enter__.return_value = None
-        conn_miss.cursor.return_value = cur_miss
+        def _make_d9_conn(mode_row):
+            c = mock.MagicMock()
+            c.__enter__.return_value = c
 
-        # Existing out-of-scope campus-wide mode_id -> IDENTICAL SeriousEventNotFound
-        cur_scope = mock.MagicMock()
-        cur_scope.__enter__.return_value = cur_scope
-        cur_scope.fetchone.side_effect = [(True,), campus_row]
-        conn_scope = mock.MagicMock()
-        conn_scope.transaction.return_value.__enter__.return_value = None
-        conn_scope.cursor.return_value = cur_scope
+            def _exec(sql, params=None):
+                s = " ".join(str(sql).split())
+                if s == "SHOW transaction_isolation":
+                    c.fetchone.return_value = ("read committed",)
+                elif "FROM spine.operators o" in s and "o.active" in s:
+                    c.fetchone.return_value = (True,)
+                elif "FROM spine.serious_event_modes" in s:
+                    c.fetchone.return_value = mode_row
+                elif "FROM spine.operator_roles r JOIN spine.operators o" in s:
+                    c.fetchone.return_value = (True,)
+                elif "shield_officer" in s and "shield_backup" in s:
+                    c.fetchone.return_value = (False,)
+                else:
+                    c.fetchone.return_value = None
 
-        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            c.execute.side_effect = _exec
+            cn = mock.MagicMock()
+            cn.transaction.return_value.__enter__.return_value = None
+            cn.cursor.return_value = c
+            return cn
+
+        conn_miss = _make_d9_conn(None)
+        conn_scope = _make_d9_conn(campus_row)
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"), mock.patch(
+            "packages.spine.roles.assert_session_tenant"
+        ):
             with self.assertRaises(se.SeriousEventNotFound) as miss_cm:
                 se.stand_down_serious_event_mode(
                     conn_miss,
@@ -1803,6 +1848,13 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                         for rid in ids
                         if rid in membership_map
                     ]
+                elif s.startswith("SELECT member_ref, bool_or(is_live) AS is_live FROM"):
+                    ids = params[1] if params and len(params) > 1 else []
+                    self._rows = [
+                        (membership_map[rid], True)
+                        for rid in ids
+                        if rid in membership_map
+                    ]
                 elif s.startswith("SELECT n.notice_id::text,") and "o.state IN ('executed', 'acknowledged')" in s:
                     self._rows = list(prior_rows)
                 elif s.startswith("SELECT d.notice_id::text,"):
@@ -1853,6 +1905,10 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                 return False
 
         class _Conn:
+            autocommit = True
+            closed = False
+            info = type("_Info", (), {"transaction_status": 0})()
+
             def transaction(self):
                 return _Tx()
 
@@ -2157,6 +2213,10 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                 return False
 
         class _Conn:
+            autocommit = True
+            closed = False
+            info = type("_Info", (), {"transaction_status": 0})()
+
             def transaction(self):
                 return _Tx()
 
@@ -2173,7 +2233,8 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
 
         self.assertEqual(len(captured_outbox_sql), 1)
         self.assertIn(
-            "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') = 'true' AS cap_held",
+            "COALESCE(jsonb_typeof(o.payload_ref->'aggregate_cap_hold') = 'object' "
+            "AND (o.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb, FALSE) AS cap_held",
             captured_outbox_sql[0],
         )
         self.assertIn("LEFT JOIN spine.approvals a", captured_outbox_sql[0])
@@ -2398,6 +2459,10 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                     return False
 
             class _Conn:
+                autocommit = True
+                closed = False
+                info = type("_Info", (), {"transaction_status": 0})()
+
                 def transaction(self):
                     return _Tx()
 

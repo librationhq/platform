@@ -212,6 +212,20 @@ _SNAPSHOT_UUID = (
     "THEN btrim(a.artifact->>'snapshot_id')::uuid END)"
 )
 
+
+def _outbox_cap_held_sql(alias: str = "o") -> str:
+    """Strict JSONB predicate matching `console/notice_read.py` (#2804):
+    True iff `payload_ref->'aggregate_cap_hold'` is a JSON object whose
+    `'held'` field is exact JSON boolean `true` (never string `'true'`).
+    Always evaluates to a non-NULL boolean (`COALESCE(..., FALSE)`) so both
+    positive and `NOT (...)` forms are safe when the key is absent."""
+    return (
+        f"COALESCE("
+        f"jsonb_typeof({alias}.payload_ref->'aggregate_cap_hold') = 'object' "
+        f"AND ({alias}.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb, "
+        f"FALSE)"
+    )
+
 #: Strict allowlist of non-negative status values admitted on a
 #: `second_approval` object when a `status` key is present.
 _VALID_SECOND_APPROVAL_STATUSES = frozenset({"approved", "confirmed", "active"})
@@ -322,7 +336,22 @@ def _require_aware_utc(clock: datetime, *, label: str = "clock") -> datetime:
             f"{label} must be a timezone-aware datetime (got {clock!r}): "
             "refusing to evaluate a rolling window on a naive clock"
         )
-    return clock.astimezone(timezone.utc)
+    try:
+        return clock.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError(
+            f"{label} ({clock.isoformat()}) exceeds UTC datetime bounds"
+        ) from exc
+
+
+def _subtract_seconds_checked(ts_utc: datetime, seconds: int, *, label: str = "now") -> datetime:
+    """Subtract `seconds` from `ts_utc`, translating `OverflowError` to `ValueError` (#2807)."""
+    try:
+        return ts_utc - timedelta(seconds=seconds)
+    except OverflowError as exc:
+        raise ValueError(
+            f"{label} ({ts_utc.isoformat()}) - {seconds}s exceeds datetime bounds"
+        ) from exc
 
 
 def _canonical_uuid(value, *, label: str) -> str:
@@ -624,7 +653,7 @@ def evaluate_windowed_aggregate_cap(
     enforce_upper_bound = _require_exact_bool(
         enforce_upper_bound, label="enforce_upper_bound"
     )
-    cutoff = now_utc - timedelta(seconds=window_seconds)
+    cutoff = _subtract_seconds_checked(now_utc, window_seconds, label="now")
 
     candidate_set = _collect_members(candidate_members, label="candidate_members")
     candidate_count = len(candidate_set)
@@ -1028,7 +1057,7 @@ def check_windowed_aggregate_cap(
     assert_session_tenant(cur, tenant_id)
     enforce_upper_bound = window_clock is not None
     now_utc = effective_window_clock(cur, window_clock)
-    cutoff_utc = now_utc - timedelta(seconds=window_seconds)
+    cutoff_utc = _subtract_seconds_checked(now_utc, window_seconds, label="window_clock")
 
     created_in = _in_window_sql("d.created_at", enforce_upper_bound=enforce_upper_bound)
     accepted_in = (
@@ -1060,7 +1089,10 @@ def check_windowed_aggregate_cap(
         f"SELECT o.payload_ref->'aggregate_cap_hold' FROM spine.outbox o "
         f"WHERE o.tenant_id = %s AND o.side_effect_type = 'notice.dispatch' "
         f"  AND {_OUTBOX_NOTICE_UUID} = %s::uuid "
-        f"  AND (o.payload_ref->'aggregate_cap_hold'->>'held') = 'true' "
+        f"  AND o.state <> 'dead_letter' "
+        f"  AND jsonb_typeof(o.payload_ref->'aggregate_cap_hold') = 'object' "
+        f"  AND (o.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb "
+        f"ORDER BY o.created_at DESC, o.outbox_id DESC "
         f"LIMIT 1",
         (tenant_id, notice_id),
     )
@@ -1188,7 +1220,9 @@ def check_windowed_aggregate_cap(
     # `in_flight` (transient contention, never stamping a permanent sticky hold
     # until real wire movement enters Source 2).
     thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
-    thaw_cutoff_utc = now_utc - timedelta(seconds=thaw_lease_seconds)
+    thaw_cutoff_utc = _subtract_seconds_checked(
+        now_utc, thaw_lease_seconds, label="window_clock"
+    )
     dispatched_ts = _safe_jsonb_timestamptz("o.payload_ref->>'dispatched_at'")
     base_ts = f"COALESCE({dispatched_ts}, o.claimed_at, o.created_at)"
     thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
@@ -1199,9 +1233,7 @@ def check_windowed_aggregate_cap(
         "  AND d.state = 'queued')"
     )
     base_in = _in_window_sql(base_ts, enforce_upper_bound=enforce_upper_bound)
-    not_held_sql = (
-        "COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true'"
-    )
+    not_held_sql = f"(NOT {_outbox_cap_held_sql('o')})"
     thaw_in = (
         f"({thaw_ts} IS NOT NULL AND {not_held_sql} AND "
         f"{_in_window_sql(thaw_ts, enforce_upper_bound=enforce_upper_bound, cutoff_param='thaw_cutoff')} "
@@ -1219,7 +1251,7 @@ def check_windowed_aggregate_cap(
         f"       a.approver_ref, a.artifact, "
         f"       s.recipient_count, s.inclusion_traces, "
         f"       ({base_in}) AS base_in_window, "
-        f"       ((o.payload_ref->'aggregate_cap_hold'->>'held') = 'true') AS is_held "
+        f"       {_outbox_cap_held_sql('o')} AS is_held "
         f"FROM spine.outbox o "
         f"JOIN spine.notices n "
         f"  ON n.tenant_id = o.tenant_id "
@@ -1328,10 +1360,13 @@ def check_windowed_aggregate_cap(
         f"           WHERE o_hold.tenant_id = d.tenant_id "
         f"             AND o_hold.side_effect_type = 'notice.dispatch' "
         f"             AND {outbox_hold_notice_uuid} = d.notice_id "
-        f"             AND (o_hold.payload_ref->'aggregate_cap_hold'->>'held') = 'true'"
+        f"             AND o_hold.state <> 'dead_letter' "
+        f"             AND jsonb_typeof(o_hold.payload_ref->'aggregate_cap_hold') = 'object' "
+        f"             AND (o_hold.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb"
         f"       )) "
         f"  AND ({created_in} OR {accepted_in} OR {wire_updated_in}) "
-        f"GROUP BY d.notice_id, a.approver_ref, a.artifact",
+        f"GROUP BY d.notice_id, a.approver_ref, a.artifact "
+        f"ORDER BY d.notice_id",
         {
             "t": tenant_id,
             "n": notice_id,
@@ -1627,7 +1662,9 @@ def stamp_notice_thaw(
         })
     lease_token = validated_lease if validated_lease is not None else str(uuid.uuid4())
     thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
-    thaw_cutoff_utc = thawed_utc - timedelta(seconds=thaw_lease_seconds)
+    thaw_cutoff_utc = _subtract_seconds_checked(
+        thawed_utc, thaw_lease_seconds, label="thawed_at"
+    )
     thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
 
     update_params: dict[str, object] = {
@@ -1804,7 +1841,9 @@ def renew_notice_thaw_cur(
 
     now_utc = effective_window_clock(cur, window_clock)
     thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
-    thaw_cutoff_utc = now_utc - timedelta(seconds=thaw_lease_seconds)
+    thaw_cutoff_utc = _subtract_seconds_checked(
+        now_utc, thaw_lease_seconds, label="window_clock"
+    )
     thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
 
     cur.execute(
@@ -1816,7 +1855,7 @@ def renew_notice_thaw_cur(
         f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
         f"  AND o.state IN ('executed', 'acknowledged') "
         f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s "
-        f"  AND COALESCE(o.payload_ref->'aggregate_cap_hold'->>'held', 'false') <> 'true' "
+        f"  AND NOT {_outbox_cap_held_sql('o')} "
         f"  AND {thaw_ts} IS NOT NULL "
         f"  AND {thaw_ts} > %(thaw_cutoff)s "
         f"  AND jsonb_typeof(o.payload_ref->'thaw_vetted_ids') = 'array' "
