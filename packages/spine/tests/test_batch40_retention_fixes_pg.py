@@ -724,7 +724,7 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
             app,
             "SELECT hold_id::text, placed_by FROM spine.legal_holds "
             "WHERE tenant_id = %s AND lifted_at IS NULL "
-            "AND scope = jsonb_build_object('kind', 'card', 'card_id', %s)",
+            "AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text)",
             t,
             card_elev,
         )

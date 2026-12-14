@@ -316,7 +316,10 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                         [(scope, FIXED_T0, None, "dean-mercer")],
                     ),
                     (
-                        lambda sql, _p: "FROM spine.legal_holds" in sql and "jsonb_build_object" in sql,
+                        lambda sql, _p: (
+                            "FROM spine.legal_holds" in sql
+                            and "jsonb_build_object('kind', 'card', 'card_id', %s::text)" in sql
+                        ),
                         [],  # no existing protective card hold yet
                     ),
                     (

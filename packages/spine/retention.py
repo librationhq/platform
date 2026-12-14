@@ -1184,7 +1184,7 @@ def lift_legal_hold(
                     "WHERE tenant_id = %s "
                     "  AND lifted_at IS NULL "
                     "  AND hold_id <> %s::uuid "
-                    "  AND scope = jsonb_build_object('kind', 'card', 'card_id', %s) "
+                    "  AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text) "
                     "LIMIT 1",
                     (tid, hid, hc),
                 )
