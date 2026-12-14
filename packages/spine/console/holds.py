@@ -98,7 +98,11 @@ from packages.spine.console.notice_read import (
     parse_aggregate_cap_hold,
 )
 from packages.spine.notify.aggregate_cap import _SNAPSHOT_UUID
-from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
+from packages.spine.notify.correction import (
+    RETURN_HOLDS,
+    active_correction_holds,
+    correction_holds,
+)
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
 from packages.spine.route.apply import waiting_alarm_holds
@@ -471,9 +475,12 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
         attempt_count = int(cur.fetchone()[0])
         alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
                                             card[0], card[1])
-    corrections = ([CorrectionHold(**h) for h in correction_holds(
-        conn, tenant_id=tenant_id, card_id=wanted)[1]]
-        if card[1] == "reopened_for_correction" else [])
+    if card[1] == "reopened_for_correction":
+        corrections = [CorrectionHold(**h) for h in correction_holds(
+            conn, tenant_id=tenant_id, card_id=wanted)[1]]
+    else:
+        corrections = [CorrectionHold(**h) for h in active_correction_holds(
+            conn, tenant_id=tenant_id, card_id=wanted)]
     # THE CANONICAL FORM, not the caller's spelling — the sibling reads'
     # own reason: the surface builds its act URLs from it.
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,

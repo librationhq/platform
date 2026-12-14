@@ -79,6 +79,7 @@ from __future__ import annotations
 
 import json
 
+from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.reasons import has_visible_character
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT
@@ -91,6 +92,73 @@ from packages.spine.tenancy import assert_session_tenant
 #: card. A hand-copied list of states is how a widened axis quietly stops
 #: refusing.
 _IN_FLIGHT = sorted(n.value for n in NOTICE_IN_FLIGHT)
+
+#: Safe UUID casts for approval/event JSONB references so malformed or absent
+#: JSONB keys fail closed cleanly rather than raising a cast error.
+_APPROVAL_SNAPSHOT_UUID = (
+    f"(CASE WHEN btrim(ap.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
+    "THEN btrim(ap.artifact->>'snapshot_id')::uuid END)"
+)
+_EVENT_APPROVAL_UUID = (
+    "(CASE WHEN btrim(COALESCE(ev.payload->>'approval_id', "
+    "ev.payload->>'superseded_approval_id')) "
+    f"~* '{_UUID_REGEX}' "
+    "THEN btrim(COALESCE(ev.payload->>'approval_id', "
+    "ev.payload->>'superseded_approval_id'))::uuid END)"
+)
+_EVENT_SNAPSHOT_UUID = (
+    f"(CASE WHEN btrim(ap2.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
+    "THEN btrim(ap2.artifact->>'snapshot_id')::uuid END)"
+)
+
+#: #2849: An audience slot bound to a `harm_correction` confession obligation
+#: (by notice flag, `correction_event_id`, current approval -> confession
+#: snapshot, or prior `notice.approved`/`notice.withdrawn` approval ->
+#: confession snapshot after recall) may NEVER be discharged.
+_HARM_CORRECTION_SLOT_EXISTS = (
+    "EXISTS (SELECT 1 FROM spine.notices n "
+    "        LEFT JOIN spine.approvals ap "
+    "          ON ap.tenant_id = n.tenant_id "
+    "         AND ap.approval_id = n.approval_id "
+    "        LEFT JOIN spine.impact_snapshots s "
+    "          ON s.tenant_id = n.tenant_id "
+    "         AND s.card_id = n.card_id "
+    f"        AND s.snapshot_id = {_APPROVAL_SNAPSHOT_UUID} "
+    "        WHERE n.tenant_id = a.tenant_id "
+    "          AND n.card_id = a.card_id "
+    "          AND n.audience_idx = a.audience_idx "
+    "          AND (n.harm_correction "
+    "               OR n.correction_event_id IS NOT NULL "
+    "               OR COALESCE(s.harm_correction, FALSE) "
+    "               OR EXISTS (SELECT 1 FROM spine.event_staging ev "
+    "                          JOIN spine.approvals ap2 "
+    "                            ON ap2.tenant_id = ev.tenant_id "
+    "                           AND ap2.card_id = ev.card_id "
+    f"                          AND ap2.approval_id = {_EVENT_APPROVAL_UUID} "
+    "                          JOIN spine.impact_snapshots s2 "
+    "                            ON s2.tenant_id = ap2.tenant_id "
+    "                           AND s2.card_id = ap2.card_id "
+    f"                          AND s2.snapshot_id = {_EVENT_SNAPSHOT_UUID} "
+    "                          WHERE ev.tenant_id = n.tenant_id "
+    "                            AND ev.card_id = n.card_id "
+    "                            AND ev.literal IN ('notice.approved', 'notice.withdrawn') "
+    "                            AND ev.payload->>'notice_id' = n.notice_id::text "
+    "                            AND s2.harm_correction) "
+    "               OR EXISTS (SELECT 1 FROM spine.events ev "
+    "                          JOIN spine.approvals ap2 "
+    "                            ON ap2.tenant_id = ev.tenant_id "
+    "                           AND ap2.card_id = ev.card_id "
+    f"                          AND ap2.approval_id = {_EVENT_APPROVAL_UUID} "
+    "                          JOIN spine.impact_snapshots s2 "
+    "                            ON s2.tenant_id = ap2.tenant_id "
+    "                           AND s2.card_id = ap2.card_id "
+    f"                          AND s2.snapshot_id = {_EVENT_SNAPSHOT_UUID} "
+    "                          WHERE ev.tenant_id = n.tenant_id "
+    "                            AND ev.card_id = n.card_id "
+    "                            AND ev.literal IN ('notice.approved', 'notice.withdrawn') "
+    "                            AND ev.payload->>'notice_id' = n.notice_id::text "
+    "                            AND s2.harm_correction)))"
+)
 
 
 def discharge_audience(conn, *, tenant_id: str, card_id: str,
@@ -155,20 +223,22 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                 "                WHERE n.tenant_id = a.tenant_id "
                 "                  AND n.card_id = a.card_id "
                 "                  AND n.audience_idx = a.audience_idx "
-                "                  AND n.state = ANY(%s))",
+                "                  AND n.state = ANY(%s)) "
+                f"AND NOT {_HARM_CORRECTION_SLOT_EXISTS}",
                 (reason.strip(), actor_ref.strip(), tenant_id, card_id,
                  audience_idx, _IN_FLIGHT))
             if cur.rowcount != 1:
-                # WHICH of the two predicates refused, asked rather than
-                # guessed — a rowcount of 0 says nothing about why, and an
-                # operator told the wrong reason reaches for the wrong act.
+                # WHICH predicate refused, asked rather than guessed — a
+                # rowcount of 0 says nothing about why, and an operator told
+                # the wrong reason reaches for the wrong act.
                 cur.execute(
                     "SELECT a.status, (SELECT array_agg(n.state ORDER BY "
                     "  n.state) FROM spine.notices n "
                     "  WHERE n.tenant_id = a.tenant_id "
                     "    AND n.card_id = a.card_id "
                     "    AND n.audience_idx = a.audience_idx "
-                    "    AND n.state = ANY(%s)) "
+                    "    AND n.state = ANY(%s)), "
+                    f"{_HARM_CORRECTION_SLOT_EXISTS} "
                     "FROM spine.audiences a WHERE a.tenant_id = %s "
                     "AND a.card_id = %s AND a.audience_idx = %s",
                     (_IN_FLIGHT, tenant_id, card_id, audience_idx))
@@ -177,7 +247,14 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                     raise LookupError(
                         f"no audience {audience_idx} is readable for card "
                         f"{card_id!r} in this campus")
-                status, live = row
+                status, live, is_harm_correction = row
+                if is_harm_correction:
+                    raise ValueError(
+                        f"audience {audience_idx} is bound to a "
+                        "harm_correction confession obligation and cannot be "
+                        "discharged — a recalled, withdrawn, or pending "
+                        "confession still owes the harmed people their "
+                        "correction rather than a discharge seal")
                 if live:
                     raise ValueError(
                         f"audience {audience_idx} has a notice in flight "

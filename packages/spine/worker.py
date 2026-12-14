@@ -291,6 +291,7 @@ from packages.spine.notify.living_audience import observe_standing_notices
 from packages.spine.notify.lifecycle import (complete_recalls,
                                              expire_due_notices, rest_holds)
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
+                                              active_correction_holds,
                                               correction_holds)
 from packages.spine.notify.restore_reach import open_restore_reach_tasks
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
@@ -1916,6 +1917,40 @@ def _current_machine_selection(conn, tenant_id: str, card_id: str) -> str | None
         return row[0] if row is not None else None
 
 
+class _CorrectionHoldRefused(Exception):
+    """An active or `resolved_pending_proof` card carries an unconfessed harm
+    correction or an ended confession with unreached harmed people (#2849)."""
+
+    def __init__(self, holds: list[dict]):
+        super().__init__(_format_correction_holds(holds))
+        self.holds = holds
+
+
+def _format_correction_holds(holds: list[dict]) -> str:
+    return "; ".join(
+        f"{h['reason']} {h['notice_id'] or h['correction_event_id'] or h['people']}"
+        for h in holds
+    )
+
+
+def _active_correction_belt(conn, tenant_id: str, card_id: str, _card) -> bool:
+    """Under the card's lock inside `commit_action`: refuse closing an active
+    or `resolved_pending_proof` card while any harm correction is unconfessed
+    (sealed, staged, or quarantined) or any ended confession still holds
+    unreached harmed people under HR-2 (`confession_told_first`)."""
+    holds = active_correction_holds(conn, tenant_id=tenant_id, card_id=card_id)
+    if holds:
+        raise _CorrectionHoldRefused(holds)
+    return True
+
+
+def _close_unverified_belt(conn, tenant_id: str, card_id: str, card) -> bool:
+    """Under the card's lock: enforce both the fictional ride-back enclosure
+    and active harm-correction / HR-2 reach holds before `close_unverified`."""
+    ride_back.terminal_close_belt(conn, tenant_id, card)
+    return _active_correction_belt(conn, tenant_id, card_id, card)
+
+
 def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
     """§5.9's ending: `(active, verified_resolved, protect_complete)` →
     `resolved_pending_proof` → the export VERIFIED against the pinned
@@ -2068,7 +2103,13 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 commit_action(conn, tenant_id, card_id,
                               "resolve_pending_proof", None,
                               expect_base="active",
-                              expect_resolve="verified_resolved")
+                              expect_resolve="verified_resolved",
+                              belt=partial(_active_correction_belt, conn,
+                                           tenant_id, card_id))
+            except _CorrectionHoldRefused as exc:
+                held.append({"card_id": card_id, "layer": "correction",
+                             "detail": _format_correction_holds(exc.holds)})
+                continue
             except _TERMINAL_LOCK_ERRORS as exc:
                 held.append({"card_id": card_id, "action": "resolve_pending_proof",
                              "layer": "contention", "detail": f"{type(exc).__name__}: {exc}"})
@@ -2107,7 +2148,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     moves = ([(card_id, "seal_proof", lambda _card: {},
                {"expect_base": "resolved_pending_proof",
-                "expect_resolve": "verified_resolved"})
+                "expect_resolve": "verified_resolved",
+                "belt": partial(_active_correction_belt, conn,
+                                tenant_id, card_id)})
               for card_id in pending]
              + [(card_id, "reterminalize",
                  lambda card, ids=ids: {
@@ -2123,7 +2166,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
              + [(card_id, "close_unverified",
                  lambda _card, ask=ask: {"ask_id": ask},
                  {"expect_base": "active", "expect_resolve": "work_done",
-                  "belt": partial(ride_back.terminal_close_belt, conn, tenant_id)})
+                  "belt": partial(_close_unverified_belt, conn,
+                                  tenant_id, card_id)})
                 for card_id, ask in closing.items()])
     done = {"seal_proof": 0, "reterminalize": 0, "reopen_verdict_error": 0,
             "close_unverified": 0}
@@ -2157,6 +2201,9 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         except ride_back.TerminalCloseRefused:
             held.append({"card_id": card_id, "layer": "enclosure",
                          "detail": "not_fictional"})
+        except _CorrectionHoldRefused as exc:
+            held.append({"card_id": card_id, "layer": "correction",
+                         "detail": _format_correction_holds(exc.holds)})
         except ActionRefused:
             held.append({"card_id": card_id, "layer": "guard",
                          "detail": action})
