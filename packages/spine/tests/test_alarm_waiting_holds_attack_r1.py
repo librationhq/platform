@@ -464,7 +464,6 @@ class TheReadUnderTheDoorsLock(_Campus, unittest.TestCase):
         db_util.start_db()
         _set_up_class(cls)
 
-    @unittest.expectedFailure
     def test_OPEN_R5_the_waiting_alarm_read_reads_only_rows_that_can_name_the_card(
             self):
         """OPEN (attack on #826, round one), under a condition nobody has
@@ -480,8 +479,6 @@ class TheReadUnderTheDoorsLock(_Campus, unittest.TestCase):
         door's own shape (`appeal.submit_appeal`), naming other reports;
         the rows the database read from the queue are counted from the
         plan, never timed.
-        EXPECTED_FAILURE: #841, the waiting-alarm read under the web door's lock reads only queue rows that can name the card's reports, never the whole waiting queue
-        EXPECTED_FAILURE_PATH: packages/spine/route/apply.py
         """
         from packages.spine.route import apply
         report, _tag = self._report()
