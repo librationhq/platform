@@ -416,6 +416,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
         return [
             (lambda sql, _p: "SHOW transaction_isolation" in sql, [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(tenant,)]),
+            (lambda sql, _p: "FROM spine.operators" in sql, [(True,)]),
             (lambda sql, _p: "pg_try_advisory_xact_lock" in sql, [(True,)]),
             (
                 lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql,
@@ -2467,6 +2468,391 @@ class RetentionExecutionContractTest(unittest.TestCase):
                         1,
                         f"must skip locked slice when {blocked_key!r} is held (caller={caller_tid!r})",
                     )
+
+    def test_r2_f1_migration_0156_allows_replica_restore_of_superseded_policy(self):
+        """[P1 R2-F1] 0156 INSERT arm permits session_replication_role = 'replica' restore
+        of historically superseded policies while UPDATE/DELETE/TRUNCATE stay ENABLE ALWAYS."""
+        sql_path = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db/migrations/0156_institutional_retention_schedule.sql"
+        )
+        sql = sql_path.read_text()
+        self.assertIn("session_replication_role", sql)
+        self.assertIn("'replica'", sql)
+        self.assertIn("ENABLE ALWAYS TRIGGER a_retention_policy_is_kept", sql)
+        self.assertIn("ENABLE ALWAYS TRIGGER a_retention_policy_is_kept_by_truncate", sql)
+
+    def test_r2_f2_all_five_mutators_enforce_read_committed_and_lock_operator_authority(self):
+        """[P1 R2-F2] All 5 retention/hold mutators enforce READ COMMITTED (attr + server FIRST
+        inside transaction) and lock spine.operators FOR SHARE -> spine.operator_roles IN SHARE MODE
+        before roles.holds() and before any domain locks/writes."""
+        due_t = FIXED_T0 + timedelta(days=1)
+
+        def _invoke_all_five(conn):
+            return [
+                (
+                    "establish_retention_policy",
+                    lambda: retention.establish_retention_policy(
+                        conn,
+                        tenant_id=T1,
+                        policy_ref="r2-pol-7d",
+                        retention_seconds=7 * 86400,
+                        established_by="dean-rivera",
+                        now=due_t,
+                    ),
+                ),
+                (
+                    "place_legal_hold",
+                    lambda: retention.place_legal_hold(
+                        conn,
+                        tenant_id=T1,
+                        scope={"kind": "tenant"},
+                        placed_by="shield-officer",
+                        reason="Fictional R2 hold.",
+                        now=due_t,
+                    ),
+                ),
+                (
+                    "lift_legal_hold",
+                    lambda: retention.lift_legal_hold(
+                        conn,
+                        tenant_id=T1,
+                        hold_id=HOLD_1,
+                        lifted_by="shield-officer",
+                        reason="Fictional R2 lift.",
+                        now=due_t,
+                    ),
+                ),
+                (
+                    "pause_retention_clock",
+                    lambda: retention.pause_retention_clock(
+                        conn,
+                        tenant_id=T1,
+                        clock_id=CLK_1,
+                        cause="hold",
+                        paused_by="shield-officer",
+                        reason="Fictional R2 pause.",
+                        now=due_t,
+                    ),
+                ),
+                (
+                    "resume_retention_clock",
+                    lambda: retention.resume_retention_clock(
+                        conn,
+                        tenant_id=T1,
+                        clock_id=CLK_1,
+                        resumed_by="shield-officer",
+                        reason="Fictional R2 resume.",
+                        now=due_t,
+                    ),
+                ),
+            ]
+
+        # (a) psycopg isolation_level=REPEATABLE_READ refused BEFORE any SQL on all 5 mutators
+        for name, _ in _invoke_all_five(None):
+            conn_attr = _ScriptedConn(
+                self._base_handlers(),
+                isolation_level=psycopg.IsolationLevel.REPEATABLE_READ,
+            )
+            fn = dict(_invoke_all_five(conn_attr))[name]
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                with self.assertRaisesRegex(ValueError, "READ COMMITTED", msg=name):
+                    fn()
+            self.assertEqual(conn_attr.executed, [], f"{name} must fail before SQL")
+
+        # (b) Server SHOW transaction_isolation == 'repeatable read' refused FIRST inside tx,
+        #     BEFORE spine.operators lock, LOCK TABLE operator_roles, or holds_role!
+        for name, _ in _invoke_all_five(None):
+            conn_srv = _ScriptedConn(
+                [(lambda sql, _p: "SHOW transaction_isolation" in sql, [("repeatable read",)])]
+                + self._base_handlers()
+            )
+            fn = dict(_invoke_all_five(conn_srv))[name]
+            with patch("packages.spine.retention.holds_role", return_value=True) as mock_holds:
+                with self.assertRaisesRegex(ValueError, "READ COMMITTED", msg=name):
+                    fn()
+            mock_holds.assert_not_called()
+            sqls = [s for s, _ in conn_srv.executed]
+            self.assertEqual(len(sqls), 1, f"{name} must fail on first SQL: {sqls}")
+            self.assertIn("SHOW transaction_isolation", sqls[0])
+
+        # (c) Missing or inactive operator fails PermissionError BEFORE LOCK TABLE operator_roles
+        for op_rows, label in (([], "missing"), ([(False,)], "inactive")):
+            for name, _ in _invoke_all_five(None):
+                conn_op = _ScriptedConn(
+                    [(lambda sql, _p: "FROM spine.operators" in sql, op_rows)]
+                    + self._base_handlers()
+                )
+                fn = dict(_invoke_all_five(conn_op))[name]
+                with patch("packages.spine.retention.holds_role", return_value=True) as mock_holds:
+                    with self.assertRaises(PermissionError, msg=f"{name}/{label}"):
+                        fn()
+                mock_holds.assert_not_called()
+                sqls = [s for s, _ in conn_op.executed]
+                self.assertTrue(
+                    any("FROM spine.operators" in s and "FOR SHARE" in s for s in sqls),
+                    f"{name}/{label} must lock spine.operators FOR SHARE: {sqls}",
+                )
+                self.assertFalse(
+                    any("LOCK TABLE spine.operator_roles" in s for s in sqls),
+                    f"{name}/{label} must not lock operator_roles for {label} operator",
+                )
+
+        # (d) Authorized execution order on all 5 mutators:
+        #     SHOW transaction_isolation -> spine.operators FOR SHARE -> LOCK TABLE spine.operator_roles IN SHARE MODE -> domain SQL
+        extra_by_name = {
+            "establish_retention_policy": [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql and "FOR UPDATE" in sql, []),
+                (lambda sql, _p: "INSERT INTO spine.retention_policies" in sql, [("00000000-0000-4000-8000-000000000077", due_t)]),
+            ],
+            "place_legal_hold": [
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)]),
+                (lambda sql, _p: "INSERT INTO spine.legal_holds" in sql, [(HOLD_1, due_t)]),
+            ],
+            "lift_legal_hold": [
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None)],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)]),
+            ],
+            "pause_retention_clock": [
+                (lambda sql, _p: "FROM spine.retention_clocks" in sql, [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")]),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "member-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, None)]),
+                (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, [(PAUSE_1, due_t)]),
+            ],
+            "resume_retention_clock": [
+                (lambda sql, _p: "FROM spine.retention_clocks" in sql, [(f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "paused")]),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "member-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, None)]),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql, [(PAUSE_1, "hold", FIXED_T0, None)]),
+            ],
+        }
+        for name, extra in extra_by_name.items():
+            conn_ok = _ScriptedConn(
+                [(lambda sql, _p: "FROM spine.operators" in sql, [(True,)])]
+                + self._base_handlers()
+                + extra
+            )
+            fn = dict(_invoke_all_five(conn_ok))[name]
+            with patch("packages.spine.retention.holds_role", return_value=True):
+                fn()
+            sqls = [s for s, _ in conn_ok.executed]
+            iso_idx = next((i for i, s in enumerate(sqls) if "SHOW transaction_isolation" in s), -1)
+            op_idx = next((i for i, s in enumerate(sqls) if "FROM spine.operators" in s and "FOR SHARE" in s), -1)
+            role_idx = next((i for i, s in enumerate(sqls) if "LOCK TABLE spine.operator_roles IN SHARE MODE" in s), -1)
+            self.assertEqual(iso_idx, 0, f"{name}: SHOW transaction_isolation must be first SQL: {sqls}")
+            self.assertGreater(op_idx, iso_idx, f"{name}: must lock spine.operators FOR SHARE: {sqls}")
+            self.assertGreater(role_idx, op_idx, f"{name}: must lock operator_roles IN SHARE MODE after operators: {sqls}")
+
+    def test_r2_f3_extreme_timestamps_and_expiry_overflow_raise_value_error(self):
+        """[P2 R2-F3] Extreme aware timestamps and expiry arithmetic raise domain ValueError (never raw OverflowError)."""
+        from packages.spine.intake.intake import intake_report
+
+        extreme_hi = datetime(9999, 12, 31, 23, 0, tzinfo=timezone(timedelta(hours=-2)))
+        extreme_lo = datetime(1, 1, 1, 1, 0, tzinfo=timezone(timedelta(hours=2)))
+        for dt in (extreme_hi, extreme_lo):
+            with self.assertRaises(ValueError):
+                retention._require_aware_utc(dt, "now")
+
+        near_max = datetime(9999, 12, 31, 23, 0, tzinfo=timezone.utc)
+        with self.assertRaises(ValueError):
+            retention.effective_expiry(
+                near_max,
+                [(FIXED_T0, FIXED_T0 + timedelta(days=2))],
+            )
+
+        # attach_report_clock with 9995-01-01Z + 10-year policy -> ValueError
+        arrived_9995 = datetime(9995, 1, 1, tzinfo=timezone.utc)
+        ten_years = retention.MAX_RETENTION_SECONDS
+        conn_att = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, [("pol-10y", ten_years)]),
+            ]
+        )
+        with self.assertRaises(ValueError):
+            retention.attach_report_clock(
+                conn_att,
+                tenant_id=T1,
+                report_id=REP_1,
+                started_at=arrived_9995,
+            )
+
+        # intake_report with arrived_at=9995-01-01Z + 10-year policy -> ValueError & atomic rollback
+        conn_intake = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "INSERT INTO spine.cards" in sql, [(CARD_1,)]),
+                (lambda sql, _p: "INSERT INTO spine.reports" in sql, [(REP_1, FIXED_T0)]),
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, [("pol-10y", ten_years)]),
+            ]
+        )
+        with patch("packages.spine.intake.intake.ensure_envelope", return_value=(DEK_1, b"\x00" * 32)):
+            with self.assertRaises(ValueError):
+                intake_report(
+                    conn_intake,
+                    tenant_id=T1,
+                    source_channel="member_web",
+                    reporter_ref="member-a@example.edu",
+                    verification_tier="authenticated_member",
+                    content_text="Fictional overflow report.",
+                    provenance={"source": "member_web", "chain": "direct"},
+                    intake_priority="normal",
+                    arrived_at=arrived_9995,
+                )
+        self.assertEqual(conn_intake.tx_committed, 0)
+        self.assertEqual(conn_intake.tx_rolled_back, 1)
+
+        # intake_report with extreme offset 9999-12-31T23:00-02:00 -> ValueError & atomic rollback
+        conn_intake_hi = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "INSERT INTO spine.cards" in sql, [(CARD_1,)]),
+                (lambda sql, _p: "INSERT INTO spine.reports" in sql, [(REP_1, FIXED_T0)]),
+            ]
+        )
+        with patch("packages.spine.intake.intake.ensure_envelope", return_value=(DEK_1, b"\x00" * 32)):
+            with self.assertRaises(ValueError):
+                intake_report(
+                    conn_intake_hi,
+                    tenant_id=T1,
+                    source_channel="member_web",
+                    reporter_ref="member-a@example.edu",
+                    verification_tier="authenticated_member",
+                    content_text="Fictional extreme offset report.",
+                    provenance={"source": "member_web", "chain": "direct"},
+                    intake_priority="normal",
+                    arrived_at=extreme_hi,
+                )
+        self.assertEqual(conn_intake_hi.tx_committed, 0)
+        self.assertEqual(conn_intake_hi.tx_rolled_back, 1)
+
+        # resume_retention_clock expiry overflow -> ValueError
+        conn_res = _ScriptedConn(
+            [(lambda sql, _p: "FROM spine.operators" in sql, [(True,)])]
+            + self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_clocks" in sql, [(f"report:{REP_1}", "report_content", "pol-10y", near_max, "paused")]),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1, "member-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR SHARE" in sql, [(DEK_1, None)]),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql and "FOR UPDATE" in sql, [(PAUSE_1, "hold", FIXED_T0, None)]),
+            ]
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            with self.assertRaises(ValueError):
+                retention.resume_retention_clock(
+                    conn_res,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    resumed_by="shield-officer",
+                    reason="Fictional overflow resume.",
+                    now=FIXED_T0 + timedelta(days=2),
+                )
+
+    def test_r2_f4_mutators_reject_bidi_newline_line_sep_nul_surrogate_and_blank_reasons(self):
+        """[P2 R2-F4] place_legal_hold, lift_legal_hold, pause_retention_clock, and
+        resume_retention_clock enforce reasons.require_visible_single_line before any SQL."""
+        bad_reasons = (
+            "",
+            "   ",
+            "\u200b",
+            "\ufeff",
+            "valid\nsecond line",
+            "valid\rcarriage",
+            "valid\u2028line-sep",
+            "valid\u2029para-sep",
+            "valid\u202ebidi-override",
+            "valid\u2066bidi-isolate",
+            "valid\x00nul",
+            "valid\ud800surrogate",
+        )
+        for bad in bad_reasons:
+            conn = _ScriptedConn(self._base_handlers())
+            with self.assertRaises(ValueError, msg=f"place_legal_hold must refuse {bad!r}"):
+                retention.place_legal_hold(
+                    conn,
+                    tenant_id=T1,
+                    scope={"kind": "tenant"},
+                    placed_by="shield-officer",
+                    reason=bad,
+                    now=FIXED_T0,
+                )
+            with self.assertRaises(ValueError, msg=f"lift_legal_hold must refuse {bad!r}"):
+                retention.lift_legal_hold(
+                    conn,
+                    tenant_id=T1,
+                    hold_id=HOLD_1,
+                    lifted_by="shield-officer",
+                    reason=bad,
+                    now=FIXED_T0,
+                )
+            with self.assertRaises(ValueError, msg=f"pause_retention_clock must refuse {bad!r}"):
+                retention.pause_retention_clock(
+                    conn,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    cause="hold",
+                    paused_by="shield-officer",
+                    reason=bad,
+                    now=FIXED_T0,
+                )
+            with self.assertRaises(ValueError, msg=f"resume_retention_clock must refuse {bad!r}"):
+                retention.resume_retention_clock(
+                    conn,
+                    tenant_id=T1,
+                    clock_id=CLK_1,
+                    resumed_by="shield-officer",
+                    reason=bad,
+                    now=FIXED_T0,
+                )
+            self.assertEqual(conn.executed, [], f"must fail before SQL for {bad!r}")
+
+    def test_r2_f5_overflow_uses_indexed_contested_report_id_and_appeals_match_case_insensitive(self):
+        """[P2 R2-F5] _collect_slice_external_holds queries 0155's indexed leakproof
+        contested_report_id (no non-leakproof payload->'appeal' / ::text scan) and matches
+        spine.appeals.concerns UUIDs case-insensitively with canonical lowercase params."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        conn = _ScriptedConn(
+            self._base_handlers()
+            + [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (lambda sql, _p: "SELECT DISTINCT r.card_id" in sql, [(CARD_1.upper(), "member-a@example.edu")]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql, [(DEK_1, "report_content", None)]),
+                (lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql, [(REP_1.upper(), "words", "received", "none")]),
+                (lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql, [(CLK_1,)]),
+                (lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql, [(CLK_1, f"report:{REP_1}", "report_content", "pol-7d", FIXED_T0, "running")]),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (lambda sql, _p: "FROM spine.intake_overflow" in sql, [(False,)]),
+            ]
+        )
+        with patch("packages.spine.retention.shred_envelope"):
+            retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+
+        ov_sql, _ov_params = next(
+            (s, p) for s, p in conn.executed if "FROM spine.intake_overflow" in s
+        )
+        self.assertIn("o.contested_report_id", ov_sql)
+        self.assertIn("o.priority = 'tripwire_lexicon'", ov_sql)
+        self.assertIn("o.contested_report_id IS NOT NULL", ov_sql)
+        self.assertNotIn("o.payload", ov_sql)
+        self.assertNotIn("report_id::text", ov_sql)
+
+        ap_sql, ap_params = next(
+            (s, p) for s, p in conn.executed if "FROM spine.appeals" in s
+        )
+        self.assertIn("lower(concerns->>'card_id')", ap_sql)
+        self.assertIn("lower(concerns->'emergency'->>'card_id')", ap_sql)
+        self.assertIn("lower(concerns->>'report_id')", ap_sql)
+        self.assertIn("lower(concerns->'emergency'->>'report_id')", ap_sql)
+        self.assertEqual(ap_params[1], CARD_1)
+        self.assertEqual(ap_params[2], CARD_1)
+        self.assertEqual(ap_params[3], CARD_1)
+        self.assertEqual(ap_params[4], [REP_1])
+        self.assertEqual(ap_params[5], [REP_1])
 
 
 if __name__ == "__main__":

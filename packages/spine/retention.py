@@ -53,7 +53,10 @@ from typing import Any, Sequence
 import uuid
 
 from packages.spine.intake.damper import WORLD
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    require_visible_single_line,
+)
 from packages.spine.roles import holds as holds_role
 from packages.spine.store.envelope import (
     _lock_slice,
@@ -186,7 +189,22 @@ def _require_aware_utc(dt: datetime | None, name: str) -> datetime:
         return datetime.now(timezone.utc)
     if not isinstance(dt, datetime) or dt.utcoffset() is None:
         raise ValueError(f"{name} must be a timezone-aware datetime")
-    return dt.astimezone(timezone.utc)
+    try:
+        return dt.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError(f"{name} exceeds UTC datetime bounds") from exc
+
+
+def _add_timedelta_checked(
+    ts: datetime, delta: timedelta, *, name: str
+) -> datetime:
+    """Add `delta` to `ts`, translating datetime `OverflowError` into `ValueError`."""
+    try:
+        return ts + delta
+    except OverflowError as exc:
+        raise ValueError(
+            f"{name} exceeds datetime bounds when adding {delta}"
+        ) from exc
 
 
 def _validate_policy_ref(policy_ref: Any) -> str:
@@ -291,7 +309,9 @@ def effective_expiry(
 ) -> datetime:
     """Compute effective expiry = nominal expiry + merged completed pause span."""
     eff = _require_aware_utc(nominal_expires_at, "nominal_expires_at")
-    return eff + _merged_pause_span(pauses)
+    return _add_timedelta_checked(
+        eff, _merged_pause_span(pauses), name="effective_expiry"
+    )
 
 
 def validate_legal_hold_scope(scope: Any) -> dict[str, str]:
@@ -395,11 +415,34 @@ def legal_hold_matches(
 
 
 def _require_campus_role(
-    conn, *, tenant_id: str, handle: str, roles: tuple[str, ...], action: str
+    conn,
+    cur,
+    *,
+    tenant_id: str,
+    handle: str,
+    roles: tuple[str, ...],
+    action: str,
 ) -> str:
     if not isinstance(handle, str) or not has_visible_character(handle):
         raise ValueError(f"{action} requires a named operator handle")
     clean = handle.strip()
+    # Lock order matching `roles.py` / Ruling 140:
+    #   1. `spine.operators` (FOR SHARE) — serializes concurrent deactivation;
+    #      unknown/inactive seats fail before taking any table lock.
+    #   2. `LOCK TABLE spine.operator_roles IN SHARE MODE` — serializes
+    #      concurrent role revocations before reading `roles.holds()`.
+    cur.execute(
+        "SELECT o.active FROM spine.operators o "
+        "WHERE o.tenant_id = %s AND o.handle = %s FOR SHARE",
+        (tenant_id, clean),
+    )
+    row = cur.fetchone()
+    if row is None or not row[0]:
+        raise PermissionError(
+            f"operator {clean!r} is not authorized to {action} on tenant "
+            f"{tenant_id}: requires an active campus-wide seat in {roles}"
+        )
+    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
     for role in roles:
         if holds_role(conn, tenant_id=tenant_id, handle=clean, role=role, zone=None):
             return clean
@@ -431,16 +474,19 @@ def establish_retention_policy(
     ref = _validate_policy_ref(policy_ref)
     secs = _validate_retention_seconds(retention_seconds)
     at = _require_aware_utc(now, "now")
+    _assert_read_committed_attr(conn, action="establish_retention_policy")
     with conn.transaction():
-        actor = _require_campus_role(
-            conn,
-            tenant_id=tid,
-            handle=established_by,
-            roles=POLICY_ESTABLISHER_ROLES,
-            action="establish a retention policy",
-        )
         with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="establish_retention_policy")
             assert_session_tenant(cur, tid)
+            actor = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=established_by,
+                roles=POLICY_ESTABLISHER_ROLES,
+                action="establish a retention policy",
+            )
             cur.execute(
                 "SELECT policy_id, policy_ref, established_at "
                 "FROM spine.retention_policies "
@@ -454,7 +500,7 @@ def establish_retention_policy(
                 prior_id, superseded_ref, prior_established_at = (
                     prior[0], prior[1], prior[2]
                 )
-                if at < prior_established_at.astimezone(timezone.utc):
+                if at < _require_aware_utc(prior_established_at, "prior_established_at"):
                     raise ValueError(
                         "supersession timestamp cannot precede the prior "
                         "policy's established_at"
@@ -549,7 +595,9 @@ def attach_report_clock(
         if pol is None:
             return None
         policy_ref, secs = pol[0], int(pol[1])
-        expires_at = start + timedelta(seconds=secs)
+        expires_at = _add_timedelta_checked(
+            start, timedelta(seconds=secs), name="retention_clock.expires_at"
+        )
         cur.execute(
             "INSERT INTO spine.retention_clocks "
             "(tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
@@ -652,8 +700,11 @@ def place_legal_hold(
     """Place an institutional legal hold and seal `retention.hold_placed`."""
     tid = _canonical_uuid(tenant_id, "tenant_id")
     clean_scope = validate_legal_hold_scope(scope)
-    if not isinstance(reason, str) or not has_visible_character(reason):
-        raise ValueError("placing a legal hold requires a non-blank reason")
+    require_visible_single_line(
+        reason,
+        empty_message="placing a legal hold requires a non-blank reason",
+        field="reason",
+    )
     if two_person_review is not None and not isinstance(two_person_review, dict):
         raise ValueError(
             "two_person_review must be a JSON object (dict) or None"
@@ -661,16 +712,17 @@ def place_legal_hold(
     at = _require_aware_utc(now, "now")
     _assert_read_committed_attr(conn, action="place_legal_hold")
     with conn.transaction():
-        actor = _require_campus_role(
-            conn,
-            tenant_id=tid,
-            handle=placed_by,
-            roles=HOLD_OPERATOR_ROLES,
-            action="place a legal hold",
-        )
         with conn.cursor() as cur:
             _assert_read_committed_server(cur, action="place_legal_hold")
             assert_session_tenant(cur, tid)
+            actor = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=placed_by,
+                roles=HOLD_OPERATOR_ROLES,
+                action="place a legal hold",
+            )
             # Serialize with `sweep_retention()`'s shared tenant hold lock
             # BEFORE checking shred state or inserting the hold (W1).
             cur.execute(
@@ -813,19 +865,25 @@ def lift_legal_hold(
     """Lift an active legal hold and seal `retention.hold_lifted`."""
     tid = _canonical_uuid(tenant_id, "tenant_id")
     hid = _canonical_uuid(hold_id, "hold_id")
-    if not isinstance(reason, str) or not has_visible_character(reason):
-        raise ValueError("lifting a legal hold requires a non-blank reason")
+    require_visible_single_line(
+        reason,
+        empty_message="lifting a legal hold requires a non-blank reason",
+        field="reason",
+    )
     at = _require_aware_utc(now, "now")
+    _assert_read_committed_attr(conn, action="lift_legal_hold")
     with conn.transaction():
-        actor = _require_campus_role(
-            conn,
-            tenant_id=tid,
-            handle=lifted_by,
-            roles=HOLD_OPERATOR_ROLES,
-            action="lift a legal hold",
-        )
         with conn.cursor() as cur:
+            _assert_read_committed_server(cur, action="lift_legal_hold")
             assert_session_tenant(cur, tid)
+            actor = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=lifted_by,
+                roles=HOLD_OPERATOR_ROLES,
+                action="lift a legal hold",
+            )
             cur.execute(
                 "SELECT scope, placed_at, lifted_at FROM spine.legal_holds "
                 "WHERE tenant_id = %s AND hold_id = %s::uuid FOR UPDATE",
@@ -837,7 +895,7 @@ def lift_legal_hold(
             scope, placed_at, lifted_at = row[0], row[1], row[2]
             if lifted_at is not None:
                 raise ValueError(f"legal hold {hid!r} is already lifted")
-            if at < placed_at.astimezone(timezone.utc):
+            if at < _require_aware_utc(placed_at, "placed_at"):
                 raise ValueError(
                     "legal hold lift timestamp cannot precede placed_at"
                 )
@@ -897,21 +955,25 @@ def pause_retention_clock(
         raise ValueError(
             f"invalid pause cause {cause!r}; expected one of {sorted(PAUSE_CAUSES)}"
         )
-    if not isinstance(reason, str) or not has_visible_character(reason):
-        raise ValueError("pausing a retention clock requires a non-blank reason")
+    require_visible_single_line(
+        reason,
+        empty_message="pausing a retention clock requires a non-blank reason",
+        field="reason",
+    )
     at = _require_aware_utc(now, "now")
     _assert_read_committed_attr(conn, action="pause_retention_clock")
     with conn.transaction():
-        actor = _require_campus_role(
-            conn,
-            tenant_id=tid,
-            handle=paused_by,
-            roles=HOLD_OPERATOR_ROLES,
-            action="pause a retention clock",
-        )
         with conn.cursor() as cur:
             _assert_read_committed_server(cur, action="pause_retention_clock")
             assert_session_tenant(cur, tid)
+            actor = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=paused_by,
+                roles=HOLD_OPERATOR_ROLES,
+                action="pause a retention clock",
+            )
             # Read-only lookup of clock -> report -> (card_id, person_ref)
             # first so we acquire locks in the canonical order of
             # `sweep_retention()` / `shred_envelope()` (R2-2, zero AB-BA):
@@ -1018,21 +1080,25 @@ def resume_retention_clock(
     tid = _canonical_uuid(tenant_id, "tenant_id")
     cid = _canonical_uuid(clock_id, "clock_id")
     target_pid = _canonical_uuid(pause_id, "pause_id") if pause_id is not None else None
-    if not isinstance(reason, str) or not has_visible_character(reason):
-        raise ValueError("resuming a retention clock requires a non-blank reason")
+    require_visible_single_line(
+        reason,
+        empty_message="resuming a retention clock requires a non-blank reason",
+        field="reason",
+    )
     at = _require_aware_utc(now, "now")
     _assert_read_committed_attr(conn, action="resume_retention_clock")
     with conn.transaction():
-        actor = _require_campus_role(
-            conn,
-            tenant_id=tid,
-            handle=resumed_by,
-            roles=HOLD_OPERATOR_ROLES,
-            action="resume a retention clock",
-        )
         with conn.cursor() as cur:
             _assert_read_committed_server(cur, action="resume_retention_clock")
             assert_session_tenant(cur, tid)
+            actor = _require_campus_role(
+                conn,
+                cur,
+                tenant_id=tid,
+                handle=resumed_by,
+                roles=HOLD_OPERATOR_ROLES,
+                action="resume a retention clock",
+            )
             # Canonical lock order matching `sweep_retention()` / `shred_envelope()`
             # (R2-2, zero AB-BA):
             #   1. slice:{tid}:{card_id} EXCL advisory xact lock
@@ -1111,7 +1177,7 @@ def resume_retention_clock(
             if not to_resume:
                 raise ValueError(f"no open retention pause to resume on clock {cid!r}")
             for _pid_s, _cause, paused_at in to_resume:
-                if at < paused_at.astimezone(timezone.utc):
+                if at < _require_aware_utc(paused_at, "paused_at"):
                     raise ValueError(
                         "retention clock resume timestamp cannot precede paused_at"
                     )
@@ -1125,7 +1191,11 @@ def resume_retention_clock(
             delta = _incremental_pause_delta(
                 completed, [(paused_at, at) for _, _, paused_at in to_resume]
             )
-            new_expires = expires_at + delta
+            new_expires = _add_timedelta_checked(
+                _require_aware_utc(expires_at, "expires_at"),
+                delta,
+                name="retention_clock.expires_at",
+            )
             new_state = "paused" if remaining_open > 0 else "running"
             cur.execute(
                 "UPDATE spine.retention_clocks SET state = %s, expires_at = %s "
@@ -1225,7 +1295,9 @@ def _backfill_missing_clocks(conn, *, tenant_id: str) -> int:
         for report_id, received_at, provenance_time in missing:
             subject = report_subject_ref(str(report_id))
             clock_start = _backfill_clock_start(received_at, provenance_time)
-            expires_at = clock_start + timedelta(seconds=secs)
+            expires_at = _add_timedelta_checked(
+                clock_start, timedelta(seconds=secs), name="retention_clock.expires_at"
+            )
             cur.execute(
                 "INSERT INTO spine.retention_clocks "
                 "(tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
@@ -1277,17 +1349,27 @@ def _collect_slice_external_holds(
                 break
 
     # 2. Active appeals / contests referencing the card or ANY report in slice
-    #    (including `concerns->'emergency'` nested references).
+    #    (including `concerns->'emergency'` nested references), matched
+    #    case-insensitively on canonical lowercase UUIDs (matching `appeal.py`).
+    card_id_lower = _canonical_uuid(card_id, "card_id")
+    report_ids_lower = [_canonical_uuid(rid, "report_id") for rid in slice_report_ids]
     cur.execute(
         "SELECT appeal_id FROM spine.appeals "
         "WHERE tenant_id = %s AND state IN ('opened', 'routed') "
         "AND (card_id = %s::uuid "
-        "     OR concerns->>'card_id' = %s "
-        "     OR concerns->'emergency'->>'card_id' = %s "
-        "     OR concerns->>'report_id' = ANY(%s) "
-        "     OR concerns->'emergency'->>'report_id' = ANY(%s)) "
+        "     OR lower(concerns->>'card_id') = %s "
+        "     OR lower(concerns->'emergency'->>'card_id') = %s "
+        "     OR lower(concerns->>'report_id') = ANY(%s) "
+        "     OR lower(concerns->'emergency'->>'report_id') = ANY(%s)) "
         "ORDER BY created_at, appeal_id",
-        (tenant_id, card_id, card_id, card_id, slice_report_ids, slice_report_ids),
+        (
+            tenant_id,
+            card_id_lower,
+            card_id_lower,
+            card_id_lower,
+            report_ids_lower,
+            report_ids_lower,
+        ),
     )
     for (aid,) in cur.fetchall():
         appeal_ids.append(str(aid))
@@ -1295,21 +1377,23 @@ def _collect_slice_external_holds(
         reasons.append("active_appeal")
 
     # 2b. Queued appeals / waiting alarms in `spine.intake_overflow` across
-    #     ANY report on this card (matching `route/apply.py::_ALARM_WAITS_SQL`
-    #     so a co-reporter's queued emergency appeal holds every slice on the
-    #     card — F1, R2-3).
+    #     ANY report on this card via 0155's leakproof indexed
+    #     `contested_report_id` column (matching `route/apply.py::_ALARM_WAITS_SQL`
+    #     so PostgreSQL uses `intake_overflow_waiting_contested_report` under
+    #     `spine_app` FORCE RLS while holding campus door locks).
     cur.execute(
         "SELECT EXISTS ("
         "  SELECT 1 FROM spine.intake_overflow o "
         "  JOIN spine.reports r "
         "    ON r.tenant_id = o.tenant_id "
-        "   AND lower(r.report_id::text) = lower(o.payload->'appeal'->>'report_id') "
+        "   AND r.report_id = o.contested_report_id "
         "  WHERE o.tenant_id = %s "
         "    AND o.drained_at IS NULL "
-        "    AND o.payload ? 'appeal' "
+        "    AND o.priority = 'tripwire_lexicon' "
+        "    AND o.contested_report_id IS NOT NULL "
         "    AND r.card_id = %s::uuid"
         ")",
-        (tenant_id, card_id),
+        (tenant_id, card_id_lower),
     )
     ov_row = cur.fetchone()
     if ov_row is not None and bool(ov_row[0]):
@@ -1693,12 +1777,16 @@ def sweep_retention(
                             if worker_pauses
                             else timedelta(0)
                         )
-                        projected_exp = exp_at + delta_if_resumed
+                        projected_exp = _add_timedelta_checked(
+                            _require_aware_utc(exp_at, "expires_at"),
+                            delta_if_resumed,
+                            name="retention_clock.projected_expires_at",
+                        )
                         state_only_paused = (
                             st == "paused" and not worker_pauses and not manual_pauses
                         )
                         future_worker_pause = any(
-                            p_at.astimezone(timezone.utc) > at
+                            _require_aware_utc(p_at, "paused_at") > at
                             for _, _, p_at in worker_pauses
                         )
                         clock_states.append({

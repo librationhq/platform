@@ -2811,6 +2811,383 @@ class Retention854LivePgWitness(unittest.TestCase):
             [("R3 mixed-case report contested by queued emergency alarm.",)],
         )
 
+    def test_pg_r2_sidekick_findings_replica_restore_locks_overflow_reasons_and_index(self):
+        """[R2 F1-F5] Live PG18 witness under `spine_app` (`FORCE RLS`):
+        - F1: `0156` permits logical restore (`session_replication_role = 'replica'`) of
+          superseded `retention_policies` rows while UPDATE/DELETE/TRUNCATE & CHECKs still bind.
+        - F2: All 5 mutators refuse `REPEATABLE READ` and serialize against concurrent
+          operator deactivation via `spine.operators FOR SHARE` + `LOCK TABLE operator_roles`.
+        - F3: 10-year policy + `arrived_at=9995-01-01Z` raises `ValueError` (never `OverflowError`)
+          and rolls back `intake_report` atomically.
+        - F4: Bidi/newline/NUL `reason` refused with `ValueError` before writes.
+        - F5: `intake_overflow` uses `0155`'s generated `contested_report_id` and `appeals.concerns`
+          matches uppercase UUIDs case-insensitively.
+        """
+        t_r2 = "f1e2d3c4-b5a6-4000-8000-00000000a201"
+        t_r2_ovf = "f1e2d3c4-b5a6-4000-8000-00000000a202"
+        self._seed_campus(t_r2, "retention-854-r2-sidekick", "r2-shield")
+        self._seed_campus(t_r2_ovf, "retention-854-r2-overflow", "r2o-shield")
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t_r2,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash) VALUES (%s, 'r2-temp-approver', "
+                "'Temporary Approver (fictional)', crypt('meridian-sandbox', gen_salt('bf'))) "
+                "ON CONFLICT DO NOTHING",
+                (t_r2,),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES "
+                "(%s, 'r2-temp-approver', 'approver', NULL, 'test:854-r2') "
+                "ON CONFLICT DO NOTHING",
+                (t_r2,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        app = self._app_conn(t_r2)
+
+        # --- F1: 0156 logical restore under session_replication_role = 'replica' ---
+        with self.assertRaises(psycopg.errors.CheckViolation):
+            self._q(
+                app,
+                "INSERT INTO spine.retention_policies "
+                "(tenant_id, data_class, policy_ref, retention_seconds, "
+                " established_by, established_at, superseded_at, superseded_by) "
+                "VALUES (%s, 'report_content', 'forged-origin-superseded', 60, "
+                " 'r2-shield', %s, %s, 'r2-shield')",
+                t_r2,
+                T0,
+                T0 + timedelta(hours=1),
+            )
+
+        with self.admin.transaction(), self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, true)", (t_r2,))
+            cur.execute("SET LOCAL session_replication_role = 'replica'")
+            cur.execute(
+                "INSERT INTO spine.retention_policies "
+                "(tenant_id, data_class, policy_ref, retention_seconds, "
+                " established_by, established_at, superseded_at, superseded_by) "
+                "VALUES (%s, 'report_content', 'restored-historical-pol', 3600, "
+                " 'r2-shield', %s, %s, 'r2-shield') RETURNING policy_id",
+                (t_r2, T0 - timedelta(days=30), T0 - timedelta(days=10)),
+            )
+            restored_pid = str(cur.fetchone()[0])
+
+            # CHECK constraint retention_policies_supersede_is_whole still binds under replica
+            cur.execute("SAVEPOINT sp_chk")
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "INSERT INTO spine.retention_policies "
+                    "(tenant_id, data_class, policy_ref, retention_seconds, "
+                    " established_by, established_at, superseded_at, superseded_by) "
+                    "VALUES (%s, 'report_content', 'half-superseded', 3600, "
+                    " 'r2-shield', %s, %s, NULL)",
+                    (t_r2, T0 - timedelta(days=20), T0 - timedelta(days=5)),
+                )
+            cur.execute("ROLLBACK TO SAVEPOINT sp_chk")
+
+            # UPDATE, DELETE, and TRUNCATE remain ENABLE ALWAYS even under replica
+            cur.execute("SAVEPOINT sp_upd")
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "UPDATE spine.retention_policies SET retention_seconds = 120 "
+                    "WHERE tenant_id = %s AND policy_id = %s::uuid",
+                    (t_r2, restored_pid),
+                )
+            cur.execute("ROLLBACK TO SAVEPOINT sp_upd")
+
+            cur.execute("SAVEPOINT sp_del")
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute(
+                    "DELETE FROM spine.retention_policies "
+                    "WHERE tenant_id = %s AND policy_id = %s::uuid",
+                    (t_r2, restored_pid),
+                )
+            cur.execute("ROLLBACK TO SAVEPOINT sp_del")
+
+            cur.execute("SAVEPOINT sp_trunc")
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                cur.execute("TRUNCATE spine.retention_policies")
+            cur.execute("ROLLBACK TO SAVEPOINT sp_trunc")
+
+        # --- F2: REPEATABLE READ refused on ALL 5 mutators + concurrent deactivation lock ---
+        pol = retention.establish_retention_policy(
+            app,
+            tenant_id=t_r2,
+            policy_ref="r2-active-60s",
+            retention_seconds=60,
+            established_by="r2-shield",
+            now=T0,
+        )
+        self.assertIsNone(pol["superseded_policy_ref"])
+
+        rep_r2 = intake_report(
+            app,
+            tenant_id=t_r2,
+            source_channel="member_web",
+            reporter_ref="member-r2-base@example.edu",
+            verification_tier="authenticated_member",
+            content_text="R2 baseline report for hold/pause witnesses.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        clk_r2 = str(
+            self._q(
+                app,
+                "SELECT clock_id FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND subject_ref = %s",
+                t_r2,
+                retention.report_subject_ref(rep_r2["report_id"]),
+            )[0][0]
+        )
+        hold_r2 = retention.place_legal_hold(
+            app,
+            tenant_id=t_r2,
+            scope={"kind": "report", "report_id": rep_r2["report_id"]},
+            placed_by="r2-shield",
+            reason="Fictional R2 hold for RR test.",
+            now=T0 + timedelta(seconds=10),
+        )
+
+        rr_conn = self._app_conn(t_r2)
+        with rr_conn.cursor() as cur:
+            cur.execute(
+                "SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL REPEATABLE READ"
+            )
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.establish_retention_policy(
+                rr_conn,
+                tenant_id=t_r2,
+                policy_ref="rr-denied-pol",
+                retention_seconds=120,
+                established_by="r2-shield",
+                now=T0 + timedelta(seconds=20),
+            )
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.place_legal_hold(
+                rr_conn,
+                tenant_id=t_r2,
+                scope={"kind": "tenant"},
+                placed_by="r2-shield",
+                reason="Fictional RR hold.",
+                now=T0 + timedelta(seconds=20),
+            )
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.lift_legal_hold(
+                rr_conn,
+                tenant_id=t_r2,
+                hold_id=hold_r2["hold_id"],
+                lifted_by="r2-shield",
+                reason="Fictional RR lift.",
+                now=T0 + timedelta(seconds=20),
+            )
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.pause_retention_clock(
+                rr_conn,
+                tenant_id=t_r2,
+                clock_id=clk_r2,
+                cause="hold",
+                paused_by="r2-shield",
+                reason="Fictional RR pause.",
+                now=T0 + timedelta(seconds=20),
+            )
+        with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+            retention.resume_retention_clock(
+                rr_conn,
+                tenant_id=t_r2,
+                clock_id=clk_r2,
+                resumed_by="r2-shield",
+                reason="Fictional RR resume.",
+                now=T0 + timedelta(seconds=20),
+            )
+
+        # Concurrent operator deactivation must serialize and refuse PermissionError
+        admin_deact = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(admin_deact.close)
+        thread_outcome: dict[str, object] = {}
+
+        def _hold_as_temp():
+            c_t = psycopg.connect(
+                f"postgresql://spine_app:retention-854-test@127.0.0.1:"
+                f"{db_util.PORT}/postgres",
+                autocommit=True,
+            )
+            try:
+                with c_t.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t_r2,))
+                retention.place_legal_hold(
+                    c_t,
+                    tenant_id=t_r2,
+                    scope={"kind": "tenant"},
+                    placed_by="r2-temp-approver",
+                    reason="Fictional concurrent deactivation race.",
+                    now=T0 + timedelta(seconds=30),
+                )
+            except Exception as exc:  # noqa: BLE001
+                thread_outcome["error"] = exc
+            finally:
+                c_t.close()
+
+        with admin_deact.transaction():
+            with admin_deact.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, true)", (t_r2,))
+                cur.execute(
+                    "UPDATE spine.operators SET active = FALSE "
+                    "WHERE tenant_id = %s AND handle = 'r2-temp-approver'",
+                    (t_r2,),
+                )
+            t_worker = threading.Thread(target=_hold_as_temp, daemon=True)
+            t_worker.start()
+            blocked = False
+            for _ in range(150):
+                w = self._q(
+                    self.admin,
+                    "SELECT COUNT(*) FROM pg_stat_activity "
+                    "WHERE usename = 'spine_app' AND wait_event_type = 'Lock' "
+                    "AND query LIKE '%FROM spine.operators%'",
+                )[0][0]
+                if w >= 1:
+                    blocked = True
+                    break
+                threading.Event().wait(0.02)
+            self.assertTrue(blocked, "mutator must wait on spine.operators FOR SHARE")
+        t_worker.join(timeout=10)
+        self.assertIsInstance(thread_outcome.get("error"), PermissionError)
+
+        # --- F4: Bidi / newline / NUL reason refusal before DB writes ---
+        for bad_reason in ("ok\u202ebidi", "ok\nline2", "ok\x00nul"):
+            with self.assertRaises(ValueError):
+                retention.place_legal_hold(
+                    app,
+                    tenant_id=t_r2,
+                    scope={"kind": "tenant"},
+                    placed_by="r2-shield",
+                    reason=bad_reason,
+                    now=T0 + timedelta(seconds=40),
+                )
+            with self.assertRaises(ValueError):
+                retention.lift_legal_hold(
+                    app,
+                    tenant_id=t_r2,
+                    hold_id=hold_r2["hold_id"],
+                    lifted_by="r2-shield",
+                    reason=bad_reason,
+                    now=T0 + timedelta(seconds=40),
+                )
+            with self.assertRaises(ValueError):
+                retention.pause_retention_clock(
+                    app,
+                    tenant_id=t_r2,
+                    clock_id=clk_r2,
+                    cause="hold",
+                    paused_by="r2-shield",
+                    reason=bad_reason,
+                    now=T0 + timedelta(seconds=40),
+                )
+            with self.assertRaises(ValueError):
+                retention.resume_retention_clock(
+                    app,
+                    tenant_id=t_r2,
+                    clock_id=clk_r2,
+                    resumed_by="r2-shield",
+                    reason=bad_reason,
+                    now=T0 + timedelta(seconds=40),
+                )
+
+        # --- F3: 10-year policy + arrived_at=9995-01-01Z raises ValueError & rolls back ---
+        app_ovf = self._app_conn(t_r2_ovf)
+        retention.establish_retention_policy(
+            app_ovf,
+            tenant_id=t_r2_ovf,
+            policy_ref="r2-10y-max",
+            retention_seconds=retention.MAX_RETENTION_SECONDS,
+            established_by="r2o-shield",
+            now=T0,
+        )
+        with self.assertRaises(ValueError):
+            intake_report(
+                app_ovf,
+                tenant_id=t_r2_ovf,
+                source_channel="member_web",
+                reporter_ref="member-ovf@example.edu",
+                verification_tier="authenticated_member",
+                content_text="Fictional 9995 overflow report.",
+                intake_priority="normal",
+                provenance={"source": "member_web", "chain": "direct"},
+                arrived_at=datetime(9995, 1, 1, tzinfo=timezone.utc),
+            )
+        self.assertEqual(
+            self._q(app_ovf, "SELECT COUNT(*) FROM spine.reports WHERE tenant_id = %s", t_r2_ovf)[0][0],
+            0,
+        )
+        self.assertEqual(
+            self._q(app_ovf, "SELECT COUNT(*) FROM spine.retention_clocks WHERE tenant_id = %s", t_r2_ovf)[0][0],
+            0,
+        )
+
+        # --- F5: uppercase appeals.concerns UUID & 0155 contested_report_id hold detection ---
+        rep_ap = intake_report(
+            app,
+            tenant_id=t_r2,
+            source_channel="member_web",
+            reporter_ref="member-r2-ap@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Report protected by uppercase concerns UUID appeal.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        rep_ov = intake_report(
+            app,
+            tenant_id=t_r2,
+            source_channel="member_web",
+            reporter_ref="member-r2-ov@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Report protected by 0155 contested_report_id overflow row.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        # Seed active appeal on a DIFFERENT card whose concerns references rep_ap in UPPERCASE
+        with app.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.appeals "
+                "(tenant_id, card_id, opened_by, concerns, state) "
+                "VALUES (%s, %s::uuid, 'member-r2-ap@example.edu', %s, 'opened')",
+                (
+                    t_r2,
+                    rep_r2["card_id"],
+                    json.dumps({
+                        "report_id": rep_ap["report_id"].upper(),
+                        "description": "Fictional uppercase UUID contest.",
+                    }),
+                ),
+            )
+            cur.execute(
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+                "VALUES (%s, %s, 'tripwire_lexicon') RETURNING contested_report_id",
+                (
+                    t_r2,
+                    json.dumps({
+                        "source_channel": "member_web",
+                        "appeal": {"report_id": rep_ov["report_id"].upper()},
+                    }),
+                ),
+            )
+            gen_contested = str(cur.fetchone()[0])
+        self.assertEqual(gen_contested, rep_ov["report_id"])
+
+        due = T0 + timedelta(minutes=10)
+        res_f5 = retention.sweep_retention(app, tenant_id=t_r2, now=due)
+        self.assertEqual(res_f5.get("shredded", 0), 0)
+        by_report = {d["report_id"]: d["reasons"] for d in res_f5.get("held_details", [])}
+        self.assertIn("active_appeal", by_report[rep_ap["report_id"]])
+        self.assertIn("waiting_alarm", by_report[rep_ov["report_id"]])
+        self.assertFalse(self._queue_row(t_r2, rep_ap["card_id"]).content_shredded)
+        self.assertFalse(self._queue_row(t_r2, rep_ov["card_id"]).content_shredded)
+
 
 if __name__ == "__main__":
     unittest.main()

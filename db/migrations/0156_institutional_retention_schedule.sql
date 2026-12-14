@@ -12,8 +12,10 @@
 --       intake nor the worker invents a schedule.
 --   (2) the guard (`spine.a_retention_policy_is_kept`), ENABLE ALWAYS: a
 --       policy row is never deleted or truncated, never inserted already
---       superseded, and never rewritten; an active row may only be superseded
---       once.
+--       superseded under ordinary roles (superuser logical restore under
+--       `session_replication_role = 'replica'` may restore historically
+--       superseded rows while CHECKs, FKs, and the active unique index still
+--       bind), and never rewritten; an active row may only be superseded once.
 --   (3) one retention clock per report's content slice
 --       (`retention_clocks_one_per_report_content` partial unique index on
 --       `spine.retention_clocks` WHERE `data_class = 'report_content'`), plus
@@ -96,7 +98,8 @@ BEGIN
                       'clocks (issue #854)';
     END IF;
     IF TG_OP = 'INSERT' THEN
-        IF NEW.superseded_at IS NOT NULL OR NEW.superseded_by IS NOT NULL THEN
+        IF pg_catalog.current_setting('session_replication_role', true) IS DISTINCT FROM 'replica'
+           AND (NEW.superseded_at IS NOT NULL OR NEW.superseded_by IS NOT NULL) THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'a retention policy is established active, not '
                           'already superseded';
