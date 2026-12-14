@@ -6,6 +6,7 @@ import math
 import re
 import socket
 import time
+import unicodedata
 
 from packages.spine.reasons import is_visible_single_line
 
@@ -23,6 +24,28 @@ RECEIPT_KEYS = frozenset({
 })
 _REFUSED_REASONS = frozenset({'temporary_refusal', 'payload_mismatch', 'invalid_message'})
 _LONE_SURROGATE_RE = re.compile(r'[\ud800-\udfff]')
+_FORBIDDEN_RECEIPT_CATEGORIES = frozenset({'Cf', 'Cc', 'Cs', 'Zl', 'Zp', 'Cn', 'Co'})
+_INVISIBLE_RECEIPT_CHARS = frozenset({
+    '\U00013441', '\U00013442',  # Egyptian Hieroglyph full/half blanks
+    '\U00016fe4', '\U0001bc9d', '\U0001d159',  # Khitan/Duployan/Musical blanks
+    '\u034f', '\u115f', '\u1160', '\u3164', '\uffa0',
+    '\u17b4', '\u17b5', '\u180b', '\u180c', '\u180d', '\u180e', '\u180f', '\u2800',
+    *(chr(cp) for cp in range(0xFE00, 0xFE10)),
+    *(chr(cp) for cp in range(0xE0100, 0xE01F0)),
+})
+
+
+def _is_valid_receipt_id(receipt_id):
+    if (not is_visible_single_line(receipt_id)
+            or receipt_id != receipt_id.strip()
+            or len(receipt_id) > MAX_RECEIPT_ID_LENGTH):
+        return False
+    for ch in receipt_id:
+        if (not ch.isprintable()
+                or ch in _INVISIBLE_RECEIPT_CHARS
+                or unicodedata.category(ch) in _FORBIDDEN_RECEIPT_CATEGORIES):
+            return False
+    return True
 
 
 def _reject_duplicate_keys(pairs):
@@ -147,10 +170,7 @@ def validate_receipt(reply, message, receiver_id):
     if set(receipt) != RECEIPT_KEYS:
         return Outcome('unknown', 'invalid_receipt')
     receipt_id = receipt.get('receipt_id')
-    if (not is_visible_single_line(receipt_id)
-            or receipt_id != receipt_id.strip()
-            or len(receipt_id) > MAX_RECEIPT_ID_LENGTH
-            or not all(ch.isprintable() for ch in receipt_id)):
+    if not _is_valid_receipt_id(receipt_id):
         return Outcome('unknown', 'invalid_receipt')
     closed = dict(
         boundary=expected['boundary'],

@@ -288,6 +288,42 @@ class AlertPort2758Tests(unittest.TestCase):
         valid['mutated'] = 'after'
         self.assertNotIn('mutated', accepted.receipt)
 
+    def test_validate_receipt_rejects_invisible_unicode_blanks_fillers_and_variation_selectors(self):
+        message = _sample_message()
+        receiver_id = 'fictional-receiver-2758'
+        invisible_ids = (
+            '\U00016fe4',
+            '\U0001bc9d',
+            '\U00013441',
+            '\U00013442',
+            '\U0001d159',
+            '\u2800',
+            '\u3164',
+            '\uffa0',
+            '\u115f',
+            '\u1160',
+            '\u034f',
+            '\ufe0f',
+            '\u2800rcpt',
+            'rcpt\ufe0f',
+            'rcpt\u034f1',
+            'rcpt\u3164',
+            '\u17b4',
+            '\u17b5',
+            '\u180b',
+            '\u180f',
+            '\U000e0100rcpt',
+        )
+        for bad_id in invisible_ids:
+            with self.subTest(receipt_id=repr(bad_id)):
+                receipt = _valid_receipt(message, receiver_id=receiver_id, receipt_id=bad_id)
+                outcome = alert_port.validate_receipt(
+                    dict(outcome='accepted', receipt=receipt), message, receiver_id,
+                )
+                self.assertEqual(outcome.kind, 'unknown')
+                self.assertEqual(outcome.reason, 'invalid_receipt')
+                self.assertIsNone(outcome.receipt)
+
 
 class BeatWatch2759Tests(unittest.TestCase):
     def setUp(self):
@@ -389,9 +425,9 @@ class BeatWatch2759Tests(unittest.TestCase):
         race_config = self._make_config(race_dir)
         real_link = os.link
 
-        def _racy_link(src, dst):
-            Path(dst).write_bytes(b'existing-winner-sentinel')
-            return real_link(src, dst)
+        def _racy_link(src, dst, *args, **kwargs):
+            (race_dir / 'journal.sqlite').write_bytes(b'existing-winner-sentinel')
+            return real_link(src, dst, *args, **kwargs)
 
         with mock.patch.object(self.bw.os, 'link', side_effect=_racy_link):
             with self.assertRaises(self.bw.Refusal) as race_ctx:
@@ -573,6 +609,119 @@ class BeatWatch2759Tests(unittest.TestCase):
         with self.assertRaises(self.bw.Refusal) as ctx:
             self.bw.Journal(self._make_config(fifo_dir), readonly=True)
         self.assertEqual(ctx.exception.code, 3)
+
+    def test_initialize_refuses_preexisting_sqlite_sidecars_and_hot_journal_hijack(self):
+        # Case A: pre-existing hot rollback journal.sqlite-journal attempting to forge journal_id.
+        scratch_dir = self.root / 'hot_journal_scratch'
+        scratch_dir.mkdir()
+        forged_db = scratch_dir / 'journal.sqlite'
+        conn = sqlite3.connect(forged_db, isolation_level=None)
+        try:
+            conn.execute('PRAGMA journal_mode=DELETE')
+            conn.execute('PRAGMA synchronous=FULL')
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute('CREATE TABLE identity(data TEXT NOT NULL)')
+            conn.execute('CREATE TABLE events(sequence INTEGER PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL)')
+            conn.execute(
+                'INSERT INTO identity VALUES (?)',
+                (alert_port.canonical(dict(
+                    schema_version=self.bw.SCHEMA,
+                    journal_id='forged-hot-journal-2759',
+                    observer_id='fictional-observer-2759',
+                    tenant_id=FICTIONAL_TENANT,
+                    initialized_at='2026-01-01T00:00:00+00:00',
+                )),),
+            )
+            conn.execute('COMMIT')
+            # Start an uncommitted mutation so SQLite materializes a hot rollback journal.
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute('DELETE FROM identity')
+            hot_journal_bytes = (scratch_dir / 'journal.sqlite-journal').read_bytes()
+            conn.execute('ROLLBACK')
+        finally:
+            conn.close()
+
+        hijack_dir = self.root / 'hijack_state'
+        hijack_dir.mkdir()
+        (hijack_dir / 'journal.sqlite-journal').write_bytes(hot_journal_bytes)
+        hijack_cfg = self._make_config(hijack_dir)
+        with self.assertRaises(self.bw.Refusal) as ctx:
+            self.bw.initialize(hijack_cfg)
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertEqual(ctx.exception.reason, 'required_state_unavailable')
+        self.assertFalse((hijack_dir / 'journal.sqlite').exists())
+
+        # Case B: pre-existing symlinked SQLite sidecars refuse cleanly without bricking state_dir.
+        for suffix in ('-wal', '-shm', '-journal'):
+            sym_dir = self.root / f'pre_sidecar_{suffix.lstrip("-")}'
+            sym_dir.mkdir()
+            outside = self.root / f'outside_pre{suffix}'
+            os.symlink(outside, sym_dir / f'journal.sqlite{suffix}')
+            sym_cfg = self._make_config(sym_dir)
+            with self.subTest(preexisting_sidecar=suffix):
+                with self.assertRaises(self.bw.Refusal) as side_ctx:
+                    self.bw.initialize(sym_cfg)
+                self.assertEqual(side_ctx.exception.code, 3)
+                self.assertEqual(side_ctx.exception.reason, 'required_state_unavailable')
+                self.assertFalse((sym_dir / 'journal.sqlite').exists())
+                leftovers = [
+                    p.name for p in sym_dir.iterdir()
+                    if p.name not in ('observer.lock', f'journal.sqlite{suffix}')
+                ]
+                self.assertEqual(leftovers, [])
+                # Removing the hostile sidecar leaves state_dir unbricked and initializable.
+                os.unlink(sym_dir / f'journal.sqlite{suffix}')
+                self.bw.initialize(sym_cfg)
+                self.assertTrue((sym_dir / 'journal.sqlite').is_file())
+
+    def test_journal_refuses_state_dir_symlink_swap_toctou(self):
+        legit_dir = self.root / 'legit_toctou_state'
+        evil_dir = self.root / 'evil_toctou_state'
+        aside_dir = self.root / 'aside_toctou_state'
+        legit_dir.mkdir()
+        evil_dir.mkdir()
+        legit_cfg = self._make_config(legit_dir)
+        evil_cfg = self._make_config(evil_dir)
+        self.bw.initialize(legit_cfg)
+        self.bw.initialize(evil_cfg)
+
+        real_connect = sqlite3.connect
+        swapped = {'done': False}
+
+        def _swap_and_connect(*args, **kwargs):
+            if not swapped['done']:
+                swapped['done'] = True
+                os.rename(legit_dir, aside_dir)
+                os.symlink(evil_dir, legit_dir)
+            return real_connect(*args, **kwargs)
+
+        with mock.patch.object(self.bw.sqlite3, 'connect', side_effect=_swap_and_connect):
+            with self.assertRaises(self.bw.Refusal) as ctx:
+                self.bw.Journal(legit_cfg, readonly=True)
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertEqual(ctx.exception.reason, 'required_state_unavailable')
+
+    def test_journal_rejects_boolean_schema_version(self):
+        bool_dir = self.root / 'bool_schema_state'
+        bool_dir.mkdir()
+        cfg = self._make_config(bool_dir)
+        self.bw.initialize(cfg)
+
+        conn = sqlite3.connect(bool_dir / 'journal.sqlite', isolation_level=None)
+        try:
+            row = conn.execute('SELECT data FROM identity').fetchone()
+            ident = json.loads(row[0])
+            ident['schema_version'] = True
+            conn.execute('BEGIN IMMEDIATE')
+            conn.execute('UPDATE identity SET data = ?', (alert_port.canonical(ident),))
+            conn.execute('COMMIT')
+        finally:
+            conn.close()
+
+        with self.assertRaises(self.bw.Refusal) as ctx:
+            self.bw.Journal(cfg, readonly=True)
+        self.assertEqual(ctx.exception.code, 3)
+        self.assertEqual(ctx.exception.reason, 'journal_identity_mismatch')
 
 
 if __name__ == '__main__':
