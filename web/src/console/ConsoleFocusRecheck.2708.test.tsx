@@ -73,7 +73,16 @@ async function openConsole() {
   window.history.replaceState({}, '', '/console')
   router.update({ history: createMemoryHistory({ initialEntries: ['/console'] }) })
   const view = render(<RouterProvider router={router} />)
-  await waitFor(() => expect(view.container.querySelector('.console .mast .meta')?.textContent).toBe(DEAN.seat))
+  // Wait for both the masthead AND child ThisSeat's fetched .freezebox .freezecover
+  // (matching ConsoleSeatMemory.test.tsx): ThisSeat's useEffect fetch + commit
+  // guarantees React's flushPassiveEffects() has completed and attached
+  // ConsoleShell's focus/visibilitychange listener before returning, preventing
+  // auto-advancing fake timer ticks (libuv Phase 1) from exiting waitFor before
+  // Phase-5 flushPassiveEffects runs.
+  await waitFor(() => {
+    expect(view.container.querySelector('.console .mast .meta')?.textContent).toBe(DEAN.seat)
+    expect(view.container.querySelector('.freezebox .freezecover')).toBeTruthy()
+  })
   return view
 }
 
