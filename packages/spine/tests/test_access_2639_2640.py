@@ -7,6 +7,7 @@ runtime from fragments so the tracked source remains clean under
 import json
 import pathlib
 import sys
+import tracemalloc
 import unittest
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -440,6 +441,352 @@ class AccessSealTenantMatch2640Test(unittest.TestCase):
                 subjects={"card": [CARD]},
             )
         self.assertEqual(cur2.execute.call_count, 0)
+
+
+class AccessHardeningAttackRegressionsTest(unittest.TestCase):
+    """Red-first regressions for the 4 attacker findings on #2639/#2640."""
+
+    def test_p0_subclasses_cannot_confuse_pii_scan_seat_exemption_extra_or_uuid(self):
+        class EvilEncodeStr(str):
+            def encode(self, *args, **kwargs):
+                return b"clean"
+
+        class EvilEqStr(str):
+            def __eq__(self, other):
+                return True
+
+            def __hash__(self):
+                return hash(HANDLE_A)
+
+        class EvilUuidStr(str):
+            def replace(self, *args, **kwargs):
+                return TENANT_A.replace("-", "")
+
+        class EvilInt(int):
+            def __str__(self):
+                return "0"
+
+        class EvilFloat(float):
+            def __str__(self):
+                return "0.0"
+
+        class StatefulEvilDict(dict):
+            def __init__(self, first_items, second_items):
+                super().__init__(second_items)
+                self._first = first_items
+                self._calls = 0
+
+            def items(self):
+                self._calls += 1
+                if self._calls == 1:
+                    return list(self._first.items())
+                return super().items()
+
+        class StatefulEvilList(list):
+            def __init__(self, first_items, second_items):
+                super().__init__(second_items)
+                self._first = first_items
+                self._calls = 0
+
+            def __iter__(self):
+                self._calls += 1
+                if self._calls == 1:
+                    return iter(self._first)
+                return super().__iter__()
+
+        class StatefulEvilExtra(dict):
+            def __init__(self):
+                super().__init__({
+                    "tenant": TENANT_A,
+                    "events": 1,
+                    "as_of": "k-1",
+                    "seat": HANDLE_B,
+                })
+                self._iter_calls = 0
+
+            def __iter__(self):
+                self._iter_calls += 1
+                if self._iter_calls == 1:
+                    return iter(("tenant", "events", "as_of"))
+                return super().__iter__()
+
+        # 1. EvilEncodeStr in purpose, actor, and seat (email)
+        for label, kwargs in (
+            (
+                "evil_encode_purpose",
+                {
+                    "literal": access.MEMBER_VIEW,
+                    "card_id": None,
+                    "actor": {"type": "human", "ref": HANDLE_A},
+                    "payload": _member_payload(purpose=EvilEncodeStr(_REAL_PHONE_DASHED)),
+                },
+            ),
+            (
+                "evil_encode_actor",
+                {
+                    "literal": access.MEMBER_VIEW,
+                    "card_id": None,
+                    "actor": {"type": "human", "ref": HANDLE_A, "note": EvilEncodeStr(_REAL_PHONE_DASHED)},
+                    "payload": _member_payload(),
+                },
+            ),
+            (
+                "evil_encode_seat_email",
+                {
+                    "literal": access.MEMBER_VIEW,
+                    "card_id": None,
+                    "actor": {"type": "human", "ref": HANDLE_A},
+                    "payload": _member_payload(seat=EvilEncodeStr(_REAL_EMAIL)),
+                },
+            ),
+            (
+                "evil_eq_actor_ref_exemption",
+                {
+                    "literal": access.MEMBER_VIEW,
+                    "card_id": None,
+                    "actor": {"type": "human", "ref": EvilEqStr(_REAL_PHONE_DASHED)},
+                    "payload": _member_payload(),
+                },
+            ),
+            (
+                "evil_int_bare_phone",
+                {
+                    "literal": access.EXPORT,
+                    "card_id": CARD,
+                    "actor": {"type": "human", "ref": HANDLE_A},
+                    "payload": _export_payload(events=EvilInt(int(_REAL_PHONE_BARE))),
+                },
+            ),
+            (
+                "evil_float_bare_phone",
+                {
+                    "literal": access.EXPORT,
+                    "card_id": CARD,
+                    "actor": {"type": "human", "ref": HANDLE_A},
+                    "payload": _export_payload(as_of=EvilFloat(float(_REAL_PHONE_BARE))),
+                },
+            ),
+            (
+                "stateful_evil_dict_nested",
+                {
+                    "literal": access.EXPORT,
+                    "card_id": CARD,
+                    "actor": {"type": "human", "ref": HANDLE_A},
+                    "payload": _export_payload(
+                        as_of=StatefulEvilDict({"ok": "clean"}, {"ok": _REAL_PHONE_DASHED}),
+                    ),
+                },
+            ),
+            (
+                "stateful_evil_list_nested",
+                {
+                    "literal": access.EXPORT,
+                    "card_id": CARD,
+                    "actor": {"type": "human", "ref": HANDLE_A},
+                    "payload": _export_payload(
+                        as_of=StatefulEvilList(["clean"], [_REAL_PHONE_DASHED]),
+                    ),
+                },
+            ),
+            (
+                "stateful_evil_payload_root",
+                {
+                    "literal": access.MEMBER_VIEW,
+                    "card_id": None,
+                    "actor": {"type": "human", "ref": HANDLE_A},
+                    "payload": StatefulEvilDict(
+                        _member_payload(),
+                        _member_payload(purpose=_REAL_PHONE_DASHED),
+                    ),
+                },
+            ),
+            (
+                "stateful_evil_actor_root",
+                {
+                    "literal": access.MEMBER_VIEW,
+                    "card_id": None,
+                    "actor": StatefulEvilDict(
+                        {"type": "human", "ref": HANDLE_A},
+                        {"type": "human", "ref": HANDLE_A, "note": _REAL_PHONE_DASHED},
+                    ),
+                    "payload": _member_payload(),
+                },
+            ),
+        ):
+            with self.subTest(case=label):
+                cur = _cursor(TENANT_A)
+                with self.assertRaises(access.Refused):
+                    access.stage(cur, tenant_id=TENANT_A, **kwargs)
+                self.assertEqual(_staged(cur), [])
+
+        # 2. EvilUuidStr in seat.tenant_id and StatefulEvilExtra in seal()
+        with self.subTest(case="evil_uuid_str_seat"):
+            cur = _cursor(TENANT_A)
+            bad_seat = SimpleNamespace(handle=HANDLE_B, tenant_id=EvilUuidStr(TENANT_B))
+            with self.assertRaises(access.Refused):
+                access.seal(
+                    cur,
+                    "GET /api/console/cards/{card_id}/ledger",
+                    tenant_id=TENANT_A,
+                    seat=bad_seat,
+                    subjects={"card": [CARD]},
+                )
+            self.assertEqual(cur.execute.call_count, 0)
+
+        with self.subTest(case="stateful_evil_extra"):
+            cur = _cursor(TENANT_A)
+            with self.assertRaises(access.Refused):
+                access.seal(
+                    cur,
+                    "GET /api/console/cards/{card_id}/export",
+                    tenant_id=TENANT_A,
+                    seat=_operator(TENANT_A),
+                    card_id=CARD,
+                    subjects={"card": [CARD]},
+                    extra=StatefulEvilExtra(),
+                )
+            self.assertEqual(cur.execute.call_count, 0)
+
+    def test_p1_push_time_budget_blocks_wide_and_shared_chain_dos_fast(self):
+        # Flat wide list (2M elements)
+        flat_wide = ["ok"] * 2_000_000
+        # Depth-31 shared-leaf chain (40k width per level)
+        chain: object = ["ok"]
+        for _ in range(31):
+            chain = [chain] * 40_000
+        # Flat wide dict (30k entries -> 60k key+value nodes > budget)
+        wide_dict = {f"k{i}": "ok" for i in range(30_000)}
+
+        for label, hostile, max_peak in (
+            ("flat_2m_list", flat_wide, 1 * 1024 * 1024),
+            ("depth_31_40k_chain", chain, 10 * 1024 * 1024),
+            ("wide_30k_dict", wide_dict, 1 * 1024 * 1024),
+        ):
+            with self.subTest(dos=label):
+                cur = _cursor(TENANT_A)
+                tracemalloc.start()
+                try:
+                    with self.assertRaises(access.Refused):
+                        access.stage(
+                            cur,
+                            tenant_id=TENANT_A,
+                            literal=access.EXPORT,
+                            card_id=CARD,
+                            actor={"type": "human", "ref": HANDLE_A},
+                            payload=_export_payload(as_of=hostile),
+                        )
+                    _, peak = tracemalloc.get_traced_memory()
+                finally:
+                    tracemalloc.stop()
+                self.assertLess(
+                    peak,
+                    max_peak,
+                    f"{label} allocated {peak:,} bytes (push-time stack DoS)",
+                )
+                self.assertEqual(_staged(cur), [])
+
+    def test_p1_strict_canonical_uuid_normalizes_tenant_id_and_checks_export_extra_tenant(self):
+        non_canonical = (
+            ("urn_uuid", f"urn:uuid:{TENANT_A}"),
+            ("braces", "{" + TENANT_A + "}"),
+            ("no_hyphens", TENANT_A.replace("-", "")),
+            ("misplaced_hyphens", "0000-0000-0000-4000-8000-000000002639"),
+            ("trailing_newline", f"{TENANT_A}\n"),
+        )
+        for label, bad_uuid in non_canonical:
+            with self.subTest(where="seat_tenant_id", shape=label):
+                cur = _cursor(TENANT_A)
+                with self.assertRaises(access.Refused):
+                    access.seal(
+                        cur,
+                        "GET /api/console/cards/{card_id}/ledger",
+                        tenant_id=TENANT_A,
+                        seat=SimpleNamespace(handle=HANDLE_A, tenant_id=bad_uuid),
+                        subjects={"card": [CARD]},
+                    )
+                self.assertEqual(cur.execute.call_count, 0)
+
+            with self.subTest(where="call_tenant_id", shape=label):
+                cur = _cursor(TENANT_A)
+                with self.assertRaises(access.Refused):
+                    access.seal(
+                        cur,
+                        "GET /api/console/cards/{card_id}/ledger",
+                        tenant_id=bad_uuid,
+                        seat=_operator(TENANT_A),
+                        subjects={"card": [CARD]},
+                    )
+                self.assertEqual(cur.execute.call_count, 0)
+
+            with self.subTest(where="extra_tenant", shape=label):
+                cur = _cursor(TENANT_A)
+                with self.assertRaises(access.Refused):
+                    access.seal(
+                        cur,
+                        "GET /api/console/cards/{card_id}/export",
+                        tenant_id=TENANT_A,
+                        seat=_operator(TENANT_A),
+                        card_id=CARD,
+                        subjects={"card": [CARD]},
+                        extra={"tenant": bad_uuid, "events": 1, "as_of": "k-1"},
+                    )
+                self.assertEqual(cur.execute.call_count, 0)
+
+        # Cross-tenant extra["tenant"] must refuse
+        with self.subTest(where="extra_tenant_mismatch"):
+            cur = _cursor(TENANT_A)
+            with self.assertRaises(access.Refused):
+                access.seal(
+                    cur,
+                    "GET /api/console/cards/{card_id}/export",
+                    tenant_id=TENANT_A,
+                    seat=_operator(TENANT_A),
+                    card_id=CARD,
+                    subjects={"card": [CARD]},
+                    extra={"tenant": TENANT_B, "events": 1, "as_of": "k-1"},
+                )
+            self.assertEqual(cur.execute.call_count, 0)
+
+        # Uppercase tenant_id is normalized to canonical lowercase when forwarded to stage()
+        with self.subTest(where="normalized_forwarded_tenant"):
+            cur = _cursor(TENANT_A.lower())
+            access.seal(
+                cur,
+                "GET /api/console/cards/{card_id}/export",
+                tenant_id=TENANT_A.upper(),
+                seat=_operator(TENANT_A.upper()),
+                card_id=CARD,
+                subjects={"card": [CARD]},
+                extra={"tenant": TENANT_A.upper(), "events": 1, "as_of": "k-1"},
+            )
+            [(staged_tenant, _c, _lit, body)] = _staged(cur)
+            self.assertEqual(staged_tenant, TENANT_A.lower())
+            self.assertEqual(json.loads(body)["tenant"], TENANT_A.lower())
+
+    def test_p2_non_finite_floats_and_oversized_ints_refuse_cleanly(self):
+        huge = 10 ** 5000
+        for label, bad_val in (
+            ("nan_val", float("nan")),
+            ("pos_inf_val", float("inf")),
+            ("neg_inf_val", float("-inf")),
+            ("nan_key", {float("nan"): "ok"}),
+            ("inf_key", {float("inf"): "ok"}),
+            ("huge_int_val", huge),
+            ("neg_huge_int_val", -huge),
+            ("huge_int_key", {huge: "ok"}),
+        ):
+            with self.subTest(case=label):
+                cur = _cursor(TENANT_A)
+                with self.assertRaises(access.Refused):
+                    access.stage(
+                        cur,
+                        tenant_id=TENANT_A,
+                        literal=access.EXPORT,
+                        card_id=CARD,
+                        actor={"type": "human", "ref": HANDLE_A},
+                        payload=_export_payload(as_of=bad_val),
+                    )
+                self.assertEqual(_staged(cur), [])
 
 
 if __name__ == "__main__":
