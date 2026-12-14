@@ -217,6 +217,19 @@ class ProjectedTextAndFoldingTests(unittest.TestCase):
         self.assertEqual(len(p_fdfa.folded), 18)
         self.assertEqual(p_fdfa.raw_slice(0, len(p_fdfa.folded)), "\ufdfa")
 
+        # Halfwidth Katakana combining sound marks (U+FF9E, U+FF9F; category Lm,
+        # NFKD -> Mn) absorb into the preceding character's source span.
+        for sample, end_idx in (
+            ("\uff76\uff9e", 1),
+            ("\uff8a\uff9f", 1),
+            ("\uff80\uff85\uff76\uff9e", 3),
+        ):
+            with self.subTest(sample=repr(sample)):
+                p_hw = tk.project_text(sample)
+                self._assert_invariants(p_hw, sample)
+                self.assertEqual(len(p_hw.folded), end_idx)
+                self.assertEqual(p_hw.raw_slice(0, end_idx), sample)
+
     def test_confusables_invisibles_bidi_pua_nonchars_and_digits(self) -> None:
         # Cyrillic/Greek homoglyphs + fullwidth @ + CJK dot + ZWSP + RLO.
         raw = "\u0430lic\u0435\u200b\u202e\uff20\u0435x\u03b1mple\u3002\u03bfrg"
@@ -301,6 +314,14 @@ class ProjectedTextAndFoldingTests(unittest.TestCase):
                     tk.fold_text(nfd),
                     f"NFC/NFD mismatch at U+{cp:04X}",
                 )
+            if cp >= 0x80 and not folded:
+                cat = unicodedata.category(ch)
+                if not tk._is_invisible_codepoint(ch, cat):
+                    _, is_comb = tk._project_non_ascii_char(ch)
+                    self.assertTrue(
+                        is_comb,
+                        f"non-invisible empty projection must absorb as combining at U+{cp:04X}",
+                    )
 
     def test_projected_text_direct_construction_and_span_fail_closed(self) -> None:
         # Immutability.

@@ -271,6 +271,8 @@ def _project_non_ascii_char(ch: str) -> tuple[str, bool]:
                 out.append(sub)
         else:
             out.append(sub)
+    if not out and nfkd and all(unicodedata.category(c) in _COMBINING_CATEGORIES for c in nfkd):
+        return ("", True)
     return ("".join(out), False)
 
 
