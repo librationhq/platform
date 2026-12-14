@@ -134,6 +134,12 @@ FORBIDDEN_IMPORT_PREFIXES: frozenset[str] = frozenset({
     "multiprocessing", "inspect", "types", "gc", "pkgutil", "zipimport",
 })
 
+BANNED_REEXPORT_NAMES: frozenset[str] = frozenset({
+    "os", "_os", "sys", "_sys", "io", "_io", "socket", "http", "subprocess",
+    "importlib", "builtins", "bltns", "shutil", "_shutil", "ctypes",
+    "psycopg", "_get_command_stdout",
+})
+
 # ── 3. Closed-positive dynamic-escape / metaprogramming pins ──────────────────
 BANNED_NAMES: frozenset[str] = frozenset({
     "eval", "exec", "compile", "__import__", "globals", "locals", "vars",
@@ -141,7 +147,7 @@ BANNED_NAMES: frozenset[str] = frozenset({
     "__builtins__", "__loader__", "__spec__", "sys",
 })
 BANNED_ATTRS: frozenset[str] = frozenset({
-    "__builtins__", "__subclasses__", "__base__", "__bases__", "__mro__",
+    "__builtins__", "__subclasses__", "__base__", "__bases__", "__mro__", "mro",
     "__globals__", "__code__", "__dict__", "__loader__", "__spec__",
     "__import__", "__class__", "__getattribute__", "__delattr__", "__closure__",
     "__func__", "__self__", "__module__", "__qualname__", "__traceback__",
@@ -187,16 +193,19 @@ FORBIDDEN_WRITE_TABLES: frozenset[str] = frozenset({
 
 # ── Reusable closed-positive audit helpers ────────────────────────────────────
 
+_RAW_OPAQUE_SQL = re.compile(r"(?<![a-zA-Z0-9_])[eE]'|(?<![a-zA-Z0-9_])[uU]&['\"]|\$[^$\s]*\$")
 _SQL_TOKEN = re.compile(r"'(?:[^']|'')*'|--[^\n]*|/\*.*?\*/", re.DOTALL)
+_SQL_COMMENT_ONLY = re.compile(r"'(?:[^']|'')*'|(--[^\n]*|/\*.*?\*/)", re.DOTALL)
 _SQL_WS = re.compile(r"\s+")
-_IDENT_PART = r'(?:"[^"]+"|`[^`]+`|[a-zA-Z_][a-zA-Z0-9_]*)'
+_IDENT_PART = r'(?:"(?:[^"]|"")+"|`[^`]+`|[a-zA-Z_][a-zA-Z0-9_]*)'
 _IDENT = rf"({_IDENT_PART}(?:\s*\.\s*{_IDENT_PART})*)"
+_OPT_STAR = r"(?:\s*\*)?"
 _OPT_ALIAS = rf"(?:\s+(?:AS\s+)?{_IDENT_PART})?"
 _WRITE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("INSERT", re.compile(r"\bINSERT\s+INTO\s+" + _IDENT, re.IGNORECASE)),
-    ("UPDATE", re.compile(r"\bUPDATE\s+(?:ONLY\s+)?" + _IDENT + _OPT_ALIAS + r"\s+SET\b", re.IGNORECASE)),
-    ("DELETE", re.compile(r"\bDELETE\s+FROM\s+(?:ONLY\s+)?" + _IDENT, re.IGNORECASE)),
-    ("TRUNCATE", re.compile(r"\bTRUNCATE\s+(?:TABLE\s+)?(?:ONLY\s+)?" + _IDENT, re.IGNORECASE)),
+    ("UPDATE", re.compile(r"\bUPDATE\s+(?:ONLY\s+)?" + _IDENT + _OPT_STAR + _OPT_ALIAS + r"\s+SET\b", re.IGNORECASE)),
+    ("DELETE", re.compile(r"\bDELETE\s+FROM\s+(?:ONLY\s+)?" + _IDENT + _OPT_STAR, re.IGNORECASE)),
+    ("TRUNCATE", re.compile(r"\bTRUNCATE\s+(?:TABLE\s+)?(?:ONLY\s+)?" + _IDENT + _OPT_STAR, re.IGNORECASE)),
     ("MERGE", re.compile(r"\bMERGE\s+INTO\s+" + _IDENT, re.IGNORECASE)),
     ("COPY", re.compile(r"\bCOPY\s+" + _IDENT, re.IGNORECASE)),
     ("ALTER", re.compile(r"\bALTER\s+\w+\s+(?:IF\s+EXISTS\s+)?" + _IDENT, re.IGNORECASE)),
@@ -211,17 +220,28 @@ _WRITE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     )),
     ("CALL", re.compile(r"\bCALL\s+" + _IDENT, re.IGNORECASE)),
 )
-_UPDATE_SET_CLAUSE = re.compile(
-    r"\bUPDATE\s+(?:ONLY\s+)?" + _IDENT + _OPT_ALIAS + r"\s+SET\s+(.*?)(?:\bWHERE\b|\bFROM\b|\bRETURNING\b|;|$)",
+_UPDATE_SET_HEAD = re.compile(
+    r"\bUPDATE\s+(?:ONLY\s+)?" + _IDENT + _OPT_STAR + _OPT_ALIAS + r"\s+SET\s+",
     re.IGNORECASE,
 )
+_SET_TERMINATOR = re.compile(r"(?:WHERE|FROM|RETURNING)\b", re.IGNORECASE)
+_SET_SINGLE_LHS = re.compile(rf"^({_IDENT_PART})(?:\s*(?:\[[^\]]*\]|\.\s*{_IDENT_PART}))*$")
+_IDENT_PART_RE = re.compile(_IDENT_PART)
+_INSERT_HEAD_RE = re.compile(r"\bINSERT\s+INTO\s+" + _IDENT, re.IGNORECASE)
+_SQL_STRING_LIT = re.compile(r"^'((?:[^']|'')*)'$", re.DOTALL)
+_NAMED_PARAM_RE = re.compile(r"^%\(([^)]+)\)s$")
+_POS_PARAM_RE = re.compile(r"'(?:[^']|'')*'|%%|(%(?!\()s)")
 _OPAQUE_SQL = re.compile(
-    r"(?:^|;)\s*(?:DO\b|EXECUTE\b|SET\s+(?:LOCAL\s+|SESSION\s+)?\w+|COPY\s*\(|"
-    r"GRANT\b|REVOKE\b|PREPARE\b|DEALLOCATE\b|NOTIFY\b|LISTEN\b|LOCK\b)"
-    r"|\bset_config\s*\(|\$[a-zA-Z0-9_]*\$",
+    r"(?:^|;)\s*(?:DO\b|EXECUTE\b|SET\s+(?:LOCAL\s+|SESSION\s+)?\w+|RESET\b|DISCARD\b|"
+    r"COPY\s*\(|GRANT\b|REVOKE\b|PREPARE\b|DEALLOCATE\b|NOTIFY\b|LISTEN\b|LOCK\b)"
+    r"|\b(?:set_config|pg_notify)\s*\(",
     re.IGNORECASE,
 )
-_BANNED_DB_ESCAPE_ATTRS = frozenset({"stream", "copy", "callproc", "send_query", "prepare", "pipeline"})
+_BANNED_DB_ESCAPE_ATTRS = frozenset({
+    "stream", "copy", "callproc", "send_query", "prepare", "pipeline",
+    "pgconn", "exec_", "exec_params", "exec_prepared",
+    "send_query_params", "send_prepare", "send_query_prepared",
+})
 _EXEC_ATTRS = frozenset({"execute", "executemany"})
 
 
@@ -262,8 +282,11 @@ def audit_file_inventory(root: pathlib.Path) -> list[str]:
         elif "__pycache__" in entry.relative_to(root).parts:
             if entry.is_dir() and rel != "__pycache__":
                 violations.append(f"unexpected subdirectory inside __pycache__: {rel}")
-            elif entry.is_file() and not entry.name.endswith(".pyc"):
-                violations.append(f"unexpected file inside __pycache__: {rel}")
+            elif entry.is_file():
+                if not entry.name.endswith(".pyc"):
+                    violations.append(f"unexpected file inside __pycache__: {rel}")
+                elif entry.name.split(".")[0] + ".py" not in EXPECTED_UNDERSTAND_FILES:
+                    violations.append(f"orphan .pyc inside __pycache__: {rel}")
         elif entry.is_dir():
             violations.append(f"unexpected subdirectory in understand/: {rel}")
         elif entry.suffix == ".py":
@@ -305,8 +328,14 @@ def audit_imports(relpath: str, source: str) -> list[str]:
             for alias in node.names:
                 if alias.name == "*":
                     violations.append(f"{relpath}:{node.lineno}: wildcard import from {resolved!r} forbidden")
+                elif alias.name in BANNED_REEXPORT_NAMES:
+                    violations.append(
+                        f"{relpath}:{node.lineno}: disallowed module re-export {alias.name!r} from {resolved!r}"
+                    )
                 elif is_ext and alias.name not in allowed_ext_syms.get(resolved, frozenset()):
                     violations.append(f"{relpath}:{node.lineno}: disallowed symbol {alias.name!r} from {resolved!r}")
+        elif isinstance(node, ast.Attribute) and node.attr in BANNED_REEXPORT_NAMES:
+            violations.append(f"{relpath}:{node.lineno}: disallowed module re-export attribute .{node.attr}")
 
     if restricted:
         parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
@@ -328,6 +357,14 @@ def audit_imports(relpath: str, source: str) -> list[str]:
             if not (isinstance(p, ast.Attribute) and p.value is cur and p.attr in allowed_attrs):
                 got = f".{p.attr}" if isinstance(p, ast.Attribute) and p.value is cur else " (bare/aliased ref)"
                 violations.append(f"{relpath}:{node.lineno}: disallowed restricted-module use {'.'.join(mod_parts)}{got}")
+            elif relpath == "router.py" and mod_parts == ["os"] and p.attr == "environ":
+                gp = parents.get(p)
+                ggp = parents.get(gp) if gp is not None else None
+                if not (
+                    isinstance(gp, ast.Attribute) and gp.value is p and gp.attr == "get"
+                    and isinstance(ggp, ast.Call) and ggp.func is gp
+                ):
+                    violations.append(f"{relpath}:{node.lineno}: os.environ must only be used via os.environ.get(...)")
     return violations
 
 
@@ -340,6 +377,13 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
         n.func for n in ast.walk(tree)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr"
     }
+    valid_type_refs: set[ast.AST] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "type":
+            if len(n.args) == 1 and not isinstance(n.args[0], ast.Starred) and not n.keywords:
+                valid_type_refs.add(n.func)
+        elif isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == "type":
+            valid_type_refs.add(n.value)
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Name):
@@ -347,6 +391,8 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
                 violations.append(f"{relpath}:{node.lineno}: banned identifier {node.id!r}")
             elif node.id == "getattr" and node not in called_getattrs:
                 violations.append(f"{relpath}:{node.lineno}: bare reference to getattr forbidden")
+            elif node.id == "type" and node not in valid_type_refs:
+                violations.append(f"{relpath}:{node.lineno}: disallowed dynamic/multi-arg/bare type() usage")
         elif isinstance(node, ast.Attribute):
             if node.attr in BANNED_ATTRS:
                 violations.append(f"{relpath}:{node.lineno}: banned attribute .{node.attr}")
@@ -374,22 +420,230 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
     return violations
 
 
+def _trim_ws(text: str) -> str:
+    return re.sub(r"^\s+|\s+$", "", text)
+
+
+def _norm_ident_part(part: str) -> str:
+    part = _trim_ws(part)
+    if len(part) >= 2 and part[0] == '"' and part[-1] == '"':
+        return part[1:-1].replace('""', '"').lower()
+    if len(part) >= 2 and part[0] == "`" and part[-1] == "`":
+        return part[1:-1].lower()
+    return part.lower()
+
+
 def _norm_ident(raw: str) -> str:
-    return re.sub(r'[\s"`]+', "", raw).lower()
+    return ".".join(_norm_ident_part(m.group(0)) for m in _IDENT_PART_RE.finditer(raw))
+
+
+def _scan_update_set_cols(norm: str) -> tuple[dict[str, set[str]], list[str]]:
+    update_cols: dict[str, set[str]] = {}
+    errors: list[str] = []
+    for m in _UPDATE_SET_HEAD.finditer(norm):
+        table = _norm_ident(m.group(1))
+        pos = m.end()
+        depth = 0
+        seg_start = pos
+        segments: list[str] = []
+        i = pos
+        n = len(norm)
+        while i < n:
+            ch = norm[i]
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                if depth == 0:
+                    break
+                depth -= 1
+            elif depth == 0:
+                if ch == ";":
+                    break
+                if ch == ",":
+                    segments.append(norm[seg_start:i])
+                    seg_start = i + 1
+                elif (i == pos or not (norm[i - 1].isalnum() or norm[i - 1] == "_")) and _SET_TERMINATOR.match(norm, i):
+                    break
+            i += 1
+        segments.append(norm[seg_start:i])
+        cols: set[str] = set()
+        for raw_seg in segments:
+            seg = _trim_ws(raw_seg)
+            if not seg:
+                errors.append(f"empty SET assignment on {table}")
+                continue
+            eq_pos = -1
+            d = 0
+            for idx, c in enumerate(seg):
+                if c == "(":
+                    d += 1
+                elif c == ")":
+                    d = max(0, d - 1)
+                elif c == "=" and d == 0:
+                    prev_c = seg[idx - 1] if idx > 0 else ""
+                    next_c = seg[idx + 1] if idx + 1 < len(seg) else ""
+                    if prev_c not in ("!", "<", ">") and next_c not in ("=", ">"):
+                        eq_pos = idx
+                        break
+            if eq_pos < 0:
+                errors.append(f"unparseable SET assignment on {table}: {seg!r}")
+                continue
+            lhs = _trim_ws(seg[:eq_pos])
+            if lhs.startswith("(") and lhs.endswith(")"):
+                inner = lhs[1:-1]
+                if "(" in inner or ")" in inner:
+                    errors.append(f"unparseable parenthesized SET target on {table}: {lhs!r}")
+                    continue
+                parts = [_trim_ws(p) for p in inner.split(",")]
+                if not parts or any(not re.fullmatch(_IDENT_PART, p) for p in parts):
+                    errors.append(f"unparseable parenthesized SET target on {table}: {lhs!r}")
+                    continue
+                cols.update(_norm_ident_part(p) for p in parts)
+            else:
+                m_lhs = _SET_SINGLE_LHS.fullmatch(lhs)
+                if not m_lhs:
+                    errors.append(f"unparseable SET target on {table}: {lhs!r}")
+                    continue
+                cols.add(_norm_ident_part(m_lhs.group(1)))
+        update_cols.setdefault(table, set()).update(cols)
+    return update_cols, errors
+
+
+def _read_balanced_parens(text: str, open_idx: int) -> int:
+    """Return index of matching ')' for '(' at open_idx (quote-aware), or -1."""
+    if open_idx >= len(text) or text[open_idx] != "(":
+        return -1
+    depth = 0
+    i = open_idx
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "'":
+            i += 1
+            while i < n:
+                if text[i] == "'":
+                    if i + 1 < n and text[i + 1] == "'":
+                        i += 2
+                        continue
+                    break
+                i += 1
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return i
+        i += 1
+    return -1
+
+
+def _split_top_level_sql(text: str, base_offset: int) -> list[tuple[str, int]]:
+    """Split comma-separated SQL expressions at depth 0 (quote-aware), with start offsets."""
+    items: list[tuple[str, int]] = []
+    depth = 0
+    seg_start = 0
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch == "'":
+            i += 1
+            while i < n:
+                if text[i] == "'":
+                    if i + 1 < n and text[i + 1] == "'":
+                        i += 2
+                        continue
+                    break
+                i += 1
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            items.append((text[seg_start:i], base_offset + seg_start))
+            seg_start = i + 1
+        i += 1
+    items.append((text[seg_start:], base_offset + seg_start))
+    return items
+
+
+def _parse_event_staging_inserts(sql_text: str) -> tuple[list[tuple[str, object]], list[str]]:
+    """Parse every INSERT INTO spine.event_staging and locate each row's `literal` value."""
+    no_comments = _SQL_COMMENT_ONLY.sub(lambda m: m.group(0) if m.group(1) is None else " ", sql_text)
+    entries: list[tuple[str, object]] = []
+    errors: list[str] = []
+    for m in _INSERT_HEAD_RE.finditer(no_comments):
+        if _norm_ident(m.group(1)) != "spine.event_staging":
+            continue
+        pos = m.end()
+        while pos < len(no_comments) and no_comments[pos].isspace():
+            pos += 1
+        col_close = _read_balanced_parens(no_comments, pos)
+        if col_close < 0:
+            errors.append("INSERT INTO spine.event_staging must declare an explicit column list")
+            continue
+        col_items = [_trim_ws(c) for c, _ in _split_top_level_sql(no_comments[pos + 1 : col_close], pos + 1)]
+        if not col_items or any(not re.fullmatch(_IDENT_PART, c) for c in col_items):
+            errors.append("INSERT INTO spine.event_staging has unparseable column list")
+            continue
+        cols = [_norm_ident_part(c) for c in col_items]
+        if "literal" not in cols:
+            errors.append("INSERT INTO spine.event_staging missing `literal` column")
+            continue
+        lit_col_idx = cols.index("literal")
+
+        vals_match = re.match(r"\s*VALUES\s*", no_comments[col_close + 1 :], re.IGNORECASE)
+        if not vals_match:
+            errors.append("INSERT INTO spine.event_staging must use VALUES (...)")
+            continue
+        cur = col_close + 1 + vals_match.end()
+        found_row = False
+        while cur < len(no_comments):
+            row_close = _read_balanced_parens(no_comments, cur)
+            if row_close < 0:
+                errors.append("INSERT INTO spine.event_staging has unparseable VALUES tuple")
+                break
+            found_row = True
+            val_items = _split_top_level_sql(no_comments[cur + 1 : row_close], cur + 1)
+            if len(val_items) != len(cols):
+                errors.append("INSERT INTO spine.event_staging VALUES length does not match column list")
+                break
+            raw_lit, lit_offset = val_items[lit_col_idx]
+            lit_expr = _trim_ws(raw_lit)
+            m_str = _SQL_STRING_LIT.fullmatch(lit_expr)
+            m_named = _NAMED_PARAM_RE.fullmatch(lit_expr)
+            if m_str:
+                entries.append(("inline", m_str.group(1).replace("''", "'")))
+            elif lit_expr == "%s":
+                param_idx = sum(1 for pm in _POS_PARAM_RE.finditer(no_comments[:lit_offset]) if pm.group(1))
+                entries.append(("pos_param", param_idx))
+            elif m_named:
+                entries.append(("named_param", m_named.group(1)))
+            else:
+                errors.append(f"INSERT INTO spine.event_staging uses disallowed literal expression {lit_expr!r}")
+            nxt = row_close + 1
+            while nxt < len(no_comments) and no_comments[nxt].isspace():
+                nxt += 1
+            if nxt < len(no_comments) and no_comments[nxt] == ",":
+                cur = nxt + 1
+                while cur < len(no_comments) and no_comments[cur].isspace():
+                    cur += 1
+                continue
+            break
+        if not found_row and not errors:
+            errors.append("INSERT INTO spine.event_staging missing VALUES row")
+    return entries, errors
 
 
 def _extract_sql_writes(sql_text: str) -> tuple[list[tuple[str, str]], dict[str, set[str]], list[str]]:
+    opaque_cmds = [m.group(0) for m in _RAW_OPAQUE_SQL.finditer(sql_text)]
     cleaned = _SQL_TOKEN.sub(lambda m: " '' " if m.group(0).startswith("'") else " ", sql_text)
     norm = _SQL_WS.sub(" ", cleaned)
     writes = [(verb, _norm_ident(m.group(1))) for verb, pat in _WRITE_PATTERNS for m in pat.finditer(norm)]
-    update_cols: dict[str, set[str]] = {}
-    for m in _UPDATE_SET_CLAUSE.finditer(norm):
-        body = m.group(2)
-        cols = {_norm_ident(c.group(1)) for c in re.finditer(rf"(?:^|,)\s*({_IDENT_PART})\s*=", body)}
-        for paren in re.finditer(r"(?:^|,)\s*\(([^)]+)\)\s*=", body):
-            cols.update(_norm_ident(c.group(0)) for c in re.finditer(_IDENT_PART, paren.group(1)))
-        update_cols.setdefault(_norm_ident(m.group(1)), set()).update(cols)
-    return writes, update_cols, [m.group(0) for m in _OPAQUE_SQL.finditer(norm)]
+    update_cols, set_errors = _scan_update_set_cols(norm)
+    opaque_cmds.extend(m.group(0) for m in _OPAQUE_SQL.finditer(norm))
+    opaque_cmds.extend(set_errors)
+    return writes, update_cols, opaque_cmds
 
 
 def _scope_bindings(scope_node: ast.AST, excluded: set[str]) -> tuple[set[str], dict[str, str]]:
@@ -428,6 +682,10 @@ def _scope_bindings(scope_node: ast.AST, excluded: set[str]) -> tuple[set[str], 
             _mark(node.id, None)
         elif isinstance(node, ast.ExceptHandler) and node.name:
             _mark(node.name, None)
+        elif isinstance(node, (ast.MatchAs, ast.MatchStar)) and node.name:
+            _mark(node.name, None)
+        elif isinstance(node, ast.MatchMapping) and node.rest:
+            _mark(node.rest, None)
         for child in ast.iter_child_nodes(node):
             _walk(child)
 
@@ -444,12 +702,12 @@ def _resolve_static_sql(expr: ast.AST, consts: dict[str, str]) -> str | None:
     if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
         left, right = _resolve_static_sql(expr.left, consts), _resolve_static_sql(expr.right, consts)
         return (left + right) if left is not None and right is not None else None
-    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Attribute) and expr.func.attr == "SQL" and len(expr.args) == 1:
-        return _resolve_static_sql(expr.args[0], consts)
     return None
 
 
-def _check_sql_writes(relpath: str, where: str, sql_text: str) -> list[str]:
+def _check_sql_writes(
+    relpath: str, where: str, sql_text: str, static_params_node: ast.AST | None = None,
+) -> list[str]:
     violations: list[str] = []
     allowed = ALLOWED_SQL_WRITES_BY_FILE.get(relpath, frozenset())
     writes, update_cols, opaque_cmds = _extract_sql_writes(sql_text)
@@ -462,6 +720,20 @@ def _check_sql_writes(relpath: str, where: str, sql_text: str) -> list[str]:
             bad_cols = sorted(cols - ALLOWED_CARD_UPDATE_COLUMNS)
             if not cols or bad_cols:
                 violations.append(f"{where}: UPDATE spine.cards sets unpermitted column(s) {bad_cols or '<none>'}")
+    if ("INSERT", "spine.event_staging") in writes:
+        entries, errs = _parse_event_staging_inserts(sql_text)
+        violations.extend(f"{where}: {err}" for err in errs)
+        for kind, ref in entries:
+            if kind == "inline" and ref not in ALLOWED_EVENT_STAGING_LITERALS:
+                violations.append(f"{where}: disallowed inline event_staging literal {ref!r}")
+            elif (
+                kind == "pos_param" and isinstance(ref, int)
+                and isinstance(static_params_node, (ast.Tuple, ast.List))
+                and ref < len(static_params_node.elts)
+            ):
+                elt = static_params_node.elts[ref]
+                if isinstance(elt, ast.Constant) and isinstance(elt.value, str) and elt.value not in ALLOWED_EVENT_STAGING_LITERALS:
+                    violations.append(f"{where}: disallowed static event_staging literal param {elt.value!r}")
     return violations
 
 
@@ -492,40 +764,77 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
     mutated_cross = {name for n in ast.walk(tree) if isinstance(n, (ast.Global, ast.Nonlocal)) for name in n.names}
     _, module_consts = _scope_bindings(tree, mutated_cross)
 
-    def _visit(node: ast.AST, scope_consts: dict[str, str]) -> None:
+    def _pop_args(consts: dict[str, str], args: ast.arguments) -> None:
+        for arg in (*args.posonlyargs, *args.args, *args.kwonlyargs):
+            consts.pop(arg.arg, None)
+        for extra_arg in (args.vararg, args.kwarg):
+            if extra_arg:
+                consts.pop(extra_arg.arg, None)
+
+    def _visit(node: ast.AST, scope_consts: dict[str, str], enclosing_consts: dict[str, str]) -> None:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             bound, inner_consts = _scope_bindings(node, mutated_cross)
-            local_consts = {k: v for k, v in scope_consts.items() if k not in bound}
-            for arg in (*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs):
-                local_consts.pop(arg.arg, None)
-            for extra_arg in (node.args.vararg, node.args.kwarg):
-                if extra_arg:
-                    local_consts.pop(extra_arg.arg, None)
+            local_consts = {k: v for k, v in enclosing_consts.items() if k not in bound}
+            _pop_args(local_consts, node.args)
             local_consts.update(inner_consts)
-            scope_consts = local_consts
+            for child in ast.iter_child_nodes(node):
+                _visit(child, local_consts, local_consts)
+            return
+        if isinstance(node, ast.Lambda):
+            local_consts = dict(enclosing_consts)
+            _pop_args(local_consts, node.args)
+            _visit(node.body, local_consts, local_consts)
+            return
+        if isinstance(node, ast.ClassDef):
+            for child in (*node.decorator_list, *node.bases, *node.keywords):
+                _visit(child, scope_consts, enclosing_consts)
+            bound, inner_consts = _scope_bindings(node, mutated_cross)
+            class_consts = {k: v for k, v in scope_consts.items() if k not in bound}
+            class_consts.update(inner_consts)
+            for stmt in node.body:
+                _visit(stmt, class_consts, enclosing_consts)
+            return
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr in _EXEC_ATTRS:
             sql_text = _resolve_static_sql(node.args[0], scope_consts) if node.args else None
+            params_node = node.args[1] if len(node.args) >= 2 else None
             if sql_text is None:
                 violations.append(f"{relpath}:{node.lineno}: unanalyzable dynamic SQL in .{node.func.attr}()")
             else:
-                violations.extend(_check_sql_writes(relpath, f"{relpath}:{node.lineno}", sql_text))
+                violations.extend(_check_sql_writes(relpath, f"{relpath}:{node.lineno}", sql_text, params_node))
         for child in ast.iter_child_nodes(node):
-            _visit(child, scope_consts)
+            _visit(child, scope_consts, enclosing_consts)
 
-    _visit(tree, module_consts)
+    _visit(tree, module_consts, module_consts)
     return violations
 
 
-def audit_recorded_sql(relpath: str, statements: list[tuple[str, tuple]]) -> list[str]:
+def _check_recorded_event_staging_literals(where: str, sql_text: str, params) -> list[str]:
+    violations: list[str] = []
+    entries, errs = _parse_event_staging_inserts(sql_text)
+    violations.extend(f"{where}: {err}" for err in errs)
+    for kind, ref in entries:
+        if kind == "inline":
+            if ref not in ALLOWED_EVENT_STAGING_LITERALS:
+                violations.append(f"{where}: disallowed event_staging literal {ref!r}")
+        elif kind == "pos_param" and isinstance(ref, int):
+            lit = params[ref] if isinstance(params, (tuple, list)) and ref < len(params) else None
+            if lit not in ALLOWED_EVENT_STAGING_LITERALS:
+                violations.append(f"{where}: disallowed event_staging literal {lit!r} at param[{ref}]")
+        elif kind == "named_param" and isinstance(ref, str):
+            lit = params.get(ref) if isinstance(params, dict) else None
+            if lit not in ALLOWED_EVENT_STAGING_LITERALS:
+                violations.append(f"{where}: disallowed event_staging literal {lit!r} at param[{ref!r}]")
+    return violations
+
+
+def audit_recorded_sql(relpath: str, statements: list[tuple[str, object]]) -> list[str]:
     violations: list[str] = []
     for idx, (sql_text, params) in enumerate(statements):
         where = f"{relpath}#exec[{idx}]"
         violations.extend(_check_sql_writes(relpath, where, sql_text))
         writes, _cols, _cmds = _extract_sql_writes(sql_text)
         if ("INSERT", "spine.event_staging") in writes:
-            lit = params[2] if len(params) >= 3 else None
-            if lit not in ALLOWED_EVENT_STAGING_LITERALS:
-                violations.append(f"{where}: disallowed event_staging literal {lit!r}")
+            violations.extend(_check_recorded_event_staging_literals(where, sql_text, params))
     return violations
 
 
@@ -550,9 +859,9 @@ class _RecordingCursor:
         return list(self._all)
 
     def execute(self, sql_text: str, params=()):
-        tup = tuple(params) if params is not None else ()
-        self._log.append((sql_text, tup))
-        res = self._responder(sql_text, tup)
+        recorded = dict(params) if isinstance(params, dict) else (tuple(params) if params is not None else ())
+        self._log.append((sql_text, recorded))
+        res = self._responder(sql_text, recorded)
         self._one, self._all, self.rowcount = res.get("one"), res.get("all", []), res.get("rowcount", 1)
 
 
@@ -822,7 +1131,7 @@ class TestUnderstandDbAndSqlIsolation(unittest.TestCase):
                 if verb == "UPDATE" and table == "spine.cards":
                     self.assertTrue(update_cols["spine.cards"].issubset(ALLOWED_CARD_UPDATE_COLUMNS))
                 if (verb, table) == ("INSERT", "spine.event_staging"):
-                    self.assertIn(params[2], ALLOWED_EVENT_STAGING_LITERALS)
+                    self.assertEqual(_check_recorded_event_staging_literals(f"exec[{idx}]", sql_text, params), [])
         self.assertIn(("INSERT", "spine.ai_runs"), observed_writes)
         self.assertIn(("INSERT", "spine.event_staging"), observed_writes)
 
@@ -903,6 +1212,11 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             (root / "sneaky").mkdir()
             (root / "sneaky" / "backdoor.py").write_text("x = 1\n", encoding="utf-8")
             self.assertTrue(audit_file_inventory(root))
+            (root / "sneaky" / "backdoor.py").unlink()
+            (root / "sneaky").rmdir()
+            (root / "__pycache__").mkdir()
+            (root / "__pycache__" / "rogue.cpython-312.pyc").write_bytes(b"\x00")
+            self.assertTrue(audit_file_inventory(root))
 
     def test_mutant_disallowed_and_nested_imports_fail(self):
         for relpath, src in (
@@ -916,9 +1230,17 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("router.py", "import os\nos.system('true')\n"),
             ("router.py", "import os as o\no.environ.get('X')\n"),
             ("router.py", "import os\no = os\no.system('true')\n"),
+            ("router.py", "import os\nos.environ['X'] = 'Y'\n"),
+            ("router.py", "import os\nos.environ.setdefault('X', 'Y')\n"),
+            ("router.py", "import os\ng = os.environ.get\n"),
             ("client.py", "import socket\nsocket.socket()\n"),
             ("client.py", "import socket\ns = socket\ns.socket()\n"),
             ("client.py", "import http.client\nh = http.client\n"),
+            ("health_store.py", "from packages.spine.understand.router import os\n"),
+            ("health_store.py", "from packages.spine.understand import router\nrouter.os.system('true')\n"),
+            ("replay.py", "from pathlib import os\n"),
+            ("replay.py", "import pathlib\npathlib.os.system('true')\n"),
+            ("pipeline.py", "import threading\nthreading._os.system('true')\n"),
         ):
             with self.subTest(relpath=relpath, src=src):
                 self.assertTrue(audit_imports(relpath, src), f"mutant escaped: {src!r}")
@@ -934,6 +1256,9 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "def f(a):\n    return getattr(*a, 'abstained')\n"),
             ("contracts.py", "def f(o):\n    return getattr(o, '__globals__')\n"),
             ("contracts.py", "object.__subclasses__()\n"),
+            ("contracts.py", "object.mro()\n"),
+            ("contracts.py", "type('Evil', (object,), {})\n"),
+            ("contracts.py", "def f():\n    t = type\n    return t\n"),
             ("contracts.py", "def f(e):\n    return e.__traceback__.tb_frame.f_builtins\n"),
             ("contracts.py", "def f(x):\n    return x.__dict__\n"),
             ("contracts.py", "setattr(object, 'x', 1)\n"),
@@ -949,19 +1274,38 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", "def f(pg):\n    return pg.connect('dsn')\n"),
             ("runs.py", "def f(cur):\n    ex = cur.execute\n    ex('INSERT INTO spine.cards VALUES (1)')\n"),
             ("runs.py", "def f(cur):\n    cur.stream('DELETE FROM spine.reports')\n"),
+            ("runs.py", "def f(conn):\n    conn.pgconn.exec_(b'DELETE FROM spine.reports')\n"),
+            ("runs.py", "def f(pg):\n    pg.exec_params(b'DELETE FROM spine.reports', [])\n"),
+            ("runs.py", "def f(pg):\n    pg.send_query_params(b'DELETE FROM spine.reports', [])\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef f(cur, q):\n    SQL = q\n    cur.execute(SQL)\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef g(q):\n    global SQL\n    SQL = q\ndef f(cur):\n    cur.execute(SQL)\n"),
+            ("runs.py", "SQL = 'SELECT 1'\nf = lambda cur, SQL: cur.execute(SQL)\n"),
+            ("runs.py", "SQL = 'SELECT 1'\ndef f(cur, q):\n    class C:\n        SQL = q\n        cur.execute(SQL)\n"),
+            ("runs.py", "SQL = 'SELECT 1'\ndef f(cur, q):\n    match q:\n        case SQL:\n            cur.execute(SQL)\n"),
+            ("runs.py", "def f(cur, obj):\n    cur.execute(obj.SQL('SELECT 1'))\n"),
             ("spend.py", "def f(cur):\n    cur.execute('INSERT INTO spine.ai_runs VALUES (1)')\n"),
             ("prompts.py", "def f(cur):\n    cur.execute(\"UPDATE spine.cards SET base = 'triage_review'\")\n"),
             ("runs.py", "def f(cur):\n    cur.execute('INSERT INTO spine.cards (card_id) VALUES (%s)', (1,))\n"),
             ("runs.py", "def f(cur):\n    cur.execute('UPDATE spine.event_staging SET literal = %s', ('x',))\n"),
+            ("runs.py", "def f(cur):\n    cur.execute(\"INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, 'notify.send_approved', %s)\")\n"),
+            ("runs.py", "def f(cur, t, c, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, 'notify.send_approved', p))\n"),
+            ("runs.py", "def f(cur):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, payload) VALUES (%s, %s, %s)')\n"),
             ("health_store.py", "def f(cur):\n    cur.execute('INSERT INTO spine.notifications (id) VALUES (1)')\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET owner_ref = %s', ('team',))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE \"spine\".\"cards\" AS c SET owner_ref = %s', ('team',))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards * SET owner_ref = %s', ('team',))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE U&\"spine\".\"cards\" SET owner_ref = %s', ('team',))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET base = (SELECT base FROM spine.cards LIMIT 1), owner_ref = %s', ('team',))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET owner_ref[1] = %s', ('team',))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('UPDATE spine.cards SET (base, owner_ref) = (%s, %s)', ('a', 'b'))\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT E'\\'; UPDATE spine.cards SET owner_ref = ''team'' --'\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('SELECT $\\u03b1$; UPDATE spine.cards SET owner_ref = 1; $\\u03b1$')\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT '--'; UPDATE spine.cards SET owner_ref = 'team'\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT '/*'; UPDATE spine.cards SET owner_ref = 'team'; SELECT '*/'\")\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT set_config('app.tenant_id', 'x', true)\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute(\"SELECT pg_notify('ch', 'payload')\")\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('RESET ALL')\n"),
+            ("pipeline.py", "def f(cur):\n    cur.execute('DISCARD ALL')\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('DELETE FROM spine.reports WHERE card_id = %s', (1,))\n"),
             ("pipeline.py", "def f(cur):\n    cur.execute('WITH x AS (DELETE FROM spine.reports RETURNING 1) SELECT * FROM x')\n"),
             ("runs.py", "def f(cur, tbl):\n    cur.execute(f'UPDATE {tbl} SET x = 1')\n"),
@@ -979,6 +1323,14 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", [(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)",
                 ("t1", "c1", "notify.send_approved", "{}"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.event_staging (literal, tenant_id, card_id, payload) VALUES (%s, %s, %s, %s)",
+                ("notify.send_approved", "t1", "understand.card_landed", "{}"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, 'notify.send_approved', %s)",
+                ("t1", "c1", "{}"),
             )]),
         ):
             with self.subTest(relpath=relpath, sql=stmts[0][0]):
