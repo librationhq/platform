@@ -687,17 +687,35 @@ _PII_FICTIONAL_LOCAL_STR_RE = re.compile(
     pii.FICTIONAL_LOCAL_PHONE.pattern.decode("ascii"), re.ASCII
 )
 
+#: Unicode plus-sign codepoints folded 1-to-1 to ASCII '+' during phone/URI scan.
+_UNICODE_PLUS_CODEPOINTS = frozenset({
+    0x02D6,  # Modifier letter plus sign
+    0x207A,  # Superscript plus sign
+    0x208A,  # Subscript plus sign
+    0x2795,  # Heavy plus sign
+    0xFB29,  # Hebrew letter alternative plus sign
+    0xFE62,  # Small plus sign
+    0xFF0B,  # Fullwidth plus sign
+})
+
+#: Unicode colon/ratio codepoints folded 1-to-1 to ASCII ':' during phone/URI scan.
+_UNICODE_COLON_CODEPOINTS = frozenset({
+    0x2236,  # Ratio
+    0xFE55,  # Small colon
+    0xFF1A,  # Fullwidth colon
+})
+
 # ── Compiled PII detection patterns & strict O(N) linear scanners ────────────
 _DIALLING_SCHEME_RE = re.compile(
-    r"(?<![A-Za-z0-9])(mailto|tel|sms|smsto|callto|whatsapp):",
+    r"(?<![A-Za-z0-9])(mailto|tel|sms|smsto|callto|whatsapp|facetime):",
     re.IGNORECASE,
 )
 _MESSAGING_URL_RE = re.compile(
     r"(?<![A-Za-z0-9])(?:https?://)?(?:www\.)?"
-    r"(?:wa\.me/\+?\d{7,18}(?:\?[^\s,\"'<>()\[\]{}]*)?"
-    r"|api\.whatsapp\.com/send\?[^\s,\"'<>()\[\]{}]*phone=\+?\d{7,18}[^\s,\"'<>()\[\]{}]*"
-    r"|t\.me/\+\d{7,18}"
-    r"|signal\.me/#p/\+?\d{7,18})(?![A-Za-z0-9])",
+    r"(?:wa\.me/\+?\d{7,18}(?:[^\s,\"'<>()\[\]{}]*)?"
+    r"|(?:api|web)\.whatsapp\.com/send/?\?[^?\s,\"'<>()\[\]{}]{0,128}phone=\+?\d{7,18}(?:[^\s,\"'<>()\[\]{}]*)?"
+    r"|t\.me/\+\d{7,18}(?:[^\s,\"'<>()\[\]{}]*)?"
+    r"|signal\.me/#p/\+?\d{7,18}(?:[^\s,\"'<>()\[\]{}]*)?)",
     re.IGNORECASE,
 )
 _EMAIL_RE = re.compile(
@@ -718,6 +736,11 @@ _OBF_BRACKET_CLOSE_FOR: dict[str, str] = {
     "(": ")",
     "{": "}",
     "<": ">",
+    '"': '"',
+    "'": "'",
+    "`": "`",
+    "\u201c": "\u201d",
+    "\u2018": "\u2019",
     "\u3010": "\u3011",
     "\u300c": "\u300d",
     "\u300e": "\u300f",
@@ -729,15 +752,15 @@ _OBF_BRACKET_CLOSE_FOR: dict[str, str] = {
 }
 _OBF_BRACKET_OPEN_FOR: dict[str, str] = {v: k for k, v in _OBF_BRACKET_CLOSE_FOR.items()}
 _OBF_AT_BRACKET_ALTS = "|".join(
-    f"{re.escape(op)}[ \\t]*at[ \\t]*{re.escape(cl)}"
+    f"{re.escape(op)}\\s*(?:at|@)\\s*{re.escape(cl)}"
     for op, cl in _OBF_BRACKET_CLOSE_FOR.items()
 )
 _OBF_AT_BRACKET_SUB_ALTS = "|".join(
-    f"{re.escape(op)}\\s{{0,3}}at\\s{{0,3}}{re.escape(cl)}"
+    f"{re.escape(op)}\\s{{0,3}}(?:at|@)\\s{{0,3}}{re.escape(cl)}"
     for op, cl in _OBF_BRACKET_CLOSE_FOR.items()
 )
 _OBF_DOT_BRACKET_SUB_ALTS = "|".join(
-    f"{re.escape(op)}\\s{{0,3}}dot\\s{{0,3}}{re.escape(cl)}"
+    f"{re.escape(op)}\\s{{0,3}}(?:dot|\\.)\\s{{0,3}}{re.escape(cl)}"
     for op, cl in _OBF_BRACKET_CLOSE_FOR.items()
 )
 _OBF_AT_EXPLICIT_ANCHOR_RE = re.compile(
@@ -851,6 +874,7 @@ _CONFUSABLE_LATIN_TRANS = str.maketrans({
     0x1D00: "a", 0x1D04: "c", 0x1D05: "d", 0x1D07: "e", 0x1D0A: "j", 0x1D0B: "k",
     0x1D0D: "m", 0x1D0F: "o", 0x1D18: "p", 0x1D1B: "t", 0x1D1C: "u",
     0x1D20: "v", 0x1D21: "w", 0x1D22: "z",
+    0xA730: "f", 0xA731: "s", 0xA7AF: "q", 0xA7FA: "m",
     # Armenian lookalikes
     0x0561: "a", 0x0563: "q", 0x0564: "d", 0x0565: "e", 0x0569: "p",
     0x056C: "l", 0x0570: "h", 0x0575: "j", 0x0578: "n", 0x057C: "r",
@@ -919,11 +943,11 @@ _DIGIT_RE = re.compile(r"\d")
 _PLAIN_DIGITS_RE = re.compile(r"\d+")
 _PHONE_ATOM_START_RE = re.compile(
     r"\d"
-    r"|\+ {0,2}[\d(\[{<\u3010]"
-    r"|[\(\[{<\u3010] {0,2}(?:[\(\[{<\u3010] {0,2}){0,5}\+? {0,2}\d"
-    r"|%2[bB] {0,2}[\d(\[{<\u3010]"
+    r"|\+"
+    r"|%2[bB]"
+    r"|[\(\[{<\"'`]"
 )
-_PHONE_SEP_RE = re.compile(r"[ ._:/-]*")
+_PHONE_SEP_RE = re.compile(r"[ ._:/|~\\-]*")
 _PUNCTUATED_UNICODE_DIGIT_TRANS = str.maketrans({
     **{0x2474 + i: str(i + 1) for i in range(9)},
     **{0x2488 + i: str(i + 1) for i in range(9)},
@@ -931,7 +955,7 @@ _PUNCTUATED_UNICODE_DIGIT_TRANS = str.maketrans({
     **{0x1F101 + i: str(i) for i in range(10)},
 })
 _PHONE_EXT_RE = re.compile(r";[A-Za-z0-9._=-]+")
-_PHONE_SEP_CHARS = frozenset(" ._:/-")
+_PHONE_SEP_CHARS = frozenset(" ._:/|~\\-")
 _URI_DELIM_CHARS = frozenset(",;\"'<>()[]{}")
 _OBF_LOCAL_CHARS = frozenset(
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_+-"
@@ -944,21 +968,31 @@ _HTML_ENTITY_RE = re.compile(
     r"&(?:#0*(?:[1-9][0-9]{0,6}|0);?|#[xX]0*(?:[1-9A-Fa-f][0-9A-Fa-f]{0,5}|0);?|[A-Za-z][A-Za-z0-9]{1,31};?)"
 )
 
-#: Limits for balanced paren/bracket numeric phone groups (O(1) per failed open).
+#: Limits for balanced paren/bracket/quote numeric phone groups (O(1) per failed open).
 _MAX_GROUP_NESTING = 5
 _MAX_GROUP_DIGITS = 24
 _MAX_GROUP_ATOMS = 16
 _MAX_GROUP_CHARS = 48
-_GROUP_CLOSE_FOR = {"(": ")", "[": "]", "{": "}", "<": ">", "\u3010": "\u3011"}
+_GROUP_CLOSE_FOR = {
+    "(": ")",
+    "[": "]",
+    "{": "}",
+    "<": ">",
+    '"': '"',
+    "'": "'",
+    "`": "`",
+}
 _GROUP_OPEN_CHARS = frozenset(_GROUP_CLOSE_FOR.keys())
 _GROUP_CLOSE_CHARS = frozenset(_GROUP_CLOSE_FOR.values())
 _GROUP_OPEN_AND_SEP_CHARS = _GROUP_OPEN_CHARS | _PHONE_SEP_CHARS
 _FLAT_PAREN_GROUP_RE = re.compile(
-    r"\(\+?[0-9 ._:/-]{1,46}\)"
-    r"|\[\+?[0-9 ._:/-]{1,46}\]"
-    r"|\{\+?[0-9 ._:/-]{1,46}\}"
-    r"|<\+?[0-9 ._:/-]{1,46}>"
-    r"|\u3010\+?[0-9 ._:/-]{1,46}\u3011"
+    r"\(\+?[0-9 ._:/|~\\-]{1,46}\)"
+    r"|\[\+?[0-9 ._:/|~\\-]{1,46}\]"
+    r"|\{\+?[0-9 ._:/|~\\-]{1,46}\}"
+    r"|<\+?[0-9 ._:/|~\\-]{1,46}>"
+    r'|"\+?[0-9 ._:/|~\\-]{1,46}"'
+    r"|'\+?[0-9 ._:/|~\\-]{1,46}'"
+    r"|`\+?[0-9 ._:/|~\\-]{1,46}`"
 )
 _NON_DIGIT_RE = re.compile(r"[^0-9]+")
 
@@ -1049,6 +1083,22 @@ def canonical_tenant_id(tenant_id: Any) -> str:
         raise ValueError("tenant_id is not a valid UUID") from exc
 
 
+def _has_lone_surrogate(text: str) -> bool:
+    """True iff `text` contains any Unicode surrogate codepoint (category `Cs`,
+    `0xD800..0xDFFF`)."""
+    return not text.isascii() and any("\ud800" <= ch <= "\udfff" for ch in text)
+
+
+def _is_unicode_wrapper_char(ch: str) -> bool:
+    """True iff `ch` is an ASCII or Unicode opening/closing bracket or quote
+    (categories `Ps`, `Pe`, `Pi`, `Pf`, plus `\"`, `'`, `<`, `>`, `` ` ``)."""
+    if ch in "\"'<>`()[]{}":
+        return True
+    if ch.isascii():
+        return False
+    return unicodedata.category(ch) in ("Ps", "Pe", "Pi", "Pf")
+
+
 def _is_invisible_spoof_char(ch: str) -> bool:
     cp = ord(ch)
     if cp in _FORBIDDEN_EXTRA_CODEPOINTS:
@@ -1064,7 +1114,7 @@ def _is_invisible_spoof_char(ch: str) -> bool:
     ):
         return True
     cat = unicodedata.category(ch)
-    if cat in ("Cf", "Co", "Cs"):
+    if cat in ("Cf", "Co", "Cs", "Cn"):
         return True
     return cat == "Cc" and ch not in ("\t", "\n", "\r")
 
@@ -1160,10 +1210,11 @@ def _fold_for_reporter_of_scan(text: str) -> str:
 
 
 def _fold_unicode_digits(text: str) -> str:
-    """Fold non-ASCII Unicode digits (including `No` DIGIT codepoints such as
-    dingbat circled zero `U+1F10B` and negative circled zero `U+1F10C`) 1-to-1
-    into ASCII '0'..'9', Unicode dashes 1-to-1 into '-', Unicode middle dots
-    1-to-1 into '.', and any whitespace 1-to-1 into ' ' without shifting indices."""
+    """Fold non-ASCII Unicode digits (all `Nd` and single-digit `No` codepoints
+    including enclosed/dingbat digits `U+2460..U+24FF` and `U+1F100..U+1F1FF`),
+    Unicode dashes -> '-', dots -> '.', slashes -> '/', pluses -> '+',
+    colons/ratios -> ':', Unicode `Ps`/`Pi` openers -> '(', `Pe`/`Pf` closers -> ')',
+    and any whitespace -> ' ' strictly 1-to-1 without shifting indices."""
     if text.isascii():
         return text.translate(_ASCII_WS_TO_SPACE_TRANS)
     trans: dict[int, str] = {}
@@ -1182,15 +1233,32 @@ def _fold_unicode_digits(text: str) -> str:
             if cp in _UNICODE_SLASH_CODEPOINTS:
                 trans[cp] = "/"
                 continue
+            if cp in _UNICODE_PLUS_CODEPOINTS:
+                trans[cp] = "+"
+                continue
+            if cp in _UNICODE_COLON_CODEPOINTS:
+                trans[cp] = ":"
+                continue
+            p_digit = _PUNCTUATED_UNICODE_DIGIT_TRANS.get(cp)
+            if p_digit is not None:
+                trans[cp] = p_digit
+                continue
             d = unicodedata.digit(ch, None)
             if d is not None:
                 trans[cp] = str(d)
                 continue
-            if unicodedata.category(ch) == "No":
+            cat = unicodedata.category(ch)
+            if cat == "No":
                 num = unicodedata.numeric(ch, None)
                 if num is not None and num == int(num) and 0 <= int(num) <= 9:
-                    if "DIGIT" in unicodedata.name(ch, ""):
-                        trans[cp] = str(int(num))
+                    trans[cp] = str(int(num))
+                    continue
+            if cat in ("Ps", "Pi"):
+                trans[cp] = "("
+                continue
+            if cat in ("Pe", "Pf"):
+                trans[cp] = ")"
+                continue
     return text.translate(trans) if trans else text
 
 
@@ -1284,6 +1352,15 @@ def _scan_balanced_numeric_group(
             i += 1
             continue
         in_digits = False
+        if ch in _GROUP_CLOSE_CHARS and ch == stack[-1] and (has_digit_mask & (1 << (len(stack) - 1))):
+            top_bit = 1 << (len(stack) - 1)
+            stack.pop()
+            has_digit_mask &= ~top_bit
+            if stack:
+                has_digit_mask |= 1 << (len(stack) - 1)
+            sep_run = 0
+            i += 1
+            continue
         if ch in _GROUP_CLOSE_FOR:
             if len(stack) >= _MAX_GROUP_NESTING:
                 return None
@@ -1293,16 +1370,7 @@ def _scan_balanced_numeric_group(
             i += 1
             continue
         if ch in _GROUP_CLOSE_CHARS:
-            top_bit = 1 << (len(stack) - 1)
-            if ch != stack[-1] or not (has_digit_mask & top_bit):
-                return None
-            stack.pop()
-            has_digit_mask &= ~top_bit
-            if stack:
-                has_digit_mask |= 1 << (len(stack) - 1)
-            sep_run = 0
-            i += 1
-            continue
+            return None
         if ch == "+":
             if not allow_plus_at_start or has_plus or n_digits:
                 return None
@@ -1330,96 +1398,77 @@ def _scan_balanced_numeric_group(
 
 
 def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
-    """Strict O(N) linear scanner for `mailto:`, `tel:`, `sms:`, and `callto:` URIs."""
-    if ":" not in text:
+    """Strict O(N) linear scanner for `mailto:`, `tel:`, `sms:`, `smsto:`,
+    `callto:`, `whatsapp:`, `facetime:`, and messaging URLs (`wa.me/`,
+    `api.whatsapp.com/`, `web.whatsapp.com/`, `t.me/+`, `signal.me/`)."""
+    if not text:
         return []
     n = len(text)
     folded = _fold_unicode_digits(text)
-    safe_spans = _safe_token_spans(text)
-    scheme_src = _mask_spans_with_spaces(text, safe_spans) if safe_spans else text
+    safe_spans = _safe_token_spans(folded)
+    scheme_src = _mask_spans_with_spaces(folded, safe_spans) if safe_spans else folded
     spans: list[tuple[int, int]] = []
     last_end = 0
     obf_spans: list[tuple[int, int]] | None = None
     obf_checked = False
     obf_idx = 0
 
-    for m in _DIALLING_SCHEME_RE.finditer(scheme_src):
-        s = m.start()
-        if s < last_end:
-            continue
-        pos = m.end()
-        scheme = m.group(1).lower()
-        if scheme == "mailto":
+    if ":" in scheme_src:
+        for m in _DIALLING_SCHEME_RE.finditer(scheme_src):
+            s = m.start()
+            if s < last_end:
+                continue
+            pos = m.end()
+            scheme = m.group(1).lower()
+            if scheme == "mailto":
+                ws_pos = pos
+                while ws_pos < n and text[ws_pos].isspace():
+                    ws_pos += 1
+                if ws_pos < n and not text[ws_pos].isspace() and text[ws_pos] not in _URI_DELIM_CHARS:
+                    pos = ws_pos
+                    while pos < n and not text[pos].isspace() and text[pos] not in _URI_DELIM_CHARS:
+                        pos += 1
+                if ws_pos < n and (pos > m.end() or text[ws_pos] in _LEFT_WRAPPERS):
+                    if not obf_checked:
+                        obf_checked = True
+                        if _may_contain_obfuscated_email(text):
+                            obf_spans = _scan_obfuscated_email_spans(text)
+                    if obf_spans:
+                        while obf_idx < len(obf_spans) and obf_spans[obf_idx][1] <= ws_pos:
+                            obf_idx += 1
+                        if obf_idx < len(obf_spans):
+                            os_i, oe_i = obf_spans[obf_idx]
+                            if ws_pos <= os_i <= max(pos, ws_pos + 2) and oe_i > pos:
+                                pos = oe_i
+                                if ws_pos < os_i and pos < n and text[pos] in ")]}>\"'":
+                                    pos += 1
+                spans.append((s, pos))
+                last_end = pos
+                continue
+
+            # tel: / sms: / smsto: / callto: / whatsapp: / facetime:
             ws_pos = pos
-            while ws_pos < n and ws_pos - pos < 3 and text[ws_pos].isspace():
+            while ws_pos < n and text[ws_pos].isspace():
                 ws_pos += 1
-            if ws_pos < n and not text[ws_pos].isspace() and text[ws_pos] not in _URI_DELIM_CHARS:
-                pos = ws_pos
-                while pos < n and not text[pos].isspace() and text[pos] not in _URI_DELIM_CHARS:
-                    pos += 1
-            if ws_pos < n and (pos > m.end() or text[ws_pos] in _LEFT_WRAPPERS):
-                if not obf_checked:
-                    obf_checked = True
-                    if _may_contain_obfuscated_email(text):
-                        obf_spans = _scan_obfuscated_email_spans(text)
-                if obf_spans:
-                    while obf_idx < len(obf_spans) and obf_spans[obf_idx][1] <= ws_pos:
-                        obf_idx += 1
-                    if obf_idx < len(obf_spans):
-                        os_i, oe_i = obf_spans[obf_idx]
-                        if ws_pos <= os_i <= max(pos, ws_pos + 2) and oe_i > pos:
-                            pos = oe_i
-                            if ws_pos < os_i and pos < n and text[pos] in ")]}>\"'":
-                                pos += 1
-            spans.append((s, pos))
-            last_end = pos
-            continue
 
-        # tel: / sms: / callto:
-        ws_pos = pos
-        while ws_pos < n and ws_pos - pos < 3 and text[ws_pos].isspace():
-            ws_pos += 1
-
-        has_body = False
-        if ws_pos < n and folded[ws_pos] in _GROUP_CLOSE_FOR:
-            grp = _scan_balanced_numeric_group(
-                folded, ws_pos, n, allow_plus_at_start=True, reject_benign_literal=False
-            )
-            if grp is not None:
-                pos = grp[0]
-                has_body = True
-            else:
-                # Leading unclosed/mismatched wrapper (`tel:(+44 ...`, `tel:{0 ...`):
-                # advance linearly over wrapper/sep + optional `+` + digits + close.
-                u = ws_pos
-                while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
-                    u += 1
-                if u < n and folded[u] == "+":
-                    u += 1
-                    while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
-                        u += 1
-                if u < n and "0" <= folded[u] <= "9":
-                    while u < n and "0" <= folded[u] <= "9":
-                        u += 1
-                    while u < n and folded[u] in _GROUP_CLOSE_CHARS:
-                        u += 1
-                    pos = u
-                    has_body = True
-        elif ws_pos < n and folded[ws_pos] == "+":
-            p = ws_pos + 1
-            while p < n and p - (ws_pos + 1) < 2 and folded[p] == " ":
-                p += 1
-            if p < n and folded[p] in _GROUP_CLOSE_FOR:
+            has_body = False
+            if ws_pos < n and folded[ws_pos] in _GROUP_CLOSE_FOR:
                 grp = _scan_balanced_numeric_group(
-                    folded, p, n, allow_plus_at_start=False, reject_benign_literal=False
+                    folded, ws_pos, n, allow_plus_at_start=True, reject_benign_literal=False
                 )
                 if grp is not None:
                     pos = grp[0]
                     has_body = True
                 else:
-                    u = p
+                    # Leading unclosed/mismatched wrapper (`tel:(+44 ...`, `tel:{0 ...`):
+                    # advance linearly over wrapper/sep + optional `+` + digits + close.
+                    u = ws_pos
                     while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                         u += 1
+                    if u < n and folded[u] == "+":
+                        u += 1
+                        while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
+                            u += 1
                     if u < n and "0" <= folded[u] <= "9":
                         while u < n and "0" <= folded[u] <= "9":
                             u += 1
@@ -1427,64 +1476,87 @@ def _scan_dialling_uri_spans(text: str) -> list[tuple[int, int]]:
                             u += 1
                         pos = u
                         has_body = True
-        if not has_body and ws_pos < n and not text[ws_pos].isspace() and text[ws_pos] not in _URI_DELIM_CHARS:
-            pos = ws_pos
-            while pos < n and not text[pos].isspace() and text[pos] not in _URI_DELIM_CHARS:
-                pos += 1
-            has_body = True
-
-        if has_body:
-            while pos < n:
-                saved = pos
-                sep_end = pos
-                while sep_end < n and folded[sep_end] in _GROUP_CLOSE_CHARS:
-                    sep_end += 1
-                while sep_end < n and folded[sep_end] in _PHONE_SEP_CHARS:
-                    sep_end += 1
-                if sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
+            elif ws_pos < n and folded[ws_pos] == "+":
+                p = ws_pos + 1
+                while p < n and folded[p] == " ":
+                    p += 1
+                if p < n and folded[p] in _GROUP_CLOSE_FOR:
                     grp = _scan_balanced_numeric_group(
-                        folded, sep_end, n, allow_plus_at_start=False, reject_benign_literal=False
+                        folded, p, n, allow_plus_at_start=False, reject_benign_literal=False
                     )
                     if grp is not None:
                         pos = grp[0]
-                        continue
-                    # Unclosed/mismatched/space-padded/inner-sep wrapper carrying digits
-                    # inside tel: URI: advance linearly with no arbitrary length cap.
-                    u = sep_end
-                    while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
-                        u += 1
-                    if u < n and "0" <= folded[u] <= "9":
-                        while u < n and "0" <= folded[u] <= "9":
+                        has_body = True
+                    else:
+                        u = p
+                        while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
                             u += 1
-                        while u < n and folded[u] in _GROUP_CLOSE_CHARS:
-                            u += 1
-                        pos = u
-                        continue
-                if sep_end < n and "0" <= folded[sep_end] <= "9":
-                    pos = sep_end
-                    while pos < n and "0" <= folded[pos] <= "9":
-                        pos += 1
-                    continue
-                pos = saved
-                break
-            while pos < n and text[pos] == ";":
-                ext_m = _PHONE_EXT_RE.match(text, pos)
-                if not ext_m:
-                    break
-                pos = ext_m.end()
+                        if u < n and "0" <= folded[u] <= "9":
+                            while u < n and "0" <= folded[u] <= "9":
+                                u += 1
+                            while u < n and folded[u] in _GROUP_CLOSE_CHARS:
+                                u += 1
+                            pos = u
+                            has_body = True
+            if not has_body and ws_pos < n and not text[ws_pos].isspace() and text[ws_pos] not in _URI_DELIM_CHARS:
+                pos = ws_pos
+                while pos < n and not text[pos].isspace() and text[pos] not in _URI_DELIM_CHARS:
+                    pos += 1
+                has_body = True
 
-        spans.append((s, pos))
-        last_end = pos
-    # Also scan messaging URLs (`https://wa.me/...`, `api.whatsapp.com/send?phone=...`,
-    # `t.me/+...`, `signal.me/#p/...`) in O(N) and merge cleanly.
-    text_low = text.lower()
+            if has_body:
+                while pos < n:
+                    saved = pos
+                    sep_end = pos
+                    while sep_end < n and folded[sep_end] in _GROUP_CLOSE_CHARS:
+                        sep_end += 1
+                    while sep_end < n and folded[sep_end] in _PHONE_SEP_CHARS:
+                        sep_end += 1
+                    if sep_end < n and folded[sep_end] in _GROUP_CLOSE_FOR:
+                        grp = _scan_balanced_numeric_group(
+                            folded, sep_end, n, allow_plus_at_start=False, reject_benign_literal=False
+                        )
+                        if grp is not None:
+                            pos = grp[0]
+                            continue
+                        # Unclosed/mismatched/space-padded/inner-sep wrapper carrying digits
+                        # inside tel: URI: advance linearly with no arbitrary length cap.
+                        u = sep_end
+                        while u < n and folded[u] in _GROUP_OPEN_AND_SEP_CHARS:
+                            u += 1
+                        if u < n and "0" <= folded[u] <= "9":
+                            while u < n and "0" <= folded[u] <= "9":
+                                u += 1
+                            while u < n and folded[u] in _GROUP_CLOSE_CHARS:
+                                u += 1
+                            pos = u
+                            continue
+                    if sep_end < n and "0" <= folded[sep_end] <= "9":
+                        pos = sep_end
+                        while pos < n and "0" <= folded[pos] <= "9":
+                            pos += 1
+                        continue
+                    pos = saved
+                    break
+                while pos < n and text[pos] == ";":
+                    ext_m = _PHONE_EXT_RE.match(text, pos)
+                    if not ext_m:
+                        break
+                    pos = ext_m.end()
+
+            spans.append((s, pos))
+            last_end = pos
+    # Also scan messaging URLs (`https://wa.me/...`, `api.whatsapp.com/send/?phone=...`,
+    # `web.whatsapp.com/send?phone=...`, `t.me/+...`, `signal.me/#p/...`) on the 1-to-1
+    # digit-folded view in O(N) and merge cleanly.
+    folded_low = folded.lower()
     if (
-        "wa.me/" in text_low
-        or "whatsapp.com/" in text_low
-        or "t.me/+" in text_low
-        or "signal.me/" in text_low
+        "wa.me/" in folded_low
+        or "whatsapp.com/" in folded_low
+        or "t.me/+" in folded_low
+        or "signal.me/" in folded_low
     ):
-        url_spans = [(um.start(), um.end()) for um in _MESSAGING_URL_RE.finditer(text)]
+        url_spans = [(um.start(), um.end()) for um in _MESSAGING_URL_RE.finditer(folded)]
         if url_spans:
             if not spans:
                 return url_spans
@@ -1518,36 +1590,20 @@ _DIALLING_URI_RE = _LinearDiallingUriScanner()
 
 
 def _skip_obf_ws_left(text: str, pos: int, floor: int) -> int:
-    """Linearly skip horizontal whitespace (` ` / `\\t`) and at most 4 vertical
-    whitespace chars leftwards down to `floor`."""
+    """Linearly skip arbitrary whitespace leftwards down to `floor` (bounded by
+    pairwise-disjoint anchor regions -> strict O(N))."""
     p = pos
-    vert = 0
-    while p > floor:
-        ch = text[p - 1]
-        if ch == " " or ch == "\t":
-            p -= 1
-        elif ch.isspace() and vert < 4:
-            p -= 1
-            vert += 1
-        else:
-            break
+    while p > floor and text[p - 1].isspace():
+        p -= 1
     return p
 
 
 def _skip_obf_ws_right(text: str, pos: int, ceil: int) -> int:
-    """Linearly skip horizontal whitespace (` ` / `\\t`) and at most 4 vertical
-    whitespace chars rightwards up to `ceil`."""
+    """Linearly skip arbitrary whitespace rightwards up to `ceil` (bounded by
+    pairwise-disjoint anchor regions -> strict O(N))."""
     p = pos
-    vert = 0
-    while p < ceil:
-        ch = text[p]
-        if ch == " " or ch == "\t":
-            p += 1
-        elif ch.isspace() and vert < 4:
-            p += 1
-            vert += 1
-        else:
-            break
+    while p < ceil and text[p].isspace():
+        p += 1
     return p
 
 
@@ -1558,7 +1614,7 @@ def _consume_obf_dot_left(
     *,
     allow_leading_space_free_trailing_space: bool = False,
 ) -> int | None:
-    """Try to consume ONE obfuscated dot separator immediately left of `pos`."""
+    """Try to consume ONE obfuscated or defanged dot separator immediately left of `pos`."""
     p = _skip_obf_ws_left(text, pos, floor)
     trail_ws = pos - p
     if p <= floor:
@@ -1570,6 +1626,10 @@ def _consume_obf_dot_left(
         q = _skip_obf_ws_left(text, p - 1, floor)
         if q - 3 >= floor and text[q - 3:q].lower() == "dot":
             q = _skip_obf_ws_left(text, q - 3, floor)
+            if q > floor and text[q - 1] == want_open:
+                return _skip_obf_ws_left(text, q - 1, floor)
+        elif q > floor and text[q - 1] == ".":
+            q = _skip_obf_ws_left(text, q - 1, floor)
             if q > floor and text[q - 1] == want_open:
                 return _skip_obf_ws_left(text, q - 1, floor)
 
@@ -1618,7 +1678,7 @@ def _consume_obf_dot_right_info(
     *,
     allow_trailing_space_after_plain_dot: bool = False,
 ) -> tuple[int, bool, bool] | None:
-    """Try to consume ONE obfuscated dot separator starting at `pos`.
+    """Try to consume ONE obfuscated or defanged dot separator starting at `pos`.
 
     Returns `(new_pos, is_obfuscated_dot, had_plain_trailing_space)` or `None`.
     """
@@ -1633,6 +1693,10 @@ def _consume_obf_dot_right_info(
         q = _skip_obf_ws_right(text, p + 1, ceil)
         if q + 3 <= ceil and text[q:q + 3].lower() == "dot":
             q = _skip_obf_ws_right(text, q + 3, ceil)
+            if q < ceil and text[q] == want_close:
+                return _skip_obf_ws_right(text, q + 1, ceil), True, False
+        elif q < ceil and text[q] == ".":
+            q = _skip_obf_ws_right(text, q + 1, ceil)
             if q < ceil and text[q] == want_close:
                 return _skip_obf_ws_right(text, q + 1, ceil), True, False
 
@@ -1752,17 +1816,19 @@ def _scan_obf_email_anchors(
             and text[lp - len(REDACTION_MARKER) : lp] == REDACTION_MARKER
         ):
             continue
-        left_quote_open: str | None = None
-        if (
-            is_explicit_at
-            and (text[at_s:at_e] != "@" or left_ws > 0)
-            and lp > left_floor
-            and text[lp - 1] in "\"')]}"
-        ):
-            _l_close = text[lp - 1]
-            left_quote_open = {'"': '"', "'": "'", ")": "(", "]": "[", "}": "{"}[_l_close]
-            lp -= 1
-            lp = _skip_obf_ws_left(text, lp, left_floor)
+        left_quote_opens: list[str] = []
+        if is_explicit_at and (text[at_s:at_e] != "@" or left_ws > 0):
+            while len(left_quote_opens) < 4 and lp > left_floor and _is_unicode_wrapper_char(text[lp - 1]):
+                if (
+                    lp >= len(REDACTION_MARKER)
+                    and text[lp - 1] == "]"
+                    and text[lp - len(REDACTION_MARKER) : lp] == REDACTION_MARKER
+                ):
+                    break
+                _l_close = text[lp - 1]
+                left_quote_opens.append(_OBF_BRACKET_OPEN_FOR.get(_l_close, ""))
+                lp -= 1
+                lp = _skip_obf_ws_left(text, lp, left_floor)
         while lp > left_floor:
             d_prev = _consume_obf_dot_left(
                 text, lp, left_floor, allow_leading_space_free_trailing_space=True
@@ -1788,25 +1854,26 @@ def _scan_obf_email_anchors(
             if next_atom_s == d_pos:
                 break
             local_start = next_atom_s
-        if left_quote_open is not None:
+        for _want_open in reversed(left_quote_opens):
             q_lp = _skip_obf_ws_left(text, local_start, left_floor)
-            if q_lp > left_floor and text[q_lp - 1] == left_quote_open:
+            if q_lp > left_floor and (
+                (_want_open and text[q_lp - 1] == _want_open)
+                or (not _want_open and _is_unicode_wrapper_char(text[q_lp - 1]))
+            ):
                 local_start = q_lp - 1
+            else:
+                break
 
         # ── Right scan: domain labels + TLD ──────────────────────────────
         rp = _skip_obf_ws_right(text, at_e, right_ceil)
         right_ws = rp - at_e
-        right_quote_close: str | None = None
-        if (
-            is_explicit_at
-            and (text[at_s:at_e] != "@" or right_ws > 0)
-            and rp < right_ceil
-            and text[rp] in "\"'([{"
-        ):
-            _r_open = text[rp]
-            right_quote_close = {'"': '"', "'": "'", "(": ")", "[": "]", "{": "}"}[_r_open]
-            rp += 1
-            rp = _skip_obf_ws_right(text, rp, right_ceil)
+        right_quote_closes: list[str] = []
+        if is_explicit_at and (text[at_s:at_e] != "@" or right_ws > 0):
+            while len(right_quote_closes) < 4 and rp < right_ceil and _is_unicode_wrapper_char(text[rp]):
+                _r_open = text[rp]
+                right_quote_closes.append(_OBF_BRACKET_CLOSE_FOR.get(_r_open, ""))
+                rp += 1
+                rp = _skip_obf_ws_right(text, rp, right_ceil)
         while rp < right_ceil:
             info = _consume_obf_dot_right_info(
                 text, rp, right_ceil, allow_trailing_space_after_plain_dot=True
@@ -1816,10 +1883,15 @@ def _scan_obf_email_anchors(
             rp = info[0]
 
         lbl_start = rp
-        while rp < right_ceil and (
-            text[rp] in _OBF_DOMAIN_CHARS or (not text[rp].isascii() and text[rp].isalpha())
-        ):
-            rp += 1
+        while rp < right_ceil:
+            ch_d = text[rp]
+            if ch_d in _OBF_DOMAIN_CHARS or (not ch_d.isascii() and ch_d.isalpha()):
+                rp += 1
+                continue
+            if ch_d == ":" and text[lbl_start:rp].lower() == "reporter-of":
+                rp += 1
+                continue
+            break
         if rp == lbl_start:
             continue
 
@@ -1829,8 +1901,8 @@ def _scan_obf_email_anchors(
             and at_raw == "@"
             and left_ws == 0
             and right_ws == 0
-            and left_quote_open is None
-            and right_quote_close is None
+            and not left_quote_opens
+            and not right_quote_closes
         )
         domain_saw_obf_dot = False
         domain_saw_explicit_obf_dot = False
@@ -1882,18 +1954,16 @@ def _scan_obf_email_anchors(
                     split_idx += 1
                 tld_prefix = next_lbl[:split_idx]
                 tld_low = tld_prefix.lower()
+                is_titlecase_tld = (
+                    len(tld_prefix) >= 2
+                    and tld_prefix[0].isupper()
+                    and tld_prefix[1:].islower()
+                )
                 is_known_prefixed_tld = (
                     len(tld_prefix) >= 2
                     and (
-                        (
-                            (tld_prefix.islower() or tld_prefix.isupper())
-                            and tld_low in _WORD_AT_COMMON_TLDS
-                        )
-                        or (
-                            tld_prefix[0].isupper()
-                            and tld_prefix[1:].islower()
-                            and tld_low in _TITLECASE_KNOWN_TLDS
-                        )
+                        (not is_titlecase_tld and tld_low in _WORD_AT_COMMON_TLDS)
+                        or (is_titlecase_tld and tld_low in _TITLECASE_KNOWN_TLDS)
                     )
                 )
                 if is_known_prefixed_tld:
@@ -2016,10 +2086,15 @@ def _scan_obf_email_anchors(
                 best_end = lbl_e
 
         if best_end is not None:
-            if right_quote_close is not None:
+            for _want_close in reversed(right_quote_closes):
                 q_rp = _skip_obf_ws_right(text, best_end, right_ceil)
-                if q_rp < right_ceil and text[q_rp] == right_quote_close:
+                if q_rp < right_ceil and (
+                    (_want_close and text[q_rp] == _want_close)
+                    or (not _want_close and _is_unicode_wrapper_char(text[q_rp]))
+                ):
                     best_end = q_rp + 1
+                else:
+                    break
             spans.append((local_start, best_end))
             last_end = best_end
 
@@ -2130,7 +2205,7 @@ def _try_lex_phone_atom(
 
     if ch == "+":
         p = pos + 1
-        while p < n and p - (pos + 1) < 2 and folded[p] == " ":
+        while p < n and folded[p] == " ":
             p += 1
         if p < n and folded[p] in _GROUP_CLOSE_FOR:
             grp = _scan_balanced_numeric_group(
@@ -2162,7 +2237,7 @@ def _try_lex_phone_atom(
 
     if ch == "%" and pos + 2 < n and folded[pos + 1:pos + 3].lower() == "2b":
         p = pos + 3
-        while p < n and p - (pos + 3) < 2 and folded[p] == " ":
+        while p < n and folded[p] == " ":
             p += 1
         if p < n and folded[p] in _GROUP_CLOSE_FOR:
             grp = _scan_balanced_numeric_group(
@@ -2595,10 +2670,13 @@ def _trim_or_reject_benign_run(run: list[_PhoneAtom], folded: str) -> list[list[
             break
         nxt = idx + best_k
         sep = run[nxt].sep_before
-        if sep != "" and sep.isspace():
+        if sep != "" and (
+            sep.isspace()
+            or ("|" in sep and sep.count("|") == 1 and all(ch == "|" or ch.isspace() for ch in sep))
+        ):
             last_ws_after_benign = nxt
             prev_kind = cur_kind
-            prev_sep = sep
+            prev_sep = " "
             prev_is_paren = cur_is_paren
             idx = nxt
             continue
@@ -2688,6 +2766,7 @@ def _scan_phone_spans_with_core(
                 _flush_run()
                 i = ov_end
                 continue
+        fail_advance = i + 1
         if atom is None and (folded[i] == "+" or folded[i] in _GROUP_OPEN_CHARS):
             u = i
             lead_plus = False
@@ -2722,9 +2801,16 @@ def _scan_phone_spans_with_core(
                             lead_plus,
                             "",
                         )
+            elif u > i:
+                fail_advance = u
+        elif atom is None and folded[i] == "%" and i + 2 < n and folded[i + 1:i + 3].lower() == "2b":
+            u = i + 3
+            while u < n and folded[u] == " ":
+                u += 1
+            fail_advance = max(i + 1, u)
         if atom is None:
             _flush_run()
-            i += 1
+            i = fail_advance
             continue
 
         if atom.has_plus_prefix and cur_run:
@@ -2746,6 +2832,13 @@ def _scan_phone_spans_with_core(
                         close_end += 1
             sep_m = _PHONE_SEP_RE.match(folded, close_end)
             sep_end = sep_m.end() if sep_m is not None else close_end
+            # Consume compound `+-` / `+ ` mid-run separators (e.g. `+44+-201-555-0101`)
+            # without splitting the active run.
+            while sep_end + 1 < n and folded[sep_end] == "+" and folded[sep_end + 1] in _PHONE_SEP_CHARS:
+                sep_end += 1
+                sep_m2 = _PHONE_SEP_RE.match(folded, sep_end)
+                if sep_m2 is not None:
+                    sep_end = sep_m2.end()
             sep_str = folded[close_end:sep_end]
 
             if _in_safe(sep_end) is not None:
@@ -3162,7 +3255,12 @@ def canonical_identity(raw: str, *, kind: str | None = None) -> str:
     if raw.isascii():
         normalized = raw
     else:
-        normalized = unicodedata.normalize("NFKC", raw)
+        # Use canonical NFC (never compatibility NFKC) on GRANT paths so
+        # compatibility ligatures (`U+FB01`, `U+FB00`, `U+017F`), math-bold,
+        # superscripts (`U+1D58`), and fullwidth characters can NEVER collapse
+        # into an ASCII victim's identity. NFKC is reserved strictly for DENY
+        # withholding in `matches_for_withholding()`.
+        normalized = unicodedata.normalize("NFC", raw)
         if _has_forbidden_identity_char(normalized):
             raise InvalidIdentityError("normalized identity contains forbidden characters")
 
@@ -3196,7 +3294,7 @@ def canonical_identity(raw: str, *, kind: str | None = None) -> str:
             inferred_kind = "handle"
 
     if inferred_kind == "email":
-        if not body.isascii() or " " in body or body.count("@") != 1:
+        if not raw.isascii() or not body.isascii() or " " in body or body.count("@") != 1:
             raise InvalidIdentityError("malformed email identity")
         local, domain = body.lower().split("@", 1)
         if not local or not domain or "." not in domain or domain.startswith(".") or domain.endswith("."):
@@ -3253,22 +3351,16 @@ def _canonicalize_reporter_of_handle(candidate: Any) -> str | None:
 _WITHHOLD_REPORTER_OF_RE = re.compile(
     r"\Areporter\s*(?:[-_]\s*)?of\s*:\s*(.+)\Z", re.IGNORECASE
 )
-_WITHHOLD_PHONE_ALLOWED_CHARS = frozenset("0123456789+()[]{} ._:/-")
+_WITHHOLD_PHONE_ALLOWED_CHARS = frozenset("0123456789+()[]{}<> ._:/|~\\-")
 _WITHHOLD_ANGLE_RE = re.compile(r"<([^<>]+)>")
 _WITHHOLD_PAREN_RE = re.compile(r"\(([^()]+)\)")
 _WITHHOLD_BRACKET_RE = re.compile(r"\[([^\[\]]+)\]")
 _WITHHOLD_COMMENT_STRIP_RE = re.compile(r"\([^()]*\)|\[[^\[\]]*\]")
-_WITHHOLD_PHONE_LEADING_LABEL_RE = re.compile(
-    r"\A(?:[\(\[][^()\[\]]*[A-Za-z][^()\[\]]*[\)\]]\s*)+"
-)
 _WITHHOLD_PHONE_LEADING_PREFIX_RE = re.compile(
     r"\A[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*"
 )
 _WITHHOLD_PHONE_LEADING_STAR_CODE_RE = re.compile(
     r"\A(?:[*#][0-9]{1,3}#[\s\-]*|[*#][0-9]{1,3}(?:[\s\-]+|(?=[+(\[])))"
-)
-_WITHHOLD_PHONE_TRUNK_ZERO_RE = re.compile(
-    r"\A([(\[{]?\s*(?:\+|00)\s*[1-9]\d{0,2}\s*[)\]}]?)[\s.\-]*[(\[{]\s*0\s*[)\]}][\s.\-]*"
 )
 _WITHHOLD_EMAIL_LEADING_LABEL_RE = re.compile(
     r"\A(?!(?:mailto)\s*:)[A-Za-z][A-Za-z0-9 _.-]{0,31}\s*:\s*",
@@ -3279,16 +3371,16 @@ _WITHHOLD_HANDLE_LEADING_LABEL_RE = re.compile(
     re.IGNORECASE,
 )
 _WITHHOLD_QUOTED_EMAIL_LOCAL_RE = re.compile(
-    r'\A"([^"\\\r\n]+)"@([^\s@]+)\Z'
+    r'\A"((?:\\.|[^"\\\r\n])+)"@([^\s@]+)\Z'
 )
 _WITHHOLD_PHONE_EXT_RE = re.compile(
     r"(?i)(?:\s*\(\s*(?:ext(?:ension)?\.?|x)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*\s*\)"
     r"|\s*(?:ext(?:ension)?\.?|x|[pw]+)\s*[:=#.]?\s*[0-9]+(?:\s*[-,]\s*[0-9]+)*)\Z"
 )
-_WITHHOLD_WRAPPER_PAIRS = (("<", ">"), ("(", ")"), ("[", "]"), ('"', '"'), ("'", "'"))
+_WITHHOLD_WRAPPER_PAIRS = tuple(_OBF_BRACKET_CLOSE_FOR.items())
 
 
-def _strip_nested_withhold_comments(s: str) -> str:
+def _strip_nested_withhold_comments(s: str, *, replacement: str = " ") -> str:
     """Single-pass O(len(s)) stripper for arbitrarily nested `(...)` and `[...]`
     comments in email strings (strictly for W6-3 DENY withholding)."""
     if "(" not in s and "[" not in s:
@@ -3298,14 +3390,14 @@ def _strip_nested_withhold_comments(s: str) -> str:
     bracket_depth = 0
     for ch in s:
         if ch == "(":
-            if paren_depth == 0 and bracket_depth == 0:
-                out.append(" ")
+            if paren_depth == 0 and bracket_depth == 0 and replacement:
+                out.append(replacement)
             paren_depth += 1
         elif ch == ")" and paren_depth > 0:
             paren_depth -= 1
         elif ch == "[":
-            if paren_depth == 0 and bracket_depth == 0:
-                out.append(" ")
+            if paren_depth == 0 and bracket_depth == 0 and replacement:
+                out.append(replacement)
             bracket_depth += 1
         elif ch == "]" and bracket_depth > 0:
             bracket_depth -= 1
@@ -3314,21 +3406,141 @@ def _strip_nested_withhold_comments(s: str) -> str:
     return "".join(out)
 
 
+def _strip_all_unicode_wrappers(raw: str) -> str:
+    """Single-pass O(len(raw)) stripper removing whitespace and ANY Unicode
+    wrapper chars (`Ps`, `Pe`, `Pi`, `Pf`, plus `\"`, `'`, `<`, `>`, `` ` ``)
+    from both ends of a token (strictly for W6-3 DENY withholding)."""
+    s = raw.strip()
+    lo = 0
+    hi = len(s)
+    while lo < hi and (s[lo].isspace() or _is_unicode_wrapper_char(s[lo])):
+        lo += 1
+    while hi > lo and (s[hi - 1].isspace() or _is_unicode_wrapper_char(s[hi - 1])):
+        hi -= 1
+    return s[lo:hi]
+
+
 def _unwrap_withhold_wrappers(raw: str) -> str:
     """Iteratively strip whitespace and matching outer angle/paren/bracket/quote
     wrappers (strictly for W6-3 DENY withholding, never for GRANT matching)."""
     s = raw.strip()
     for _ in range(8):
         changed = False
-        for left, right in _WITHHOLD_WRAPPER_PAIRS:
-            if len(s) >= 2 and s[0] == left and s[-1] == right:
+        if len(s) >= 2:
+            want_r = _OBF_BRACKET_CLOSE_FOR.get(s[0])
+            if want_r is not None and s[-1] == want_r:
                 inner = s[1:-1].strip()
                 if inner:
                     s = inner
                     changed = True
-                    break
         if not changed:
             break
+    return s
+
+
+def _strip_leading_withhold_phone_labels(s: str) -> str:
+    """Single-pass O(len(s)) forward stripper for leading `(...)` / `[...]`
+    alphabetic labels (e.g. `(home) +1...`), avoiding quadratic regex
+    backtracking on unclosed `'(' + 'a'*N` inputs."""
+    n = len(s)
+    pos = 0
+    while pos < n:
+        p = pos
+        while p < n and s[p].isspace():
+            p += 1
+        if p >= n or s[p] not in ("(", "["):
+            break
+        close_ch = ")" if s[p] == "(" else "]"
+        q = p + 1
+        has_alpha = False
+        valid = False
+        while q < n:
+            ch = s[q]
+            if ch == close_ch:
+                valid = has_alpha
+                q += 1
+                break
+            if ch in "()[]":
+                break
+            if ch.isascii() and ch.isalpha():
+                has_alpha = True
+            q += 1
+        if not valid:
+            break
+        pos = q
+    while pos < n and s[pos].isspace():
+        pos += 1
+    return s if pos == 0 else s[pos:]
+
+
+def _fold_withhold_phone_trunk_zero(s: str) -> str:
+    """Single-pass O(len(s)) folder removing trunk-zero `(0)`/`[0]`/`{0}`/`<0>`
+    or bare space-delimited `0` after an international prefix (`+CC`, `(+CC)`,
+    `00CC`, `011 CC`) strictly for W6-3 DENY phone withholding."""
+    n = len(s)
+    if n < 6:
+        return s
+    p = 0
+    while p < n and s[p].isspace():
+        p += 1
+    open_cc = ""
+    if p < n and s[p] in "([{<":
+        open_cc = s[p]
+        p += 1
+        while p < n and s[p].isspace():
+            p += 1
+    prefix_start = p
+    has_intl = False
+    if p < n and s[p] == "+":
+        has_intl = True
+        p += 1
+    elif p + 3 <= n and s[p:p + 3] == "011":
+        has_intl = True
+        p += 3
+    elif p + 2 <= n and s[p:p + 2] == "00":
+        has_intl = True
+        p += 2
+    if not has_intl:
+        return s
+    while p < n and s[p].isspace():
+        p += 1
+    if p >= n or not ("1" <= s[p] <= "9"):
+        return s
+    cc_start = p
+    while p < n and p - cc_start < 3 and "0" <= s[p] <= "9":
+        p += 1
+    cc_digits = s[cc_start:p]
+    cc_end = p
+    while p < n and s[p].isspace():
+        p += 1
+    if open_cc and p < n and s[p] == _OBF_BRACKET_CLOSE_FOR.get(open_cc):
+        p += 1
+    while p < n and s[p] in " \t.-":
+        p += 1
+    had_sep = p > cc_end
+    # Case 1: wrapped trunk zero `(0)` / `[0]` / `{0}` / `<0>`
+    if p < n and s[p] in "([{<":
+        want_c = _OBF_BRACKET_CLOSE_FOR[s[p]]
+        q = p + 1
+        while q < n and s[q].isspace():
+            q += 1
+        if q < n and s[q] == "0":
+            q += 1
+            while q < n and s[q].isspace():
+                q += 1
+            if q < n and s[q] == want_c:
+                q += 1
+                while q < n and s[q] in " \t.-":
+                    q += 1
+                if q < n and "0" <= s[q] <= "9":
+                    return f"+{cc_digits} {s[q:]}"
+    # Case 2: bare space/sep-delimited trunk zero (`+44 0 20 ...` or `+44 020 ...`)
+    if had_sep and p < n and s[p] == "0":
+        q = p + 1
+        while q < n and s[q] in " \t.-":
+            q += 1
+        if q < n and "1" <= s[q] <= "9":
+            return f"+{cc_digits} {s[q:]}"
     return s
 
 
@@ -3392,11 +3604,29 @@ def _strip_trailing_withhold_phone_ext(s: str) -> str:
     return (s[:tail_start] + new_tail).strip()
 
 
+def _unescape_rfc5322_quoted_local(quoted_local: str) -> str:
+    """Single-pass O(N) RFC 5322 quoted-pair unescaper (`a\\lice` -> `alice`)."""
+    if "\\" not in quoted_local:
+        return quoted_local
+    out: list[str] = []
+    i = 0
+    n = len(quoted_local)
+    while i < n:
+        if quoted_local[i] == "\\" and i + 1 < n:
+            out.append(quoted_local[i + 1])
+            i += 2
+        else:
+            out.append(quoted_local[i])
+            i += 1
+    return "".join(out)
+
+
 def _withhold_email_candidates(raw: str) -> list[str]:
     """Extract unwrapped email candidates from display-name, angle-bracket,
-    nested parenthesized/bracketed comment, quoted, `<mailto:...>`, label-prefixed,
-    RFC 5322 quoted local-part, embedded prose, or comma/semicolon-separated
-    multi-address strings (W6-3 DENY only)."""
+    nested parenthesized/bracketed comment (both spaced and tight), quoted,
+    RFC 5322 quoted-pair (`"a\\lice"@...`), `<mailto:...>`, label-prefixed,
+    embedded prose, obfuscated email, or comma/semicolon-separated multi-address
+    strings (W6-3 DENY only)."""
     cands: list[str] = []
     seen: set[str] = set()
 
@@ -3412,7 +3642,7 @@ def _withhold_email_candidates(raw: str) -> list[str]:
         _emit(v)
         qm = _WITHHOLD_QUOTED_EMAIL_LOCAL_RE.match(v)
         if qm is not None:
-            _emit(f"{qm.group(1)}@{qm.group(2)}")
+            _emit(f"{_unescape_rfc5322_quoted_local(qm.group(1))}@{qm.group(2)}")
 
     def _push(val: str) -> None:
         v = val.strip()
@@ -3422,13 +3652,18 @@ def _withhold_email_candidates(raw: str) -> list[str]:
         unwrapped = _unwrap_withhold_wrappers(v)
         if unwrapped and unwrapped != v:
             _add(unwrapped)
-        comment_stripped = _strip_nested_withhold_comments(v).strip()
-        if comment_stripped and comment_stripped != v:
-            _add(comment_stripped)
-            cs_u = _unwrap_withhold_wrappers(comment_stripped)
-            if cs_u and cs_u != comment_stripped:
-                _add(cs_u)
-        for item in (v, unwrapped, comment_stripped):
+        all_unwrapped = _strip_all_unicode_wrappers(v)
+        if all_unwrapped and all_unwrapped != v:
+            _add(all_unwrapped)
+        comment_spaced = _strip_nested_withhold_comments(v, replacement=" ").strip()
+        comment_tight = _strip_nested_withhold_comments(v, replacement="").strip()
+        for cs in (comment_spaced, comment_tight):
+            if cs and cs != v:
+                _add(cs)
+                cs_u = _unwrap_withhold_wrappers(cs)
+                if cs_u and cs_u != cs:
+                    _add(cs_u)
+        for item in (v, unwrapped, all_unwrapped, comment_spaced, comment_tight):
             if not item:
                 continue
             no_lbl = _WITHHOLD_EMAIL_LEADING_LABEL_RE.sub("", item).strip()
@@ -3459,15 +3694,21 @@ def _withhold_email_candidates(raw: str) -> list[str]:
         if "[" in part and "]" in part:
             for m in _WITHHOLD_BRACKET_RE.finditer(part):
                 _push(m.group(1))
-        if "@" in part:
-            for m in _EMAIL_RE.finditer(part):
-                _push(m.group(0))
-            for tok in part.split():
-                if "@" in tok:
-                    _push(tok.strip(",;:"))
-        if _may_contain_obfuscated_email(part):
-            for os_i, oe_i in _scan_obfuscated_email_spans(part):
-                _push(part[os_i:oe_i])
+        scan_views = [part]
+        if "(" in part or "[" in part:
+            tight = _strip_nested_withhold_comments(part, replacement="").strip()
+            if tight and tight != part:
+                scan_views.append(tight)
+        for sv in scan_views:
+            if "@" in sv:
+                for m in _EMAIL_RE.finditer(sv):
+                    _push(m.group(0))
+                for tok in sv.split():
+                    if "@" in tok:
+                        _push(tok.strip(",;:"))
+            if _may_contain_obfuscated_email(sv):
+                for os_i, oe_i in _scan_obfuscated_email_spans(sv):
+                    _push(sv[os_i:oe_i])
 
     _scan_part(raw)
     if "," in raw or ";" in raw:
@@ -3478,15 +3719,15 @@ def _withhold_email_candidates(raw: str) -> list[str]:
 
 
 def _withhold_handle_candidates(raw: str) -> list[str]:
-    """Extract unwrapped handle / UUID / `reporter-of:<uuid>` candidates from
-    comma/semicolon/slash lists, angle/paren/bracket/quote wrappers, trailing
-    comments (`ALICE_REQ (primary)`), display names (`Alice <ALICE_REQ>`), and
-    leading labels (`Member: ALICE_REQ`) strictly for W6-3 DENY withholding."""
+    """Extract unwrapped handle / UUID / `reporter-of:<uuid>` candidates across
+    whitespace, pipe, newline, comma, semicolon, slash, dash-separated prose,
+    angle/paren/bracket/quote/Unicode-wrapper pairs, nested comments, and
+    leading labels strictly for W6-3 DENY withholding."""
     cands: list[str] = []
     seen: set[str] = set()
 
     def _emit(val: str) -> None:
-        if val not in seen:
+        if val and val not in seen:
             seen.add(val)
             cands.append(val)
 
@@ -3498,21 +3739,22 @@ def _withhold_handle_candidates(raw: str) -> list[str]:
         unwrapped = _unwrap_withhold_wrappers(v)
         if unwrapped:
             _emit(unwrapped)
+        all_unwrapped = _strip_all_unicode_wrappers(v)
+        if all_unwrapped:
+            _emit(all_unwrapped)
         comment_stripped = _strip_nested_withhold_comments(v).strip()
         if comment_stripped and comment_stripped != v:
             _emit(comment_stripped)
-            cs_u = _unwrap_withhold_wrappers(comment_stripped)
-            if cs_u:
-                _emit(cs_u)
-        for item in (v, unwrapped, comment_stripped):
+            _emit(_unwrap_withhold_wrappers(comment_stripped))
+            _emit(_strip_all_unicode_wrappers(comment_stripped))
+        for item in (v, unwrapped, all_unwrapped, comment_stripped):
             if not item:
                 continue
             no_lbl = _WITHHOLD_HANDLE_LEADING_LABEL_RE.sub("", item).strip()
             if no_lbl and no_lbl != item:
                 _emit(no_lbl)
-                nl_u = _unwrap_withhold_wrappers(no_lbl)
-                if nl_u:
-                    _emit(nl_u)
+                _emit(_unwrap_withhold_wrappers(no_lbl))
+                _emit(_strip_all_unicode_wrappers(no_lbl))
 
     def _scan_part(part: str) -> None:
         _push(part)
@@ -3525,22 +3767,30 @@ def _withhold_handle_candidates(raw: str) -> list[str]:
         if "[" in part and "]" in part:
             for m in _WITHHOLD_BRACKET_RE.finditer(part):
                 _push(m.group(1))
+        for tok in part.split():
+            cleaned_tok = _strip_all_unicode_wrappers(tok.strip(",;:|"))
+            if cleaned_tok:
+                _emit(cleaned_tok)
 
     _scan_part(raw)
-    if "," in raw or ";" in raw or "/" in raw:
-        for seg in re.split(r"[,;/]", raw):
+    if any(sep in raw for sep in (",", ";", "/", "|", "\n", "\r")):
+        for seg in re.split(r"[,;/|\n\r]", raw):
             if has_visible_character(seg):
                 _scan_part(seg)
+    if ":" in raw and len(raw) >= 40:
+        for m in _REPORTER_OF_UUID_RE.finditer(_fold_for_reporter_of_scan(raw)):
+            norm_u = _norm_id(m.group(1))
+            if norm_u is not None:
+                _emit(f"reporter-of:{norm_u}")
     return cands
 
 
 def _strip_withhold_phone_suffix(raw: str) -> list[str]:
-    """Return phone candidates across comma/semicolon/slash-separated items with
-    outer wrappers, schemes, leading vertical service codes (`*67`, `#31#`, `#1`),
-    leading/trailing text labels (`(home)`, `[work]`, `Mobile:`), trunk-zero
-    (`+44 (0) 20 ...`, `+44 {0} 20 ...`, `(+44) (0) 20 ...`, `0044 (0) 20 ...`),
-    and trailing extension/pause suffixes (`ext. 42`, `x42`, `ext:42`, `ext 42`,
-    `#42`, `*42`, `,123`, `;ext=42`, `p42`, `w42`) stripped in O(N) (W6-3 DENY only)."""
+    """Return phone candidates across comma/semicolon/slash/pipe/newline-separated
+    items with outer wrappers, schemes, leading vertical service codes (`*67`,
+    `#31#`, `#1`), leading/trailing text labels (`(home)`, `[work]`, `Mobile:`),
+    trunk-zero (`+44 (0) 20 ...`, `+44 <0> 20 ...`, `011 44 (0) ...`, `+44 0 20 ...`),
+    and trailing extension/pause suffixes stripped in strict O(N) (W6-3 DENY only)."""
     raw_items: list[str] = [raw]
     if "<" in raw and ">" in raw:
         for m in _WITHHOLD_ANGLE_RE.finditer(raw):
@@ -3548,8 +3798,8 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
     expanded_items: list[str] = []
     for item in raw_items:
         expanded_items.append(item)
-        if "," in item or ";" in item or "/" in item:
-            for seg in re.split(r"[,;/]", item):
+        if any(sep in item for sep in (",", ";", "/", "|", "\n", "\r")):
+            for seg in re.split(r"[,;/|\n\r]", item):
                 if has_visible_character(seg):
                     expanded_items.append(seg)
     out: list[str] = []
@@ -3558,7 +3808,7 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
         pv = _unwrap_withhold_wrappers(item)
         for _ in range(3):
             prev = pv
-            pv = _WITHHOLD_PHONE_LEADING_LABEL_RE.sub("", pv).strip()
+            pv = _strip_leading_withhold_phone_labels(pv)
             pv = _WITHHOLD_PHONE_LEADING_PREFIX_RE.sub("", pv).strip()
             pv = _WITHHOLD_PHONE_LEADING_STAR_CODE_RE.sub("", pv).strip()
             pv = _unwrap_withhold_wrappers(pv)
@@ -3571,7 +3821,7 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
         for _ in range(3):
             nxt = _strip_trailing_withhold_phone_ext(pv)
             nxt = _strip_trailing_withhold_phone_labels(nxt)
-            nxt = _WITHHOLD_PHONE_LEADING_LABEL_RE.sub("", nxt).strip()
+            nxt = _strip_leading_withhold_phone_labels(nxt)
             nxt = _strip_trailing_withhold_hash_star(nxt)
             if nxt == pv:
                 break
@@ -3580,7 +3830,7 @@ def _strip_withhold_phone_suffix(raw: str) -> list[str]:
         if pv and pv not in seen:
             seen.add(pv)
             out.append(pv)
-        trunk_folded = _WITHHOLD_PHONE_TRUNK_ZERO_RE.sub(r"\1 ", pv).strip()
+        trunk_folded = _fold_withhold_phone_trunk_zero(pv)
         if trunk_folded and trunk_folded != pv and trunk_folded not in seen:
             seen.add(trunk_folded)
             out.append(trunk_folded)
@@ -3784,10 +4034,47 @@ class RequesterIdentity:
                 ce = _canonicalize_obfuscated_email(ev)
                 if ce is not None and ce in self.canonical_refs:
                     return True
-            # Phone equivalence (folded digits/dashes, tel:/sms:/callto:,
-            # brackets/nested parens, extension/pause suffixes)
+            # Phone & messaging-URL equivalence: combine candidate stripping with
+            # the redactor's own linear phone & dialling/messaging-URI extractors
+            # so display labels (`Cell <PHONE>`, `<PHONE> mobile`), wrapped area
+            # codes (`【201】 555-0101`, `<201> 555-0101`), messaging URLs
+            # (`wa.me/`, `api.whatsapp.com/send/?phone=`, `web.whatsapp.com/`,
+            # `facetime:`), and trunk-zero forms are ALL caught structurally.
             folded_pv = _fold_unicode_digits(v)
-            for pv in _strip_withhold_phone_suffix(folded_pv):
+            phone_cands = _strip_withhold_phone_suffix(folded_pv)
+            if self._has_phones:
+                phone_seen = set(phone_cands)
+
+                def _push_phone_cand(raw_p: str) -> None:
+                    if not raw_p:
+                        return
+                    if raw_p not in phone_seen:
+                        phone_seen.add(raw_p)
+                        phone_cands.append(raw_p)
+                    tf = _fold_withhold_phone_trunk_zero(raw_p)
+                    if tf and tf != raw_p and tf not in phone_seen:
+                        phone_seen.add(tf)
+                        phone_cands.append(tf)
+
+                if _DIGIT_RE.search(folded_pv):
+                    safe_pv = _safe_token_spans(folded_pv)
+                    for ps, pe in _scan_phone_spans(folded_pv, safe_pv, raw_text=v):
+                        if ps < pe:
+                            _push_phone_cand(folded_pv[ps:pe])
+                if _may_contain_dialling_uri(v):
+                    for us, ue in _scan_dialling_uri_spans(v):
+                        if us < ue:
+                            uri_tok = folded_pv[us:ue]
+                            _push_phone_cand(uri_tok)
+                            if "phone=" in uri_tok.lower():
+                                tail_eq = uri_tok.split("=", 1)[1].split("&", 1)[0]
+                                _push_phone_cand(tail_eq)
+                            elif "/" in uri_tok:
+                                _push_phone_cand(uri_tok.rsplit("/", 1)[1].split("?", 1)[0])
+                            elif ":" in uri_tok:
+                                _push_phone_cand(uri_tok.split(":", 1)[1])
+
+            for pv in phone_cands:
                 if self.matches(pv, kind="phone"):
                     return True
                 if pv and all(ch in _WITHHOLD_PHONE_ALLOWED_CHARS for ch in pv):
@@ -3797,6 +4084,9 @@ class RequesterIdentity:
                         collapsed = ("+" + digits_only) if ("+" in pv[:first_d]) else digits_only
                         if self.matches(collapsed, kind="phone"):
                             return True
+                        if collapsed == digits_only and len(digits_only) >= 8:
+                            if self.matches("+" + digits_only, kind="phone"):
+                                return True
         return False
 
     def primary_ref(self) -> str:
@@ -3872,6 +4162,10 @@ def _phone_token_matches_requester(raw_tok: str, requester: RequesterIdentity) -
         inner = _unwrap_outer_balanced_parens(raw_tok)
         if inner and inner != raw_tok and requester.matches(inner, kind="phone"):
             return True
+    if len(raw_tok) >= 2 and raw_tok[0] in ("\"", "'", "`") and raw_tok[-1] == raw_tok[0]:
+        inner_q = raw_tok[1:-1].strip()
+        if inner_q and requester.matches(inner_q, kind="phone"):
+            return True
     if raw_tok and (raw_tok[0] in _GROUP_OPEN_CHARS or raw_tok[-1] in _GROUP_CLOSE_CHARS):
         trimmed = _strip_unmatched_outer_phone_brackets(raw_tok)
         if trimmed and trimmed != raw_tok:
@@ -3903,6 +4197,12 @@ def _canonicalize_obfuscated_email(span: str) -> str | None:
     text = _OBF_DOT_SUB_RE.sub(".", text)
     text = _UNICODE_DOT_SUB_RE.sub(".", text)
     text = _WS_SUB_RE.sub("", text)
+    if "@" in text:
+        lhs, rhs = text.split("@", 1)
+        lhs_u = _strip_all_unicode_wrappers(lhs)
+        rhs_u = _strip_all_unicode_wrappers(rhs)
+        if lhs_u and rhs_u:
+            text = f"{lhs_u}@{rhs_u}"
     return _try_canonical_identity(text.strip(), kind="email")
 
 
@@ -4054,7 +4354,7 @@ def _mask_own_encoded_handles_in_raw(text: str, requester: RequesterIdentity) ->
 
 
 def _may_contain_dialling_uri(text: str) -> bool:
-    if ":" in text:
+    if ":" in text or "\u2236" in text or "\uff1a" in text or "\ufe55" in text:
         return True
     low = text.lower()
     return (
@@ -5255,28 +5555,49 @@ def _redact_text_segment(
     return out
 
 
-_EMAIL_TOKEN_CHARS = frozenset(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._%+-@"
+_MAX_CONTAINER_VISITS = 200_000
+_ALL_BUNDLE_SECTIONS = (
+    "cards",
+    "reports",
+    "notices",
+    "deliveries",
+    "appeals",
+    "restore_reach_tasks",
+    "ride_back_asks",
+    "pages",
+    "timeline",
 )
 
 
 def _is_embedded_in_at_token(text: str, s: int, e: int) -> bool:
-    """True iff span `[s, e)` sits inside a contiguous email-like token containing `@`
-    (e.g. `bob.reporter-of:<OWN_UUID>@example.org`), so own `reporter-of:` isolation
-    never splits an email and leaves its third-party prefix (`bob.`) unredacted."""
+    """True iff span `[s, e)` sits inside an email token (literal `@`,
+    bracketed/quoted `@`, `[at]`/`at`, `%40`, `&#64;`, `&#x40;`, e.g.
+    `bob.reporter-of:<OWN>@example.org`, `bob.reporter-of:<OWN> [at] example.org`,
+    `bob [at] reporter-of:<OWN>.example.org`), so own `reporter-of:` isolation
+    never splits an email and leaves third-party parts unredacted."""
     n = len(text)
-    left_lim = max(0, s - _MAX_IDENTITY_LENGTH)
-    p = s
-    while p > left_lim and text[p - 1] in _EMAIL_TOKEN_CHARS:
-        if text[p - 1] == "@":
-            return True
-        p -= 1
-    right_lim = min(n, e + _MAX_IDENTITY_LENGTH)
-    q = e
-    while q < right_lim and text[q] in _EMAIL_TOKEN_CHARS:
-        if text[q] == "@":
-            return True
-        q += 1
+    ws = max(0, s - 256)
+    we = min(n, e + 256)
+    win = text[ws:we]
+    rel_s = s - ws
+    rel_e = e - ws
+
+    def _covers(ms: int, me: int) -> bool:
+        ts, te = _whole_token_span(win, ms, me)
+        return ts <= rel_s and rel_e <= te
+
+    if "@" in win:
+        for m in _EMAIL_RE.finditer(win):
+            if _covers(m.start(), m.end()):
+                return True
+    if "%40" in win or "%2540" in win or "&#" in win:
+        for m in _PCT_EMAIL_RE.finditer(win):
+            if _covers(m.start(), m.end()):
+                return True
+    if _may_contain_obfuscated_email(win):
+        for os_i, oe_i in _scan_obfuscated_email_spans(win):
+            if _covers(os_i, oe_i):
+                return True
     return False
 
 
@@ -5454,30 +5775,78 @@ def _is_own_person_field_value(
 
 def _validate_json_container(value: Any, *, start_depth: int, path: str) -> None:
     """Iteratively validate that `value` contains only strict RFC 8259 JSON types
-    (rejecting non-finite floats NaN/Inf) and stays within `MAX_NESTING_DEPTH`."""
-    stack: list[tuple[Any, int, str]] = [(value, start_depth, path)]
+    (rejecting non-finite floats NaN/Inf, cycles, and nesting beyond `MAX_NESTING_DEPTH`)."""
+    ancestors: set[int] = set()
+    visits = 0
+    stack: list[tuple[Any, int, str, bool]] = [(value, start_depth, path, False)]
     while stack:
-        node, cur_depth, cur_path = stack.pop()
+        node, cur_depth, cur_path, exiting = stack.pop()
+        if exiting:
+            ancestors.discard(id(node))
+            continue
+        visits += 1
+        if visits > _MAX_CONTAINER_VISITS:
+            raise RedactionVerificationError(kinds=("container_visit_limit_exceeded",), path=cur_path)
         if cur_depth > MAX_NESTING_DEPTH:
             raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=cur_path)
         if _is_non_finite_float(node):
             raise RedactionVerificationError(kinds=("non_finite_float",), path=cur_path)
         if node is None or isinstance(node, (bool, int, float, str)):
             continue
-        if isinstance(node, (list, tuple)):
-            for idx, item in enumerate(node):
-                stack.append((item, cur_depth + 1, f"{cur_path}[{idx}]"))
-            continue
-        if isinstance(node, dict):
-            for idx, (k, v) in enumerate(node.items()):
-                if not isinstance(k, str):
-                    raise RedactionVerificationError(
-                        kinds=("unsupported_key_type",), path=f"{cur_path}.<key[{idx}]>"
-                    )
-                seg = _safe_error_segment(k, idx)
-                stack.append((v, cur_depth + 1, f"{cur_path}{seg}"))
+        if isinstance(node, (list, tuple, dict)):
+            nid = id(node)
+            if nid in ancestors:
+                raise RedactionVerificationError(kinds=("circular_reference",), path=cur_path)
+            ancestors.add(nid)
+            stack.append((node, cur_depth, cur_path, True))
+            if isinstance(node, (list, tuple)):
+                for idx, item in enumerate(node):
+                    stack.append((item, cur_depth + 1, f"{cur_path}[{idx}]", False))
+            else:
+                for idx, (k, v) in enumerate(node.items()):
+                    if not isinstance(k, str):
+                        raise RedactionVerificationError(
+                            kinds=("unsupported_key_type",), path=f"{cur_path}.<key[{idx}]>"
+                        )
+                    seg = _safe_error_segment(k, idx)
+                    stack.append((v, cur_depth + 1, f"{cur_path}{seg}", False))
             continue
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=cur_path)
+
+
+def _redact_own_person_field_str(
+    key_low: str | None,
+    value: str,
+    *,
+    raw_requester: RequesterIdentity,
+    effective_requester: RequesterIdentity,
+    known_refs: tuple[str, ...],
+    counts: dict[str, int],
+) -> str:
+    """Shared sanitizer for own string values in `_PERSON_FIELD_KEYS` and
+    `timeline[*].actor_ref`: redacts embedded PII inside non-UUID `report_ref`
+    and non-UUID report-bound `reporter-of:<own_report_id>` handles symmetrically
+    with `reports[*].report_id` so redactor and verifier never drift."""
+    if key_low == "report_ref" and not _UUID_RE.fullmatch(_norm_id(value) or ""):
+        return _redact_text(
+            value,
+            requester=effective_requester,
+            known_refs=known_refs,
+            counts=counts,
+        )
+    if not raw_requester.matches(value) and ":" in value:
+        rep_prefix, rep_tail = value.split(":", 1)
+        if _norm_key_name(rep_prefix) == "reporter-of" and not _UUID_RE.fullmatch(
+            _norm_id(rep_tail) or ""
+        ):
+            safe_tail = _redact_text(
+                rep_tail,
+                requester=effective_requester,
+                known_refs=known_refs,
+                counts=counts,
+            )
+            return f"reporter-of:{safe_tail}"
+    return _strip_invisible_spoof(value)
 
 
 def _redact_value(
@@ -5493,9 +5862,14 @@ def _redact_value(
     in_free_payload: bool = False,
     parent_key: str | None = None,
     event_literal: str | None = None,
+    raw_requester: RequesterIdentity | None = None,
+    ancestors: set[int] | None = None,
 ) -> Any:
     if depth > MAX_NESTING_DEPTH:
         raise RedactionVerificationError(kinds=("nesting_depth_exceeded",), path=path)
+    base_req = raw_requester if raw_requester is not None else requester
+    if ancestors is None:
+        ancestors = set()
 
     key_low = _norm_key_name(key_name) if isinstance(key_name, str) else None
 
@@ -5509,14 +5883,14 @@ def _redact_value(
             raise RedactionVerificationError(kinds=("non_finite_float",), path=path)
         if isinstance(value, str):
             if _is_own_person_field_value(key_low, value, requester, own_report_ids):
-                if key_low == "report_ref" and not _UUID_RE.fullmatch(_norm_id(value) or ""):
-                    return _redact_text(
-                        value,
-                        requester=requester,
-                        known_refs=known_refs,
-                        counts=counts,
-                    )
-                return _strip_invisible_spoof(value)
+                return _redact_own_person_field_str(
+                    key_low,
+                    value,
+                    raw_requester=base_req,
+                    effective_requester=requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                )
             counts["third_party_fields_redacted"] += 1
             return REDACTION_MARKER
         if isinstance(value, (bool, int, float)):
@@ -5527,37 +5901,46 @@ def _redact_value(
             counts["third_party_fields_redacted"] += 1
             return REDACTION_MARKER
         if isinstance(value, (list, tuple)):
-            out_list: list[Any] = []
-            for idx, item in enumerate(value):
-                item_path = f"{path}[{idx}]"
-                if _is_non_finite_float(item):
-                    raise RedactionVerificationError(kinds=("non_finite_float",), path=item_path)
-                if item is None:
-                    out_list.append(None)
-                elif _is_own_person_field_value(key_low, item, requester, own_report_ids):
-                    if isinstance(item, str) and key_low == "report_ref" and not _UUID_RE.fullmatch(_norm_id(item) or ""):
-                        out_list.append(
-                            _redact_text(
-                                item,
-                                requester=requester,
-                                known_refs=known_refs,
-                                counts=counts,
+            nid = id(value)
+            if nid in ancestors:
+                raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+            ancestors.add(nid)
+            try:
+                out_list: list[Any] = []
+                for idx, item in enumerate(value):
+                    item_path = f"{path}[{idx}]"
+                    if _is_non_finite_float(item):
+                        raise RedactionVerificationError(kinds=("non_finite_float",), path=item_path)
+                    if item is None:
+                        out_list.append(None)
+                    elif _is_own_person_field_value(key_low, item, requester, own_report_ids):
+                        if isinstance(item, str):
+                            out_list.append(
+                                _redact_own_person_field_str(
+                                    key_low,
+                                    item,
+                                    raw_requester=base_req,
+                                    effective_requester=requester,
+                                    known_refs=known_refs,
+                                    counts=counts,
+                                )
                             )
-                        )
+                        else:
+                            out_list.append(item)
+                    elif isinstance(item, (str, bool, int, float)):
+                        counts["third_party_fields_redacted"] += 1
+                        out_list.append(REDACTION_MARKER)
+                    elif isinstance(item, (dict, list, tuple)):
+                        _validate_json_container(item, start_depth=depth + 1, path=item_path)
+                        counts["third_party_fields_redacted"] += 1
+                        out_list.append(REDACTION_MARKER)
                     else:
-                        out_list.append(_strip_invisible_spoof(item) if isinstance(item, str) else item)
-                elif isinstance(item, (str, bool, int, float)):
-                    counts["third_party_fields_redacted"] += 1
-                    out_list.append(REDACTION_MARKER)
-                elif isinstance(item, (dict, list, tuple)):
-                    _validate_json_container(item, start_depth=depth + 1, path=item_path)
-                    counts["third_party_fields_redacted"] += 1
-                    out_list.append(REDACTION_MARKER)
-                else:
-                    raise RedactionVerificationError(
-                        kinds=("unsupported_value_type",), path=item_path
-                    )
-            return out_list
+                        raise RedactionVerificationError(
+                            kinds=("unsupported_value_type",), path=item_path
+                        )
+                return out_list
+            finally:
+                ancestors.discard(nid)
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
 
     if _is_non_finite_float(value):
@@ -5584,100 +5967,118 @@ def _redact_value(
         )
 
     if isinstance(value, (list, tuple)):
-        return [
-            _redact_value(
-                item,
-                requester=requester,
-                known_refs=known_refs,
-                counts=counts,
-                depth=depth + 1,
-                path=f"{path}[{idx}]",
-                own_report_ids=own_report_ids,
-                in_free_payload=in_free_payload,
-                parent_key=key_name,
-                event_literal=event_literal,
-            )
-            for idx, item in enumerate(value)
-        ]
+        nid = id(value)
+        if nid in ancestors:
+            raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+        ancestors.add(nid)
+        try:
+            return [
+                _redact_value(
+                    item,
+                    requester=requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    depth=depth + 1,
+                    path=f"{path}[{idx}]",
+                    own_report_ids=own_report_ids,
+                    in_free_payload=in_free_payload,
+                    parent_key=key_name,
+                    event_literal=event_literal,
+                    raw_requester=base_req,
+                    ancestors=ancestors,
+                )
+                for idx, item in enumerate(value)
+            ]
+        finally:
+            ancestors.discard(nid)
 
     if isinstance(value, dict):
-        out_dict: dict[str, Any] = {}
-        for idx, (k, v) in enumerate(value.items()):
-            if not isinstance(k, str):
-                raise RedactionVerificationError(
-                    kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
+        nid = id(value)
+        if nid in ancestors:
+            raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+        ancestors.add(nid)
+        try:
+            out_dict: dict[str, Any] = {}
+            for idx, (k, v) in enumerate(value.items()):
+                if not isinstance(k, str):
+                    raise RedactionVerificationError(
+                        kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
+                    )
+                norm_k = _strip_invisible_spoof(k)
+                norm_k_low = norm_k.strip().lower()
+                if norm_k_low == "_bitemporal_third_party":
+                    continue
+                if norm_k_low in _STRIP_LIST_KEYS:
+                    if isinstance(v, (list, tuple)):
+                        counts["third_party_recipients_stripped"] += sum(
+                            1 for item in v if not requester.matches(item)
+                        )
+                    else:
+                        counts["third_party_fields_redacted"] += 1
+                    continue
+                is_fixed_key = (
+                    (
+                        not in_free_payload
+                        and (
+                            k in _FIXED_SCHEMA_KEYS
+                            or norm_k in _FIXED_SCHEMA_KEYS
+                            or norm_k_low in _FIXED_SCHEMA_KEYS
+                        )
+                    )
+                    or (
+                        key_low == "payload"
+                        and (
+                            k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
+                            or norm_k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
+                            or norm_k_low in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
+                        )
+                    )
                 )
-            norm_k = _strip_invisible_spoof(k)
-            norm_k_low = norm_k.strip().lower()
-            if norm_k_low == "_bitemporal_third_party":
-                continue
-            if norm_k_low in _STRIP_LIST_KEYS:
-                if isinstance(v, (list, tuple)):
-                    counts["third_party_recipients_stripped"] += sum(
-                        1 for item in v if not requester.matches(item)
-                    )
-                else:
-                    counts["third_party_fields_redacted"] += 1
-                continue
-            is_fixed_key = (
-                (
-                    not in_free_payload
-                    and (
-                        k in _FIXED_SCHEMA_KEYS
-                        or norm_k in _FIXED_SCHEMA_KEYS
-                        or norm_k_low in _FIXED_SCHEMA_KEYS
-                    )
+                safe_k = _redact_text(
+                    k,
+                    requester=requester,
+                    known_refs=() if is_fixed_key else known_refs,
+                    counts=counts,
                 )
-                or (
-                    key_low == "payload"
-                    and (
-                        k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
-                        or norm_k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
-                        or norm_k_low in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS
-                    )
+                safe_k_low = _norm_key_name(safe_k)
+                if safe_k_low == "_bitemporal_third_party":
+                    continue
+                if safe_k_low in _STRIP_LIST_KEYS:
+                    if isinstance(v, (list, tuple)):
+                        counts["third_party_recipients_stripped"] += sum(
+                            1 for item in v if not requester.matches(item)
+                        )
+                    else:
+                        counts["third_party_fields_redacted"] += 1
+                    continue
+                seg = _safe_error_segment(safe_k, idx)
+                effective_key = (
+                    safe_k_low
+                    if safe_k_low in _PERSON_FIELD_KEYS
+                    else (norm_k_low if norm_k_low in _PERSON_FIELD_KEYS else safe_k)
                 )
-            )
-            safe_k = _redact_text(
-                k,
-                requester=requester,
-                known_refs=() if is_fixed_key else known_refs,
-                counts=counts,
-            )
-            safe_k_low = _norm_key_name(safe_k)
-            if safe_k_low == "_bitemporal_third_party":
-                continue
-            if safe_k_low in _STRIP_LIST_KEYS:
-                if isinstance(v, (list, tuple)):
-                    counts["third_party_recipients_stripped"] += sum(
-                        1 for item in v if not requester.matches(item)
-                    )
-                else:
-                    counts["third_party_fields_redacted"] += 1
-                continue
-            seg = _safe_error_segment(safe_k, idx)
-            effective_key = (
-                safe_k_low
-                if safe_k_low in _PERSON_FIELD_KEYS
-                else (norm_k_low if norm_k_low in _PERSON_FIELD_KEYS else safe_k)
-            )
-            out_dict[safe_k] = _redact_value(
-                v,
-                requester=requester,
-                known_refs=known_refs,
-                counts=counts,
-                key_name=effective_key,
-                depth=depth + 1,
-                path=f"{path}{seg}",
-                own_report_ids=own_report_ids,
-                in_free_payload=(
-                    in_free_payload
-                    or (k in _FREE_PAYLOAD_CONTAINER_KEYS)
-                    or (safe_k_low in _FREE_PAYLOAD_CONTAINER_KEYS)
-                ),
-                parent_key=key_name,
-                event_literal=event_literal,
-            )
-        return out_dict
+                out_dict[safe_k] = _redact_value(
+                    v,
+                    requester=requester,
+                    known_refs=known_refs,
+                    counts=counts,
+                    key_name=effective_key,
+                    depth=depth + 1,
+                    path=f"{path}{seg}",
+                    own_report_ids=own_report_ids,
+                    in_free_payload=(
+                        in_free_payload
+                        or (k in _FREE_PAYLOAD_CONTAINER_KEYS)
+                        or (safe_k_low in _FREE_PAYLOAD_CONTAINER_KEYS)
+                    ),
+                    parent_key=key_name,
+                    event_literal=event_literal,
+                    raw_requester=base_req,
+                    ancestors=ancestors,
+                )
+            return out_dict
+        finally:
+            ancestors.discard(nid)
 
     raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
 
@@ -5825,19 +6226,51 @@ def _norm_card_id(cid: Any) -> str | None:
 
 
 def _norm_card_ids(row: Any) -> list[str]:
-    """Return all canonicalized `card_id` values across case/ZWSP key aliases."""
+    """Return all canonicalized `card_id` values across case/ZWSP key aliases
+    at top-level AND nested dicts/lists (e.g. `payload["card_id"]`), with cycle
+    protection so elevated-card withholding can never be bypassed or hung."""
     if not isinstance(row, dict):
         return []
     out: list[str] = []
-    for raw_cid in _norm_values(row, "card_id"):
-        cid = _norm_card_id(raw_cid)
-        if cid is not None:
-            out.append(cid)
+    seen_cids: set[str] = set()
+    ancestors: set[int] = set()
+    visits = 0
+    stack: list[tuple[Any, int, bool]] = [(row, 0, False)]
+    while stack:
+        obj, depth, exiting = stack.pop()
+        if exiting:
+            ancestors.discard(id(obj))
+            continue
+        visits += 1
+        if visits > _MAX_CONTAINER_VISITS:
+            raise RedactionVerificationError(kinds=("container_visit_limit_exceeded",), path="$.card_id")
+        if depth > MAX_NESTING_DEPTH:
+            continue
+        if isinstance(obj, (dict, list, tuple)):
+            oid = id(obj)
+            if oid in ancestors:
+                raise RedactionVerificationError(kinds=("circular_reference",), path="$.card_id")
+            ancestors.add(oid)
+            stack.append((obj, depth, True))
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    if isinstance(k, str) and _norm_key_name(k) == "card_id":
+                        cid = _norm_card_id(v)
+                        if cid is not None and cid not in seen_cids:
+                            seen_cids.add(cid)
+                            out.append(cid)
+                    if isinstance(v, (dict, list, tuple)):
+                        stack.append((v, depth + 1, False))
+            else:
+                for sub in obj:
+                    if isinstance(sub, (dict, list, tuple)):
+                        stack.append((sub, depth + 1, False))
     return out
 
 
 def _row_is_withheld(row: Any, withheld_cards: set[str] | frozenset[str]) -> bool:
-    """Fail-closed: True iff ANY `card_id` alias on `row` belongs to `withheld_cards`."""
+    """Fail-closed: True iff ANY `card_id` alias (top-level or nested) on `row`
+    belongs to `withheld_cards`."""
     return bool(withheld_cards) and any(cid in withheld_cards for cid in _norm_card_ids(row))
 
 
@@ -5850,9 +6283,19 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
         if norm_cid is None:
             return
         clean_refs: list[str] = []
-        stack: list[tuple[Any, int]] = [(refs, 0)]
+        ancestors: set[int] = set()
+        visits = 0
+        stack: list[tuple[Any, int, bool]] = [(refs, 0, False)]
         while stack:
-            item, depth = stack.pop()
+            item, depth, exiting = stack.pop()
+            if exiting:
+                ancestors.discard(id(item))
+                continue
+            visits += 1
+            if visits > _MAX_CONTAINER_VISITS:
+                raise RedactionVerificationError(
+                    kinds=("container_visit_limit_exceeded",), path="$.implicated_refs"
+                )
             if depth > MAX_NESTING_DEPTH:
                 continue
             if isinstance(item, uuid.UUID):
@@ -5860,13 +6303,21 @@ def _withheld_elevated_card_ids(raw_bundle: dict, requester: RequesterIdentity) 
             elif isinstance(item, str):
                 if has_visible_character(item):
                     clean_refs.append(item.strip())
-            elif isinstance(item, (list, tuple, set, frozenset)):
-                for sub in item:
-                    stack.append((sub, depth + 1))
-            elif isinstance(item, dict):
-                for dk, sub in item.items():
-                    stack.append((dk, depth + 1))
-                    stack.append((sub, depth + 1))
+            elif isinstance(item, (list, tuple, set, frozenset, dict)):
+                iid = id(item)
+                if iid in ancestors:
+                    raise RedactionVerificationError(
+                        kinds=("circular_reference",), path="$.implicated_refs"
+                    )
+                ancestors.add(iid)
+                stack.append((item, depth, True))
+                if isinstance(item, dict):
+                    for dk, sub in item.items():
+                        stack.append((dk, depth + 1, False))
+                        stack.append((sub, depth + 1, False))
+                else:
+                    for sub in item:
+                        stack.append((sub, depth + 1, False))
         if clean_refs:
             elevated_cards.add(norm_cid)
             implicated_by_card.setdefault(norm_cid, set()).update(clean_refs)
@@ -6016,26 +6467,42 @@ def _harvest_third_party_refs(
                     discovered.add(norm_t)
 
     def _harvest_mapping(root: Any) -> None:
-        stack: list[tuple[Any, int]] = [(root, 0)]
+        ancestors: set[int] = set()
+        visits = 0
+        stack: list[tuple[Any, int, bool]] = [(root, 0, False)]
         while stack:
-            obj, depth = stack.pop()
+            obj, depth, exiting = stack.pop()
+            if exiting:
+                ancestors.discard(id(obj))
+                continue
+            visits += 1
+            if visits > _MAX_CONTAINER_VISITS:
+                raise RedactionVerificationError(
+                    kinds=("container_visit_limit_exceeded",), path="$.harvest"
+                )
             if depth > MAX_NESTING_DEPTH:
                 continue
-            if isinstance(obj, dict):
-                for k, v in obj.items():
-                    norm_k_low = _norm_key_name(k) if isinstance(k, str) else ""
-                    if norm_k_low in _STRIP_LIST_KEYS or norm_k_low in _PERSON_FIELD_KEYS:
-                        if isinstance(v, (list, tuple)):
-                            for item in v:
-                                _maybe_add(item)
-                        else:
-                            _maybe_add(v)
-                    elif isinstance(v, (dict, list, tuple)):
-                        stack.append((v, depth + 1))
-            elif isinstance(obj, (list, tuple)):
-                for item in obj:
-                    if isinstance(item, (dict, list, tuple)):
-                        stack.append((item, depth + 1))
+            if isinstance(obj, (dict, list, tuple)):
+                oid = id(obj)
+                if oid in ancestors:
+                    raise RedactionVerificationError(kinds=("circular_reference",), path="$.harvest")
+                ancestors.add(oid)
+                stack.append((obj, depth, True))
+                if isinstance(obj, dict):
+                    for k, v in obj.items():
+                        norm_k_low = _norm_key_name(k) if isinstance(k, str) else ""
+                        if norm_k_low in _STRIP_LIST_KEYS or norm_k_low in _PERSON_FIELD_KEYS:
+                            if isinstance(v, (list, tuple)):
+                                for item in v:
+                                    _maybe_add(item)
+                            else:
+                                _maybe_add(v)
+                        elif isinstance(v, (dict, list, tuple)):
+                            stack.append((v, depth + 1, False))
+                else:
+                    for item in obj:
+                        if isinstance(item, (dict, list, tuple)):
+                            stack.append((item, depth + 1, False))
 
     for report in _norm_iter_section(raw_bundle, "reports"):
         if isinstance(report, dict) and not _is_withheld_row(report):
@@ -6683,7 +7150,7 @@ def verify_bundle_clean(
     if not isinstance(bundle, dict):
         raise RedactionVerificationError(kinds=("invalid_bundle_type",), path="$")
 
-    for sec in ("reports", "notices", "deliveries", "appeals", "timeline"):
+    for sec in _ALL_BUNDLE_SECTIONS:
         sec_vals = _norm_values(bundle, sec)
         if len(sec_vals) > 1 or any(not isinstance(sv, list) for sv in sec_vals):
             raise RedactionVerificationError(
@@ -6976,6 +7443,30 @@ def verify_bundle_clean(
                 kinds=("invalid_redaction_summary",), path="$.redaction_summary"
             )
 
+    walk_ancestors: set[int] = set()
+
+    def _verify_own_person_str_clean(eff_k: str, val: str, field_path: str) -> None:
+        if _has_lone_surrogate(val):
+            raise RedactionVerificationError(kinds=("lone_surrogate",), path=field_path)
+        if val == REDACTION_MARKER:
+            return
+        if eff_k == "report_ref" and not _UUID_RE.fullmatch(_norm_id(val) or ""):
+            ref_hits = _detect_surviving_third_party_kinds(
+                val, requester=effective_requester, known_refs=known_refs
+            )
+            if ref_hits:
+                raise RedactionVerificationError(kinds=ref_hits, path=field_path)
+        elif not requester.matches(val) and ":" in val:
+            rep_prefix, rep_tail = val.split(":", 1)
+            if _norm_key_name(rep_prefix) == "reporter-of" and not _UUID_RE.fullmatch(
+                _norm_id(rep_tail) or ""
+            ):
+                tail_hits = _detect_surviving_third_party_kinds(
+                    rep_tail, requester=effective_requester, known_refs=known_refs
+                )
+                if tail_hits:
+                    raise RedactionVerificationError(kinds=tail_hits, path=field_path)
+
     def _walk(
         node: Any,
         path: str,
@@ -6994,6 +7485,8 @@ def verify_bundle_clean(
                 raise RedactionVerificationError(kinds=("non_finite_float",), path=path)
             return
         if isinstance(node, str):
+            if _has_lone_surrogate(node):
+                raise RedactionVerificationError(kinds=("lone_surrogate",), path=path)
             found = _detect_surviving_third_party_kinds(
                 node, requester=effective_requester, known_refs=known_refs
             )
@@ -7001,153 +7494,154 @@ def verify_bundle_clean(
                 raise RedactionVerificationError(kinds=found, path=path)
             return
         if isinstance(node, list):
-            for idx, item in enumerate(node):
-                _walk(
-                    item,
-                    f"{path}[{idx}]",
-                    depth + 1,
-                    in_free_payload=in_free_payload,
-                    parent_key=parent_key,
-                    event_literal=event_literal,
-                )
+            nid = id(node)
+            if nid in walk_ancestors:
+                raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+            walk_ancestors.add(nid)
+            try:
+                for idx, item in enumerate(node):
+                    _walk(
+                        item,
+                        f"{path}[{idx}]",
+                        depth + 1,
+                        in_free_payload=in_free_payload,
+                        parent_key=parent_key,
+                        event_literal=event_literal,
+                    )
+            finally:
+                walk_ancestors.discard(nid)
             return
         if isinstance(node, dict):
-            parent_key_low = _norm_key_name(parent_key) if isinstance(parent_key, str) else None
-            cur_event_literal = event_literal
-            ev_lit_val = _norm_get(node, "literal")
-            if parent_key_low == "timeline" and isinstance(ev_lit_val, str):
-                cur_event_literal = ev_lit_val
-            for idx, (k, v) in enumerate(node.items()):
-                if not isinstance(k, str):
-                    raise RedactionVerificationError(
-                        kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
-                    )
-                seg = _safe_error_segment(k, idx)
-                norm_k_low = _norm_key_name(k)
-                if (
-                    k in _STRIP_LIST_KEYS
-                    or k == "_bitemporal_third_party"
-                    or norm_k_low in _STRIP_LIST_KEYS
-                    or norm_k_low == "_bitemporal_third_party"
-                ):
-                    raise RedactionVerificationError(
-                        kinds=("forbidden_recipient_or_scope_key",),
-                        path=f"{path}{seg}",
-                    )
-                is_fixed_key = (
-                    (not in_free_payload and (k in _FIXED_SCHEMA_KEYS or norm_k_low in _FIXED_SCHEMA_KEYS))
-                    or (
-                        parent_key_low == "payload"
-                        and (k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS or norm_k_low in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS)
-                    )
-                )
-                key_hits = _detect_surviving_third_party_kinds(
-                    k,
-                    requester=effective_requester,
-                    known_refs=() if is_fixed_key else known_refs,
-                )
-                if key_hits:
-                    raise RedactionVerificationError(
-                        kinds=key_hits, path=f"{path}.<key[{idx}]>"
-                    )
-                if parent_key_low == "timeline" and norm_k_low == "actor_ref":
-                    if isinstance(v, str) and (
-                        v == REDACTION_MARKER or effective_requester.matches(v)
-                    ):
-                        continue
-                if k in _PERSON_FIELD_KEYS or norm_k_low in _PERSON_FIELD_KEYS:
-                    eff_k = k if k in _PERSON_FIELD_KEYS else norm_k_low
-                    if v is None:
-                        continue
-                    if _is_non_finite_float(v):
+            nid = id(node)
+            if nid in walk_ancestors:
+                raise RedactionVerificationError(kinds=("circular_reference",), path=path)
+            walk_ancestors.add(nid)
+            try:
+                parent_key_low = _norm_key_name(parent_key) if isinstance(parent_key, str) else None
+                cur_event_literal = event_literal
+                ev_lit_val = _norm_get(node, "literal")
+                if parent_key_low == "timeline" and isinstance(ev_lit_val, str):
+                    cur_event_literal = ev_lit_val
+                for idx, (k, v) in enumerate(node.items()):
+                    if not isinstance(k, str):
                         raise RedactionVerificationError(
-                            kinds=("non_finite_float",),
+                            kinds=("unsupported_key_type",), path=f"{path}.<key[{idx}]>"
+                        )
+                    if _has_lone_surrogate(k):
+                        raise RedactionVerificationError(
+                            kinds=("lone_surrogate",), path=f"{path}.<key[{idx}]>"
+                        )
+                    seg = _safe_error_segment(k, idx)
+                    norm_k_low = _norm_key_name(k)
+                    if (
+                        k in _STRIP_LIST_KEYS
+                        or k == "_bitemporal_third_party"
+                        or norm_k_low in _STRIP_LIST_KEYS
+                        or norm_k_low == "_bitemporal_third_party"
+                    ):
+                        raise RedactionVerificationError(
+                            kinds=("forbidden_recipient_or_scope_key",),
                             path=f"{path}{seg}",
                         )
-                    if isinstance(v, str):
-                        if v != REDACTION_MARKER and not _is_own_person_field_value(
-                            eff_k, v, effective_requester, own_report_ids
+                    is_fixed_key = (
+                        (not in_free_payload and (k in _FIXED_SCHEMA_KEYS or norm_k_low in _FIXED_SCHEMA_KEYS))
+                        or (
+                            parent_key_low == "payload"
+                            and (k in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS or norm_k_low in _KNOWN_EVENT_PAYLOAD_SCHEMA_KEYS)
+                        )
+                    )
+                    key_hits = _detect_surviving_third_party_kinds(
+                        k,
+                        requester=effective_requester,
+                        known_refs=() if is_fixed_key else known_refs,
+                    )
+                    if key_hits:
+                        raise RedactionVerificationError(
+                            kinds=key_hits, path=f"{path}.<key[{idx}]>"
+                        )
+                    if parent_key_low == "timeline" and norm_k_low == "actor_ref":
+                        if isinstance(v, str) and (
+                            v == REDACTION_MARKER or effective_requester.matches(v)
                         ):
+                            _verify_own_person_str_clean("actor_ref", v, f"{path}{seg}")
+                            continue
+                    if k in _PERSON_FIELD_KEYS or norm_k_low in _PERSON_FIELD_KEYS:
+                        eff_k = k if k in _PERSON_FIELD_KEYS else norm_k_low
+                        if v is None:
+                            continue
+                        if _is_non_finite_float(v):
                             raise RedactionVerificationError(
-                                kinds=("third_party_person_field",),
+                                kinds=("non_finite_float",),
                                 path=f"{path}{seg}",
                             )
-                        if (
-                            eff_k == "report_ref"
-                            and v != REDACTION_MARKER
-                            and not _UUID_RE.fullmatch(_norm_id(v) or "")
-                        ):
-                            ref_hits = _detect_surviving_third_party_kinds(
-                                v, requester=effective_requester, known_refs=known_refs
-                            )
-                            if ref_hits:
-                                raise RedactionVerificationError(
-                                    kinds=ref_hits, path=f"{path}{seg}"
-                                )
-                        continue
-                    if isinstance(v, list):
-                        for item_idx, item in enumerate(v):
-                            if item is None or item == REDACTION_MARKER:
-                                continue
-                            if _is_non_finite_float(item):
-                                raise RedactionVerificationError(
-                                    kinds=("non_finite_float",),
-                                    path=f"{path}{seg}[{item_idx}]",
-                                )
-                            if not _is_own_person_field_value(
-                                eff_k, item, effective_requester, own_report_ids
+                        if isinstance(v, str):
+                            if v != REDACTION_MARKER and not _is_own_person_field_value(
+                                eff_k, v, effective_requester, own_report_ids
                             ):
                                 raise RedactionVerificationError(
                                     kinds=("third_party_person_field",),
-                                    path=f"{path}{seg}[{item_idx}]",
+                                    path=f"{path}{seg}",
                                 )
-                            if (
-                                eff_k == "report_ref"
-                                and isinstance(item, str)
-                                and not _UUID_RE.fullmatch(_norm_id(item) or "")
-                            ):
-                                ref_hits = _detect_surviving_third_party_kinds(
-                                    item,
-                                    requester=effective_requester,
-                                    known_refs=known_refs,
-                                )
-                                if ref_hits:
+                            _verify_own_person_str_clean(eff_k, v, f"{path}{seg}")
+                            continue
+                        if isinstance(v, list):
+                            for item_idx, item in enumerate(v):
+                                if item is None or item == REDACTION_MARKER:
+                                    continue
+                                if _is_non_finite_float(item):
                                     raise RedactionVerificationError(
-                                        kinds=ref_hits,
+                                        kinds=("non_finite_float",),
                                         path=f"{path}{seg}[{item_idx}]",
                                     )
+                                if not _is_own_person_field_value(
+                                    eff_k, item, effective_requester, own_report_ids
+                                ):
+                                    raise RedactionVerificationError(
+                                        kinds=("third_party_person_field",),
+                                        path=f"{path}{seg}[{item_idx}]",
+                                    )
+                                if isinstance(item, str):
+                                    _verify_own_person_str_clean(
+                                        eff_k, item, f"{path}{seg}[{item_idx}]"
+                                    )
+                            continue
+                        raise RedactionVerificationError(
+                            kinds=("third_party_person_field",),
+                            path=f"{path}{seg}",
+                        )
+                    if isinstance(v, str) and _is_schema_enum_slot(
+                        k,
+                        v,
+                        in_free_payload=in_free_payload,
+                        depth=depth,
+                        max_enum_depth=2,
+                        parent_key=parent_key,
+                        event_literal=cur_event_literal,
+                    ):
+                        if _has_lone_surrogate(v):
+                            raise RedactionVerificationError(
+                                kinds=("lone_surrogate",), path=f"{path}{seg}"
+                            )
+                        enum_hits = _detect_surviving_third_party_kinds(
+                            v, requester=effective_requester, known_refs=()
+                        )
+                        if enum_hits:
+                            raise RedactionVerificationError(kinds=enum_hits, path=f"{path}{seg}")
                         continue
-                    raise RedactionVerificationError(
-                        kinds=("third_party_person_field",),
-                        path=f"{path}{seg}",
+                    _walk(
+                        v,
+                        f"{path}{seg}",
+                        depth + 1,
+                        in_free_payload=(
+                            in_free_payload
+                            or (k in _FREE_PAYLOAD_CONTAINER_KEYS)
+                            or (norm_k_low in _FREE_PAYLOAD_CONTAINER_KEYS)
+                        ),
+                        parent_key=k,
+                        event_literal=cur_event_literal,
                     )
-                if isinstance(v, str) and _is_schema_enum_slot(
-                    k,
-                    v,
-                    in_free_payload=in_free_payload,
-                    depth=depth,
-                    max_enum_depth=2,
-                    parent_key=parent_key,
-                    event_literal=cur_event_literal,
-                ):
-                    enum_hits = _detect_surviving_third_party_kinds(
-                        v, requester=effective_requester, known_refs=()
-                    )
-                    if enum_hits:
-                        raise RedactionVerificationError(kinds=enum_hits, path=f"{path}{seg}")
-                    continue
-                _walk(
-                    v,
-                    f"{path}{seg}",
-                    depth + 1,
-                    in_free_payload=(
-                        in_free_payload
-                        or (k in _FREE_PAYLOAD_CONTAINER_KEYS)
-                        or (norm_k_low in _FREE_PAYLOAD_CONTAINER_KEYS)
-                    ),
-                    parent_key=k,
-                    event_literal=cur_event_literal,
-                )
+            finally:
+                walk_ancestors.discard(nid)
             return
         raise RedactionVerificationError(kinds=("unsupported_value_type",), path=path)
 
@@ -7167,7 +7661,7 @@ def redact_subject_access_bundle(
     raw_tenant = _norm_get(raw_bundle, "tenant_id") if _norm_has_key(raw_bundle, "tenant_id") else raw_bundle["tenant_id"]
     tenant_id = canonical_tenant_id(raw_tenant)
 
-    for sec in ("reports", "notices", "deliveries", "appeals", "timeline"):
+    for sec in _ALL_BUNDLE_SECTIONS:
         for sv in _norm_values(raw_bundle, sec):
             if not isinstance(sv, (list, tuple)):
                 raise RedactionVerificationError(
@@ -7437,6 +7931,7 @@ def redact_subject_access_bundle(
                 depth=2,
                 path=f"$.reports[{idx}]",
                 own_report_ids=own_report_ids,
+                raw_requester=requester,
             )
         )
 
@@ -7464,6 +7959,7 @@ def redact_subject_access_bundle(
                 depth=2,
                 path=f"$.notices[{idx}]",
                 own_report_ids=own_report_ids,
+                raw_requester=requester,
             )
         )
 
@@ -7493,6 +7989,7 @@ def redact_subject_access_bundle(
                     depth=2,
                     path=f"$.deliveries[{idx}]",
                     own_report_ids=own_report_ids,
+                    raw_requester=requester,
                 )
             )
 
@@ -7520,6 +8017,7 @@ def redact_subject_access_bundle(
                 depth=2,
                 path=f"$.appeals[{idx}]",
                 own_report_ids=own_report_ids,
+                raw_requester=requester,
             )
         )
 
@@ -7722,29 +8220,15 @@ def redact_subject_access_bundle(
                     counts["third_party_fields_redacted"] += 1
                 continue
             if safe_ev_k_low == "actor_ref" and isinstance(v, str):
-                if requester.matches(v):
-                    redacted_ev[safe_ev_k] = v
-                elif effective_requester.matches(v):
-                    # Matched via report-bound `reporter-of:<own_report_id>`: if the
-                    # report_id is a non-UUID carrying embedded PII (e.g. `rep-555-0199`),
-                    # redact its tail symmetrically with `reports[*].report_id` so no
-                    # PII leaks and external `verify_bundle_clean` stays in sync.
-                    if ":" in v:
-                        rep_prefix, rep_tail = v.split(":", 1)
-                        if rep_prefix.lower() == "reporter-of" and not _UUID_RE.fullmatch(
-                            _norm_id(rep_tail) or ""
-                        ):
-                            safe_tail = _redact_text(
-                                rep_tail,
-                                requester=effective_requester,
-                                known_refs=known_refs,
-                                counts=counts,
-                            )
-                            redacted_ev[safe_ev_k] = f"{rep_prefix}:{safe_tail}"
-                        else:
-                            redacted_ev[safe_ev_k] = v
-                    else:
-                        redacted_ev[safe_ev_k] = v
+                if effective_requester.matches(v):
+                    redacted_ev[safe_ev_k] = _redact_own_person_field_str(
+                        "actor_ref",
+                        v,
+                        raw_requester=requester,
+                        effective_requester=effective_requester,
+                        known_refs=known_refs,
+                        counts=counts,
+                    )
                 else:
                     redacted_ev[safe_ev_k] = _redact_text(
                         v,
@@ -7778,6 +8262,7 @@ def redact_subject_access_bundle(
                     ),
                     parent_key="timeline",
                     event_literal=ev_literal,
+                    raw_requester=requester,
                 )
         safe_timeline.append(redacted_ev)
 
@@ -7813,7 +8298,7 @@ def canonical_bundle_bytes(bundle: dict) -> bytes:
     """Deterministic UTF-8 canonical JSON encoding of a redacted subject-access bundle.
 
     Strictly rejects cyclic structures, nesting beyond `MAX_NESTING_DEPTH`,
-    non-string dict keys, and non-finite floats (NaN/Inf).
+    non-string dict keys, lone surrogates (`Cs`), and non-finite floats (NaN/Inf).
     """
     ancestors: set[int] = set()
     # Explicit iterative DFS with (node, depth, exiting) frames to avoid recursion
@@ -7826,6 +8311,10 @@ def canonical_bundle_bytes(bundle: dict) -> bytes:
             continue
         if depth > MAX_NESTING_DEPTH:
             raise ValueError("canonical_bundle_bytes exceeded MAX_NESTING_DEPTH")
+        if isinstance(node, str):
+            if _has_lone_surrogate(node):
+                raise ValueError("canonical_bundle_bytes encountered a lone surrogate")
+            continue
         if isinstance(node, (dict, list, tuple)):
             nid = id(node)
             if nid in ancestors:
@@ -7836,11 +8325,19 @@ def canonical_bundle_bytes(bundle: dict) -> bytes:
                 for k, v in node.items():
                     if not isinstance(k, str):
                         raise TypeError("canonical_bundle_bytes requires string dict keys")
-                    if isinstance(v, (dict, list, tuple)):
+                    if _has_lone_surrogate(k):
+                        raise ValueError("canonical_bundle_bytes encountered a lone surrogate")
+                    if isinstance(v, str):
+                        if _has_lone_surrogate(v):
+                            raise ValueError("canonical_bundle_bytes encountered a lone surrogate")
+                    elif isinstance(v, (dict, list, tuple)):
                         stack.append((v, depth + 1, False))
             else:
                 for item in node:
-                    if isinstance(item, (dict, list, tuple)):
+                    if isinstance(item, str):
+                        if _has_lone_surrogate(item):
+                            raise ValueError("canonical_bundle_bytes encountered a lone surrogate")
+                    elif isinstance(item, (dict, list, tuple)):
                         stack.append((item, depth + 1, False))
     return json.dumps(
         bundle,

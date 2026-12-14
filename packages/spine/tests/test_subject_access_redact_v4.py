@@ -4124,5 +4124,485 @@ class LocalAttackerPr2573Round2RegressionTests(unittest.TestCase):
             )
 
 
+class SideKickPr2573Round2FinalRegressionTests(unittest.TestCase):
+    """Red-first structural witnesses for all 8 Side-Kick Round 2 defect classes
+    on PR #2573 (`5e07ddd2`), plus programmatic O(N) ReDoS audit."""
+
+    def test_r2_p0_1_unicode_cn_unassigned_stripped_universally(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice.member", "alice_req"],
+            emails=["alice@example.org"],
+            phones=["+12015550101"],
+        )
+        cn = "\u0378"  # Unicode category Cn (unassigned)
+        tp_hex = REPORT_TP.replace("-", "")
+        own_10 = _j("201", "-", "555", "-", "0101")
+        tp_10 = _j("201", "-", "555", "-", "0199")
+
+        # 1. Free-text bypasses: phone, D1 foreign prefix, obf email, reporter-of:
+        for label, prose, forbidden in (
+            ("cn_phone", _j("Call 201", cn, "-555", cn, "-0199"), "0199"),
+            ("cn_d1_foreign", f"+44{cn} {own_10}", "0101"),
+            ("cn_obf_email", f"bob{cn} [at] example{cn}.org", "example"),
+            ("cn_reporter_of", f"reporter{cn}-of:{tp_hex}", tp_hex),
+        ):
+            out = redact_subject_access_bundle(_single_text_bundle(prose), requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn(forbidden, txt.lower(), f"{label} leaked {forbidden!r}: {txt!r}")
+            self.assertIn(REDACTION_MARKER, txt, f"{label} missing marker: {txt!r}")
+
+        # 2. W6-3 withholding with Cn char inside ref and inside key name
+        self.assertTrue(req.matches_for_withholding(f"alice{cn}_req"))
+        self.assertTrue(req.matches_for_withholding(f"alice{cn}@example.org"))
+        self.assertFalse(req.matches(f"alice{cn}_req"))
+
+        raw_cn_keys = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    f"implicated_refs{cn}": [f"alice{cn}_req"],
+                }
+            ],
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_ELEV,
+                    "reporter_ref": "alice_req",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Must be withheld.",
+                },
+                {
+                    "report_id": "22222222-2222-4222-8222-222222222288",
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice_req",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean.",
+                    "provenance": {
+                        f"email{cn}": "bob@example.org",
+                        f"phone{cn}": tp_10,
+                        f"other_recipients{cn}": ["bob@example.org"],
+                    },
+                },
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        out_cn = redact_subject_access_bundle(raw_cn_keys, requester=req)
+        verify_bundle_clean(out_cn, requester=req)
+        self.assertEqual(len(out_cn["reports"]), 1)
+        prov = out_cn["reports"][0]["provenance"]
+        self.assertEqual(prov["email"], REDACTION_MARKER)
+        self.assertEqual(prov["phone"], REDACTION_MARKER)
+        self.assertNotIn("other_recipients", prov)
+
+    def test_r2_p0_2_nfkc_compatibility_emails_never_take_over_ascii_grants(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice.member"],
+            emails=[
+                "file@example.edu",
+                "ff@example.edu",
+                "strasse@example.edu",
+                "alice@example.edu",
+            ],
+        )
+        spoofs = [
+            "\ufb01le@example.edu",           # U+FB01 fi ligature
+            "\ufb00@example.edu",             # U+FB00 ff ligature
+            "\u017ftrasse@example.edu",       # U+017F long s
+            "\U0001d41a\U0001d425\U0001d422\U0001d41c\U0001d41e@example.edu",  # math bold alice
+            _j("alice@example.", "ed", "\u1d58"),         # U+1D58 modifier letter small u
+            "\uff41\uff4c\uff49\uff43\uff45\uff20\uff45\uff58\uff41\uff4d\uff50\uff4c\uff45\uff0e\uff45\uff44\uff55",  # fullwidth
+        ]
+        for spoof in spoofs:
+            with self.assertRaises(InvalidIdentityError, msg=f"GRANT accepted NFKC spoof {spoof!r}"):
+                canonical_identity(spoof, kind="email")
+            self.assertFalse(req.matches(spoof), f"matches() accepted {spoof!r}")
+            self.assertFalse(req.matches(spoof, kind="email"), f"matches(email) accepted {spoof!r}")
+            # DENY withholding MUST STILL catch NFKC spoofs fail-closed!
+            self.assertTrue(
+                req.matches_for_withholding(spoof),
+                f"DENY withholding missed NFKC spoof {spoof!r}",
+            )
+
+    def test_r2_p0_3_cyclic_dicts_fail_fast_and_no_redos_in_withhold_or_scanners(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice_req"],
+            emails=["alice@example.org"],
+            phones=["+12015550101"],
+        )
+
+        # 1. Two-branch cyclic dict in implicated_refs & notices[*].meta MUST fail fast (not 2^64 hang)
+        cyc_imp: dict = {}
+        cyc_imp["a"] = cyc_imp
+        cyc_imp["b"] = cyc_imp
+        raw_cyc_imp = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    "implicated_refs": cyc_imp,
+                }
+            ],
+            "reports": [],
+            "notices": [],
+            "appeals": [],
+            "timeline": [],
+        }
+        with self.assertRaises(RedactionVerificationError):
+            redact_subject_access_bundle(raw_cyc_imp, requester=req)
+
+        cyc_meta: dict = {}
+        cyc_meta["a"] = cyc_meta
+        cyc_meta["b"] = cyc_meta
+        raw_cyc_notice = {
+            "tenant_id": TENANT_A,
+            "reports": [],
+            "notices": [
+                {
+                    "delivery_id": DELIV_OWN,
+                    "card_id": CARD_1,
+                    "recipient_ref": "alice_req",
+                    "meta": cyc_meta,
+                }
+            ],
+            "appeals": [],
+            "timeline": [],
+        }
+        with self.assertRaises(RedactionVerificationError):
+            redact_subject_access_bundle(raw_cyc_notice, requester=req)
+
+        # 2. Programmatic O(N) ReDoS audit across ALL adversarial scanner/withhold inputs (5KB -> 20KB)
+        def _min_cpu_ms(fn) -> float:
+            fn()
+            samples: list[float] = []
+            for _ in range(5):
+                t0 = time.process_time()
+                fn()
+                samples.append((time.process_time() - t0) * 1000.0)
+            return min(samples)
+
+        withhold_probes = [
+            ("leading_paren_label", lambda n: "(" + "a" * n),
+            ("trunk_zero_spaces", lambda n: "+1" + " " * n + "x"),
+            ("trailing_x_labels", lambda n: "(x)" * (n // 3)),
+            ("trailing_p_ext", lambda n: "1" + "p" * n),
+            ("comma_list_dedup", lambda n: ", ".join(f"u{i}" for i in range(n // 8))),
+        ]
+        for label, builder in withhold_probes:
+            s5, s20 = builder(5_000), builder(20_000)
+            t5 = _min_cpu_ms(lambda s=s5: req.matches_for_withholding(s))
+            t20 = _min_cpu_ms(lambda s=s20: req.matches_for_withholding(s))
+            ratio = t20 / max(t5, 2.0)
+            self.assertLess(
+                ratio,
+                6.5,
+                f"withhold ReDoS on {label}: 5KB={t5:.2f}ms, 20KB={t20:.2f}ms, ratio={ratio:.2f}x",
+            )
+            self.assertLess(t20, 250.0, f"withhold too slow on {label}: {t20:.2f}ms")
+
+        text_probes = [
+            ("wa_send_repeat", lambda n: "api.whatsapp.com/send?" * (n // 22)),
+            ("plus_many_spaces", lambda n: "+" + " " * n + "x"),
+            ("tel_many_spaces", lambda n: "tel:" + " " * n + "x"),
+            ("bracket_at_newlines", lambda n: "[" + "\n" * n + "x"),
+            ("quote_unclosed_digits", lambda n: '"' * n),
+            ("reporter_spaces", lambda n: "reporter" + " " * n + "x"),
+        ]
+        for label, builder in text_probes:
+            s5, s20 = builder(5_000), builder(20_000)
+            t5 = _min_cpu_ms(lambda s=s5: redact_subject_access_bundle(_single_text_bundle(s), requester=req))
+            t20 = _min_cpu_ms(lambda s=s20: redact_subject_access_bundle(_single_text_bundle(s), requester=req))
+            ratio = t20 / max(t5, 2.0)
+            self.assertLess(
+                ratio,
+                6.5,
+                f"scanner ReDoS on {label}: 5KB={t5:.2f}ms, 20KB={t20:.2f}ms, ratio={ratio:.2f}x",
+            )
+            self.assertLess(t20, 250.0, f"scanner too slow on {label}: {t20:.2f}ms")
+
+    def test_r2_p0_4_w6_3_unified_structural_withholding_and_all_section_validation(self) -> None:
+        uk_intl = _j("+", "44", "20", "7946", "0101")
+        req = RequesterIdentity.from_values(
+            handles=["alice_req", f"reporter-of:{REPORT_OWN}"],
+            emails=["alice@example.org"],
+            phones=["+12015550101", uk_intl],
+        )
+        own_phone = _j("+", "1", "-", "201", "-", "555", "-", "0101")
+        own_e164_no_plus = _j("1", "201", "555", "0101")
+
+        # 1. Unified structural DENY vectors (all must withhold; GRANT stays False)
+        deny_vectors = [
+            # Handles with prose/separators/Unicode wrappers
+            "Alice Member alice_req",
+            "Alice Member @alice_req",
+            "bob_tp | alice_req",
+            "bob_tp\nalice_req",
+            "{alice_req}",
+            "`alice_req`",
+            "\u00abalice_req\u00bb",
+            "ALICE_REQ - primary",
+            f"Reporter Alice reporter-of:{REPORT_OWN}",
+            # Emails: RFC 5322 quoted-pair, display-name + embedded comment, quoted/paren obf
+            r'"a\lice"@example.org',
+            "Alice Member alice(my work)@example.org",
+            '"alice" [at] example.org',
+            "(alice) [at] example.org",
+            'alice [at] "example.org"',
+            # Phones: labels, guillemets/lenticulars, trunk-zero, 011, messaging URLs
+            f"Cell {own_phone}",
+            f"{own_phone} mobile",
+            _j("\u3010", "201", "\u3011 ", "555", "-", "0101"),
+            _j("<", "201", "> ", "555", "-", "0101"),
+            _j("+", "44", " <0> ", "20", " ", "7946", " ", "0101"),
+            _j("011", " 44 (0) ", "20", " ", "7946", " ", "0101"),
+            _j("+", "44", " 0 ", "20", " ", "7946", " ", "0101"),
+            f"https://wa.me/{own_e164_no_plus}",
+            f"https://api.whatsapp.com/send/?phone={own_e164_no_plus}",
+            f"https://web.whatsapp.com/send?phone={own_e164_no_plus}",
+            f"facetime:{own_phone}",
+        ]
+        for vec in deny_vectors:
+            self.assertTrue(
+                req.matches_for_withholding(vec),
+                f"unified DENY withholding missed {vec!r}",
+            )
+            self.assertFalse(
+                req.matches(vec),
+                f"GRANT matches() unexpectedly accepted {vec!r}",
+            )
+
+        # 2. Nested payload["card_id"] MUST be withheld by _row_is_withheld
+        raw_nested_cid = {
+            "tenant_id": TENANT_A,
+            "cards": [
+                {
+                    "card_id": CARD_ELEV,
+                    "shield_level": "elevated",
+                    "implicated_refs": ["Alice Member alice_req"],
+                }
+            ],
+            "reports": [
+                {
+                    "report_id": REPORT_OWN,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice_req",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Safe report.",
+                }
+            ],
+            "notices": [],
+            "appeals": [],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "assign.assigned",
+                    "actor_ref": "system",
+                    "row_hash": "a" * 64,
+                    "payload": {"card_id": CARD_ELEV},
+                }
+            ],
+        }
+        out_nc = redact_subject_access_bundle(raw_nested_cid, requester=req)
+        verify_bundle_clean(out_nc, requester=req)
+        self.assertEqual(out_nc["timeline"], [])
+
+        # 3. Non-list cards / restore_reach_tasks / ride_back_asks / pages MUST fail closed
+        for sec in ("cards", "restore_reach_tasks", "ride_back_asks", "pages"):
+            bad_bundle = {
+                "tenant_id": TENANT_A,
+                sec: {"injected": "bad"},
+                "reports": [],
+                "notices": [],
+                "appeals": [],
+                "timeline": [],
+            }
+            with self.assertRaises(
+                RedactionVerificationError, msg=f"accepted dict for section {sec!r}"
+            ):
+                redact_subject_access_bundle(bad_bundle, requester=req)
+
+    def test_r2_p0_5_universal_wrappers_pluses_separators_unbounded_ws_and_messaging_uris(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"], phones=["+12015550101"])
+        own_10d = _j("201", "555", "0101")
+        own_dash = _j("201", "-", "555", "-", "0101")
+        intl_12d = _j("44", "20", "7946", "0199")
+        dingbat_intl = _j("44", "2\U0001f10b", "7946", "\U0001f10b199")
+
+        vectors = [
+            # Unicode Ps/Pe/Pi/Pf & ASCII quote wrappers on D1 foreign prefix
+            f"+44 \u00ab{own_10d}\u00bb",
+            f"+44 \u300c{own_10d}\u300d",
+            f'+44 "{own_10d}"',
+            f"+44 '{own_10d}'",
+            # Unicode Heavy Plus Sign U+2795 & ratio colon U+2236
+            f"\u279544 {own_dash}",
+            f"tel\u2236+44 {own_dash}",
+            # Separators |, ~, \, +-
+            f"+44|{own_dash}",
+            f"+44~{own_dash}",
+            f"+44\\{own_dash}",
+            f"+44+-{own_dash}",
+            _j("201", "|", "555", "|", "0199"),
+            _j("201", "~", "555", "~", "0199"),
+            _j("201", "\\", "555", "\\", "0199"),
+            # No 2/3-space caps after +, %2B, tel:, smsto: (including CRLF)
+            f"+     44 {own_dash}",
+            f"+44\r\n\r\n{own_dash}",
+            f"%2B     44 {own_dash}",
+            f"tel:     +44 {own_dash}",
+            f"smsto:     {intl_12d}",
+            # Messaging URIs: digit-folded, send/?phone=, web.whatsapp.com, facetime:, glued tail
+            f"https://wa.me/{dingbat_intl}",
+            f"https://wa.me/{intl_12d}x",
+            f"https://api.whatsapp.com/send/?phone={intl_12d}",
+            f"https://web.whatsapp.com/send?phone={intl_12d}",
+            f"facetime:+{intl_12d}",
+        ]
+        for vec in vectors:
+            out = redact_subject_access_bundle(_single_text_bundle(f"Ping {vec} ok"), requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn("0101", txt, f"D1 leaked own digits on {vec!r}: {txt!r}")
+            self.assertNotIn("0199", txt, f"leaked third-party digits on {vec!r}: {txt!r}")
+            self.assertNotIn("199", txt, f"leaked dingbat digits on {vec!r}: {txt!r}")
+            self.assertIn(REDACTION_MARKER, txt, f"no marker on {vec!r}: {txt!r}")
+
+    def test_r2_p1_6_obf_email_defanged_dots_bracketed_at_smallcaps_and_embedded_reporter_of(self) -> None:
+        req = RequesterIdentity.from_values(
+            handles=["alice.member", f"reporter-of:{REPORT_OWN}"]
+        )
+        vectors = [
+            # Defanged dots
+            "bob [at] example [.] org",
+            "bob [at] example (.) org",
+            "bob [at] example {.} org",
+            "bob [at] example <.> org",
+            "bob [at] example [\n.\n] org",
+            # Bracketed/quoted/spaced @ anchors
+            "bob [@] example.org",
+            "bob [ @ ] example.org",
+            "bob (@) example.org",
+            "bob {@} example.org",
+            "bob <@> example.org",
+            'bob "@" example.org',
+            "bob '@' example.org",
+            "bob \u00ab@\u00bb example.org",
+            # Multi-newline whitespace inside & around [at]/at
+            "bob\n\n\n[at]\n\n\nexample.org",
+            "bob [\n\n\nat\n\n\n] example.org",
+            # Unicode wrappers & nested wrappers
+            "<bob> [at] example.org",
+            "\u00abbob\u00bb [at] example.org",
+            "`bob` [at] example.org",
+            '"(bob)" [at] example.org',
+            'bob [at] \u00abexample.org\u00bb',
+            # Glued mixed-case TLD
+            "bob at example. oRg123",
+            # Latin small capitals U+A730 (ꜰ), U+A731 (ꜱ)
+            "bob [at] example.\ua730r",
+            "bob [at] example.u\ua731",
+            # Embedded own reporter-of: with obfuscated/encoded @
+            f"bob.reporter-of:{REPORT_OWN} [at] example.org",
+            f"bob [at] reporter-of:{REPORT_OWN}.example.org",
+            f"bob.reporter-of:{REPORT_OWN}%40example.org",
+            f"bob.reporter-of:{REPORT_OWN}&#64;example.org",
+        ]
+        for vec in vectors:
+            out = redact_subject_access_bundle(_single_text_bundle(f"See {vec} end"), requester=req)
+            verify_bundle_clean(out, requester=req)
+            txt = out["reports"][0]["content_text"]
+            self.assertNotIn("bob", txt.lower(), f"leaked bob on {vec!r}: {txt!r}")
+            self.assertNotIn("example", txt.lower(), f"leaked example on {vec!r}: {txt!r}")
+            self.assertIn(REDACTION_MARKER, txt, f"no marker on {vec!r}: {txt!r}")
+
+    def test_r2_p1_7_non_uuid_pii_report_id_synced_across_all_person_fields(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+        pii_rid = _j("rep-", "555", "-", "0199")
+        raw = {
+            "tenant_id": TENANT_A,
+            "reports": [
+                {
+                    "report_id": pii_rid,
+                    "card_id": CARD_1,
+                    "reporter_ref": "alice.member",
+                    "verification_tier": "authenticated_member",
+                    "content_text": "Clean report.",
+                }
+            ],
+            "notices": [
+                {
+                    "delivery_id": DELIV_OWN,
+                    "card_id": CARD_1,
+                    "recipient_ref": f"reporter-of:{pii_rid}",
+                }
+            ],
+            "appeals": [
+                {
+                    "appeal_id": APPEAL_OWN,
+                    "card_id": CARD_1,
+                    "opened_by": f"reporter-of:{pii_rid}",
+                    "verification_tier": "authenticated_member",
+                }
+            ],
+            "timeline": [
+                {
+                    "seq": 1,
+                    "event_id": EVENT_1,
+                    "card_id": CARD_1,
+                    "literal": "report.received",
+                    "actor_ref": f"reporter-of:{pii_rid}",
+                    "row_hash": "a" * 64,
+                    "payload": {
+                        "tier": "authenticated_member",
+                        "reporter_ref": f"reporter-of:{pii_rid}",
+                    },
+                }
+            ],
+        }
+        out = redact_subject_access_bundle(raw, requester=req)
+        verify_bundle_clean(out, requester=req)
+        expected_rep_handle = f"reporter-of:{out['reports'][0]['report_id']}"
+        self.assertNotIn("0199", expected_rep_handle)
+        self.assertEqual(out["notices"][0]["recipient_ref"], expected_rep_handle)
+        self.assertEqual(out["appeals"][0]["opened_by"], expected_rep_handle)
+        self.assertEqual(out["timeline"][0]["actor_ref"], expected_rep_handle)
+        self.assertEqual(out["timeline"][0]["payload"]["reporter_ref"], expected_rep_handle)
+
+    def test_r2_p2_8_lone_surrogates_rejected_cleanly(self) -> None:
+        req = RequesterIdentity.from_values(handles=["alice.member"])
+        clean = redact_subject_access_bundle(
+            {"tenant_id": TENANT_A, "reports": [], "notices": [], "appeals": [], "timeline": []},
+            requester=req,
+        )
+        bad_val = dict(clean)
+        bad_val["reports"] = [
+            {
+                "report_id": REPORT_OWN,
+                "card_id": CARD_1,
+                "reporter_ref": "alice.member",
+                "verification_tier": "authenticated_member",
+                "content_text": "bad\ud800surrogate",
+            }
+        ]
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(bad_val, requester=req)
+        with self.assertRaises(ValueError):
+            canonical_bundle_bytes(bad_val)
+
+        bad_key = dict(clean)
+        bad_key["bad\udfffkey"] = "ok"
+        with self.assertRaises(RedactionVerificationError):
+            verify_bundle_clean(bad_key, requester=req)
+        with self.assertRaises(ValueError):
+            canonical_bundle_bytes(bad_key)
+
+
 if __name__ == "__main__":
     unittest.main()
