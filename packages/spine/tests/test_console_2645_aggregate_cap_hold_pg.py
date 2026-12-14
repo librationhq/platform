@@ -302,6 +302,80 @@ class Console2645AggregateCapHoldPgTest(unittest.TestCase):
         self.assertNotIn("PERSON-SECRET-QH", notices.model_dump_json())
         self.assertNotIn("PERSON-SECRET-QH", holds.model_dump_json())
 
+    def test_post_dispatch_thaw_hold_clears_once_zero_queued_rows_remain(self):
+        card_id, notice_id = self._approved_notice()
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = %s WHERE tenant_id = %s AND notice_id = %s",
+                (NOW + timedelta(days=2), T1, notice_id),
+            )
+            cur.execute(
+                "UPDATE spine.outbox SET state = 'executed' "
+                "WHERE tenant_id = %s AND side_effect_type = 'notice.dispatch' "
+                "AND payload_ref->>'notice_id' = %s",
+                (T1, notice_id),
+            )
+            for i in range(2):
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, state) "
+                    "VALUES (%s,%s,%s,'sms','queued')",
+                    (T1, notice_id, f"PERSON-SECRET-DLR-{i:02d}"),
+                )
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, state) "
+                    "VALUES (%s,%s,%s,'email','queued')",
+                    (T1, notice_id, f"PERSON-SECRET-DLR-{i:02d}"),
+                )
+            stamp_aggregate_cap_hold(
+                cur,
+                tenant_id=T1,
+                notice_id=notice_id,
+                decision=_decision(cap=150, prior=140, cand=25, combined=165),
+                held_at=HELD_AT,
+                expected_state="queued_hold",
+            )
+
+        app_conn = self._app_conn(T1)
+        # While queued rows exist, both reads report the thaw cap hold.
+        self.assertIsNotNone(
+            read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0].aggregate_cap_hold
+        )
+        self.assertEqual(
+            len(read_holds(app_conn, tenant_id=T1, card_id=card_id).aggregate_cap_holds), 1
+        )
+
+        # Once SMS DLRs confirm delivery and sibling emails are suppressed (0 queued rows),
+        # neither surface may falsely claim queued deliveries are held from thawing.
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+            cur.execute(
+                "UPDATE spine.delivery_projections SET state = 'carrier_delivered' "
+                "WHERE tenant_id = %s AND notice_id = %s AND channel = 'sms'",
+                (T1, notice_id),
+            )
+            cur.execute(
+                "UPDATE spine.delivery_projections "
+                "SET state = 'endpoint_suppressed', detail = 'sibling_delivered' "
+                "WHERE tenant_id = %s AND notice_id = %s AND channel = 'email'",
+                (T1, notice_id),
+            )
+
+        n_after = read_notices(app_conn, tenant_id=T1, card_id=card_id).notices[0]
+        self.assertIsNone(n_after.aggregate_cap_hold)
+        h_after = read_holds(app_conn, tenant_id=T1, card_id=card_id)
+        self.assertEqual(h_after.aggregate_cap_holds, [])
+
+        rn = self.client.get(f"/api/console/cards/{card_id}/notices")
+        self.assertEqual(rn.status_code, 200, rn.text)
+        self.assertIsNone(rn.json()["notices"][0]["aggregate_cap_hold"])
+        rh = self.client.get(f"/api/console/cards/{card_id}/holds")
+        self.assertEqual(rh.status_code, 200, rh.text)
+        self.assertEqual(rh.json()["aggregate_cap_holds"], [])
+
     def test_uppercase_padded_outbox_notice_id_still_matches(self):
         card_id, notice_id = self._approved_notice()
         with self.conn.cursor() as cur:

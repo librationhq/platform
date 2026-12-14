@@ -21,6 +21,7 @@ from pydantic import ValidationError  # noqa: E402
 from packages.spine.console.holds import (  # noqa: E402
     AggregateCapHoldRow,
     CardHolds,
+    _CAP_HOLDS_SQL,
     read_holds,
 )
 from packages.spine.console.notice_read import (  # noqa: E402
@@ -433,16 +434,104 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
         self.assertFalse(rung.claims_read)
         self.assertIsNone(rung.refused)
 
+    def test_post_dispatch_thaw_hold_clears_when_queued_count_reaches_zero(self):
+        for st in ("notice_active", "dispatching"):
+            with self.subTest(state=st):
+                self.assertIsNone(parse_aggregate_cap_hold(
+                    _sample_hold_json(),
+                    approver_ref="dean-okonkwo",
+                    artifact={"rendered_body": "Campus notice."},
+                    notice_state=st,
+                    outbox_state="executed",
+                    queued_count=0,
+                ))
+        # Pre-dispatch `approved` has no projections yet and MUST remain held at queued_count=0.
+        approved_hold = parse_aggregate_cap_hold(
+            _sample_hold_json(),
+            approver_ref="dean-okonkwo",
+            artifact={"rendered_body": "Campus notice."},
+            notice_state="approved",
+            outbox_state="pending",
+            queued_count=0,
+        )
+        self.assertIsNotNone(approved_hold)
+
+        # End-to-end read_notices: notice_active + executed outbox + delivered SMS +
+        # suppressed sibling emails + 0 queued rows -> no cap hold.
+        rows = [{
+            "notice_id": NOTICE_B,
+            "state": "notice_active",
+            "owner_ref": "ops-lead",
+            "urgency": "routine",
+            "harm_correction": False,
+            "expiry": datetime(2026, 8, 15, 14, 0, tzinfo=timezone.utc),
+            "correction_event_id": None,
+            "instruction": None,
+            "approver_ref": "dean-okonkwo",
+            "reason": "All delivered via SMS",
+            "approved_at": APPROVED_AT,
+            "artifact": {"rendered_body": "Campus notice B."},
+            "corrected_literal": None,
+            "corrected_at": None,
+            "card_base": "active",
+            "card_protect": "guiding",
+            "audience_status": "unserved",
+            "aggregate_cap_hold_raw": _sample_hold_json(combined_distinct=180),
+            "outbox_state": "executed",
+        }]
+        deliveries = [
+            {"notice_id": NOTICE_B, "channel": "sms", "state": "carrier_delivered", "detail": None, "n": 3},
+            {"notice_id": NOTICE_B, "channel": "email", "state": "endpoint_suppressed", "detail": "sibling_delivered", "n": 3},
+        ]
+        cur_n = _NoticeReadFakeCursor(rows, deliveries)
+        with (
+            mock.patch("packages.spine.console.notice_read.assert_session_tenant"),
+            mock.patch("packages.spine.console.notice_read.check_sendable"),
+        ):
+            out = read_notices(_FakeConn(cur_n), tenant_id=TENANT, card_id=CARD)
+        self.assertIsNone(out.notices[0].aggregate_cap_hold)
+
+        # End-to-end read_holds: _CAP_HOLDS_SQL counts queued deliveries (zero PII)
+        # and clears notice_active when queued_count == 0.
+        sql = " ".join(_CAP_HOLDS_SQL.lower().split())
+        self.assertIn("from spine.delivery_projections d", sql)
+        self.assertIn("d.tenant_id = n.tenant_id", sql)
+        self.assertIn("d.state = 'queued'", sql)
+        self.assertNotIn("recipient_ref", sql)
+        self.assertNotIn("endpoint", sql)
+
+        cur_h = _HoldsFakeCursor(
+            in_flight=[(NOTICE_B, 0, "notice_active")],
+            cap_hold_rows=[(
+                NOTICE_B, 0, "notice_active", "dean-okonkwo",
+                {"rendered_body": "B"}, _sample_hold_json(combined_distinct=180),
+                "executed", 0,
+            )],
+        )
+        with (
+            mock.patch("packages.spine.console.holds.assert_session_tenant"),
+            mock.patch("packages.spine.console.holds.rest_holds", return_value=[]),
+            mock.patch("packages.spine.console.holds.holds_rows", return_value=[]),
+            mock.patch("packages.spine.console.holds.sms_only", return_value=False),
+            mock.patch("packages.spine.console.holds.web_unrendered", return_value=None),
+            mock.patch("packages.spine.console.holds.bare_appeal", return_value=False),
+            mock.patch("packages.spine.console.holds.waiting_alarm_holds", return_value=False),
+        ):
+            got = read_holds(_FakeConn(cur_h), tenant_id=TENANT, card_id=CARD)
+        self.assertEqual(got.aggregate_cap_holds, [])
+
     def test_read_holds_surfaces_cap_holds_and_clears_two_human(self):
+        notice_c = "cccccccc-0000-4000-8000-000000002645"
         cur = _HoldsFakeCursor(
             in_flight=[
                 (NOTICE_A, 0, "approved"),
                 (NOTICE_B, 1, "notice_active"),
+                (notice_c, 2, "notice_active"),
             ],
             cap_hold_rows=[
                 (
                     NOTICE_A, 0, "approved", "dean-okonkwo",
-                    {"rendered_body": "A"}, _sample_hold_json(), "pending",
+                    {"rendered_body": "A"}, _sample_hold_json(), "pending", 0,
                 ),
                 (
                     NOTICE_B, 1, "notice_active", "dean-okonkwo",
@@ -455,6 +544,14 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
                     },
                     _sample_hold_json(combined_distinct=180),
                     "executed",
+                    4,
+                ),
+                (
+                    notice_c, 2, "notice_active", "dean-okonkwo",
+                    {"rendered_body": "C"},
+                    _sample_hold_json(combined_distinct=175),
+                    "executed",
+                    4,
                 ),
             ],
         )
@@ -470,15 +567,19 @@ class NoticeReadAndHoldsContractUnitTest(unittest.TestCase):
         ):
             got = read_holds(conn, tenant_id=TENANT, card_id=CARD)
 
-        self.assertEqual(len(got.aggregate_cap_holds), 1)
-        row = got.aggregate_cap_holds[0]
-        self.assertEqual(row.notice_id, NOTICE_A)
-        self.assertEqual(row.audience_idx, 0)
-        self.assertEqual(row.state, "approved")
-        self.assertEqual(row.held_at, HELD_AT)
-        self.assertEqual(row.cap, 150)
-        self.assertEqual(row.combined_count, 160)
-        self.assertEqual(row.window_seconds, 86400)
+        self.assertEqual(len(got.aggregate_cap_holds), 2)
+        row_a, row_c = got.aggregate_cap_holds
+        self.assertEqual(row_a.notice_id, NOTICE_A)
+        self.assertEqual(row_a.audience_idx, 0)
+        self.assertEqual(row_a.state, "approved")
+        self.assertEqual(row_a.held_at, HELD_AT)
+        self.assertEqual(row_a.cap, 150)
+        self.assertEqual(row_a.combined_count, 160)
+        self.assertEqual(row_a.window_seconds, 86400)
+        self.assertEqual(row_c.notice_id, notice_c)
+        self.assertEqual(row_c.audience_idx, 2)
+        self.assertEqual(row_c.state, "notice_active")
+        self.assertEqual(row_c.combined_count, 175)
 
 
 if __name__ == "__main__":

@@ -350,7 +350,13 @@ class CardHolds(BaseModel):
 _CAP_HOLDS_SQL = f"""
 SELECT n.notice_id, n.audience_idx, n.state,
        a.approver_ref, a.artifact,
-       ob.aggregate_cap_hold_raw, ob.outbox_state
+       ob.aggregate_cap_hold_raw, ob.outbox_state,
+       COALESCE((
+           SELECT count(*) FROM spine.delivery_projections d
+           WHERE d.tenant_id = n.tenant_id
+             AND d.notice_id = n.notice_id
+             AND d.state = 'queued'
+       ), 0) AS queued_count
 FROM spine.notices n
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
@@ -407,13 +413,14 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                 {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
             )
             for (nid, aud_idx, nstate, approver_ref, artifact,
-                 raw_hold, outbox_state) in cur.fetchall():
+                 raw_hold, outbox_state, queued_count) in cur.fetchall():
                 parsed = parse_aggregate_cap_hold(
                     raw_hold,
                     approver_ref=approver_ref,
                     artifact=artifact,
                     notice_state=nstate,
                     outbox_state=outbox_state,
+                    queued_count=int(queued_count or 0),
                 )
                 if parsed is not None:
                     cap_holds.append(AggregateCapHoldRow(

@@ -417,14 +417,21 @@ def parse_aggregate_cap_hold(
     if is_two_human_approval(approver_ref, artifact):
         return None
 
-    held_at = _parse_utc_timestamp(raw.get("held_at"))
-    cap = _parse_nonneg_int(raw.get("cap"))
-    combined_count = _parse_nonneg_int(raw.get("combined_distinct"))
-    window_seconds = _parse_pos_int(raw.get("window_seconds"))
     safe_queued = queued_count if (
         isinstance(queued_count, int) and not isinstance(queued_count, bool)
         and queued_count >= 0
     ) else 0
+    # Post-dispatch notices (`notice_active` / `dispatching`) are only actively
+    # thaw-held by the rolling-window cap while at least one `queued` delivery
+    # remains; once all deliveries complete or are suppressed (e.g. sibling
+    # cancellation after SMS DLR confirmation), zero rows are held from thawing.
+    if notice_state in ("notice_active", "dispatching") and safe_queued <= 0:
+        return None
+
+    held_at = _parse_utc_timestamp(raw.get("held_at"))
+    cap = _parse_nonneg_int(raw.get("cap"))
+    combined_count = _parse_nonneg_int(raw.get("combined_distinct"))
+    window_seconds = _parse_pos_int(raw.get("window_seconds"))
 
     bounds = (
         f" ({combined_count} distinct people > cap {cap} "
@@ -437,18 +444,11 @@ def parse_aggregate_cap_hold(
         else ""
     )
     if notice_state in ("notice_active", "dispatching"):
-        if safe_queued > 0:
-            reason = (
-                f"Queued deliveries ({safe_queued}) held by rolling-window "
-                f"send cap{bounds} — cannot thaw without a second distinct "
-                "human approval or a fresh notice."
-            )
-        else:
-            reason = (
-                f"Queued deliveries held by rolling-window send cap{bounds} "
-                "— remaining queued sends cannot thaw without a second "
-                "distinct human approval or a fresh notice."
-            )
+        reason = (
+            f"Queued deliveries ({safe_queued}) held by rolling-window "
+            f"send cap{bounds} — cannot thaw without a second distinct "
+            "human approval or a fresh notice."
+        )
     else:
         reason = (
             f"Held by rolling-window send cap{bounds} — signed, not "
