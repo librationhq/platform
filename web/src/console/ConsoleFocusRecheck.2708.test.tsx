@@ -7,6 +7,7 @@ import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { router } from '../router'
+import { FREEZE_HOLD_MS } from './ConsoleShell'
 
 const DEAN = {
   operator_id: '00000000-0000-4000-8000-0000000000aa',
@@ -78,6 +79,7 @@ async function openConsole() {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.restoreAllMocks()
   window.history.replaceState({}, '', '/')
 })
@@ -483,4 +485,276 @@ describe('issue 2708 — focus/visibilitychange look() routes through RecheckHoo
       })
     }
   }
+
+  it('B1 (ADV-4B + stale pre-mount look1 401): Branch 3 advances confirmed floors so look1(seq=1) cannot evict while flushed seam3(seq=3) is in flight, while seam3 401 still evicts', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let whoamiCalls = 0
+    let postCalls = 0
+    const look1 = held()
+    const act1 = held()
+    const mount2Refresh = held()
+    const seam3 = held()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        postCalls += 1
+        return act1.promise
+      }
+      if (url.endsWith('/session/whoami')) {
+        whoamiCalls += 1
+        if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+        if (whoamiCalls === 2) return look1.promise
+        if (whoamiCalls === 3) return mount2Refresh.promise
+        if (whoamiCalls === 4) return seam3.promise
+        return Promise.resolve(json(DEAN))
+      }
+      return Promise.resolve(seated(url))
+    })
+
+    const view = await openConsole()
+    // Start pre-mount look1 (seq=1, refused=false)
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(whoamiCalls).toBe(2))
+
+    // Start in-flight act1 via freeze hold ceremony
+    await waitFor(() => expect(view.container.querySelector('.freezebox .freezecover')).toBeTruthy())
+    fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+    fireEvent.change(view.container.querySelector('.freezebox .reasonin')!,
+      { target: { value: 'b1 adv4b act reason' } })
+    fireEvent.pointerDown(view.container.querySelector('.freezebox .signhold')!)
+    await act(async () => { vi.advanceTimersByTime(FREEZE_HOLD_MS + 50) })
+    await waitFor(() => expect(postCalls).toBe(1))
+
+    // Unmount Mount 1 while look1 and act1 are in flight, then mount Mount 2 (refreshSeq=1)
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(whoamiCalls).toBe(3))
+
+    // act1 settles 401 while Mount 2 is loading -> pendingSessionCheck.seq=2, refreshMinSeq=2
+    await act(async () => { act1.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Mount 2 refresh(refreshSeq=1) resolves 200 OK DEAN -> Branch 3 flushes seam3(seq=3)
+    await act(async () => { mount2Refresh.resolve(json(DEAN)) })
+    await waitFor(() => expect(whoamiCalls).toBe(4))
+    await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+
+    // Stale pre-mount look1(seq=1) settles 401 while seam3(seq=3) is in flight -> MUST NOT evict!
+    await act(async () => { look1.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+    expect(masthead(view.container),
+      'B1: stale pre-mount look1(seq=1) 401 evicted Mount 2 while flushed seam3(seq=3) was in flight')
+      .toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Positive eviction control: real 401 on flushed seam3(seq=3) MUST evict Mount 2
+    await act(async () => { seam3.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeTruthy())
+    expect(masthead(view.container)).toBe('no operator signed in')
+  })
+
+  it('B2 (W2 timing variant): seam1 settling 401 while Mount 2 is loading flushes seam4 via Branch 3 and supersedes stale look2(seq=2) while seam4 401 still evicts', async () => {
+    let whoamiCalls = 0
+    let firstAppealsRead = true
+    const heldAppeals401 = held()
+    const seam1 = held()
+    const look2 = held()
+    const mount2Refresh = held()
+    const seam4 = held()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) {
+        whoamiCalls += 1
+        if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+        if (whoamiCalls === 2) return seam1.promise
+        if (whoamiCalls === 3) return look2.promise
+        if (whoamiCalls === 4) return mount2Refresh.promise
+        if (whoamiCalls === 5) return seam4.promise
+        return Promise.resolve(json(DEAN))
+      }
+      if (url.endsWith('/appeals') && firstAppealsRead) {
+        firstAppealsRead = false
+        return heldAppeals401.promise
+      }
+      return Promise.resolve(seated(url))
+    })
+
+    const view = await openConsole()
+    // Start seam1 (seq=1, refused=true) and look2 (seq=2, refused=false)
+    await act(async () => { heldAppeals401.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiCalls).toBe(2))
+    await act(async () => { window.dispatchEvent(new Event('focus')) })
+    await waitFor(() => expect(whoamiCalls).toBe(3))
+
+    // Unmount Mount 1 and start Mount 2 refresh(refreshSeq=2)
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(whoamiCalls).toBe(4))
+
+    // seam1 settles 401 while Mount 2 is loading -> clears inFlight, bumps refreshMinSeq=3
+    await act(async () => { seam1.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Mount 2 refresh(refreshSeq=2 < 3) resolves 200 OK DEAN -> Branch 3 flushes seam4(seq=4)
+    await act(async () => { mount2Refresh.resolve(json(DEAN)) })
+    await waitFor(() => expect(whoamiCalls).toBe(5))
+    await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+
+    // Stale pre-mount look2(seq=2) settles 401 while seam4 is in flight -> MUST NOT evict!
+    await act(async () => { look2.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+    expect(masthead(view.container),
+      'B2: stale pre-mount look2(seq=2) 401 evicted Mount 2 while flushed seam4(seq=4) was in flight')
+      .toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Positive eviction control: real 401 on flushed seam4(seq=4) MUST evict Mount 2
+    await act(async () => { seam4.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeTruthy())
+    expect(masthead(view.container)).toBe('no operator signed in')
+  })
+
+  it('B3 (CROSS-MOUNT-1E timing variant): seam2 settling 500 while Mount 2 is loading flushes seam4 via Branch 3 and supersedes stale seam1(seq=1) while seam4 401 still evicts', async () => {
+    let whoamiCalls = 0
+    let firstAppealsRead = true
+    let firstEscalationsRead = true
+    const heldAppeals401 = held()
+    const heldEscalations401 = held()
+    const seam1 = held()
+    const seam2 = held()
+    const mount2Refresh = held()
+    const seam4 = held()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = String(input)
+      if (url.endsWith('/session/whoami')) {
+        whoamiCalls += 1
+        if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+        if (whoamiCalls === 2) return seam1.promise
+        if (whoamiCalls === 3) return seam2.promise
+        if (whoamiCalls === 4) return mount2Refresh.promise
+        if (whoamiCalls === 5) return seam4.promise
+        return Promise.resolve(json(DEAN))
+      }
+      if (url.endsWith('/appeals') && firstAppealsRead) {
+        firstAppealsRead = false
+        return heldAppeals401.promise
+      }
+      if (url.endsWith('/escalations') && firstEscalationsRead) {
+        firstEscalationsRead = false
+        return heldEscalations401.promise
+      }
+      return Promise.resolve(seated(url))
+    })
+
+    const view = await openConsole()
+    // Start seam1 (seq=1) and seam2 (seq=2) on Mount 1
+    await act(async () => { heldAppeals401.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiCalls).toBe(2))
+    await act(async () => { heldEscalations401.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiCalls).toBe(3))
+
+    // Unmount Mount 1 and start Mount 2 refresh(refreshSeq=2)
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(whoamiCalls).toBe(4))
+
+    // seam2 settles 500 while Mount 2 is loading -> clears inFlight, bumps refreshMinSeq=3
+    await act(async () => { seam2.resolve(new Response('transient seam2 500', { status: 500 })) })
+    await act(async () => { await Promise.resolve() })
+
+    // Mount 2 refresh(refreshSeq=2 < 3) resolves 200 OK DEAN -> Branch 3 flushes seam4(seq=4)
+    await act(async () => { mount2Refresh.resolve(json(DEAN)) })
+    await waitFor(() => expect(whoamiCalls).toBe(5))
+    await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+
+    // Stale seam1(seq=1) settles 401 while seam4 is in flight -> MUST NOT evict!
+    await act(async () => { seam1.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+    expect(masthead(view.container),
+      'B3: stale seam1(seq=1) 401 evicted Mount 2 while flushed seam4(seq=4) was in flight')
+      .toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Positive eviction control: real 401 on flushed seam4(seq=4) MUST evict Mount 2
+    await act(async () => { seam4.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeTruthy())
+    expect(masthead(view.container)).toBe('no operator signed in')
+  })
+
+  it('B4 (seam1 + act2 401 while loading): Branch 3 flushes seam3(seq=3) and supersedes stale seam1(seq=1) while seam3 401 still evicts', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    let whoamiCalls = 0
+    let postCalls = 0
+    let firstAppealsRead = true
+    const heldAppeals401 = held()
+    const seam1 = held()
+    const act2 = held()
+    const mount2Refresh = held()
+    const seam3 = held()
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        postCalls += 1
+        return act2.promise
+      }
+      if (url.endsWith('/session/whoami')) {
+        whoamiCalls += 1
+        if (whoamiCalls === 1) return Promise.resolve(json(DEAN))
+        if (whoamiCalls === 2) return seam1.promise
+        if (whoamiCalls === 3) return mount2Refresh.promise
+        if (whoamiCalls === 4) return seam3.promise
+        return Promise.resolve(json(DEAN))
+      }
+      if (url.endsWith('/appeals') && firstAppealsRead) {
+        firstAppealsRead = false
+        return heldAppeals401.promise
+      }
+      return Promise.resolve(seated(url))
+    })
+
+    const view = await openConsole()
+    // Start seam1 (seq=1, refused=true)
+    await act(async () => { heldAppeals401.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(whoamiCalls).toBe(2))
+
+    // Start in-flight act2 via freeze hold ceremony
+    await waitFor(() => expect(view.container.querySelector('.freezebox .freezecover')).toBeTruthy())
+    fireEvent.click(view.container.querySelector('.freezebox .freezecover')!)
+    fireEvent.change(view.container.querySelector('.freezebox .reasonin')!,
+      { target: { value: 'b4 act2 reason' } })
+    fireEvent.pointerDown(view.container.querySelector('.freezebox .signhold')!)
+    await act(async () => { vi.advanceTimersByTime(FREEZE_HOLD_MS + 50) })
+    await waitFor(() => expect(postCalls).toBe(1))
+
+    // Unmount Mount 1 while seam1 and act2 are in flight, then start Mount 2 refresh(refreshSeq=1)
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(view.container.querySelector('main[data-emergency-help]')).toBeTruthy())
+    await act(async () => { router.history.back() })
+    await waitFor(() => expect(whoamiCalls).toBe(3))
+
+    // act2 settles 401 while Mount 2 is loading -> pending.seq=2 > inFlight.seq=1
+    await act(async () => { act2.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+
+    // Mount 2 refresh(refreshSeq=1 < 2) resolves 200 OK DEAN -> Branch 3 flushes seam3(seq=3)
+    await act(async () => { mount2Refresh.resolve(json(DEAN)) })
+    await waitFor(() => expect(whoamiCalls).toBe(4))
+    await waitFor(() => expect(masthead(view.container)).toBe(DEAN.seat))
+
+    // Stale seam1(seq=1) settles 401 while seam3(seq=3) is in flight -> MUST NOT evict!
+    await act(async () => { seam1.resolve(json({ detail: SEAM }, 401)) })
+    await act(async () => { await Promise.resolve() })
+    expect(masthead(view.container),
+      'B4: stale seam1(seq=1) 401 evicted Mount 2 while flushed seam3(seq=3) was in flight')
+      .toBe(DEAN.seat)
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    // Positive eviction control: real 401 on flushed seam3(seq=3) MUST evict Mount 2
+    await act(async () => { seam3.resolve(json({ detail: SEAM }, 401)) })
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeTruthy())
+    expect(masthead(view.container)).toBe('no operator signed in')
+  })
 })

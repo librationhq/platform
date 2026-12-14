@@ -563,7 +563,21 @@ export function useSeatSession<W = unknown>(
             clearAuthRefusals(backing.sessionGen)
           } else {
             // The 401 arrived while Mount #2's `/whoami` was already in flight
-            // (ADV-4B): flush a fresh seam recheck now.
+            // (ADV-4B): advance confirmed floors past Mount #2's own
+            // `confirmedRefreshSeq` so stale pre-mount checks cannot evict live
+            // Mount #2 while flushing a fresh seam recheck (`newSeq > confirmedRefreshSeq`).
+            if (confirmedRefreshSeq > 0) {
+              backing.confirmedCheckSeq = Math.max(
+                backing.confirmedCheckSeq,
+                confirmedRefreshSeq,
+                backing.deferredRefreshConfirmSeq,
+              )
+              backing.confirmedNonRefusedSeq = Math.max(
+                backing.confirmedNonRefusedSeq,
+                confirmedRefreshSeq,
+              )
+              backing.deferredRefreshConfirmSeq = 0
+            }
             backing.pendingSessionCheck = null
             onSessionEnd()
           }
