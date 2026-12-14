@@ -149,7 +149,8 @@ from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.paging import _appeal_seat_eligible_sql
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (has_visible_character,
+                                    is_visible_single_line)
 from packages.spine.tenancy import assert_session_tenant
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
@@ -216,31 +217,42 @@ class ManualFallbackRefused(ValueError):
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
 _WIRE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,31}", re.ASCII)
+_MAX_PROVIDER_REF_LEN = 256
 
 
 def _wire_name(wire) -> str:
     """Validate `wire.wire` as an exact `str` matching 0134's
     `^[a-z][a-z0-9_]{0,31}$` CHECK before any database write or wire
-    connection is opened."""
+    connection is opened. Never reflects the untrusted value in errors."""
     name = getattr(wire, "wire", None)
     if type(name) is not str or _WIRE_NAME_RE.fullmatch(name) is None:
+        if issubclass(type(name), str):
+            detail = f"{type(name).__name__} (length {str.__len__(name)})"
+        else:
+            detail = type(name).__name__
         raise ValueError(
-            "wire.wire must match ^[a-z][a-z0-9_]{0,31}$ (ASCII), "
-            f"got {name!r}")
+            "wire.wire must be an exact str matching "
+            f"^[a-z][a-z0-9_]{{0,31}}$ (ASCII), got {detail}")
     return name
 
 
 def _valid_provider_ref(provider_ref) -> bool:
-    """True iff `provider_ref` is an exact `str` that PostgreSQL UTF-8 `text`
-    accepts (no NUL bytes, no lone UTF-16 surrogates) and carries at least one
-    visible character."""
-    if type(provider_ref) is not str or "\x00" in provider_ref:
+    """True iff `provider_ref` is an exact `str` of at most 256 characters
+    and 256 UTF-8 bytes that satisfies 0107/0109 single-line visibility (at
+    least one visible character; no C0/C1 controls including NUL/CR/LF/ESC/
+    NEL, no Unicode line/paragraph separators, no bidi overrides/embeddings/
+    isolates, and no lone UTF-16 surrogates)."""
+    if type(provider_ref) is not str:
+        return False
+    if len(provider_ref) > _MAX_PROVIDER_REF_LEN:
+        return False
+    if not is_visible_single_line(provider_ref):
         return False
     try:
-        provider_ref.encode("utf-8")
+        encoded = provider_ref.encode("utf-8")
     except UnicodeEncodeError:
         return False
-    return has_visible_character(provider_ref)
+    return len(encoded) <= _MAX_PROVIDER_REF_LEN
 
 
 def _connection(conn) -> None:
