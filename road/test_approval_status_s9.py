@@ -340,6 +340,66 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             with self.subTest(p2_1=label):
                 assert_apply_refused(record, label)
 
+    def test_r3_py312_314_nfkd_parity_repo_traversal_and_markdown_narrow_space_approval(self):
+        def run_apply(record_text, *, repo="o/r"):
+            with tempfile.TemporaryDirectory() as tmp:
+                rec = os.path.join(tmp, "rec.md")
+                with open(rec, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(record_text)
+                called = []
+
+                def fake_run(call):
+                    called.append(call)
+                    return subprocess.CompletedProcess(call, 0)
+
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    code = approval_status.main(
+                        ["--repo", repo, "--commit", SHA, "--record", rec, "--apply"],
+                        run=fake_run,
+                        who=("", True),
+                    )
+                return code, called
+
+        # Finding 1: _ASSIGNED_AFTER_15 codepoints with NFKD decompositions (U+1CCD6..U+1CCF9, U+105C9, U+105E4)
+        # must be stripped BEFORE NFKD so Python 3.12 and Python 3.14 behave identically.
+        for ch in ("\U0001ccd6", "\U0001ccf9", "\U000105c9", "\U000105e4"):
+            with self.subTest(r3_f1_ch=ascii(ch)):
+                for label, rec in (
+                    ("self-approval", _sample_approval_record(approved_by=f"Mak{ch}er Session")),
+                    ("body APPROVAL", _sample_approval_record() + f"APPRO{ch}VAL: REFUSED\n"),
+                    ("sole approver", _sample_approval_record(approved_by=f"{ch} (Model B)")),
+                    ("sole integration", _sample_approval_record(integration=ch)),
+                ):
+                    code, called = run_apply(rec)
+                    self.assertEqual((code, called), (2, []), f"expected refusal for {label} {ascii(ch)}")
+
+        # Finding 2: --repo must reject path traversal and non-ASCII Unicode letters while accepting ASCII OWNER/NAME.
+        good = _sample_approval_record() + "Checked all gates and approval_status.py cleanly.\n"
+        for bad_repo in ("owner/..", "../repo", "owner/.", "./repo", "../..", "ä/repo", "owner/räpo", "/repo", "owner/", "a/b/c"):
+            with self.subTest(bad_repo=bad_repo):
+                code, called = run_apply(good, repo=bad_repo)
+                self.assertEqual((code, called), (2, []), f"expected refusal for --repo {bad_repo!r}")
+        for ok_repo in ("librationhq/platform", "o.1/r_2-3"):
+            with self.subTest(ok_repo=ok_repo):
+                code, called = run_apply(good, repo=ok_repo)
+                self.assertEqual(code, 0, f"expected acceptance for --repo {ok_repo!r}")
+                self.assertEqual(len(called), 1)
+
+        # Finding 3: Global APPROVAL: guard refuses narrow/non-ASCII whitespace and Markdown delimiter splits.
+        for label, body_line in {
+            "bold + hair space": "**APPRO\u200aVAL:** REFUSED\n",
+            "list + hair space": "- APPRO\u200aVAL: REFUSED\n",
+            "heading + thin space": "# APPRO\u2009VAL: REFUSED\n",
+            "code span + narrow nbsp": "`APPRO\u202fVAL:` REFUSED\n",
+            "prose + braille + nbsp": "Note: AP\u2800PRO\u00a0VAL: REFUSED\n",
+            "bold before colon": "**APPROVAL**: REFUSED\n",
+            "split bold inside word": "**APPRO**VAL: REFUSED\n",
+            "code span before colon": "`APPROVAL`: REFUSED\n",
+        }.items():
+            with self.subTest(r3_f3=label):
+                code, called = run_apply(_sample_approval_record() + body_line)
+                self.assertEqual((code, called), (2, []), f"expected refusal for {label}")
+
 
 if __name__ == "__main__":
     unittest.main()

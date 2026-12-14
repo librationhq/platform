@@ -81,6 +81,15 @@ def _is_unassigned_portable(c):
 
 
 def _strip_invisibles(text, *, strip_cc=False, fillers_as_space=True):
+    if strip_cc:
+        pre = []
+        for c in text:
+            if _is_unassigned_portable(c):
+                continue
+            if not fillers_as_space and c.isspace() and c not in (" ", "\n"):
+                continue
+            pre.append(c)
+        text = "".join(pre)
     # Unicode §3.13 D146 compatibility decomposition before stripping invisibles.
     text = unicodedata.normalize("NFKD", text)
     out = []
@@ -96,10 +105,12 @@ def _strip_invisibles(text, *, strip_cc=False, fillers_as_space=True):
         if cat == "Cf" or _IGNORABLE.match(c):
             continue
         if strip_cc and (cat in ("Cc", "Co", "Cs") or _is_unassigned_portable(c)):
-            if c == "\t" or (fillers_as_space and c.isspace()):
+            if fillers_as_space and c.isspace():
                 out.append(" ")
             continue
         if c.isspace():
+            if strip_cc and not fillers_as_space and c != " ":
+                continue
             out.append(" " if strip_cc else c)
             continue
         out.append(c)
@@ -155,8 +166,10 @@ def read_record(text, commit):
         raise ValueError("`Commit approved:` is not the commit named by --commit")
     for fillers_as_space in (True, False):
         folded = _fold_d146(_strip_invisibles(text_lf, strip_cc=True, fillers_as_space=fillers_as_space))
-        if len(re.findall(r"approval\s*:", folded)) != 1 or not re.match(r"approval:", folded.split("\n", 1)[0].lstrip()):
-            raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
+        views = (folded,) if fillers_as_space else (folded, re.sub(r"[*_`~]+", "", folded))
+        for view in views:
+            if len(re.findall(r"approval\s*:", view)) != 1 or not re.match(r"approval:", view.split("\n", 1)[0].lstrip()):
+                raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
     role_forms = {
         key: {
             name_of(got[key], fillers_as_space=mode, collapse_spaces=compact)
@@ -192,13 +205,20 @@ def write_call(repo, commit, state, words):
             "-f", f"context={CONTEXT}", "-f", f"description={words}"]
 
 
+def _valid_repo(repo):
+    if not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", repo):
+        return False
+    owner, name = repo.split("/", 1)
+    return owner not in (".", "..") and name not in (".", "..")
+
+
 def main(argv=None, run=None, who=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--repo", required=True); ap.add_argument("--commit", required=True)
     ap.add_argument("--record", required=True); ap.add_argument("--apply", action="store_true")
     a = ap.parse_args(argv)
     try:
-        if not re.fullmatch(r"[0-9a-f]{40}", a.commit) or not re.fullmatch(r"[\w.-]+/[\w.-]+", a.repo):
+        if not re.fullmatch(r"[0-9a-f]{40}", a.commit) or not _valid_repo(a.repo):
             raise ValueError("--commit is 40 hex digits and --repo is OWNER/NAME")
         with open(a.record, encoding="utf-8", newline="") as fh:
             answer, approver = read_record(fh.read(), a.commit)
