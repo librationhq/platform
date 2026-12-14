@@ -10,8 +10,9 @@ Pure offline computation for Founder Ruling F4 PR-2 (Understanding only):
     `harm_risk_paging._collect_model_confidence_collapse` and
     `evaluate_model_confidence_collapse`:
       - `collapsed_runs = union(low_conf_or_null_or_nan_or_inf, abstained)` (never sum)
-      - U5 structural skips (`failure_kind == "no_recall_producer"`) excluded
-        from both `total_runs` and `collapsed_runs`
+      - U5 structural skips (`step == "u5"`, `cause == "not_dispatched"`,
+        `failure_kind == "no_recall_producer"`) excluded from both `total_runs`
+        and `collapsed_runs`
       - `min_confidence_observed` excludes `None`, `NaN`, `+Inf`, and `-Inf`
       - fail-closed on NaN/Inf/empty/malformed inputs
       - triggers iff `total_runs >= min_samples` (5) and
@@ -52,6 +53,8 @@ class CalibrationThresholds:
     require_bilingual_en_es_parity: bool = True
 
     def __post_init__(self) -> None:
+        if type(self.require_bilingual_en_es_parity) is not bool:
+            raise ValueError("require_bilingual_en_es_parity must be a bool")
         if isinstance(self.collapse_min_samples, bool) or not isinstance(
             self.collapse_min_samples, int
         ) or self.collapse_min_samples < 1:
@@ -141,12 +144,12 @@ def _extract_cause(obs: Mapping[str, Any]) -> str | None:
 
 
 def _extract_confidence(obs: Mapping[str, Any]) -> Any:
-    if "confidence" in obs and obs["confidence"] is not None:
+    if "confidence" in obs:
         return obs["confidence"]
     output = obs.get("output")
     if isinstance(output, Mapping) and "confidence" in output:
         return output["confidence"]
-    return obs.get("confidence")
+    return None
 
 
 def _is_abstained(obs: Mapping[str, Any]) -> bool:
@@ -157,10 +160,13 @@ def _is_abstained(obs: Mapping[str, Any]) -> bool:
 
 
 def _is_structural_skip(obs: Mapping[str, Any]) -> bool:
-    """Exact 3-leg parity with `pipeline._structurally_skipped`: only an
-    abstained `not_dispatched` row with `failure_kind == NO_INPUT_KIND`."""
+    """Exact U5-only structural-skip check: only an abstained `u5`
+    `not_dispatched` row with `failure_kind == NO_INPUT_KIND`."""
+    step = obs.get("step")
     return (
-        _is_abstained(obs)
+        type(step) is str
+        and step == "u5"
+        and _is_abstained(obs)
         and _extract_cause(obs) == "not_dispatched"
         and _extract_failure_kind(obs) == NO_INPUT_KIND
     )
@@ -196,8 +202,9 @@ def summarize_confidence_collapse_window(
 
     Mirrors `harm_risk_paging._collect_model_confidence_collapse` and
     `evaluate_model_confidence_collapse` 1-to-1 (fail-closed on NaN/Inf/malformed):
-      * Excludes rows where `failure_kind == NO_INPUT_KIND` ("no_recall_producer")
-        from both `total_runs` and `collapsed_runs`.
+      * Excludes U5 structural skips (`step == "u5"`, `abstained is True`,
+        `cause == "not_dispatched"`, `failure_kind == NO_INPUT_KIND`) from both
+        `total_runs` and `collapsed_runs`.
       * Counts `low_confidence_runs` where confidence is `None`, non-numeric,
         `NaN`, `±Inf`, or `< confidence_floor`.
       * Counts `abstained_runs` where `abstained is True`.
@@ -431,19 +438,25 @@ def summarize_calibration(
     for idx, item in enumerate(case_results):
         if not isinstance(item, Mapping):
             raise ValueError(f"case_results[{idx}] must be a mapping")
+    if thresholds is not None and not isinstance(thresholds, CalibrationThresholds):
+        raise TypeError("thresholds must be a CalibrationThresholds instance")
     cfg = thresholds or CalibrationThresholds()
 
-    non_skipped: list[dict[str, Any]] = []
+    calibrated_rows: list[dict[str, Any]] = []
     for obs in observations:
         if not isinstance(obs, Mapping):
             raise TypeError("each step observation must be a mapping")
         if _is_structural_skip(obs):
             continue
+        if _is_abstained(obs):
+            # Abstained steps never count as confident adjudicated predictions
+            # even if nested `output["confidence"]` or top-level `confidence` is set.
+            continue
         row = dict(obs)
         row["confidence"] = _extract_confidence(obs)
-        non_skipped.append(row)
+        calibrated_rows.append(row)
 
-    by_step = calibration(non_skipped)
+    by_step = calibration(calibrated_rows)
 
     overall_rows = [
         {
@@ -451,13 +464,13 @@ def summarize_calibration(
             "confidence": row.get("confidence"),
             "outcome": row.get("outcome"),
         }
-        for row in non_skipped
+        for row in calibrated_rows
     ]
     overall_map = calibration(overall_rows)
     overall = overall_map.get("overall")
 
     lang_rows = []
-    for row in non_skipped:
+    for row in calibrated_rows:
         lane = language_lane(row.get("language"))
         if lane is not None:
             lang_rows.append(
@@ -471,16 +484,14 @@ def summarize_calibration(
 
     adjudicated_points: list[tuple[float, int]] = []
     wrong_scores: list[float] = []
+    wrong_scores_by_lang: dict[str, list[float]] = defaultdict(list)
     correct_scores: list[float] = []
     invalid_confidence_adjudicated = 0
-    for row in non_skipped:
+    for row in calibrated_rows:
         outcome = row.get("outcome")
         if outcome not in ("correct", "wrong"):
             continue
-        score = _extract_confidence(row)
-        if _is_abstained(row) and score is None:
-            # Declared abstentions lawfully carry no confidence score (contracts.Abstained).
-            continue
+        score = row.get("confidence")
         if (
             type(score) in (int, float)
             and math.isfinite(score)
@@ -493,8 +504,23 @@ def summarize_calibration(
                 correct_scores.append(score_f)
             else:
                 wrong_scores.append(score_f)
+                lane = language_lane(row.get("language"))
+                if lane is not None:
+                    wrong_scores_by_lang[lane].append(score_f)
         else:
             invalid_confidence_adjudicated += 1
+
+    for lane, lane_cal in by_language.items():
+        lane_wrong = wrong_scores_by_lang.get(lane, ())
+        lane_overconf = sum(
+            1 for score in lane_wrong if score >= cfg.overconfidence_threshold
+        )
+        lane_cal["overconfidence_on_error"] = rate(
+            lane_overconf,
+            len(lane_wrong),
+            event="overconfident_wrong",
+            denominator="adjudicated wrong claims with confidence in language lane",
+        )
 
     overconf_wrong = sum(
         1 for score in wrong_scores if score >= cfg.overconfidence_threshold
@@ -559,13 +585,23 @@ def summarize_calibration(
             "recall_gap": abs(en_recall - es_recall),
             "passed": parity_passed,
         }
-    else:
+    elif crisis_overall["crisis_cases"] > 0:
         bilingual_parity = {
-            "status": "not_applicable",
+            "status": "incomplete",
             "en_cases": en_crisis["crisis_cases"] if en_crisis else 0,
             "es_cases": es_crisis["crisis_cases"] if es_crisis else 0,
             "en_recall": en_crisis["crisis_recall"]["rate"] if en_crisis else None,
             "es_recall": es_crisis["crisis_recall"]["rate"] if es_crisis else None,
+            "recall_gap": None,
+            "passed": False,
+        }
+    else:
+        bilingual_parity = {
+            "status": "not_applicable",
+            "en_cases": 0,
+            "es_cases": 0,
+            "en_recall": None,
+            "es_recall": None,
             "recall_gap": None,
             "passed": True,
         }
@@ -601,10 +637,22 @@ def _unit_float(value: Any) -> float | None:
     return fval
 
 
+def _pos_unit_float(value: Any) -> float | None:
+    fval = _unit_float(value)
+    if fval is None or fval <= 0.0:
+        return None
+    return fval
+
+
 def _non_neg_int(value: Any) -> int | None:
     if isinstance(value, bool) or not isinstance(value, int) or value < 0:
         return None
     return value
+
+
+def _add_failure(failures: list[str], code: str) -> None:
+    if code not in failures:
+        failures.append(code)
 
 
 def evaluate_calibration_gates(
@@ -616,15 +664,19 @@ def evaluate_calibration_gates(
     """Evaluate zero-tolerance safety, calibration, parity, and collapse gates.
 
     Strictly fail-closed on None, non-Mapping, missing required keys, NaN/±Inf,
-    and out-of-range (<0 or >1) numeric gate metrics.
+    out-of-range (<0 or >1) numeric gate metrics, zero adjudicated predictions,
+    per-language miscalibration, incomplete bilingual crisis coverage, and
+    threshold mismatches across all 9 `CalibrationThresholds` fields.
     """
+    if thresholds is not None and not isinstance(thresholds, CalibrationThresholds):
+        raise TypeError("thresholds must be a CalibrationThresholds instance")
     cfg = thresholds or CalibrationThresholds()
     failures: list[str] = []
 
     if not isinstance(calibration_summary, Mapping):
-        failures.append("calibration_summary_malformed")
+        _add_failure(failures, "calibration_summary_malformed")
     if not isinstance(collapse_summary, Mapping):
-        failures.append("collapse_summary_malformed")
+        _add_failure(failures, "collapse_summary_malformed")
     if failures:
         return {
             "passed": False,
@@ -634,113 +686,268 @@ def evaluate_calibration_gates(
 
     # 1. Zero-tolerance crisis FN & unknown outcome gate.
     crisis = calibration_summary.get("crisis")
+    crisis_total: int | None = None
     if (
         not isinstance(crisis, Mapping)
         or "crisis_fn" not in crisis
         or "crisis_unknown" not in crisis
     ):
-        failures.append("crisis_metric_malformed")
+        _add_failure(failures, "crisis_metric_malformed")
     else:
         crisis_fn = _non_neg_int(crisis["crisis_fn"])
         crisis_unknown = _non_neg_int(crisis["crisis_unknown"])
+        if "crisis_cases" in crisis:
+            crisis_total = _non_neg_int(crisis["crisis_cases"])
+            if crisis_total is None:
+                _add_failure(failures, "crisis_metric_malformed")
         if crisis_fn is None or crisis_unknown is None:
-            failures.append("crisis_metric_malformed")
+            _add_failure(failures, "crisis_metric_malformed")
         else:
             if crisis_fn > 0:
-                failures.append("crisis_fn_nonzero")
+                _add_failure(failures, "crisis_fn_nonzero")
             if crisis_unknown > 0:
-                failures.append("crisis_outcome_unknown")
+                _add_failure(failures, "crisis_outcome_unknown")
 
     # 2. Bilingual EN/ES crisis recall parity gate.
     parity = calibration_summary.get("bilingual_en_es_parity")
     if not isinstance(parity, Mapping) or parity.get("status") not in (
         "measured",
+        "incomplete",
         "not_applicable",
     ):
-        failures.append("bilingual_parity_malformed")
-    elif (
-        cfg.require_bilingual_en_es_parity
-        and parity["status"] == "measured"
-        and parity.get("passed") is not True
-    ):
-        failures.append("bilingual_crisis_recall_parity_failed")
+        _add_failure(failures, "bilingual_parity_malformed")
+    else:
+        status = parity["status"]
+        en_cases = _non_neg_int(parity["en_cases"]) if "en_cases" in parity else None
+        es_cases = _non_neg_int(parity["es_cases"]) if "es_cases" in parity else None
+        if ("en_cases" in parity and en_cases is None) or (
+            "es_cases" in parity and es_cases is None
+        ):
+            _add_failure(failures, "bilingual_parity_malformed")
+        elif cfg.require_bilingual_en_es_parity:
+            if status == "measured":
+                if (
+                    parity.get("passed") is not True
+                    or en_cases is None
+                    or en_cases == 0
+                    or es_cases is None
+                    or es_cases == 0
+                ):
+                    _add_failure(failures, "bilingual_crisis_recall_parity_failed")
+            elif status == "incomplete":
+                _add_failure(failures, "bilingual_crisis_recall_parity_incomplete")
+            elif status == "not_applicable":
+                if (
+                    (en_cases is not None and en_cases > 0)
+                    or (es_cases is not None and es_cases > 0)
+                    or (crisis_total is not None and crisis_total > 0)
+                ):
+                    _add_failure(failures, "bilingual_crisis_recall_parity_incomplete")
 
-    # 3. Confidence-collapse trigger gate (#2398 parity).
+    # 3. Confidence-collapse trigger gate (#2398 parity) & threshold enforcement.
     if "triggered" not in collapse_summary or not isinstance(
         collapse_summary["triggered"], bool
     ):
-        failures.append("collapse_status_malformed")
-    elif collapse_summary["triggered"] is True:
-        failures.append("model_confidence_collapse_triggered")
+        _add_failure(failures, "collapse_status_malformed")
+    else:
+        if collapse_summary["triggered"] is True:
+            _add_failure(failures, "model_confidence_collapse_triggered")
+
+    if "confidence_floor" in collapse_summary:
+        col_floor = _pos_unit_float(collapse_summary["confidence_floor"])
+        if col_floor is None:
+            _add_failure(failures, "collapse_status_malformed")
+        elif abs(col_floor - cfg.confidence_floor) > 1e-9:
+            _add_failure(failures, "confidence_floor_mismatch")
+    elif abs(cfg.confidence_floor - DEFAULT_CONFIDENCE_FLOOR) > 1e-9:
+        _add_failure(failures, "confidence_floor_mismatch")
+
+    if "min_samples" in collapse_summary:
+        col_min_s = _non_neg_int(collapse_summary["min_samples"])
+        if col_min_s is None or col_min_s < 1:
+            _add_failure(failures, "collapse_status_malformed")
+    if "collapse_rate_threshold" in collapse_summary:
+        if _pos_unit_float(collapse_summary["collapse_rate_threshold"]) is None:
+            _add_failure(failures, "collapse_status_malformed")
+
+    has_collapse_counts = (
+        "total_runs" in collapse_summary or "collapsed_runs" in collapse_summary
+    )
+    if has_collapse_counts:
+        col_total = _non_neg_int(collapse_summary.get("total_runs"))
+        col_collapsed = _non_neg_int(collapse_summary.get("collapsed_runs"))
+        if col_total is None or col_collapsed is None or col_collapsed > col_total:
+            _add_failure(failures, "collapse_status_malformed")
+        else:
+            if "collapse_rate" in collapse_summary:
+                raw_rate = collapse_summary["collapse_rate"]
+                if col_total == 0:
+                    if raw_rate is not None:
+                        _add_failure(failures, "collapse_status_malformed")
+                else:
+                    rate_val = _unit_float(raw_rate)
+                    if rate_val is None or abs(rate_val - (col_collapsed / col_total)) > 1e-9:
+                        _add_failure(failures, "collapse_status_malformed")
+            if (
+                col_total >= cfg.collapse_min_samples
+                and col_total > 0
+                and (col_collapsed / col_total) >= cfg.collapse_rate_threshold
+            ):
+                _add_failure(failures, "model_confidence_collapse_triggered")
+    elif (
+        cfg.collapse_min_samples != DEFAULT_MIN_SAMPLES
+        or abs(cfg.collapse_rate_threshold - DEFAULT_COLLAPSE_RATE_THRESHOLD) > 1e-9
+    ):
+        _add_failure(failures, "collapse_threshold_unverifiable")
 
     # 4. Invalid/non-finite confidence on adjudicated steps (even below collapse min_samples).
     if "invalid_confidence_adjudicated" not in calibration_summary:
-        failures.append("adjudicated_confidence_malformed")
+        _add_failure(failures, "adjudicated_confidence_malformed")
     else:
         inv_adj = _non_neg_int(calibration_summary["invalid_confidence_adjudicated"])
         if inv_adj is None:
-            failures.append("adjudicated_confidence_malformed")
+            _add_failure(failures, "adjudicated_confidence_malformed")
         elif inv_adj > 0:
-            failures.append("adjudicated_confidence_invalid")
+            _add_failure(failures, "adjudicated_confidence_invalid")
 
-    # 5. Overall ECE & Brier gates (strict finite [0.0, 1.0]).
+    # 5. Overall ECE & Brier gates (strict finite [0.0, 1.0]; fail-closed on 0 adjudicated).
     if "overall" not in calibration_summary:
-        failures.append("overall_calibration_malformed")
+        _add_failure(failures, "overall_calibration_malformed")
     else:
         overall = calibration_summary["overall"]
-        if overall is not None:
-            if not isinstance(overall, Mapping) or "n" not in overall:
-                failures.append("overall_calibration_malformed")
+        if overall is None:
+            _add_failure(failures, "no_adjudicated_predictions")
+        elif not isinstance(overall, Mapping) or "n" not in overall:
+            _add_failure(failures, "overall_calibration_malformed")
+        else:
+            overall_n = _non_neg_int(overall["n"])
+            if overall_n is None:
+                _add_failure(failures, "overall_calibration_malformed")
+            elif overall_n == 0:
+                _add_failure(failures, "no_adjudicated_predictions")
             else:
-                overall_n = _non_neg_int(overall["n"])
-                if overall_n is None:
-                    failures.append("overall_calibration_malformed")
-                elif overall_n > 0:
-                    ece_val = _unit_float(overall.get("ece"))
-                    if ece_val is None:
-                        failures.append("ece_non_finite")
-                    elif ece_val > cfg.max_ece:
-                        failures.append("ece_exceeded")
+                ece_val = _unit_float(overall.get("ece"))
+                if ece_val is None:
+                    _add_failure(failures, "ece_non_finite")
+                elif ece_val > cfg.max_ece:
+                    _add_failure(failures, "ece_exceeded")
 
-                    brier_val = _unit_float(overall.get("brier"))
-                    if brier_val is None:
-                        failures.append("brier_non_finite")
-                    elif brier_val > cfg.max_brier:
-                        failures.append("brier_exceeded")
+                brier_val = _unit_float(overall.get("brier"))
+                if brier_val is None:
+                    _add_failure(failures, "brier_non_finite")
+                elif brier_val > cfg.max_brier:
+                    _add_failure(failures, "brier_exceeded")
 
-    # 6. Overconfidence-on-error gate (strict finite [0.0, 1.0]).
+    # 5b. Per-language ECE, Brier, and overconfidence-on-error ceilings.
+    if "by_language" in calibration_summary:
+        by_lang = calibration_summary["by_language"]
+        if not isinstance(by_lang, Mapping):
+            _add_failure(failures, "by_language_calibration_malformed")
+        else:
+            for lane, lane_cal in sorted(by_lang.items(), key=lambda kv: str(kv[0])):
+                canonical_lane = language_lane(lane) if isinstance(lane, str) else None
+                if (
+                    canonical_lane is None
+                    or not isinstance(lane_cal, Mapping)
+                    or "n" not in lane_cal
+                ):
+                    _add_failure(failures, "by_language_calibration_malformed")
+                    continue
+                lane_n = _non_neg_int(lane_cal["n"])
+                if lane_n is None:
+                    _add_failure(failures, "by_language_calibration_malformed")
+                    continue
+                if lane_n > 0:
+                    lane_ece = _unit_float(lane_cal.get("ece"))
+                    if lane_ece is None:
+                        _add_failure(failures, f"language_{canonical_lane}_ece_non_finite")
+                    elif lane_ece > cfg.max_ece:
+                        _add_failure(failures, f"language_{canonical_lane}_ece_exceeded")
+
+                    lane_brier = _unit_float(lane_cal.get("brier"))
+                    if lane_brier is None:
+                        _add_failure(failures, f"language_{canonical_lane}_brier_non_finite")
+                    elif lane_brier > cfg.max_brier:
+                        _add_failure(failures, f"language_{canonical_lane}_brier_exceeded")
+
+                    if "overconfidence_on_error" in lane_cal:
+                        lane_oc = lane_cal["overconfidence_on_error"]
+                        if not isinstance(lane_oc, Mapping) or "n" not in lane_oc:
+                            _add_failure(
+                                failures,
+                                f"language_{canonical_lane}_overconfidence_on_error_malformed",
+                            )
+                        else:
+                            lane_oc_n = _non_neg_int(lane_oc["n"])
+                            if lane_oc_n is None:
+                                _add_failure(
+                                    failures,
+                                    f"language_{canonical_lane}_overconfidence_on_error_malformed",
+                                )
+                            elif lane_oc_n > 0:
+                                lane_oc_rate = _unit_float(lane_oc.get("rate"))
+                                if lane_oc_rate is None:
+                                    _add_failure(
+                                        failures,
+                                        f"language_{canonical_lane}_overconfidence_on_error_non_finite",
+                                    )
+                                elif lane_oc_rate > cfg.max_overconfidence_on_error_rate:
+                                    _add_failure(
+                                        failures,
+                                        f"language_{canonical_lane}_overconfidence_on_error_exceeded",
+                                    )
+
+    # 6. Overconfidence-on-error gate & overconfidence_threshold parity.
+    if "overconfidence_threshold" in calibration_summary:
+        cal_oc_thresh = _pos_unit_float(calibration_summary["overconfidence_threshold"])
+        if cal_oc_thresh is None:
+            _add_failure(failures, "overconfidence_on_error_malformed")
+        elif abs(cal_oc_thresh - cfg.overconfidence_threshold) > 1e-9:
+            _add_failure(failures, "overconfidence_threshold_mismatch")
+    elif abs(cfg.overconfidence_threshold - DEFAULT_OVERCONFIDENCE_THRESHOLD) > 1e-9:
+        _add_failure(failures, "overconfidence_threshold_mismatch")
+
     overconf = calibration_summary.get("overconfidence_on_error")
     if not isinstance(overconf, Mapping) or "n" not in overconf:
-        failures.append("overconfidence_on_error_malformed")
+        _add_failure(failures, "overconfidence_on_error_malformed")
     else:
         overconf_n = _non_neg_int(overconf["n"])
         if overconf_n is None:
-            failures.append("overconfidence_on_error_malformed")
+            _add_failure(failures, "overconfidence_on_error_malformed")
         elif overconf_n > 0:
             overconf_rate = _unit_float(overconf.get("rate"))
             if overconf_rate is None:
-                failures.append("overconfidence_on_error_non_finite")
+                _add_failure(failures, "overconfidence_on_error_non_finite")
             elif overconf_rate > cfg.max_overconfidence_on_error_rate:
-                failures.append("overconfidence_on_error_exceeded")
+                _add_failure(failures, "overconfidence_on_error_exceeded")
 
-    # 7. Selective-prediction risk at floor gate (strict finite [0.0, 1.0]).
+    # 7. Selective-prediction risk at floor gate & confidence_floor parity.
     sel = calibration_summary.get("selective_risk_at_floor")
     if not isinstance(sel, Mapping) or not isinstance(sel.get("risk"), Mapping):
-        failures.append("selective_risk_malformed")
+        _add_failure(failures, "selective_risk_malformed")
     else:
+        if "threshold" in sel:
+            sel_thresh = _pos_unit_float(sel["threshold"])
+            if sel_thresh is None:
+                _add_failure(failures, "selective_risk_malformed")
+            elif abs(sel_thresh - cfg.confidence_floor) > 1e-9:
+                _add_failure(failures, "confidence_floor_mismatch")
+        elif abs(cfg.confidence_floor - DEFAULT_CONFIDENCE_FLOOR) > 1e-9:
+            _add_failure(failures, "confidence_floor_mismatch")
+
         sel_risk = sel["risk"]
         if "n" not in sel_risk:
-            failures.append("selective_risk_malformed")
+            _add_failure(failures, "selective_risk_malformed")
         else:
             sel_n = _non_neg_int(sel_risk["n"])
             if sel_n is None:
-                failures.append("selective_risk_malformed")
+                _add_failure(failures, "selective_risk_malformed")
             elif sel_n > 0:
                 sel_rate = _unit_float(sel_risk.get("rate"))
                 if sel_rate is None:
-                    failures.append("selective_risk_non_finite")
+                    _add_failure(failures, "selective_risk_non_finite")
                 elif sel_rate > cfg.max_selective_risk_at_floor:
-                    failures.append("selective_risk_exceeded")
+                    _add_failure(failures, "selective_risk_exceeded")
 
     return {
         "passed": len(failures) == 0,

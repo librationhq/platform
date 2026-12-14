@@ -920,6 +920,9 @@ class F4OptionalCorpusLoaderAndPR1ShapeCompatTest(unittest.TestCase):
             adapter=adversarial_eval.ScriptedOracleAdapter(),
             window_start=FIXED_WINDOW_START,
             now=FIXED_NOW,
+            thresholds=calibration_collapse.CalibrationThresholds(
+                require_bilingual_en_es_parity=False,
+            ),
         )
         self.assertEqual(scorecard["verdict"], "pass")
         self.assertEqual(scorecard["results"][0]["outcome"], "correct")
@@ -963,7 +966,7 @@ class F4OptionalCorpusLoaderAndPR1ShapeCompatTest(unittest.TestCase):
 
 class F4Wall2OfflineAndLiveGuardTest(unittest.TestCase):
     def test_default_offline_mode_opens_zero_sockets(self):
-        cases = [_crisis_case_en(), _routine_case()]
+        cases = [_crisis_case_en(), _crisis_case_es(), _routine_case()]
         socket_attempts = []
 
         def _forbid_socket(*args, **kwargs):
