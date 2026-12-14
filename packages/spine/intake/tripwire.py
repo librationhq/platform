@@ -942,32 +942,34 @@ _THREAT_IRREGULAR_ES = {
         "heriste", "hirió", "hirieron", "hería", "herían", "herirá",
         "herirán", "heriría", "herirían", "herido", "herida", "heridos",
         "heridas", "hiriendo", "hiera", "hieras", "hieran", "hiriera",
-        "hirieran"),
+        "hirieran", "hiriese", "hirieses", "hiriésemos", "hiriesen"),
     "hacer": (
         "hacer", "hago", "haces", "hace", "hacemos", "hacen", "hice",
         "hiciste", "hizo", "hicimos", "hicieron", "hacía", "hacías",
         "hacían", "haré", "harás", "hará", "haremos", "harán", "haría",
         "harías", "harían", "haga", "hagas", "hagan", "hiciera", "hicieran",
-        "hecho", "haciendo"),
+        "hiciese", "hicieses", "hiciésemos", "hiciesen", "hecho",
+        "haciendo"),
     "dar": (
         "dar", "doy", "das", "da", "damos", "dan", "di", "diste", "dio",
         "dimos", "dieron", "daba", "dabas", "daban", "daré", "darás", "dará",
         "daremos", "darán", "daría", "darían", "dé", "des", "den", "diera",
-        "dieran", "dado", "dando"),
+        "dieran", "diese", "dieses", "diésemos", "diesen", "dado", "dando"),
 }
 #: The endings of a regular -ar verb after its stem; then those after the
 #: stem before e; then a regular -ir verb's.
 _THREAT_ENDINGS_AR = (
     "ar", "o", "as", "a", "amos", "ais", "an", "e", "aste", "asteis", "aron",
     "aba", "abas", "abamos", "abais", "aban", "ara", "aras", "aramos", "aran",
-    "ase", "ases", "asen", "aria", "arias", "ariamos", "arian", "are",
-    "aremos", "ado", "ada", "ados", "adas", "ando")
+    "ase", "ases", "asemos", "asen", "aria", "arias", "ariamos", "arian",
+    "are", "aremos", "ado", "ada", "ados", "adas", "ando")
 _THREAT_ENDINGS_AR_E = ("e", "es", "emos", "eis", "en")
 _THREAT_ENDINGS_IR = (
     "ir", "o", "es", "e", "imos", "is", "en", "i", "iste", "io", "isteis",
     "ieron", "ia", "ias", "iamos", "ian", "a", "as", "amos", "an", "iera",
-    "ieras", "ieran", "iese", "ire", "ira", "iremos", "iran", "iria", "irias",
-    "irian", "ido", "ida", "idos", "idas", "iendo")
+    "ieras", "ieran", "iese", "ieses", "iesemos", "iesen", "ire", "ira",
+    "iremos", "iran", "iria", "irias", "irian", "ido", "ida", "idos", "idas",
+    "iendo")
 #: Spanish acts of more than one word: (the act's name, its head verb, the
 #: words one of which must follow the head within
 #: `_THREAT_PHRASE_REACH["es"]` words, a plural "s" allowed).
@@ -1045,8 +1047,11 @@ _THREAT_PASSIVE_SUBJECTS_EN = ("i", "we", "im", "ive", "weve")
 _THREAT_PASSIVE_BE_EN = ("was", "were", "got", "get", "gets", "getting",
                          "gotten", "been", "being")
 _THREAT_BARE_PARTICIPLES_EN = ("hit", "hurt", "beat", "shot")
-_THREAT_PASSIVE_HEADS_ES = ("fui", "fuimos", "he sido", "hemos sido",
-                            "estoy siendo", "estamos siendo")
+_THREAT_PASSIVE_HEADS_ES = (
+    "fui", "fuimos", "he sido", "hemos sido", "estoy siendo", "estamos siendo",
+    "soy", "somos", "era", "eramos", "estaba siendo", "estabamos siendo",
+    "habia sido", "habiamos sido",
+)
 _THREAT_PARTICIPLE_ENDINGS_ES = ("ado", "ada", "ados", "adas", "ido", "ida",
                                  "idos", "idas")
 #: Clause barriers: punctuation between two words, and these words.
@@ -1118,6 +1123,22 @@ _THREAT_PUNCT = frozenset(_fold("".join(_THREAT_BARRIER_PUNCT)))
 _THREAT_STOP = {"es": frozenset(_THREAT_BARRIER_WORDS_ES),
                 "en": frozenset(_THREAT_BARRIER_WORDS_EN)}
 _THREAT_ES_PASSIVE = [tuple(h.split(" ")) for h in _THREAT_PASSIVE_HEADS_ES]
+
+# Issue #2501: phrase-act disambiguation sets for Spanish homographs.
+# `_fold("dé") == "de"` collides with the adverbial idiom "de golpe"
+# ("suddenly"), and "partir la cara" collides with nominal "la/esta/esa/una
+# parte" + adjectival "más/muy/tan cara" ("expensive").
+_DE_GOLPE_DETERMINERS_ES = frozenset({
+    "un", "unos", "el", "los", "ese", "esos", "este", "estos",
+    "otro", "otros", "algun", "algunos",
+})
+_PARTE_NOUN_DETERMINERS_ES = frozenset({
+    "la", "las", "una", "unas", "esta", "estas", "esa", "esas",
+    "aquella", "aquellas",
+})
+_CARA_ADJ_MODIFIERS_ES = frozenset({
+    "mas", "muy", "tan", "menos", "demasiado", "super", "bastante",
+})
 
 
 def _which(m) -> int:
@@ -1191,11 +1212,33 @@ def _threats(content_text: str):
                         m.group("tail"))
         for name, head, needs in _THREAT_ES_HEADS:
             m = head.fullmatch(w, at)
-            if m and fits(m.group("a0")) and any(
+            if not m:
+                continue
+            base, tail = m.group("a0"), m.group("tail")
+            if not fits(base):
+                continue
+            # Issue #2501: non-attaching stems in phrase heads must not accept
+            # trailing clitics (e.g. "dime"/"dile"/"dale"/"daños" + "golpe").
+            if tail and not base.endswith(_THREAT_ATTACHING_ENDINGS_ES):
+                continue
+            for j in span(i, 1, _THREAT_PHRASE_REACH["es"], "es"):
+                if not any(
                     v in needs or (v.endswith("s") and v[:-1] in needs)
-                    for j in span(i, 1, _THREAT_PHRASE_REACH["es"], "es")
-                    for v in variants[j]):
-                return (name, m.group("a0"), m.group("tail"))
+                    for v in variants[j]
+                ):
+                    continue
+                if (name == "dar un golpe" and base == "de"
+                        and not any(among(k, _DE_GOLPE_DETERMINERS_ES)
+                                    for k in range(i + 1, j))):
+                    continue
+                if name == "partir la cara" and base in ("parte", "partes"):
+                    if (i > 0 and not barrier[i]
+                            and among(i - 1, _PARTE_NOUN_DETERMINERS_ES)):
+                        continue
+                    if (j > i + 1
+                            and among(j - 1, _CARA_ADJ_MODIFIERS_ES)):
+                        continue
+                return (name, base, tail)
         return None
 
     def es_one(i):
