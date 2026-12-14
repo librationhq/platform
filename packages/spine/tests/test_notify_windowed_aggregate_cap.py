@@ -796,7 +796,10 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertTrue(decision.held_prior)
         hold_sql = queries[1]
         self.assertIn("btrim(o.payload_ref->>'notice_id')", hold_sql)
-        self.assertIn("(o.payload_ref->'aggregate_cap_hold'->>'held') = 'true'", hold_sql)
+        self.assertIn("o.state <> 'dead_letter'", hold_sql)
+        self.assertIn("jsonb_typeof(o.payload_ref->'aggregate_cap_hold') = 'object'", hold_sql)
+        self.assertIn("(o.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb", hold_sql)
+        self.assertIn("ORDER BY o.created_at DESC, o.outbox_id DESC", hold_sql)
 
     def test_lock_waiting_dispatch_paths_use_clock_timestamp_not_stale_now(self):
         import inspect

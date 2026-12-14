@@ -2076,6 +2076,10 @@ class TestRound2SideKickCures(unittest.TestCase):
                 return False
 
         class _Conn:
+            autocommit = True
+            closed = False
+            info = type("_Info", (), {"transaction_status": 0})()
+
             def transaction(self):
                 return _Tx()
 
