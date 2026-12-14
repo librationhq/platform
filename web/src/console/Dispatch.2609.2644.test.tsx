@@ -1,6 +1,6 @@
 /** Wave G-7 witnesses for issue 2609 and issue 2644 on the dispatcher lane.
  *
- *  Fictional data only (`example.edu`, `555-01xx`, `+120155501xx`).
+ *  Fictional data only (`example.edu`, `555-01xx`).
  *  Clocks are fixed via fake timers — never wall clock.
  *
  *  Failure modes driven through `<Dispatch />`:
