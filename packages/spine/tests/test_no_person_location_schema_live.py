@@ -31,11 +31,13 @@ from packages.spine.tests.test_no_person_location_schema import (  # noqa: E402
     _body_is_dynamic_jsonb_key_accessor,
     _body_mutates_new_row,
     _collect_called_routines,
+    _collect_operator_and_cast_routines,
     _collect_query_source_relations,
     _collect_query_write_targets,
     _format_qual_type_ref,
     _parse_routine_args_and_return,
     _parse_set_search_path,
+    _routine_signature_type_names,
     _statement_references_intake_meta,
     _type_contains_json_or_hstore,
     audit_schema,
@@ -512,9 +514,34 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
 
     from psycopg.types.numeric import Oid
 
+    # Pre-seed `intake_meta`-owned operator symbols BEFORE routine scanning so
+    # PL/pgSQL bodies invoking unqualified `intake_meta` operators via
+    # `search_path` are caught in the initial & fixed-point taint loops ([P0-5]).
+    cur.execute(
+        "SELECT DISTINCT o.oprname "
+        "FROM pg_catalog.pg_operator o "
+        "JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace "
+        "WHERE n.nspname = 'intake_meta'"
+    )
+    for (im_oprname,) in cur.fetchall():
+        if im_oprname:
+            snap.intake_meta_owned_operators.add(im_oprname)
+
     prokind_names = {"f": "function", "p": "procedure", "a": "aggregate", "w": "window"}
     bad_proc_oid_set: set[int] = set()
-    proc_meta: list[tuple[int, str, str, bool, bool, list[tuple[str, str]], list[tuple[str, str]]]] = []
+    proc_meta: list[
+        tuple[int, str, str, tuple[str, str, str], bool, bool, list[tuple[str, str]], list[tuple[str, str]]]
+    ] = []
+    all_routine_op_cast_meta: list[
+        tuple[
+            tuple[str, str, str],
+            list[str],
+            list[list[tuple[str, str]]],
+            list[tuple[str, str]],
+            list[tuple[str, str]],
+            str,
+        ]
+    ] = []
     for (
         poid,
         fschema,
@@ -675,7 +702,8 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
                 state_types.append(_format_qual_type_ref(s_sc, s_tn))
             elif s_fmt:
                 state_types.append(s_fmt)
-        snap.routines[(fschema, fname, f"({fident_args or ''})")] = {
+        rkey = (fschema, fname, f"({fident_args or ''})")
+        snap.routines[rkey] = {
             "kind": prokind_names.get(prokind, "function"),
             "params": r_params,
             "out_cols": r_out_cols,
@@ -688,11 +716,14 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
             "initconds": initconds,
             "is_jsonb_accessor": is_jsonb_accessor,
         }
+        all_routine_op_cast_meta.append(
+            (rkey, eff_sp, body_token_streams, r_params, r_out_cols, r_ret_type)
+        )
 
         if fschema == "intake_meta":
             continue
 
-        proc_meta.append((poid_int, fschema, fname, im_in_sp, sp_pinned, src_tokens, def_tokens))
+        proc_meta.append((poid_int, fschema, fname, rkey, im_in_sp, sp_pinned, src_tokens, def_tokens))
         if (
             poid_int in dep_im_oids
             or _statement_references_intake_meta(sig_tokens)
@@ -701,6 +732,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
                 intake_meta_tables=im_tables,
                 intake_meta_in_search_path=im_in_sp,
                 intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                intake_meta_owned_operators=snap.intake_meta_owned_operators,
                 scan_string_literals=True,
                 search_path_pinned=sp_pinned,
             )
@@ -711,6 +743,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
                     intake_meta_tables=im_tables,
                     intake_meta_in_search_path=im_in_sp,
                     intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    intake_meta_owned_operators=snap.intake_meta_owned_operators,
                     scan_string_literals=True,
                     search_path_pinned=sp_pinned,
                 )
@@ -723,7 +756,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
     changed = True
     while changed:
         changed = False
-        for poid_int, fschema, fname, im_in_sp, sp_pinned, src_tokens, def_tokens in proc_meta:
+        for poid_int, fschema, fname, _rkey, im_in_sp, sp_pinned, src_tokens, def_tokens in proc_meta:
             if poid_int in bad_proc_oid_set:
                 continue
             if (proc_edges.get(poid_int, set()) & bad_proc_oid_set) or (
@@ -731,6 +764,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
                     src_tokens,
                     intake_meta_functions=snap.intake_meta_functions,
                     intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                    intake_meta_owned_operators=snap.intake_meta_owned_operators,
                     intake_meta_in_search_path=im_in_sp,
                     default_schema=fschema,
                     scan_string_literals=True,
@@ -742,6 +776,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
                         def_tokens,
                         intake_meta_functions=snap.intake_meta_functions,
                         intake_meta_owned_functions=snap.intake_meta_owned_functions,
+                        intake_meta_owned_operators=snap.intake_meta_owned_operators,
                         intake_meta_in_search_path=im_in_sp,
                         default_schema=fschema,
                         scan_string_literals=True,
@@ -920,12 +955,15 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
 
     bad_opclass_oids: list[Oid] = [Oid(oid) for oid in sorted(bad_opclass_oid_set)]
 
-    # 4a-cast. Casts bridging `intake_meta` (`pg_cast`)
+    # 4a-cast. Casts bridging `intake_meta` AND user cast->routine mapping (`pg_cast`, [P0-5])
     cur.execute(
         "SELECT pg_catalog.format_type(ca.castsource, -1), "
         "       pg_catalog.format_type(ca.casttarget, -1), "
         "       ca.castfunc::oid, "
-        "       fn.nspname, stn.nspname, ttn.nspname "
+        "       fn.nspname, p.proname, "
+        "       stn.nspname, st.typname, "
+        "       ttn.nspname, tt.typname, "
+        "       ca.castcontext::text "
         "FROM pg_catalog.pg_cast ca "
         "LEFT JOIN pg_catalog.pg_proc p ON p.oid = ca.castfunc "
         "LEFT JOIN pg_catalog.pg_namespace fn ON fn.oid = p.pronamespace "
@@ -936,13 +974,54 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "WHERE stn.nspname <> 'pg_catalog' OR ttn.nspname <> 'pg_catalog' "
         "   OR (fn.nspname IS NOT NULL AND fn.nspname <> 'pg_catalog')"
     )
-    for src_t, dst_t, castfunc, fn_sc, stn, ttn in cur.fetchall():
+    for src_t, dst_t, castfunc, fn_sc, fn_nm, stn, st_nm, ttn, tt_nm, castctx in cur.fetchall():
+        if fn_sc and fn_nm and fn_sc not in ("pg_catalog", "information_schema"):
+            snap.cast_funcs.add((
+                ("" if stn == "pg_catalog" else stn, st_nm),
+                ("" if ttn == "pg_catalog" else ttn, tt_nm),
+                (fn_sc, fn_nm),
+                castctx in ("i", "a"),
+            ))
         if (
             fn_sc == "intake_meta"
             or (castfunc and int(castfunc) in bad_proc_oid_set)
             or ("intake_meta" in (stn, ttn) and not (stn == "intake_meta" and ttn == "intake_meta"))
         ):
             snap.intake_meta_casts.add((src_t, dst_t))
+
+    # 4a-post. Resolve user-defined operator & cast backing routines (including
+    #          implicit param-type casts) into every routine's `called_routines`
+    #          and re-close `intake_meta` routine taint ([P0-5]).
+    if snap.operator_funcs or snap.cast_funcs:
+        for rkey, eff_sp, bstreams, r_params, r_out_cols, r_ret_type in all_routine_op_cast_meta:
+            rinfo = snap.routines.get(rkey)
+            if rinfo is None:
+                continue
+            rcalls: set[tuple[str, str]] = rinfo.setdefault("called_routines", set())  # type: ignore[assignment]
+            extra_tnames = _routine_signature_type_names(r_params, r_out_cols, r_ret_type)
+            def_sp0 = eff_sp[0] if eff_sp else rkey[0]
+            for btoks in bstreams:
+                rcalls.update(
+                    _collect_operator_and_cast_routines(
+                        btoks, snap, def_sp0, extra_type_names=extra_tnames
+                    )
+                )
+        post_changed = True
+        while post_changed:
+            post_changed = False
+            for poid_int, fschema, fname, rkey, im_in_sp, sp_pinned, src_tokens, def_tokens in proc_meta:
+                if poid_int in bad_proc_oid_set:
+                    continue
+                rcalls_set: set[tuple[str, str]] = snap.routines.get(rkey, {}).get("called_routines", set())  # type: ignore[assignment]
+                calls_im = any(
+                    csc == "intake_meta" or (csc, cnm) in snap.intake_meta_functions
+                    for csc, cnm in rcalls_set
+                )
+                if calls_im or (proc_edges.get(poid_int, set()) & bad_proc_oid_set):
+                    snap.intake_meta_functions.add((fschema, fname))
+                    bad_proc_oid_set.add(poid_int)
+                    post_changed = True
+        bad_proc_oids = [Oid(oid) for oid in sorted(bad_proc_oid_set)]
 
     # 4a-evt. Event triggers invoking `intake_meta` / tainted functions (`pg_event_trigger`)
     cur.execute(
@@ -1609,6 +1688,7 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
     attrdef_proc_deps = _collect_obj_proc_deps("pg_catalog.pg_attrdef")
     con_proc_deps = _collect_obj_proc_deps("pg_catalog.pg_constraint")
     cls_proc_deps = _collect_obj_proc_deps("pg_catalog.pg_class")
+    type_proc_deps = _collect_obj_proc_deps("pg_catalog.pg_type")
 
     cur.execute(
         "SELECT d.oid, n.nspname, c.relname, a.attname, "
@@ -1646,7 +1726,11 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         if expr:
             snap.add_ddl_expr(f"live-default:{sc}.{tn}.{cn}", expr, sc)
             etoks = tokenize_sql(expr)
-            dcalls = set(attrdef_proc_deps.get(int(doid), set())) | _collect_called_routines(etoks)
+            dcalls = (
+                set(attrdef_proc_deps.get(int(doid), set()))
+                | _collect_called_routines(etoks)
+                | _collect_operator_and_cast_routines(etoks, snap, sc)
+            )
             drels = _collect_query_source_relations(etoks, snap=snap, search_path=[sc, "public"])
             if dcalls or drels:
                 snap.table_ddl_refs.setdefault((sc, tn), []).append(
@@ -1684,7 +1768,11 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         if condef:
             snap.add_ddl_expr(f"live-constraint:{sc}.{tn}.{conname}", condef, sc)
             ctoks = tokenize_sql(condef)
-            ccalls = set(con_proc_deps.get(int(conoid), set())) | _collect_called_routines(ctoks)
+            ccalls = (
+                set(con_proc_deps.get(int(conoid), set()))
+                | _collect_called_routines(ctoks)
+                | _collect_operator_and_cast_routines(ctoks, snap, sc)
+            )
             crels = _collect_query_source_relations(ctoks, snap=snap, search_path=[sc, "public"])
             if ccalls or crels:
                 snap.table_ddl_refs.setdefault((sc, tn), []).append(
@@ -1693,9 +1781,10 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         if dep_im and sc != "intake_meta":
             snap.intake_meta_exprs.append((f"live-constraint:{sc}.{tn}.{conname}", condef or ""))
 
-    # [P0-6g]: Read live OID-resolved `pg_get_expr(t.typdefaultbin, 0)` (NOT stale `t.typdefault`)!
+    # [P0-6g], [P0-7]: Read live OID-resolved `pg_get_expr(t.typdefaultbin, 0)` (NOT stale `t.typdefault`)
+    # AND collect domain DEFAULT routine/relation refs into `snap.domain_ddl_refs`.
     cur.execute(
-        "SELECT n.nspname, t.typname, "
+        "SELECT t.oid, n.nspname, t.typname, "
         "       COALESCE(pg_catalog.pg_get_expr(t.typdefaultbin, 0), t.typdefault), "
         "       EXISTS ("
         "           SELECT 1 "
@@ -1719,14 +1808,25 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "  AND n.nspname !~ '^pg_(toast|temp)'",
         (bad_proc_oids, bad_oper_oids),
     )
-    for sc, dname, ddef, dep_im in cur.fetchall():
+    for toid, sc, dname, ddef, dep_im in cur.fetchall():
         if ddef:
             snap.add_ddl_expr(f"live-domain-default:{sc}.{dname}", ddef, sc)
+            dtoks = tokenize_sql(ddef)
+            dcalls = (
+                set(type_proc_deps.get(int(toid), set()))
+                | _collect_called_routines(dtoks)
+                | _collect_operator_and_cast_routines(dtoks, snap, sc)
+            )
+            drels = _collect_query_source_relations(dtoks, snap=snap, search_path=[sc, "public"])
+            if dcalls or drels:
+                ec, er = snap.domain_ddl_refs.setdefault((sc, dname), (set(), set()))
+                ec.update(dcalls)
+                er.update(drels)
         if dep_im and sc != "intake_meta":
             snap.intake_meta_exprs.append((f"live-domain-default:{sc}.{dname}", ddef or ""))
 
     cur.execute(
-        "SELECT n.nspname, t.typname, con.conname, "
+        "SELECT con.oid, n.nspname, t.typname, con.conname, "
         "       pg_catalog.pg_get_constraintdef(con.oid), "
         "       EXISTS ("
         "           SELECT 1 "
@@ -1750,9 +1850,20 @@ def snapshot_live_catalog(cur) -> SchemaSnapshot:
         "  AND n.nspname !~ '^pg_(toast|temp)'",
         (bad_proc_oids, bad_oper_oids),
     )
-    for sc, dname, conname, condef, dep_im in cur.fetchall():
+    for conoid, sc, dname, conname, condef, dep_im in cur.fetchall():
         if condef:
             snap.add_ddl_expr(f"live-domain-check:{sc}.{dname}.{conname}", condef, sc)
+            ctoks = tokenize_sql(condef)
+            ccalls = (
+                set(con_proc_deps.get(int(conoid), set()))
+                | _collect_called_routines(ctoks)
+                | _collect_operator_and_cast_routines(ctoks, snap, sc)
+            )
+            crels = _collect_query_source_relations(ctoks, snap=snap, search_path=[sc, "public"])
+            if ccalls or crels:
+                ec, er = snap.domain_ddl_refs.setdefault((sc, dname), (set(), set()))
+                ec.update(ccalls)
+                er.update(crels)
         if dep_im and sc != "intake_meta":
             snap.intake_meta_exprs.append((f"live-domain-check:{sc}.{dname}.{conname}", condef or ""))
 
@@ -4082,7 +4193,7 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 "r3_p0_5c_fk_from_trigger_tainted_mirror",
                 (
                     "CREATE TABLE spine.op_mirror ("
-                    "id uuid PRIMARY KEY, tenant_id uuid, rel_ref uuid, g_id text, "
+                    "id uuid PRIMARY KEY, tenant_id uuid, rel_ref text, g_id text, "
                     "FOREIGN KEY (tenant_id, rel_ref, g_id) "
                     "REFERENCES spine.graph_nodes (tenant_id, release_id, node_id))",
                     "CREATE FUNCTION spine.copy_op_mirror() RETURNS trigger LANGUAGE plpgsql AS $$ "
@@ -4097,7 +4208,7 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                 "r3_p0_5d_memberships_unallowlisted_transitive_fk",
                 (
                     "CREATE TABLE spine.spot_alias ("
-                    "id uuid PRIMARY KEY, tenant_id uuid, rel_ref uuid, g_id text, "
+                    "id uuid PRIMARY KEY, tenant_id uuid, rel_ref text, g_id text, "
                     "FOREIGN KEY (tenant_id, rel_ref, g_id) "
                     "REFERENCES spine.graph_nodes (tenant_id, release_id, node_id))",
                     "ALTER TABLE spine.memberships ADD COLUMN spot_alias_id uuid "
@@ -4172,6 +4283,145 @@ class NoPersonLocationInLiveSchema(unittest.TestCase):
                     "WHERE tenant_id = spine.current_tenant()",
                 ),
                 "[C-person-place-view]",
+            ),
+            # ── Round 3 Local Attacker live PG18 positive-control probes ──
+            (
+                "la_p0_1_varchar_trunc_concat",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT chk_la_p01_vc CHECK "
+                    "((provenance->>('latte'::varchar(3) || 'itude')) IS NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "la_p0_1_substr_zero_start",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT chk_la_p01_sub0 CHECK "
+                    "((provenance->>(substr('latte', 0, 4) || 'itude')) IS NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "la_p0_2_subscript_array_slice",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT chk_la_p02_arr CHECK "
+                    "(provenance[((ARRAY['latitude'])[1:1])[1]] IS NULL)",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "la_p0_3_each_caret_at",
+                (
+                    "CREATE VIEW spine.v_la_p03_ca AS SELECT r.report_id FROM spine.reports r, "
+                    "LATERAL jsonb_each_text(r.provenance) ek WHERE ek.key ^@ r.content_text",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "la_p0_3_each_reversed",
+                (
+                    "CREATE VIEW spine.v_la_p03_rev AS SELECT r.report_id FROM spine.reports r, "
+                    "LATERAL jsonb_each_text(r.provenance) ek WHERE r.content_text = ek.key",
+                ),
+                "[B-jsonb-ddl]",
+            ),
+            (
+                "la_p0_4_create_policy_with_check",
+                (
+                    "CREATE POLICY pol_op_wc ON spine.operators WITH CHECK "
+                    "(EXISTS (SELECT 1 FROM spine.graph_nodes n WHERE n.tenant_id = operators.tenant_id))",
+                ),
+                "[C-person-place-policy]",
+            ),
+            (
+                "la_p0_5_implicit_cast_param_type",
+                (
+                    "CREATE TYPE spine.op_wrap AS (v uuid)",
+                    "CREATE FUNCTION spine.unwrap_spot(w spine.op_wrap) RETURNS text "
+                    "LANGUAGE sql AS $$ SELECT node_id FROM spine.graph_nodes LIMIT 1 $$",
+                    "CREATE CAST (spine.op_wrap AS text) WITH FUNCTION spine.unwrap_spot(spine.op_wrap) AS IMPLICIT",
+                    "CREATE FUNCTION spine.bridge_param_cast(x spine.op_wrap) RETURNS text "
+                    "LANGUAGE sql AS $$ SELECT lower(x) || (SELECT operator_id::text FROM spine.operators LIMIT 1) $$",
+                ),
+                "[C-person-place-func]",
+            ),
+            (
+                "la_p0_5_intake_meta_owned_operator_plpgsql",
+                (
+                    "CREATE FUNCTION intake_meta.im_op_fn(a text, b text) RETURNS boolean "
+                    "LANGUAGE sql AS $$ SELECT EXISTS (SELECT 1 FROM intake_meta.report_meta WHERE a = b) $$",
+                    "CREATE OPERATOR intake_meta.=== (LEFTARG = text, RIGHTARG = text, FUNCTION = intake_meta.im_op_fn)",
+                    "CREATE FUNCTION spine.call_im_op(a text, b text) RETURNS boolean "
+                    "LANGUAGE plpgsql AS $$ BEGIN RETURN a === b; END $$",
+                ),
+                "[D-intake-meta-func]",
+            ),
+            (
+                "la_p0_5_user_operator_plpgsql_person_place",
+                (
+                    "CREATE FUNCTION spine.place_op_fn(a text, b text) RETURNS boolean "
+                    "LANGUAGE sql AS $$ SELECT EXISTS (SELECT 1 FROM spine.graph_nodes WHERE node_id = a) $$",
+                    "CREATE OPERATOR spine.<@> (LEFTARG = text, RIGHTARG = text, FUNCTION = spine.place_op_fn)",
+                    "CREATE FUNCTION spine.call_place_op() RETURNS boolean "
+                    "LANGUAGE plpgsql AS $$ DECLARE r boolean; BEGIN "
+                    "SELECT (operator_id::text <@> 'x') INTO r FROM spine.operators LIMIT 1; RETURN r; END $$",
+                ),
+                "[C-person-place-func]",
+            ),
+            (
+                "la_p0_6_trigger_new_jsonb_subscript",
+                (
+                    "CREATE TABLE spine.stage_sub (payload jsonb)",
+                    "CREATE FUNCTION spine.st_sub_op() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                    "BEGIN NEW.payload['tag'] := to_jsonb((SELECT operator_id FROM spine.operators LIMIT 1)); "
+                    "RETURN NEW; END $$",
+                    "CREATE TRIGGER trg_st_sub_op BEFORE INSERT ON spine.stage_sub "
+                    "FOR EACH ROW EXECUTE FUNCTION spine.st_sub_op()",
+                    "CREATE FUNCTION spine.st_sub_place() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                    "DECLARE x text; BEGIN SELECT node_id INTO x FROM spine.graph_nodes LIMIT 1; "
+                    "RETURN NEW; END $$",
+                    "CREATE TRIGGER trg_st_sub_pl AFTER INSERT ON spine.stage_sub "
+                    "FOR EACH ROW EXECUTE FUNCTION spine.st_sub_place()",
+                ),
+                "[C-person-place-trigger]",
+            ),
+            (
+                "la_p0_7_domain_default_place_on_person_table",
+                (
+                    "CREATE FUNCTION spine.any_tag_d() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT node_id FROM spine.graph_nodes LIMIT 1 $$",
+                    "CREATE DOMAIN spine.d_tag_def AS text DEFAULT spine.any_tag_d()",
+                    "ALTER TABLE spine.operators ADD COLUMN tag spine.d_tag_def",
+                ),
+                "[C-person-place-ddl]",
+            ),
+            (
+                "la_p0_7_domain_check_place_on_person_table",
+                (
+                    "CREATE FUNCTION spine.chk_tag_d(v text) RETURNS boolean LANGUAGE sql AS $$ "
+                    "SELECT EXISTS (SELECT 1 FROM spine.graph_nodes WHERE node_id = v) $$",
+                    "CREATE DOMAIN spine.d_tag_chk AS text CHECK (spine.chk_tag_d(VALUE))",
+                    "ALTER TABLE spine.operators ADD COLUMN tag2 spine.d_tag_chk",
+                ),
+                "[C-person-place-ddl]",
+            ),
+            (
+                "la_p0_7_alter_view_set_default_place_routine",
+                (
+                    "CREATE FUNCTION spine.any_tag_v() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT node_id FROM spine.graph_nodes LIMIT 1 $$",
+                    "CREATE VIEW spine.v_op_def AS SELECT operator_id, display_name AS tag FROM spine.operators",
+                    "ALTER VIEW spine.v_op_def ALTER COLUMN tag SET DEFAULT spine.any_tag_v()",
+                ),
+                "[C-person-place-ddl]",
+            ),
+            (
+                "la_p1_2_prefix_jsonpath_literal",
+                (
+                    "ALTER TABLE spine.reports ADD CONSTRAINT chk_la_p12_jp CHECK "
+                    "((jsonpath '$.latitude') IS NOT NULL)",
+                ),
+                "[B-jsonb-ddl]",
             ),
         )
         try:
