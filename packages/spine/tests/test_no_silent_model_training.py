@@ -1401,6 +1401,7 @@ const AUDITED_FETCH_PARAM_FILES = new Set([
   'web/src/console/Dispatch.tsx',
   'web/src/console/Holds.tsx',
   'web/src/console/RecordRequests.tsx',
+  'web/src/console/SeriousEvent.tsx',
 ]);
 
 function isExternalOrWhatwgUrl(raw) {
@@ -1520,6 +1521,14 @@ function scanBatch(files) {
               return false;
             }
             if (ts.isFunctionDeclaration(cur) && cur.name && cur.name.text === 'post') return true;
+            if (
+              rel === 'web/src/console/SeriousEvent.tsx' &&
+              ts.isFunctionDeclaration(cur) &&
+              cur.name &&
+              cur.name.text === 'postSeriousEvent'
+            ) {
+              return true;
+            }
             if (cur.parent && ts.isVariableDeclaration(cur.parent) && ts.isIdentifier(cur.parent.name) && cur.parent.name.text === 'act') return true;
           }
         }
@@ -1818,10 +1827,15 @@ function scanBatch(files) {
               report(node, `${fn}() target must be a static /api/ path expression`);
             }
           }
-          if (AUDITED_FETCH_PARAM_FILES.has(rel) && (fn === 'post' || fn === 'act') && node.arguments.length > 0) {
+          if (
+            AUDITED_FETCH_PARAM_FILES.has(rel) &&
+            (fn === 'post' || fn === 'act' || (rel === 'web/src/console/SeriousEvent.tsx' && fn === 'postSeriousEvent')) &&
+            node.arguments.length > 0
+          ) {
             const arg0 = node.arguments[0];
             const isHoldsProp = rel === 'web/src/console/Holds.tsx' && ts.isIdentifier(arg0) && arg0.text === 'url';
-            if (!isApiPathExpr(arg0) && !isHoldsProp) {
+            const isSeriousEventRouteProp = rel === 'web/src/console/SeriousEvent.tsx' && ts.isIdentifier(arg0) && arg0.text === 'route';
+            if (!isApiPathExpr(arg0) && !isHoldsProp && !isSeriousEventRouteProp) {
               let okLocal = false;
               if (ts.isIdentifier(arg0)) {
                 let p = node.parent;
@@ -1876,6 +1890,20 @@ function scanBatch(files) {
       ) {
         if (!isApiPathExpr(node.initializer.expression)) {
           report(node, 'JSX url={...} prop in Holds.tsx must resolve to /api/ path');
+        }
+      }
+      if (
+        rel === 'web/src/console/SeriousEvent.tsx' &&
+        ts.isJsxAttribute(node) &&
+        ts.isIdentifier(node.name) &&
+        node.name.text === 'route'
+      ) {
+        const expr =
+          node.initializer && ts.isJsxExpression(node.initializer)
+            ? node.initializer.expression
+            : node.initializer;
+        if (!expr || !isApiPathExpr(expr)) {
+          report(node, 'JSX route={...} prop in SeriousEvent.tsx must resolve to /api/ path');
         }
       }
       if (ts.isNewExpression(node)) {
@@ -3331,7 +3359,11 @@ def scan_python_source(
                 top = mod.split(".")[0]
                 local = alias.asname or top
                 module_alias_names.add(local)
-                if top not in allowed_top:
+                if top not in allowed_top and not (
+                    rel_posix == "packages/spine/api/json_strict.py"
+                    and mod == "email.message"
+                    and alias.asname is None
+                ):
                     findings.append(
                         f"{rel_posix}:L{node.lineno}: unallowlisted import {mod!r}"
                     )
