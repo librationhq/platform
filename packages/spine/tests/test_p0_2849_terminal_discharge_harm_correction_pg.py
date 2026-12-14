@@ -307,8 +307,8 @@ class P02849TerminalDischargePgTest(unittest.TestCase):
         with owner.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.restore_reach_tasks (tenant_id, notice_id, "
-                "member_ref, high_need, reason, resolved_at, resolved_by) "
-                "VALUES (%s, %s, %s, false, 'delivery_failed', now(), 'dean-rivera')",
+                "member_ref, high_need, reason, resolved_at, resolved_by, resolution_note) "
+                "VALUES (%s, %s, %s, false, 'delivery_failed', now(), 'dean-rivera', 'reached in person')",
                 (tenant, notice_id, member),
             )
         self.assertEqual(read_holds(app, tenant_id=tenant, card_id=card).correction_holds, [])
