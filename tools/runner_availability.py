@@ -4,8 +4,10 @@
 import argparse
 from datetime import datetime, timedelta
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 
 TEN_MINUTES = timedelta(minutes=10)
@@ -79,6 +81,8 @@ def assigned(job, policy):
     if empty_id(job["runner_id"]):
         require(job["runner_name"] in (None, ""), "job runner fields disagree")
         require(job["status"] != "in_progress", "running job lacks runner identity")
+        if job["status"] == "completed":
+            require(job["conclusion"] in {"cancelled", "skipped"}, "completed job lacks runner identity")
         return False
     require(same_id(job["runner_id"], runner["id"]) and job["runner_name"] == runner["name"],
             "job runner does not match")
@@ -116,7 +120,7 @@ def job_records(policy, run, body, jobs_at):
         if job["started_at"] is not None:
             # Queued records may carry a placeholder here. Status and assigned identity establish progress.
             started = timestamp(job["started_at"])
-            require(run_created <= started <= (completed or jobs_at), "job start outside the observation")
+            require(created <= started <= (completed or jobs_at), "job start outside the observation")
         is_assigned = False
         if name != ADMISSION:
             require(job["labels"] == [policy["runner"]["label"]], "job label does not match")
@@ -194,16 +198,66 @@ def diagnostic(policy, evidence, run_id, attempt, evaluated_at):
     return f"No runner had taken the suite at the observation after at least ten minutes, and {state}."
 
 
+def _is_darwin_root_compat_symlink(ancestor):
+    if sys.platform != "darwin":
+        return False
+    if ancestor.parent != Path("/") or ancestor.name not in {"var", "tmp", "etc"}:
+        return False
+    try:
+        target = os.readlink(ancestor)
+    except OSError:
+        return False
+    return target == f"private/{ancestor.name}"
+
+
+def _reject_symlinks(path):
+    raw_str = os.fspath(path)
+    require(bool(raw_str), "empty evidence path")
+    raw = Path(raw_str)
+    full = raw if raw.is_absolute() else Path(os.getcwd()) / raw
+    parts = full.parts
+    require(bool(parts), "empty evidence path")
+    cur = Path(parts[0])
+    last_idx = len(parts) - 1
+    for idx in range(1, len(parts)):
+        part = parts[idx]
+        if part == ".":
+            continue
+        if part == "..":
+            require(cur.is_dir(), "invalid parent traversal in evidence path")
+            cur = cur.parent
+            continue
+        cur = cur / part
+        if cur.is_symlink():
+            if idx < last_idx and _is_darwin_root_compat_symlink(cur):
+                cur = Path("/") / "private" / part
+                continue
+            raise ValueError("symlinked evidence path is not allowed")
+    return cur
+
+
 def read_json(path):
     def unique_fields(pairs):
         fields = dict(pairs)
         require(len(fields) == len(pairs), "duplicate JSON field")
         return fields
 
-    with path.open(encoding="utf-8") as stream:
-        raw = stream.read(65_537)
+    def reject_constant(token):
+        raise ValueError(f"non-standard JSON constant: {token}")
+
+    safe_path = _reject_symlinks(Path(path))
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(safe_path, flags)
+    try:
+        require(stat.S_ISREG(os.fstat(fd).st_mode), "screened record must be a regular file")
+        with os.fdopen(fd, "r", encoding="utf-8") as stream:
+            fd = -1
+            raw = stream.read(65_537)
+    finally:
+        if fd >= 0:
+            os.close(fd)
     require(len(raw) <= 65_536, "screened record is too large")
-    return json.loads(raw, object_pairs_hook=unique_fields)
+    return json.loads(raw, object_pairs_hook=unique_fields, parse_constant=reject_constant)
 
 
 def main():

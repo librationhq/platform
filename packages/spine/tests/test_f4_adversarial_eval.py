@@ -1335,7 +1335,10 @@ class F4HardeningRegressionTest(unittest.TestCase):
             with mock.patch.object(
                 adversarial_eval.importlib,
                 "import_module",
-                side_effect=ModuleNotFoundError("no loader"),
+                side_effect=ModuleNotFoundError(
+                    "no loader",
+                    name="evals.tranche.adversarial_corpus_loader",
+                ),
             ):
                 with self.assertRaises(ValueError):
                     adversarial_eval.load_cases_from_corpus_dir(corpus_dir)

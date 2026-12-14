@@ -4,8 +4,10 @@
 import argparse
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 from types import ModuleType
 
@@ -35,16 +37,69 @@ def no_identity(value):
     return value is None or (type(value) is int and value == 0)
 
 
+def _is_darwin_root_compat_symlink(ancestor):
+    if sys.platform != "darwin":
+        return False
+    if ancestor.parent != Path("/") or ancestor.name not in {"var", "tmp", "etc"}:
+        return False
+    try:
+        target = os.readlink(ancestor)
+    except OSError:
+        return False
+    return target == f"private/{ancestor.name}"
+
+
+def _reject_symlinks(path):
+    raw_str = os.fspath(path)
+    require(bool(raw_str), "empty evidence path")
+    raw = Path(raw_str)
+    full = raw if raw.is_absolute() else Path(os.getcwd()) / raw
+    parts = full.parts
+    require(bool(parts), "empty evidence path")
+    cur = Path(parts[0])
+    last_idx = len(parts) - 1
+    for idx in range(1, len(parts)):
+        part = parts[idx]
+        if part == ".":
+            continue
+        if part == "..":
+            require(cur.is_dir(), "invalid parent traversal in evidence path")
+            cur = cur.parent
+            continue
+        cur = cur / part
+        if cur.is_symlink():
+            if idx < last_idx and _is_darwin_root_compat_symlink(cur):
+                cur = Path("/") / "private" / part
+                continue
+            raise Refusal("symlinked evidence path is not allowed")
+    return cur
+
+
 def read(path):
     def unique(pairs):
         fields = dict(pairs)
         require(len(fields) == len(pairs), "duplicate JSON field")
         return fields
 
-    with path.open("rb") as file:
-        data = file.read(4_194_305)
+    def reject_constant(token):
+        raise Refusal(f"non-standard JSON constant: {token}")
+
+    safe_path = _reject_symlinks(Path(path))
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        fd = os.open(safe_path, flags)
+    except OSError as exc:
+        raise Refusal("evidence path could not be opened safely") from exc
+    try:
+        require(stat.S_ISREG(os.fstat(fd).st_mode), "evidence path must be a regular file")
+        with os.fdopen(fd, "rb") as file:
+            fd = -1
+            data = file.read(4_194_305)
+    finally:
+        if fd >= 0:
+            os.close(fd)
     require(len(data) <= 4_194_304, "receipt exceeds the controlled cohort size")
-    return json.loads(data, object_pairs_hook=unique)
+    return json.loads(data, object_pairs_hook=unique, parse_constant=reject_constant)
 
 
 def load_reader(path):

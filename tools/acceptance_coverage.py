@@ -2,7 +2,7 @@
 
 Two-stage architecture:
   Stage 1 — Pure-AST + token static scanner (zero in-process importlib):
-    Scans <tree>/packages/spine/tests/test_*.py for "# acceptance-floor: AC-N
+    Scans <tree>/packages/spine/tests/test*.py for "# acceptance-floor: AC-N
     functional|measurement" comments immediately before unittest test methods
     (or their decorator blocks). Rejects malformed/orphan markers, duplicate or
     shadowed class/method definitions, static skip/expectedFailure decorators,
@@ -48,6 +48,7 @@ import os
 from pathlib import Path
 import re
 import select
+import stat
 import subprocess
 import sys
 import tempfile
@@ -62,7 +63,7 @@ ISSUES = dict(enumerate((576, 587, 588, 589, 577, 581, 590, 591,
                          582, 583, 584, 592, 593, 594, 595, 596), 1))
 MARKER_CANDIDATE = re.compile(r"^#\s*acceptance-floor\b", re.IGNORECASE)
 MARKER = re.compile(r"^# acceptance-floor: AC-([1-9]\d*) (functional|measurement)$")
-SUITE_GLOB = "test_*.py"
+SUITE_GLOB = "test*.py"
 TEST_PREFIX = unittest.TestLoader.testMethodPrefix
 STATIC_SKIP_DECORATORS = frozenset({"skip", "skipIf", "skipUnless", "expectedFailure"})
 STATIC_SKIP_NAMES = frozenset({"skipTest", "SkipTest"})
@@ -348,8 +349,85 @@ def scan_tree(tree: Path) -> list[AnnotatedMethod]:
     return annotated
 
 
+def _is_darwin_root_compat_symlink(ancestor: Path) -> bool:
+    if sys.platform != "darwin":
+        return False
+    if ancestor.parent != Path("/") or ancestor.name not in {"var", "tmp", "etc"}:
+        return False
+    try:
+        target = os.readlink(ancestor)
+    except OSError:
+        return False
+    return target == f"private/{ancestor.name}"
+
+
+def _reject_symlinks(path: Path) -> Path:
+    raw_str = os.fspath(path)
+    if not raw_str:
+        raise ValueError("Path must not be empty")
+    raw = Path(raw_str)
+    full = raw if raw.is_absolute() else Path(os.getcwd()) / raw
+    parts = full.parts
+    if not parts:
+        raise ValueError("Path must not be empty")
+    cur = Path(parts[0])
+    last_idx = len(parts) - 1
+    for idx in range(1, len(parts)):
+        part = parts[idx]
+        if part == ".":
+            continue
+        if part == "..":
+            if not cur.is_dir():
+                raise ValueError(f"Invalid parent traversal through non-directory: {path}")
+            cur = cur.parent
+            continue
+        cur = cur / part
+        if cur.is_symlink():
+            if idx < last_idx and _is_darwin_root_compat_symlink(cur):
+                cur = Path("/") / "private" / part
+                continue
+            raise ValueError(f"Refusing symlink path component: {path}")
+    return cur
+
+
+def _read_text_no_symlink(path: Path) -> str:
+    safe_path = _reject_symlinks(path)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(safe_path, flags)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            raise ValueError(f"Refusing non-regular file: {path}")
+        with os.fdopen(fd, "r", encoding="utf-8") as handle:
+            fd = -1
+            return handle.read()
+    finally:
+        if fd >= 0:
+            os.close(fd)
+
+
+def _reject_json_constant(token: str) -> object:
+    raise ValueError(f"Non-standard JSON constant is forbidden: {token}")
+
+
+def _unique_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"Duplicate JSON object key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _loads_strict_json(raw: str) -> object:
+    return json.loads(
+        raw,
+        object_pairs_hook=_unique_object_pairs,
+        parse_constant=_reject_json_constant,
+    )
+
+
 def open_issues(path: Path) -> set[int]:
-    rows = json.loads(path.read_text(encoding="utf-8"))
+    rows = _loads_strict_json(_read_text_no_symlink(path))
     if not isinstance(rows, list):
         raise ValueError("Issue snapshot must be a JSON list of number/state objects")
     issues: dict[int, str] = {}
@@ -816,7 +894,7 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
         detail = f": {stderr_text}" if stderr_text else ""
         raise ValueError(f"Execution proof subprocess failed (rc={rc}){detail}")
     try:
-        proof = json.loads(raw.decode("utf-8"))
+        proof = _loads_strict_json(raw.decode("utf-8"))
     except json.JSONDecodeError as error:
         raise ValueError(f"Execution proof subprocess emitted invalid JSON: {error}") from error
     validate_proof(proof, annotated)
@@ -825,7 +903,7 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
 
 def load_and_validate_proof(path: Path, annotated: list[AnnotatedMethod]) -> dict:
     try:
-        proof = json.loads(path.read_text(encoding="utf-8"))
+        proof = _loads_strict_json(_read_text_no_symlink(path))
     except json.JSONDecodeError as error:
         raise ValueError(f"Execution proof file is not valid JSON: {error}") from error
     validate_proof(proof, annotated)
@@ -833,13 +911,21 @@ def load_and_validate_proof(path: Path, annotated: list[AnnotatedMethod]) -> dic
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:
-    target = Path(path).resolve()
+    target = _reject_symlinks(Path(path))
+    if target.exists() and target.is_dir():
+        raise ValueError(f"Refusing to overwrite directory: {path}")
     target.parent.mkdir(parents=True, exist_ok=True)
+    target = _reject_symlinks(target)
+    dir_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    dir_fd = os.open(target.parent, dir_flags)
+    os.close(dir_fd)
     fd, tmp_name = tempfile.mkstemp(prefix=".proof-", suffix=".tmp", dir=str(target.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, indent=2, sort_keys=True)
+            json.dump(payload, handle, indent=2, sort_keys=True, allow_nan=False)
             handle.write("\n")
+        if target.is_symlink():
+            raise ValueError(f"Refusing symlink target: {path}")
         os.replace(tmp_name, target)
     except BaseException:
         try:
