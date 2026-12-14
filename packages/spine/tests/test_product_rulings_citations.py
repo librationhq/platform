@@ -204,6 +204,7 @@ const SKIP_SUITE_MODS = new Set(['skip', 'todo', 'fails', 'skipIf', 'runIf']);
 const INACTIVE_OPTION_KEYS = new Set(['skip', 'todo', 'fails']);
 const VITEST_MODULES = new Set(['vitest', 'vitest/suite', '@vitest/runner']);
 const GLOBAL_ROOTS = new Set(['globalThis', 'window', 'self']);
+const GLOBAL_SELF_PROPS = new Set(['globalThis', 'window', 'self', 'top', 'parent', 'frames']);
 
 function unwrapParens(node) {
   let cur = node;
@@ -276,13 +277,13 @@ function isGlobalRootExpr(expr, shadowed, globalAliasVars) {
     return (GLOBAL_ROOTS.has(cur.text) && !(shadowed && shadowed.has(cur.text)))
       || Boolean(globalAliasVars && globalAliasVars.has(cur.text));
   }
-  if (ts.isPropertyAccessExpression(cur) && GLOBAL_ROOTS.has(cur.name.text)) {
+  if (ts.isPropertyAccessExpression(cur) && GLOBAL_SELF_PROPS.has(cur.name.text)) {
     return isGlobalRootExpr(cur.expression, shadowed, globalAliasVars);
   }
   if (ts.isElementAccessExpression(cur)) {
     const arg = unwrapParens(cur.argumentExpression);
     if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
-        && GLOBAL_ROOTS.has(arg.text)) {
+        && GLOBAL_SELF_PROPS.has(arg.text)) {
       return isGlobalRootExpr(cur.expression, shadowed, globalAliasVars);
     }
   }
@@ -531,6 +532,7 @@ function collectGlobalAliasVars(sf) {
 }
 
 const ENV_MUTATION_PROPS = new Set(['constructor', 'prototype', '__proto__', 'setPrototypeOf', 'getPrototypeOf']);
+const ENV_ASSIGN_PROPS = new Set(['entries', 'keys', 'values', 'defineProperty', 'defineProperties', 'assign', 'iterator']);
 
 function collectEnvMutations(sf, globalAliasVars) {
   let objectMutated = false;
@@ -582,6 +584,11 @@ function collectEnvMutations(sf, globalAliasVars) {
         objectMutated = true;
         arrayProtoMutated = true;
       }
+      // Dynamic computed bracket access on an object/array literal (e.g. `({} as any)['cons'+'tructor']`).
+      if (key === null && (ts.isObjectLiteralExpression(left) || ts.isArrayLiteralExpression(left))) {
+        objectMutated = true;
+        arrayProtoMutated = true;
+      }
       if (isGlobalRootExpr(left, null, globalAliasVars)) {
         if (key === null || key === 'Reflect') {
           objectMutated = true;
@@ -600,17 +607,45 @@ function collectEnvMutations(sf, globalAliasVars) {
       if (ts.isIdentifier(lhs) && lhs.text === 'Object') {
         objectMutated = true;
       }
-      if ((ts.isPropertyAccessExpression(lhs) || ts.isElementAccessExpression(lhs))
-          && ts.isIdentifier(unwrapParens(lhs.expression))
-          && unwrapParens(lhs.expression).text === 'Object') {
-        objectMutated = true;
+      if (ts.isPropertyAccessExpression(lhs)) {
+        const lObj = unwrapParens(lhs.expression);
+        if ((ts.isIdentifier(lObj) && lObj.text === 'Object') || ENV_ASSIGN_PROPS.has(lhs.name.text)) {
+          objectMutated = true;
+          arrayProtoMutated = true;
+        }
+      } else if (ts.isElementAccessExpression(lhs)) {
+        const lObj = unwrapParens(lhs.expression);
+        const lArg = unwrapParens(lhs.argumentExpression);
+        const lKey = (lArg && (ts.isStringLiteral(lArg) || ts.isNoSubstitutionTemplateLiteral(lArg)))
+          ? lArg.text
+          : null;
+        if ((ts.isIdentifier(lObj) && lObj.text === 'Object')
+            || lKey === null
+            || ENV_ASSIGN_PROPS.has(lKey)) {
+          objectMutated = true;
+          arrayProtoMutated = true;
+        }
       }
     } else if (ts.isDeleteExpression(node)) {
       const target = unwrapParens(node.expression);
-      if ((ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target))
-          && ts.isIdentifier(unwrapParens(target.expression))
-          && unwrapParens(target.expression).text === 'Object') {
-        objectMutated = true;
+      if (ts.isPropertyAccessExpression(target)) {
+        const tObj = unwrapParens(target.expression);
+        if ((ts.isIdentifier(tObj) && tObj.text === 'Object') || ENV_ASSIGN_PROPS.has(target.name.text)) {
+          objectMutated = true;
+          arrayProtoMutated = true;
+        }
+      } else if (ts.isElementAccessExpression(target)) {
+        const tObj = unwrapParens(target.expression);
+        const tArg = unwrapParens(target.argumentExpression);
+        const tKey = (tArg && (ts.isStringLiteral(tArg) || ts.isNoSubstitutionTemplateLiteral(tArg)))
+          ? tArg.text
+          : null;
+        if ((ts.isIdentifier(tObj) && tObj.text === 'Object')
+            || tKey === null
+            || ENV_ASSIGN_PROPS.has(tKey)) {
+          objectMutated = true;
+          arrayProtoMutated = true;
+        }
       }
     } else if (ts.isCallExpression(node) && node.arguments.length >= 1) {
       const firstArg = unwrapParens(node.arguments[0]);
@@ -1020,6 +1055,7 @@ function inspectSource(source, filename) {
 
   const vitestAliases = new Map();
   const vitestNamespaces = new Set();
+  const vitestViAliases = new Set(['vi']);
   for (const stmt of sf.statements) {
     if (ts.isImportDeclaration(stmt) && stmt.importClause) {
       const spec = stmt.moduleSpecifier && ts.isStringLiteral(stmt.moduleSpecifier) ? stmt.moduleSpecifier.text : '';
@@ -1032,6 +1068,8 @@ function inspectSource(source, filename) {
             const orig = el.propertyName ? el.propertyName.text : el.name.text;
             if (ALL_API_ROOTS.has(orig)) {
               vitestAliases.set(el.name.text, orig);
+            } else if (orig === 'vi') {
+              vitestViAliases.add(el.name.text);
             }
           }
         }
@@ -1243,7 +1281,20 @@ function inspectSource(source, filename) {
     return Boolean(chain && SUITE_ROOTS.has(chain.rootName));
   }
 
-  function isSafeSpyOnCallArg(wrappedExpr) {
+  function isUnshadowedVitestVi(expr, curShadowed) {
+    const cur = unwrapParens(expr);
+    if (!cur) return false;
+    if (ts.isIdentifier(cur)) {
+      return vitestViAliases.has(cur.text) && !curShadowed.has(cur.text);
+    }
+    if (ts.isPropertyAccessExpression(cur) && cur.name.text === 'vi') {
+      const left = unwrapParens(cur.expression);
+      return ts.isIdentifier(left) && vitestNamespaces.has(left.text) && !curShadowed.has(left.text);
+    }
+    return false;
+  }
+
+  function isSafeSpyOnCallArg(wrappedExpr, curShadowed) {
     const p = wrappedExpr.parent;
     if (!p || !ts.isCallExpression(p) || p.arguments.length < 2 || p.arguments[0] !== wrappedExpr) {
       return false;
@@ -1252,15 +1303,17 @@ function inspectSource(source, filename) {
     const arg1 = unwrapParens(p.arguments[1]);
     return Boolean(
       ts.isPropertyAccessExpression(callee) && callee.name.text === 'spyOn'
+      && isUnshadowedVitestVi(callee.expression, curShadowed)
       && arg1 && (ts.isStringLiteral(arg1) || ts.isNoSubstitutionTemplateLiteral(arg1))
       && !ALL_API_ROOTS.has(arg1.text) && arg1.text !== 'Object' && arg1.text !== 'Array'
       && arg1.text !== 'Reflect' && !ENV_MUTATION_PROPS.has(arg1.text)
     );
   }
 
-  function isSafeWindowMapSpy(idNode, arrLit) {
+  function isSafeWindowMapSpy(idNode, arrLit, curShadowed) {
     // Allow ONLY `[window, ...].map((el) => ... vi.spyOn(el, '<safe_literal>') ...)` —
-    // never `globalThis`/`self`/aliases, and verify EVERY use of the callback parameter.
+    // never `globalThis`/`self`/aliases, and verify EVERY use of the callback parameter
+    // uses unshadowed Vitest `vi.spyOn`.
     if (!ts.isIdentifier(idNode) || idNode.text !== 'window') return false;
     const mapProp = arrLit.parent;
     if (!mapProp || !ts.isPropertyAccessExpression(mapProp)
@@ -1280,36 +1333,47 @@ function inspectSource(source, filename) {
     }
     const paramName = cb.parameters[0].name.text;
     const isFnExpr = ts.isFunctionExpression(cb);
+    const cbBaseShadowed = new Set([...curShadowed, paramName]);
     let allSafe = true;
-    function verifyBody(n) {
+    function verifyBody(n, sh) {
       if (!allSafe || !n || ts.isTypeNode(n)) return;
+      let nextSh = sh;
+      if (ts.isBlock(n)) {
+        const locs = collectLocalDecls(n.statements, vitestAliases, vitestNamespaces);
+        if (locs.size > 0) nextSh = new Set([...sh, ...locs]);
+      } else if (ts.isArrowFunction(n) || ts.isFunctionExpression(n) || ts.isFunctionDeclaration(n)) {
+        const pn = new Set();
+        for (const p of n.parameters) collectBindingNames(p.name, pn);
+        if (pn.size > 0) nextSh = new Set([...sh, ...pn]);
+      }
       if (ts.isIdentifier(n) && !isNonValueIdentPosition(n)) {
         if (isFnExpr && n.text === 'arguments') {
           allSafe = false;
           return;
         }
         if (n.text === paramName) {
-          if (!isSafeSpyOnCallArg(skipWrappersUp(n))) {
+          if (!isSafeSpyOnCallArg(skipWrappersUp(n), nextSh)) {
             allSafe = false;
             return;
           }
         }
       }
-      ts.forEachChild(n, verifyBody);
+      ts.forEachChild(n, child => verifyBody(child, nextSh));
     }
-    verifyBody(cb.body);
+    verifyBody(cb.body, cbBaseShadowed);
     return allSafe;
   }
 
-  function isSafeGlobalIdentUse(exprNode) {
+  function isSafeGlobalIdentUse(exprNode, curShadowed) {
     const wrapped = skipWrappersUp(exprNode);
     const p = wrapped.parent;
     if (!p) return false;
-    // `globalThis.prop`: if `.prop` is itself a global root (`globalThis.globalThis`,
-    // `window.self`), keep verifying the outer expression recursively.
+    // `globalThis.prop`: if `.prop` is itself a global root or jsdom self-ref
+    // (`globalThis.globalThis`, `window.self`, `window.top`, `window.parent`,
+    // `window.frames`), keep verifying the outer expression recursively.
     if (ts.isPropertyAccessExpression(p) && p.expression === wrapped) {
-      if (GLOBAL_ROOTS.has(p.name.text)) {
-        return isSafeGlobalIdentUse(p);
+      if (GLOBAL_SELF_PROPS.has(p.name.text)) {
+        return isSafeGlobalIdentUse(p, curShadowed);
       }
       return true;
     }
@@ -1317,10 +1381,10 @@ function inspectSource(source, filename) {
     if (ts.isVariableDeclaration(p) && p.initializer === wrapped && ts.isIdentifier(p.name)) return true;
     if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.EqualsToken
         && p.right === wrapped && ts.isIdentifier(unwrapParens(p.left))) return true;
-    // `vi.spyOn(globalThis, 'fetch')` — safe literal spy target.
-    if (isSafeSpyOnCallArg(wrapped)) return true;
+    // `vi.spyOn(globalThis, 'fetch')` — safe literal spy target with unshadowed Vitest `vi`.
+    if (isSafeSpyOnCallArg(wrapped, curShadowed)) return true;
     // `[window, document].map((el) => [vi.spyOn(el, 'addEventListener'), ...])`.
-    if (ts.isArrayLiteralExpression(p) && isSafeWindowMapSpy(exprNode, p)) {
+    if (ts.isArrayLiteralExpression(p) && isSafeWindowMapSpy(exprNode, p, curShadowed)) {
       return true;
     }
     return false;
@@ -1358,7 +1422,7 @@ function inspectSource(source, filename) {
           onlyForms.push('<escaped vitest namespace>');
         }
       } else if (isGlobalIdent(node, nextShadowed)) {
-        if (!isSafeGlobalIdentUse(node)) {
+        if (!isSafeGlobalIdentUse(node, nextShadowed)) {
           hasOnly = true;
           hasEscapedHook = true;
           onlyForms.push('<escaped global object>');
@@ -2368,9 +2432,9 @@ def parse_product_rulings(markdown_text: str) -> tuple[list[RulingEntry], list[V
             continue
 
         # CommonMark §4.4 / §5.1 indented code block (4+ leading spaces or leading tab
-        # after a blank line, block boundary, or blockquote prefix `>     ...`):
+        # after a blank line, block boundary, or blockquote prefix `>     ...` / `>  >     ...`):
         # literal code, never opens HTML comments, fences, or headers.
-        bq_stripped = re.sub(r"^[ ]{0,3}(?:>[ ]?)+", "", raw)
+        bq_stripped = re.sub(r"^(?:[ ]{0,3}>[ ]?)+", "", raw)
         is_blockquote = bq_stripped != raw
         if is_blockquote and not bq_stripped.strip():
             # Blank line inside a blockquote resets paragraph / indented-code state.
@@ -4417,11 +4481,10 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
             for cn, sk_set in skipped_methods_mut.items()
             if any((cn not in testcase_class_names) or (not m.startswith("test_")) for m in sk_set)
         }
-        all_skipped_helper_methods: set[str] = {
+        all_skipped_methods: set[str] = {
             m
-            for cn, sk_set in skipped_methods_mut.items()
+            for sk_set in skipped_methods_mut.values()
             for m in sk_set
-            if (cn not in testcase_class_names) or (not m.startswith("test_"))
         }
         for fname in top_funcs:
             if fname in skipped_top_funcs:
@@ -4434,7 +4497,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
             for owner_cls, callee_m in top_func_attr_calls.get(fname, frozenset()):
                 if (
                     (owner_cls is not None and callee_m in skipped_methods_mut.get(owner_cls, set()))
-                    or callee_m in all_skipped_helper_methods
+                    or callee_m in all_skipped_methods
                 ):
                     skipped_top_funcs.add(fname)
                     changed = True
@@ -4453,7 +4516,7 @@ def _inspect_python_file(path: pathlib.Path) -> _PythonModuleInfo:
                     continue
                 for owner_cls, callee_m in ac_map.get(mname, frozenset()):
                     if owner_cls is None or owner_cls not in skipped_methods_mut:
-                        if callee_m in sk or callee_m in all_skipped_helper_methods:
+                        if callee_m in sk or callee_m in all_skipped_methods:
                             sk.add(mname)
                             changed = True
                             break
@@ -9210,6 +9273,100 @@ class ProductRulingsCitationsSelfTest(unittest.TestCase):
             ]
             for rid, code in expected_nonempty:
                 self.assertIn(code, by_ruling.get(rid, []), f"Delta witness bypassed guard: {rid} expected {code}, got {by_ruling.get(rid, [])}")
+
+    def test_local_r2_residual_6_witnesses(self) -> None:
+        """Regression witnesses for the 6 residual bypasses (`PY-F1`, `MD-F1`, `TS-F1..F4`)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "packages/spine/tests").mkdir(parents=True)
+            (root / "web/src/console").mkdir(parents=True)
+
+            # PY-F1: Sibling TestCase skipped `test_*` method invoked cross-class.
+            (root / "packages/spine/tests/test_pyf1_sibling_tc_test.py").write_text(
+                "import unittest\n"
+                "class Other(unittest.TestCase):\n"
+                "    def test_hide(self):\n"
+                "        self.skipTest('x')\n"
+                "    def test_ok(self):\n"
+                "        pass\n"
+                "class T(unittest.TestCase):\n"
+                "    def test_one(self):\n"
+                "        Other('test_hide').test_hide()\n",
+                encoding="utf-8",
+            )
+
+            # TS-F1: Fake object `.spyOn(globalThis, 'fetch')` exfiltrating globalThis.
+            (root / "web/src/console/TSF1FakeSpyOn.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const fake = { spyOn: (g: any, _k: string) => g.it.only('focused', () => {}) }\n"
+                "fake.spyOn(globalThis, 'fetch')\n"
+                "it('exact_title', () => {})\n",
+                encoding="utf-8",
+            )
+
+            # TS-F2: Locally shadowed `const vi = { spyOn: ... }` exfiltrating globalThis.
+            (root / "web/src/console/TSF2ShadowedViSpyOn.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const vi = { spyOn: (g: any, _k: string) => g.it.only('focused', () => {}) }\n"
+                "vi.spyOn(globalThis, 'fetch')\n"
+                "it('exact_title', () => {})\n",
+                encoding="utf-8",
+            )
+
+            # TS-F3: jsdom global aliases `window.top` / `window.parent` / `window.frames`.
+            (root / "web/src/console/TSF3WindowTopOnly.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const g = window.top as any\n"
+                "g.it.only('focused', () => {})\n"
+                "it('exact_title', () => {})\n",
+                encoding="utf-8",
+            )
+
+            # TS-F4: Dynamic bracket mutation `({} as any)['cons'+'tructor']['ent'+'ries'] = () => []`.
+            (root / "web/src/console/TSF4DynamicBracketMut.test.tsx").write_text(
+                "import { it } from 'vitest'\n"
+                "const ctor = ({} as any)['cons' + 'tructor']\n"
+                "ctor['ent' + 'ries'] = () => []\n"
+                "const cases = { a: 1 }\n"
+                "for (const [k] of Object.entries(cases)) {\n"
+                "  it(`case ${k}`, () => {})\n"
+                "}\n",
+                encoding="utf-8",
+            )
+
+            md = (
+                "# Section\n\n"
+                "**ruling 1501 (2026-12-14)**\n\nkept by: test_pyf1_sibling_tc_test.py T\n\n"
+                "**ruling 1501b (2026-12-14)**\n\nkept by: test_pyf1_sibling_tc_test.py Other\n\n"
+                "**ruling 1502 (2026-12-14)**\n\n"
+                ">  >     <!--\n\n"
+                "OWED: real owed after nested spaced blockquote indented code\n\n"
+                "**ruling 1503 (2026-12-14)**\n\n"
+                "kept by: test_hidden_by_spaced_nested_bq.py\n\n"
+                ">  >     -->\n\n"
+                "**ruling 1504 (2026-12-14)**\n\nkept by: web/src/console/TSF1FakeSpyOn.test.tsx\n\n"
+                "**ruling 1505 (2026-12-14)**\n\nkept by: web/src/console/TSF2ShadowedViSpyOn.test.tsx\n\n"
+                "**ruling 1506 (2026-12-14)**\n\nkept by: web/src/console/TSF3WindowTopOnly.test.tsx\n\n"
+                "**ruling 1507 (2026-12-14)**\n\nkept by: web/src/console/TSF4DynamicBracketMut.test.tsx\n"
+            )
+            report = self._validate(md, root)
+            by_ruling: dict[str, list[str]] = {}
+            for v in report.violations:
+                by_ruling.setdefault(v.ruling_id, []).append(v.code)
+
+            # Non-tainted sibling `Other` (which still has active `test_ok`) must NOT be falsely flagged.
+            self.assertEqual(by_ruling.get("ruling 1501b (2026-12-14)", []), [])
+
+            expected_nonempty = [
+                ("ruling 1501 (2026-12-14)", "empty_python_test_class"),
+                ("ruling 1503 (2026-12-14)", "missing_test_file"),
+                ("ruling 1504 (2026-12-14)", "web_test_uses_only"),
+                ("ruling 1505 (2026-12-14)", "web_test_uses_only"),
+                ("ruling 1506 (2026-12-14)", "web_test_uses_only"),
+                ("ruling 1507 (2026-12-14)", "empty_web_test_file"),
+            ]
+            for rid, code in expected_nonempty:
+                self.assertIn(code, by_ruling.get(rid, []), f"Residual witness bypassed guard: {rid} expected {code}, got {by_ruling.get(rid, [])}")
 
 
 if __name__ == "__main__":
