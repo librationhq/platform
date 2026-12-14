@@ -1389,9 +1389,10 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         good_hash = artifact_hash(valid_art)
 
         # Valid signed words + valid snapshot with reason_refs -> True
+        valid_ref_uuid = "550e8400-e29b-41d4-a716-4466554400aa"
         self.assertTrue(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=valid_art,
                 rendering_hash=good_hash,
@@ -1402,7 +1403,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         legacy_art = {k: v for k, v in valid_art.items() if k != "rendered_body"}
         self.assertFalse(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=legacy_art,
                 rendering_hash=good_hash,
@@ -1412,7 +1413,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # Broken rendering hash -> False
         self.assertFalse(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=valid_art,
                 rendering_hash=b"\x00" * 32,
@@ -1422,7 +1423,7 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         # Foreign seal (mismatched own_content) -> False
         self.assertFalse(
             _is_notice_sendable_for_thaw(
-                SnapCursor(([{"reason_refs": ["ref-1"]}],)),
+                SnapCursor(([{"reason_refs": [valid_ref_uuid]}],)),
                 tenant_id=T_CAMPUS_A,
                 artifact=valid_art,
                 rendering_hash=good_hash,
@@ -1849,18 +1850,22 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
         self.assertFalse(should_stamp_aggregate_cap_hold(corr_60))
 
     def test_r2_d4a_release_deferred_gates_thaw_lease_on_drivable_due_rows(self):
-        # R2-D4(a) (P2): verify_hold_epoch accepts stamp_thaw=False, and
-        # release_deferred/resume_send gate stamp_thaw on _has_drivable_due_rows
-        # so unroutable/over-budget notices never burn even a 1ms thaw lease.
+        # R2-D4(a) (P2) + #2619: verify_hold_epoch accepts stamp_thaw=False and
+        # atomically gates thaw lease stamping on routable_channels, due_clock,
+        # and budget_available under lock_tenant_aggregate_cap so unroutable or
+        # over-budget notices never burn even a 1ms thaw lease.
         import inspect
         from packages.spine.notify import send as send_mod
 
         sig = inspect.signature(dispatch_mod.verify_hold_epoch)
         self.assertIn("stamp_thaw", sig.parameters)
         self.assertTrue(sig.parameters["stamp_thaw"].default)
-        self.assertIn("_has_drivable_due_rows", inspect.getsource(send_mod.release_deferred))
-        self.assertIn("stamp_thaw=", inspect.getsource(send_mod.release_deferred))
-        self.assertIn("_has_drivable_due_rows", inspect.getsource(send_mod.resume_send))
+        for fn in (send_mod.release_deferred, send_mod.resume_send):
+            src = inspect.getsource(fn)
+            self.assertIn("stamp_thaw=", src)
+            self.assertIn("routable_channels=", src)
+            self.assertIn("due_clock=", src)
+            self.assertIn("budget_available=", src)
 
     def test_r2_d4b_held_notice_unsent_queued_rows_excluded_from_source1_and_source2(self):
         # R2-D4(b) (P2): Unsent `queued` rows on an aggregate_cap_hold-held
@@ -2620,6 +2625,8 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
             def fetchone(self):
                 if "SELECT spine.current_tenant()" in self._last:
                     return (T_CAMPUS_A,)
+                if "SELECT state, approval_id FROM spine.notices" in self._last:
+                    return ("approved", aid)
                 if "FROM spine.send_policy" in self._last:
                     return ({"cap": 150, "window_seconds": WINDOW_SECONDS}, 1)
                 if "SELECT synthetic FROM spine.tenants" in self._last:

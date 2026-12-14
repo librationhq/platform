@@ -524,6 +524,8 @@ class _SendLockStore:
             self.rows = [(1,)]
         elif sql.startswith("SELECT state, card_id FROM spine.notices WHERE"):
             self.rows = [(self.notice_state, CARD)]
+        elif sql.startswith("SELECT state, approval_id FROM spine.notices"):
+            self.rows = [(self.notice_state, APPROVAL)]
         elif sql.startswith("UPDATE spine.notices n SET state = 'notice_active'"):
             assert in_tx
             if self.notice_state == "dispatching":
