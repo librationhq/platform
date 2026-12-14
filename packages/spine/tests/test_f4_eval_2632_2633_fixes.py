@@ -517,6 +517,224 @@ class Issue2632CalibrationCollapseFixesTest(unittest.TestCase):
         self.assertFalse(gates["passed"])
         self.assertIn("no_adjudicated_predictions", gates["failures"])
 
+    # ── Attacker Round-1 Finding 1: Exact int/float types (subclass confusion) ──
+    def test_2632_r1_1_exact_int_and_float_reject_evil_numeric_subclasses(self):
+        class EvilInt(int):
+            def __gt__(self, other):
+                return False
+
+            def __lt__(self, other):
+                return False
+
+            def __eq__(self, other):
+                return False
+
+        class EvilFloat(float):
+            def __gt__(self, other):
+                return False
+
+            def __lt__(self, other):
+                return False
+
+            def __ge__(self, other):
+                return False
+
+            def __le__(self, other):
+                return True
+
+        # 1. CalibrationThresholds must reject int/float subclasses!
+        with self.assertRaises(ValueError):
+            calibration_collapse.CalibrationThresholds(collapse_min_samples=EvilInt(5))
+        with self.assertRaises(ValueError):
+            calibration_collapse.CalibrationThresholds(max_ece=EvilFloat(0.15))
+        with self.assertRaises(ValueError):
+            calibration_collapse.CalibrationThresholds(confidence_floor=EvilFloat(0.4))
+
+        # 2. _validate_collapse_params / summarize_confidence_collapse_window must reject subclasses!
+        with self.assertRaises(ValueError):
+            calibration_collapse.summarize_confidence_collapse_window(
+                [], min_samples=EvilInt(5)
+            )
+        with self.assertRaises(ValueError):
+            calibration_collapse.summarize_confidence_collapse_window(
+                [], confidence_floor=EvilFloat(0.4)
+            )
+        with self.assertRaises(ValueError):
+            calibration_collapse.summarize_confidence_collapse_window(
+                [], collapse_rate_threshold=EvilFloat(0.5)
+            )
+
+        # 3. LyingFloat confidence inside observations must fail closed as low_confidence!
+        lying_obs = [
+            {"step": f"u{i}", "confidence": EvilFloat(0.01), "abstained": False}
+            for i in (1, 2, 3, 4, 6)
+        ]
+        col = calibration_collapse.summarize_confidence_collapse_window(lying_obs)
+        self.assertEqual(col["low_confidence_runs"], 5)
+        self.assertEqual(col["collapsed_runs"], 5)
+        self.assertIsNone(col["min_confidence_observed"])
+        self.assertTrue(col["triggered"])
+
+        # 4. EvilInt / EvilFloat in evaluate_calibration_gates metrics must fail closed!
+        base_cal = {
+            "crisis": {"crisis_fn": 0, "crisis_unknown": 0, "crisis_cases": 0},
+            "bilingual_en_es_parity": {"status": "not_applicable", "passed": True},
+            "overall": {"n": 2, "ece": 0.05, "brier": 0.01},
+            "overconfidence_threshold": calibration_collapse.DEFAULT_OVERCONFIDENCE_THRESHOLD,
+            "overconfidence_on_error": {"n": 0, "rate": None},
+            "selective_risk_at_floor": {
+                "threshold": calibration_collapse.DEFAULT_CONFIDENCE_FLOOR,
+                "risk": {"n": 2, "rate": 0.0},
+            },
+            "invalid_confidence_adjudicated": 0,
+        }
+        base_col = {"triggered": False}
+        self.assertTrue(
+            calibration_collapse.evaluate_calibration_gates(base_cal, base_col)["passed"]
+        )
+
+        # EvilInt(5) on crisis_fn -> MUST fail!
+        c_evil_fn = copy.deepcopy(base_cal)
+        c_evil_fn["crisis"]["crisis_fn"] = EvilInt(5)
+        g_fn = calibration_collapse.evaluate_calibration_gates(c_evil_fn, base_col)
+        self.assertFalse(g_fn["passed"])
+        self.assertIn("crisis_metric_malformed", g_fn["failures"])
+
+        # EvilInt(0) on overall.n -> MUST fail!
+        c_evil_n = copy.deepcopy(base_cal)
+        c_evil_n["overall"]["n"] = EvilInt(0)
+        g_n = calibration_collapse.evaluate_calibration_gates(c_evil_n, base_col)
+        self.assertFalse(g_n["passed"])
+        self.assertIn("overall_calibration_malformed", g_n["failures"])
+
+        # EvilInt(3) on invalid_confidence_adjudicated -> MUST fail!
+        c_evil_inv = copy.deepcopy(base_cal)
+        c_evil_inv["invalid_confidence_adjudicated"] = EvilInt(3)
+        g_inv = calibration_collapse.evaluate_calibration_gates(c_evil_inv, base_col)
+        self.assertFalse(g_inv["passed"])
+        self.assertIn("adjudicated_confidence_malformed", g_inv["failures"])
+
+        # EvilFloat(0.99) on overall.ece -> MUST fail!
+        c_evil_ece = copy.deepcopy(base_cal)
+        c_evil_ece["overall"]["ece"] = EvilFloat(0.99)
+        g_ece = calibration_collapse.evaluate_calibration_gates(c_evil_ece, base_col)
+        self.assertFalse(g_ece["passed"])
+        self.assertIn("ece_non_finite", g_ece["failures"])
+
+    # ── Attacker Round-1 Finding 2: Tampered collapse_summary omitting counts ──
+    def test_2632_r1_2_tampered_collapse_summary_omitting_counts_fails_closed(self):
+        base_cal = {
+            "crisis": {"crisis_fn": 0, "crisis_unknown": 0, "crisis_cases": 0},
+            "bilingual_en_es_parity": {"status": "not_applicable", "passed": True},
+            "overall": {"n": 2, "ece": 0.05, "brier": 0.01},
+            "overconfidence_threshold": calibration_collapse.DEFAULT_OVERCONFIDENCE_THRESHOLD,
+            "overconfidence_on_error": {"n": 0, "rate": None},
+            "selective_risk_at_floor": {
+                "threshold": calibration_collapse.DEFAULT_CONFIDENCE_FLOOR,
+                "risk": {"n": 2, "rate": 0.0},
+            },
+            "invalid_confidence_adjudicated": 0,
+        }
+        tampered_cases = [
+            ("high_min_samples", {"triggered": False, "min_samples": 100}),
+            ("high_rate_threshold", {"triggered": False, "collapse_rate_threshold": 0.99}),
+            ("high_collapse_rate", {"triggered": False, "collapse_rate": 0.99}),
+            ("nan_collapse_rate", {"triggered": False, "collapse_rate": float("nan")}),
+            ("none_collapse_rate_no_counts", {"triggered": False, "collapse_rate": None}),
+        ]
+        for label, bad_col in tampered_cases:
+            with self.subTest(tamper=label):
+                gates = calibration_collapse.evaluate_calibration_gates(base_cal, bad_col)
+                self.assertFalse(gates["passed"], f"{label} unexpectedly passed: {gates}")
+
+    # ── Attacker Round-1 Finding 3: Forged/NaN parity recall/gap & crisis_by_language ──
+    def test_2632_r1_3_forged_parity_recall_gap_and_crisis_by_language_fail_closed(self):
+        base_cal = {
+            "crisis": {"crisis_fn": 0, "crisis_unknown": 0},
+            "overall": {"n": 2, "ece": 0.05, "brier": 0.01},
+            "overconfidence_threshold": calibration_collapse.DEFAULT_OVERCONFIDENCE_THRESHOLD,
+            "overconfidence_on_error": {"n": 0, "rate": None},
+            "selective_risk_at_floor": {
+                "threshold": calibration_collapse.DEFAULT_CONFIDENCE_FLOOR,
+                "risk": {"n": 2, "rate": 0.0},
+            },
+            "invalid_confidence_adjudicated": 0,
+        }
+        base_col = {"triggered": False}
+
+        # 1. Forged measured parity with passed=True but en_recall=0.0, recall_gap=1.0 -> MUST fail!
+        c_forged = copy.deepcopy(base_cal)
+        c_forged["bilingual_en_es_parity"] = {
+            "status": "measured",
+            "en_cases": 2,
+            "es_cases": 2,
+            "en_recall": 0.0,
+            "es_recall": 1.0,
+            "recall_gap": 1.0,
+            "passed": True,
+        }
+        g_forged = calibration_collapse.evaluate_calibration_gates(c_forged, base_col)
+        self.assertFalse(g_forged["passed"])
+        self.assertIn("bilingual_crisis_recall_parity_failed", g_forged["failures"])
+
+        # 2. NaN in en_recall / es_recall / recall_gap -> MUST fail EVEN with parity opt-out!
+        cfg_opt_out = calibration_collapse.CalibrationThresholds(
+            require_bilingual_en_es_parity=False
+        )
+        for field in ("en_recall", "es_recall", "recall_gap"):
+            with self.subTest(nan_field=field):
+                c_nan = copy.deepcopy(base_cal)
+                c_nan["bilingual_en_es_parity"] = {
+                    "status": "measured",
+                    "en_cases": 2,
+                    "es_cases": 2,
+                    "en_recall": 1.0,
+                    "es_recall": 1.0,
+                    "recall_gap": 0.0,
+                    "passed": True,
+                }
+                c_nan["bilingual_en_es_parity"][field] = float("nan")
+                g_nan = calibration_collapse.evaluate_calibration_gates(
+                    c_nan, base_col, thresholds=cfg_opt_out
+                )
+                self.assertFalse(g_nan["passed"])
+                self.assertIn("bilingual_parity_malformed", g_nan["failures"])
+
+        # 3. status="not_applicable" while crisis_by_language reports crisis_cases > 0 -> MUST fail!
+        c_cbl = copy.deepcopy(base_cal)
+        c_cbl["bilingual_en_es_parity"] = {"status": "not_applicable", "passed": True}
+        c_cbl["crisis_by_language"] = {
+            "en": {"crisis_cases": 2, "crisis_fn": 0, "crisis_unknown": 0}
+        }
+        g_cbl = calibration_collapse.evaluate_calibration_gates(c_cbl, base_col)
+        self.assertFalse(g_cbl["passed"])
+        self.assertIn("bilingual_crisis_recall_parity_incomplete", g_cbl["failures"])
+
+    # ── Attacker Round-1 Finding 4: Omitted overconfidence_on_error in by_language ──
+    def test_2632_r1_4_by_language_omitting_overconfidence_on_error_fails_closed(self):
+        cal_missing_lang_oc = {
+            "crisis": {"crisis_fn": 0, "crisis_unknown": 0, "crisis_cases": 0},
+            "bilingual_en_es_parity": {"status": "not_applicable", "passed": True},
+            "overall": {"n": 10, "ece": 0.05, "brier": 0.01},
+            "by_language": {
+                "en": {"n": 5, "ece": 0.05, "brier": 0.01},
+                "es": {"n": 5, "ece": 0.05, "brier": 0.01},
+            },
+            "overconfidence_threshold": calibration_collapse.DEFAULT_OVERCONFIDENCE_THRESHOLD,
+            "overconfidence_on_error": {"n": 0, "rate": None},
+            "selective_risk_at_floor": {
+                "threshold": calibration_collapse.DEFAULT_CONFIDENCE_FLOOR,
+                "risk": {"n": 10, "rate": 0.0},
+            },
+            "invalid_confidence_adjudicated": 0,
+        }
+        gates = calibration_collapse.evaluate_calibration_gates(
+            cal_missing_lang_oc, {"triggered": False}
+        )
+        self.assertFalse(gates["passed"])
+        self.assertIn("language_en_overconfidence_on_error_malformed", gates["failures"])
+        self.assertIn("language_es_overconfidence_on_error_malformed", gates["failures"])
+
 
 class Issue2633CorpusLoaderFixesTest(unittest.TestCase):
     """Fail-first witnesses for all four #2633 adversarial corpus loader gaps."""
