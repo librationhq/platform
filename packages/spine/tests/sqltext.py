@@ -19,30 +19,101 @@ regex that thought it had found one. Under v1.20 that made a weakening
 unreviewable, which is the campaign-P0 shape.
 
 So this is a scanner, not a pattern: it tracks quoted strings ('' escape
-included), dollar-quoted bodies ($$…$$ and $tag$…$tag$ — 0001's function
-bodies are written that way), line comments, and nested block comments,
-which PostgreSQL allows and a non-greedy regex gets wrong.
+included), C-style escape strings (E'...' / e'...' with backslash and ''
+escapes, plus newline continuations), dollar-quoted bodies ($$…$$ and
+$tag$…$tag$ matching PostgreSQL `scan.l` — 0001's function bodies are
+written that way), line comments (terminated by LF or bare CR), and nested
+block comments (replaced with a separator space so tokens never glue).
 """
 from __future__ import annotations
 
 import re
 
-_DOLLAR = re.compile(r"\$[A-Za-z_0-9]*\$")
+#: PostgreSQL `scan.l` `dolq_start` / `dolq_cont` / `dolqdelim`:
+#: `dolq_start = [A-Za-z\200-\377_]`, `dolq_cont = [A-Za-z\200-\377_0-9]`.
+#: Non-ASCII UTF-8 bytes (>= 0x80) are valid tag characters; a leading ASCII
+#: digit is NOT (`$1$` is positional parameter `$1` followed by `$`).
+_DOLLAR = re.compile(
+    r"\$(?:[A-Za-z_\x80-\U0010ffff][A-Za-z_0-9\x80-\U0010ffff]*)?\$")
+
+#: PostgreSQL `scan.l` `ident_start` / `ident_cont`:
+#: `ident_start = [A-Za-z\200-\377_]`, `ident_cont = [A-Za-z\200-\377_0-9$]`.
+_IDENT = re.compile(
+    r"[A-Za-z_\x80-\U0010ffff][A-Za-z_0-9$\x80-\U0010ffff]*")
+
+#: PostgreSQL `scan.l` `newline = [\n\r]`: terminates `--` line comments
+#: and enables `<xe>{quotecontinue}` across lines.
+_LINE_END = re.compile(r"[\n\r]")
+
+
+def _scan_escape_string(sql: str, start: int, body_start: int,
+                        n: int) -> tuple[str, int, bool]:
+    """Scan a PostgreSQL `<xe>` C-style escape string (`E'...'`, `e'...'`,
+    or its newline-continued `'...'` segment).
+
+    Inside `<xe>`, both backslash escapes (`\\x`, including `\\'` and `\\\\`)
+    and SQL doubled quotes (`''`) remain inside the literal. Returns
+    `(literal_slice, next_index, closed)`.
+    """
+    j = body_start
+    while j < n:
+        ch = sql[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "'":
+            if j + 1 < n and sql[j + 1] == "'":
+                j += 2
+                continue
+            break
+        j += 1
+    closed = j < n
+    end = j + 1 if closed else n
+    return sql[start:end], end, closed
 
 
 def strip_comments(sql: str) -> str:
     out: list[str] = []
     i, n = 0, len(sql)
+    # Tracks PostgreSQL `scan.l` `<xe>{quotecontinue}`:
+    #   0 = not following an `E'...'` literal
+    #   1 = immediately after a closed `E'...'` (only horiz space / `--` seen)
+    #   2 = after a closed `E'...'` and >= 1 `\n`/`\r` (only whitespace / `--` seen)
+    esc_cont = 0
     while i < n:
         c = sql[i]
+        # C-style escape strings: `E'...'` / `e'...'` at a token boundary
+        # (PostgreSQL `scan.l` `xe_start`). Unquoted identifiers (`xE`,
+        # `col_e`, `a$E`, `äE`, `0xE`) are consumed whole by `_IDENT` below,
+        # so the only non-boundary prefix that can still land directly before
+        # `E'` is an ASCII digit (`0E'...'`, `$1E'...'`), while a closed
+        # dollar-quote (`$$x$$E'...'`) remains a valid token boundary.
+        if (c in "Ee" and i + 1 < n and sql[i + 1] == "'"
+                and not (i > 0 and sql[i - 1].isascii() and sql[i - 1].isdigit())):
+            lit, i, closed = _scan_escape_string(sql, i, i + 2, n)
+            out.append(lit)
+            esc_cont = 1 if closed else 0
+        # Unquoted identifiers consumed whole (`ident_start ident_cont*`) so
+        # embedded `E'` (`xE'...'`) and `$` (`a$$`, `col1$t$`) are never
+        # mis-lexed as escape-string prefixes or dollar-quote delimiters.
+        elif m := _IDENT.match(sql, i):
+            out.append(m.group(0))
+            i = m.end()
+            esc_cont = 0
+        # `<xe>` newline-continued escape string segment.
+        elif c == "'" and esc_cont == 2:
+            lit, i, closed = _scan_escape_string(sql, i, i + 1, n)
+            out.append(lit)
+            esc_cont = 1 if closed else 0
         # Strings AND double-quoted IDENTIFIERS. The identifier branch is
         # not pedantry: `CREATE INDEX "audit--note" ON …; CREATE OR
         # REPLACE FUNCTION …` hides the whole function replacement from
         # a scanner that only knows `'`, because the `--` inside the
         # identifier reads as a line comment and eats the rest of the
-        # line. `U&"…"` needs no special case — the prefix is ordinary
-        # characters and the quote branch takes it from there.
-        if c in "'\"":
+        # line. `U&'…'`, `U&"…"`, `B'…'`, `X'…'`, `N'…'` need no special case
+        # — the prefix is emitted above and standard quote doubling takes it
+        # from there.
+        elif c in "'\"":
             q, j = c, i + 1
             while j < n:
                 if sql[j] == q:
@@ -51,17 +122,20 @@ def strip_comments(sql: str) -> str:
                         continue
                     break
                 j += 1
-            out.append(sql[i:min(j + 1, n)])
-            i = j + 1
+            end = j + 1 if j < n else n
+            out.append(sql[i:end])
+            i = end
+            esc_cont = 0
         elif c == "$" and (m := _DOLLAR.match(sql, i)):
             tag = m.group(0)
             end = sql.find(tag, i + len(tag))
             end = n if end == -1 else end + len(tag)
             out.append(sql[i:end])
             i = end
+            esc_cont = 0
         elif sql.startswith("--", i):
-            j = sql.find("\n", i)
-            i = n if j == -1 else j
+            m = _LINE_END.search(sql, i + 2)
+            i = n if m is None else m.start()
         elif sql.startswith("/*", i):
             depth, j = 1, i + 2
             while j < n and depth:
@@ -73,9 +147,16 @@ def strip_comments(sql: str) -> str:
                     j += 2
                 else:
                     j += 1
+            out.append(" ")
             i = j
+            esc_cont = 0
         else:
             out.append(c)
+            if c in "\n\r":
+                if esc_cont:
+                    esc_cont = 2
+            elif c not in " \t\f\v":
+                esc_cont = 0
             i += 1
     return "".join(out)
 
