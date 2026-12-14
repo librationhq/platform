@@ -329,7 +329,19 @@ def _decode_e_string(raw: str) -> str:
                     out.append("x")
                     i += 2
             elif nxt == "u" and _HEX4_RE.fullmatch(raw[i + 2:i + 6]):
-                out.append(_safe_chr(int(raw[i + 2:i + 6], 16)))
+                cp = int(raw[i + 2:i + 6], 16)
+                if (
+                    0xD800 <= cp <= 0xDBFF
+                    and i + 12 <= n
+                    and raw[i + 6:i + 8] == "\\u"
+                    and _HEX4_RE.fullmatch(raw[i + 8:i + 12])
+                ):
+                    lo = int(raw[i + 8:i + 12], 16)
+                    if 0xDC00 <= lo <= 0xDFFF:
+                        out.append(chr(0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00)))
+                        i += 12
+                        continue
+                out.append(_safe_chr(cp))
                 i += 6
             elif nxt == "U" and _HEX8_RE.fullmatch(raw[i + 2:i + 10]):
                 out.append(_safe_chr(int(raw[i + 2:i + 10], 16)))
@@ -361,7 +373,19 @@ def _decode_u_escape(raw: str, esc: str = "\\") -> str:
                 out.append(_safe_chr(int(raw[i + 2:i + 8], 16)))
                 i += 8
             elif _HEX4_RE.fullmatch(raw[i + 1:i + 5]):
-                out.append(_safe_chr(int(raw[i + 1:i + 5], 16)))
+                cp = int(raw[i + 1:i + 5], 16)
+                if (
+                    0xD800 <= cp <= 0xDBFF
+                    and i + 10 <= n
+                    and raw[i + 5] == esc
+                    and _HEX4_RE.fullmatch(raw[i + 6:i + 10])
+                ):
+                    lo = int(raw[i + 6:i + 10], 16)
+                    if 0xDC00 <= lo <= 0xDFFF:
+                        out.append(chr(0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00)))
+                        i += 10
+                        continue
+                out.append(_safe_chr(cp))
                 i += 5
             else:
                 out.append(raw[i])
@@ -383,14 +407,17 @@ def _find_line_end(sql: str, pos: int) -> int:
     return nl if nl < cr else cr
 
 
+_PG_SQL_WS = (" ", "\t", "\n", "\r", "\f", "\v")
+
+
 def _skip_ws_and_comments(sql: str, pos: int) -> tuple[int, bool]:
-    """Advance past whitespace, `--` comments, and nested `/* */` comments.
-    Returns `(new_pos, saw_newline)`."""
+    """Advance past PG ASCII SQL whitespace, `--` comments, and nested `/* */`
+    comments. Returns `(new_pos, saw_newline)`."""
     i, n = pos, len(sql)
     saw_nl = False
     while i < n:
         ch = sql[i]
-        if ch.isspace():
+        if ch in _PG_SQL_WS:
             if ch in ("\n", "\r"):
                 saw_nl = True
             i += 1
@@ -426,7 +453,7 @@ def _match_uescape(sql: str, pos: int) -> tuple[str | None, int]:
     if sql[k:k + 7].upper() != "UESCAPE":
         return None, pos
     after = k + 7
-    if after < len(sql) and (sql[after].isalnum() or sql[after] == "_"):
+    if after < len(sql) and (sql[after].isalnum() or sql[after] == "_" or ord(sql[after]) >= 0x80):
         return None, pos
     qpos, _ = _skip_ws_and_comments(sql, after)
     if qpos + 2 < len(sql) and sql[qpos] == "'" and sql[qpos + 2] == "'":
@@ -451,7 +478,7 @@ def tokenize_pg_sql(sql: str) -> list[tuple[str, str]]:
 
     while i < n:
         ch = sql[i]
-        if ch.isspace():
+        if ch in _PG_SQL_WS:
             if ch in ("\n", "\r"):
                 pending_nl = True
             i += 1
@@ -489,7 +516,7 @@ def tokenize_pg_sql(sql: str) -> list[tuple[str, str]]:
                 _emit_string(body)
                 pending_nl = False
                 continue
-        prev_ident = i > 0 and (sql[i - 1].isalnum() or sql[i - 1] == "_")
+        prev_ident = i > 0 and (sql[i - 1].isalnum() or sql[i - 1] == "_" or ord(sql[i - 1]) >= 0x80)
         if not prev_ident and sql[i:i + 2] in ("U&", "u&") and i + 2 < n and sql[i + 2] in ("'", '"'):
             q = sql[i + 2]
             j = i + 3
@@ -584,9 +611,9 @@ def tokenize_pg_sql(sql: str) -> list[tuple[str, str]]:
             pending_nl = False
             i = j
             continue
-        if ch.isalpha() or ch == "_":
+        if ch.isalpha() or ch == "_" or ord(ch) >= 0x80:
             j = i + 1
-            while j < n and (sql[j].isalnum() or sql[j] in ("_", "$")):
+            while j < n and (sql[j].isalnum() or sql[j] in ("_", "$") or ord(sql[j]) >= 0x80):
                 j += 1
             tokens.append(("ident", sql[i:j]))
             pending_nl = False
@@ -1048,7 +1075,7 @@ SQL_RELATIONS = (
     "SELECT n.nspname, c.relname, c.relkind::text "
     "FROM pg_catalog.pg_class c "
     "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-    f"WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'c', 'S') AND {_NON_SYSTEM_NS_PRED} "
+    f"WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f', 'c', 'S') AND {_AUDITED_DDL_NS_PRED} "
     "ORDER BY n.nspname, c.relname"
 )
 
@@ -1532,6 +1559,7 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         self.assertNotIn("'information_schema'", SQL_VIEWS_AND_MATVIEWS)
         self.assertNotIn("'information_schema'", SQL_FUNCTIONS)
         self.assertNotIn("'information_schema'", SQL_COLUMNS)
+        self.assertNotIn("'information_schema'", SQL_RELATIONS)
         self.assertNotIn("'information_schema'", SQL_DISALLOWED_PROCS)
 
         tampered_is_rows = list(_FakeConn()._responses[SQL_INFO_SCHEMA_TABLE_COLUMNS]) + [
@@ -1642,11 +1670,18 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             # Round 2 P1: depth-3 nested dynamic SQL decoded & caught; depth-9 fails closed
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "j jsonb", "text", "", "BEGIN EXECUTE $d1$ EXECUTE $d2$ EXECUTE $d3$ SELECT $1 ->> U&'l!0061titude' UESCAPE '!' $d3$ $d2$ $d1$ INTO r USING j; END;")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "j jsonb", "text", "", "BEGIN EXECUTE $d1$ EXECUTE $d2$ EXECUTE $d3$ EXECUTE $d4$ EXECUTE $d5$ EXECUTE $d6$ EXECUTE $d7$ EXECUTE $d8$ EXECUTE $d9$ SELECT 'ok' $d9$ $d8$ $d7$ $d6$ $d5$ $d4$ $d3$ $d2$ $d1$; END;")], "<dynamic-sql-depth-exceeded>"),
-            # Round 2 P1: Unicode Cf (zero-width space) & NFKC fullwidth normalization
+            # Round 2 P1: Unicode Cf (zero-width space), soft hyphen, NBSP, NFKC fullwidth & UTF-16 surrogates
             (SQL_COLUMNS, [(1001, "spine", "cards", "r", "l\u200batitude", 25, "text")], "forbidden column name"),
             (SQL_COLUMNS, [(1001, "spine", "cards", "r", "\uff4c\uff41\uff54\uff49\uff54\uff55\uff44\uff45", 25, "text")], "forbidden column name"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j ->> 'l\u200batitude'")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", "SELECT j ->> '\uff4c\uff41\uff54\uff49\uff54\uff55\uff44\uff45'")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT l\u200batitude FROM spine.cards")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT l\u00adatitude FROM spine.cards")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", "SELECT client\u00a0ip FROM spine.cards")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT j ->> U&'\D835\DC25\D835\DC1A\D835\DC2D\D835\DC22\D835\DC2D\D835\DC2E\D835\DC1D\D835\DC1E'")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "j jsonb", "text", "", r"SELECT j ->> E'\uD835\uDC25\uD835\uDC1A\uD835\uDC2D\uD835\uDC22\uD835\uDC2D\uD835\uDC2E\uD835\uDC1D\uD835\uDC1E'")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", r'SELECT U&"\D835\DC25\D835\DC1A\D835\DC2D\D835\DC22\D835\DC2D\D835\DC2E\D835\DC1D\D835\DC1E" FROM spine.cards')], "forbidden view definition"),
+            (SQL_RELATIONS, [("information_schema", "person_locations", "v")], "forbidden relation name (v): information_schema.person_locations"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "", "text", "app.client ip=1", "SELECT 'ok'")], "forbidden function"),
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v", "v", r'SELECT U&"cl\0069ent ip" FROM spine.cards')], "forbidden view definition"),
             # H1: multi-word spaced/punctuated identifiers
