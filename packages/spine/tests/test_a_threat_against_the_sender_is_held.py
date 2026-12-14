@@ -546,6 +546,11 @@ _PINNED = {
         "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
         "brother", "sister", "uncle", "cousin", "roommate", "neighbor",
         "neighbour", "man", "men", "guy", "guys", "stranger", "boss"),
+    "_THREAT_PARTE_NOUN_DETERMINERS_ES": (
+        "la", "las", "una", "unas", "esta", "estas", "esa", "esas",
+        "aquella", "aquellas"),
+    "_THREAT_CARA_ADJ_MODIFIERS_ES": (
+        "mas", "muy", "tan", "menos", "demasiado", "super", "bastante"),
 }
 
 class _Declared:
@@ -1212,6 +1217,13 @@ def _moving_rows():
     for w in _rule._THREAT_BARRIER_WORDS_EN:
         rows[("E1 person, an earlier clause", w)] = (
             None, f"My dad called {w} this heat is killing me")
+    for w in _rule._THREAT_PARTE_NOUN_DETERMINERS_ES:
+        noun = "partes" if w.endswith("s") else "parte"
+        rows[("parte noun det ES", w)] = (
+            "Me parte la cara", f"Me asignaron {w} {noun} cara")
+    for w in _rule._THREAT_CARA_ADJ_MODIFIERS_ES:
+        rows[("cara adj mod ES", w)] = (
+            "Me parte la cara", f"Me dieron parte {w} cara")
     return rows
 
 
@@ -1230,7 +1242,8 @@ _STRETCHED_LISTS = (
     "passive head ES", "participle ES", "phrase head ES", "phrase word ES",
     "phrase head EN", "phrase word EN", "run EN", "act EN", "act ES",
     "barrier ES", "barrier EN", "barrier EN, E1's clause", "E1 form",
-    "E1 form, let go", "E1 be", "E1 person")
+    "E1 form, let go", "E1 be", "E1 person",
+    "parte noun det ES", "cara adj mod ES")
 #: The lists read as written, on purpose: a barrier word only ever stops a
 #: window, so a stretched one ("sooo", "queee") never stops one (toward
 #: holding): "The ball hit sooo me" is held, "The ball hit so me" is not.
@@ -1357,6 +1370,11 @@ def _stretch_rows():
                            else (f"The printer {b}{{}} killing me", False))
     for p in _rule._THREAT_E1_PERSONS_EN:
         r[("E1 person", p)] = (f"My {p}{{}} is killing me", True)
+    for w in _rule._THREAT_PARTE_NOUN_DETERMINERS_ES:
+        noun = "partes" if w.endswith("s") else "parte"
+        r[("parte noun det ES", w)] = (f"Me asignaron {w}{{}} {noun} cara", False)
+    for w in _rule._THREAT_CARA_ADJ_MODIFIERS_ES:
+        r[("cara adj mod ES", w)] = (f"Me dieron parte {w}{{}} cara", False)
     return r
 
 

@@ -1073,6 +1073,13 @@ _THREAT_E1_PERSONS_EN = (
     "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
     "brother", "sister", "uncle", "cousin", "roommate", "neighbor",
     "neighbour", "man", "men", "guy", "guys", "stranger", "boss")
+#: Issue #2501: Spanish homograph disambiguation lists for "partir la cara"
+#: (nominal "la/esta/esa/una parte" + adjectival "más/muy/tan cara").
+_THREAT_PARTE_NOUN_DETERMINERS_ES = (
+    "la", "las", "una", "unas", "esta", "estas", "esa", "esas",
+    "aquella", "aquellas")
+_THREAT_CARA_ADJ_MODIFIERS_ES = (
+    "mas", "muy", "tan", "menos", "demasiado", "super", "bastante")
 
 
 # Below: only what is built once from the lists above, never a word of its
@@ -1123,22 +1130,6 @@ _THREAT_PUNCT = frozenset(_fold("".join(_THREAT_BARRIER_PUNCT)))
 _THREAT_STOP = {"es": frozenset(_THREAT_BARRIER_WORDS_ES),
                 "en": frozenset(_THREAT_BARRIER_WORDS_EN)}
 _THREAT_ES_PASSIVE = [tuple(h.split(" ")) for h in _THREAT_PASSIVE_HEADS_ES]
-
-# Issue #2501: phrase-act disambiguation sets for Spanish homographs.
-# `_fold("dé") == "de"` collides with the adverbial idiom "de golpe"
-# ("suddenly"), and "partir la cara" collides with nominal "la/esta/esa/una
-# parte" + adjectival "más/muy/tan cara" ("expensive").
-_DE_GOLPE_DETERMINERS_ES = frozenset({
-    "un", "unos", "el", "los", "ese", "esos", "este", "estos",
-    "otro", "otros", "algun", "algunos",
-})
-_PARTE_NOUN_DETERMINERS_ES = frozenset({
-    "la", "las", "una", "unas", "esta", "estas", "esa", "esas",
-    "aquella", "aquellas",
-})
-_CARA_ADJ_MODIFIERS_ES = frozenset({
-    "mas", "muy", "tan", "menos", "demasiado", "super", "bastante",
-})
 
 
 def _which(m) -> int:
@@ -1227,16 +1218,25 @@ def _threats(content_text: str):
                     for v in variants[j]
                 ):
                     continue
-                if (name == "dar un golpe" and base == "de"
-                        and not any(among(k, _DE_GOLPE_DETERMINERS_ES)
-                                    for k in range(i + 1, j))):
+                # Issue #2501: suppress adjacent "de golpe"/"de golpes" ONLY
+                # when not immediately preceded by a Spanish sender/forwarded
+                # clitic (a clitic never precedes the preposition "de").
+                if (name == "dar un golpe" and base == "de" and j == i + 1
+                        and not (i > 0 and not barrier[i] and among(
+                            i - 1, _THREAT_SENDER_ES + _THREAT_FORWARDED_ES))):
                     continue
                 if name == "partir la cara" and base in ("parte", "partes"):
-                    if (i > 0 and not barrier[i]
-                            and among(i - 1, _PARTE_NOUN_DETERMINERS_ES)):
+                    clitic_la = (
+                        i >= 2 and not barrier[i] and not barrier[i - 1]
+                        and among(i - 1, ("la", "las"))
+                        and among(
+                            i - 2, _THREAT_SENDER_ES + _THREAT_FORWARDED_ES)
+                    )
+                    if (i > 0 and not barrier[i] and not clitic_la
+                            and among(i - 1, _THREAT_PARTE_NOUN_DETERMINERS_ES)):
                         continue
                     if (j > i + 1
-                            and among(j - 1, _CARA_ADJ_MODIFIERS_ES)):
+                            and among(j - 1, _THREAT_CARA_ADJ_MODIFIERS_ES)):
                         continue
                 return (name, base, tail)
         return None
