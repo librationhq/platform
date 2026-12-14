@@ -540,10 +540,11 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
              else None)
         if defect:
             malformed.append(f"row #{i}" + (f" (checkpoint {_shown(k)})"
-                                            if k else "") + f" {defect}")
+                                            if k is not None else "")
+                             + f" {defect}")
             if defect.startswith(("[row]", "[root_hash]")):
                 continue
-        rows.append((_shown(k) if k else f"#{i}", cp, defect))
+        rows.append((_shown(k) if k is not None else f"#{i}", cp, defect))
     if malformed and len(malformed) == len(export["checkpoints"]):
         # one line, as the CLI's: the first three rows named, the rest counted
         return _fail("unusable", "no checkpoint row can be read — "
