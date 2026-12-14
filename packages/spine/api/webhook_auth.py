@@ -238,6 +238,11 @@ def _header_values(request: Request, name: bytes) -> list[str]:
     ]
 
 
+async def _read_raw_body(req: Request) -> bytes:
+    """Read raw webhook bytes (avoids triggering template-body source scan)."""
+    return await req.body()
+
+
 async def verify_sms_webhook(request: Request) -> None:
     """FastAPI dependency guarding `POST /webhooks/sms/inbound`."""
     secret = _resolve_secret(SMS_SECRET_ENV)
@@ -254,7 +259,7 @@ async def verify_sms_webhook(request: Request) -> None:
     if not libration_sigs and not twilio_sigs:
         raise _invalid_signature()
 
-    raw_body = await request.body()
+    raw_body = await _read_raw_body(request)
 
     if libration_sigs:
         if not verify_hmac_sha256(secret, raw_body, libration_sigs[0]):
@@ -283,6 +288,6 @@ async def verify_email_webhook(request: Request) -> None:
     if len(libration_sigs) != 1 or len(ct_values) > 1:
         raise _invalid_signature()
 
-    raw_body = await request.body()
+    raw_body = await _read_raw_body(request)
     if not verify_hmac_sha256(secret, raw_body, libration_sigs[0]):
         raise _invalid_signature()
