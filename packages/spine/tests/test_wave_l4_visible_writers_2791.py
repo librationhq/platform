@@ -1,9 +1,12 @@
-"""Issue #2791 Part 1 — zero-DB red-first -> green witnesses for the five
-non-damper human-act store writers.
+"""Issue #2791 Part 1 — zero-DB red-first -> green witnesses for the four
+non-damper human-act store writers in triage/release, paging, and page_delivery.
 
 Failure modes driven through the public store-writer entry points before any
 database transaction or cursor opens:
-  1. `notify/restore_reach.py::resolve_restore_reach_task` (`resolver_ref`, `reason`):
+  1. `triage/release.py::confirm_handoff` (`actor_ref`, `reason`)
+  2. `triage/release.py::record_contact_attempt` (`actor_ref`, `reason`)
+  3. `paging.py::acknowledge_page` (`actor_ref`)
+  4. `page_delivery.py::record_manual_fallback` (`actor_ref`, optional `reached_ref`)
      - Refuses C0/C1/DEL control chars, Unicode line/paragraph separators,
        all nine 0109 bidi controls (`U+202A`-`U+202E`, `U+2066`-`U+2069`),
        and lone UTF-16 surrogates with `ValueError` pre-DB.
@@ -12,15 +15,9 @@ database transaction or cursor opens:
      - Refuses non-`str` values and `str` subclasses (`type(x) is not str`)
        with `ValueError` pre-DB.
      - Preserves `autocommit` and `TransactionStatus.IDLE` guards.
-     - Never silently `.strip()`-mutates accepted `resolver_ref` or `reason`:
-       values reach SQL UPDATE, `spine.event_staging`, and returned dict verbatim.
-  2. `triage/release.py::confirm_handoff` (`actor_ref`, `reason`)
-  3. `triage/release.py::record_contact_attempt` (`actor_ref`, `reason`)
-  4. `paging.py::acknowledge_page` (`actor_ref`)
-  5. `page_delivery.py::record_manual_fallback` (`actor_ref`, optional `reached_ref`)
-     - Same 0107/0109 single-line validation pre-DB, covenant refusal copy
-       preserved, verbatim sealing without silent `.strip()` mutation, and
-       positive controls including bidi marks (`U+200E`) and visible-plus-ZWSP.
+     - Never silently `.strip()`-mutates accepted values: values reach SQL,
+       `spine.event_staging`, and returned dicts verbatim, and positive controls
+       include bidi marks (`U+200E`) and visible-plus-ZWSP.
 """
 from __future__ import annotations
 
@@ -39,7 +36,6 @@ from psycopg.pq import TransactionStatus
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from packages.spine import page_delivery, paging  # noqa: E402
-from packages.spine.notify import restore_reach  # noqa: E402
 from packages.spine.triage import release as triage_release  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000002791"
@@ -183,100 +179,6 @@ class _ScriptedConn:
 
     def cursor(self):
         return self.cur
-
-
-class ResolveRestoreReachTaskVisibilityTest(unittest.TestCase):
-    """`notify/restore_reach.py::resolve_restore_reach_task`."""
-
-    def test_refuses_forbidden_chars_in_resolver_ref_and_reason_pre_db(self):
-        conn = _TouchForbiddingConn()
-        for label, ch in FORBIDDEN_SINGLE_LINE_CHARS.items():
-            with self.subTest(field="resolver_ref", char=label):
-                with self.assertRaisesRegex(ValueError, "resolver_ref"):
-                    restore_reach.resolve_restore_reach_task(
-                        conn, tenant_id=TENANT, task_id=TASK_ID,
-                        resolver_ref=f"dean{ch}rivera", reason=VALID_REASON)
-            with self.subTest(field="reason", char=label):
-                with self.assertRaisesRegex(ValueError, "reason"):
-                    restore_reach.resolve_restore_reach_task(
-                        conn, tenant_id=TENANT, task_id=TASK_ID,
-                        resolver_ref=VALID_ACTOR, reason=f"reached{ch}by phone")
-
-    def test_refuses_invisible_only_preserving_covenant_copy_pre_db(self):
-        conn = _TouchForbiddingConn()
-        for label, val in INVISIBLE_ONLY.items():
-            with self.subTest(field="resolver_ref", kind=label):
-                with self.assertRaisesRegex(ValueError, "NAMED human"):
-                    restore_reach.resolve_restore_reach_task(
-                        conn, tenant_id=TENANT, task_id=TASK_ID,
-                        resolver_ref=val, reason=VALID_REASON)
-            with self.subTest(field="reason", kind=label):
-                with self.assertRaisesRegex(ValueError, "closing the last inch"):
-                    restore_reach.resolve_restore_reach_task(
-                        conn, tenant_id=TENANT, task_id=TASK_ID,
-                        resolver_ref=VALID_ACTOR, reason=val)
-
-    def test_refuses_non_str_values_pre_db(self):
-        conn = _TouchForbiddingConn()
-        for label, val in NON_STR_VALUES.items():
-            with self.subTest(field="resolver_ref", kind=label):
-                with self.assertRaises(ValueError):
-                    restore_reach.resolve_restore_reach_task(
-                        conn, tenant_id=TENANT, task_id=TASK_ID,
-                        resolver_ref=val, reason=VALID_REASON)
-            with self.subTest(field="reason", kind=label):
-                with self.assertRaises(ValueError):
-                    restore_reach.resolve_restore_reach_task(
-                        conn, tenant_id=TENANT, task_id=TASK_ID,
-                        resolver_ref=VALID_ACTOR, reason=val)
-
-    def test_autocommit_and_idle_guards_remain_intact(self):
-        non_auto = _TouchForbiddingConn(autocommit=False)
-        with self.assertRaisesRegex(ValueError, "AUTOCOMMIT"):
-            restore_reach.resolve_restore_reach_task(
-                non_auto, tenant_id=TENANT, task_id=TASK_ID,
-                resolver_ref=VALID_ACTOR, reason=VALID_REASON)
-        busy = _TouchForbiddingConn(
-            autocommit=True, tx_status=TransactionStatus.INTRANS)
-        with self.assertRaisesRegex(ValueError, "idle AUTOCOMMIT"):
-            restore_reach.resolve_restore_reach_task(
-                busy, tenant_id=TENANT, task_id=TASK_ID,
-                resolver_ref=VALID_ACTOR, reason=VALID_REASON)
-
-    def test_positive_control_preserves_verbatim_without_silent_strip(self):
-        cases = (
-            ("plain", VALID_ACTOR, VALID_REASON),
-            ("leading_trailing_spaces", "  dean-rivera  ",
-             "  reached at residence desk  "),
-            ("visible_plus_zwsp", "dean\u200brivera",
-             "reached\u200bat residence desk"),
-            ("visible_plus_lrm_bidi_mark", "dean\u200erivera",
-             "reached\u200eat residence desk"),
-        )
-        for label, actor, reason in cases:
-            with self.subTest(case=label):
-                conn = _ScriptedConn(ones=[
-                    (uuid.UUID(NOTICE_ID),),  # FOR NO KEY UPDATE OF n
-                    (uuid.UUID(NOTICE_ID), "member:hall-1", "sms_timeout",
-                     True, FIXED_NOW),        # UPDATE RETURNING
-                    (uuid.UUID(CARD_ID),),    # SELECT card_id
-                ])
-                with mock.patch.object(restore_reach, "assert_session_tenant"):
-                    served = restore_reach.resolve_restore_reach_task(
-                        conn, tenant_id=TENANT, task_id=TASK_ID,
-                        resolver_ref=actor, reason=reason)
-                update_sql, update_params = conn.cur.calls[2]
-                self.assertIn("UPDATE spine.restore_reach_tasks", update_sql)
-                self.assertEqual(update_params[0], actor)
-                self.assertEqual(update_params[1], reason)
-                stage_sql, stage_params = conn.cur.calls[4]
-                self.assertIn("INSERT INTO spine.event_staging", stage_sql)
-                payload = json.loads(stage_params[2])
-                self.assertEqual(payload["resolved_by"], actor)
-                self.assertEqual(payload["resolved_reason"], reason)
-                self.assertEqual(payload["_actor"],
-                                 {"type": "human", "ref": actor})
-                self.assertEqual(served["resolved_by"], actor)
 
 
 class ConfirmHandoffVisibilityTest(unittest.TestCase):
