@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 from typing import Callable
 
+from packages.spine.reasons import has_visible_character
 from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
                                                CallResult,
                                                _require_positive_int,
@@ -33,6 +34,110 @@ from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
                                                stream_call)
 from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.runs import Prompt
+
+
+def _has_forbidden_control_char(value: str) -> bool:
+    for c in value:
+        code = ord(c)
+        if (
+            code < 0x20
+            or 0x7F <= code <= 0x9F
+            or code in (0x2028, 0x2029)
+            or 0x202A <= code <= 0x202E
+            or 0x2066 <= code <= 0x2069
+            or 0xD800 <= code <= 0xDFFF
+        ):
+            return True
+    return False
+
+
+def _require_visible_single_line_str(name: str, value: str) -> str:
+    if (
+        type(value) is not str
+        or not has_visible_character(value)
+        or _has_forbidden_control_char(value)
+        or value[0].isspace()
+        or value[-1].isspace()
+    ):
+        raise ValueError(
+            f"{name} must be a non-empty visible single-line str without "
+            f"control characters or surrounding whitespace, got {value!r}"
+        )
+    return value
+
+
+def _require_api_key(value: str, *, caller: str, env_hint: str) -> str:
+    if (
+        type(value) is not str
+        or not has_visible_character(value)
+        or not all(0x21 <= ord(c) <= 0x7E for c in value)
+    ):
+        # Never interpolate `value`: a credential or malformed secret must
+        # never appear verbatim in exception text.
+        raise ValueError(
+            f"{caller} needs a valid non-empty API key — a live model call "
+            f"the founder has not funded must not be constructible; set "
+            f"{env_hint}, or this stays a seam with no real caller"
+        )
+    return value
+
+
+def _require_exact_timeout(name: str, value: float) -> float:
+    if type(value) not in (int, float):
+        raise ValueError(
+            f"{name} must be a finite positive int or float, got {value!r}"
+        )
+    return _require_positive_timeout(name, value)
+
+
+def _require_host(value: str) -> str:
+    if (
+        type(value) is not str
+        or value == ""
+        or not all(0x21 <= ord(c) <= 0x7E for c in value)
+        or any(c in "/?#@\\" for c in value)
+    ):
+        raise ValueError(f"host must be a valid hostname, got {value!r}")
+    return value
+
+
+def _require_port(value: int) -> int:
+    if type(value) is not int or not (1 <= value <= 65535):
+        raise ValueError(f"port must be an int in 1..65535, got {value!r}")
+    return value
+
+
+def _require_request_path(value: str) -> str:
+    if (
+        type(value) is not str
+        or not value.startswith("/")
+        or not all(0x21 <= ord(c) <= 0x7E for c in value)
+    ):
+        raise ValueError(
+            f"path must be an ASCII request path starting with '/', got {value!r}"
+        )
+    return value
+
+
+def _require_bool(name: str, value: bool) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{name} must be a bool, got {value!r}")
+    return value
+
+
+def _require_optional_reasoning_effort(value: str | None) -> str | None:
+    if value is None:
+        return None
+    if (
+        type(value) is not str
+        or value == ""
+        or not all(0x21 <= ord(c) <= 0x7E for c in value)
+    ):
+        raise ValueError(
+            "reasoning_effort must be None or a non-empty printable ASCII "
+            f"token, got {value!r}"
+        )
+    return value
 
 
 def _turns(prompt) -> tuple[str | None, str]:
@@ -145,18 +250,22 @@ def make_anthropic_call(*, model: str, api_key: str,
     invented floor. `host`/`port`/`tls` default to the live endpoint and
     are overridden to point every witness at a local fake.
     """
-    if not api_key:
-        raise ValueError(
-            "make_anthropic_call needs an API key — a live model call the "
-            "founder has not funded must not be constructible; set "
-            "ANTHROPIC_API_KEY, or this stays a seam with no real caller")
-    first_progress_seconds = _require_positive_timeout(
+    model = _require_visible_single_line_str("model", model)
+    api_key = _require_api_key(
+        api_key,
+        caller="make_anthropic_call",
+        env_hint="ANTHROPIC_API_KEY",
+    )
+    first_progress_seconds = _require_exact_timeout(
         "first_progress_seconds", first_progress_seconds
     )
-    hard_timeout_seconds = _require_positive_timeout(
+    hard_timeout_seconds = _require_exact_timeout(
         "hard_timeout_seconds", hard_timeout_seconds
     )
     max_tokens = _require_positive_int("max_tokens", max_tokens)
+    host = _require_host(host)
+    port = _require_port(port)
+    tls = _require_bool("tls", tls)
     headers = {
         "x-api-key": api_key,
         "anthropic-version": _VERSION,
@@ -276,20 +385,26 @@ def make_openai_compat_call(*, model: str, api_key: str,
     Sampling params are deliberately NOT sent: K3 locks them, and the
     minimal body is the safest surface against every host's quirks.
     """
-    if not api_key:
-        raise ValueError(
-            "make_openai_compat_call needs an API key — a live model call "
-            "the founder has not funded must not be constructible; set the "
-            "provider's key env, or this stays a seam with no real caller")
-    first_progress_seconds = _require_positive_timeout(
+    model = _require_visible_single_line_str("model", model)
+    api_key = _require_api_key(
+        api_key,
+        caller="make_openai_compat_call",
+        env_hint="the provider's key env",
+    )
+    first_progress_seconds = _require_exact_timeout(
         "first_progress_seconds", first_progress_seconds
     )
-    hard_timeout_seconds = _require_positive_timeout(
+    hard_timeout_seconds = _require_exact_timeout(
         "hard_timeout_seconds", hard_timeout_seconds
     )
     max_completion_tokens = _require_positive_int(
         "max_completion_tokens", max_completion_tokens
     )
+    host = _require_host(host)
+    port = _require_port(port)
+    path = _require_request_path(path)
+    tls = _require_bool("tls", tls)
+    reasoning_effort = _require_optional_reasoning_effort(reasoning_effort)
     headers = {
         "authorization": f"Bearer {api_key}",
         "content-type": "application/json",
