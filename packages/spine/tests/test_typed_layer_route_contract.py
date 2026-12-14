@@ -35,7 +35,7 @@ from fastapi import APIRouter, Cookie, Depends, FastAPI, Header, HTTPException, 
 from fastapi.routing import APIRoute, _DefaultLifespan, _EffectiveRouteContext, _IncludedRouter
 from fastapi.testclient import TestClient
 from pydantic import (
-    BaseModel, ConfigDict, ImportString, PlainValidator, RootModel,
+    BaseModel, ConfigDict, ImportString, Json, PlainValidator, RootModel,
     SecretStr, SkipValidation, ValidateAs, WrapValidator, model_validator,
 )
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -534,6 +534,9 @@ def _audit_annotation(
     if ann is ImportString:
         violations.append(f"{where}: forbidden ImportString annotation")
         return
+    if ann is Json:
+        violations.append(f"{where}: forbidden unparameterized pydantic.Json annotation")
+        return
     if ann in (SkipValidation, ValidateAs, PlainValidator, WrapValidator):
         violations.append(f"{where}: forbidden validation-bypass annotation {ann!r}")
         return
@@ -600,6 +603,8 @@ def _audit_core_schema(schema: Any, where: str, violations: list[str]) -> None:
             violations.append(f"{where}: Pydantic core schema allows untyped 'any'")
         elif stype in {"function-plain", "function-wrap"}:
             violations.append(f"{where}: forbidden Pydantic core validator {stype!r}")
+        elif stype == "json" and schema.get("schema") is None:
+            violations.append(f"{where}: Pydantic 'json' core schema without inner schema permits arbitrary JSON")
         elif stype in {"model", "typed-dict", "dataclass"} and schema.get("root_model") is not True:
             extra = schema.get("extra_behavior") or (schema.get("config") or {}).get("extra_fields_behavior")
             if extra != "forbid":
@@ -625,7 +630,7 @@ def _core_schema_contains_free_text(
         stype = schema.get("type")
         if stype in {"literal", "enum"}:
             return False
-        if stype in {"str", "bytes"}:
+        if stype in {"str", "bytes"} or (stype == "json" and schema.get("schema") is None):
             return True
         if stype == "definitions":
             merged = dict(defs or {})
@@ -693,6 +698,12 @@ def _audit_openapi_schema_node(
         violations.append(f"{where}: OpenAPI additionalProperties=true is forbidden")
     elif isinstance(addl, dict):
         _audit_openapi_schema_node(addl, components, f"{where}.additionalProperties", violations, seen_refs, merged_defs)
+
+    content_schema = node.get("contentSchema")
+    if content_schema is True:
+        violations.append(f"{where}: OpenAPI contentSchema=true is forbidden")
+    elif isinstance(content_schema, dict):
+        _audit_openapi_schema_node(content_schema, components, f"{where}.contentSchema", violations, seen_refs, merged_defs)
 
     if node.get("type") == "object":
         if "properties" not in node and "additionalProperties" not in node:
@@ -907,6 +918,12 @@ class _LooseContainers(_StrictBase):
 
 class _ExtraAllowed(BaseModel):
     name: str
+
+class _BareJsonModel(_StrictBase):
+    payload: Json
+
+def _ep_member_bare_json(q: Json) -> dict[str, bool]:
+    return {"ok": q is not None}
 
 class _PlainValModel(_StrictBase):
     v: Annotated[int, PlainValidator(lambda x: int(x))]
@@ -1228,6 +1245,16 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         mini_bad = _mini_app()
         mini_bad.add_api_route("/rec-any", _ep_rec_any, methods=["POST"])
         self.assertIn("forbidden untyped annotation", _audit_mini_schemas(mini_bad))
+
+    def test_catches_unparameterized_pydantic_json_on_body_and_member_surface(self) -> None:
+        mini = _mini_app()
+        _add_model_route(mini, "/bare-json", _BareJsonModel)
+        mini.add_api_route("/member-json", _ep_member_bare_json, methods=["GET"])
+        joined = _audit_mini_schemas(mini, member_routes=frozenset({("GET", "/member-json")}))
+        self.assertIn("forbidden unparameterized pydantic.Json annotation", joined)
+        self.assertIn("Pydantic 'json' core schema without inner schema", joined)
+        self.assertIn(".contentSchema: untyped OpenAPI schema", joined)
+        self.assertIn("GET /member-json (endpoint query:q): member-surface route forbids free-text", joined)
 
 
 if __name__ == "__main__":
