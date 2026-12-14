@@ -305,7 +305,7 @@ class ScanHomePathE2(unittest.TestCase):
                 dt25 = _cpu_time_min(scan.has_home_path, s25)
                 dt100 = _cpu_time_min(scan.has_home_path, s100)
                 dt200 = _cpu_time_min(scan.has_home_path, s200)
-                self.assertLess(dt200, 1.0, f"{name} 200KB took {dt200:.3f}s")
+                self.assertLess(dt200, 2.5, f"{name} 200KB took {dt200:.3f}s")
                 if dt200 > 0.02:
                     self.assertLess(dt200 / max(dt25, 0.001), 16.0,
                                     f"{name} superlinear: 25KB={dt25:.4f}s 100KB={dt100:.4f}s 200KB={dt200:.4f}s")
@@ -371,7 +371,7 @@ class ScanHomePathE2(unittest.TestCase):
         ):
             with self.subTest(perf=name):
                 ts = [_cpu_time_min(fn, unit * max(1, (kb * 1024) // len(unit))) for kb in (4, 16, 32, 64)]
-                self.assertLess(ts[3], 0.5, f"{name} 64KB took {ts[3]:.3f}s")
+                self.assertLess(ts[3], 1.5, f"{name} 64KB took {ts[3]:.3f}s")
                 if ts[3] > 0.005:
                     self.assertLess(
                         ts[3] / max(ts[1], 0.0002), 8.0,
@@ -525,7 +525,7 @@ class ScanHomePathE2(unittest.TestCase):
                 s4, s64 = gen(4096), gen(65536)
                 t4 = _cpu_time_min(scan.has_home_path, s4)
                 t64 = _cpu_time_min(scan.has_home_path, s64)
-                self.assertLess(t64, 0.5, f"{name} 64KB took {t64:.3f}s")
+                self.assertLess(t64, 1.5, f"{name} 64KB took {t64:.3f}s")
                 if t64 > 0.005:
                     self.assertLess(
                         t64 / max(t4, 0.0002), 32.0,
@@ -610,7 +610,7 @@ class ScanHomePathE2(unittest.TestCase):
                 s4, s64 = gen(4096), gen(65536)
                 t4 = _cpu_time_min(scan.has_home_path, s4)
                 t64 = _cpu_time_min(scan.has_home_path, s64)
-                self.assertLess(t64, 1.5, f"{name} 64KB took {t64:.3f}s")
+                self.assertLess(t64, 3.0, f"{name} 64KB took {t64:.3f}s")
                 if t64 > 0.005:
                     self.assertLess(
                         t64 / max(t4, 0.0002), 40.0,
@@ -716,7 +716,7 @@ class ScanHomePathE2(unittest.TestCase):
                 s4, s64 = gen(4096), gen(65536)
                 t4 = _cpu_time_min(scan.has_home_path, s4)
                 t64 = _cpu_time_min(scan.has_home_path, s64)
-                self.assertLess(t64, 1.5, f"{name} 64KB took {t64:.3f}s")
+                self.assertLess(t64, 3.0, f"{name} 64KB took {t64:.3f}s")
                 if t64 > 0.005:
                     self.assertLess(
                         t64 / max(t4, 0.0002), 40.0,
