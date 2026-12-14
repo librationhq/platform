@@ -70,6 +70,7 @@ PROBE = "appeal_2568_2569_app_probe"
 PROBE_PASSWORD = "appeal-2568-2569-probe"
 TEST_SECRET = "test-session-secret-appeal-2568-2569-pg"
 HOLDER = "ops-lead"
+HOLDER_2 = "fictional-ops-2"
 BOUND = 30.0
 
 
@@ -153,13 +154,20 @@ class Appeal2568And2569PgTest(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
             cur.execute(
                 "INSERT INTO spine.operators (tenant_id, handle, display_name, "
-                "password_hash) VALUES (%s, %s, %s, crypt(%s, gen_salt('bf')))",
-                (tid, HOLDER, "Fictional Ops Lead", "meridian-sandbox"),
+                "password_hash) VALUES (%s, %s, %s, crypt(%s, gen_salt('bf'))), "
+                "(%s, %s, %s, crypt(%s, gen_salt('bf')))",
+                (tid, HOLDER, "Fictional Ops Lead", "meridian-sandbox",
+                 tid, HOLDER_2, "Fictional Ops Backup", "meridian-sandbox"),
             )
             cur.execute(
                 "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
                 "VALUES (%s, %s)",
                 (tid, HOLDER),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, "
+                "zone, granted_by) VALUES (%s, %s, 'on_call', NULL, %s)",
+                (tid, HOLDER_2, HOLDER),
             )
         return tid
 
@@ -336,6 +344,9 @@ class Appeal2568And2569PgTest(unittest.TestCase):
                          "calm anchored repeat collapsed into answered appeal")
         self.assertNotEqual(second["appeal_id"], first["appeal_id"])
         self.assertEqual(self._appeal_state(second["appeal_id"]), "routed")
+        self.assertEqual(first["held_by"], HOLDER)
+        self.assertEqual(second["held_by"], HOLDER_2)
+        self.assertNotEqual(second["held_by"], first["held_by"])
         folded = fold_staging(self.app, tenant_id=self.tenant_id)
         self.assertEqual(folded["quarantined"], 0)
 
