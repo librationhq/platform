@@ -42,6 +42,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import attack_status  # noqa: E402  (how an identity file is read: the attack's own rule, shared)
 from scan import shown  # noqa: E402  (how an author-chosen text is printed)
+from tier import _IGNORABLE  # noqa: E402  (Unicode default-ignorable code points)
 
 CONTEXT = "approval"
 ANSWERS = {"GRANTED": "success", "REFUSED": "failure"}
@@ -54,11 +55,15 @@ def identity(path=None):
     return attack_status.identity(path or os.path.join(HERE, "approval_identity.toml"))
 
 
+def _strip_invisibles(text):
+    text = unicodedata.normalize("NFKC", text)
+    return "".join(c for c in text if unicodedata.category(c) != "Cf" and not _IGNORABLE.match(c))
+
+
 def name_of(words):
-    """The name a line gives, as it is compared: the words before a first parenthesis, in compatibility form, with
-    format characters and letter case read away and blanks folded to one."""
-    text = unicodedata.normalize("NFKC", words.split("(", 1)[0])
-    text = "".join(c for c in text if unicodedata.category(c) != "Cf")
+    """The name a line gives, as it is compared: compatibility-normalized with format/ignorable characters stripped
+    before splitting on a first parenthesis, with letter case read away and blanks folded to one."""
+    text = _strip_invisibles(words).split("(", 1)[0]
     return " ".join(unicodedata.normalize("NFKC", text.casefold()).split())
 
 
@@ -80,7 +85,7 @@ def read_record(text, commit):
         raise ValueError("a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)")
     if got["Commit approved"] != commit:
         raise ValueError("`Commit approved:` is not the commit named by --commit")
-    folded = "".join(c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf").casefold()
+    folded = _strip_invisibles(text).casefold()
     if folded.count("approval:") != 1 or not folded.split("\n", 1)[0].lstrip().startswith("approval:"):
         raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
     approver, orchestrator, attacker, maker = (name_of(got[k]) for k in ("Approved by", "Orchestrated by", "Attacked by",
@@ -93,9 +98,10 @@ def read_record(text, commit):
         raise ValueError("the approver is the session that orchestrated the change: nobody approves what they orchestrated")
     if approver == attacker:
         raise ValueError("the approver is the reviewer who attacked the change: nobody approves what they attacked")
-    if not got["Integration"]:
+    integration_visible = _strip_invisibles(got["Integration"])
+    if not any(c.isalnum() for c in integration_visible):
         raise ValueError("`Integration:` names the integration that was tested")
-    return first[10:], got["Approved by"].split("(", 1)[0].strip()
+    return first[10:], _strip_invisibles(got["Approved by"]).split("(", 1)[0].strip()
 
 
 def write_call(repo, commit, state, words):

@@ -1,4 +1,5 @@
 """Check Python wheel hashes, Dockerfile base images and the test database image."""
+import csv
 from pathlib import Path
 import re
 
@@ -12,7 +13,8 @@ CI_LOCK = "road/requirements.txt"
 OPTIONS = {"--require-hashes", "--only-binary=:all:"}
 PIN = re.compile(r"([A-Za-z0-9_.-]+)(?:\[[A-Za-z0-9_,.-]+\])?==([0-9][A-Za-z0-9_.!+-]*)")
 HASH = re.compile(r"--hash=sha256:[0-9a-f]{64}")
-IMAGE = re.compile(r"[^@\s]+@sha256:[0-9a-f]{64}")
+IMAGE = re.compile(r"[^@\s$]+@sha256:[0-9a-f]{64}")
+_STAGE_INDEX = re.compile(r"0|[1-9][0-9]*")
 
 
 def locked_packages(path):
@@ -40,20 +42,84 @@ def locked_packages(path):
     return pins
 
 
+def _unquote(value):
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in ("'", '"'):
+        return value[1:-1]
+    return value
+
+
+def _leading_options(rest):
+    """Parse leading `--flag` / `--flag=value` tokens before the first non-option argument."""
+    options = []
+    i, n = 0, len(rest)
+    while i < n:
+        while i < n and rest[i] in (" ", "\t"):
+            i += 1
+        if i >= n or not rest.startswith("--", i):
+            break
+        if i + 2 == n or rest[i + 2] in (" ", "\t"):
+            break  # end-of-options `--`
+        start = i
+        quote = None
+        while i < n:
+            ch = rest[i]
+            if quote is not None:
+                if ch == quote:
+                    quote = None
+                i += 1
+            elif ch in ("'", '"'):
+                quote = ch
+                i += 1
+            elif ch in (" ", "\t"):
+                break
+            else:
+                i += 1
+        if quote is not None:
+            raise ValueError("Dockerfile dependency checks cannot parse an unclosed quote in instruction options")
+        options.append(rest[start:i])
+    return options
+
+
+def _mount_from_refs(spec):
+    """Extract any `from=<ref>` values from a Dockerfile `RUN --mount=<spec>` option."""
+    raw = _unquote(spec.strip())
+    if not raw:
+        raise ValueError("Dockerfile RUN --mount requires mount options")
+    try:
+        fields = next(csv.reader([raw]))
+    except csv.Error as exc:
+        raise ValueError(f"Dockerfile RUN --mount options could not be parsed: {exc}") from None
+    refs = []
+    for field in fields:
+        key, sep, value = field.partition("=")
+        if key.strip().lower() == "from":
+            ref = _unquote(value.strip())
+            if not sep or not ref:
+                raise ValueError("Dockerfile RUN --mount from= requires an image or stage reference")
+            refs.append(ref)
+    return refs
+
+
 def external_images(dockerfile):
-    """External sources in the repository's FROM declarations, excluding earlier stage names."""
+    """External image references in Dockerfile `# syntax=`, `FROM`, `COPY --from=`, and `RUN --mount=...from=`."""
     # Accept Docker's LF and CRLF physical lines and first-line BOM.
     text = dockerfile.removeprefix("\ufeff").replace("\r\n", "\n")
     if "\r" in text:
         raise ValueError("Dockerfile dependency checks require LF or CRLF line endings")
     lines = text.split("\n")
     escape = "\\"
+    images = []
     for line in lines:
         directive = re.fullmatch(r"\s*#\s*(syntax|escape|check)\s*=\s*(.*?)\s*", line, re.I)
         if not directive:
             break
-        if directive[1].lower() == "escape" and directive[2] in ("\\", "`"):
+        kind = directive[1].lower()
+        if kind == "escape" and directive[2] in ("\\", "`"):
             escape = directive[2]
+        elif kind == "syntax":
+            if not directive[2]:
+                raise ValueError("Dockerfile syntax directive needs a pinned image reference")
+            images.append(directive[2])
     # Docker drops full-line comments and blank continuations, then joins without an added space.
     instructions = "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#"))
     token = re.escape(escape)
@@ -66,7 +132,7 @@ def external_images(dockerfile):
     if not declarations:
         raise ValueError("Dockerfile has no base image declaration")
     stages = {"scratch"}
-    images = []
+    named_stages = set()
     for declaration in declarations:
         source = re.fullmatch(r"(?:--platform=\S+\s+)?(\S+)(?:\s+AS\s+([a-z][a-z0-9_.-]*))?",
                               declaration.strip(), re.I | re.ASCII)
@@ -75,7 +141,36 @@ def external_images(dockerfile):
         if source[1].lower() not in stages:
             images.append(source[1])
         if source[2]:
-            stages.add(source[2].lower())
+            stage_name = source[2].lower()
+            stages.add(stage_name)
+            named_stages.add(stage_name)
+    stage_count = len(declarations)
+
+    def _is_defined_stage(ref):
+        if ref.lower() in named_stages:
+            return True
+        return bool(_STAGE_INDEX.fullmatch(ref)) and int(ref) < stage_count
+
+    for line in logical.splitlines():
+        match = re.match(r"^[ \t]*(COPY|RUN)[ \t]+(.*)$", line, re.I)
+        if not match:
+            continue
+        verb, rest = match[1].upper(), match[2]
+        for option in _leading_options(rest):
+            opt_name, sep, opt_value = option.partition("=")
+            opt_lower = opt_name.lower()
+            if verb == "COPY" and opt_lower == "--from":
+                ref = _unquote(opt_value.strip())
+                if not sep or not ref:
+                    raise ValueError("Dockerfile COPY --from requires an image or stage reference")
+                if not _is_defined_stage(ref):
+                    images.append(ref)
+            elif verb == "RUN" and opt_lower == "--mount":
+                if not sep:
+                    raise ValueError("Dockerfile RUN --mount requires mount options")
+                for ref in _mount_from_refs(opt_value):
+                    if not _is_defined_stage(ref):
+                        images.append(ref)
     return images
 
 

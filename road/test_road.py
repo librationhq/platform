@@ -26,7 +26,8 @@ WALLS = {
                   "docs/CODEOWNERS", "REVIEW.md", "**/.gitattributes", "**/.lfsconfig",
                   "road/scan.py", "road/trust.py",  # what the rule programs import: closed under import (below)
                   ".claude/**", "**/.claude/**", "**/.mcp.json", "**/.codex/**",  # a harness's settings (#959)
-                  "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
+                  "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules",
+                  "**/.cursor/**", "**/.devin/**", "**/.windsurf/**", "**/.vscode/mcp.json",
                   "PLATFORM_UPDATE_FORMAT.md", "exchange/FLOOR-ENUMERATIONS.md",  # keeper-owned (#480/#672, #476/#676)
                   "road/runner/**",  # the protected runner's folder, named on its own line: his
                   "road/**",  # and everything else under road/: his, all of it (the second attack, A2.1 and C4)
@@ -35,7 +36,7 @@ WALLS = {
     # the other checks: no file of road/ (all of it is his, the second attack)
     "WALL-CHECKS": [".github/**", "evals/run_evals.py",
                     "evals/check_pins.py", "evals/statespec_shards.py", "web/vitest.config.*", "**/.gitignore"],
-    "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md", ".cursor/**", ".devin/**", ".windsurf/**",
+    "WALL-LAW": ["1_Vision.md", "3_Engineering.md", "GOAL.md", "OPERATIONS.md", "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md",
                  "session/harness", "session/harness/**",
                  "road/attack_identity.toml",  # the check paths that are not attacked: the founder alone
                  "road/approval_identity.toml", "APPROVAL.md"],
@@ -190,7 +191,8 @@ HANDED_OVER = (".github/**", "evals/run_evals.py", "evals/check_pins.py", "evals
 NOT_HANDED_OVER = (".github/workflows/**", ".github/workflows", ".github/CODEOWNERS",
                    "**/CLAUDE.md", "**/AGENTS.md", "**/CLAUDE.*.md", "**/AGENTS.*.md",
                    "**/.claude/**", "**/.mcp.json", "**/.codex/**",
-                   "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules", "**/.vscode/mcp.json",
+                   "**/.agents/**", "**/GEMINI.md", "**/.gemini/**", "**/.cursorrules",
+                   "**/.cursor/**", "**/.devin/**", "**/.windsurf/**", "**/.vscode/mcp.json",
                    "**/.gitattributes", "**/.lfsconfig", "**DOSSIER**", "**/.env*", "**/.env*/**",
                    "**/.claude", "**/.codex")
 # two files the founder keeps alone by design: they ask for him and nothing else
