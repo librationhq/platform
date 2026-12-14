@@ -600,6 +600,20 @@ def _safe_urlsplit(url: str) -> urllib.parse.SplitResult | None:
         return None
 
 
+def _has_authority_obfuscation(parsed: urllib.parse.SplitResult) -> bool:
+    """Return True if URI authority carries userinfo, invalid/out-of-range port, or empty port."""
+    if parsed.username is not None or parsed.password is not None or "@" in parsed.netloc:
+        return True
+    try:
+        _ = parsed.port
+    except ValueError:
+        return True
+    hostport = parsed.netloc.rsplit("@", 1)[-1]
+    if ":" in hostport and not hostport.endswith("]") and hostport.rsplit(":", 1)[-1] == "":
+        return True
+    return False
+
+
 def _normalize_uri_delimiters(text: str) -> str:
     out: list[str] = []
     for ch in text:
@@ -783,40 +797,53 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
                             obf=obf, uri_override=f"skype:{decoded}" if is_live else None)
     elif scheme == "tg":
         if (parsed := _safe_urlsplit(f"tg:{norm_rest}")) is not None:
-            for k, v in _parse_query_params(parsed.query):
+            id_params = [
+                (k, v) for k, v in _parse_query_params(parsed.query)
+                if k in ("domain", "phone", "id", "user_id")
+            ]
+            tg_obf = obf or _has_authority_obfuscation(parsed) or len(id_params) > 1
+            for k, v in id_params:
                 if k == "domain":
-                    _add_handle_uri(strict, loose, v, "https://t.me/", obf=obf)
+                    _add_handle_uri(strict, loose, v, "https://t.me/", obf=tg_obf)
                 elif k == "phone":
-                    _add_phone_uri(strict, loose, v, "https://t.me/+", assume_e164=True, obf=obf)
+                    _add_phone_uri(strict, loose, v, "https://t.me/+", assume_e164=True, obf=tg_obf)
                 elif k in ("id", "user_id"):
                     uid = fold_text(v).strip()
                     if uid and all("0" <= c <= "9" for c in uid):
                         loose.add(("uri", f"tg:id:{uid}"))
-                        if not obf and all("0" <= c <= "9" for c in v.strip()):
+                        if not tg_obf and all("0" <= c <= "9" for c in v.strip()):
                             strict.add(("uri", f"tg:id:{uid}"))
     elif scheme == "viber":
         if (parsed := _safe_urlsplit(f"viber:{norm_rest}")) is not None:
-            for k, v in _parse_query_params(parsed.query):
+            id_params = [
+                (k, v) for k, v in _parse_query_params(parsed.query)
+                if k in ("number", "chaturi")
+            ]
+            viber_obf = obf or _has_authority_obfuscation(parsed) or len(id_params) > 1
+            for k, v in id_params:
                 if k == "number":
-                    _add_phone_uri(strict, loose, v, "viber:+", assume_e164=True, obf=obf)
+                    _add_phone_uri(strict, loose, v, "viber:+", assume_e164=True, obf=viber_obf)
                 elif k == "chaturi":
-                    _add_handle_uri(strict, loose, v, "viber:", obf=obf)
+                    _add_handle_uri(strict, loose, v, "viber:", obf=viber_obf)
     elif scheme == "signal":
         if (parsed := _safe_urlsplit(f"signal:{norm_rest}")) is not None:
+            sig_obf = obf or _has_authority_obfuscation(parsed)
             frag = unquote_bounded(parsed.fragment)
-            if not _add_signal_fragment(strict, loose, frag, obf=obf):
+            if not _add_signal_fragment(strict, loose, frag, obf=sig_obf):
                 _add_phone_uri(strict, loose, _strip_uri_target(norm_rest),
-                               "signal:+", assume_e164=True, obf=obf)
+                               "signal:+", assume_e164=True, obf=sig_obf)
     elif scheme == "whatsapp":
         if (parsed := _safe_urlsplit(f"whatsapp:{norm_rest}")) is not None:
             params = _parse_query_params(parsed.query)
             targets = [v for k, v in params if k == "phone"] or [_strip_uri_target(norm_rest)]
+            wa_obf = obf or _has_authority_obfuscation(parsed) or len(targets) > 1
             for target in targets:
-                _add_phone_uri(strict, loose, target, "https://wa.me/", assume_e164=True, obf=obf)
+                _add_phone_uri(strict, loose, target, "https://wa.me/",
+                               assume_e164=True, obf=wa_obf)
     elif scheme in ("http", "https"):
         if (parsed := _safe_urlsplit(f"{scheme}:{norm_rest}")) is not None:
             raw_host = (parsed.hostname or "").strip()
-            host_obf = obf or raw_host.endswith(".")
+            host_obf = obf or _has_authority_obfuscation(parsed) or raw_host.endswith(".")
             host = fold_text(unquote_bounded(raw_host)).strip().rstrip(".")
             host = host.removeprefix("www.")
             segs = [seg for seg in parsed.path.split("/") if seg]
@@ -832,10 +859,11 @@ def _extract_uri_keys_once(stripped: str, *, obf: bool) -> _KeyPair:
                 _add_phone_uri(strict, loose, segs[0], "https://wa.me/",
                                assume_e164=True, obf=host_obf)
             elif host == "api.whatsapp.com":
-                for k, v in _parse_query_params(parsed.query):
-                    if k == "phone":
-                        _add_phone_uri(strict, loose, v, "https://wa.me/",
-                                       assume_e164=True, obf=host_obf)
+                phones = [v for k, v in _parse_query_params(parsed.query) if k == "phone"]
+                wa_obf = host_obf or len(phones) > 1
+                for v in phones:
+                    _add_phone_uri(strict, loose, v, "https://wa.me/",
+                                   assume_e164=True, obf=wa_obf)
             elif host == "signal.me":
                 frag = unquote_bounded(parsed.fragment)
                 if not frag and parsed.path and "#" in (dec_path := unquote_bounded(parsed.path)):
@@ -851,10 +879,10 @@ def extract_uri_keys(raw: object) -> _KeyPair:
     """Extract canonical URI keys plus underlying email/phone/handle keys."""
     raw_s = _validate_exact_str(raw, label="uri")
     pct = has_percent_encoding(raw_s)
-    obf = pct or _has_obfuscation(raw_s)
     stripped = raw_s.strip()
     if not stripped:
         return _EMPTY_KEYS
+    obf = pct or _has_obfuscation(raw_s) or any(c.isspace() for c in stripped)
 
     strict, loose = _extract_uri_keys_once(stripped, obf=obf)
     if pct:

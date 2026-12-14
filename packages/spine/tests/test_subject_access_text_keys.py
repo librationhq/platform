@@ -887,6 +887,54 @@ class EmailUriUuidHandleKeyTests(unittest.TestCase):
         ks_own_nat = tk.IdentityKeySet.from_identities(own_identities=[_US_NAT10])
         self.assertFalse(ks_own_nat.is_allowed_own(tc_s, tc_l))
 
+        # P1 (pre-R2 #1): Multi-target query URIs MUST NEVER emit strict_keys
+        # while extracting all targets into loose_keys for W6-3.
+        multi_target_cases = [
+            ("tg://resolve?domain=alice_ops&domain=bob_thirdparty",
+             {("handle", "alice_ops"), ("handle", "bob_thirdparty")}),
+            (_asm("tg://resolve?domain=alice_ops&phone=+1", "201", "555", "0199"),
+             {("handle", "alice_ops"), ("phone_e164", "12015550199")}),
+            ("tg://user?id=123&id=999999",
+             {("uri", "tg:id:123"), ("uri", "tg:id:999999")}),
+            (_asm("viber://chat?number=+1", "201", "555", "0142", "&number=+1", "201", "555", "0199"),
+             {("phone_e164", "12015550142"), ("phone_e164", "12015550199")}),
+            (_asm("viber://chat?number=+1", "201", "555", "0142", "&chaturi=bob_thirdparty"),
+             {("phone_e164", "12015550142"), ("handle", "bob_thirdparty")}),
+            (_asm("whatsapp://send?phone=1", "201", "555", "0142", "&phone=1", "201", "555", "0199"),
+             {("phone_e164", "12015550142"), ("phone_e164", "12015550199")}),
+            (_asm("https://api.whatsapp.com/send?phone=1", "201", "555", "0142",
+                  "&phone=1", "201", "555", "0199"),
+             {("phone_e164", "12015550142"), ("phone_e164", "12015550199")}),
+        ]
+        for mt_uri, expected_subset in multi_target_cases:
+            with self.subTest(mt_uri=mt_uri):
+                mts, mtl = tk.extract_uri_keys(mt_uri)
+                self.assertEqual(mts, frozenset())
+                self.assertTrue(expected_subset <= mtl, f"missing {expected_subset - mtl}")
+
+        # P1 (pre-R2 #2): Authority userinfo, invalid/empty ports, and internal whitespace
+        # MUST NEVER emit strict_keys while preserving loose_keys for W6-3.
+        authority_ws_cases = [
+            (_asm("https://bob_thirdparty:secret", "@", "t.me/alice_ops"),
+             ("handle", "alice_ops")),
+            (_asm("https://bob_thirdparty:secret", "@", "signal.me/#u/alice_ops"),
+             ("handle", "alice_ops")),
+            (_asm("https://bob_thirdparty:secret", "@", "wa.me/1", "201", "555", "0142"),
+             ("phone_e164", "12015550142")),
+            ("https://t.me:abc/alice_ops", ("handle", "alice_ops")),
+            ("https://t.me:99999/alice_ops", ("handle", "alice_ops")),
+            ("https://t.me:/alice_ops", ("handle", "alice_ops")),
+            ("tg://user?id= 123 ", ("uri", "tg:id:123")),
+            (_asm("https://signal.me/#p/ +1", "201", "555", "0142"),
+             ("phone_e164", "12015550142")),
+            ("https://signal.me/#u/ alice_ops", ("handle", "alice_ops")),
+        ]
+        for aw_uri, expected_key in authority_ws_cases:
+            with self.subTest(aw_uri=aw_uri):
+                aws, awl = tk.extract_uri_keys(aw_uri)
+                self.assertEqual(aws, frozenset())
+                self.assertIn(expected_key, awl)
+
     def test_uuid_and_handle_keys(self) -> None:
         canon = "12345678-1234-4123-8123-1234567890ab"
         expected = frozenset({("uuid", canon)})
