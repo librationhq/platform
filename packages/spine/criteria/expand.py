@@ -190,8 +190,26 @@ def expansion_rules(cur, ontology_release: str) -> dict[str, dict]:
     # so if the view is ever hardened (a COALESCE, a CASE hiding
     # `routing_never` from criteria) the engine would silently bypass
     # the gate. The VIEW's column is the gated one and now wins.
-    rules = {row[0]: {**(row[2] or {}), "expands": row[1]}
-             for row in cur.fetchall()}
+    rules: dict[str, dict] = {}
+    for row in cur.fetchall():
+        edge_type, expands, meta = row[0], row[1], row[2]
+        if meta is None:
+            meta_dict = {}
+        elif isinstance(meta, dict):
+            meta_dict = meta
+        else:
+            raise ValueError(
+                f"ratified edge type {edge_type!r} carries non-object rule "
+                f"metadata ({type(meta).__name__}); expected a JSON object")
+        rule = {**meta_dict, "expands": expands}
+        if expands == _DOUBT_ONLY and "relations" in rule:
+            rels = rule["relations"]
+            if not isinstance(rels, (list, tuple)) or any(
+                    type(r) is not str for r in rels):
+                raise ValueError(
+                    f"ratified edge type {edge_type!r} 'relations' must be a "
+                    f"list or tuple of strings, got {type(rels).__name__}")
+        rules[edge_type] = rule
     unknown = sorted({t for t, r in rules.items()
                       if r.get("expands") not in _KNOWN_MARKS})
     if unknown:
@@ -277,6 +295,10 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     `max_depth` is required and unbounded traversal is not offered: §5.5
     says the depth is bounded and that hitting the bound is VISIBLE.
     """
+    if type(max_depth) is not int:
+        raise ValueError(
+            f"max_depth must be a non-negative integer, got {max_depth!r} "
+            f"({type(max_depth).__name__})")
     if max_depth < 0:
         raise ValueError("a negative depth is not a bound")
     if not seeds:
@@ -299,15 +321,34 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
             "not a graph release this tenant can see — expanding against "
             "it returns the seeds and looks like a complete assessment")
     rules = expansion_rules(cur, ontology_release)
+    if not isinstance(rules, dict):
+        raise ValueError(
+            f"expansion rules must be a dict, got {type(rules).__name__}")
     # The ontology's `relations` key is the LEGAL SET for a doubt edge —
     # computed whether or not a narrowing is in force, because it is ALSO
     # the line between "a ratified name" and "no name at all": an EDGE
     # value outside it (empty string, a word nobody ruled) is nameless the
     # way NULL is, and takes NULL's recorded path below (doubt-F1).
-    lawful = {r for rule in rules.values()
-              if rule.get("expands") == _DOUBT_ONLY
-              for r in rule.get("relations", ())}
+    lawful: set[str] = set()
+    for edge_type, rule in rules.items():
+        if not isinstance(rule, dict):
+            raise ValueError(
+                f"ratified edge type {edge_type!r} rule must be a dict, "
+                f"got {type(rule).__name__}")
+        if rule.get("expands") != _DOUBT_ONLY or "relations" not in rule:
+            continue
+        rels = rule["relations"]
+        if not isinstance(rels, (list, tuple)) or any(
+                type(r) is not str for r in rels):
+            raise ValueError(
+                f"ratified edge type {edge_type!r} 'relations' must be a "
+                f"list or tuple of strings, got {type(rels).__name__}")
+        lawful.update(rels)
     if doubt_relations is not None:
+        if not isinstance(doubt_relations, (list, tuple)) or any(
+                type(r) is not str for r in doubt_relations):
+            raise ValueError(
+                "doubt_relations must be None or a list or tuple of strings")
         # The CALLER's rule chooses from the legal set. A margin nobody
         # ratified is an audience widened by a rule that does not exist.
         unratified = sorted(set(doubt_relations) - lawful)
