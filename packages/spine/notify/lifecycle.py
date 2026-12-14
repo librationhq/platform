@@ -136,10 +136,13 @@ from __future__ import annotations
 
 import json
 import logging
-import uuid
 
 from packages.spine.notify.locking import lock_notice_parent
-from packages.spine.reasons import require_visible_single_line
+from packages.spine.reasons import (
+    normalize_db_uuid,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.tenancy import assert_session_tenant
 
@@ -254,18 +257,6 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     return True
 
 
-def _canonical_uuid(value) -> str:
-    """Return canonical lowercase hyphenated UUID text when `value` parses
-    as a UUID, or `str(value)` otherwise (e.g. non-UUID test stubs)."""
-    if isinstance(value, uuid.UUID):
-        return str(value)
-    text = str(value)
-    try:
-        return str(uuid.UUID(text.strip()))
-    except (ValueError, AttributeError, TypeError):
-        return text
-
-
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
                 actor_type: str = "human", require_due: bool = False,
@@ -286,13 +277,16 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
             "an ending nobody can appeal"),
         field="reason",
     )
+    canonical_notice_id = require_canonical_uuid(
+        notice_id, field="notice_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             # PR-38: retain the parent before taking any child write lock.
             # The locator is revalidated; the CAS still owns lawful state
             # refusal and the missing notice still raises LookupError.
-            lock_notice_parent(cur, tenant_id=tenant_id, notice_id=notice_id)
+            lock_notice_parent(cur, tenant_id=tenant_id,
+                               notice_id=canonical_notice_id)
             # THE CAS DISCIPLINE: move only from a lawful state, refuse
             # with the actual state in the error otherwise — the same
             # shape every mover in this package uses.
@@ -311,14 +305,14 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "AND expiry IS NOT NULL AND expiry <= clock_timestamp() ")
                    if require_due else "")
                 + "RETURNING notice_id, card_id, approval_id, expiry",
-                (to_state, tenant_id, notice_id, list(from_states))
+                (to_state, tenant_id, canonical_notice_id, list(from_states))
                 + ((due_before,) if require_due and due_before is not None
                    else ()))
             row = cur.fetchone()
             if row is None:
                 cur.execute("SELECT state, expiry FROM spine.notices WHERE "
                             "tenant_id = %s AND notice_id = %s",
-                            (tenant_id, notice_id))
+                            (tenant_id, canonical_notice_id))
                 got = cur.fetchone()
                 if got is None:
                     # NOT FOUND (or cross-tenant / RLS-hidden) is a distinct
@@ -339,10 +333,11 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     f"from {'/'.join(from_states)} — the statespec's own "
                     "edge, not a preference")
             returned_notice_id, card_id, prior_approval_id, original_expiry = row
-            canonical_notice_id = _canonical_uuid(returned_notice_id)
-            card_id = _canonical_uuid(card_id)
+            canonical_notice_id = normalize_db_uuid(returned_notice_id)
+            card_id = normalize_db_uuid(card_id)
             canonical_prior_approval_id = (
-                _canonical_uuid(prior_approval_id) if prior_approval_id else None)
+                normalize_db_uuid(prior_approval_id)
+                if prior_approval_id else None)
             if supersedes_approval:
                 # SUPERSEDE THE SEALED APPROVAL (founder ruling 2026-08-12):
                 # clear approval_id on the now-terminal row so it no longer

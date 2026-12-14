@@ -588,6 +588,97 @@ class Notify25412543LinesUuidsPgTest(unittest.TestCase):
             set(),
         )
 
+    def test_2543_correction_holds_quarantine_join_intact_across_noncanonical_card_ids(self):
+        app_conn = self._app_conn()
+        card_id, ordinary_nid, _snap_id, member = self._seed_card_and_draft(
+            app_conn, phone="+12015550146"
+        )
+        appr_id = record_approval(
+            app_conn,
+            tenant_id=T1,
+            notice_id=ordinary_nid,
+            approver_ref=NAMED,
+            reason="approved before quarantine witness",
+        )
+        issue_token(app_conn, tenant_id=T1, approval_id=appr_id, kind="case")
+        with app_conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.notices SET expiry = %s "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (EXPIRY, T1, ordinary_nid),
+            )
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
+                "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id::text",
+                (T1, json.dumps({"notice_id": ordinary_nid})),
+            )
+            outbox_id = cur.fetchone()[0]
+        run_send(
+            app_conn,
+            tenant_id=T1,
+            outbox_id=outbox_id,
+            claimant="n2543-quarantine",
+            adapter=_FakeSmsWire(),
+            send_clock=NOW,
+        )
+        resolve_notice(
+            app_conn,
+            tenant_id=T1,
+            notice_id=ordinary_nid,
+            actor_ref=OTHER,
+            reason="ordinary notice ended",
+        )
+        with app_conn.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.cards SET base = 'resolved', resolve = 'verified_resolved', "
+                "protect = 'protect_complete' WHERE tenant_id = %s AND card_id = %s",
+                (T1, card_id),
+            )
+        reopen_for_correction(
+            app_conn,
+            tenant_id=T1,
+            card_id=card_id,
+            actor_ref=NAMED,
+            reason="reopened for quarantine hold witness",
+        )
+        # Stage a correction.issued with an unratified actor_type so fold_staging
+        # genuinely quarantines it into spine.staging_quarantine with canonical card_id.
+        with app_conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'correction.issued', %s)",
+                (
+                    T1,
+                    card_id,
+                    json.dumps({
+                        "harmed_recipients": [member],
+                        "reason": "quarantine witness",
+                        "_actor": {"type": "unratified_actor", "ref": NAMED},
+                    }),
+                ),
+            )
+        fold_staging(app_conn, tenant_id=T1)
+
+        canonical_since, canonical_holds = correction_holds(
+            app_conn, tenant_id=T1, card_id=card_id
+        )
+        self.assertEqual(canonical_since, [])
+        self.assertTrue(
+            any(h["reason"] == "correction_unreadable" for h in canonical_holds),
+            canonical_holds,
+        )
+        for label, variant in (
+            ("uppercase", card_id.upper()),
+            ("hex32", card_id.replace("-", "")),
+            ("braced", "{" + card_id.upper() + "}"),
+        ):
+            with self.subTest(card_id_variant=label):
+                since, holds = correction_holds(
+                    app_conn, tenant_id=T1, card_id=variant
+                )
+                self.assertEqual(since, canonical_since)
+                self.assertEqual(holds, canonical_holds)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -43,6 +43,7 @@ import sys
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from types import MappingProxyType
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -59,6 +60,7 @@ from packages.spine.notify.compose import (  # noqa: E402
     rendering_artifact,
 )
 from packages.spine.notify.correction import (  # noqa: E402
+    correction_holds,
     issue_correction,
     reopen_for_correction,
 )
@@ -376,6 +378,70 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
         # Existing has_visible_character stays intact for multi-line callers.
         self.assertTrue(reasons.has_visible_character("line one\nline two"))
 
+    def test_lone_utf16_surrogates_are_refused_before_db_across_all_entry_points(self):
+        conn = _TouchForbiddingConn()
+        pred = reasons.is_visible_single_line
+        for cp in (0xD800, 0xD83D, 0xDBFF, 0xDC00, 0xDE00, 0xDFFF):
+            surrogate_text = f"confirmed{chr(cp)}line"
+            with self.subTest(codepoint=f"U+{cp:04X}"):
+                self.assertFalse(pred(surrogate_text))
+                with self.assertRaises(ValueError):
+                    reasons.require_visible_single_line(
+                        surrogate_text, empty_message="blank", field="reason"
+                    )
+                with self.assertRaises(ValueError):
+                    compose_notice(
+                        conn,
+                        tenant_id=T1,
+                        card_id=CARD_ID,
+                        audience_idx=0,
+                        owner_ref=surrogate_text,
+                        entities=["bldg-aspen"],
+                    )
+                with self.assertRaises(ValueError):
+                    record_approval(
+                        conn,
+                        tenant_id=T1,
+                        notice_id=NOTICE_ID,
+                        approver_ref=surrogate_text,
+                        reason="verified building scope",
+                    )
+                with self.assertRaises(ValueError):
+                    record_approval(
+                        conn,
+                        tenant_id=T1,
+                        notice_id=NOTICE_ID,
+                        approver_ref="dean-rivera",
+                        reason=surrogate_text,
+                    )
+                with self.assertRaises(ValueError):
+                    issue_correction(
+                        conn,
+                        tenant_id=T1,
+                        card_id=CARD_ID,
+                        corrects_event_id=EVENT_ID,
+                        reason=surrogate_text,
+                        actor_ref="dean-rivera",
+                    )
+                with self.assertRaises(ValueError):
+                    reopen_for_correction(
+                        conn,
+                        tenant_id=T1,
+                        card_id=CARD_ID,
+                        actor_ref="dean-rivera",
+                        reason=surrogate_text,
+                    )
+                with self.assertRaises(ValueError):
+                    resolve_notice(
+                        conn,
+                        tenant_id=T1,
+                        notice_id=NOTICE_ID,
+                        actor_ref="ops-lead",
+                        reason=surrogate_text,
+                    )
+        # Positive control: lawful supplementary-plane Unicode scalar passes.
+        self.assertTrue(pred("alert \U0001f6a8 cleared"))
+
     def test_issue_correction_refuses_controls_and_bidi_before_db(self):
         conn = _TouchForbiddingConn()
         for name, ch in FORBIDDEN_CHARS.items():
@@ -414,7 +480,19 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
 
     def test_issue_correction_refuses_bare_str_bytes_and_non_iterable_harmed_recipients(self):
         conn = _TouchForbiddingConn()
-        for bad in ("m-2543-01", "", "   ", b"m-2543-01", bytearray(b"m-2543-01"), 42, True):
+        for bad in (
+            "m-2543-01",
+            "",
+            "   ",
+            b"m-2543-01",
+            bytearray(b"m-2543-01"),
+            42,
+            True,
+            {"member_ref": "m-harmed-01", "note": "x"},
+            {},
+            MappingProxyType({"member_ref": "m-harmed-01"}),
+            MappingProxyType({}),
+        ):
             with self.subTest(harmed_recipients=repr(bad)):
                 with self.assertRaises(ValueError):
                     issue_correction(
@@ -845,6 +923,201 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                         reason="reopening for harm confession",
                     )
                 self.assertEqual(out["card_id"], CARD_ID)
+
+    def test_correction_holds_preserves_quarantine_holds_for_noncanonical_card_id(self):
+        class _HoldsStubCursor:
+            def __init__(self, canonical_cid: str):
+                self._cid = canonical_cid
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, params=None):
+                q = " ".join(sql.split())
+                self._rows = []
+                if q == "SELECT spine.current_tenant()":
+                    self._rows = [(T1,)]
+                elif q.startswith("SELECT 1 FROM spine.cards c"):
+                    self._rows = []
+                elif q.startswith("SELECT max(seq) FROM spine.events"):
+                    self._rows = [(5,)]
+                elif q.startswith("SELECT n.notice_id::text, n.correction_event_id::text, e.seq"):
+                    self._rows = []
+                elif q.startswith("SELECT e.event_id::text,"):
+                    self._rows = []
+                elif q.startswith("SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients')"):
+                    self._rows = []
+                elif q.startswith("SELECT count(*) FROM spine.staging_quarantine"):
+                    # Exact PG JSONB text equality against canonical lowercase hyphenated card_id.
+                    self._rows = [(1 if params[1] == self._cid else 0,)]
+                else:
+                    raise AssertionError(f"unexpected SQL in correction_holds stub: {q}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _HoldsStubConn:
+            def __init__(self, canonical_cid: str):
+                self._cid = canonical_cid
+
+            def cursor(self):
+                return _HoldsStubCursor(self._cid)
+
+        variants = {**_uuid_variants(CARD_ID), "uuid_obj": uuid.UUID(CARD_ID)}
+        for vname, raw_cid in variants.items():
+            with self.subTest(variant=vname):
+                since, holds = correction_holds(
+                    _HoldsStubConn(CARD_ID), tenant_id=T1, card_id=raw_cid
+                )
+                self.assertEqual(since, [])
+                self.assertEqual(
+                    holds,
+                    [{
+                        "correction_event_id": None,
+                        "notice_id": None,
+                        "reason": "correction_unreadable",
+                        "people": 0,
+                    }],
+                )
+
+    def test_record_approval_canonicalizes_authorized_by_operator_id(self):
+        for vname, raw_op_id in _uuid_variants(OP_ID).items():
+            with self.subTest(operator_id_variant=vname):
+                state = {
+                    "tenant_id": T1,
+                    "notice_id": NOTICE_ID,
+                    "snapshot_id": SNAP_ID,
+                    "card_id": CARD_ID,
+                    "new_approval_id": APPR_ID,
+                    "state": "draft",
+                    "harm_correction": True,
+                    "recipient_count": 6,
+                    "traces": [
+                        {"reason_refs": [f"ref-{i:02d}"], "edge_types": ["residence"]}
+                        for i in range(6)
+                    ],
+                    "inserted_artifacts": [],
+                    "staged": [],
+                }
+                record_approval(
+                    _ComposeUuidStubConn(state),
+                    tenant_id=T1,
+                    notice_id=NOTICE_ID.upper(),
+                    approver_ref="dean-rivera",
+                    reason="confession audience verified",
+                    authorized_by={"operator_id": raw_op_id, "handle": "ops-lead"},
+                    expiry=EXPIRY,
+                )
+                self.assertEqual(
+                    state["staged"][0]["authorized_by"],
+                    {"operator_id": OP_ID, "handle": "ops-lead"},
+                )
+
+    def test_malformed_and_urn_uuids_are_refused_before_sql_across_entry_points(self):
+        conn = _TouchForbiddingConn()
+        bad_uuids = (
+            "not-a-uuid",
+            f"urn:uuid:{NOTICE_ID}",
+            f"urn:uuid:{{{NOTICE_ID}}}",
+            f"{NOTICE_ID}\n",
+            "",
+        )
+        for bad in bad_uuids:
+            with self.subTest(bad_uuid=repr(bad)):
+                with self.assertRaises(ValueError):
+                    issue_correction(
+                        conn,
+                        tenant_id=T1,
+                        card_id=bad,
+                        corrects_event_id=EVENT_ID,
+                        reason="valid reason",
+                        actor_ref="dean-rivera",
+                    )
+                with self.assertRaises(ValueError):
+                    issue_correction(
+                        conn,
+                        tenant_id=T1,
+                        card_id=CARD_ID,
+                        corrects_event_id=bad,
+                        reason="valid reason",
+                        actor_ref="dean-rivera",
+                    )
+                with self.assertRaises(ValueError):
+                    issue_correction(
+                        conn,
+                        tenant_id=T1,
+                        card_id=CARD_ID,
+                        corrects_event_id=EVENT_ID,
+                        reason="valid reason",
+                        actor_ref="dean-rivera",
+                        corrects_notice_id=bad,
+                    )
+                with self.assertRaises(ValueError):
+                    reopen_for_correction(
+                        conn,
+                        tenant_id=T1,
+                        card_id=bad,
+                        actor_ref="dean-rivera",
+                        reason="valid reason",
+                    )
+                with self.assertRaises(ValueError):
+                    correction_holds(conn, tenant_id=T1, card_id=bad)
+                with self.assertRaises(ValueError):
+                    compose_notice(
+                        conn,
+                        tenant_id=T1,
+                        card_id=bad,
+                        audience_idx=0,
+                        owner_ref="ops-lead",
+                        entities=["bldg-aspen"],
+                    )
+                with self.assertRaises(ValueError):
+                    record_approval(
+                        conn,
+                        tenant_id=T1,
+                        notice_id=bad,
+                        approver_ref="dean-rivera",
+                        reason="valid reason",
+                    )
+                with self.assertRaises(ValueError):
+                    record_approval(
+                        conn,
+                        tenant_id=T1,
+                        notice_id=NOTICE_ID,
+                        approver_ref="dean-rivera",
+                        reason="valid reason",
+                        authorized_by={"operator_id": bad, "handle": "ops-lead"},
+                        expiry=EXPIRY,
+                    )
+                with self.assertRaises(ValueError):
+                    rendering_artifact(
+                        conn,
+                        tenant_id=T1,
+                        snapshot_id=bad,
+                        notice_id=NOTICE_ID,
+                    )
+                with self.assertRaises(ValueError):
+                    rendering_artifact(
+                        conn,
+                        tenant_id=T1,
+                        snapshot_id=SNAP_ID,
+                        notice_id=bad,
+                    )
+                with self.assertRaises(ValueError):
+                    resolve_notice(
+                        conn,
+                        tenant_id=T1,
+                        notice_id=bad,
+                        actor_ref="ops-lead",
+                        reason="valid reason",
+                    )
 
 
 if __name__ == "__main__":

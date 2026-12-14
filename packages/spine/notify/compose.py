@@ -65,7 +65,6 @@ FULL-LIST RENDER, a surface this repo does not yet have.
 from __future__ import annotations
 
 import json
-import uuid
 from collections import Counter
 from collections.abc import Mapping
 from datetime import datetime, timezone
@@ -86,6 +85,8 @@ from packages.spine.notify.templates import (
 from packages.spine.notify.token import commit_fields, snapshot_commitment
 from packages.spine.reasons import (
     is_visible_single_line,
+    normalize_db_uuid,
+    require_canonical_uuid,
     require_visible_single_line,
 )
 from packages.spine.statespec.model import Aud, Base, Protect, TERMINALS
@@ -143,18 +144,6 @@ LINK_RULE = ("{base}/n/{page_token} — the per-recipient capability link, "
              "{base}/stop-email/{token}")
 
 
-def _canonical_uuid(value) -> str:
-    """Return canonical lowercase hyphenated UUID text when `value` parses
-    as a UUID, or `str(value)` otherwise (e.g. non-UUID test stubs)."""
-    if isinstance(value, uuid.UUID):
-        return str(value)
-    text = str(value)
-    try:
-        return str(uuid.UUID(text.strip()))
-    except (ValueError, AttributeError, TypeError):
-        return text
-
-
 def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
                        notice_id: str) -> dict:
     """The restrained view §5.6 lets exist outside a live approval — and,
@@ -184,16 +173,19 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
     change — it is not a law I am claiming, it is a reading I am
     declaring.
     """
+    canonical_snapshot_id = require_canonical_uuid(
+        snapshot_id, field="snapshot_id")
+    canonical_notice_id = require_canonical_uuid(
+        notice_id, field="notice_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT recipient_count, inclusion_traces, criteria_version "
             "FROM spine.impact_snapshots WHERE tenant_id = %s AND "
-            "snapshot_id = %s", (tenant_id, snapshot_id))
+            "snapshot_id = %s", (tenant_id, canonical_snapshot_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
-    canonical_snapshot_id = _canonical_uuid(snapshot_id)
     count, traces, criteria_version = row
 
     # **THE TRACE IS SHAPES, NOT PEOPLE AND NOT PLACES.** §5.5's sealed
@@ -306,11 +298,10 @@ def rendering_artifact(conn, *, tenant_id: str, snapshot_id: str,
             "SELECT template_release, template_id, template_slots, "
             "instruction FROM spine.notices "
             "WHERE tenant_id = %s AND notice_id = %s",
-            (tenant_id, notice_id))
+            (tenant_id, canonical_notice_id))
         nrow = cur.fetchone()
     if nrow is None:
         raise ValueError(f"no notice {notice_id!r} in this tenant")
-    canonical_notice_id = _canonical_uuid(notice_id)
     template_release, template_id, template_slots, instruction = nrow
     rendered = render_body(conn, tenant_id=tenant_id,
                            notice_id=canonical_notice_id)
@@ -517,6 +508,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             "nobody is a notice with no one answerable for the reach"),
         field="owner_ref",
     )
+    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # **THE `snapshot_id` PARAMETER IS GONE, AND ITS COMMENT HAD
@@ -544,7 +536,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         cur.execute("SELECT 1 FROM spine.impact_snapshots WHERE "
                     "tenant_id = %s AND card_id = %s "
                     "AND harm_correction = %s LIMIT 1",
-                    (tenant_id, card_id, bool(harm_correction)))
+                    (tenant_id, canonical_card_id, bool(harm_correction)))
         if cur.fetchone() is None:
             raise ValueError(
                 f"card {card_id!r} has no sealed assessment in the "
@@ -574,11 +566,11 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             "template_release, template_id, template_slots) "
             "VALUES (%s,%s,%s,'draft',%s,%s,%s,%s,%s,%s,%s) "
             "RETURNING notice_id",
-            (tenant_id, card_id, audience_idx, owner_ref, urgency,
+            (tenant_id, canonical_card_id, audience_idx, owner_ref, urgency,
              safety_adjacent, bool(harm_correction),
              selection.release_id, selection.template_id,
              as_json(selection.slots)))
-        notice_id = _canonical_uuid(cur.fetchone()[0])
+        notice_id = normalize_db_uuid(cur.fetchone()[0])
         # **§5.7 ATOMICITY: the draft and its proof event stage in ONE
         # transaction** (the `conn.transaction()` above). A notice that
         # moved with no event is an unexplained state change in an
@@ -589,7 +581,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s,%s,'notice.drafted',%s)",
-            (tenant_id, card_id, json.dumps({
+            (tenant_id, canonical_card_id, json.dumps({
                 "notice_id": notice_id, "audience_idx": audience_idx,
                 "_actor": {"type": "system_job", "ref": "notify.compose"}})))
         return notice_id
@@ -670,6 +662,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             "a confession's authority is the seat that authorized it "
             "together with the window that seat chose: authorized_by and "
             "expiry are given together or not at all")
+    canonical_operator_id = None
     if authorized_by is not None:
         if (not isinstance(authorized_by, Mapping)
                 or set(authorized_by) != {"operator_id", "handle"}
@@ -682,23 +675,33 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 "by exactly two non-blank fields, operator_id and handle "
                 "(each one line of plain text without control or "
                 "bidi-override characters), and nothing else")
+        try:
+            canonical_operator_id = require_canonical_uuid(
+                authorized_by["operator_id"],
+                field="authorized_by.operator_id",
+            )
+        except ValueError:
+            raise ValueError(
+                "authorized_by names the seat that authorized a confession "
+                "with a valid UUID operator_id and a non-blank handle") from None
         if expiry.utcoffset() is None:
             raise ValueError(
                 "a confession's expiry must carry a timezone: a window "
                 "read in whatever timezone a session holds is not a fact "
                 "the chain may seal")
+    canonical_notice_id = require_canonical_uuid(
+        notice_id, field="notice_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT card_id, audience_idx, state, harm_correction, approval_id "
                     "FROM spine.notices "
                     "WHERE tenant_id = %s AND notice_id = %s",
-                    (tenant_id, notice_id))
+                    (tenant_id, canonical_notice_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(f"no notice {notice_id!r} in this tenant")
-        canonical_notice_id = _canonical_uuid(notice_id)
         card_id, audience_idx, state, harm_correction = (
-            _canonical_uuid(row[0]), row[1], row[2], row[3])
+            normalize_db_uuid(row[0]), row[1], row[2], row[3])
         prior_approval_id = row[4]
         if harm_correction:
             # **THE FREEZE RIDES THE APPROVAL, NOT ONE FUNCTION (the C1b
@@ -806,7 +809,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"{'harm_correction' if harm_correction else 'ordinary'} "
                 f"lineage: §5.6 binds the approval to the recipient SET, "
                 f"and there is no set of this notice's kind")
-        snapshot_id = _canonical_uuid(snap[0])
+        snapshot_id = normalize_db_uuid(snap[0])
         recipient_count = snap[1] if len(snap) > 1 else None
         if state not in ("draft", "pending_approval"):
             # `pending_approval` is approvable too (Q-19 door F3): after a
@@ -881,7 +884,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                                         notice_id=canonical_notice_id)
         except LookupError as exc:
             raise ValueError(str(exc)) from exc
-        if (_canonical_uuid(locked.card_id), locked.audience_idx,
+        if (normalize_db_uuid(locked.card_id), locked.audience_idx,
                 locked.harm_correction) != (
                 card_id, audience_idx, harm_correction):
             raise ValueError(f"notice {notice_id!r} changed identity under this approval")
@@ -966,7 +969,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
              artifact_hash(artifact), json.dumps(artifact),
              snapshot_commitment(conn, tenant_id=tenant_id,
                                  snapshot_id=snapshot_id)))
-        approval_id = _canonical_uuid(cur.fetchone()[0])
+        approval_id = normalize_db_uuid(cur.fetchone()[0])
         cur.execute(
             "UPDATE spine.notices SET state = 'approved', approval_id = %s "
             # 'pending_approval' too (Q-19 door F3): after a reassess
@@ -997,7 +1000,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                 f"approval was being recorded")
         updated = cur.fetchone()
         if updated is not None:
-            canonical_notice_id = _canonical_uuid(updated[0])
+            canonical_notice_id = normalize_db_uuid(updated[0])
         # **§5.7 ATOMICITY + THE COVENANT IN THE CHAIN.** The approval and
         # its proof event stage in the SAME transaction that writes the
         # approval row. The ACTOR is the NAMED HUMAN — `actor_type='human'`
@@ -1012,7 +1015,7 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
             # NA-1: the seat that authorized the confession and the window
             # it chose, sealed beside the approver, never as `_actor`.
             payload["authorized_by"] = {
-                "operator_id": authorized_by["operator_id"],
+                "operator_id": canonical_operator_id,
                 "handle": authorized_by["handle"]}
             payload["expiry"] = expiry.astimezone(timezone.utc).isoformat(
                 timespec="microseconds")
