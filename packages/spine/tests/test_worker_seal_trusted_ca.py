@@ -429,6 +429,7 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
             sweep_stale=DEFAULT,
             _appeal_clock=DEFAULT,
             _record_request_clock=DEFAULT,
+            _retention_clock=DEFAULT,
             _expire_serious_event_modes=DEFAULT,
             _member_code=DEFAULT,
             _mark_beat=DEFAULT,

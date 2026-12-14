@@ -662,11 +662,16 @@ class Contested(_Campus):
         # `system_job` on TTL expiry still folds), 6 mixed, and 5 card-free
         # (`degrade.*` is strictly card-less by 0003/0136 `card_scope`);
         # contested card-bearing kinds stay 29 (33 + 6 - 5 - 3 - 2).
+        # RE-MEASURED 2026-12-14 (issue #854): 37 refusing (`retention.hold_placed`,
+        # `retention.hold_lifted`, `retention.clock_paused`, `retention.clock_resumed`
+        # joined `HUMAN_ACT_LITERALS`), all 4 card-scoped substantive acts on her
+        # card, so the contested act kinds staged on her card move 29 -> 33
+        # (37 + 6 - 5 - 3 - 2).
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (33, 6, 5, 3, 2, 29, 2), "the census moved: count it again")
+            (37, 6, 5, 3, 2, 33, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)

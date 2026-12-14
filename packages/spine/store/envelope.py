@@ -25,6 +25,24 @@ def _canonical_uuid(value) -> str:
         return raw.lower()
 
 
+def _slice_lock_key(tenant_id: str, person_ref: str | None,
+                    card_id: str | None) -> str:
+    """Canonical JSON advisory-lock key for a (tenant, person, card) DEK slice.
+
+    Shared by `ensure_envelope`, `shred_envelope`, `understand.runs`, and
+    `retention` so all slice reads, mints, holds, pauses, and shreds serialize
+    on the exact same transaction-scoped advisory lock regardless of UUID
+    casing or padding, and folding `None` / `''` to `'anonymous'`. Leading
+    underscore keeps Ruling 48's public export surface on `envelope` strictly
+    unchanged.
+    """
+    return json.dumps(
+        ["spine.dek_slice", _canonical_uuid(tenant_id),
+         person_ref or "anonymous",
+         None if card_id is None else _canonical_uuid(card_id)],
+        separators=(",", ":"))
+
+
 def _lock_slice(cur, *, tenant_id: str, person_ref: str | None,
                 card_id: str | None) -> None:
     """Serialize all DEK-slice reads, mints, and shreds on (tenant, person, card).
@@ -39,11 +57,7 @@ def _lock_slice(cur, *, tenant_id: str, person_ref: str | None,
     every concurrent slice writer commits before `shred_envelope` snapshots the
     slice (and vice versa).
     """
-    key = json.dumps(
-        ["spine.dek_slice", _canonical_uuid(tenant_id),
-         person_ref or "anonymous",
-         None if card_id is None else _canonical_uuid(card_id)],
-        separators=(",", ":"))
+    key = _slice_lock_key(tenant_id, person_ref, card_id)
     cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (key,))
 
 
