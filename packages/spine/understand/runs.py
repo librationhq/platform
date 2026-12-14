@@ -239,6 +239,41 @@ def report_ref(report_id) -> str:
     return f"{REPORT_REF_PREFIX}{report_id}"
 
 
+def _strip_prose(
+    body: dict, *, include_null_in_withheld: bool = False
+) -> tuple[dict, list[str], dict]:
+    kept: dict = {}
+    withheld: list[str] = []
+    removed: dict = {}
+    for key, value in body.items():
+        if key in _PROSE_FIELDS:
+            if value is not None:
+                withheld.append(key)
+                removed[key] = value
+            elif include_null_in_withheld:
+                withheld.append(key)
+        elif isinstance(value, dict):
+            sub, sub_w, sub_r = _strip_prose(
+                value, include_null_in_withheld=include_null_in_withheld
+            )
+            kept[key] = sub
+            withheld += [f"{key}.{w}" for w in sub_w]
+            if sub_r:
+                removed[key] = sub_r
+        elif isinstance(value, list) and value and isinstance(value[0], dict):
+            subs = [
+                _strip_prose(v, include_null_in_withheld=include_null_in_withheld)
+                for v in value
+            ]
+            kept[key] = [s for s, _, _ in subs]
+            withheld += [f"{key}.{w}" for _, ws, _ in subs for w in ws]
+            if any(r for _, _, r in subs):
+                removed[key] = [r for _, _, r in subs]
+        else:
+            kept[key] = value
+    return kept, sorted(set(withheld)), removed
+
+
 def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
     """Strip prose, recursively, and report what was withheld.
 
@@ -255,9 +290,11 @@ def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
     ruling, so the caller cannot be edited to meet a new arity — which
     means the arity was never the thing to change.** The prose-keeping
     shape lives beside this one under its own name; this seam is
-    byte-compatible with every caller that existed before the landing.
+    byte-compatible with every caller that existed before the landing
+    (including reporting stripped `None` prose keys for legacy callers
+    such as `test_observation_attribution_witness.py`).
     """
-    kept, withheld, _ = _withhold_and_keep_prose(body)
+    kept, withheld, _ = _strip_prose(body, include_null_in_withheld=True)
     return kept, withheld
 
 
@@ -269,6 +306,16 @@ def _withhold_and_keep_prose(body: dict) -> tuple[dict, list[str], dict]:
     floor — nothing unerasable was written, and the operator's view of a
     step's rationale went with it.
 
+    **Absent (`None`) prose slots are stripped from `kept`, never counted as
+    withheld prose (#2589).** `Abstained.model_dump(mode="json")` always
+    emits `"detail": None` on zero-model-call abstentions (`breaker_open`,
+    `spend_ceiling`, `first_progress`, `hard_timeout`, `refusal`,
+    `not_dispatched`, `card_deadline`). Treating `None` as prose minted a
+    live `ai_prose` DEK in `spine.dek_registry`, inserted `{"detail": null}`
+    into `spine.ai_prose`, and permanently sealed `_prose_withheld` +
+    `_prose_commitment` into `spine.ai_runs.output` when zero prose existed.
+    Only non-`None` values enter `withheld` and `removed`.
+
     **The shape is structural rather than a flat dotted map, and that is
     not a style choice.** `withheld` collapses to `sorted(set(…))`, so
     two elements of a list both withholding `detail` produce ONE name; a
@@ -277,28 +324,7 @@ def _withhold_and_keep_prose(body: dict) -> tuple[dict, list[str], dict]:
     goes missing, and it is also the shape an operator needs to read a
     rationale back where the claim put it.
     """
-    kept: dict = {}
-    withheld: list[str] = []
-    removed: dict = {}
-    for key, value in body.items():
-        if key in _PROSE_FIELDS:
-            withheld.append(key)
-            removed[key] = value
-        elif isinstance(value, dict):
-            sub, sub_w, sub_r = _withhold_and_keep_prose(value)
-            kept[key] = sub
-            withheld += [f"{key}.{w}" for w in sub_w]
-            if sub_r:
-                removed[key] = sub_r
-        elif isinstance(value, list) and value and isinstance(value[0], dict):
-            subs = [_withhold_and_keep_prose(v) for v in value]
-            kept[key] = [s for s, _, _ in subs]
-            withheld += [f"{key}.{w}" for _, ws, _ in subs for w in ws]
-            if any(r for _, _, r in subs):
-                removed[key] = [r for _, _, r in subs]
-        else:
-            kept[key] = value
-    return kept, sorted(set(withheld)), removed
+    return _strip_prose(body, include_null_in_withheld=False)
 
 
 def _prose_slice(conn, tenant_id: str, refs: list[str]):
