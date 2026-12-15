@@ -2670,15 +2670,61 @@ class Fast(Tmp):
         with patch.dict(os.environ, {"TWIN_CANARY_SHA256": "fictional-invalid-setting"}):
             code, checks, _ = self.run_fast(tree)
         self.assertEqual((code, checks), (1, {"twin canary": "FAIL"}))
-        # Direct WALL-FOUNDER path is skipped as note and never opened.
+        # Direct WALL-FOUNDER paths (including nested founder rules under crucible/ and exchange/) are skipped as note.
         secret_path = put(tree, "sheets/fictional_secret.txt", canary + "\n")
+        put(tree, "crucible/ANSWERS.md", canary + "\n")
+        put(tree, "exchange/founder-lane/fictional_secret.txt", canary + "\n")
+        put(tree, "exchange/sealed-lane/fictional_secret.txt", canary + "\n")
         alias_dir = os.path.join(tree, "public_alias")
         os.symlink(os.path.join(tree, "sheets"), alias_dir)
         with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
-            self.assertEqual(
-                fast.check_twin_canary(tree, ("base", [("A", "sheets/fictional_secret.txt")], [])),
-                ("note", "no match in inspected changes; evidence unavailable for founder paths"),
-            )
+            for founder_rel in (
+                "sheets/fictional_secret.txt",
+                "SHEETS/fictional_secret.txt",
+                "crucible/ANSWERS.md",
+                "exchange/founder-lane/fictional_secret.txt",
+                "exchange/sealed-lane/fictional_secret.txt",
+            ):
+                with self.subTest(founder_path=founder_rel):
+                    self.assertEqual(
+                        fast.check_twin_canary(tree, ("base", [("A", founder_rel)], [])),
+                        ("note", "no match in inspected changes; evidence unavailable for founder paths"),
+                    )
+            # Public non-walled paths under crucible/ and exchange/ MUST be inspected (never misclassified via _folders).
+            crucible_pub = put(tree, "crucible/public_note.txt", canary + "\n")
+            exchange_pub = put(tree, "exchange/public_note.txt", canary + "\n")
+            crucible_named = put(tree, f"crucible/{canary}.txt", "clean\n")
+            exchange_link = os.path.join(tree, "exchange", "public_link")
+            os.symlink(canary, exchange_link)
+            for label, pub_rel, expected_msg in (
+                ("crucible_bytes", "crucible/public_note.txt", "configured canary found in a changed file"),
+                ("exchange_bytes", "exchange/public_note.txt", "configured canary found in a changed file"),
+                ("crucible_name", f"crucible/{canary}.txt", "configured canary found in a changed file name"),
+                ("exchange_symlink", "exchange/public_link", "configured canary found in a changed file"),
+            ):
+                with self.subTest(public_nested=label):
+                    self.assertEqual(
+                        fast.check_twin_canary(tree, ("base", [("A", pub_rel)], [])),
+                        ("FAIL", expected_msg),
+                    )
+            # End-to-end fast.main() fails without echoing the canary or public filename under crucible/.
+            os.remove(exchange_pub)
+            os.remove(crucible_named)
+            os.remove(exchange_link)
+            os.remove(alias_dir)
+            os.remove(secret_path)
+            os.remove(os.path.join(tree, "crucible", "ANSWERS.md"))
+            os.remove(os.path.join(tree, "exchange", "founder-lane", "fictional_secret.txt"))
+            os.remove(os.path.join(tree, "exchange", "sealed-lane", "fictional_secret.txt"))
+            with contextlib.redirect_stdout(io.StringIO()) as crucible_out:
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            out_text = crucible_out.getvalue()
+            self.assertIn("twin canary: configured canary found in a changed file", out_text)
+            for hidden in (canary, fingerprint, "public_note.txt"):
+                self.assertNotIn(hidden, out_text)
+            os.remove(crucible_pub)
+            put(tree, "sheets/fictional_secret.txt", canary + "\n")
+            os.symlink(os.path.join(tree, "sheets"), alias_dir)
             # Symlinked parent directory -> sheets/ MUST fail closed without ever opening the founder file.
             for label, hostile in (
                 ("symlink_parent", "public_alias/fictional_secret.txt"),
