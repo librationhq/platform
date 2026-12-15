@@ -37,7 +37,8 @@ _INVISIBLE_RECEIPT_CHARS = frozenset({
 
 def _is_valid_receipt_id(receipt_id):
     if (not is_visible_single_line(receipt_id)
-            or receipt_id != receipt_id.strip()
+            or receipt_id[0].isspace()
+            or receipt_id[-1].isspace()
             or len(receipt_id) > MAX_RECEIPT_ID_LENGTH):
         return False
     for ch in receipt_id:
