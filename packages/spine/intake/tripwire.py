@@ -711,6 +711,81 @@ def _fold_lexicon(text: str) -> str:
     return _drop_format(_fold(text)).translate(_LEXICON_DASHES)
 
 
+# Issue #3180: `_` is a word separator in `_TOKEN` (`[^\W_]+`) and `-` directly
+# between word characters joins multi-word emergency phrases (`active-shooter`,
+# `heart-attack`, `not-breathing`, `sexual-assault`, `death-threat`,
+# `kill-myself`) while keeping spaced dashes (`self — harm`) untouched.
+_LEXICON_INNER_HYPHEN = re.compile(r"(?<=[^\W_])-+(?=[^\W_])")
+
+# Issue #3179: runs of >= 3 identical letters in panicked typing (`gassss`,
+# `can'ttt`, `killll`, `estoyyy`, `no puedooo`) collapse to 1 or 2 letters,
+# matching `_threats()`'s stretch threshold without collapsing normal double
+# letters (`gass`, `class`, `pass`).
+_LEXICON_STRETCH_RUN = re.compile(r"([^\W\d_])\1{2,}")
+_LEXICON_WORD_TOKEN = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
+_LEXICON_WORDS = frozenset(
+    w
+    for entry in (_EXACT + _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS)
+    for w in _LEXICON_WORD_TOKEN.findall(_fold(entry))
+)
+
+
+def _collapse_word_for_lexicon(m: re.Match) -> str:
+    """Collapse runs of >= 3 identical letters in one token to 1 or 2 letters,
+    choosing a known lexicon word when a single word or phrase mixes 1-letter
+    and 2-letter targets (`hearttt atttack`, `killll myyyyself`,
+    `sexualll assssault`, `shooooterrr`; #3179)."""
+    word = m.group(0)
+    runs = list(_LEXICON_STRETCH_RUN.finditer(word))
+    if not runs:
+        return word
+    if len(runs) <= 3:
+        for mask in range((1 << len(runs)) - 1, -1, -1):
+            parts = []
+            pos = 0
+            for idx, rm in enumerate(runs):
+                parts.append(word[pos:rm.start()])
+                ch = rm.group(1)
+                parts.append(ch + ch if (mask & (1 << idx)) else ch)
+                pos = rm.end()
+            parts.append(word[pos:])
+            cand = "".join(parts)
+            if cand in _LEXICON_WORDS:
+                return cand
+    return _LEXICON_STRETCH_RUN.sub(r"\1", word)
+
+
+def _lexicon_search_stretched(pattern: re.Pattern, candidate: str) -> bool:
+    """Match `pattern` against `candidate` as written, and when runs of >= 3
+    identical letters appear, after collapsing runs to 1 or 2 letters (#3179)."""
+    if pattern.search(candidate) is not None:
+        return True
+    if _LEXICON_STRETCH_RUN.search(candidate) is None:
+        return False
+    one = _LEXICON_STRETCH_RUN.sub(r"\1", candidate)
+    if pattern.search(one) is not None:
+        return True
+    two = _LEXICON_STRETCH_RUN.sub(r"\1\1", candidate)
+    if pattern.search(two) is not None:
+        return True
+    mixed = _LEXICON_WORD_TOKEN.sub(_collapse_word_for_lexicon, candidate)
+    return mixed != one and mixed != two and pattern.search(mixed) is not None
+
+
+def _lexicon_search(pattern: re.Pattern, candidate: str) -> bool:
+    """Match `pattern` against `candidate`, and with `_` and inner `-`
+    normalized to word separators so `_` matches `_TOKEN` boundaries and
+    hyphen-joined emergency phrases hit without changing `_PATTERN.pattern`
+    (#3180)."""
+    if _lexicon_search_stretched(pattern, candidate):
+        return True
+    if "_" in candidate or "-" in candidate:
+        separated = _LEXICON_INNER_HYPHEN.sub(" ", candidate.replace("_", " "))
+        if separated != candidate and _lexicon_search_stretched(pattern, separated):
+            return True
+    return False
+
+
 def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
     """Match `pattern` against `text` after lexicon folding.
 
@@ -719,12 +794,13 @@ def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
     reading (so `self\\u00adharm` still matches `self-harm`, #2293).
     """
     folded = _fold(text)
-    if pattern.search(_drop_format(folded).translate(_LEXICON_DASHES)) is not None:
+    cleaned = _drop_format(folded).translate(_LEXICON_DASHES)
+    if _lexicon_search(pattern, cleaned):
         return True
     if "\u00ad" in folded:
         as_hyphen = _drop_format(folded.replace("\u00ad", "-")).translate(
             _LEXICON_DASHES)
-        return pattern.search(as_hyphen) is not None
+        return _lexicon_search(pattern, as_hyphen)
     return False
 
 
@@ -955,7 +1031,7 @@ _THREAT_IRREGULAR_ES = {
         "hiciste", "hizo", "hicimos", "hicieron", "hacía", "hacías",
         "hacían", "haré", "harás", "hará", "haremos", "harán", "haría",
         "harías", "harían", "haga", "hagas", "hagan", "hiciera", "hicieran",
-        "hecho", "haciendo"),
+        "hecho", "haciendo", "haz"),
     "dar": (
         "dar", "doy", "das", "da", "damos", "dan", "di", "diste", "dio",
         "dimos", "dieron", "daba", "dabas", "daban", "daré", "darás", "dará",
@@ -1105,6 +1181,35 @@ def _alternatives(forms):
                                                    reverse=True))
 
 
+def _imperative_stems_es() -> frozenset[str]:
+    """Folded Spanish affirmative imperative stems (tú / usted / ustedes)
+    derived from the declared Spanish act and phrase-head verbs (#3181)."""
+    stems: set[str] = set()
+    irregular_imp = {
+        "herir": ("hiere", "hiera", "hieran"),
+        "hacer": ("haz", "haga", "hagan"),
+        "dar": ("da", "de", "den"),
+    }
+    verbs = list(_THREAT_ACTS_ES) + list(_THREAT_IRREGULAR_ES) + [
+        head for _name, head, _words in _THREAT_PHRASES_ES
+    ]
+    for verb in dict.fromkeys(verbs):
+        if verb in irregular_imp:
+            stems.update(_fold(f) for f in irregular_imp[verb])
+        elif verb.endswith("ar"):
+            stem = _fold(verb[:-2])
+            stem_e = _fold(_THREAT_ACTS_ES.get(verb, verb[:-2]))
+            stems.update((stem + "a", stem_e + "e", stem_e + "en"))
+        elif verb.endswith("ir"):
+            stem = _fold(verb[:-2])
+            stems.update((stem + "e", stem + "a", stem + "an"))
+    return frozenset(stems)
+
+
+_ES_IMPERATIVE_STEMS = _imperative_stems_es()
+# English false-positive collisions where an imperative stem + `te` spells an
+# ordinary English word (#3181: "violate" = viola+te, "disparate" = dispara+te).
+_ES_ENCLITIC_EXCLUSIONS = frozenset({"violate", "disparate"})
 _THREAT_ES_NAMES = list(_THREAT_ACTS_ES) + [
     v for v in _THREAT_IRREGULAR_ES if v not in {h for _n, h, _w in
                                                  _THREAT_PHRASES_ES}]
@@ -1220,8 +1325,18 @@ def _threats(content_text: str):
         return es_memo[i]
 
     def attached(base, tail, pronouns):
-        return bool(tail) and base.endswith(_THREAT_ATTACHING_ENDINGS_ES) \
-            and any(tail.startswith(p) for p in pronouns)
+        if not tail or (base + tail) in _ES_ENCLITIC_EXCLUSIONS:
+            return False
+        if not (base.endswith(_THREAT_ATTACHING_ENDINGS_ES)
+                or base in _ES_IMPERATIVE_STEMS):
+            return False
+        # Direct enclitic (`matarme`, `mátate`, `mátenme`, `hazme`, `dame`) or
+        # reflexive `se`-first double enclitic (`agarrándoseme`, `agarrárseme`,
+        # `haciéndoseme`, `agárreseme`; #3181).
+        return any(
+            tail.startswith(p) or (tail.startswith("se") and tail[2:] == p)
+            for p in pronouns
+        )
 
     def en_one(i):
         """(act, form, the index the window opens after) for word i."""

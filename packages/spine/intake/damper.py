@@ -134,15 +134,29 @@ _PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
 
 
+# Issue #3178: non-lexical Unicode Default_Ignorable_Code_Point Mn fillers
+# already stripped by `tripwire._is_invisible()` (via category Mn) that carry
+# no reader-visible or lexical meaning and must also be ignored by
+# `content_key()` so burst collapse cannot be evaded by inserting them, while
+# keeping lexical Mn/Mc combining marks (Thai, Devanagari, Hebrew, Arabic)
+# untouched.
+_DAMPER_EXTRA_IGNORABLE = frozenset({
+    "\U00016fe4",  # KHITAN SMALL SCRIPT FILLER
+    "\U0001bc9d",  # DUPLOYAN THICK LETTER SELECTOR
+})
+
+
 def _ignorable(c: str) -> bool:
     """Carries no meaning a reader could see: format chars (Cf), Private Use
-    Area code points (Co, #2962), default-ignorable/blank fillers
-    (tripwire._EXTRA_INVISIBLE, #2962), and the variation selectors. NEVER a
+    Area code points (Co, #2962), enclosing marks (Me, #3178),
+    default-ignorable/blank fillers (tripwire._EXTRA_INVISIBLE, #2962;
+    _DAMPER_EXTRA_IGNORABLE, #3178), and the variation selectors. NEVER a
     lexical combining mark (Mn, Mc) — in Thai, Devanagari, Hebrew and Arabic
     those ARE the word."""
     o = ord(c)
-    return (unicodedata.category(c) in ("Cf", "Co")
+    return (unicodedata.category(c) in ("Cf", "Co", "Me")
             or c in _TRIPWIRE_EXTRA_INVISIBLE
+            or c in _DAMPER_EXTRA_IGNORABLE
             or 0xFE00 <= o <= 0xFE0F or 0xE0100 <= o <= 0xE01EF)
 
 # How many queued submissions a single arrival may carry forward.
