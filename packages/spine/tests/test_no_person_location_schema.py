@@ -466,9 +466,10 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
 
 PINNED_SAFE_SET_CONFIG_SETTINGS: frozenset[str] = frozenset()
 ALLOWED_PG_CATALOG_REFS = frozenset(
-    "- bool clock_timestamp current_setting format isfinite jsonb_typeof lower "
-    "pg_attribute pg_class pg_current_xact_id pg_namespace pg_roles pg_trigger "
-    "row_security_active text to_jsonb unnest uuid xid8".split()
+    "- ~ bool clock_timestamp current_setting format isfinite jsonb "
+    "jsonb_build_object jsonb_typeof lower pg_attribute pg_class "
+    "pg_current_xact_id pg_namespace pg_roles pg_trigger row_security_active "
+    "text to_jsonb unnest uuid xid8".split()
 )
 
 _BASE_SPATIAL_NET = frozenset(
@@ -570,14 +571,14 @@ _DDL_TARGET_PREVS = frozenset(
 _JSON_TYPES = frozenset({"json", "jsonb", "_json", "_jsonb", "xml", "_xml"})
 _J_ROW_BASE = frozenset(
     "report_meta ai_prose ai_runs appeals approval_tokens approvals "
-    "assertion_ratifications coherence_tasks dual_control_requests "
-    "emergency_handoff_artifacts emergency_handoff_attempts "
+    "assertion_ratifications card_evidence coherence_tasks dual_control_requests "
+    "edges emergency_handoff_artifacts emergency_handoff_attempts "
     "emergency_handoff_outbox emergency_handoff_permits "
     "emergency_handoff_revocations emergency_handoff_settings "
     "emergency_handoffs event_staging events graph_edges graph_nodes "
     "graph_releases impact_deltas impact_snapshots intake_overflow legal_holds "
-    "notices ontology_types outbox pipeline_claims provider_health reports "
-    "routing_records send_policy staging_quarantine".split()
+    "nodes notices ontology_types outbox pipeline_claims provider_health "
+    "releases reports routing_records send_policy staging_quarantine".split()
 )
 _J_ROW_TYPES = _J_ROW_BASE | frozenset(f"_{t}" for t in _J_ROW_BASE)
 _ALLOWED_LANGS = frozenset({"sql", "plpgsql"})
@@ -743,9 +744,20 @@ def _check_invariant_3_stmt(
 
 def _is_fk_ref_target(tokens: list[Token], k: int) -> bool:
     """True iff tokens[k] is the referenced table of a REFERENCES [schema.]tbl clause."""
-    if k >= 1 and _norm(tokens[k - 1]) == "references":
+    if k >= 1 and not tokens[k - 1].quoted and _norm(tokens[k - 1]) == "references":
         return True
-    return k >= 3 and tokens[k - 1].kind == "PUNCT" and tokens[k - 1].value == "." and _norm(tokens[k - 3]) == "references"
+    return (
+        k >= 3
+        and tokens[k - 1].kind == "PUNCT"
+        and tokens[k - 1].value == "."
+        and not tokens[k - 3].quoted
+        and _norm(tokens[k - 3]) == "references"
+    )
+
+
+_ALTER_OBJ_PREVS = frozenset(
+    {"enable", "disable", "drop", "rename", "validate", "always", "replica", "user", "all"}
+)
 
 
 def _check_invariant_4_stmt(
@@ -850,14 +862,16 @@ def _check_invariant_4_stmt(
                         depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
                     elif tk.kind == "IDENT":
                         w = normalize_text(tk.value)
+                        is_alter_obj_name = (
+                            not stmt[k - 1].quoted
+                            and _norm(stmt[k - 1]) in ("trigger", "constraint")
+                            and k >= 2
+                            and not stmt[k - 2].quoted
+                            and _norm(stmt[k - 2]) in _ALTER_OBJ_PREVS
+                        )
                         if w in _JSON_TYPES and stmt[k - 1].value != "::":
                             violations.append(f"L{tk.line} [Inv4]: unpinned {tk.value!r} column in ALTER TABLE")
-                        elif (
-                            depth == 0
-                            and w in _J_ROW_TYPES
-                            and not _is_fk_ref_target(stmt, k)
-                            and _norm(stmt[k - 1]) not in ("trigger", "constraint")
-                        ):
+                        elif depth == 0 and w in _J_ROW_TYPES and not _is_fk_ref_target(stmt, k) and not is_alter_obj_name:
                             violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in ALTER TABLE")
 
     # 4c. Top-level SELECT ... INTO creates a table outside CREATE TABLE
@@ -888,8 +902,13 @@ def _check_invariant_4_stmt(
         prev_dot = i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."
         if not prev_dot and name in _DDL_DML_HEADS:
             saw_ddl_dml = True
-        if in_sp and not prev_dot and name in _SP_END_KWS:
-            in_sp, sp_saw_catalog = False, False
+        if in_sp and not prev_dot and not tok.quoted and name in _SP_END_KWS:
+            prev_t = stmt[i - 1] if i > 0 else None
+            after_sp_sep = prev_t is not None and (
+                prev_t.value in ("=", ",") or (prev_t.kind == "IDENT" and not prev_t.quoted and _norm(prev_t) == "to")
+            )
+            if not after_sp_sep:
+                in_sp, sp_saw_catalog = False, False
         if name == "search_path" and i > 0 and _norm(stmt[i - 1]) in ("set", "local", "session"):
             in_sp, sp_saw_catalog = True, False
         elif name == "information_schema" or name.startswith("pg_toast"):
@@ -1104,11 +1123,26 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             # [P2-12] pg_read_all_stats / pg_monitor
             "GRANT pg_read_all_stats TO spine_app;",
             "GRANT pg_monitor TO spine_app;",
+            # Delta findings: pg_catalog.jsonb in DDL, SET search_path _SP_END_KWS, quoted/unquoted FK/ALTER, J-views
+            "CREATE TABLE spine.t (id uuid, x pg_catalog.jsonb);",
+            "CREATE FUNCTION spine.f() RETURNS pg_catalog.jsonb LANGUAGE sql AS $$ SELECT '{}'::pg_catalog.jsonb $$;",
+            'SET search_path = "as", \'pg_temp\';',
+            "SET search_path = volatile, 'pg_temp, pg_catalog';",
+            'CREATE TABLE spine.t (id uuid, "references" spine.dual_control_requests);',
+            "ALTER TABLE spine.cards ADD COLUMN trigger reports;",
+            'ALTER TABLE spine.cards ADD COLUMN "constraint" reports;',
+            "CREATE TABLE spine.t (id uuid, ev console.card_evidence);",
+            "CREATE TABLE spine.t (id uuid, n graph.nodes);",
+            "CREATE TABLE spine.t (id uuid, e graph.edges);",
+            "CREATE FUNCTION spine.f() RETURNS graph.releases LANGUAGE sql AS $$ SELECT NULL::graph.releases $$;",
         ):
             self._assert_rejected(sql)
-        # Foreign keys referencing J-tables remain valid (0 FPs)
+        # Foreign keys referencing J-tables & 0161 pg_catalog helpers remain valid (0 FPs)
         self._assert_allowed(
-            "CREATE TABLE spine.t (id uuid PRIMARY KEY, ev_id uuid REFERENCES spine.events (event_id));"
+            "CREATE TABLE spine.t (id uuid PRIMARY KEY, ev_id uuid REFERENCES spine.events (event_id));\n"
+            "CREATE FUNCTION spine.g() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$\n"
+            "DECLARE expected_payload pg_catalog.jsonb := pg_catalog.jsonb_build_object('k', 'v');\n"
+            "BEGIN IF 'abc' OPERATOR(pg_catalog.~) '^a' THEN RETURN NEW; END IF; RETURN NEW; END $$;"
         )
 
     def test_invariant1_person_location_terms_and_campus_preservation(self) -> None:
