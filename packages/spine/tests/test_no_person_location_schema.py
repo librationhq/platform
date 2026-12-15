@@ -66,7 +66,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_CEILING, ROUND_DOWN, ROUND_FLOOR, ROUND_HALF_UP
 import hashlib
 import html
 import pathlib
@@ -1522,6 +1522,7 @@ _SAFE_STR_CAST_TYPES = frozenset({
 })
 _SAFE_INT_CAST_TYPES = frozenset({
     "int", "int2", "int4", "int8", "integer", "bigint", "smallint", "numeric",
+    "decimal", "float4", "float8", "real", "double", "precision",
 })
 _SAFE_CAST_TYPES = _SAFE_STR_CAST_TYPES | _SAFE_INT_CAST_TYPES
 
@@ -1670,6 +1671,139 @@ def _parse_pg_int(raw: str) -> int | None:
         return int(clean, 10)
     except (ValueError, InvalidOperation):
         return None
+
+
+def _eval_decimal_expr(toks: list[Token]) -> Decimal | None:
+    """Evaluate a constant decimal/numeric expression for ``floor``/``ceil``/``round``/``trunc``."""
+    cleaned = _strip_benign_casts(toks)
+    if not cleaned:
+        return None
+    pos = 0
+    n = len(cleaned)
+
+    def _skip_casts() -> None:
+        nonlocal pos
+        while pos < n:
+            nxt_p = _match_safe_cast_at(cleaned, pos)
+            if nxt_p is None:
+                break
+            pos = nxt_p
+
+    def _parse_add() -> Decimal | None:
+        nonlocal pos
+        val = _parse_mul()
+        if val is None:
+            return None
+        while pos < n and cleaned[pos].kind == "OP" and cleaned[pos].value in ("+", "-"):
+            op = cleaned[pos].value
+            pos += 1
+            rhs = _parse_mul()
+            if rhs is None:
+                return None
+            val = val + rhs if op == "+" else val - rhs
+        return val
+
+    def _parse_mul() -> Decimal | None:
+        nonlocal pos
+        val = _parse_unary()
+        if val is None:
+            return None
+        while pos < n and cleaned[pos].kind == "OP" and cleaned[pos].value in ("*", "/"):
+            op = cleaned[pos].value
+            pos += 1
+            rhs = _parse_unary()
+            if rhs is None:
+                return None
+            if op == "*":
+                val = val * rhs
+            elif rhs == 0:
+                return None
+            else:
+                val = val / rhs
+        return val
+
+    def _parse_unary() -> Decimal | None:
+        nonlocal pos
+        if pos < n and cleaned[pos].kind == "OP" and cleaned[pos].value in ("+", "-"):
+            op = cleaned[pos].value
+            pos += 1
+            val = _parse_unary()
+            if val is None:
+                return None
+            return -val if op == "-" else val
+        return _parse_atom()
+
+    def _parse_atom() -> Decimal | None:
+        nonlocal pos
+        if pos >= n:
+            return None
+        tk = cleaned[pos]
+        if tk == Token("OP", "("):
+            pos += 1
+            val = _parse_add()
+            if val is None or pos >= n or cleaned[pos] != Token("OP", ")"):
+                return None
+            pos += 1
+            _skip_casts()
+            return val
+        if tk.kind == "NUM":
+            raw = tk.value.replace("_", "")
+            try:
+                val = Decimal(int(raw, 0)) if raw.lower().startswith(("0x", "0o", "0b")) else Decimal(raw)
+            except (ValueError, InvalidOperation):
+                return None
+            pos += 1
+            _skip_casts()
+            return val
+        if tk.kind == "STR":
+            try:
+                val = Decimal(tk.value.strip().replace("_", ""))
+            except InvalidOperation:
+                return None
+            pos += 1
+            _skip_casts()
+            return val
+        if tk.kind == "IDENT":
+            str_idx = _match_typed_literal_prefix(cleaned, pos, _SAFE_INT_CAST_TYPES)
+            if str_idx is not None:
+                try:
+                    val = Decimal(cleaned[str_idx].value.strip().replace("_", ""))
+                except InvalidOperation:
+                    return None
+                pos = str_idx + 1
+                _skip_casts()
+                return val
+            if normalize_ident(tk.value) == "cast" and pos + 1 < n and cleaned[pos + 1] == Token("OP", "("):
+                cl = _find_matching_paren(cleaned, pos + 1)
+                if cl is not None:
+                    d = 0
+                    as_idx = -1
+                    for j in range(pos + 2, cl):
+                        if cleaned[j] == Token("OP", "("):
+                            d += 1
+                        elif cleaned[j] == Token("OP", ")"):
+                            d = max(0, d - 1)
+                        elif d == 0 and cleaned[j].kind == "IDENT" and normalize_ident(cleaned[j].value) == "as":
+                            as_idx = j
+                            break
+                    if as_idx != -1:
+                        rhs_ids = [
+                            normalize_ident(t.value)
+                            for t in cleaned[as_idx + 1 : cl]
+                            if t.kind == "IDENT" and normalize_ident(t.value) != "pg_catalog"
+                        ]
+                        if rhs_ids and all(t in _SAFE_CAST_TYPES for t in rhs_ids):
+                            val = _eval_decimal_expr(cleaned[pos + 2 : as_idx])
+                            if val is not None:
+                                pos = cl + 1
+                                _skip_casts()
+                                return val
+        return None
+
+    res = _parse_add()
+    if res is None or pos != n:
+        return None
+    return res
 
 
 def _eval_int_expr(toks: list[Token]) -> int | None:
@@ -1867,7 +2001,10 @@ def _eval_int_expr(toks: list[Token]) -> int | None:
             ):
                 fn = normalize_ident(cleaned[pos + 2].value)
                 pos += 2
-            if fn in ("abs", "div", "mod") and pos + 1 < n and cleaned[pos + 1] == Token("OP", "("):
+            if fn in (
+                "abs", "div", "mod", "greatest", "least",
+                "floor", "ceil", "ceiling", "round", "trunc",
+            ) and pos + 1 < n and cleaned[pos + 1] == Token("OP", "("):
                 depth = 1
                 j = pos + 2
                 while j < n and depth > 0:
@@ -1892,6 +2029,36 @@ def _eval_int_expr(toks: list[Token]) -> int | None:
                             _skip_trailing_casts()
                             q = _pg_trunc_div(a0, a1)
                             return q if fn == "div" else (a0 - q * a1)
+                    elif fn in ("greatest", "least") and fargs:
+                        vals_i: list[int] = []
+                        ok_gl = True
+                        for fa in fargs:
+                            if _is_sql_null(fa):
+                                continue
+                            iv = _eval_int_expr(fa)
+                            if iv is None:
+                                ok_gl = False
+                                break
+                            vals_i.append(iv)
+                        if ok_gl and vals_i:
+                            pos = j
+                            _skip_trailing_casts()
+                            return max(vals_i) if fn == "greatest" else min(vals_i)
+                    elif fn in ("floor", "ceil", "ceiling") and len(fargs) == 1:
+                        d0 = _eval_decimal_expr(fargs[0])
+                        if d0 is not None:
+                            pos = j
+                            _skip_trailing_casts()
+                            rnd = ROUND_FLOOR if fn == "floor" else ROUND_CEILING
+                            return int(d0.to_integral_value(rounding=rnd))
+                    elif fn in ("round", "trunc") and 1 <= len(fargs) <= 2:
+                        d0 = _eval_decimal_expr(fargs[0])
+                        scale = _eval_int_expr(fargs[1]) if len(fargs) == 2 else 0
+                        if d0 is not None and scale is not None and scale == 0:
+                            pos = j
+                            _skip_trailing_casts()
+                            rnd = ROUND_HALF_UP if fn == "round" else ROUND_DOWN
+                            return int(d0.to_integral_value(rounding=rnd))
             if fn in (
                 "ascii", "length", "char_length", "character_length",
                 "octet_length", "bit_length",
@@ -2463,7 +2630,10 @@ def _find_matching_bracket(tokens: list[Token], open_idx: int) -> int | None:
     return None
 
 
-def _eval_pg_array_elements(toks: list[Token]) -> list[str | None] | None:
+def _eval_pg_array_elements(
+    toks: list[Token],
+    ctes: dict[str, tuple[list[str], list[list[str | None]]]] | None = None,
+) -> list[str | None] | None:
     cleaned = _strip_benign_casts(toks)
     # Strip balanced outer parens `(ARRAY[...])`, `(regexp_match(...))`, `(string_to_array(...))`
     while (
@@ -2501,7 +2671,65 @@ def _eval_pg_array_elements(toks: list[Token]) -> list[str | None] | None:
     ):
         cleaned = _strip_benign_casts(cleaned[1:-1])
 
-    # Array-returning built-ins: `[pg_catalog.]string_to_array`, `regexp_match`, `regexp_split_to_array`
+    # Top-level array concatenation: `ARRAY[...] || ARRAY[...]`, `ARRAY[...] || 'x'`, `'x' || ARRAY[...]`
+    cat_parts: list[list[Token]] = []
+    cur_part: list[Token] = []
+    c_depth = 0
+    for tk in cleaned:
+        if tk in (Token("OP", "("), Token("OP", "[")):
+            c_depth += 1
+            cur_part.append(tk)
+        elif tk in (Token("OP", ")"), Token("OP", "]")):
+            c_depth = max(0, c_depth - 1)
+            cur_part.append(tk)
+        elif c_depth == 0 and tk == Token("OP", "||"):
+            cat_parts.append(cur_part)
+            cur_part = []
+        else:
+            cur_part.append(tk)
+    if cat_parts:
+        cat_parts.append(cur_part)
+        combined: list[str | None] = []
+        saw_array = False
+        for seg in cat_parts:
+            if not seg:
+                return None
+            sub_elems = _eval_pg_array_elements(seg, ctes=ctes)
+            if sub_elems is not None:
+                saw_array = True
+                combined.extend(sub_elems)
+            elif _is_sql_null(seg):
+                combined.append(None)
+            else:
+                s_el = _single_str(seg)
+                if s_el is not None:
+                    combined.append(s_el)
+                else:
+                    iv_el = _eval_int_expr(seg)
+                    if iv_el is None:
+                        return None
+                    combined.append(str(iv_el))
+        if saw_array:
+            return combined
+        return None
+
+    # Scalar array subquery: `ARRAY(SELECT ...)` / `ARRAY(VALUES ...)` / `ARRAY(WITH ... SELECT ...)`
+    if (
+        len(cleaned) >= 4
+        and cleaned[0].kind == "IDENT"
+        and normalize_ident(cleaned[0].value) == "array"
+        and cleaned[1] == Token("OP", "(")
+        and _find_matching_paren(cleaned, 1) == len(cleaned) - 1
+    ):
+        sub_q = cleaned[2:-1]
+        sub_tbl = _eval_const_query_table(sub_q, outer_ctes=ctes)
+        if sub_tbl is not None:
+            _, q_rows = sub_tbl
+            return [r[0] if r else None for r in q_rows]
+        return None
+
+    # Array-returning built-ins: `string_to_array`, `regexp_match`, `regexp_split_to_array`,
+    # `array_cat`, `array_append`, `array_prepend`
     fn_start = 0
     if (
         len(cleaned) >= 4
@@ -2518,6 +2746,38 @@ def _eval_pg_array_elements(toks: list[Token]) -> list[str | None] | None:
     ):
         arr_fn = normalize_ident(cleaned[fn_start].value)
         fargs = _split_call_args(cleaned[fn_start + 2 : -1])
+        if arr_fn == "array_cat" and len(fargs) == 2:
+            e0 = _eval_pg_array_elements(fargs[0], ctes=ctes)
+            e1 = _eval_pg_array_elements(fargs[1], ctes=ctes)
+            if e0 is not None and e1 is not None:
+                return e0 + e1
+            return None
+        if arr_fn == "array_append" and len(fargs) == 2:
+            e0 = _eval_pg_array_elements(fargs[0], ctes=ctes)
+            if e0 is None:
+                return None
+            if _is_sql_null(fargs[1]):
+                return e0 + [None]
+            s1 = _single_str(fargs[1])
+            if s1 is not None:
+                return e0 + [s1]
+            iv1 = _eval_int_expr(fargs[1])
+            if iv1 is not None:
+                return e0 + [str(iv1)]
+            return None
+        if arr_fn == "array_prepend" and len(fargs) == 2:
+            e1 = _eval_pg_array_elements(fargs[1], ctes=ctes)
+            if e1 is None:
+                return None
+            if _is_sql_null(fargs[0]):
+                return [None] + e1
+            s0 = _single_str(fargs[0])
+            if s0 is not None:
+                return [s0] + e1
+            iv0 = _eval_int_expr(fargs[0])
+            if iv0 is not None:
+                return [str(iv0)] + e1
+            return None
         if arr_fn == "string_to_array" and 2 <= len(fargs) <= 3:
             s0 = _single_str(fargs[0])
             if s0 is None:
@@ -2865,6 +3125,93 @@ def _eval_string_func(fn_name: str, inner: list[Token]) -> str | object | None:
     if fn_name == "lower" and len(raw_args) == 1:
         s = _single_str(raw_args[0])
         return s.casefold() if s is not None else None
+    if fn_name == "casefold" and len(raw_args) == 1:
+        s = _single_str(raw_args[0])
+        return s.casefold() if s is not None else None
+    if fn_name == "normalize" and 1 <= len(raw_args) <= 2:
+        s = _single_str(raw_args[0])
+        if s is None:
+            return None
+        form = "NFC"
+        if len(raw_args) == 2:
+            f_toks = _strip_benign_casts(raw_args[1])
+            f_str = _single_str(f_toks)
+            if f_str is not None:
+                form = f_str.upper()
+            elif len(f_toks) == 1 and f_toks[0].kind == "IDENT":
+                form = f_toks[0].value.upper()
+            else:
+                return None
+        if form not in ("NFC", "NFD", "NFKC", "NFKD"):
+            return None
+        return unicodedata.normalize(form, s)
+    if fn_name in ("greatest", "least") and raw_args:
+        str_vals: list[str] = []
+        for a in raw_args:
+            if _is_sql_null(a):
+                continue
+            s = _single_str(a)
+            if s is None:
+                return None
+            str_vals.append(s)
+        if not str_vals:
+            return _SQL_NULL
+        return max(str_vals) if fn_name == "greatest" else min(str_vals)
+    if fn_name == "to_hex" and len(raw_args) == 1:
+        iv = _eval_int_expr(raw_args[0])
+        if iv is None:
+            return None
+        if iv >= 0:
+            return format(iv, "x")
+        if iv >= -(1 << 31):
+            return format(iv & 0xFFFFFFFF, "x")
+        return format(iv & 0xFFFFFFFFFFFFFFFF, "x")
+    if fn_name == "convert_to" and len(raw_args) == 2:
+        s0, s1 = _single_str(raw_args[0]), _single_str(raw_args[1])
+        if s0 is not None and s1 is not None:
+            return s0
+        return None
+    if fn_name == "encode" and len(raw_args) == 2:
+        s0, fmt = _single_str(raw_args[0]), _single_str(raw_args[1])
+        if s0 is None or fmt is None:
+            return None
+        if s0.startswith(("\\x", "\\X")):
+            raw_hex = re.sub(r"\s+", "", s0[2:])
+            if len(raw_hex) % 2 == 0 and all(c in _HEX_CHARS for c in raw_hex):
+                raw_b = bytes.fromhex(raw_hex)
+            else:
+                return None
+        else:
+            raw_b = s0.encode("utf-8")
+        fmt_l = fmt.casefold()
+        if fmt_l == "hex":
+            return raw_b.hex()
+        if fmt_l == "base64":
+            return base64.b64encode(raw_b).decode("ascii")
+        if fmt_l == "escape":
+            return s0
+        return None
+    if fn_name == "set_byte" and len(raw_args) == 3:
+        s0 = _single_str(raw_args[0])
+        idx_b = _eval_int_expr(raw_args[1])
+        val_b = _eval_int_expr(raw_args[2])
+        if s0 is None or idx_b is None or val_b is None:
+            return None
+        if s0.startswith(("\\x", "\\X")):
+            raw_hex = re.sub(r"\s+", "", s0[2:])
+            if len(raw_hex) % 2 == 0 and all(c in _HEX_CHARS for c in raw_hex):
+                buf = bytearray.fromhex(raw_hex)
+            else:
+                return None
+        else:
+            buf = bytearray(s0.encode("utf-8"))
+        if 0 <= idx_b < len(buf):
+            buf[idx_b] = val_b & 0xFF
+            try:
+                return buf.decode("utf-8")
+            except UnicodeDecodeError:
+                return buf.decode("latin-1")
+        return None
     if fn_name == "upper" and len(raw_args) == 1:
         s = _single_str(raw_args[0])
         return s.upper() if s is not None else None
@@ -2915,8 +3262,10 @@ _FOLDABLE_FUNCS = frozenset({
     "translate", "overlay", "substr", "substring", "left", "right",
     "lpad", "rpad", "repeat", "array_to_string", "regexp_replace", "regexp_substr",
     "coalesce", "nullif", "split_part",
-    "lower", "upper", "initcap", "quote_ident", "quote_literal", "quote_nullable",
-    "btrim", "ltrim", "rtrim", "trim", "decode", "convert_from",
+    "lower", "upper", "initcap", "casefold", "normalize", "greatest", "least",
+    "quote_ident", "quote_literal", "quote_nullable",
+    "btrim", "ltrim", "rtrim", "trim", "decode", "encode", "convert_from",
+    "convert_to", "set_byte", "to_hex",
 })
 
 _SQL_PAREN_KEYWORDS = frozenset({
@@ -2955,15 +3304,383 @@ def _decode_json_unicode_escapes(val: str) -> str:
     return _JSON_UNICODE_ESC_RE.sub(_sub, val)
 
 
+def _eval_const_scalar_str_expr(expr_toks: list[Token]) -> tuple[bool, str | None]:
+    """Fold a constant scalar expression (no subqueries/aggregates) to ``(True, str_or_None)``
+    or ``(False, None)`` if not foldable. Used for per-row expressions inside
+    ``string_agg``/``array_agg``/``ARRAY(SELECT ...)``."""
+    work = list(expr_toks)
+    for _ in range(16):
+        changed = False
+        nxt: list[Token] = []
+        i, n = 0, len(work)
+        while i < n:
+            if work[i].kind == "IDENT":
+                str_idx = _match_typed_literal_prefix(work, i, _SAFE_STR_CAST_TYPES)
+                if str_idx is not None:
+                    t_ids = [
+                        normalize_ident(t.value)
+                        for t in work[i:str_idx]
+                        if t.kind == "IDENT" and normalize_ident(t.value) != "pg_catalog"
+                    ]
+                    if t_ids == ["bytea"]:
+                        nxt.append(Token("STR", _decode_pg_bytea_literal(work[str_idx].value), quoted=True))
+                    else:
+                        nxt.append(work[str_idx])
+                    i = str_idx + 1
+                    changed = True
+                    continue
+            if work[i].kind == "STR" and i + 1 < n and work[i + 1] == Token("OP", "::"):
+                cm = _match_safe_cast_with_type_at(work, i + 1)
+                if cm is not None:
+                    end_c, is_b = cm
+                    if is_b:
+                        nxt.append(Token("STR", _decode_pg_bytea_literal(work[i].value), quoted=True))
+                    else:
+                        nxt.append(work[i])
+                    i = end_c
+                    changed = True
+                    continue
+            if (
+                work[i].kind == "IDENT"
+                and normalize_ident(work[i].value) == "cast"
+                and i + 1 < n
+                and work[i + 1] == Token("OP", "(")
+            ):
+                cl = _find_matching_paren(work, i + 1)
+                if cl is not None:
+                    d = 0
+                    as_idx = -1
+                    for j in range(i + 2, cl):
+                        if work[j] == Token("OP", "("):
+                            d += 1
+                        elif work[j] == Token("OP", ")"):
+                            d = max(0, d - 1)
+                        elif d == 0 and work[j].kind == "IDENT" and normalize_ident(work[j].value) == "as":
+                            as_idx = j
+                            break
+                    if as_idx != -1:
+                        rhs_ids = [
+                            normalize_ident(t.value)
+                            for t in work[as_idx + 1 : cl]
+                            if t.kind == "IDENT" and normalize_ident(t.value) != "pg_catalog"
+                        ]
+                        if rhs_ids and all(t in _SAFE_CAST_TYPES for t in rhs_ids):
+                            if rhs_ids == ["bytea"]:
+                                sl = _single_str(work[i + 2 : as_idx])
+                                if sl is not None:
+                                    nxt.append(Token("STR", _decode_pg_bytea_literal(sl), quoted=True))
+                                    i = cl + 1
+                                    changed = True
+                                    continue
+                            else:
+                                nxt.extend(work[i + 2 : as_idx])
+                                i = cl + 1
+                                changed = True
+                                continue
+            if work[i] == Token("OP", "(") and (
+                not nxt or nxt[-1].kind != "IDENT" or normalize_ident(nxt[-1].value) in _SQL_PAREN_KEYWORDS
+            ):
+                ko = 0
+                while i + ko < n and work[i + ko] == Token("OP", "("):
+                    ko += 1
+                if (
+                    ko >= 1
+                    and i + ko < n
+                    and work[i + ko].kind == "STR"
+                    and i + 2 * ko < n
+                    and all(work[i + ko + 1 + m] == Token("OP", ")") for m in range(ko))
+                ):
+                    nxt.append(work[i + ko])
+                    i += 2 * ko + 1
+                    changed = True
+                    continue
+            if work[i].kind == "IDENT" and not work[i].quoted and normalize_ident(work[i].value) == "case":
+                cdepth = 1
+                j = i + 1
+                while j < n and cdepth > 0:
+                    if work[j].kind == "IDENT" and not work[j].quoted:
+                        w = normalize_ident(work[j].value)
+                        if w == "case":
+                            cdepth += 1
+                        elif w == "end":
+                            cdepth -= 1
+                    j += 1
+                if cdepth == 0:
+                    cr = _eval_sql_case(work[i + 1 : j - 1])
+                    if cr is _SQL_NULL:
+                        nxt.append(Token("IDENT", "null", quoted=False))
+                        i = j
+                        changed = True
+                        continue
+                    if isinstance(cr, str):
+                        nxt.append(Token("STR", cr, quoted=True))
+                        i = j
+                        changed = True
+                        continue
+            if (
+                work[i].kind == "STR"
+                and i + 2 < n
+                and work[i + 1] == Token("OP", "||")
+                and work[i + 2].kind == "STR"
+            ):
+                joined = work[i].value + work[i + 2].value
+                j = i + 3
+                while j + 1 < n and work[j] == Token("OP", "||") and work[j + 1].kind == "STR":
+                    joined += work[j + 1].value
+                    j += 2
+                nxt.append(Token("STR", joined, quoted=True))
+                i = j
+                changed = True
+                continue
+            fn_name: str | None = None
+            lparen = -1
+            if (
+                work[i].kind == "IDENT"
+                and i + 3 < n
+                and normalize_ident(work[i].value) == "pg_catalog"
+                and work[i + 1] == Token("OP", ".")
+                and work[i + 2].kind == "IDENT"
+                and work[i + 3] == Token("OP", "(")
+            ):
+                cand = normalize_ident(work[i + 2].value)
+                if cand in _FOLDABLE_FUNCS:
+                    fn_name = cand
+                    lparen = i + 3
+            elif work[i].kind == "IDENT" and i + 1 < n and work[i + 1] == Token("OP", "("):
+                cand = normalize_ident(work[i].value)
+                if cand in _FOLDABLE_FUNCS:
+                    fn_name = cand
+                    lparen = i + 1
+            if fn_name is not None:
+                cl = _find_matching_paren(work, lparen)
+                if cl is not None:
+                    folded = _eval_string_func(fn_name, work[lparen + 1 : cl])
+                    if folded is _SQL_NULL:
+                        nxt.append(Token("IDENT", "null", quoted=False))
+                        i = cl + 1
+                        changed = True
+                        continue
+                    if isinstance(folded, str):
+                        nxt.append(Token("STR", folded, quoted=True))
+                        i = cl + 1
+                        changed = True
+                        continue
+            nxt.append(work[i])
+            i += 1
+        work = nxt
+        if not changed:
+            break
+    if _is_sql_null(work):
+        return True, None
+    s = _single_str(work)
+    if s is not None:
+        return True, s
+    iv = _eval_int_expr(work)
+    if iv is not None:
+        return True, str(iv)
+    return False, None
+
+
+def _eval_row_expr(
+    expr_toks: list[Token],
+    col_names: list[str],
+    row: list[str | None],
+) -> tuple[bool, str | None]:
+    """Substitute column references (``col`` or ``alias.col``) from ``row`` into
+    ``expr_toks`` and evaluate the resulting constant expression."""
+    col_map = {c: idx for idx, c in enumerate(col_names)}
+    subst: list[Token] = []
+    i, n = 0, len(expr_toks)
+    while i < n:
+        tk = expr_toks[i]
+        # Qualified `alias.col` (not `pg_catalog.fn(...)`)
+        if (
+            tk.kind == "IDENT"
+            and i + 2 < n
+            and expr_toks[i + 1] == Token("OP", ".")
+            and expr_toks[i + 2].kind == "IDENT"
+            and not (i + 3 < n and expr_toks[i + 3] == Token("OP", "("))
+        ):
+            cn = normalize_ident(expr_toks[i + 2].value)
+            if cn in col_map:
+                ci = col_map[cn]
+                val = row[ci] if ci < len(row) else None
+                if val is None:
+                    subst.append(Token("IDENT", "null", quoted=False))
+                else:
+                    subst.append(Token("STR", val, quoted=True))
+                i += 3
+                continue
+        # Unqualified `col` (not a function call `fn(...)` and not after `::` or `.`)
+        if (
+            tk.kind == "IDENT"
+            and not (i + 1 < n and expr_toks[i + 1] == Token("OP", "("))
+            and not (i > 0 and expr_toks[i - 1] in (Token("OP", "::"), Token("OP", ".")))
+        ):
+            cn = normalize_ident(tk.value)
+            if cn in col_map and (tk.quoted or cn not in _SQL_PAREN_KEYWORDS):
+                ci = col_map[cn]
+                val = row[ci] if ci < len(row) else None
+                if val is None:
+                    subst.append(Token("IDENT", "null", quoted=False))
+                else:
+                    subst.append(Token("STR", val, quoted=True))
+                i += 1
+                continue
+        subst.append(tk)
+        i += 1
+    return _eval_const_scalar_str_expr(subst)
+
+
+def _extract_const_ctes(
+    toks: list[Token],
+    outer_ctes: dict[str, tuple[list[str], list[list[str | None]]]] | None = None,
+) -> tuple[dict[str, tuple[list[str], list[list[str | None]]]], int]:
+    """If ``toks`` starts with ``WITH [RECURSIVE] ...``, parse constant CTEs into
+    ``(cte_map, main_query_start_idx)``; otherwise return ``(dict(outer_ctes), 0)``."""
+    ctes: dict[str, tuple[list[str], list[list[str | None]]]] = dict(outer_ctes) if outer_ctes else {}
+    n = len(toks)
+    if not toks or not _is_kw(toks[0], "with"):
+        return ctes, 0
+    i = 1
+    if i < n and _is_kw(toks[i], "recursive"):
+        i += 1
+    while i < n:
+        if toks[i].kind != "IDENT":
+            return ctes, 0
+        cte_name = normalize_ident(toks[i].value)
+        i += 1
+        cte_cols: list[str] = []
+        if i < n and toks[i] == Token("OP", "("):
+            cl_c = _find_matching_paren(toks, i)
+            if cl_c is None:
+                return ctes, 0
+            cte_cols = [
+                normalize_ident(t.value)
+                for t in toks[i + 1 : cl_c]
+                if t.kind == "IDENT"
+            ]
+            i = cl_c + 1
+        if i >= n or not _is_kw(toks[i], "as"):
+            return ctes, 0
+        i += 1
+        if i < n and _is_kw(toks[i], "not"):
+            i += 1
+        if i < n and _is_kw(toks[i], "materialized"):
+            i += 1
+        if i >= n or toks[i] != Token("OP", "("):
+            return ctes, 0
+        cl_b = _find_matching_paren(toks, i)
+        if cl_b is None:
+            return ctes, 0
+        body_tbl = _eval_const_query_table(toks[i + 1 : cl_b], outer_ctes=ctes)
+        if body_tbl is not None:
+            b_cols, b_rows = body_tbl
+            ctes[cte_name] = (cte_cols if cte_cols else b_cols, b_rows)
+        i = cl_b + 1
+        if i < n and toks[i] == Token("OP", ","):
+            i += 1
+            continue
+        break
+    return ctes, i
+
+
+def _eval_const_query_table(
+    query_toks: list[Token],
+    outer_ctes: dict[str, tuple[list[str], list[list[str | None]]]] | None = None,
+) -> tuple[list[str], list[list[str | None]]] | None:
+    """Evaluate a constant query (``[WITH ...] VALUES ...``, ``SELECT ... UNION [ALL] ...``,
+    or ``SELECT [DISTINCT] <exprs> FROM <const_source> [ORDER BY ...]``) to ``(cols, rows)``."""
+    if not query_toks:
+        return None
+    ctes, start = _extract_const_ctes(query_toks, outer_ctes=outer_ctes)
+    core = query_toks[start:]
+    if not core:
+        return None
+    # Try direct `(VALUES ...)` / `(SELECT ... UNION ...)` via `_parse_const_table_source`
+    direct = _parse_const_table_source([Token("OP", "(")] + core + [Token("OP", ")")], ctes=ctes)
+    if direct is not None:
+        return direct
+    # Try `SELECT [DISTINCT] <exprs> FROM <const_source> [ORDER BY ...]`
+    if not _is_kw(core[0], "select"):
+        return None
+    sel_i = 1
+    is_distinct = False
+    if sel_i < len(core) and _is_kw(core[sel_i], "distinct"):
+        is_distinct = True
+        sel_i += 1
+    elif sel_i < len(core) and _is_kw(core[sel_i], "all"):
+        sel_i += 1
+    depth = 0
+    from_idx = -1
+    order_idx = -1
+    for m in range(sel_i, len(core)):
+        tk = core[m]
+        if tk == Token("OP", "("):
+            depth += 1
+        elif tk == Token("OP", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            if from_idx == -1 and _is_kw(tk, "from"):
+                from_idx = m
+            elif from_idx != -1 and order_idx == -1 and m + 1 < len(core) and _is_kw(tk, "order") and _is_kw(core[m + 1], "by"):
+                order_idx = m
+                break
+    if from_idx == -1:
+        return None
+    src_slice = core[from_idx + 1 : order_idx] if order_idx != -1 else core[from_idx + 1 :]
+    src = _parse_const_table_source(src_slice, ctes=ctes)
+    if src is None:
+        return None
+    src_cols, src_rows = src
+    order_specs = _parse_order_by_specs(core[order_idx + 2 :]) if order_idx != -1 else []
+    ordered_rows = _sort_const_rows(src_cols, src_rows, order_specs)
+    items = _split_top_level_commas(core[sel_i:from_idx])
+    if not items:
+        return None
+    out_cols: list[str] = []
+    expr_list: list[list[Token]] = []
+    for c_idx, item in enumerate(items):
+        expr = item
+        col_a: str | None = None
+        if len(expr) >= 3 and _is_kw(expr[-2], "as") and expr[-1].kind == "IDENT":
+            col_a = normalize_ident(expr[-1].value)
+            expr = expr[:-2]
+        elif (
+            len(expr) >= 2
+            and expr[-1].kind == "IDENT"
+            and (expr[-2].kind in ("IDENT", "STR", "NUM") or expr[-2] == Token("OP", ")"))
+        ):
+            col_a = normalize_ident(expr[-1].value)
+            expr = expr[:-1]
+        out_cols.append(col_a if col_a is not None else f"column{c_idx + 1}")
+        expr_list.append(expr)
+    out_rows: list[list[str | None]] = []
+    for r in ordered_rows:
+        out_r: list[str | None] = []
+        for ex in expr_list:
+            ok, val = _eval_row_expr(ex, src_cols, r)
+            if not ok:
+                return None
+            out_r.append(val)
+        out_rows.append(out_r)
+    if is_distinct:
+        out_rows = [list(r) for r in dict.fromkeys(tuple(r) for r in out_rows)]
+    return out_cols, out_rows
+
+
 def _parse_const_table_source(
     src_toks: list[Token],
+    ctes: dict[str, tuple[list[str], list[list[str | None]]]] | None = None,
 ) -> tuple[list[str], list[list[str | None]]] | None:
     """Parse a constant ``FROM`` source into ``(col_names, rows)``.
 
     Supports:
     - ``(VALUES (...), (...)) [AS] [alias [(c1, c2, ...)]]``
     - ``unnest(<array_expr>) [WITH ORDINALITY] [AS] [alias [(c1 [, ord])]]``
+    - ``string_to_table(...)`` / ``regexp_split_to_table(...)``
     - ``(SELECT ... UNION [ALL] SELECT ... ...) [AS] [alias [(c1, c2, ...)]]``
+    - CTE reference ``<cte_name> [[AS] alias [(c1, c2, ...)]]``
     """
     n = len(src_toks)
     if n == 0:
@@ -2977,11 +3694,13 @@ def _parse_const_table_source(
     def _read_alias_cols(scan: int) -> tuple[str | None, list[str]]:
         tbl_alias: str | None = None
         cols: list[str] = []
+        has_as = False
         if scan < n and _is_kw(src_toks[scan], "as"):
+            has_as = True
             scan += 1
         if scan < n and src_toks[scan].kind == "IDENT":
             cand = normalize_ident(src_toks[scan].value)
-            if cand not in _SQL_FROM_CLAUSE_STOPS or src_toks[scan].quoted:
+            if has_as or src_toks[scan].quoted or cand not in _SQL_FROM_CLAUSE_STOPS:
                 tbl_alias = cand
                 scan += 1
         if scan < n and src_toks[scan] == Token("OP", "("):
@@ -2994,7 +3713,7 @@ def _parse_const_table_source(
                 ]
         return tbl_alias, cols
 
-    # Case 1: `[pg_catalog.]unnest(<array_expr>) [WITH ORDINALITY] [AS] [alias [(c1[, ord])]]`
+    # Case 1: `[pg_catalog.](unnest | string_to_table | regexp_split_to_table)(...) [WITH ORDINALITY] [AS] [alias [(c1[, ord])]]`
     u_idx = j
     if (
         u_idx + 2 < n
@@ -3006,39 +3725,52 @@ def _parse_const_table_source(
     if (
         u_idx + 1 < n
         and src_toks[u_idx].kind == "IDENT"
-        and normalize_ident(src_toks[u_idx].value) == "unnest"
         and src_toks[u_idx + 1] == Token("OP", "(")
     ):
-        cl = _find_matching_paren(src_toks, u_idx + 1)
-        if cl is None:
-            return None
-        elems = _eval_pg_array_elements(src_toks[u_idx + 2 : cl])
-        if elems is None:
-            return None
-        scan = cl + 1
-        with_ord = False
-        if (
-            scan + 1 < n
-            and _is_kw(src_toks[scan], "with")
-            and _is_kw(src_toks[scan + 1], "ordinality")
-        ):
-            with_ord = True
-            scan += 2
-        tbl_alias, col_aliases = _read_alias_cols(scan)
-        if with_ord:
-            rows = [[el, str(k)] for k, el in enumerate(elems, 1)]
-            if len(col_aliases) >= 2:
-                cols = col_aliases[:2]
-            elif len(col_aliases) == 1:
-                cols = [col_aliases[0], "ordinality"]
+        srf_name = normalize_ident(src_toks[u_idx].value)
+        if srf_name in ("unnest", "string_to_table", "regexp_split_to_table"):
+            cl = _find_matching_paren(src_toks, u_idx + 1)
+            if cl is None:
+                return None
+            elems: list[str | None] | None = None
+            if srf_name == "unnest":
+                elems = _eval_pg_array_elements(src_toks[u_idx + 2 : cl], ctes=ctes)
+            elif srf_name == "string_to_table":
+                elems = _eval_pg_array_elements(
+                    [Token("IDENT", "string_to_array", quoted=False)] + src_toks[u_idx + 1 : cl + 1],
+                    ctes=ctes,
+                )
             else:
-                cols = [tbl_alias or "unnest", "ordinality"]
-        else:
-            rows = [[el] for el in elems]
-            cols = col_aliases if col_aliases else [tbl_alias or "unnest"]
-        return cols, rows
+                elems = _eval_pg_array_elements(
+                    [Token("IDENT", "regexp_split_to_array", quoted=False)] + src_toks[u_idx + 1 : cl + 1],
+                    ctes=ctes,
+                )
+            if elems is None:
+                return None
+            scan = cl + 1
+            with_ord = False
+            if (
+                scan + 1 < n
+                and _is_kw(src_toks[scan], "with")
+                and _is_kw(src_toks[scan + 1], "ordinality")
+            ):
+                with_ord = True
+                scan += 2
+            tbl_alias, col_aliases = _read_alias_cols(scan)
+            if with_ord:
+                rows = [[el, str(k)] for k, el in enumerate(elems, 1)]
+                if len(col_aliases) >= 2:
+                    cols = col_aliases[:2]
+                elif len(col_aliases) == 1:
+                    cols = [col_aliases[0], "ordinality"]
+                else:
+                    cols = [tbl_alias or srf_name, "ordinality"]
+            else:
+                rows = [[el] for el in elems]
+                cols = col_aliases if col_aliases else [tbl_alias or srf_name]
+            return cols, rows
 
-    # Case 2: Parenthesized `(VALUES ...)` or `(SELECT ... UNION [ALL] SELECT ...)`
+    # Case 2: Parenthesized `(VALUES ...)`, `(SELECT ... UNION [ALL] SELECT ...)`, or `(SELECT ... FROM ...)`
     if src_toks[j] == Token("OP", "("):
         cl = _find_matching_paren(src_toks, j)
         if cl is None:
@@ -3192,6 +3924,14 @@ def _parse_const_table_source(
         cols = col_aliases if col_aliases else default_cols
         return cols, rows
 
+    # Case 3: CTE reference `<cte_name> [[AS] alias [(c1, c2, ...)]]`
+    if ctes and src_toks[j].kind == "IDENT":
+        cte_ref = normalize_ident(src_toks[j].value)
+        if cte_ref in ctes:
+            cte_cols, cte_rows = ctes[cte_ref]
+            _, col_aliases = _read_alias_cols(j + 1)
+            return (col_aliases if col_aliases else list(cte_cols)), [list(r) for r in cte_rows]
+
     return None
 
 
@@ -3216,14 +3956,15 @@ def _extract_col_ref(toks: list[Token]) -> str | None:
     return None
 
 
-def _parse_order_by_specs(order_tail: list[Token]) -> list[tuple[str | int | None, bool]]:
-    """Parse comma-separated ``ORDER BY`` items into ``[(col_or_ordinal, is_desc), ...]``."""
-    specs: list[tuple[str | int | None, bool]] = []
+def _parse_order_by_specs(order_tail: list[Token]) -> list[tuple[str | int | None, bool, bool]]:
+    """Parse comma-separated ``ORDER BY`` items into ``[(col_or_ordinal, is_desc, is_negated), ...]``."""
+    specs: list[tuple[str | int | None, bool, bool]] = []
     for item in _split_call_args(order_tail):
         toks = list(item)
         if not toks:
             continue
         is_desc = False
+        is_negated = False
         # Strip trailing NULLS FIRST / NULLS LAST
         if len(toks) >= 2 and _is_kw(toks[-2], "nulls") and (_is_kw(toks[-1], "first") or _is_kw(toks[-1], "last")):
             toks = toks[:-2]
@@ -3232,13 +3973,57 @@ def _parse_order_by_specs(order_tail: list[Token]) -> list[tuple[str | int | Non
             toks = toks[:-1]
         elif toks and _is_kw(toks[-1], "asc"):
             toks = toks[:-1]
+        # Strip balanced outer parens and optional leading unary `-` / `+` (`ORDER BY -i`, `ORDER BY -(t.i)`)
+        while (
+            len(toks) >= 3
+            and toks[0] == Token("OP", "(")
+            and _find_matching_paren(toks, 0) == len(toks) - 1
+        ):
+            toks = toks[1:-1]
+        if toks and toks[0] == Token("OP", "-"):
+            is_negated = True
+            toks = toks[1:]
+        elif toks and toks[0] == Token("OP", "+"):
+            toks = toks[1:]
         col = _extract_col_ref(toks)
         if col is not None:
-            specs.append((col, is_desc))
+            specs.append((col, is_desc, is_negated))
         else:
             iv = _eval_int_expr(toks)
-            specs.append((iv, is_desc))
+            specs.append((iv, is_desc, is_negated))
     return specs
+
+
+def _sort_const_rows(
+    col_names: list[str],
+    rows: list[list[str | None]],
+    order_specs: list[tuple[str | int | None, bool, bool]],
+) -> list[list[str | None]]:
+    """Sort constant ``rows`` by ``order_specs`` (supporting numeric, lexicographical,
+    and negated ``ORDER BY -i`` sorting)."""
+    ordered = list(rows)
+    for ord_key, ord_desc, ord_neg in reversed(order_specs):
+        if isinstance(ord_key, int) and 1 <= ord_key <= len(col_names):
+            ord_idx = ord_key - 1
+        elif isinstance(ord_key, str) and ord_key in col_names:
+            ord_idx = col_names.index(ord_key)
+        else:
+            ord_idx = 0
+
+        def _sort_key(
+            r: list[str | None], _oi: int = ord_idx, _neg: bool = ord_neg
+        ) -> tuple[int, Decimal, str]:
+            v = r[_oi] if _oi < len(r) else None
+            if v is None:
+                return (2, Decimal(0), "")
+            try:
+                d = Decimal(v)
+                return (0, -d if _neg else d, "")
+            except InvalidOperation:
+                return (1, Decimal(0), v)
+
+        ordered.sort(key=_sort_key, reverse=ord_desc)
+    return ordered
 
 
 def _eval_agg_rows(
@@ -3247,35 +4032,26 @@ def _eval_agg_rows(
     *,
     col_name: str | None,
     const_val: str | None,
+    expr_toks: list[Token] | None,
     is_distinct: bool,
-    order_specs: list[tuple[str | int | None, bool]],
-) -> list[str | None]:
-    """Evaluate ordered/distinct column extraction over constant ``rows``."""
-    ordered = list(rows)
-    for ord_key, ord_desc in reversed(order_specs):
-        if isinstance(ord_key, int) and 1 <= ord_key <= len(col_names):
-            ord_idx = ord_key - 1
-        elif isinstance(ord_key, str) and ord_key in col_names:
-            ord_idx = col_names.index(ord_key)
-        else:
-            ord_idx = 0
-
-        def _sort_key(r: list[str | None], _oi: int = ord_idx) -> tuple[int, Decimal, str]:
-            v = r[_oi] if _oi < len(r) else None
-            if v is None:
-                return (2, Decimal(0), "")
-            try:
-                return (0, Decimal(v), "")
-            except InvalidOperation:
-                return (1, Decimal(0), v)
-
-        ordered.sort(key=_sort_key, reverse=ord_desc)
-
+    order_specs: list[tuple[str | int | None, bool, bool]],
+) -> list[str | None] | None:
+    """Evaluate ordered/distinct column or expression extraction over constant ``rows``."""
+    ordered = _sort_const_rows(col_names, rows, order_specs)
     if const_val is not None:
         vals: list[str | None] = [const_val for _ in ordered]
-    else:
-        col_idx = col_names.index(col_name) if (col_name and col_name in col_names) else 0
+    elif col_name is not None:
+        col_idx = col_names.index(col_name) if col_name in col_names else 0
         vals = [r[col_idx] if col_idx < len(r) else None for r in ordered]
+    elif expr_toks is not None:
+        vals = []
+        for r in ordered:
+            ok, v = _eval_row_expr(expr_toks, col_names, r)
+            if not ok:
+                return None
+            vals.append(v)
+    else:
+        return None
     if is_distinct:
         vals = list(dict.fromkeys(vals))
     return vals
@@ -3290,7 +4066,7 @@ def _eval_agg_call_against_source(
     """Evaluate ``string_agg(...)`` -> ``('str', s)`` or ``array_agg(...)`` ->
     ``('arr', elems)`` against constant ``(col_names, rows)``."""
     # Split off top-level `ORDER BY ...` inside aggregate argument list
-    order_specs: list[tuple[str | int | None, bool]] = []
+    order_specs: list[tuple[str | int | None, bool, bool]] = []
     core = inner
     depth = 0
     for m in range(len(inner) - 1):
@@ -3317,16 +4093,17 @@ def _eval_agg_call_against_source(
             arg0 = arg0[1:]
         s0 = _single_str(arg0)
         col_name = None if s0 is not None else _extract_col_ref(arg0)
-        if s0 is None and col_name is None:
-            return None
         vals = _eval_agg_rows(
             col_names,
             rows,
             col_name=col_name,
             const_val=s0,
+            expr_toks=arg0 if (s0 is None and col_name is None) else None,
             is_distinct=is_distinct,
             order_specs=order_specs,
         )
+        if vals is None:
+            return None
         non_null = [v for v in vals if v is not None]
         if not non_null:
             return None
@@ -3342,16 +4119,17 @@ def _eval_agg_call_against_source(
             arg0 = arg0[1:]
         s0 = _single_str(arg0)
         col_name = None if s0 is not None else _extract_col_ref(arg0)
-        if s0 is None and col_name is None:
-            return None
         vals = _eval_agg_rows(
             col_names,
             rows,
             col_name=col_name,
             const_val=s0,
+            expr_toks=arg0 if (s0 is None and col_name is None) else None,
             is_distinct=is_distinct,
             order_specs=order_specs,
         )
+        if vals is None:
+            return None
         return ("arr", vals)
 
     return None
@@ -3442,20 +4220,23 @@ def _fold_agg_calls_in_slice(
 
 def _fold_select_with_const_from(
     select_toks: list[Token],
+    outer_ctes: dict[str, tuple[list[str], list[list[str | None]]]] | None = None,
 ) -> tuple[list[Token] | None, list[str]]:
-    """If ``select_toks`` is ``SELECT <proj> FROM <const_source> [...]``, fold any
-    ``string_agg``/``array_agg`` calls in ``<proj>`` and return ``(folded_proj, strs)``."""
-    if not select_toks or not _is_kw(select_toks[0], "select"):
+    """If ``select_toks`` is ``[WITH ...] SELECT <proj> FROM <const_source> [...]``,
+    fold any ``string_agg``/``array_agg`` calls in ``<proj>`` and return ``(folded_proj, strs)``."""
+    ctes, start_idx = _extract_const_ctes(select_toks, outer_ctes=outer_ctes)
+    core = select_toks[start_idx:]
+    if not core or not _is_kw(core[0], "select"):
         return None, []
     sel_start = 1
-    if sel_start < len(select_toks) and (
-        _is_kw(select_toks[sel_start], "all") or _is_kw(select_toks[sel_start], "distinct")
+    if sel_start < len(core) and (
+        _is_kw(core[sel_start], "all") or _is_kw(core[sel_start], "distinct")
     ):
         sel_start += 1
     depth = 0
     from_idx = -1
-    for m in range(sel_start, len(select_toks)):
-        tk = select_toks[m]
+    for m in range(sel_start, len(core)):
+        tk = core[m]
         if tk == Token("OP", "("):
             depth += 1
         elif tk == Token("OP", ")"):
@@ -3465,12 +4246,12 @@ def _fold_select_with_const_from(
             break
     if from_idx == -1:
         return None, []
-    src = _parse_const_table_source(select_toks[from_idx + 1 :])
+    src = _parse_const_table_source(core[from_idx + 1 :], ctes=ctes)
     if src is None:
         return None, []
     col_names, rows = src
     new_proj, emitted, changed = _fold_agg_calls_in_slice(
-        select_toks[sel_start:from_idx], col_names, rows
+        core[sel_start:from_idx], col_names, rows
     )
     if not changed:
         return None, []
@@ -3573,7 +4354,21 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                     changed = True
                     continue
 
-            # 0c. Fold bare `ARRAY[...][<idx>]` subscript access
+            # 0c. Fold bare `ARRAY[...][<idx>]` subscript access AND `ARRAY(SELECT ...)` -> `ARRAY[...]`
+            if (
+                work[i].kind == "IDENT"
+                and normalize_ident(work[i].value) == "array"
+                and i + 1 < n
+                and work[i + 1] == Token("OP", "(")
+            ):
+                cl_aq = _find_matching_paren(work, i + 1)
+                if cl_aq is not None:
+                    q_elems = _eval_pg_array_elements(work[i : cl_aq + 1])
+                    if q_elems is not None:
+                        nxt.extend(_array_elems_to_tokens(q_elems))
+                        i = cl_aq + 1
+                        changed = True
+                        continue
             if (
                 work[i].kind == "IDENT"
                 and normalize_ident(work[i].value) == "array"
@@ -3736,11 +4531,11 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                                 i = close_p + 1
                                 changed = True
                                 continue
-                    # `(SELECT ... string_agg/array_agg ... FROM <const_source>)`
+                    # `([WITH ...] SELECT ... string_agg/array_agg ... FROM <const_source>)`
                     if (
                         sub_inner[0].kind == "IDENT"
                         and not sub_inner[0].quoted
-                        and normalize_ident(sub_inner[0].value) == "select"
+                        and normalize_ident(sub_inner[0].value) in ("select", "with")
                     ):
                         folded_proj, emitted_agg = _fold_select_with_const_from(sub_inner)
                         if folded_proj is not None:
@@ -3892,13 +4687,15 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
             i += 1
         work = nxt
 
-        # 5. Fold top-level `SELECT ... string_agg/array_agg(...) ... FROM <const_source>`
+        # 5. Fold top-level `[WITH ...] SELECT ... string_agg/array_agg(...) ... FROM <const_source>`
         #    inside the fixpoint loop so `string_agg(...) || 'int'` and
         #    `array_to_string(array_agg(...), '')` continue folding on the next pass!
         if not changed and work:
+            top_ctes, q_start = _extract_const_ctes(work)
+            q_slice = work[q_start:]
             d0 = 0
             top_from = -1
-            for m, tk in enumerate(work):
+            for m, tk in enumerate(q_slice):
                 if tk == Token("OP", "("):
                     d0 += 1
                 elif tk == Token("OP", ")"):
@@ -3907,16 +4704,16 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                     top_from = m
                     break
             if top_from != -1:
-                src = _parse_const_table_source(work[top_from + 1 :])
+                src = _parse_const_table_source(q_slice[top_from + 1 :], ctes=top_ctes)
                 if src is not None:
                     col_names, rows = src
                     new_head, emitted_agg, agg_changed = _fold_agg_calls_in_slice(
-                        work[:top_from], col_names, rows
+                        q_slice[:top_from], col_names, rows
                     )
                     if agg_changed:
                         for ev in emitted_agg:
                             _add(ev)
-                        work = new_head + work[top_from:]
+                        work = work[:q_start] + new_head + q_slice[top_from:]
                         changed = True
 
         if not changed:
@@ -4115,7 +4912,9 @@ def _is_allowlisted_json_relation(schema: str, rel: str, qualified: bool) -> boo
 _SQL_FROM_CLAUSE_STOPS = frozenset({
     "where", "on", "using", "join", "inner", "left", "right", "full", "cross",
     "natural", "lateral", "group", "order", "having", "limit", "offset",
-    "fetch", "union", "intersect", "except", "window", "for", "with", "set",
+    "fetch", "union", "intersect", "except", "window", "for", "with",
+    "is", "and", "or", "not", "in", "between", "like", "ilike", "similar",
+    "then", "else", "end", "when", "from",
 })
 
 
@@ -4166,7 +4965,12 @@ def _view_has_whole_row_json_projection(vbody: list[Token]) -> bool:
                         if cname_idx >= 0 and vbody[cname_idx].kind == "IDENT":
                             bound.add(normalize_ident(vbody[cname_idx].value))
 
-            if not (_is_kw(tk, "from") or _is_kw(tk, "join") or tk == Token("OP", ",")):
+            if not (
+                _is_kw(tk, "from")
+                or _is_kw(tk, "join")
+                or tk == Token("OP", ",")
+                or tk == Token("OP", "(")
+            ):
                 continue
             j = idx + 1
             if j < n and _is_kw(vbody[j], "lateral"):
@@ -4181,11 +4985,13 @@ def _view_has_whole_row_json_projection(vbody: list[Token]) -> bool:
                     }
                     if sub_idents & bound:
                         a_idx = close_p + 1
+                        has_as = False
                         if a_idx < n and _is_kw(vbody[a_idx], "as"):
+                            has_as = True
                             a_idx += 1
                         if a_idx < n and vbody[a_idx].kind == "IDENT":
                             alias = normalize_ident(vbody[a_idx].value)
-                            if alias not in _SQL_FROM_CLAUSE_STOPS or vbody[a_idx].quoted:
+                            if has_as or vbody[a_idx].quoted or alias not in _SQL_FROM_CLAUSE_STOPS:
                                 bound.add(alias)
                                 a_idx += 1
                                 if a_idx < n and vbody[a_idx] == Token("OP", "("):
@@ -4202,11 +5008,13 @@ def _view_has_whole_row_json_projection(vbody: list[Token]) -> bool:
                     _, rel_name, after_rel = parsed
                     if rel_name in bound:
                         a_idx = after_rel
+                        has_as = False
                         if a_idx < n and _is_kw(vbody[a_idx], "as"):
+                            has_as = True
                             a_idx += 1
                         if a_idx < n and vbody[a_idx].kind == "IDENT":
                             alias = normalize_ident(vbody[a_idx].value)
-                            if alias not in _SQL_FROM_CLAUSE_STOPS or vbody[a_idx].quoted:
+                            if has_as or vbody[a_idx].quoted or alias not in _SQL_FROM_CLAUSE_STOPS:
                                 bound.add(alias)
                                 a_idx += 1
                                 if a_idx < n and vbody[a_idx] == Token("OP", "("):
@@ -4307,11 +5115,11 @@ _ROUTINE_SEARCH_PATH_TERMINATORS = frozenset({
 
 
 def _is_routine_ddl_stmt(stmt: list[Token]) -> bool:
-    """Return True iff ``stmt`` is a ``CREATE/ALTER FUNCTION|PROCEDURE`` header."""
+    """Return True iff ``stmt`` is a ``CREATE/ALTER FUNCTION|PROCEDURE|ROUTINE`` header."""
     if not stmt or not (_is_kw(stmt[0], "create") or _is_kw(stmt[0], "alter")):
         return False
     for k in range(1, min(len(stmt), 6)):
-        if _is_kw(stmt[k], "function") or _is_kw(stmt[k], "procedure"):
+        if _is_kw(stmt[k], "function") or _is_kw(stmt[k], "procedure") or _is_kw(stmt[k], "routine"):
             return True
     return False
 
@@ -4456,6 +5264,21 @@ def _find_validated_search_path_pg_temp_indices(stmt: list[Token]) -> set[int]:
                 expect_schema = False
                 k += 1
                 continue
+            if tk.kind == "NUM":
+                saw_any = True
+                expect_schema = False
+                k += 1
+                continue
+            if tk.kind == "OP" and tk.value in ("+", "-") and k + 1 < n and stmt[k + 1].kind == "NUM":
+                saw_any = True
+                expect_schema = False
+                k += 2
+                continue
+            if expect_schema:
+                saw_any = True
+                expect_schema = False
+                k += 1
+                continue
             break
     return allowed
 
@@ -4519,7 +5342,7 @@ _STRICT_TABLE_CONSTRAINT_STARTS = frozenset({
 })
 
 _DDL_SUBSTATEMENT_STARTERS = frozenset({
-    "create", "alter", "drop", "truncate", "comment", "security",
+    "create", "alter", "drop", "truncate", "comment", "security", "grant", "revoke",
 })
 
 
@@ -4635,15 +5458,19 @@ def _extract_param_type_tokens(param_toks: list[Token]) -> list[Token]:
     core = param_toks[:end]
     if len(core) <= 1:
         return core
-    # If core[1] is `.`, `[`, or `(`, then core[0] is part of the type itself
-    # (e.g. `OUT spine.events`, `OUT jsonb[]`, `OUT varchar(10)`).
-    if core[1] in (Token("OP", "."), Token("OP", "["), Token("OP", "(")):
+    # If core[1] is `.`, `[`, `(`, or SQL `ARRAY`, then core[0] is part of the type itself
+    # (e.g. `OUT spine.events`, `OUT jsonb[]`, `OUT jsonb ARRAY`, `OUT varchar(10)`).
+    if core[1] in (Token("OP", "."), Token("OP", "["), Token("OP", "(")) or _is_kw(core[1], "array"):
         return core
-    # If core[0] is a multi-word built-in SQL type prefix, keep all of core
-    if core[0].kind == "IDENT" and not core[0].quoted and normalize_ident(core[0].value) in (
-        "double", "character", "bit", "time", "timestamp", "setof",
-    ):
-        return core
+    # If core[0] is a multi-word built-in SQL type prefix or json/jsonb itself, keep all of core
+    if core[0].kind == "IDENT":
+        c0_norm = normalize_ident(core[0].value)
+        if c0_norm.lstrip("_") in JSON_BASE_TYPES:
+            return core
+        if not core[0].quoted and c0_norm in (
+            "double", "character", "bit", "time", "timestamp", "setof",
+        ):
+            return core
     # Otherwise core[0] is the parameter name and core[1:] is the type
     if core[0].kind == "IDENT" and core[1].kind == "IDENT":
         return core[1:]
@@ -4735,9 +5562,11 @@ def _audit_statement_ddl_invariants(
                     )
                     break
 
-    # 3. `pg_catalog` DDL targets (CREATE/ALTER/DROP/TRUNCATE/COMMENT ON/SECURITY)
-    if head in ("create", "alter", "drop", "truncate", "comment", "security"):
-        ddl_slice = _slice_until_next_ddl(stmt, 1)
+    # 3. `pg_catalog` DDL targets (CREATE/ALTER/DROP/TRUNCATE/COMMENT ON/SECURITY/GRANT/REVOKE)
+    if head in ("create", "alter", "drop", "truncate", "comment", "security", "grant", "revoke"):
+        # For GRANT/REVOKE, do NOT slice at `CREATE`/`GRANT` privilege keywords
+        # (e.g. `GRANT CREATE ON SCHEMA pg_catalog`, `REVOKE GRANT OPTION FOR ...`)!
+        ddl_slice = stmt[1:] if head in ("grant", "revoke") else _slice_until_next_ddl(stmt, 1)
         m_len = len(ddl_slice)
         # 3a. SCHEMA DDL targeting `pg_catalog` (scan entire statement at depth 0 — no 6-token cap!)
         is_schema_ddl = (
@@ -4762,31 +5591,89 @@ def _audit_statement_ddl_invariants(
                     _emit_c("pg_catalog_ddl", "forbidden SCHEMA DDL targeting pg_catalog")
                     break
 
+        # 3a-bis. `GRANT` / `REVOKE` / `ALTER DEFAULT PRIVILEGES` targeting `pg_catalog`
+        #         (`ON SCHEMA pg_catalog`, `IN SCHEMA pg_catalog`, or `ON ... pg_catalog.<obj>`)
+        is_priv_ddl = head in ("grant", "revoke") or (
+            head == "alter"
+            and m_len >= 2
+            and _is_kw(ddl_slice[0], "default")
+            and _is_kw(ddl_slice[1], "privileges")
+        )
+        if is_priv_ddl:
+            g_depth = 0
+            saw_on = False
+            for k in range(m_len):
+                tk = ddl_slice[k]
+                if tk == Token("OP", "("):
+                    g_depth += 1
+                    continue
+                if tk == Token("OP", ")"):
+                    g_depth = max(0, g_depth - 1)
+                    continue
+                if g_depth != 0:
+                    continue
+                if _is_kw(tk, "on"):
+                    saw_on = True
+                # `(ON | IN) SCHEMA <s1>, <s2>, ...`
+                if (
+                    _is_kw(tk, "schema")
+                    and k >= 1
+                    and (_is_kw(ddl_slice[k - 1], "on") or _is_kw(ddl_slice[k - 1], "in"))
+                ):
+                    sd = 0
+                    for sk in range(k + 1, m_len):
+                        stk = ddl_slice[sk]
+                        if stk == Token("OP", "("):
+                            sd += 1
+                            continue
+                        if stk == Token("OP", ")"):
+                            sd = max(0, sd - 1)
+                            continue
+                        if sd != 0:
+                            continue
+                        if not stk.quoted and _ident_norm(stk) in ("to", "from", "grant", "revoke", "with"):
+                            break
+                        if _ident_norm(stk) == "pg_catalog":
+                            _emit_c("pg_catalog_ddl", "forbidden privilege DDL targeting SCHEMA pg_catalog")
+                            break
+                # `ON [TABLE|FUNCTION|...] ..., pg_catalog.<obj>` before TO/FROM
+                if saw_on and not tk.quoted and _ident_norm(tk) in ("to", "from"):
+                    break
+                if (
+                    saw_on
+                    and k + 1 < m_len
+                    and _ident_norm(tk) == "pg_catalog"
+                    and ddl_slice[k + 1] == Token("OP", ".")
+                ):
+                    _emit_c("pg_catalog_ddl", "forbidden privilege DDL targeting pg_catalog object")
+                    break
+
         # 3b. Qualified `pg_catalog.<obj>` DDL target at paren depth 0
         #     - Track balanced paren depth (never break on `(` in multi-target DROP/TRUNCATE/etc.)
         #     - Require `not tk.quoted` for clause stops; never stop on `as`/`set` in DROP/TRUNCATE
-        stop_kws = (
-            frozenset({"where", "using"})
-            if head in ("drop", "truncate")
-            else frozenset({"as", "set", "where", "using", "values", "returns", "language", "is"})
-        )
-        p_depth = 0
-        for k in range(m_len - 1):
-            tk = ddl_slice[k]
-            if tk == Token("OP", "("):
-                p_depth += 1
-                continue
-            if tk == Token("OP", ")"):
-                p_depth = max(0, p_depth - 1)
-                continue
-            if p_depth != 0:
-                continue
-            kw = _ident_norm(tk)
-            if not tk.quoted and kw in stop_kws:
-                break
-            if kw == "pg_catalog" and ddl_slice[k + 1] == Token("OP", "."):
-                _emit_c("pg_catalog_ddl", "forbidden DDL targeting pg_catalog")
-                break
+        if not is_priv_ddl:
+            stop_kws = (
+                frozenset({"where", "using"})
+                if head in ("drop", "truncate")
+                else frozenset({"as", "set", "where", "using", "values", "returns", "language", "is"})
+            )
+            p_depth = 0
+            for k in range(m_len - 1):
+                tk = ddl_slice[k]
+                if tk == Token("OP", "("):
+                    p_depth += 1
+                    continue
+                if tk == Token("OP", ")"):
+                    p_depth = max(0, p_depth - 1)
+                    continue
+                if p_depth != 0:
+                    continue
+                kw = _ident_norm(tk)
+                if not tk.quoted and kw in stop_kws:
+                    break
+                if kw == "pg_catalog" and ddl_slice[k + 1] == Token("OP", "."):
+                    _emit_c("pg_catalog_ddl", "forbidden DDL targeting pg_catalog")
+                    break
 
         # 3c. `... ON [ONLY] pg_catalog.<obj>` at paren depth 0
         o_depth = 0
@@ -4812,12 +5699,16 @@ def _audit_statement_ddl_invariants(
                     _emit_c("pg_catalog_ddl", "forbidden DDL ON pg_catalog")
                     break
 
-    # 4. `CREATE/ALTER FUNCTION|PROCEDURE` JSON/JSONB/rowtype return & OUT/INOUT ratchet
+    # 4. `CREATE/ALTER FUNCTION|PROCEDURE|ROUTINE` JSON/JSONB/rowtype return & OUT/INOUT ratchet
     if head in ("create", "alter"):
         ri = 1
         if head == "create" and ri + 1 < n and _is_kw(stmt[ri], "or") and _is_kw(stmt[ri + 1], "replace"):
             ri += 2
-        if ri < n and (_is_kw(stmt[ri], "function") or _is_kw(stmt[ri], "procedure")):
+        if ri < n and (
+            _is_kw(stmt[ri], "function")
+            or _is_kw(stmt[ri], "procedure")
+            or _is_kw(stmt[ri], "routine")
+        ):
             r_kind = normalize_ident(stmt[ri].value)
             rj = ri + 1
             if head == "alter" and rj + 1 < n and _is_kw(stmt[rj], "if") and _is_kw(stmt[rj + 1], "exists"):
@@ -5086,7 +5977,11 @@ def _audit_statement_ddl_invariants(
                             td_bad = True
                             break
             else:
-                td_bad = _contains_json_or_rowtype_token(td_tail, extra_rowtypes)
+                td_bad = _contains_json_or_rowtype_token(td_tail, extra_rowtypes) or (
+                    obj_kind == "domain"
+                    and not allow_legacy_json_ddl
+                    and _contains_tainted_json_func_ref(td_tail, tainted_json_funcs)
+                )
             if td_bad:
                 _emit_c(
                     f"json_{obj_kind}",
@@ -5098,16 +5993,24 @@ def _audit_statement_ddl_invariants(
         obj_kind = _ident_norm(stmt[1])
         at_parsed = _parse_qualified_name(stmt, 2)
         at_tail = _slice_until_next_ddl(stmt, at_parsed[2] if at_parsed is not None else 2)
-        if _contains_json_or_rowtype_token(at_tail, extra_rowtypes):
+        if _contains_json_or_rowtype_token(at_tail, extra_rowtypes) or (
+            obj_kind == "domain"
+            and not allow_legacy_json_ddl
+            and _contains_tainted_json_func_ref(at_tail, tainted_json_funcs)
+        ):
             _emit_c(
                 f"json_alter_{obj_kind}",
                 f"forbidden json/jsonb/rowtype inside ALTER {obj_kind.upper()}",
             )
 
-    # 9. `ALTER TABLE|VIEW <schema>.<rel> [*] ...`: ADD/ALTER/RENAME/SET SCHEMA/ATTACH PARTITION
-    if head == "alter" and n >= 3 and (_is_kw(stmt[1], "table") or _is_kw(stmt[1], "view")):
-        is_alter_view = _is_kw(stmt[1], "view")
-        j = 2
+    # 9. `ALTER TABLE | [MATERIALIZED] VIEW <schema>.<rel> [*] ...`: ADD/ALTER/RENAME/SET SCHEMA/ATTACH PARTITION
+    if head == "alter" and n >= 3 and (
+        _is_kw(stmt[1], "table")
+        or _is_kw(stmt[1], "view")
+        or (n >= 4 and _is_kw(stmt[1], "materialized") and _is_kw(stmt[2], "view"))
+    ):
+        is_alter_view = _is_kw(stmt[1], "view") or (_is_kw(stmt[1], "materialized") and _is_kw(stmt[2], "view"))
+        j = 3 if _is_kw(stmt[1], "materialized") else 2
         if j + 1 < n and _is_kw(stmt[j], "if") and _is_kw(stmt[j + 1], "exists"):
             j += 2
         if not is_alter_view and j < n and _is_kw(stmt[j], "only"):
@@ -5126,10 +6029,19 @@ def _audit_statement_ddl_invariants(
                 after_name += 1
             actions_toks = _slice_until_next_ddl(stmt, after_name)
             touches_json_rel = _is_allowlisted_json_relation(schema, tbl, t_qual)
+            touches_view_rel = (
+                is_alter_view
+                or tbl in defined_views
+                or tbl in LANDED_NON_JSON_VIEW_NAMES
+                or touches_json_rel
+            )
             for action in _split_top_level_commas(actions_toks):
                 if not action or action[0].kind != "IDENT":
                     continue
                 act = normalize_ident(action[0].value)
+                # Track renamed views so `ALTER VIEW v1 RENAME TO v2; CREATE TABLE t (bag v2)` is caught!
+                if act == "rename" and touches_view_rel and len(action) >= 3 and _is_kw(action[1], "to") and action[2].kind == "IDENT":
+                    defined_views.add(normalize_ident(action[2].value))
                 # Forbid RENAME / SET SCHEMA / ATTACH PARTITION on allowlisted JSON tables & views
                 if touches_json_rel and not allow_legacy_json_ddl:
                     if act == "rename":
@@ -5225,12 +6137,20 @@ def _audit_statement_ddl_invariants(
                                 not allow_legacy_json_ddl
                                 and _is_kw(action[m], "set")
                                 and m + 1 < len(action)
-                                and _is_kw(action[m + 1], "default")
+                                and (_is_kw(action[m + 1], "default") or _is_kw(action[m + 1], "expression"))
                             ):
-                                if _contains_tainted_json_func_ref(action[m + 2 :], tainted_json_funcs):
+                                expr_tail = action[m + 2 :]
+                                if (
+                                    _contains_tainted_json_func_ref(expr_tail, tainted_json_funcs)
+                                    or (
+                                        _is_kw(action[m + 1], "expression")
+                                        and _contains_json_or_rowtype_token(expr_tail, extra_rowtypes)
+                                    )
+                                ):
+                                    set_kind = normalize_ident(action[m + 1].value).upper()
                                     _emit_c(
                                         f"json_col_expr:{schema}.{tbl}.{col_name}",
-                                        f"forbidden JSON-returning function in ALTER TABLE SET DEFAULT {schema}.{tbl}.{col_name}",
+                                        f"forbidden JSON-returning function/type in ALTER TABLE SET {set_kind} {schema}.{tbl}.{col_name}",
                                     )
                                 break
 
@@ -5648,7 +6568,26 @@ def _audit_sql_recursive(
                                 expect_schema = False
                                 k += 1
                                 continue
+                            # Signed/unsigned numeric literal (`1`, `+1`, `-1`) or unexpected token
+                            # in search_path list: record as unapproved and keep scanning after commas!
+                            if tk.kind == "NUM":
+                                rhs_schemas.append(tk.value)
+                                expect_schema = False
+                                k += 1
+                                continue
+                            if tk.kind == "OP" and tk.value in ("+", "-") and k + 1 < n_tok and stmt[k + 1].kind == "NUM":
+                                rhs_schemas.append(tk.value + stmt[k + 1].value)
+                                expect_schema = False
+                                k += 2
+                                continue
+                            if expect_schema:
+                                rhs_schemas.append(tk.value)
+                                expect_schema = False
+                                k += 1
+                                continue
                             break
+                        if expect_schema and (rhs_schemas or explicit_empty):
+                            rhs_schemas.append("")
                         if not rhs_schemas and not explicit_empty and not saw_default:
                             if "empty_search_path" not in pin_c and "empty_search_path" not in reported_c:
                                 reported_c.add("empty_search_path")
@@ -6805,6 +7744,122 @@ class NoPersonLocationStaticGuardTest(unittest.TestCase):
         for sql in p1_5_b_pocs:
             v = audit_migration_sql(sql, filename="0157_r1_p1_5b.sql")
             self.assertTrue(any("[Invariant B]" in m for m in v), f"[R1 P1-5 B] missed: {sql!r} -> {v}")
+
+    def test_local_attacker_r3_all_4_defects_and_28_repros(self):
+        # ── [P0-1] JSON/JSONB Ratchet Gaps (5 paths: A, B, C, D, E) ──
+        r3_p0_1_pocs = [
+            # Path A: ALTER ROUTINE + ALTER [MATERIALIZED] VIEW / ALTER TABLE RENAME TO
+            "ALTER ROUTINE spine.eh_predecessor(uuid, uuid) RENAME TO harmless_fn;",
+            "ALTER ROUTINE spine.eh_predecessor(uuid, uuid) SET SCHEMA public;",
+            "CREATE VIEW spine.v_b1 AS SELECT card_id FROM spine.cards; ALTER VIEW spine.v_b1 RENAME TO v_b2; CREATE TABLE spine.t_b (id int PRIMARY KEY, bag spine.v_b2);",
+            "CREATE VIEW spine.v_b1 AS SELECT card_id FROM spine.cards; ALTER TABLE spine.v_b1 RENAME TO v_b2; CREATE TABLE spine.t_b (id int PRIMARY KEY, bag spine.v_b2);",
+            "ALTER VIEW console.queue RENAME TO q2; CREATE TABLE spine.t_q2 (id int PRIMARY KEY, bag console.q2);",
+            # Path B: Unnamed OUT / INOUT `<type> ARRAY`
+            "CREATE FUNCTION spine.f_out_arr(OUT jsonb ARRAY) LANGUAGE sql AS $$ SELECT ARRAY['{}'::jsonb] $$;",
+            "CREATE PROCEDURE spine.p_inout_arr(INOUT jsonb ARRAY) LANGUAGE plpgsql AS $$ BEGIN END; $$;",
+            "CREATE FUNCTION spine.f_out_ev_arr(OUT events ARRAY) LANGUAGE sql AS $$ SELECT NULL::spine.events[] $$;",
+            "CREATE FUNCTION spine.f_out_json_arr(OUT json ARRAY[3]) LANGUAGE sql AS $$ SELECT NULL::json[] $$;",
+            # Path C: Unreserved PG18 keyword `set` as table alias
+            "CREATE VIEW spine.v_set_alias AS SELECT x8 AS bag FROM spine.events AS set(x1, x2, x3, x4, x5, x6, x7, x8);",
+            "CREATE VIEW spine.v_set_whole AS SELECT set AS bag FROM spine.events AS set;",
+            "CREATE VIEW spine.v_set_noas AS SELECT x8 AS bag FROM spine.events set(x1, x2, x3, x4, x5, x6, x7, x8);",
+            # Path D: Parenthesized `joined_table` in FROM
+            "CREATE VIEW spine.v_pjoin_alias AS SELECT x8 AS bag FROM (spine.events AS ev(x1, x2, x3, x4, x5, x6, x7, x8) CROSS JOIN spine.cards c);",
+            "CREATE VIEW spine.v_pjoin_whole AS SELECT ev AS bag FROM (spine.events AS ev CROSS JOIN spine.cards c);",
+            "CREATE VIEW spine.v_pjoin_nested AS SELECT ev AS bag FROM ((spine.events AS ev JOIN spine.cards c ON true));",
+            # Path E: ALTER TABLE SET EXPRESSION AS (PG17/18) + CREATE/ALTER DOMAIN DEFAULT & CHECK
+            "ALTER TABLE spine.cards ALTER COLUMN summary SET EXPRESSION AS (spine.eh_predecessor(gen_random_uuid(), gen_random_uuid())::text);",
+            "ALTER TABLE spine.cards ALTER COLUMN summary SET EXPRESSION AS (('{}'::jsonb)::text);",
+            "CREATE DOMAIN spine.d_eh AS text DEFAULT (spine.eh_predecessor(gen_random_uuid(), gen_random_uuid())::text);",
+            "CREATE DOMAIN spine.d_eh_chk AS text CHECK (spine.eh_predecessor(gen_random_uuid(), gen_random_uuid()) IS NOT NULL);",
+            "ALTER DOMAIN spine.d_existing SET DEFAULT (spine.eh_contact_payload(gen_random_uuid(), gen_random_uuid())::text);",
+            "ALTER DOMAIN spine.d_existing ADD CHECK (spine.eh_predecessor(gen_random_uuid(), gen_random_uuid()) IS NOT NULL);",
+        ]
+        for sql in r3_p0_1_pocs:
+            v = audit_migration_sql(sql, filename="0157_r3_p0_1.sql")
+            self.assertTrue(any("[Invariant C]" in m for m in v), f"[R3 P0-1] missed: {sql!r} -> {v}")
+
+        # ── [P0-2] SET search_path Numeric-Token Truncation ──
+        r3_p0_2_pocs = [
+            "SET search_path = pg_catalog, 1, evil_schema;",
+            "SET LOCAL search_path TO pg_catalog, +1, evil_schema;",
+            "SET search_path = pg_catalog, -1, evil_schema;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, 1, evil_schema AS $$ SELECT 1 $$;",
+            "ALTER ROUTINE spine.f() SET search_path = pg_catalog, 1, evil_schema;",
+            "SET search_path = pg_catalog, 1;",
+        ]
+        for sql in r3_p0_2_pocs:
+            v = audit_migration_sql(sql, filename="0157_r3_p0_2.sql")
+            self.assertTrue(any("[Invariant C]" in m for m in v), f"[R3 P0-2] missed: {sql!r} -> {v}")
+        # Verify BOTH `1` AND `evil_schema` are caught (not truncated at `1`)!
+        v_multi = audit_migration_sql("SET search_path = pg_catalog, 1, evil_schema;", filename="0157_r3_p0_2m.sql")
+        self.assertTrue(any("'1'" in m for m in v_multi), f"Expected numeric '1' flagged: {v_multi}")
+        self.assertTrue(any("'evil_schema'" in m for m in v_multi), f"Expected 'evil_schema' flagged after '1': {v_multi}")
+
+        # ── [P0-3] GRANT / REVOKE / ALTER DEFAULT PRIVILEGES targeting pg_catalog ──
+        r3_p0_3_pocs = [
+            "GRANT ALL ON SCHEMA pg_catalog TO PUBLIC;",
+            "GRANT CREATE ON SCHEMA pg_catalog TO PUBLIC;",
+            "REVOKE USAGE ON SCHEMA pg_catalog FROM PUBLIC;",
+            "GRANT ALL ON TABLE pg_catalog.pg_class TO PUBLIC;",
+            "REVOKE EXECUTE ON FUNCTION pg_catalog.textcat(text, text) FROM PUBLIC;",
+            "REVOKE EXECUTE ON FUNCTION spine.f(int), pg_catalog.textcat(text, text) FROM PUBLIC;",
+            "GRANT ALL ON ALL TABLES IN SCHEMA pg_catalog TO PUBLIC;",
+            "ALTER DEFAULT PRIVILEGES IN SCHEMA pg_catalog GRANT ALL ON TABLES TO PUBLIC;",
+            "ALTER DEFAULT PRIVILEGES FOR ROLE spine_app IN SCHEMA spine, pg_catalog REVOKE ALL ON TABLES FROM PUBLIC;",
+        ]
+        for sql in r3_p0_3_pocs:
+            v = audit_migration_sql(sql, filename="0157_r3_p0_3.sql")
+            self.assertTrue(any("[Invariant C]" in m for m in v), f"[R3 P0-3] missed: {sql!r} -> {v}")
+
+        # Benign GRANT/REVOKE with pg_catalog parameter type inside parens remains allowed!
+        self.assertEqual(
+            audit_migration_sql(
+                "GRANT EXECUTE ON FUNCTION spine.f(pg_catalog.int4) TO spine_app;",
+                filename="0157_r3_p0_3_ok.sql",
+            ),
+            [],
+        )
+
+        # ── [P1-4] Invariant B Constant-Folding Additions (PG18 builtins, array concat/subquery, CTEs, row exprs, -i) ──
+        r3_p1_4_pocs = [
+            # PG18 string / bytea builtins & math/comparison chr()
+            "SELECT casefold('PO') || 'int';",
+            "SELECT normalize('po', NFC) || normalize('int', NFKC);",
+            "SELECT greatest('aa', 'po') || least('int', 'zz');",
+            "SELECT chr(greatest(100, 112)) || 'oint';",
+            "SELECT chr(least(112, 200)) || 'oint';",
+            "SELECT chr(floor(112.9)) || 'oint';",
+            "SELECT chr(ceil(111.1)) || 'oint';",
+            "SELECT chr(ceiling(111.1)) || 'oint';",
+            "SELECT chr(round(111.6)) || 'oint';",
+            "SELECT chr(trunc(112.9)) || 'oint';",
+            "SELECT convert_from(decode(encode('po'::bytea, 'hex') || '696e74', 'hex'), 'UTF8');",
+            "SELECT convert_from(convert_to('po', 'UTF8') || convert_to('int', 'UTF8'), 'UTF8');",
+            "SELECT convert_from(set_byte('xoint'::bytea, 0, 112), 'UTF8');",
+            "SELECT convert_from(decode(to_hex(112) || to_hex(111) || to_hex(105) || to_hex(110) || to_hex(116), 'hex'), 'UTF8');",
+            # Array concat / builders & ARRAY(SELECT ...) scalar array subquery
+            "SELECT array_to_string(ARRAY['po'] || ARRAY['int'], '');",
+            "SELECT array_to_string(array_cat(ARRAY['po'], ARRAY['int']), '');",
+            "SELECT array_to_string(array_append(ARRAY['po'], 'int'), '');",
+            "SELECT array_to_string(array_prepend('po', ARRAY['int']), '');",
+            "SELECT array_to_string(ARRAY(SELECT 'po' UNION ALL SELECT 'int'), '');",
+            "SELECT array_to_string(ARRAY(SELECT x FROM (VALUES (2, 'int'), (1, 'po')) AS t(i, x) ORDER BY i), '');",
+            "SELECT (ARRAY(SELECT 'po' UNION ALL SELECT 'int'))[1] || (ARRAY(SELECT 'po' UNION ALL SELECT 'int'))[2];",
+            # Aggregate CTEs, string_to_table / regexp_split_to_table, row expressions, & negated ORDER BY -i
+            "WITH t(x) AS (VALUES ('po'), ('int')) SELECT string_agg(x, '') FROM t;",
+            "SELECT (WITH t(x) AS (SELECT 'p' UNION ALL SELECT 'o') SELECT string_agg(x, '') FROM t) || 'int';",
+            "SELECT string_agg(x, '') FROM string_to_table('p-o-i-n-t', '-') AS x;",
+            "SELECT string_agg(x, '') FROM regexp_split_to_table('p1o2i3n4t', '[0-9]') AS x;",
+            "SELECT string_agg(x || '', '') FROM (VALUES ('po'), ('int')) AS t(x);",
+            "SELECT string_agg(lower(x), '') FROM (VALUES ('PO'), ('INT')) AS t(x);",
+            "SELECT string_agg(coalesce(x, ''), '') FROM (VALUES ('po'), (NULL), ('int')) AS t(x);",
+            "SELECT string_agg(chr(n), '') FROM (VALUES (112), (111), (105), (110), (116)) AS t(n);",
+            "SELECT string_agg(b, '' ORDER BY -i) FROM (VALUES (1, 'nt'), (3, 'p'), (2, 'oi')) AS t(i, b);",
+        ]
+        for sql in r3_p1_4_pocs:
+            v = audit_migration_sql(sql, filename="0157_r3_p1_4.sql")
+            self.assertTrue(any("[Invariant B]" in m for m in v), f"[R3 P1-4] missed: {sql!r} -> {v}")
 
 
 if __name__ == "__main__":
