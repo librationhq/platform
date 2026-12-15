@@ -225,6 +225,37 @@ class Batch53TLivePgWitness(unittest.TestCase):
             now=T0 + timedelta(minutes=1),
         )["hold_id"]
 
+        # Non-self caller (`bad-seat`, clean GUCs) on `shield-officer`'s broad 0-visible-card holds:
+        # World 0 and World 1 MUST raise identical flat LookupError across active & already-lifted!
+        h_sh_w0 = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "person", "person_ref": "w0-victim@example.edu"},
+            placed_by="shield-officer",
+            reason="Fictional shield-officer broad hold World 0.",
+            now=T0 + timedelta(minutes=2),
+        )["hold_id"]
+        h_sh_w1 = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "person", "person_ref": "w1-victim@example.edu"},
+            placed_by="shield-officer",
+            reason="Fictional shield-officer broad hold World 1.",
+            now=T0 + timedelta(minutes=2),
+        )["hold_id"]
+        self._set_gucs(app_probe, reader_seat="bad-seat", operator_id=bad_id)
+        for hid in (h_sh_w0, h_sh_w1):
+            with self.assertRaises(LookupError) as ctx_ns:
+                retention.lift_legal_hold(
+                    app_probe,
+                    tenant_id=t,
+                    hold_id=hid,
+                    lifted_by="bad-seat",
+                    reason="Fictional non-self broad hold probe.",
+                    now=T0 + timedelta(minutes=4),
+                )
+            self.assertEqual(str(ctx_ns.exception), f"no legal hold {hid!r} in tenant {t}")
+
         # Vector A: padded handle -> identical ValueError in World 0 and World 1
         for hid in (h_w0, h_w1):
             with self.assertRaises(ValueError):
@@ -445,6 +476,19 @@ class Batch53TLivePgWitness(unittest.TestCase):
             now=T0 + timedelta(minutes=6),
         )
         self.assertEqual(res_upper["affected_cards"], [r_uuid["card_id"]])
+        # Case-varied spoofed GUC `"DEAN-RIVERA"` (not an exact handle) falls back to
+        # case-folded expansion and resolves to `OP_LOWER` -> flat LookupError!
+        app_case_guc = self._app_conn(t, autocommit=True)
+        self._set_gucs(app_case_guc, reader_seat="DEAN-RIVERA")
+        with self.assertRaises(LookupError):
+            retention.place_legal_hold(
+                app_case_guc,
+                tenant_id=t,
+                scope={"kind": "card", "card_id": r_uuid["card_id"]},
+                placed_by="Dean-Rivera",
+                reason="Fictional case-varied GUC fallback probe.",
+                now=T0 + timedelta(minutes=6),
+            )
 
         # (c) Concurrent retro-elevation write-skew proof:
         #     Tx A holds uncommitted `UPDATE spine.reports SET shield_level = 'elevated'`,
@@ -836,9 +880,9 @@ class Batch53TLivePgWitness(unittest.TestCase):
         with app.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.reports (tenant_id, card_id, source_channel, reporter_ref, "
-                "verification_tier, content_text, provenance) "
+                "verification_tier, intake_priority, content_text, provenance) "
                 "VALUES (%s, %s::uuid, 'member_web', 'm-3224@example.edu', "
-                "'authenticated_member', 'Fictional.', '{\"source\": \"member_web\"}'::jsonb)",
+                "'authenticated_member', 'normal', 'Fictional.', '{\"source\": \"member_web\"}'::jsonb)",
                 (t, card_id),
             )
         pkt = wo_store.compose_packet(app, t, card_id)

@@ -330,7 +330,10 @@ class VerificationShieldSeparationZeroDbTest(unittest.TestCase):
                             evidence=EVIDENCE,
                         )
                     self.assertEqual(conn.state["writes"], [])
-                    self.assertEqual(conn.state["queries"], [])
+                    self.assertEqual(
+                        [q for q, _, _ in conn.state["queries"]],
+                        ["SELECT spine.current_tenant()"],
+                    )
                     m_commit.assert_not_called()
 
     def test_shield_seats_refused_by_attest_verification_with_zero_writes(self):

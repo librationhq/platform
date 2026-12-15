@@ -769,99 +769,6 @@ def _is_genuine_self_lift(
     return True
 
 
-def _session_gucs_match_caller(
-    cur,
-    *,
-    tenant_id: str,
-    actor: str,
-    operator_id: str | None,
-    session_gucs: tuple[Any, ...],
-) -> bool:
-    """Return True iff every non-empty W6-3 session GUC is syntactically exact
-    and resolves exclusively to the authenticated caller `(actor, operator_id)`
-    without any cross-operator handle/UUID collision (#3223).
-
-    Runs identically regardless of `hidden_cards` when `visible_cards` is empty
-    so World 0 (`hidden_cards == set()`) and World 1 (`hidden_cards != set()`)
-    are indistinguishable across Vectors B and C.
-    """
-    if not _is_exact_self_lift_str(actor):
-        return False
-    allowed_uuid = _exact_canonical_uuid(operator_id) if operator_id is not None else None
-    if operator_id is not None and allowed_uuid is None:
-        return False
-
-    non_empty_gucs: list[tuple[int, Any]] = []
-    for idx, raw_guc in enumerate(session_gucs):
-        if raw_guc is None or raw_guc == "":
-            continue
-        if idx in (2, 3):
-            if _exact_canonical_uuid(raw_guc) is None:
-                return False
-        elif not (
-            isinstance(raw_guc, uuid.UUID)
-            or (isinstance(raw_guc, str) and _is_exact_self_lift_str(raw_guc))
-        ):
-            return False
-        non_empty_gucs.append((idx, raw_guc))
-
-    for idx, raw_guc in non_empty_gucs:
-        if not _matches_exact_placer(
-            raw_guc,
-            allowed_handle=actor,
-            allowed_uuid=allowed_uuid,
-            uuid_only=(idx in (2, 3)),
-        ):
-            return False
-
-    if not non_empty_gucs and allowed_uuid is None:
-        return True
-
-    claim_handles: set[str] = {actor}
-    uuid_targets: set[str] = set()
-    if allowed_uuid is not None:
-        uuid_targets.add(allowed_uuid)
-    actor_uuid = _exact_canonical_uuid(actor)
-    if actor_uuid is not None:
-        uuid_targets.add(actor_uuid)
-    for _idx, raw_guc in non_empty_gucs:
-        if isinstance(raw_guc, str):
-            claim_handles.add(raw_guc)
-        cu = _exact_canonical_uuid(raw_guc)
-        if cu is not None:
-            uuid_targets.add(cu)
-
-    op_rows = _query_matching_operators(
-        cur,
-        tenant_id=tenant_id,
-        exact_handles=sorted(claim_handles) if non_empty_gucs else [],
-        lower_uuids=sorted(uuid_targets),
-        uuids=sorted(uuid_targets) if non_empty_gucs else [],
-    )
-    for op_row in op_rows:
-        if len(op_row) < 2:
-            continue
-        row_uuid = _exact_canonical_uuid(op_row[0])
-        row_handle = (
-            op_row[1]
-            if isinstance(op_row[1], str) and _is_exact_self_lift_str(op_row[1])
-            else None
-        )
-        if row_uuid is None or row_handle is None:
-            continue
-        if allowed_uuid is not None and row_uuid == allowed_uuid:
-            continue
-        if allowed_uuid is None and row_handle == actor:
-            continue
-        if (
-            row_handle in claim_handles
-            or row_uuid in uuid_targets
-            or row_handle.lower() in uuid_targets
-        ):
-            return False
-    return True
-
-
 def _canonical_w63_ref(raw: object) -> str | None:
     """Case-folded W6-3 canonicalization, also stripping U+2800 (Braille blank)."""
     if isinstance(raw, str):
@@ -1048,10 +955,16 @@ def _elevated_implicated_card_ids(
         (tenant_id,),
     )
     operators = cur.fetchall()
-    # Expand operator rows CASE-SENSITIVELY on `handle` (plus canonical UUIDs
-    # for `operator_id` and UUID-shaped handles) so case-distinct `0092` seats
-    # (`Dean-Rivera` vs `dean-rivera`) never fuse on pure-UUID implications.
+    # Expand operator rows CASE-SENSITIVELY for handle tokens that match an
+    # existing `spine.operators.handle` exactly (preventing case-distinct `0092`
+    # seats like `Dean-Rivera` vs `dean-rivera` from ever fusing on pure-UUID
+    # implications), AND fall back to case-folded operator-row expansion ONLY
+    # for handle tokens that do NOT match any existing operator's exact handle
+    # (so spoofed case-varied GUCs like `"DEAN-RIVERA"` still resolve to
+    # `OP_LOWER_ID` and fail closed; #3220).
     op_exact_alias_sets: list[set[str]] = []
+    op_folded_alias_sets: list[set[str]] = []
+    all_exact_op_handles: set[str] = set()
     expanded_caller_exact = set(caller_exact)
     for op_row in operators:
         if len(op_row) < 2:
@@ -1061,14 +974,35 @@ def _elevated_implicated_card_ids(
             for raw in (op_row[0], op_row[1])
             if (exact := _exact_w63_ref(raw)) is not None
         }
-        if not exact_aliases:
+        folded_aliases = {
+            canon
+            for raw in (op_row[0], op_row[1])
+            if (canon := _canonical_w63_ref(raw)) is not None
+        }
+        if not exact_aliases and not folded_aliases:
             continue
-        op_exact_alias_sets.append(exact_aliases)
-        if exact_aliases & caller_exact:
-            expanded_caller_exact.update(exact_aliases)
+        if exact_aliases:
+            op_exact_alias_sets.append(exact_aliases)
+            if exact_aliases & caller_exact:
+                expanded_caller_exact.update(exact_aliases)
+        if folded_aliases:
+            op_folded_alias_sets.append(folded_aliases)
+        handle_exact = _exact_w63_ref(op_row[1])
+        if handle_exact is not None:
+            all_exact_op_handles.add(handle_exact)
     expanded_caller_folded = set(caller_folded) | {
         fc for tok in expanded_caller_exact if (fc := _canonical_w63_ref(tok)) is not None
     }
+    unmatched_caller_folded = {
+        canon
+        for tok in caller_exact
+        if tok not in all_exact_op_handles
+        and (canon := _canonical_w63_ref(tok)) is not None
+    }
+    if unmatched_caller_folded:
+        for folded_aliases in op_folded_alias_sets:
+            if folded_aliases & unmatched_caller_folded:
+                expanded_caller_folded.update(folded_aliases)
 
     caller_is_shield: bool | None = None
     blocked: set[str] = set()
@@ -1641,46 +1575,31 @@ def lift_legal_hold(
                 cid for cid in cards
                 if _canonical_uuid(cid, "card_id") not in hidden_cards
             ]
-            # Validate W6-3 session-GUC exactness/consistency unconditionally
-            # when `visible_cards` is empty — BEFORE branching on `hidden_cards`
-            # and BEFORE `lifted_at` / `placed_at` checks — so World 0
-            # (`hidden_cards == set()`) and World 1 (`hidden_cards != set()`)
-            # are 100% indistinguishable across Vectors B and C (#3223).
-            if not visible_cards and not _session_gucs_match_caller(
-                cur,
-                tenant_id=tid,
-                actor=actor,
-                operator_id=actor_op_id,
-                session_gucs=session_gucs,
-            ):
+            # Evaluate broad-hold / 0-visible-card self-lift authority
+            # unconditionally BEFORE branching on `hidden_cards` and BEFORE
+            # `lifted_at` / `placed_at` checks so World 0 (`hidden_cards == set()`)
+            # and World 1 (`hidden_cards != set()`) are 100% indistinguishable
+            # across non-self broad holds, already-lifted holds, backdated `now`,
+            # spoofed GUCs, and UUID-handle collisions (#3223, #3144).
+            is_broad_valid_scope = (
+                scope_is_valid and valid_scope["kind"] in ("person", "tenant")
+            )
+            if is_broad_valid_scope and not visible_cards:
+                if not _is_genuine_self_lift(
+                    cur,
+                    tenant_id=tid,
+                    placed_by=hold_placed_by,
+                    raw_handle=lifted_by,
+                    actor=actor,
+                    operator_id=actor_op_id,
+                    session_gucs=session_gucs,
+                ):
+                    raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
+            elif not scope_is_valid and not visible_cards:
                 raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
             preserve_hidden_cards: list[str] = []
             if hidden_cards:
-                is_broad_valid_scope = (
-                    scope_is_valid and valid_scope["kind"] in ("person", "tenant")
-                )
-                # Keep flat LookupError for card/report/malformed scopes AND
-                # for broad holds with no visible cards unless this is a
-                # genuine self-lift. For broad (`person`/`tenant`) holds that
-                # already cover at least one visible card (whose `hold_id` is
-                # visible on an ordinary card's ledger) OR genuine self-lifts,
-                # run identical `lifted_at`/`placed_at` checks (eliminating
-                # any historical/backdated surveillance oracle) and atomically
-                # install an idempotent protective `WORKER_ACTOR_REF` card hold
-                # on every hidden card before lifting `hold_id` (zero spoliation).
-                allow_broad_preserve = is_broad_valid_scope and (
-                    bool(visible_cards)
-                    or _is_genuine_self_lift(
-                        cur,
-                        tenant_id=tid,
-                        placed_by=hold_placed_by,
-                        raw_handle=lifted_by,
-                        actor=actor,
-                        operator_id=actor_op_id,
-                        session_gucs=session_gucs,
-                    )
-                )
-                if not allow_broad_preserve:
+                if not is_broad_valid_scope:
                     raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
                 preserve_hidden_cards = sorted(hidden_cards)
             if lifted_at is not None:

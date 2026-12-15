@@ -332,6 +332,128 @@ class Issue3223LiftLegalHoldOracleTest(unittest.TestCase):
                     self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_w0.executed))
                     self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_w1.executed))
 
+    def test_non_self_broad_hold_and_uuid_handle_collision_indistinguishable_in_world0_vs_world1(self):
+        """[P0] #3223 (Attacker R1):
+        (1) Non-self caller (`bad-seat`, clean/unset GUCs) calling `lift_legal_hold()`
+            on another operator's (`counsel-approver`) broad 0-visible-card hold
+            raises identical `LookupError` in World 0 and World 1 across active,
+            already-lifted, and backdated `now`.
+        (2) UUID-handle collision (`op_1.handle == OP_OTHER_ID` or `op_2.handle == OP_BAD_ID`)
+            with unset GUCs raises identical `LookupError` in World 0 and World 1."""
+        due_t = T0 + timedelta(days=1)
+        # (1) Non-self caller on broad hold with visible_cards == [] across all 3 states
+        for scope in (
+            {"kind": "person", "person_ref": "victim@example.edu"},
+            {"kind": "tenant"},
+        ):
+            for lifted_at_val, probe_now, state_label in (
+                (None, due_t, "active"),
+                (due_t, due_t + timedelta(hours=1), "already-lifted"),
+                (None, T0 - timedelta(hours=1), "backdated"),
+            ):
+                with self.subTest(scope=scope["kind"], state=state_label):
+                    conn_w0 = _ScriptedConn(
+                        [
+                            (
+                                lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                                [(scope, T0, lifted_at_val, "counsel-approver", None)],
+                            ),
+                            (lambda sql, _p: "FROM spine.reports" in sql, []),
+                        ]
+                        + _retention_base_handlers(op_id=OP_BAD_ID)
+                    )
+                    conn_w1 = _ScriptedConn(
+                        [
+                            (
+                                lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                                [(CARD_1, ["bad-seat"])],
+                            ),
+                            (
+                                lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                                [(scope, T0, lifted_at_val, "counsel-approver", None)],
+                            ),
+                            (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)]),
+                        ]
+                        + _retention_base_handlers(op_id=OP_BAD_ID)
+                    )
+                    with patch("packages.spine.retention.holds_role", return_value=True):
+                        with self.assertRaises(LookupError) as ctx_w0:
+                            retention.lift_legal_hold(
+                                conn_w0,
+                                tenant_id=T1,
+                                hold_id=HOLD_1,
+                                lifted_by="bad-seat",
+                                reason="Fictional non-self World 0 probe.",
+                                now=probe_now,
+                            )
+                        with self.assertRaises(LookupError) as ctx_w1:
+                            retention.lift_legal_hold(
+                                conn_w1,
+                                tenant_id=T1,
+                                hold_id=HOLD_1,
+                                lifted_by="bad-seat",
+                                reason="Fictional non-self World 1 probe.",
+                                now=probe_now,
+                            )
+                    self.assertEqual(str(ctx_w0.exception), str(ctx_w1.exception))
+                    self.assertEqual(str(ctx_w0.exception), f"no legal hold {HOLD_1!r} in tenant {T1}")
+                    self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_w0.executed))
+                    self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_w1.executed))
+
+        # (2) UUID-handle collision with UNSET GUCs: caller's handle == OP_SHIELD_ID (another operator's UUID)
+        #     Both World 0 and World 1 MUST raise identical LookupError!
+        collision_ops = [
+            (OP_BAD_ID, OP_SHIELD_ID),
+            (OP_SHIELD_ID, "shield-officer"),
+        ]
+        for passed_op_id in (OP_BAD_ID, None):
+            with self.subTest(collision_op_id=passed_op_id):
+                conn_c0 = _ScriptedConn(
+                    [
+                        (
+                            lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                            [({"kind": "tenant"}, T0, None, OP_SHIELD_ID, None)],
+                        ),
+                        (lambda sql, _p: "FROM spine.reports" in sql, []),
+                    ]
+                    + _retention_base_handlers(op_id=passed_op_id, operators=collision_ops)
+                )
+                conn_c1 = _ScriptedConn(
+                    [
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, [OP_BAD_ID])],
+                        ),
+                        (
+                            lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                            [({"kind": "tenant"}, T0, None, OP_SHIELD_ID, None)],
+                        ),
+                        (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)]),
+                    ]
+                    + _retention_base_handlers(op_id=passed_op_id, operators=collision_ops)
+                )
+                with patch("packages.spine.retention.holds_role", return_value=True):
+                    with self.assertRaises(LookupError) as ctx_c0:
+                        retention.lift_legal_hold(
+                            conn_c0,
+                            tenant_id=T1,
+                            hold_id=HOLD_1,
+                            lifted_by=OP_SHIELD_ID,
+                            reason="Fictional collision World 0 probe.",
+                            now=due_t,
+                        )
+                    with self.assertRaises(LookupError) as ctx_c1:
+                        retention.lift_legal_hold(
+                            conn_c1,
+                            tenant_id=T1,
+                            hold_id=HOLD_1,
+                            lifted_by=OP_SHIELD_ID,
+                            reason="Fictional collision World 1 probe.",
+                            now=due_t,
+                        )
+                self.assertEqual(str(ctx_c0.exception), str(ctx_c1.exception))
+                self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_c0.executed))
+
     def test_legitimate_lift_with_matching_or_unset_gucs_succeeds_in_both_worlds(self):
         due_t = T0 + timedelta(days=1)
         for guc_row in ((None, None, None, None), ("bad-seat", None, None, OP_BAD_ID)):
@@ -554,6 +676,79 @@ class Issue3220ElevatedImplicatedFlawsTest(unittest.TestCase):
                     session_gucs=(None, None, None, None),
                 )
                 self.assertEqual(blocked_lower, {CARD_1})
+
+    def test_case_varied_guc_fallback_blocks_pure_uuid_implication_without_fusing_exact_case_seats(self):
+        """[P1] #3220 (Attacker R1):
+        (a) Case-varied GUC `"DEAN-RIVERA"` (not an exact handle in `spine.operators`)
+            against pure-UUID `implicated_refs=[OP_LOWER_ID]` MUST fall back to
+            case-folded operator expansion and block `CARD_1` across mutators.
+        (b) Exact case-distinct `Dean-Rivera` (`OP_UPPER_ID`) vs `dean-rivera`
+            (`OP_LOWER_ID`) STILL does not fuse when `Dean-Rivera` calls with
+            clean/matching GUCs."""
+        # (a1) Campus has ONLY lowercase "dean-rivera" + "shield-officer"
+        ops_single = [
+            (OP_LOWER_ID, "dean-rivera"),
+            (OP_SHIELD_ID, "shield-officer"),
+        ]
+        # (a2) Campus has BOTH "Dean-Rivera" and "dean-rivera" + "shield-officer"
+        ops_pair = [
+            (OP_UPPER_ID, "Dean-Rivera"),
+            (OP_LOWER_ID, "dean-rivera"),
+            (OP_SHIELD_ID, "shield-officer"),
+        ]
+        for label, ops in (("single-seat", ops_single), ("case-distinct-pair", ops_pair)):
+            for guc_slot in (
+                ("DEAN-RIVERA", None, None, None),
+                (None, "DEAN-RIVERA", None, None),
+                (" \u200bDEAN-RIVERA ", None, None, None),
+            ):
+                with self.subTest(campus=label, gucs=guc_slot):
+                    cur = _ScriptedCursor(
+                        [
+                            (
+                                lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                                [(CARD_1, [OP_LOWER_ID])],
+                            ),
+                        ]
+                        + _retention_base_handlers(op_id=OP_SHIELD_ID, operators=ops)
+                    )
+                    blocked = retention._elevated_implicated_card_ids(
+                        cur,
+                        tenant_id=T1,
+                        card_ids=[CARD_1],
+                        raw_handle="shield-officer",
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD_ID,
+                        session_gucs=guc_slot,
+                    )
+                    self.assertEqual(
+                        blocked,
+                        {CARD_1},
+                        f"case-varied GUC {guc_slot!r} must resolve to OP_LOWER_ID on {label}",
+                    )
+
+        # (b) Exact case-distinct Dean-Rivera (OP_UPPER_ID) still NOT fused with OP_LOWER_ID
+        cur_ok = _ScriptedCursor(
+            [
+                (
+                    lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                    [(CARD_1, [OP_LOWER_ID])],
+                ),
+            ]
+            + _retention_base_handlers(op_id=OP_UPPER_ID, operators=ops_pair)
+        )
+        self.assertEqual(
+            retention._elevated_implicated_card_ids(
+                cur_ok,
+                tenant_id=T1,
+                card_ids=[CARD_1],
+                raw_handle="Dean-Rivera",
+                actor="Dean-Rivera",
+                operator_id=OP_UPPER_ID,
+                session_gucs=("Dean-Rivera", None, None, OP_UPPER_ID),
+            ),
+            set(),
+        )
 
 
 class Issue3221ExternalHoldsAppealsTest(unittest.TestCase):
