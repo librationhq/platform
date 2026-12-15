@@ -67,10 +67,13 @@ reading it would go looking for a column grant to widen.
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
+
+from packages.spine import roles
+from packages.spine.tenancy import assert_session_tenant
 
 #: The fence's own two defaults, as one expression. Kept as a single string so
 #: the drift witness has one thing to compare against.
@@ -298,3 +301,153 @@ def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
                 "scope": scope, "thrown_by": actor_ref,
                 "reason": reason, "at": at})
     return posture
+
+
+class SeriousEventModePosture(BaseModel):
+    """One live serious-event mode episode surfaced on the operator console."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode_id: str
+    activated_by: str
+    reason: str
+    scope_zone: str | None = None
+    activated_at: datetime
+    ttl_minutes: int
+    expires_at: datetime
+    supersedes_mode_id: str | None = None
+
+
+class SeriousEventPosture(BaseModel):
+    """Standing console readout of active serious-event mode episodes and
+    Canon E9.2 automation suspension for this campus.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    active: bool
+    campus_wide_active: bool
+    automation_suspended: bool
+    episodes: list[SeriousEventModePosture]
+
+
+#: Active, non-shield `approver` scope grants for a single seat on one campus
+#: (migration 0137 + 0154 + Ruling 140). Every table carries an explicit
+#: `tenant_id = %(t)s` predicate alongside `assert_session_tenant`.
+_AUTHORIZED_SERIOUS_EVENT_SCOPES = """
+SELECT r.zone
+FROM spine.operator_roles r
+JOIN spine.operators o
+  ON o.tenant_id = r.tenant_id AND o.handle = r.handle
+WHERE r.tenant_id = %(t)s
+  AND o.tenant_id = %(t)s
+  AND r.handle = %(h)s
+  AND o.active IS TRUE
+  AND r.role = 'approver'
+  AND NOT EXISTS (
+      SELECT 1
+      FROM spine.operator_roles s
+      WHERE s.tenant_id = %(t)s
+        AND s.handle = r.handle
+        AND s.role IN ('shield_officer', 'shield_backup')
+  )
+"""
+
+
+def authorized_serious_event_scopes(
+    conn,
+    *,
+    tenant_id: str,
+    actor_ref: str,
+) -> tuple[bool, frozenset[str]]:
+    """Return `(campus_wide_authorized, allowed_zones)` for `actor_ref` on
+    `tenant_id`, matching `notify/serious_event.py` + migration 0154:
+    active seat in `spine.operators`, holding `role = 'approver'` in
+    `spine.operator_roles`, and excluded if holding any shield seat
+    (`shield_officer`, `shield_backup`, Ruling 140).
+
+    Fail-closed: non-canonical handles, inactive seats, non-approvers, and
+    shield seats all return `(False, frozenset())`.
+    """
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if not roles.is_canonical_operator_handle(actor_ref):
+            return (False, frozenset())
+        cur.execute(
+            _AUTHORIZED_SERIOUS_EVENT_SCOPES,
+            {"t": tenant_id, "h": actor_ref},
+        )
+        rows = cur.fetchall()
+    if not rows:
+        return (False, frozenset())
+    if any(zone is None for (zone,) in rows):
+        return (True, frozenset())
+    return (False, frozenset(zone for (zone,) in rows if zone is not None))
+
+
+def read_serious_event_posture(
+    conn,
+    *,
+    tenant_id: str,
+    now: datetime | None = None,
+    actor_ref: str | None = None,
+) -> SeriousEventPosture:
+    """Read currently-live serious-event mode episodes for `tenant_id`.
+
+    Read-only; opens no transaction. Passes `now` explicitly (defaulting to
+    aware UTC only at callers that omit it).
+
+    When `actor_ref` is provided (required on all console HTTP routes, #2694),
+    results are strictly scoped to the active, non-shield `approver` scopes
+    held by `actor_ref` on `tenant_id`:
+    - Campus-wide approvers (`zone IS NULL`) see campus-wide and all zoned
+      episodes (`campus_wide_active` / `automation_suspended` reflect live
+      campus-wide posture).
+    - Zone-scoped approvers see ONLY episodes whose `scope_zone` is in their
+      authorized zone set (`campus_wide_active=False`,
+      `automation_suspended=False`, zero leakage of campus-wide or foreign
+      zones, preserving `_FLAT_MISS_SERIOUS_EVENT` concealment).
+    - Non-approvers, inactive seats, non-canonical handles, and shield seats
+      receive an empty inactive posture.
+    """
+    from packages.spine.notify.serious_event import active_serious_event_modes
+
+    at = now if now is not None else datetime.now(timezone.utc)
+    if actor_ref is not None:
+        campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
+            conn, tenant_id=tenant_id, actor_ref=actor_ref,
+        )
+        if not campus_wide_auth and not allowed_zones:
+            return SeriousEventPosture(
+                active=False,
+                campus_wide_active=False,
+                automation_suspended=False,
+                episodes=[],
+            )
+        live = active_serious_event_modes(conn, tenant_id=tenant_id, now=at)
+        if not campus_wide_auth:
+            live = [
+                ep for ep in live
+                if ep.scope_zone is not None and ep.scope_zone in allowed_zones
+            ]
+    else:
+        live = active_serious_event_modes(conn, tenant_id=tenant_id, now=at)
+    campus_wide = any(ep.scope_zone is None for ep in live)
+    return SeriousEventPosture(
+        active=bool(live),
+        campus_wide_active=campus_wide,
+        automation_suspended=campus_wide,
+        episodes=[
+            SeriousEventModePosture(
+                mode_id=ep.mode_id,
+                activated_by=ep.activated_by,
+                reason=ep.reason,
+                scope_zone=ep.scope_zone,
+                activated_at=ep.activated_at,
+                ttl_minutes=ep.ttl_minutes,
+                expires_at=ep.expires_at,
+                supersedes_mode_id=ep.supersedes_mode_id,
+            )
+            for ep in live
+        ],
+    )

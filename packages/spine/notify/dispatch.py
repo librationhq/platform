@@ -138,9 +138,35 @@ from __future__ import annotations
 
 import json
 import uuid
+from datetime import datetime, timezone
+from typing import Iterable
 
 import psycopg
 
+from packages.spine.notify.aggregate_cap import (
+    AggregateCapExceeded,
+    EpochStale,
+    ThawGrant,
+    _SNAPSHOT_UUID,
+    _canonical_uuid,
+    _collect_members,
+    _require_aware_utc,
+    _require_exact_bool,
+    _validate_lease_id,
+    canonical_notice_id,
+    check_windowed_aggregate_cap,
+    clear_notice_thaw as _clear_notice_thaw_cur,
+    effective_window_clock,
+    is_two_human_approval,
+    lock_tenant_aggregate_cap,
+    parse_cap_policy,
+    read_cap_policy,
+    renew_notice_thaw_cur,
+    should_stamp_aggregate_cap_hold,
+    stamp_aggregate_cap_hold,
+    stamp_notice_thaw,
+)
+from packages.spine.notify.compose import artifact_hash
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
@@ -251,15 +277,40 @@ def _assert_connection_contract(conn) -> None:
             f"calls 'not a lock'")
 
 
-class EpochStale(Exception):
-    """The authorization moved between the claim and the wire.
+# `EpochStale` and `AggregateCapExceeded` live in `aggregate_cap.py` and are
+# re-exported here so every existing `from packages.spine.notify.dispatch
+# import EpochStale` import keeps its exact identity without circular imports.
 
-    Its own type because the caller must fail CLOSED on it — §5.7 says
-    a stale claimant *"fails closed back to re-validation before the
-    wire"*, which is a different act from a transport error or a
-    provider refusal, and a bare `ValueError` would invite one `except`
-    to swallow all three.
-    """
+
+class NotFictional(ValueError):
+    """A wire that may carry only fictional data, on a campus that is not
+    synthetic (#502). Raised before anything is claimed, moved or sealed."""
+
+
+_NOT_FICTIONAL = (
+    "the wire may carry only fictional data and this campus is not "
+    "synthetic: refusing before anything is claimed, moved or sealed")
+
+
+def _require_fictional(cur, *, tenant_id: str, lock: bool = False) -> None:
+    """Refuse with `NotFictional` unless `spine.tenants.synthetic IS TRUE`.
+
+    When `lock=True`, acquires `FOR SHARE` on `spine.tenants` inside the
+    caller's transaction (strictly after any card/notice/outbox lock,
+    keeping the canonical acyclic lock order ending in `tenants`).
+    `FOR SHARE` (never `FOR KEY SHARE`, which does not conflict with
+    `UPDATE spine.tenants SET synthetic = false`'s `FOR NO KEY UPDATE` lock)
+    serializes against a concurrent synthetic -> live campus cutover (#2299)."""
+    assert_session_tenant(cur, tenant_id)
+    if lock:
+        cur.execute("SELECT synthetic FROM spine.tenants "
+                    "WHERE tenant_id = %s FOR SHARE", (tenant_id,))
+    else:
+        cur.execute("SELECT synthetic FROM spine.tenants "
+                    "WHERE tenant_id = %s", (tenant_id,))
+    row = cur.fetchone()
+    if row is None or row[0] is not True:
+        raise NotFictional(_NOT_FICTIONAL)
 
 
 # The `_not_stored` sentinels that lived here (FREEZE_NOT_STORED /
@@ -272,7 +323,8 @@ class EpochStale(Exception):
 # which is why a MISSING policy row raises rather than defaulting.
 
 
-def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
+def current_epoch(conn, *, tenant_id: str, notice_id: str,
+                  window_clock: datetime | None = None) -> dict:
     """What can be observed of §5.7's epoch, right now.
 
     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
@@ -281,6 +333,10 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
     is INSERT-only, so the row alone could never move.
     """
     _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -406,10 +462,14 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
         # and it is §5.6.3's FIRST check, the one this module claims to
         # have built. **My release witness used a DIFFERENT release, so
         # it stopped at exactly the boundary of its own demonstration.**
-        cur.execute("SELECT artifact->>'snapshot_id' FROM spine.approvals "
+        cur.execute("SELECT artifact->>'snapshot_id', approver_ref, artifact "
+                    "FROM spine.approvals "
                     "WHERE tenant_id = %s AND approval_id = %s",
                     (tenant_id, approval_id))
         signed = cur.fetchone()
+        cand_two_human = (
+            is_two_human_approval(signed[1], signed[2]) if signed else False
+        )
     # ── Q-22's MECHANISM: the freeze and the cap are STORED and READ
     #    (0067). The epoch pins their VERSIONS (drift claim→wire →
     #    EpochStale via the canonical compare), and a LIVE freeze or an
@@ -439,12 +499,10 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             raise EpochStale(
                 "the global_send_freeze value is malformed — refusing to "
                 "read a kill switch whose shape cannot be trusted")
-        if (not isinstance(capval, dict)
-                or not isinstance(capval.get("cap"), int)
-                or isinstance(capval.get("cap"), bool)):
-            raise EpochStale(
-                "the blast_radius_cap value is malformed — refusing to "
-                "read a cap whose shape cannot be trusted")
+        try:
+            cap, window_seconds = parse_cap_policy(capval)
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
         cur.execute("SELECT frozen, version FROM spine.tenant_send_freeze "
                     "WHERE tenant_id = %s", (tenant_id,))
         trow = cur.fetchone()
@@ -454,15 +512,20 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
             raise EpochStale(
                 f"the {which} send FREEZE is live (§5.6.3's kill switch): "
                 "no wire proceeds while it holds")
-        cap = capval["cap"]
-        if signed and signed[0]:
+        if signed and signed[0] and not cand_two_human:
             # census R2: the E9.2 cap gate — the one gate binding the
             # machine's power to reach many people — read the count across
             # the tenant boundary (measured live, redoor-d122). The
             # predicate makes the cap THIS campus's.
+            try:
+                canon_snap_id = _canonical_uuid(signed[0], label="snapshot_id")
+            except ValueError as exc:
+                raise EpochStale(
+                    f"notice {notice_id!r} carries malformed snapshot_id: {exc}"
+                ) from None
             cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
                         "WHERE tenant_id = %s AND snapshot_id = %s",
-                        (tenant_id, signed[0]))
+                        (tenant_id, canon_snap_id))
             srow = cur.fetchone()
             if srow and srow[0] is not None and srow[0] > cap:
                 raise EpochStale(
@@ -470,6 +533,23 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                     f"cap is {cap}: one named human's approval reaches at "
                     f"most {cap} — a DISTINCT SECOND approval is required, "
                     "and that ceremony is unbuilt (named, not simulated)")
+        # Gate-6 rolling-window aggregate cap (#655): single-signature
+        # notices cannot split an audience across smaller sends inside the
+        # rolling window to bypass E9.2's cap.
+        agg_decision, _ = check_windowed_aggregate_cap(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            cap=cap,
+            window_seconds=window_seconds,
+            window_clock=window_clock,
+            include_live_claims=False,
+        )
+        if not agg_decision.allowed:
+            raise AggregateCapExceeded(
+                agg_decision.reason or "rolling-window aggregate cap exceeded",
+                decision=agg_decision,
+            )
     return {
         "approval": {"approval_id": str(approval_id), "live_tokens": live,
                      "signed_snapshot_id": signed[0] if signed else None},
@@ -478,12 +558,89 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str) -> dict:
                                     "version": gver},
                          "tenant": {"frozen": bool(tfrozen),
                                     "version": tver}},
-        "policy_cap": {"stored": True, "cap": cap, "version": capver},
+        "policy_cap": {"stored": True, "cap": cap, "version": capver,
+                       "window_seconds": window_seconds},
         "graph_release": graph_release,
     }
 
 
-def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
+def _is_notice_sendable_for_thaw(
+    cur,
+    *,
+    tenant_id: str,
+    artifact,
+    rendering_hash,
+    own_content: tuple,
+) -> bool:
+    """Return True iff the notice's immutable signed words and snapshot pass
+    the exact sendability checks `send.check_sendable` enforces.
+
+    Used only to avoid stamping a `thaw_at` cap reservation for an unsendable
+    notice whose drive will immediately refuse in `check_sendable` with zero
+    messages leaving the wire (#655). Does not raise: `release_deferred` still
+    runs `check_sendable` and records `words_refused`.
+    """
+    if not isinstance(artifact, dict) or rendering_hash is None:
+        return False
+    if not isinstance(rendering_hash, (bytes, bytearray, memoryview)):
+        return False
+    if artifact.get("rendered_body") is None:
+        return False
+    try:
+        computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
+    except (KeyError, TypeError, AttributeError, ValueError, UnicodeEncodeError):
+        return False
+    if computed != sealed:
+        return False
+    if [artifact.get(k) for k in ("template_release", "template_id",
+                                  "template_slots", "instruction")] \
+            != list(own_content):
+        return False
+    snap_id = artifact.get("snapshot_id")
+    try:
+        canon_snap_id = _canonical_uuid(snap_id, label="snapshot_id")
+    except ValueError:
+        return False
+    cur.execute(
+        "SELECT inclusion_traces FROM spine.impact_snapshots "
+        "WHERE tenant_id = %s AND snapshot_id = %s",
+        (tenant_id, canon_snap_id),
+    )
+    snap = cur.fetchone()
+    if snap is None:
+        return False
+    traces = snap[0]
+    if type(traces) is not list:
+        return False
+    if traces:
+        has_ref = False
+        for entry in traces:
+            if type(entry) is not dict:
+                return False
+            refs = entry.get("reason_refs", [])
+            if type(refs) not in (list, tuple):
+                return False
+            for ref in refs:
+                if type(ref) is not str:
+                    return False
+                try:
+                    _canonical_uuid(ref, label="reason_ref")
+                except ValueError:
+                    return False
+                has_ref = True
+        if not has_ref:
+            return False
+    return True
+
+
+def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
+                      window_clock: datetime | None = None,
+                      stamp_thaw: bool = True,
+                      fictional_only: bool = False,
+                      return_vetted: bool = False,
+                      routable_channels: Iterable[str] | None = None,
+                      due_clock: datetime | None = None,
+                      budget_available: bool = True) -> str | None | ThawGrant:
     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
     authorization that dispatched this notice no longer stands.
 
@@ -549,22 +706,61 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
     # `(999,)`, not None. Without the assertion the cap leg does not
     # skip; it RUNS AGAINST THE WRONG CAMPUS'S COUNT, full and
     # valid-looking. The assertion is the only belt.
+    stamp_thaw = _require_exact_bool(stamp_thaw, label="stamp_thaw")
+    fictional_only = _require_exact_bool(fictional_only, label="fictional_only")
+    return_vetted = _require_exact_bool(return_vetted, label="return_vetted")
+    budget_available = _require_exact_bool(
+        budget_available, label="budget_available"
+    )
+    channels_list: list[str] | None = None
+    if routable_channels is not None:
+        channels_list = sorted(
+            _collect_members(routable_channels, label="routable_channels")
+        )
     _assert_connection_contract(conn)
-    with conn.cursor() as cur:
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+    cap_refusal: EpochStale | None = None
+    thaw_lease_id: str | None = None
+    vetted_delivery_ids: frozenset[str] | None = None
+    with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        # Serialize hold-release/thaw aggregate-cap verification per tenant
+        # (#655) so concurrent thaw workers (e.g. a quiet-hours backlog waking
+        # up together) cannot burst past E9.2's rolling-window cap.
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         cur.execute(
-            "SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
-            "       n.expiry, "
-            "       (n.expiry IS NOT NULL AND n.expiry <= now()) AS expired "
-            "FROM spine.notices n "
-            "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-            "  AND a.approval_id = n.approval_id "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            f"SELECT n.state, n.approval_id, a.artifact->>'snapshot_id', "
+            f"       n.expiry, "
+            f"       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS expired, "
+            f"       a.approver_ref, a.artifact, a.rendering_hash, "
+            f"       n.template_release, n.template_id, n.template_slots, "
+            f"       n.instruction, "
+            f"       (COALESCE(n.harm_correction, false) "
+            f"        AND EXISTS ("
+            f"            SELECT 1 FROM spine.impact_snapshots s "
+            f"            WHERE s.tenant_id = n.tenant_id "
+            f"              AND s.card_id = n.card_id "
+            f"              AND s.snapshot_id = {_SNAPSHOT_UUID} "
+            f"              AND s.harm_correction IS TRUE"
+            f"        )) AS is_harm_correction "
+            f"FROM spine.notices n "
+            f"LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+            f"  AND a.approval_id = n.approval_id "
+            f"WHERE n.tenant_id = %s AND n.notice_id = %s",
             (tenant_id, notice_id))
         row = cur.fetchone()
         if row is None:
             raise EpochStale(f"no notice {notice_id!r} in this tenant")
-        state, approval_id, snapshot_id, expiry, expired = row
+        (state, approval_id, snapshot_id, expiry, expired,
+         approver_ref, artifact, rendering_hash,
+         template_release, template_id, template_slots, instruction) = row[:12]
+        cand_harm_correction = len(row) >= 13 and row[12] is True
+        own_content = (template_release, template_id, template_slots,
+                       instruction)
+        cand_two_human = is_two_human_approval(approver_ref, artifact)
         if expired:
             # **THE TWIN OF `current_epoch`'s LEG, AND THE HOLD IS WHERE IT
             # BITES HARDEST.** This function exists because D3 built a
@@ -626,19 +822,26 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
         cur.execute("SELECT value FROM spine.send_policy WHERE "
                     "policy_key = 'blast_radius_cap'")
         prow = cur.fetchone()
-        if (prow is None or not isinstance(prow[0], dict)
-                or not isinstance(prow[0].get("cap"), int)
-                or isinstance(prow[0].get("cap"), bool)):
+        if prow is None:
             raise EpochStale(
                 "the blast_radius_cap row is missing or malformed — "
                 "refusing to release a hold against a cap that cannot "
                 "be read")
-        cap = prow[0]["cap"]
-        if snapshot_id:
+        try:
+            cap, window_seconds = parse_cap_policy(prow[0])
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
+        if snapshot_id and not cand_two_human:
             # census R3: the same cap gate on the hold-release path.
+            try:
+                canon_snap_id = _canonical_uuid(snapshot_id, label="snapshot_id")
+            except ValueError as exc:
+                raise EpochStale(
+                    f"notice {notice_id!r} carries malformed snapshot_id: {exc}"
+                ) from None
             cur.execute("SELECT recipient_count FROM spine.impact_snapshots "
                         "WHERE tenant_id = %s AND snapshot_id = %s",
-                        (tenant_id, snapshot_id))
+                        (tenant_id, canon_snap_id))
             srow = cur.fetchone()
             if srow and srow[0] is not None and srow[0] > cap:
                 raise EpochStale(
@@ -663,6 +866,148 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str) -> None:
             raise EpochStale(
                 f"the {which} send FREEZE is live: a held send does not "
                 "outlive the kill switch")
+        agg_decision, effective_now = check_windowed_aggregate_cap(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            cap=cap,
+            window_seconds=window_seconds,
+            window_clock=window_clock,
+            include_live_claims=True,
+            thaw_only=True,
+        )
+        if not agg_decision.allowed:
+            if should_stamp_aggregate_cap_hold(agg_decision):
+                stamp_aggregate_cap_hold(
+                    cur,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    decision=agg_decision,
+                    held_at=effective_now,
+                    approval_id=str(approval_id) if approval_id else None,
+                    expected_state="queued_hold",
+                )
+                if fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            cap_refusal = AggregateCapExceeded(
+                agg_decision.reason or "rolling-window aggregate cap exceeded",
+                decision=agg_decision,
+            )
+        else:
+            vetted_delivery_ids = (
+                None
+                if (cand_two_human or cand_harm_correction)
+                else agg_decision.vetted_delivery_ids
+            )
+            should_stamp = stamp_thaw and budget_available
+            if should_stamp and channels_list is not None:
+                if not channels_list:
+                    should_stamp = False
+                else:
+                    eff_due = (
+                        _require_aware_utc(due_clock, label="due_clock")
+                        if due_clock is not None
+                        else effective_now
+                    )
+                    cur.execute(
+                        "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s::uuid "
+                        "AND state = 'queued' "
+                        "AND (deferred_until IS NULL OR deferred_until <= %s) "
+                        "AND channel = ANY(%s))",
+                        (tenant_id, notice_id, eff_due, channels_list),
+                    )
+                    drow = cur.fetchone()
+                    should_stamp = bool(drow and drow[0])
+            if (should_stamp and not cand_two_human and not cand_harm_correction
+                    and _is_notice_sendable_for_thaw(
+                        cur,
+                        tenant_id=tenant_id,
+                        artifact=artifact,
+                        rendering_hash=rendering_hash,
+                        own_content=own_content,
+                    )):
+                thaw_lease_id = stamp_notice_thaw(
+                    cur,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    thawed_at=effective_now,
+                    window_seconds=window_seconds,
+                    vetted_delivery_ids=vetted_delivery_ids,
+                )
+                if fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    if cap_refusal is not None:
+        raise cap_refusal
+    if return_vetted:
+        return ThawGrant(
+            lease_id=thaw_lease_id,
+            vetted_delivery_ids=vetted_delivery_ids,
+        )
+    return thaw_lease_id
+
+
+def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
+                      window_clock: datetime | None = None,
+                      fictional_only: bool = False) -> None:
+    """Renew an active thaw lease mid-drive, or re-verify the rolling
+    aggregate cap fail-closed if the lease lapsed (#655)."""
+    _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+    cap_refusal: AggregateCapExceeded | None = None
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        cap_refusal = renew_notice_thaw_cur(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            lease_id=lease_id,
+            window_clock=window_clock,
+        )
+        if fictional_only:
+            # #2299: lock `advisory_lock -> outbox -> tenants FOR SHARE`
+            # unconditionally inside the transaction so a concurrent
+            # synthetic -> live cutover rolls back any thaw_at renewal,
+            # lapsed-lease re-stamp, or sticky aggregate_cap_hold write and
+            # raises NotFictional before any fictional wire socket opens.
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    if cap_refusal is not None:
+        raise cap_refusal
+
+
+def clear_notice_thaw(conn, *, tenant_id: str, notice_id: str,
+                      lease_id: str | None) -> None:
+    """Release this worker's thaw lease token on drive exit (#655).
+
+    Returns silently when the connection is already closed or in
+    `TransactionStatus.UNKNOWN` (the bounded `THAW_LEASE_SECONDS` lease
+    expires automatically) so cleanup never masks an `OperationalError`.
+    """
+    if lease_id is None:
+        return
+    _validate_lease_id(lease_id, allow_none=False)
+    if (getattr(conn, "closed", False)
+            or getattr(getattr(conn, "info", None), "transaction_status", None)
+            == psycopg.pq.TransactionStatus.UNKNOWN):
+        return
+    _assert_connection_contract(conn)
+    try:
+        notice_id = canonical_notice_id(notice_id)
+    except ValueError:
+        return
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        _clear_notice_thaw_cur(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            lease_id=lease_id,
+        )
 
 
 def _canonical(epoch: dict) -> str:
@@ -702,17 +1047,18 @@ def _notice_of(payload, outbox_id: str) -> str:
     # Kept because refusing by INSPECTION beats refusing by exception,
     # and said here rather than left to read as a load-bearing guard.
     lawful = isinstance(notice_id, str) and bool(notice_id)
+    canonical_id = None
     if lawful:
         try:
             # **A STRING IS NOT A UUID, and the type check alone let
             # `"not-a-uuid"` through to crash in psycopg** — the exact
-            # residual a door named after the type check landed. The
-            # referee validates the SHAPE it is about to hand to the
-            # database, so the refusal is this module's own typed one.
-            uuid.UUID(notice_id)
+            # residual a door named after the type check landed. Use the
+            # exact same UUID grammar (`canonical_notice_id`) as SQL so
+            # Python and PostgreSQL `::uuid` never diverge.
+            canonical_id = canonical_notice_id(notice_id)
         except (ValueError, AttributeError, TypeError):
             lawful = False
-    if not lawful:
+    if not lawful or canonical_id is None:
         shape = (sorted(payload) if isinstance(payload, dict)
                  else type(payload).__name__)
         raise EpochStale(
@@ -720,7 +1066,7 @@ def _notice_of(payload, outbox_id: str) -> str:
             f"({shape}): this fence authorizes notice sends, and §5.7's "
             f"rail carries other side effects it must not pretend to "
             f"have checked")
-    return notice_id
+    return canonical_id
 
 
 #: **TWO OF THE THREE CONTRACT ASSERTS ARE REDUNDANT, AND A DOOR
@@ -733,7 +1079,8 @@ def _notice_of(payload, outbox_id: str) -> str:
 
 
 def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
-                   lease_seconds: int) -> dict:
+                   lease_seconds: int, fictional_only: bool = False,
+                   window_clock: datetime | None = None) -> dict:
     """Take a single-claimant lease and PIN the epoch inside the claim.
 
     `0002`'s `lease_shape` CHECK already requires a claimed row to carry
@@ -750,37 +1097,187 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     if row is None:
         raise EpochStale(f"no outbox item {outbox_id!r} in this tenant")
     notice_id = _notice_of(row[0], outbox_id)
-    epoch = current_epoch(conn, tenant_id=tenant_id, notice_id=notice_id)
-    with conn.cursor() as cur:
+    try:
+        if window_clock is None:
+            epoch = current_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id)
+        else:
+            epoch = current_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id,
+                                  window_clock=window_clock)
+    except AggregateCapExceeded:
+        # #2618: NEVER stamp a sticky aggregate_cap_hold from the stale
+        # unlocked `current_epoch()` decision. Re-verify `notices.state =
+        # 'approved'`, re-read `read_cap_policy(cur)`, and re-run
+        # `check_windowed_aggregate_cap(cur, ...)` under
+        # `lock_tenant_aggregate_cap()`. If the cap rose or window slid so the
+        # re-check now passes, stamp nothing and proceed cleanly.
+        recheck_allowed = False
+        fresh_refusal: EpochStale | None = None
+        with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+            cur.execute(
+                "SELECT state, approval_id FROM spine.notices "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tenant_id, notice_id),
+            )
+            arow = cur.fetchone()
+            if arow is None or arow[0] != "approved" or arow[1] is None:
+                fresh_refusal = EpochStale(
+                    f"notice {notice_id!r} is no longer 'approved' — "
+                    "refusing to stamp aggregate_cap_hold from a stale read"
+                )
+            else:
+                try:
+                    cap, window_seconds, _ = read_cap_policy(cur)
+                except ValueError as pexc:
+                    fresh_refusal = EpochStale(str(pexc))
+                else:
+                    fresh_dec, effective_now = check_windowed_aggregate_cap(
+                        cur,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        cap=cap,
+                        window_seconds=window_seconds,
+                        window_clock=window_clock,
+                        include_live_claims=True,
+                    )
+                    if fresh_dec.allowed:
+                        recheck_allowed = True
+                    else:
+                        if should_stamp_aggregate_cap_hold(fresh_dec):
+                            stamp_aggregate_cap_hold(
+                                cur,
+                                tenant_id=tenant_id,
+                                outbox_id=outbox_id,
+                                decision=fresh_dec,
+                                held_at=effective_now,
+                                approval_id=str(arow[1]),
+                                expected_state="pending",
+                            )
+                            if fictional_only:
+                                _require_fictional(
+                                    cur, tenant_id=tenant_id, lock=True
+                                )
+                        fresh_refusal = AggregateCapExceeded(
+                            fresh_dec.reason
+                            or "rolling-window aggregate cap exceeded",
+                            decision=fresh_dec,
+                        )
+        if fresh_refusal is not None:
+            raise fresh_refusal
+        if recheck_allowed:
+            if window_clock is None:
+                epoch = current_epoch(
+                    conn, tenant_id=tenant_id, notice_id=notice_id
+                )
+            else:
+                epoch = current_epoch(
+                    conn,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    window_clock=window_clock,
+                )
+
+    cap_refusal: EpochStale | None = None
+    claimed = False
+    expected_approval_id = (
+        epoch.get("approval", {}).get("approval_id")
+        if isinstance(epoch, dict) and isinstance(epoch.get("approval"), dict)
+        else None
+    )
+    # #655 + #2299: wrap the per-tenant aggregate-cap serialization,
+    # `pending -> claimed` UPDATE, and (when `fictional_only`) `SELECT
+    # synthetic ... FOR SHARE` (`advisory_lock -> outbox -> tenants`, acyclic)
+    # in one transaction so a concurrent synthetic -> live cutover rolls back
+    # the claim and leaves the outbox row `pending`.
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         cur.execute(
-            "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
-            "claimed_at = now(), lease_expires_at = now() + "
-            "make_interval(secs => %s), claimed_epoch = %s "
-            "WHERE tenant_id = %s AND outbox_id = %s AND state = 'pending'",
-            (claimant, lease_seconds, json.dumps(epoch), tenant_id,
-             outbox_id))
-        if cur.rowcount != 1:
-            raise EpochStale(
-                f"outbox item {outbox_id!r} was not pending: a claim is a "
-                f"single-claimant lease and someone else holds it")
+            "SELECT state, approval_id FROM spine.notices "
+            "WHERE tenant_id = %s AND notice_id = %s",
+            (tenant_id, notice_id),
+        )
+        arow = cur.fetchone()
+        if (
+            arow is None
+            or arow[0] != "approved"
+            or arow[1] is None
+            or (
+                expected_approval_id is not None
+                and str(arow[1]) != expected_approval_id
+            )
+        ):
+            cap_refusal = EpochStale(
+                f"notice {notice_id!r} is no longer 'approved' with its "
+                "pinned approval — refusing to claim or stamp "
+                "aggregate_cap_hold"
+            )
+        else:
+            try:
+                cap, window_seconds, _ = read_cap_policy(cur)
+            except ValueError as exc:
+                cap_refusal = EpochStale(str(exc))
+            else:
+                decision, effective_now = check_windowed_aggregate_cap(
+                    cur,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    cap=cap,
+                    window_seconds=window_seconds,
+                    window_clock=window_clock,
+                    include_live_claims=True,
+                )
+                if not decision.allowed:
+                    if should_stamp_aggregate_cap_hold(decision):
+                        stamp_aggregate_cap_hold(
+                            cur,
+                            tenant_id=tenant_id,
+                            outbox_id=outbox_id,
+                            decision=decision,
+                            held_at=effective_now,
+                            approval_id=str(arow[1]),
+                            expected_state="pending",
+                        )
+                        if fictional_only:
+                            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                    cap_refusal = AggregateCapExceeded(
+                        decision.reason or "rolling-window aggregate cap exceeded",
+                        decision=decision,
+                    )
+                else:
+                    cur.execute(
+                        "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
+                        "claimed_at = clock_timestamp(), "
+                        "lease_expires_at = clock_timestamp() + "
+                        "make_interval(secs => %s), claimed_epoch = %s "
+                        "WHERE tenant_id = %s AND outbox_id = %s "
+                        "AND state = 'pending'",
+                        (claimant, lease_seconds, json.dumps(epoch), tenant_id,
+                         outbox_id))
+                    claimed = (cur.rowcount == 1)
+                    if claimed and fictional_only:
+                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    if cap_refusal is not None:
+        raise cap_refusal
+    if not claimed:
+        raise EpochStale(
+            f"outbox item {outbox_id!r} was not pending: a claim is a "
+            f"single-claimant lease and someone else holds it")
     return epoch
 
 
-def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
-                    claimant: str) -> dict:
-    """Authorize the provider call — **compare-and-proceed INSIDE the
-    claim**, which is the whole of FX-4's cure.
-
-    §5.7's words are *"not check-then-hope before it"*, so the epoch
-    comparison rides in the UPDATE's own WHERE clause: a revocation
-    landing between the recomputation and the write makes the statement
-    match nothing, and the claimant fails closed rather than reaching
-    the wire on a comparison that was true a moment ago.
-
-    **This authorizes a call it does not make.** There is no provider in
-    this repo, which is exactly why "zero provider calls" is trivially
-    true here and must NOT be reported as AC-2's worker-race leg met.
-    """
+def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
+                            claimant: str,
+                            window_clock: datetime | None = None,
+                            fictional_only: bool = False) -> tuple[str, dict]:
+    """Pre-transaction epoch validation for `proceed_to_wire` and `run_send`'s
+    atomic fictional-enclosure mint (#2299). Verifies connection contract,
+    live claim ownership, and epoch equality (recording any durable Gate-6
+    aggregate-cap hold and releasing on `EpochStale`), and returns
+    `(notice_id, now_epoch)`."""
     _assert_connection_contract(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -791,7 +1288,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     if row is None:
         raise EpochStale(f"no outbox item {outbox_id!r} in this tenant")
     payload, pinned, state, holder = row
-    _notice_of(payload, outbox_id)     # refuse a non-notice rail item
+    notice_id = _notice_of(payload, outbox_id)     # refuse a non-notice rail item
     # **THIS CHECK AND THE NOTICE RE-READ ABOVE ARE COURTESY, NOT THE
     # LOCK — measured, and said rather than left to read as guards.**
     # Sabotaging either one leaves the suite green, because the FENCE
@@ -806,11 +1303,110 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             f"outbox item {outbox_id!r} is {state!r} held by {holder!r}, "
             f"not a live claim of {claimant!r}")
 
+    pinned_approval_id = (
+        pinned.get("approval", {}).get("approval_id")
+        if isinstance(pinned, dict) and isinstance(pinned.get("approval"), dict)
+        else None
+    )
+
     # Recompute. `current_epoch` itself refuses a notice that is no
     # longer approved, which is the independent re-read.
     try:
-        now_epoch = current_epoch(conn, tenant_id=tenant_id,
-                                  notice_id=payload["notice_id"])
+        if window_clock is None:
+            now_epoch = current_epoch(conn, tenant_id=tenant_id,
+                                      notice_id=notice_id)
+        else:
+            now_epoch = current_epoch(conn, tenant_id=tenant_id,
+                                      notice_id=notice_id,
+                                      window_clock=window_clock)
+    except AggregateCapExceeded:
+        # #2618: re-verify notice state, policy cap, and aggregate cap under
+        # `lock_tenant_aggregate_cap()` before stamping any sticky hold.
+        recheck_allowed = False
+        fresh_refusal: EpochStale | None = None
+        try:
+            with conn.transaction(), conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+                cur.execute(
+                    "SELECT state, approval_id FROM spine.notices "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (tenant_id, notice_id),
+                )
+                arow = cur.fetchone()
+                if (
+                    arow is None
+                    or arow[0] != "approved"
+                    or arow[1] is None
+                    or (
+                        pinned_approval_id is not None
+                        and str(arow[1]) != pinned_approval_id
+                    )
+                ):
+                    fresh_refusal = EpochStale(
+                        f"notice {notice_id!r} is no longer 'approved' with "
+                        "its pinned approval — refusing to stamp "
+                        "aggregate_cap_hold from a stale read"
+                    )
+                else:
+                    try:
+                        cap, window_seconds, _ = read_cap_policy(cur)
+                    except ValueError as pexc:
+                        fresh_refusal = EpochStale(str(pexc))
+                    else:
+                        fresh_dec, effective_now = check_windowed_aggregate_cap(
+                            cur,
+                            tenant_id=tenant_id,
+                            notice_id=notice_id,
+                            cap=cap,
+                            window_seconds=window_seconds,
+                            window_clock=window_clock,
+                            include_live_claims=False,
+                        )
+                        if fresh_dec.allowed:
+                            recheck_allowed = True
+                        else:
+                            if should_stamp_aggregate_cap_hold(fresh_dec):
+                                stamp_aggregate_cap_hold(
+                                    cur,
+                                    tenant_id=tenant_id,
+                                    outbox_id=outbox_id,
+                                    decision=fresh_dec,
+                                    held_at=effective_now,
+                                    approval_id=pinned_approval_id or str(arow[1]),
+                                    claimant=claimant,
+                                )
+                                if fictional_only:
+                                    _require_fictional(
+                                        cur, tenant_id=tenant_id, lock=True
+                                    )
+                            fresh_refusal = AggregateCapExceeded(
+                                fresh_dec.reason
+                                or "rolling-window aggregate cap exceeded",
+                                decision=fresh_dec,
+                            )
+        except (EpochStale, NotFictional):
+            _release(conn, tenant_id, outbox_id, claimant)
+            raise
+        if fresh_refusal is not None:
+            _release(conn, tenant_id, outbox_id, claimant)
+            raise fresh_refusal
+        if recheck_allowed:
+            try:
+                if window_clock is None:
+                    now_epoch = current_epoch(
+                        conn, tenant_id=tenant_id, notice_id=notice_id
+                    )
+                else:
+                    now_epoch = current_epoch(
+                        conn,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        window_clock=window_clock,
+                    )
+            except EpochStale:
+                _release(conn, tenant_id, outbox_id, claimant)
+                raise
     except EpochStale:
         _release(conn, tenant_id, outbox_id, claimant)
         raise
@@ -820,248 +1416,373 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             f"the authorization epoch moved between claim and wire "
             f"(approval, freeze, cap or release): outbox {outbox_id!r} "
             f"fails closed back to re-validation before the wire")
+    return notice_id, now_epoch
 
-    with conn.cursor() as cur:
-        # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
-        # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
-        # clause and compared it to the stored one — but if the
-        # recomputation happened before the revocation landed, the two
-        # matched and the update proceeded. Comparing two values read at
-        # the same stale moment detects nothing; `claimed_epoch` never
-        # moves when a token is revoked, so it can never disagree with a
-        # value derived from the same read. **That is check-then-hope
-        # wearing a WHERE clause**, which is the precise thing §5.7 says
-        # is "a race, not a lock".
+
+def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
+                          claimant: str, notice_id: str,
+                          pinned_approval_id: str | None = None,
+                          window_clock: datetime | None = None,
+                          fictional_only: bool = False) -> AggregateCapExceeded | None:
+    """Execute Gate 6's serialized rolling-window aggregate-cap check (#655)
+    and the compare-and-proceed `claimed -> executed` fence on `cur` inside
+    the caller's open transaction (#2299).
+
+    Returns `AggregateCapExceeded` (without raising inside the transaction)
+    when the rolling-window cap refuses so the caller commits any durable
+    `aggregate_cap_hold` (fenced by `_require_fictional(..., lock=True)` when
+    `fictional_only`), skips dispatch/mint writes, and calls `_release()`
+    before raising. Raises `EpochStale` if the policy row is invalid or the
+    fence does not match; the caller rolls back and calls `_release()` outside
+    the transaction."""
+    assert_session_tenant(cur, tenant_id)
+    # Per-tenant serialization inside the DB transaction (#655):
+    # two concurrent workers racing on two sibling notices cannot both
+    # pass the rolling-window aggregate cap.
+    lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+    cur.execute(
+        "SELECT state, approval_id FROM spine.notices "
+        "WHERE tenant_id = %s AND notice_id = %s",
+        (tenant_id, notice_id),
+    )
+    arow = cur.fetchone()
+    if (
+        arow is None
+        or arow[0] != "approved"
+        or arow[1] is None
+        or (
+            pinned_approval_id is not None
+            and str(arow[1]) != pinned_approval_id
+        )
+    ):
+        raise EpochStale(
+            f"notice {notice_id!r} is no longer 'approved' with its pinned "
+            "approval — refusing to proceed or stamp aggregate_cap_hold"
+        )
+    try:
+        cap, window_seconds, _ = read_cap_policy(cur)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+    decision, effective_now = check_windowed_aggregate_cap(
+        cur,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        cap=cap,
+        window_seconds=window_seconds,
+        window_clock=window_clock,
+        include_live_claims=False,
+    )
+    if not decision.allowed:
+        if should_stamp_aggregate_cap_hold(decision):
+            stamp_aggregate_cap_hold(
+                cur,
+                tenant_id=tenant_id,
+                outbox_id=outbox_id,
+                decision=decision,
+                held_at=effective_now,
+                approval_id=pinned_approval_id,
+                claimant=claimant,
+            )
+            if fictional_only:
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+        return AggregateCapExceeded(
+            decision.reason or "rolling-window aggregate cap exceeded",
+            decision=decision,
+        )
+
+    # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
+    # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
+    # clause and compared it to the stored one — but if the
+    # recomputation happened before the revocation landed, the two
+    # matched and the update proceeded. Comparing two values read at
+    # the same stale moment detects nothing; `claimed_epoch` never
+    # moves when a token is revoked, so it can never disagree with a
+    # value derived from the same read. **That is check-then-hope
+    # wearing a WHERE clause**, which is the precise thing §5.7 says
+    # is "a race, not a lock".
+    #
+    # The fence is that the statement RE-DERIVES the authorization
+    # from its source tables, so a revocation landing at any point
+    # before this UPDATE executes makes it match nothing:
+    #   · the notice must still be `approved` with this approval,
+    #   · the LIVE token set must still equal the pinned one,
+    #   · the card's newest assessment must still be the one the
+    #     human SIGNED — the leg whose absence made the epoch
+    #     self-referential — **and since 0086 "the card's newest"
+    #     means the newest OF THIS NOTICE'S LINEAGE**: a confession
+    #     and an assessment are two answers to two different
+    #     questions, and reading across them stranded every lawful
+    #     confession the instant an ordinary reassessment sealed on
+    #     the same card (`signed_snapshot_id` is immutable, newest
+    #     only moves forward — so the notice canon says must never
+    #     wait waited forever). **And WITHIN the confession lineage
+    #     the test is IDENTITY, not recency** — sibling confessions
+    #     are independent human acts, never epochs of one another;
+    #     see the category-error chapter on the leg itself,
+    #   · the graph release must still equal the pinned one —
+    #     SUBSUMED by the leg above (release is a column on the
+    #     snapshot), kept because §5.7's list names it, and anchored
+    #     for a confession to the release its own signed seal carries,
+    #   · and the lease must not have expired.
+    # **THIS LIST SAID THREE WHILE THE FENCE HAD FIVE**, with the two
+    # new legs documented below it — the shape `compose.py` names: a
+    # correction appended leaves the stale version where a reader
+    # meets it first.
+    cur.execute(
+        "UPDATE spine.outbox o SET state = 'executed', "
+        "payload_ref = o.payload_ref || "
+        "  jsonb_build_object('dispatched_at', %(dispatched_at)s::text) "
+        "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "
+        "  AND o.state = 'claimed' AND o.claimant = %(c)s "
+        # THE FREEZE LEGS ARE IN THE FENCE ITSELF (Q-22 door P0-2):
+        # the Python recompute alone was check-then-hope — a throw in
+        # the recompute→UPDATE window was outrun. Missing global row
+        # = FROZEN (fail closed); absent tenant row = unfrozen.
+        "  AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
+        "                    FROM spine.send_policy p "
+        "                    WHERE p.policy_key = 'global_send_freeze'), "
+        "                   true) "
+        "  AND NOT COALESCE((SELECT f.frozen "
+        "                    FROM spine.tenant_send_freeze f "
+        "                    WHERE f.tenant_id = o.tenant_id), false) "
+        "  AND EXISTS (SELECT 1 FROM spine.notices n "
+        "              WHERE n.tenant_id = o.tenant_id "
+        "                AND n.notice_id = %(n)s "
+        "                AND n.state = 'approved' "
+        "                AND n.approval_id::text = "
+        "                    o.claimed_epoch->'approval'->>'approval_id') "
+        "  AND COALESCE((SELECT jsonb_agg(t.token_id::text "
+        "                                 ORDER BY t.token_id) "
+        "                FROM spine.approval_tokens t "
+        "                WHERE t.tenant_id = o.tenant_id "
+        "                  AND t.approval_id::text = "
+        "                      o.claimed_epoch->'approval'->>'approval_id' "
+        "                  AND t.revoked_at IS NULL), '[]'::jsonb) "
+        "      = o.claimed_epoch->'approval'->'live_tokens' "
+        # **THIS LEG'S *COMPARISON* IS SUBSUMED BY THE ONE BELOW,
+        # and a sabotage of that comparison survives — measured, and
+        # said rather than left to read as load-bearing.**
+        # `graph_release_ref` is a COLUMN ON THE SNAPSHOT, so a
+        # release cannot change without a new snapshot, and the
+        # signed-snapshot leg catches every such case first. It is
+        # kept because §5.7's own list names "graph release" as a
+        # component of the epoch, and the fence reads better as that
+        # list than as the minimal set implying it. **What is NOT
+        # subsumed is the CONFESSION ANCHOR inside it (below):
+        # removing that alone kills the two-release witness,
+        # measured.** A leg that is decorative in one clause and
+        # load-bearing in the next has to say which is which.
+        "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
+        "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
+        "                            AND n2.card_id = s.card_id "
+        # 0086's lineage leg. **AND *THE FILTER* INHERITS THE
+        # SUBSUMPTION THE PARAGRAPH ABOVE DECLARES — a sabotage of
+        # the filter alone survives, re-measured after this leg
+        # changed rather than inherited on trust.** The release
+        # cannot move without a new snapshot, and the signed-snapshot
+        # leg below catches every such case first. It is here because
+        # a filter applied to ONE of two copies of the same read is
+        # the shape this repo keeps paying for, and because §5.7's
+        # own list names the release.
+        # **THE SECOND CLAUSE OF THAT SENTENCE USED TO SAY THE TWO
+        # LINEAGES "AGREE ABOUT THE RELEASE BY CONSTRUCTION" — a door
+        # measured them disagreeing, in the present tense** (ratify a
+        # new graph release, let the ordinary lineage move into it,
+        # mint the next confession against the newly-signed guidance:
+        # it borrows the NEW release while an approved confession
+        # holds the OLD one). So this leg anchors a confession to the
+        # release of the snapshot ITS OWN approval bound — the world
+        # it was signed under — and keeps strict newest-epoch
+        # semantics for the ordinary lineage. Same anchor as
+        # `current_epoch`'s copy, which is the point: two readings of
+        # one fact is the disagreement this module already paid for.
+        "                            AND s.harm_correction = "
+        "                                n2.harm_correction "
+        "       LEFT JOIN spine.approvals a2 "
+        "              ON a2.tenant_id = n2.tenant_id "
+        "             AND a2.approval_id = n2.approval_id "
+        "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
+        "         AND (NOT n2.harm_correction "
+        "              OR s.snapshot_id::text = "
+        "                 a2.artifact->>'snapshot_id') "
+        "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
+        "      = o.claimed_epoch->>'graph_release' "
+        # **THE APPROVAL LEG — the one the epoch could not see.**
+        # The card's newest assessment must still be the one the
+        # approver SIGNED. Without this, a fresh snapshot under the
+        # same release replaced the audience and the send proceeded.
+        # **AND SINCE 0086 IT ASKS THE NOTICE'S OWN LINEAGE. THIS IS
+        # THE ONE OF THE THREE LINEAGE LEGS THAT IS ACTUALLY
+        # LOAD-BEARING — sabotaged alone, both witnesses fail
+        # (measured); its two siblings are subsumed and say so.** The
+        # filter keeps the leg honest in BOTH directions: a
+        # confession sealing must not brick the guidance it corrects,
+        # and an ordinary reassessment must not brick the confession.
+        # Unfiltered, this leg did both — and a door proved each with
+        # two sequential acts and no concurrency at all.
         #
-        # The fence is that the statement RE-DERIVES the authorization
-        # from its source tables, so a revocation landing at any point
-        # before this UPDATE executes makes it match nothing:
-        #   · the notice must still be `approved` with this approval,
-        #   · the LIVE token set must still equal the pinned one,
-        #   · the card's newest assessment must still be the one the
-        #     human SIGNED — the leg whose absence made the epoch
-        #     self-referential — **and since 0086 "the card's newest"
-        #     means the newest OF THIS NOTICE'S LINEAGE**: a confession
-        #     and an assessment are two answers to two different
-        #     questions, and reading across them stranded every lawful
-        #     confession the instant an ordinary reassessment sealed on
-        #     the same card (`signed_snapshot_id` is immutable, newest
-        #     only moves forward — so the notice canon says must never
-        #     wait waited forever). **And WITHIN the confession lineage
-        #     the test is IDENTITY, not recency** — sibling confessions
-        #     are independent human acts, never epochs of one another;
-        #     see the category-error chapter on the leg itself,
-        #   · the graph release must still equal the pinned one —
-        #     SUBSUMED by the leg above (release is a column on the
-        #     snapshot), kept because §5.7's list names it, and anchored
-        #     for a confession to the release its own signed seal carries,
-        #   · and the lease must not have expired.
-        # **THIS LIST SAID THREE WHILE THE FENCE HAD FIVE**, with the two
-        # new legs documented below it — the shape `compose.py` names: a
-        # correction appended leaves the stale version where a reader
-        # meets it first.
-        cur.execute(
-            "UPDATE spine.outbox o SET state = 'executed' "
-            "WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s "
-            "  AND o.state = 'claimed' AND o.claimant = %(c)s "
-            # THE FREEZE LEGS ARE IN THE FENCE ITSELF (Q-22 door P0-2):
-            # the Python recompute alone was check-then-hope — a throw in
-            # the recompute→UPDATE window was outrun. Missing global row
-            # = FROZEN (fail closed); absent tenant row = unfrozen.
-            "  AND NOT COALESCE((SELECT (p.value->>'frozen')::boolean "
-            "                    FROM spine.send_policy p "
-            "                    WHERE p.policy_key = 'global_send_freeze'), "
-            "                   true) "
-            "  AND NOT COALESCE((SELECT f.frozen "
-            "                    FROM spine.tenant_send_freeze f "
-            "                    WHERE f.tenant_id = o.tenant_id), false) "
-            "  AND EXISTS (SELECT 1 FROM spine.notices n "
-            "              WHERE n.tenant_id = o.tenant_id "
-            "                AND n.notice_id = %(n)s "
-            "                AND n.state = 'approved' "
-            "                AND n.approval_id::text = "
-            "                    o.claimed_epoch->'approval'->>'approval_id') "
-            "  AND COALESCE((SELECT jsonb_agg(t.token_id::text "
-            "                                 ORDER BY t.token_id) "
-            "                FROM spine.approval_tokens t "
-            "                WHERE t.tenant_id = o.tenant_id "
-            "                  AND t.approval_id::text = "
-            "                      o.claimed_epoch->'approval'->>'approval_id' "
-            "                  AND t.revoked_at IS NULL), '[]'::jsonb) "
-            "      = o.claimed_epoch->'approval'->'live_tokens' "
-            # **THIS LEG'S *COMPARISON* IS SUBSUMED BY THE ONE BELOW,
-            # and a sabotage of that comparison survives — measured, and
-            # said rather than left to read as load-bearing.**
-            # `graph_release_ref` is a COLUMN ON THE SNAPSHOT, so a
-            # release cannot change without a new snapshot, and the
-            # signed-snapshot leg catches every such case first. It is
-            # kept because §5.7's own list names "graph release" as a
-            # component of the epoch, and the fence reads better as that
-            # list than as the minimal set implying it. **What is NOT
-            # subsumed is the CONFESSION ANCHOR inside it (below):
-            # removing that alone kills the two-release witness,
-            # measured.** A leg that is decorative in one clause and
-            # load-bearing in the next has to say which is which.
-            "  AND (SELECT s.graph_release_ref FROM spine.impact_snapshots s "
-            "       JOIN spine.notices n2 ON n2.tenant_id = s.tenant_id "
-            "                            AND n2.card_id = s.card_id "
-            # 0086's lineage leg. **AND *THE FILTER* INHERITS THE
-            # SUBSUMPTION THE PARAGRAPH ABOVE DECLARES — a sabotage of
-            # the filter alone survives, re-measured after this leg
-            # changed rather than inherited on trust.** The release
-            # cannot move without a new snapshot, and the signed-snapshot
-            # leg below catches every such case first. It is here because
-            # a filter applied to ONE of two copies of the same read is
-            # the shape this repo keeps paying for, and because §5.7's
-            # own list names the release.
-            # **THE SECOND CLAUSE OF THAT SENTENCE USED TO SAY THE TWO
-            # LINEAGES "AGREE ABOUT THE RELEASE BY CONSTRUCTION" — a door
-            # measured them disagreeing, in the present tense** (ratify a
-            # new graph release, let the ordinary lineage move into it,
-            # mint the next confession against the newly-signed guidance:
-            # it borrows the NEW release while an approved confession
-            # holds the OLD one). So this leg anchors a confession to the
-            # release of the snapshot ITS OWN approval bound — the world
-            # it was signed under — and keeps strict newest-epoch
-            # semantics for the ordinary lineage. Same anchor as
-            # `current_epoch`'s copy, which is the point: two readings of
-            # one fact is the disagreement this module already paid for.
-            "                            AND s.harm_correction = "
-            "                                n2.harm_correction "
-            "       LEFT JOIN spine.approvals a2 "
-            "              ON a2.tenant_id = n2.tenant_id "
-            "             AND a2.approval_id = n2.approval_id "
-            "       WHERE n2.notice_id = %(n)s AND n2.tenant_id = o.tenant_id "
-            "         AND (NOT n2.harm_correction "
-            "              OR s.snapshot_id::text = "
-            "                 a2.artifact->>'snapshot_id') "
-            "       ORDER BY s.created_at DESC, s.snapshot_id DESC LIMIT 1) "
-            "      = o.claimed_epoch->>'graph_release' "
-            # **THE APPROVAL LEG — the one the epoch could not see.**
-            # The card's newest assessment must still be the one the
-            # approver SIGNED. Without this, a fresh snapshot under the
-            # same release replaced the audience and the send proceeded.
-            # **AND SINCE 0086 IT ASKS THE NOTICE'S OWN LINEAGE. THIS IS
-            # THE ONE OF THE THREE LINEAGE LEGS THAT IS ACTUALLY
-            # LOAD-BEARING — sabotaged alone, both witnesses fail
-            # (measured); its two siblings are subsumed and say so.** The
-            # filter keeps the leg honest in BOTH directions: a
-            # confession sealing must not brick the guidance it corrects,
-            # and an ordinary reassessment must not brick the confession.
-            # Unfiltered, this leg did both — and a door proved each with
-            # two sequential acts and no concurrency at all.
-            #
-            # ── THE CATEGORY ERROR, APPENDED (the C1b re-door's P1) ──
-            # **SPLITTING THE LINEAGE WAS NOT ENOUGH, BECAUSE INSIDE THE
-            # CONFESSION LINEAGE "NEWEST" MEANS NOTHING.** Two ordinary
-            # assessments of one card ARE two versions of one answer, so
-            # the newer one supersedes and this leg is right to demand
-            # it. Two confessions are not: each is an INDEPENDENT act by
-            # a named human about a DIFFERENT set of people they named as
-            # harmed. Neither is an epoch of the other. A door proved
-            # what treating them as such costs, with production calls and
-            # no concurrency: approve a confession, then mint a second
-            # audience — the BARE C1a retry this repo's own C1b docstring
-            # prescribes after a refusal — and the first confession was
-            # `EpochStale` FOREVER. `approvals` and `impact_snapshots`
-            # are INSERT-only, so `signed_snapshot_id` can never follow
-            # newest; dispatch has no dead-letter page; the notice canon
-            # says must never wait waited without end, and nobody was
-            # told. That is the machine quietly vetoing a named human's
-            # approved confession — ARCHITECTURE.md:630 (*"delay is never
-            # a quiet veto"*) and :680 (a held harm_correction PAGES).
-            #
-            # So for a confession this leg VERIFIES IDENTITY, NOT
-            # RECENCY: the snapshot the approval bound must EXIST, in the
-            # harm_correction lineage, on this notice's own card in this
-            # tenant — re-derived here from `notices → approvals →
-            # impact_snapshots`, never read back out of the pinned epoch,
-            # which would be the self-referential compare §5.7 was cured
-            # of. It cannot drift (the audience is sealed at mint and the
-            # table is INSERT-only) and its bind is proven at approval time
-            # by C1b's own guard, so newest-wins guards nothing here and
-            # costs the whole delivery.
-            # **THAT BIND CLAIM IS NARROWER THAN IT READ, AND THE CURE-3
-            # DOOR MEASURED THE DIFFERENCE (F2).** It read as a LINEAGE
-            # invariant — "a confession's bind is proven" — while the guard
-            # that proves it lives on `compose_and_approve_confession`
-            # ALONE. A notice minted through `compose_notice(
-            # harm_correction=True)` + `record_approval` is an approved
-            # confession this leg executes with NO bind proof behind it:
-            # `record_approval` binds the newest of the lineage, and
-            # nothing checked that it was the audience anyone meant. So,
-            # precisely: **the bind is proven for notices minted through
-            # `compose_and_approve_confession`; direct lineage composition
-            # now carries the safety floor (compose.py), the freeze
-            # (compose.py's approval-side check) and the reassess refusal
-            # (reassess.py) — but NOT the bind proof.** C1c must mint
-            # through C1b. The remaining hole is docketed there, not
-            # papered over here: this leg cannot tell the two mints apart,
-            # because the row does not record which one made it.
-            #
-            # **SUPERSEDE-SEMANTICS WAS CONSIDERED AND REFUSED**: let a
-            # new confession AUTO-KILL its sibling, recorded loudly and
-            # paged. It is coherent, and it is not this system's law —
-            # killing an approved confession would be the MACHINE ending
-            # a named human's act on a guess about what they meant. A
-            # wrong confession is ended the way every other notice is
-            # ended: by a human hand through `notify/lifecycle.py`, with
-            # a reason on the record. (Measured while writing this: those
-            # acts move from draft/pending_approval and notice_active —
-            # NOT from `approved` — so an approved-undispatched notice
-            # has no ending act at all today. That gap is real and it is
-            # the lifecycle's to close, not this fence's to paper over by
-            # stranding the notice instead.)
-            # **THE PARENTHESIS ABOVE WAS TRUE ABOUT THE *LIFECYCLE* AND
-            # FALSE ABOUT THE *SYSTEM*, AND THE CURE-3 DOOR PROVED IT
-            # (F1).** It surveyed `notify/lifecycle.py` and the statespec
-            # and concluded nothing leaves `approved` but `dispatching`.
-            # One thing does: the CAS in `reassess.py::reassess_notice`
-            # (`reassess.py:190-194` as of this commit — the statement is
-            # the citation, the line number is only where it sat) moves
-            # `approved → pending_approval` and clears `approval_id` —
-            # under a MACHINE actor (`system_job` / `notify.reassess`), on
-            # an edge NO statespec Action carries (`model.py`'s notice
-            # actions run submit · approve · withdraw · reject · dispatch ·
-            # active · resolved · expired; none of them is this one). So
-            # the honest statement is: **no HUMAN act ends an
-            # approved-undispatched notice — that gap stands, and is the
-            # founder's fork — while a MACHINE act un-approves one every
-            # time Q-19's second look re-touches.** For THIS lineage that
-            # path is now refused at the top of `reassess_notice`: a
-            # confession is not reassessable, so no machine re-touch can
-            # take a named human's confession back to pending and let the
-            # re-approval bind a sibling's snapshot.
-            "  AND (SELECT s2.snapshot_id::text "
-            "       FROM spine.impact_snapshots s2 "
-            "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
-            "                            AND n3.card_id = s2.card_id "
-            "                            AND s2.harm_correction = "
-            "                                n3.harm_correction "
-            "       LEFT JOIN spine.approvals a3 "
-            "              ON a3.tenant_id = n3.tenant_id "
-            "             AND a3.approval_id = n3.approval_id "
-            "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
-            "         AND (NOT n3.harm_correction "
-            "              OR s2.snapshot_id::text = "
-            "                 a3.artifact->>'snapshot_id') "
-            "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
-            "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
-            # **F1: THE LEASE WAS DECORATIVE.** §5.7 says claims are
-            # "single-claimant leases WITH EXPIRY", and nothing read
-            # `lease_expires_at` — a door claimed with a negative lease,
-            # confirmed it had expired, and reached the wire.
-            "  AND o.lease_expires_at > now()",
-            {"t": tenant_id, "o": outbox_id, "c": claimant,
-             "n": payload["notice_id"]})
-        if cur.rowcount != 1:
-            _release(conn, tenant_id, outbox_id, claimant)
-            raise EpochStale(
-                f"outbox {outbox_id!r} failed the compare-and-proceed "
-                f"INSIDE the claim: the authorization moved at some "
-                f"point before the wire, and this fails closed back to "
-                f"re-validation rather than calling a provider on a "
-                f"comparison that was true a moment ago")
+        # ── THE CATEGORY ERROR, APPENDED (the C1b re-door's P1) ──
+        # **SPLITTING THE LINEAGE WAS NOT ENOUGH, BECAUSE INSIDE THE
+        # CONFESSION LINEAGE "NEWEST" MEANS NOTHING.** Two ordinary
+        # assessments of one card ARE two versions of one answer, so
+        # the newer one supersedes and this leg is right to demand
+        # it. Two confessions are not: each is an INDEPENDENT act by
+        # a named human about a DIFFERENT set of people they named as
+        # harmed. Neither is an epoch of the other. A door proved
+        # what treating them as such costs, with production calls and
+        # no concurrency: approve a confession, then mint a second
+        # audience — the BARE C1a retry this repo's own C1b docstring
+        # prescribes after a refusal — and the first confession was
+        # `EpochStale` FOREVER. `approvals` and `impact_snapshots`
+        # are INSERT-only, so `signed_snapshot_id` can never follow
+        # newest; dispatch has no dead-letter page; the notice canon
+        # says must never wait waited without end, and nobody was
+        # told. That is the machine quietly vetoing a named human's
+        # approved confession — ARCHITECTURE.md:630 (*"delay is never
+        # a quiet veto"*) and :680 (a held harm_correction PAGES).
+        #
+        # So for a confession this leg VERIFIES IDENTITY, NOT
+        # RECENCY: the snapshot the approval bound must EXIST, in the
+        # harm_correction lineage, on this notice's own card in this
+        # tenant — re-derived here from `notices → approvals →
+        # impact_snapshots`, never read back out of the pinned epoch,
+        # which would be the self-referential compare §5.7 was cured
+        # of. It cannot drift (the audience is sealed at mint and the
+        # table is INSERT-only) and its bind is proven at approval time
+        # by C1b's own guard, so newest-wins guards nothing here and
+        # costs the whole delivery.
+        # **THAT BIND CLAIM IS NARROWER THAN IT READ, AND THE CURE-3
+        # DOOR MEASURED THE DIFFERENCE (F2).** It read as a LINEAGE
+        # invariant — "a confession's bind is proven" — while the guard
+        # that proves it lives on `compose_and_approve_confession`
+        # ALONE. A notice minted through `compose_notice(
+        # harm_correction=True)` + `record_approval` is an approved
+        # confession this leg executes with NO bind proof behind it:
+        # `record_approval` binds the newest of the lineage, and
+        # nothing checked that it was the audience anyone meant. So,
+        # precisely: **the bind is proven for notices minted through
+        # `compose_and_approve_confession`; direct lineage composition
+        # now carries the safety floor (compose.py), the freeze
+        # (compose.py's approval-side check) and the reassess refusal
+        # (reassess.py) — but NOT the bind proof.** C1c must mint
+        # through C1b. The remaining hole is docketed there, not
+        # papered over here: this leg cannot tell the two mints apart,
+        # because the row does not record which one made it.
+        #
+        # **SUPERSEDE-SEMANTICS WAS CONSIDERED AND REFUSED**: let a
+        # new confession AUTO-KILL its sibling, recorded loudly and
+        # paged. It is coherent, and it is not this system's law —
+        # killing an approved confession would be the MACHINE ending
+        # a named human's act on a guess about what they meant. A
+        # wrong confession is ended the way every other notice is
+        # ended: by a human hand through `notify/lifecycle.py`, with
+        # a reason on the record. (Measured while writing this: those
+        # acts move from draft/pending_approval and notice_active —
+        # NOT from `approved` — so an approved-undispatched notice
+        # has no ending act at all today. That gap is real and it is
+        # the lifecycle's to close, not this fence's to paper over by
+        # stranding the notice instead.)
+        # **THE PARENTHESIS ABOVE WAS TRUE ABOUT THE *LIFECYCLE* AND
+        # FALSE ABOUT THE *SYSTEM*, AND THE CURE-3 DOOR PROVED IT
+        # (F1).** It surveyed `notify/lifecycle.py` and the statespec
+        # and concluded nothing leaves `approved` but `dispatching`.
+        # One thing does: the CAS in `reassess.py::reassess_notice`
+        # (`reassess.py:190-194` as of this commit — the statement is
+        # the citation, the line number is only where it sat) moves
+        # `approved → pending_approval` and clears `approval_id` —
+        # under a MACHINE actor (`system_job` / `notify.reassess`), on
+        # an edge NO statespec Action carries (`model.py`'s notice
+        # actions run submit · approve · withdraw · reject · dispatch ·
+        # active · resolved · expired; none of them is this one). So
+        # the honest statement is: **no HUMAN act ends an
+        # approved-undispatched notice — that gap stands, and is the
+        # founder's fork — while a MACHINE act un-approves one every
+        # time Q-19's second look re-touches.** For THIS lineage that
+        # path is now refused at the top of `reassess_notice`: a
+        # confession is not reassessable, so no machine re-touch can
+        # take a named human's confession back to pending and let the
+        # re-approval bind a sibling's snapshot.
+        "  AND (SELECT s2.snapshot_id::text "
+        "       FROM spine.impact_snapshots s2 "
+        "       JOIN spine.notices n3 ON n3.tenant_id = s2.tenant_id "
+        "                            AND n3.card_id = s2.card_id "
+        "                            AND s2.harm_correction = "
+        "                                n3.harm_correction "
+        "       LEFT JOIN spine.approvals a3 "
+        "              ON a3.tenant_id = n3.tenant_id "
+        "             AND a3.approval_id = n3.approval_id "
+        "       WHERE n3.notice_id = %(n)s AND n3.tenant_id = o.tenant_id "
+        "         AND (NOT n3.harm_correction "
+        "              OR s2.snapshot_id::text = "
+        "                 a3.artifact->>'snapshot_id') "
+        "       ORDER BY s2.created_at DESC, s2.snapshot_id DESC LIMIT 1) "
+        "      = o.claimed_epoch->'approval'->>'signed_snapshot_id' "
+        # **F1: THE LEASE WAS DECORATIVE.** §5.7 says claims are
+        # "single-claimant leases WITH EXPIRY", and nothing read
+        # `lease_expires_at` — a door claimed with a negative lease,
+        # confirmed it had expired, and reached the wire.
+        "  AND o.lease_expires_at > clock_timestamp()",
+        {"t": tenant_id, "o": outbox_id, "c": claimant,
+         "n": notice_id,
+         "dispatched_at": effective_now.isoformat()})
+    if cur.rowcount != 1:
+        raise EpochStale(
+            f"outbox {outbox_id!r} failed the compare-and-proceed "
+            f"INSIDE the claim: the authorization moved at some "
+            f"point before the wire, and this fails closed back to "
+            f"re-validation rather than calling a provider on a "
+            f"comparison that was true a moment ago")
+    return None
+
+
+def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
+                    claimant: str, fictional_only: bool = False,
+                    window_clock: datetime | None = None) -> dict:
+    """Authorize the provider call — **compare-and-proceed INSIDE the
+    claim**, which is the whole of FX-4's cure.
+
+    §5.7's words are *"not check-then-hope before it"*, so the epoch
+    comparison rides in the UPDATE's own WHERE clause: a revocation
+    landing between the recomputation and the write makes the statement
+    match nothing, and the claimant fails closed rather than reaching
+    the wire on a comparison that was true a moment ago.
+
+    **This authorizes a call it does not make.** There is no provider in
+    this repo, which is exactly why "zero provider calls" is trivially
+    true here and must NOT be reported as AC-2's worker-race leg met.
+    """
+    notice_id, now_epoch = prepare_proceed_to_wire(
+        conn, tenant_id=tenant_id, outbox_id=outbox_id, claimant=claimant,
+        window_clock=window_clock, fictional_only=fictional_only)
+    pinned_approval_id = (
+        now_epoch.get("approval", {}).get("approval_id")
+        if isinstance(now_epoch, dict)
+        and isinstance(now_epoch.get("approval"), dict)
+        else None
+    )
+    # #655 + #2299: wrap Gate-6 per-tenant serialization, `claimed -> executed`,
+    # and (when `fictional_only`) `SELECT synthetic ... FOR SHARE`
+    # (`advisory_lock -> outbox -> tenants`, acyclic) in one transaction; on
+    # cutover or fence refusal, roll back `executed` and durably `_release()`
+    # `claimed -> pending` outside the transaction so the outbox item is never
+    # stranded `executed` (blocking migration 0097's UNIQUE index).
+    cap_refusal: EpochStale | None = None
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            cap_refusal = proceed_to_wire_in_tx(
+                cur, tenant_id=tenant_id, outbox_id=outbox_id,
+                claimant=claimant, notice_id=notice_id,
+                pinned_approval_id=pinned_approval_id,
+                window_clock=window_clock,
+                fictional_only=fictional_only)
+            if cap_refusal is None and fictional_only:
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+    except (EpochStale, NotFictional):
+        _release(conn, tenant_id, outbox_id, claimant)
+        raise
+    if cap_refusal is not None:
+        _release(conn, tenant_id, outbox_id, claimant)
+        raise cap_refusal
     return now_epoch
 
 
@@ -1088,3 +1809,348 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
             "WHERE tenant_id = %s AND outbox_id = %s AND claimant = %s "
             "AND state = 'claimed'",
             (tenant_id, outbox_id, claimant))
+
+
+def verify_epoch_on_cursor(
+    cur,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    now_utc: datetime | None = None,
+) -> dict:
+    """Single-transaction authorization-epoch verification combining the legs
+    of `current_epoch` (`approved`) and `verify_hold_epoch` (`dispatching` /
+    `notice_active`) on ONE cursor (zero multi-autocommit TOCTOU window).
+
+    Enforces fail-closed:
+      1. `n.state` in `('approved', 'dispatching', 'notice_active')` (refuses
+         draft/pending/resolved/withdrawn/expired/terminal states).
+      2. `n.expiry` > database `clock_timestamp()` (ARC-δ / #483) AND, when
+         `now_utc` is supplied, `n.expiry > now_utc`.
+      3. `n.approval_id IS NOT NULL` AND at least one live (`revoked_at IS NULL`)
+         row in `spine.approval_tokens`.
+      4. Canonical UUID resolution of the approval's signed impact snapshot
+         plus newest-in-lineage snapshot drift check (refuses stale approval
+         snapshots on `approved` non-harm notices and refuses any audience
+         exceeding E9.2's single-human `blast_radius_cap`).
+      5. Gate-6 global and tenant send freezes + strict `spine.send_policy`
+         reads (`global_send_freeze`, `blast_radius_cap`,
+         `fallback_cascade_window`, `quiet_hours`).
+    """
+    assert_session_tenant(cur, tenant_id)
+    cur.execute(
+        "SELECT n.state, n.card_id, n.approval_id, n.urgency, "
+        "       n.safety_adjacent, n.harm_correction, n.expiry, "
+        "       (n.expiry IS NOT NULL AND n.expiry <= clock_timestamp()) AS db_expired, "
+        "       a.artifact->>'snapshot_id' AS signed_snapshot_id, "
+        "       a.approver_ref, a.artifact "
+        "FROM spine.notices n "
+        "LEFT JOIN spine.approvals a "
+        "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+        "WHERE n.tenant_id = %s AND n.notice_id = %s",
+        (tenant_id, notice_id),
+    )
+    nrow = cur.fetchone()
+    if nrow is None:
+        raise EpochStale(f"no notice {notice_id!r} in this tenant")
+    (
+        state,
+        card_id,
+        approval_id,
+        urgency,
+        safety_adjacent,
+        harm_correction,
+        expiry,
+        db_expired,
+        raw_signed_snapshot_id,
+        approver_ref,
+        approval_artifact,
+    ) = nrow
+    cand_two_human = is_two_human_approval(approver_ref, approval_artifact)
+
+    if db_expired or (
+        now_utc is not None
+        and expiry is not None
+        and expiry.astimezone(timezone.utc) <= now_utc
+    ):
+        raise EpochStale(
+            f"notice {notice_id!r} EXPIRED at {expiry.isoformat()} — "
+            "refusing dispatch posture past the human-set expiry (ARC-δ / #483)"
+        )
+
+    if state not in ("approved", "dispatching", "notice_active") or approval_id is None:
+        raise EpochStale(
+            f"notice {notice_id!r} is {state!r} with approval {approval_id!r}: "
+            "not in a live dispatchable state with an active approval"
+        )
+
+    # Mirror `verify_hold_epoch` (lines 595-626): an approval minted via
+    # `record_approval` without `issue_token` is NOT revoked; the revocation
+    # fact over `kind = 'case'` is `any_revoked AND NOT any_live` (so revoking
+    # the 'case' token refuses even when an 'addition_policy' token is live).
+    cur.execute(
+        "SELECT EXISTS("
+        "  SELECT 1 FROM spine.approval_tokens "
+        "  WHERE tenant_id = %s AND approval_id = %s "
+        "    AND kind = 'case' AND revoked_at IS NOT NULL"
+        "), EXISTS("
+        "  SELECT 1 FROM spine.approval_tokens "
+        "  WHERE tenant_id = %s AND approval_id = %s "
+        "    AND kind = 'case' AND revoked_at IS NULL"
+        ")",
+        (tenant_id, approval_id, tenant_id, approval_id),
+    )
+    any_revoked, any_live = cur.fetchone()
+    if any_revoked and not any_live:
+        raise EpochStale(
+            f"approval {approval_id!r} for notice {notice_id!r} has had its "
+            "'case' approval_tokens REVOKED (no live 'case' token remains)"
+        )
+    cur.execute(
+        "SELECT token_id FROM spine.approval_tokens "
+        "WHERE tenant_id = %s AND approval_id = %s "
+        "  AND kind = 'case' AND revoked_at IS NULL "
+        "ORDER BY token_id",
+        (tenant_id, approval_id),
+    )
+    live_tokens = [str(t[0]) for t in cur.fetchall()]
+
+    if not isinstance(raw_signed_snapshot_id, str):
+        raise EpochStale(
+            f"notice {notice_id!r} approval {approval_id!r} carries no signed "
+            "snapshot_id — failing closed on E9.2 audience binding"
+        )
+    try:
+        signed_snapshot_id = str(uuid.UUID(raw_signed_snapshot_id))
+    except ValueError as exc:
+        raise EpochStale(
+            f"notice {notice_id!r} approval {approval_id!r} carries malformed "
+            "snapshot_id"
+        ) from exc
+
+    cur.execute(
+        "SELECT recipient_count, graph_release_ref, inclusion_traces "
+        "FROM spine.impact_snapshots "
+        "WHERE tenant_id = %s AND snapshot_id = %s::uuid "
+        "  AND card_id = %s AND harm_correction = %s",
+        (tenant_id, signed_snapshot_id, card_id, bool(harm_correction)),
+    )
+    srow = cur.fetchone()
+    if srow is None or srow[0] is None:
+        raise EpochStale(
+            f"notice {notice_id!r} has no signed impact snapshot recipient_count "
+            "for this card and lineage — failing closed on E9.2 blast-radius cap"
+        )
+    signed_recipient_count = int(srow[0])
+    graph_release_ref = srow[1]
+    inclusion_traces = srow[2] or []
+
+    cur.execute(
+        "SELECT snapshot_id, recipient_count, graph_release_ref "
+        "FROM spine.impact_snapshots "
+        "WHERE tenant_id = %s AND card_id = %s AND harm_correction = %s "
+        "ORDER BY created_at DESC, snapshot_id DESC LIMIT 1",
+        (tenant_id, card_id, bool(harm_correction)),
+    )
+    newest_row = cur.fetchone()
+    newest_snapshot_id = str(newest_row[0]) if newest_row is not None else None
+    newest_recipient_count = (
+        int(newest_row[1])
+        if newest_row is not None and newest_row[1] is not None
+        else signed_recipient_count
+    )
+
+    cur.execute(
+        "SELECT policy_key, value, version FROM spine.send_policy "
+        "WHERE policy_key IN ("
+        "  'global_send_freeze', 'blast_radius_cap', "
+        "  'fallback_cascade_window', 'quiet_hours'"
+        ")"
+    )
+    policy = {k: (v, ver) for k, v, ver in cur.fetchall()}
+    for required_key in (
+        "global_send_freeze",
+        "blast_radius_cap",
+        "fallback_cascade_window",
+        "quiet_hours",
+    ):
+        if required_key not in policy:
+            raise EpochStale(
+                f"required spine.send_policy row {required_key!r} is missing "
+                "— failing closed"
+            )
+
+    gfreeze, gver = policy["global_send_freeze"]
+    if not isinstance(gfreeze, dict) or not isinstance(gfreeze.get("frozen"), bool):
+        raise EpochStale(
+            "the global_send_freeze value is malformed — refusing to read a "
+            "kill switch whose shape cannot be trusted"
+        )
+    cap_obj, capver = policy["blast_radius_cap"]
+    try:
+        cap_val, window_seconds = parse_cap_policy(cap_obj)
+    except ValueError as exc:
+        raise EpochStale(str(exc)) from None
+
+    fcw_obj, _ = policy["fallback_cascade_window"]
+    fcw_minutes = fcw_obj.get("minutes") if isinstance(fcw_obj, dict) else None
+    if isinstance(fcw_minutes, bool) or not isinstance(fcw_minutes, int) or fcw_minutes < 0:
+        raise EpochStale("the fallback_cascade_window value is malformed")
+
+    qh_obj, _ = policy["quiet_hours"]
+    if (
+        not isinstance(qh_obj, dict)
+        or not isinstance(qh_obj.get("start"), str)
+        or not isinstance(qh_obj.get("end"), str)
+    ):
+        raise EpochStale("the quiet_hours value is malformed")
+
+    cur.execute(
+        "SELECT frozen, version FROM spine.tenant_send_freeze WHERE tenant_id = %s",
+        (tenant_id,),
+    )
+    trow = cur.fetchone()
+    tfrozen, tver = (bool(trow[0]), int(trow[1])) if trow else (False, 0)
+    if gfreeze["frozen"] or tfrozen:
+        which = "GLOBAL" if gfreeze["frozen"] else "tenant"
+        raise EpochStale(
+            f"the {which} send FREEZE is live (§5.6.3's kill switch): "
+            "serious-event mode never overrides an active send freeze"
+        )
+
+    effective_recipient_count = signed_recipient_count
+    if not harm_correction:
+        if newest_snapshot_id is None:
+            raise EpochStale(
+                f"notice {notice_id!r} has no newest impact snapshot in lineage "
+                "— failing closed rather than skipping drift and E9.2 cap checks"
+            )
+        effective_recipient_count = max(signed_recipient_count, newest_recipient_count)
+        if not cand_two_human and effective_recipient_count > cap_val:
+            raise EpochStale(
+                f"newest audience snapshot ({effective_recipient_count} people) "
+                f"exceeds E9.2 blast_radius_cap ({cap_val}) without dual control"
+            )
+        if state == "approved" and newest_snapshot_id != signed_snapshot_id:
+            raise EpochStale(
+                f"notice {notice_id!r} signed snapshot {signed_snapshot_id!r} "
+                f"drifted from card newest snapshot {newest_snapshot_id!r} — "
+                "re-validation required before dispatch"
+            )
+    elif not cand_two_human and signed_recipient_count > cap_val:
+        raise EpochStale(
+            f"signed audience ({signed_recipient_count} people) exceeds E9.2 "
+            f"blast_radius_cap ({cap_val}) without dual control"
+        )
+
+    agg_decision, _ = check_windowed_aggregate_cap(
+        cur,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        cap=cap_val,
+        window_seconds=window_seconds,
+        window_clock=now_utc,
+        include_live_claims=True,
+        thaw_only=(state != "approved"),
+    )
+    if not agg_decision.allowed:
+        raise AggregateCapExceeded(
+            agg_decision.reason or "rolling-window aggregate cap exceeded",
+            decision=agg_decision,
+        )
+
+    return {
+        "state": state,
+        "card_id": str(card_id),
+        "approval_id": str(approval_id),
+        "live_tokens": live_tokens,
+        "urgency": urgency,
+        "safety_adjacent": bool(safety_adjacent),
+        "harm_correction": bool(harm_correction),
+        "signed_snapshot_id": signed_snapshot_id,
+        "signed_recipient_count": signed_recipient_count,
+        "newest_snapshot_id": newest_snapshot_id,
+        "newest_recipient_count": newest_recipient_count,
+        "effective_recipient_count": effective_recipient_count,
+        "graph_release": graph_release_ref,
+        "inclusion_traces": inclusion_traces,
+        "global_frozen": bool(gfreeze["frozen"]),
+        "tenant_frozen": tfrozen,
+        "blast_radius_cap": cap_val,
+        "window_seconds": window_seconds,
+        "two_human_approval": cand_two_human,
+        "fallback_cascade_window": fcw_minutes,
+        "quiet_hours": qh_obj,
+        "freeze_versions": {"global": gver, "tenant": tver, "cap": capver},
+    }
+
+
+def evaluate_serious_event_posture(
+    conn,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    now,
+    channels=("sms", "email"),
+    notice_zone: str | None = None,
+    claim_serious_event: bool = False,
+    member_ref: str | None = None,
+):
+    """Thin dispatch-seam wrapper for Phase 3 [P1] Serious-Event Mode
+    (3_Engineering.md §7 line 242).
+
+    Enforces this fence's connection contract (autocommit + READ COMMITTED)
+    and evaluates the notice's dispatch posture in a single consistent
+    snapshot transaction against notice state, expiry, live approval tokens,
+    signed and newest audience snapshots, live freeze switches, send policy,
+    E9.2 blast-radius cap, real member consent, and any active serious-event
+    mode episode. Ordinary notices stay strictly bounded; freezes are never
+    overridden.
+    """
+    from packages.spine.notify.serious_event import (
+        evaluate_notice_dispatch_posture,
+    )
+
+    _assert_connection_contract(conn)
+    return evaluate_notice_dispatch_posture(
+        conn,
+        tenant_id=tenant_id,
+        notice_id=notice_id,
+        now=now,
+        channels=channels,
+        notice_zone=notice_zone,
+        claim_serious_event=claim_serious_event,
+        member_ref=member_ref,
+    )
+
+
+def prioritize_pending_dispatches(
+    conn,
+    *,
+    tenant_id: str,
+    now,
+    ordinary_max_per_beat: int | None = None,
+    notice_zones: dict[str, str | None] | None = None,
+):
+    """Order pending `notice.dispatch` outbox items under live serious-event
+    mode (serious-event notices first; ordinary notices bounded per beat).
+    """
+    from packages.spine.notify.serious_event import (
+        ORDINARY_MAX_PER_BEAT,
+        order_pending_outbox_items,
+    )
+
+    _assert_connection_contract(conn)
+    cap = (
+        ORDINARY_MAX_PER_BEAT
+        if ordinary_max_per_beat is None
+        else ordinary_max_per_beat
+    )
+    return order_pending_outbox_items(
+        conn,
+        tenant_id=tenant_id,
+        now=now,
+        ordinary_max_per_beat=cap,
+        notice_zones=notice_zones,
+    )
+

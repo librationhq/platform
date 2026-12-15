@@ -5,9 +5,12 @@
 # Spec: 1_Truth/decisions/2026-08-20-SPEC-gate-a-scaffold.md (vault abdadc5).
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# Spec §A.2, the worker clause: "Fargate heartbeat (0.25 vCPU/0.5GB ARM, same
+# Spec §A.2, the worker clause: "Fargate heartbeat (0.25 vCPU/0.5GB, same
 # image, outbound-only)". SAME image, different argv — the Dockerfile's own
-# header names the command: `python3 -m packages.spine.worker`.
+# header names the command: `python3 -m packages.spine.worker`. Architecture
+# is pinned to X86_64 to match the single-arch linux/amd64 image built by
+# .github/workflows/deploy-gate-a.yml on ubuntu-latest (and required by App
+# Runner), preventing CannotPullContainerError on Fargate startup.
 #
 # ponytail: the intake worker gets NO task definition here. §IV-A step 6 says
 # "start it, or record its deferral with the reason (council: deferrable at
@@ -35,7 +38,10 @@ resource "aws_ecs_task_definition" "heartbeat" {
   memory                   = "512" # 0.5 GB
 
   runtime_platform {
-    cpu_architecture        = "ARM64"
+    # Matches deploy-gate-a.yml's single-arch linux/amd64 build on ubuntu-latest
+    # (and App Runner's x86_64 runtime) so the ONE image pulls without
+    # CannotPullContainerError.
+    cpu_architecture        = "X86_64"
     operating_system_family = "LINUX"
   }
 
@@ -87,11 +93,10 @@ resource "aws_ecs_service" "heartbeat" {
   launch_type     = "FARGATE"
 
   network_configuration {
-    # Public subnet + public IP is the NAT-less egress path (the ~$32/mo
-    # refusal, infra/network.tf); OUTBOUND-ONLY is enforced by the SG's zero
-    # ingress rules, not by placement.
-    subnets          = [aws_subnet.public_a.id]
+    # Private subnets + NAT Gateway egress (infra/network.tf): outbound-only is
+    # enforced by BOTH private placement (no public IP) and the zero-ingress SG.
+    subnets          = [aws_subnet.private_a.id, aws_subnet.private_b.id]
     security_groups  = [aws_security_group.heartbeat.id]
-    assign_public_ip = true
+    assign_public_ip = false
   }
 }

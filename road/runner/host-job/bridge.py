@@ -136,26 +136,110 @@ def installed(config_pin):
     return config
 
 
-def stop_child(child):
-    if child.poll() is None:
-        for signum in (signal.SIGTERM, signal.SIGKILL):
+class Cancellation:
+    """Record every request; raise immediately only while an owned tool is waiting."""
+    def __init__(self):
+        self.requested = False
+        self.waiting = False
+
+    def request(self, _signum, _frame):
+        self.requested = True
+        if self.waiting:
+            self.waiting = False
+            self.check()
+
+    def check(self):
+        require(not self.requested, "host job was interrupted")
+
+    @contextmanager
+    def tool_wait(self):
+        try:
+            self.waiting = True
+            self.check()
+            yield
+        finally:
+            self.waiting = False
+
+
+def _is_reaped(child):
+    return type(getattr(child, "returncode", None)) is int
+
+
+def stop_child(child, *, reaped=False):
+    reaped = reaped or _is_reaped(child)
+    denied = None
+    for signum in (signal.SIGTERM, signal.SIGKILL):
+        signal_error = None
+        group_signaled = False
+        try:
+            os.killpg(child.pid, signum)
+        except ProcessLookupError:
+            if not reaped:
+                try:
+                    child.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    denied = None
+                    continue
+            return
+        except PermissionError as error:
+            # Darwin can refuse killpg with EPERM while an owned child or descendant
+            # is inside exit1() teardown (before SZOMB makes waitpid(WNOHANG) report it).
+            if not reaped:
+                try:
+                    os.kill(child.pid, signum)
+                except ProcessLookupError:
+                    pass
+                except PermissionError:
+                    signal_error = error
+        else:
+            group_signaled = True
+        if not reaped:
+            wait_deadline = time.monotonic() + 5.0
             try:
-                os.killpg(child.pid, signum)
-            except ProcessLookupError:
-                pass
-            try:
-                child.wait(timeout=5)
-                break
+                child.wait(timeout=max(0.001, min(5.0, wait_deadline - time.monotonic())))
             except subprocess.TimeoutExpired:
+                denied = signal_error
                 continue
+            reaped = True
+            denied = None
+        drain_deadline = time.monotonic() + 5.0
+        while True:
+            try:
+                os.killpg(child.pid, 0)
+            except ProcessLookupError:
+                return
+            except PermissionError:
+                pass
+            else:
+                if not group_signaled:
+                    try:
+                        os.killpg(child.pid, signum)
+                    except ProcessLookupError:
+                        return
+                    except PermissionError:
+                        pass
+                    else:
+                        group_signaled = True
+                        drain_deadline = time.monotonic() + 5.0
+            remaining = drain_deadline - time.monotonic()
+            if remaining <= 0:
+                break
+            time.sleep(min(0.01, remaining))
+    if denied is not None:
+        raise denied
+    raise Refusal("installed host tool did not stop")
 
 
-def child_output(argv, scratch, timeout):
+def child_output(argv, scratch, timeout, cancel=None):
+    cancel = cancel or Cancellation()
+    cancel.check()
     deadline = time.monotonic() + timeout
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "HOME": str(scratch), "TMPDIR": str(scratch)}
-    with subprocess.Popen(argv, cwd=scratch, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, start_new_session=True) as child:
-        try:
+    child = subprocess.Popen(argv, cwd=scratch, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, start_new_session=True)
+    completed = False
+    try:
+        with child.stdout, cancel.tool_wait():
             output = bytearray()
             with selectors.DefaultSelector() as watch:
                 watch.register(child.stdout, selectors.EVENT_READ)
@@ -166,9 +250,24 @@ def child_output(argv, scratch, timeout):
                         break
                     output.extend(chunk)
                     require(len(output) <= 4096, "installed host tool output exceeded its bound")
-            return child.wait(timeout=max(0, deadline - time.monotonic())), bytes(output)
-        finally:
+            try:
+                status = child.wait(timeout=max(0, deadline - time.monotonic()))
+            except subprocess.TimeoutExpired:
+                raise Refusal("installed host tool timed out") from None
+            completed = True
+            return status, bytes(output)
+    finally:
+        if not completed:
             stop_child(child)
+        else:
+            try:
+                os.killpg(child.pid, 0)
+            except ProcessLookupError:
+                pass
+            except PermissionError:
+                stop_child(child, reaped=True)
+            else:
+                stop_child(child, reaped=True)
 
 
 def slot_lock(directory_fd, name, *, create):
@@ -203,20 +302,40 @@ def load_state(path):
         return None
 
 
-def save_state(path, value):
+def save_state(path, value, cancel=None):
     raw = json.dumps(value, separators=(",", ":")).encode("utf-8")
     require(len(raw) <= STATE_LIMIT, "screened phase state exceeds its bound")
+    if cancel is not None:
+        cancel.check()
     temporary = path.with_name(".state.tmp")
     if os.path.lexists(temporary):
         with regular(temporary, os.geteuid(), mode=0o600, bound=STATE_LIMIT):
             pass
         temporary.unlink()
     fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(fd, "wb") as output:
-        output.write(raw)
-        output.flush()
-        os.fsync(output.fileno())
-    temporary.replace(path)
+    try:
+        output = os.fdopen(fd, "wb")
+    except BaseException:
+        os.close(fd)
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+        raise
+    try:
+        with output:
+            output.write(raw)
+            output.flush()
+            os.fsync(output.fileno())
+        if cancel is not None:
+            cancel.check()
+        temporary.replace(path)
+    except BaseException:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+        raise
 
 
 def clear_work(work):
@@ -227,7 +346,7 @@ def clear_work(work):
         shutil.rmtree(work)
 
 
-def run_job(args, config, work, reader):
+def run_job(args, config, work, reader, cancel=None):
     require(args.checkout == CHECKOUT, "checkout is outside the protected runner workspace")
     with directory(args.checkout, WORK_ROOT):
         pass
@@ -235,14 +354,14 @@ def run_job(args, config, work, reader):
         for name in ASSET_NAMES:
             with regular(name, 0, parent=parent, mode=0o444):
                 pass
-    status, _ = child_output(["/usr/bin/codesign", "--verify", "--strict", str(VM)], work, 30)
+    status, _ = child_output(["/usr/bin/codesign", "--verify", "--strict", str(VM)], work, 30, cancel)
     require(status == 0, "installed JobVM signature verification failed")
     image = work / "input.raw"
     pack = [str(PYTHON), "-I", str(PACKER), "--checkout", str(args.checkout), "--sha", args.sha, "--job", args.job,
             "--output", str(image)]
     if args.group is not None:
         pack.extend(("--group", str(args.group)))
-    code, token = child_output(pack, work, 90)
+    code, token = child_output(pack, work, 90, cancel)
     digest = token.removesuffix(b"\n").decode("ascii", errors="replace")
     require(code == 0 and token.endswith(b"\n") and re.fullmatch(DIGEST, digest), "installed input packer refused the checkout")
     actual = archive_sha(image, digest, args.sha, args.job, args.group)
@@ -251,7 +370,7 @@ def run_job(args, config, work, reader):
     seconds = 1800 if args.job == "suite" else 1200
     vm = [str(VM), "run", str(SLOT), str(ASSETS), *(config["assets"][name] for name in ASSET_NAMES), str(image), digest,
           str(result), str(seconds)]
-    code, _ = child_output(vm, work, seconds + 5)
+    code, _ = child_output(vm, work, seconds + 5, cancel)
     require(code in (0, 1), "JobVM did not complete with an ordinary guest result")
     with regular(result / "candidate.log", os.geteuid(), mode=0o600, bound=MAX_PAYLOAD) as source:
         checkout, phases = unpack(source.read(MAX_PAYLOAD + 1), actual, args.job, code)
@@ -267,7 +386,8 @@ def run_job(args, config, work, reader):
     return checkout, screened
 
 
-def job_step(args, config, reader, slot_fd):
+def job_step(args, config, reader, slot_fd, cancel=None):
+    cancel = cancel or Cancellation()
     private = SLOT / "bridge"
     private.mkdir(mode=0o700, exist_ok=True)
     with directory(private, SLOT) as fd:
@@ -281,14 +401,22 @@ def job_step(args, config, reader, slot_fd):
         require_idle(slot_fd)
         clear_work(work)
         save_state(state, {"binding": binding, "phases": None, "next": 0})
+        cancel.check()
         work.mkdir(mode=0o700)
         try:
-            checkout, phases = run_job(args, config, work, reader)
+            checkout, phases = run_job(args, config, work, reader, cancel)
         finally:
             require_idle(slot_fd)
             clear_work(work)
-        save_state(state, {"binding": binding, "phases": phases, "next": 0})
-        print(checkout, flush=True)
+        cancel.check()
+        save_state(state, {"binding": binding, "phases": phases, "next": 0}, cancel=cancel)
+        try:
+            cancel.check()
+            print(checkout, flush=True)
+            cancel.check()
+        except BaseException:
+            save_state(state, {"binding": binding, "phases": None, "next": 0})
+            raise
         return 0
     require(old and old["binding"] == binding, "host step does not match the staged job attempt")
     if args.command == "cleanup":
@@ -301,15 +429,19 @@ def job_step(args, config, reader, slot_fd):
     phase, status, lines = phases[step]
     require(phase == args.phase and status in (0, 1), "host phase is skipped, out of order or mismatched")
     try:
+        cancel.check()
         require(isinstance(lines, list) and all(isinstance(line, str) for line in lines), "phase evidence is incomplete")
         publish = project(phase, status, "\n".join(lines).encode("utf-8"), args.group, reader)
+        cancel.check()
+        old["next"] = step + 1
+        save_state(state, old, cancel=cancel)
+        for line in publish:
+            cancel.check()
+            print(line)
+        cancel.check()
     except Refusal:
         save_state(state, {"binding": binding, "phases": None, "next": 0})
         raise
-    old["next"] = step + 1
-    save_state(state, old)
-    for line in publish:
-        print(line)
     return status
 
 
@@ -335,10 +467,6 @@ def options():
     return args
 
 
-def interrupted(_signum, _frame):
-    raise Refusal("host job was interrupted")
-
-
 def main():
     try:
         args = options()
@@ -346,15 +474,18 @@ def main():
         sys.path.insert(0, str(PACKAGE / "tools"))
         import runner_shadow
         os.umask(0o077)
-        for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
-            signal.signal(signum, interrupted)
-        with directory(SLOT, SLOT) as slot:
+        cancel = Cancellation()
+        with ExitStack() as stack:
+            for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+                previous = signal.signal(signum, cancel.request)
+                stack.callback(signal.signal, signum, previous)
+            slot = stack.enter_context(directory(SLOT, SLOT))
             require(stat.S_IMODE(os.fstat(slot).st_mode) == 0o700, "host slot is not private")
             lock = slot_lock(slot, ".bridge.lock", create=True)
-            try:
-                return job_step(args, config, runner_shadow, slot)
-            finally:
-                os.close(lock)
+            stack.callback(os.close, lock)
+            result = job_step(args, config, runner_shadow, slot, cancel)
+        cancel.check()
+        return result
     except Refusal as error:
         print(f"host job: {error}", file=sys.stderr)
     except (KeyError, TypeError, ValueError, OSError, ImportError, RecursionError, tarfile.TarError,

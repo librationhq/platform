@@ -12,9 +12,13 @@ import re
 ROOT = Path(__file__).resolve().parent
 BRIDGE_PATH = ROOT / 'bootstrap/pre0046_ri_always_v1.sql'
 _CODE_PATH = Path(__file__).resolve()
-_LOADED_CODE = _CODE_PATH.read_bytes()
 _PACKAGE_PATH = ROOT / '__init__.py'
-_LOADED_PACKAGE = _PACKAGE_PATH.read_bytes()
+_PREVERIFIED = (
+    type(globals().get('_VERIFIED_CODE')) is bytes
+    and type(globals().get('_VERIFIED_PACKAGE')) is bytes
+)
+_LOADED_CODE = globals()['_VERIFIED_CODE'] if _PREVERIFIED else _CODE_PATH.read_bytes()
+_LOADED_PACKAGE = globals()['_VERIFIED_PACKAGE'] if _PREVERIFIED else _PACKAGE_PATH.read_bytes()
 OPERATION = 'pre0046-ri-always/v1'
 PLACEHOLDER = '(computed by the apply harness at apply time)'
 _EXPECTED_45 = 'c720e0649de234edc54b414204212e1bf9d4594a87b92cc729208256ed30858a'
@@ -116,9 +120,16 @@ class Capture:
     digest: str
 
 
-def capture(paths, *, ledger_mode):
-    if _CODE_PATH.read_bytes() != _LOADED_CODE or _PACKAGE_PATH.read_bytes() != _LOADED_PACKAGE:
+def _check_loaded_code():
+    if _PREVERIFIED:
+        if _LOADED_CODE != globals().get('_VERIFIED_CODE') or _LOADED_PACKAGE != globals().get('_VERIFIED_PACKAGE'):
+            raise ValueError('bootstrap code changed; restart before capture')
+    elif _CODE_PATH.read_bytes() != _LOADED_CODE or _PACKAGE_PATH.read_bytes() != _LOADED_PACKAGE:
         raise ValueError('bootstrap code changed; restart before capture')
+
+
+def capture(paths, *, ledger_mode):
+    _check_loaded_code()
     if ledger_mode not in ('placeholder', 'reconciled'):
         raise ValueError('unsupported ledger mode')
     sources = []
@@ -129,11 +140,19 @@ def capture(paths, *, ledger_mode):
     return from_sources(tuple(sources), ledger_mode=ledger_mode)
 
 
-def from_sources(sources, *, ledger_mode):
-    if _CODE_PATH.read_bytes() != _LOADED_CODE or _PACKAGE_PATH.read_bytes() != _LOADED_PACKAGE:
-        raise ValueError('bootstrap code changed; restart before capture')
+def from_sources(sources, *, ledger_mode, bridge_source=None, expected_bridge_sha=None):
+    _check_loaded_code()
     if ledger_mode not in ('placeholder', 'reconciled'):
         raise ValueError('unsupported ledger mode')
+    if bridge_source is not None and type(bridge_source) is not bytes:
+        raise ValueError('bridge_source must be bytes')
+    if expected_bridge_sha is not None and (
+        type(expected_bridge_sha) is not str or not re.fullmatch('[0-9a-f]{64}', expected_bridge_sha)
+    ):
+        raise ValueError('invalid expected bridge digest')
+    if bridge_source is not None and expected_bridge_sha is not None:
+        if hashlib.sha256(bridge_source).hexdigest() != expected_bridge_sha:
+            raise ValueError('bridge artifact differs from expected digest')
     sources = tuple(sources)
     if any(s.sha != hashlib.sha256(s.source).hexdigest() or s.version != s.name[:4] for s in sources):
         raise ValueError('captured source identity differs')
@@ -146,9 +165,16 @@ def from_sources(sources, *, ledger_mode):
                 s = sources[index]
                 if (s.name, s.sha) != _REQUIRED[f'{index+1:04d}']:
                     raise ValueError('unsupported historical prefix at0046/0047')
-        artifact = BRIDGE_PATH.read_bytes()
+        if bridge_source is None:
+            if _PREVERIFIED:
+                raise ValueError('preverified bootstrap requires verified bridge_source bytes')
+            artifact = BRIDGE_PATH.read_bytes()
+        else:
+            artifact = bridge_source
         code_sha = hashlib.sha256(_LOADED_CODE + b'\0' + _LOADED_PACKAGE).hexdigest()
         artifact_sha = hashlib.sha256(artifact).hexdigest()
+        if expected_bridge_sha is not None and artifact_sha != expected_bridge_sha:
+            raise ValueError('bridge artifact differs from expected digest')
         identity = hashlib.sha256((OPERATION + code_sha + artifact_sha + _EXPECTED_45 + ledger_mode).encode()).hexdigest()
         pieces = sources[34].source.decode('UTF8').split('$$')
         if len(pieces) != 5:

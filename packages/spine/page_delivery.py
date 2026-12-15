@@ -135,6 +135,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import re
 import time
 import uuid
 from datetime import timedelta
@@ -148,7 +149,10 @@ from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
 from packages.spine.paging import _appeal_seat_eligible_sql
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    require_visible_single_line,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
@@ -214,6 +218,32 @@ class ManualFallbackRefused(ValueError):
     """The page is not waiting for a manual-path record."""
 
 _ACTOR = {"type": "system_job", "ref": "page_delivery.beat"}
+_WIRE_NAME_RE = re.compile(r"[a-z][a-z0-9_]{0,31}", re.ASCII)
+
+
+def _wire_name(wire) -> str:
+    """Validate `wire.wire` as an exact `str` matching 0134's
+    `^[a-z][a-z0-9_]{0,31}$` CHECK before any database write or wire
+    connection is opened."""
+    name = getattr(wire, "wire", None)
+    if type(name) is not str or _WIRE_NAME_RE.fullmatch(name) is None:
+        raise ValueError(
+            "wire.wire must match ^[a-z][a-z0-9_]{0,31}$ (ASCII), "
+            f"got {name!r}")
+    return name
+
+
+def _valid_provider_ref(provider_ref) -> bool:
+    """True iff `provider_ref` is an exact `str` that PostgreSQL UTF-8 `text`
+    accepts (no NUL bytes, no lone UTF-16 surrogates) and carries at least one
+    visible character."""
+    if type(provider_ref) is not str or "\x00" in provider_ref:
+        return False
+    try:
+        provider_ref.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return has_visible_character(provider_ref)
 
 
 def _connection(conn) -> None:
@@ -255,6 +285,7 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
 
     ponytail: `now` is accepted; PG-1 reads only
     the database clock."""
+    wire_name = _wire_name(wire) if wire is not None else None
     _connection(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -273,8 +304,8 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
         gate = {"unconfigured": "adapter (the SMS seam)"}
         moved = {k: out[k] for k in ("escalated", "manual", "failed")}
         return {**gate, **moved} if any(moved.values()) else gate
-    return deliver_due(conn, tenant_id=tenant_id, wire=wire, out=out,
-                       judgment=judgment)
+    return _deliver_due(conn, tenant_id=tenant_id, wire=wire,
+                        wire_name=wire_name, out=out, judgment=judgment)
 
 
 #: The counts that tell events (each attempt, each escalation, each error), which two passes of one beat add up.
@@ -538,8 +569,10 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
     the caller's witnessed handle, never a body field.
 
     Every refusal writes nothing. It raises:
-    - `ValueError` when `actor_ref` has no visible character, before it
-      reads anything;
+    - `ValueError` when `actor_ref` (or `reached_ref`, when provided) is not
+      an exact `str`, has no visible character, or carries C0/C1/DEL control
+      characters, Unicode line/paragraph separators, 0109 bidi controls, or
+      lone UTF-16 surrogates, before it reads anything;
     - the tenancy guard's `ValueError` when this session's tenant is
       unreadable, unset, or not `tenant_id`;
     - `ManualFallbackRefused` (a `ValueError`) when the page has no
@@ -552,24 +585,27 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
       `reached_ref` out of shape or given with another outcome (or missing
       with `reached`), or a `page_id` that is not a uuid. The route's model
       and path type refuse each of these first;
-    - psycopg's or Python's own error for a `page_id`, `actor_ref`,
-      `outcome` or `reached_ref` that is text psycopg cannot send, raised
-      in the client at the statement that carries it, before that
-      statement is sent: `psycopg.DataError` for text with a NUL
-      character, and `UnicodeEncodeError` for text that is not valid
-      Unicode, such as a lone surrogate. `UnicodeEncodeError` is a
+    - psycopg's or Python's own error for a `page_id` or `outcome` that is
+      text psycopg cannot send, raised in the client at the statement that
+      carries it, before that statement is sent: `psycopg.DataError` for
+      text with a NUL character, and `UnicodeEncodeError` for text that is
+      not valid Unicode, such as a lone surrogate. `UnicodeEncodeError` is a
       `ValueError` but never `ManualFallbackRefused`. A `page_id` meets it
-      at the locked read; the other three at the record's INSERT;
+      at the locked read; `outcome` at the record's INSERT;
     - psycopg's own error when the connection or the server fails (a lost
       connection, a cancelled statement), as for any database call;
-    - Python's or psycopg's own error for an argument not of its annotated
-      type: an `actor_ref` that is not text fails the visible-character
-      check (a `TypeError` or `AttributeError`), and a value psycopg
-      cannot send fails at the statement that carries it."""
-    if not has_visible_character(actor_ref):
-        raise ValueError(
+    - Python's or psycopg's own error for any other argument not of its
+      annotated type that psycopg cannot send, raised at the statement that
+      carries it."""
+    require_visible_single_line(
+        actor_ref,
+        empty_message=(
             "recording the manual path needs a named human: an unnamed "
-            "record is the anonymous gravity the console refuses")
+            "record is the anonymous gravity the console refuses"),
+        field="actor_ref",
+    )
+    if reached_ref is not None:
+        require_visible_single_line(reached_ref, field="reached_ref")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         if _lock_page(cur, tenant_id, page_id) is None:
@@ -609,12 +645,14 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
             "INSERT INTO spine.page_manual_fallbacks (tenant_id, page_id, "
             "actor_ref, outcome, reached_ref) VALUES (%s, %s, %s, %s, %s) "
             "ON CONFLICT ON CONSTRAINT page_manual_fallback_once DO NOTHING "
-            "RETURNING action_id",
+            "RETURNING action_id, page_id",
             (tenant_id, page_id, actor_ref, outcome, reached_ref))
-        if cur.fetchone() is None:
+        inserted = cur.fetchone()
+        if inserted is None:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
-        payload = {"page_id": str(page_id), "outcome": outcome}
+        _action_id, canonical_page_id = inserted
+        payload = {"page_id": str(canonical_page_id), "outcome": outcome}
         if reached_ref is not None:
             payload["reached_ref"] = reached_ref
         payload["_actor"] = {"type": "human", "ref": actor_ref}
@@ -645,9 +683,15 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     `_attempt`. Returns the four counts, plus `frozen` and `held` once a
     freeze is read. Every try asks `judgment` first (ONE FINDING PER ROUND);
     None makes one for this call."""
+    wire_name = _wire_name(wire)
+    return _deliver_due(conn, tenant_id=tenant_id, wire=wire,
+                        wire_name=wire_name, out=out, judgment=judgment)
+
+
+def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
+                 out=None, judgment=None) -> dict:
     out = _counts() if out is None else out
     judgment = Judgment() if judgment is None else judgment
-    wire_name = wire.wire
     touched: set = set()
     with conn.cursor() as cur:
         _frozen(cur, tenant_id, out)
@@ -967,7 +1011,10 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
     began = judgment.now()
     try:
         provider_ref = wire_open.send()
-        outcome, answered = "accepted", True
+        if _valid_provider_ref(provider_ref):
+            outcome, answered = "accepted", True
+        else:
+            provider_ref, outcome, answered = None, "unknown", False
     except SendRefused as exc:
         provider_ref, outcome = None, "refused"
         answered = _a_no(refusal if refusal is not None else exc)
@@ -976,11 +1023,11 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
     judgment.judge(opened_for + (judgment.now() - began), answered=answered)
-    out["sent"] += 1
     if _settle(conn, tenant_id=tenant_id, attempt_id=attempt_id,
                lease_token=lease_token, outcome=outcome,
                provider_ref=provider_ref) is not None:
-        out[outcome] += 1
+        out["sent"] = out.get("sent", 0) + 1
+        out[outcome] = out.get(outcome, 0) + 1
 
 
 def _settle(conn, *, tenant_id, attempt_id, lease_token, outcome,

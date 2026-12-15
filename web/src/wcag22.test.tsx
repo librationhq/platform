@@ -902,6 +902,23 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
     tenant_id: 't-1',
     seat: 'dean',
   },
+  '/api/console/send-posture/serious-event': {
+    active: true,
+    campus_wide_active: false,
+    automation_suspended: false,
+    episodes: [
+      {
+        mode_id: '11111111-2222-4333-8444-555555555522',
+        activated_by: 'dean-rivera',
+        reason: 'Steam line isolation near Cadwell Commons',
+        scope_zone: 'cadwell-commons',
+        activated_at: '2026-10-31T11:30:00.000Z',
+        ttl_minutes: 60,
+        expires_at: '2026-10-31T12:30:00.000Z',
+        supersedes_mode_id: '11111111-2222-4333-8444-555555555521',
+      },
+    ],
+  },
   '/api/console/send-posture': {
     sends_open: true,
     frozen_for_campus: false,
@@ -960,6 +977,29 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
     floods: [],
     second_seat: true,
     reference_is: 'a reference for finding the request, never proof of identity',
+  },
+  '/api/console/appeals': {
+    appeals: [
+      {
+        appeal_id: '11111111-0000-4000-8000-00000000c652',
+        card_id: 'eeeeeeee-0000-4000-8000-00000000c652',
+        state: 'routed',
+        held_by: 'dean-rivera',
+        concerns: {
+          report_id: 'ffffffff-0000-4000-8000-00000000c652',
+          description: 'Fictional appeal for WCAG 2.2 AA verification.',
+        },
+        opened_at: '2026-10-31T12:00:00Z',
+        overlay: 'none',
+        emergency: false,
+        this_seat: {
+          may_answer: true,
+          may_take_over: false,
+          code: null,
+          message: null,
+        },
+      },
+    ],
   },
 }
 
@@ -1361,9 +1401,10 @@ describe('Ruling 347 — WCAG 2.2 AA Accessibility Floor', () => {
 
       // 3. Operator console signed-in POPULATED surface (RecordRequests <select> + hold buttons + Dispatch follow-up)
       vi.restoreAllMocks()
+      const consoleKeys = Object.keys(CONSOLE_POPULATED_READS).sort((a, b) => b.length - a.length)
       vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
         const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-        const key = Object.keys(CONSOLE_POPULATED_READS).find((k) => url.startsWith(k))
+        const key = consoleKeys.find((k) => url.startsWith(k))
         return new Response(JSON.stringify(key ? CONSOLE_POPULATED_READS[key] : {}), {
           status: 200,
           headers: { 'Content-Type': 'application/json' },
@@ -1372,9 +1413,12 @@ describe('Ruling 347 — WCAG 2.2 AA Accessibility Floor', () => {
       const consoleView = await mountRoute('/console')
       await waitFor(() => {
         expect(consoleView.container.querySelector('.freezecover')).toBeTruthy()
+        expect(consoleView.container.querySelector('.sebox .seep')).toBeTruthy()
         expect(consoleView.container.querySelectorAll('select').length).toBeGreaterThanOrEqual(2)
         expect(consoleView.container.querySelectorAll('button.signhold').length).toBeGreaterThanOrEqual(2)
       })
+      expect(consoleView.queryByText('Chain')).toBeNull()
+      expect(consoleView.getByText('Supersedes')).toBeTruthy()
       const consoleAxe = await axe.run(consoleView.container, {
         runOnly: WCAG22_RUN_ONLY,
         resultTypes: ['violations', 'incomplete'],

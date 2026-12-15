@@ -22,9 +22,9 @@ founder's register of provisional settings.
 """
 from __future__ import annotations
 
-import contextlib
 import hashlib
 import hmac
+import logging
 import os
 import secrets
 
@@ -52,6 +52,73 @@ MEMBER_CODE_BUDGET_SECONDS = 5.0
 
 _HANDLE = b"libration.member_handle\x00"
 _CODE = b"libration.member_code\x00"
+_log = logging.getLogger(__name__)
+
+#: Fail-closed institutional mirror source prefixes for Ruling #504 ("the campus's own
+#: records last gave it to her"). Member-originated (`member_sms_start`, `member_sms_stop`,
+#: `member_sms_stop_all`, `member.declaration`), self-asserted, unknown, blank, padded, or
+#: non-ASCII sources are refused.
+_CAMPUS_CONTACT_SOURCE_PREFIXES = (
+    "sis.",
+    "hr.",
+    "registrar.",
+    "directory.",
+    "idp.",
+    "campus.",
+)
+
+
+def _is_campus_contact_source(source: object) -> bool:
+    """Return True iff `source` names a campus institutional mirror feed (Ruling #504)."""
+    if type(source) is not str or not source or len(source) > 64:
+        return False
+    if not all(0x21 <= ord(ch) <= 0x7E for ch in source):
+        return False
+    lowered = source.lower()
+    if not lowered.startswith(_CAMPUS_CONTACT_SOURCE_PREFIXES):
+        return False
+    segments = lowered.split(".")
+    if len(segments) < 2 or any(not seg for seg in segments):
+        return False
+    return all(
+        seg[0].isalnum() and all(ch.isalnum() or ch in ("_", "-") for ch in seg)
+        for seg in segments
+    )
+
+
+def _campus_records_last_gave_to(live_holders, superseded_rows, sole_member: str) -> bool:
+    """Return True iff `sole_member` holds a live campus-record contact row whose timestamps
+    strictly dominate (`as_of > other.as_of` and `mirrored_at >= other.mirrored_at`):
+      * every non-campus live contact row for `sole_member`,
+      * every other live holder on the number, AND
+      * every superseded campus-record assignment to another member on the number."""
+    sole_rows = [row for row in live_holders if row[0] == sole_member]
+    other_live_rows = [row for row in live_holders if row[0] != sole_member]
+    other_superseded_campus_rows = [
+        row for row in superseded_rows
+        if row[0] != sole_member and _is_campus_contact_source(row[2])
+    ]
+    sole_campus_rows = [row for row in sole_rows if _is_campus_contact_source(row[2])]
+    sole_non_campus_rows = [row for row in sole_rows if not _is_campus_contact_source(row[2])]
+    if not sole_campus_rows:
+        return False
+    checked_rows = (*live_holders, *other_superseded_campus_rows)
+    for row in checked_rows:
+        if row[3] is None or row[4] is None:
+            return False
+    competing = (*sole_non_campus_rows, *other_live_rows, *other_superseded_campus_rows)
+    try:
+        ref = checked_rows[0]
+        for row in checked_rows:
+            _ = row[3] < ref[3]
+            _ = row[4] < ref[4]
+            _ = row[3] < row[4]
+        return any(
+            all(c[3] > comp[3] and c[4] >= comp[4] for comp in competing)
+            for c in sole_campus_rows
+        )
+    except TypeError:
+        return False
 
 
 def secret() -> bytes | None:
@@ -175,21 +242,40 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
         return "not_on_file", None
     [(endpoint,)] = endpoints
     cur.execute(
-        "SELECT c.opted_out, EXISTS (SELECT 1 FROM spine.memberships m WHERE m.tenant_id = %s "
+        "SELECT c.member_ref, c.opted_out, c.source, c.as_of, c.mirrored_at, "
+        "EXISTS (SELECT 1 FROM spine.memberships m WHERE m.tenant_id = %s "
         "AND m.member_ref = c.member_ref AND m.superseded_at IS NULL AND m.valid_from <= now() "
-        "AND (m.valid_to IS NULL OR m.valid_to > now())) FROM spine.member_contacts c "
-        "WHERE c.tenant_id = %s AND c.channel = 'sms' AND c.endpoint = %s AND c.superseded_at IS NULL",
+        "AND (m.valid_to IS NULL OR m.valid_to > now())), "
+        "c.superseded_at IS NULL FROM spine.member_contacts c "
+        "WHERE c.tenant_id = %s AND c.channel = 'sms' AND c.endpoint = %s",
         (tenant_id, tenant_id, endpoint))
-    holders = cur.fetchall()
-    if not holders:
+    all_rows = cur.fetchall()
+    live_holders = [row for row in all_rows if row[6]]
+    superseded_rows = [row for row in all_rows if not row[6]]
+    if not live_holders:
         return "not_on_file", None
-    if not any(current for _opted_out, current in holders):
+    current_rows = [row for row in live_holders if row[5]]
+    if not current_rows:
         return "not_sent_departed", None
+    current_members = {row[0] for row in current_rows}
+    if len(current_members) != 1:
+        return "not_on_file", None
+    [sole_member] = current_members
+    if (
+        type(sole_member) is not str
+        or not has_visible_character(sole_member)
+        or sole_member[0].isspace()
+        or sole_member[-1].isspace()
+        or any(row[0] == sole_member and not row[5] for row in live_holders)
+    ):
+        return "not_on_file", None
     cur.execute("SELECT EXISTS (SELECT 1 FROM spine.channel_suppressions x WHERE x.tenant_id = %s "
                 "AND x.channel = 'sms' AND x.endpoint = %s AND x.suppressed AND x.superseded_at IS NULL)",
                 (tenant_id, endpoint))
-    if cur.fetchone()[0] or any(opted_out for opted_out, _current in holders):
+    if cur.fetchone()[0] or any(row[1] for row in live_holders):
         return "suppressed", None
+    if not _campus_records_last_gave_to(live_holders, superseded_rows, sole_member):
+        return "not_on_file", None
     cur.execute(
         "SELECT count(*) FILTER (WHERE s.sent_at > now() - make_interval(mins => %s)), "
         "count(*) FILTER (WHERE s.sent_at > now() - make_interval(mins => %s)) FROM spine.member_sign_ins s "
@@ -233,7 +319,7 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
         with conn.transaction(), conn.cursor() as cur:
             _done(cur, tenant_id, sign_in_id, "refused")
         return "refused"
-    with contextlib.closing(wire_open):
+    try:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute(_ROW, (STALE_MINUTES, tenant_id, sign_in_id))
             row = cur.fetchone()
@@ -258,7 +344,12 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
             outcome = "ambiguous"
         else:
             outcome = "sent"
-    with conn.transaction(), conn.cursor() as cur:
-        _done(cur, tenant_id, sign_in_id, outcome, state="sending")
-    return outcome
+        with conn.transaction(), conn.cursor() as cur:
+            _done(cur, tenant_id, sign_in_id, outcome, state="sending")
+        return outcome
+    finally:
+        try:
+            wire_open.close()
+        except Exception as exc:  # noqa: BLE001 — teardown error must never abort settlement or mask an earlier failure
+            _log.warning("member_sign_in wire close failed: %s", type(exc).__name__)
 

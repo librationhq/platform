@@ -806,11 +806,23 @@ class OidcConfigAndTransportContractTest(_BaseAuthContractTest):
 
     def test_required_parses_truthy_and_falsy_posture_flags(self) -> None:
         self.assertFalse(oidc.required())
-        for falsy in ("", "   ", "0", "false", "no", "off", "maybe"):
+        for falsy in ("", "0", "false", "no", "off"):
             with self.subTest(falsy=falsy):
                 os.environ["SPINE_OIDC_REQUIRED"] = falsy
                 self.assertFalse(oidc.required())
-        for truthy in ("1", "true", "TRUE", " True ", "yes", "YES", "on", "ON"):
+        for truthy in (
+            "1",
+            "true",
+            "TRUE",
+            " True ",
+            "yes",
+            "YES",
+            "on",
+            "ON",
+            # Fail-closed (#2689): whitespace-only and unrecognized values must not fall open.
+            "   ",
+            "maybe",
+        ):
             with self.subTest(truthy=truthy):
                 os.environ["SPINE_OIDC_REQUIRED"] = truthy
                 self.assertTrue(oidc.required())

@@ -448,20 +448,26 @@ class HealthSeam(unittest.TestCase):
         gate and these reads, so it is exercised where it can be reached.
         The route's own model docstring states the same ceiling.
         """
+        from unittest import mock
+
+        from fastapi import HTTPException
+
+        from packages.spine.api import console_api
         from packages.spine.api.console_api import console_health
         from packages.spine.api.session import WitnessedOperator
 
-        real = os.environ["SPINE_DATABASE_URL"]
+        op_seat = WitnessedOperator(
+            operator_id="00000000-0000-4000-8000-0000000000ff",
+            handle=SEAT, display_name="Dean Rivera", tenant_id=T1,
+            campus="Meridian Ridge")
         os.environ[KEY_ENV] = "sk-not-a-real-key"
-        os.environ["SPINE_DATABASE_URL"] = (
-            "postgresql://postgres:test@127.0.0.1:1/postgres")
-        try:
-            out = console_health(operator=WitnessedOperator(
-                operator_id="00000000-0000-4000-8000-0000000000ff",
-                handle=SEAT, display_name="Dean Rivera", tenant_id=T1,
-                campus="Meridian Ridge"))
-        finally:
-            os.environ["SPINE_DATABASE_URL"] = real
+        # Post-shield outage: real `_forbid_shield_seat` clears SEAT against
+        # the live DB, then the first health read (`health_provider`) fails.
+        with mock.patch.object(
+            console_api, "health_provider",
+            side_effect=psycopg.OperationalError("simulated post-gate outage"),
+        ):
+            out = console_health(operator=op_seat)
         self.assertFalse(out.db_reachable)
         self.assertEqual(out.mind, "configured",
                          "in an outage the ROUTE is unreadable, so the mind "
@@ -479,6 +485,38 @@ class HealthSeam(unittest.TestCase):
                           "not read — never reported as UNDER the ceiling")
         self.assertIsNone(out.spend_this_month_usd,
                           "not read — never reported as $0 spent")
+
+        # Pre-shield outage: when `_conn()` is unreachable or
+        # `_forbid_shield_seat` fails (e.g. QueryCanceled), Ruling 140 fails
+        # closed with HTTP 503 for BOTH shield and operational seats rather
+        # than serving 200 `db_reachable: false`.
+        real = os.environ["SPINE_DATABASE_URL"]
+        os.environ["SPINE_DATABASE_URL"] = (
+            "postgresql://postgres:test@127.0.0.1:1/postgres")
+        try:
+            for handle in (SEAT, "shield-officer", "shield-backup"):
+                with self.subTest(pre_shield_outage="unreachable_dsn", handle=handle):
+                    with self.assertRaises(HTTPException) as caught:
+                        console_health(operator=WitnessedOperator(
+                            operator_id="00000000-0000-4000-8000-0000000000ff",
+                            handle=handle, display_name=handle, tenant_id=T1,
+                            campus="Meridian Ridge"))
+                    self.assertEqual(caught.exception.status_code, 503)
+        finally:
+            os.environ["SPINE_DATABASE_URL"] = real
+
+        for handle in (SEAT, "shield-officer", "shield-backup"):
+            with self.subTest(pre_shield_outage="query_canceled", handle=handle):
+                with mock.patch.object(
+                    console_api, "_forbid_shield_seat",
+                    side_effect=psycopg.errors.QueryCanceled("simulated timeout"),
+                ):
+                    with self.assertRaises(HTTPException) as caught:
+                        console_health(operator=WitnessedOperator(
+                            operator_id="00000000-0000-4000-8000-0000000000ff",
+                            handle=handle, display_name=handle, tenant_id=T1,
+                            campus="Meridian Ridge"))
+                    self.assertEqual(caught.exception.status_code, 503)
 
     def test_a_dead_database_is_a_LOUD_500_and_not_a_quiet_false(self):
         """THE CEILING, DRIVEN. With the database gone, the operator gate
@@ -583,25 +621,19 @@ class HealthSeam(unittest.TestCase):
                     f"{path} answered {r.headers['content-type']} — a machine "
                     "surface must miss in the register it hits in")
 
-    def test_a_non_GET_miss_becomes_405_and_stays_JSON(self):
-        """THE ONE EXTERNALLY-VISIBLE BEHAVIOUR CHANGE THIS MOUNT MAKES,
-        pinned so it is a recorded decision and not a 2am discovery.
-
-        The fallback is GET-only. Starlette records a path-matched,
-        method-mismatched route as a PARTIAL match and answers **405** where
-        an unrouted path previously answered 404 — so a mistyped webhook URL
-        (`POST /webhooks/nope`) now reads Method Not Allowed rather than Not
-        Found. Accepted, not cured: 405 is a true statement about a path with
-        no POST handler, the body stays `application/json`, and no client
-        ever parses HTML as a result. Widening the catch-all to every method
-        purely to turn 405 back into 404 would be code written for cosmetics.
+    def test_a_non_GET_miss_stays_404_and_stays_JSON(self):
+        """Issue #2262: a non-GET miss that only partially matched the
+        GET-only SPA catch-all must stay a flat JSON 404 (no `Allow: GET`
+        header) rather than leaking Starlette's Match.PARTIAL 405 onto
+        nonexistent machine or browser paths.
         """
         for method, path in (("POST", "/api/does-not-exist"),
                              ("POST", "/webhooks/nope"),
                              ("PUT", "/api/nope")):
             with self.subTest(method=method, path=path):
                 r = self.client.request(method, path)
-                self.assertEqual(r.status_code, 405)
+                self.assertEqual(r.status_code, 404)
+                self.assertNotIn("allow", r.headers)
                 self.assertTrue(
                     r.headers["content-type"].startswith("application/json"),
                     "a machine surface must miss in the register it hits in")

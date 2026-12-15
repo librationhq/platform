@@ -74,7 +74,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import is_visible_single_line
 
 #: Every network leg of the crossing gets the same ceiling. An identity
 #: provider that cannot answer in this long has failed the sign-in, and an
@@ -87,9 +87,10 @@ HTTP_TIMEOUT_SECONDS = 5.0
 #: at this module's much smaller scale).
 MAX_DOCUMENT_BYTES = 256 * 1024
 
-#: Clocks drift. Sixty seconds is the usual allowance and it applies ONLY to
-#: expiry — a token that expired within the last minute is honoured, a token
-#: that expired an hour ago is not.
+#: Clocks drift. Sixty seconds is the usual allowance, applied to `exp`
+#: (a token that expired within the last minute is honoured) and `iat`
+#: (a token issued up to one minute ahead of our clock is honoured; anything
+#: further in the future or negative is refused).
 CLOCK_SKEW_SECONDS = 60
 
 #: An issuer signing with less than this is a broken issuer, whatever its
@@ -190,6 +191,9 @@ def provider() -> Provider | None:
     return Provider(issuer=issuer, client_id=client_id, client_secret=secret)
 
 
+_FALSY_LATCH = frozenset({"0", "false", "no", "off"})
+
+
 def required() -> bool:
     """Has the founder DECLARED this deployment SSO-only? `SPINE_OIDC_REQUIRED`,
     default off — so the T0 sandbox is untouched.
@@ -201,12 +205,71 @@ def required() -> bool:
     lost) made the most permissive, decided by no human. When the founder SETS
     this flag — his act declaring the crossing binding — a missing or partial
     OIDC config FAILS CLOSED (nobody signs in; the sandbox password does NOT
-    return) instead of falling back."""
-    return os.environ.get("SPINE_OIDC_REQUIRED", "").strip().lower() in (
-        "1", "true", "yes", "on")
+    return) instead of falling back.
+
+    Fail-closed parsing (#2689, mirroring `webhook_auth.signatures_required`):
+    ONLY unset (`None`), exact empty `""`, or an explicit canonical ASCII falsy
+    literal (`"0"`, `"false"`, `"no"`, `"off"`, case-insensitive, optional ASCII
+    space padding, no control/invisible characters) returns `False`. Any other
+    present value — including truthy values, typos (`"enabled"`, `"required"`,
+    `"truee"`), whitespace-only (`"   "`), control characters (`"false\\r\\n"`),
+    or invisible characters (`"true\\u200b"`, `"0\\u200b"`) — returns `True` so
+    a misconfigured latch never silently falls back to sandbox passwords."""
+    raw = os.environ.get("SPINE_OIDC_REQUIRED")
+    if raw is None or raw == "":
+        return False
+    if not (raw.isascii() and is_visible_single_line(raw)):
+        return True
+    lo, hi = 0, len(raw)
+    while lo < hi and raw[lo] == " ":
+        lo += 1
+    while hi > lo and raw[hi - 1] == " ":
+        hi -= 1
+    return raw[lo:hi].lower() not in _FALSY_LATCH
 
 
 # ── the transport (stdlib; no new dependency) ───────────────────────────────
+def _assert_utf8_scalar_str(value: object, *, label: str = "value") -> str:
+    """Refuse non-strings and lone UTF-16 surrogates (U+D800..U+DFFF).
+
+    Python `str` can hold unpaired UTF-16 surrogate code points (for example
+    from JSON `\\uD800`..`\\uDFFF` escapes) that cannot be encoded as UTF-8 by
+    Starlette `RedirectResponse` or psycopg. Never echoes `value` in errors.
+    """
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be a string")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{label} contains an unpaired UTF-16 surrogate") from None
+    return value
+
+
+def _assert_no_url_controls(value: object, *, label: str = "URL") -> str:
+    """Refuse non-strings, lone UTF-16 surrogates, and control/separator chars in URLs."""
+    text = _assert_utf8_scalar_str(value, label=label)
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in ("\u2028", "\u2029")
+           for ch in text):
+        raise ValueError(f"{label} contains control characters")
+    return text
+
+
+def _reject_surrogates(value: object) -> None:
+    """Iteratively refuse lone UTF-16 surrogates across all keys and strings in parsed JSON."""
+    stack: list[object] = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            _assert_utf8_scalar_str(item, label="JSON string")
+        elif isinstance(item, dict):
+            for key, val in item.items():
+                if isinstance(key, str):
+                    _assert_utf8_scalar_str(key, label="JSON key")
+                stack.append(val)
+        elif isinstance(item, list):
+            stack.extend(item)
+
+
 def _assert_reachable(url: str) -> None:
     """HTTPS, always — in production, nothing else.
 
@@ -220,8 +283,10 @@ def _assert_reachable(url: str) -> None:
     LOOPBACK, which cannot be reached off-host, so even set in error its blast
     radius is one machine.
     """
+    _assert_no_url_controls(url, label="identity provider URL")
     parts = urllib.parse.urlsplit(url)
-    if parts.scheme == "https":
+    _ = parts.port
+    if parts.scheme == "https" and parts.hostname:
         return
     if (parts.scheme == "http"
             and parts.hostname in ("127.0.0.1", "::1", "localhost")
@@ -230,6 +295,93 @@ def _assert_reachable(url: str) -> None:
     raise ValueError(
         "an identity provider must be reached over https: "
         f"{parts.scheme}://{parts.hostname}")
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Fail-closed `object_pairs_hook` refusing duplicate JSON object keys at any depth."""
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate JSON object key")
+        obj[key] = value
+    return obj
+
+
+def _reject_non_finite_constant(_constant: str) -> object:
+    """Fail-closed `parse_constant` refusing `NaN`, `Infinity`, and `-Infinity`."""
+    raise ValueError("non-RFC-8259 JSON constant")
+
+
+def _parse_finite_float(token: str) -> float:
+    """Fail-closed `parse_float` refusing floating-point overflow to non-finite values."""
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
+
+
+#: Deterministic ceiling on JSON container nesting depth (`{`/`[`) enforced
+#: before `json.loads` allocates any objects. Real OIDC discovery documents,
+#: JWKS responses, and ID tokens are shallow (<= 5 levels); enforcing a fixed
+#: ceiling keeps behavior identical across Python versions (CPython 3.14 parses
+#: much deeper nesting without raising `RecursionError`).
+_MAX_JSON_DEPTH = 64
+
+
+def _check_json_depth(text: str, max_depth: int = _MAX_JSON_DEPTH) -> None:
+    """Reject JSON nested deeper than `max_depth` in one O(N) pass before decoding."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == "{" or ch == "[":
+            depth += 1
+            if depth > max_depth:
+                raise ValueError("JSON nesting depth exceeded")
+        elif ch == "}" or ch == "]":
+            if depth > 0:
+                depth -= 1
+
+
+def _loads_strict_json(raw: bytes | str) -> object:
+    """Decode one RFC 8259 JSON value, refusing duplicate keys, non-finite numbers,
+    excessive nesting depth, and lone UTF-16 surrogates.
+
+    RFC 7515 §4 and RFC 7519 §4 forbid duplicate member names in JOSE headers
+    and JWT claim sets; RFC 8259 §4/§6/§8.2 forbids `NaN`, `Infinity`,
+    `-Infinity`, and unpaired UTF-16 surrogates (`\\uD800`–`\\uDFFF`). Python's
+    bare `json.loads` silently accepts duplicate keys (last-key-wins),
+    non-RFC-8259 constants, and lone surrogate escapes, enabling parser
+    split-brain, non-finite numeric claims, and downstream UTF-8 encoding
+    crashes (`UnicodeEncodeError`) in redirects and database parameters; deeply
+    nested JSON inside `MAX_DOCUMENT_BYTES` is refused deterministically before
+    `json.loads` allocates, with `RecursionError` also caught as defense in depth.
+    """
+    if isinstance(raw, (bytes, bytearray)):
+        raw = raw.decode("utf-8")
+    else:
+        _assert_utf8_scalar_str(raw, label="JSON input")
+    _check_json_depth(raw)
+    try:
+        parsed = json.loads(
+            raw,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+            parse_float=_parse_finite_float,
+        )
+    except RecursionError:
+        raise ValueError("JSON nesting depth exceeded") from None
+    _reject_surrogates(parsed)
+    return parsed
 
 
 def _fetch(url: str, *, data: bytes | None = None,
@@ -265,7 +417,7 @@ def _fetch(url: str, *, data: bytes | None = None,
     if len(body) > MAX_DOCUMENT_BYTES:
         raise ValueError(f"the provider's document exceeds "
                          f"{MAX_DOCUMENT_BYTES} bytes")
-    doc = json.loads(body)
+    doc = _loads_strict_json(body)
     if not isinstance(doc, dict):
         raise ValueError("the provider answered with something that is not a "
                          "JSON object")
@@ -285,26 +437,37 @@ def discover(issuer: str) -> dict:
     someone else — and that case is worth telling apart from an outage, so it
     raises `IssuerMismatch` rather than the generic error.
     """
+    _assert_no_url_controls(issuer, label="issuer")
+    parts = urllib.parse.urlsplit(issuer)
+    if parts.query or parts.fragment or "?" in issuer or "#" in issuer:
+        raise ValueError(
+            "the identity provider issuer must not contain a query or fragment")
     doc = _fetch(issuer.rstrip("/") + "/.well-known/openid-configuration")
     if doc.get("issuer") != issuer:
         raise IssuerMismatch(
             "the discovery document identifies a different issuer than the one "
             "this deployment is configured for")
     for required in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
-        if not isinstance(doc.get(required), str):
+        endpoint = doc.get(required)
+        if not isinstance(endpoint, str):
             raise ValueError(f"the discovery document has no {required}")
+        _assert_reachable(endpoint)
     return doc
 
 
 def authorization_url(doc: dict, prov: Provider, *, redirect_uri: str,
                       state: str, nonce: str) -> str:
     """Where the operator's browser goes to prove who they are."""
+    endpoint = doc.get("authorization_endpoint")
+    _assert_reachable(endpoint)
+    _assert_no_url_controls(redirect_uri, label="redirect_uri")
+    _assert_utf8_scalar_str(prov.client_id, label="client_id")
+    _assert_utf8_scalar_str(state, label="state")
+    _assert_utf8_scalar_str(nonce, label="nonce")
     query = urllib.parse.urlencode({
         "response_type": "code", "client_id": prov.client_id,
         "redirect_uri": redirect_uri, "scope": "openid",
         "state": state, "nonce": nonce})
-    endpoint = doc["authorization_endpoint"]
-    _assert_reachable(endpoint)
     return f"{endpoint}{'&' if '?' in endpoint else '?'}{query}"
 
 
@@ -319,6 +482,12 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
     publishes. So we read `token_endpoint_auth_methods_supported` and use what
     it advertises, and never both at once (RFC 6749 §2.3.1).
     """
+    endpoint = doc.get("token_endpoint")
+    _assert_reachable(endpoint)
+    _assert_utf8_scalar_str(prov.client_id, label="client_id")
+    _assert_utf8_scalar_str(prov.client_secret, label="client_secret")
+    _assert_utf8_scalar_str(code, label="code")
+    _assert_no_url_controls(redirect_uri, label="redirect_uri")
     form = {"grant_type": "authorization_code", "code": code,
             "redirect_uri": redirect_uri}
     headers = {"Content-Type": "application/x-www-form-urlencoded",
@@ -332,7 +501,7 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
     else:
         form["client_id"] = prov.client_id
         form["client_secret"] = prov.client_secret
-    answer = _fetch(doc["token_endpoint"],
+    answer = _fetch(endpoint,
                     data=urllib.parse.urlencode(form).encode(),
                     headers=headers)
     token = answer.get("id_token")
@@ -343,7 +512,7 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
 
 def fetch_jwks(doc: dict) -> list[dict]:
     """The provider's public signing keys."""
-    keys = _fetch(doc["jwks_uri"]).get("keys")
+    keys = _fetch(doc.get("jwks_uri")).get("keys")
     if not isinstance(keys, list):
         raise ValueError("the provider's JWKS has no key list")
     return [k for k in keys if isinstance(k, dict)]
@@ -400,6 +569,11 @@ def _select_key(keys: list[dict], kid) -> dict | None:
     return rsa[0] if len(rsa) == 1 else None
 
 
+def _is_finite_number(value: object) -> bool:
+    """True for exact finite JSON numbers (`int` or finite `float`), refusing `bool`."""
+    return type(value) is int or (type(value) is float and math.isfinite(value))
+
+
 def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
                       nonce: str, now: float | None = None) -> str | None:
     """The provider's claim → a subject we can look a seat up by, or None.
@@ -412,23 +586,27 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         the same line, because a header is not evidence;
       * **the signature** — against the key the provider publishes;
       * **the issuer** — the exact string this deployment is configured for;
-      * **the audience** — this client must be in `aud`; and `azp`, when the
-        token carries one, must NAME this client (OIDC Core §3.1.3.7 cl.5,
-        whether the audience is one or many), and a multi-audience token must
-        carry such an `azp` (cl.4);
+      * **the audience** — every element of `aud` must be a non-empty UTF-8
+        string, this client must be in `aud`, `azp` when present must name this
+        client (OIDC Core §3.1.3.7 cl.5, whether the audience is one or many),
+        and a multi-audience token must carry such an `azp` (cl.4);
       * **the expiry** — with a minute of clock skew and no more;
+      * **the issued-at time (`iat`)** — required finite NumericDate in
+        `[0, now + CLOCK_SKEW_SECONDS]` (OIDC Core §2 / §3.1.3.7 cl.10);
       * **the nonce** — bound to THIS browser's sign-in attempt, which is what
         stops a token captured from another one being replayed here;
       * **the subject** — present and non-empty, because an empty subject
         would be looked up against a column that could hold one.
     """
     now = time.time() if now is None else now
+    if not isinstance(raw, str):
+        return None
     parts = raw.split(".")
     if len(parts) != 3:
         return None
     try:
-        header = json.loads(_b64d(parts[0]))
-        claims = json.loads(_b64d(parts[1]))
+        header = _loads_strict_json(_b64d(parts[0]))
+        claims = _loads_strict_json(_b64d(parts[1]))
         signature = _b64d(parts[2])
     except (ValueError, TypeError):
         return None
@@ -443,29 +621,56 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         return None
     if claims.get("iss") != prov.issuer:
         return None
-    audience = claims.get("aud")
-    audience = [audience] if isinstance(audience, str) else audience
-    if not isinstance(audience, list) or prov.client_id not in audience:
+    raw_aud = claims.get("aud")
+    if type(raw_aud) is str:
+        audience = [raw_aud]
+    elif type(raw_aud) is list:
+        audience = raw_aud
+    else:
+        return None
+    if not audience:
+        return None
+    for member in audience:
+        if type(member) is not str or not member:
+            return None
+        try:
+            _assert_utf8_scalar_str(member, label="audience")
+        except ValueError:
+            return None
+    if prov.client_id not in audience:
         return None
     # OIDC Core §3.1.3.7: `azp` MUST be verified WHENEVER it is present (cl.5),
     # not only when the audience is plural — a single-aud token that names a
     # FOREIGN `azp` is addressed to another client and is refused. And a
     # multi-audience token MUST carry an `azp` that names us (cl.4).
     azp = claims.get("azp")
-    if azp is not None and azp != prov.client_id:
+    if azp is not None and (type(azp) is not str or azp != prov.client_id):
         return None
-    if len(audience) > 1 and azp != prov.client_id:
+    if len(audience) > 1 and (type(azp) is not str or azp != prov.client_id):
         return None
     expiry = claims.get("exp")
-    if (not isinstance(expiry, (int, float)) or isinstance(expiry, bool)
-            or (isinstance(expiry, float) and not math.isfinite(expiry))):
+    if not _is_finite_number(expiry):
         return None
     if expiry + CLOCK_SKEW_SECONDS < now:
         return None
+    # OIDC Core §2 / §3.1.3.7 cl. 10: `iat` is REQUIRED, must be a finite
+    # non-bool NumericDate, non-negative, and within `now + CLOCK_SKEW_SECONDS`.
+    issued_at = claims.get("iat")
+    if not _is_finite_number(issued_at):
+        return None
+    if issued_at < 0 or issued_at > now + CLOCK_SKEW_SECONDS:
+        return None
+    for opt_time_claim in ("nbf", "auth_time"):
+        if opt_time_claim in claims and not _is_finite_number(claims[opt_time_claim]):
+            return None
     got_nonce = claims.get("nonce")
     if not isinstance(got_nonce, str) or not ct_eq(got_nonce, nonce):
         return None
     subject = claims.get("sub")
-    if not isinstance(subject, str) or not has_visible_character(subject):
+    if not isinstance(subject, str) or not is_visible_single_line(subject):
+        return None
+    try:
+        _assert_utf8_scalar_str(subject, label="subject")
+    except ValueError:
         return None
     return subject

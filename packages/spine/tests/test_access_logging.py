@@ -625,7 +625,8 @@ class AccessLogging(unittest.TestCase):
         false-positive against pii.PHONE on any console person-data route."""
         from packages.spine import record_requests
         tp1 = "00000000-0000-4000-8000-0000000067a2"
-        num_seat = "23456" + "78901"
+        num_shield_seat = "23456" + "78901"
+        num_op_seat = "34567" + "89012"
         rel = "access-logging-tp1/v1"
         ontology = self._q(
             "SELECT release_id FROM spine.ontology_types "
@@ -634,15 +635,19 @@ class AccessLogging(unittest.TestCase):
             "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
             "synthetic) VALUES (%s,'access-p1-num','Access Numeric Seat College',"
             "true) ON CONFLICT DO NOTHING", tp1, tenant=tp1)
-        self._q(
-            "INSERT INTO spine.operators (tenant_id, handle, display_name, "
-            "password_hash) VALUES (%s,%s,'Numeric Seat',"
-            "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
-            tp1, num_seat, PW, tenant=tp1)
+        for handle, display in (
+            (num_shield_seat, "Numeric Shield Seat"),
+            (num_op_seat, "Numeric Operational Seat"),
+        ):
+            self._q(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash) VALUES (%s,%s,%s,"
+                "crypt(%s,gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                tp1, handle, display, PW, tenant=tp1)
         self._q(
             "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, "
             "granted_by) VALUES (%s,%s,'shield_officer',NULL,'hand:test') "
-            "ON CONFLICT DO NOTHING", tp1, num_seat, tenant=tp1)
+            "ON CONFLICT DO NOTHING", tp1, num_shield_seat, tenant=tp1)
         self._q(
             "INSERT INTO spine.releases (release_id, kind, ratified_by, "
             "ratified_at, note) VALUES (%s,'graph','founder (fixture)',"
@@ -682,14 +687,19 @@ class AccessLogging(unittest.TestCase):
             words=f"What does TP1 hold {WORDS}?", tripwire=False)
         _tcard, _notice, task, _tok = self._task(
             member_ref="tp1-member-1", tenant=tp1, release=rel,
-            node_id="space-tp1-1", approver_ref=num_seat)
+            node_id="space-tp1-1", approver_ref=num_op_seat)
 
         when = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
         console_routes = sorted(
             r for r in access._SEAL if " /api/console/" in r)
         self.assertEqual(len(console_routes), 10, console_routes)
-        self._sign_in(self.lenient, handle=num_seat)
         for route in console_routes:
+            expected_seat = (
+                num_shield_seat
+                if route == "GET /api/console/record-requests"
+                else num_op_seat
+            )
+            self._sign_in(self.lenient, handle=expected_seat)
             method, template = route.split(" ", 1)
             path = (template.replace("{card_id}", card)
                     .replace("{task_id}", task))
@@ -705,9 +715,9 @@ class AccessLogging(unittest.TestCase):
                 rows = self._new_access(before, tenant=tp1)
                 self.assertEqual(len(rows), 1, route)
                 _sid, _lit, _rc, payload = rows[0]
-                self.assertEqual(payload["seat"], num_seat, route)
+                self.assertEqual(payload["seat"], expected_seat, route)
                 self.assertEqual(payload["_actor"],
-                                 {"type": "human", "ref": num_seat}, route)
+                                 {"type": "human", "ref": expected_seat}, route)
 
 
 if __name__ == "__main__":

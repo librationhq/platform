@@ -355,6 +355,11 @@ class TestU7CaseGrade(unittest.TestCase):
         self.assertEqual(len(errs), 1)
         self.assertEqual(unk, [])
 
+        # Undeclared abstention on an enrolled case with empty authored u7 must still disagree.
+        errs, unk = u7_case.grade({}, None, seal_abstained, {}, {}, "unavailable", _is_absent)
+        self.assertEqual(errs, ["u7: the case expects a claim, the machine ABSTAINED (low_confidence)"])
+        self.assertEqual(unk, [])
+
         errs, unk = u7_case.grade({}, {"cause": "low_confidence"},
                                   ("run-1", False, None, True, {}), {}, {}, "correct", _is_absent)
         self.assertEqual(len(errs), 1)
@@ -465,11 +470,13 @@ class TestU7CaseGrade(unittest.TestCase):
         }
         capture = {"status": "observed", "run_id": "run-1", "report_id": "rep-1"}
         for bad in ({"bad": 1}, {"absent": ""}, {"absent": "   "}):
-            errs, unk = u7_case.grade(
-                {"source_and_timestamp": bad}, None, seal, packet, capture, "correct", _is_absent,
-            )
-            self.assertEqual(errs, ["u7.source_and_timestamp: malformed absence declaration"])
-            self.assertEqual(unk, [])
+            for cap in (capture, {}):
+                for receipt in ("correct", "wrong", "unavailable"):
+                    errs, unk = u7_case.grade(
+                        {"source_and_timestamp": bad}, None, seal, packet, cap, receipt, _is_absent,
+                    )
+                    self.assertEqual(errs, ["u7.source_and_timestamp: malformed absence declaration"])
+                    self.assertEqual(unk, [])
 
         # Valid absent sentinel on source_and_timestamp grades presence against observed null/string.
         errs, unk = u7_case.grade(
@@ -560,21 +567,28 @@ class TestU7CaseGrade(unittest.TestCase):
 
 
 class TestCheckpointStrictPublication(unittest.TestCase):
-    def test_read_publication_rejects_null_passed_and_main_returns_rc2_safely(self):
+    def test_read_publication_accepts_null_passed_and_grade_summary_counts_unavailable(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "checkpoint.json"
             valid = {
                 "results": [
                     {"id": "c1", "classes": ["u7.packet"], "passed": True, "spend_total_usd": 0.0},
                     {"id": "c2", "classes": ["u7.packet"], "passed": False, "spend_total_usd": 0.0},
+                    {"id": "c3", "classes": ["u7.packet"], "passed": None, "spend_total_usd": 0.0},
                 ],
             }
             checkpoint.save(path, valid)
             _, loaded = checkpoint.read_publication(path)
-            self.assertEqual([r["passed"] for r in loaded["results"]], [True, False])
+            self.assertEqual([r["passed"] for r in loaded["results"]], [True, False, None])
+
+            summary = run_tranche.grade_summary(loaded["results"])
+            self.assertEqual(summary["cases_run"], 3)
+            self.assertEqual(summary["passed"], 1)
+            self.assertEqual(summary["strata"]["u7.packet"]["n"], 2)
+            self.assertEqual(summary["strata"]["u7.packet"]["pass"], 1)
+            self.assertEqual(summary["strata"]["u7.packet"]["unavailable"], 1)
 
             for bad_row in (
-                {"id": "c1", "classes": ["u7.packet"], "passed": None, "spend_total_usd": 0.0},
                 {"id": "c1", "classes": [], "spend_total_usd": 0.0},
                 {"id": "c1", "classes": [], "passed": 1, "spend_total_usd": 0.0},
                 {"id": "c1", "classes": [], "passed": "true", "spend_total_usd": 0.0},
@@ -583,16 +597,51 @@ class TestCheckpointStrictPublication(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unreadable result row"):
                     checkpoint.read_publication(path)
 
-            # Live run_tranche.main() must reject passed=None with rc=2 before grade_summary().
-            null_passed_payload = json.dumps({
-                "results": [{"id": "c1", "classes": ["u7.packet"], "passed": None, "spend_total_usd": 0.0}],
+            # Live run_tranche.main() must still reject invalid passed types with rc=2 safely.
+            bad_passed_payload = json.dumps({
+                "results": [{"id": "c1", "classes": ["u7.packet"], "passed": "true", "spend_total_usd": 0.0}],
             }).encode("utf-8")
-            path.write_bytes(null_passed_payload)
+            path.write_bytes(bad_passed_payload)
             with (patch.dict(os.environ, {"TRANCHE_OUT": str(path), "TRANCHE_FILES": "packet_blanks.json"}),
                   patch.object(run_tranche, "grade_summary", side_effect=AssertionError("reached grade_summary")),
                   redirect_stdout(StringIO())):
                 self.assertEqual(run_tranche.main(), 2)
-            self.assertEqual(path.read_bytes(), null_passed_payload)
+            self.assertEqual(path.read_bytes(), bad_passed_payload)
+
+            # Live run_tranche.main() resumes a passed=None checkpoint cleanly without DB.
+            corpus_path = Path(tmp) / "empty.json"
+            corpus_path.write_text(json.dumps({"cases": []}), encoding="utf-8")
+            null_only = {
+                "results": [{"id": "c3", "classes": ["u7.packet"], "passed": None, "spend_total_usd": 0.0}],
+            }
+            checkpoint.save(path, null_only)
+            with (patch.dict(os.environ, {"TRANCHE_OUT": str(path), "TRANCHE_FILES": str(corpus_path)}),
+                  redirect_stdout(StringIO())):
+                self.assertEqual(run_tranche.main(), 0)
+            resumed = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(resumed["cases_run"], 1)
+            self.assertEqual(resumed["passed"], 0)
+            self.assertEqual(resumed["strata"]["u7.packet"], {
+                "n": 0, "pass": 0, "wilson95": [0.0, 1.0], "unavailable": 1,
+            })
+
+    def test_grade_case_model_bounded_u7_skips_only_u7(self):
+        case = {
+            "expect": {"abstained": {"u7": {"cause": "invalid_output"}}},
+            "expect_model": {
+                "u1": {"emergency_like": True},
+                "u7": {"location_or_asset": "north door"},
+            },
+        }
+        fields = {
+            "u1": {"emergency_like": False},
+            "u7": {"location_or_asset": "south door"},
+        }
+        legacy_bad, _ = run_tranche.grade_case_model(case, fields)
+        bounded_bad, _ = run_tranche.grade_case_model(case, fields, bounded_u7=True)
+        self.assertTrue(any(d.startswith("u7:") for d in legacy_bad))
+        self.assertFalse(any(d.startswith("u7") for d in bounded_bad))
+        self.assertEqual([d.split(":")[0] for d in bounded_bad], ["u1.emergency_like"])
 
     def test_read_publication_rejects_duplicate_json_keys_and_non_standard_constants(self):
         with TemporaryDirectory() as tmp:

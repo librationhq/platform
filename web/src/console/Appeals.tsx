@@ -1,0 +1,1065 @@
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+
+import { hasVisibleCharacter } from './reason'
+import {
+  authEpochOf, Drafts, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
+  useInFlight, useRefusal,
+} from './session'
+
+// Issue 652 (Founder Ruling F3 Phase 3B PR-1): the operator console's open
+// appeals panel. Lists every unanswered appeal on this campus from
+// `GET /api/console/appeals`, shows what each contests and who holds it
+// (never who asked), and offers only the act `this_seat` permits:
+//   * `POST /api/console/appeals/{appeal_id}/answer` when this seat holds it
+//   * `POST /api/console/appeals/{appeal_id}/take-over` when another seat or
+//     nobody holds it and this seat may take it over
+//   * no act at all (only the server's own sentence) when this seat is
+//     contested or is a shield seat.
+//
+// Routine operator labels only, under Founder Ruling F5 (`PANEL-SITTING-1`)
+// carrying the single `DRAFT, not locked` mark. Every committing act uses the
+// house hold ceremony (`HOLD_MS = 900`, ink ring with `data-safety-motion`),
+// the issue 961 accessible confirm step (`Enter` or short click -> Confirm/Cancel),
+// `useDraft` emptied by `useAct`, `useInFlight` single-flight disarming across
+// both hold and confirm paths, and issue 1090 row disambiguation.
+
+export type AppealConcerns = {
+  report_id?: string
+  description?: string
+  emergency?: { card_id: string; report_id: string }
+  uncovered_claim?: {
+    description?: string
+    where?: string | null
+    when?: string | null
+  }
+}
+
+export type AppealThisSeat = {
+  may_answer: boolean
+  may_take_over: boolean
+  code: string | null
+  message: string | null
+}
+
+export type OpenAppeal = {
+  appeal_id: string
+  card_id: string | null
+  state: string
+  held_by: string | null
+  concerns: AppealConcerns
+  opened_at: string
+  overlay: string
+  emergency: boolean
+  this_seat: AppealThisSeat
+}
+
+export type Seat = { handle: string; display_name?: string }
+
+type Listing = { appeals: OpenAppeal[] }
+
+/** THE HOLD'S DURATION (§7.5): equal to `--dur-hold-sign` and every sibling's
+ *  `HOLD_MS`; `test_console_design.py` holds them all equal to the token. */
+export const HOLD_MS = 900
+
+const LIVE_OVERLAYS = new Set(['engaged', 'contact_attempted'])
+
+const COVERAGE_OUTCOMES: ReadonlyArray<[string, string]> = [
+  ['covered', 'Covered (notice reached them)'],
+  ['should_have_been', 'Should have been covered'],
+  ['correctly_not_covered', 'Correctly not covered'],
+  ['record_expired', 'Record expired'],
+]
+
+const HANDLING_OUTCOMES: ReadonlyArray<[string, string]> = [
+  ['handling_stands', 'Report handling was right'],
+  ['handling_was_wrong', 'Report handling was wrong'],
+]
+
+const ALL_OUTCOMES: ReadonlyArray<[string, string]> = [
+  ...COVERAGE_OUTCOMES,
+  ...HANDLING_OUTCOMES,
+]
+
+const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
+const CANCEL = 'Cancel'
+
+const WEIGHT = {
+  answer: 'Records this answer on her page and seals it in your name. Your typed reason stays on the sealed record and is never shown on her page.',
+  takeOver: 'Makes this appeal yours and seals the hand-over in your name with your reason. Her response clock keeps running.',
+}
+
+const OUTCOME_CAVEAT: Partial<Record<string, string>> = {
+  should_have_been: 'This answer sends no correction by itself. Reopening the card and issuing any correction is your next act from the card.',
+  handling_was_wrong: 'Recording that handling was wrong requires the report to be reopened for correction first from the card.',
+}
+
+const cardHref = (cardId: string) => `/console?card=${encodeURIComponent(cardId)}`
+
+type ActKind = 'answer' | 'take-over'
+
+const SAID_KEY = 'appeals:said'
+
+type AppealNotice =
+  | { kind: 'acted'; message: string }
+  | { kind: 'stale'; act: ActKind; message: string }
+
+type NoticeMap = Record<string, AppealNotice>
+
+function emptyNotices(): NoticeMap {
+  return Object.create(null) as NoticeMap
+}
+
+function cloneNotices(map: NoticeMap): NoticeMap {
+  const out = emptyNotices()
+  for (const [id, entry] of Object.entries(map)) {
+    out[id] = entry
+  }
+  return out
+}
+
+function parseNotices(raw: string | null): NoticeMap {
+  if (!raw) return emptyNotices()
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return emptyNotices()
+    const out = emptyNotices()
+    for (const [id, entry] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const e = entry as Record<string, unknown>
+      if (e.kind === 'acted' && typeof e.message === 'string') {
+        out[id] = { kind: 'acted', message: e.message }
+      } else if (
+        e.kind === 'stale'
+        && (e.act === 'answer' || e.act === 'take-over')
+        && typeof e.message === 'string'
+      ) {
+        out[id] = { kind: 'stale', act: e.act, message: e.message }
+      }
+    }
+    return out
+  } catch {
+    return emptyNotices()
+  }
+}
+
+function serializeNotices(map: NoticeMap): string | null {
+  return Object.keys(map).length === 0 ? null : JSON.stringify(map)
+}
+
+/** Suppresses a stale 403/409 top-status announcement while the exact same act
+ *  form stays mounted and already renders that refusal in its own
+ *  `<p className="refused" role="status">`, preventing duplicate live-region
+ *  announcements; surfaces it once the row unmounts or switches ownership.
+ *  Per-`appeal_id` entries ensure sequential refusals across sibling rows
+ *  never collide in a single slot (issue 2830). */
+function visibleNoticeMessages(notices: NoticeMap, appeals: OpenAppeal[]): string[] {
+  const out: string[] = []
+  for (const [appealId, notice] of Object.entries(notices)) {
+    if (notice.kind === 'acted') {
+      out.push(notice.message)
+      continue
+    }
+    const row = appeals.find((a) => a.appeal_id === appealId)
+    if (!row) {
+      out.push(notice.message)
+      continue
+    }
+    const sameFormMounted = notice.act === 'answer'
+      ? Boolean(row.this_seat?.may_answer)
+      : (!row.this_seat?.may_answer && Boolean(row.this_seat?.may_take_over))
+    if (!sameFormMounted) out.push(notice.message)
+  }
+  return out
+}
+
+type Named = { act: string; name: string; description: string }
+
+const appealIds = (id: string) => ({
+  who: `appeal-who-${id}`,
+  meta: `appeal-meta-${id}`,
+})
+
+const by = (seat: Seat) => seat.display_name || seat.handle
+
+function age(iso: string, now: () => number): string {
+  const opened = new Date(iso).getTime()
+  if (Number.isNaN(opened)) return ''
+  const mins = Math.max(0, Math.floor((now() - opened) / 60000))
+  if (mins < 60) return `${mins}m`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours}h`
+  return `${Math.floor(hours / 24)}d`
+}
+
+/** One act's POST: surfaces the server's own string `detail` or structured
+ *  `detail.message` (403 NotThisSeat, 409 already_yours, 503 CardBusy) verbatim
+ *  and falls back on non-string/list details, passing every response through
+ *  `useAct`. */
+async function post(
+  url: string,
+  body: unknown,
+  fallback: string,
+  answer: (r: Response) => Response,
+  onStatus?: (status: number) => void,
+): Promise<void> {
+  const r = answer(await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }))
+  if (!r.ok) {
+    onStatus?.(r.status)
+    const parsed = await r.json().catch(() => null)
+    try {
+      const detail = typeof parsed?.detail === 'string'
+        ? parsed.detail
+        : parsed?.detail !== null
+          && typeof parsed?.detail === 'object'
+          && !Array.isArray(parsed.detail)
+          && typeof (parsed.detail as { message?: unknown }).message === 'string'
+          ? (parsed.detail as { message: string }).message
+          : null
+      throw new Error(detail || `${fallback} (${r.status})`)
+    } catch (err) {
+      tagAuthError(err, r)
+      throw err
+    }
+  }
+}
+
+function parseCheckedCards(raw: string): string[] {
+  return raw
+    .split(/[\s,]+/)
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+}
+
+function safeId(v: unknown): v is string {
+  if (typeof v !== 'string') return false
+  const trimmed = v.trim()
+  return trimmed.length > 0 && trimmed !== '.' && trimmed !== '..'
+}
+
+function isConcerns(v: unknown): v is AppealConcerns {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const c = v as Record<string, unknown>
+  if (c.report_id !== undefined && !safeId(c.report_id)) return false
+  if (c.description !== undefined && typeof c.description !== 'string') return false
+  if (c.emergency !== undefined) {
+    if (!c.emergency || typeof c.emergency !== 'object' || Array.isArray(c.emergency)) return false
+    const e = c.emergency as Record<string, unknown>
+    if (!safeId(e.card_id) || !safeId(e.report_id)) return false
+  }
+  if (c.uncovered_claim !== undefined) {
+    if (!c.uncovered_claim || typeof c.uncovered_claim !== 'object' || Array.isArray(c.uncovered_claim)) {
+      return false
+    }
+    const u = c.uncovered_claim as Record<string, unknown>
+    if (u.description !== undefined && typeof u.description !== 'string') return false
+    if (u.where !== undefined && u.where !== null && typeof u.where !== 'string') return false
+    if (u.when !== undefined && u.when !== null && typeof u.when !== 'string') return false
+  }
+  return true
+}
+
+function isThisSeat(v: unknown): v is AppealThisSeat {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const s = v as Record<string, unknown>
+  return typeof s.may_answer === 'boolean'
+    && typeof s.may_take_over === 'boolean'
+    && (typeof s.code === 'string' || s.code === null)
+    && (typeof s.message === 'string' || s.message === null)
+}
+
+function isAppeal(v: unknown): v is OpenAppeal {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const a = v as Record<string, unknown>
+  return safeId(a.appeal_id)
+    && (a.card_id === null || safeId(a.card_id))
+    && typeof a.state === 'string'
+    && (typeof a.held_by === 'string' || a.held_by === null)
+    && isConcerns(a.concerns)
+    && typeof a.opened_at === 'string'
+    && typeof a.overlay === 'string'
+    && typeof a.emergency === 'boolean'
+    && isThisSeat(a.this_seat)
+}
+
+function valid(v: unknown): v is Listing {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  return Array.isArray(o.appeals) && o.appeals.every(isAppeal)
+}
+
+/** Shared hold + issue 961 accessible confirm-step ceremony. One `sending` flag
+ *  from `useInFlight` disarms both the hold and confirm paths together. */
+function HoldToSign({
+  ready,
+  sending,
+  draftKey,
+  label,
+  small,
+  weight,
+  records,
+  named,
+  onCommit,
+}: {
+  ready: boolean
+  sending: boolean
+  draftKey?: string
+  label: string
+  small: string
+  weight: string
+  records?: string
+  named: Named
+  onCommit: () => Promise<void>
+}) {
+  const weightId = useId()
+  const [holding, setHolding] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const held = useRef(false)
+  const pointerHold = useRef(false)
+  const readyRef = useRef(ready)
+  const sendingRef = useRef(sending)
+  const onCommitRef = useRef(onCommit)
+  const returnFocusRef = useRef(false)
+  const lastDraft = useRef(draftKey)
+  readyRef.current = ready
+  sendingRef.current = sending
+  onCommitRef.current = onCommit
+  const control = useRef<HTMLButtonElement | null>(null)
+  const stepRef = useRef<HTMLDivElement | null>(null)
+
+  const stop = useCallback(() => {
+    if (timer.current !== null) clearTimeout(timer.current)
+    timer.current = null
+    pointerHold.current = false
+    setHolding(false)
+  }, [])
+
+  const cancelHold = useCallback(() => {
+    held.current = false
+    stop()
+  }, [stop])
+
+  useEffect(() => stop, [stop])
+  useEffect(() => {
+    if (!ready) {
+      stop()
+      setConfirming(false)
+    }
+  }, [ready, stop])
+  useEffect(() => {
+    if (sending) stop()
+  }, [sending, stop])
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      stop()
+      setConfirming(false)
+    }
+  }, [draftKey, stop])
+  useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
+  useEffect(() => {
+    if (!returnFocusRef.current || confirming || sending) return
+    returnFocusRef.current = false
+    const at = document.activeElement
+    if (!at || at === document.body || at === stepRef.current) {
+      control.current?.focus()
+    }
+  }, [confirming, sending])
+
+  const commit = () => {
+    const wasPointer = pointerHold.current
+    stop()
+    if (!readyRef.current || sendingRef.current) return
+    if (wasPointer) held.current = true
+    void onCommitRef.current()
+  }
+
+  function start(fromPointer: boolean) {
+    if (!readyRef.current || sendingRef.current || timer.current !== null) return
+    held.current = false
+    pointerHold.current = fromPointer
+    setHolding(true)
+    timer.current = setTimeout(commit, HOLD_MS)
+  }
+
+  function openStep() {
+    if (!ready || confirming || sending) return
+    setConfirming(true)
+  }
+
+  function close(dismissed: boolean) {
+    if (dismissed) {
+      if (sendingRef.current) {
+        returnFocusRef.current = true
+      } else {
+        control.current?.focus()
+      }
+    }
+    setConfirming(false)
+  }
+
+  async function confirm() {
+    if (!readyRef.current || sendingRef.current) return
+    const hadFocus = Boolean(stepRef.current?.contains(document.activeElement))
+    try {
+      await onCommitRef.current()
+    } finally {
+      const at = document.activeElement
+      const stillHere = !at || at === document.body || Boolean(stepRef.current?.contains(at))
+      returnFocusRef.current = hadFocus && stillHere
+      setConfirming(false)
+    }
+  }
+
+  const confirmId = `${named.act}-confirm`
+  return (
+    <div className="actrow">
+      <button
+        type="button"
+        ref={control}
+        id={named.act}
+        className={`fill signhold${holding ? ' holding' : ''}`}
+        disabled={!ready || sending}
+        aria-labelledby={`${named.name} ${named.act}`}
+        aria-describedby={`${named.description} ${weightId}`}
+        onPointerDown={(ev) => {
+          if (ev.button !== 0) return
+          start(true)
+        }}
+        onPointerUp={stop}
+        onPointerLeave={cancelHold}
+        onPointerCancel={cancelHold}
+        onClick={() => {
+          if (held.current) { held.current = false; return }
+          openStep()
+        }}
+        onKeyDown={(ev) => {
+          if (ev.key === 'Enter') {
+            ev.preventDefault()
+            if (!ev.repeat) openStep()
+          }
+          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start(false) }
+        }}
+        onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
+        onBlur={cancelHold}
+      >
+        {label}
+        <small>{small}</small>
+        <span className="holdring" data-safety-motion aria-hidden="true" />
+      </button>
+      <p className="wnote" id={weightId}>{weight}</p>
+      {confirming && (
+        <div
+          role="group"
+          aria-labelledby={`${named.name} ${confirmId}`}
+          aria-describedby={named.description}
+          tabIndex={-1}
+          ref={stepRef}
+          className="confirmstep"
+          onKeyDown={(ev) => {
+            if (ev.key === 'Escape') { ev.preventDefault(); close(true) }
+          }}
+          onBlur={(ev) => {
+            const next = ev.relatedTarget as Node | null
+            if (sendingRef.current && !next) return
+            if (!next || !stepRef.current?.contains(next)) close(false)
+          }}
+        >
+          <small>{small}</small>{' '}
+          {records && <p className="wnote">{records}</p>}
+          <button
+            type="button"
+            className="fill"
+            id={confirmId}
+            aria-labelledby={`${named.name} ${confirmId}`}
+            aria-describedby={named.description}
+            disabled={!ready || sending}
+            onClick={() => { void confirm() }}
+          >
+            {CONFIRM(label)}
+          </button>{' '}
+          <button type="button" className="quiet" onClick={() => { close(true) }}>
+            {CANCEL}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function AnswerAct({
+  a,
+  seat,
+  onActed,
+  onStale,
+  onEdit,
+  onClearSibling,
+}: {
+  a: OpenAppeal
+  seat: Seat
+  onActed: (appealId: string, said: string) => void
+  onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
+  onEdit: () => void
+  onClearSibling: () => void
+}) {
+  const anchored = safeId(a.concerns.report_id)
+  const outcomes = anchored ? ALL_OUTCOMES : COVERAGE_OUTCOMES
+  const url = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/answer`
+  const [outcome, setOutcome] = useDraft(`appeal:answer:outcome:${a.appeal_id}`)
+  const [policy, setPolicy] = useDraft(`appeal:answer:policy:${a.appeal_id}`)
+  const [cards, setCards] = useDraft(`appeal:answer:cards:${a.appeal_id}`)
+  const [reason, setReason] = useDraft(`appeal:answer:reason:${a.appeal_id}`)
+  const answer = useAct(setReason, setOutcome, setPolicy, setCards)
+  const [sending, once] = useInFlight(url)
+  const [refused, setRefused] = useRefusal(url)
+  const ids = appealIds(a.appeal_id)
+  const needsPolicy = outcome === 'record_expired'
+  const needsCards = !anchored && !needsPolicy
+  const ready = hasVisibleCharacter(reason)
+    && Boolean(outcome)
+    && (!needsPolicy || hasVisibleCharacter(policy))
+
+  async function submit() {
+    setRefused(null)
+    onEdit()
+    let status = 0
+    const body: Record<string, unknown> = { outcome, reason }
+    if (needsPolicy) {
+      body.policy = policy
+    } else if (!anchored) {
+      body.checked_cards = parseCheckedCards(cards)
+    }
+    try {
+      await post(
+        url,
+        body,
+        'the appeal answer was refused',
+        answer,
+        (s) => { status = s },
+      )
+      onClearSibling()
+      onActed(a.appeal_id, `Answer recorded for appeal ${a.appeal_id}.`)
+    } catch (err) {
+      const msg = (err as Error).message
+      const authEpoch = authEpochOf(err)
+      setRefused(msg, authEpoch)
+      if (status === 403 || status === 409) onStale(a.appeal_id, 'answer', msg, authEpoch)
+    }
+  }
+
+  const outcomeLabelId = `appeal-outcome-label-${a.appeal_id}`
+  const policyLabelId = `appeal-policy-label-${a.appeal_id}`
+  const cardsLabelId = `appeal-cards-label-${a.appeal_id}`
+  const reasonLabelId = `appeal-answer-reason-label-${a.appeal_id}`
+  const chosenLabel = outcomes.find(([v]) => v === outcome)?.[1]
+  const caveat = OUTCOME_CAVEAT[outcome]
+  const confirmRecords = chosenLabel && caveat ? `${chosenLabel} — ${caveat}` : chosenLabel
+
+  return (
+    <div className="escact">
+      <label className="reasonlabel" htmlFor={`appeal-outcome-${a.appeal_id}`} id={outcomeLabelId}>
+        Outcome
+      </label>
+      <select
+        id={`appeal-outcome-${a.appeal_id}`}
+        value={outcome}
+        disabled={sending}
+        aria-labelledby={`${ids.who} ${outcomeLabelId}`}
+        aria-describedby={ids.meta}
+        onChange={(ev) => { setRefused(null); onEdit(); setOutcome(ev.target.value) }}
+      >
+        <option value="">Choose an outcome</option>
+        {outcomes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+      {caveat && <p className="escmeta">{caveat}</p>}
+
+      {needsPolicy && (
+        <>
+          <label className="reasonlabel" htmlFor={`appeal-policy-${a.appeal_id}`} id={policyLabelId}>
+            Retention policy reference
+          </label>
+          <input
+            id={`appeal-policy-${a.appeal_id}`}
+            className="reasonin"
+            value={policy}
+            disabled={sending}
+            aria-labelledby={`${ids.who} ${policyLabelId}`}
+            aria-describedby={ids.meta}
+            onChange={(ev) => { setRefused(null); onEdit(); setPolicy(ev.target.value) }}
+          />
+        </>
+      )}
+
+      {needsCards && (
+        <>
+          <label className="reasonlabel" htmlFor={`appeal-cards-${a.appeal_id}`} id={cardsLabelId}>
+            Checked card IDs (comma-separated, leave blank if none)
+          </label>
+          <input
+            id={`appeal-cards-${a.appeal_id}`}
+            className="reasonin"
+            value={cards}
+            disabled={sending}
+            aria-labelledby={`${ids.who} ${cardsLabelId}`}
+            aria-describedby={ids.meta}
+            onChange={(ev) => { setRefused(null); onEdit(); setCards(ev.target.value) }}
+          />
+        </>
+      )}
+
+      <label className="reasonlabel" htmlFor={`appeal-answer-reason-${a.appeal_id}`} id={reasonLabelId}>
+        Why this answer, in your words
+      </label>
+      <input
+        id={`appeal-answer-reason-${a.appeal_id}`}
+        className="reasonin"
+        value={reason}
+        disabled={sending}
+        aria-labelledby={`${ids.who} ${reasonLabelId}`}
+        aria-describedby={ids.meta}
+        onChange={(ev) => { setRefused(null); onEdit(); setReason(ev.target.value) }}
+      />
+
+      <HoldToSign
+        ready={ready}
+        sending={sending}
+        draftKey={`${outcome}\u0000${policy}\u0000${cards}\u0000${reason}`}
+        label="Hold to record this answer"
+        small={`answered by ${by(seat)} · reason required · sealed`}
+        weight={WEIGHT.answer}
+        records={confirmRecords}
+        named={{ act: `appeal-answer-act-${a.appeal_id}`, name: ids.who, description: ids.meta }}
+        onCommit={() => once(submit)}
+      />
+
+      {refused && <p className="refused" role="status">{refused}</p>}
+    </div>
+  )
+}
+
+function TakeOverAct({
+  a,
+  seat,
+  onActed,
+  onStale,
+  onEdit,
+  onClearSibling,
+}: {
+  a: OpenAppeal
+  seat: Seat
+  onActed: (appealId: string, said: string) => void
+  onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
+  onEdit: () => void
+  onClearSibling: () => void
+}) {
+  const url = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/take-over`
+  const [reason, setReason] = useDraft(`appeal:take-over:reason:${a.appeal_id}`)
+  const answer = useAct(setReason)
+  const [sending, once] = useInFlight(url)
+  const [refused, setRefused] = useRefusal(url)
+  const ids = appealIds(a.appeal_id)
+  const ready = hasVisibleCharacter(reason)
+
+  async function submit() {
+    setRefused(null)
+    onEdit()
+    let status = 0
+    try {
+      await post(
+        url,
+        { reason },
+        'taking this appeal over was refused',
+        answer,
+        (s) => { status = s },
+      )
+      onClearSibling()
+      onActed(a.appeal_id, `Took over appeal ${a.appeal_id}.`)
+    } catch (err) {
+      const msg = (err as Error).message
+      const authEpoch = authEpochOf(err)
+      setRefused(msg, authEpoch)
+      if (status === 403 || status === 409) onStale(a.appeal_id, 'take-over', msg, authEpoch)
+    }
+  }
+
+  const reasonLabelId = `appeal-takeover-reason-label-${a.appeal_id}`
+  return (
+    <div className="escact">
+      <label className="reasonlabel" htmlFor={`appeal-takeover-reason-${a.appeal_id}`} id={reasonLabelId}>
+        Why you are taking this appeal over, in your words
+      </label>
+      <input
+        id={`appeal-takeover-reason-${a.appeal_id}`}
+        className="reasonin"
+        value={reason}
+        disabled={sending}
+        aria-labelledby={`${ids.who} ${reasonLabelId}`}
+        aria-describedby={ids.meta}
+        onChange={(ev) => { setRefused(null); onEdit(); setReason(ev.target.value) }}
+      />
+
+      <HoldToSign
+        ready={ready}
+        sending={sending}
+        draftKey={reason}
+        label="Hold to take over this appeal"
+        small={`taken over by ${by(seat)} · reason required · sealed`}
+        weight={WEIGHT.takeOver}
+        named={{ act: `appeal-takeover-act-${a.appeal_id}`, name: ids.who, description: ids.meta }}
+        onCommit={() => once(submit)}
+      />
+
+      {refused && <p className="refused" role="status">{refused}</p>}
+    </div>
+  )
+}
+
+function AppealRow({
+  a,
+  seat,
+  now,
+  onActed,
+  onStale,
+  onEdit,
+}: {
+  a: OpenAppeal
+  seat: Seat
+  now: () => number
+  onActed: (appealId: string, said: string) => void
+  onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
+  onEdit: (appealId: string) => void
+}) {
+  const ids = appealIds(a.appeal_id)
+  const liveEmergencyHold = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.concerns.emergency)
+  const loud = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.emergency)
+  const hasEmergency = loud || Boolean(a.concerns.emergency)
+  const anchored = safeId(a.concerns.report_id)
+  const words = anchored
+    ? a.concerns.description
+    : a.concerns.uncovered_claim?.description
+  const where = a.concerns.uncovered_claim?.where
+  const when = a.concerns.uncovered_claim?.when
+  const elapsed = age(a.opened_at, now)
+
+  const mayAnswer = a.this_seat ? a.this_seat.may_answer : false
+  const mayTakeOver = a.this_seat ? a.this_seat.may_take_over : false
+  const seatMessage = a.this_seat && a.this_seat.message ? a.this_seat.message : null
+
+  const answerRefusalKey = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/answer`
+  const takeOverRefusalKey = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/take-over`
+  const [answerRefused, setAnswerRefused] = useRefusal(answerRefusalKey)
+  const [takeOverRefused, setTakeOverRefused] = useRefusal(takeOverRefusalKey)
+  useEffect(() => {
+    if (!mayAnswer && answerRefused !== null) setAnswerRefused(null)
+    if ((mayAnswer || !mayTakeOver) && takeOverRefused !== null) setTakeOverRefused(null)
+  }, [mayAnswer, mayTakeOver, answerRefused, takeOverRefused, setAnswerRefused, setTakeOverRefused])
+  const clearAnswerRefusal = useCallback(() => setAnswerRefused(null), [setAnswerRefused])
+  const clearTakeOverRefusal = useCallback(() => setTakeOverRefused(null), [setTakeOverRefused])
+  const editThisRow = useCallback(() => onEdit(a.appeal_id), [onEdit, a.appeal_id])
+
+  const kicker = loud
+    ? (a.held_by === seat.handle
+      ? 'emergency · open appeal · held by you'
+      : a.held_by
+        ? 'emergency · open appeal · held by another seat'
+        : 'emergency · open appeal · nobody holds it')
+    : (a.held_by === seat.handle
+      ? 'open appeal · held by you'
+      : a.held_by
+        ? 'open appeal · held by another seat'
+        : 'open appeal · nobody holds it')
+
+  return (
+    <article className={`esc${loud ? ' high' : ''}`}>
+      <div className="esckick">{kicker}</div>
+      <div className="escwho" id={ids.who}>{a.appeal_id}</div>
+      <div className="escmeta" id={ids.meta}>
+        {a.card_id !== null
+          ? <>card <span className="mono">{a.card_id}</span></>
+          : 'no card'}
+        {a.concerns.report_id && <> · report <span className="mono">{a.concerns.report_id}</span></>}
+        {!anchored && <> · un-anchored question</>}
+        {' · '}
+        {a.held_by ? <>held by <span className="mono">{a.held_by}</span></> : 'unheld'}
+        {a.overlay !== 'none' && <> · overlay <span className="mono">{a.overlay}</span></>}
+        {elapsed && <> · opened {elapsed} ago</>}
+        {a.concerns.emergency && (
+          <> · emergency card <span className="mono">{a.concerns.emergency.card_id}</span></>
+        )}
+      </div>
+      <p className="escmeta">Reporter identity is withheld on this surface to protect who asked.</p>
+      {hasEmergency && (
+        <>
+          {liveEmergencyHold && (
+            <p className="escmeta">
+              Live emergency hold: answering this appeal does not release the emergency hold, and releasing the hold does not answer her appeal.
+            </p>
+          )}
+          {(a.card_id !== null || a.concerns.emergency) && (
+            <div className="actrow">
+              {a.card_id !== null && (
+                <a className="ghost" href={cardHref(a.card_id)}>Open card {a.card_id}</a>
+              )}
+              {a.concerns.emergency && a.concerns.emergency.card_id !== a.card_id && (
+                <a className="ghost" href={cardHref(a.concerns.emergency.card_id)}>
+                  Open emergency card {a.concerns.emergency.card_id}
+                </a>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      {(where || when) && (
+        <p className="escmeta">
+          {where && <>Where: {where}</>}
+          {where && when && ' · '}
+          {when && <>When: {when}</>}
+        </p>
+      )}
+      {words && <p className="escwhy askwords">{words}</p>}
+      {!mayAnswer && !mayTakeOver && seatMessage && (
+        <p className="unsigned">{seatMessage}</p>
+      )}
+      {mayAnswer && (
+        <AnswerAct
+          a={a}
+          seat={seat}
+          onActed={onActed}
+          onStale={onStale}
+          onEdit={editThisRow}
+          onClearSibling={clearTakeOverRefusal}
+        />
+      )}
+      {!mayAnswer && mayTakeOver && (
+        <TakeOverAct
+          a={a}
+          seat={seat}
+          onActed={onActed}
+          onStale={onStale}
+          onEdit={editThisRow}
+          onClearSibling={clearAnswerRefusal}
+        />
+      )}
+    </article>
+  )
+}
+
+export function Appeals({
+  seat,
+  now = Date.now,
+}: {
+  seat: Seat | null
+  now?: () => number
+}) {
+  const [listing, setListing] = useState<{ seat: string; acted: number; data: Listing | 'failed' } | null>(null)
+  const store = useContext(Drafts)
+  const [notices, setNotices] = useState<NoticeMap>(() =>
+    store ? parseNotices(store.refusal(SAID_KEY)) : emptyNotices(),
+  )
+  const presentedRef = useRef<Map<string, string>>(new Map())
+  const [acted, markActed] = useActed('appeals')
+  const status = useRef<HTMLParagraphElement | null>(null)
+  const landAfterSuccess = useRef(false)
+  const reqSeq = useRef(0)
+  const unmounted = useRef(false)
+  const read = useConsoleRead()
+
+  // Hydrate unseen notices that settled while unmounted (e.g. 409/403/200 from
+  // an in-flight act across route unmount -> remount) instead of wiping on
+  // mount, and on unmount clear ONLY notices that were actually presented on
+  // this mounted instance (safe under React StrictMode and still preventing
+  // Mount 1's displayed announcements from leaking onto a calm Mount 2,
+  // issue 2830a).
+  useEffect(() => {
+    if (!store) return
+    const follow = () => setNotices(parseNotices(store.refusal(SAID_KEY)))
+    follow()
+    const unsub = store.subscribe(follow)
+    return () => {
+      unsub()
+      const presented = presentedRef.current
+      if (presented.size === 0) return
+      const current = parseNotices(store.refusal(SAID_KEY))
+      let changed = false
+      const next = emptyNotices()
+      for (const [id, entry] of Object.entries(current)) {
+        if (presented.get(id) === JSON.stringify(entry)) {
+          changed = true
+        } else {
+          next[id] = entry
+        }
+      }
+      presented.clear()
+      if (changed) store.setRefusal(SAID_KEY, serializeNotices(next))
+    }
+  }, [store])
+
+  const updateNotices = useCallback((
+    mutator: (prev: NoticeMap) => NoticeMap,
+    authAtEpoch?: number,
+  ) => {
+    if (store) {
+      const prev = parseNotices(store.refusal(SAID_KEY))
+      const next = mutator(prev)
+      if (next === prev) return
+      store.setRefusal(SAID_KEY, serializeNotices(next), authAtEpoch)
+    } else {
+      setNotices((prev) => mutator(prev))
+    }
+  }, [store])
+
+  const clearAllNotices = useCallback(() => {
+    presentedRef.current.clear()
+    if (store) store.setRefusal(SAID_KEY, null)
+    else setNotices(emptyNotices())
+  }, [store])
+
+  useEffect(() => {
+    unmounted.current = false
+    return () => {
+      unmounted.current = true
+      reqSeq.current += 1
+    }
+  }, [])
+
+  const load = useCallback((forSeat: string, forActed: number) => {
+    const seq = ++reqSeq.current
+    read('/api/console/appeals')
+      .then(async (r) => {
+        if (!r.ok) throw new Error(String(r.status))
+        const body: unknown = await r.json()
+        if (!valid(body)) throw new Error('incomplete')
+        if (!unmounted.current && seq === reqSeq.current) {
+          setListing({ seat: forSeat, acted: forActed, data: body })
+        }
+      })
+      .catch(() => {
+        if (!unmounted.current && seq === reqSeq.current) {
+          setListing({ seat: forSeat, acted: forActed, data: 'failed' })
+        }
+      })
+    return () => {
+      if (reqSeq.current === seq) reqSeq.current += 1
+    }
+  }, [read])
+
+  const seatHandle = seat ? seat.handle : null
+  const prevSeat = useRef<string | null>(seatHandle)
+  useEffect(() => {
+    if (prevSeat.current !== seatHandle) {
+      prevSeat.current = seatHandle
+      reqSeq.current += 1
+      setListing(null)
+      clearAllNotices()
+    }
+    if (!seatHandle) return
+    return load(seatHandle, acted)
+  }, [seatHandle, acted, load, clearAllNotices])
+
+  // Never overlay a stale refusal or old success notice onto a failed read (issue 2830b).
+  const shownSaid = listing && listing.data !== 'failed'
+    ? visibleNoticeMessages(notices, listing.data.appeals).join(' ')
+    : ''
+  const shownSaidRef = useRef(shownSaid)
+  shownSaidRef.current = shownSaid
+
+  // Record notices that have actually been rendered against the current
+  // settled listing on this mounted instance so unmount cleanup clears them
+  // without dropping unseen settlements (or retry notices whose listing fails).
+  useEffect(() => {
+    if (
+      !seatHandle
+      || listing === null
+      || listing.seat !== seatHandle
+      || listing.acted !== acted
+      || listing.data === 'failed'
+    ) return
+    for (const [id, entry] of Object.entries(notices)) {
+      presentedRef.current.set(id, JSON.stringify(entry))
+    }
+  }, [seatHandle, listing, acted, notices])
+
+  useEffect(() => {
+    if (!landAfterSuccess.current) return
+    landAfterSuccess.current = false
+    if (!shownSaidRef.current) return
+    const at = document.activeElement
+    if (!at || at === document.body) status.current?.focus()
+  }, [listing])
+
+  const clearNoticeFor = useCallback((appealId: string) => {
+    presentedRef.current.delete(appealId)
+    updateNotices((prev) => {
+      if (!Object.hasOwn(prev, appealId)) return prev
+      const next = cloneNotices(prev)
+      delete next[appealId]
+      return next
+    })
+  }, [updateNotices])
+
+  const handleActed = useCallback((appealId: string, message: string) => {
+    updateNotices((prev) => {
+      const next = cloneNotices(prev)
+      next[appealId] = { kind: 'acted', message }
+      return next
+    })
+    landAfterSuccess.current = true
+    markActed()
+  }, [updateNotices, markActed])
+
+  const handleStale = useCallback(
+    (appealId: string, kind: ActKind, message: string, authAtEpoch?: number) => {
+      updateNotices(
+        (prev) => {
+          const next = cloneNotices(prev)
+          next[appealId] = { kind: 'stale', act: kind, message }
+          return next
+        },
+        authAtEpoch,
+      )
+      landAfterSuccess.current = true
+      markActed()
+    },
+    [updateNotices, markActed],
+  )
+
+  if (!seat || !seatHandle || listing === null || listing.seat !== seatHandle) return null
+  const data = listing.data
+
+  return (
+    <section className="holds" aria-label="Open appeals">
+      <p className="exportnote">DRAFT, not locked</p>
+      <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{shownSaid}</p>
+      {data === 'failed' && (
+        <p className="escrefused" role="status">
+          Open appeals could not be read from this seat.
+        </p>
+      )}
+      {data !== 'failed' && data.appeals.length === 0 && (
+        <p className="esccalm">No open appeals.</p>
+      )}
+      {data !== 'failed' && data.appeals.length > 0 && (
+        <div className="card esccard">
+          <div className="escwhat">
+            {`${data.appeals.length} open ${data.appeals.length === 1 ? 'appeal' : 'appeals'}`}
+          </div>
+          {data.appeals.map((a) => (
+            <AppealRow
+              key={a.appeal_id}
+              a={a}
+              seat={seat}
+              now={now}
+              onActed={handleActed}
+              onStale={handleStale}
+              onEdit={clearNoticeFor}
+            />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}

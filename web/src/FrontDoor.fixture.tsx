@@ -17,12 +17,15 @@ export const SAFETY = 'Emergency? Call 911 now, or Campus Safety at 555-0199 (de
 export const calm = {
   '/api/console/session/whoami': { operator_id: 'fictional-op', handle: 'fictional-seat', display_name: 'Fictional Operator', tenant_id: 'fictional-campus', seat: 'dean' },
   '/api/console/send-posture': { sends_open: true, frozen_for_campus: false, thrown_by: null, reason: null, at: null, last_beat_at: null },
+  '/api/console/send-posture/serious-event': { active: false, campus_wide_active: false, automation_suspended: false, episodes: [] },
   '/api/console/queue': { rows: [], total: 0, assist_banner: null, backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 } },
   '/api/console/escalations': { escalations: [] },
   '/api/console/quarantine': { quarantined: [] },
   '/api/console/dispatch': { pages: [], assignments: [], follow_ups: [] },
   // issue 528: the shield seats' record requests, none waiting
   '/api/console/record-requests': { requests: [], floods: [], reference_is: 'a reference for finding the request, never proof of identity' },
+  // issue 652: open appeals on this campus, none waiting
+  '/api/console/appeals': { appeals: [] },
 }
 export const admitted = (extra: Record<string, unknown> = {}) => ({ disposition: 'admitted', card_id: CARD, report_id: REPORT, emergency_redirect: false, ...extra })
 export const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } })

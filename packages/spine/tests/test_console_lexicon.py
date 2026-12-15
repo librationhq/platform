@@ -1177,7 +1177,8 @@ def _code_of(text: str) -> str:
                 while j < n and text[j] not in (c, "\n"):
                     j += 2 if text[j] == "\\" else 1
                 if j < n and text[j] == c:
-                    if text[i + 1:j] not in ("string", "detail"):
+                    if text[i + 1:j] not in ("string", "detail", "object",
+                                             "message"):
                         blank(i + 1, j)
                     i = j + 1
                 else:
@@ -1212,6 +1213,22 @@ _GUARDED_THROW = re.compile(
 _GUARDED_TERNARY = re.compile(
     r"typeof\s+(\w+)\.detail\s*===\s*'string'\s*\?\s*\1\.detail\s*:\s*"
     r"('[^'\n]*')")
+#: Structured dict-or-string `detail` rule (issue #652 Appeals: 403 NotThisSeat,
+#: 409 already_yours, 503 CardBusy return `{code, message}` while 404/409/422
+#: return strings and validation 422 returns a list): string `detail`, OR a
+#: non-null non-array object whose `.message` is a string, else `null`, directly
+#: above `throw new Error(detail || \`...\`)`.
+_GUARDED_DICT_OR_STR_THROW = re.compile(
+    r"const\s+detail\s*=\s*typeof\s+(\w+)\?\.detail\s*===\s*'string'\s*"
+    r"\?\s*\1\.detail\s*:\s*"
+    r"\1\?\.detail\s*!==\s*null\s*&&\s*"
+    r"typeof\s+\1\?\.detail\s*===\s*'object'\s*&&\s*"
+    r"!Array\.isArray\(\s*\1\.detail\s*\)\s*&&\s*"
+    r"typeof\s+\(\s*\1\.detail\s+as\s+\{\s*message\?:\s*unknown\s*\}\s*\)"
+    r"\.message\s*===\s*'string'\s*"
+    r"\?\s*\(\s*\1\.detail\s+as\s+\{\s*message:\s*string\s*\}\s*\)\.message\s*"
+    r":\s*null\s*"
+    r"throw\s+new\s+Error\(\s*detail\s*\|\|\s*(`[^`]*`)\s*\)")
 #: The one type that may name the field: `unknown`, which forces the typeof.
 _UNKNOWN_TYPE = re.compile(r"\{\s*detail\?:\s*unknown\s*\}")
 _DETAIL = re.compile(r"\bdetail\b")
@@ -1219,12 +1236,13 @@ _DETAIL = re.compile(r"\bdetail\b")
 
 def _raw_detail_reads(text: str) -> tuple[list[int], list[str]]:
     """`(lines, sites)` for one source: every line whose CODE touches
-    `detail` outside the three shapes above (default deny — a helper, a
+    `detail` outside the shapes above (default deny — a helper, a
     destructure, `body['detail']` all land here), and the fallback of every
     guarded reader, read from the source at the matched span."""
     code = _code_of(text)
     covered, sites = set(), []
-    for shape in (_GUARDED_THROW, _GUARDED_TERNARY):
+    for shape in (_GUARDED_THROW, _GUARDED_TERNARY,
+                  _GUARDED_DICT_OR_STR_THROW):
         for m in shape.finditer(code):
             covered.update(range(*m.span()))
             sites.append(text[m.start(2) + 1:m.end(2) - 1])
@@ -1262,6 +1280,7 @@ class NoReaderRendersARawDetail(unittest.TestCase):
     #: `(file, fallback)` for every guarded reader, measured at `bd48f85c`.
     #: Adding a row here is the second half of adding a reader.
     READER_SITES = sorted([
+        ("console/Appeals.tsx", "${fallback} (${r.status})"),
         ("console/CaseRoom.tsx", "the approval was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the refusal was refused (${r.status})"),
         ("console/CaseRoom.tsx", "the read failed (${r.status})"),
@@ -1279,6 +1298,7 @@ class NoReaderRendersARawDetail(unittest.TestCase):
         ("console/Quarantine.tsx",
          "the re-admission was refused (${r.status})"),
         ("console/Quarantine.tsx", "the read failed (${r.status})"),
+        ("console/SeriousEvent.tsx", "${fallback} (${r.status})"),
         ("console/Storm.tsx", "the read failed (${r.status})"),
     ])
 
@@ -1301,6 +1321,36 @@ class NoReaderRendersARawDetail(unittest.TestCase):
             "throw new Error(`${body.detail}`)\n")[0], [1])
         self.assertEqual(_raw_detail_reads(
             "throw new Error(body['detail'] || 'x')\n")[0], [1])
+        # Guarded dict-or-string rule (e.g. Appeals 403 NotThisSeat / 503 CardBusy)
+        dict_rule = (
+            "const detail = typeof parsed?.detail === 'string'\n"
+            "  ? parsed.detail\n"
+            "  : parsed?.detail !== null\n"
+            "    && typeof parsed?.detail === 'object'\n"
+            "    && !Array.isArray(parsed.detail)\n"
+            "    && typeof (parsed.detail as { message?: unknown }).message === 'string'\n"
+            "    ? (parsed.detail as { message: string }).message\n"
+            "    : null\n"
+            "throw new Error(detail || `${fallback} (${r.status})`)\n"
+        )
+        self.assertEqual(_raw_detail_reads(dict_rule),
+                         ([], ["${fallback} (${r.status})"]))
+        self.assertTrue(_raw_detail_reads(
+            dict_rule.replace("    && !Array.isArray(parsed.detail)\n", ""))[0])
+        self.assertTrue(_raw_detail_reads(
+            dict_rule.replace("parsed?.detail !== null\n    && ", ""))[0])
+        self.assertTrue(_raw_detail_reads(
+            dict_rule.replace("(parsed.detail as { message: string }).message",
+                              "parsed.detail"))[0])
+        self.assertTrue(_raw_detail_reads(
+            dict_rule.replace(
+                "    && typeof (parsed.detail as { message?: unknown }).message === 'string'\n",
+                ""))[0])
+        self.assertTrue(_raw_detail_reads(
+            dict_rule.replace("message === 'string'", "message === 'object'"))[0])
+        self.assertTrue(_raw_detail_reads(
+            dict_rule.replace("typeof parsed?.detail === 'object'",
+                              "typeof parsed.detail === 'object'"))[0])
 
     def test_every_detail_a_page_can_render_passed_the_typeof_rule(self):
         console = [p for p in self.SOURCES

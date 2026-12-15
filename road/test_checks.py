@@ -2,13 +2,14 @@
 """road/test_checks.py: tests of road/check-fast, road/suite.py, road/scan.py, road/codeowners.py,
 road/attack_status.py, road/decide.py, road/clone-for-agents, and of the workflow files as text. No network;
 small git repositories and small trees in a temporary folder.     python3 road/test_checks.py"""
-import contextlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
+import contextlib, hashlib, importlib.machinery, importlib.util, io, json, os, re, shutil, subprocess, sys, tempfile, textwrap, tomllib, types, unittest
 from unittest.mock import patch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import attack_status, codeowners, decide, scan, suite, tier, weekly  # noqa: E402
+from test_suite_annotations import ReceiptHardening, SuiteAnnotations  # noqa: E402,F401
 
 _loader = importlib.machinery.SourceFileLoader("check_fast", os.path.join(HERE, "check-fast"))
 fast = importlib.util.module_from_spec(importlib.util.spec_from_loader("check_fast", _loader))
@@ -92,6 +93,17 @@ def a_path_of(n, name=255):
     return "/".join(segs + ["c" * (left - 3) + ".md"])
 
 
+def owned(folder, paths):
+    """The paths the code-owner file owns, by git's own matcher (GitHub reads the file as gitignore patterns)."""
+    os.makedirs(folder, exist_ok=True)
+    git(folder, "init", "-q")
+    with open(os.path.join(folder, ".git", "info", "exclude"), "w", encoding="utf-8") as fh:
+        fh.writelines(line.split()[0] + "\n" for line in codeowners.render(tier.load_map()).splitlines() if not line.startswith("#"))
+    done = subprocess.run(["git", "-C", folder, "-c", "core.ignorecase=false", "check-ignore", "--no-index", "--stdin", "-z"],
+                          input=b"\0".join(os.fsencode(p) for p in paths), capture_output=True)
+    return {os.fsdecode(p) for p in done.stdout.split(b"\0") if p}
+
+
 class Tmp(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -169,6 +181,17 @@ class Suite(Tmp):
         self.assertEqual(suite.read_weights()["test_new"], 5.0)  # the mean of its two measurements
         self.assertEqual(len(suite.read_weights()), len(checked_in.splitlines()) - 2 + 1)
 
+    def test_weight_refresh_preserves_a_whole_measurement_until_both_parts_are_present(self):
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "w.tsv", f"{suite.HANDOFF}\t350.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        first = put(self.dir, "ladder.log", f"{suite.MARK}\t{suite.LADDER}\t125.2\t1\n")
+        second = put(self.dir, "rest.log", f"{suite.MARK}\t{suite.REMAINDER}\t201.3\t90\n")
+        with contextlib.redirect_stdout(io.StringIO()):
+            suite.cmd_weights(None, [first])
+            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 350.0})
+            suite.cmd_weights(None, [first, second])
+            self.assertEqual(suite.read_weights(), {suite.HANDOFF: 326.5})
+
     def test_a_group_runs_in_one_process_and_every_module_is_timed(self):
         tree = self.make(
             test_slow="""
@@ -210,11 +233,256 @@ class Suite(Tmp):
         self.assertRaises(SystemExit, suite.job, "9/8")
         self.assertRaises(SystemExit, suite.job, "0/8")
 
+    def test_the_suite_receipt_names_outer_tests_without_copying_test_output(self):
+        tree = self.make(
+            test_receipt_a="""
+                import sys, unittest
+
+                class Outer(unittest.TestCase):
+                    def test_nested_failure_is_expected_here(self):
+                        class Inner(unittest.TestCase):
+                            def runTest(self):
+                                self.fail("FICTIONAL_NESTED_ONLY")
+
+                        result = unittest.TextTestRunner(stream=sys.stdout).run(
+                            unittest.TestSuite([Inner()])
+                        )
+                        self.assertFalse(result.wasSuccessful())
+
+                    def test_real_failure(self):
+                        self.assertEqual(
+                            1, 2, "FICTIONAL_ASSERTION_PAYLOAD"
+                        )
+
+                    def test_ordinary_error(self):
+                        raise ValueError("FICTIONAL_EXCEPTION_PAYLOAD")
+
+                    def test_repeated_failure(self):
+                        for note in ("FICTIONAL_SUBTEST_A", "FICTIONAL_SUBTEST_B"):
+                            with self.subTest(note=note):
+                                self.assertEqual(1, 2)
+                """,
+            test_receipt_b="""
+                import unittest
+
+                class BrokenFixture(unittest.TestCase):
+                    @classmethod
+                    def setUpClass(cls):
+                        raise RuntimeError("FICTIONAL_SETUP_PAYLOAD")
+
+                    def test_never_ran(self):
+                        pass
+
+                class Control(unittest.TestCase):
+                    def test_passes(self):
+                        pass
+                """,
+        )
+        output, workers = self.run_receipt(tree, workers=2, exit_code=1)
+        self.assertIn("exits=1,1 FAIL", output)
+        for name in ("test_receipt_a", "test_receipt_b"):
+            self.assertIn(f"{suite.MARK}\t{name}\t", output)
+        for worker in workers:
+            self.assertEqual(worker[-1], {"event": "exit", "code": 1})
+
+        failures = [[row for row in worker if row["event"] == "failure"] for worker in workers]
+        by_test = {row["test"]: row for row in failures[0]}
+        prefix = "packages.spine.tests.test_receipt_a.Outer."
+        self.assertEqual(sorted(by_test), [prefix + method for method in
+                         ("test_ordinary_error", "test_real_failure", "test_repeated_failure")])
+        self.assertIsNone(by_test[prefix + "test_ordinary_error"]["assertion"])
+        self.assertEqual(by_test[prefix + "test_ordinary_error"]["kind"], "error")
+        source = f"{suite.TESTS}/test_receipt_a.py"
+        self.assertEqual(by_test[prefix + "test_real_failure"]["assertion"], {"path": source, "line": 16})
+        self.assertEqual(by_test[prefix + "test_repeated_failure"]["assertion"], {"path": source, "line": 26})
+        self.assertEqual(len(failures[0]), 3)
+        self.assertEqual(failures[1], [{
+            "event": "failure", "kind": "error", "test": None,
+            "module": "packages.spine.tests.test_receipt_b", "assertion": None,
+        }])
+
+    def test_the_suite_receipt_distinguishes_exit_without_a_result_from_an_empty_run(self):
+        tree = self.make(
+            test_receipt_a="""
+                import os, sys, unittest
+
+                class Stops(unittest.TestCase):
+                    def test_run_one(self):
+                        class Inner(unittest.TestCase):
+                            def runTest(self):
+                                pass
+
+                        unittest.TextTestRunner(stream=sys.stdout).run(unittest.TestSuite([Inner()]))
+                        os._exit(0)
+                """,
+            test_receipt_b="import unittest\n",
+            test_receipt_c="""
+                import os, signal, unittest
+
+                class Interrupts(unittest.TestCase):
+                    def test_run_one(self):
+                        os.kill(os.getpid(), signal.SIGTERM)
+                """,
+        )
+        output, workers = self.run_receipt(tree, workers=3, exit_code=1)
+        self.assertRegex(output, r"tests=0 .* exits=0,\d+,-15 FAIL")
+        stopped, empty, interrupted = workers
+        self.assertIn({"event": "module", "module": "packages.spine.tests.test_receipt_a", "phase": "test"}, stopped)
+        self.assertEqual(stopped[-1], {"event": "exit", "code": 0})
+        self.assertFalse(any(row["event"] in ("failure", "result") for row in stopped))
+        self.assertIn({"event": "result", "tests": 0, "success": True}, empty)
+        self.assertEqual(interrupted[-1], {"event": "exit", "code": -15})
+        self.assertFalse(any(row["event"] in ("failure", "result") for row in interrupted))
+
+    def run_receipt(self, tree, *, workers, exit_code):
+        receipt = os.path.join(tree, "receipts")
+        result = subprocess.run(
+            [sys.executable, os.path.join(HERE, "suite.py"), "run", "--tree", tree, "--job", "1/1",
+             "--workers", str(workers), "--receipt-dir", receipt],
+            text=True, capture_output=True,
+        )
+        self.assertEqual(result.returncode, exit_code, result.stderr)
+        self.assertEqual(result.stderr, "")
+        names = [f"worker-{w}.jsonl" for w in range(1, workers + 1)]
+        self.assertEqual(sorted(os.listdir(receipt)), ["lanes.json", *names])
+        with open(os.path.join(receipt, "lanes.json"), encoding="ascii") as stream:
+            plan = json.load(stream)
+        reports = []
+        for name in names:
+            with open(os.path.join(receipt, name), encoding="utf-8") as fh:
+                data = fh.read()
+            self.assertNotRegex(data, r"FICTIONAL_|Traceback|test_never_ran")
+            reports.append([json.loads(line) for line in data.splitlines()])
+        self.assertGreater(plan["started_at"], 0)
+        self.assertEqual(plan["lanes"], [f"{rows[0]['worker']}:" + ",".join(rows[0]["modules"]) for rows in reports])
+        self.assertNotRegex(result.stdout, r"FICTIONAL_|Traceback")
+        return result.stdout, reports
+
+    def test_long_ladder_and_cadence_run_in_distinct_jobs_without_changing_discovery(self):
+        module = "test_governed_handoff"
+        cls = "GovernedHandoffCutCDiscoveryAndLadder"
+        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
+        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
+        fixture = f"""
+            import os, unittest
+            class {cls}(unittest.TestCase):
+                def setUp(self):
+                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
+                def {ladder}(self): pass
+                def {cadence}(self): pass
+                def test_future_witness(self): pass
+        """
+        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
+                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
+                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
+            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        # Qualify the lightweight fixture for this test, just as the measured source was qualified.
+        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
+        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
+
+        def run_jobs():
+            results = []
+            for job in ("1/2", "2/2"):
+                with contextlib.redirect_stdout(io.StringIO()) as said:
+                    code = suite.cmd_run(tree, job, workers=2)
+                results.append((code, said.getvalue()))
+            return results
+
+        result = run_jobs()
+        self.assertEqual([code for code, _ in result], [0, 0])
+        self.assertNotEqual([ladder + " (" in said for _, said in result],
+                            [cadence + " (" in said for _, said in result])
+        output = "".join(said for _, said in result)
+        self.assertEqual(sum(int(m) for m in re.findall(r"ROAD-SUITE .*?modules=(\d+)", output)), 4)
+        for method in (ladder, cadence, "test_future_witness", "test_a", "test_b", "test_c"):
+            self.assertEqual(output.count(method + " ("), 1, method)
+        for method in (ladder, cadence):
+            name = f"{suite.PKG}.{module}.{cls}.{method}"
+            public = subprocess.run([sys.executable, "-m", "unittest", name], cwd=tree, capture_output=True)
+            self.assertEqual(public.returncode, 0, public.stderr)
+        for method in (ladder, "test_future_witness"):
+            with patch.dict(os.environ, FAIL_HANDOFF_CASE=method):
+                result = run_jobs()
+            self.assertEqual(sorted(code for code, _ in result), [0, 1])
+            self.assertIn("FAIL: " + method, "".join(said for _, said in result))
+
+        # A tree with an ordinary custom discovery hook or a renamed ladder keeps its whole-module deal.
+        for alternate in (fixture + "\n            def load_tests(loader, tests, pattern): return tests\n",
+                          fixture.replace(ladder, "test_renamed")):
+            self.make(**{module: alternate})
+            groups = suite.deal(suite.discover(tree), suite.read_weights(), 4)
+            got = [g for k in (1, 2) for g in suite.job_groups(suite.discover(tree), suite.read_weights(),
+                                                              k, 2, 2, tree=tree)]
+            self.assertEqual(got, groups)
+
+    def test_split_ladder_and_remainder_emit_valid_suite_receipts(self):
+        import suite_annotations
+        from pathlib import Path
+        module = "test_governed_handoff"
+        cls = "GovernedHandoffCutCDiscoveryAndLadder"
+        ladder = "test_C_W2_two_contact_ladder_advances_from_entry_then_exhausts"
+        cadence = "test_C_W24_a_clean_refusal_keeps_the_cadence"
+        fixture = f"""
+            import os, unittest
+            class {cls}(unittest.TestCase):
+                def setUp(self):
+                    self.assertNotEqual(os.getenv("FAIL_HANDOFF_CASE"), self._testMethodName)
+                def {ladder}(self): pass
+                def {cadence}(self): pass
+                def test_future_witness(self): pass
+        """
+        tree = self.make(**{module: fixture}, test_a="import unittest\nclass A(unittest.TestCase):\n def test_a(self): pass",
+                         test_b="import unittest\nclass B(unittest.TestCase):\n def test_b(self): pass",
+                         test_c="import unittest\nclass C(unittest.TestCase):\n def test_c(self): pass")
+        subprocess.run(["git", "-C", tree, "init", "--quiet"], check=True)
+        subprocess.run(["git", "-C", tree, "add", "."], check=True)
+        subprocess.run(["git", "-C", tree, "-c", "user.name=Example", "-c", "user.email=example@example.edu",
+                        "commit", "--quiet", "-m", "Fictional split handoff tree"], check=True)
+        commit = subprocess.check_output(["git", "-C", tree, "rev-parse", "HEAD"], text=True).strip()
+        real, suite.WEIGHTS = suite.WEIGHTS, put(self.dir, "weights.tsv",
+            f"{module}\t360.0\ntest_a\t250.0\ntest_b\t210.0\ntest_c\t200.0\n")
+        self.addCleanup(setattr, suite, "WEIGHTS", real)
+        digest = hashlib.sha256(textwrap.dedent(fixture).encode()).hexdigest()
+        self.enterContext(patch.object(suite, "HANDOFF_SHA256", digest))
+
+        for fail_case, want_codes in ((None, [0, 0]), (ladder, [0, 1]), (cadence, [0, 1])):
+            codes, outputs, receipts = [], [], []
+            env = {k: v for k, v in os.environ.items() if k != "FAIL_HANDOFF_CASE"}
+            if fail_case:
+                env["FAIL_HANDOFF_CASE"] = fail_case
+            with patch.dict(os.environ, env, clear=True):
+                for job in ("1/2", "2/2"):
+                    rdir = os.path.join(self.dir, f"receipt-{fail_case or 'ok'}-{job.replace('/', '-')}")
+                    with contextlib.redirect_stdout(io.StringIO()) as said:
+                        code = suite.cmd_run(tree, job, workers=2, receipt_dir=rdir)
+                    codes.append(code)
+                    outputs.append(said.getvalue())
+                    receipt, _ = suite_annotations.collect(Path(tree), Path(rdir), commit, None)
+                    receipts.append(receipt)
+            self.assertEqual(sorted(codes), want_codes, (fail_case, outputs))
+            states = [lane["state"] for r in receipts for lane in r["lanes"]]
+            self.assertEqual(states, ["completed"] * len(states), (fail_case, receipts))
+            total_tests = sum(lane["result"]["tests"] for r in receipts for lane in r["lanes"])
+            self.assertEqual(total_tests, 6, (fail_case, receipts))
+            failures = [f for r in receipts for lane in r["lanes"] for f in lane["failures"]]
+            if fail_case is None:
+                self.assertEqual(failures, [])
+            else:
+                self.assertEqual([f["test"] for f in failures], [f"{suite.PKG}.{module}.{cls}.{fail_case}"])
+
     def test_every_module_is_in_exactly_one_process_of_exactly_one_job(self):
         modules, weights = suite.discover(ROOT), suite.read_weights()
         for n, workers in ((8, 2), (8, 1), (3, 4)):
-            jobs = [suite.job_groups(modules, weights, k, n, workers) for k in range(1, n + 1)]  # as cmd_run takes them
-            self.assertEqual(sorted(m for j in jobs for g in j for m in g), modules, (n, workers))
+            jobs = [suite.job_groups(modules, weights, k, n, workers, tree=ROOT) for k in range(1, n + 1)]
+            selections = [m for job in jobs for group in job for m in group]
+            if suite.LADDER in selections:
+                self.assertEqual(selections.count(suite.LADDER), 1)
+                self.assertEqual(selections.count(suite.REMAINDER), 1)
+                selections.remove(suite.LADDER)
+                selections[selections.index(suite.REMAINDER)] = suite.HANDOFF
+            self.assertEqual(sorted(selections), modules, (n, workers))
             self.assertTrue(all(len(j) == workers for j in jobs))
 
     def test_the_database_image_is_read_from_the_test_helper(self):
@@ -537,6 +805,11 @@ class Decide(Tmp):
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
+        for flags in (self.F, after, self.NONE, {**self.NONE, "approval": True}):  # #435: road.yml judges a group as a pull request
+            for event in ("pull_request_target", "merge_group"):
+                self.assertEqual(p(event, "", flags, for_="road"), p("pull_request_target", "", flags), (event, flags))
+            for event in ("pull_request", "push", "workflow_dispatch"):
+                self.assertRaises(ValueError, p, event, "QUEUE", flags, for_="road")
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):  # a branch name is no longer read
             decide.main(["plan", "--event", "push", "--mode", "QUEUE", "--ref", "refs/heads/reform/suite-1"])
 
@@ -1891,6 +2164,167 @@ class Fast(Tmp):
         verdict, words = fast.check_scan(self.dir, (base, [("A", "agents.override.md")], []))  # a twin in another case
         self.assertEqual(verdict, "FAIL"); self.assertIn("cannot see (letter case): 'agents.override.md'", words)
 
+    # #721. Where a file system folds letter case or Unicode form (the machine agents work on), a checkout puts a
+    # later node in the place of an earlier one that folds to the same name: a folder where a wall file was, a file
+    # where a wall folder was, unreviewed words where reviewed ones were. Main holds no such pair. The cure has two
+    # arms, each tested alone below: the tier weighs a path that is, or runs through, a twin of a wall (or of a
+    # folder that holds one) as that wall; and the scan refuses any change after which the tree holds two names
+    # that fold to one, or a name that folds to a wall's without being it.
+
+    def test_a_folder_named_like_a_protected_file_in_another_letter_case_is_not_a_free_change(self):
+        """Found in the attack on #699, on main before it (#721). The scan refused the FILE `claude.md`; the path
+        `claude.md/notes.md` was PROSE and clean, and where a file system folds letter case git puts that folder in
+        the entry file's place at checkout: the clone has no entry file to read."""
+        base = self.repo()  # it holds CLAUDE.md and AGENTS.md
+        m = tier.load_map()
+        for name in ("CLAUDE.md", "AGENTS.md", "OPERATIONS.md", "REVIEW.md", "3_Engineering.md", "GOAL.md", "1_Vision.md",
+                     "PRODUCT_RULINGS.md"):
+            through = name.lower() + "/notes.md"
+            with self.subTest(path=through):
+                self.assertNotIn(tier.classify(name, m)[0], tier.FREE_CLASSES)  # the file itself is weighed
+                answer = tier.compute([("A", through)], m)
+                refused = fast.check_scan(self.dir, (base, [("A", through)], []))[0] == "FAIL"
+                self.assertTrue(refused or answer["needs"]["attack"] or answer["needs"]["founder"] or answer["needs"]["approval"],
+                                f"{through}: {answer['line']}; and the scan is clean")
+        blob = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input="notes\n", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        git(self.dir, "-c", "core.ignorecase=false", "update-index", "--add", "--cacheinfo", "100644", blob, "claude.md/notes.md")
+        git(self.dir, "-c", "core.ignorecase=false", "commit", "-qm", "a later change: one new document")
+        clone = self.dir + "-clone"
+        self.addCleanup(shutil.rmtree, clone, True)
+        subprocess.run(["git", "clone", "-q", self.dir, clone], capture_output=True, check=True, env=own_env())
+        folds = os.path.exists(os.path.join(clone, "agents.MD"))  # no tracked name: only a folding file system has it
+        self.assertEqual(os.path.isdir(os.path.join(clone, "CLAUDE.md")), folds)  # what git does; no cure changes it
+
+    # The folders that hold a wall (or a floor), written here a second time on purpose: a file, a link or a
+    # submodule in such a folder's place replaces the whole folder where a file system folds names (F2).
+    # Under #959/#973, folders holding only handed-over walls (WALL-CHECKS, WALL-WORDS, FLOOR-TEST) ask for
+    # `approval` (enforced by road.yml in any case/Unicode form) while folders holding founder walls ask for `founder`.
+    WALL_FOLDERS = ("road", ".github", ".github/workflows", "db", "packages", "packages/spine", "packages/spine/tests", "design",
+                    "design/console", "design/console/variants", "evals", "web", "web/src", "crucible", "exchange", "sheets",
+                    "exchange/founder-lane", "exchange/sealed-lane", "docs", "session", "session/harness", ".claude",
+                    "a/.claude", "a/.codex", "a/.env.d", ".cursor", ".devin", ".windsurf")
+    HANDED_OVER_WALL_FOLDERS = frozenset({"db", "packages", "packages/spine", "packages/spine/tests", "design",
+                                          "design/console", "design/console/variants", "evals", "web"})
+
+    def test_a_file_named_like_a_folder_that_holds_a_wall_is_weighed_as_that_wall_and_its_twin_refused(self):
+        base = self.repo()
+        m = tier.load_map()
+        mine = owned(os.path.join(self.dir, "owners"), self.WALL_FOLDERS)
+        for folder in self.WALL_FOLDERS:
+            for path in (folder, folder.swapcase(), folder.upper() + ".", folder.title()):
+                with self.subTest(path=path):
+                    answer = tier.compute([("A", path)], m)  # web/src holds a floor and no wall: no founder/approval
+                    want = (("suite", "attack") if folder == "web/src"
+                            else ("approval",) if folder in self.HANDED_OVER_WALL_FOLDERS
+                            else ("founder",))
+                    self.assertEqual([f for f in want if not answer["needs"][f]], [], f"{path}: {answer['line']}")
+                    refused = fast.check_scan(self.dir, (base, [("A", path)], []))[0] == "FAIL"
+                    if answer["needs"]["founder"]:
+                        if path != folder:  # a twin of a founder wall is refused by the scan
+                            self.assertTrue(refused, path)
+                        else:  # exact spelling: the code-owner file asks him, or the scan refuses (a folder's pattern sees no file)
+                            self.assertTrue(path in mine or refused, path)
+
+    def test_the_tree_after_a_change_never_holds_two_names_that_are_one(self):
+        """F8, F9: any tracked path, not only a wall. A prose twin of a product file would put words nobody
+        attacked where the reviewed file was; two changed paths may collide with each other; composed and
+        decomposed accents collide with no warning at all. The tree after the change is the tree it starts from,
+        less what it deletes, plus what it adds."""
+        git(self.dir, "init", "-q", "-b", "main")
+        base = commit(self.dir, "base", **{"kept.md": "a\n", "ARCHITECTURE.md": "reviewed\n", "web/src/App.tsx": "x\n",
+                                           "caf\u00e9.md": "c\n", "sheets/q.md": "his\n", "CLAUDE.md": "x\n"})
+        refused = (([("A", "architecture.md")], "architecture.md"), ([("A", "web/src/app.tsx")], "web/src/app.tsx"),
+                   ([("A", "Web/src/x.tsx")], "Web"), ([("A", "cafe\u0301.md")], "cafe\u0301.md"), ([("A", "KEPT.MD.")], "KEPT.MD."),
+                   ([("A", "kept.md/x.md")], "kept.md"), ([("A", "new/a.md"), ("A", "NEW/b.md")], "NEW"),
+                   ([("A", "n.md"), ("M", "N.md")], "N.md"), ([("A", "\u017fheets.md"), ("A", "sheets.MD")], "sheets.MD"))
+        for changes, named in refused:  # each is named in the finding
+            with self.subTest(changes=ascii(changes)):
+                verdict, words = fast.check_scan(self.dir, (base, changes, []))
+                self.assertEqual(verdict, "FAIL", words)
+                self.assertIn(f"'{scan.shown(named)}'", words)
+        for twin in ("sheets/Q.md", "Sheets/r.md"):  # a founder's path is never named, only placed
+            verdict, words = fast.check_scan(self.dir, (base, [("M", "kept.md"), ("A", twin)], []))
+            self.assertEqual(verdict, "FAIL"); self.assertIn("changed path 2 of 2", words); self.assertNotIn("heets", words)
+        for changes in ([("D", "kept.md"), ("A", "Kept.md")], [("M", "kept.md"), ("A", "notes/new.md")],
+                        [("D", "ARCHITECTURE.md"), ("A", "architecture.md")], [("A", "cafe.md")], [("A", "\u0131.md"), ("A", "i.md")]):
+            with self.subTest(changes=ascii(changes)):  # a rename in another case, a plain change, distinct names
+                self.assertEqual(fast.check_scan(self.dir, (base, changes, []))[0], "ok")
+        self.assertEqual(fast.check_scan(self.dir, ("0" * 40, [("A", "x.md")], []))[0], "FAIL")  # no tree to list: not clean
+        # a link and a submodule are nodes of the tree like a file (F6): the tree the change starts from holds both
+        index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, ".git", "other-index"))
+        link = subprocess.run(["git", "-C", self.dir, "hash-object", "-w", "--stdin"], input="kept.md", capture_output=True,
+                              text=True, check=True, env=own_env()).stdout.strip()
+        for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"120000,{link},Notes"],
+                     ["update-index", "--add", "--cacheinfo", f"160000,{base},vendor/lib"]):
+            subprocess.run(["git", "-C", self.dir, *args], check=True, env=index)
+        tree = subprocess.run(["git", "-C", self.dir, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+        linked = git(self.dir, "commit-tree", tree, "-p", base, "-m", "a link and a submodule")
+        for path in ("notes/a.md", "NOTES", "vendor/LIB", "Vendor/lib/x.md"):
+            with self.subTest(path=path):
+                self.assertEqual(fast.check_scan(self.dir, (linked, [("A", path)], []))[0], "FAIL", path)
+        self.assertEqual(fast.check_scan(self.dir, (linked, [("A", "vendor/other.md")], []))[0], "ok")
+        elsewhere = os.path.join(self.dir, "a checkout of one commit")  # the workflow's form: the tree has no
+        os.makedirs(elsewhere)                                          # history, the history repository is named
+        self.assertEqual(fast.check_scan(elsewhere, (base, [("A", "architecture.md")], []), history=self.dir)[0], "FAIL")
+        self.assertEqual(fast.check_scan(elsewhere, (base, [("A", "notes/new.md")], []), history=self.dir)[0], "ok")
+
+    def test_a_twin_through_git_the_planner_the_scan_a_clone_a_pull_and_the_clone_script(self):
+        """Real git end to end. Main holds the entry file, the road and a product file as reviewed; a later change
+        adds one thing: a folder twin of the entry file (F1), a link twin of the road's folder (F2, F6), a prose
+        twin of the product file (F8). road.yml's plan (a real process) must name the founder and fail the twin
+        guard (#973) for the two walls; the fast checks' scan, on the change as it reads it, must refuse all three.
+        And what git does without the cure, on this file system: a clone, a pull and road/clone-for-agents of the
+        change leave the twin in the place."""
+        origin = os.path.join(self.dir, "origin")
+        put(origin, "CLAUDE.md", "the entry file\n"); put(origin, "AGENTS.md", "the entry file\n")
+        put(origin, "road/tier.py", "reviewed\n"); put(origin, "ARCHITECTURE.md", "reviewed\n"); put(origin, "README.md", "plain\n")
+        git(origin, "init", "-q", "-b", "main"); git(origin, "add", "-A"); git(origin, "commit", "-qm", "base")
+        git(origin, "config", "uploadpack.allowFilter", "true")
+        base = git(origin, "rev-parse", "HEAD")
+        script, road = os.path.join(HERE, "clone-for-agents"), road_copy(os.path.join(self.dir, "plan"), base)
+        cases = {"claude.md/notes.md": ("100644", "notes\n", "CLAUDE.md", True), "Road": ("120000", "README.md", "road", True),
+                 "architecture.md": ("100644", "words no reviewer saw\n", "ARCHITECTURE.md", False)}
+        for k, (twin, (mode, text, place, wall)) in enumerate(cases.items()):
+            with self.subTest(twin=twin):
+                git(origin, "update-ref", "refs/heads/main", base)
+                pulled = os.path.join(self.dir, f"pulled{k}")
+                git(self.dir, "clone", "-q", "file://" + origin, pulled)  # an agent's clone, made before the change
+                blob = subprocess.run(["git", "-C", origin, "hash-object", "-w", "--stdin"], input=text, capture_output=True,
+                                      text=True, check=True, env=own_env()).stdout.strip()
+                index = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, f"index{k}"))
+                for args in (["read-tree", base], ["update-index", "--add", "--cacheinfo", f"{mode},{blob},{twin}"]):
+                    subprocess.run(["git", "-C", origin, "-c", "core.ignorecase=false", *args], check=True, env=index)
+                tree = subprocess.run(["git", "-C", origin, "write-tree"], capture_output=True, text=True, check=True, env=index).stdout.strip()
+                head = git(origin, "commit-tree", tree, "-p", base, "-m", "a later change: one new name")
+                git(origin, "update-ref", "refs/heads/main", head)
+                found = fast.change(origin, base, history=origin)
+                self.assertEqual(found[1], [("A", twin)])                 # the change is the twin alone
+                verdict, words = fast.check_scan(origin, found)
+                self.assertEqual(verdict, "FAIL", words)
+                outputs = put(self.dir, f"plan{k}.out")
+                done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "pull_request_target",
+                                       "--base", base, "--head", head, "--repo", origin], capture_output=True, text=True,
+                                      env=dict(os.environ, GITHUB_OUTPUT=outputs))
+                self.assertEqual((done.returncode, done.stderr), (1 if wall else 0, ""))
+                with open(outputs, encoding="utf-8") as fh:
+                    plan = dict(line.split("=") for line in fh.read().split())
+                if wall:
+                    self.assertEqual(plan["founder"], "true", done.stdout)
+                clone, agents = os.path.join(self.dir, f"clone{k}"), os.path.join(self.dir, f"agents{k}")
+                git(self.dir, "clone", "-q", "file://" + origin, clone)
+                subprocess.run(["git", "-C", pulled, "pull", "-q", "--ff-only"], capture_output=True, env=own_env())
+                done = subprocess.run(["sh", script, agents], cwd=pulled, capture_output=True, text=True, env=own_env())
+                self.assertEqual(done.returncode, 0, done.stderr)
+                folds = os.path.exists(os.path.join(clone, "readme.MD"))  # no tracked name: only a folding file system has it
+                for where in (clone, pulled, agents):  # what git does with the twin of a file; no cure changes it
+                    full = os.path.join(where, place)
+                    if place == "CLAUDE.md":
+                        self.assertEqual(os.path.isdir(full), folds, where)
+                    elif place == "ARCHITECTURE.md":
+                        with open(full, encoding="utf-8") as fh:
+                            self.assertEqual(fh.read() != "reviewed\n", folds, where)
+
     def test_a_folder_name_does_not_switch_the_key_shape_scan_off(self):
         """Only a path the MAP classes WALL-FOUNDER is left unopened. A folder that merely carries one of his
         folders' names is nobody's wall (not the map's, the code-owner file's or the sparse list's): it is checked
@@ -2124,13 +2558,18 @@ class Fast(Tmp):
         git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
         return tree
 
-    def run_fast(self, tree):
-        """-> (exit code, {check: verdict}, the last line)"""
+    def run_fast_lines(self, tree, extra=()):
+        """-> (exit code, {check: verdict}, output lines)"""
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            code = fast.main(["--tree", tree])
+            code = fast.main(["--tree", tree, *extra])
         lines = out.getvalue().split("\n")[:-1]
         self.assertEqual([line for line in lines if line.lstrip().startswith("::")], [])  # no line is a command to the runner
         checks = {m.group(2): m.group(1) for m in (re.match(r"(ok|note|FAIL) +[0-9.]+s  ([^:]+):", line) for line in lines) if m}
+        return code, checks, lines
+
+    def run_fast(self, tree, extra=()):
+        """-> (exit code, {check: verdict}, the last line)"""
+        code, checks, lines = self.run_fast_lines(tree, extra)
         return code, checks, lines[-1]
 
     def test_fast_accepts_an_earlier_named_stage_but_still_requires_external_pins(self):
@@ -2343,8 +2782,250 @@ class Sample(unittest.TestCase):
         for name in ("test_road.py", "test_x.py", "x_test.py", "test_y.txt", "helper.py"):
             put(tree, "road/" + name)
         self.assertEqual(fast.road_tests(tree), ["road/test_road.py", "road/test_x.py"])
+        ran = fast.run_road_tests(tree, workers=2)
+        self.assertEqual([(name, verdict) for name, verdict, _words, _elapsed in ran],
+                         [("road/test_road.py", "ok"), ("road/test_x.py", "ok")])
         with open(os.path.join(HERE, "check-fast"), encoding="utf-8") as fh:
-            self.assertIn("for name in road_tests(tree):", fh.read())
+            src = fh.read()
+        self.assertIn("modules = road_tests(tree)", src)
+        self.assertIn("run_road_tests(tree", src)
+
+    def test_road_tests_run_for_any_road_workflow_evals_or_law_path(self):
+        for path in ("road", "road/check-fast", "Road/Tier.py", ".github/workflows/checks.yml",
+                     ".GitHub/CODEOWNERS", "evals/run_evals.py", "EVALS/check_pins.py",
+                     "AGENTS.md", "agents.md", "CLAUDE.md", "3_Engineering.md", "3_engineering.md",
+                     "REVIEW.md", "OPERATIONS.md", "APPROVAL.md", "GOAL.md", "1_Vision.md", "1_vision.md",
+                     # Extra files read or pinned by road/test_*.py
+                     "packages/spine/pyproject.toml", "Packages/Spine/PyProject.toml",
+                     "tools/runner_shadow_test.py", "tools/runner_observation_test.py",
+                     "tools/runner_observation.py", "tools/runner_shadow.py",
+                     "db/apply_harness.py", "packages/spine/tests/db_util.py",
+                     "packages/spine/tests/test_pii.py", "packages/spine/tests/test_fictional_register.py",
+                     # Wall-9 (WALL-RULE / WALL-CHECKS / WALL-LAW) + all WALL-* & UNKNOWN from road/path_map.toml
+                     ".claude/settings.json", "CODEOWNERS", "docs/CODEOWNERS", "web/vitest.config.ts",
+                     "AGENTS.override.md", "CLAUDE.local.md", "AGENTS.md/x", "packages/CLAUDE.md",
+                     ".gitattributes", ".gitignore", ".mcp.json", ".codex/config.toml", ".lfsconfig",
+                     "session/harness/cfg.toml",
+                     "sheets/x.md", "exchange/founder-lane/x.md",
+                     "PRODUCT_RULINGS.md", "packages/spine/tests/test_prompts.py",
+                     "Makefile"):
+            with self.subTest(needs=path):
+                self.assertTrue(fast.needs_road_tests([("M", path)], event_name="pull_request"), path)
+        self.assertTrue(fast.needs_road_tests([("A", "Makefile")], event_name="pull_request"))
+        with patch.object(fast.tier, "measure", return_value=("WALL-FUTURE", None, set())):
+            self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request"))
+        # Deleted or renamed files under packages/spine/tests/ trigger road tests; A/M of ordinary tests do not
+        self.assertTrue(fast.needs_road_tests([("D", "packages/spine/tests/test_governed_handoff.py")], event_name="pull_request"))
+        self.assertTrue(fast.needs_road_tests([("R100", "packages/spine/tests/test_governed_handoff.py")], event_name="pull_request"))
+        self.assertFalse(fast.needs_road_tests([("M", "packages/spine/tests/test_governed_handoff.py")], event_name="pull_request"))
+        self.assertFalse(fast.needs_road_tests([("A", "packages/spine/tests/test_new_witness.py")], event_name="pull_request"))
+        for fail_closed in (
+            None, [], RuntimeError("boom"), "ab",
+            [("M", "../escape")], ["bad-entry"],
+            [("M", "")], [("M", ".")], [("M", "/")], [("M", "./")], [("M", "road/..")],
+            [("M", "   ")], ["ab"], ("ab",), [("", "")], [("   ", "packages/spine/walk.py")],
+        ):
+            with self.subTest(fail_closed=repr(fail_closed)):
+                self.assertTrue(fast.needs_road_tests(fail_closed, event_name="pull_request"))
+        # Missing or invalid road/path_map.toml fails closed
+        broken_tree = os.path.join(self.dir, "broken-map")
+        put(broken_tree, "road/path_map.toml", "not valid toml =\n")
+        self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request", tree=broken_tree))
+        self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request",
+                                              tree=os.path.join(self.dir, "missing-map")))
+        for skipped in ("packages/spine/walk.py", "packages/spine/tests/test_plain.py",
+                        "docs/roadmap.md", "roadmap.md", "web/src/App.tsx"):
+            with self.subTest(skipped=skipped):
+                self.assertFalse(fast.needs_road_tests([("M", skipped)], event_name="pull_request"), skipped)
+
+        passing_test = "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): pass\n"
+        for label, edits in (
+            ("road", {"road/note.txt": "fictional road note\n"}),
+            ("github", {".github/note.txt": "fictional github note\n"}),
+            ("evals", {"evals/note.txt": "fictional evals note\n"}),
+            ("entry", {"AGENTS.md": "updated\n", "CLAUDE.md": "updated\n"}),
+            ("law", {"3_Engineering.md": "fictional law\n"}),
+            ("review", {"REVIEW.md": "fictional review\n"}),
+            ("operations", {"OPERATIONS.md": "fictional ops\n"}),
+            ("approval", {"APPROVAL.md": "fictional approval\n"}),
+            ("goal", {"GOAL.md": "fictional goal\n"}),
+            ("pyproject", {"packages/spine/pyproject.toml": "[project]\nname = 'fictional'\n"}),
+            ("runner_shadow_test", {"tools/runner_shadow_test.py": "pass\n"}),
+            ("runner_observation_test", {"tools/runner_observation_test.py": "pass\n"}),
+            ("apply_harness", {"db/apply_harness.py": "IMAGE = 'fictional'\n"}),
+            ("db_util", {f"{suite.TESTS}/db_util.py": DependencyLocks.service + "# fictional comment\n"}),
+            ("test_pii", {f"{suite.TESTS}/test_pii.py": passing_test}),
+            ("test_fictional_register", {f"{suite.TESTS}/test_fictional_register.py": passing_test}),
+            ("wall_claude", {".claude/settings.json": "{}\n"}),
+            ("wall_codeowners", {"CODEOWNERS": "* @fictional\n"}),
+            ("wall_vitest", {"web/vitest.config.ts": "export default {};\n"}),
+            ("wall_agents_override", {"AGENTS.override.md": "fictional override\n"}),
+            ("wall_nested_claude", {"packages/CLAUDE.md": "fictional nested\n"}),
+            ("wall_gitattributes", {".gitattributes": "*.txt text\n"}),
+            ("wall_session_harness", {"session/harness/cfg.toml": "ok = true\n"}),
+        ):
+            with self.subTest(e2e=label), patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+                tree = self.made_tree()
+                for rel, text in edits.items():
+                    put(tree, rel, text)
+                code, checks, _ = self.run_fast(tree)
+                self.assertEqual(code, 0, checks)
+                self.assertEqual(checks.get("road/test_checks.py"), "ok")
+                self.assertEqual(checks.get("road/test_road.py"), "ok")
+                self.assertNotIn("road tests", checks)
+                shutil.rmtree(tree)
+
+        # Live E2E: deleting a module under packages/spine/tests/ runs road tests; adding a new test skips them
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+            tree = self.made_tree()
+            put(tree, ".gitignore", "__pycache__/\n*.pyc\n")
+            put(tree, f"{suite.TESTS}/test_governed_handoff.py", passing_test)
+            git(tree, "add", ".gitignore", f"{suite.TESTS}/test_governed_handoff.py")
+            git(tree, "commit", "-qm", "add weighted test module")
+            git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+            put(tree, f"{suite.TESTS}/test_new_witness.py", passing_test)
+            code, checks, _ = self.run_fast(tree)
+            self.assertEqual(code, 0, checks)
+            self.assertEqual(checks.get("road tests"), "note")
+            self.assertNotIn("road/test_checks.py", checks)
+            os.remove(os.path.join(tree, f"{suite.TESTS}/test_new_witness.py"))
+            os.remove(os.path.join(tree, f"{suite.TESTS}/test_governed_handoff.py"))
+            code, checks, _ = self.run_fast(tree)
+            self.assertEqual(code, 0, checks)
+            self.assertEqual(checks.get("road/test_checks.py"), "ok")
+            self.assertEqual(checks.get("road/test_road.py"), "ok")
+            self.assertNotIn("road tests", checks)
+            shutil.rmtree(tree)
+
+    def test_road_tests_run_on_push_event_and_when_forced(self):
+        for event in (" PUSH ", "push ", "merge_group", "schedule", "workflow_dispatch", "", "   "):
+            with self.subTest(event=event):
+                self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name=event), repr(event))
+        self.assertFalse(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request"))
+        self.assertFalse(fast.needs_road_tests([("M", "docs/note.md")], event_name=" PULL_REQUEST "))
+        self.assertTrue(fast.needs_road_tests([("M", "docs/note.md")], event_name="pull_request", force=True))
+
+        def non_road_tree():
+            tree = self.made_tree()
+            put(tree, ".gitignore", "__pycache__/\n*.pyc\n")
+            git(tree, "add", ".gitignore"); git(tree, "commit", "-qm", "ignore pycache")
+            git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+            put(tree, f"{suite.TESTS}/test_plain.py",
+                "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): self.assertTrue(True)\n")
+            put(tree, "docs/note.md", "fictional prose\n")
+            return tree
+
+        # Control + non-pull_request CI events on clean non-road trees
+        for event in ("push", "merge_group", "schedule", "workflow_dispatch", "", "   "):
+            with self.subTest(e2e_event=event):
+                tree = non_road_tree()
+                try:
+                    with patch.dict(os.environ, {"GITHUB_EVENT_NAME": " PULL_REQUEST "}):
+                        code, checks, _ = self.run_fast(tree)
+                    self.assertEqual(code, 0, checks)
+                    self.assertEqual(checks.get("road tests"), "note")
+                    self.assertNotIn("road/test_checks.py", checks)
+                    with patch.dict(os.environ, {"GITHUB_EVENT_NAME": event}):
+                        code, checks, _ = self.run_fast(tree)
+                    self.assertEqual(code, 0, checks)
+                    self.assertEqual(checks.get("road/test_checks.py"), "ok")
+                    self.assertEqual(checks.get("road/test_road.py"), "ok")
+                    self.assertNotIn("road tests", checks)
+                finally:
+                    shutil.rmtree(tree, ignore_errors=True)
+
+        # Control + --force-road-tests on a fresh non-road tree (proving skip without flag, run with flag)
+        tree = non_road_tree()
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+            code, checks, _ = self.run_fast(tree)
+            self.assertEqual(code, 0, checks)
+            self.assertEqual(checks.get("road tests"), "note")
+            self.assertNotIn("road/test_checks.py", checks)
+            code, checks, _ = self.run_fast(tree, extra=("--force-road-tests",))
+        self.assertEqual(code, 0, checks)
+        self.assertEqual(checks.get("road/test_checks.py"), "ok")
+        self.assertEqual(checks.get("road/test_road.py"), "ok")
+        self.assertNotIn("road tests", checks)
+        shutil.rmtree(tree)
+
+    def test_run_road_tests_executes_modules_concurrently_with_multiple_workers(self):
+        tree = os.path.join(self.dir, "barrier")
+        ready_a = os.path.join(self.dir, "a.ready")
+        ready_b = os.path.join(self.dir, "b.ready")
+        barrier = textwrap.dedent("""\
+            import os, sys, time
+            mine, peer = {mine!r}, {peer!r}
+            open(mine, "w").close()
+            deadline = time.monotonic() + 3.0
+            while not os.path.exists(peer):
+                if time.monotonic() >= deadline:
+                    print("barrier timeout: modules did not run concurrently")
+                    sys.exit(1)
+                time.sleep(0.02)
+            """)
+        put(tree, "road/test_barrier_a.py", barrier.format(mine=ready_a, peer=ready_b))
+        put(tree, "road/test_barrier_b.py", barrier.format(mine=ready_b, peer=ready_a))
+        ran = fast.run_road_tests(tree, workers=2)
+        self.assertEqual([(n, v) for n, v, _w, _e in ran],
+                         [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
+
+    def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
+        expected = ["tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+                    "entry files", "size caps", "code owners", "dependency locks", "tests"]
+        note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
+        for label, rel, body in (
+            ("TEST", f"{suite.TESTS}/test_plain.py",
+             "import unittest\nclass T(unittest.TestCase):\n    def test_ok(self): self.assertEqual(1, 1)\n"),
+            ("PRODUCT", "packages/spine/walk.py", "VALUE = 1\n"),
+        ):
+            for event in ("pull_request", None):
+                with self.subTest(kind=label, event=event):
+                    tree = self.made_tree()
+                    marker = os.path.join(tree, "road_test_ran.marker")
+                    put(tree, "road/test_road.py", f"open({marker!r}, 'w').write('ran')\n")
+                    git(tree, "add", "road/test_road.py"); git(tree, "commit", "-qm", "marker road test")
+                    git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+                    put(tree, rel, body)
+                    env = dict(os.environ)
+                    if event is None:
+                        env.pop("GITHUB_EVENT_NAME", None)
+                    else:
+                        env["GITHUB_EVENT_NAME"] = event
+                    with patch.dict(os.environ, env, clear=True):
+                        code, checks, lines = self.run_fast_lines(tree)
+                    self.assertEqual((code, list(checks)), (0, expected))
+                    self.assertEqual(checks["road tests"], "note")
+                    self.assertIn(note_line, lines)
+                    self.assertFalse(os.path.exists(marker))
+                    shutil.rmtree(tree)
+
+    def test_parallel_road_tests_preserve_sorted_order_budget_cpus_and_propagate_failure(self):
+        self.assertEqual(fast.road_workers(1), 1)
+        self.assertEqual(fast.road_workers(2), 2)
+        self.assertGreater(fast.road_workers(10), 2)
+        self.assertLess(fast.road_workers(10), 10)
+
+        tree = self.made_tree()
+        put(tree, "road/test_alpha.py", "pass\n")
+        put(tree, "road/test_beta.py", "print('fictional road failure'); raise SystemExit(1)\n")
+        with patch.dict(os.environ, {"GITHUB_EVENT_NAME": "pull_request"}):
+            code, checks, lines = self.run_fast_lines(tree)
+        self.assertEqual(code, 1)
+        road_lines = [k for k in checks if k.startswith("road/test_")]
+        self.assertEqual(road_lines, ["road/test_alpha.py", "road/test_beta.py", "road/test_checks.py", "road/test_road.py"])
+        self.assertEqual([c for c, v in checks.items() if v == "FAIL"], ["road/test_beta.py"])
+        self.assertIn("check-fast: FAIL", lines[-1])
+        self.assertIn("(1 failed)", lines[-1])
+        self.assertTrue(any("fictional road failure" in l for l in lines))
+
+        put(tree, "road/test_alpha.py", "raise SystemExit(2)\n")
+        ran = fast.run_road_tests(tree, workers=2)
+        self.assertEqual([(n, v) for n, v, _w, _e in ran], [
+            ("road/test_alpha.py", "FAIL"),
+            ("road/test_beta.py", "FAIL"),
+            ("road/test_checks.py", "ok"),
+            ("road/test_road.py", "ok"),
+        ])
 
     def test_the_code_owner_file_must_be_the_generators_output_for_the_trees_own_map(self):
         with open(os.path.join(HERE, "path_map.toml"), encoding="utf-8") as fh:
@@ -2653,13 +3334,14 @@ def load_workflow(text):
     return tree
 
 
-# #1114 (rule 2): road.yml as one tree, closed. At each level the harness descends through, the keys that exist today,
+# #1114 (rule 2) & #435: road.yml as one tree, closed. At each level the harness descends through, the keys that exist,
 # and who reads each: "harness" (it runs it, evaluates it, or holds its value: see `closed`), or the named Workflows pin.
 # A key at a level that is not in this table, and a level that is not in it, fail before anything runs; a test holds
-# the table to be exactly the file's keys.
+# the table to be exactly the file's keys. Both the pre-paste pull_request_target-only file and the founder-pasted
+# merge_group file have their exact closed table.
 H, TRIGGERS, TWIN = "harness", "pin: test_the_triggers_are_what_the_road_says_and_no_others", \
     "pin: test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change"
-ROAD_TABLE = {
+ROAD_TABLE_PR = {
     "": {"name": H, "on": TRIGGERS, "permissions": "pin: test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none",
          "jobs": H},
     "on": {"pull_request_target": TRIGGERS},
@@ -2673,14 +3355,124 @@ ROAD_TABLE = {
     "jobs.*.steps.*.with": dict.fromkeys(("fetch-depth", "filter", "sparse-checkout", "persist-credentials", "python-version"), H),
     "jobs.*.steps.*.env": dict.fromkeys(("HEAD_SHA", "GH_TOKEN", "REPO", "ATTACK", "AFTER", "AUTHOR", "APPROVAL", "NEEDS"), H),
 }
-WITH_VALUES = {"fetch-depth": "0", "filter": "blob:none", "sparse-checkout": "road", "persist-credentials": "false",
-               "python-version": "3.12"}  # the `with:` values the harness holds as written
+ROAD_TABLE_MQ = {
+    "": {"name": H, "on": TRIGGERS, "permissions": "pin: test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none",
+         "jobs": H},
+    "on": {"pull_request_target": TRIGGERS, "merge_group": TRIGGERS},
+    "on.pull_request_target": {"types": TRIGGERS, "branches": TRIGGERS},
+    "on.merge_group": {},
+    "permissions": {},
+    "jobs": dict.fromkeys(("tier", "attack", "approval", "road"), H),
+    "jobs.*": {**dict.fromkeys(("name", "needs", "if", "runs-on", "timeout-minutes", "outputs", "steps"), H), "permissions": TWIN},
+    "jobs.*.permissions": dict.fromkeys(("contents", "pull-requests", "statuses"), TWIN),
+    "jobs.*.outputs": dict.fromkeys(("suite", "attack", "founder", "approval", "attack_after_merge", "run_attack", "run_approval",
+                                     "head", "author"), H),
+    "jobs.*.steps.*": dict.fromkeys(("name", "id", "if", "uses", "with", "env", "run"), H),
+    "jobs.*.steps.*.with": dict.fromkeys(("ref", "fetch-depth", "filter", "sparse-checkout", "persist-credentials", "python-version"), H),
+    "jobs.*.steps.*.env": dict.fromkeys(("HEAD_SHA", "CHANGE_SHA", "BOUND_HEAD", "GROUP_REF", "GH_TOKEN", "REPO", "NUMBER",
+                                         "BASE_SHA", "GROUP_SHA", "EVENT", "ATTACK", "AFTER", "AUTHOR", "APPROVAL", "NEEDS"), H),
+}
+
+
+def road_has_merge_group(text=None):
+    """Whether road.yml already includes the founder-pasted merge_group trigger (#435)."""
+    return "merge_group" in (load_workflow(text if text is not None else workflow("road.yml")).get("on") or {})
+
+
+def merge_group_road_yml():
+    """road.yml with the founder-pasted merge_group trigger (#435): when deployed in .github/workflows/road.yml, returns
+    the real file directly; before the founder's paste, applies the exact paste transformation to main's road.yml so the
+    merge-group harness tests run end-to-end against main's untouched workflow too."""
+    text = workflow("road.yml")
+    if road_has_merge_group(text):
+        return text
+    edits = (
+        ("    branches: [ main ]\n",
+         "    branches: [ main ]\n"
+         "  # The merge queue's candidate: `road` must report on it or nothing merges. One pull request a group.\n"
+         "  merge_group:\n"),
+        ("    timeout-minutes: 10\n    permissions:\n      contents: read\n",
+         "    timeout-minutes: 10\n    permissions:\n      contents: read\n      pull-requests: read\n"),
+        ("      run_approval: ${{ steps.plan.outputs.run_approval }}\n",
+         "      run_approval: ${{ steps.plan.outputs.run_approval }}\n"
+         "      head: ${{ steps.group.outputs.head || github.event.pull_request.head.sha }}\n"
+         "      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}\n"),
+        ("        with:\n          fetch-depth: 0\n",
+         "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n          fetch-depth: 0\n"),
+        ("      - name: The pull request's commits, as objects (nothing of them is checked out)\n"
+         "        env:\n"
+         "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
+         '        run: git fetch --no-tags --filter=blob:none origin "$HEAD_SHA"\n',
+         "      - name: The change's commits and main's tip, as objects (nothing of them is checked out)\n"
+         "        env:\n"
+         "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}\n"
+         '        run: git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"\n'),
+        ("      - name: What this change needs\n"
+         "        id: plan\n"
+         "        env:\n"
+         "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
+         '        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"\n',
+         "      - name: The merge group's pull request, from the queue's branch name\n"
+         "        id: number\n"
+         "        if: github.event_name == 'merge_group'\n"
+         "        env:\n"
+         "          GROUP_REF: ${{ github.event.merge_group.head_ref }}\n"
+         '        run: python3 road/decide.py number --ref "$GROUP_REF"\n'
+         "      - name: That pull request, as GitHub has it now\n"
+         "        if: github.event_name == 'merge_group'\n"
+         "        env:\n"
+         "          GH_TOKEN: ${{ github.token }}\n"
+         "          REPO: ${{ github.repository }}\n"
+         "          NUMBER: ${{ steps.number.outputs.number }}\n"
+         '        run: gh api "repos/$REPO/pulls/$NUMBER" > "$RUNNER_TEMP/pull.json" || rm -f "$RUNNER_TEMP/pull.json"\n'
+         "      - name: Is the candidate that pull request's head, squashed onto main's tip?\n"
+         "        id: group\n"
+         "        if: github.event_name == 'merge_group'\n"
+         "        env:\n"
+         "          GROUP_REF: ${{ github.event.merge_group.head_ref }}\n"
+         "          BASE_SHA: ${{ github.event.merge_group.base_sha }}\n"
+         "          GROUP_SHA: ${{ github.event.merge_group.head_sha }}\n"
+         "        run: >\n"
+         '          python3 road/decide.py group --ref "$GROUP_REF" --pull "$RUNNER_TEMP/pull.json"\n'
+         '          --base "$BASE_SHA" --head "$GROUP_SHA"\n'
+         "      - name: What this change needs\n"
+         "        id: plan\n"
+         "        env:\n"
+         "          EVENT: ${{ github.event_name }}\n"
+         "          CHANGE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}\n"
+         "          BOUND_HEAD: ${{ steps.group.outputs.head }}\n"
+         '        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"\n'),
+        ("        with:\n          sparse-checkout: road\n          persist-credentials: false\n",
+         "        with:\n          ref: ${{ github.event.merge_group.base_sha }}\n          sparse-checkout: road\n          persist-credentials: false\n"),
+        ("          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n",
+         "          HEAD_SHA: ${{ needs.tier.outputs.head }}\n"),
+        ("          AUTHOR: ${{ github.event.pull_request.user.login }}\n",
+         "          AUTHOR: ${{ needs.tier.outputs.author }}\n"
+         "          EVENT: ${{ github.event_name }}\n"),
+        ('--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"\n',
+         '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"\n'),
+    )
+    for old, new in edits:
+        assert old in text, old
+        text = text.replace(old, new)
+    return text
+
+
+ROAD_IS_MQ = road_has_merge_group()
+ROAD_TABLE = ROAD_TABLE_MQ if ROAD_IS_MQ else ROAD_TABLE_PR
+WITH_VALUES = {"ref": "${{ github.event.merge_group.base_sha }}", "fetch-depth": "0", "filter": "blob:none",
+               "sparse-checkout": "road", "persist-credentials": "false", "python-version": "3.12"}  # the `with:` values the harness holds as written
 HELD = {"needs": {"tier": None, "attack": "tier", "approval": "tier", "road": ["tier", "attack", "approval"]},
         "if": {"tier": None, "road": "always()"},  # the attack's and the approval's `if:` are evaluated
         "timeout-minutes": {"tier": "10", "attack": "5", "approval": "5", "road": "5"}}
 NEEDS_JSON = "${{ toJSON(needs) }}"  # only as the whole value of NEEDS
 LOOKUP = (r"github\.(?:event_name|repository|token|event(?:\.[\w-]+)+)|steps\.[\w-]+\.outputs\.[\w-]+"
           r"|needs\.tier\.outputs\.[\w-]+")
+
+
+def _table_for(tree):
+    has_mq = "merge_group" in (tree.get("on") or {})
+    return ROAD_TABLE if has_mq == ROAD_IS_MQ else (ROAD_TABLE_MQ if has_mq else ROAD_TABLE_PR)
 
 
 def levels(tree):
@@ -2699,24 +3491,30 @@ def levels(tree):
 
 
 def expression(expr):
-    """#1114 (rule 2): one expression in exactly the grammar road.yml uses today: a dotted lookup into
+    """#1114 (rule 2) & #435: one expression in exactly the grammar road.yml uses: a dotted lookup into
     `github.event_name`, `github.event.*`, `github.repository`, `github.token`, `steps.<id>.outputs.<k>` or
-    `needs.tier.outputs.<k>`, alone or as `<lookup> == '<literal>'`. Anything else (`||`, `&&`, `!=`, a function, a
-    literal alone) is refused. -> (lookup, literal or None)"""
+    `needs.tier.outputs.<k>`, alone, as `<lookup> == '<literal>'`, or as lookups joined by `||`. Anything else
+    (`||` beside `==`, `&&`, `!=`, a function, a literal alone) is refused. -> (the lookups, literal or None)"""
     found = re.fullmatch(rf"\s*({LOOKUP})\s*(?:==\s*'([^']*)'\s*)?", expr)
-    if not found:
+    either = re.fullmatch(rf"\s*((?:{LOOKUP})(?:\s*\|\|\s*(?:{LOOKUP}))+)\s*", expr)
+    if not found and not either:
         raise AssertionError(f"an expression outside the harness's grammar: {expr!r}")
-    return found.group(1), found.group(2)
+    if either:
+        return tuple(x.strip() for x in either.group(1).split("||")), None
+    return (found.group(1),), found.group(2)
 
 
 def evaluate(expr, ctx):
-    """An expression's value: a lookup that finds nothing is empty, as GitHub's null; `==` compares strings without
-    regard to letter case, as GitHub does."""
-    lookup, literal = expression(expr)
-    value = ctx
-    for key in lookup.split("."):
-        value = value.get(key) if isinstance(value, dict) else None
-    value = "" if value is None else value
+    """An expression's value: a lookup that finds nothing is empty, as GitHub's null; `a || b` is the first operand
+    that is not empty, or the last; `==` compares strings without regard to letter case, as GitHub does."""
+    lookups, literal = expression(expr)
+    for lookup in lookups:
+        value = ctx
+        for key in lookup.split("."):
+            value = value.get(key) if isinstance(value, dict) else None
+        value = "" if value is None else value
+        if value != "":
+            break
     return value if literal is None else str(value).lower() == literal.lower()
 
 
@@ -2739,10 +3537,11 @@ def closed(text):
     timeout, the actions pinned by commit id, the `with:` values), no `run:` holds `${{`, and every expression is in the
     harness's grammar (`expression`). -> the tree."""
     tree = load_workflow(text)
+    table = _table_for(tree)
     for level, where, node in levels(tree):
-        if level not in ROAD_TABLE or not isinstance(node, dict) and node is not None:
+        if level not in table or not isinstance(node, dict) and node is not None:
             raise AssertionError(f"`{where}`: a level the harness does not read, or not a mapping")
-        other = [k for k in (node or {}) if k not in ROAD_TABLE[level]]
+        other = [k for k in (node or {}) if k not in table[level]]
         if other:
             raise AssertionError(f"a key the harness does not read: {other}, at `{where}` (ROAD_TABLE[{level!r}])")
     jobs = tree["jobs"]
@@ -2761,6 +3560,8 @@ def closed(text):
             where = f"jobs.{j}.steps[{n}] ({step.get('name') or step.get('uses') or step.get('id')})"
             if "${{" in str(step.get("run", "")):
                 raise AssertionError(f"a `run:` holds an expression, which GitHub writes into the script: {where}")
+            if "if" in step:
+                expression(step["if"] or "")
             for k, v in (step.get("env") or {}).items():
                 if not (k == "NEEDS" and v == NEEDS_JSON):
                     [expression(e) for e in expressions_in(v)]
@@ -2777,9 +3578,10 @@ def exactly_its_keys(text):
     """#1114 (rule 2): the table of road.yml's keys at every level equals the file's: a key the file adds fails in
     `closed`, a key the table names that the file lacks fails here."""
     tree = closed(text)
+    table_map = _table_for(tree)
     in_file = {(level, k) for level, _where, node in levels(tree) for k in (node or {})}
-    table = {(level, k) for level, keys in ROAD_TABLE.items() for k in keys}
-    if in_file != table or {level for level, _w, _n in levels(tree)} != set(ROAD_TABLE):
+    table = {(level, k) for level, keys in table_map.items() for k in keys}
+    if in_file != table or {level for level, _w, _n in levels(tree)} != set(table_map):
         raise AssertionError(f"ROAD_TABLE is not road.yml's keys: the table alone {sorted(table - in_file)}, the file "
                              f"alone {sorted(in_file - table)}")
     return tree
@@ -2946,7 +3748,11 @@ class Workflows(Tmp):
             self.assertEqual(len(used), text.count("uses:") - text.count("statuses:"), name)  # none was passed over
 
     def test_no_expression_is_written_into_a_script_and_the_workflows_own_token_is_none(self):
-        for name, scripts in (("road.yml", 7), ("checks.yml", 14)):
+        expected = {
+            "road.yml": 10 if road_has_merge_group() else 7,
+            "checks.yml": 14,
+        }
+        for name, scripts in expected.items():
             text = workflow(name)
             runs = [run_of(step) for step in steps(text)]
             self.assertEqual(sum(1 for r in runs if r), scripts, name)
@@ -2957,9 +3763,10 @@ class Workflows(Tmp):
                 self.assertNotIn("$", re.sub(r'"[^"]*"', "", script), script)
 
     def test_the_approval_job_of_road_yml_is_the_attack_jobs_twin_and_runs_no_code_of_the_change(self):
-        """#959: the pins of road.yml as it now is: four jobs; the new one has exactly the attack job's permissions and
+        """#959 & #435: the pins of road.yml: four jobs; the approval job has exactly the attack job's permissions and
         steps but its name and verb; it checks out main's road/ only, keeps no credential, fetches nothing of the head."""
         text = workflow("road.yml")
+        has_mq = road_has_merge_group(text)
         found = jobs_of(text)
         self.assertEqual(list(found), ["tier", "attack", "approval", "road"])
         self.assertEqual({j: job_name(lines) for j, lines in found.items()}, {j: j for j in found})
@@ -2970,24 +3777,37 @@ class Workflows(Tmp):
         self.assertEqual(job_key(found["road"], "if"), "always()")
         self.assertEqual(job_block(approve, "permissions"), job_block(attack, "permissions"))
         self.assertEqual(job_block(approve, "permissions"), ["contents: read", "statuses: read"])
-        self.assertEqual([job_block(lines, "permissions") for lines in (found["tier"], found["road"])], [["contents: read"]] * 2)
+        self.assertEqual([job_block(lines, "permissions") for lines in (found["tier"], found["road"])],
+                         [["contents: read", "pull-requests: read"], ["contents: read"]] if has_mq else [["contents: read"]] * 2)
         mine, theirs = steps("\n".join(approve)), steps("\n".join(attack))
         self.assertEqual(len(mine), len(theirs))
         self.assertEqual(mine[:3], theirs[:3])                      # main's programs, Python, the statuses: the same lines
         self.assertEqual(mine[3][1:3], ["        env:", "          APPROVAL: ${{ needs.tier.outputs.approval }}"])
-        self.assertEqual(mine[3][3:5], theirs[3][4:6])               # the head and the author as the attack job takes them
-        self.assertEqual(" ".join(run_of(mine[3]).split()), 'python3 road/decide.py approval --approval "$APPROVAL" '
-                         '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"')
+        if has_mq:
+            self.assertEqual(mine[3][3:6], theirs[3][4:7])          # the head, the author and the event as the attack job takes them
+            self.assertEqual(" ".join(run_of(mine[3]).split()), 'python3 road/decide.py approval --approval "$APPROVAL" '
+                             '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR" --event "$EVENT"')
+        else:
+            self.assertEqual(mine[3][3:5], theirs[3][4:6])          # the head and the author as the attack job takes them
+            self.assertEqual(" ".join(run_of(mine[3]).split()), 'python3 road/decide.py approval --approval "$APPROVAL" '
+                             '--statuses "$RUNNER_TEMP/statuses.json" --head "$HEAD_SHA" --author "$AUTHOR"')
         checkout = [step for step in mine if any("uses: actions/checkout@" in line for line in step)]
         self.assertEqual(len(checkout), 1)
-        self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
-                         ["with:", "sparse-checkout: road", "persist-credentials: false"])
-        self.assertFalse([line for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)])
+        if has_mq:
+            self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
+                             ["with:", "ref: ${{ github.event.merge_group.base_sha }}", "sparse-checkout: road", "persist-credentials: false"])
+            self.assertEqual([line.strip() for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)],
+                             ["ref: ${{ github.event.merge_group.base_sha }}"])
+        else:
+            self.assertEqual([line.strip() for line in checkout[0][2:] if line.strip()],
+                             ["with:", "sparse-checkout: road", "persist-credentials: false"])
+            self.assertFalse([line for line in approve if re.search(r"\b(ref|repository|token|fetch-depth|filter):", line)])
         self.assertNotIn("git fetch", "\n".join(approve))
         for key in ("approval", "run_approval"):
             self.assertIn(f"      {key}: ${{{{ steps.plan.outputs.{key} }}}}", found["tier"])
         verbs = re.findall(r"python3 road/decide\.py (\w+)", text)
-        self.assertEqual(verbs, ["plan", "attack", "approval", "verdict"])
+        self.assertEqual(verbs, ["number", "group", "plan", "attack", "approval", "verdict"] if has_mq
+                         else ["plan", "attack", "approval", "verdict"])
         self.assertIn("run: python3 road/decide.py verdict --jobs attack,approval", text)
 
     def test_no_other_workflow_makes_a_result_named_road_checks_attack_or_approval_or_sets_a_status(self):
@@ -3068,15 +3888,19 @@ class Workflows(Tmp):
                          {"pull_request": None, "push": None})
         # an edit of the pull request's title or description starts `road` again: the maker's way to have it judge
         # again after the verdict (the agents may not re-run a job); `checks` keeps GitHub's default types
-        self.assertEqual(triggers(workflow("road.yml")), {"pull_request_target": {"types": ["opened", "synchronize", "reopened", "edited"],
-                                                                                  "branches": ["main"]}})
+        has_mq = road_has_merge_group()
+        expected_road = {"pull_request_target": {"types": ["opened", "synchronize", "reopened", "edited"], "branches": ["main"]}}
+        if has_mq:
+            expected_road["merge_group"] = None
+        self.assertEqual(triggers(workflow("road.yml")), expected_road)
         self.assertNotIn("types:", workflow("checks.yml"))
         self.assertEqual(triggers(workflow("checks.yml")), {"pull_request": {"branches": ["main"]}, "merge_group": None,
                                                             "push": {"branches": ["main"]}})
         for name in ("road.yml", "checks.yml"):
             text = workflow(name)
             self.assertEqual(len(re.findall(r"^on:$", text, re.M)), 1, name)
-            for word in ("EXPERIMENT", "reform/", "pull_request_target" if name == "checks.yml" else "merge_group"):
+            forbid = "pull_request_target" if name == "checks.yml" else ("push:" if has_mq else "merge_group")
+            for word in ("EXPERIMENT", "reform/", forbid):
                 self.assertNotIn(word, "\n".join(l for l in text.split("\n") if not l.lstrip().startswith("#")), name)
         with open(os.path.join(HERE, "decide.py"), encoding="utf-8") as fh:
             self.assertNotIn("EXPERIMENT", fh.read())
@@ -3089,11 +3913,19 @@ class Workflows(Tmp):
             self.assertTrue(hasattr(Workflows, who.split("pin: ", 1)[1]), who)
 
     def test_the_workflows_hand_the_programs_what_the_cures_need(self):
-        road = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("road.yml"))}
+        road_text = workflow("road.yml")
+        has_mq = road_has_merge_group(road_text)
+        road = {step[0].split("name:", 1)[-1].strip(): step for step in steps(road_text)}
         checks = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
         # trust at main's tip: under pull_request_target the checkout IS main's tip, and the base is that checkout
-        self.assertEqual(run_of(road["What this change needs"]),
-                         'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"')
+        if has_mq:
+            self.assertEqual(run_of(road["What this change needs"]),
+                             'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"')
+            self.assertIn('git fetch --no-tags --filter=blob:none origin +refs/heads/main:refs/remotes/origin/main "$CHANGE_SHA"',
+                          run_of(road["The change's commits and main's tip, as objects (nothing of them is checked out)"]))
+        else:
+            self.assertEqual(run_of(road["What this change needs"]),
+                             'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"')
         self.assertIn("--base \"$BASE\" --head HEAD --tree .", run_of(checks["What this change needs"]))
         self.assertIn("          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.merge_group.base_sha "
                       "|| github.event.before }}", checks["What this change needs"])
@@ -3101,7 +3933,11 @@ class Workflows(Tmp):
             self.assertIn(line, road["Main's programs and main's history, names only"])
             self.assertIn(line, checks["This commit's road/, its test files, and the history by names only"])
         # the author reaches the attack job through the environment, quoted
-        self.assertIn("          AUTHOR: ${{ github.event.pull_request.user.login }}", road["Has the attack passed?"])
+        if has_mq:
+            self.assertIn("          AUTHOR: ${{ needs.tier.outputs.author }}", road["Has the attack passed?"])
+            self.assertIn("      author: ${{ steps.group.outputs.author || github.event.pull_request.user.login }}", road_text)
+        else:
+            self.assertIn("          AUTHOR: ${{ github.event.pull_request.user.login }}", road["Has the attack passed?"])
         self.assertIn('--head "$HEAD_SHA" --author "$AUTHOR"', run_of(road["Has the attack passed?"]))
         # the tier job of checks.yml holds road/ and the test files tier.py reads, and no walled path
         tier_step = checks["This commit's road/, its test files, and the history by names only"]
@@ -3315,8 +4151,8 @@ class RoadRun(Tmp):
     def serve(self, sha, login="the-maker", statuses=(), **record):
         """GitHub's record of pull request N, its head `sha` (a key of `record` replaces its own; None leaves it out),
         and commits' statuses."""
-        pull = {"number": self.N, "state": "open", "base": {"ref": "main"}, "head": {"sha": sha}, "user": {"login": login},
-                **record}
+        pull = {"number": self.N, "state": "open", "draft": False, "base": {"ref": "main"}, "head": {"sha": sha},
+                "user": {"login": login}, **record}
         put(self.served, f"pulls-{self.N}.json", json.dumps({k: v for k, v in pull.items() if v is not None}))
         for sha, listed in dict(statuses).items():
             put(self.served, f"commits-{sha}-statuses.json", json.dumps(listed))
@@ -3353,17 +4189,24 @@ class RoadRun(Tmp):
         log = put(self.dir, "gh-calls.log")
         ctx = {"github": {"event_name": event_name, "event": event, "repository": "o/r", "token": "fictional-token"}, "needs": {}}
         ran, refs, raw, here_of = {}, {}, {}, {}
+        own = (event.get("merge_group") or {}).get("head_sha") if event_name == "merge_group" else None
 
         def checkout(name, step):
             keeps = (step.get("with") or {}).get("persist-credentials") != "false"
-            refs[name] = ""  # today's file names no ref: under pull_request_target, the base branch's tip
+            ref = refs[name] = text_of((step.get("with") or {}).get("ref") or "", ctx)
             here = os.path.join(tempfile.mkdtemp(dir=self.dir), "clone")
-            if keeps:  # the whole history, without contents; it may fetch by id later, as the tier job does
+            if keeps and not ref and not own:  # pull_request_target: whole history, without contents; may fetch by id later
                 git(self.dir, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://" + origin, here)
-            else:      # main's tip alone, and nothing more can be fetched
+            elif keeps:  # merge_group with commit-SHA ref: models actions/checkout@v4 where origin/main is NOT pre-populated
+                git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
+                git(here, "fetch", "-q", "--no-tags", "--filter=blob:none", "origin", ref or own)
+            elif not ref and not own:  # main's tip alone, and nothing more can be fetched
                 git(self.dir, "clone", "-q", "--no-checkout", "--depth", "1", "--single-branch", "--branch", "main",
                     "file://" + origin, here)
-            git(here, "checkout", "-q", "--detach", tip)
+            else:  # that id alone, at depth 1, as actions/checkout fetches a commit it is given
+                git(self.dir, "init", "-q", here); git(here, "remote", "add", "origin", "file://" + origin)
+                git(here, "fetch", "-q", "--no-tags", "--depth", "1", "origin", ref or own)
+            git(here, "checkout", "-q", "--detach", ref or own or tip)
             if not keeps:
                 git(here, "remote", "set-url", "origin", "file://" + os.path.join(self.dir, "no-origin-here.git"))
             for rel, text in self.overlay.items():
@@ -3375,8 +4218,15 @@ class RoadRun(Tmp):
             here, said, out_log, result, ctx["steps"] = tempfile.mkdtemp(dir=self.dir), [], [], "success", {}
             temp, raw[name] = tempfile.mkdtemp(dir=self.dir), []
             for n, f in enumerate(found[name]["steps"]):
+                if "if" in f and not evaluate(f["if"], ctx):
+                    continue
                 if f.get("uses", "").startswith("actions/checkout@"):
-                    here = here_of[name] = checkout(name, f)
+                    try:
+                        here = here_of[name] = checkout(name, f)
+                    except subprocess.CalledProcessError as e:
+                        out_log.append(f"the checkout failed: {e.stderr}")
+                        result = "failure"
+                        break
                     continue
                 if "uses" in f:  # setup-python: this machine's python3 stands for the runner's (not modelled)
                     continue
@@ -3451,8 +4301,12 @@ SCALARS = (  # (style, text, the value the reader gives, or REFUSED; YAML's own 
     ("|2", "run: |2\n    a\n", REFUSED, "  a\n"),
     ("> #", "run: > # said\n  a\n", REFUSED, "a\n"),
 )
-PLAN_RUN = '        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"\n'
-PLAN_CMD = 'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"'
+PLAN_RUN_PR = '        run: python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"\n'
+PLAN_CMD_PR = 'python3 road/decide.py plan --event pull_request_target --base HEAD --head "$HEAD_SHA"'
+PLAN_RUN_MQ = '        run: python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"\n'
+PLAN_CMD_MQ = 'python3 road/decide.py plan --event "$EVENT" --for road --base HEAD --head "$CHANGE_SHA" --bound-head "$BOUND_HEAD"'
+PLAN_RUN = PLAN_RUN_MQ if ROAD_IS_MQ else PLAN_RUN_PR
+PLAN_CMD = PLAN_CMD_MQ if ROAD_IS_MQ else PLAN_CMD_PR
 VERDICT_RUN = "        run: python3 road/decide.py verdict --jobs attack,approval\n"
 VERDICT_CMD = "python3 road/decide.py verdict --jobs attack,approval"
 # Every way a shell can swallow a failing command, as a step's script around it (CMD), with what GitHub's `bash -e {0}`
@@ -3586,7 +4440,8 @@ class TheReader(Tmp):
         text = workflow("road.yml")
         closed(text)                                                            # the control
         attack_if = "    if: needs.tier.outputs.run_attack == 'true'\n"
-        head = "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
+        head = ("          HEAD_SHA: ${{ needs.tier.outputs.head }}\n" if road_has_merge_group(text)
+                else "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n")
         for old, new in ((attack_if, "    if: needs.tier.outputs.run_attack == 'true' || needs.tier.outputs.attack == 'true'\n"),
                          (attack_if, "    if: needs.tier.outputs.run_attack == 'true' && needs.tier.outputs.attack == 'true'\n"),
                          (attack_if, "    if: needs.tier.outputs.run_attack != 'false'\n"),
@@ -3608,13 +4463,17 @@ class TheReader(Tmp):
 
     def test_W50_the_table_is_exactly_todays_keys_one_key_more_or_less_fails(self):
         text = workflow("road.yml")
+        has_mq = road_has_merge_group(text)
         exactly_its_keys(text)                                                  # the control: today's file passes
         for level, keys in ROAD_TABLE.items():
             for k in keys:
                 with self.subTest(less=(level, k)), patch.dict(ROAD_TABLE, {level: {x: w for x, w in keys.items() if x != k}}):
                     self.assertRaises(AssertionError, exactly_its_keys, text)
-        for level, k in (("jobs.*", "continue-on-error"), ("jobs.*.steps.*", "shell"), ("", "defaults"), ("on", "merge_group"),
-                         ("jobs.*.steps.*.with", "ref"), ("jobs.*.steps.*.env", "BASE_SHA")):
+        extras = (("jobs.*", "continue-on-error"), ("jobs.*.steps.*", "shell"), ("", "defaults"),
+                  ("on", "push" if has_mq else "merge_group"),
+                  ("jobs.*.steps.*.with", "repository" if has_mq else "ref"),
+                  ("jobs.*.steps.*.env", "SHELLOPTS" if has_mq else "BASE_SHA"))
+        for level, k in extras:
             with self.subTest(more=(level, k)), patch.dict(ROAD_TABLE, {level: {**ROAD_TABLE[level], k: H}}):
                 self.assertRaises(AssertionError, exactly_its_keys, text)
 
@@ -3622,7 +4481,8 @@ class TheReader(Tmp):
         """On GitHub `continue-on-error`, a top-level `defaults:` (a shell that runs nothing) or `env:` (`SHELLOPTS:
         noexec`) changes what runs where the harness would run it as before: refused at each level."""
         text = workflow("road.yml")
-        env = "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n"
+        env = ("          HEAD_SHA: ${{ needs.tier.outputs.head }}\n" if road_has_merge_group(text)
+               else "          HEAD_SHA: ${{ github.event.pull_request.head.sha }}\n")
         for old, new, key in (("\njobs:\n", "\nenv:\n  SHELLOPTS: noexec\n\njobs:\n", "env"),
                               ("    branches: [ main ]\n", "    branches: [ main ]\n    paths: [ docs ]\n", "paths"),
                               ("  tier:\n    name: tier\n", "  tier:\n    name: tier\n    continue-on-error: true\n", "continue-on-error"),
@@ -3716,9 +4576,14 @@ class TheHarness(RoadRun):
 
     def test_W47_an_event_outside_on_is_refused_before_any_step(self):
         before = sorted(os.listdir(self.dir))
+        has_mq = road_has_merge_group()
         with self.assertRaises(AssertionError) as caught:
-            self.road("merge_group", {"merge_group": {"head_sha": self.base, "base_sha": self.base}})
-        self.assertIn("'merge_group' is not one of ['pull_request_target']", str(caught.exception))
+            if has_mq:
+                self.road("push", {"after": self.base})
+            else:
+                self.road("merge_group", {"merge_group": {"head_sha": self.base, "base_sha": self.base}})
+        want = "'push' is not one of ['merge_group', 'pull_request_target']" if has_mq else "'merge_group' is not one of ['pull_request_target']"
+        self.assertIn(want, str(caught.exception))
         self.assertEqual(sorted(os.listdir(self.dir)), before)                  # nothing was cloned, nothing ran
         head = self.pull()                                                      # the control: its four jobs run
         self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
@@ -3853,8 +4718,9 @@ class TheHarness(RoadRun):
 
     def probe_a_job_with_no_checkout(self):
         text = workflow("road.yml")
+        ref_line = "          ref: ${{ github.event.merge_group.base_sha }}\n" if road_has_merge_group(text) else ""
         checkout = ("      - name: Main's programs\n        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0\n"
-                    "        with:\n          sparse-checkout: road\n          persist-credentials: false\n")
+                    f"        with:\n{ref_line}          sparse-checkout: road\n          persist-credentials: false\n")
         at = text.index("    steps:\n", text.index("\n  road:\n")) + len("    steps:\n")
         self.assertEqual(text[at:at + len(checkout)], checkout)
         r = through(text[:at] + text[at + len(checkout):], self, "pull_request_target", self.pr(self.served_head()))
@@ -3957,6 +4823,348 @@ class TheHarness(RoadRun):
                 getattr(self, probe)()
 
 
+QUEUE = ("The queue's settings are not what the road expects: report it on #435 with this run, and enqueue nothing "
+         "until the settings are read back.")
+BOUND = "This refusal is the road's binding, not a fault found in the change: do not enqueue again; report it on #435 with this run."
+SAID = {  # the routine lines of #435, written here and never read from road/decide.py
+    "names": "The merge group names pull request #{n}.",
+    "read_at": "Main's programs were read at {b}, the group's base.",
+    "branch": "Refused: the merge group's branch name does not name one pull request into main. The queue's branch names "
+              "are GitHub's: report it on #435 with this run.",
+    "other": "Refused: the merge group names pull request #{n} but GitHub's record is of #{m}. Report it on #435 with "
+             "this run; do not enqueue again.",
+    "closed": "Refused: pull request #{n} is not open into main. The queue has dropped it. If it was closed, reopen it; if "
+              "its base branch was changed, change it back to main; then enqueue it again, only if it should land into main.",
+    "draft": "Refused: pull request #{n} is a draft, so it is not ready to land. If it is still in the queue, remove it; "
+             "when it is ready, mark it ready for review and enqueue it again once its checks pass.",
+    "draft_unread": "Refused: GitHub's record of pull request #{n} does not say whether it is a draft: the group was not "
+                    "judged. Report it on #435 with this run.",
+    "base": "Refused: the merge group's base {b} is not main's tip {m} as this job fetched it. If main moved after the "
+            "group was built, GitHub is expected to build the group again on the new tip; if the entry does not reappear in "
+            "the queue, enqueue it again. If main did not move, a group is built only on main's tip, one pull request at a "
+            "time: " + QUEUE[0].lower() + QUEUE[1:],
+    "nomain": "Refused: this job's fetch of main gave no main, so the merge group's base {b} was not compared with main's "
+              "tip: nothing about the change was judged. Report it on #435 with this run.",
+    "parents": "Refused: the candidate has {p} parents; a group holds one pull request, squashed onto its base. " + QUEUE,
+    "tree": "Refused: the candidate is not pull request #{n}'s current head {h} merged onto main's tip {b}: its tree "
+            "differs. If the pull request was pushed after it entered the queue, that push removed it: enqueue it again "
+            "once its checks pass on the new head. If it was not pushed, " + BOUND[0].lower() + BOUND[1:],
+    "merge": "Refused: pull request #{n}'s head {h} does not merge onto main's tip {b} by git's own merge, though GitHub "
+             "built a candidate. If the pull request was pushed after it entered the queue, that push removed it: resolve "
+             "the conflict with main, and enqueue it again once its checks pass on the new head. If it was not pushed, "
+             + BOUND[0].lower() + BOUND[1:],
+    "fetch": "Refused: pull request #{n}'s head {h}, as GitHub's record names it, could not be fetched by its id: nothing "
+             "about the change was judged. Report it on #435 with this run, and enqueue the pull request again only once "
+             "that fetch is understood.",
+    "outside": "Refused: what this group lands changes `{k}` path(s) that pull request #{n}'s own files do not name: "
+               "{paths}. Main moved, renamed or deleted a file after its branch was cut. Remove it from the queue if it "
+               "is still there, bring its branch up to date with main, and enqueue it again once its checks pass on the "
+               "new head.",
+    "two_bases": "Refused: pull request #{n}'s head and main's tip `{b}` have more than one merge base, so its own files "
+                 "are not one list. Bring its branch up to date with main, and enqueue it again once its checks pass.",
+    "none": "No status on its head can count while this holds, so it cannot pass a group: do not enqueue it again until "
+            "that changes.",
+    "bound": "The candidate is pull request #{n}'s head {h}, merged onto main's tip {b}: the attack and the approval are "
+             "read on {h}.",
+    "author": "Refused: pull request #{n}'s author is not a GitHub login the road can read. Report it on #435 with this run.",
+    "unread": "GitHub's record of pull request #{n} could not be read: nothing about the change was judged, and "
+              "enqueuing it again is fine.",
+    "programs": "Refused: the road's programs were read at {p}, not at the merge group's base {b}. The workflow is not "
+                "what the road expects: report it on #435 with this run; do not enqueue again.",
+    "parent": "Refused: the candidate's parent {p} is not the merge group's base {b}; a group holds one pull request, "
+              "squashed onto its base. " + QUEUE,
+    "head": "Refused: GitHub's record of pull request #{n} names no head commit the road can read. Report it on #435 "
+            "with this run.",
+}
+LEFT = ("This pull request has left the merge queue: its head {h} has no passing {what} that counts (",
+        "then enqueue the pull request again. Editing its description re-judges only the pull request, not a group.")
+
+
+class MergeGroup(RoadRun):
+    """#435: road.yml's own steps, run through the hardened RoadRun harness against a fictional merge group (and a pull
+    request), each job in a clone of a fictional origin at the ref its checkout names; main holds the road's programs
+    (road_copy's, with a reviewer and an approver named)."""
+
+    def road(self, event_name, event):
+        if re.search(r"(?m)^  merge_group:\s*$", workflow("road.yml")):
+            return super().road(event_name, event)
+        return through(merge_group_road_yml(), self, event_name, event)
+
+    def squash(self, base, head, *more):
+        """GitHub's candidate: the head's change merged onto `base`, one commit whose parents are `base` (and `more`)."""
+        tree = git(self.work, "merge-tree", "--write-tree", base, head).split("\n")[0]
+        return git(self.work, "commit-tree", tree, "-p", base, *[x for p in more for x in ("-p", p)], "-m", f"the change (#{self.N})")
+
+    def group(self, base, cand, ref=None, n=None):
+        queue = f"refs/heads/gh-readonly-queue/main/pr-{n or self.N}-{base}"
+        git(self.work, "update-ref", queue, cand)  # the queue's branch, as GitHub makes it
+        return {"merge_group": {"head_sha": cand, "head_ref": queue if ref is None else ref, "base_sha": base,
+                                "base_ref": "refs/heads/main"}}
+
+    def refused(self, r, key, **values):
+        """The tier job failed with exactly that routine line, wrote no head, and nobody's statuses were read."""
+        result, outputs, summary, log = r.jobs["tier"]
+        self.assertEqual(result, "failure", log)
+        self.assertIn(SAID[key].format(n=self.N, **values), summary.splitlines(), summary + log)
+        self.assertEqual(len([l for l in summary.splitlines() if l.startswith(("Refused:", "GitHub's record"))]), 1, summary)
+        self.assertEqual((outputs["head"], outputs["author"], list(r.jobs), r.jobs["road"][0]), ("", "", ["tier", "road"], "failure"))
+        self.assertEqual([c for c in r.calls if "statuses" in str(c)], [])
+
+    def statuses_call(self, sha):
+        return ["api", f"repos/o/r/commits/{sha}/statuses?per_page=100"]
+
+    def test_one_pull_requests_head_squashed_onto_mains_tip_is_bound_and_judged_on_that_head(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head),
+                                          approval("success", "approved", "approver-bot", head)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        result, outputs, summary, log = r.jobs["tier"]
+        self.assertEqual(result, "success", log)
+        self.assertEqual((outputs["head"], outputs["author"], outputs["run_attack"], outputs["run_approval"]),
+                         (head, "the-maker", "true", "true"))
+        self.assertIn(SAID["names"].format(n=self.N), summary.splitlines())
+        self.assertIn(SAID["read_at"].format(b=self.base), summary.splitlines())
+        self.assertIn(SAID["bound"].format(n=self.N, h=head, b=self.base), summary.splitlines())
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), self.base))  # never the candidate
+        self.assertEqual([r.jobs[j][0] for j in ("attack", "approval", "road")], ["success", "success", "success"])
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]] + [self.statuses_call(head)] * 2)
+        # the control: a success on the candidate commit is nothing; the bound head's own record is what counts
+        self.serve(head, statuses={head: [], cand: [status("success", "x", "reviewer-bot", cand), approval("success", "x", "approver-bot", cand)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.assertEqual([r.jobs[j][0] for j in ("tier", "attack", "approval", "road")], ["success", "failure", "failure", "failure"])
+        self.assertIn(LEFT[0].format(h=head, what="attack"), r.jobs["attack"][2])
+        self.assertIn(LEFT[0].format(h=head, what="approval"), r.jobs["approval"][2])
+        self.assertEqual([c for c in r.calls if "statuses" in str(c)], [self.statuses_call(head)] * 2)
+
+    def test_on_a_pull_request_the_road_reads_main_and_the_pull_requests_head_as_before(self):
+        head = self.pull()
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
+        r = self.road("pull_request_target", {"pull_request": {"number": self.N, "head": {"sha": head}, "user": {"login": "the-maker"}}})
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "approval", "road"), ""))  # main's tip, as today
+        self.assertEqual((r.jobs["tier"][0], r.jobs["tier"][1]["head"], r.jobs["tier"][1]["author"]), ("success", head, "the-maker"))
+        self.assertEqual((r.jobs["attack"][0], r.jobs["approval"][0], r.jobs["road"][0]), ("success", "failure", "failure"))
+        self.assertIn("add a line that names the approval to the pull request's description", r.jobs["approval"][2])
+        self.assertNotIn("merge queue", r.jobs["approval"][2])
+        self.assertEqual(r.calls, [self.statuses_call(head)] * 2)  # no record of the pull request is read
+
+    def test_the_programs_that_judge_a_group_are_mains_at_its_base_never_the_candidates(self):
+        head = self.pull(files={"packages/spine/x.py": "2\n", "road/decide.py": PLANTED})
+        cand = self.squash(self.base, head)
+        self.serve(head, statuses={head: [status("success", "attacked", "reviewer-bot", head)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.assertNotIn("PLANTED", r.calls)
+        self.assertEqual([(j, r.jobs[j][0]) for j in r.jobs], [("tier", "success"), ("attack", "success"), ("road", "success")])
+        self.assertEqual(r.refs, dict.fromkeys(("tier", "attack", "road"), self.base))
+        # and `group` itself refuses when the programs were not read at the group's base
+        here = os.path.join(self.dir, "elsewhere")
+        git(self.dir, "clone", "-q", self.work, here); git(here, "checkout", "-q", "--detach", self.start)
+        put(self.dir, "pull.json", json.dumps({"number": self.N, "state": "open", "draft": False, "base": {"ref": "main"},
+                                               "head": {"sha": head}, "user": {"login": "the-maker"}}))
+        done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "group", "--ref", self.group(self.base, cand)["merge_group"]["head_ref"],
+                               "--pull", os.path.join(self.dir, "pull.json"), "--base", self.base, "--head", cand], cwd=here,
+                              capture_output=True, text=True, env=own_env())
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(SAID["programs"].format(p=self.start, b=self.base), done.stdout.splitlines())
+        git(here, "checkout", "-q", "--detach", self.base); git(here, "update-ref", "-d", "refs/remotes/origin/main")
+        done = subprocess.run(done.args, cwd=here, capture_output=True, text=True, env=own_env())  # main not fetched at all
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn(SAID["nomain"].format(b=self.base), done.stdout.splitlines())
+
+    def test_a_branch_name_or_a_record_of_another_pull_request_or_a_draft_is_refused(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        for record, key, more in (({"number": 8}, "other", {"m": 8}), ({"number": str(self.N)}, "other", {"m": f'"{self.N}"'}),
+                                  ({"state": "closed"}, "closed", {}), ({"state": None}, "closed", {}), ({"base": None}, "closed", {}),
+                                  ({"base": {"ref": "release"}}, "closed", {}),
+                                  ({"draft": True}, "draft", {}), ({"draft": None}, "draft_unread", {}),
+                                  ({"draft": "false"}, "draft_unread", {}), ({"draft": 0}, "draft_unread", {}),
+                                  ({"head": {"sha": head[:39]}}, "head", {}),
+                                  ({"head": {"sha": head + "0"}}, "head", {}),
+                                  ({"user": {"login": ""}}, "author", {}), ({"user": {"login": "the maker"}}, "author", {}),
+                                  ({"head": {"sha": "e" * 40}}, "fetch", {"h": "e" * 40})):
+            with self.subTest(record=record):
+                self.serve(head, **record)
+                self.refused(self.road("merge_group", self.group(self.base, cand)), key, **more)
+        self.serve(head)
+        r = self.road("merge_group", self.group(self.base, cand, ref="refs/heads/release/x"))
+        self.refused(r, "branch"); self.assertEqual(r.calls, [])
+        good = f"gh-readonly-queue/main/pr-{self.N}-{self.base}"
+        for ref in (good.replace(f"pr-{self.N}-", f"pr-0{self.N}-"), good[:-1], good + "\n", good.upper(), good + "x",
+                    good.replace("/main/", "/release/"), "", "refs/heads/" + good.replace(f"pr-{self.N}", "pr-\u0667"), "x/" + good):
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "number", "--ref", ref], capture_output=True,
+                                  text=True, env=dict(own_env(), GITHUB_OUTPUT=put(self.dir, "out")))
+            self.assertEqual((done.returncode, done.stdout.splitlines()[:1]), (1, [SAID["branch"]]), repr(ref))
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "group", "--ref", ref, "--pull", "none",
+                                   "--base", self.base, "--head", cand], capture_output=True, text=True, cwd=self.dir, env=own_env())
+            self.assertEqual((done.returncode, done.stdout.splitlines()), (1, [SAID["branch"]]), repr(ref))
+            with open(os.path.join(self.dir, "out"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), "")
+        for ref in (good, "refs/heads/" + good):
+            done = subprocess.run([sys.executable, os.path.join(HERE, "decide.py"), "number", "--ref", ref], capture_output=True,
+                                  text=True, env=dict(own_env(), GITHUB_OUTPUT=put(self.dir, "out")))
+            self.assertEqual(done.returncode, 0, done.stderr)
+            with open(os.path.join(self.dir, "out"), encoding="utf-8") as fh:
+                self.assertEqual(fh.read(), f"number={self.N}\n")
+
+    def test_a_head_that_moved_after_entry_is_refused_and_no_status_is_read(self):
+        self.N = 12
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        moved = git(self.work, "commit-tree", git(self.work, "rev-parse", "main^{tree}"), "-p", head, "-m", "pushed later")
+        git(self.work, "update-ref", f"refs/pull/{self.N}/head", moved)
+        self.serve(moved, statuses={moved: [status("success", "attacked", "reviewer-bot", moved)]})
+        r = self.road("merge_group", self.group(self.base, cand))
+        self.refused(r, "tree", h=moved, b=self.base)
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]])
+
+    def test_a_group_of_two_or_a_group_built_on_another_entry_is_refused(self):
+        head = self.pull()
+        self.serve(head)
+        two = self.squash(self.base, head, head)                                         # two parents
+        self.refused(self.road("merge_group", self.group(self.base, two)), "parents", p=2)
+        other = self.squash(self.start, head)                                            # one parent, not the base
+        self.refused(self.road("merge_group", self.group(self.base, other)), "parent", p=self.start, b=self.base)
+        git(self.work, "checkout", "-q", "--detach", self.base)                          # an entry ahead, not landed
+        ahead = self.squash(self.base, commit(self.work, "another change (#6)", **{"docs/b.md": "b\n"}))
+        git(self.work, "checkout", "-q", "main")
+        self.group(self.base, ahead, n=6)
+        behind = self.squash(ahead, head)
+        self.refused(self.road("merge_group", self.group(ahead, behind)), "base", b=ahead, m=self.base)
+
+    def test_a_candidate_gits_own_merge_cannot_build_is_refused_as_the_roads_binding(self):
+        git(self.work, "checkout", "-q", "main")
+        tip = commit(self.work, "main changes the line (#3)", **{"README.md": "b\n"})
+        head = self.pull(files={"README.md": "c\n", "packages/spine/x.py": "2\n"})
+        resolved = put(self.dir, "resolved", "b and c\n")
+        blob = git(self.work, "hash-object", "-w", resolved)
+        env = dict(own_env(), GIT_INDEX_FILE=os.path.join(self.dir, "index"))
+        subprocess.run(["git", "-C", self.work, "read-tree", tip], check=True, env=env)
+        subprocess.run(["git", "-C", self.work, "update-index", "--cacheinfo", f"100644,{blob},README.md"], check=True, env=env)
+        tree = subprocess.run(["git", "-C", self.work, "write-tree"], check=True, env=env, capture_output=True, text=True).stdout.strip()
+        cand = git(self.work, "commit-tree", tree, "-p", tip, "-m", "resolved by hand")
+        self.serve(head)
+        self.refused(self.road("merge_group", self.group(tip, cand)), "merge", h=head, b=tip)
+
+    def test_a_read_of_githubs_record_that_fails_is_said_and_judges_nothing(self):
+        head = self.pull()
+        r = self.road("merge_group", self.group(self.base, self.squash(self.base, head)))  # nothing served: gh exits 1
+        self.refused(r, "unread")
+        self.assertEqual(r.calls, [["api", f"repos/o/r/pulls/{self.N}"]])
+
+    def test_the_authors_own_record_never_counts_and_a_withdrawn_verdict_stops_the_group(self):
+        head = self.pull()
+        cand = self.squash(self.base, head)
+        ok = [status("success", "attacked", "reviewer-bot", head), approval("success", "approved", "approver-bot", head)]
+        for login, failing, words in (("Reviewer-Bot", "attack", "the named reviewer is the author of this pull request"),
+                                      ("approver-bot", "approval", "the named approver is the author of this pull request")):
+            with self.subTest(login=login):
+                self.serve(head, login=login, statuses={head: ok})
+                r = self.road("merge_group", self.group(self.base, cand))
+                self.assertEqual(r.jobs["tier"][1]["author"], login)
+                for job in ("attack", "approval"):
+                    self.assertEqual(r.jobs[job][0], "failure" if job == failing else "success", r.jobs[job][3])
+                self.assertIn(words, r.jobs[failing][2]); self.assertIn("left the merge queue", r.jobs[failing][2])
+        self.serve(head, statuses={head: [status("pending", "cannot judge: x", "reviewer-bot", head),
+                                          approval("failure", "refused", "approver-bot", head)] + ok})
+        r = self.road("merge_group", self.group(self.base, cand))
+        for job in ("attack", "approval"):
+            result, _, summary, log = r.jobs[job]
+            self.assertEqual(result, "failure", log)
+            for part in LEFT:
+                self.assertIn(part.format(h=head, what=job), summary)
+            self.assertIn(f"records {'PASS' if job == 'attack' else 'GRANTED'} on {head} with `road/{job}_status.py --apply`", summary)
+            self.assertNotIn("add a line that names", summary)
+
+    def test_trust_narrowed_between_the_pull_requests_road_and_the_merge_is_read_at_the_groups_base(self):
+        repo = os.path.join(self.dir, "repo")
+        os.makedirs(repo); git(repo, "init", "-q", "-b", "main")
+        start = commit(repo, "the start", **{"README.md": "x\n"})
+        commit(repo, "first (#1)", **{"packages/spine/a.py": "1\n"})
+        widened = commit(repo, "second (#2)", **{"packages/spine/a.py": "2\n"})  # two clean landings: PRODUCT widens
+        git(repo, "checkout", "-q", "-b", "change")
+        change = commit(repo, "a change cut here", **{"packages/spine/b.py": "new\n"})
+        git(repo, "checkout", "-q", "main")
+        narrowed = commit(repo, 'Revert "second (#2)"', **{"packages/spine/a.py": "1\n"})
+        road = road_copy(os.path.join(self.dir, "r"), start)
+
+        def plan(base, head, *more, code=0):
+            out = put(self.dir, "out.txt")
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", "merge_group", *more,
+                                   "--base", base, "--head", head, "--repo", repo], capture_output=True, text=True,
+                                  env=dict(os.environ, GITHUB_OUTPUT=out))
+            self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+            with open(out, encoding="utf-8") as fh:
+                return dict(line.rstrip("\n").split("=") for line in fh), done.stdout
+        squash = lambda base, head: git(repo, "commit-tree", git(repo, "merge-tree", "--write-tree", base, head).split("\n")[0],  # noqa: E731
+                                        "-p", base, "-m", "a change (#3)")
+        got, _ = plan(narrowed, squash(narrowed, change), "--for", "road", "--bound-head", change)
+        self.assertEqual((got["attack"], got["attack_after_merge"], got["run_attack"], got["run_fast"]), ("true", "false", "true", "false"))
+        got, _ = plan(widened, squash(widened, change), "--for", "road", "--bound-head", change)
+        self.assertEqual((got["attack"], got["attack_after_merge"]), ("false", "true"))
+        got, _ = plan(narrowed, squash(narrowed, change), "--mode", "QUEUE")  # checks.yml's own plan, unchanged
+        self.assertEqual((got["run_fast"], got["run_attack"]), ("true", "false"))
+        git(repo, "checkout", "-q", "--detach", narrowed)                    # the founder's twin guard judges a group too
+        twin = commit(repo, "a twin", **{"Road/Tier.py": "1\n"})
+        _, said = plan(narrowed, twin, "--for", "road", "--bound-head", twin, code=1)
+        self.assertIn("the code-owner file cannot see 1 changed path(s)", said)
+        for event in ("push", "pull_request"):
+            done = subprocess.run([sys.executable, os.path.join(road, "decide.py"), "plan", "--event", event, "--mode", "QUEUE",
+                                   "--for", "road", "--base", narrowed, "--head", twin, "--repo", repo], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 2, done.stdout + done.stderr)
+
+    def test_the_harness_refuses_a_key_it_does_not_read_at_each_level(self):
+        """Line B's Q-B1 and Q-B4: on GitHub `continue-on-error`, a top-level `defaults:` or `env:` changes what runs
+        where the harness would run it as before. The harness reads road.yml as one tree and refuses a key outside
+        ROAD_TABLE at each level, before anything runs."""
+        text, cand = merge_group_road_yml(), self.squash(self.base, self.pull())
+        group, perm, env = "        id: group\n", "      pull-requests: read\n", "          GROUP_SHA: ${{ github.event.merge_group.head_sha }}\n"
+        for old, new, key in (("\njobs:\n", "\nenv:\n  SHELLOPTS: noexec\n\njobs:\n", "env"),
+                              ("\njobs:\n", "\ndefaults:\n  run:\n    shell: bash\n\njobs:\n", "defaults"),
+                              ("\njobs:\n", '\ndefaults: {run: {shell: "true {0}"}}\n\njobs:\n', "flow mapping"),
+                              ("  merge_group:\n", "  merge_group:\n    types: [checks_requested]\n", "types"),
+                              ("    branches: [ main ]\n", "    branches: [ main ]\n    paths: [ docs ]\n", "paths"),
+                              ("  tier:\n    name: tier\n", "  tier:\n    name: tier\n    continue-on-error: true\n", "continue-on-error"),
+                              ("  attack:\n    name: attack\n", "  attack:\n    name: attack\n    env:\n      X: y\n", "env"),
+                              (perm, perm + "      actions: write\n", "actions"),
+                              (group, group + "        continue-on-error: true\n", "continue-on-error"),
+                              (group, group + "        shell: bash\n", "shell"),
+                              ("          persist-credentials: false\n", "          repository: o/other\n          persist-credentials: false\n",
+                               "repository"),
+                              (env, env + "          SHELLOPTS: noexec\n", "SHELLOPTS"),
+                              ("    needs: tier\n", "    needs: [tier, road]\n", "needs"),
+                              ("          sparse-checkout: road\n          persist-credentials", "          sparse-checkout: .\n          persist-credentials", "with"),
+                              ("uses: actions/setup-python@", "uses: actions/cache@", "uses")):
+            with self.subTest(key=key, new=new):
+                self.assertGreaterEqual(text.count(old), 1, old)
+                with self.assertRaises(AssertionError) as caught:
+                    through(text.replace(old, new, 1), self, "merge_group", self.group(self.base, cand))
+                self.assertIn(key, str(caught.exception))
+
+    def test_on_a_group_where_no_status_can_count_the_words_do_not_say_enqueue_again(self):
+        """Line C's Q5: in a closed identity mode, or when the named reviewer or approver opened the pull request, no record
+        on the head can count: a group's words must not send the maker to record one and enqueue again."""
+        for who, author in ((NOBODY, "the-maker"), (BOT, "reviewer-bot"), (BOT, "")):
+            for words in (decide.attack(True, False, [], who, SHA, author, True)[1],
+                          decide.approval(True, [], who, SHA, author, True)[1]):
+                self.assertTrue(words.startswith("This pull request has left the merge queue: "), words)
+                self.assertIn(SAID["none"], words); self.assertNotIn("enqueue the pull request again", words)
+        self.assertIn("enqueue the pull request again", decide.attack(True, False, [], BOT, SHA, "the-maker", True)[1])
+
+    def test_each_verb_takes_only_its_own_options_and_a_group_never_takes_an_empty_author(self):
+        listed = put(self.dir, "s.json", json.dumps([]))
+        for argv in (["number", "--event", "merge_group"], ["group", "--mode", "QUEUE"], ["attack", "--ref", "x"],
+                     ["approval", "--for", "road"], ["verdict", "--head", SHA], ["plan", "--pull", listed]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                decide.main(argv)
+        for verb, flag in (("attack", ["--attack", "true", "--after", "false"]), ("approval", ["--approval", "true"])):
+            argv = [verb, *flag, "--statuses", listed, "--head", SHA]
+            for author, event, want in (("", "merge_group", 2), (" ", "merge_group", 2), ("x", "merge_queue", 2),
+                                        ("the-maker", "merge_group", 1), ("the-maker", "pull_request_target", 1), ("the-maker", "", 1)):
+                with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(decide.main(argv + ["--author", author, "--event", event]), want, (verb, author, event))
+
+
 class Weekly(unittest.TestCase):
     """The page counts deferred tests from merged source and still replays saved input offline."""
 
@@ -4007,5 +5215,260 @@ class Weekly(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout[-400:] + done.stderr[-400:])
         self.assertIn("self-test: OK", done.stdout)
 
+class WeeklyComputeCredit(Tmp):
+    def snapshot(self, **fields):
+        return {"kind": "github-included-compute-credit-usd", "billing_account": "example-billing",
+                "billing_month": "2026-06", "as_of": "2026-06-01T10:00:00Z",
+                "used_usd": "80.00", "included_usd": "100.00", **fields}
+
+    def reading(self, **fields):
+        return {"repo": "example/work", "read_at": "2026-06-01T11:00:00Z", "runs_from": "2026-05-01",
+                "calls": 0, "prs": [], "runs": [], "commits": {}, **fields}
+
+    def report(self, snapshot=None, *, end="2026-06-01", read_at="2026-06-01T11:00:00Z",
+               weeks=1, days=7, reading_fields=None):
+        reading = put(self.dir, "reading.json", json.dumps(
+            self.reading(read_at=read_at, **(reading_fields or {}))))
+        args = ["--from", reading, "--end", end, "--days", str(days), "--weeks", str(weeks)]
+        if snapshot is not None:
+            credit = put(self.dir, "credit.json", json.dumps(snapshot))
+            args += ["--compute-credit", credit]
+        return subprocess.run([sys.executable, "-I", "-B", os.path.join(HERE, "weekly.py"), *args],
+                              capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"})
+
+    def credit_lines(self, report):
+        return [line for line in report.stdout.splitlines() if "monthly included compute credit" in line]
+
+    def test_alert_is_inclusive_and_accepts_monday_after_month_rollover(self):
+        for used, code, status in [("79.90", 0, "quiet"), ("80.00", 1, "FIRED"), ("83.00", 1, "FIRED")]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used))
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("2026-06, billing account example-billing, as of 2026-06-01T10:00:00Z", line)
+                self.assertIn(f"${used} of $100.00 used", line)
+                self.assertTrue(line.endswith(status), line)
+
+    def test_fractional_allowance_compares_unrounded_values(self):
+        for used, code, state in (("0.999999999999", 0, "quiet"), ("1.00", 1, "FIRED")):
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used, included_usd="1.25"))
+                self.assertEqual(report.returncode, code, report.stderr)
+                line, = self.credit_lines(report)
+                self.assertTrue(line.endswith(state), line)
+
+    def test_missing_owner_snapshot_is_unknown_for_old_offline_readings(self):
+        report = self.report()
+        self.assertEqual(report.returncode, 0, report.stderr)
+        line, = self.credit_lines(report)
+        self.assertIn("unknown", line)
+        self.assertIn("--compute-credit", line)
+
+    def test_stale_snapshot_flags_unknown_and_preserves_an_observed_threshold(self):
+        for used, code in [("79.90", 0), ("83.00", 1)]:
+            with self.subTest(used=used):
+                report = self.report(self.snapshot(used_usd=used, as_of="2026-06-06T10:00:00Z"),
+                                     end="2026-06-08", read_at="2026-06-08T11:00:00Z")
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertIn("stale", line)
+                self.assertEqual("FIRED" in line, code == 1)
+
+    def test_wrong_units_future_and_invalid_amounts_are_unknown(self):
+        for fields in [{"kind": "runner-minutes"}, {"as_of": "2026-06-01T11:00:01Z"},
+                       {"billing_month": "2026-05"}, {"used_usd": "NaN"}, {"included_usd": "0"}]:
+            with self.subTest(fields=fields):
+                report = self.report(self.snapshot(**fields))
+                self.assertEqual(report.returncode, 0, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                self.assertIn("unknown", line)
+                self.assertNotIn("quiet", line)
+
+    def test_later_owner_snapshot_does_not_supply_an_earlier_week(self):
+        report = self.report(self.snapshot(), weeks=2)
+        self.assertEqual(report.returncode, 1, report.stdout + report.stderr)
+        old, latest = self.credit_lines(report)
+        self.assertIn("2026-05", old)
+        self.assertIn("unknown", old)
+        self.assertTrue(latest.endswith("FIRED"), latest)
+        archived = self.report(self.snapshot(billing_month="2026-05", as_of="2026-06-01T00:00:00Z"),
+                               read_at="2026-06-08T11:00:00Z")
+        self.assertEqual(archived.returncode, 1, archived.stdout + archived.stderr)
+        line, = self.credit_lines(archived)
+        self.assertIn("2026-05, billing account example-billing", line)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+
+    def test_a_disabled_schedule_and_an_overdue_slot_keep_their_exact_results(self):
+        started = "2026-06-01T03:37:00Z"
+        fields = {"runs_through": "2026-06-03", "expected_failure_counts": {"2026-06-03": 3},
+                  "functional_activation": {"path": ".github/workflows/daily-functional.yml",
+                                            "default_branch": "main", "state": "interrupted",
+                                            "workflow_created_at": started, "landing_merged_at": started,
+                                            "active_from": started}}
+        report = self.report(self.snapshot(as_of="2026-06-02T23:00:00Z"),
+                             end="2026-06-03", read_at="2026-06-03T11:00:00Z",
+                             days=1, reading_fields=fields)
+        self.assertEqual(report.returncode, 1, report.stderr)
+        self.assertIn("interrupted on main (Actions workflow disabled)", report.stdout)
+        self.assertIn("functional checks overdue: 1 (limit 0): FIRED", report.stdout)
+        self.assertIn("test methods marked expected failure at week end  3", report.stdout)
+        line, = self.credit_lines(report)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+    def test_legacy_run_coverage_can_be_unknown_while_the_credit_alert_fires(self):
+        report = self.report(self.snapshot(as_of="2026-06-02T23:00:00Z"),
+                             end="2026-06-03", read_at="2026-06-03T11:00:00Z",
+                             days=1, reading_fields={"functional_since": "2026-06-01"})
+        self.assertEqual(report.returncode, 2, report.stderr)
+        self.assertIn("2026-06-01 run evidence unavailable", report.stdout)
+        self.assertNotIn("functional checks overdue", report.stdout)
+        self.assertIn("unavailable in saved data", report.stdout)
+        line, = self.credit_lines(report)
+        self.assertTrue(line.endswith("FIRED"), line)
+
+    def test_replay_uses_the_same_owner_file_without_storing_it_in_github_data(self):
+        data = self.reading(read_at="2026-06-03T11:00:00Z", runs_through="2026-06-03")
+        file = os.path.join(self.dir, "saved.json")
+        credit = put(self.dir, "credit.json", json.dumps(self.snapshot(as_of="2026-06-02T23:00:00Z")))
+        args = ["--end", "2026-06-03", "--days", "1"]
+        with (patch.object(weekly, "fetch", return_value=dict(data)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={"2026-06-03": 4}),
+              patch.object(weekly, "gh", side_effect=AssertionError("unexpected API request")),
+              patch.object(weekly, "CALLS", 0), contextlib.redirect_stdout(io.StringIO()) as live):
+            self.assertEqual(weekly.main([*args, "--data", file, "--functional-since", "2026-06-01",
+                                          "--compute-credit", credit]), 1)
+        with open(file, encoding="utf-8") as saved_file:
+            saved = json.load(saved_file)
+        self.assertEqual(saved, {**data, "functional_since": "2026-06-01",
+                                 "expected_failure_counts": {"2026-06-03": 4}})
+        with (patch.object(weekly, "gh", side_effect=AssertionError("replay is offline")),
+              contextlib.redirect_stdout(io.StringIO()) as replay):
+            self.assertEqual(weekly.main([*args, "--from", file, "--compute-credit", credit]), 1)
+        self.assertEqual(replay.getvalue(), live.getvalue())
+        with (patch.object(weekly, "gh", side_effect=AssertionError("replay is offline")),
+              contextlib.redirect_stdout(io.StringIO()) as no_aggregate):
+            self.assertEqual(weekly.main([*args, "--from", file]), 1)
+        self.assertIn("functional checks overdue: 1 (limit 0): FIRED", no_aggregate.getvalue())
+        self.assertIn("unknown (supply an owner reading with --compute-credit)", no_aggregate.getvalue())
+
+    def test_live_microsecond_read_at_detects_latest_week_and_preserves_subsecond_as_of(self):
+        import datetime
+        utc = datetime.timezone.utc
+        cases = (
+            ("monday_rollover", datetime.datetime(2026, 6, 1, 11, 0, 0, 500000, tzinfo=utc),
+             "2026-06-01", "2026-06-01T10:00:00Z", "85.00", 1, "FIRED"),
+            ("mid_week_rollover", datetime.datetime(2026, 6, 3, 11, 0, 0, 482913, tzinfo=utc),
+             "2026-06-01", "2026-06-03T10:55:00.482913Z", "90.00", 1, "FIRED"),
+            ("mid_month_live", datetime.datetime(2026, 6, 10, 11, 0, 0, 500000, tzinfo=utc),
+             "2026-06-08", "2026-06-10T10:55:00.250000Z", "82.00", 1, "FIRED"),
+            ("mid_week_quiet", datetime.datetime(2026, 6, 3, 11, 0, 0, 482913, tzinfo=utc),
+             "2026-06-01", "2026-06-03T10:55:00Z", "79.99", 0, "quiet"),
+        )
+        for label, now_dt, end_date, as_of_str, used, code, status in cases:
+            with self.subTest(case=label):
+                read_at_str = weekly.instant_text((now_dt, ""))
+                report = self.report(
+                    self.snapshot(billing_month="2026-06", as_of=as_of_str, used_usd=used),
+                    end=end_date, read_at=read_at_str,
+                )
+                self.assertEqual(report.returncode, code, report.stdout + report.stderr)
+                line, = self.credit_lines(report)
+                expected_as_of = weekly.instant_text((weekly.T(as_of_str), ""))
+                self.assertIn(f"2026-06, billing account example-billing, as of {expected_as_of}", line)
+                self.assertTrue(line.endswith(status), line)
+
+        # Sub-second as_of 1 microsecond past read_at is still rejected as outside reporting cutoff.
+        future_micro = self.report(
+            self.snapshot(billing_month="2026-06", as_of="2026-06-03T11:00:00.482914Z", used_usd="90.00"),
+            end="2026-06-01", read_at="2026-06-03T11:00:00.482913Z",
+        )
+        self.assertEqual(future_micro.returncode, 0, future_micro.stdout + future_micro.stderr)
+        line, = self.credit_lines(future_micro)
+        self.assertIn("outside the reporting cutoff", line)
+
+    def test_exact_24h_boundary_month_mismatch_account_pattern_and_default_window_edges(self):
+        # Exactly 24h old is current (quiet, not stale); 24h + 1us is stale.
+        at_24h = self.report(
+            self.snapshot(used_usd="79.90", as_of="2026-06-07T11:00:00Z"),
+            end="2026-06-08", read_at="2026-06-08T11:00:00Z",
+        )
+        self.assertEqual(at_24h.returncode, 0, at_24h.stdout + at_24h.stderr)
+        line, = self.credit_lines(at_24h)
+        self.assertTrue(line.endswith("quiet"), line)
+        self.assertNotIn("stale", line)
+
+        past_24h = self.report(
+            self.snapshot(used_usd="79.90", as_of="2026-06-07T10:59:59.999999Z"),
+            end="2026-06-08", read_at="2026-06-08T11:00:00Z",
+        )
+        self.assertEqual(past_24h.returncode, 0, past_24h.stdout + past_24h.stderr)
+        line, = self.credit_lines(past_24h)
+        self.assertIn("stale", line)
+        self.assertIn("unknown", line)
+
+        # June label with a May as_of is refused as outside the billing month.
+        wrong_month = self.report(
+            self.snapshot(billing_month="2026-06", as_of="2026-05-31T23:59:59Z", used_usd="90.00"),
+            end="2026-06-01", read_at="2026-06-01T11:00:00Z",
+        )
+        self.assertEqual(wrong_month.returncode, 0, wrong_month.stdout + wrong_month.stderr)
+        line, = self.credit_lines(wrong_month)
+        self.assertIn("outside the reporting cutoff or billing month", line)
+
+        # A newline or invalid billing account name is refused as incompatible.
+        for bad_account in ("example-billing\ninjected", "-leading-dash", ""):
+            with self.subTest(bad_account=bad_account):
+                bad = self.report(self.snapshot(billing_account=bad_account))
+                self.assertEqual(bad.returncode, 0, bad.stdout + bad.stderr)
+                line, = self.credit_lines(bad)
+                self.assertIn("incompatible owner reading", line)
+
+        # Default runs across Monday midnight: --weeks 3 marks only the final page latest; --days 1 is not latest.
+        import datetime
+        utc = datetime.timezone.utc
+        started = datetime.datetime(2026, 6, 7, 23, 58, tzinfo=utc)
+
+        class Fixed(datetime.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return started if tz is None else started.astimezone(tz)
+
+        fake_dt = types.ModuleType("datetime")
+        fake_dt.__dict__.update(datetime.__dict__)
+        fake_dt.datetime = Fixed
+        credit = put(self.dir, "midnight_credit.json", json.dumps(
+            self.snapshot(billing_month="2026-06", as_of="2026-06-07T23:50:00Z", used_usd="95.00")))
+        reading = {"repo": "example/work", "read_at": "2026-06-08T00:00:30.250000Z",
+                   "runs_from": "2026-05-01", "runs_through": "2026-06-08",
+                   "calls": 0, "prs": [], "runs": [], "commits": {}}
+        with (patch.object(weekly, "datetime", fake_dt),
+              patch.object(weekly, "fetch", return_value=dict(reading)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={}),
+              patch.object(weekly, "gh", side_effect=AssertionError("no call")),
+              contextlib.redirect_stdout(io.StringIO()) as out):
+            code = weekly.main(["--weeks", "3", "--functional-since", "2026-07-01", "--compute-credit", credit])
+        lines = [l for l in out.getvalue().splitlines() if "monthly included compute credit" in l]
+        self.assertEqual(code, 1, lines)
+        self.assertEqual(len(lines), 3, lines)
+        self.assertIn("2026-05", lines[0]); self.assertIn("unknown", lines[0])
+        self.assertIn("2026-05", lines[1]); self.assertIn("unknown", lines[1])
+        self.assertTrue(lines[2].endswith("FIRED"), lines[2])
+
+        with (patch.object(weekly, "datetime", fake_dt),
+              patch.object(weekly, "fetch", return_value=dict(reading)),
+              patch.object(weekly, "fetch_expected_failure_counts", return_value={}),
+              patch.object(weekly, "gh", side_effect=AssertionError("no call")),
+              contextlib.redirect_stdout(io.StringIO()) as out):
+            code = weekly.main(["--days", "1", "--functional-since", "2026-07-01", "--compute-credit", credit])
+        lines = [l for l in out.getvalue().splitlines() if "monthly included compute credit" in l]
+        self.assertEqual(code, 0, lines)
+        self.assertEqual(len(lines), 1, lines)
+        self.assertIn("2026-05", lines[0]); self.assertIn("unknown", lines[0])
+
+
 if __name__ == "__main__":
+    sys.path.insert(0, ROOT)
+    from road.test_handoff_shared_suite import SharedDiscovery
     unittest.main()

@@ -56,7 +56,7 @@ from __future__ import annotations
 
 import json
 
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import require_visible_single_line
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -67,14 +67,20 @@ def confirm_handoff(conn, *, tenant_id: str, card_id: str,
     after this, and only after this, an emergency card may terminate
     (0003's I2 CHECK stops blocking; `terminals_unblocked` goes true
     once the stale axis is also clear)."""
-    if not has_visible_character(actor_ref):
-        raise ValueError(
+    require_visible_single_line(
+        actor_ref,
+        empty_message=(
             "a handoff confirmation is a HUMAN act and carries the "
-            "human's name — an empty actor_ref is nobody's acknowledgment")
-    if not has_visible_character(reason):
-        raise ValueError(
+            "human's name — an empty actor_ref is nobody's acknowledgment"),
+        field="actor_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message=(
             "a handoff confirmation carries its reason — 'how do we know "
-            "the person was handed off' is the whole record")
+            "the person was handed off' is the whole record"),
+        field="reason",
+    )
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -238,12 +244,18 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
     card with no live hold is refused for its state. An unreachable person's
     card stays live: attempts repeat and seal, and only a named human's
     confirmation releases it.)"""
-    if not has_visible_character(actor_ref):
-        raise ValueError(
+    require_visible_single_line(
+        actor_ref,
+        empty_message=(
             "a contact attempt is a HUMAN act and carries the human's name "
-            "— an empty actor_ref is nobody's attempt")
-    if not has_visible_character(reason):
-        raise ValueError(ATTEMPT_WITHOUT_REASON)
+            "— an empty actor_ref is nobody's attempt"),
+        field="actor_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message=ATTEMPT_WITHOUT_REASON,
+        field="reason",
+    )
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)

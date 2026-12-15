@@ -232,10 +232,14 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator
 
-from packages.spine import access, ride_back
+from packages.spine import access, ride_back, roles
+from packages.spine.roles import ShieldSeatRefused
 from packages.spine.appeal import (
     RETRY_CLEARS, SETTLE_SECONDS, CardBusy, NotThisSeat, answer_appeal,
     open_appeals, take_over_appeal)
+from packages.spine.api.body_limit import (HANDOFF_MAX_BODY_BYTES,
+                                            read_bounded_body)
+from packages.spine.api import session as _session_mod
 from packages.spine.api.session import (WitnessedOperator, require_operator,
                                         storable_text)
 from packages.spine.assign.store import (
@@ -250,15 +254,24 @@ from packages.spine.console.disposition_read import (
 from packages.spine.console.ledger import (
     AsRecordedLedger, CardLedger, read_ledger, read_ledger_as_recorded)
 from packages.spine.console.notice_read import CardNotices, read_notices
-from packages.spine.console.posture import SendPosture, read_send_posture
+from packages.spine.console.posture import (
+    SendPosture, SeriousEventPosture, authorized_serious_event_scopes,
+    read_send_posture, read_serious_event_posture)
 from packages.spine.console.quarantine_read import (
     OpenQuarantine, read_quarantine)
 from packages.spine.intake.damper import readmit_quarantined
 from packages.spine.notify.compose import record_approval
-from packages.spine.notify.confession import authorize_confession_send
+from packages.spine.notify.confession import authorize_confession_send_record
 from packages.spine.notify.correction import (
     issue_correction, reopen_for_correction)
 from packages.spine.notify.freeze import set_freeze
+from packages.spine.notify.serious_event import (
+    DEFAULT_TTL_MINUTES, MAX_TTL_MINUTES, MIN_TTL_MINUTES,
+    _FLAT_MISS_SERIOUS_EVENT, SeriousEventError, SeriousEventNotFound,
+    SeriousEventRefused, SeriousEventUnauthorized,
+    activate_serious_event_mode, renew_serious_event_mode,
+    stand_down_serious_event_mode, validate_scope_zone,
+    validate_serious_event_reason, validate_ttl_minutes)
 from packages.spine.notify.lifecycle import (
     reject_notice, resolve_notice, withdraw_from_approved_notice)
 from packages.spine.notify.restore_reach import resolve_restore_reach_task
@@ -274,7 +287,9 @@ from packages.spine.triage.ratify import (
 from packages.spine.pii import non_fictional_pii
 from packages.spine.protect import discharge_audience
 from packages.spine.proof.export import export_card
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (SINGLE_LINE_CONTROL_RE,
+                                    has_visible_character)
+from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.health_store import (
     HEALTH_PROVIDER, DbProviderHealth, health_provider)
 from packages.spine.understand.router import PROVIDERS
@@ -428,9 +443,48 @@ def _conn():
         conn.close()
 
 
-@router.get("/send-posture", response_model=SendPosture,
-            dependencies=[Depends(require_operator)])
-def console_send_posture() -> SendPosture:
+def _forbid_shield_seat(conn, tenant_id: str,
+                        operator: WitnessedOperator) -> None:
+    """Ruling 140: a shield seat (`shield_officer`, `shield_backup`) stands
+    outside the operational verification, ride-back, escalation resolution,
+    and emergency-handoff chain and is refused 403 at the route boundary
+    (defense-in-depth alongside each store's own locked transaction guard)."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if roles.is_shield_seat(cur, tenant_id, operator.handle):
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat",
+                        "message": roles.SHIELD_SEAT_MESSAGE},
+            )
+
+
+def _shield_conn():
+    """Auth-layer connection for pre-validation Ruling-140 shield-seat
+    checks (mirrors `session.require_operator` -> `session._conn()`,
+    keeping the route handler's own `_conn()` unopened on 422-refused
+    bodies)."""
+    return _session_mod._conn()
+
+
+def _require_non_shield_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield-seat exclusion dependency (#2719,
+    #2697): runs inside FastAPI dependency resolution BEFORE Pydantic
+    path/body 422 validation so shield seats unconditionally receive HTTP 403
+    `{"code": "shield_seat"}` even on malformed UUIDs or empty/control-char
+    payloads, while keeping `require_operator` in the dependant tree."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _shield_conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+    return operator
+
+
+@router.get("/send-posture", response_model=SendPosture)
+def console_send_posture(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SendPosture:
     """The rail's `Sends` row — may this campus send right now, and if not,
     who stopped it and why.
 
@@ -457,6 +511,7 @@ def console_send_posture() -> SendPosture:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         return read_send_posture(conn, tenant_id=tenant_id)
 
 
@@ -625,8 +680,11 @@ def console_health(
                 os.environ.get(PROVIDERS[HEALTH_PROVIDER].key_env, ""))
             else "unconfigured")
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    shield_checked = False
     try:
         with _conn() as conn:
+            _forbid_shield_seat(conn, tenant_id, operator)
+            shield_checked = True
             mind = ("configured"
                     if has_visible_character(os.environ.get(
                         PROVIDERS[health_provider(conn)].key_env, ""))
@@ -655,6 +713,11 @@ def console_health(
                 lambda: psycopg.connect(_dsn(), autocommit=True),
                 provider=health_provider(conn)).is_open
     except psycopg.Error:
+        if not shield_checked:
+            raise HTTPException(
+                status_code=503,
+                detail="Console health is unavailable while operator authorization cannot be verified.",
+            ) from None
         return ConsoleHealth(db_reachable=False, mind=mind)
     age = (None if beat is None
            else (datetime.now(timezone.utc) - beat).total_seconds())
@@ -777,6 +840,7 @@ def console_quarantine(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         return read_quarantine(conn, tenant_id=tenant_id)
 
 
@@ -946,7 +1010,7 @@ def console_readmit_quarantined(
 @router.get("/cards/{card_id}/ledger", response_model=CardLedger)
 def console_card_ledger(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> CardLedger:
     """One card's sealed entries, and the condition of the chain beneath them
     (DESIGN.md §5.7 — the ledger's header states entries AND breaks).
@@ -983,9 +1047,12 @@ def console_card_ledger(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             served = read_ledger(conn, tenant_id=tenant_id,
-                                 card_id=str(card_id))
+                                 card_id=str(card_id),
+                                 reader_seat=operator.handle,
+                                 operator_id=operator.operator_id)
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
         with conn.cursor() as cur:
@@ -1006,19 +1073,22 @@ def console_card_ledger_as_recorded(
     its stored-time basis and limits; it does not answer everything known
     at that instant. Payload values remain withheld, as on the current ledger.
     """
-    try:
-        cutoff = datetime.fromisoformat(recorded_before or "")
-        if cutoff.tzinfo is None or cutoff.utcoffset() is None:
-            raise ValueError
-        cutoff = cutoff.astimezone(timezone.utc)
-    except (ValueError, OverflowError):
-        raise HTTPException(status_code=422, detail=(
-            "recorded_before must be an ISO timestamp with a timezone.")) from None
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        try:
+            cutoff = datetime.fromisoformat(recorded_before or "")
+            if cutoff.tzinfo is None or cutoff.utcoffset() is None:
+                raise ValueError
+            cutoff = cutoff.astimezone(timezone.utc)
+        except (ValueError, OverflowError):
+            raise HTTPException(status_code=422, detail=(
+                "recorded_before must be an ISO timestamp with a timezone.")) from None
         try:
             served = read_ledger_as_recorded(conn, tenant_id=tenant_id,
-                                             card_id=card_id, recorded_before=cutoff)
+                                             card_id=card_id, recorded_before=cutoff,
+                                             reader_seat=operator.handle,
+                                             operator_id=operator.operator_id)
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
         with conn.cursor() as cur:
@@ -1027,9 +1097,11 @@ def console_card_ledger_as_recorded(
         return served
 
 
-@router.get("/cards/{card_id}/notices", response_model=CardNotices,
-            dependencies=[Depends(require_operator)])
-def console_card_notices(card_id: uuid.UUID) -> CardNotices:
+@router.get("/cards/{card_id}/notices", response_model=CardNotices)
+def console_card_notices(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
+) -> CardNotices:
     """One card's notices — §5.6's case-room read: each notice's triad
     (owner · the named approver + reason + time · expiry), its per-channel
     delivery ladder classed presumed-vs-confirmed, and its confession
@@ -1057,6 +1129,7 @@ def console_card_notices(card_id: uuid.UUID) -> CardNotices:
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return read_notices(conn, tenant_id=tenant_id,
                                 card_id=str(card_id))
@@ -1479,6 +1552,7 @@ class StaleResolveIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=512)
     _text = field_validator("reason")(storable_text)
+    _plain = field_validator("reason")(_a_reason_is_one_plain_line)
 
 
 @router.get("/stale")
@@ -1498,6 +1572,7 @@ def console_stale_tasks(
     that can answer it."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         return {"tasks": read_stale_tasks(conn, tenant_id=tenant_id)}
 
 
@@ -1512,12 +1587,27 @@ def console_resolve_stale(
     INTERNAL: no table literal. The card's `stale_pending` clears only
     when its LAST open task closes."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
+    if not has_visible_character(body.reason):
+        raise HTTPException(
+            status_code=422,
+            detail="answering an escalation needs a recorded reason: the "
+                   "clock noticed silence, and 'handled' with no sentence "
+                   "behind it is how silence wins twice")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             resolve_stale_task(conn, tenant_id=tenant_id,
                                task_id=str(task_id),
                                actor_ref=operator.handle,
                                reason=body.reason)
+        except ShieldSeatRefused as e:
+            raise HTTPException(status_code=403, detail=e.detail()) from None
+        except PermissionError as e:
+            raise HTTPException(
+                status_code=403,
+                detail={"code": "shield_seat",
+                        "message": str(e) or roles.SHIELD_SEAT_MESSAGE},
+            ) from None
         except (ValueError, psycopg.errors.IntegrityError) as exc:
             raise HTTPException(status_code=409,
                                 detail=_a_refusal(exc)) from None
@@ -1547,18 +1637,20 @@ class DischargeIn(BaseModel):
 @router.get("/cards/{card_id}/late-disposition", response_model=DispositionFacts)
 def console_late_disposition(
     card_id: uuid.UUID,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> DispositionFacts:
     """Gated historical facts only; no preparation or terminal authorization."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             served = read_disposition_facts(
-                conn, tenant_id=os.environ["SPINE_TENANT_ID"], card_id=str(card_id))
+                conn, tenant_id=tenant_id, card_id=str(card_id))
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
         with conn.cursor() as cur:
             access.seal(cur, "GET /api/console/cards/{card_id}/late-disposition",
-                        tenant_id=os.environ["SPINE_TENANT_ID"], seat=operator,
+                        tenant_id=tenant_id, seat=operator,
                         served=served)
         return served
 
@@ -1592,6 +1684,7 @@ def console_card_holds(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         try:
             return read_holds(conn, tenant_id=tenant_id,
                               card_id=str(card_id))
@@ -1991,8 +2084,10 @@ def console_approve_notice(
         conflict, carrying its own sentence: a notice already in flight (the
         CAS — an approval MOVES a `draft` or a re-touched `pending_approval`,
         and re-signing what already flew would record a ceremony that did not
-        happen), a lineage with no sealed assessment to bind, a confession
-        under a live send-freeze, a draft on a card whose protect track has
+        happen), a lineage with no sealed assessment to bind or a zero-recipient
+        assessment (`require_recipients=True`, #2369), a confession
+        under a live send-freeze or missing `authorized_by`, a draft on a card
+        whose protect track has
         COMPLETED (U11f's `_prog` — that draft may be withdrawn or rejected,
         never approved toward dispatch), or a draft on a card that has LEFT
         the live span (U11h — `resolved_pending_proof` or a terminal, where
@@ -2030,7 +2125,8 @@ def console_approve_notice(
         try:
             approval_id = record_approval(
                 conn, tenant_id=tenant_id, notice_id=str(notice_id),
-                approver_ref=operator.handle, reason=body.reason)
+                approver_ref=operator.handle, reason=body.reason,
+                require_recipients=True)
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
     # The witnessed name rides back so the surface can say who signed without
@@ -2442,8 +2538,7 @@ def console_resolve_escalation(
 #: Store half: migration 0109 replaces `spine.is_visible_text`'s clause (2)
 #: with the same class, so the two layers move together — which is the one
 #: thing 0107's own header says they must never fail to do.
-_CONTROL = re.compile(
-    r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]")
+_CONTROL = SINGLE_LINE_CONTROL_RE
 
 
 class FreezeIn(BaseModel):
@@ -2692,6 +2787,342 @@ def console_lift_freeze(
     return _move_switch(frozen=False, reason=body.reason, operator=operator)
 
 
+# ── SERIOUS-EVENT MODE (3_Engineering.md §7 line 242; Canon E9.2) ────────────
+def _optional_storable_text(value: str | None) -> str | None:
+    if value is None:
+        return None
+    return storable_text(value)
+
+
+class SeriousEventActivateIn(BaseModel):
+    """Activation body for serious-event mode; actor comes only from session."""
+
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    ttl_minutes: int = Field(
+        default=DEFAULT_TTL_MINUTES, ge=MIN_TTL_MINUTES, le=MAX_TTL_MINUTES)
+    scope_zone: str | None = Field(default=None, min_length=1, max_length=64)
+    _text = field_validator("reason")(storable_text)
+    _zone_text = field_validator("scope_zone")(_optional_storable_text)
+
+
+class SeriousEventRenewIn(BaseModel):
+    """Renewal body for an active serious-event mode episode."""
+
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    ttl_minutes: int = Field(
+        default=DEFAULT_TTL_MINUTES, ge=MIN_TTL_MINUTES, le=MAX_TTL_MINUTES)
+    _text = field_validator("reason")(storable_text)
+
+
+class SeriousEventStandDownIn(BaseModel):
+    """Stand-down body for an active serious-event mode episode."""
+
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=512)
+    _text = field_validator("reason")(storable_text)
+
+
+_SERIOUS_EVENT_FORBIDDEN = (
+    "This seat does not hold active approver authority for the requested "
+    "serious-event scope. Nothing was written."
+)
+_SERIOUS_EVENT_CONFLICT = (
+    "The serious-event mode request could not be completed against the "
+    "current episode state or renewal limits. Refresh posture before acting "
+    "again."
+)
+_SERIOUS_EVENT_INVALID = (
+    "Invalid serious-event mode request: provide a single-line visible "
+    "reason, a bounded TTL, and (when scoped) a valid zone name."
+)
+
+
+def _db_clock_utc(conn) -> datetime:
+    """Source PostgreSQL `clock_timestamp()` as aware UTC so multi-worker API
+    replicas share one monotonic DB clock without host skew (#2696)."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT clock_timestamp()")
+        row = cur.fetchone()
+    ts = row[0]
+    if ts.tzinfo is None or ts.utcoffset() is None:
+        return ts.replace(tzinfo=timezone.utc)
+    return ts.astimezone(timezone.utc)
+
+
+def _serious_event_unauthorized_http(exc: SeriousEventUnauthorized) -> HTTPException:
+    msg = str(exc).lower()
+    if (
+        "holds a shield role" in msg
+        or "shield seats (shield_officer, shield_backup) are excluded" in msg
+    ):
+        return HTTPException(
+            status_code=403,
+            detail={"code": "shield_seat", "message": roles.SHIELD_SEAT_MESSAGE},
+        )
+    return HTTPException(status_code=403, detail=_SERIOUS_EVENT_FORBIDDEN)
+
+
+def _serious_event_check_violation_http(
+    exc: psycopg.errors.CheckViolation,
+) -> HTTPException:
+    """Translate a PostgreSQL CheckViolation from `spine.serious_event_modes`
+    (0154 trigger/CHECK races) into a static, value-free HTTP 403 or 409 —
+    never leaking HTTP 500 or raw database messages (#2683)."""
+    diag = getattr(exc, "diag", None)
+    msg = (getattr(diag, "message_primary", None) or str(exc) or "").lower()
+    cname = (getattr(diag, "constraint_name", None) or "").lower()
+    if (
+        "holds a shield role" in msg
+        or "shield seats (shield_officer, shield_backup) are excluded" in msg
+        or "shield" in cname
+    ):
+        return HTTPException(
+            status_code=403,
+            detail={"code": "shield_seat", "message": roles.SHIELD_SEAT_MESSAGE},
+        )
+    if (
+        "approver authority" in msg
+        or "active campus seat" in msg
+        or "activated_by must be" in msg
+        or "ended_by must be" in msg
+        or "operator" in cname
+        or "approver" in cname
+        or "role" in cname
+    ):
+        return HTTPException(status_code=403, detail=_SERIOUS_EVENT_FORBIDDEN)
+    return HTTPException(status_code=409, detail=_SERIOUS_EVENT_CONFLICT)
+
+
+def _require_serious_event_approver(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield exclusion and approver-role check for
+    serious-event mutation routes (#2696): runs inside FastAPI dependency
+    resolution BEFORE path/body 422 validation so shield seats and
+    non-approvers unconditionally receive 403 rather than a 422-vs-403 role
+    oracle."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
+            conn, tenant_id=tenant_id, actor_ref=operator.handle,
+        )
+        if not campus_wide_auth and not allowed_zones:
+            raise HTTPException(
+                status_code=403, detail=_SERIOUS_EVENT_FORBIDDEN,
+            )
+    return operator
+
+
+@router.get("/send-posture/serious-event", response_model=SeriousEventPosture)
+def console_serious_event_posture(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> SeriousEventPosture:
+    """Standing console readout of active serious-event mode episodes and
+    Canon E9.2 automation suspension scoped to the authenticated seat (#2694).
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        now = _db_clock_utc(conn)
+        return read_serious_event_posture(
+            conn, tenant_id=tenant_id, now=now, actor_ref=operator.handle,
+        )
+
+
+@router.post("/send-posture/serious-event/activate",
+             response_model=SeriousEventPosture)
+def console_activate_serious_event(
+    body: SeriousEventActivateIn,
+    operator: WitnessedOperator = Depends(_require_serious_event_approver),
+) -> SeriousEventPosture:
+    """Activate a bounded serious-event mode episode (approver seats only;
+    shield seats excluded by Ruling 140; actor witnessed from session).
+    """
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
+            conn, tenant_id=tenant_id, actor_ref=operator.handle,
+        )
+        if not campus_wide_auth and not (
+            body.scope_zone is not None and body.scope_zone in allowed_zones
+        ):
+            raise HTTPException(
+                status_code=403, detail=_SERIOUS_EVENT_FORBIDDEN,
+            )
+        try:
+            validate_serious_event_reason(body.reason)
+            validate_ttl_minutes(body.ttl_minutes)
+            validate_scope_zone(body.scope_zone)
+        except SeriousEventError:
+            raise HTTPException(
+                status_code=422, detail=_SERIOUS_EVENT_INVALID,
+            ) from None
+        now = _db_clock_utc(conn)
+        try:
+            activate_serious_event_mode(
+                conn,
+                tenant_id=tenant_id,
+                actor_ref=operator.handle,
+                reason=body.reason,
+                now=now,
+                ttl_minutes=body.ttl_minutes,
+                scope_zone=body.scope_zone,
+            )
+        except SeriousEventUnauthorized as exc:
+            raise _serious_event_unauthorized_http(exc) from None
+        except (SeriousEventRefused, SeriousEventError):
+            raise HTTPException(
+                status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
+            ) from None
+        except psycopg.errors.CheckViolation as exc:
+            raise _serious_event_check_violation_http(exc) from None
+        return read_serious_event_posture(
+            conn, tenant_id=tenant_id, now=now, actor_ref=operator.handle,
+        )
+
+
+@router.post("/send-posture/serious-event/{mode_id}/renew",
+             response_model=SeriousEventPosture)
+def console_renew_serious_event(
+    mode_id: uuid.UUID,
+    body: SeriousEventRenewIn,
+    operator: WitnessedOperator = Depends(_require_serious_event_approver),
+) -> SeriousEventPosture:
+    """Explicitly renew a currently-live serious-event mode episode."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
+            conn, tenant_id=tenant_id, actor_ref=operator.handle,
+        )
+        if not campus_wide_auth and not allowed_zones:
+            raise HTTPException(
+                status_code=403, detail=_SERIOUS_EVENT_FORBIDDEN,
+            )
+        try:
+            validate_serious_event_reason(body.reason)
+            validate_ttl_minutes(body.ttl_minutes)
+        except SeriousEventError:
+            raise HTTPException(
+                status_code=422, detail=_SERIOUS_EVENT_INVALID,
+            ) from None
+        now = _db_clock_utc(conn)
+        try:
+            renew_serious_event_mode(
+                conn,
+                tenant_id=tenant_id,
+                mode_id=str(mode_id),
+                actor_ref=operator.handle,
+                reason=body.reason,
+                now=now,
+                ttl_minutes=body.ttl_minutes,
+            )
+        except SeriousEventUnauthorized as exc:
+            raise _serious_event_unauthorized_http(exc) from None
+        except SeriousEventNotFound:
+            raise HTTPException(
+                status_code=404, detail=_FLAT_MISS_SERIOUS_EVENT,
+            ) from None
+        except SeriousEventRefused:
+            raise HTTPException(
+                status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
+            ) from None
+        except SeriousEventError:
+            # Caller inputs (mode_id, reason, ttl_minutes) already validated
+            # above; any residual SeriousEventError here is a same-tick or
+            # clock-ordering conflict (now <= existing.activated_at). Re-read
+            # DB clock_timestamp() once; retry if it advanced, else 409.
+            retry_now = _db_clock_utc(conn)
+            if retry_now > now:
+                now = retry_now
+                try:
+                    renew_serious_event_mode(
+                        conn,
+                        tenant_id=tenant_id,
+                        mode_id=str(mode_id),
+                        actor_ref=operator.handle,
+                        reason=body.reason,
+                        now=now,
+                        ttl_minutes=body.ttl_minutes,
+                    )
+                except SeriousEventUnauthorized as exc:
+                    raise _serious_event_unauthorized_http(exc) from None
+                except SeriousEventNotFound:
+                    raise HTTPException(
+                        status_code=404, detail=_FLAT_MISS_SERIOUS_EVENT,
+                    ) from None
+                except (SeriousEventRefused, SeriousEventError):
+                    raise HTTPException(
+                        status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
+                    ) from None
+                except psycopg.errors.CheckViolation as exc:
+                    raise _serious_event_check_violation_http(exc) from None
+            else:
+                raise HTTPException(
+                    status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
+                ) from None
+        except psycopg.errors.CheckViolation as exc:
+            raise _serious_event_check_violation_http(exc) from None
+        return read_serious_event_posture(
+            conn, tenant_id=tenant_id, now=now, actor_ref=operator.handle,
+        )
+
+
+@router.post("/send-posture/serious-event/{mode_id}/stand-down",
+             response_model=SeriousEventPosture)
+def console_stand_down_serious_event(
+    mode_id: uuid.UUID,
+    body: SeriousEventStandDownIn,
+    operator: WitnessedOperator = Depends(_require_serious_event_approver),
+) -> SeriousEventPosture:
+    """Explicitly stand down a currently-live serious-event mode episode early."""
+    tenant_id = os.environ["SPINE_TENANT_ID"]
+    with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
+            conn, tenant_id=tenant_id, actor_ref=operator.handle,
+        )
+        if not campus_wide_auth and not allowed_zones:
+            raise HTTPException(
+                status_code=403, detail=_SERIOUS_EVENT_FORBIDDEN,
+            )
+        try:
+            validate_serious_event_reason(body.reason)
+        except SeriousEventError:
+            raise HTTPException(
+                status_code=422, detail=_SERIOUS_EVENT_INVALID,
+            ) from None
+        now = _db_clock_utc(conn)
+        try:
+            stand_down_serious_event_mode(
+                conn,
+                tenant_id=tenant_id,
+                mode_id=str(mode_id),
+                actor_ref=operator.handle,
+                reason=body.reason,
+                now=now,
+            )
+        except SeriousEventUnauthorized as exc:
+            raise _serious_event_unauthorized_http(exc) from None
+        except SeriousEventNotFound:
+            raise HTTPException(
+                status_code=404, detail=_FLAT_MISS_SERIOUS_EVENT,
+            ) from None
+        except (SeriousEventRefused, SeriousEventError):
+            raise HTTPException(
+                status_code=409, detail=_SERIOUS_EVENT_CONFLICT,
+            ) from None
+        except psycopg.errors.CheckViolation as exc:
+            raise _serious_event_check_violation_http(exc) from None
+        return read_serious_event_posture(
+            conn, tenant_id=tenant_id, now=now, actor_ref=operator.handle,
+        )
+
+
 # ── THE CONFESSION'S TWO HUMAN ACTS (C2-1's "missing organ routes") ──────────
 #: The last-inch task's flat miss, one class over: these two routes point at a
 #: SEALED EVENT, and a refusal that told a witnessed seat "that event exists
@@ -2907,6 +3338,7 @@ def console_authorize_confession(
                    "third triad leg is a promise about the future")
     with _conn() as conn:
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             # THE MISS IS ASKED, NOT INFERRED — and the predicate is the
             # act's own three legs (a sealed event, on this card, in this
             # tenant, that is a `correction.issued`). A staged-but-unfolded
@@ -2922,7 +3354,7 @@ def console_authorize_confession(
                 raise HTTPException(status_code=404,
                                     detail=_FLAT_MISS_CORRECTION)
         try:
-            notice_id = authorize_confession_send(
+            authorized = authorize_confession_send_record(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 correction_event_id=str(body.correction_event_id),
                 expiry=body.expiry,
@@ -2930,27 +3362,14 @@ def console_authorize_confession(
                             "handle": operator.handle})
         except ValueError as e:
             raise HTTPException(status_code=409, detail=str(e)) from None
-        with conn.cursor() as cur:
-            # Staging keeps the original payload after the worker folds it.
-            cur.execute(
-                "SELECT a.approver_ref, s.payload->'authorized_by'->>'handle' "
-                "FROM spine.notices n "
-                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-                "  AND a.approval_id = n.approval_id "
-                "JOIN spine.event_staging s ON s.tenant_id = n.tenant_id "
-                "  AND s.card_id = n.card_id AND s.literal = 'notice.approved' "
-                "  AND s.payload->>'notice_id' = n.notice_id::text "
-                "  AND s.payload->>'approval_id' = a.approval_id::text "
-                "WHERE n.tenant_id = %s AND n.notice_id = %s",
-                (tenant_id, notice_id))
-            recorded = cur.fetchone()
-            if recorded is None or recorded[1] is None:
-                raise RuntimeError(
-                    f"confession {notice_id!r} was approved with no recorded "
-                    f"authorizer in its notice.approved")
-            approved_by, authorized_by = recorded
-    return {"notice_id": notice_id, "state": "approved",
-            "approved_by": approved_by, "authorized_by": authorized_by}
+    if (not has_visible_character(authorized.approved_by)
+            or not has_visible_character(authorized.authorized_by)):
+        raise RuntimeError(
+            f"confession {authorized.notice_id!r} was approved with no "
+            f"recorded authorizer in its notice.approved")
+    return {"notice_id": authorized.notice_id, "state": "approved",
+            "approved_by": authorized.approved_by,
+            "authorized_by": authorized.authorized_by}
 
 
 class ReopenIn(BaseModel):
@@ -3226,6 +3645,7 @@ def console_dispatch(
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
         return open_dispatch(conn, tenant_id=tenant_id)
 
 
@@ -3747,7 +4167,7 @@ class AttestIn(BaseModel):
 @router.post("/cards/{card_id}/attest-verification")
 def console_attest_verification(
     card_id: uuid.UUID, body: AttestIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> dict:
     """**A NAMED OPERATOR ATTESTS THE WORK, AND THE CARD REACHES
     `verified_resolved` FOR THE FIRST TIME** (§5.4's verification FLOOR;
@@ -3795,26 +4215,29 @@ def console_attest_verification(
     the map's class is already the floor.
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not has_visible_character(body.evidence):
-        raise HTTPException(
-            status_code=422,
-            detail=("an attestation carries its evidence — what was tested, "
-                    "how, and what was observed; a line nobody can see is "
-                    "the paperwork §5.4 says never mints verified_resolved"))
-    if (body.override_reason is not None
-            and not has_visible_character(body.override_reason)):
-        raise HTTPException(
-            status_code=422,
-            detail=("an override reason, when given, is a line a person can "
-                    "read — it is the record of why a person-facing class "
-                    "was weakened to the floor"))
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        if not has_visible_character(body.evidence):
+            raise HTTPException(
+                status_code=422,
+                detail=("an attestation carries its evidence — what was tested, "
+                        "how, and what was observed; a line nobody can see is "
+                        "the paperwork §5.4 says never mints verified_resolved"))
+        if (body.override_reason is not None
+                and not has_visible_character(body.override_reason)):
+            raise HTTPException(
+                status_code=422,
+                detail=("an override reason, when given, is a line a person can "
+                        "read — it is the record of why a person-facing class "
+                        "was weakened to the floor"))
         try:
             return attest_verification(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 actor_ref=operator.handle, reason_code=body.reason_code,
                 evidence=body.evidence,
                 override_reason=body.override_reason)
+        except ShieldSeatRefused as e:
+            raise HTTPException(status_code=403, detail=e.detail()) from None
         except LookupError:
             raise HTTPException(status_code=404,
                                 detail=_FLAT_MISS) from None
@@ -3836,7 +4259,7 @@ class RideBackIn(BaseModel):
 @router.post("/cards/{card_id}/ride-back")
 def console_approve_ride_back(
     card_id: uuid.UUID, body: RideBackIn,
-    operator: WitnessedOperator = Depends(require_operator),
+    operator: WitnessedOperator = Depends(_require_non_shield_operator),
 ) -> dict:
     """**A NAMED OPERATOR APPROVES ONE RIDE-BACK ASK** — the question to the
     person who reported the problem, "did the fix hold?" (the founder's
@@ -3854,16 +4277,19 @@ def console_approve_ride_back(
     `ride_back_negatives`, …); an ask already open on the card → 409 (the
     one fence, the partial unique index)."""
     tenant_id = os.environ["SPINE_TENANT_ID"]
-    if not has_visible_character(body.reason):
-        raise HTTPException(
-            status_code=422,
-            detail="an approval carries its reason — why the reporter is "
-                   "the one to ask")
     with _conn() as conn:
+        _forbid_shield_seat(conn, tenant_id, operator)
+        if not has_visible_character(body.reason):
+            raise HTTPException(
+                status_code=422,
+                detail="an approval carries its reason — why the reporter is "
+                       "the one to ask")
         try:
             return ride_back.approve(
                 conn, tenant_id=tenant_id, card_id=str(card_id),
                 approver_ref=operator.handle, reason=body.reason)
+        except ShieldSeatRefused as e:
+            raise HTTPException(status_code=403, detail=e.detail()) from None
         except LookupError:
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
         except psycopg.errors.UniqueViolation:
@@ -3998,12 +4424,24 @@ def _handoff_conn():
         raise
 
 
+def _require_non_shield_handoff_operator(
+    operator: WitnessedOperator = Depends(require_operator),
+) -> WitnessedOperator:
+    """Pre-validation Ruling-140 shield-seat exclusion for governed handoff
+    UUID routes, preserving `_handoff_conn()` transient 503 translation."""
+    with _handoff_conn() as conn:
+        _forbid_shield_seat(conn, operator.tenant_id, operator)
+    return operator
+
+
 @router.post("/emergency-handoff/artifacts")
 async def console_handoff_ratify(req: Request, response: Response,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             status, result = governed_handoff.ratify_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator, body=body)
         response.status_code = status
@@ -4013,10 +4451,13 @@ async def console_handoff_ratify(req: Request, response: Response,
 
 
 @router.get("/emergency-handoff/artifacts/{artifact_id}")
-def console_handoff_artifact(artifact_id: uuid.UUID,
-                             operator: WitnessedOperator = Depends(require_operator)):
+def console_handoff_artifact(
+    artifact_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator),
+):
     try:
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.read_artifact(
                 conn, tenant_id=operator.tenant_id, artifact_id=str(artifact_id))
     except governed_handoff.HandoffRefused as exc:
@@ -4027,8 +4468,10 @@ def console_handoff_artifact(artifact_id: uuid.UUID,
 async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
                                  operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.revoke_artifact(
                 conn, tenant_id=operator.tenant_id, operator=operator,
                 artifact_id=str(artifact_id), body=body)
@@ -4040,10 +4483,11 @@ async def console_handoff_revoke(artifact_id: uuid.UUID, req: Request,
 def console_handoff_list(scope: str = "open", limit: str = "50", cursor: str | None = None,
                           operator: WitnessedOperator = Depends(require_operator)):
     try:
-        # Query strings have no JSON numeric type; reject noncanonical integer spelling.
-        if len(limit) > 3 or not limit.isascii() or not limit.isdecimal() or str(int(limit)) != limit:
-            raise governed_handoff.HandoffRefused("invalid_body", "Invalid page limit.", 422)
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
+            # Query strings have no JSON numeric type; reject noncanonical integer spelling.
+            if len(limit) > 3 or not limit.isascii() or not limit.isdecimal() or str(int(limit)) != limit:
+                raise governed_handoff.HandoffRefused("invalid_body", "Invalid page limit.", 422)
             return governed_handoff.read_handoffs(
                 conn, tenant_id=operator.tenant_id, scope=scope, limit=int(limit), cursor=cursor)
     except governed_handoff.HandoffRefused as exc:
@@ -4051,10 +4495,13 @@ def console_handoff_list(scope: str = "open", limit: str = "50", cursor: str | N
 
 
 @router.get("/cards/{card_id}/emergency-handoff")
-def console_card_handoff(card_id: uuid.UUID,
-                          operator: WitnessedOperator = Depends(require_operator)):
+def console_card_handoff(
+    card_id: uuid.UUID,
+    operator: WitnessedOperator = Depends(_require_non_shield_handoff_operator),
+):
     try:
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.read_card_handoff(
                 conn, tenant_id=operator.tenant_id, card_id=str(card_id))
     except governed_handoff.HandoffRefused as exc:
@@ -4065,8 +4512,10 @@ def console_card_handoff(card_id: uuid.UUID,
 async def console_handoff_claim(episode_id: uuid.UUID, req: Request,
                                 operator: WitnessedOperator = Depends(require_operator)):
     try:
-        body = governed_handoff.parse_body(await req.body())
+        raw = await read_bounded_body(req, max_bytes=HANDOFF_MAX_BODY_BYTES)
+        body = governed_handoff.parse_body(raw)
         with _handoff_conn() as conn:
+            _forbid_shield_seat(conn, operator.tenant_id, operator)
             return governed_handoff.claim_handoff(
                 conn, tenant_id=operator.tenant_id, operator=operator,
                 episode_id=str(episode_id), body=body)

@@ -263,11 +263,12 @@ class ReplyThread(_Helpers, unittest.TestCase):
                 self.assertEqual(r.status_code, 200, r.text)
                 self.assertNotIn("notice_thread",
                                  self._reports(sender)[-1][1])
-        # At the bound itself: the inserts and the read share one
-        # transaction, so `now()` is one instant for all of them. A
-        # delivery accepted exactly `WINDOW` before is outside, one a
-        # microsecond later is inside; the rollback leaves no row.
-        tick = timedelta(microseconds=1)
+        # At the bound itself (#2954: `_THREAD_SQL` evaluates against live
+        # `clock_timestamp()` rather than frozen transaction-start `now()`):
+        # a delivery accepted at `now() - WINDOW` (strictly `<= clock_timestamp()
+        # - WINDOW`) is outside, one accepted just inside `WINDOW` relative to
+        # `clock_timestamp()` is inside; the rollback leaves no row.
+        margin = timedelta(seconds=30)
         with psycopg.connect(db_util.DSN) as conn:
             with conn.transaction():
                 with conn.cursor() as cur:
@@ -276,28 +277,34 @@ class ReplyThread(_Helpers, unittest.TestCase):
                     cur.execute("SELECT now(), now() - %s",
                                 (reply_thread.WINDOW,))
                     start, bound = cur.fetchone()
-                    made = []
-                    for ref, later in (("rp1-win-edge", timedelta(0)),
-                                       ("rp1-win-tick", tick)):
-                        cur.execute(
-                            "INSERT INTO spine.delivery_projections "
-                            "(tenant_id, notice_id, recipient_ref, channel, "
-                            "endpoint, state, accepted_at) VALUES "
-                            "(%s,%s,%s,'sms',%s,'gateway_accepted',"
-                            "now() - %s + %s) "
-                            "RETURNING delivery_id::text, accepted_at",
-                            (T1, notice, ref, "+12015550190",
-                             reply_thread.WINDOW, later))
-                        made.append(cur.fetchone())
-                    (edge, edge_at), (inside, inside_at) = made
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, "
+                        "endpoint, state, accepted_at) VALUES "
+                        "(%s,%s,%s,'sms',%s,'gateway_accepted',"
+                        "now() - %s) "
+                        "RETURNING delivery_id::text, accepted_at",
+                        (T1, notice, "rp1-win-edge", "+12015550190",
+                         reply_thread.WINDOW))
+                    edge, edge_at = cur.fetchone()
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, "
+                        "endpoint, state, accepted_at) VALUES "
+                        "(%s,%s,%s,'sms',%s,'gateway_accepted',"
+                        "clock_timestamp() - %s + %s) "
+                        "RETURNING delivery_id::text, accepted_at",
+                        (T1, notice, "rp1-win-tick", "+12015550190",
+                         reply_thread.WINDOW, margin))
+                    inside, inside_at = cur.fetchone()
                     cur.execute(
                         "SELECT accepted_at = now() - %s FROM "
                         "spine.delivery_projections WHERE tenant_id = %s "
                         "AND delivery_id = %s",
                         (reply_thread.WINDOW, T1, edge))
                     self.assertIs(cur.fetchone()[0], True)
-                    self.assertEqual((edge_at, inside_at),
-                                     (bound, bound + tick))
+                    self.assertEqual(edge_at, bound)
+                    self.assertGreater(inside_at, bound)
                     got = reply_thread.thread(cur, tenant_id=T1,
                                               endpoint="+12015550190",
                                               channel="sms")

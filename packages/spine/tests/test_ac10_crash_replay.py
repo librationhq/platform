@@ -172,9 +172,11 @@ class Killed(BaseException):
 class Plan:
     """One trial's kill: where, which row, which variant; it fires once."""
 
-    def __init__(self, boundary, notice, key, inside, accept_in_flight):
+    def __init__(self, boundary, notice, key, inside, accept_in_flight,
+                 tenant=T1):
         self.boundary, self.notice, self.key = boundary, notice, key
         self.inside, self.accept_in_flight = inside, accept_in_flight
+        self.tenant = tenant
         self.target, self.fired, self.armed = None, None, True
         self.lock = threading.Lock()
 
@@ -186,7 +188,7 @@ class Plan:
                     "SELECT delivery_id FROM spine.delivery_projections "
                     "WHERE tenant_id = %s AND notice_id = %s AND "
                     "recipient_ref = %s AND channel = %s",
-                    (T1, self.notice, *self.key))
+                    (self.tenant, self.notice, *self.key))
                 self.target = str(cur.fetchone()[0])
         return self.target
 
@@ -279,9 +281,9 @@ def _uid():
                                                          "ghijklmnop"))
 
 
-def _connect():
+def _connect(tenant=T1):
     conn = psycopg.connect(db_util.DSN, autocommit=True)
-    conn.execute("SELECT set_config('app.tenant_id',%s,false)", (T1,))
+    conn.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
     return conn
 
 
@@ -300,6 +302,8 @@ class CrashReplay(unittest.TestCase):
             patcher.start()
             cls.addClassCleanup(patcher.stop)
         cls._graph(cls.conn, cls)
+        cls._batch_tenants = {}
+        cls._trial_counter = 0
         cls.table = []
         if TRIALS < 100:
             print(f"\nAC-10 SMOKE RUN: {TRIALS} trials per point per channel "
@@ -332,17 +336,52 @@ class CrashReplay(unittest.TestCase):
             print(" | ".join(str(v) for v in row), flush=True)
 
     # ── one trial ────────────────────────────────────────────────────
-    def _notice(self, uid, people):
+    def _trial_tenant(self):
+        """Isolate every 40 crash-replay trials (at most 120 distinct people,
+        below E9.2's ratified 150 cap) onto a fresh synthetic campus so the
+        1,000-trial harness does not collide across independent trials under
+        Gate 6's rolling-window aggregate cap (#655) while keeping every kill
+        point, concurrency race, recovery pass, and assertion unchanged."""
+        batch = type(self)._trial_counter // 40
+        type(self)._trial_counter += 1
+        if batch == 0:
+            return T1
+        tid = type(self)._batch_tenants.get(batch)
+        if tid is None:
+            tid = str(uuid.uuid5(
+                uuid.NAMESPACE_DNS, f"ac10-batch-{batch:03d}.example.edu"))
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.tenants (tenant_id, slug, "
+                    "display_name, synthetic, timezone) VALUES "
+                    "(%s, %s, %s, true, 'America/New_York') "
+                    "ON CONFLICT (tenant_id) DO NOTHING",
+                    (tid, f"ac10-batch-{batch:03d}",
+                     f"AC10 Crash Campus {batch:03d}"))
+                cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                            (tid,))
+                cur.execute(
+                    "INSERT INTO spine.graph_releases (tenant_id, release_id, "
+                    "ontology_release, compiled_from) VALUES (%s,%s,%s,%s) "
+                    "ON CONFLICT DO NOTHING",
+                    (tid, RELEASE, self.ontology,
+                     '{"source":"synthetic fixture","ingestion_run":"ac10"}'))
+            type(self)._batch_tenants[batch] = tid
+        return tid
+
+    def _notice(self, uid, people, tenant=T1):
         space = f"space-ac10-{uid}"
         with self.conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id',%s,false)",
+                        (tenant,))
             cur.execute(
                 "INSERT INTO spine.graph_nodes (tenant_id, release_id, "
                 "ontology_release, node_id, node_type, label, "
                 "epistemic_class, provenance) VALUES (%s,%s,%s,%s,'space',"
                 "%s,'asserted_fact','{\"source_document\":\"plan.pdf\"}')",
-                (T1, RELEASE, self.ontology, space, f"Crash Hall {uid}"))
+                (tenant, RELEASE, self.ontology, space, f"Crash Hall {uid}"))
             cur.execute("INSERT INTO spine.cards (tenant_id, base) VALUES "
-                        "(%s,'triaged') RETURNING card_id", (T1,))
+                        "(%s,'triaged') RETURNING card_id", (tenant,))
             card = str(cur.fetchone()[0])
             for i in range(people):
                 ref = f"ac10-{uid}-{i:02d}"
@@ -351,7 +390,7 @@ class CrashReplay(unittest.TestCase):
                     "entity_ref, relation, valid_from, source, as_of, "
                     "mirrored_at) VALUES (%s,%s,%s,'residence',%s,"
                     "'sis.housing',%s,%s)",
-                    (T1, ref, space, NOW - timedelta(days=30),
+                    (tenant, ref, space, NOW - timedelta(days=30),
                      NOW - timedelta(hours=1), NOW))
                 for channel, endpoint in (
                         ("sms", "+1201" + f"55501{i:02d}"),
@@ -361,12 +400,12 @@ class CrashReplay(unittest.TestCase):
                         "member_ref, channel, endpoint, source, as_of, "
                         "mirrored_at) VALUES (%s,%s,%s,%s,'sis.contacts',"
                         "%s,%s)",
-                        (T1, ref, channel, endpoint,
+                        (tenant, ref, channel, endpoint,
                          NOW - timedelta(hours=1), NOW))
         drafted = assess_and_draft(
-            self.conn, tenant_id=T1, card_id=card, entities=[space],
+            self.conn, tenant_id=tenant, card_id=card, entities=[space],
             owner_ref="ops-lead", now=NOW, urgency="urgent")
-        record_approval(self.conn, tenant_id=T1,
+        record_approval(self.conn, tenant_id=tenant,
                         notice_id=drafted["notice_id"],
                         approver_ref="dean-rivera",
                         reason="the outage affects Crash Hall")
@@ -375,7 +414,7 @@ class CrashReplay(unittest.TestCase):
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s) "
                 "RETURNING outbox_id",
-                (T1, json.dumps({"notice_id": drafted["notice_id"]})))
+                (tenant, json.dumps({"notice_id": drafted["notice_id"]})))
             outbox = str(cur.fetchone()[0])
         return card, drafted["notice_id"], outbox
 
@@ -412,11 +451,13 @@ class CrashReplay(unittest.TestCase):
                                               rng.random() < 0.5)
         target_person = rng.randrange(people)
         uid = _uid()
-        card, notice, outbox = self._notice(uid, people)
+        tenant = self._trial_tenant()
+        card, notice, outbox = self._notice(uid, people, tenant=tenant)
         sms, email = Provider("sms"), Provider("email")
         seams = {"adapter": sms, "email_adapter": email}
         plan = Plan(boundary, notice, (f"ac10-{uid}-{target_person:02d}",
-                                       channel), inside, accept_in_flight)
+                                       channel), inside, accept_in_flight,
+                    tenant=tenant)
         variant = {"before_claim": "inside" if inside else "before",
                    "accepted_before_record":
                        "inside" if inside else "before",
@@ -430,9 +471,9 @@ class CrashReplay(unittest.TestCase):
         PLAN, done, outcome = plan, threading.Event(), {}
 
         def run_send_worker():
-            conn = _connect()
+            conn = _connect(tenant)
             try:
-                send_mod.run_send(conn, tenant_id=T1, outbox_id=outbox,
+                send_mod.run_send(conn, tenant_id=tenant, outbox_id=outbox,
                                   claimant=f"ac10-run-{uid}", **seams)
                 outcome["run_send"] = "finished"
             except Killed:
@@ -446,11 +487,11 @@ class CrashReplay(unittest.TestCase):
                 done.set()
 
         def release_worker():
-            conn = _connect()
+            conn = _connect(tenant)
             try:
                 while True:
                     last = done.is_set()
-                    send_mod.release_deferred(conn, tenant_id=T1, **seams)
+                    send_mod.release_deferred(conn, tenant_id=tenant, **seams)
                     if last:
                         break
                 outcome["release"] = "finished"
@@ -493,14 +534,17 @@ class CrashReplay(unittest.TestCase):
         # threshold, then past the 15-minute window.
         sms.degraded = email.degraded = degraded
 
+        for c in self.recoverers[:recoverers]:
+            c.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
+
         def beat(conn):
-            return worker._dispatch(conn, tenant_id=T1,
+            return worker._dispatch(conn, tenant_id=tenant,
                                     claimant=f"ac10-beat-{uid}", **seams)
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.delivery_projections SET updated_at = "
                 "updated_at - %s WHERE tenant_id = %s AND notice_id = %s",
-                (UNKNOWN + timedelta(seconds=1), T1, notice))
+                (UNKNOWN + timedelta(seconds=1), tenant, notice))
         self._concurrently(recoverers, beat)
         # the window passes for EVERY row of the notice, not only the
         # ambiguous ones (the full 1,000 found the difference: three
@@ -512,7 +556,7 @@ class CrashReplay(unittest.TestCase):
             cur.execute(
                 "UPDATE spine.delivery_projections SET updated_at = "
                 "updated_at - %s WHERE tenant_id = %s AND notice_id = %s",
-                (WINDOW + timedelta(minutes=1), T1, notice))
+                (WINDOW + timedelta(minutes=1), tenant, notice))
         self._concurrently(recoverers, beat)
 
         # ── the verdict
@@ -521,15 +565,15 @@ class CrashReplay(unittest.TestCase):
             cur.execute(
                 "SELECT delivery_id, channel, state, receipt_ref, "
                 "attempt_count FROM spine.delivery_projections WHERE "
-                "tenant_id = %s AND notice_id = %s", (T1, notice))
+                "tenant_id = %s AND notice_id = %s", (tenant, notice))
             rows = cur.fetchall()
             cur.execute("SELECT state FROM spine.notices WHERE "
-                        "tenant_id = %s AND notice_id = %s", (T1, notice))
+                        "tenant_id = %s AND notice_id = %s", (tenant, notice))
             notice_state = cur.fetchone()[0]
             cur.execute(
                 "SELECT payload->>'delivery_id' FROM spine.event_staging "
                 "WHERE tenant_id = %s AND card_id = %s AND literal = "
-                "'delivery.resent_on_ambiguity'", (T1, card))
+                "'delivery.resent_on_ambiguity'", (tenant, card))
             resent = [r for (r,) in cur.fetchall()]
         if len(rows) != 2 * people:
             failures.append(f"{seed}: {len(rows)} rows for {people} people")

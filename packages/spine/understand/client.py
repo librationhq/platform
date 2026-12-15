@@ -79,6 +79,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import math
 from collections import namedtuple
 import socket
 import threading
@@ -119,8 +120,136 @@ MAX_FRAME_BYTES = 4 * 1024 * 1024
 MAX_STREAM_BYTES = 8 * 1024 * 1024
 
 
+#: Upper bound on per-call timeouts (1e9s ≈ 31.7 years): safely below both
+#: 32-bit `time_t` and Python's `_PyTime_t` `OverflowError` boundary
+#: (~9.22e9s) in `socket.settimeout(max(0.05, hard_timeout_seconds) + 5.0)`.
+_MAX_TIMEOUT_SECONDS = 1_000_000_000.0
+
+
+def _require_finite_number(name: str, value: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    try:
+        num = float(value)
+    except OverflowError:
+        raise ValueError(
+            f"{name} must be a finite number, got {value!r}"
+        ) from None
+    if not math.isfinite(num):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    return num
+
+
+def _require_positive_timeout(name: str, value: float) -> float:
+    num = _require_finite_number(name, value)
+    if num <= 0 or num > _MAX_TIMEOUT_SECONDS:
+        raise ValueError(
+            f"{name} must be a finite positive number <= "
+            f"{_MAX_TIMEOUT_SECONDS}, got {value!r}"
+        )
+    return num
+
+
+def _require_positive_int(name: str, value: int) -> int:
+    if type(value) is not int or value <= 0:
+        raise ValueError(f"{name} must be a positive int, got {value!r}")
+    return value
+
+
+def _require_port(name: str, value: int) -> int:
+    if type(value) is not int or value < 1 or value > 65535:
+        raise ValueError(f"{name} must be an int in 1..65535, got {value!r}")
+    return value
+
+
+def _require_bool(name: str, value: bool) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{name} must be a bool, got {value!r}")
+    return value
+
+
+def _require_str_headers(headers: dict) -> dict[str, str]:
+    if not isinstance(headers, dict):
+        raise ValueError(
+            f"headers must be a dict of str->str, got {type(headers).__name__}"
+        )
+    cleaned: dict[str, str] = {}
+    for k, v in headers.items():
+        if not isinstance(k, str) or not isinstance(v, str):
+            raise ValueError(
+                "headers keys and values must be str, got "
+                f"({type(k).__name__}, {type(v).__name__})"
+            )
+        if k.lower() != "accept":
+            cleaned[k] = v
+    cleaned["accept"] = "text/event-stream"
+    return cleaned
+
+
+class _StrictJSONError(ValueError):
+    """Raised on RFC-8259 strictness violations (duplicate keys, non-finite
+    constants/floats, integer digit limit violations, or excessive depth)."""
+
+
+def _reject_duplicate_keys(
+    pairs: list[tuple[str, object]],
+) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise _StrictJSONError("duplicate JSON object key")
+        obj[key] = value
+    return obj
+
+
+def _reject_non_finite_constant(_constant: str) -> object:
+    raise _StrictJSONError("non-RFC-8259 JSON constant")
+
+
+def _parse_finite_float(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise _StrictJSONError("non-finite JSON number")
+    return value
+
+
+def _parse_strict_int(token: str) -> int:
+    try:
+        return int(token)
+    except ValueError:
+        raise _StrictJSONError("JSON integer digit limit exceeded") from None
+
+
+def _loads_strict(raw: str) -> object:
+    """Decode one strict RFC-8259 JSON value, rejecting duplicate object keys
+    at any depth, `NaN`/`Infinity`/`-Infinity`, float overflow, integer digit
+    limit violations, and excessive nesting depth."""
+    try:
+        return json.loads(
+            raw,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+            parse_float=_parse_finite_float,
+            parse_int=_parse_strict_int,
+        )
+    except RecursionError:
+        raise _StrictJSONError("JSON nesting depth exceeded") from None
+
+
 def _socket_timeout(first_progress: float, hard_timeout: float) -> float:
-    return max(0.05, min(first_progress, hard_timeout))
+    first = _require_finite_number("first_progress", first_progress)
+    hard = _require_finite_number("hard_timeout", hard_timeout)
+    if first < 0 or first > _MAX_TIMEOUT_SECONDS:
+        raise ValueError(
+            f"first_progress must be a finite non-negative number <= "
+            f"{_MAX_TIMEOUT_SECONDS}, got {first_progress!r}"
+        )
+    if hard < 0 or hard > _MAX_TIMEOUT_SECONDS:
+        raise ValueError(
+            f"hard_timeout must be a finite non-negative number <= "
+            f"{_MAX_TIMEOUT_SECONDS}, got {hard_timeout!r}"
+        )
+    return max(0.05, min(first, hard))
 
 
 #: What a client may hand back. ONE definition; `pipeline.py` imports
@@ -198,14 +327,18 @@ class _Watchdog:
 
     def __init__(self, sock, first_progress: float, hard_timeout: float,
                  clock=time.monotonic, started: float | None = None):
+        first = _require_positive_timeout("first_progress", first_progress)
+        hard = _require_positive_timeout("hard_timeout", hard_timeout)
+        raw_started = clock() if started is None else started
+        started_at = _require_finite_number("started", raw_started)
         self._sock = sock
         self._clock = clock
         # `started` is passed in so the budget COVERS THE CONNECT. Taking
         # it here started the clock after the handshake, which is the
         # window a door measured running unguarded.
-        self._started = clock() if started is None else started
-        self._first_progress = first_progress
-        self._hard_timeout = hard_timeout
+        self._started = started_at
+        self._first_progress = first
+        self._hard_timeout = hard
         self._progressed = False
         self._last_progress = self._started
         self._lock = threading.Lock()
@@ -229,9 +362,17 @@ class _Watchdog:
         still dies at the budget; a legitimately slow answer that keeps
         emitting documented frames does not.
         """
+        try:
+            now = _require_finite_number("clock()", self._clock())
+        except ValueError:
+            raise
+        except Exception as exc:
+            raise ValueError(
+                f"clock() failed during progress update: {type(exc).__name__}"
+            ) from exc
         with self._lock:
             self._progressed = True
-            self._last_progress = self._clock()
+            self._last_progress = now
 
     def _deadline(self) -> tuple[float, str]:
         with self._lock:
@@ -246,8 +387,12 @@ class _Watchdog:
     def _watch(self) -> None:
         while not self._stop.is_set():
             deadline, cause = self._deadline()
-            remaining = deadline - self._clock()
-            if remaining <= 0:
+            try:
+                now = _require_finite_number("clock()", self._clock())
+                remaining = deadline - now
+            except Exception:
+                remaining = float("nan")
+            if not math.isfinite(remaining) or remaining <= 0:
                 self.cause = cause
                 # SHUTDOWN, not close: this is what makes the blocked
                 # recv in the calling thread RAISE. Closing alone can
@@ -337,9 +482,12 @@ def anthropic_is_progress(data: str) -> bool:
     budget as progress.
     """
     try:
-        kind = json.loads(data).get("type")
-    except (ValueError, AttributeError):
+        frame = _loads_strict(data)
+    except ValueError:
         return False
+    if not isinstance(frame, dict):
+        return False
+    kind = frame.get("type")
     return isinstance(kind, str) and kind != "ping"
 
 
@@ -350,9 +498,10 @@ def anthropic_is_terminal(data: str) -> bool:
     protocol and was in this file until a door caught it.
     """
     try:
-        return json.loads(data).get("type") == "message_stop"
-    except (ValueError, AttributeError):
+        frame = _loads_strict(data)
+    except ValueError:
         return False
+    return isinstance(frame, dict) and frame.get("type") == "message_stop"
 
 
 def anthropic_error_of(data: str):
@@ -363,19 +512,21 @@ def anthropic_error_of(data: str):
     529 that kept the socket open ride the whole 30s cap.
     """
     try:
-        frame = json.loads(data)
-        if frame.get("type") != "error":
-            return None
-        # NOT `or {}`: a non-dict truthy `error` (a bare string, a
-        # list, a number) raised inside the try and was swallowed by the
-        # same `except` that handles unparseable JSON — so a REAL error
-        # frame degraded silently to "an ordinary frame", reset liveness
-        # and rode the full cap.
-        err = frame.get("error")
-        err = err if isinstance(err, dict) else {}
-        return (str(err.get("type", "error")), str(err.get("message", "")))
-    except (ValueError, AttributeError):
+        frame = _loads_strict(data)
+    except _StrictJSONError as exc:
+        return ("malformed_event", str(exc))
+    except ValueError:
         return None
+    if not isinstance(frame, dict) or frame.get("type") != "error":
+        return None
+    # NOT `or {}`: a non-dict truthy `error` (a bare string, a
+    # list, a number) raised inside the try and was swallowed by the
+    # same `except` that handles unparseable JSON — so a REAL error
+    # frame degraded silently to "an ordinary frame", reset liveness
+    # and rode the full cap.
+    err = frame.get("error")
+    err = err if isinstance(err, dict) else {}
+    return (str(err.get("type", "error")), str(err.get("message", "")))
 
 
 #: ONE adapter, because callables handed over separately can disagree
@@ -384,51 +535,59 @@ def anthropic_error_of(data: str):
 #: sentinel bug again (transport no longer asserts protocol) but its
 #: successor in the same class: one provider's protocol answered in two
 #: places.
+def _has_valid_openai_usage(usage: object) -> bool:
+    if not isinstance(usage, dict):
+        return False
+    for field in ("prompt_tokens", "completion_tokens"):
+        val = usage.get(field)
+        if isinstance(val, int) and not isinstance(val, bool) and val >= 0:
+            return True
+    return False
+
+
 def openai_is_progress(data: str) -> bool:
-    """OpenAI-compatible progress — R3's spec with two recorded
-    deviations (the handshake buys no reset here — one predicate drives
-    both clocks; and the usage frame counts, correctly beyond the list).
+    """OpenAI-compatible progress — aligned with `_assemble_openai()` and
+    `chars_in_events()` (issue #2854).
+
     NOTE THE TWO DOCTRINES: the Anthropic adapter counts any documented
     non-ping frame (its wire has typed frames; keep-alives are
     distinguishable) — this wire has no frame type, so the-model-
     answering is the only honest discriminator. Q-11 still holds the
     first-token-clock question for both.
 
-    Progress is THE MODEL ANSWERING: a non-empty `content` or
-    `reasoning_content` delta (K3's thinking phase is progress — never
-    silence), a `tool_calls` fragment, or the usage frame (a real,
-    documented, terminal-adjacent frame). NOT progress: `[DONE]`,
-    garbage, `{}`-shaped keep-alives, empty deltas, and the bare role
-    handshake — a door on THIS build measured the wider any-parseable-
-    dict reading burning the full 30s cap against a provider sending
-    zero output and sealing `hard_timeout` when the truth was the first
-    token never arrived: the same 7.5x multiple, and the same mislabel,
-    the Anthropic-side door cured. The wider reading is retired; this
-    predicate is the ruled spec.
+    Progress is THE MODEL ANSWERING on the consumed choice (`choices[0]`):
+    a non-empty `content` or `reasoning_content` delta (K3's thinking
+    phase is progress — never silence), or a `usage` frame (top-level or
+    Moonshot's legacy `choices[0].usage`) carrying at least one valid
+    non-bool non-negative `int` token count (`prompt_tokens` or
+    `completion_tokens`). NOT progress: `[DONE]`, garbage, `{}`-shaped
+    keep-alives, empty/invalid `usage` dicts, empty deltas, the bare role
+    handshake, `choices[1+]`, and unconsumed `tool_calls` fragments.
     """
     try:
-        frame = json.loads(data)
+        frame = _loads_strict(data)
     except ValueError:
         return False
     if not isinstance(frame, dict):
         return False
-    if isinstance(frame.get("usage"), dict):
+    if _has_valid_openai_usage(frame.get("usage")):
         return True
-    for choice in frame.get("choices") or []:
-        if not isinstance(choice, dict):
-            continue
-        if isinstance(choice.get("usage"), dict):
-            return True
-        delta = choice.get("delta")
-        if not isinstance(delta, dict):
-            continue
-        if isinstance(delta.get("content"), str) and delta["content"]:
-            return True
-        if isinstance(delta.get("reasoning_content"), str) \
-                and delta["reasoning_content"]:
-            return True
-        if delta.get("tool_calls"):
-            return True
+    choices = frame.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return False
+    first = choices[0]
+    if not isinstance(first, dict):
+        return False
+    if _has_valid_openai_usage(first.get("usage")):
+        return True
+    delta = first.get("delta")
+    if not isinstance(delta, dict):
+        return False
+    if isinstance(delta.get("content"), str) and delta["content"]:
+        return True
+    if isinstance(delta.get("reasoning_content"), str) \
+            and delta["reasoning_content"]:
+        return True
     return False
 
 
@@ -458,25 +617,29 @@ def openai_error_of(data: str):
     transport's.
     """
     try:
-        frame = json.loads(data)
-        if not isinstance(frame, dict):
-            return None
-        err = frame.get("error")
-        if err:
-            # TRUTHY, not key-presence: `"error": null` on a healthy
-            # chunk must not fabricate a failure, and a REAL error must
-            # be caught whatever `object` the frame carries — both
-            # directions door-measured on this build.
-            err = err if isinstance(err, dict) else {}
-            return (str(err.get("type", "error")), str(err.get("message", "")))
-        for choice in frame.get("choices") or []:
+        frame = _loads_strict(data)
+    except _StrictJSONError as exc:
+        return ("malformed_event", str(exc))
+    except ValueError:
+        return None
+    if not isinstance(frame, dict):
+        return None
+    err = frame.get("error")
+    if err:
+        # TRUTHY, not key-presence: `"error": null` on a healthy
+        # chunk must not fabricate a failure, and a REAL error must
+        # be caught whatever `object` the frame carries — both
+        # directions door-measured on this build.
+        err = err if isinstance(err, dict) else {}
+        return (str(err.get("type", "error")), str(err.get("message", "")))
+    choices = frame.get("choices")
+    if isinstance(choices, list):
+        for choice in choices:
             if isinstance(choice, dict) and \
                     choice.get("finish_reason") == "content_filter":
                 return ("content_filter",
                         "the provider filtered the completion")
-        return None
-    except (ValueError, AttributeError):
-        return None
+    return None
 
 
 Adapter = namedtuple("Adapter", "is_terminal is_progress error_of")
@@ -518,6 +681,16 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
     """
+    _require_port("port", port)
+    _require_bool("tls", tls)
+    req_headers = _require_str_headers(headers)
+    first_progress_seconds = _require_positive_timeout(
+        "first_progress_seconds", first_progress_seconds
+    )
+    hard_timeout_seconds = _require_positive_timeout(
+        "hard_timeout_seconds", hard_timeout_seconds
+    )
+    payload = json.dumps(body, allow_nan=False)
     cls = http.client.HTTPSConnection if tls else http.client.HTTPConnection
     started = time.monotonic()
     conn = cls(host, port,
@@ -546,8 +719,7 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
         dog = _Watchdog(conn.sock, first_progress_seconds,
                         hard_timeout_seconds, started=started)
         dog.start()
-        conn.request("POST", path, body=json.dumps(body),
-                     headers={**headers, "accept": "text/event-stream"})
+        conn.request("POST", path, body=payload, headers=req_headers)
         resp = conn.getresponse()
         if resp.status >= 400:
             # A refusal the provider MADE, distinct from one we made.

@@ -18,12 +18,14 @@ docket for top-level sources.
 
 | Source | First landed | Scope |
 |---|---|---|
+| `Appeals.tsx` | 2026-12-13 | Open appeals operator panel (#652, Founder Ruling F3 Phase 3B PR-1). Lists unanswered appeals on this campus, offers hold-and-confirm answer or take-over per `this_seat` permission with typed reason, and carries the single F5 DRAFT mark. |
 | `Dispatch.tsx` | 2026-08-29 | The council ruled the dispatcher lane and its placement. |
 | `Entry.tsx` | 2026-08-12 | Shared evidence-entry component. A44 row 1 pins the case-room's passed wording. A44 F-A records the drawn L382 wording and the open reporter-withholding question. |
 | `Holds.tsx` | 2026-08-30 | Last-mile duties. Ruling 267 seated the texted overlay's W-1 through W-8 on 2026-10-13. PANEL-SITTING-1 asks about adding their pin. |
 | `LateDisposition.tsx` | 2026-09-30 | Facts-only preflight. Ruling 252 seats the appeal path. The panel test retains the pending wording list. |
 | `Ledger.tsx` | 2026-08-12 | Sealed-record read under §5.7, with mapped words held under R8. |
 | `RecordRequests.tsx` | 2026-11-26 | Record request queue for the campus shield officer and named backup. Its acts include individual answers, officer-only passes to an active backup with a reason, and flood closure with or without a bulk answer for eligible marked requests. |
+| `SeriousEvent.tsx` | 2026-12-14 | Bounded serious-event mode posture readout and approver activate/renew/stand-down controls inside the send-posture rail card. |
 | `Storm.tsx` | 2026-08-28 | Queue screen locked on 2026-08-11. The screen lock preceded sentence sittings. |
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |

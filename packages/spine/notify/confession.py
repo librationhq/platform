@@ -76,7 +76,9 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from psycopg import pq
 
@@ -796,6 +798,32 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
 _ONE_CONFESSION_AT_A_TIME = threading.Lock()
 
 
+@dataclass(frozen=True)
+class AuthorizedConfession:
+    """Committed confession authorization read back inside the committing
+    transaction: notice id, sealed approver ref, and sealed authorizer handle."""
+    notice_id: str
+    approved_by: str
+    authorized_by: str
+
+
+def authorize_confession_send_record(
+    conn, *, tenant_id: str, card_id: str,
+    correction_event_id: str, expiry: datetime,
+    authorizer: Mapping[str, str],
+    urgency: str = "urgent",
+) -> AuthorizedConfession:
+    """Same C1c wiring as `authorize_confession_send`, returning the committed
+    `AuthorizedConfession(notice_id, approved_by, authorized_by)` read inside
+    the committing expiry/arming transaction so callers never need a post-commit
+    read that races concurrent withdrawals."""
+    return _run_under_confession_lease(
+        conn, tenant_id=tenant_id, card_id=card_id,
+        correction_event_id=correction_event_id, expiry=expiry,
+        authorizer=authorizer, urgency=urgency,
+        runner=_authorize_under_the_lease_record)
+
+
 def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
                               correction_event_id: str, expiry: datetime,
                               authorizer: Mapping[str, str],
@@ -1073,6 +1101,46 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     the selected window. The notice's applied expiry stays NULL and the
     notice has no dispatch item.
     """
+    return _run_under_confession_lease(
+        conn, tenant_id=tenant_id, card_id=card_id,
+        correction_event_id=correction_event_id, expiry=expiry,
+        authorizer=authorizer, urgency=urgency,
+        runner=_authorize_under_the_lease)
+
+
+def _canonical_uuid(value) -> str:
+    """Canonical lowercase hyphenated UUID string, falling back to str(value)
+    for non-UUID values (mirrors `tenancy._canonical`, plus whitespace
+    stripping to match PostgreSQL's `uuid_in`)."""
+    text = str(value).strip()
+    try:
+        return str(UUID(text))
+    except (ValueError, AttributeError, TypeError):
+        return str(value)
+
+
+def _connection_mode_error(autocommit: bool, busy: bool) -> ValueError:
+    return ValueError(
+        "a confession needs an AUTOCOMMIT, IDLE connection "
+        f"(autocommit={autocommit}, idle={not busy}): the "
+        "lease below is SESSION-scoped and this act spans several "
+        "transactions, so on a connection already inside one the "
+        "unlock still fires while every row the act wrote is "
+        "uncommitted — the lease then excludes NOBODY and the "
+        "double-arm guard, which can only read committed rows, "
+        "goes blind: a second caller passes it and seals a SECOND "
+        "irreversible impact_snapshot for one correction (measured, "
+        "the round-3 door). This act manages its own transactions "
+        "(C1a's seal, C1b's, and the expiry+arming); what it needs "
+        "from the caller is a connection that is not already in "
+        "one"
+    )
+
+
+def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
+                                correction_event_id: str, expiry: datetime,
+                                authorizer: Mapping[str, str],
+                                urgency: str, runner):
     # Validate the instant before the audience can be sealed. Comparing an
     # aware datetime can succeed even if converting it to UTC would overflow.
     # Check the offset first because astimezone treats a naive value as local.
@@ -1146,7 +1214,25 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
     # the wait into a loud refusal (that is exactly how the witness
     # drives it); a timeout chosen in here would be a policy no ruling
     # covers.
-    key = f"confession:{tenant_id}:{correction_event_id}"
+    # Check non-autocommit BEFORE touching conn.cursor() or acquiring any lock:
+    # `conn.autocommit` is a connection-mode property (never transiently flipped
+    # by a sibling thread), and running `SELECT spine.current_tenant()` on a
+    # non-autocommit connection would implicitly open an idle-in-transaction.
+    if not conn.autocommit:
+        busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
+        raise _connection_mode_error(conn.autocommit, busy)
+
+    # Enforce session tenant authority BEFORE acquiring the process-global
+    # mutex or any PostgreSQL advisory lock (#2516): an unauthorized or
+    # cross-tenant session must never contend on `_ONE_CONFESSION_AT_A_TIME` or
+    # acquire another tenant's `pg_advisory_lock`.
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+
+    key = (
+        f"confession:{_canonical_uuid(tenant_id)}:"
+        f"{_canonical_uuid(correction_event_id)}"
+    )
     # **THE PYTHON LOCK IS OUTERMOST AND THE PG LEASE IS INNER, AND THE
     # ORDER IS THE WHOLE OF WHY THIS CANNOT DEADLOCK.** Taken this way
     # round, no thread ever waits for the module lock while holding the
@@ -1200,25 +1286,12 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         # path that runs when a named human has sealed a correction.
         busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
         if not conn.autocommit or busy:
-            raise ValueError(
-                "a confession needs an AUTOCOMMIT, IDLE connection "
-                f"(autocommit={conn.autocommit}, idle={not busy}): the "
-                "lease below is SESSION-scoped and this act spans several "
-                "transactions, so on a connection already inside one the "
-                "unlock still fires while every row the act wrote is "
-                "uncommitted — the lease then excludes NOBODY and the "
-                "double-arm guard, which can only read committed rows, "
-                "goes blind: a second caller passes it and seals a SECOND "
-                "irreversible impact_snapshot for one correction (measured, "
-                "the round-3 door). This act manages its own transactions "
-                "(C1a's seal, C1b's, and the expiry+arming); what it needs "
-                "from the caller is a connection that is not already in "
-                "one")
+            raise _connection_mode_error(conn.autocommit, busy)
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
                         (key,))
         try:
-            notice_id = _authorize_under_the_lease(
+            result = runner(
                 conn, tenant_id=tenant_id, card_id=card_id,
                 correction_event_id=correction_event_id, expiry=expiry_utc,
                 authorizer=authorizer, urgency=urgency)
@@ -1253,6 +1326,8 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
                     (key,))
                 released = cur.fetchone()[0]
     if not released:
+        notice_id = (result.notice_id
+                     if isinstance(result, AuthorizedConfession) else result)
         raise RuntimeError(
             f"the confession's lease on correction {correction_event_id!r} "
             f"was not held at release: notice {notice_id!r} IS composed, "
@@ -1260,13 +1335,25 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
             "and never instead of it. What failed is the mutual exclusion, "
             "so a concurrent second confession of this correction may have "
             "run unserialised and must be checked for")
-    return notice_id
+    return result
 
 
 def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                                correction_event_id: str, expiry: datetime,
                                authorizer: Mapping[str, str],
                                urgency: str) -> str:
+    """C1c's act, everything the lease above protects. Returns the
+    confession's notice_id."""
+    return _authorize_under_the_lease_record(
+        conn, tenant_id=tenant_id, card_id=card_id,
+        correction_event_id=correction_event_id, expiry=expiry,
+        authorizer=authorizer, urgency=urgency).notice_id
+
+
+def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
+                                      correction_event_id: str, expiry: datetime,
+                                      authorizer: Mapping[str, str],
+                                      urgency: str) -> AuthorizedConfession:
     """C1c's act, everything the lease above protects. Returns the
     confession's notice_id.
 
@@ -1496,16 +1583,23 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
 
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             # THE THIRD TRIAD LEG, seated while the notice is `approved`
             # and before any authorization exists to dispatch it. `expiry
             # IS NULL` makes this a CAS rather than an overwrite: this act
             # seats an expiry, it never revises one somebody else chose.
+            # RETURNING approval_id holds the row lock on spine.notices so
+            # no concurrent withdraw can clear approval_id before we read
+            # back the recorded approver and authorizer inside this same
+            # committing transaction.
             cur.execute(
                 "UPDATE spine.notices SET expiry = %s "
                 "WHERE tenant_id = %s AND notice_id = %s "
-                "AND state = 'approved' AND expiry IS NULL",
+                "AND state = 'approved' AND expiry IS NULL "
+                "RETURNING approval_id",
                 (expiry, tenant_id, notice_id))
-            if cur.rowcount != 1:
+            updated = cur.fetchone()
+            if updated is None or cur.rowcount != 1:
                 # **THIS REFUSAL IS EFFECTIVELY UNREACHABLE, AND SAYING SO
                 # IS THE DISCIPLINE** (`_bound_snapshot_id`'s caller and
                 # the card guard below both carry it). `notice_id` was
@@ -1526,6 +1620,39 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                     "an explicit expiry (it moved out of 'approved', or "
                     "already carries one): refusing to arm a send whose "
                     "next-update is not the one this act chose")
+            approval_id = updated[0]
+            if approval_id is None:
+                raise RuntimeError(
+                    f"confession {notice_id!r} was approved with no recorded "
+                    f"approval_id before arming")
+            # Read the recorded approver and authorizer inside the committing
+            # transaction (never in a post-commit autocommit read that races
+            # concurrent withdraw). Exclude quarantined staging rows and break
+            # any tie deterministically.
+            cur.execute(
+                "SELECT a.approver_ref, s.payload->'authorized_by'->>'handle' "
+                "FROM spine.approvals a "
+                "JOIN spine.event_staging s ON s.tenant_id = a.tenant_id "
+                "  AND s.card_id = a.card_id AND s.literal = 'notice.approved' "
+                "  AND s.payload->>'notice_id' = %s "
+                "  AND s.payload->>'approval_id' = a.approval_id::text "
+                "WHERE a.tenant_id = %s AND a.approval_id = %s "
+                "  AND NOT EXISTS ("
+                "    SELECT 1 FROM spine.staging_quarantine q "
+                "    WHERE q.tenant_id = s.tenant_id "
+                "      AND q.staging_row->>'staging_id' = s.staging_id::text"
+                "  ) "
+                "ORDER BY s.created_at ASC, s.staging_seq ASC "
+                "LIMIT 1",
+                (str(notice_id), tenant_id, approval_id))
+            recorded = cur.fetchone()
+            if (recorded is None
+                    or not has_visible_character(recorded[0])
+                    or not has_visible_character(recorded[1])):
+                raise RuntimeError(
+                    f"confession {notice_id!r} was approved with no recorded "
+                    f"authorizer in its notice.approved")
+            approved_by, authorized_by = recorded
             # §5.7'S RAIL, AND THE REASON IT IS IN THIS TRANSACTION: an
             # armed confession carrying an expiry nobody chose is exactly
             # what the leg above exists to prevent, so the two land
@@ -1534,7 +1661,11 @@ def _authorize_under_the_lease(conn, *, tenant_id: str, card_id: str,
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s)",
                 (tenant_id, json.dumps({"notice_id": str(notice_id)})))
-    return notice_id
+    return AuthorizedConfession(
+        notice_id=str(notice_id),
+        approved_by=approved_by,
+        authorized_by=authorized_by,
+    )
 
 
 #: Per-channel delivery states that mean the wire ACCEPTED this person's
@@ -1872,15 +2003,38 @@ def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:
     return row[0] if row else None
 
 
+_PRE_GUIDING_PROTECT = frozenset({
+    Protect.NONE.value,
+    Protect.IMPACT_ASSESSING.value,
+    Protect.IMPACT_ESTIMATED.value,
+})
+
+
 def _refuse_off_span(card_id: str, base: str | None,
                      protect: str | None) -> None:
     """Refuse a confession on a card off the live span — the ONE predicate
-    and sentence both sites read (U11h, door 4471 A1/A2): C1c above C1a's
-    irreversible mint, so the refusal seals nothing, and C1b under the card
-    lock, as the belt. Off the span is neither `active` nor
-    `reopened_for_correction`, with the track complete (U11g) or on a §5.9
-    terminal whatever its track (A2 — door 4471's P6 approved a confession
-    and seated an owed slot on `(closed_not_campus, guiding)`, I5 broken)."""
+    and sentence both sites read (U11h, door 4471 A1/A2; #2860): C1c above
+    C1a's irreversible mint, so the refusal seals nothing, and C1b under the
+    card lock, as the belt. Off the span is:
+      - an `active` card whose protect track has not yet reached `guiding`
+        (`none`, `impact_assessing`, `impact_estimated`): statespec enables
+        `audience_added` only on `(active, guiding | protect_complete)`, so
+        falling through to a manual slot-0 insert would leave `protect`
+        uncompletable (`complete_protect` requires `guiding`) and collide
+        with `assess_and_draft()`'s slot 0 (#2860); or
+      - neither `active` nor `reopened_for_correction`, with the track
+        complete (U11g) or on a §5.9 terminal whatever its track (A2 — door
+        4471's P6 approved a confession and seated an owed slot on
+        `(closed_not_campus, guiding)`, I5 broken)."""
+    if base == Base.ACTIVE.value and protect in _PRE_GUIDING_PROTECT:
+        raise ValueError(
+            f"card {card_id!r} is {base!r} with its protect track at "
+            f"{protect!r}: a confession seats a newly owed audience only "
+            "once an active card's protect track is 'guiding' or "
+            "'protect_complete' (statespec audience_added). Seating a slot "
+            "before 'guiding' would leave the protect track uncompletable "
+            "and collide with initial drafting. Nothing was written — no "
+            "slot, no seal, no approval")
     if (base not in (Base.ACTIVE.value, Base.REOPENED_FOR_CORRECTION.value)
             and (protect == Protect.PROTECT_COMPLETE.value
                  or base in {b.value for b in TERMINALS})):

@@ -36,9 +36,15 @@ ratification).
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable, Mapping
 
 from packages.spine.notify.confession import confession_told_first
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    is_visible_single_line,
+    normalize_db_uuid,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import REOPENABLE, Notice
 from packages.spine.tenancy import assert_session_tenant
@@ -65,53 +71,87 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     a real notice on this card; a correction that points at a notice
     that never existed is refused the same way an event is.
     """
-    if not has_visible_character(actor_ref):
+    require_visible_single_line(
+        actor_ref,
+        empty_message="a correction is a named human's act — never anonymous",
+        field="actor_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message="a correction states why the record is being corrected",
+        field="reason",
+    )
+    if harmed_recipients is None:
+        harmed = []
+    elif (isinstance(harmed_recipients, (str, bytes, bytearray, Mapping))
+          or not isinstance(harmed_recipients, Iterable)):
         raise ValueError(
-            "a correction is a named human's act — never anonymous")
-    if not has_visible_character(reason):
+            "harmed_recipients must be a sequence/iterable of recipient refs, "
+            "not a bare string, bytes, mapping, or scalar — a confession must "
+            "name each harmed person explicitly")
+    else:
+        harmed = list(harmed_recipients)
+    if not all(isinstance(r, str) and is_visible_single_line(r) for r in harmed):
+        # A caller who NAMED harmed people but handed only empty refs
+        # is a bug, and this is the safety floor — it must fail loud,
+        # never silently declass a harm_correction to a routine one.
+        # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
+        # ones is refused too, never filtered away in silence: the
+        # route's law, held once here, where every caller routes through.
         raise ValueError(
-            "a correction states why the record is being corrected")
+            "harmed_recipients were named but a ref among them is empty "
+            "or carries control/bidi characters — a confession must know "
+            "who it is owed to")
+    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+    canonical_event_id = require_canonical_uuid(
+        corrects_event_id, field="corrects_event_id")
+    canonical_notice_id = (
+        require_canonical_uuid(corrects_notice_id, field="corrects_notice_id")
+        if corrects_notice_id is not None else None)
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
-            "SELECT 1 FROM spine.events WHERE event_id = %s "
+            "SELECT event_id, card_id FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s",
-            (corrects_event_id, tenant_id, card_id))
-        if cur.fetchone() is None:
+            (canonical_event_id, tenant_id, canonical_card_id))
+        ev_row = cur.fetchone()
+        if ev_row is None:
             raise ValueError(
                 "the corrected event does not exist on this card — a "
                 "correction of nothing is not a correction")
-        if corrects_notice_id is not None:
+        canonical_event_id = normalize_db_uuid(ev_row[0])
+        canonical_card_id = normalize_db_uuid(ev_row[1])
+        if canonical_notice_id is not None:
             cur.execute(
-                "SELECT 1 FROM spine.notices WHERE notice_id = %s "
+                "SELECT notice_id FROM spine.notices WHERE notice_id = %s "
                 "AND tenant_id = %s AND card_id = %s",
-                (corrects_notice_id, tenant_id, card_id))
-            if cur.fetchone() is None:
+                (canonical_notice_id, tenant_id, canonical_card_id))
+            notice_row = cur.fetchone()
+            if notice_row is None:
                 raise ValueError(
                     "corrects_notice_id names a notice that does not "
                     "exist on this card")
-        harmed = list(harmed_recipients or [])
-        if not all(map(has_visible_character, harmed)):
-            # A caller who NAMED harmed people but handed only empty refs
-            # is a bug, and this is the safety floor — it must fail loud,
-            # never silently declass a harm_correction to a routine one.
-            # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
-            # ones is refused too, never filtered away in silence: the
-            # route's law, held once here, where every caller routes through.
-            raise ValueError(
-                "harmed_recipients were named but a ref among them is empty "
-                "— a confession must know who it is owed to")
+            canonical_notice_id = normalize_db_uuid(notice_row[0])
+        if harmed:
+            # Serialize with `retention.sweep_retention()`'s `spine.cards
+            # FOR SHARE SKIP LOCKED` so a due non-reopened card cannot be
+            # shredded while a harm correction is in flight uncommitted
+            # (#854 R2-1).
+            cur.execute(
+                "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                "AND card_id = %s FOR NO KEY UPDATE",
+                (tenant_id, canonical_card_id))
         payload = {
-            "corrects_event_id": corrects_event_id,
+            "corrects_event_id": canonical_event_id,
             "reason": reason,
             "harmed_recipients": harmed,
             "_actor": {"type": "human", "ref": actor_ref},
         }
-        if corrects_notice_id is not None:
-            payload["corrects_notice_id"] = corrects_notice_id
+        if canonical_notice_id is not None:
+            payload["corrects_notice_id"] = canonical_notice_id
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'correction.issued', %s)",
-            (tenant_id, card_id, json.dumps(payload)))
+            (tenant_id, canonical_card_id, json.dumps(payload)))
     return bool(harmed)
 
 
@@ -147,17 +187,22 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
     move together), and writes `resolve` and `protect_complete` back as it
     read them, where 0003's I3 needs them for the return to `resolved`. Its
     refusal is turned into this act's own words below."""
-    if not has_visible_character(actor_ref):
-        raise ValueError(
-            "a reopen is a named human's act — never anonymous")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "a reopen states why a closed record is being reopened")
+    require_visible_single_line(
+        actor_ref,
+        empty_message="a reopen is a named human's act — never anonymous",
+        field="actor_ref",
+    )
+    require_visible_single_line(
+        reason,
+        empty_message="a reopen states why a closed record is being reopened",
+        field="reason",
+    )
+    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
     try:
         after = commit_action(
-            conn, tenant_id, card_id, "reopen_for_correction",
+            conn, tenant_id, canonical_card_id, "reopen_for_correction",
             lambda before: {"prior_terminal": before.base.value,
                             "reason": reason.strip(),
                             "_actor": {"type": "human",
@@ -171,7 +216,7 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
             f"correction only from "
             f"{' · '.join(sorted(b.value for b in REOPENABLE))} (a "
             "merged card reopens through its survivor, never here)") from None
-    return {"card_id": str(card_id), "base": after.base.value,
+    return {"card_id": canonical_card_id, "base": after.base.value,
             "prior_terminal": after.prior_terminal.value,
             "reopened_by": actor_ref.strip()}
 
@@ -355,6 +400,7 @@ def correction_holds(conn, *, tenant_id: str,
     ponytail: one `confession_reach` per confession that ever ended on the
     card, per reopened card, per beat — a handful of rows at T0; a
     per-notice reach column lands if a campus ever carries many."""
+    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # G-4's other branch first: such a card is not waiting on anything
@@ -363,12 +409,12 @@ def correction_holds(conn, *, tenant_id: str,
         cur.execute("SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
                     "AND c.card_id = %s "
                     "AND c.base = 'reopened_for_correction' AND "
-                    + BACK_TO_TRIAGE, (tenant_id, card_id, DISPATCHED))
+                    + BACK_TO_TRIAGE, (tenant_id, canonical_card_id, DISPATCHED))
         if cur.fetchone() is not None:
             return [], [_hold(None, None, "returns_to_triage", 0)]
         cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
                     "AND card_id = %s AND literal = 'card.reopened'",
-                    (tenant_id, card_id))
+                    (tenant_id, canonical_card_id))
         reopened = cur.fetchone()[0]
         if reopened is None:
             return [], [_hold(None, None, "reopen_not_sealed", 0)]
@@ -383,7 +429,7 @@ def correction_holds(conn, *, tenant_id: str,
             "  AND e.literal IN ('notice.resolved', 'notice.expired') "
             "  AND e.payload->>'notice_id' = n.notice_id::text "
             "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
-            "ORDER BY e.seq", (tenant_id, tenant_id, card_id))
+            "ORDER BY e.seq", (tenant_id, tenant_id, canonical_card_id))
         ended = cur.fetchall()
         # every harm correction on the card with no confession whose honest
         # end is sealed — in ANY stretch (B3). The harmed list's length is
@@ -412,7 +458,7 @@ def correction_holds(conn, *, tenant_id: str,
             "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
             "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
             "ORDER BY e.seq",
-            (tenant_id, tenant_id, card_id, tenant_id, tenant_id))
+            (tenant_id, tenant_id, canonical_card_id, tenant_id, tenant_id))
         named = cur.fetchall()
         # …every one STAGED here and not yet in the chain (A6)…
         cur.execute(
@@ -424,7 +470,7 @@ def correction_holds(conn, *, tenant_id: str,
             "AND CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
             "  THEN jsonb_array_length(payload->'harmed_recipients') > 0 "
             "  ELSE true END "
-            "ORDER BY created_at, staging_seq", (tenant_id, card_id))
+            "ORDER BY created_at, staging_seq", (tenant_id, canonical_card_id))
         staged = [n for (n,) in cur.fetchall()]
         # …and every one the fold QUARANTINED, unreconciled (A11)
         cur.execute(
@@ -435,7 +481,7 @@ def correction_holds(conn, *, tenant_id: str,
             "  'harmed_recipients') = 'array' THEN jsonb_array_length("
             "  staging_row->'payload'->'harmed_recipients') > 0 "
             "  ELSE true END "
-            "AND reconciled_at IS NULL", (tenant_id, str(card_id)))
+            "AND reconciled_at IS NULL", (tenant_id, canonical_card_id))
         quarantined = cur.fetchone()[0]
     holds = [_hold(None, None, "correction_not_sealed", n) if n > 0
              else _hold(None, None, "correction_unreadable", 0)

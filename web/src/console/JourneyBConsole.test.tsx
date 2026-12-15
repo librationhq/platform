@@ -566,6 +566,14 @@ function mockJourneyBWire(
         campus_episode: null,
       })
     }
+    if (url === '/api/console/send-posture/serious-event') {
+      return json({
+        active: false,
+        campus_wide_active: false,
+        automation_suspended: false,
+        episodes: [],
+      })
+    }
     if (url === '/api/console/queue') {
       return json({
         rows: [],
@@ -588,6 +596,7 @@ function mockJourneyBWire(
         reference_is: 'a reference for finding the request, never proof of identity',
       })
     }
+    if (url === '/api/console/appeals') return json({ appeals: [] })
     if (url === `/api/console/cards/${CARD_ID}/notices`) return json(state.notices)
     if (url === `/api/console/cards/${CARD_ID}/holds`) return json(cleanHolds())
     if (url === `/api/console/cards/${CARD_ID}/late-disposition`) return json(cleanLateDisposition())

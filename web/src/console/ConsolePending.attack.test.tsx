@@ -44,6 +44,7 @@ import type { Escalation } from './Escalations'
 import { HOLD_MS } from './Holds'
 import type { CardHolds } from './Holds'
 import type { Quarantined } from './Quarantine'
+import { Drafts, SeatMemoryScope, useDraft, useInFlight, useSeatMemory } from './session'
 import { router } from '../router'
 
 const DEAN = {
@@ -52,6 +53,13 @@ const DEAN = {
   display_name: 'Dean Rivera',
   tenant_id: '00000000-0000-4000-8000-000000000001',
   seat: 'Meridian Ridge University (synthetic) · Dean Rivera',
+}
+const LEAD = {
+  operator_id: '00000000-0000-4000-8000-0000000000bb',
+  handle: 'ops-lead',
+  display_name: 'Ops Lead',
+  tenant_id: '00000000-0000-4000-8000-000000000001',
+  seat: 'Meridian Ridge University (synthetic) · Ops Lead',
 }
 
 const CARD = 'eeeeeeee-0000-4000-8000-000000000001'
@@ -170,13 +178,14 @@ function world() {
     held: [] as Array<(r: Response) => void>,
     posture: OPEN,
     ended: false,
+    seat: DEAN,
     answer: (_url: string): Response | null => null,
   }
   vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
     const url = String(input)
-    if (url.endsWith('/session/login')) { w.ended = false; return Promise.resolve(json(DEAN)) }
+    if (url.endsWith('/session/login')) { w.ended = false; return Promise.resolve(json(w.seat)) }
     if (url.endsWith('/session/whoami')) {
-      return Promise.resolve(w.ended ? json({ detail: 'no witnessed session' }, 401) : json(DEAN))
+      return Promise.resolve(w.ended ? json({ detail: 'no witnessed session' }, 401) : json(w.seat))
     }
     if (init?.method === 'POST') {
       w.posts.push(url)
@@ -198,6 +207,12 @@ function world() {
       return Promise.resolve(json({ card_id: CARD, entries: [], chain: { entries: 0, breaks: 0,
         first_break: null, at: '2026-09-28T00:00:00Z', checked: ['canonical', 'chain'],
         unchecked: ['merkle', 'timestamp', 'coverage'] } }))
+    }
+    if (url.endsWith('/send-posture/serious-event')) {
+      return Promise.resolve(json({
+        active: false, campus_wide_active: false, automation_suspended: false,
+        episodes: [],
+      }))
     }
     if (url.endsWith('/send-posture')) return Promise.resolve(json(w.posture))
     return Promise.resolve(json({ detail: `this world serves no ${url}` }, 404))
@@ -270,19 +285,10 @@ afterEach(() => {
 })
 
 describe('issue 941 slice 0, attack round one: the shell is not the page', () => {
-  // FINDING OPEN. Fault: `web/src/console/session.ts::useSeatMemory` keeps the
-  // marks in a `useRef` of `ConsoleShell`; a shell that unmounts and mounts
-  // again inside the same page starts with none. Leaving the console's route
-  // and coming back is such a remount, reached from the standing safety line.
-  // OPEN, not blocking: main loses the same (each form's own `sending` and the
-  // shell's words), so this change neither made it nor made it reachable; and
-  // the server refuses a second acknowledgment of one page
-  // (`paging.py::acknowledge_page`, `acked_at IS NULL`), so the second request
-  // is refused, not sealed. Its description names a reload, and not this.
-  // EXPECTED_FAILURE: issue 941, console pending act outlives the shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
-  // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  it.fails('her page acknowledgment held and in flight, she opens the emergency guidance '
+  // Cured in issue 941: `SeatMemoryScope` at the router root keeps the marks
+  // and words alive across leaving the console's route and returning inside
+  // the same page.
+  it('her page acknowledgment held and in flight, she opens the emergency guidance '
            + 'and comes back: the form is disarmed, and one more hold sends nothing', async () => {
     const w = world()
     const c = await open()
@@ -295,14 +301,9 @@ describe('issue 941 slice 0, attack round one: the shell is not the page', () =>
     expect(ackHold(c).disabled, 'back at the console, her act still out: the hold is armed').toBe(true)
   }, 30000)
 
-  // FINDING OPEN, the same fault, for a form that keeps her words: back at the
-  // console her words are gone while the act they were typed for is still on
-  // the wire. Retyped, they stand armed beside an act whose answer will never
-  // reach this shell. Main loses them the same way.
-  // EXPECTED_FAILURE: issue 941, console pending act outlives the shell (an act in flight, and her words, survive the console's shell unmounting and mounting again inside the same page)
-  // EXPECTED_FAILURE_PATH: web/src/console/session.ts
-  // EXPECTED_FAILURE_PATH: web/src/console/ConsoleShell.tsx
-  it.fails('her attempt to reach held and in flight, she opens the emergency guidance '
+  // Cured with the above, for a form that keeps her words: back at the
+  // console her words stand, disarmed, while her act is still on the wire.
+  it('her attempt to reach held and in flight, she opens the emergency guidance '
            + 'and comes back: her words are shown, disarmed', async () => {
     const w = world()
     const c = await open()
@@ -314,6 +315,142 @@ describe('issue 941 slice 0, attack round one: the shell is not the page', () =>
     expect(attemptBox(c).matches(':disabled'), 'her box can be edited while her act is out').toBe(true)
     expect(attemptHold(c).disabled, 'the hold is armed while her act is out').toBe(true)
   }, 30000)
+
+  it('her attempt in flight across emergency guidance, the POST settles 200 after '
+     + 'returning: her draft empties and the form re-arms', async () => {
+    const w = world()
+    const c = await open()
+    fireEvent.change(attemptBox(c), { target: { value: TRIED } })
+    await holdUntilSent(attemptHold(c), w, ATTEMPT)
+    await toTheGuidanceAndBack(c)
+    expect(attemptBox(c).value === TRIED, 'her words did not survive the return').toBe(true)
+    expect(attemptBox(c).matches(':disabled'), 'her box is not disarmed on return').toBe(true)
+    expect(attemptHold(c).disabled, 'the hold is armed on return').toBe(true)
+    await act(async () => { w.held[0](json({ ok: true })) })
+    await waitFor(() => {
+      expect(attemptBox(c).value, 'her draft did not empty when the act settled 200').toBe('')
+      expect(attemptBox(c).matches(':disabled'), 'her box stayed disabled after 200').toBe(false)
+    })
+    fireEvent.change(attemptBox(c), { target: { value: 'called the campus desk a second time' } })
+    expect(attemptHold(c).disabled, 'the form did not re-arm after 200').toBe(false)
+  }, 30000)
+
+  it('her attempt in flight, the POST settles 200 while she is on emergency guidance: '
+     + 'returning shows an emptied draft and an armed form', async () => {
+    const w = world()
+    const c = await open()
+    fireEvent.change(attemptBox(c), { target: { value: TRIED } })
+    await holdUntilSent(attemptHold(c), w, ATTEMPT)
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    expect(c.querySelector('.console'), 'the console is still mounted').toBeNull()
+    await act(async () => { w.held[0](json({ ok: true })) })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { router.history.back() })
+    await panelsStand(c)
+    expect(attemptBox(c).value, 'her draft was not emptied while she was away').toBe('')
+    expect(attemptBox(c).matches(':disabled'), 'her box stayed disabled on return').toBe(false)
+    fireEvent.change(attemptBox(c), { target: { value: 'called the campus desk a second time' } })
+    expect(attemptHold(c).disabled, 'the form did not re-arm on return').toBe(false)
+  }, 30000)
+
+  it('a different seat signs in after returning from emergency guidance: the first seat\'s '
+     + 'words are wiped while her in-flight mark stays scoped to the first seat', async () => {
+    const w = world()
+    const c = await open()
+    fireEvent.change(attemptBox(c), { target: { value: TRIED } })
+    await holdUntilSent(attemptHold(c), w, ATTEMPT)
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    // session ends while away; a different seat signs in on returning to the console
+    w.ended = true
+    w.seat = LEAD
+    await act(async () => { router.history.back() })
+    await screen.findByLabelText('Operator handle')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: LEAD.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(c.querySelector('.console .mast .meta')!.textContent).toBe(LEAD.seat))
+    await panelsStand(c)
+    expect(attemptBox(c).value, 'the first seat\'s words were shown to another seat').toBe('')
+    expect(attemptBox(c).matches(':disabled'), 'another seat inherited the first seat\'s mark').toBe(false)
+    fireEvent.change(attemptBox(c), { target: { value: 'second seat check' } })
+    expect(attemptHold(c).disabled, 'another seat cannot arm her own form').toBe(false)
+    // first seat returns while her POST is still in flight: her words are gone, mark holds
+    await act(async () => { await router.navigate({ to: '/emergency-help' }) })
+    await waitFor(() => expect(c.querySelector('main[data-emergency-help]')).toBeTruthy())
+    w.ended = true
+    w.seat = DEAN
+    await act(async () => { router.history.back() })
+    await screen.findByLabelText('Operator handle')
+    fireEvent.change(screen.getByLabelText('Operator handle'), { target: { value: DEAN.handle } })
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'fictional-test-password' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }))
+    await waitFor(() => expect(c.querySelector('.console .mast .meta')!.textContent).toBe(DEAN.seat))
+    await panelsStand(c)
+    expect(attemptBox(c).value, 'the first seat\'s words survived another seat signing in').toBe('')
+    expect(attemptBox(c).matches(':disabled'), 'the first seat\'s mark was cleared by another seat').toBe(true)
+    expect(attemptHold(c).disabled, 'the first seat\'s hold re-armed while still in flight').toBe(true)
+  }, 30000)
+
+  it('two independent SeatMemoryScope trees share nothing', async () => {
+    const sent: string[] = []
+    let releaseA: (() => void) | null = null
+    function Probe({ label }: { label: string }) {
+      const store = useSeatMemory(DEAN.handle)
+      return (
+        <Drafts.Provider value={store}>
+          <ProbeForm label={label} />
+        </Drafts.Provider>
+      )
+    }
+    function ProbeForm({ label }: { label: string }) {
+      const [words, setWords] = useDraft(`release:attempt-${CARD}`)
+      const [sending, once] = useInFlight(ATTEMPT)
+      return (
+        <div>
+          <input
+            aria-label={`words-${label}`}
+            value={words}
+            disabled={sending}
+            onChange={(ev) => setWords(ev.target.value)}
+          />
+          <button
+            type="button"
+            disabled={sending}
+            onClick={() => void once(() => new Promise<void>((done) => {
+              sent.push(label)
+              if (label === 'A') releaseA = done
+              else done()
+            }))}
+          >
+            {`send-${label}`}
+          </button>
+        </div>
+      )
+    }
+    render(
+      <>
+        <SeatMemoryScope><Probe label="A" /></SeatMemoryScope>
+        <SeatMemoryScope><Probe label="B" /></SeatMemoryScope>
+      </>,
+    )
+    const inputA = screen.getByLabelText('words-A') as HTMLInputElement
+    const inputB = screen.getByLabelText('words-B') as HTMLInputElement
+    const sendA = screen.getByRole('button', { name: 'send-A' }) as HTMLButtonElement
+    const sendB = screen.getByRole('button', { name: 'send-B' }) as HTMLButtonElement
+    fireEvent.change(inputA, { target: { value: TRIED } })
+    fireEvent.click(sendA)
+    await waitFor(() => expect(sendA.disabled).toBe(true))
+    expect(inputA.value === TRIED).toBe(true)
+    expect(inputA.disabled).toBe(true)
+    expect(inputB.value, 'scope B saw scope A\'s words').toBe('')
+    expect(inputB.disabled, 'scope B saw scope A\'s in-flight mark').toBe(false)
+    expect(sendB.disabled, 'scope B was disarmed by scope A').toBe(false)
+    fireEvent.click(sendB)
+    await waitFor(() => expect(sent).toEqual(['A', 'B']))
+    await act(async () => { releaseA?.() })
+  })
 })
 
 // ── round two: the freeze switch's words, and which freeze they are for ──

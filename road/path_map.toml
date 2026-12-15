@@ -1,8 +1,8 @@
 # The path map: the weight a change must carry, computed from the paths it touches. Read by road/tier.py and
 # road/trust.py. Ordered; the FIRST rule whose glob matches a path gives its class; a path no rule names is UNKNOWN
 # and carries the full weight. Globs: `*` and `?` stay inside one path segment, `**` crosses segments, `**/` also
-# matches nothing. Rules of the walls (WALL-*, FLOOR-TEST: the classes that ask for the founder or for an approver)
-# and of FLOOR match without regard to letter case. `retired = true`: a path the reform sets aside. What each class
+# matches nothing. Rules of the walls (WALL-*, FLOOR-TEST: the classes that ask for the founder or for an approver),
+# FLOOR rules and active INSTRUMENT rules match without regard to letter case. `retired = true`: a path the reform sets aside. What each class
 # needs, and whose approval it asks for, is the table in road/tier.py; it is the same for every kind of change
 # (added, modified, deleted, renamed). APPROVAL.md says who approves.
 
@@ -56,6 +56,16 @@ rules = [
   { glob = "**/.claude/**", class = "WALL-RULE" },
   { glob = "**/.mcp.json", class = "WALL-RULE" },
   { glob = "**/.codex/**", class = "WALL-RULE" },
+  # #567 (#993): five repository harness settings.
+  { glob = "**/.agents/**", class = "WALL-RULE" },
+  { glob = "**/GEMINI.md", class = "WALL-RULE" },
+  { glob = "**/.gemini/**", class = "WALL-RULE" },
+  { glob = "**/.cursorrules", class = "WALL-RULE" },
+  { glob = "**/.vscode/mcp.json", class = "WALL-RULE" },
+  # Keeper-owned files ruled founder-protected in #480 (#672) and #476 (#676): WALL-RULE asks for
+  # suite, attack and the founder (and @librationhq/keepers in CODEOWNERS).
+  { glob = "PLATFORM_UPDATE_FORMAT.md", class = "WALL-RULE" },
+  { glob = "exchange/FLOOR-ENUMERATIONS.md", class = "WALL-RULE" },
 
   # WALL-CHECKS: the other checks (the files of .github/ that are neither workflows nor the code-owner file, the
   # evals' checks, the test runner's settings, the ignore files). A change to them needs the suite, attack and an
@@ -123,13 +133,28 @@ rules = [
   { glob = "packages/spine/tests/test_console_panel_sentences.py", class = "WALL-WORDS" },
   { glob = "packages/spine/tests/test_console_lexicon.py", class = "WALL-WORDS" },
 
-  # FLOOR-TEST: the floors' own probes: four test modules and the schema's harness, which holds the schema's
+  # FLOOR-TEST: the floors' own probes: test modules, expectations, and the schema's harness, which holds the schema's
   # refusal probes. Any change needs the suite, attack and an approver's status (APPROVAL.md).
   { glob = "db/apply_harness.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_appeal_permanence.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_fictional_register.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_policy_floors.py", class = "FLOOR-TEST" },
   { glob = "packages/spine/tests/test_schema_immutability.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_review_response_words.py", class = "FLOOR-TEST" },
+  { glob = "web/src/review_response_words.json", class = "FLOOR-TEST" },
+  # Exact-word checks and their expected text for the founder-marked member messages (#444 / #673).
+  { glob = "packages/spine/tests/member_word_expectations_python.json", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/ratified_member_words_records.json", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_founder_browser_design_text_pins.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_member_words_python.py", class = "FLOOR-TEST" },
+  { glob = "packages/spine/tests/test_ratified_member_words_records.py", class = "FLOOR-TEST" },
+  { glob = "web/src/founder-browser-text-pins.test.tsx", class = "FLOOR-TEST" },
+  # Newly walled markdown specifications and public front-page docs (#723, #1069, #1168):
+  # kept in FLOOR-TEST (suite, attack, approval) rather than WALL-WORDS so case-insensitive matching never
+  # makes an uppercase `.MD` twin lighter than main's UNKNOWN (`suite, attack`).
+  { glob = "README.md", class = "FLOOR-TEST" },
+  { glob = "exchange/DERIVED-FLOORS-PACKET-r2.md", class = "FLOOR-TEST" },
+  { glob = "exchange/AC-14-DERIVED-SPECIFICATION-r3.md", class = "FLOOR-TEST" },
 
   # FLOOR: the tests that keep a product promise. Any change needs the suite and attack, before the merge,
   # always: trust never moves this class.
@@ -177,6 +202,10 @@ rules = [
   { glob = "packages/spine/tests/test_verification.py", class = "FLOOR" },
   { glob = "packages/spine/tests/test_workorder.py", class = "FLOOR" },
   { glob = "web/src/ReportPage.test.tsx", class = "FLOOR" },
+
+  # Reserve the root routine name as a file or directory on case-folding checkouts.
+  { glob = "ROUTINE_OPERATIONS.md", class = "INSTRUMENT" },
+  { glob = "ROUTINE_OPERATIONS.md/**", class = "INSTRUMENT" },
 
   # INSTRUMENT: what exists to run, land and record the campaign, and its tests. The reform retires it. A change
   # at one of these names needs the suite and attack (twelve are names in the tests folder: a new module there

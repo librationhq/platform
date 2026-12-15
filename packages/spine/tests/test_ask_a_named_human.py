@@ -476,11 +476,13 @@ class Seal(_Door):
     def test_no_cards_ledger_lists_a_cardless_seal_or_serves_its_values(self):
         """Item 14 (the ledger's census, `console/ledger.py`): the seat's
         answer and pass are sealed card-less, and the console's two ledger
-        reads are card-scoped, so a stranger's card's ledger, read by a seat
-        that is not a shield seat and by the officer alike, lists neither
-        seal. Their one trace there is the tenant chain's count, which walks
-        them. No value either seal carries (the request's id, her short
-        reference, the class, the pass's reason or its seat) is served.
+        reads are card-scoped, so a stranger's card's ledger, read by
+        operational seats (`APPROVER` and `ONCALL_SEAT`), lists neither seal.
+        Under Ruling 140 (#2697), `OFFICER` is refused HTTP 403 (`shield_seat`)
+        on both operational ledger reads and receives none of those values.
+        Their one trace on an operational read is the tenant chain's count,
+        which walks them. No value either seal carries (the request's id, her
+        short reference, the class, the pass's reason or its seat) is served.
         Rests on: the ledger serves a payload's keys, never its values, and
         lists only the card's own rows."""
         from packages.spine.record_requests import ref
@@ -506,7 +508,7 @@ class Seal(_Door):
         values = (rid1, rid2, ref(rid1), ref(rid2), self._tie(rid1),
                   self._tie(rid2), "request-of:", "not_proved",
                   "may_concern_me", "shield_backup", OFFICER)
-        for handle in (APPROVER, OFFICER):
+        for handle in (APPROVER, ONCALL_SEAT):
             self._sign_in(handle)
             reads = {
                 "ledger": self.client.get(
@@ -531,6 +533,25 @@ class Seal(_Door):
                         [v for v in values if v in r.text], [],
                         "a card's ledger serves a value a card-less seal "
                         "carries")
+        # Ruling 140 (#2697): shield officer is refused 403 shield_seat on both
+        # operational ledger reads and leaks none of the sealed values.
+        self._sign_in(OFFICER)
+        officer_reads = {
+            "ledger": self.client.get(
+                f"/api/console/cards/{card}/ledger"),
+            "as-recorded": self.client.get(
+                f"/api/console/cards/{card}/ledger/as-recorded",
+                params={"recorded_before": later})}
+        self.client.cookies.clear()
+        for name, r in officer_reads.items():
+            with self.subTest(seat=OFFICER, read=name):
+                self.assertEqual(r.status_code, 403, r.text)
+                detail = r.json()["detail"]
+                self.assertEqual(detail["code"], "shield_seat")
+                self.assertTrue(detail.get("message"))
+                self.assertEqual(
+                    [v for v in values if v in r.text], [],
+                    "a refused shield-seat ledger read leaks a sealed value")
 
 
 # ── AF-1 to AF-5: the emergency in the wrong door ───────────────────────────
@@ -959,8 +980,11 @@ class FloodPage(_Flooding):
                              json={"answer_all_not_a_record_request": False})
         self.client.cookies.clear()
         self.assertEqual(r.status_code, 200, r.text)
-        later = self._flood(1, "b")[0][1]
-        self.assertEqual(self._row(later, "flood_opens")[0], True)
+        later = self._flood(21, "b")
+        self.assertEqual(self._row(later[0][1], "flood_opens, flood_of"),
+                         (False, None))
+        self.assertEqual(self._row(later[20][1], "flood_opens, flood_of::text"),
+                         (True, later[20][1]))
         self._beat(AFTER_HOURS)
         self.assertEqual(self._q(
             "SELECT count(*) FROM spine.pages WHERE tenant_id = %s AND "

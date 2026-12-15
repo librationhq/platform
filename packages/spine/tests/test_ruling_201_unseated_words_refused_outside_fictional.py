@@ -53,7 +53,7 @@ Kill table (every claim paired with the exact sabotage that turns it red):
   * K8 (`Ruling201RealCampusRefusalLivePgWitness::test_5_sms_inbound_withholds_spanish_and_stop_all_drafts_outside_fictional`):
     Drop `ride_back._fictional` on Spanish emergency replies or drop `synthetic` in `app.py::_sms_stop_all`
     so `SMS_ES_*`, `SMS_STOP_ALL_DRAFT`, or `NOT_SEATED` leaks on `synthetic = false`, or suppress the
-    English emergency redirect or `STOP ALL` intake fall-through on `synthetic = false`.
+    English emergency redirect or `#2322` seated SMS STOP fallback for `STOP ALL` on `synthetic = false`.
   * K9 (`Ruling201RealCampusRefusalLivePgWitness::test_6_member_sign_in_lane_refuses_outside_fictional_and_sends_zero_sms`):
     Drop `if not fictional(conn, tenant_id): return {"enclosure": "not_fictional"}` in
     `member_sign_in.lane` so `member_code.CODE_MESSAGE` is sent to the SMS seam on `synthetic = false`.
@@ -787,15 +787,22 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
         self.assertNotIn(receipt_door.NOT_SEATED, es_real_body["reply"])
         self.assertNotIn("DRAFT", es_real_body["reply"])
 
-        # Non-fictional campus: STOP ALL is off (no unseated STOP_ALL DRAFT, contacts untouched).
+        # Non-fictional campus (#2322): unseated STOP_ALL DRAFT and email stop stay off
+        # (Ruling 201), while seated SMS STOP records the SMS opt-out and files 0 reports.
         sa_real = self.client.post(
             "/webhooks/sms/inbound",
             json={"from_number": PHONE_SMS_STOP_ALL_REAL, "body": "STOP ALL"},
         )
         self.assertEqual(sa_real.status_code, 200, sa_real.text)
         sa_real_body = sa_real.json()
-        self.assertIn(sa_real_body["disposition"], ("admitted", "queued"))
-        self.assertIs(sa_real_body["emergency_redirect"], False)
+        self.assertEqual(
+            sa_real_body,
+            {
+                "reply": self.api.SMS_STOP_REPLY,
+                "disposition": "consent",
+                "emergency_redirect": False,
+            },
+        )
         self.assertNotIn(self.api.SMS_STOP_ALL_DRAFT, sa_real_body["reply"])
         self.assertNotIn(receipt_door.NOT_SEATED, sa_real_body["reply"])
         self.assertNotIn("DRAFT", sa_real_body["reply"])
@@ -806,13 +813,13 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
                 "ORDER BY channel",
                 (REAL_TENANT,),
             )
-            self.assertEqual(cur.fetchall(), [("email", False), ("sms", False)])
+            self.assertEqual(cur.fetchall(), [("email", False), ("sms", True)])
             cur.execute(
-                "SELECT count(*) FROM spine.channel_suppressions "
+                "SELECT suppressed, source FROM spine.channel_suppressions "
                 "WHERE tenant_id = %s AND endpoint = %s AND superseded_at IS NULL",
                 (REAL_TENANT, PHONE_SMS_STOP_ALL_REAL),
             )
-            self.assertEqual(cur.fetchone()[0], 0)
+            self.assertEqual(cur.fetchall(), [(True, "sms_stop")])
             cur.execute(
                 "SELECT (SELECT count(*) FROM spine.reports "
                 "        WHERE tenant_id = %s AND reporter_ref = %s) "
@@ -822,8 +829,8 @@ class Ruling201RealCampusRefusalLivePgWitness(unittest.TestCase):
             )
             self.assertEqual(
                 cur.fetchone()[0],
-                1,
-                "STOP ALL on real campus did not fall through to ordinary intake",
+                0,
+                "STOP ALL on real campus must not file an incident report (#2322)",
             )
 
         # Control on fictional campus: both Spanish tripwire and STOP ALL carry NOT_SEATED.

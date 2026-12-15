@@ -445,13 +445,23 @@ class TheLane(_Door):
             self.ask(ep)
         self.beat(self.adapter(fake.port))
         self.assertEqual(len(self.texts(fake, ep)), 5, "STOP then START reset her number's cap")
-        shared = number()
-        self.member(shared)
-        self.member(shared)
-        for _ in range(8):
-            self.ask(shared)
+        # Ruling #504 (#2808): two current members sharing a number receive ZERO codes.
+        shared_current = number()
+        self.member(shared_current)
+        self.member(shared_current)
+        for _ in range(4):
+            self.ask(shared_current)
         self.beat(self.adapter(fake.port))
-        self.assertEqual(len(self.texts(fake, shared)), 3)
+        self.assertEqual(len(self.texts(fake, shared_current)), 0)
+        self.assertEqual(self.rows(shared_current), [("done", "not_on_file", True, False)] * 4)
+        # One departed (older) + one current (newer) holder share one cap, not one per holder.
+        shared_one_current = number()
+        self.member(shared_one_current, membership="lapsed", mirrored="1 day")
+        self.member(shared_one_current)
+        for _ in range(8):
+            self.ask(shared_one_current)
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(len(self.texts(fake, shared_one_current)), 3)
 
     def test_F13_the_wires_three_fates(self):
         """F13 (T12). A 5xx after the bytes left is `ambiguous` and never re-sent; a 4xx is `refused`; a provider
@@ -561,6 +571,55 @@ class TheLane(_Door):
         self.assertEqual(self.rows(none), [("done", "not_sent_departed", True, False)])
         self.assertEqual((len(self.texts(fake, departed)), len(self.texts(fake, none))), (0, 0))
         self.assertEqual(len(self.texts(fake, both)), 1)
+
+    def test_R504_non_campus_source_and_newer_departed_holder_are_not_texted(self):
+        """Ruling #504 (#2808): a number whose live contact came from STOP->START (`member_sms_start`)
+        or a self-asserted source, or whose campus records last gave it to a departed member, is
+        refused (`not_on_file`) with zero SMS sent."""
+        restarted, self_asserted, stale_current = number(), number(), number()
+        self.member(restarted)
+        self.text_in(restarted, "STOP")
+        self.text_in(restarted, "START")
+        self.member(self_asserted, source="self_asserted")
+        self.member(stale_current, mirrored="2 days")
+        self.member(stale_current, membership="lapsed", mirrored="1 day")
+        for ep in (restarted, self_asserted, stale_current):
+            self.ask(ep)
+        fake = self.fake()
+        self.beat(self.adapter(fake.port))
+        for ep in (restarted, self_asserted, stale_current):
+            self.assertEqual(self.texts(fake, ep), [])
+            self.assertEqual(self.rows(ep), [("done", "not_on_file", True, False)])
+
+        # Superseded campus reassignment (#2808 P1): Alice holds a live row from 3 days ago,
+        # campus gave the recycled number to Bob 2 days ago, and Bob switched numbers 1 day ago
+        # (superseding Bob's row on this endpoint) -> Alice must NOT receive a code (`not_on_file`).
+        recycled_refused, recycled_allowed = number(), number()
+        self.member(recycled_refused, mirrored="3 days")
+        bob_ref = self.member(recycled_refused, mirrored="2 days")
+        self._q(
+            "UPDATE spine.member_contacts SET superseded_at = now() - interval '1 day' "
+            "WHERE tenant_id = %s AND member_ref = %s AND superseded_at IS NULL",
+            T1,
+            bob_ref,
+        )
+        # Positive control: Bob previously held the number (3 days ago, opted out & superseded),
+        # and campus later gave it to Alice (live, 0 days ago) -> Alice STILL receives her code.
+        prior_ref = self.member(recycled_allowed, membership="lapsed", mirrored="3 days", opted_out=True)
+        self._q(
+            "UPDATE spine.member_contacts SET superseded_at = now() - interval '2 days' "
+            "WHERE tenant_id = %s AND member_ref = %s AND superseded_at IS NULL",
+            T1,
+            prior_ref,
+        )
+        self.member(recycled_allowed)
+        self.ask(recycled_refused)
+        self.ask(recycled_allowed)
+        self.beat(self.adapter(fake.port))
+        self.assertEqual(self.texts(fake, recycled_refused), [])
+        self.assertEqual(self.rows(recycled_refused), [("done", "not_on_file", True, False)])
+        self.assertEqual(len(self.texts(fake, recycled_allowed)), 1)
+        self.assertEqual(self.rows(recycled_allowed), [("done", "sent", True, True)])
 
     def test_F18_UNCONFIGURED_or_NOT_FICTIONAL_the_lane_touches_nothing(self):
         """F18 (the lane's half). With no session secret the lane says so and moves nothing; on a campus that is

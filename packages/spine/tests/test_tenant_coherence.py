@@ -282,8 +282,22 @@ class TenantCoherenceTest(unittest.TestCase):
         # Pinned exactly, like the access matrix's totals: a lawful
         # migration moves this number and says so in the same commit.
         self.assertEqual(
-            governed, 64,
-            f"the governed foreign-key count moved to {governed} (61 → 64 "
+            governed, 69,
+            f"the governed foreign-key count moved to {governed} (67 → 69 "
+            "on 2026-12-14 for issue #854's "
+            "0156_institutional_retention_schedule: spine.retention_policies "
+            "adds two tenancy-carrying composite edges into spine.operators — "
+            "(tenant_id, established_by) and (tenant_id, superseded_by); its "
+            "tenant_id→tenants edge is the registry's own and is not counted "
+            "here. Before: 64 → 67 "
+            "for Phase 3 [P1] serious_event_mode (0154): "
+            "spine.serious_event_modes adds three tenancy-carrying edges, "
+            "each composite (tenant_id, …) per the law — activated_by "
+            "(tenant_id, activated_by) into operators, ended_by "
+            "(tenant_id, ended_by) into operators, and supersedes_mode_id "
+            "(tenant_id, supersedes_mode_id) into itself; its "
+            "tenant_id→tenants edge is the registry's own and is not counted "
+            "here. Before: 61 → 64 "
             "on 2026-11-30, measured on base 16bb818c and again on "
             "2026-12-01 on the merge of main 2045cc62, for issues "
             "#1041/#560's a_follow_up_names_the_seat_that_holds_it: "
@@ -462,9 +476,17 @@ class TenantCoherenceTest(unittest.TestCase):
         # exactly the pre-cure list would have passed the floor added
         # to make that visible.
         self.assertEqual(
-            len(triggers), 536,
+            len(triggers), 564,
             f"the internal RI trigger count moved to {len(triggers)} "
-            "(520 → 536 on 2026-12-01, measured on the merge of main "
+            "(552 → 564 on 2026-12-14 for issue #854's "
+            "0156_institutional_retention_schedule: three FKs ×4 = +12 — "
+            "retention_policies→tenants and its two composite edges into "
+            "operators (established_by, superseded_by), each RI ENABLE ALWAYS "
+            "like all. Before: 536 → 552 for Phase 3 [P1] serious_event_mode (0154): four "
+            "FKs ×4 = +16 — serious_event_modes→tenants and its three "
+            "composite edges (activated_by→operators, ended_by→operators, "
+            "supersedes_mode_id→serious_event_modes), each RI ENABLE ALWAYS "
+            "like all. Before: 520 → 536 on 2026-12-01, measured on the merge of main "
             "2045cc62 for issues #1041/#560's "
             "a_follow_up_names_the_seat_that_holds_it: four FKs ×4 = +16 — "
             "last_inch_holders→tenants and its three composite edges (the "

@@ -6,6 +6,7 @@ from zoneinfo import ZoneInfo
 
 from packages.spine import worker
 from packages.spine.notify import send
+from packages.spine.notify.locking import LockedNotice
 from packages.spine.tests import test_worker_send_clock as fixture
 from packages.spine.tests.test_worker_send_clock import TENANT
 
@@ -21,7 +22,7 @@ class CascadeElapsed(unittest.TestCase):
         self.cur.fetchone.side_effect = [
             (TENANT,), ({"notice_id": fixture.NOTICE},),
             (fixture.NOTICE, ["fictional trace"], "elevated", False, False),
-            ("America/Los_Angeles",), (0,), (1,),
+            ("America/Los_Angeles",), (TENANT,), None, (0,), (1,),
         ]
         self.cur.fetchall.side_effect = [
             [("quiet_hours", {"start": "21:00", "end": "08:00"}),
@@ -32,9 +33,16 @@ class CascadeElapsed(unittest.TestCase):
         contact = {(person, "sms"): ("+12015550101", None),
                    (person, "email"): ("member@example.edu", None)}
         with patch.object(worker, "_resume_stranded", return_value={}), patch.multiple(
-                send, claim_for_send=DEFAULT, proceed_to_wire=DEFAULT, _activate=DEFAULT,
-                _signed_audience=DEFAULT, _consent_why=DEFAULT, _drive_queued=DEFAULT,
-                _seal=DEFAULT) as ports:
+                send, claim_for_send=DEFAULT, prepare_proceed_to_wire=DEFAULT,
+                lock_notice_parent=DEFAULT, proceed_to_wire_in_tx=DEFAULT,
+                _activate=DEFAULT, _signed_audience=DEFAULT, _consent_why=DEFAULT,
+                _drive_queued=DEFAULT, _seal=DEFAULT) as ports:
+            ports["prepare_proceed_to_wire"].return_value = (fixture.NOTICE, {})
+            ports["lock_notice_parent"].return_value = LockedNotice(
+                card_id=fixture.NOTICE, audience_idx=0, harm_correction=False,
+                state="approved", approval_id=None, base="triaged",
+                protect="protect_none")
+            ports["proceed_to_wire_in_tx"].return_value = None
             ports["_signed_audience"].return_value = ([person], [person], [])
             ports["_consent_why"].return_value = contact
             ports["_drive_queued"].return_value = {}
