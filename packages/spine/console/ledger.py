@@ -565,18 +565,28 @@ def _check_implicated_claims(
     if caller_exact_handles & impl_exact_handles:
         raise LookupError("card_not_found")
 
-    parsed_ops: list[tuple[str | None, str | None, str | None]] = []
+    parsed_ops: list[tuple[frozenset[str], str | None, str | None]] = []
     exact_op_handles: set[str] = set()
     for op_id, op_handle in operators_iter():
         id_parts = _canonical_seat_ref_parts(op_id)
         h_parts = _canonical_seat_ref_parts(op_handle)
-        op_uuid = id_parts[0] if id_parts is not None else None
-        op_exact = h_parts[1] if h_parts is not None else None
-        op_folded = h_parts[0] if h_parts is not None else None
+        op_uuid = id_parts[0] if (id_parts is not None and id_parts[2]) else None
+        op_handle_uuid = (
+            h_parts[0] if (h_parts is not None and h_parts[2]) else None
+        )
+        op_uuids = frozenset(
+            u for u in (op_uuid, op_handle_uuid) if u is not None
+        )
+        op_exact = (
+            h_parts[1] if (h_parts is not None and not h_parts[2]) else None
+        )
+        op_folded = (
+            h_parts[0] if (h_parts is not None and not h_parts[2]) else None
+        )
         if op_exact is not None:
             exact_op_handles.add(op_exact)
-        if op_uuid is not None or op_exact is not None:
-            parsed_ops.append((op_uuid, op_exact, op_folded))
+        if op_uuids or op_exact is not None:
+            parsed_ops.append((op_uuids, op_exact, op_folded))
 
     # Direct case-folded handle match (fail-closed unless BOTH exact strings
     # name distinct case-sensitive operator rows in spine.operators).
@@ -587,10 +597,12 @@ def _check_implicated_claims(
 
     # Per-operator-row matching (#3167): evaluate whether the SAME operator row
     # matches BOTH caller and implicated_refs so two distinct case-sensitive
-    # rows like (OP_A, 'Alice') and (OP_B, 'alice') never fuse via casefold.
-    for op_uuid, op_exact, op_folded in parsed_ops:
+    # rows like (OP_A, 'Alice') and (OP_B, 'alice') never fuse via casefold,
+    # while UUID-shaped handles (lawful under 0092) alias op_id <-> handle in
+    # both directions across dashed / 32-hex / braced / urn:uuid: spellings.
+    for op_uuids, op_exact, op_folded in parsed_ops:
         caller_hits = (
-            (op_uuid is not None and op_uuid in caller_uuids)
+            bool(op_uuids & caller_uuids)
             or (
                 op_exact is not None
                 and op_folded is not None
@@ -603,7 +615,7 @@ def _check_implicated_claims(
         if not caller_hits:
             continue
         impl_hits = (
-            (op_uuid is not None and op_uuid in impl_uuids)
+            bool(op_uuids & impl_uuids)
             or (
                 op_exact is not None
                 and op_folded is not None

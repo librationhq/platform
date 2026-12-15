@@ -31,10 +31,7 @@ from datetime import datetime
 import json
 
 from packages.spine import dual_control as _dual_control
-from packages.spine.reasons import (
-    has_visible_character,
-    require_visible_single_line,
-)
+from packages.spine.reasons import require_visible_single_line
 from packages.spine.tenancy import assert_session_tenant
 
 #: Canonical `target_ref` for platform-wide `global_send_freeze` dual-control requests.
@@ -45,6 +42,42 @@ _ANONYMOUS_FREEZE_MSG = (
     "a freeze needs a named human and a reason — "
     "the gravest switch is never anonymous"
 )
+
+
+def _validate_freeze_actor_and_reason(*, actor_ref: str, reason: str) -> None:
+    """Enforce exact ``str`` + 0107/0109 single-line visible text + 0083 length
+    ceiling (``MAX_FREEZE_REASON_LENGTH`` = 512) on ``actor_ref`` and ``reason``
+    BEFORE touching the database connection (#3135)."""
+    require_visible_single_line(
+        actor_ref, empty_message=_ANONYMOUS_FREEZE_MSG, field="actor_ref",
+    )
+    require_visible_single_line(
+        reason, empty_message=_ANONYMOUS_FREEZE_MSG, field="reason",
+    )
+    if not (
+        any(
+            ch.isprintable()
+            and not ch.isspace()
+            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
+            for ch in actor_ref
+        )
+        and any(
+            ch.isprintable()
+            and not ch.isspace()
+            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
+            for ch in reason
+        )
+    ):
+        # Requiring a SINGLE character to satisfy
+        # `isprintable() and not isspace() and ord(ch) not in _FORBIDDEN_CODEPOINTS`
+        # closes spaces, zero-width controls, invisible blank fillers, and
+        # split-witness pairs (`\u00ad\U00013441`, `\ue000\u2800`) simultaneously
+        # while still accepting visible-plus-invisible strings byte-for-byte.
+        raise ValueError(_ANONYMOUS_FREEZE_MSG)
+    if len(reason) > MAX_FREEZE_REASON_LENGTH:
+        raise ValueError(
+            f"reason exceeds maximum length ({MAX_FREEZE_REASON_LENGTH})"
+        )
 
 
 def _is_platform_role(conn) -> bool:
@@ -248,16 +281,11 @@ def _apply_global_freeze_with_dual_control(
     `spine.event_staging` if the freeze UPDATE or its `0083`/`0107`/`0109`
     triggers fail.
     """
-    if not (
-        isinstance(actor_ref, str)
-        and isinstance(reason, str)
-        and has_visible_character(actor_ref)
-        and has_visible_character(reason)
-    ):
-        raise ValueError("a freeze needs a named human and a reason — "
-                         "the gravest switch is never anonymous")
+    _validate_freeze_actor_and_reason(actor_ref=actor_ref, reason=reason)
     tenant_id = _dual_control.validate_tenant_id(tenant_id)
-    _dual_control.validate_visible_reason(reason, field_name="reason")
+    _dual_control.validate_visible_reason(
+        reason, field_name="reason", max_length=MAX_FREEZE_REASON_LENGTH,
+    )
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
     validated_executor = _dual_control.validate_target_ref(actor_ref)
     _dual_control._assert_connection_contract(conn)
@@ -333,16 +361,11 @@ def _apply_tenant_freeze_with_dual_control(
 ) -> _dual_control.DualControlRequest:
     """Atomically verify, consume a dual-control grant, and flip this tenant's
     `spine.tenant_send_freeze` row in ONE PostgreSQL transaction."""
-    if not (
-        isinstance(actor_ref, str)
-        and isinstance(reason, str)
-        and has_visible_character(actor_ref)
-        and has_visible_character(reason)
-    ):
-        raise ValueError("a freeze needs a named human and a reason — "
-                         "the gravest switch is never anonymous")
+    _validate_freeze_actor_and_reason(actor_ref=actor_ref, reason=reason)
     tenant_id = _dual_control.validate_tenant_id(tenant_id)
-    _dual_control.validate_visible_reason(reason, field_name="reason")
+    _dual_control.validate_visible_reason(
+        reason, field_name="reason", max_length=MAX_FREEZE_REASON_LENGTH,
+    )
     target_ref, payload = build_tenant_freeze_change_payload(
         tenant_id=tenant_id, frozen=frozen
     )
@@ -480,37 +503,9 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
         raise ValueError("frozen must be a boolean")
     # Enforce exact str + 0107/0109 single-line visible text (rejecting
     # \n/\r/\t/C0/C1/DEL/U+2028/U+2029, bidi controls U+202A-202E/U+2066-2069,
-    # lone surrogates, and str subclasses) BEFORE opening conn.transaction() (#3135).
-    require_visible_single_line(
-        actor_ref, empty_message=_ANONYMOUS_FREEZE_MSG, field="actor_ref",
-    )
-    require_visible_single_line(
-        reason, empty_message=_ANONYMOUS_FREEZE_MSG, field="reason",
-    )
-    if not (
-        any(
-            ch.isprintable()
-            and not ch.isspace()
-            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
-            for ch in actor_ref
-        )
-        and any(
-            ch.isprintable()
-            and not ch.isspace()
-            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
-            for ch in reason
-        )
-    ):
-        # Requiring a SINGLE character to satisfy
-        # `isprintable() and not isspace() and ord(ch) not in _FORBIDDEN_CODEPOINTS`
-        # closes spaces, zero-width controls, invisible blank fillers, and
-        # split-witness pairs (`\u00ad\U00013441`, `\ue000\u2800`) simultaneously
-        # while still accepting visible-plus-invisible strings byte-for-byte.
-        raise ValueError(_ANONYMOUS_FREEZE_MSG)
-    if len(reason) > MAX_FREEZE_REASON_LENGTH:
-        raise ValueError(
-            f"reason exceeds maximum length ({MAX_FREEZE_REASON_LENGTH})"
-        )
+    # lone surrogates, and str subclasses) + 512 ceiling BEFORE opening
+    # conn.transaction() (#3135).
+    _validate_freeze_actor_and_reason(actor_ref=actor_ref, reason=reason)
     if dual_control_request_id is not None:
         if tenant_id is not None:
             canon_tenant = _dual_control.validate_tenant_id(tenant_id)

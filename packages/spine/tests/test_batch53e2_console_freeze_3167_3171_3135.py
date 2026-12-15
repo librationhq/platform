@@ -79,7 +79,7 @@ import psycopg  # noqa: E402
 from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.console import holds, ledger, notice_read  # noqa: E402
-from packages.spine.notify import aggregate_cap, freeze  # noqa: E402
+from packages.spine.notify import aggregate_cap, compose, freeze  # noqa: E402
 from packages.spine.proof.verify import _canonical  # noqa: E402
 
 T1 = "0000abcd-0000-4000-8000-000000003167"
@@ -691,6 +691,131 @@ class Issue3167W63CanonicalAndClaimsTest(unittest.TestCase):
                     conn_dean, tenant_id=T1, card_id=CARD_ELEV, reader_seat="DEAN-RIVERA",
                 )
 
+    def test_uuid_shaped_operator_handle_aliases_both_directions_across_spellings(self):
+        """Round 2 [P1-1]: under 0092, spine.operators.handle may lawfully be
+        UUID-shaped (canonical dashed, 32-hex, braced, or urn:uuid:). W6-3 MUST
+        alias op_id <-> uuid-shaped handle in BOTH directions across all four
+        spellings in both read_ledger and read_ledger_as_recorded (IDLE &
+        INTRANS), while keeping bystander operators readable and non-UUID
+        handles case-sensitive."""
+        op_uuid_seat = "aaaa0005-0000-4000-8000-000000003167"
+        handle_uuid = "bbbb0005-0000-4000-8000-000000003167"
+        other_handle_uuid = "bbbb0006-0000-4000-8000-000000003167"
+        spellings = {
+            "dashed": handle_uuid,
+            "hex32": handle_uuid.replace("-", ""),
+            "braced": f"{{{handle_uuid}}}",
+            "urn_uuid": f"urn:uuid:{handle_uuid}",
+        }
+        for label, s in spellings.items():
+            # Verify every tested spelling is a lawful 0092 handle (^[!-~]{1,64}$).
+            self.assertRegex(s, r"^[!-~]{1,64}$", label)
+
+        for tx_status in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
+            for db_label, db_handle in spellings.items():
+                operators = [
+                    (T1, op_uuid_seat, db_handle),
+                    (T1, OP_DEAN, other_handle_uuid),
+                    (T1, OP_OPS, "ops-lead"),
+                    (T1, OP_ALICE_UPPER, "Alice"),
+                    (T1, OP_ALICE_LOWER, "alice"),
+                ]
+                for claim_label, claim_spelling in spellings.items():
+                    # Direction 1: implicated_refs=[uuid_handle], caller=op_id
+                    for kwargs in (
+                        {"operator_id": op_uuid_seat},
+                        {"reader_seat": op_uuid_seat},
+                    ):
+                        with self.subTest(
+                            tx_status=tx_status,
+                            direction="impl_handle_caller_id",
+                            db=db_label,
+                            claim=claim_label,
+                            kwargs=kwargs,
+                        ):
+                            conn = _StrictConn(
+                                tx_status=tx_status,
+                                implicated_refs=[claim_spelling],
+                                operators=operators,
+                            )
+                            with self.assertRaises(LookupError) as ctx:
+                                ledger.read_ledger(
+                                    conn, tenant_id=T1, card_id=CARD_ELEV, **kwargs,
+                                )
+                            self.assertEqual(ctx.exception.args, ("card_not_found",))
+
+                            conn_ar = _StrictConn(
+                                tx_status=tx_status,
+                                implicated_refs=[claim_spelling],
+                                operators=operators,
+                            )
+                            with self.assertRaises(LookupError) as ctx_ar:
+                                ledger.read_ledger_as_recorded(
+                                    conn_ar,
+                                    tenant_id=T1,
+                                    card_id=CARD_ELEV,
+                                    recorded_before=AFTER_EVENT,
+                                    **kwargs,
+                                )
+                            self.assertEqual(ctx_ar.exception.args, ("card_not_found",))
+
+                    # Direction 2: implicated_refs=[op_id], caller=uuid_handle
+                    for kwargs in (
+                        {"reader_seat": claim_spelling},
+                        {"operator_id": claim_spelling},
+                    ):
+                        with self.subTest(
+                            tx_status=tx_status,
+                            direction="impl_id_caller_handle",
+                            db=db_label,
+                            claim=claim_label,
+                            kwargs=kwargs,
+                        ):
+                            conn = _StrictConn(
+                                tx_status=tx_status,
+                                implicated_refs=[op_uuid_seat],
+                                operators=operators,
+                            )
+                            with self.assertRaises(LookupError) as ctx:
+                                ledger.read_ledger(
+                                    conn, tenant_id=T1, card_id=CARD_ELEV, **kwargs,
+                                )
+                            self.assertEqual(ctx.exception.args, ("card_not_found",))
+
+                            conn_ar = _StrictConn(
+                                tx_status=tx_status,
+                                implicated_refs=[op_uuid_seat],
+                                operators=operators,
+                            )
+                            with self.assertRaises(LookupError) as ctx_ar:
+                                ledger.read_ledger_as_recorded(
+                                    conn_ar,
+                                    tenant_id=T1,
+                                    card_id=CARD_ELEV,
+                                    recorded_before=AFTER_EVENT,
+                                    **kwargs,
+                                )
+                            self.assertEqual(ctx_ar.exception.args, ("card_not_found",))
+
+                # Negative controls: bystanders (both normal handle & another UUID-shaped handle)
+                # and innocent case-sensitive Alice remain readable.
+                for bystander_kwargs in (
+                    {"operator_id": OP_OPS, "reader_seat": "ops-lead"},
+                    {"operator_id": OP_DEAN, "reader_seat": other_handle_uuid},
+                    {"operator_id": OP_ALICE_UPPER, "reader_seat": "Alice"},
+                ):
+                    conn_ok = _StrictConn(
+                        tx_status=tx_status,
+                        implicated_refs=[db_handle],
+                        operators=operators,
+                    )
+                    self.assertEqual(
+                        ledger.read_ledger(
+                            conn_ok, tenant_id=T1, card_id=CARD_ELEV, **bystander_kwargs,
+                        ).card_id,
+                        CARD_ELEV,
+                    )
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 2. #3168: Tenancy-first, strict UUIDs, zero card_id reflection
@@ -879,6 +1004,134 @@ class Issue3170CrossCardApprovalJoinTest(unittest.TestCase):
         for idx, block in enumerate(blocks):
             with self.subTest(join_index=idx):
                 self.assertIn("a.card_id = n.card_id", block)
+
+    def test_cross_card_approval_id_on_draft_or_pending_approval_stays_unapprovable(self):
+        """Round 2 [P1-2]: when a draft/pending_approval notice carries a
+        cross-card n.approval_id, LEFT JOIN spine.approvals ... AND a.card_id = n.card_id
+        returns a.approver_ref = None (approval = None), but read_notices MUST
+        still see n.approval_id IS NOT NULL and report approvable=False,
+        unapprovable_reason='prior_approval' in exact parity with compose.py:869."""
+        norm_sql = " ".join(notice_read._NOTICES.split()).lower()
+        self.assertIn("n.approval_id", norm_sql)
+
+        notice_id = "dddd0001-0000-4000-8000-000000003170"
+        cross_approval_id = "eeee0001-0000-4000-8000-000000003170"
+        snap_id = "ffff0001-0000-4000-8000-000000003170"
+
+        class _CrossCardNoticeCursor:
+            def __init__(self, *, notice_state: str, approval_id: str | None):
+                self._state = notice_state
+                self._approval_id = approval_id
+                self.description: list[SimpleNamespace] = []
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, params=None):
+                q = " ".join(str(sql).split())
+                self.description = []
+                self._rows = []
+                if q == "SELECT spine.current_tenant()":
+                    self._rows = [(T1,)]
+                elif q.startswith("SELECT n.notice_id, n.state, n.owner_ref"):
+                    # Simulate a.card_id = n.card_id filtering out the cross-card approval row:
+                    # n.approval_id is present on spine.notices, while all a.* columns are NULL.
+                    cols = [
+                        "notice_id", "state", "owner_ref", "urgency",
+                        "harm_correction", "expiry", "correction_event_id",
+                        "instruction", "approval_id",
+                        "approver_ref", "reason", "approved_at", "artifact",
+                        "corrected_literal", "corrected_at",
+                        "card_base", "card_protect", "audience_status",
+                        "verified_harm_correction",
+                        "aggregate_cap_hold_raw", "outbox_state",
+                    ]
+                    self.description = [SimpleNamespace(name=c) for c in cols]
+                    self._rows = [(
+                        notice_id, self._state, "ops-lead", "urgent",
+                        False, None, None, None, self._approval_id,
+                        None, None, None, None,
+                        None, None,
+                        "active", "impact_estimated", "unserved",
+                        False, None, None,
+                    )]
+                elif q.startswith("SELECT d.notice_id, d.channel, d.state"):
+                    cols = ["notice_id", "channel", "state", "detail", "n"]
+                    self.description = [SimpleNamespace(name=c) for c in cols]
+                    self._rows = []
+                elif q.startswith("SELECT snapshot_id, recipient_count FROM spine.impact_snapshots"):
+                    self._rows = [(snap_id, 5)]
+                elif q.startswith("SELECT card_id, audience_idx, state, harm_correction, approval_id FROM spine.notices"):
+                    self._rows = [(CARD_PLAIN, 0, self._state, False, self._approval_id)]
+                elif q.startswith("SELECT base, protect FROM spine.cards"):
+                    self._rows = [("active", "impact_estimated")]
+                elif q.startswith("SELECT status FROM spine.audiences"):
+                    self._rows = [("unserved",)]
+                else:
+                    raise AssertionError(f"unexpected SQL: {q}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _CrossCardNoticeConn:
+            def __init__(self, *, notice_state: str, approval_id: str | None):
+                self._state = notice_state
+                self._approval_id = approval_id
+
+            def cursor(self):
+                return _CrossCardNoticeCursor(
+                    notice_state=self._state, approval_id=self._approval_id,
+                )
+
+            @contextlib.contextmanager
+            def transaction(self):
+                yield
+
+        for state in ("draft", "pending_approval"):
+            with self.subTest(state=state):
+                conn = _CrossCardNoticeConn(
+                    notice_state=state, approval_id=cross_approval_id,
+                )
+                with mock.patch.object(
+                    notice_read, "render_body", return_value="Fictional draft body.",
+                ):
+                    out = notice_read.read_notices(conn, tenant_id=T1, card_id=CARD_PLAIN)
+                self.assertEqual(len(out.notices), 1)
+                n = out.notices[0]
+                self.assertIsNone(n.approval)
+                self.assertEqual(n.words.source, "notice_columns")
+                self.assertEqual(n.words.body, "Fictional draft body.")
+                self.assertFalse(n.approvable)
+                self.assertEqual(n.unapprovable_reason, "prior_approval")
+
+                # Verify exact parity with compose.record_approval (HTTP 409 at compose.py:869).
+                with self.assertRaisesRegex(ValueError, "still carries prior approval"):
+                    compose.record_approval(
+                        conn,
+                        tenant_id=T1,
+                        notice_id=notice_id,
+                        approver_ref="dean-rivera",
+                        reason="attempting approve over cross-card prior approval",
+                        require_recipients=True,
+                    )
+
+                # Control: without n.approval_id, the exact same notice IS approvable.
+                clean_conn = _CrossCardNoticeConn(notice_state=state, approval_id=None)
+                with mock.patch.object(
+                    notice_read, "render_body", return_value="Fictional draft body.",
+                ):
+                    clean_out = notice_read.read_notices(
+                        clean_conn, tenant_id=T1, card_id=CARD_PLAIN,
+                    )
+                self.assertTrue(clean_out.notices[0].approvable)
+                self.assertIsNone(clean_out.notices[0].unapprovable_reason)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -1072,6 +1325,188 @@ class Issue3135SetFreezeValidationTest(unittest.TestCase):
         )
         self.assertTrue(conn.tx_opened)
         self.assertTrue(any("spine.tenant_send_freeze" in q for q, _ in conn.executed))
+
+    def test_lift_global_and_tenant_freeze_reject_stealth_subclasses_controls_and_over_512_before_db(self):
+        """Round 2 [P2-1]: lift_global_freeze and lift_tenant_freeze MUST enforce
+        require_visible_single_line + len(reason) <= 512 BEFORE touching the DB
+        connection (matching set_freeze and 0083/0107/0109)."""
+
+        class _StealthControlStr(str):
+            """str subclass hiding raw newline/bidi bytes behind __iter__."""
+
+            def __iter__(self):
+                return iter("approved lift")
+
+            def strip(self, *args):
+                return "approved lift"
+
+            def casefold(self):
+                return "approved lift"
+
+            def lower(self):
+                return "approved lift"
+
+        class _NoDbConn:
+            @property
+            def autocommit(self):
+                raise AssertionError("lift_*_freeze must validate inputs BEFORE touching conn.autocommit")
+
+            @property
+            def info(self):
+                raise AssertionError("lift_*_freeze must validate inputs BEFORE touching conn.info")
+
+            def transaction(self):
+                raise AssertionError("lift_*_freeze must validate inputs BEFORE opening conn.transaction()")
+
+            def cursor(self):
+                raise AssertionError("lift_*_freeze must validate inputs BEFORE opening a cursor")
+
+        req_id = "00000000-0000-4000-8000-000000003135"
+        bad_reasons = [
+            ("stealth_newline_subclass", _StealthControlStr("line one\nline two")),
+            ("stealth_bidi_subclass", _StealthControlStr("bad\u202ereason")),
+            ("stealth_clean_subclass", _StealthControlStr("approved lift")),
+            ("newline", "line one\nline two"),
+            ("carriage_return", "line one\rline two"),
+            ("tab", "col1\tcol2"),
+            ("bidi_rlo", "bad\u202ereason"),
+            ("lone_surrogate", "bad\ud800reason"),
+            ("len_513", "x" * 513),
+            ("len_600", "x" * 600),
+            ("len_1024", "x" * 1024),
+        ]
+        for label, bad_reason in bad_reasons:
+            with self.subTest(kind="reason", label=label):
+                with self.assertRaises(ValueError):
+                    freeze.lift_global_freeze(
+                        _NoDbConn(),
+                        tenant_id=T1,
+                        request_id=req_id,
+                        actor_ref="dean-rivera",
+                        reason=bad_reason,
+                        now=BASE_AT,
+                    )
+                with self.assertRaises(ValueError):
+                    freeze.lift_tenant_freeze(
+                        _NoDbConn(),
+                        tenant_id=T1,
+                        request_id=req_id,
+                        actor_ref="dean-rivera",
+                        reason=bad_reason,
+                        now=BASE_AT,
+                    )
+
+        bad_actors = [
+            ("stealth_newline_actor", _StealthControlStr("dean\nrivera")),
+            ("stealth_bidi_actor", _StealthControlStr("dean\u202erivera")),
+            ("stealth_clean_actor", _StealthControlStr("dean-rivera")),
+            ("newline_actor", "dean\nrivera"),
+            ("bidi_actor", "dean\u202erivera"),
+            ("lone_surrogate_actor", "dean\ud800rivera"),
+        ]
+        for label, bad_actor in bad_actors:
+            with self.subTest(kind="actor_ref", label=label):
+                with self.assertRaises(ValueError):
+                    freeze.lift_global_freeze(
+                        _NoDbConn(),
+                        tenant_id=T1,
+                        request_id=req_id,
+                        actor_ref=bad_actor,
+                        reason="valid single-line lift reason",
+                        now=BASE_AT,
+                    )
+                with self.assertRaises(ValueError):
+                    freeze.lift_tenant_freeze(
+                        _NoDbConn(),
+                        tenant_id=T1,
+                        request_id=req_id,
+                        actor_ref=bad_actor,
+                        reason="valid single-line lift reason",
+                        now=BASE_AT,
+                    )
+
+    def test_lift_global_and_tenant_freeze_accept_exact_512_char_single_line_reason(self):
+        req_id = "00000000-0000-4000-8000-000000003135"
+        reason_512 = "r" * 512
+
+        class _LiftRecordingConn:
+            def __init__(self, *, global_mode: bool):
+                self.autocommit = True
+                self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+                self._global_mode = global_mode
+                self.executed: list[tuple[str, object]] = []
+
+            @contextlib.contextmanager
+            def transaction(self):
+                yield
+
+            @contextlib.contextmanager
+            def cursor(self):
+                conn = self
+
+                class _Cur:
+                    rowcount = 1
+                    _one = None
+
+                    def execute(self, sql, params=None):
+                        q = " ".join(str(sql).split())
+                        conn.executed.append((q, params))
+                        self.rowcount = 1
+                        if "pg_catalog.pg_roles" in q:
+                            self._one = ("postgres", True)
+                        elif q == "SHOW transaction_isolation":
+                            self._one = ("read committed",)
+                        elif q == "SELECT spine.current_tenant()":
+                            self._one = (T1,)
+                        elif "FROM spine.send_policy" in q:
+                            self._one = (True,)
+                        elif "FROM spine.tenant_send_freeze" in q:
+                            self._one = (True,)
+                        else:
+                            self._one = None
+
+                    def fetchone(self):
+                        return self._one
+
+                yield _Cur()
+
+        fake_consumed = SimpleNamespace(consumed_by_ref="dean-rivera")
+        with mock.patch.object(
+            freeze._dual_control, "_consume_dual_control_in_tx", return_value=fake_consumed,
+        ):
+            g_conn = _LiftRecordingConn(global_mode=True)
+            res_g = freeze.lift_global_freeze(
+                g_conn,
+                tenant_id=T1,
+                request_id=req_id,
+                actor_ref="dean-rivera",
+                reason=reason_512,
+                now=BASE_AT,
+            )
+            self.assertIs(res_g, fake_consumed)
+            self.assertTrue(
+                any(
+                    "app.freeze_reason" in q and params == ("dean-rivera", reason_512)
+                    for q, params in g_conn.executed
+                )
+            )
+
+            t_conn = _LiftRecordingConn(global_mode=False)
+            res_t = freeze.lift_tenant_freeze(
+                t_conn,
+                tenant_id=T1,
+                request_id=req_id,
+                actor_ref="dean-rivera",
+                reason=reason_512,
+                now=BASE_AT,
+            )
+            self.assertIs(res_t, fake_consumed)
+            self.assertTrue(
+                any(
+                    "app.freeze_reason" in q and params == ("dean-rivera", reason_512)
+                    for q, params in t_conn.executed
+                )
+            )
 
 
 if __name__ == "__main__":
