@@ -13,8 +13,13 @@ Verifies the cured invariants from Proactive Sweep Part 3 ([P0-1a], [P0-1b],
     job_workflow_ref, event_name), MigrateReadsTheDsn bound ONLY to
     SPINE_MIGRATE_DATABASE_URL (never SPINE_DATABASE_URL, never in runtime
     spine_env_secrets), apprunner:ListServices present, ECS service actions
-    scoped to heartbeat service ARN, every iam:PassRole scoped by
-    iam:PassedToService (ecs-tasks.amazonaws.com vs build.apprunner.amazonaws.com).
+    scoped to heartbeat service ARN, EcsTaskDefinitionRegister scoped to
+    heartbeat task-definition family ARN (never "*"), every iam:PassRole
+    scoped by iam:PassedToService (ecs-tasks.amazonaws.com vs
+    build.apprunner.amazonaws.com), and every Secrets Manager secret protected
+    by aws_secretsmanager_secret_policy (block_public_policy = true,
+    DenyInsecureTransport, plus explicit DenyRuntimeRoles on
+    SPINE_MIGRATE_DATABASE_URL).
   - infra/s3_object_lock.tf: explicit depends_on versioning + bucket policy
     denying aws:SecureTransport = false on bucket and bucket/*.
   - infra/migrate.py: strict DSN validation + libpq PG* env translation so
@@ -120,6 +125,50 @@ def _single_block(path: Path, kind: str, block_type: str, name: str) -> str:
     if len(blocks) != 1:
         raise AssertionError(f'expected 1 {kind} "{block_type}" "{name}" in {path.name}, found {len(blocks)}')
     return blocks[0]
+
+
+def _extract_named_blocks(text: str, kind: str, block_type: str) -> dict[str, str]:
+    """Extract all `<kind> "<block_type>" "<name>" { ... }` blocks keyed by name."""
+    clean = _strip_hcl_comments(text)
+    header = re.compile(rf'\b{re.escape(kind)}\s+"{re.escape(block_type)}"\s+"([^"]+)"\s*\{{')
+    named: dict[str, str] = {}
+    pos = 0
+    while True:
+        match = header.search(clean, pos)
+        if not match:
+            break
+        block_name = match.group(1)
+        start = match.end() - 1
+        depth = 0
+        in_str = False
+        escaped = False
+        i = start
+        while i < len(clean):
+            ch = clean[i]
+            if in_str:
+                if escaped:
+                    escaped = False
+                elif ch == '\\':
+                    escaped = True
+                elif ch == '"':
+                    in_str = False
+            else:
+                if ch == '"':
+                    in_str = True
+                elif ch == '{':
+                    depth += 1
+                elif ch == '}':
+                    depth -= 1
+                    if depth == 0:
+                        if block_name in named:
+                            raise AssertionError(f'duplicate {kind} "{block_type}" "{block_name}"')
+                        named[block_name] = clean[match.start():i + 1]
+                        pos = i + 1
+                        break
+            i += 1
+        else:
+            raise AssertionError(f'unterminated HCL block starting at {match.group(0)!r}')
+    return named
 
 
 def _load_migrate_module():
@@ -289,12 +338,22 @@ class TestGateAIamAndSecretsLeastPrivilege(unittest.TestCase):
         self.assertIn('aws_ecs_service.heartbeat.arn', ecs_deploy)
         self.assertNotIn('"*"', ecs_deploy)
 
-        # Only AWS-unscopable task-definition registration/describe uses "*".
+        # EcsTaskDefinitionRegister scopes to the heartbeat task-definition family ARN (never "*").
         ecs_td = by_sid['EcsTaskDefinitionRegister']
-        self.assertIn('"ecs:RegisterTaskDefinition"', ecs_td)
-        self.assertIn('"ecs:DescribeTaskDefinition"', ecs_td)
-        self.assertNotIn('ecs:UpdateService', ecs_td)
-        self.assertNotIn('ecs:DescribeServices', ecs_td)
+        ecs_td_actions = set(re.findall(r'"(ecs:[^"]+)"', ecs_td))
+        self.assertEqual(ecs_td_actions, {'ecs:RegisterTaskDefinition', 'ecs:DescribeTaskDefinition'})
+        self.assertNotIn('"*"', ecs_td)
+        self.assertRegex(
+            ecs_td,
+            r'resources\s*=\s*\[\s*"\$\{aws_ecs_task_definition\.heartbeat\.arn_without_revision\}:\*"\s*\]',
+        )
+
+        # Across deploy_permissions, ONLY genuinely AWS-unscopable actions may use bare "*".
+        wildcard_sids = {
+            sid for sid, stmt in by_sid.items()
+            if re.search(r'resources\s*=\s*\[[^\]]*"\*"', stmt)
+        }
+        self.assertEqual(wildcard_sids, {'EcrLogin', 'AppRunnerListServices'})
 
         # Every iam:PassRole statement is strictly fenced by iam:PassedToService.
         pass_stmts = [s for s in stmts if '"iam:PassRole"' in s]
@@ -348,6 +407,134 @@ class TestGateAIamAndSecretsLeastPrivilege(unittest.TestCase):
             clean = _strip_hcl_comments(tf_file.read_text(encoding='utf-8'))
             self.assertNotIn('aws_secretsmanager_secret_version', clean, tf_file.name)
             self.assertNotRegex(clean, r'arn:aws:[a-z0-9-]+:[a-z0-9-]*:\d{12}:', tf_file.name)
+
+    def _assert_deny_insecure_transport_statement(self, doc_block: str, doc_name: str):
+        stmts = _extract_blocks(doc_block, 'statement')
+        tls_stmts = [s for s in stmts if re.search(r'sid\s*=\s*"DenyInsecureTransport"', s)]
+        self.assertEqual(len(tls_stmts), 1, f'{doc_name} must declare DenyInsecureTransport')
+        stmt = tls_stmts[0]
+        self.assertRegex(stmt, r'effect\s*=\s*"Deny"')
+        self.assertRegex(stmt, r'actions\s*=\s*\[\s*"secretsmanager:\*"\s*\]')
+        self.assertRegex(stmt, r'resources\s*=\s*\[\s*"\*"\s*\]')
+        principals = _extract_blocks(stmt, 'principals')
+        self.assertEqual(len(principals), 1, f'{doc_name} DenyInsecureTransport needs principals')
+        self.assertRegex(principals[0], r'type\s*=\s*"\*"')
+        self.assertRegex(principals[0], r'identifiers\s*=\s*\[\s*"\*"\s*\]')
+        conds = _extract_blocks(stmt, 'condition')
+        self.assertEqual(len(conds), 1, f'{doc_name} DenyInsecureTransport needs aws:SecureTransport condition')
+        self.assertRegex(conds[0], r'test\s*=\s*"Bool"')
+        self.assertRegex(conds[0], r'variable\s*=\s*"aws:SecureTransport"')
+        self.assertRegex(conds[0], r'values\s*=\s*\[\s*"false"\s*\]')
+
+    def test_every_secret_has_tls_only_policy_and_migrate_denies_runtime_roles(self):
+        secrets_raw = (INFRA / 'secrets.tf').read_text(encoding='utf-8')
+        secrets_clean = _strip_hcl_comments(secrets_raw)
+        iam_raw = (INFRA / 'iam.tf').read_text(encoding='utf-8')
+
+        secrets = _extract_named_blocks(secrets_raw, 'resource', 'aws_secretsmanager_secret')
+        self.assertEqual(
+            set(secrets),
+            {
+                'session_secret',
+                'fireworks_api_key',
+                'database_url',
+                'tenant_id',
+                'page_base_url',
+                'migrate_database_url',
+            },
+        )
+
+        policies = _extract_named_blocks(secrets_raw, 'resource', 'aws_secretsmanager_secret_policy')
+        self.assertTrue(policies, 'infra/secrets.tf must attach aws_secretsmanager_secret_policy to every secret')
+
+        # Collect the secret references inside local.spine_env_secrets for for_each resolution.
+        map_match = re.search(r'spine_env_secrets\s*=\s*\{([^}]+)\}', secrets_clean, re.DOTALL)
+        self.assertIsNotNone(map_match)
+        runtime_secret_names = set(
+            re.findall(r'aws_secretsmanager_secret\.([a-z0-9_]+)\.arn', map_match.group(1))
+        )
+
+        covered_secrets: set[str] = set()
+        for pol_name, pol_block in policies.items():
+            self.assertRegex(
+                pol_block,
+                r'block_public_policy\s*=\s*true\b',
+                f'aws_secretsmanager_secret_policy.{pol_name} must set block_public_policy = true',
+            )
+            doc_match = re.search(r'policy\s*=\s*data\.aws_iam_policy_document\.([a-z0-9_]+)\.json\b', pol_block)
+            self.assertIsNotNone(
+                doc_match,
+                f'aws_secretsmanager_secret_policy.{pol_name} must reference a data.aws_iam_policy_document',
+            )
+            doc_name = doc_match.group(1)
+            doc_block = _single_block(INFRA / 'secrets.tf', 'data', 'aws_iam_policy_document', doc_name)
+            self._assert_deny_insecure_transport_statement(doc_block, doc_name)
+            # Resource policies on these secrets must be strictly Deny-only (never widen access via Allow).
+            for stmt in _extract_blocks(doc_block, 'statement'):
+                self.assertRegex(stmt, r'effect\s*=\s*"Deny"', f'{doc_name} must only contain Deny statements')
+
+            direct = re.search(r'secret_arn\s*=\s*aws_secretsmanager_secret\.([a-z0-9_]+)\.arn\b', pol_block)
+            if direct:
+                covered_secrets.add(direct.group(1))
+            elif (
+                re.search(r'for_each\s*=\s*local\.spine_env_secrets\b', pol_block)
+                and re.search(r'secret_arn\s*=\s*each\.value\b', pol_block)
+            ):
+                covered_secrets.update(runtime_secret_names)
+            else:
+                self.fail(
+                    f'aws_secretsmanager_secret_policy.{pol_name} must bind secret_arn directly '
+                    'or via for_each = local.spine_env_secrets / each.value'
+                )
+
+        self.assertEqual(
+            covered_secrets,
+            set(secrets),
+            f'uncovered secrets without aws_secretsmanager_secret_policy: {sorted(set(secrets) - covered_secrets)}',
+        )
+
+        # Schema-owner SPINE_MIGRATE_DATABASE_URL must have its own dedicated policy
+        # explicitly denying every non-deploy IAM role declared in infra/iam.tf.
+        migrate_pol = _single_block(
+            INFRA / 'secrets.tf', 'resource', 'aws_secretsmanager_secret_policy', 'migrate_database_url'
+        )
+        self.assertRegex(migrate_pol, r'secret_arn\s*=\s*aws_secretsmanager_secret\.migrate_database_url\.arn\b')
+        self.assertRegex(migrate_pol, r'block_public_policy\s*=\s*true\b')
+        migrate_doc_match = re.search(
+            r'policy\s*=\s*data\.aws_iam_policy_document\.([a-z0-9_]+)\.json\b', migrate_pol
+        )
+        self.assertIsNotNone(migrate_doc_match)
+        migrate_doc = _single_block(
+            INFRA / 'secrets.tf', 'data', 'aws_iam_policy_document', migrate_doc_match.group(1)
+        )
+        self._assert_deny_insecure_transport_statement(migrate_doc, migrate_doc_match.group(1))
+
+        stmts = _extract_blocks(migrate_doc, 'statement')
+        deny_roles_stmts = [s for s in stmts if re.search(r'sid\s*=\s*"DenyRuntimeRoles"', s)]
+        self.assertEqual(len(deny_roles_stmts), 1, 'migrate_database_url policy must declare DenyRuntimeRoles')
+        deny_stmt = deny_roles_stmts[0]
+        self.assertRegex(deny_stmt, r'effect\s*=\s*"Deny"')
+        self.assertRegex(deny_stmt, r'actions\s*=\s*\[\s*"secretsmanager:\*"\s*\]')
+        self.assertRegex(deny_stmt, r'resources\s*=\s*\[\s*"\*"\s*\]')
+        principals = _extract_blocks(deny_stmt, 'principals')
+        self.assertEqual(len(principals), 1)
+        self.assertRegex(principals[0], r'type\s*=\s*"\*"')
+        self.assertRegex(principals[0], r'identifiers\s*=\s*\[\s*"\*"\s*\]')
+
+        conds = _extract_blocks(deny_stmt, 'condition')
+        self.assertEqual(len(conds), 1)
+        self.assertRegex(conds[0], r'test\s*=\s*"ArnEquals"')
+        self.assertRegex(conds[0], r'variable\s*=\s*"aws:PrincipalArn"')
+
+        all_iam_roles = set(_extract_named_blocks(iam_raw, 'resource', 'aws_iam_role'))
+        non_deploy_roles = all_iam_roles - {'deploy'}
+        self.assertGreaterEqual(
+            non_deploy_roles,
+            {'apprunner_instance', 'task_execution', 'heartbeat_task', 'apprunner_ecr_access'},
+        )
+        denied_role_refs = set(re.findall(r'aws_iam_role\.([a-z0-9_]+)\.arn', conds[0]))
+        self.assertEqual(denied_role_refs, non_deploy_roles)
+        self.assertNotIn('aws_iam_role.deploy.arn', deny_stmt)
 
 
 class TestGateAS3WormHardening(unittest.TestCase):

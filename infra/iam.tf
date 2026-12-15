@@ -112,7 +112,7 @@ data "aws_iam_policy_document" "deploy_permissions" {
   statement {
     sid       = "EcsTaskDefinitionRegister"
     actions   = ["ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition"]
-    resources = ["*"] # AWS ECS does not support resource-level ARN scoping for task-definition actions; iam:PassRole below is the fence
+    resources = ["${aws_ecs_task_definition.heartbeat.arn_without_revision}:*"]
   }
   statement {
     sid       = "PassOnlyTheTaskRoles"

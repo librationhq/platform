@@ -80,3 +80,92 @@ locals {
     SPINE_PAGE_BASE_URL  = aws_secretsmanager_secret.page_base_url.arn
   }
 }
+
+# ── Resource-based secret policies (TLS-only + runtime role fence) ───────────
+# Every secret refuses non-TLS requests at the resource boundary, and
+# block_public_policy = true rejects overly broad public policies at apply time.
+data "aws_iam_policy_document" "secret_tls_only" {
+  statement {
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["secretsmanager:*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    resources = ["*"]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+}
+
+resource "aws_secretsmanager_secret_policy" "runtime_secrets" {
+  for_each = local.spine_env_secrets
+
+  secret_arn          = each.value
+  block_public_policy = true
+  policy              = data.aws_iam_policy_document.secret_tls_only.json
+}
+
+# Defense-in-depth on SPINE_MIGRATE_DATABASE_URL: in addition to TLS-only
+# transport, explicitly deny every non-deploy App Runner and ECS role at the
+# resource boundary so an identity-policy mistake can never expose the
+# schema-owner DSN to runtime workloads.
+data "aws_iam_policy_document" "migrate_database_url_policy" {
+  statement {
+    sid     = "DenyInsecureTransport"
+    effect  = "Deny"
+    actions = ["secretsmanager:*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    resources = ["*"]
+
+    condition {
+      test     = "Bool"
+      variable = "aws:SecureTransport"
+      values   = ["false"]
+    }
+  }
+
+  statement {
+    sid     = "DenyRuntimeRoles"
+    effect  = "Deny"
+    actions = ["secretsmanager:*"]
+
+    principals {
+      type        = "*"
+      identifiers = ["*"]
+    }
+
+    resources = ["*"]
+
+    # aws:PrincipalArn evaluates to the IAM role ARN for assumed-role sessions
+    # and avoids IAM principal-propagation races or stale AROA unique IDs.
+    condition {
+      test     = "ArnEquals"
+      variable = "aws:PrincipalArn"
+      values = [
+        aws_iam_role.apprunner_instance.arn,
+        aws_iam_role.apprunner_ecr_access.arn,
+        aws_iam_role.task_execution.arn,
+        aws_iam_role.heartbeat_task.arn,
+      ]
+    }
+  }
+}
+
+resource "aws_secretsmanager_secret_policy" "migrate_database_url" {
+  secret_arn          = aws_secretsmanager_secret.migrate_database_url.arn
+  block_public_policy = true
+  policy              = data.aws_iam_policy_document.migrate_database_url_policy.json
+}
