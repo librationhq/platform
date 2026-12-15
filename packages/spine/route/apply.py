@@ -617,7 +617,22 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     return after
 
 
-_MAX_PAYLOAD_DEPTH = 128
+# Export bundles (`packages/spine/proof/export.py`) wrap each event's payload
+# at depth 4 (`bundle` -> `events` -> `event` -> `payload`), and both export
+# verifiers (`proof/verify.py::MAX_DEPTH` and
+# `verifier/verify_libration_export.py::MAX_DEPTH`) refuse bundles nested
+# deeper than 100 containers. Capping payloads at 64 keeps every staged event
+# well inside `MAX_DEPTH = 100` (64 + 3 = 67 <= 100, leaving 33 levels of
+# envelope headroom) and aligns with `subject_access_core.MAX_DEPTH`.
+_MAX_PAYLOAD_DEPTH = 64
+# Hard materialized node and serialized JSON byte budgets (#2703): stop
+# exponential shared-DAG amplification (`node = [node, node]` repeated k times)
+# and shared-string/bigint memory amplification before `json.dumps` runs.
+_MAX_PAYLOAD_NODES = 10_000
+_MAX_PAYLOAD_BYTES = 1_048_576
+_MAX_INT_DIGITS = 4300
+_MAX_INT_ABS = 10**_MAX_INT_DIGITS - 1
+_MAX_INT_BITS = _MAX_INT_ABS.bit_length()
 
 
 def _check_json_string(value: str) -> str:
@@ -640,10 +655,11 @@ def _materialize_json_dict(payload) -> dict:
     `list`, `str`, `int`, finite `float`, `bool`, `None`).
 
     Rejects any subclass (`dict`, `list`, `tuple`, `str`, `int`, `float`),
-    non-string keys, NUL bytes, lone surrogates, NaN/Infinity, cycles, and
-    excessive nesting depth iteratively (typed `ValueError`, never
-    `RecursionError`), eliminating TOCTOU and C-buffer bypasses between
-    validation and `json.dumps`.
+    non-string keys, NUL bytes, lone surrogates, NaN/Infinity, oversized
+    integers, cycles, excessive nesting depth, shared-DAG node amplification,
+    and oversized serialized payloads iteratively (typed `ValueError`, never
+    `RecursionError`), eliminating TOCTOU, C-buffer bypasses, export-depth
+    bricking, and resource exhaustion between validation and `json.dumps`.
     """
     if type(payload) is not dict:
         raise ValueError(
@@ -651,10 +667,60 @@ def _materialize_json_dict(payload) -> dict:
             f"{type(payload).__name__}")
 
     root: dict = {}
+    nodes = 1 + len(payload)
+    if nodes > _MAX_PAYLOAD_NODES:
+        raise ValueError(
+            f"staged payload exceeds {_MAX_PAYLOAD_NODES} nodes")
     active: set[int] = {id(payload)}
     stack: list[tuple[int, object, dict | list, int]] = [
         (id(payload), iter(payload.items()), root, 1),
     ]
+    total_bytes = 2  # "{}"
+    str_cache: dict[int, tuple[str, int]] = {}
+    int_cache: dict[int, tuple[int, int]] = {}
+
+    def _charge_bytes(delta: int) -> None:
+        nonlocal total_bytes
+        total_bytes += delta
+        if total_bytes > _MAX_PAYLOAD_BYTES:
+            raise ValueError(
+                f"staged payload serialized size exceeds "
+                f"{_MAX_PAYLOAD_BYTES} bytes")
+
+    def _measure_str(value: object, label: str) -> int:
+        if type(value) is not str:
+            raise ValueError(
+                f"staged payload {label} must be exact str, got "
+                f"{type(value).__name__}")
+        sid = id(value)
+        cached = str_cache.get(sid)
+        if cached is not None and cached[0] is value:
+            return cached[1]
+        if total_bytes + len(value) + 2 > _MAX_PAYLOAD_BYTES:
+            raise ValueError(
+                f"staged payload serialized size exceeds "
+                f"{_MAX_PAYLOAD_BYTES} bytes")
+        _check_json_string(value)
+        json_len = len(json.dumps(value))
+        str_cache[sid] = (value, json_len)
+        return json_len
+
+    def _measure_int(value: int) -> int:
+        if -999_999_999 <= value <= 999_999_999:
+            return len(str(value))
+        nid = id(value)
+        cached = int_cache.get(nid)
+        if cached is not None and cached[0] is value:
+            return cached[1]
+        bits = value.bit_length()
+        if bits > _MAX_INT_BITS or (
+                bits == _MAX_INT_BITS and abs(value) > _MAX_INT_ABS):
+            raise ValueError(
+                f"staged payload integers must not exceed "
+                f"{_MAX_INT_DIGITS} decimal digits")
+        digit_len = len(str(value))
+        int_cache[nid] = (value, digit_len)
+        return digit_len
 
     while stack:
         src_id, it, target, depth = stack[-1]
@@ -665,27 +731,36 @@ def _materialize_json_dict(payload) -> dict:
             active.remove(src_id)
             continue
 
+        sep = 2 if target else 0
         if type(target) is dict:
             key, val = entry
-            if type(key) is not str:
-                raise ValueError(
-                    f"staged payload object keys must be exact str, got "
-                    f"{type(key).__name__}")
-            _check_json_string(key)
+            key_bytes = _measure_str(key, "object keys")
+            _charge_bytes(sep + key_bytes + 2)
         else:
             key = None
             val = entry
+            if sep:
+                _charge_bytes(sep)
 
         val_type = type(val)
-        if val is None or val_type is bool or val_type is int:
+        if val is None:
+            _charge_bytes(4)
+            clean_val = None
+        elif val_type is bool:
+            _charge_bytes(4 if val else 5)
+            clean_val = val
+        elif val_type is int:
+            _charge_bytes(_measure_int(val))
             clean_val = val
         elif val_type is float:
             if not math.isfinite(val):
                 raise ValueError(
                     "staged payload numbers must be finite (no NaN/Infinity)")
+            _charge_bytes(len(repr(val)))
             clean_val = val
         elif val_type is str:
-            clean_val = _check_json_string(val)
+            _charge_bytes(_measure_str(val, "strings"))
+            clean_val = val
         elif val_type is dict:
             child_id = id(val)
             if child_id in active:
@@ -695,13 +770,21 @@ def _materialize_json_dict(payload) -> dict:
                 raise ValueError(
                     f"staged payload nesting depth exceeds "
                     f"{_MAX_PAYLOAD_DEPTH}")
+            _charge_bytes(2)
             clean_val = {}
             if type(target) is dict:
                 target[key] = clean_val
             else:
                 target.append(clean_val)
-            active.add(child_id)
-            stack.append((child_id, iter(val.items()), clean_val, next_depth))
+            child_len = len(val)
+            if child_len:
+                nodes += child_len
+                if nodes > _MAX_PAYLOAD_NODES:
+                    raise ValueError(
+                        f"staged payload exceeds {_MAX_PAYLOAD_NODES} nodes")
+                active.add(child_id)
+                stack.append(
+                    (child_id, iter(val.items()), clean_val, next_depth))
             continue
         elif val_type is list or val_type is tuple:
             child_id = id(val)
@@ -712,13 +795,20 @@ def _materialize_json_dict(payload) -> dict:
                 raise ValueError(
                     f"staged payload nesting depth exceeds "
                     f"{_MAX_PAYLOAD_DEPTH}")
+            _charge_bytes(2)
             clean_val = []
             if type(target) is dict:
                 target[key] = clean_val
             else:
                 target.append(clean_val)
-            active.add(child_id)
-            stack.append((child_id, iter(val), clean_val, next_depth))
+            child_len = len(val)
+            if child_len:
+                nodes += child_len
+                if nodes > _MAX_PAYLOAD_NODES:
+                    raise ValueError(
+                        f"staged payload exceeds {_MAX_PAYLOAD_NODES} nodes")
+                active.add(child_id)
+                stack.append((child_id, iter(val), clean_val, next_depth))
             continue
         else:
             raise ValueError(
