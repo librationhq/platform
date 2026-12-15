@@ -719,6 +719,14 @@ def _whoami(operator: WitnessedOperator) -> WhoAmI:
                   seat=f"{operator.campus} · {operator.display_name}")
 
 
+def _is_https(request: Request) -> bool:
+    """Case-insensitive HTTPS scheme check reading ASGI `scope['scheme']`
+    directly so non-UTF-8 `query_string` bytes never trigger `request.url`'s
+    strict UTF-8 decode (#3211)."""
+    scheme = request.scope.get("scheme")
+    return isinstance(scheme, str) and scheme.lower() == "https"
+
+
 def _set_session_cookie(request: Request, response: Response,
                         operator: WitnessedOperator, tenant_id: str) -> None:
     """The ONE line both doors end on — the T0 password and the T1 crossing
@@ -735,7 +743,7 @@ def _set_session_cookie(request: Request, response: Response,
     response.set_cookie(
         SESSION_COOKIE, mint_token(operator.operator_id, tenant_id),
         max_age=SESSION_TTL_SECONDS, httponly=True, samesite="strict",
-        secure=request.scope.get("scheme") == "https", path="/")
+        secure=_is_https(request), path="/")
 
 
 @router.post("/session/login", response_model=WhoAmI)
@@ -878,7 +886,7 @@ def oidc_start(request: Request) -> RedirectResponse:
         response.set_cookie(
             OIDC_FLOW_COOKIE, _mint_flow(state, nonce),
             max_age=OIDC_FLOW_TTL_SECONDS, httponly=True, samesite="lax",
-            secure=request.scope.get("scheme") == "https",
+            secure=_is_https(request),
             path="/api/console/session/oidc")
     except oidc.IssuerMismatch:
         # The provider ANSWERED and named a different issuer — a deployment

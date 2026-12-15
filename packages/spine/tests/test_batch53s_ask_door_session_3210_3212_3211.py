@@ -483,9 +483,50 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             )
             elapsed = time.perf_counter() - t0
         self.assertEqual(resp.status_code, 200)
-        fic.assert_called_once()
+        self.assertEqual(fic.call_count, 2)
         self.assertEqual(seen_during_tripwire, [0])
         self.assertLess(elapsed, 0.35, f"POST /ask/report 20k U+FDFA took {elapsed:.3f}s")
+
+    def test_phase2_fictional_toctou_flip_to_false_blocks_write_and_draft_render(self):
+        """[P1] If the campus flips `synthetic=True -> False` while `tripwire_hit`
+        runs outside any DB connection, Phase 2 must re-check `fictional()`
+        before writing and return `404 not_here()` without calling
+        `file_request`/`submit_report` or rendering any draft prose."""
+        @contextlib.contextmanager
+        def _stub_conn(_tenant_id: str):
+            yield mock.MagicMock(name="toctou_conn")
+
+        expected_body = ask_door.not_here().body
+
+        # POST /ask: fictional() returns True in Phase 1, False in Phase 2
+        with (
+            _clean_env(),
+            mock.patch.object(ask_door, "_conn", _stub_conn),
+            mock.patch.object(record_requests, "fictional", side_effect=[True, False]) as fic_ask,
+            mock.patch.object(record_requests, "file_request") as file_mock,
+        ):
+            r_ask = self.client.post("/ask", data={"words": CRISIS})
+        self.assertEqual(r_ask.status_code, 404)
+        self.assertEqual(r_ask.content, expected_body)
+        self.assertEqual(fic_ask.call_count, 2)
+        file_mock.assert_not_called()
+        self.assertNotIn(receipt_door.DEFLECTION_HEADING, r_ask.text)
+        self.assertNotIn(receipt_door.NOT_SEATED, r_ask.text)
+
+        # POST /ask/report: fictional() returns True in Phase 1, False in Phase 2
+        with (
+            _clean_env(),
+            mock.patch.object(ask_door, "_conn", _stub_conn),
+            mock.patch.object(record_requests, "fictional", side_effect=[True, False]) as fic_rep,
+            mock.patch.object(api, "submit_report") as submit_mock,
+        ):
+            r_rep = self.client.post("/ask/report", data={"words": CRISIS})
+        self.assertEqual(r_rep.status_code, 404)
+        self.assertEqual(r_rep.content, expected_body)
+        self.assertEqual(fic_rep.call_count, 2)
+        submit_mock.assert_not_called()
+        self.assertNotIn(receipt_door.DEFLECTION_HEADING, r_rep.text)
+        self.assertNotIn(receipt_door.NOT_SEATED, r_rep.text)
 
 
 # ── #3211: session.py non-UTF-8 ASGI query_string ───────────────────────────
@@ -515,7 +556,7 @@ class SessionNonUtf8Query3211Tests(unittest.TestCase):
 
     def test_login_with_non_utf8_query_string_sets_session_cookie_not_500(self):
         raw_body = json.dumps({"handle": "alex.chen", "password": "fictional-password"}).encode("utf-8")
-        for scheme, expect_secure in (("https", True), ("http", False)):
+        for scheme, expect_secure in (("https", True), ("HTTPS", True), ("Https", True), ("http", False)):
             with self.subTest(scheme=scheme):
                 with (
                     _clean_env(),
@@ -552,7 +593,7 @@ class SessionNonUtf8Query3211Tests(unittest.TestCase):
             "token_endpoint": f"{OIDC_ISSUER}/token",
             "jwks_uri": f"{OIDC_ISSUER}/jwks",
         }
-        for scheme, expect_secure in (("https", True), ("http", False)):
+        for scheme, expect_secure in (("https", True), ("HTTPS", True), ("Https", True), ("http", False)):
             with self.subTest(scheme=scheme):
                 with (
                     _clean_env(
@@ -593,7 +634,7 @@ class SessionNonUtf8Query3211Tests(unittest.TestCase):
         }
         state = "fictional-state-53s"
         nonce = "fictional-nonce-53s"
-        for scheme, expect_secure in (("https", True), ("http", False)):
+        for scheme, expect_secure in (("https", True), ("HTTPS", True), ("Https", True), ("http", False)):
             with self.subTest(scheme=scheme):
                 with (
                     _clean_env(

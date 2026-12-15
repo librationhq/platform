@@ -595,8 +595,12 @@ def _file(words: str, base: str) -> HTMLResponse:
         return _composed(guidance, _p(_why(words)), _d("N-6"),
                          _form(_keepable(words)), status=422)
     filed: tuple[str, str] | None = None
+    still_synthetic = True
     try:
         with _conn(tenant_id) as conn:
+            if record_requests.fictional(conn, tenant_id) is not True:
+                still_synthetic = False
+                return not_here()
             filed = record_requests.file_request(
                 conn, tenant_id=tenant_id, words=words, tripwire=hit)
     except psycopg.Error as exc:
@@ -604,6 +608,8 @@ def _file(words: str, base: str) -> HTMLResponse:
             # by class only: never her words, never a token
             log.warning("ask door: the request could not be written (%s)",
                         type(exc).__name__)
+            if not still_synthetic:
+                return _unavailable_seated()
             return _unavailable(guidance, words)
         log.warning("ask door: connection cleanup failed after commit (%s)",
                     type(exc).__name__)
@@ -700,8 +706,12 @@ def _report(words: str) -> HTMLResponse:
                          f"{html.escape(ASK_DRAFTS['N-5'])}</a> "
                          f"<small>{receipt_door.NOT_SEATED}</small>"
                          "</p>", status=422)
+    still_synthetic = True
     try:
         with _conn(tenant_id) as conn:
+            if record_requests.fictional(conn, tenant_id) is not True:
+                still_synthetic = False
+                return not_here()
             out = door.submit_report(
                 conn, tenant_id=tenant_id,
                 source_channel=door.MEMBER_WEB_CHANNEL, reporter_ref=None,
@@ -743,6 +753,8 @@ def _report(words: str) -> HTMLResponse:
         if out is None:
             log.warning("ask door: the report could not be filed (%s)",
                         type(exc).__name__)
+            if not still_synthetic:
+                return _unavailable_seated()
             return _unavailable(guidance, None)
         log.warning(
             "ask door: connection cleanup failed after report commit (%s)",
