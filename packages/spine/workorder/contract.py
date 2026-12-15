@@ -90,7 +90,7 @@ def _is_stamp(value: str) -> bool:
     (admitting lowercase `t`), and space-padded single-digit day/hour
     (`" 4"`). `datetime.strptime` then validates that the date and clock
     exist on the Gregorian calendar."""
-    if not isinstance(value, str) or _STAMP.match(value) is None:
+    if type(value) is not str or _STAMP.match(value) is None:
         return False
     try:
         datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
@@ -177,7 +177,7 @@ class RedactedPacketView:
         # one field that is a timestamp rather than an identifier —
         # named, not exempted.
         for name in self.__dataclass_fields__:
-            value = getattr(self, name)
+            value = object.__getattribute__(self, name)
             if name == "received_at":
                 if value is not None and not _is_stamp(value):
                     raise ValueError(
@@ -189,17 +189,14 @@ class RedactedPacketView:
             # read `str` or `tuple`, so a plain `list` of prose
             # constructed cleanly and reached `packet_sha256`. `tuple`
             # is as much an enumeration as the three field names it
-            # replaced. Anything holding strings is walked now, at any
-            # depth.
-            for item in _every_string(value):
-                if not is_name_shaped(item):
-                    raise ValueError(
-                        f"a work-order packet's {name} carries something "
-                        f"that is not a name: {item!r}. Every field that "
-                        "crosses a wire holds a name, a number or a "
-                        "timestamp — never prose. (For `locations` the "
-                        "real shield is MEMBERSHIP: a place the ratified "
-                        "release contains. This is the belt.)")
+            # replaced. Every container is validated AND materialized into
+            # exact plain built-in immutable/copied types so subclass
+            # smuggling (`StealthPiiTuple`, `StealthPiiDict`, `EvilMatchStr`)
+            # and post-construction list/dict mutation cannot smuggle prose
+            # past the shield (#3270).
+            clean = _sanitize_packet_value(value, field_name=name)
+            if clean is not value:
+                object.__setattr__(self, name, clean)
 
 
 @dataclass(frozen=True)
@@ -306,6 +303,93 @@ class WorkOrderPort(Protocol):
     def poll(self, their_ref: str) -> PollResult: ...
 
 
+def _sanitize_packet_value(value, *, field_name: str):
+    """Validate and materialize a `RedactedPacketView` field value into exact
+    plain built-in types (immutable `tuple` for sequences, copied plain `dict`
+    for exact `dict`, exact `str`/`int`/`bool`/`None`), rejecting every
+    subclass (`StealthPiiTuple`, `StealthPiiDict`, `str`/`int`/`bool`
+    subclasses) and every non-name string (#3270)."""
+    if value is None:
+        return None
+    val_type = type(value)
+    if val_type is bool or val_type is int:
+        return value
+    if val_type is str:
+        if not is_name_shaped(value):
+            raise ValueError(
+                f"a work-order packet's {field_name} carries something "
+                f"that is not a name: {value!r}. Every field that "
+                "crosses a wire holds a name, a number or a "
+                "timestamp — never prose. (For `locations` the "
+                "real shield is MEMBERSHIP: a place the ratified "
+                "release contains. This is the belt.)")
+        return value
+    if isinstance(value, (str, bytes, bytearray, memoryview, bool, int)):
+        raise ValueError(
+            f"a work-order packet's {field_name} carries a forbidden "
+            f"type or subclass ({val_type.__name__})")
+    if isinstance(value, tuple):
+        if val_type is not tuple:
+            raise ValueError(
+                f"a work-order packet's {field_name} carries a tuple "
+                f"subclass ({val_type.__name__})")
+        return tuple(
+            _sanitize_packet_value(item, field_name=field_name)
+            for item in tuple.__iter__(value)
+        )
+    if isinstance(value, list):
+        if val_type is not list:
+            raise ValueError(
+                f"a work-order packet's {field_name} carries a list "
+                f"subclass ({val_type.__name__})")
+        return tuple(
+            _sanitize_packet_value(item, field_name=field_name)
+            for item in list.__iter__(value)
+        )
+    if isinstance(value, dict):
+        if val_type is not dict:
+            raise ValueError(
+                f"a work-order packet's {field_name} carries a dict "
+                f"subclass ({val_type.__name__})")
+        return {
+            _sanitize_packet_value(k, field_name=field_name):
+            _sanitize_packet_value(v, field_name=field_name)
+            for k, v in dict.items(value)
+        }
+    if isinstance(value, set):
+        if val_type is not set:
+            raise ValueError(
+                f"a work-order packet's {field_name} carries a set "
+                f"subclass ({val_type.__name__})")
+        return tuple(
+            _sanitize_packet_value(item, field_name=field_name)
+            for item in set.__iter__(value)
+        )
+    if isinstance(value, frozenset):
+        if val_type is not frozenset:
+            raise ValueError(
+                f"a work-order packet's {field_name} carries a frozenset "
+                f"subclass ({val_type.__name__})")
+        return tuple(
+            _sanitize_packet_value(item, field_name=field_name)
+            for item in frozenset.__iter__(value)
+        )
+    if isinstance(value, Mapping):
+        return {
+            _sanitize_packet_value(k, field_name=field_name):
+            _sanitize_packet_value(v, field_name=field_name)
+            for k, v in value.items()
+        }
+    if isinstance(value, Iterable):
+        return tuple(
+            _sanitize_packet_value(item, field_name=field_name)
+            for item in value
+        )
+    raise ValueError(
+        f"a work-order packet's {field_name} carries unsupported type "
+        f"{val_type.__name__}")
+
+
 def _every_string(value):
     """Every string reachable inside a packet field, at any depth.
 
@@ -315,15 +399,36 @@ def _every_string(value):
     enumeration, not leaving it, under a comment claiming "anything
     holding strings is walked now, at any depth".
 
-    So there is no list. A string yields; a mapping recurses through
-    its keys AND its values; anything else iterable recurses; anything
-    else is not a string container. **Adding `dict` to the tuple would
-    have been the fourth instance of this class in six rounds** — the
-    reviewer who found it said so, and the shape of the cure is the
-    whole point."""
+    So there is no list. A string yields its underlying C Unicode buffer;
+    built-in containers (`dict`, `tuple`, `list`, `set`, `frozenset`) walk
+    via their unbound base iterators so `StealthPiiTuple`/`StealthPiiDict`
+    subclasses cannot hide elements (#3270); any other mapping recurses
+    through its keys AND its values; anything else iterable recurses;
+    anything else is not a string container."""
     if isinstance(value, (str, bytes)):
         if isinstance(value, str):
-            yield value
+            yield str.__getitem__(value, slice(None))
+        return
+    if isinstance(value, dict):
+        for key, item in dict.items(value):
+            yield from _every_string(key)
+            yield from _every_string(item)
+        return
+    if isinstance(value, tuple):
+        for item in tuple.__iter__(value):
+            yield from _every_string(item)
+        return
+    if isinstance(value, list):
+        for item in list.__iter__(value):
+            yield from _every_string(item)
+        return
+    if isinstance(value, set):
+        for item in set.__iter__(value):
+            yield from _every_string(item)
+        return
+    if isinstance(value, frozenset):
+        for item in frozenset.__iter__(value):
+            yield from _every_string(item)
         return
     if isinstance(value, Mapping):
         for key, item in value.items():
@@ -356,6 +461,8 @@ def is_name_shaped(token: str) -> bool:
     Deliberately NOT the shield: shape cannot tell a node id from a
     sentence in the same alphabet. Membership can, and that lives in
     `store.compose_packet`."""
+    if type(token) is not str:
+        return False
     return bool(_NAME.match(token))
 
 
@@ -375,4 +482,10 @@ def idempotency_key(tenant_id: str, card_id: str, generation: int = 0) -> str:
     (every retry of THIS create collapses at the vendor), unique across
     lifecycles (a re-draft after close is a NEW correlation, which is
     what a vendor must see)."""
+    if type(tenant_id) is not str:
+        raise ValueError("tenant_id must be exact str")
+    if type(card_id) is not str:
+        raise ValueError("card_id must be exact str")
+    if type(generation) is not int or generation < 0:
+        raise ValueError("generation must be a non-negative exact int")
     return f"{tenant_id}:{card_id}:{CONTRACT_VERSION}:g{generation}"

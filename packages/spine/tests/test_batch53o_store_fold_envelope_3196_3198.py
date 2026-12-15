@@ -138,6 +138,10 @@ class _FakeFoldCursor:
         self._conn.executed.append((norm, params))
         self.rowcount = 0
 
+        if "spine.current_tenant()" in low or "current_setting('app.tenant_id'" in low:
+            self._rows = [(T1,)]
+            return
+
         if low.startswith("insert into spine.chain_state"):
             (tid,) = params
             self._conn.chain_state.setdefault(tid, (0, None))
@@ -464,22 +468,39 @@ class _FakeEnvCursor:
         if "from spine.retention_clocks" in low:
             tid, subject_refs = params
             targets = {s.lower() for s in subject_refs}
-            matched = [
-                k
-                for k in self._conn.retention_clocks
-                if k["tenant_id"] == tid and k["subject_ref"].lower() in targets
-            ]
-            matched.sort(key=lambda k: k["clock_id"])
-            rows = []
-            for k in matched:
+            has_subject_col = "k.subject_ref" in low.split("from")[0]
+            matched = []
+            for k in self._conn.retention_clocks:
+                if k["tenant_id"] != tid:
+                    continue
                 has_open = any(
                     p["tenant_id"] == tid
                     and p["clock_id"] == k["clock_id"]
                     and p["resumed_at"] is None
                     for p in self._conn.retention_pauses
                 )
-                rows.append((k["clock_id"], k["state"], has_open))
-            self._rows = rows
+                trimmed = k["subject_ref"].strip(" \t\r\n").lower()
+                if has_subject_col:
+                    if trimmed in targets or (
+                        trimmed.startswith("report:")
+                        and (k["state"] == "paused" or has_open)
+                    ):
+                        matched.append((k["clock_id"], k["subject_ref"], k["state"], has_open))
+                elif k["subject_ref"].lower() in targets:
+                    matched.append((k["clock_id"], k["state"], has_open))
+            matched.sort(key=lambda r: r[0])
+            self._rows = matched
+            return
+
+        if (
+            low.startswith("select base, overlay from spine.cards")
+            or "from spine.appeals" in low
+            or "from spine.intake_overflow" in low
+            or "from spine.staging_quarantine" in low
+            or "correction.issued" in low
+            or "from spine.notices" in low
+        ):
+            self._rows = []
             return
 
         if low.startswith("update spine.reports set content_text = ''"):

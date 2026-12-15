@@ -11,17 +11,47 @@
 # wrap mode is that slice's declared work, not a drift.
 import hashlib
 import json
+import re
 import secrets
 import uuid
 
 from packages.spine.reasons import (
     has_visible_character as _has_visible_character,
+    require_canonical_uuid as _require_canonical_uuid,
 )
 from packages.spine.tenancy import assert_session_tenant
 
+_SURROGATE_OR_NUL_RE = re.compile(r"[\x00\ud800-\udfff]")
+_ACTIVE_EMERGENCY_OVERLAYS = frozenset({"engaged", "contact_attempted"})
+
+# PostgreSQL expression normalizing a text UUID (dashed, 32-hex, {braced},
+# optional `urn:uuid:` prefix, ASCII whitespace padded via 2-arg btrim) to
+# canonical lowercase dashed RFC-4122 text without raising 22P02 on non-UUIDs.
+def _sql_canon_uuid(expr: str) -> str:
+    return (
+        "lower(regexp_replace("
+        f"btrim(COALESCE({expr}, ''), E' \\t\\r\\n'), "
+        r"'^(?:urn:uuid:)?\{?([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})\}?$', "
+        r"'\1-\2-\3-\4-\5', 'i'))"
+    )
+
+
+def _require_exact_text(value: object, *, field: str, allow_empty: bool = False) -> str:
+    if type(value) is not str:
+        raise ValueError(f"{field} must be an exact str")
+    if not allow_empty and not value:
+        raise ValueError(f"{field} must be non-empty")
+    if _SURROGATE_OR_NUL_RE.search(value) is not None:
+        raise ValueError(f"{field} must not contain NUL bytes or lone surrogates")
+    return value
+
 
 def _canonical_uuid(value) -> str:
-    raw = str(value).strip()
+    if type(value) is uuid.UUID:
+        return str(value)
+    if type(value) is not str:
+        raise ValueError(f"invalid UUID {value!r}")
+    raw = value.strip()
     try:
         return str(uuid.UUID(raw))
     except (ValueError, AttributeError, TypeError):
@@ -29,9 +59,33 @@ def _canonical_uuid(value) -> str:
 
 
 def _strict_uuid(value) -> str:
-    if not isinstance(value, (str, uuid.UUID)):
+    if type(value) is uuid.UUID:
+        return str(value)
+    if type(value) is not str:
         raise ValueError(f"invalid UUID {value!r}")
-    return str(uuid.UUID(str(value).strip()))
+    if _SURROGATE_OR_NUL_RE.search(value) is not None:
+        raise ValueError(f"invalid UUID {value!r}")
+    return str(uuid.UUID(value.strip()))
+
+
+def _parse_report_subject_ref(subject_ref: object) -> str | None:
+    """Extract canonical report UUID from `'report:<uuid>'` (dashed, 32-hex,
+    braced, `urn:uuid:`, case-insensitive, ASCII whitespace trimmed) or None."""
+    if type(subject_ref) is not str:
+        return None
+    trimmed = subject_ref.strip(" \t\r\n")
+    if not trimmed.lower().startswith("report:"):
+        return None
+    tail = trimmed[7:].strip(" \t\r\n")
+    if not tail or any(ch.isspace() for ch in tail):
+        return None
+    low_tail = tail.lower()
+    if low_tail.startswith("urn:uuid:"):
+        low_tail = low_tail[9:]
+    try:
+        return str(uuid.UUID(low_tail))
+    except (ValueError, AttributeError, TypeError):
+        return None
 
 
 def _legal_hold_lock_key(tenant_id: str) -> str:
@@ -49,10 +103,11 @@ def _lock_legal_holds(cur, *, tenant_id: str) -> None:
     """Acquire the shared tenant legal-hold advisory lock BEFORE `_lock_slice`.
 
     Matches `packages.spine.retention.sweep_retention()`'s lock mode (SHARED)
-    and canonical lock order (`legal_hold_lock -> slice_lock -> dek_registry ->
-    retention_clocks`), preventing AB-BA deadlocks with `place_legal_hold()` /
-    `lift_legal_hold()` and lock-upgrade deadlocks when re-entered from
-    `sweep_retention()`.
+    and canonical lock order (`legal_hold_lock -> appeal/member_web ->
+    slice_lock -> cards FOR SHARE -> dek_registry FOR UPDATE ->
+    retention_clocks FOR SHARE`), preventing AB-BA deadlocks with
+    `place_legal_hold()` / `lift_legal_hold()` / `open_appeal()` and
+    lock-upgrade deadlocks when re-entered from `sweep_retention()`.
     """
     cur.execute(
         "SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))",
@@ -68,9 +123,13 @@ def _legal_hold_matches_slice(
     person_ref: str,
 ) -> tuple[bool, str]:
     """Fail-closed legal-hold scope matcher matching `retention.legal_hold_matches`."""
-    if not isinstance(scope, dict):
+    if type(scope) is not dict:
         return True, "unrecognized_scope_fail_closed"
+    if any(type(k) is not str for k in scope):
+        return True, "malformed_scope_key_fail_closed"
     kind = scope.get("kind")
+    if type(kind) is not str:
+        return True, "unknown_scope_kind_fail_closed"
     if kind == "tenant":
         if set(scope) != {"kind"}:
             return True, "malformed_tenant_scope_fail_closed"
@@ -101,9 +160,13 @@ def _legal_hold_matches_slice(
         if set(scope) != {"kind", "person_ref"}:
             return True, "malformed_person_scope_fail_closed"
         raw = scope.get("person_ref")
-        if not isinstance(raw, str) or not _has_visible_character(raw):
+        if type(raw) is not str or not _has_visible_character(raw):
             return True, "malformed_person_scope_fail_closed"
-        return (raw.strip() == person_ref), "person"
+        if type(person_ref) is not str:
+            return True, "malformed_person_scope_fail_closed"
+        hold_person = raw.strip()
+        slice_persons = {person_ref, person_ref.strip() or "anonymous"}
+        return (hold_person in slice_persons), "person"
     return True, "unknown_scope_kind_fail_closed"
 
 
@@ -114,8 +177,29 @@ def _assert_slice_not_held_or_paused(
     dek_id: str,
     canonical_person: str,
     card_id: str | None,
+    card_base: str | None = None,
+    card_overlay: str | None = None,
 ) -> None:
-    """Fail-closed guard refusing destruction under active holds or paused clocks (#3198)."""
+    """Fail-closed guard refusing destruction under active holds, mandatory
+    retention blockers (#3266), or paused clocks (#3198)."""
+    # 1. Card-level mandatory holds: emergency overlay, understanding pipeline,
+    #    harm-correction reopen (#3266).
+    if card_overlay in _ACTIVE_EMERGENCY_OVERLAYS:
+        raise ValueError(
+            f"cannot shred envelope {dek_id!r}: card has active emergency "
+            f"overlay ({card_overlay!r})"
+        )
+    if card_base == "understanding":
+        raise ValueError(
+            f"cannot shred envelope {dek_id!r}: card is in active "
+            "understanding pipeline"
+        )
+    if card_base == "reopened_for_correction":
+        raise ValueError(
+            f"cannot shred envelope {dek_id!r}: card is reopened for "
+            "harm correction"
+        )
+
     slice_report_ids: list[str] = []
     if card_id is not None:
         cur.execute(
@@ -131,6 +215,7 @@ def _assert_slice_not_held_or_paused(
             slice_report_ids.append(_strict_uuid(rid))
     report_id_set = set(slice_report_ids)
 
+    # 2. Active legal holds (fail-closed across raw/stripped/blank/anonymous).
     cur.execute(
         "SELECT hold_id, scope FROM spine.legal_holds "
         "WHERE tenant_id = %s AND lifted_at IS NULL "
@@ -150,10 +235,13 @@ def _assert_slice_not_held_or_paused(
                 f"{hold_id} ({detail}) covers this slice"
             )
 
+    # 3. Paused retention clocks / open retention pauses across canonical AND
+    #    non-canonical `subject_ref` spellings (32-hex, braced, `urn:uuid:`,
+    #    whitespace-padded), failing closed on uncanonicalized `report:` clocks.
     if slice_report_ids:
         subject_refs = [f"report:{rid}" for rid in slice_report_ids]
         cur.execute(
-            "SELECT k.clock_id, k.state, EXISTS ("
+            "SELECT k.clock_id, k.subject_ref, k.state, EXISTS ("
             "  SELECT 1 FROM spine.retention_pauses p "
             "  WHERE p.tenant_id = k.tenant_id "
             "    AND p.clock_id = k.clock_id "
@@ -161,16 +249,210 @@ def _assert_slice_not_held_or_paused(
             ") "
             "FROM spine.retention_clocks k "
             "WHERE k.tenant_id = %s "
-            "  AND lower(k.subject_ref) = ANY(%s) "
+            "  AND ("
+            "    lower(btrim(k.subject_ref, E' \\t\\r\\n')) = ANY(%s) "
+            "    OR ("
+            "      lower(btrim(k.subject_ref, E' \\t\\r\\n')) LIKE 'report:%%' "
+            "      AND ("
+            "        k.state = 'paused' "
+            "        OR EXISTS ("
+            "          SELECT 1 FROM spine.retention_pauses p2 "
+            "          WHERE p2.tenant_id = k.tenant_id "
+            "            AND p2.clock_id = k.clock_id "
+            "            AND p2.resumed_at IS NULL"
+            "        )"
+            "      )"
+            "    )"
+            "  ) "
             "ORDER BY k.clock_id ASC "
             "FOR SHARE OF k",
             (tenant_id, subject_refs),
         )
-        for clock_id, clock_state, has_open_pause in cur.fetchall():
-            if clock_state == "paused" or bool(has_open_pause):
+        for clock_id, clock_subject_ref, clock_state, has_open_pause in cur.fetchall():
+            if clock_state != "paused" and not bool(has_open_pause):
+                continue
+            parsed_rid = _parse_report_subject_ref(clock_subject_ref)
+            if parsed_rid is None:
+                raise ValueError(
+                    f"cannot shred envelope {dek_id!r}: retention clock "
+                    f"{clock_id} has uncanonicalized paused report subject_ref"
+                )
+            if parsed_rid in report_id_set:
                 raise ValueError(
                     f"cannot shred envelope {dek_id!r}: retention clock "
                     f"{clock_id} is paused"
+                )
+
+    if card_id is None:
+        return
+
+    # 4. Active appeals / contests (direct card_id, concerns, concerns->'emergency'),
+    #    waiting tripwire alarms in `spine.intake_overflow`, and unreconciled
+    #    quarantined appeals in `spine.staging_quarantine` (#3266).
+    cur.execute(
+        "SELECT appeal_id FROM spine.appeals "
+        "WHERE tenant_id = %s AND state IN ('opened', 'routed') "
+        "AND (card_id = %s::uuid "
+        f"     OR {_sql_canon_uuid('''concerns->>'card_id' ''')} = %s "
+        f"     OR {_sql_canon_uuid('''concerns->'emergency'->>'card_id' ''')} = %s "
+        f"     OR {_sql_canon_uuid('''concerns->>'report_id' ''')} = ANY(%s) "
+        f"     OR {_sql_canon_uuid('''concerns->'emergency'->>'report_id' ''')} = ANY(%s)) "
+        "ORDER BY created_at, appeal_id",
+        (
+            tenant_id,
+            card_id,
+            card_id,
+            card_id,
+            slice_report_ids,
+            slice_report_ids,
+        ),
+    )
+    active_appeals = cur.fetchall()
+    if active_appeals:
+        raise ValueError(
+            f"cannot shred envelope {dek_id!r}: active appeal "
+            f"{active_appeals[0][0]} covers this slice"
+        )
+
+    cur.execute(
+        "SELECT EXISTS ("
+        "  SELECT 1 FROM spine.intake_overflow o "
+        "  JOIN spine.reports r "
+        "    ON r.tenant_id = o.tenant_id "
+        "   AND r.report_id = o.contested_report_id "
+        "  WHERE o.tenant_id = %s "
+        "    AND o.drained_at IS NULL "
+        "    AND o.priority = 'tripwire_lexicon' "
+        "    AND o.contested_report_id IS NOT NULL "
+        "    AND r.card_id = %s::uuid"
+        ")",
+        (tenant_id, card_id),
+    )
+    ov_row = cur.fetchone()
+    if ov_row is not None and bool(ov_row[0]):
+        raise ValueError(
+            f"cannot shred envelope {dek_id!r}: waiting tripwire alarm in "
+            "intake_overflow covers this card"
+        )
+
+    cur.execute(
+        "SELECT EXISTS ("
+        "  SELECT 1 FROM spine.staging_quarantine q "
+        "  WHERE q.tenant_id = %s AND q.reconciled_at IS NULL "
+        "    AND ("
+        "      (q.staging_row->>'literal' IN ('appeal.opened', 'appeal.routed') "
+        f"       AND {_sql_canon_uuid('''q.staging_row->>'card_id' ''')} = %s) "
+        "      OR (q.staging_row->'payload'->'appeal' IS NOT NULL "
+        f"          AND ({_sql_canon_uuid('''q.staging_row->'payload'->'appeal'->>'report_id' ''')} = ANY(%s) "
+        f"               OR {_sql_canon_uuid('''q.staging_row->'payload'->'appeal'->>'card_id' ''')} = %s))"
+        "    )"
+        ")",
+        (tenant_id, card_id, slice_report_ids, card_id),
+    )
+    qa_row = cur.fetchone()
+    if qa_row is not None and bool(qa_row[0]):
+        raise ValueError(
+            f"cannot shred envelope {dek_id!r}: unreconciled quarantined "
+            "appeal covers this slice"
+        )
+
+    # 5. Active harm-correction obligations: unconfessed `correction.issued`
+    #    (staged, sealed, or quarantined), in-flight `harm_correction` notices,
+    #    open `restore_reach_tasks`, or ended `harm_correction` notices with
+    #    unreached harmed people (`confession_told_first`) (#3266).
+    cur.execute(
+        "SELECT ("
+        "  EXISTS ("
+        "    SELECT 1 FROM spine.event_staging s "
+        "    WHERE s.tenant_id = %s AND s.card_id = %s::uuid "
+        "      AND s.literal = 'correction.issued' AND NOT s.folded "
+        "      AND CASE WHEN jsonb_typeof(s.payload->'harmed_recipients') = 'array' "
+        "               THEN jsonb_array_length(s.payload->'harmed_recipients') > 0 "
+        "               ELSE true END"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.events e "
+        "    WHERE e.tenant_id = %s AND e.card_id = %s::uuid "
+        "      AND e.literal = 'correction.issued' "
+        "      AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+        "               THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
+        "               ELSE true END "
+        "      AND NOT EXISTS ("
+        "        SELECT 1 FROM spine.notices n "
+        "        JOIN spine.events x "
+        "          ON x.tenant_id = e.tenant_id "
+        "         AND x.card_id = n.card_id "
+        "         AND x.literal IN ('notice.resolved', 'notice.expired') "
+        "         AND x.payload->>'notice_id' = n.notice_id::text "
+        "        WHERE n.tenant_id = e.tenant_id "
+        "          AND n.card_id = e.card_id "
+        "          AND n.harm_correction "
+        "          AND n.correction_event_id = e.event_id"
+        "      )"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.staging_quarantine q "
+        "    WHERE q.tenant_id = %s "
+        f"     AND {_sql_canon_uuid('''q.staging_row->>'card_id' ''')} = %s "
+        "      AND q.staging_row->>'literal' = 'correction.issued' "
+        "      AND CASE WHEN jsonb_typeof(q.staging_row->'payload'->'harmed_recipients') = 'array' "
+        "               THEN jsonb_array_length(q.staging_row->'payload'->'harmed_recipients') > 0 "
+        "               ELSE true END "
+        "      AND q.reconciled_at IS NULL"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.notices n "
+        "    WHERE n.tenant_id = %s AND n.card_id = %s::uuid "
+        "      AND n.harm_correction "
+        "      AND n.state NOT IN ('withdrawn', 'rejected', 'expired', "
+        "                          'dispatch_expired', 'notice_resolved')"
+        "  ) OR EXISTS ("
+        "    SELECT 1 FROM spine.restore_reach_tasks t "
+        "    JOIN spine.notices n "
+        "      ON n.tenant_id = t.tenant_id AND n.notice_id = t.notice_id "
+        "    WHERE t.tenant_id = %s AND n.card_id = %s::uuid "
+        "      AND n.harm_correction AND t.resolved_at IS NULL"
+        "  )"
+        ")",
+        (
+            tenant_id, card_id,
+            tenant_id, card_id,
+            tenant_id, card_id,
+            tenant_id, card_id,
+            tenant_id, card_id,
+        ),
+    )
+    hc_row = cur.fetchone()
+    if hc_row is not None and bool(hc_row[0]):
+        raise ValueError(
+            f"cannot shred envelope {dek_id!r}: active harm-correction "
+            "obligation covers this card"
+        )
+
+    cur.execute(
+        "SELECT DISTINCT n.notice_id::text "
+        "FROM spine.notices n "
+        "WHERE n.tenant_id = %s AND n.card_id = %s::uuid "
+        "  AND n.harm_correction "
+        "  AND (n.state IN ('expired', 'dispatch_expired', 'notice_resolved') "
+        "       OR EXISTS ("
+        "           SELECT 1 FROM spine.events e "
+        "           WHERE e.tenant_id = n.tenant_id "
+        "             AND e.card_id = n.card_id "
+        "             AND e.literal IN ('notice.resolved', 'notice.expired') "
+        "             AND e.payload->>'notice_id' = n.notice_id::text"
+        "       ))",
+        (tenant_id, card_id),
+    )
+    ended_confessions = [str(r[0]) for r in cur.fetchall()]
+    if ended_confessions:
+        from packages.spine.notify.confession import confession_told_first
+
+        for notice_id in ended_confessions:
+            tf = confession_told_first(
+                cur.connection, tenant_id=tenant_id, notice_id=notice_id
+            )
+            if not tf.get("told_first"):
+                raise ValueError(
+                    f"cannot shred envelope {dek_id!r}: harm-correction "
+                    f"confession {notice_id} still has unreached people"
                 )
 
 
@@ -217,38 +499,55 @@ def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
     Runs inside the caller's transaction — envelope birth commits with the
     report that references it, or not at all.
     """
-    person_ref = person_ref or "anonymous"
-    with conn.cursor() as cur:
-        _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
-                    card_id=card_id)
-        cur.execute(
-            "SELECT dek_id, wrapped_dek, shredded_at FROM spine.dek_registry "
-            "WHERE tenant_id = %s "
-            "AND (person_ref = %s "
-            "     OR (%s = 'anonymous' AND person_ref = '')) "
-            "AND data_class = %s "
-            "AND card_id IS NOT DISTINCT FROM %s "
-            "ORDER BY (shredded_at IS NOT NULL) DESC, (person_ref = '') ASC",
-            (tenant_id, person_ref, person_ref, data_class, card_id))
-        row = cur.fetchone()
-        if row is not None:
-            dek_id, wrapped_dek, shredded_at = row
-            if shredded_at is not None:
-                raise ValueError(
-                    f"envelope {dek_id!r} (class {data_class!r}) is already "
-                    "shredded — refusing to resurrect")
-            return str(dek_id), bytes(wrapped_dek)
-        salt = secrets.token_bytes(32)
-        cur.execute(
-            "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
-            "data_class, card_id, wrapped_dek, salt_commitment, created_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s, clock_timestamp()) RETURNING dek_id",
-            (tenant_id, person_ref, data_class, card_id, salt,
-             hashlib.sha256(salt).digest()))
-        return str(cur.fetchone()[0]), salt
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    if person_ref is None:
+        person_ref = "anonymous"
+    else:
+        person_ref = _require_exact_text(
+            person_ref, field="person_ref", allow_empty=True
+        ) or "anonymous"
+    data_class = _require_exact_text(data_class, field="data_class")
+    card_id = (
+        None if card_id is None
+        else _require_canonical_uuid(card_id, field="card_id")
+    )
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
+                        card_id=card_id)
+            cur.execute(
+                "SELECT dek_id, wrapped_dek, shredded_at FROM spine.dek_registry "
+                "WHERE tenant_id = %s "
+                "AND (person_ref = %s "
+                "     OR (%s = 'anonymous' AND person_ref = '')) "
+                "AND data_class = %s "
+                "AND card_id IS NOT DISTINCT FROM %s "
+                "ORDER BY (shredded_at IS NOT NULL) DESC, (person_ref = '') ASC",
+                (tenant_id, person_ref, person_ref, data_class, card_id))
+            row = cur.fetchone()
+            if row is not None:
+                dek_id, wrapped_dek, shredded_at = row
+                if shredded_at is not None:
+                    raise ValueError(
+                        f"envelope {dek_id!r} (class {data_class!r}) is already "
+                        "shredded — refusing to resurrect")
+                return str(dek_id), bytes(wrapped_dek)
+            salt = secrets.token_bytes(32)
+            cur.execute(
+                "INSERT INTO spine.dek_registry (tenant_id, person_ref, "
+                "data_class, card_id, wrapped_dek, salt_commitment, created_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, clock_timestamp()) RETURNING dek_id",
+                (tenant_id, person_ref, data_class, card_id, salt,
+                 hashlib.sha256(salt).digest()))
+            return str(cur.fetchone()[0]), salt
 
 
 def content_commitment(salt: bytes, content_text: str) -> dict:
+    if type(salt) is not bytes:
+        raise ValueError("salt must be exact bytes")
+    if type(content_text) is not str:
+        raise ValueError("content_text must be exact str")
     return {"alg": "sha256-salted-v1",
             "hex": hashlib.sha256(salt + content_text.encode()).hexdigest()}
 
@@ -321,6 +620,7 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
     shred is reported — a partial erasure announced as a complete one is
     the harm this primitive exists to prevent.
     """
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             # `assert_session_tenant`, the COMPARING half, because this
@@ -334,12 +634,22 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             # a campus instead of checking the one the caller named: the
             # wrong half for a destructive seam.
             assert_session_tenant(cur, tenant_id)
-            # Canonical lock order matching `packages.spine.retention` (#3198):
-            # take shared tenant legal-hold lock BEFORE `_lock_slice()` so
-            # concurrent `place_legal_hold()` / `lift_legal_hold()` (EXCLUSIVE)
-            # serialize cleanly and `sweep_retention()` (SHARED) re-enters with
-            # zero deadlock.
+            dek_id = _require_canonical_uuid(dek_id, field="dek_id")
+            # Canonical lock order matching `packages.spine.retention` (#3198, #3266):
+            # take shared tenant legal-hold, appeal, and member_web locks BEFORE
+            # `_lock_slice()` and `spine.cards FOR SHARE` so concurrent
+            # `place_legal_hold()` / `lift_legal_hold()` / `open_appeal()` /
+            # `submit_appeal()` serialize cleanly and `sweep_retention()`
+            # re-enters with zero deadlock.
             _lock_legal_holds(cur, tenant_id=tenant_id)
+            cur.execute(
+                "SELECT pg_advisory_xact_lock_shared(hashtext(%s))",
+                (f"{tenant_id}:appeal",),
+            )
+            cur.execute(
+                "SELECT pg_advisory_xact_lock_shared(hashtext(%s))",
+                (f"{tenant_id}:member_web",),
+            )
             # Immutable slice coordinates — deliberately unlocked here so ALL
             # row locks on spine.dek_registry are acquired strictly in the
             # canonical ORDER BY data_class FOR UPDATE below (preventing an
@@ -353,7 +663,8 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             row = cur.fetchone()
             if row is None:
                 raise ValueError(f"no envelope {dek_id!r} in this tenant")
-            person_ref, card_id = row
+            person_ref, raw_card_id = row
+            card_id = None if raw_card_id is None else _strict_uuid(raw_card_id)
             canonical_person = person_ref or "anonymous"
             # Serialize with concurrent slice readers/writers (`record_step`,
             # `ensure_envelope`) BEFORE taking the `FOR UPDATE` snapshot below,
@@ -362,6 +673,17 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             # (and then observes `shredded_at IS NOT NULL` and withholds).
             _lock_slice(cur, tenant_id=tenant_id, person_ref=canonical_person,
                         card_id=card_id)
+            card_base: str | None = None
+            card_overlay: str | None = None
+            if card_id is not None:
+                cur.execute(
+                    "SELECT base, overlay FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR SHARE",
+                    (tenant_id, card_id),
+                )
+                card_row = cur.fetchone()
+                if card_row is not None:
+                    card_base, card_overlay = card_row[0], card_row[1]
             # `IS NOT DISTINCT FROM` for the card, as `ensure_envelope`
             # has always used: S7-1's card-less slice (an un-anchored
             # appeal) is architecture-real and `= NULL` would match none
@@ -407,6 +729,8 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
                 dek_id=dek_id,
                 canonical_person=canonical_person,
                 card_id=card_id,
+                card_base=card_base,
+                card_overlay=card_overlay,
             )
             for envelope_id, data_class in slice_:
                 scrub = _CONTENT_OF_CLASS.get(data_class)

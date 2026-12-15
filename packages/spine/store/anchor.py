@@ -39,17 +39,67 @@ from collections.abc import (
 )
 import contextlib
 import hashlib
+import itertools
 import logging
 import os
 import re
 import stat
 import subprocess
 import tempfile
-from types import GeneratorType
+from types import CodeType, GeneratorType
 import weakref
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
+
+_SURROGATE_OR_NUL_RE = re.compile(r"[\x00\ud800-\udfff]")
+
+
+@contextlib.contextmanager
+def _read_only_tx(conn):
+    """Wrap read-only queries on an `autocommit=False, IDLE` psycopg connection
+    inside `with conn.transaction(): SET TRANSACTION READ ONLY` so no read or
+    pre-validation refusal ever leaks an open `IDLE -> INTRANS` transaction."""
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is None or _TX_IDLE is None:
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False):
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"anchor read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
+def _as_exact_bytes(value: object, *, allow_bytearray: bool = False) -> bytes | None:
+    """Return exact immutable `bytes` for `bytes` (and optionally exact
+    `bytearray`), rejecting every `bytes`/`bytearray` subclass (#3269)."""
+    if type(value) is bytes:
+        return value
+    if allow_bytearray and type(value) is bytearray:
+        return bytes(value)
+    return None
 
 log = logging.getLogger(__name__)
 
@@ -213,11 +263,11 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
     bodies, non-certificate PEM labels, trailing DER bytes, or corrupt blocks,
     while permitting valid UTF-8 RFC-7468 §2 explanatory text outside PEM
     blocks, and return OpenSSL-canonicalized LF-only PEM bytes (#2474, #2725)."""
-    if not isinstance(ca_pem, (bytes, bytearray)):
+    pem_bytes = _as_exact_bytes(ca_pem, allow_bytearray=True)
+    if pem_bytes is None:
         raise ValueError(
             "pinned CA must be bytes or bytearray containing PEM X.509 certificate(s)"
         )
-    pem_bytes = bytes(ca_pem)
     if not pem_bytes:
         raise ValueError("pinned CA must not be empty")
     if len(pem_bytes) > _MAX_CA_PEM_BYTES:
@@ -323,9 +373,20 @@ def _validate_ca_file(ca_path: str | os.PathLike) -> bytes:
     it to OpenSSL, returning canonicalized PEM bytes. Uses non-blocking open +
     `fstat` regular-file check and a 1 MiB cap so FIFOs, device nodes, and
     oversized files fail closed immediately with `ValueError` (#2474)."""
-    if not isinstance(ca_path, (str, os.PathLike)) or not os.fspath(ca_path):
+    if type(ca_path) is str:
+        path = ca_path
+    elif isinstance(ca_path, os.PathLike):
+        path = os.fspath(ca_path)
+    else:
         raise ValueError("ca_path must name a readable PEM X.509 CA file")
-    path = os.fspath(ca_path)
+    if type(path) is str:
+        if not path or _SURROGATE_OR_NUL_RE.search(path) is not None:
+            raise ValueError("ca_path must name a readable PEM X.509 CA file")
+    elif type(path) is bytes:
+        if not path or b"\x00" in path:
+            raise ValueError("ca_path must name a readable PEM X.509 CA file")
+    else:
+        raise ValueError("ca_path must name a readable PEM X.509 CA file")
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
     try:
         fd = os.open(path, flags)
@@ -392,8 +453,16 @@ def checkpoint_digest(root_hash: bytes, seq_from: int, seq_to: int) -> bytes:
     other range — and makes the latest checkpoint a self-authenticating
     head receipt a skeptic can pin out of band, exactly as they pin the
     CA. `seq` is a positive 64-bit serial; 8 big-endian bytes hold it."""
+    if type(root_hash) is not bytes or len(root_hash) != 32:
+        raise ValueError("root_hash must be an exact 32-byte bytes digest")
+    if type(seq_from) is not int or type(seq_to) is not int:
+        raise ValueError("seq_from and seq_to must be exact int")
+    if not (0 <= seq_from < 2**64) or not (0 <= seq_to < 2**64):
+        raise ValueError("seq_from and seq_to must be 64-bit unsigned ints")
     return hashlib.sha256(
-        root_hash + seq_from.to_bytes(8, "big") + seq_to.to_bytes(8, "big")
+        root_hash
+        + int.to_bytes(seq_from, 8, "big")
+        + int.to_bytes(seq_to, 8, "big")
     ).digest()
 
 
@@ -403,7 +472,9 @@ def make_query(digest: bytes) -> bytes:
     seq range), not the bare root. `-cert` asks the TSA to embed its signing
     cert, so the token is self-contained: a verifier needs only the token
     and the CA."""
-    digest_hex = digest.hex()
+    if type(digest) is not bytes or len(digest) != 32:
+        raise ValueError("digest must be an exact 32-byte bytes digest")
+    digest_hex = bytes.hex(digest)
     with tempfile.TemporaryDirectory() as d:
         qpath = os.path.join(d, "req.tsq")
         subprocess.run(
@@ -437,13 +508,15 @@ def token_refusal(token_der: bytes, digest: bytes,
     a forged-token refusal (#2474). Enforces `_MAX_DER_TOKEN_BYTES` and strict
     DER structure before writing scratch files or invoking OpenSSL (#2726)."""
     canonical_ca_pem = _validate_ca_file(ca_path)
-    if not isinstance(token_der, (bytes, bytearray)):
+    token_bytes = _as_exact_bytes(token_der, allow_bytearray=True)
+    if token_bytes is None:
         return "not a DER SEQUENCE"
-    token_bytes = bytes(token_der)
     der_refusal = _der_sequence_refusal(token_bytes)
     if der_refusal is not None:
         return der_refusal
-    digest_hex = digest.hex()
+    if type(digest) is not bytes or len(digest) != 32:
+        return "invalid digest"
+    digest_hex = bytes.hex(digest)
     with tempfile.TemporaryDirectory() as d:
         tpath = os.path.join(d, "resp.tsr")
         cpath = os.path.join(d, "pin.crt")
@@ -467,8 +540,11 @@ def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
     the imprint AND the nonce (`verify_token`'s `-digest` checks no nonce),
     so a reply to another asking of the same digest returns False. The worker
     runs it on every token BEFORE one can be stored (door 4460 A1)."""
-    if (not isinstance(reply_der, (bytes, bytearray))
-            or _der_sequence_refusal(bytes(reply_der)) is not None):
+    query_bytes = _as_exact_bytes(query_der, allow_bytearray=True)
+    reply_bytes = _as_exact_bytes(reply_der, allow_bytearray=True)
+    if (query_bytes is None
+            or reply_bytes is None
+            or _der_sequence_refusal(reply_bytes) is not None):
         return False
     try:
         canonical_ca_pem = _validate_ca_file(ca_path)
@@ -478,7 +554,7 @@ def verify_reply(query_der: bytes, reply_der: bytes, ca_path: str) -> bool:
         qpath = os.path.join(d, "req.tsq")
         rpath = os.path.join(d, "resp.tsr")
         cpath = os.path.join(d, "pin.crt")
-        for path, raw in ((qpath, query_der), (rpath, reply_der),
+        for path, raw in ((qpath, query_bytes), (rpath, reply_bytes),
                           (cpath, canonical_ca_pem)):
             with open(path, "wb") as f:
                 f.write(raw)
@@ -557,15 +633,21 @@ def checkpoint_card(
     (a longitudinal record), because the store is INSERT-only and a fresh
     anchor is a new proof, never an edit of the old one.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_only_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+    card_id = require_canonical_uuid(card_id, field="card_id")
     trusted_ca_pem = _resolve_trusted_ca_pem(
         sign, trusted_ca_pem, caller="checkpoint_card"
     )
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT event_id, seq, row_hash FROM spine.events "
-                    "WHERE tenant_id = %s AND card_id = %s ORDER BY seq",
-                    (tenant_id, card_id))
-        rows = cur.fetchall()
+    with _read_only_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT event_id, seq, row_hash FROM spine.events "
+                        "WHERE tenant_id = %s AND card_id = %s ORDER BY seq",
+                        (tenant_id, card_id))
+            rows = cur.fetchall()
     if not rows:
         raise ValueError(
             f"card {card_id!r} has no folded events to checkpoint — a "
@@ -583,6 +665,7 @@ def checkpoint_card(
     with _write_ca_file(trusted_ca_pem) as ca_path:
         token_b64 = _sign_and_verify_checkpoint_token(sign, digest, ca_path)
     with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         for (event_id, _seq, _rh), leaf in zip(rows, leaves):
             cur.execute(
                 "INSERT INTO spine.card_merkle (tenant_id, card_id, event_id, "
@@ -622,16 +705,8 @@ _UNORDERED_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
     type(reversed(OrderedDict())),
     type(iter(OrderedDict().values())),
     type(reversed(OrderedDict().values())),
+    itertools.chain,
 )))
-
-
-_UNORDERED_GENERATOR_METHOD_NAMES: frozenset[str] = frozenset({
-    "__iter__",
-    "__reversed__",
-    "keys",
-    "values",
-    "items",
-})
 
 _UNORDERED_GENERATOR_CODES: frozenset = frozenset({
     KeysView.__iter__.__code__,
@@ -648,10 +723,19 @@ _UNORDERED_GENERATOR_CODES: frozenset = frozenset({
 })
 
 
-def _code_belongs_to_unordered_abc(code) -> bool:
-    name = code.co_name
-    if name not in _UNORDERED_GENERATOR_METHOD_NAMES:
-        return False
+def _code_contains(outer: CodeType, target: CodeType) -> bool:
+    stack = [outer]
+    while stack:
+        cur_code = stack.pop()
+        if cur_code is target:
+            return True
+        for const in cur_code.co_consts:
+            if isinstance(const, CodeType):
+                stack.append(const)
+    return False
+
+
+def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
     stack: list[type] = [AbstractSet, Mapping, MappingView]
     seen: set[type] = set()
     while stack:
@@ -659,28 +743,39 @@ def _code_belongs_to_unordered_abc(code) -> bool:
         if cls in seen:
             continue
         seen.add(cls)
-        fn = cls.__dict__.get(name)
-        if getattr(fn, "__code__", None) is code:
-            return True
+        for attr in cls.__dict__.values():
+            fn = getattr(attr, "__func__", attr)
+            fn_code = getattr(fn, "__code__", None)
+            if isinstance(fn_code, CodeType) and _code_contains(fn_code, code):
+                return True
         stack.extend(cls.__subclasses__())
     return False
 
 
-def _is_unordered_generator(obj: object) -> bool:
+def _is_unordered_iterable(obj: object, _seen: set[int] | None = None) -> bool:
+    if isinstance(obj, (AbstractSet, Mapping, MappingView, *_UNORDERED_ITERATOR_TYPES)):
+        return True
     if not isinstance(obj, GeneratorType):
         return False
+    if _seen is None:
+        _seen = set()
+    oid = id(obj)
+    if oid in _seen:
+        return False
+    _seen.add(oid)
     code = obj.gi_code
     if code in _UNORDERED_GENERATOR_CODES:
         return True
-    if code.co_name not in _UNORDERED_GENERATOR_METHOD_NAMES:
-        return False
     frame = obj.gi_frame
-    if frame is not None and code.co_argcount >= 1:
-        owner = frame.f_locals.get(code.co_varnames[0])
-        if isinstance(owner, (AbstractSet, Mapping, MappingView)):
-            return True
-        return False
+    if frame is not None:
+        for val in frame.f_locals.values():
+            if _is_unordered_iterable(val, _seen):
+                return True
     return _code_belongs_to_unordered_abc(code)
+
+
+def _is_unordered_generator(obj: object) -> bool:
+    return isinstance(obj, GeneratorType) and _is_unordered_iterable(obj)
 
 
 def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
@@ -764,7 +859,7 @@ def _decode_token(tsa1_ref) -> tuple[bytes | None, str | None]:
     structure before writing to disk or spawning OpenSSL (#2726)."""
     if tsa1_ref is None:
         return None, "[tsa1_ref] null"
-    if not isinstance(tsa1_ref, str) or not tsa1_ref:
+    if type(tsa1_ref) is not str or not tsa1_ref:
         return None, "[tsa1_ref] empty or not text"
     if len(tsa1_ref) > _MAX_B64_TOKEN_CHARS:
         return None, f"[tsa1_ref] exceeds {_MAX_DER_TOKEN_BYTES} bytes"
@@ -801,12 +896,16 @@ def _row_syntax_check(seq_from, seq_to, root_hash, tsa1_ref):
     if (type(seq_from) is not int or type(seq_to) is not int
             or not (0 <= seq_from < 2**64) or not (0 <= seq_to < 2**64)):
         return None, None, "seq range out of bounds"
-    if not isinstance(root_hash, (bytes, bytearray, memoryview)):
+    if type(root_hash) is bytes:
+        root_bytes = root_hash
+    elif type(root_hash) in (bytearray, memoryview):
+        root_bytes = bytes(root_hash)
+    else:
         return None, None, "[root_hash] not bytes"
     token_der, refusal = _decode_token(tsa1_ref)
     if refusal is not None:
         return None, None, refusal
-    return bytes(root_hash), token_der, None
+    return root_bytes, token_der, None
 
 
 def _signed_rows_still_match(
@@ -1022,15 +1121,18 @@ def _resolve_trusted_ca_pem(
     strictly validate it as one or more PEM X.509 certificates (#2474, #2595)."""
     if trusted_ca_pem is None:
         pin = getattr(sign, "pin", None)
-        if pin is None or (isinstance(pin, (bytes, bytearray)) and not pin):
+        pin_bytes = _as_exact_bytes(pin, allow_bytearray=True)
+        if pin is None or (pin_bytes is not None and not pin_bytes):
             raise ValueError(
                 f"{caller} requires trusted_ca_pem or sign.pin to verify checkpoints"
             )
         trusted_ca_pem = pin
-    elif isinstance(trusted_ca_pem, (bytes, bytearray)) and not trusted_ca_pem:
-        raise ValueError(
-            f"{caller} requires trusted_ca_pem or sign.pin to verify checkpoints"
-        )
+    else:
+        ca_bytes = _as_exact_bytes(trusted_ca_pem, allow_bytearray=True)
+        if ca_bytes is not None and not ca_bytes:
+            raise ValueError(
+                f"{caller} requires trusted_ca_pem or sign.pin to verify checkpoints"
+            )
     return _validate_ca_pem(trusted_ca_pem)
 
 
@@ -1041,11 +1143,11 @@ def _sign_and_verify_checkpoint_token(sign, digest: bytes, ca_path: str) -> str:
     encoding (#2476, #2595)."""
     query_der = make_query(digest)
     token_der = sign(query_der)
-    if not isinstance(token_der, (bytes, bytearray)):
+    token_bytes = _as_exact_bytes(token_der, allow_bytearray=True)
+    if token_bytes is None:
         raise ValueError(
             "TSA signer returned non-bytes token; refusing to insert checkpoint"
         )
-    token_bytes = bytes(token_der)
     der_refusal = _der_sequence_refusal(token_bytes)
     if der_refusal is not None:
         raise ValueError(
@@ -1127,30 +1229,36 @@ def checkpoint_tenant(
     moved, because only the recomputed root tells a tenant row from a card
     row over the same range; a stored tenant frontier (a migration, root's
     number) makes it O(log n) when a campus's chain makes that matter."""
-    trusted_ca_pem = _resolve_trusted_ca_pem(sign, trusted_ca_pem)
-    with _write_ca_file(trusted_ca_pem) as ca_path:
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_only_tx(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            cur.execute("SELECT seq, row_hash, card_id FROM spine.events "
-                        "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
-            rows = cur.fetchall()
-            if not rows:
-                return None
-            root = tenant_root([bytes(h) for _seq, h, _card in rows])
-            seq_from, seq_to = rows[0][0], rows[-1][0]
-            if _has_verified_head_checkpoint(
-                    cur, tenant_id, seq_from, seq_to, root, trusted_ca_pem,
-                    _ca_path=ca_path):
-                return None  # the head is already under a verified tenant row
-            _signed_rows_still_match(
-                cur, tenant_id, rows, trusted_ca_pem=trusted_ca_pem,
-                _ca_path=ca_path)
+    trusted_ca_pem = _resolve_trusted_ca_pem(sign, trusted_ca_pem)
+    with _write_ca_file(trusted_ca_pem) as ca_path:
+        with _read_only_tx(conn):
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                cur.execute("SELECT seq, row_hash, card_id FROM spine.events "
+                            "WHERE tenant_id = %s ORDER BY seq", (tenant_id,))
+                rows = cur.fetchall()
+                if not rows:
+                    return None
+                root = tenant_root([bytes(h) for _seq, h, _card in rows])
+                seq_from, seq_to = rows[0][0], rows[-1][0]
+                if _has_verified_head_checkpoint(
+                        cur, tenant_id, seq_from, seq_to, root, trusted_ca_pem,
+                        _ca_path=ca_path):
+                    return None  # the head is already under a verified tenant row
+                _signed_rows_still_match(
+                    cur, tenant_id, rows, trusted_ca_pem=trusted_ca_pem,
+                    _ca_path=ca_path)
         # signed AND verified OUTSIDE the transaction, as `checkpoint_card`
         # signs, so no DB lock is held across OpenSSL and no unverified row
         # can ever commit into INSERT-only `spine.checkpoints` (#2476).
         digest = checkpoint_digest(root, seq_from, seq_to)
         token_b64 = _sign_and_verify_checkpoint_token(sign, digest, ca_path)
     with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         cur.execute(
             "INSERT INTO spine.checkpoints (tenant_id, seq_from, seq_to, "
             "root_hash, tsa1_ref) VALUES (%s,%s,%s,%s,%s) "
