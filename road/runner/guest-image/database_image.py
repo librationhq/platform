@@ -40,7 +40,8 @@ ALLOWED_GENEXP_CONSUMERS = frozenset({
 
 # Closed positive import allowlists.
 ALLOWED_IMPORTS = frozenset({
-    "atexit", "hashlib", "json", "math", "os", "pathlib", "psycopg", "subprocess", "sys", "time",
+    "atexit", "fcntl", "hashlib", "json", "math", "os", "pathlib", "psycopg", "stat", "subprocess", "sys",
+    "tempfile", "time",
 })
 ALLOWED_FROM_IMPORTS = frozenset({
     ("__future__", "annotations"),
@@ -56,14 +57,17 @@ FROM_IMPORT_MODULES = frozenset({
 })
 ALLOWED_MODULE_ATTRS = {
     "atexit": frozenset({"register"}),
+    "fcntl": frozenset({"LOCK_EX", "LOCK_NB", "flock"}),
     "hashlib": frozenset({"sha256"}),
     "json": frozenset({"dumps", "loads"}),
     "math": frozenset({"isfinite"}),
-    "os": frozenset({"environ", "getpid"}),
+    "os": frozenset({"environ", "fsencode", "getpid", "getuid", "unlink"}),
     "pathlib": frozenset({"Path"}),
     "psycopg": frozenset({"Error", "OperationalError", "connect", "errors", "pq"}),
+    "stat": frozenset({"S_IMODE", "S_ISDIR"}),
     "subprocess": frozenset({"CompletedProcess", "TimeoutExpired", "run"}),
     "sys": frozenset({"_getframe", "stderr", "path"}),
+    "tempfile": frozenset({"gettempdir"}),
     "time": frozenset({"monotonic", "sleep"}),
     "bootstrap": frozenset({"ledger_guard", "capture", "PRE47", "Bridge"}),
     "sql": frozenset({"Literal", "SQL", "Identifier"}),
@@ -84,7 +88,7 @@ ALLOWED_BUILTIN_NAMES = frozenset({
     "all", "any", "bool", "bytes", "dict", "enumerate", "float", "frozenset",
     "int", "isinstance", "len", "list", "max", "min", "print", "range", "repr",
     "set", "sorted", "str", "sum", "tuple", "zip",
-    "Exception", "RuntimeError", "SystemExit", "ValueError",
+    "BaseException", "BlockingIOError", "Exception", "RuntimeError", "SystemExit", "ValueError",
     "OSError", "TimeoutError", "KeyError", "FileNotFoundError", "TypeError",
     "AssertionError", "LookupError", "StopIteration",
     "__name__", "__file__",
@@ -104,7 +108,9 @@ ALLOWED_VALUE_ATTRS = frozenset({
     "decode", "encode", "isdecimal", "join", "removeprefix", "removesuffix",
     "replace", "rsplit", "split", "splitlines", "startswith", "strip",
     "append", "get", "insert", "items", "update", "values",
-    "glob", "name", "parent", "parents", "resolve",
+    "glob", "lstat", "mkdir", "name", "open", "parent", "parents", "read_text", "resolve", "stat",
+    "with_suffix",
+    "close", "hexdigest", "st_dev", "st_ino", "st_mode", "st_uid",
     "returncode", "stderr", "stdout",
     "IDLE", "closed", "execute", "fetchall", "fetchone", "info", "transaction_status",
     "bridge", "checked_notice", "committed_receipt", "digest", "identity",
