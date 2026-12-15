@@ -82,6 +82,8 @@ _TRAILING_DIGITS_RE = re.compile(r"(?<=[a-z])\d+(?=_|$)")
 
 def normalize_text(text: str, *, strip_all_cc: bool = False) -> str:
     """Fold homoglyphs BEFORE and AFTER NFKD and strip Mn/Cf/Cc/invisible fillers."""
+    if text.isascii() and text.isprintable():
+        return text.lower()
     decomposed = unicodedata.normalize("NFKD", text.translate(_HOMOGLYPHS))
     stripped = "".join(
         c for c in decomposed
@@ -903,7 +905,7 @@ def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
     if not sub_toks:
         return False
     sub_head = _norm(sub_toks[0]) if not sub_toks[0].quoted else ""
-    if sub_head not in _DDL_DML_HEADS:
+    if sub_head not in _DDL_DML_HEADS and sub_head != "with":
         return False
     for k in range(len(sub_toks) - 1, -1, -1):
         tk = sub_toks[k]
@@ -931,6 +933,8 @@ def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
                 return True
             return False
         if w in _PGCAT_CLAUSE_STOPS:
+            if sub_head in ("comment", "security") and w in ("column", "constraint"):
+                continue
             return False
     return False
 
@@ -941,26 +945,66 @@ _ALTER_OBJ_PREVS = frozenset(
 _TABLE_CONSTRAINT_HEADS = frozenset({"constraint", "primary", "unique", "check", "foreign", "exclude", "like"})
 
 
+def _parse_dotted_target(stmt: list[Token], pos: int) -> tuple[str, str, int]:
+    """Consume a 1-, 2-, or 3-part dotted identifier and return (schema, name, next_pos)."""
+    parts: list[str] = []
+    if pos < len(stmt) and stmt[pos].kind == "IDENT":
+        parts.append(_norm(stmt[pos]))
+        pos += 1
+        while (
+            pos + 1 < len(stmt)
+            and stmt[pos].kind == "PUNCT"
+            and stmt[pos].value == "."
+            and stmt[pos + 1].kind == "IDENT"
+        ):
+            parts.append(_norm(stmt[pos + 1]))
+            pos += 2
+    return (parts[-2] if len(parts) >= 2 else ""), (parts[-1] if parts else ""), pos
+
+
+def _record_table_col(
+    table_coloc: dict[str, set[str]], tbl: str, col_name: str, line: int, violations: list[str]
+) -> None:
+    if not tbl or col_name in _TABLE_CONSTRAINT_HEADS:
+        return
+    nd = _TRAILING_DIGITS_RE.sub("", col_name)
+    is_person = bool(_PERSON_COL_RE.fullmatch(col_name) or _PERSON_COL_RE.fullmatch(nd))
+    is_place = bool(_PLACE_COL_RE.fullmatch(col_name) or _PLACE_COL_RE.fullmatch(nd))
+    if not (is_person or is_place):
+        return
+    tags = table_coloc.setdefault(tbl, set())
+    if is_person:
+        tags.add("person")
+    if is_place:
+        tags.add("place")
+    if "person" in tags and "place" in tags:
+        violations.append(
+            f"L{line} [Inv1]: forbidden person-place co-location on table {tbl!r} via column {col_name!r}"
+        )
+
+
 def _check_invariant_4_stmt(
     stmt: list[Token],
     in_plpgsql_body: bool,
     allow_pinned_ddl: bool,
     allow_pinned_jsonb: bool,
+    table_coloc: dict[str, set[str]],
     violations: list[str],
 ) -> None:
     if not stmt:
         return
     # 4a. Closed-positive DDL allowlist across every CREATE / ALTER / DROP token
-    stmt_is_alter_table = (
-        len(stmt) >= 2 and not stmt[0].quoted and _norm(stmt[0]) == "alter"
-        and not stmt[1].quoted and _norm(stmt[1]) == "table"
-    )
+    in_alter_table = False
+    is_priv = any(_is_priv_stmt(sub) for sub in _substatements(stmt))
     for i, tok in enumerate(stmt):
         if tok.kind != "IDENT" or tok.quoted or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."):
             continue
         kw = _norm(tok)
+        if kw in _PLPGSQL_SPLIT_KWS:
+            in_alter_table = False
+            continue
         if kw == "create":
-            if _is_priv_stmt(stmt) and (
+            if is_priv and (
                 (i + 1 < len(stmt) and _norm(stmt[i + 1]) in ("on", ","))
                 or (i > 0 and _norm(stmt[i - 1]) in ("grant", "revoke", ","))
             ):
@@ -978,8 +1022,10 @@ def _check_invariant_4_stmt(
                 violations.append(f"L{tok.line} [Inv4]: forbidden CREATE {target.upper() or '<EOF>'}")
         elif kw == "alter":
             target = _norm(stmt[i + 1]) if i + 1 < len(stmt) else ""
-            if i > 0 and stmt_is_alter_table and target == "column":
+            if in_alter_table and target == "column":
                 continue
+            if target == "table" and i + 1 < len(stmt) and not stmt[i + 1].quoted:
+                in_alter_table = True
             if target == "default" and i + 2 < len(stmt) and not stmt[i + 2].quoted and _norm(stmt[i + 2]) == "privileges":
                 continue
             if target in _ALLOWED_ALTER:
@@ -990,7 +1036,7 @@ def _check_invariant_4_stmt(
             else:
                 violations.append(f"L{tok.line} [Inv4]: forbidden ALTER {target.upper() or '<EOF>'}")
         elif kw == "drop":
-            if i > 0 and stmt_is_alter_table:
+            if in_alter_table:
                 j = i + 1
                 while j < len(stmt) and _norm(stmt[j]) in ("if", "exists"):
                     j += 1
@@ -1011,7 +1057,10 @@ def _check_invariant_4_stmt(
                 pass
             else:
                 violations.append(f"L{tok.line} [Inv4]: forbidden DROP {target.upper() or '<EOF>'}")
-        elif kw == "reset" and i + 1 < len(stmt) and not stmt[i + 1].quoted and _norm(stmt[i + 1]) in ("search_path", "all"):
+        elif kw == "reset" and i + 1 < len(stmt) and (
+            _norm(stmt[i + 1]) == "search_path"
+            or (not stmt[i + 1].quoted and _norm(stmt[i + 1]) == "all")
+        ):
             violations.append(f"L{tok.line} [Inv4]: forbidden RESET {_norm(stmt[i + 1]).upper()}")
 
     # 4a'. Unpinned %TYPE / %ROWTYPE type indirection forbidden everywhere
@@ -1036,9 +1085,12 @@ def _check_invariant_4_stmt(
                 j += 1
             target = _norm(stmt[j]) if j < len(stmt) else ""
             if target == "table":
+                tpos = j + 1
+                while tpos < len(stmt) and _norm(stmt[tpos]) in ("if", "not", "exists"):
+                    tpos += 1
+                _, tgt_tbl, tpos = _parse_dotted_target(stmt, tpos)
                 depth, expect_col = 0, False
-                person_cols, place_cols = [], []
-                for k in range(j + 1, len(stmt)):
+                for k in range(tpos, len(stmt)):
                     tk = stmt[k]
                     if tk.kind == "PUNCT" and tk.value == "(":
                         depth += 1
@@ -1052,12 +1104,7 @@ def _check_invariant_4_stmt(
                     elif tk.kind == "IDENT":
                         w, prev = _norm(tk), stmt[k - 1]
                         if expect_col and depth == 1:
-                            if w not in _TABLE_CONSTRAINT_HEADS:
-                                w_nd = _TRAILING_DIGITS_RE.sub("", w)
-                                if _PERSON_COL_RE.fullmatch(w) or _PERSON_COL_RE.fullmatch(w_nd):
-                                    person_cols.append(w)
-                                if _PLACE_COL_RE.fullmatch(w) or _PLACE_COL_RE.fullmatch(w_nd):
-                                    place_cols.append(w)
+                            _record_table_col(table_coloc, tgt_tbl, w, tk.line, violations)
                             expect_col = False
                         if not (prev.kind == "PUNCT" and prev.value == ".") and depth == 0 and w in ("as", "inherits", "of"):
                             violations.append(f"L{tk.line} [Inv4]: forbidden CREATE TABLE ... {w.upper()}")
@@ -1068,11 +1115,6 @@ def _check_invariant_4_stmt(
                                 violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} column in CREATE TABLE")
                             elif depth == 1 and w in _J_ROW_TYPES and not _is_fk_ref_target(stmt, k):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE TABLE")
-                if person_cols and place_cols:
-                    violations.append(
-                        f"L{tok.line} [Inv1]: forbidden person-place co-location table combining "
-                        f"{person_cols[0]!r} and {place_cols[0]!r}"
-                    )
             elif target in ("function", "procedure"):
                 depth, saw_params, in_ret, in_out = 0, False, False, False
                 for k in range(j + 1, len(stmt)):
@@ -1110,14 +1152,7 @@ def _check_invariant_4_stmt(
                 tpos = j + 1
                 while tpos < len(stmt) and _norm(stmt[tpos]) in ("if", "exists", "only"):
                     tpos += 1
-                if tpos + 2 < len(stmt) and stmt[tpos + 1].kind == "PUNCT" and stmt[tpos + 1].value == ".":
-                    tgt_schema, tgt_tbl = _norm(stmt[tpos]), _norm(stmt[tpos + 2])
-                    tpos += 3
-                elif tpos < len(stmt):
-                    tgt_schema, tgt_tbl = "", _norm(stmt[tpos])
-                    tpos += 1
-                else:
-                    tgt_schema, tgt_tbl = "", ""
+                tgt_schema, tgt_tbl, tpos = _parse_dotted_target(stmt, tpos)
                 if not allow_pinned_ddl and (
                     (tgt_schema, tgt_tbl) in _KNOWN_VIEWS or (not tgt_schema and tgt_tbl in _KNOWN_VIEW_NAMES)
                 ):
@@ -1129,32 +1164,39 @@ def _check_invariant_4_stmt(
                         depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
                     elif tk.kind == "IDENT":
                         w = _norm(tk)
-                        if not allow_pinned_ddl and not tk.quoted:
+                        if not allow_pinned_ddl:
                             if w in ("security_invoker", "security_barrier"):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned ALTER TABLE view option {w!r}")
-                            elif depth == 0 and w == "rename" and k + 1 < len(stmt) and not stmt[k + 1].quoted and _norm(stmt[k + 1]) == "to":
-                                violations.append(f"L{tk.line} [Inv4]: unpinned ALTER TABLE RENAME TO")
-                            elif depth == 0 and w == "set" and k + 1 < len(stmt) and not stmt[k + 1].quoted and _norm(stmt[k + 1]) == "schema":
-                                violations.append(f"L{tk.line} [Inv4]: unpinned ALTER TABLE SET SCHEMA")
-                            elif depth == 0 and w == "owner" and k + 1 < len(stmt) and not stmt[k + 1].quoted and _norm(stmt[k + 1]) == "to":
-                                violations.append(f"L{tk.line} [Inv4]: unpinned ALTER TABLE OWNER TO")
-                            elif depth == 0 and w == "inherit":
-                                violations.append(f"L{tk.line} [Inv4]: forbidden ALTER TABLE INHERIT")
-                        if tgt_tbl in _PERSON_TABLES and depth == 0 and not tk.quoted and w == "add":
+                            elif not tk.quoted:
+                                if depth == 0 and w == "rename" and k + 1 < len(stmt) and not stmt[k + 1].quoted and _norm(stmt[k + 1]) == "to":
+                                    violations.append(f"L{tk.line} [Inv4]: unpinned ALTER TABLE RENAME TO")
+                                elif depth == 0 and w == "set" and k + 1 < len(stmt) and not stmt[k + 1].quoted and _norm(stmt[k + 1]) == "schema":
+                                    violations.append(f"L{tk.line} [Inv4]: unpinned ALTER TABLE SET SCHEMA")
+                                elif depth == 0 and w == "owner" and k + 1 < len(stmt) and not stmt[k + 1].quoted and _norm(stmt[k + 1]) == "to":
+                                    violations.append(f"L{tk.line} [Inv4]: unpinned ALTER TABLE OWNER TO")
+                                elif depth == 0 and w == "inherit":
+                                    violations.append(f"L{tk.line} [Inv4]: forbidden ALTER TABLE INHERIT")
+                        if depth == 0 and not tk.quoted and w == "add":
                             cpos = k + 1
                             if cpos < len(stmt) and not stmt[cpos].quoted and _norm(stmt[cpos]) == "column":
                                 cpos += 1
                             while cpos < len(stmt) and not stmt[cpos].quoted and _norm(stmt[cpos]) in ("if", "not", "exists"):
                                 cpos += 1
                             if cpos < len(stmt) and stmt[cpos].kind == "IDENT":
-                                cw = _norm(stmt[cpos])
-                                cw_nd = _TRAILING_DIGITS_RE.sub("", cw)
-                                if cw not in _TABLE_CONSTRAINT_HEADS and (
-                                    _PLACE_COL_RE.fullmatch(cw) or _PLACE_COL_RE.fullmatch(cw_nd)
-                                ):
-                                    violations.append(
-                                        f"L{stmt[cpos].line} [Inv1]: forbidden place column {cw!r} added to person table {tgt_tbl!r}"
-                                    )
+                                _record_table_col(table_coloc, tgt_tbl, _norm(stmt[cpos]), stmt[cpos].line, violations)
+                        elif depth == 0 and not tk.quoted and w == "rename":
+                            cpos = k + 1
+                            if cpos < len(stmt) and not stmt[cpos].quoted and _norm(stmt[cpos]) == "column":
+                                cpos += 1
+                            if (
+                                cpos + 2 < len(stmt)
+                                and stmt[cpos].kind == "IDENT"
+                                and not (not stmt[cpos].quoted and _norm(stmt[cpos]) in ("to", "constraint"))
+                                and not stmt[cpos + 1].quoted
+                                and _norm(stmt[cpos + 1]) == "to"
+                                and stmt[cpos + 2].kind == "IDENT"
+                            ):
+                                _record_table_col(table_coloc, tgt_tbl, _norm(stmt[cpos + 2]), stmt[cpos + 2].line, violations)
                         if not allow_pinned_jsonb:
                             is_alter_obj_name = (
                                 not stmt[k - 1].quoted
@@ -1170,15 +1212,18 @@ def _check_invariant_4_stmt(
 
     # 4c. SELECT ... INTO outside PL/pgSQL creates a persistent table outside CREATE TABLE
     if not in_plpgsql_body:
-        depth, saw_select = 0, False
+        select_stack = [False]
         for k, tk in enumerate(stmt):
-            if tk.kind == "PUNCT" and tk.value in "()":
-                depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
-            elif depth == 0 and tk.kind == "IDENT" and not tk.quoted:
+            if tk.kind == "PUNCT" and tk.value == "(":
+                select_stack.append(False)
+            elif tk.kind == "PUNCT" and tk.value == ")":
+                if len(select_stack) > 1:
+                    select_stack.pop()
+            elif tk.kind == "IDENT" and not tk.quoted:
                 w = _norm(tk)
                 if w == "select" and not (k > 0 and stmt[k - 1].value == "."):
-                    saw_select = True
-                elif saw_select and w == "into":
+                    select_stack[-1] = True
+                elif select_stack[-1] and w == "into":
                     violations.append(f"L{tk.line} [Inv4]: forbidden SELECT ... INTO outside PL/pgSQL")
 
     # 4d. System schemas (pg_catalog / pg_toast* / pg_temp* / information_schema)
@@ -1202,7 +1247,7 @@ def _check_invariant_4_stmt(
             )
             if not after_sp_sep:
                 in_sp, sp_saw_catalog, sp_expect_first = False, False, False
-        if name == "search_path" and i > 0 and not tok.quoted and _norm(stmt[i - 1]) in ("set", "local", "session"):
+        if name == "search_path" and not prev_dot and i > 0 and not stmt[i - 1].quoted and _norm(stmt[i - 1]) in ("set", "local", "session"):
             in_sp, sp_saw_catalog, sp_expect_first = True, False, True
             continue
         if in_sp and sp_expect_first:
@@ -1262,6 +1307,7 @@ def _walk_scope(
     in_plpgsql_body: bool,
     depth: int,
     flags: str,
+    table_coloc: dict[str, set[str]],
     violations: list[str],
 ) -> None:
     if depth > 4:
@@ -1281,9 +1327,15 @@ def _walk_scope(
                 atomic_depth += 1
         bodies = _extract_body_strings(stmt)
         _check_invariant_3_stmt(stmt, {id(b) for b, _ in bodies}, is_top_level, "E" in flags, violations)
-        _check_invariant_4_stmt(stmt, in_plpgsql_body and atomic_depth == 0, "D" in flags, "J" in flags, violations)
-        if atomic_depth > 0 and stmt[-1].kind == "IDENT" and not stmt[-1].quoted and _norm(stmt[-1]) == "end":
-            atomic_depth = max(0, atomic_depth - 1)
+        _check_invariant_4_stmt(stmt, in_plpgsql_body and atomic_depth == 0, "D" in flags, "J" in flags, table_coloc, violations)
+        if (
+            atomic_depth > 0
+            and len(stmt) == 1
+            and stmt[0].kind == "IDENT"
+            and not stmt[0].quoted
+            and _norm(stmt[0]) == "end"
+        ):
+            atomic_depth -= 1
         for body_tok, is_plpgsql in bodies:
             if body_tok.is_escape:
                 violations.append(f"L{body_tok.line} [Inv3]: forbidden escape-string literal as routine/DO body")
@@ -1298,6 +1350,7 @@ def _walk_scope(
                 in_plpgsql_body=is_plpgsql,
                 depth=depth + 1,
                 flags=flags,
+                table_coloc=table_coloc,
                 violations=violations,
             )
 
@@ -1312,7 +1365,16 @@ def check_migration_sql(filename: str, sql: str) -> list[str]:
     except MigrationLexError as exc:
         return [f"L1 [Lex]: {exc}"]
     violations: list[str] = []
-    _walk_scope(tokens, is_top_level=True, in_plpgsql_body=False, depth=0, flags=flags, violations=violations)
+    table_coloc = {tbl: {"person"} for tbl in _PERSON_TABLES}
+    _walk_scope(
+        tokens,
+        is_top_level=True,
+        in_plpgsql_body=False,
+        depth=0,
+        flags=flags,
+        table_coloc=table_coloc,
+        violations=violations,
+    )
     return violations
 
 
@@ -1747,6 +1809,48 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
                 "  RETURN NEW;\n"
                 "END $$;"
             ),
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_delta_attacker_7_findings_fail_closed(self) -> None:
+        for sql in (
+            # [P0-1] Parenthesized (SELECT ... INTO ...) bypasses
+            "(SELECT to_jsonb(r) INTO spine.shadow_bag FROM spine.reports r);",
+            "((SELECT to_jsonb(r) INTO spine.shadow_bag FROM spine.reports r));",
+            "WITH w AS (SELECT 1) (SELECT to_jsonb(r) INTO spine.shadow_bag FROM spine.reports r);",
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql AS $$ (SELECT to_jsonb(r) INTO spine.shadow_bag FROM spine.reports r); $$;",
+            # [P0-2] Quoted "search_path" in SET / CREATE FUNCTION / RESET
+            'SET "search_path" = \'pg_temp, pg_catalog\';',
+            'SET "search_path" = public;',
+            'CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET "search_path" FROM CURRENT AS $$ SELECT 1 $$;',
+            'RESET "search_path";',
+            # [P0-3] Top-level WITH ... DELETE/UPDATE/INSERT/MERGE & COMMENT/SECURITY LABEL ON COLUMN
+            "WITH w AS (SELECT 1) DELETE FROM pg_catalog.pg_roles;",
+            "WITH w AS (SELECT 1) UPDATE pg_catalog.pg_roles SET rolsuper = true;",
+            "WITH w AS (SELECT 1) INSERT INTO pg_catalog.pg_roles DEFAULT VALUES;",
+            "WITH w AS (SELECT 1) MERGE INTO pg_catalog.pg_roles r USING (SELECT 1) s ON false WHEN NOT MATCHED THEN DO NOTHING;",
+            "COMMENT ON COLUMN pg_catalog.pg_roles.rolname IS 'x';",
+            "SECURITY LABEL FOR selinux ON COLUMN pg_catalog.pg_roles.rolname IS 'x';",
+            # [P1-4] Quoted ALTER TABLE reloptions & 3-part db.schema.tbl targets
+            'ALTER TABLE spine.cards SET ("security_barrier" = true);',
+            'ALTER TABLE mydb.console.queue SET ("security_invoker" = true);',
+            "ALTER TABLE mydb.console.queue ALTER COLUMN card_id SET DEFAULT '00000000-0000-0000-0000-000000000000'::uuid;",
+            "ALTER TABLE mydb.spine.member_contacts ADD COLUMN room_id text;",
+            # [P1-5] Multi-statement co-location & ALTER TABLE RENAME [COLUMN] ... TO <place_col>
+            "CREATE TABLE spine.checkins (id uuid PRIMARY KEY, member_id uuid); ALTER TABLE spine.checkins ADD COLUMN room_id text;",
+            "CREATE TABLE spine.checkins (id uuid PRIMARY KEY, room_id text); ALTER TABLE spine.checkins ADD COLUMN member_id uuid;",
+            "ALTER TABLE spine.reports RENAME COLUMN card_id TO room_id;",
+            "ALTER TABLE spine.reports RENAME card_id TO room_id;",
+            # [P1-6] BEGIN ATOMIC + CASE ... END; premature atomic_depth decrement
+            "DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; SELECT to_jsonb(r) INTO spine.shadow_bag FROM spine.reports r; END; END $$;",
+        ):
+            self._assert_rejected(sql)
+
+        # [P2-7] Valid ALTER TABLE DROP/ALTER COLUMN inside DO $$ BEGIN ... END $$ + lawful WITH ... SELECT from pg_catalog
+        for valid_sql in (
+            "DO $$ BEGIN ALTER TABLE spine.cards DROP COLUMN IF EXISTS x; END $$;",
+            "DO $$ BEGIN ALTER TABLE spine.cards ALTER COLUMN base SET NOT NULL; END $$;",
+            "WITH w AS (SELECT 1) SELECT r.rolsuper FROM pg_catalog.pg_roles AS r;",
         ):
             self._assert_allowed(valid_sql)
 
