@@ -1107,5 +1107,207 @@ class TriageDisposeNotCampusHarmCorrectionBeltTest(unittest.TestCase):
         self.assertEqual(store.events[0][0], "report.dispositioned")
 
 
+class CompletionWalkConfessionReachWitnessTest(unittest.TestCase):
+    """Regression witness for PR #2936 Merge Queue failure on
+    `test_completion_walk.CompletionWalk.test_20_the_work_is_closed_and_verified_and_the_card_resolves`:
+      * Step 5.3 (`test_19`) sends the apology via `walk_case.Carrier` (SMS) and
+        `walk_case.Mail` (email), both of which land in `dispatched` under #512.
+      * Under #2849 (`worker._terminal()` enforcing HR-2 `confession_told_first`
+        on active cards), a `dispatched`-only confession MUST hold step 1.6
+        (`test_20`) at `active` until MX-250 reach (`gateway_accepted`) is
+        delivered through `POST /webhooks/email/events` (or a human walks the
+        last-inch task).
+      * Step 5.3 MUST deliver the stand-in ESP's `delivery` webhook for every
+        apology email sent in its second beat BEFORE its assertions run, so both
+        the sound walk and attack modules (`attack_d`, `attack_i`) record MX-250
+        reach on the confession before step 1.6 resolves card A.
+    """
+
+    def _run_step_19(self, *, send_fn):
+        import os
+        import shutil
+        import tempfile
+        from packages.spine.tests import test_completion_walk as walk_mod
+        from packages.spine.tests import walk_case as case
+
+        tmp = tempfile.mkdtemp(prefix="libration-2849-walk-w-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        carrier = case.Carrier(os.path.join(tmp, "carrier.jsonl"))
+        mail = case.Mail(os.path.join(tmp, "mail.jsonl"))
+        # Pre-seed step 1.5's prior sends (ordinary notice)
+        carrier.send(
+            endpoint=case.PHONE[case.HARMED],
+            body="initial guidance",
+            client_ref="00000000-0000-4000-8000-000000000001",
+        )
+        mail.send(
+            endpoint=case.MAIL[case.STOPPED],
+            subject="initial guidance",
+            body="initial guidance",
+            client_ref="00000000-0000-4000-8000-000000000002",
+        )
+
+        wire_posts: list[tuple[str, dict]] = []
+        beat_calls = 0
+
+        class _Resp:
+            def __init__(self, status_code=200, payload=None):
+                self.status_code = status_code
+                self._payload = payload or {}
+                self.text = json.dumps(self._payload)
+
+            def json(self):
+                return self._payload
+
+        class _SeatClient:
+            def __init__(self, state):
+                self._state = state
+
+            def get(self, url):
+                if url.endswith("/ledger"):
+                    entries = [{"event_id": "appr-ev-1", "literal": "notice.approved"}]
+                    if self._state["folded_correction"]:
+                        entries.append({"event_id": CORR_EVENT, "literal": "correction.issued"})
+                    return _Resp(200, {"entries": entries})
+                raise AssertionError(f"unexpected GET {url}")
+
+            def post(self, url, json=None):
+                if url.endswith("/corrections"):
+                    self._state["corrected"] = True
+                    return _Resp(200, {"harm_correction": True})
+                if url.endswith("/confessions"):
+                    self._state["confessed"] = True
+                    return _Resp(200, {"notice_id": NOTICE_CONF})
+                raise AssertionError(f"unexpected POST {url}")
+
+        class _WireClient:
+            def post(self, url, json=None):
+                wire_posts.append((url, dict(json or {})))
+                return _Resp(200, {"disposition": "accepted"})
+
+        state = {"corrected": False, "confessed": False, "folded_correction": False}
+
+        class _FakeWalk(unittest.TestCase):
+            def runTest(self):
+                pass
+
+        fake = _FakeWalk()
+        fake.case = {
+            "a_card": CARD,
+            "a_notice": NOTICE_ORD,
+            "a_text": "initial guidance",
+        }
+        fake.carrier = carrier
+        fake.mail = mail
+        fake.wire = _WireClient()
+        fake.need = lambda *keys: [fake.case[k] for k in keys]
+        fake.seat = lambda _handle: _SeatClient(state)
+
+        def _beat():
+            nonlocal beat_calls
+            beat_calls += 1
+            if beat_calls == 1:
+                state["folded_correction"] = True
+            elif beat_calls == 2:
+                send_fn(carrier, mail, case)
+            return {"errors": {}}
+
+        fake.beat = _beat
+        return walk_mod.CompletionWalk.test_19_a_correction_reaches_the_person_harmed, fake, wire_posts
+
+    def test_completion_walk_step_5_3_delivers_email_dlr_for_sound_walk(self):
+        apology_ref = "aaaaaaaa-1111-4111-8111-111111111111"
+
+        def _send_apology(carrier, mail, case):
+            carrier.send(
+                endpoint=case.PHONE[case.HARMED],
+                body="apology sms",
+                client_ref="bbbbbbbb-1111-4111-8111-111111111111",
+            )
+            mail.send(
+                endpoint=case.MAIL[case.HARMED],
+                subject="Correction",
+                body="apology email",
+                client_ref=apology_ref,
+            )
+
+        fn, fake, wire_posts = self._run_step_19(send_fn=_send_apology)
+        fn(fake)
+        self.assertEqual(
+            wire_posts,
+            [
+                (
+                    "/webhooks/email/events",
+                    {"provider_ref": f"EM-{apology_ref[:8]}", "event": "delivery"},
+                )
+            ],
+        )
+
+    def test_completion_walk_step_5_3_delivers_email_dlr_before_attack_i_assertion_fails(self):
+        stopped_ref = "cccccccc-2222-4222-8222-222222222222"
+
+        def _send_to_stopped(carrier, mail, case):
+            # Mirrors attack_i (`_apology_to_the_stopped`): SMS suppressed by
+            # STOP, email dispatched to STOPPED, nothing sent to HARMED.
+            mail.send(
+                endpoint=case.MAIL[case.STOPPED],
+                subject="Correction",
+                body="apology email to stopped",
+                client_ref=stopped_ref,
+            )
+
+        fn, fake, wire_posts = self._run_step_19(send_fn=_send_to_stopped)
+        with self.assertRaisesRegex(
+            AssertionError, "the apology did not reach the person harmed"
+        ):
+            fn(fake)
+        # Delivery webhook MUST already have been posted for STOPPED's email so
+        # step 1.6 (`test_20`) does not spread in `test_completion_walk_attack_i`.
+        self.assertEqual(
+            wire_posts,
+            [
+                (
+                    "/webhooks/email/events",
+                    {"provider_ref": f"EM-{stopped_ref[:8]}", "event": "delivery"},
+                )
+            ],
+        )
+
+    def test_dispatched_only_confession_holds_terminal_until_mx_delivery_reaches_gateway_accepted(self):
+        # Prove #512 + #2849 interaction: `dispatched` on both channels is
+        # `pending` (NOT `reached`) and MUST hold `_terminal()`, while MX-250
+        # `gateway_accepted` on email is `reached` and lets `_terminal()` close.
+        self.assertEqual(
+            confession_mod._outcome_of({"sms": "dispatched", "email": "dispatched"})["outcome"],
+            "pending",
+        )
+        self.assertEqual(
+            confession_mod._outcome_of({"sms": "dispatched", "email": "gateway_accepted"})["outcome"],
+            "reached",
+        )
+
+        store_held = _TerminalStore(
+            state=("active", "verified_resolved", "protect_complete", "none", None),
+            ended_confessions=[(NOTICE_CONF, CORR_EVENT)],
+        )
+        helper = TerminalHarmCorrectionGateTest()
+        out_held = helper._run_terminal(
+            store_held, told_first_map={NOTICE_CONF: {"unreached": 1}}
+        )
+        self.assertEqual(out_held["resolved"], 0)
+        self.assertEqual(store_held.state[0], "active")
+        self.assertEqual(out_held["held"][0]["layer"], "correction")
+        self.assertIn("unreached", out_held["held"][0]["detail"])
+
+        store_ok = _TerminalStore(
+            state=("active", "verified_resolved", "protect_complete", "none", None),
+            ended_confessions=[(NOTICE_CONF, CORR_EVENT)],
+        )
+        out_ok = helper._run_terminal(store_ok, told_first_map={NOTICE_CONF: {}})
+        self.assertEqual(out_ok["resolved"], 1)
+        self.assertEqual(out_ok["held"], [])
+        self.assertEqual(store_ok.state[0], "resolved")
+
+
 if __name__ == "__main__":
     unittest.main()

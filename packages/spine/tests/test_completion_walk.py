@@ -1658,7 +1658,20 @@ class CompletionWalk(unittest.TestCase):
         phones = {ref: len(self.carrier.phone(p))
                   for ref, p in case.PHONE.items()}
         inboxes = {ref: len(self.mail.inbox(a)) for ref, a in case.MAIL.items()}
+        mailed = len(self.mail.store.rows())
         self.beat()
+        # Deliver the stand-in mail wire's MX-250 receipt through the real
+        # ESP webhook for every apology email this beat sent so HR-2
+        # (`confession_told_first`) records reach before step 1.6 resolves
+        # card A (#2849: `_terminal` enforces HR-2 on active cards too, and
+        # since #512 provider-accept alone lands at `dispatched`).
+        for row in self.mail.store.rows()[mailed:]:
+            if row.get("wire") == "email":
+                dlr = self.wire.post(
+                    "/webhooks/email/events",
+                    json={"provider_ref": f"EM-{row['client_ref'][:8]}",
+                          "event": "delivery"})
+                self.assertEqual(dlr.status_code, 200, dlr.text)
         held = self.carrier.phone(case.PHONE[case.HARMED])
         self.assertEqual(len(held), phones[case.HARMED] + 1,
                          "the apology did not reach the person harmed")
