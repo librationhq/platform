@@ -305,7 +305,10 @@ ALLOWED_PG_CONVERSION_HANDLERS: frozenset[tuple[str, str, str]] = frozenset({
 })
 
 # Exact 5 stock PG18 pg_catalog oid < 16384 pronames that legitimately have
-# BOTH spatial/network AND non-spatial overloads, and their exact 7 spatial rows ([P0-1]).
+# BOTH spatial/network AND non-spatial overloads, their exact 7 spatial rows
+# `(proname, prokind, lanname, prosrc, arg_typnames)`, and the exact stock
+# non-spatial 1-arg blocker overloads required to prevent untyped (`unknown`)
+# string literals from resolving to any spatial/network overload ([P0-1]).
 ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES: frozenset[str] = frozenset({
     "length",
     "max",
@@ -314,18 +317,58 @@ ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES: frozenset[str] = frozenset({
     "trunc",
 })
 
-ALLOWED_STOCK_MIXED_SPATIAL_ROWS: frozenset[tuple[str, str, str]] = frozenset({
-    ("length", "f", "lseg_length"),
-    ("length", "f", "path_length"),
-    ("max", "a", "aggregate_dummy"),
-    ("min", "a", "aggregate_dummy"),
-    ("text", "f", "network_show"),
-    ("trunc", "f", "macaddr8_trunc"),
-    ("trunc", "f", "macaddr_trunc"),
+ALLOWED_STOCK_MIXED_SPATIAL_ROWS: frozenset[
+    tuple[str, str, str, str, tuple[str, ...]]
+] = frozenset({
+    ("length", "f", "internal", "lseg_length", ("lseg",)),
+    ("length", "f", "internal", "path_length", ("path",)),
+    ("max", "a", "internal", "aggregate_dummy", ("inet",)),
+    ("min", "a", "internal", "aggregate_dummy", ("inet",)),
+    ("text", "f", "internal", "network_show", ("inet",)),
+    ("trunc", "f", "internal", "macaddr8_trunc", ("macaddr8",)),
+    ("trunc", "f", "internal", "macaddr_trunc", ("macaddr",)),
 })
 
-# Exact stock PG18 pg_catalog oid < 16384 (proname, prosrc) entries whose
-# built-in names legitimately contain location/address/client_addr words.
+# Exact stock PG18 non-spatial 1-arg blocker overloads required whenever any
+# spatial overload exists under one of ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES.
+# Tuple shape: `(prokind, lanname, prosrc_or_None_for_sql, arg_typnames)`.
+# Pruning these non-spatial blockers (even while keeping a 2-arg overload like
+# `length(bytea, name)`) would let PostgreSQL's `func_select_candidate()`
+# resolve an `unknown` string literal directly to the remaining 1-arg spatial
+# overload (`length(path)`, `text(inet)`, `min(inet)`, `max(inet)`,
+# `trunc(macaddr)`).
+REQUIRED_STOCK_MIXED_NONSPATIAL_BLOCKERS: dict[
+    str, tuple[tuple[str, str, str | None, tuple[str, ...]], ...]
+] = {
+    "length": (
+        ("f", "internal", "textlen", ("text",)),
+        ("f", "internal", "bpcharlen", ("bpchar",)),
+        ("f", "internal", "byteaoctetlen", ("bytea",)),
+        ("f", "internal", "bitlength", ("bit",)),
+        ("f", "internal", "tsvector_length", ("tsvector",)),
+    ),
+    "max": (
+        ("a", "internal", "aggregate_dummy", ("text",)),
+    ),
+    "min": (
+        ("a", "internal", "aggregate_dummy", ("text",)),
+    ),
+    "text": (
+        ("f", "internal", "booltext", ("bool",)),
+        ("f", "internal", "rtrim1", ("bpchar",)),
+        ("f", "internal", "chartext", ("char",)),
+        ("f", "internal", "name_text", ("name",)),
+    ),
+    "trunc": (
+        ("f", "internal", "dtrunc", ("float8",)),
+        ("f", "sql", None, ("numeric",)),
+    ),
+}
+
+# Exact stock PG18 pg_catalog oid < 16384 LANGUAGE internal (proname, prosrc)
+# entries whose built-in names legitimately contain location/address/network
+# words (including non-touching GiST/SP-GiST/SortSupport hooks pinned by exact
+# `(proname, prosrc)` rather than prefix or name-only exemptions [P2-1]).
 ALLOWED_PG_CATALOG_LOC_PRONAMES: frozenset[tuple[str, str]] = frozenset({
     ("pg_tablespace_location", "pg_tablespace_location"),
     ("pg_get_object_address", "pg_get_object_address"),
@@ -336,11 +379,19 @@ ALLOWED_PG_CATALOG_LOC_PRONAMES: frozenset[tuple[str, str]] = frozenset({
     ("inet_client_port", "inet_client_port"),
     ("inet_server_addr", "inet_server_addr"),
     ("inet_server_port", "inet_server_port"),
+    ("inet_gist_consistent", "inet_gist_consistent"),
+    ("inet_gist_union", "inet_gist_union"),
+    ("inet_gist_compress", "inet_gist_compress"),
+    ("inet_gist_fetch", "inet_gist_fetch"),
+    ("inet_gist_penalty", "inet_gist_penalty"),
+    ("inet_gist_picksplit", "inet_gist_picksplit"),
+    ("inet_gist_same", "inet_gist_same"),
     ("inet_spg_config", "inet_spg_config"),
     ("inet_spg_choose", "inet_spg_choose"),
     ("inet_spg_picksplit", "inet_spg_picksplit"),
     ("inet_spg_inner_consistent", "inet_spg_inner_consistent"),
     ("inet_spg_leaf_consistent", "inet_spg_leaf_consistent"),
+    ("macaddr_sortsupport", "macaddr_sortsupport"),
     ("brin_minmax_multi_distance_macaddr", "brin_minmax_multi_distance_macaddr"),
     ("brin_minmax_multi_distance_macaddr8", "brin_minmax_multi_distance_macaddr8"),
     ("brin_minmax_multi_distance_inet", "brin_minmax_multi_distance_inet"),
@@ -456,6 +507,11 @@ INFORMATION_SCHEMA_TIMESTAMP_DEFAULTS = frozenset({
 # consume an already-banned `inet` value (never construct one), excluding ONLY
 # `family` from the dynamic pg_catalog.pg_proc set preserves 0 FPs.
 DYNAMIC_PG_CATALOG_EXCLUDED = frozenset({"family"})
+ALLOWED_DYNAMIC_EXCLUDED_ROWS: frozenset[
+    tuple[str, str, str, str, tuple[str, ...]]
+] = frozenset({
+    ("family", "f", "internal", "network_family", ("inet",)),
+})
 
 # Exact ratchet of landed json/jsonb columns across migrations 0001..0156:
 # 50 active base-table columns + 7 active view columns = 57 entries.
@@ -2851,7 +2907,10 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             "WHERE n.nspname = 'pg_catalog'"
         )
         pg_proc_touches: dict[str, list[bool]] = {}
-        pg_catalog_all_rows: list[tuple[int, str, str, str, str, list[str] | None, bool, str | None]] = []
+        pg_proc_user_spatial_names: set[str] = set()
+        pg_catalog_all_rows: list[
+            tuple[int, str, str, str, str, list[str] | None, bool, str | None, tuple[str, ...], bool]
+        ] = []
         pg_catalog_internal_rows: list[tuple[int, str, str, str, bool]] = []
         dynamic_spatial_prosrcs: set[str] = set()
         for (
@@ -2876,22 +2935,175 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 for oid in oids
                 for _, t in unwrap_base_types(oid)
             )
-            pg_proc_touches.setdefault(normalize_ident(pname), []).append(touches)
+            norm_pname = normalize_ident(pname)
+            pg_proc_touches.setdefault(norm_pname, []).append(touches)
             if poid < 16384:
                 sym = (prosrc or "").strip()
+                arg_typnames = tuple(
+                    type_map[a][1]
+                    if a in type_map and type_map[a][0] == "pg_catalog"
+                    else f"oid:{a}"
+                    for a in (argtypes or ())
+                )
+                has_allargtypes = bool(allargtypes)
                 pg_catalog_all_rows.append(
-                    (poid, pname, prokind, lanname, sym, proargnames, touches, agg_id_args)
+                    (
+                        poid,
+                        pname,
+                        prokind,
+                        lanname,
+                        sym,
+                        proargnames,
+                        touches,
+                        agg_id_args,
+                        arg_typnames,
+                        has_allargtypes,
+                    )
                 )
                 if lanname == "internal":
                     pg_catalog_internal_rows.append((poid, pname, prokind, sym, touches))
                     if prokind == "f" and touches and sym:
                         dynamic_spatial_prosrcs.add(sym)
+            elif touches:
+                pg_proc_user_spatial_names.add(norm_pname)
+
+        # Validate mixed spatial/non-spatial overloads and required stock
+        # non-spatial blockers BEFORE constructing `dynamic_forbidden_a` so any
+        # pruned or hijacked proname (including `length`/`max`/`min`/`text`/
+        # `trunc`/`family` or any user `oid >= 16384` spatial overload) is
+        # immediately added to `dynamic_forbidden_a` AND reported in Section 20b #1b.
+        pg_cat_rows_by_norm: dict[
+            str,
+            list[tuple[int, str, str, str, str, list[str] | None, bool, str | None, tuple[str, ...], bool]],
+        ] = {}
+        for row in pg_catalog_all_rows:
+            pg_cat_rows_by_norm.setdefault(normalize_ident(row[1]), []).append(row)
+
+        valid_mixed_spatial_pronames: set[str] = set()
+        valid_dynamic_excluded: set[str] = set()
+        mixed_overload_violations: list[str] = []
+
+        for norm_pname, rows_for_name in sorted(pg_cat_rows_by_norm.items()):
+            has_spatial = any(r[6] for r in rows_for_name)
+            has_non_spatial = any(not r[6] for r in rows_for_name)
+
+            if norm_pname in DYNAMIC_PG_CATALOG_EXCLUDED:
+                excl_ok = norm_pname not in pg_proc_user_spatial_names
+                for (
+                    poid,
+                    pname,
+                    prokind,
+                    lanname,
+                    sym,
+                    _args,
+                    _touches,
+                    _agg_id_args,
+                    arg_typnames,
+                    has_allargtypes,
+                ) in rows_for_name:
+                    is_stock_excl = (
+                        (norm_pname, prokind, lanname, sym, arg_typnames)
+                        in ALLOWED_DYNAMIC_EXCLUDED_ROWS
+                        and not has_allargtypes
+                    )
+                    if not is_stock_excl:
+                        excl_ok = False
+                        mixed_overload_violations.append(
+                            f"[Layer 1 System Pollution] pg_catalog.{pname} (oid={poid}) "
+                            f"has unexpected overload under excluded name {norm_pname!r} "
+                            f"(kind={prokind!r}, lang={lanname!r}, prosrc={sym!r}, "
+                            f"args={arg_typnames!r})"
+                        )
+                if excl_ok:
+                    valid_dynamic_excluded.add(norm_pname)
+                continue
+
+            if not has_spatial:
+                continue
+
+            if norm_pname in ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES:
+                name_ok = norm_pname not in pg_proc_user_spatial_names
+                for (
+                    poid,
+                    pname,
+                    prokind,
+                    lanname,
+                    sym,
+                    _args,
+                    touches,
+                    agg_id_args,
+                    arg_typnames,
+                    has_allargtypes,
+                ) in rows_for_name:
+                    if not touches:
+                        continue
+                    is_stock_row = (
+                        (norm_pname, prokind, lanname, sym, arg_typnames)
+                        in ALLOWED_STOCK_MIXED_SPATIAL_ROWS
+                        and not has_allargtypes
+                        and (prokind != "a" or agg_id_args == "inet")
+                    )
+                    if not is_stock_row:
+                        name_ok = False
+                        mixed_overload_violations.append(
+                            f"[Layer 1 System Pollution] pg_catalog.{pname} (oid={poid}) "
+                            f"has unexpected spatial overload "
+                            f"(kind={prokind!r}, lang={lanname!r}, prosrc={sym!r}, "
+                            f"args={arg_typnames!r}, agg_args={agg_id_args!r})"
+                        )
+
+                non_spatial_sigs = {
+                    (prokind, lanname, sym, arg_typnames)
+                    for (
+                        _poid,
+                        _pname,
+                        prokind,
+                        lanname,
+                        sym,
+                        _args,
+                        touches,
+                        _agg_id_args,
+                        arg_typnames,
+                        has_allargtypes,
+                    ) in rows_for_name
+                    if not touches and not has_allargtypes
+                }
+                non_spatial_sql_sigs = {
+                    (prokind, lanname, arg_typnames)
+                    for (prokind, lanname, _sym, arg_typnames) in non_spatial_sigs
+                }
+                for (
+                    req_kind,
+                    req_lang,
+                    req_prosrc,
+                    req_args,
+                ) in REQUIRED_STOCK_MIXED_NONSPATIAL_BLOCKERS[norm_pname]:
+                    if req_prosrc is None:
+                        present = (req_kind, req_lang, req_args) in non_spatial_sql_sigs
+                    else:
+                        present = (req_kind, req_lang, req_prosrc, req_args) in non_spatial_sigs
+                    if not present:
+                        name_ok = False
+                        mixed_overload_violations.append(
+                            f"[Layer 1 System Pollution] pg_catalog.{norm_pname} "
+                            f"is missing required stock non-spatial blocker overload "
+                            f"(kind={req_kind!r}, lang={req_lang!r}, "
+                            f"prosrc={req_prosrc!r}, args={req_args!r})"
+                        )
+                if name_ok:
+                    valid_mixed_spatial_pronames.add(norm_pname)
+            elif has_non_spatial:
+                mixed_overload_violations.append(
+                    f"[Layer 1 System Pollution] pg_catalog.{norm_pname} "
+                    f"has unexpected mixed spatial/non-spatial overloads"
+                )
+
         dynamic_forbidden_a = frozenset(
             pname
             for pname, flags in pg_proc_touches.items()
             if any(flags)
-            and pname not in ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES
-            and pname not in DYNAMIC_PG_CATALOG_EXCLUDED
+            and pname not in valid_mixed_spatial_pronames
+            and pname not in valid_dynamic_excluded
         )
 
         def audit_sql(
@@ -4051,26 +4263,30 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                     violations.extend(audit_sql(prosrc, context=f"{pctx} prosrc"))
 
         # 1b. pg_catalog oid < 16384 mixed spatial/non-spatial overload closure ([P0-1]),
-        #     proname/proargnames identifier audit ([P1-1]), and LANGUAGE internal
+        #     proname/proargnames identifier audit ([P1-1 / P2-1]), and LANGUAGE internal
         #     rename & C-symbol aliasing audit:
-        pg_cat_rows_by_norm: dict[str, list[tuple[int, str, str, str, str, list[str] | None, bool, str | None]]] = {}
         for row in pg_catalog_all_rows:
-            poid, pname, prokind, lanname, sym, proargnames, touches, agg_id_args = row
-            norm_pname = normalize_ident(pname)
-            pg_cat_rows_by_norm.setdefault(norm_pname, []).append(row)
+            (
+                poid,
+                pname,
+                _prokind,
+                lanname,
+                sym,
+                proargnames,
+                touches,
+                _agg_id_args,
+                _arg_typnames,
+                _has_allargtypes,
+            ) = row
 
-            # [P1-1] Audit proname & proargnames across ALL pg_catalog oid < 16384 routines
+            # [P1-1 / P2-1] Audit proname & proargnames across ALL pg_catalog oid < 16384 routines
             phits = find_forbidden_location_identifier(pname)
             if phits:
                 is_allowed_stock_name = (
-                    (pname, sym) in ALLOWED_PG_CATALOG_LOC_PRONAMES
+                    (lanname == "internal" and (pname, sym) in ALLOWED_PG_CATALOG_LOC_PRONAMES)
                     or (
                         set(phits) <= {"inet", "cidr", "macaddr", "macaddr8"}
-                        and (
-                            touches
-                            or pname.startswith(("inet_gist_", "spg_inet_"))
-                            or pname == "macaddr_sortsupport"
-                        )
+                        and touches
                     )
                 )
                 if not is_allowed_stock_name:
@@ -4087,29 +4303,8 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                         f"param {argname!r} matches {ahits}"
                     )
 
-        # [P0-1] Closed mixed spatial/non-spatial overload invariant across pg_catalog oid < 16384
-        for norm_pname, rows_for_name in sorted(pg_cat_rows_by_norm.items()):
-            has_spatial = any(r[6] for r in rows_for_name)
-            has_non_spatial = any(not r[6] for r in rows_for_name)
-            if has_spatial and has_non_spatial:
-                if norm_pname not in ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES:
-                    violations.append(
-                        f"[Layer 1 System Pollution] pg_catalog.{norm_pname} "
-                        f"has unexpected mixed spatial/non-spatial overloads"
-                    )
-                else:
-                    for poid, pname, prokind, _lan, sym, _args, touches, agg_id_args in rows_for_name:
-                        if not touches:
-                            continue
-                        is_stock_row = (norm_pname, prokind, sym) in ALLOWED_STOCK_MIXED_SPATIAL_ROWS and (
-                            prokind != "a" or agg_id_args == "inet"
-                        )
-                        if not is_stock_row:
-                            violations.append(
-                                f"[Layer 1 System Pollution] pg_catalog.{pname} (oid={poid}) "
-                                f"has unexpected spatial overload "
-                                f"(kind={prokind!r}, prosrc={sym!r}, args={agg_id_args!r})"
-                            )
+        # [P0-1] Emit closed mixed spatial/non-spatial overload & required blocker findings
+        violations.extend(mixed_overload_violations)
 
         # LANGUAGE internal rename & C-symbol aliasing ([P0-1]):
         for poid, proname, prokind, prosrc, touches in pg_catalog_internal_rows:
@@ -5478,8 +5673,12 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             (
                 lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
                 [
+                    (16, "pg_catalog", "bool", "b", 0, 0, 0, "B"),
+                    (18, "pg_catalog", "char", "b", 0, 0, 0, "S"),
+                    (19, "pg_catalog", "name", "b", 0, 0, 0, "S"),
                     (25, "pg_catalog", "text", "b", 0, 0, 0, "S"),
                     (869, "pg_catalog", "inet", "b", 0, 0, 0, "I"),
+                    (1042, "pg_catalog", "bpchar", "b", 0, 0, 0, "S"),
                 ],
             ),
             (
@@ -5494,7 +5693,11 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
                     (954, "loread", "f", "internal", "be_loread", None, 25, [25], None, None),
                     (2197, "inet_client_port", "f", "internal", "inet_client_port", None, 25, [], None, None),
                     (2624, "pg_read_file", "f", "internal", "pg_read_file_all", None, 25, [25], None, None),
-                    # Stock PG18 overloaded text(inet) -> touches=True -> 0 FPs!
+                    # Stock PG18 overloaded text(...) + text(inet) -> 0 FPs!
+                    (112, "text", "f", "internal", "booltext", None, 25, [16], None, None),
+                    (401, "text", "f", "internal", "rtrim1", None, 25, [1042], None, None),
+                    (946, "text", "f", "internal", "chartext", None, 25, [18], None, None),
+                    (406, "text", "f", "internal", "name_text", None, 25, [19], None, None),
                     (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
                     # Adversarial renames & C-symbol aliases -> MUST ALL FAIL!
                     (2925, "pg_benign_xml", "f", "internal", "query_to_xml", None, 25, [25], None, None),
@@ -5579,31 +5782,48 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             (
                 lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
                 [
+                    (16, "pg_catalog", "bool", "b", 0, 0, 0, "B"),
+                    (17, "pg_catalog", "bytea", "b", 0, 0, 0, "U"),
+                    (18, "pg_catalog", "char", "b", 0, 0, 0, "S"),
+                    (19, "pg_catalog", "name", "b", 0, 0, 0, "S"),
                     (23, "pg_catalog", "int4", "b", 0, 0, 0, "N"),
                     (25, "pg_catalog", "text", "b", 0, 0, 0, "S"),
                     (600, "pg_catalog", "point", "b", 701, 0, 0, "G"),
                     (601, "pg_catalog", "lseg", "b", 600, 0, 0, "G"),
                     (602, "pg_catalog", "path", "b", 0, 0, 0, "G"),
                     (603, "pg_catalog", "box", "b", 600, 0, 0, "G"),
-                    (829, "pg_catalog", "macaddr", "b", 0, 0, 0, "U"),
+                    (701, "pg_catalog", "float8", "b", 0, 0, 0, "N"),
                     (774, "pg_catalog", "macaddr8", "b", 0, 0, 0, "U"),
+                    (829, "pg_catalog", "macaddr", "b", 0, 0, 0, "U"),
                     (869, "pg_catalog", "inet", "b", 0, 0, 0, "I"),
+                    (1042, "pg_catalog", "bpchar", "b", 0, 0, 0, "S"),
+                    (1560, "pg_catalog", "bit", "b", 0, 0, 0, "V"),
+                    (1700, "pg_catalog", "numeric", "b", 0, 0, 0, "N"),
+                    (3614, "pg_catalog", "tsvector", "b", 0, 0, 0, "U"),
                 ],
             ),
             (
                 lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
                 [
-                    # Stock 5 mixed names with exact 7 spatial rows -> 0 FPs!
+                    # Stock 5 mixed names with exact 7 spatial rows + required stock blockers -> 0 FPs!
                     (1317, "length", "f", "internal", "textlen", None, 23, [25], None, None),
-                    (1532, "length", "f", "internal", "lseg_length", None, 23, [601], None, None),
-                    (1533, "length", "f", "internal", "path_length", None, 23, [602], None, None),
-                    (2116, "max", "a", "internal", "aggregate_dummy", None, 23, [23], None, "integer"),
+                    (1372, "length", "f", "internal", "bpcharlen", None, 23, [1042], None, None),
+                    (1948, "length", "f", "internal", "byteaoctetlen", None, 23, [17], None, None),
+                    (1581, "length", "f", "internal", "bitlength", None, 23, [1560], None, None),
+                    (3711, "length", "f", "internal", "tsvector_length", None, 23, [3614], None, None),
+                    (1532, "length", "f", "internal", "lseg_length", None, 701, [601], None, None),
+                    (1533, "length", "f", "internal", "path_length", None, 701, [602], None, None),
+                    (2116, "max", "a", "internal", "aggregate_dummy", None, 25, [25], None, "text"),
                     (3564, "max", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
-                    (2132, "min", "a", "internal", "aggregate_dummy", None, 23, [23], None, "integer"),
+                    (2132, "min", "a", "internal", "aggregate_dummy", None, 25, [25], None, "text"),
                     (3565, "min", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
-                    (112, "text", "f", "internal", "chartext", None, 25, [25], None, None),
+                    (112, "text", "f", "internal", "booltext", None, 25, [16], None, None),
+                    (401, "text", "f", "internal", "rtrim1", None, 25, [1042], None, None),
+                    (946, "text", "f", "internal", "chartext", None, 25, [18], None, None),
+                    (406, "text", "f", "internal", "name_text", None, 25, [19], None, None),
                     (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
-                    (1709, "trunc", "f", "internal", "numeric_trunc", None, 23, [23], None, None),
+                    (228, "trunc", "f", "internal", "dtrunc", None, 701, [701], None, None),
+                    (1710, "trunc", "f", "sql", "", None, 1700, [1700], None, None),
                     (436, "trunc", "f", "internal", "macaddr_trunc", None, 829, [829], None, None),
                     (4128, "trunc", "f", "internal", "macaddr8_trunc", None, 774, [774], None, None),
                     # Witness 1A: point_distance renamed to abs (mixed on non-allowlisted proname!)
@@ -5631,7 +5851,7 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             ),
         ]
         violations, _ = audit_live_catalog(_FakeConn(responses))
-        for clean_sub in ("lseg_length", "path_length", "network_show", "macaddr_trunc", "macaddr8_trunc"):
+        for clean_sub in ("lseg_length", "path_length", "network_show", "macaddr_trunc", "macaddr8_trunc", "missing required stock"):
             self.assertFalse(
                 any(clean_sub in v for v in violations),
                 f"Stock mixed spatial row {clean_sub!r} must not be flagged: {violations!r}",
@@ -5641,8 +5861,8 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             "pg_catalog.inetnot has unexpected mixed spatial/non-spatial overloads",
             "pg_catalog.on_pb has unexpected mixed spatial/non-spatial overloads",
             "pg_catalog.string_agg has unexpected mixed spatial/non-spatial overloads",
-            "pg_catalog.text (oid=992) has unexpected spatial overload (kind='f', prosrc='point_distance'",
-            "pg_catalog.min (oid=3567) has unexpected spatial overload (kind='a', prosrc='aggregate_dummy', args='point')",
+            "pg_catalog.text (oid=992) has unexpected spatial overload (kind='f', lang='internal', prosrc='point_distance'",
+            "pg_catalog.min (oid=3567) has unexpected spatial overload (kind='a', lang='internal', prosrc='aggregate_dummy', args=('point',), agg_args='point')",
             "[Invariant A] view spine.adv_v_1b: forbidden spatial/network/location token 'inetnot'",
             "[Invariant A] view spine.adv_v_1b: forbidden spatial/network/location token 'on_pb'",
         ):
@@ -5812,6 +6032,282 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
         violations, _ = audit_live_catalog(_FakeConn())
         self.assertTrue(any("[Layer 1 Collation]" in v for v in violations), violations)
         self.assertTrue(any("collation spine.user_latitude matches" in v for v in violations), violations)
+
+    def test_sidekick_r2_p0_1_mixed_spatial_blocker_pruning_and_hijack_unit(self):
+        """[P0-1] Zero-DB unit proof curing Side-Kick R2 Witnesses 1A, 1B, 1C,
+        plus oid >= 16384 user spatial overload and `family` hijack closure."""
+        class _FakeCursor:
+            def __init__(self, responses):
+                self._responses = responses
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, query):
+                for pred, rows in self._responses:
+                    if pred(query):
+                        self._rows = rows
+                        return
+                self._rows = []
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, responses):
+                self._responses = responses
+
+            def cursor(self):
+                return _FakeCursor(self._responses)
+
+        stock_types = [
+            (16, "pg_catalog", "bool", "b", 0, 0, 0, "B"),
+            (17, "pg_catalog", "bytea", "b", 0, 0, 0, "U"),
+            (18, "pg_catalog", "char", "b", 0, 0, 0, "S"),
+            (19, "pg_catalog", "name", "b", 0, 0, 0, "S"),
+            (23, "pg_catalog", "int4", "b", 0, 0, 0, "N"),
+            (25, "pg_catalog", "text", "b", 0, 0, 0, "S"),
+            (600, "pg_catalog", "point", "b", 701, 0, 0, "G"),
+            (601, "pg_catalog", "lseg", "b", 600, 0, 0, "G"),
+            (602, "pg_catalog", "path", "b", 0, 0, 0, "G"),
+            (603, "pg_catalog", "box", "b", 600, 0, 0, "G"),
+            (701, "pg_catalog", "float8", "b", 0, 0, 0, "N"),
+            (774, "pg_catalog", "macaddr8", "b", 0, 0, 0, "U"),
+            (829, "pg_catalog", "macaddr", "b", 0, 0, 0, "U"),
+            (869, "pg_catalog", "inet", "b", 0, 0, 0, "I"),
+            (1042, "pg_catalog", "bpchar", "b", 0, 0, 0, "S"),
+            (1560, "pg_catalog", "bit", "b", 0, 0, 0, "V"),
+            (1700, "pg_catalog", "numeric", "b", 0, 0, 0, "N"),
+            (3614, "pg_catalog", "tsvector", "b", 0, 0, 0, "U"),
+        ]
+
+        def _run(pg_proc_rows, user_views):
+            responses = [
+                (
+                    lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
+                    stock_types,
+                ),
+                (
+                    lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
+                    pg_proc_rows,
+                ),
+                (
+                    lambda q: "pg_catalog.pg_get_viewdef(c.oid, true)" in q and "NOT IN ('pg_catalog'" in q,
+                    user_views,
+                ),
+            ]
+            violations, _ = audit_live_catalog(_FakeConn(responses))
+            return violations
+
+        # 0. Clean stock PG18 baseline -> 0 FPs on all 5 mixed names + `family` column
+        stock_procs = [
+            (1317, "length", "f", "internal", "textlen", None, 23, [25], None, None),
+            (1372, "length", "f", "internal", "bpcharlen", None, 23, [1042], None, None),
+            (1948, "length", "f", "internal", "byteaoctetlen", None, 23, [17], None, None),
+            (1581, "length", "f", "internal", "bitlength", None, 23, [1560], None, None),
+            (3711, "length", "f", "internal", "tsvector_length", None, 23, [3614], None, None),
+            (2012, "length", "f", "internal", "bytea_string_length", None, 23, [17, 19], None, None),
+            (1532, "length", "f", "internal", "lseg_length", None, 701, [601], None, None),
+            (1533, "length", "f", "internal", "path_length", None, 701, [602], None, None),
+            (2116, "max", "a", "internal", "aggregate_dummy", None, 25, [25], None, "text"),
+            (3564, "max", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
+            (2132, "min", "a", "internal", "aggregate_dummy", None, 25, [25], None, "text"),
+            (3565, "min", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
+            (112, "text", "f", "internal", "booltext", None, 25, [16], None, None),
+            (401, "text", "f", "internal", "rtrim1", None, 25, [1042], None, None),
+            (946, "text", "f", "internal", "chartext", None, 25, [18], None, None),
+            (406, "text", "f", "internal", "name_text", None, 25, [19], None, None),
+            (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
+            (228, "trunc", "f", "internal", "dtrunc", None, 701, [701], None, None),
+            (1710, "trunc", "f", "sql", "", None, 1700, [1700], None, None),
+            (436, "trunc", "f", "internal", "macaddr_trunc", None, 829, [829], None, None),
+            (4128, "trunc", "f", "internal", "macaddr8_trunc", None, 774, [774], None, None),
+            (711, "family", "f", "internal", "network_family", None, 23, [869], None, None),
+        ]
+        v_clean = _run(
+            stock_procs,
+            [
+                (
+                    "spine",
+                    "benign_stock_view",
+                    "SELECT pg_catalog.length('abc'), pg_catalog.text('a'::bpchar), "
+                    "pg_catalog.min('a'), pg_catalog.max('b'), pg_catalog.trunc(1.5), family "
+                    "FROM spine.taxonomy_leaves",
+                ),
+            ],
+        )
+        self.assertEqual(v_clean, [], f"Stock PG18 mixed baseline must have 0 FPs: {v_clean!r}")
+
+        # Witness 1A: Prune ALL non-spatial `text(...)` (has_non_spatial=False) +
+        # hijack `point_distance`, `box_contain_pt`, `network_subeq` onto `text`.
+        v_1a = _run(
+            [
+                (991, "text", "f", "internal", "point_distance", None, 701, [600, 600], None, None),
+                (483, "text", "f", "internal", "box_contain_pt", None, 16, [603, 600], None, None),
+                (928, "text", "f", "internal", "network_subeq", None, 16, [869, 869], None, None),
+            ],
+            [
+                ("spine", "adv_v_1a", "SELECT pg_catalog.text('(37.77,-122.42)', '(37.78,-122.41)')"),
+            ],
+        )
+        for expected in (
+            "pg_catalog.text (oid=991) has unexpected spatial overload (kind='f', lang='internal', prosrc='point_distance'",
+            "pg_catalog.text (oid=483) has unexpected spatial overload (kind='f', lang='internal', prosrc='box_contain_pt'",
+            "pg_catalog.text (oid=928) has unexpected spatial overload (kind='f', lang='internal', prosrc='network_subeq'",
+            "pg_catalog.text is missing required stock non-spatial blocker overload (kind='f', lang='internal', prosrc='booltext'",
+            "[Invariant A] view spine.adv_v_1a: forbidden spatial/network/location token 'text'",
+        ):
+            self.assertTrue(any(expected in v for v in v_1a), f"Witness 1A missed {expected!r}: {v_1a!r}")
+
+        # Witness 1B: Prune 1-arg non-spatial `length(...)` + `length(lseg)` while
+        # keeping 2-arg `length(bytea, name)` (has_non_spatial=True) + 1-arg `length(path)`.
+        v_1b = _run(
+            [
+                (2012, "length", "f", "internal", "bytea_string_length", None, 23, [17, 19], None, None),
+                (1533, "length", "f", "internal", "path_length", None, 701, [602], None, None),
+            ],
+            [
+                ("spine", "adv_v_1b", "SELECT pg_catalog.length('[(37.77,-122.42),(37.78,-122.41)]')"),
+            ],
+        )
+        for expected in (
+            "pg_catalog.length is missing required stock non-spatial blocker overload (kind='f', lang='internal', prosrc='textlen'",
+            "pg_catalog.length is missing required stock non-spatial blocker overload (kind='f', lang='internal', prosrc='bpcharlen'",
+            "[Invariant A] view spine.adv_v_1b: forbidden spatial/network/location token 'length'",
+        ):
+            self.assertTrue(any(expected in v for v in v_1b), f"Witness 1B missed {expected!r}: {v_1b!r}")
+
+        # Witness 1C: Prune non-spatial `text(...)`, `min(...)`, `trunc(...)` leaving
+        # `text(inet)`, `min(inet)` + hijacked `min(point, point)`, and `trunc(macaddr)`.
+        v_1c = _run(
+            [
+                (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
+                (3565, "min", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
+                (991, "min", "f", "internal", "point_distance", None, 701, [600, 600], None, None),
+                (436, "trunc", "f", "internal", "macaddr_trunc", None, 829, [829], None, None),
+            ],
+            [
+                (
+                    "spine",
+                    "adv_v_1c",
+                    "SELECT pg_catalog.text('192.0.2.5/24'), "
+                    "pg_catalog.min('192.0.2.5/24'), "
+                    "pg_catalog.trunc('08:00:2b:01:02:03')",
+                ),
+            ],
+        )
+        for expected in (
+            "pg_catalog.text is missing required stock non-spatial blocker overload",
+            "pg_catalog.min is missing required stock non-spatial blocker overload (kind='a', lang='internal', prosrc='aggregate_dummy', args=('text',))",
+            "pg_catalog.min (oid=991) has unexpected spatial overload (kind='f', lang='internal', prosrc='point_distance'",
+            "pg_catalog.trunc is missing required stock non-spatial blocker overload (kind='f', lang='internal', prosrc='dtrunc'",
+            "pg_catalog.trunc is missing required stock non-spatial blocker overload (kind='f', lang='sql', prosrc=None, args=('numeric',))",
+            "[Invariant A] view spine.adv_v_1c: forbidden spatial/network/location token 'text'",
+            "[Invariant A] view spine.adv_v_1c: forbidden spatial/network/location token 'min'",
+            "[Invariant A] view spine.adv_v_1c: forbidden spatial/network/location token 'trunc'",
+        ):
+            self.assertTrue(any(expected in v for v in v_1c), f"Witness 1C missed {expected!r}: {v_1c!r}")
+
+        # Extra closure: user `oid >= 16384` spatial overload on `length` AND
+        # hijack onto excluded proname `family` MUST fail closed & enter dynamic_forbidden_a!
+        v_extra = _run(
+            stock_procs
+            + [
+                (25001, "length", "f", "sql", "", None, 701, [600, 600], None, None),
+                (991, "family", "f", "internal", "point_distance", None, 701, [600, 600], None, None),
+            ],
+            [
+                ("spine", "adv_v_extra", "SELECT pg_catalog.length('a'), family FROM spine.t"),
+            ],
+        )
+        for expected in (
+            "[Invariant A] view spine.adv_v_extra: forbidden spatial/network/location token 'length'",
+            "pg_catalog.family (oid=991) has unexpected overload under excluded name 'family'",
+            "[Invariant A] view spine.adv_v_extra: forbidden spatial/network/location token 'family'",
+        ):
+            self.assertTrue(any(expected in v for v in v_extra), f"Extra closure missed {expected!r}: {v_extra!r}")
+
+    def test_sidekick_r2_p2_1_pg_catalog_loc_proname_exact_pin_unit(self):
+        """[P2-1] Zero-DB unit proof that `inet_gist_*`, `spg_inet_*`, and
+        `macaddr_sortsupport` have NO prefix/name-only exemption: only exact
+        stock `(proname, prosrc)` internal pairs pass, while renamed builtins
+        like `ALTER FUNCTION pg_catalog.now() RENAME TO inet_gist_custom` fail."""
+        class _FakeCursor:
+            def __init__(self, responses):
+                self._responses = responses
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, query):
+                for pred, rows in self._responses:
+                    if pred(query):
+                        self._rows = rows
+                        return
+                self._rows = []
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, responses):
+                self._responses = responses
+
+            def cursor(self):
+                return _FakeCursor(self._responses)
+
+        stock_rows = [
+            (3551, "inet_gist_consistent", "f", "internal", "inet_gist_consistent", None, 25, [25], None, None),
+            (3552, "inet_gist_union", "f", "internal", "inet_gist_union", None, 25, [25], None, None),
+            (3553, "inet_gist_compress", "f", "internal", "inet_gist_compress", None, 25, [25], None, None),
+            (3554, "inet_gist_fetch", "f", "internal", "inet_gist_fetch", None, 25, [25], None, None),
+            (3555, "inet_gist_penalty", "f", "internal", "inet_gist_penalty", None, 25, [25], None, None),
+            (3556, "inet_gist_picksplit", "f", "internal", "inet_gist_picksplit", None, 25, [25], None, None),
+            (3557, "inet_gist_same", "f", "internal", "inet_gist_same", None, 25, [25], None, None),
+            (4054, "inet_spg_config", "f", "internal", "inet_spg_config", None, 25, [25], None, None),
+            (4055, "inet_spg_choose", "f", "internal", "inet_spg_choose", None, 25, [25], None, None),
+            (4056, "inet_spg_picksplit", "f", "internal", "inet_spg_picksplit", None, 25, [25], None, None),
+            (4057, "inet_spg_inner_consistent", "f", "internal", "inet_spg_inner_consistent", None, 25, [25], None, None),
+            (4058, "inet_spg_leaf_consistent", "f", "internal", "inet_spg_leaf_consistent", None, 25, [25], None, None),
+            (3180, "macaddr_sortsupport", "f", "internal", "macaddr_sortsupport", None, 25, [25], None, None),
+        ]
+        attack_rows = [
+            (1299, "inet_gist_custom", "f", "internal", "now", None, 25, [], None, None),
+            (1300, "spg_inet_custom", "f", "internal", "now", None, 25, [], None, None),
+            (1301, "inet_gist_union", "f", "internal", "now", None, 25, [], None, None),
+            (1302, "macaddr_sortsupport", "f", "internal", "now", None, 25, [], None, None),
+            (1303, "inet_gist_union", "f", "sql", "inet_gist_union", None, 25, [], None, None),
+        ]
+        responses = [
+            (
+                lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
+                [(25, "pg_catalog", "text", "b", 0, 0, 0, "S")],
+            ),
+            (
+                lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
+                stock_rows + attack_rows,
+            ),
+        ]
+        violations, _ = audit_live_catalog(_FakeConn(responses))
+        for poid, pname, *_ in stock_rows:
+            self.assertFalse(
+                any(f"pg_catalog.{pname} (oid={poid})" in v for v in violations),
+                f"Stock PG18 hook pg_catalog.{pname} (oid={poid}) must not be flagged: {violations!r}",
+            )
+        for poid, pname, *_ in attack_rows:
+            expected = f"pg_catalog.{pname} (oid={poid}) name matches"
+            self.assertTrue(
+                any(expected in v for v in violations),
+                f"[P2-1] Missed renamed builtin {expected!r}: {violations!r}",
+            )
 
 
 # ── Live PostgreSQL 18 Integration Tests ─────────────────────────────────────
