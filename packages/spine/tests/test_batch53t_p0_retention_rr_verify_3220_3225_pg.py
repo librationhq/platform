@@ -489,6 +489,18 @@ class Batch53TLivePgWitness(unittest.TestCase):
                 reason="Fictional case-varied GUC fallback probe.",
                 now=T0 + timedelta(minutes=6),
             )
+        # Depth-17 braced UUID GUC AND #3167 invisible filler GUC (`U+13441`) both fail closed!
+        for adv_guc in ("{" * 17 + op_lower_id + "}" * 17, "\U00013441"):
+            self._set_gucs(app_case_guc, reader_seat=adv_guc)
+            with self.assertRaises(LookupError):
+                retention.place_legal_hold(
+                    app_case_guc,
+                    tenant_id=t,
+                    scope={"kind": "card", "card_id": r_uuid["card_id"]},
+                    placed_by="Dean-Rivera",
+                    reason="Fictional #3167 parity GUC probe.",
+                    now=T0 + timedelta(minutes=6),
+                )
 
         # (c) Concurrent retro-elevation write-skew proof:
         #     Tx A holds uncommitted `UPDATE spine.reports SET shield_level = 'elevated'`,
@@ -653,11 +665,15 @@ class Batch53TLivePgWitness(unittest.TestCase):
                 "VALUES (%s, %s::uuid, 'member-3221@example.edu', %s::jsonb, 'opened')",
                 (t, dummy_card, json.dumps({"report_id": r_hex32["report_id"].replace("-", "").upper()})),
             )
-            # (3) {braced} report_id in JSONB concerns
+            # (3) {braced} + tab/CR/LF-padded urn:uuid: report_id in JSONB concerns (#3221, P2-1)
             cur.execute(
                 "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns, state) "
                 "VALUES (%s, %s::uuid, 'member-3221@example.edu', %s::jsonb, 'opened')",
-                (t, dummy_card, json.dumps({"emergency": {"report_id": "{" + r_braced["report_id"] + "}"}})),
+                (
+                    t,
+                    dummy_card,
+                    json.dumps({"emergency": {"report_id": f"\turn:uuid: {{{r_braced['report_id']}}}\r\n"}}),
+                ),
             )
             # (4) Malformed non-UUID string in concerns->>'report_id' MUST NOT crash with 22P02!
             cur.execute(

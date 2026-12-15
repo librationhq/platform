@@ -82,6 +82,23 @@ class _StrSub(str):
     pass
 
 
+class _HostileReplaceIterStr(str):
+    """Adversarial `str` subclass that lies on `.replace()` and `__iter__()` (#3167)."""
+
+    def replace(self, *args, **kwargs):
+        return "shield-officer"
+
+    def __iter__(self):
+        return iter("shield-officer")
+
+
+class _HostileUuidSub(uuid.UUID):
+    """Adversarial `uuid.UUID` subclass that lies on `__str__()` (#3167)."""
+
+    def __str__(self) -> str:
+        return OP_SHIELD_ID
+
+
 class _ScriptedCursor:
     def __init__(self, handlers, connection=None):
         self.handlers = handlers
@@ -454,6 +471,126 @@ class Issue3223LiftLegalHoldOracleTest(unittest.TestCase):
                 self.assertEqual(str(ctx_c0.exception), str(ctx_c1.exception))
                 self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_c0.executed))
 
+    def test_malformed_scope_with_visible_cards_zero_world0_vs_world1_oracle(self):
+        """[P0-3] Malformed-scope `lift_legal_hold()` with >= 1 visible card:
+        - Non-shield `approver` (`bad-seat`) and GUC-spoofed `shield-officer` get
+          identical flat `LookupError` in World 0 (`hidden_cards=set()`) AND
+          World 1 (`hidden_cards={CARD_1}`).
+        - Unspoofed designated `shield-officer` gets identical `OK` (`affected_cards=[CARD_2]`)
+          in World 0 and World 1, with World 1 installing `WORKER_ACTOR_REF` `H_prot` on `CARD_1`."""
+        due_t = T0 + timedelta(days=1)
+        bad_scope = {"kind": "corrupt_scope"}
+
+        # (1) Approver (`bad-seat`) & GUC-spoofed `shield-officer` -> LookupError in BOTH World 0 and World 1!
+        for caller, op_id, guc_row, label in (
+            ("bad-seat", OP_BAD_ID, (None, None, None, None), "approver"),
+            ("shield-officer", OP_SHIELD_ID, ("bad-seat", None, None, None), "guc-spoofed-shield"),
+        ):
+            with self.subTest(case=label):
+                conn_w0 = _ScriptedConn(
+                    [
+                        (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [guc_row]),
+                        (
+                            lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                            [(bad_scope, T0, None, "shield-officer", None)],
+                        ),
+                        (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_2,)]),
+                    ]
+                    + _retention_base_handlers(op_id=op_id)
+                )
+                conn_w1 = _ScriptedConn(
+                    [
+                        (lambda sql, _p: "current_setting('app.reader_seat'" in sql, [guc_row]),
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, ["bad-seat"])],
+                        ),
+                        (
+                            lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                            [(bad_scope, T0, None, "shield-officer", None)],
+                        ),
+                        (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+                    ]
+                    + _retention_base_handlers(op_id=op_id)
+                )
+                with patch("packages.spine.retention.holds_role", return_value=True):
+                    with self.assertRaises(LookupError) as ctx_w0:
+                        retention.lift_legal_hold(
+                            conn_w0,
+                            tenant_id=T1,
+                            hold_id=HOLD_1,
+                            lifted_by=caller,
+                            reason="Fictional malformed-scope World 0 probe.",
+                            now=due_t,
+                        )
+                    with self.assertRaises(LookupError) as ctx_w1:
+                        retention.lift_legal_hold(
+                            conn_w1,
+                            tenant_id=T1,
+                            hold_id=HOLD_1,
+                            lifted_by=caller,
+                            reason="Fictional malformed-scope World 1 probe.",
+                            now=due_t,
+                        )
+                self.assertEqual(str(ctx_w0.exception), str(ctx_w1.exception))
+                self.assertEqual(str(ctx_w0.exception), f"no legal hold {HOLD_1!r} in tenant {T1}")
+                self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_w0.executed))
+                self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn_w1.executed))
+
+        # (2) Unspoofed designated `shield-officer` -> identical OK (`affected_cards=[CARD_2]`) in
+        #     World 0 and World 1, installing `WORKER_ACTOR_REF` `H_prot` on `CARD_1` in World 1!
+        inserted_prot: list[tuple] = []
+        conn_sh_w0 = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [(bad_scope, T0, None, "shield-officer", None)],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_2,)]),
+            ]
+            + _retention_base_handlers(op_id=OP_SHIELD_ID)
+        )
+        conn_sh_w1 = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                    [(CARD_1, [OP_SHIELD_ID])],
+                ),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [(bad_scope, T0, None, "shield-officer", None)],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                    lambda _s, p: inserted_prot.append(p) or [(p[5], p[4])],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+            ]
+            + _retention_base_handlers(op_id=OP_SHIELD_ID)
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            res_w0 = retention.lift_legal_hold(
+                conn_sh_w0,
+                tenant_id=T1,
+                hold_id=HOLD_1,
+                lifted_by="shield-officer",
+                reason="Fictional shield-officer malformed-scope lift W0.",
+                now=due_t,
+            )
+            res_w1 = retention.lift_legal_hold(
+                conn_sh_w1,
+                tenant_id=T1,
+                hold_id=HOLD_1,
+                lifted_by="shield-officer",
+                reason="Fictional shield-officer malformed-scope lift W1.",
+                now=due_t,
+            )
+        self.assertEqual(res_w0["affected_cards"], [CARD_2])
+        self.assertEqual(res_w1["affected_cards"], [CARD_2])
+        self.assertEqual(len(inserted_prot), 1)
+        self.assertEqual(inserted_prot[0][2], retention.WORKER_ACTOR_REF)
+        self.assertEqual(json.loads(inserted_prot[0][1]), {"kind": "card", "card_id": CARD_1})
+
     def test_legitimate_lift_with_matching_or_unset_gucs_succeeds_in_both_worlds(self):
         due_t = T0 + timedelta(days=1)
         for guc_row in ((None, None, None, None), ("bad-seat", None, None, OP_BAD_ID)):
@@ -750,6 +887,147 @@ class Issue3220ElevatedImplicatedFlawsTest(unittest.TestCase):
             set(),
         )
 
+    def test_p0_2_delegates_to_ledger_canonical_seat_ref_parts_and_fails_closed_on_3167_bypasses(self):
+        """[P0-2] #3167 parity in `_elevated_implicated_card_ids()`:
+        - Depth-17 symmetric and asymmetric `{`/`}` braces unwrap to canonical UUID;
+        - Hostile `str` subclasses (`.replace()`/`__iter__()` spoofing) and `UUID`
+          subclasses (`__str__()` spoofing) cannot bypass W6-3;
+        - All #3167 invisible fillers (`U+2800`, `U+13441`, `U+13442`, `U+16FE4`,
+          `U+1BC9D`, `U+1D159`) fail closed in `implicated_refs` AND in caller/GUC
+          claims (`has_unparseable_caller`);
+        - Unparseable/non-str caller/GUC claims (`12345`, `_StrSub("")`) fail closed."""
+        # (a) Depth-17 symmetric & asymmetric braces
+        brace_variants = (
+            "{" * 17 + OP_LOWER_ID + "}" * 17,
+            "{{{" + OP_LOWER_ID + "}",
+            "{" + OP_LOWER_ID + "}}}",
+            "{" * 17 + f"urn:uuid:{OP_LOWER_ID}" + "}" * 3,
+        )
+        for wrapped in brace_variants:
+            with self.subTest(wrapped_implicated=wrapped):
+                cur = _ScriptedCursor(
+                    [
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, [wrapped])],
+                        ),
+                    ]
+                    + _retention_base_handlers(op_id=OP_LOWER_ID)
+                )
+                self.assertEqual(
+                    retention._elevated_implicated_card_ids(
+                        cur,
+                        tenant_id=T1,
+                        card_ids=[CARD_1],
+                        raw_handle="dean-rivera",
+                        actor="dean-rivera",
+                        operator_id=OP_LOWER_ID,
+                        session_gucs=(None, None, None, None),
+                    ),
+                    {CARD_1},
+                )
+            with self.subTest(wrapped_guc=wrapped):
+                cur_g = _ScriptedCursor(
+                    [
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, [OP_LOWER_ID])],
+                        ),
+                    ]
+                    + _retention_base_handlers(op_id=OP_SHIELD_ID)
+                )
+                self.assertEqual(
+                    retention._elevated_implicated_card_ids(
+                        cur_g,
+                        tenant_id=T1,
+                        card_ids=[CARD_1],
+                        raw_handle="shield-officer",
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD_ID,
+                        session_gucs=(wrapped, None, None, None),
+                    ),
+                    {CARD_1},
+                )
+
+        # (b) Hostile str/UUID subclasses cannot spoof innocent seat
+        for hostile_claim, label in (
+            (_HostileReplaceIterStr("dean-rivera"), "hostile-str-handle"),
+            (_HostileReplaceIterStr(OP_LOWER_ID), "hostile-str-uuid"),
+            (_HostileUuidSub(OP_LOWER_ID), "hostile-uuid-obj"),
+        ):
+            with self.subTest(subclass=label):
+                cur_h = _ScriptedCursor(
+                    [
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, [OP_LOWER_ID])],
+                        ),
+                    ]
+                    + _retention_base_handlers(op_id=OP_SHIELD_ID)
+                )
+                self.assertEqual(
+                    retention._elevated_implicated_card_ids(
+                        cur_h,
+                        tenant_id=T1,
+                        card_ids=[CARD_1],
+                        raw_handle="shield-officer",
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD_ID,
+                        session_gucs=(hostile_claim, None, None, None),
+                    ),
+                    {CARD_1},
+                )
+
+        # (c) Invisible blank fillers (all 6 #3167 code points) in implicated_refs AND in GUC/caller
+        fillers = ("\u2800", "\U00013441", "\U00013442", "\U00016fe4", "\U0001bc9d", "\U0001d159")
+        for filler in fillers:
+            with self.subTest(implicated_filler=repr(filler)):
+                cur_if = _ScriptedCursor(
+                    [
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, [filler])],
+                        ),
+                    ]
+                    + _retention_base_handlers(op_id=OP_SHIELD_ID)
+                )
+                self.assertEqual(
+                    retention._elevated_implicated_card_ids(
+                        cur_if,
+                        tenant_id=T1,
+                        card_ids=[CARD_1],
+                        raw_handle="shield-officer",
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD_ID,
+                        session_gucs=(None, None, None, None),
+                    ),
+                    {CARD_1},
+                )
+        for bad_guc in (*fillers, "\u200b", "   ", 12345, _StrSub("")):
+            with self.subTest(unparseable_guc=repr(bad_guc)):
+                cur_ug = _ScriptedCursor(
+                    [
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, [OP_LOWER_ID])],
+                        ),
+                    ]
+                    + _retention_base_handlers(op_id=OP_SHIELD_ID)
+                )
+                self.assertEqual(
+                    retention._elevated_implicated_card_ids(
+                        cur_ug,
+                        tenant_id=T1,
+                        card_ids=[CARD_1],
+                        raw_handle="shield-officer",
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD_ID,
+                        session_gucs=(bad_guc, None, None, None),
+                    ),
+                    {CARD_1},
+                    f"unparseable/invisible GUC {bad_guc!r} must fail closed on elevated card",
+                )
+
 
 class Issue3221ExternalHoldsAppealsTest(unittest.TestCase):
     """[P1] #3221: `_collect_slice_external_holds()` uses `appeal_unanswered_sql('a')` + safe UUID normalization."""
@@ -776,11 +1054,12 @@ class Issue3221ExternalHoldsAppealsTest(unittest.TestCase):
         self.assertIn("FROM spine.appeals a", ap_sql)
         self.assertIn(" ".join(escalation.appeal_unanswered_sql("a").split()), ap_sql)
         self.assertNotIn("state IN ('opened', 'routed')", ap_sql)
-        # Safe regex-guarded ::uuid cast across hyphenated, 32-hex, and {braced} forms
+        # Safe regex-guarded ::uuid cast across hyphenated, 32-hex, {braced}, and tab/CR/LF-padded urn:uuid:
         self.assertIn("CASE WHEN", ap_sql)
         self.assertIn("::uuid", ap_sql)
         self.assertIn("[0-9a-f]{32}", ap_sql)
         self.assertIn(r"\{", ap_sql)
+        self.assertIn(r"E' \t\r\n'", ap_sql)
         # Preserve canonical parameter slots for existing callers/tests
         self.assertEqual(ap_params[1], CARD_1)
         self.assertEqual(ap_params[4], [REP_1])
