@@ -448,13 +448,23 @@ def _eval_tg_op_for_delete(cond: list[tuple[str, str]]) -> bool | None:
     return None
 
 
+def _combine_outcomes(outcomes: list[str | None]) -> str | None:
+    if not outcomes:
+        return None
+    if all(o in ("raise", "return_null") for o in outcomes):
+        return "raise" if any(o == "raise" for o in outcomes) else "return_null"
+    if all(o == "allow" for o in outcomes):
+        return "allow"
+    return None
+
+
 def _resolve_branch_arms(
-    arms: list[tuple[bool | None, bool | None]],
-    else_outcome: bool | None,
+    arms: list[tuple[bool | None, str | None]],
+    else_outcome: str | None,
     has_else: bool,
-) -> bool | None:
+) -> str | None:
     """Resolve `IF`/`ELSIF`/`CASE` arm outcomes under `TG_OP = 'DELETE'`."""
-    possible: list[bool | None] = []
+    possible: list[str | None] = []
     for cv, arm_out in arms:
         if cv is False:
             continue
@@ -463,22 +473,56 @@ def _resolve_branch_arms(
                 return arm_out
             possible.append(arm_out)
             # Definite arm reached; no later arms or ELSE can execute
-            if all(p is True for p in possible):
-                return True
-            if all(p is False for p in possible):
-                return False
-            return None
+            return _combine_outcomes(possible)
         # cv is None: arm may or may not execute
         possible.append(arm_out)
     # Fell past all conditional arms
     if not possible:
         return else_outcome if has_else else None
     possible.append(else_outcome if has_else else None)
-    if all(p is True for p in possible):
-        return True
-    if all(p is False for p in possible):
+    return _combine_outcomes(possible)
+
+
+def _is_before_delete_null_return(ret_expr: list[tuple[str, str]]) -> bool:
+    """True if `RETURN <ret_expr>` evaluates to NULL on `BEFORE DELETE FOR EACH ROW`.
+
+    In PostgreSQL, `NEW` is always NULL during `DELETE`, so `RETURN NEW`,
+    `RETURN NULL`, `RETURN NULL::<type>`, `RETURN NEW::<type>`, and
+    `RETURN CAST(NULL|NEW AS <type>)` all unconditionally cancel row deletion.
+    """
+    ret_expr = _strip_outer_parens(ret_expr)
+    if not ret_expr:
         return False
-    return None
+    if len(ret_expr) == 1 and (
+        _is_word(ret_expr[0], "null") or _is_word(ret_expr[0], "new")
+    ):
+        return True
+    # `<expr>::<type>` cast at top-level paren depth
+    depth = 0
+    for idx in range(len(ret_expr) - 1):
+        if ret_expr[idx] == ("SYM", "("):
+            depth += 1
+        elif ret_expr[idx] == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and ret_expr[idx] == ("SYM", ":") and ret_expr[idx + 1] == ("SYM", ":"):
+            return _is_before_delete_null_return(ret_expr[:idx])
+    # `CAST(<expr> AS <type>)`
+    if (
+        len(ret_expr) >= 5
+        and _is_word(ret_expr[0], "cast")
+        and ret_expr[1] == ("SYM", "(")
+        and _skip_parens(ret_expr, 1) == len(ret_expr)
+    ):
+        inner = ret_expr[2:-1]
+        depth = 0
+        for idx, tok in enumerate(inner):
+            if tok == ("SYM", "("):
+                depth += 1
+            elif tok == ("SYM", ")"):
+                depth = max(0, depth - 1)
+            elif depth == 0 and _is_word(tok, "as"):
+                return _is_before_delete_null_return(inner[:idx])
+    return False
 
 
 def _scan_to_top_level_word(
@@ -507,24 +551,75 @@ def _skip_plpgsql_simple_stmt(tokens: list[tuple[str, str]], pos: int) -> int:
     return pos + 1 if pos < n else n
 
 
+def _eval_plpgsql_begin_block(
+    tokens: list[tuple[str, str]],
+    pos: int,
+    *,
+    is_before_row: bool,
+) -> tuple[str | None, int]:
+    """Evaluate a `BEGIN ... [EXCEPTION WHEN ... THEN ...] END` block starting
+    immediately after `BEGIN`, distinguishing `RAISE` aborts (catchable by
+    `EXCEPTION`) from `RETURN NULL`/`RETURN OLD` returns (uncatchable)."""
+    n = len(tokens)
+    body_out, pos = _eval_plpgsql_block(
+        tokens, pos, frozenset({"exception", "end"}),
+        is_before_row=is_before_row,
+    )
+    has_exception = False
+    handler_outs: list[str | None] = []
+    has_when_others = False
+    if pos < n and _is_word(tokens[pos], "exception"):
+        has_exception = True
+        pos += 1
+        while pos < n and _is_word(tokens[pos], "when"):
+            when_cond, pos = _scan_to_top_level_word(tokens, pos + 1, "then")
+            if any(_is_word(t, "others") for t in when_cond):
+                has_when_others = True
+            h_out, pos = _eval_plpgsql_block(
+                tokens, pos, frozenset({"when", "end"}),
+                is_before_row=is_before_row,
+            )
+            handler_outs.append(h_out)
+    if pos < n and _is_word(tokens[pos], "end"):
+        pos += 1
+        if pos < n and _is_ident(tokens[pos]):
+            pos += 1
+        if pos < n and tokens[pos] == ("SYM", ";"):
+            pos += 1
+
+    if not has_exception or body_out in ("return_null", "allow"):
+        return body_out, pos
+    if body_out == "raise":
+        if handler_outs and all(h in ("raise", "return_null") for h in handler_outs):
+            if has_when_others and all(h == "return_null" for h in handler_outs):
+                return "return_null", pos
+            return "raise", pos
+        if any(h == "allow" for h in handler_outs):
+            return "allow", pos
+        return None, pos
+    return None, pos
+
+
 def _eval_plpgsql_block(
     tokens: list[tuple[str, str]],
     pos: int,
     stop_words: frozenset[str],
     *,
     is_before_row: bool,
-) -> tuple[bool | None, int]:
+) -> tuple[str | None, int]:
     """Evaluate a sequence of PL/pgSQL statements under `TG_OP = 'DELETE'`.
 
     Returns `(outcome, new_pos)` where `outcome` is:
-      - `True`: unconditionally forbids DELETE (aborting `RAISE`, `eh_refuse`,
-        or `RETURN NULL` when `is_before_row=True`)
-      - `False`: explicitly allows DELETE (`RETURN OLD` / non-null return, or
+      - `'raise'`: unconditionally aborts via `RAISE` / `eh_refuse` (catchable
+        by an enclosing `EXCEPTION` clause)
+      - `'return_null'`: unconditionally suppresses DELETE via `RETURN NULL`/`NEW`
+        when `is_before_row=True` (never caught by `EXCEPTION`)
+      - `'allow'`: explicitly allows DELETE (`RETURN OLD` / non-null return, or
         any `RETURN` when `is_before_row=False`)
       - `None`: falls through to subsequent statements
     """
     n = len(tokens)
-    outcome: bool | None = None
+    outcome: str | None = None
     while pos < n:
         if tokens[pos] == ("SYM", ";"):
             pos += 1
@@ -550,7 +645,7 @@ def _eval_plpgsql_block(
                 tokens, pos, frozenset({"elsif", "elseif", "else", "end"}),
                 is_before_row=is_before_row,
             )
-            arms: list[tuple[bool | None, bool | None]] = [
+            arms: list[tuple[bool | None, str | None]] = [
                 (_eval_tg_op_for_delete(cond), arm_out)
             ]
             while pos < n and tokens[pos][0] == "WORD" and tokens[pos][1] in ("elsif", "elseif"):
@@ -561,7 +656,7 @@ def _eval_plpgsql_block(
                 )
                 arms.append((_eval_tg_op_for_delete(cond), arm_out))
             has_else = False
-            else_out: bool | None = None
+            else_out: str | None = None
             if pos < n and _is_word(tokens[pos], "else"):
                 has_else = True
                 else_out, pos = _eval_plpgsql_block(
@@ -638,24 +733,9 @@ def _eval_plpgsql_block(
                 _, pos = _scan_to_top_level_word(tokens, pos + 1, "begin")
             else:
                 pos += 1
-            sub_out, pos = _eval_plpgsql_block(
-                tokens, pos, frozenset({"exception", "end"}),
-                is_before_row=is_before_row,
+            sub_out, pos = _eval_plpgsql_begin_block(
+                tokens, pos, is_before_row=is_before_row,
             )
-            if pos < n and _is_word(tokens[pos], "exception"):
-                pos += 1
-                while pos < n and _is_word(tokens[pos], "when"):
-                    _, pos = _scan_to_top_level_word(tokens, pos + 1, "then")
-                    _, pos = _eval_plpgsql_block(
-                        tokens, pos, frozenset({"when", "end"}),
-                        is_before_row=is_before_row,
-                    )
-            if pos < n and _is_word(tokens[pos], "end"):
-                pos += 1
-                if pos < n and _is_ident(tokens[pos]):
-                    pos += 1
-                if pos < n and tokens[pos] == ("SYM", ";"):
-                    pos += 1
             if outcome is None and sub_out is not None:
                 outcome = sub_out
             continue
@@ -681,13 +761,13 @@ def _eval_plpgsql_block(
 
         if _is_word(tok, "raise"):
             if _is_aborting_raise(tokens, pos) and outcome is None:
-                outcome = True
+                outcome = "raise"
             pos = _skip_plpgsql_simple_stmt(tokens, pos + 1)
             continue
 
         if _is_word(tok, "perform"):
             if _is_eh_refuse_perform(tokens, pos) and outcome is None:
-                outcome = True
+                outcome = "raise"
             pos = _skip_plpgsql_simple_stmt(tokens, pos + 1)
             continue
 
@@ -695,10 +775,9 @@ def _eval_plpgsql_block(
             end_stmt = pos + 1
             while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
                 end_stmt += 1
-            ret_expr = _strip_outer_parens(tokens[pos + 1:end_stmt])
-            is_ret_null = len(ret_expr) == 1 and _is_word(ret_expr[0], "null")
+            is_ret_null = _is_before_delete_null_return(tokens[pos + 1:end_stmt])
             if outcome is None:
-                outcome = True if (is_ret_null and is_before_row) else False
+                outcome = "return_null" if (is_ret_null and is_before_row) else "allow"
             pos = end_stmt + 1 if end_stmt < n else n
             continue
 
@@ -716,11 +795,13 @@ def forbids_delete_unconditionally(
     Tokenizes `prosrc` cleanly (never misinterpreting `--` or `/*` inside SQL
     strings) and recognizes:
     - Aborting `RAISE` statements including default-level `RAISE '...'` and
-      `RAISE USING ...` (both `BEFORE` and `AFTER` triggers),
+      `RAISE USING ...` (both `BEFORE` and `AFTER` triggers), respecting
+      `EXCEPTION WHEN ... THEN` handlers when a raise is caught,
     - `PERFORM spine.eh_refuse(...)`,
-    - `RETURN NULL` on `BEFORE DELETE FOR EACH ROW` triggers (`is_before_row=True`,
-      never on `AFTER` or `FOR EACH STATEMENT` triggers where the return value
-      is ignored by PostgreSQL),
+    - `RETURN NULL`, `RETURN NEW` (NULL during `DELETE`), `RETURN NULL::<type>`,
+      and `RETURN CAST(NULL|NEW AS <type>)` on `BEFORE DELETE FOR EACH ROW`
+      triggers (`is_before_row=True`, never caught by `EXCEPTION` and never on
+      `AFTER` or `FOR EACH STATEMENT` triggers),
     - Unconditional DELETE branches across `IF` / `ELSIF` / `ELSEIF` / `ELSE`
       and simple or searched `CASE` statements.
     """
@@ -732,18 +813,20 @@ def forbids_delete_unconditionally(
     )
     if begin_idx is None:
         return False
-    outcome, _ = _eval_plpgsql_block(
-        tokens,
-        begin_idx + 1,
-        frozenset({"exception", "end"}),
-        is_before_row=is_before_row,
+    outcome, _ = _eval_plpgsql_begin_block(
+        tokens, begin_idx + 1, is_before_row=is_before_row,
     )
-    return outcome is True
+    return outcome in ("raise", "return_null")
 
 
 def rule_forbids_delete_unconditionally(ruledef: str) -> bool:
     """True when a `pg_get_ruledef()` SQL string defines an unconditional
-    `ON DELETE DO INSTEAD` rule that suppresses deletion (e.g. `DO INSTEAD NOTHING`)."""
+    `ON DELETE DO INSTEAD` rule on a persisted non-view relation.
+
+    PostgreSQL forbids an unconditional `ON DELETE DO INSTEAD` rule on a base
+    relation from deleting its own target table (`infinite recursion`), so any
+    `WHERE`-less `ON DELETE TO <qname> DO INSTEAD ...` rule suppresses deletion.
+    """
     tokens = tokenize_sql(ruledef, strict=False)
     n = len(tokens)
     for i in range(n - 3):
@@ -752,15 +835,13 @@ def rule_forbids_delete_unconditionally(ruledef: str) -> bool:
                 _schema, _table, k = _read_qname(tokens, i + 3)
             except ValueError:
                 return False
-            # Any `WHERE` clause before `DO` makes the rule conditional
-            if k + 1 >= n or not _is_word(tokens[k], "do") or not _is_word(tokens[k + 1], "instead"):
-                return False
-            action_tokens = tokens[k + 2:]
-            if action_tokens and _is_word(action_tokens[0], "nothing"):
-                return True
-            # An unconditional `DO INSTEAD` whose replacement actions contain no
-            # `DELETE` also suppresses row deletion.
-            return not any(_is_word(t, "delete") for t in action_tokens)
+            # Any `WHERE` clause before `DO` makes the rule conditional;
+            # any `DO ALSO` (not `DO INSTEAD`) lets the original DELETE run.
+            return (
+                k + 1 < n
+                and _is_word(tokens[k], "do")
+                and _is_word(tokens[k + 1], "instead")
+            )
     return False
 
 
@@ -912,8 +993,13 @@ def _read_optional_uescape(sql: str, idx: int, *, strict: bool) -> tuple[str, in
     return "\\", idx
 
 
+_ASCII_LOWER = str.maketrans(
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz"
+)
+
+
 def _is_pg_dolq_start(ch: str) -> bool:
-    """PG18 `scan.l` `dolq_start`: `[A-Za-z\\200-\\377_]`."""
+    """PG18 `scan.l` `ident_start` / `dolq_start`: `[A-Za-z\\200-\\377_]`."""
     return (ch.isascii() and (ch.isalpha() or ch == "_")) or ord(ch) >= 0x80
 
 
@@ -1180,12 +1266,13 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             prev_was_escape_str = False
             saw_newline = False
             continue
-        # Unquoted identifier / keyword (PostgreSQL folds unquoted names to lower)
-        if ch.isalpha() or ch == "_":
+        # Unquoted identifier / keyword (PG18 scan.l: ident_start/ident_cont allow
+        # bytes >= 0x80; PG downcase_identifier folds only ASCII A-Z)
+        if _is_pg_dolq_start(ch):
             j = i + 1
-            while j < n and (sql[j].isalnum() or sql[j] in ("_", "$")):
+            while j < n and (_is_pg_dolq_cont(sql[j]) or sql[j] == "$"):
                 j += 1
-            tokens.append(("WORD", sql[i:j].lower()))
+            tokens.append(("WORD", sql[i:j].translate(_ASCII_LOWER)))
             prev_joinable_str = False
             prev_was_escape_str = False
             saw_newline = False
@@ -1645,6 +1732,8 @@ def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
 # positional arguments (`%1$s`), flags (`-`/`+`), explicit width (`%10s`), and
 # indirect positional width (`%*s`, `%*2$s`, `%1$-*2$s`).
 _FORMAT_S_RE = re.compile(r"%(?:\d+\$)?[-+]*(?:\d+|\*(?:\d+\$)?)?s")
+# Matches every PostgreSQL `format()` conversion specifier (`%I`, `%L`, `%s`).
+_FORMAT_SPEC_RE = re.compile(r"%(?:\d+\$)?[-+]*(?:\d+|\*(?:\d+\$)?)?[ILs]")
 
 
 def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None:
@@ -1653,9 +1742,11 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
     Admits ONLY:
     - `EXECUTE <single STRING literal>` (whose tokenized SQL is safe), OR
     - `EXECUTE [pg_catalog.]format(<single STRING literal>, ...)` (whose format
-      string's tokenized SQL is safe and contains NO unquoted `%s` specifier).
-    Refuses ALL concatenations (`'A' || 'B'`), variables, unquoted `%s`, and
-    opaque builders.
+      string tokenizes strictly, contains NO unquoted `%s` specifier, places
+      EVERY `%I`/`%L` specifier outside SQL strings/identifiers/comments, and
+      whose tokenized SQL is safe).
+    Refuses ALL concatenations (`'A' || 'B'`), variables, unquoted `%s`,
+    specifiers hidden inside quotes/comments, and opaque builders.
     """
     if not expr:
         return "empty EXECUTE expression"
@@ -1685,9 +1776,32 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
             args = _split_top_level_commas(expr[k + 1:end - 1])
             if args and len(args[0]) == 1 and args[0][0][0] == "STRING":
                 fmt_str = args[0][0][1]
-                if _FORMAT_S_RE.search(fmt_str.replace("%%", "")):
+                stripped = fmt_str.replace("%%", "")
+                if _FORMAT_S_RE.search(stripped):
                     return "format() with unquoted %s specifier"
-                inner = tokenize_sql(fmt_str, strict=False)
+                try:
+                    inner = tokenize_sql(fmt_str, strict=True)
+                except ValueError as exc:
+                    return f"malformed SQL in format() string ({exc})"
+                spec_count = len(_FORMAT_SPEC_RE.findall(stripped))
+                top_level_specs = 0
+                p = 0
+                while p < len(inner):
+                    if inner[p] == ("SYM", "%"):
+                        if p + 1 < len(inner) and inner[p + 1] == ("SYM", "%"):
+                            p += 2
+                            continue
+                        nxt = _consume_format_placeholder(inner, p)
+                        if nxt > p:
+                            top_level_specs += 1
+                            p = nxt
+                            continue
+                    p += 1
+                if top_level_specs != spec_count:
+                    return (
+                        "format() specifier hidden inside string, "
+                        "quoted identifier, or comment"
+                    )
                 return _find_ddl_in_block_tokens(inner, depth=depth + 1)
     return "opaque dynamic EXECUTE expression"
 
@@ -2311,7 +2425,11 @@ def derive_tables_from_sql(
                         ):
                             col_if_not_exists = True
                             k += 3
-                        if k >= len(act) or not _is_ident(act[k]):
+                        if (
+                            k + 1 >= len(act)
+                            or not _is_ident(act[k])
+                            or not _is_ident(act[k + 1])
+                        ):
                             raise ValueError(
                                 f"{source_name}: malformed ADD COLUMN on "
                                 f"{schema}.{table}: {act[:5]}"
@@ -2526,14 +2644,15 @@ def _validate_purpose(fq: str, purpose: object) -> list[str]:
     if not has_visible_character(purpose):
         return [f"{fq}: purpose has no visible character"]
 
-    # Strip all combining marks (Mn/Me/Mc), apply NFKC compatibility
-    # normalization (folding fullwidth/math-italic confusables like "ＴＢＤ"
-    # and "𝑝𝑙𝑎𝑐𝑒ℎ𝑜𝑙𝑑𝑒𝑟"), and re-strip combining marks NFKC may have emitted.
+    # Strip all combining marks (Mn/Me/Mc), apply NFKD compatibility
+    # decomposition (folding fullwidth/math-italic confusables like "ＴＢＤ" and
+    # "𝑝𝑙𝑎𝑐𝑒ℎ𝑜𝑙𝑑𝑒𝑟" AND decomposing precomposed diacritics like "TōDō plácehölder"),
+    # and re-strip combining marks NFKD emitted.
     base_text = "".join(
         ch for ch in purpose
         if unicodedata.category(ch) not in ("Mn", "Me", "Mc")
     )
-    normalized = unicodedata.normalize("NFKC", base_text)
+    normalized = unicodedata.normalize("NFKD", base_text)
     normalized = "".join(
         ch for ch in normalized
         if unicodedata.category(ch) not in ("Mn", "Me", "Mc")
@@ -2544,6 +2663,10 @@ def _validate_purpose(fq: str, purpose: object) -> list[str]:
     if _has_mixed_script_word(collapsed):
         errs.append(
             f"{fq}: purpose contains mixed-script confusable word(s): {purpose!r}"
+        )
+    if any(ch.isalpha() and not ch.isascii() for ch in collapsed):
+        errs.append(
+            f"{fq}: purpose contains non-ASCII alphabetic characters: {purpose!r}"
         )
     if len(collapsed) < MIN_PURPOSE_LEN:
         errs.append(
@@ -2818,6 +2941,38 @@ class FieldPurposeManifestStatic(unittest.TestCase):
         wrapped_dek = manifest["spine"]["dek_registry"]["wrapped_dek"]["purpose"]
         self.assertIn("unwrapped", wrapped_dek.lower())
         self.assertNotIn("KMS-wrapped", wrapped_dek)
+
+        # Round 2b P2-2: 6 remaining CHECK-constraint purpose alignments
+        actor_type = manifest["spine"]["events"]["actor_type"]["purpose"]
+        for tok in ("human", "ai_run", "system_job"):
+            self.assertIn(tok, actor_type)
+        self.assertNotIn("member", actor_type)
+
+        eh_mode = manifest["spine"]["emergency_handoff_artifacts"]["mode"]["purpose"]
+        for tok in ("fake_auto", "human_relay"):
+            self.assertIn(tok, eh_mode)
+        self.assertNotIn("live or shadow", eh_mode)
+
+        freeze_action = manifest["spine"]["send_freeze_episodes"]["action"]["purpose"]
+        for tok in ("frozen", "unfrozen"):
+            self.assertIn(tok, freeze_action)
+        self.assertNotIn("'freeze'", freeze_action)
+        self.assertNotIn("'lift'", freeze_action)
+
+        ont_kind = manifest["spine"]["ontology_types"]["kind"]["purpose"]
+        for tok in ("entity", "edge"):
+            self.assertIn(tok, ont_kind)
+        self.assertNotIn("'node'", ont_kind)
+
+        vocab_kind = manifest["spine"]["taxonomy_vocab"]["kind"]["purpose"]
+        for tok in ("condition", "facet", "impact"):
+            self.assertIn(tok, vocab_kind)
+        self.assertNotIn("severity", vocab_kind)
+
+        vparam_kind = manifest["spine"]["verification_params"]["kind"]["purpose"]
+        for tok in ("floor", "reason", "window"):
+            self.assertIn(tok, vparam_kind)
+        self.assertNotIn("threshold", vparam_kind)
 
 
 class FieldPurposeManifestSelfTest(unittest.TestCase):
@@ -3386,6 +3541,13 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             "This is a \u0440l\u0430\u0441\u0435h\u043eld\u0435r field",
             "F\u0399\u03a7\u039c\u0395 document this column",
             "\u0430a\u0430a marks a condition",
+            # Round 2b P2-1: precomposed diacritics (NFKD), small caps, pure non-Latin homoglyphs
+            "T\u014dD\u014d pl\u00e1ceh\u00f6lder",
+            "\u1d1b\u0299\u1d05 \u1d18\u029f\u1d00\u1d04\u1d07\u029c\u1d0f\u029f\u1d05\u1d07\u0280",
+            "\u0422\u0412\u0414 \u043f\u043b\u0435\u0439\u0441\u0445\u043e\u043b\u0434\u0435\u0440",
+            "\u03a4\u0392\u0394 \u03c0\u03bb\u03b1\u03b9\u03c3\u03b9\u03bf",
+            "\u13a2\u13f4\u13a0 \u13d5\u13aa\u13a0\u13df\u13ac\u13bb\u13be",
+            "\u054f\u0555\u0534\u0555 \u0583\u056c\u0561\u056e\u0565\u0570\u0585\u056c\u0564\u0565\u0580",
             12345,
         ]
         for bad in bad_purposes:
@@ -3784,6 +3946,138 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
         self.assertFalse(
             rule_forbids_delete_unconditionally(
                 "CREATE RULE also_del AS\n    ON DELETE TO spine.kept DO ALSO NOTHING;"
+            )
+        )
+
+    def test_cures_local_attacker_5_blocking_catches(self):
+        """Round 2b local attacker catches: P0-1 format() quote/comment breakout,
+        P1-1 PG18 non-ASCII unquoted identifiers, P1-2 RETURN NEW / casts /
+        DO INSTEAD rules / EXCEPTION handling."""
+        # P0-1: EXECUTE format() %I / %L breakout inside strings, comments, dollar-quotes, qidents
+        p0_1_cases = [
+            (
+                "format_pct_I_inside_single_quote",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT ''x %I*/; CREATE TABLE spine.leak (a text) --''', 'y''');"
+                " END $$;",
+            ),
+            (
+                "format_pct_L_inside_single_quote",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT ''x %L''', '; CREATE TABLE spine.leak2 (a text); --');"
+                " END $$;",
+            ),
+            (
+                "format_pct_L_inside_line_comment",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT 1 -- %L', E'\\nCREATE TABLE spine.leak3 (a text)');"
+                " END $$;",
+            ),
+            (
+                "format_pct_L_inside_block_comment",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT 1 /* %L */', '*/ CREATE TABLE spine.leak4 (a text) /*');"
+                " END $$;",
+            ),
+            (
+                "format_pct_L_inside_dollar_quote",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT $q$ %L $q$', '$q$; CREATE TABLE spine.leak5 (a text); SELECT $q$');"
+                " END $$;",
+            ),
+            (
+                "format_unterminated_quote_with_pct_L",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT ''%L', '; CREATE TABLE spine.leak6 (a text); --');"
+                " END $$;",
+            ),
+        ]
+        for label, sql in p0_1_cases:
+            with self.subTest(p0_1=label):
+                with self.assertRaises(ValueError, msg=f"P0-1 bypass {label} was not refused"):
+                    derive_tables_from_sql([("9999_p0_1.sql", sql)])
+
+        # P1-1: PG18 scan.l non-ASCII bytes (>= 0x80) inside unquoted identifiers
+        p1_1_add_sql = (
+            "CREATE TABLE spine.id_tbl (card_id uuid PRIMARY KEY);\n"
+            "ALTER TABLE spine.id_tbl ADD COLUMN IF NOT EXISTS card_id\u00a7secret text;\n"
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("9999_p1_1_add.sql", p1_1_add_sql)]),
+            {("spine", "id_tbl"): ["card_id", "card_id\u00a7secret"]},
+        )
+
+        p1_1_rename_sql = (
+            "CREATE TABLE spine.id_tbl (card_id uuid PRIMARY KEY);\n"
+            "ALTER TABLE spine.id_tbl RENAME COLUMN card_id TO card_id\u00a7new;\n"
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("9999_p1_1_ren.sql", p1_1_rename_sql)]),
+            {("spine", "id_tbl"): ["card_id\u00a7new"]},
+        )
+
+        p1_1_drop_sql = (
+            "CREATE TABLE spine.id_tbl (card_id uuid PRIMARY KEY);\n"
+            "ALTER TABLE spine.id_tbl DROP COLUMN IF EXISTS card_id\u00a7nonexistent;\n"
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("9999_p1_1_drop.sql", p1_1_drop_sql)]),
+            {("spine", "id_tbl"): ["card_id"]},
+        )
+
+        # Malformed ADD COLUMN missing type identifier fails closed
+        with self.assertRaises(ValueError):
+            derive_tables_from_sql([
+                (
+                    "9999_p1_1_bad_add.sql",
+                    "CREATE TABLE spine.id_tbl (id uuid); "
+                    "ALTER TABLE spine.id_tbl ADD COLUMN broken_col;",
+                )
+            ])
+
+        # P1-2(a): BEFORE DELETE FOR EACH ROW RETURN NEW / NULL::type / CAST(NULL AS ...)
+        for body in (
+            "BEGIN RETURN NEW; END",
+            "BEGIN RETURN NULL::record; END",
+            "BEGIN RETURN CAST(NULL AS record); END",
+            "BEGIN RETURN (NEW)::record; END",
+        ):
+            with self.subTest(p1_2a=body):
+                self.assertTrue(forbids_delete_unconditionally(body, is_before_row=True))
+                self.assertFalse(forbids_delete_unconditionally(body, is_before_row=False))
+
+        # P1-2(b): ANY unconditional ON DELETE DO INSTEAD rule on a base table forbids DELETE
+        for ruledef in (
+            "CREATE RULE r AS\n    ON DELETE TO spine.kept DO INSTEAD SELECT 1 AS delete;",
+            "CREATE RULE r AS\n    ON DELETE TO spine.kept DO INSTEAD DELETE FROM spine.other WHERE false;",
+        ):
+            with self.subTest(p1_2b=ruledef):
+                self.assertTrue(rule_forbids_delete_unconditionally(ruledef))
+
+        # P1-2(c): Caught EXCEPTION blocks distinguish RAISE aborts from RETURN NULL
+        self.assertFalse(
+            forbids_delete_unconditionally(
+                "BEGIN RAISE EXCEPTION 'caught'; EXCEPTION WHEN OTHERS THEN RETURN OLD; END",
+                is_before_row=True,
+            )
+        )
+        self.assertTrue(
+            forbids_delete_unconditionally(
+                "BEGIN RAISE EXCEPTION 're-raised'; EXCEPTION WHEN OTHERS THEN RAISE; END",
+                is_before_row=True,
+            )
+        )
+        self.assertTrue(
+            forbids_delete_unconditionally(
+                "BEGIN RETURN NULL; EXCEPTION WHEN OTHERS THEN RETURN OLD; END",
+                is_before_row=True,
+            )
+        )
+        self.assertFalse(
+            forbids_delete_unconditionally(
+                "BEGIN BEGIN RAISE EXCEPTION 'caught'; EXCEPTION WHEN OTHERS THEN RETURN OLD; END; "
+                "RAISE EXCEPTION 'unreachable'; END",
+                is_before_row=True,
             )
         )
 

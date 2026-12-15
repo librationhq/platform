@@ -1097,7 +1097,7 @@ data_class = "structural"
 retention_basis = "campus_configuration"
 
 [spine.emergency_handoff_artifacts.mode]
-purpose = "Operating mode (live or shadow) governing whether the artifact drives real handoff attempts."
+purpose = "Emergency handoff operating mode ('fake_auto' or 'human_relay') governing how the artifact executes attempts."
 data_class = "structural"
 retention_basis = "campus_configuration"
 
@@ -1744,7 +1744,7 @@ data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
 [spine.events.actor_type]
-purpose = "Actor category (system, human, member) distinguishing who performed the act."
+purpose = "Actor category ('human', 'ai_run', or 'system_job') distinguishing who performed the act."
 data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
@@ -2635,7 +2635,7 @@ data_class = "audit_proof"
 retention_basis = "campus_configuration"
 
 [spine.ontology_types.kind]
-purpose = "Discriminator ('node' or 'edge') separating vertex types from relationship types."
+purpose = "Discriminator ('entity' or 'edge') separating entity types from relationship types."
 data_class = "structural"
 retention_basis = "campus_configuration"
 
@@ -3708,7 +3708,7 @@ data_class = "structural"
 retention_basis = "permanent_proof"
 
 [spine.send_freeze_episodes.action]
-purpose = "Action taken ('freeze' or 'lift') recording the exact posture transition."
+purpose = "Action taken ('frozen' or 'unfrozen') recording the exact send-freeze posture transition."
 data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
@@ -3903,7 +3903,7 @@ data_class = "audit_proof"
 retention_basis = "campus_configuration"
 
 [spine.taxonomy_vocab.kind]
-purpose = "Vocabulary category (severity, hazard, shield, or intake classification axis)."
+purpose = "Vocabulary category ('condition', 'facet', or 'impact') scoping controlled taxonomy terms."
 data_class = "structural"
 retention_basis = "campus_configuration"
 
@@ -4007,7 +4007,7 @@ data_class = "audit_proof"
 retention_basis = "campus_configuration"
 
 [spine.verification_params.kind]
-purpose = "Parameter category (window, threshold, or class setting)."
+purpose = "Parameter category ('floor', 'reason', or 'window') governing verification policy settings."
 data_class = "structural"
 retention_basis = "campus_configuration"
 
