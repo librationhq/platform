@@ -33,17 +33,13 @@ def _make_git_tree(root: Path, test_files: dict[str, str]) -> tuple[Path, str]:
     for name, content in test_files.items():
         (tree / "packages" / "spine" / "tests" / name).write_text(content, encoding="utf-8")
     git = ["git", "-C", str(tree)]
-    env = dict(
-        os.environ,
-        GIT_AUTHOR_NAME="Fictional Tester",
-        GIT_AUTHOR_EMAIL="fictional@example.invalid",
-        GIT_COMMITTER_NAME="Fictional Tester",
-        GIT_COMMITTER_EMAIL="fictional@example.invalid",
+    subprocess.run([*git, "init", "-q"], check=True)
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run(
+        [*git, "-c", "user.name=Example", "-c", "user.email=example@example.edu", "commit", "-q", "-m", "fictional test tree"],
+        check=True,
     )
-    subprocess.run([*git, "init", "-q"], check=True, env=env)
-    subprocess.run([*git, "add", "."], check=True, env=env)
-    subprocess.run([*git, "commit", "-q", "-m", "fictional test tree"], check=True, env=env)
-    sha = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True, env=env).strip()
+    sha = subprocess.check_output([*git, "rev-parse", "HEAD"], text=True).strip()
     return tree, sha
 
 
