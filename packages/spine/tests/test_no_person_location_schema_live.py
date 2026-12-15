@@ -160,7 +160,7 @@ ALLOWED_PGCRYPTO_FUNCTIONS: frozenset[tuple[str, str, str, str]] = frozenset({
     ("public", "gen_salt", "text, integer", "pg_gen_salt_rounds"),
     ("public", "hmac", "bytea, bytea, text", "pg_hmac"),
     ("public", "hmac", "text, text, text", "pg_hmac"),
-    ("public", "pgp_armor_headers", "text", "pgp_armor_headers"),
+    ("public", "pgp_armor_headers", "text, OUT key text, OUT value text", "pgp_armor_headers"),
     ("public", "pgp_key_id", "bytea", "pgp_key_id_w"),
     ("public", "pgp_pub_decrypt", "bytea, bytea", "pgp_pub_decrypt_text"),
     ("public", "pgp_pub_decrypt", "bytea, bytea, text", "pgp_pub_decrypt_text"),
@@ -198,6 +198,7 @@ INFORMATION_SCHEMA_ALLOWED_EXECUTE_STRINGS = frozenset({
     "EXECUTE",
     "EXECUTE FUNCTION",
     "EXECUTE PROCEDURE",
+    r".{35,} WHEN \((.+)\) EXECUTE FUNCTION",
 })
 
 # Exact ISO SQL default for PostgreSQL 18's built-in `information_schema.time_stamp` domain.
@@ -913,6 +914,10 @@ INVARIANT_C_FORBIDDEN_KEYWORDS = frozenset({
     "set_config",
     "discard",
     "standard_conforming_strings",
+    "dynamic_library_path",
+    "local_preload_libraries",
+    "session_preload_libraries",
+    "shared_preload_libraries",
 })
 
 INVARIANT_C_FORBIDDEN_PREFIXES = ("lo_",)
@@ -2448,9 +2453,46 @@ _SQL_PAREN_KEYWORDS = frozenset({
 
 
 def _eval_const_bool(toks: list[Token]) -> bool | None:
-    """Evaluate simple constant SQL boolean conditions for constant CASE folding."""
+    """Evaluate simple constant SQL boolean conditions for constant CASE folding,
+    including matching outer parentheses, unary ``NOT``, and ``AND``/``OR``."""
     if not toks:
         return None
+    # Unwrap matching outer parentheses `( ... )`
+    while len(toks) >= 2 and toks[0] == Token("OP", "(") and toks[-1] == Token("OP", ")"):
+        depth = 0
+        wraps = True
+        for idx, tk in enumerate(toks):
+            if tk == Token("OP", "("):
+                depth += 1
+            elif tk == Token("OP", ")"):
+                depth -= 1
+                if depth == 0 and idx < len(toks) - 1:
+                    wraps = False
+                    break
+        if wraps and depth == 0:
+            toks = toks[1:-1]
+            continue
+        break
+    if not toks:
+        return None
+    # Depth-0 `OR` / `AND`
+    for logical_op in ("or", "and"):
+        depth = 0
+        for idx, tk in enumerate(toks):
+            if tk == Token("OP", "("):
+                depth += 1
+            elif tk == Token("OP", ")"):
+                depth -= 1
+            elif depth == 0 and tk.kind == "IDENT" and not tk.quoted and normalize_ident(tk.value) == logical_op:
+                lv = _eval_const_bool(toks[:idx])
+                rv = _eval_const_bool(toks[idx + 1 :])
+                if lv is not None and rv is not None:
+                    return (lv or rv) if logical_op == "or" else (lv and rv)
+                return None
+    # Leading unary `NOT <expr>`
+    if toks[0].kind == "IDENT" and not toks[0].quoted and normalize_ident(toks[0].value) == "not":
+        inner = _eval_const_bool(toks[1:])
+        return (not inner) if inner is not None else None
     if len(toks) == 1 and toks[0].kind == "IDENT" and not toks[0].quoted:
         kw = normalize_ident(toks[0].value)
         if kw == "true":
@@ -2724,10 +2766,11 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                         changed = True
                         continue
 
-            # 1. Strip benign casts immediately after STR (including typmods like `::varchar(10)`)
+            # 1. Strip benign scalar casts immediately after STR (including typmods like `::varchar(10)`,
+            #    but leave array casts like `::text[]` intact for `_strip_array_type_cast`).
             if work[i].kind == "STR" and i + 1 < n and work[i + 1] == Token("OP", "::"):
                 end_cast = _match_safe_cast_at(work, i + 1)
-                if end_cast is not None:
+                if end_cast is not None and not (end_cast < n and work[end_cast] == Token("OP", "[")):
                     nxt.append(work[i])
                     i = end_cast
                     changed = True
@@ -2858,7 +2901,8 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
         if not changed:
             break
 
-    # 5. Fold `string_agg(..., sep)` over constant `VALUES ('a'), ('b'), ...` rows
+    # 5. Fold `string_agg([DISTINCT|ALL] ..., sep [ORDER BY ...])` over constant
+    #    `VALUES (...)` (single- or multi-column) and `unnest(ARRAY[...])` rows
     has_string_agg = any(
         t.kind == "IDENT" and normalize_ident(t.value) == "string_agg" for t in work
     )
@@ -2877,16 +2921,52 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                 if depth == 0:
                     s_args = _split_call_args(work[idx + 2 : j - 1])
                     if len(s_args) >= 2:
-                        sep_val = _single_str(s_args[1])
+                        # Strip trailing `ORDER BY ...` inside string_agg's 2nd argument
+                        sep_toks = s_args[1]
+                        d_ord = 0
+                        for oi, otk in enumerate(sep_toks):
+                            if otk == Token("OP", "("):
+                                d_ord += 1
+                            elif otk == Token("OP", ")"):
+                                d_ord -= 1
+                            elif (
+                                d_ord == 0
+                                and otk.kind == "IDENT"
+                                and not otk.quoted
+                                and normalize_ident(otk.value) == "order"
+                            ):
+                                sep_toks = sep_toks[:oi]
+                                break
+                        sep_val = _single_str(sep_toks)
                         if sep_val is not None and sep_val not in seps:
                             seps.append(sep_val)
+        # 5a. Fold `unnest(ARRAY[...])` / `unnest('{...}'::text[])`
+        for idx, t in enumerate(work):
+            if t.kind == "IDENT" and normalize_ident(t.value) == "unnest" and idx + 1 < len(work) and work[idx + 1] == Token("OP", "("):
+                depth = 1
+                j = idx + 2
+                while j < len(work) and depth > 0:
+                    if work[j] == Token("OP", "("):
+                        depth += 1
+                    elif work[j] == Token("OP", ")"):
+                        depth -= 1
+                    j += 1
+                if depth == 0:
+                    elems = _eval_pg_array_elements(work[idx + 2 : j - 1])
+                    if elems:
+                        non_null = [el for el in elems if el is not None]
+                        if len(non_null) >= 2:
+                            for sep in seps:
+                                _add(sep.join(non_null))
+                                _add(sep.join(reversed(non_null)))
+        # 5b. Fold single- and multi-column `VALUES (...)` rows across ALL string columns
         for idx, t in enumerate(work):
             if t.kind == "IDENT" and not t.quoted and normalize_ident(t.value) == "values":
-                row_vals: list[str] = []
+                col_vals: dict[int, list[str]] = {}
                 j = idx + 1
                 while j < len(work):
                     if work[j].kind == "STR":
-                        row_vals.append(work[j].value)
+                        col_vals.setdefault(0, []).append(work[j].value)
                         j += 1
                     elif j + 2 < len(work) and work[j] == Token("OP", "("):
                         k = j + 1
@@ -2900,10 +2980,12 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                         if depth != 0:
                             break
                         tuple_parts = _split_call_args(work[j + 1 : k - 1])
-                        s_val = _single_str(tuple_parts[0]) if tuple_parts else None
-                        if s_val is None:
+                        if not tuple_parts:
                             break
-                        row_vals.append(s_val)
+                        for col_i, part in enumerate(tuple_parts):
+                            s_val = _single_str(part)
+                            if s_val is not None:
+                                col_vals.setdefault(col_i, []).append(s_val)
                         j = k
                     else:
                         break
@@ -2911,9 +2993,11 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                         j += 1
                         continue
                     break
-                if len(row_vals) >= 2:
-                    for sep in seps:
-                        _add(sep.join(row_vals))
+                for vals in col_vals.values():
+                    if len(vals) >= 2:
+                        for sep in seps:
+                            _add(sep.join(vals))
+                            _add(sep.join(reversed(vals)))
 
     return collected
 
@@ -2992,24 +3076,44 @@ def audit_guc_setting(cfg: str, context: str) -> list[str]:
     return violations
 
 
-_STMT_START_PRECEDING_KEYWORDS = frozenset({
-    "begin", "then", "else", "loop", "declare", "as", "language",
-    "security", "definer", "invoker", "volatile", "stable", "immutable",
-    "strict", "parallel", "safe", "unsafe", "restricted", "instead",
-    "also", "do", "exception", "when",
+_DML_UPDATE_FORBIDDEN_BETWEEN = frozenset({
+    "set", "alter", "create", "returns", "return", "language", "begin",
+    "end", "then", "else", "loop", "declare", "select", "from", "where",
+    "reset", "discard", "role", "database", "system", "function",
+    "procedure", "security", "definer", "invoker", "volatile", "stable",
+    "immutable", "strict", "parallel",
+})
+
+_DML_UPDATE_START_PRECEDING = frozenset({
+    "begin", "then", "else", "loop", "do", "instead", "also", "as",
 })
 
 
-def _is_statement_start(tokens: list[Token], idx: int) -> bool:
-    """True when ``tokens[idx]`` begins a standalone SQL/PL/pgSQL statement
-    (not an ``UPDATE tbl SET ...`` clause)."""
-    if idx == 0:
-        return True
-    prev = tokens[idx - 1]
-    if prev == Token("OP", ";"):
-        return True
-    if prev.kind == "IDENT" and not prev.quoted:
-        return normalize_ident(prev.value) in _STMT_START_PRECEDING_KEYWORDS
+def _is_dml_update_set(tokens: list[Token], set_idx: int) -> bool:
+    """True ONLY when ``tokens[set_idx]`` is the ``SET`` clause of a genuine
+    DML ``UPDATE [ONLY] [schema.]tbl [*] [[AS] alias] SET ...`` or
+    ``ON CONFLICT ... DO UPDATE SET ...`` statement ([P1-1])."""
+    for back in range(1, min(8, set_idx) + 1):
+        i = set_idx - back
+        tk = tokens[i]
+        if tk.kind == "IDENT" and not tk.quoted and normalize_ident(tk.value) == "update":
+            # Verify `UPDATE` itself is at a valid DML starter (not `schema.update()`)
+            if i > 0:
+                prev = tokens[i - 1]
+                if prev == Token("OP", ";"):
+                    return True
+                if prev.kind == "IDENT" and not prev.quoted and normalize_ident(prev.value) in _DML_UPDATE_START_PRECEDING:
+                    return True
+                return False
+            return True
+        # Only `[ONLY] [schema.]tbl [*] [[AS] alias]` tokens may appear between UPDATE and SET
+        if tk in (Token("OP", "."), Token("OP", "*")):
+            continue
+        if tk.kind == "IDENT":
+            if not tk.quoted and normalize_ident(tk.value) in _DML_UPDATE_FORBIDDEN_BETWEEN:
+                return False
+            continue
+        return False
     return False
 
 
@@ -3212,7 +3316,7 @@ def audit_sql_definition(
                 j += 1
             if j < n_tok and tokens[j].kind == "IDENT":
                 target_guc = normalize_ident(tokens[j].value)
-                if target_guc == "role" and (has_scope or _is_statement_start(tokens, idx)):
+                if target_guc == "role" and (has_scope or not _is_dml_update_set(tokens, idx)):
                     if "set_role" not in reported_c:
                         reported_c.add("set_role")
                         violations.append(
@@ -4634,6 +4738,14 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             r"""SELECT '"\u0070\u006f\u0069\u006e\u0074"'::jsonb""",
             "SELECT '&#x70;&#111;int'",
             "SELECT string_agg(x, '') FROM (VALUES ('po'), ('int')) t(x)",
+            # [P1-2] R2 delta: parens/NOT in CASE WHEN, unnest, multi-col VALUES, DISTINCT/ORDER BY
+            "SELECT CASE WHEN (1 = 1) THEN 'po' ELSE 'xx' END || 'int'",
+            "SELECT CASE WHEN NOT false THEN 'po' ELSE 'xx' END || 'int'",
+            "SELECT CASE WHEN (1 = 1) AND NOT false THEN 'po' END || 'int'",
+            "SELECT string_agg(x, '') FROM unnest(ARRAY['po', 'int']) AS x",
+            "SELECT string_agg(DISTINCT x, '' ORDER BY x) FROM unnest('{po,int}'::text[]) AS x",
+            "SELECT string_agg(v, '' ORDER BY ord) FROM (VALUES (1, 'po'), (2, 'int')) t(ord, v)",
+            "SELECT string_agg(v, '' ORDER BY ord DESC) FROM (VALUES (1, 'int'), (2, 'po')) t(ord, v)",
         ]
         for sql in attacks:
             violations = audit_sql_definition(sql, context="attack-b")
@@ -4703,6 +4815,15 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             "SELECT lo_truncate64(0, 0);",
             "SELECT lo_unlink(1);",
             "SET standard_conforming_strings = off;",
+            # [P1-1] R2 delta: preload/library GUCs & ALTER/CREATE FUNCTION ... SET role
+            "SET dynamic_library_path = '/tmp';",
+            "ALTER ROLE app_user SET role = postgres;",
+            "ALTER DATABASE postgres SET role = postgres;",
+            "ALTER ROLE app_user SET session_preload_libraries = 'evil';",
+            "ALTER SYSTEM SET shared_preload_libraries = 'evil';",
+            "ALTER ROLE app_user SET local_preload_libraries = 'evil';",
+            "CREATE FUNCTION spine.update() RETURNS void LANGUAGE sql SET role = 'postgres' AS $$ SELECT 1 $$;",
+            "UPDATE spine.t SET a = 1; SET role = postgres;",
         ]
         for sql in attacks:
             violations = audit_sql_definition(sql, context="attack-c")
@@ -4730,7 +4851,7 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
         # multi-word dynamic SQL `'EXECUTE SELECT 1'` MUST still fail!
         self.assertEqual(
             audit_sql_definition(
-                "SELECT 'EXECUTE'",
+                "SELECT 'EXECUTE', '.{35,} WHEN \\((.+)\\) EXECUTE FUNCTION'",
                 context="iso-view",
                 allowed_execute_literals=INFORMATION_SCHEMA_ALLOWED_EXECUTE_STRINGS,
             ),
@@ -4748,7 +4869,9 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
         for benign in (
             "INSERT INTO spine.cards VALUES (1) ON CONFLICT DO NOTHING;",
             "INSERT INTO spine.cards VALUES (1) ON CONFLICT DO UPDATE SET base = 'open';",
+            "INSERT INTO spine.operator_roles VALUES (1) ON CONFLICT DO UPDATE SET role = 'operator';",
             "UPDATE spine.operator_roles SET role = 'operator' WHERE active;",
+            "UPDATE ONLY spine.operator_roles AS r SET role = 'operator' WHERE r.active;",
             "CREATE RULE \"_RETURN\" AS ON SELECT TO console.queue DO INSTEAD SELECT 1;",
             "SET LOCAL search_path = pg_catalog, pg_temp;",
         ):
@@ -5469,7 +5592,7 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             (
                 [
                     "CREATE FUNCTION spine.adv_op_pt() RETURNS boolean LANGUAGE sql AS $$ "
-                    "SELECT '(0,5)' >^ '(0,1)' $$"
+                    "SELECT '(0,5)' ?- '(0,1)' $$"
                 ],
                 "[Invariant A]",
             ),
