@@ -539,6 +539,22 @@ function since(iso: string | null): string {
  *  motion removes decoration; it may not remove ceremony."* */
 export const FREEZE_HOLD_MS = 3000
 
+async function throwSwitchRefusal(r: Response): Promise<never> {
+  const body = await r.json().catch(() => null)
+  const detail = typeof body?.detail === 'string'
+    ? body.detail
+    : body?.detail !== null
+      && typeof body?.detail === 'object'
+      && !Array.isArray(body.detail)
+      && typeof (body.detail as { message?: unknown }).message === 'string'
+      ? (body.detail as { message: string }).message
+      : null
+  // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+  // 409 telling this operator that a colleague already stopped the
+  // campus, and why, is the most useful thing this surface can say.
+  throw new Error(detail || `the switch was refused (${r.status})`)
+}
+
 /** **THE FREEZE SWITCH — the gravest control in the product** (founder ruling
  *  R2, 2026-08-12: *"A7 BLESSED — §5.8's READING IS THE DRAWING"*).
  *
@@ -645,19 +661,7 @@ function FreezeSwitch(
       ))
       res = r
       if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail !== null
-            && typeof body?.detail === 'object'
-            && !Array.isArray(body.detail)
-            && typeof (body.detail as { message?: unknown }).message === 'string'
-            ? (body.detail as { message: string }).message
-            : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
-        // 409 telling this operator that a colleague already stopped the
-        // campus, and why, is the most useful thing this surface can say.
-        throw new Error(detail || `the switch was refused (${r.status})`)
+        await throwSwitchRefusal(r)
       }
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the
@@ -825,17 +829,14 @@ function ThisSeat(
       .then(async (r) => {
         if (r.ok) return { kind: 'ok' as const, data: await r.json() }
         if (r.status === 403) {
-          const body = await r.json().catch(() => null)
-          const detail = typeof body?.detail === 'string' && body.detail.trim().length > 0
-            ? body.detail
-            : body?.detail !== null
-              && typeof body?.detail === 'object'
-              && !Array.isArray(body.detail)
-              && typeof (body.detail as { message?: unknown }).message === 'string'
-              && (body.detail as { message: string }).message.trim().length > 0
-              ? (body.detail as { message: string }).message
-              : null
-          if (detail) return { kind: 'refused' as const, message: detail }
+          try {
+            await throwSwitchRefusal(r)
+          } catch (err) {
+            const msg = (err as Error).message
+            if (msg !== `the switch was refused (${r.status})` && msg.trim().length > 0) {
+              return { kind: 'refused' as const, message: msg }
+            }
+          }
         }
         throw new Error(r.statusText)
       })

@@ -190,20 +190,20 @@ function signerName(seat: Seat): string {
   return seat.display_name || seat.handle
 }
 
-function extractDetailMessage(body: unknown): string | null {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
-  const detail = (body as { detail?: unknown }).detail
-  if (typeof detail === 'string' && detail.trim().length > 0) return detail
-  if (
-    detail !== null
-    && typeof detail === 'object'
-    && !Array.isArray(detail)
-    && typeof (detail as { message?: unknown }).message === 'string'
-    && (detail as { message: string }).message.trim().length > 0
-  ) {
-    return (detail as { message: string }).message
-  }
-  return null
+async function throwSeriousEventRefusal(
+  r: Response,
+  fallback: string,
+): Promise<never> {
+  const parsed = await r.json().catch(() => null)
+  const detail = typeof parsed?.detail === 'string'
+    ? parsed.detail
+    : parsed?.detail !== null
+      && typeof parsed?.detail === 'object'
+      && !Array.isArray(parsed.detail)
+      && typeof (parsed.detail as { message?: unknown }).message === 'string'
+      ? (parsed.detail as { message: string }).message
+      : null
+  throw new Error(detail || `${fallback} (${r.status})`)
 }
 
 async function postSeriousEvent(
@@ -220,9 +220,12 @@ async function postSeriousEvent(
   }))
   onResponse?.(r)
   if (!r.ok) {
-    const body = await r.json().catch(() => null)
-    const detail = extractDetailMessage(body)
-    throw new Error(detail || `${fallback} (${r.status})`)
+    try {
+      await throwSeriousEventRefusal(r, fallback)
+    } catch (err) {
+      const msg = (err as Error).message
+      throw new Error(msg.trim().length > 0 ? msg : `${fallback} (${r.status})`)
+    }
   }
   const next: unknown = await r.json().catch(() => null)
   if (!isValidPosture(next)) {
@@ -992,10 +995,16 @@ function EpisodeItem(
     else standDownToggleRef.current?.focus()
   }, [panel])
 
-  const shownRenewRefused = renewRefused
-    ?? (fallbackRefusal?.kind === 'renew' ? fallbackRefusal.message : null)
-  const shownStandDownRefused = standDownRefused
-    ?? (fallbackRefusal?.kind === 'stand-down' ? fallbackRefusal.message : null)
+  const shownRenewRefused = renewRefused !== null
+    ? renewRefused
+    : fallbackRefusal?.kind === 'renew'
+      ? fallbackRefusal.message
+      : null
+  const shownStandDownRefused = standDownRefused !== null
+    ? standDownRefused
+    : fallbackRefusal?.kind === 'stand-down'
+      ? fallbackRefusal.message
+      : null
 
   function toggleRenew() {
     onClearNotice()
@@ -1236,8 +1245,15 @@ export function SeriousEvent(
       .then(async (r) => {
         if (r.ok) return { kind: 'ok' as const, data: await r.json() }
         if (r.status === 403) {
-          const msg = extractDetailMessage(await r.json().catch(() => null))
-          if (msg) return { kind: 'refused' as const, message: msg }
+          const sentinel = '\u0000'
+          try {
+            await throwSeriousEventRefusal(r, sentinel)
+          } catch (err) {
+            const msg = (err as Error).message
+            if (msg !== `${sentinel} (${r.status})` && msg.trim().length > 0) {
+              return { kind: 'refused' as const, message: msg }
+            }
+          }
         }
         throw new Error(r.statusText)
       })
