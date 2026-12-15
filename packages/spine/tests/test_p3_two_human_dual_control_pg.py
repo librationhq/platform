@@ -4028,7 +4028,7 @@ class DualControlPGTest(unittest.TestCase):
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
                 cur.execute(
                     "UPDATE spine.outbox SET claimed_epoch = "
-                    "jsonb_build_object('policy_cap', jsonb_build_object('cap', 150, 'dual_control_request_id', %s)) "
+                    "jsonb_build_object('policy_cap', jsonb_build_object('cap', 150, 'dual_control_request_id', %s::text)) "
                     "WHERE tenant_id = %s AND outbox_id = %s",
                     (dc_old.request_id, T7, o_hold),
                 )
