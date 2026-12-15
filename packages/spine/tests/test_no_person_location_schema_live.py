@@ -1191,15 +1191,19 @@ def _find_sql_forbidden_type_refs(
     return sorted(hits)
 
 
-def _find_sql_json_type_refs(sql: str) -> list[str]:
-    """Detect `json`/`jsonb`/`_json`/`_jsonb` type casts or JSON constructors
-    inside polymorphic expression index definitions (`pg_index.indexprs`)."""
+def _find_sql_json_type_refs(
+    sql: str,
+    json_procs: frozenset[str] = frozenset(),
+) -> list[str]:
+    """Detect `json`/`jsonb`/`_json`/`_jsonb` type casts or JSON-returning
+    function calls inside polymorphic expression index definitions
+    (`pg_index.indexprs`)."""
     hits: set[str] = set()
     for kind, val in tokenize_pg_sql(sql):
         if kind not in ("ident", "quoted_ident") or not val:
             continue
         low = _normalize_identifier_text(val).casefold()
-        if low in ("json", "jsonb", "_json", "_jsonb"):
+        if low in ("json", "jsonb", "_json", "_jsonb") or low in json_procs:
             hits.add(low)
             continue
         segs = split_identifier_segments(low)
@@ -1293,7 +1297,7 @@ def find_forbidden_location_terms(
                                 worklist.append((cand, depth + 1))
                         elif cand not in seen:
                             seen.add(cand)
-                            if any(c in cand for c in ("(", ":", " ", "\t", "\n", "\r")):
+                            if any(c in cand for c in ("(", ":", ";", "/", " ", "\t", "\n", "\r", "\f", "\v")):
                                 hits.update(
                                     _find_sql_forbidden_type_refs(
                                         cand, forbidden_procs=forbidden_procs, in_string=True
@@ -2186,19 +2190,26 @@ def audit_live_catalog(conn) -> list[str]:
         info.name for info in type_map.values() if info.typtype == "p"
     } | {"record", "_record"}
     forbidden_type_oids: dict[int, list[str]] = {}
+    json_type_oids: set[int] = set()
     for oid in type_map:
         unwrapped_oid = unwrap_underlying_types(oid, type_map, composite_attrs)
         bad_oid_types = sorted({tname for _tns, tname in unwrapped_oid if tname in FORBIDDEN_COLUMN_TYPES})
         if bad_oid_types:
             forbidden_type_oids[oid] = bad_oid_types
+        if any(tname in _JSON_LEAF_TYPES for _tns, tname in unwrapped_oid):
+            json_type_oids.add(oid)
 
     # Live catalog derivation of built-in `pg_catalog` functions whose EVERY
     # overload touches a forbidden spatial/network type (`box_contain_pt`,
     # `box_in`, `point_in`, `inet_in`, `cidr_in`, `network_sub`, etc.), closing
     # PostgreSQL's pinned-OID omission from `pg_depend` without flagging
     # generic/polymorphic overloads like `max`, `min`, `length`, `text`, `trunc`.
+    # Also collect JSON/JSONB-returning procs (both pg_catalog & audited user
+    # functions) to catch polymorphic `hash/array_ops` expression indexes.
     proc_has_forbidden: dict[str, bool] = {}
     proc_has_clean: dict[str, bool] = {}
+    proc_ret_json: dict[str, bool] = {}
+    proc_ret_non_json: dict[str, bool] = {}
     for proname, ret_oid, arg_oids in _fetch(conn, SQL_BUILTIN_FORBIDDEN_TYPE_PROCS):
         oids = [o for o in (ret_oid, *(arg_oids or ())) if o]
         low_name = proname.casefold()
@@ -2206,9 +2217,21 @@ def audit_live_catalog(conn) -> list[str]:
             proc_has_forbidden[low_name] = True
         else:
             proc_has_clean[low_name] = True
+        if ret_oid and ret_oid in json_type_oids:
+            proc_ret_json[low_name] = True
+        else:
+            proc_ret_non_json[low_name] = True
     builtin_forbidden_procs: frozenset[str] = frozenset(
         name for name in proc_has_forbidden if not proc_has_clean.get(name, False)
     )
+    function_rows = _fetch(conn, SQL_FUNCTIONS)
+    json_returning_procs_set: set[str] = {
+        name for name in proc_ret_json if not proc_ret_non_json.get(name, False)
+    }
+    for row in function_rows:
+        if len(row) == 11 and row[8] and row[8] in json_type_oids:
+            json_returning_procs_set.add(str(row[1]).casefold())
+    json_returning_procs: frozenset[str] = frozenset(json_returning_procs_set)
 
     for datname, rolname, setconfig in _fetch(conn, SQL_DB_ROLE_SETTINGS):
         violations.extend(
@@ -2396,7 +2419,7 @@ def audit_live_catalog(conn) -> list[str]:
                 or any(tname in pseudo_type_names for _tns, tname in unwrapped_opc)
             )
             if opc_is_poly_or_unresolved:
-                bad_expr_json = _find_sql_json_type_refs(indexprs)
+                bad_expr_json = _find_sql_json_type_refs(indexprs, json_procs=json_returning_procs)
                 if bad_expr_json:
                     violations.append(
                         f"unallowlisted json/jsonb index column ({relkind}): "
@@ -2462,7 +2485,7 @@ def audit_live_catalog(conn) -> list[str]:
         if bad:
             violations.append(f"forbidden RLS policy: {ns}.{relname}.{polname} matched {bad}")
 
-    for row in _fetch(conn, SQL_FUNCTIONS):
+    for row in function_rows:
         if len(row) == 11:
             ns, proname, prokind, lanname, args, ret, cfg, body, ret_oid, arg_oids, id_args = row
         else:
@@ -2870,6 +2893,20 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
         self.assertFalse(any("idx_arr_ok" in v for v in v_idx_cols), v_idx_cols)
         self.assertFalse(any("idx_enum_ok" in v for v in v_idx_cols), v_idx_cols)
 
+        # v4 R3 P1-2: polymorphic hash/array_ops index calling an IMMUTABLE jsonb-returning user function
+        v_idx_fn = audit_live_catalog(_FakeConn({
+            SQL_FUNCTIONS: [
+                ("spine", "mk_blob", "f", "sql", "id text", "jsonb", [], "SELECT '{}'::jsonb", 3802, [25], "text"),
+            ],
+            SQL_INDEX_COLUMNS: [
+                ("spine", "cards", "idx_hash_arr_fn", "i", 1, "expr", 23, "integer", "", 2277, "ARRAY[spine.mk_blob(card_id)]"),
+            ],
+        }))
+        self.assertTrue(
+            any("unallowlisted json/jsonb index column (i): spine.cards.idx_hash_arr_fn[1]" in v for v in v_idx_fn),
+            v_idx_fn,
+        )
+
         v_deps = audit_live_catalog(_FakeConn({
             SQL_FORBIDDEN_TYPE_DEPENDENTS: [
                 ("view/rule", "spine", "v_geo._RETURN", "operator", "pg_catalog.<@", [600, 600, 16]),
@@ -3075,6 +3112,12 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE $q$ SELECT point(0, 0) $q$; END;", 2278, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE $q$ SELECT host(a) FROM t $q$; END;", 2278, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN DO $q$ BEGIN CREATE TEMP TABLE t (a point); END $q$; END;", 2278, [], "")], "forbidden function"),
+            # v4 R3 P1-1: block comments (/* */) & PG whitespace (\f, \v) inside dynamic SQL strings without spaces
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'ALTER/*c*/TABLE/*c*/spine.cards/*c*/ADD/*c*/COLUMN/*c*/x/*c*/point'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE $q$ALTER/*c*/TABLE/*c*/spine.cards/*c*/ADD/*c*/COLUMN/*c*/x/*c*/box$q$; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], r"BEGIN EXECUTE E'ALTER\fTABLE\fspine.cards\fADD\fCOLUMN\fx\fpoint'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'ALTER\vTABLE\vspine.cards\vADD\vCOLUMN\vx\vpoint'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "f", "f", "plpgsql", "", "void", [], r"BEGIN EXECUTE E'ALTER\x0bTABLE\x0bspine.cards\x0bADD\x0bCOLUMN\x0bx\x0bpoint'; END;", 2278, [], "")], "forbidden function"),
             # v4 R2 P0-2: PG internal array type names _point, _box, _line, _path
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT v::_point IS NOT NULL", 16, [25], "text")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "f", "f", "sql", "v text", "boolean", [], "SELECT CAST(v AS _point) IS NOT NULL", 16, [25], "text")], "forbidden function"),
@@ -4037,6 +4080,16 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ["CREATE INDEX probe_hash_arr_base_jsonb ON spine.cards USING hash ((ARRAY[('\"' || base || '\"')::jsonb]))"],
             "unallowlisted json/jsonb index column (i): spine.cards.probe_hash_arr_base_jsonb[1]",
         )
+        # v4 R3 P1-2: polymorphic hash/array_ops index calling an IMMUTABLE jsonb-returning user function
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_mk_blob(id uuid) RETURNS jsonb "
+                "LANGUAGE sql IMMUTABLE AS $$ SELECT '{}'::jsonb $$",
+                "CREATE INDEX probe_hash_arr_fn ON spine.cards "
+                "USING hash ((ARRAY[spine.probe_mk_blob(card_id)]))",
+            ],
+            "unallowlisted json/jsonb index column (i): spine.cards.probe_hash_arr_fn[1]",
+        )
         # v4 P0-1: pinned pg_catalog spatial/network procs & expressions + unpinned pg_depend
         self._assert_ddl_caught(
             [
@@ -4193,6 +4246,21 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             [
                 "CREATE FUNCTION spine.probe_dyn_noq_pt() RETURNS void LANGUAGE plpgsql VOLATILE "
                 "AS $fn$ BEGIN EXECUTE $q$ SELECT point(0, 0) $q$; END $fn$",
+            ],
+            "forbidden function",
+        )
+        # v4 R3 P1-1: dynamic SQL with block comments & \f whitespace instead of spaces
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_dyn_cmt() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN EXECUTE 'ALTER/*c*/TABLE/*c*/spine.cards/*c*/ADD/*c*/COLUMN/*c*/x/*c*/point'; END $$",
+            ],
+            "forbidden function",
+        )
+        self._assert_ddl_caught(
+            [
+                "CREATE FUNCTION spine.probe_dyn_ff() RETURNS void LANGUAGE plpgsql VOLATILE "
+                r"AS $$ BEGIN EXECUTE E'ALTER\fTABLE\fspine.cards\fADD\fCOLUMN\fx\fpoint'; END $$",
             ],
             "forbidden function",
         )
