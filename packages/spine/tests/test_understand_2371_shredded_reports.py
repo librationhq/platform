@@ -1221,8 +1221,15 @@ class RunsPostErasureDekContract(unittest.TestCase):
                 if "spine.current_tenant()" in low:
                     self._rows = [(TENANT_A,)]
                     return
-                if "pg_advisory_xact_lock(" in low:
+                if "pg_advisory_xact_lock(" in low or "pg_advisory_xact_lock_shared(" in low:
                     self._rows = [(None,)]
+                    return
+                if (
+                    low.startswith("select report_id from spine.reports")
+                    or low.startswith("select hold_id, scope from spine.legal_holds")
+                    or "from spine.retention_clocks" in low
+                ):
+                    self._rows = []
                     return
                 if low.startswith("select person_ref, card_id from spine.dek_registry"):
                     self._rows = [(PERSON_A, card_id)]
@@ -1343,12 +1350,22 @@ class RunsPostErasureDekContract(unittest.TestCase):
                 if "spine.current_tenant()" in low:
                     self._rows = [(TENANT_A,)]
                     return
+                if "pg_advisory_xact_lock_shared(" in low:
+                    self._rows = [(None,)]
+                    return
                 if "pg_advisory_xact_lock(" in low:
                     # In-flight record_step finishes and commits ai_prose while
                     # shred_envelope waits on the slice advisory lock.
                     if (ai_prose_dek, "ai_prose") not in committed_classes:
                         committed_classes.insert(0, (ai_prose_dek, "ai_prose"))
                     self._rows = [(None,)]
+                    return
+                if (
+                    low.startswith("select report_id from spine.reports")
+                    or low.startswith("select hold_id, scope from spine.legal_holds")
+                    or "from spine.retention_clocks" in low
+                ):
+                    self._rows = []
                     return
                 if low.startswith("select person_ref, card_id from spine.dek_registry"):
                     self._rows = [(PERSON_A, card_id)]

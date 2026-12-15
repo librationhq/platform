@@ -370,6 +370,15 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                 "WHERE tenant_id = %s FOR UPDATE", (tenant_id,))
             head_seq, head_hash = cur.fetchone()
             prev = bytes(head_hash) if head_hash is not None else b""
+            prev_recorded_at = None
+            if head_seq > 0:
+                cur.execute(
+                    "SELECT recorded_at FROM spine.events "
+                    "WHERE tenant_id = %s AND seq = %s",
+                    (tenant_id, head_seq))
+                prior_event = cur.fetchone()
+                if prior_event is not None:
+                    prev_recorded_at = prior_event[0]
             # **THE ORDER IS THE CHAIN (0096, founder ruling C2-1).** This
             # ORDER BY assigns `seq`, and `seq` is inside the canonical bytes
             # the row hashes — so it is not a display preference, it decides
@@ -464,23 +473,25 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
             # different transactions is the clock. Within one transaction the
             # clock is a constant and the sequence is the whole answer.
             #
-            # **ONLY WHAT IS DUE (#482, slice W).** Every event this fold
-            # seals carries `recorded_at` = this transaction's `now()`
-            # (0002), and 0127 refuses for good a sealed row whose staged
-            # moment is later than its event's `recorded_at`
-            # (`eh_predecessor_stage`, `eh_artifact_proof`). A row dated
-            # after this fold began (a staging transaction that began after
-            # it and committed before this read; a moment a loader named
-            # ahead of the clock) waits for the next fold. Equal moments are
-            # due: a pass that stages and folds in one transaction seals.
+            # **ONLY WHAT IS DUE (#482, slice W) + MONOTONIC `recorded_at`
+            # (#3196).** Due rows are still gated by `created_at <= now()` so a
+            # row dated after this fold began waits for the next fold (keeping
+            # 0127's `eh_predecessor_stage` / `eh_artifact_proof` and #482's
+            # D1/D2/D3 invariants intact). Equal moments are due: a pass that
+            # stages and folds in one transaction seals. Each sealed event
+            # explicitly stamps `recorded_at = GREATEST(clock_timestamp(),
+            # COALESCE(prev_recorded_at, '-infinity'::timestamptz),
+            # staged_created_at)` so post-lock waits on `chain_state FOR UPDATE`
+            # and wall-clock step-backs can never violate `staged.created_at <=
+            # recorded_at` or invert `seq`-ordered `recorded_at`.
             cur.execute(
-                "SELECT staging_id, card_id, literal, payload "
+                "SELECT staging_id, card_id, literal, payload, created_at "
                 "FROM spine.event_staging WHERE tenant_id = %s "
                 "AND folded = false AND created_at <= now() "
                 "ORDER BY created_at, staging_seq",
                 (tenant_id,))
             rows = cur.fetchall()
-            for staging_id, card_id, literal, payload in rows:
+            for staging_id, card_id, literal, payload, staged_created_at in rows:
                 try:
                     with conn.transaction():  # savepoint per row
                         # NEVER mutate the staged payload (door F4): a
@@ -609,12 +620,23 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         cur.execute(
                             "INSERT INTO spine.events (event_id, tenant_id, seq, "
                             "card_id, literal, actor_type, actor_ref, "
-                            "payload, canonical_bytes, prev_hash, row_hash) "
+                            "payload, canonical_bytes, prev_hash, row_hash, "
+                            "recorded_at) "
                             "VALUES (COALESCE(%s, gen_random_uuid()), "
-                            "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                            "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
+                            "GREATEST(clock_timestamp(), "
+                            "COALESCE(%s, '-infinity'::timestamptz), %s)) "
+                            "RETURNING recorded_at",
                             (event_id, tenant_id, seq, card_id, literal,
                              actor["type"], actor["ref"], json.dumps(sealed),
-                             canonical, prev if prev else None, row_hash))
+                             canonical, prev if prev else None, row_hash,
+                             prev_recorded_at, staged_created_at))
+                        inserted_event = cur.fetchone()
+                        sealed_recorded_at = (
+                            inserted_event[0]
+                            if inserted_event is not None
+                            else prev_recorded_at
+                        )
                         cur.execute(
                             "UPDATE spine.event_staging SET folded = true "
                             "WHERE tenant_id = %s AND staging_id = %s",
@@ -649,6 +671,7 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                     continue
                 head_seq = seq
                 prev = row_hash
+                prev_recorded_at = sealed_recorded_at
                 folded += 1
             cur.execute(
                 "UPDATE spine.chain_state SET head_seq = %s, head_hash = %s "

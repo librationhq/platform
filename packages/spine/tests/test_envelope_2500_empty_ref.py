@@ -242,7 +242,7 @@ class _InMemoryEnvelopeCursor:
             self._rows = [(self._conn.session_tenant,)]
             return
 
-        if "pg_advisory_xact_lock(" in low:
+        if "pg_advisory_xact_lock(" in low or "pg_advisory_xact_lock_shared(" in low:
             self._rows = [(None,)]
             return
 
@@ -603,6 +603,15 @@ class _InMemoryEnvelopeCursor:
                     rows.append((d["dek_id"], d["data_class"]))
             rows.sort(key=lambda r: r[1])
             self._rows = rows
+            return
+
+        # shred_envelope #3198 legal-hold & retention-clock guard reads
+        if (
+            low.startswith("select report_id from spine.reports")
+            or low.startswith("select hold_id, scope from spine.legal_holds")
+            or "from spine.retention_clocks" in low
+        ):
+            self._rows = []
             return
 
         # scrub spine.reports
