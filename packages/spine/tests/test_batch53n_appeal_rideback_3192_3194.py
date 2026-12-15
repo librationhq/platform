@@ -687,6 +687,103 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                 self.assertIn("shield_officer", fragment)
                 self.assertIn("shield_backup", fragment)
                 self.assertIn("implicated_refs", fragment)
+                self.assertIn("NFKC", fragment)
+                for marker in (
+                    r"\u00A0",
+                    r"\u00AD",
+                    r"\u2000-\u200F",
+                    r"\u205F-\u206F",
+                    r"\u2800",
+                    r"\u3164",
+                ):
+                    self.assertIn(marker, fragment)
+
+    def test_receipt_contests_and_open_appeal_collapse_parity_on_unicode_nfkc_implicated_refs(self):
+        def _to_fullwidth(text: str) -> str:
+            return "".join(
+                chr(ord(c) + 0xFEE0) if 0x21 <= ord(c) <= 0x7E else c
+                for c in text
+            )
+
+        obfuscated_variants = [
+            ["shield\u00a0-officer"],
+            ["shield\u2060-officer"],
+            ["shield\u00ad-officer"],
+            ["shield\u200e-officer"],
+            ["shield\u3164-officer"],
+            ["shield\u2800-officer"],
+            [_to_fullwidth("shield-officer")],
+            [_to_fullwidth(OP_SHIELD_ID)],
+            ["\uff5b" + _to_fullwidth(OP_SHIELD_ID) + "\uff5d"],
+        ]
+
+        # 1. _strict_canonical_seat_ref parity across every variant + extra fillers
+        for variant in obfuscated_variants[:7]:
+            self.assertEqual(
+                appeal._strict_canonical_seat_ref(variant[0]),
+                "shield-officer",
+            )
+        for variant in obfuscated_variants[7:]:
+            self.assertEqual(
+                appeal._strict_canonical_seat_ref(variant[0]),
+                OP_SHIELD_ID,
+            )
+        for extra in ("\U00013441", "\U00013442", "\U00016FE4", "\U0001BC9D", "\U0001D159"):
+            self.assertEqual(
+                appeal._strict_canonical_seat_ref(f"shield{extra}-officer"),
+                "shield-officer",
+            )
+
+        # 2. receipt(), contests(), and calm open_appeal() collapse all nullify
+        #    implicated shield holder even if SQL returned raw routed_to.
+        for refs in obfuscated_variants:
+            with self.subTest(implicated_refs=refs):
+                rcur = _SeqConn(
+                    lambda _sql, _p, _refs=refs: (
+                        "shield-officer", None, None, False, True, _refs, self.OPERATORS
+                    )
+                ).cur
+                self.assertEqual(
+                    appeal.receipt(rcur, tenant_id=TENANT, appeal_id=APPEAL_ID),
+                    appeal.UNHELD,
+                )
+
+                ccur = _SeqConn(
+                    lambda _sql, _p, _refs=refs: (
+                        "__rows__",
+                        [(
+                            "shield-officer", None, None, None, OPENED_AT,
+                            False, True, _refs, self.OPERATORS,
+                        )],
+                    )
+                ).cur
+                self.assertEqual(
+                    appeal.contests(ccur, tenant_id=TENANT, report_id=REPORT_ID),
+                    (appeal.UNHELD,),
+                )
+
+                def collapse_handler(sql, _p, _refs=refs):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT,)
+                    if "FROM spine.reports r JOIN spine.tenants" in sql:
+                        return (CARD_ID, "unverified")
+                    if "pg_advisory_xact_lock" in sql:
+                        return None
+                    if "FROM spine.appeals a WHERE" in sql:
+                        return (
+                            APPEAL_ID, CARD_ID, "shield-officer", REPORT_ID,
+                            True, _refs, self.OPERATORS,
+                        )
+                    raise AssertionError(f"Unexpected SQL on calm collapse: {sql}")
+
+                c_conn = _SeqConn(collapse_handler)
+                collapsed = appeal.open_appeal(
+                    c_conn, tenant_id=TENANT, by=None,
+                    words="Fictional calm repeat.", report_id=REPORT_ID,
+                )
+                self.assertTrue(collapsed["collapsed"])
+                self.assertEqual(collapsed["appeal_id"], APPEAL_ID)
+                self.assertIsNone(collapsed["held_by"])
 
     def test_open_appeal_calm_anchored_uses_cards_for_key_share_then_reports_for_share(self):
         executed: list[str] = []

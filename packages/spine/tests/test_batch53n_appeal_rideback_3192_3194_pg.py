@@ -521,6 +521,124 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
             self.assertEqual(collapsed["appeal_id"], aid)
             self.assertIsNone(collapsed["held_by"])
 
+    def test_3193_holder_sql_and_receipt_contests_collapse_parity_on_unicode_nfkc_implicated_refs(self):
+        """[P1-2] Live PG18 parity check: `_ELIGIBLE_ACTIVE_HOLDER_SQL`
+        (`normalize(..., NFKC)` + invisible/filler stripping) and Python
+        `_filter_elevated_holder` agree across U+00A0, U+2060, U+00AD, U+200E,
+        U+3164, U+2800, fullwidth NFKC handles, and fullwidth NFKC UUIDs in
+        `contests()`, `receipt()`, and calm `open_appeal()` collapse."""
+        def _to_fullwidth(text: str) -> str:
+            return "".join(
+                chr(ord(c) + 0xFEE0) if 0x21 <= ord(c) <= 0x7E else c
+                for c in text
+            )
+
+        with _su_conn(T1) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT operator_id::text FROM spine.operators "
+                    "WHERE tenant_id = %s AND handle = 'shield-officer'",
+                    (T1,),
+                )
+                shield_op_id = cur.fetchone()[0]
+
+            # 1. Anchored elevated appeal held by shield-officer
+            card_id, rep_id = self._seed_report_card(
+                conn, shield_level="elevated", implicated_refs=None
+            )
+            anchored = appeal.open_appeal(
+                conn, tenant_id=T1, by=None,
+                words="Fictional elevated anchored contest for NFKC parity.",
+                report_id=rep_id,
+            )
+            anchored_aid = anchored["appeal_id"]
+            self.assertEqual(anchored["held_by"], "shield-officer")
+
+            # 2. Un-anchored appeal whose card is later elevated & taken over by shield-officer
+            unanchored_by = f"nfkc-reporter-{uuid.uuid4().hex[:8]}@example.edu"
+            unanchored = appeal.open_appeal(
+                conn, tenant_id=T1, by=unanchored_by,
+                words="Fictional un-anchored contest for NFKC parity.",
+            )
+            unanchored_aid = unanchored["appeal_id"]
+            unanchored_card = unanchored["card_id"]
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                    "reporter_ref, verification_tier, shield_level, content_text, "
+                    "provenance, intake_priority, received_at) "
+                    "VALUES (%s, %s, 'member_web', 'reporter@example.edu', "
+                    "'unverified', 'elevated', 'Fictional retro-elevated report.', "
+                    "'{}'::jsonb, 'normal', clock_timestamp())",
+                    (T1, unanchored_card),
+                )
+            appeal.take_over_appeal(
+                conn, tenant_id=T1, appeal_id=unanchored_aid,
+                by="shield-officer", reason="Fictional shield take-over.",
+            )
+
+            obfuscated_variants = [
+                ["shield\u00a0-officer"],
+                ["shield\u2060-officer"],
+                ["shield\u00ad-officer"],
+                ["shield\u200e-officer"],
+                ["shield\u3164-officer"],
+                ["shield\u2800-officer"],
+                [_to_fullwidth("shield-officer")],
+                [_to_fullwidth(shield_op_id)],
+                ["\uff5b" + _to_fullwidth(shield_op_id) + "\uff5d"],
+            ]
+
+            for refs in obfuscated_variants:
+                with self.subTest(implicated_refs=refs):
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "UPDATE spine.cards SET implicated_refs = %s "
+                            "WHERE tenant_id = %s AND card_id = ANY(%s::uuid[])",
+                            (refs, T1, [card_id, unanchored_card]),
+                        )
+                        # Verify SQL _HOLDER_SQL itself evaluates to NULL in PG18
+                        cur.execute(
+                            "SELECT " + appeal._HOLDER_SQL
+                            + " FROM spine.appeals a "
+                            "WHERE a.tenant_id = %s AND a.appeal_id = %s",
+                            (T1, anchored_aid),
+                        )
+                        self.assertIsNone(cur.fetchone()[0])
+                        cur.execute(
+                            "SELECT " + appeal._HOLDER_SQL
+                            + " FROM spine.appeals a "
+                            "WHERE a.tenant_id = %s AND a.appeal_id = %s",
+                            (T1, unanchored_aid),
+                        )
+                        self.assertIsNone(cur.fetchone()[0])
+                        # Verify contests() and receipt() both report UNHELD
+                        self.assertEqual(
+                            appeal.contests(cur, tenant_id=T1, report_id=rep_id),
+                            (appeal.UNHELD,),
+                        )
+                        self.assertEqual(
+                            appeal.receipt(cur, tenant_id=T1, appeal_id=unanchored_aid),
+                            appeal.UNHELD,
+                        )
+                    # Verify calm collapse returns held_by=None for both anchored & un-anchored
+                    c_anch = appeal.open_appeal(
+                        conn, tenant_id=T1, by=None,
+                        words="Fictional calm repeat anchored NFKC.",
+                        report_id=rep_id,
+                    )
+                    self.assertTrue(c_anch["collapsed"])
+                    self.assertEqual(c_anch["appeal_id"], anchored_aid)
+                    self.assertIsNone(c_anch["held_by"])
+
+                    c_unanch = appeal.open_appeal(
+                        conn, tenant_id=T1, by=unanchored_by,
+                        words="Fictional calm repeat un-anchored NFKC.",
+                    )
+                    self.assertTrue(c_unanch["collapsed"])
+                    self.assertEqual(c_unanch["appeal_id"], unanchored_aid)
+                    self.assertIsNone(c_unanch["held_by"])
+
     # ═════════════════════════════════════════════════════════════════════
     # [P1] #3192 — Post-lock clock_timestamp() & staged_at under lock wait
     # ═════════════════════════════════════════════════════════════════════

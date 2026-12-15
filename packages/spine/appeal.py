@@ -714,21 +714,50 @@ def _contests(cur, tenant_id, card_id, since, seat,
     return cur.fetchone()[0]
 
 
+#: Extra blank/filler codepoints stripped alongside `_canonical_seat_ref`'s
+#: `C*`/`Z*`/whitespace/`Default_Ignorable_Code_Point` set (#3193).
+_EXTRA_IGNORABLE_SEAT_CHARS = frozenset({
+    "\u2800",
+    "\U00013441",
+    "\U00013442",
+    "\U00016FE4",
+    "\U0001BC9D",
+    "\U0001D159",
+})
+
+#: PostgreSQL 18 regex stripping whitespace, Unicode control/format/separator,
+#: Default_Ignorable_Code_Point, Braille Pattern Blank (`U+2800`), Hangul
+#: fillers (`U+115F`/`U+1160`/`U+3164`/`U+FFA0`), and blank/filler codepoints
+#: both before and after `normalize(..., NFKC)` in `_ELIGIBLE_ACTIVE_HOLDER_SQL`.
+_SQL_STRIP_SEAT_RE = (
+    r"E'[\u0001-\u0020\u007F-\u00A0\u00AD\u034F\u061C\u115F\u1160\u1680"
+    r"\u17B4\u17B5\u180B-\u180F\u2000-\u200F\u2028-\u202F\u205F-\u206F"
+    r"\u2800\u3000\u3164\uFE00-\uFE0F\uFEFF\uFFA0"
+    r"\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159"
+    r"\U000E0100-\U000E01EF]+'"
+)
+
+
 def _strict_canonical_seat_ref(raw: object) -> str | None:
     """Strict canonicalizer for W6-3 implicated-ref checks (#3193):
     accepts ONLY exact `str` or exact `uuid.UUID` (rejecting subclasses) and
-    strips Braille Pattern Blank (`U+2800`) both before and after NFKC."""
+    strips Braille Pattern Blank (`U+2800`) and extra filler codepoints both
+    before and after `_canonical_seat_ref`'s NFKC + C*/Z*/ignorable pass."""
     if type(raw) is uuid.UUID:
         return str(raw).lower()
     if type(raw) is not str:
         return None
-    cleaned = raw.replace("\u2800", "")
+    cleaned = "".join(
+        ch for ch in raw if ch not in _EXTRA_IGNORABLE_SEAT_CHARS
+    )
     if not cleaned:
         return None
     canon = _canonical_seat_ref(cleaned)
     if canon is None:
         return None
-    canon = canon.replace("\u2800", "")
+    canon = "".join(
+        ch for ch in canon if ch not in _EXTRA_IGNORABLE_SEAT_CHARS
+    )
     return canon or None
 
 
@@ -796,6 +825,27 @@ def _seat_matches_implicated(
         if aliases & expanded_implicated:
             expanded_implicated.update(aliases)
     return bool(expanded_seat & expanded_implicated)
+
+
+def _filter_elevated_holder(
+    held_by: str | None,
+    *,
+    elevated: bool,
+    implicated_refs,
+    ops_raw,
+) -> str | None:
+    """Python-side parity gate paired with `_HOLDER_SQL` / `_RECEIPT_HOLDER_SQL`
+    on elevated open appeals (#3193): nullifies `held_by` whenever Python's
+    `_strict_canonical_seat_ref` + alias expansion match `implicated_refs`."""
+    if not elevated or held_by is None:
+        return held_by
+    implicated_claims = _canonical_implicated_set(implicated_refs)
+    if not implicated_claims:
+        return held_by
+    alias_sets = _operator_alias_sets(ops_raw)
+    if _seat_matches_implicated(held_by, implicated_claims, alias_sets):
+        return None
+    return held_by
 
 
 def _fetch_operator_alias_sets(cur, tenant_id: str) -> list[set[str]]:
@@ -1176,7 +1226,13 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         params["fold_ignored"] = _FOLD_IGNORED_ACTS
     cur.execute(
         "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", a.concerns, "
-        "c.overlay, a.opened_by "
+        "c.overlay, a.opened_by, "
+        "EXISTS (SELECT 1 FROM spine.reports _er "
+        "  WHERE _er.tenant_id = a.tenant_id AND _er.card_id = a.card_id "
+        "  AND _er.shield_level <> 'default'), c.implicated_refs, "
+        "(SELECT COALESCE(jsonb_agg(jsonb_build_array("
+        "  op.operator_id::text, op.handle)), '[]'::jsonb) "
+        "  FROM spine.operators op WHERE op.tenant_id = a.tenant_id) "
         "FROM spine.appeals a JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
         "WHERE a.tenant_id = %(t)s AND a.state <> 'answered' "
@@ -1190,8 +1246,13 @@ def _same_words(cur, tenant_id, key, report_id=None, hit=False,
         params)
     rows = cur.fetchall()
     # #669: an anchored hit folds into the newest true act (see above)
-    for appeal_id, card, held_by, concerns, overlay, opened_by in (
-            reversed(rows) if anchored_hit else rows):
+    for row in (reversed(rows) if anchored_hit else rows):
+        appeal_id, card, held_by, concerns, overlay, opened_by = row[:6]
+        if len(row) >= 9:
+            held_by = _filter_elevated_holder(
+                held_by, elevated=bool(row[6]),
+                implicated_refs=row[7], ops_raw=row[8],
+            )
         if (hit and report_id is None
                 and overlay not in ("engaged", "contact_attempted")):
             continue
@@ -1288,7 +1349,18 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             # door's reply to her contest folded into this one)
             cur.execute(
                 "SELECT a.appeal_id, a.card_id, " + _HOLDER_SQL + ", "
-                "a.concerns->>'report_id' " + _SAME_IDENTITY_OPEN
+                "a.concerns->>'report_id', "
+                "EXISTS (SELECT 1 FROM spine.reports _er "
+                "  WHERE _er.tenant_id = a.tenant_id "
+                "  AND _er.card_id = a.card_id "
+                "  AND _er.shield_level <> 'default'), "
+                "(SELECT _ec.implicated_refs FROM spine.cards _ec "
+                "  WHERE _ec.tenant_id = a.tenant_id "
+                "  AND _ec.card_id = a.card_id), "
+                "(SELECT COALESCE(jsonb_agg(jsonb_build_array("
+                "  op.operator_id::text, op.handle)), '[]'::jsonb) "
+                "  FROM spine.operators op WHERE op.tenant_id = a.tenant_id) "
+                + _SAME_IDENTITY_OPEN
                 + "ORDER BY a.created_at LIMIT 1",
                 {"t": tenant_id,
                  "report": str(report_id) if report_id else None,
@@ -1298,9 +1370,15 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                  "fold_ignored": _FOLD_IGNORED_ACTS})
             held = cur.fetchone()
             if held is not None:
+                held_by = held[2]
+                if len(held) >= 7:
+                    held_by = _filter_elevated_holder(
+                        held_by, elevated=bool(held[4]),
+                        implicated_refs=held[5], ops_raw=held[6],
+                    )
                 # the same identity: canon's collapse into her open appeal
                 return {"appeal_id": str(held[0]), "card_id": str(held[1]),
-                        "report_id": held[3], "held_by": held[2],
+                        "report_id": held[3], "held_by": held_by,
                         "collapsed": True}
         can_engage = held_now = False
         appeal_id = emergency = None
@@ -1975,12 +2053,13 @@ _ELIGIBLE_ACTIVE_HOLDER_SQL = (
     "          AND _ec.card_id = a.card_id "
     "          AND _ec.implicated_refs IS NOT NULL "
     "          AND EXISTS (SELECT 1 FROM unnest(_ec.implicated_refs) AS _ir(ref) "
-    "            WHERE regexp_replace("
-    "              translate(lower(_ir.ref), "
-    "                E' \\t\\r\\n{}' || chr(8203) || chr(8204) || chr(8205) "
-    "                || chr(65279) || chr(10240), ''), "
+    "            CROSS JOIN LATERAL (SELECT lower(regexp_replace("
+    "              normalize(regexp_replace(_ir.ref, " + _SQL_STRIP_SEAT_RE + ", '', 'g'), NFKC), "
+    "              " + _SQL_STRIP_SEAT_RE + ", '', 'g')) AS norm) AS _nr "
+    "            WHERE _nr.norm = lower(h.handle) "
+    "            OR regexp_replace(translate(_nr.norm, '{}', ''), "
     "              '^(urn:uuid:|uuid:|urn:)+', '') "
-    "              IN (lower(h.handle), lower(h.operator_id::text), "
+    "              IN (lower(h.operator_id::text), "
     "                  replace(lower(h.operator_id::text), '-', '')))))))"
 )
 
@@ -2392,7 +2471,19 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
         "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
         "  WHERE _ans_op.tenant_id = a.tenant_id "
         "  AND _ans_op.handle = a.answered_by) "
-        "THEN a.answer_class END, s.payload "
+        "THEN a.answer_class END, s.payload, "
+        "(a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by)), "
+        "EXISTS (SELECT 1 FROM spine.reports _er "
+        "  WHERE _er.tenant_id = a.tenant_id AND _er.card_id = a.card_id "
+        "  AND _er.shield_level <> 'default'), "
+        "(SELECT _ec.implicated_refs FROM spine.cards _ec "
+        "  WHERE _ec.tenant_id = a.tenant_id AND _ec.card_id = a.card_id), "
+        "(SELECT COALESCE(jsonb_agg(jsonb_build_array("
+        "  op.operator_id::text, op.handle)), '[]'::jsonb) "
+        "  FROM spine.operators op WHERE op.tenant_id = a.tenant_id) "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
         "  WHERE s.tenant_id = a.tenant_id AND "
@@ -2402,7 +2493,15 @@ def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
         "AND a.concerns ? 'uncovered_claim'",
         (tenant_id, appeal_id))
     row = cur.fetchone()
-    return None if row is None else _said(*row)
+    if row is None:
+        return None
+    held_by, outcome, payload = row[:3]
+    if len(row) >= 7 and not bool(row[3]):
+        held_by = _filter_elevated_holder(
+            held_by, elevated=bool(row[4]),
+            implicated_refs=row[5], ops_raw=row[6],
+        )
+    return _said(held_by, outcome, payload)
 
 
 def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
@@ -2436,7 +2535,19 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
         "  WHERE _ans_op.tenant_id = a.tenant_id "
         "  AND _ans_op.handle = a.answered_by) "
         "THEN a.answer_class END, s.payload, o.sent, "
-        "a.created_at "
+        "a.created_at, "
+        "(a.state = 'answered' AND s.payload IS NOT NULL "
+        "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
+        "  WHERE _ans_op.tenant_id = a.tenant_id "
+        "  AND _ans_op.handle = a.answered_by)), "
+        "EXISTS (SELECT 1 FROM spine.reports _er "
+        "  WHERE _er.tenant_id = a.tenant_id AND _er.card_id = a.card_id "
+        "  AND _er.shield_level <> 'default'), "
+        "(SELECT _ec.implicated_refs FROM spine.cards _ec "
+        "  WHERE _ec.tenant_id = a.tenant_id AND _ec.card_id = a.card_id), "
+        "(SELECT COALESCE(jsonb_agg(jsonb_build_array("
+        "  op.operator_id::text, op.handle)), '[]'::jsonb) "
+        "  FROM spine.operators op WHERE op.tenant_id = a.tenant_id) "
         "FROM spine.appeals a LEFT JOIN LATERAL ("
         "  SELECT s.payload FROM spine.event_staging s "
         "  WHERE s.tenant_id = a.tenant_id AND "
@@ -2453,8 +2564,16 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
         "ORDER BY a.created_at, a.appeal_id",
         (tenant_id, str(report_id)))
     rows = cur.fetchall()   # stable: the sort below keeps this tie order
-    return tuple(_said(*row[:3]) for row in sorted(
-        rows, key=lambda row: _received(row[3], row[4])))
+    out = []
+    for row in sorted(rows, key=lambda r: _received(r[3], r[4])):
+        held_by, outcome, payload = row[:3]
+        if len(row) >= 9 and not bool(row[5]):
+            held_by = _filter_elevated_holder(
+                held_by, elevated=bool(row[6]),
+                implicated_refs=row[7], ops_raw=row[8],
+            )
+        out.append(_said(held_by, outcome, payload))
+    return tuple(out)
 
 
 def _received(sent, created_at):
