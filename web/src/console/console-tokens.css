@@ -348,15 +348,18 @@
 }
 
 /* THE ACT · L68–71 — a filled white-ink slab. No border; the fill IS the
-   weight. Its `small` names the signer and is never optional. */
+   weight. Its `small` names the signer and is never optional. Solid `--acc`
+   background + top-edge `--acc-hi` inset bevel so axe-core deterministically
+   computes WCAG 2.2 AA contrast instead of returning `color-contrast`
+   incomplete on a CSS gradient. */
 .console .fill {
-  background: linear-gradient(var(--acc-hi), var(--acc));
+  background: var(--acc);
   color: var(--on-acc);
   border: none;
   border-radius: var(--r-md);
   font: 600 var(--fs-entry) / 1.2 var(--ui);
   padding: 13px 22px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset,
+  box-shadow: inset 0 1px 0 var(--acc-hi),
               0 2px 6px -2px rgba(0, 0, 0, .4);
 }
 .console .fill small {
@@ -398,11 +401,13 @@
   padding: 10px 14px;
 }
 
-/* ELEVATION IS LIGHT, NEVER A BORDER · L76–78 */
+/* ELEVATION IS LIGHT, NEVER A BORDER · L76–78 — solid `--raised` fill with a
+   1px `--raised-hi` top inset highlight + `--sh1` so axe-core deterministically
+   computes WCAG 2.2 AA contrast for card headings and labels (no gradient). */
 .console .card {
-  background: linear-gradient(var(--raised-hi), var(--raised));
+  background: var(--raised);
   border-radius: var(--r-lg);
-  box-shadow: var(--sh1);
+  box-shadow: inset 0 1px 0 var(--raised-hi), var(--sh1);
 }
 .console .well { background: var(--sunk); border-radius: var(--r-md); }
 
