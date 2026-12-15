@@ -1,4 +1,4 @@
-"""Regression tests for #3077 and #3079 across proof/export.py,
+r"""Regression tests for #3077 and #3079 across proof/export.py,
 proof/verify.py, and standalone verifier/verify_libration_export.py.
 
 All tests are zero-DB, use real OpenSSL RFC-3161 TSA tokens, and drive
@@ -41,6 +41,12 @@ Failure modes covered:
        literal UTF-8 and valid `\uD83D\uDE00` surrogate-pair JSON escape,
        plus literal ASCII text mentioning `\\ud800`/`\\u0000`) passes
        `GREEN` across all three entry points, even when head-pinned.
+   10. Cyclic containers (dict/list/tuple-list) and depth-30 shared-reference
+       DAGs complete in linear time without hanging (`_find_string_defect`,
+       `_too_deep`, `_canonical`, `verify_export`, and standalone twins).
+   11. `str`/`dict`/`list`/`tuple` subclass spoofing (`EvilEncodeStr`,
+       `EvilContainsStr`, `EvilDict`, `EvilList`, `EvilTuple`) cannot bypass
+       surrogate/NUL checks.
 """
 from __future__ import annotations
 
@@ -54,6 +60,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -63,6 +70,8 @@ if str(ROOT) not in sys.path:
 from packages.spine.proof.export import read_export  # noqa: E402
 from packages.spine.proof.verify import (  # noqa: E402
     _canonical as in_tree_canonical,
+    _find_string_defect as in_tree_find_string_defect,
+    _too_deep as in_tree_too_deep,
     verify_export,
 )
 from packages.spine.store.anchor import (  # noqa: E402
@@ -542,12 +551,12 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
     and astral emoji."""
 
     BAD_STRINGS = [
-        ("high_surrogate_d800", "bad-\ud800-text"),
-        ("high_surrogate_dbff", "\udbff"),
-        ("low_surrogate_dc00", "\udc00"),
-        ("low_surrogate_dfff", "tail\udfff"),
-        ("reversed_surrogate_pair", "\udc00\ud800"),
-        ("high_followed_by_ascii", "\ud800a"),
+        ("high_surrogate_d800", f"bad-{chr(0xD800)}-text"),
+        ("high_surrogate_dbff", chr(0xDBFF)),
+        ("low_surrogate_dc00", chr(0xDC00)),
+        ("low_surrogate_dfff", f"tail{chr(0xDFFF)}"),
+        ("reversed_surrogate_pair", chr(0xDC00) + chr(0xD800)),
+        ("high_followed_by_ascii", chr(0xD800) + "a"),
         ("nul_byte_only", "\x00"),
         ("nul_byte_embedded", "prefix\x00suffix"),
     ]
@@ -592,9 +601,9 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
     def test_event_string_columns_reject_surrogates_and_nul(self):
         columns = ("tenant_id", "card_id", "event_id", "literal", "actor_type", "actor_ref")
         samples = [
-            ("high_surrogate", "x\ud800y"),
-            ("low_surrogate", "x\udc00y"),
-            ("reversed_pair", "\udc00\ud800"),
+            ("high_surrogate", f"x{chr(0xD800)}y"),
+            ("low_surrogate", f"x{chr(0xDC00)}y"),
+            ("reversed_pair", chr(0xDC00) + chr(0xD800)),
             ("nul_byte", "x\x00y"),
         ]
         for col in columns:
@@ -641,8 +650,8 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
             "payload": {"note": "clean"},
         }])
         for bad_name, bad_val in (
-            ("lone_surrogate", "meta-\ud800"),
-            ("reversed_pair", "\udc00\ud800"),
+            ("lone_surrogate", f"meta-{chr(0xD800)}"),
+            ("reversed_pair", chr(0xDC00) + chr(0xD800)),
             ("nul_byte", "meta\x00tail"),
         ):
             # 1. Malicious checkpoint_id alongside valid checkpoints
@@ -694,7 +703,7 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
             "literal": "notice.approved",
             "actor_type": "human",
             "actor_ref": "operator@example.edu",
-            "payload": {"emoji_raw_surrogates": "\ud83d\ude00"},
+            "payload": {"emoji_raw_surrogates": chr(0xD83D) + chr(0xDE00)},
         }])
         bundle = _build_v2_bundle(self.sign, events)
         in_res = verify_export(bundle, trusted_ca_pem=self.ca_pem,
@@ -704,9 +713,9 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
 
     def test_canonical_helpers_directly_refuse_surrogates_and_nul(self):
         for bad_name, bad_val in (
-            ("high_surrogate", "\ud800"),
-            ("low_surrogate", "\udfff"),
-            ("reversed_pair", "\udc00\ud800"),
+            ("high_surrogate", chr(0xD800)),
+            ("low_surrogate", chr(0xDFFF)),
+            ("reversed_pair", chr(0xDC00) + chr(0xD800)),
             ("nul_byte", "abc\x00def"),
         ):
             env = {
@@ -752,6 +761,176 @@ class TestIssue3079SurrogateAndNulHygiene(_ProofTestBase):
                     )
                     self.assertTrue(in_res.ok, diag)
                     self.assertTrue(st_verdict.startswith("GREEN:"), diag)
+
+    def test_cyclic_containers_raise_value_error_in_canonical_without_hanging(self):
+        cyclic_dict: dict = {"a": "ok"}
+        cyclic_dict["self"] = cyclic_dict
+
+        cyclic_list: list = ["ok"]
+        cyclic_list.append(cyclic_list)
+
+        cyc_lst: list = []
+        cyc_tup = (cyc_lst,)
+        cyc_lst.append(cyc_tup)
+
+        for label, obj in (
+            ("cyclic_dict", cyclic_dict),
+            ("cyclic_list", {"v": cyclic_list}),
+            ("cyclic_tuple_list", {"v": cyc_tup}),
+        ):
+            for name, fn in (
+                ("proof.verify._canonical", in_tree_canonical),
+                ("standalone.canonical", standalone.canonical),
+            ):
+                with self.subTest(helper=name, shape=label):
+                    t0 = time.monotonic()
+                    with self.assertRaises(ValueError):
+                        fn(obj)
+                    self.assertLess(time.monotonic() - t0, 0.5)
+
+    def test_cyclic_tuple_list_and_self_cycle_in_verify_export_fail_unusable(self):
+        cyc_lst: list = []
+        cyc_tup = (cyc_lst,)
+        cyc_lst.append(cyc_tup)
+
+        cyc_dict: dict = {}
+        cyc_dict["self"] = cyc_dict
+
+        for label, bad_payload in (
+            ("cyclic_tuple_list", cyc_tup),
+            ("cyclic_dict", cyc_dict),
+        ):
+            base_events = _build_events([{
+                "literal": "notice.approved",
+                "actor_type": "human",
+                "actor_ref": "operator@example.edu",
+                "payload": {"ok": True},
+            }])
+            bundle = _build_v2_bundle(self.sign, base_events)
+            bundle["events"][0]["payload"] = bad_payload
+            with self.subTest(shape=label):
+                t0 = time.monotonic()
+                self.assertTrue(in_tree_too_deep(bundle))
+                self.assertTrue(standalone.too_deep(bundle))
+                res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
+                self.assertLess(time.monotonic() - t0, 0.5)
+                self.assertFalse(res.ok)
+                self.assertEqual(res.failed_layer, "unusable")
+
+    def test_shared_reference_dag_linear_time_no_exponential_blowup(self):
+        # Depth-30 binary DAG: 2^30 paths (~1B) if visited without memoization,
+        # but only 31 unique containers (< MAX_DEPTH = 100).
+        clean_dag: object = {"leaf": "clean"}
+        for _ in range(30):
+            clean_dag = [clean_dag, clean_dag]
+
+        bad_dag: object = {"leaf": f"x{chr(0xD800)}y"}
+        for _ in range(30):
+            bad_dag = [bad_dag, bad_dag]
+
+        # Shared subtree of height 10 referenced at depth 5 AND at depth 95
+        # (total depth 95 + 10 - 1 = 104 > MAX_DEPTH = 100).
+        shared_sub: object = []
+        for _ in range(9):
+            shared_sub = [shared_sub]
+        deep_arm: object = shared_sub
+        for _ in range(93):
+            deep_arm = [deep_arm]
+        mixed_depth_dag = {"shallow": [shared_sub], "deep": deep_arm}
+
+        t0 = time.monotonic()
+        self.assertFalse(in_tree_too_deep(clean_dag))
+        self.assertFalse(standalone.too_deep(clean_dag))
+        self.assertIsNone(in_tree_find_string_defect(clean_dag))
+        self.assertIsNone(standalone.find_string_defect(clean_dag))
+        self.assertIsNotNone(in_tree_find_string_defect(bad_dag))
+        self.assertIsNotNone(standalone.find_string_defect(bad_dag))
+        self.assertTrue(in_tree_too_deep(mixed_depth_dag))
+        self.assertTrue(standalone.too_deep(mixed_depth_dag))
+        elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 0.1, f"DAG traversal took {elapsed:.3f}s")
+
+        # Also exercise verify_export on an export containing the bad depth-30 DAG.
+        base_events = _build_events([{
+            "literal": "notice.approved",
+            "actor_type": "human",
+            "actor_ref": "operator@example.edu",
+            "payload": {"ok": True},
+        }])
+        bundle = _build_v2_bundle(self.sign, base_events)
+        bundle["events"][0]["payload"] = bad_dag
+        t1 = time.monotonic()
+        res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
+        self.assertLess(time.monotonic() - t1, 0.1)
+        self.assertFalse(res.ok)
+        self.assertEqual(res.failed_layer, "unusable")
+
+    def test_str_and_container_subclass_spoofing_cannot_bypass_hygiene(self):
+        class EvilEncodeStr(str):
+            def encode(self, encoding="utf-8", errors="strict"):
+                return b"clean"
+
+        class EvilContainsStr(str):
+            def __contains__(self, item):
+                return False
+
+        class EvilDict(dict):
+            def items(self):
+                return []
+
+            def values(self):
+                return []
+
+        class EvilList(list):
+            def __iter__(self):
+                return iter([])
+
+        class EvilTuple(tuple):
+            def __iter__(self):
+                return iter([])
+
+        spoofed_cases = [
+            ("evil_encode_surrogate", {"note": EvilEncodeStr(f"x{chr(0xD800)}y")}),
+            ("evil_contains_nul", {"note": EvilContainsStr("x\x00y")}),
+            ("evil_dict_surrogate", EvilDict({"note": chr(0xD800)})),
+            ("evil_list_nul", EvilList(["x\x00y"])),
+            ("evil_tuple_surrogate", EvilTuple((chr(0xDC00),))),
+        ]
+
+        for label, spoofed_payload in spoofed_cases:
+            # 1. Direct _canonical() / canonical() must reject with ValueError.
+            env = {
+                "tenant_id": T_3077,
+                "seq": 1,
+                "card_id": CARD_A,
+                "literal": "notice.approved",
+                "actor": {"type": "human", "ref": "operator@example.edu"},
+                "payload": spoofed_payload,
+            }
+            for name, fn in (
+                ("proof.verify._canonical", in_tree_canonical),
+                ("standalone.canonical", standalone.canonical),
+            ):
+                with self.subTest(stage=name, case=label):
+                    with self.assertRaises(ValueError):
+                        fn(env)
+
+            # 2. Full verify_export() with canonically matching bytes + valid
+            # TSA checkpoints + pinned head must reject as unusable, never GREEN.
+            events = _build_events([{
+                "literal": "notice.approved",
+                "actor_type": "human",
+                "actor_ref": "operator@example.edu",
+                "payload": spoofed_payload,
+            }])
+            bundle = _build_v2_bundle(self.sign, events)
+            with self.subTest(stage="verify_export", case=label):
+                res = verify_export(
+                    bundle, trusted_ca_pem=self.ca_pem,
+                    expected_head=_head_of(bundle),
+                )
+                self.assertFalse(res.ok, f"{label} spoofed verify_export GREEN: {res}")
+                self.assertEqual(res.failed_layer, "unusable", res)
 
 
 if __name__ == "__main__":
