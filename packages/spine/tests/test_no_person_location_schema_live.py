@@ -4784,14 +4784,14 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "AS $$ DECLARE ok boolean; BEGIN EXECUTE 'SELECT (r.a <@ r.b) FROM jsonb_to_record($1) AS r(a point, b box)' INTO ok USING j; RETURN ok; END $$",
                 "CREATE FUNCTION spine.probe_exec_tmp_kw() RETURNS void LANGUAGE plpgsql VOLATILE "
                 "AS $$ BEGIN EXECUTE 'CREATE TEMP TABLE tmp_k (set point, range box)'; END $$",
-                "CREATE VIEW spine.probe_with_ord_alias AS SELECT o.overflow_id, (r.range <@ r.groups) AS inside "
-                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) WITH ORDINALITY r(range point, groups box)",
-                "CREATE VIEW spine.probe_with_ord_as AS SELECT o.overflow_id, (range <@ groups) AS inside "
-                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) WITH ORDINALITY AS (range point, groups box)",
+                "CREATE VIEW spine.probe_with_ord_rows AS SELECT o.overflow_id, (r.range <@ r.groups) AS inside "
+                "FROM spine.intake_overflow o, LATERAL ROWS FROM(jsonb_to_record(o.payload) AS (range point, groups box)) WITH ORDINALITY AS r(range, groups, ord)",
+                "CREATE VIEW spine.probe_no_as_alias AS SELECT o.overflow_id, (r.range <@ r.groups) AS inside "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) r(range point, groups box)",
                 "CREATE VIEW spine.probe_bare_as_list AS SELECT o.overflow_id, (range <@ groups) AS inside "
                 "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (range point, groups box)",
                 "CREATE FUNCTION spine.probe_exec_with_ord(j jsonb) RETURNS boolean LANGUAGE plpgsql VOLATILE "
-                "AS $$ DECLARE ok boolean; BEGIN EXECUTE 'SELECT (r.range <@ r.groups) FROM jsonb_to_record($1) WITH ORDINALITY r(range point, groups box)' INTO ok USING j; RETURN ok; END $$",
+                "AS $$ DECLARE ok boolean; BEGIN EXECUTE 'SELECT (r.range <@ r.groups) FROM ROWS FROM(jsonb_to_record($1) AS (range point, groups box)) WITH ORDINALITY AS r(range, groups, ord)' INTO ok USING j; RETURN ok; END $$",
                 "CREATE FUNCTION spine.probe_exec_local_tmp() RETURNS void LANGUAGE plpgsql VOLATILE "
                 "AS $$ BEGIN EXECUTE 'CREATE LOCAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END $$",
                 "CREATE FUNCTION spine.probe_exec_global_tmp() RETURNS void LANGUAGE plpgsql VOLATILE "
@@ -4816,8 +4816,8 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "forbidden function (f/sql): spine.probe_sql_atomic_kw",
                 "forbidden function (f/plpgsql): spine.probe_exec_jrec",
                 "forbidden function (f/plpgsql): spine.probe_exec_tmp_kw",
-                "forbidden view definition: spine.probe_with_ord_alias",
-                "forbidden view definition: spine.probe_with_ord_as",
+                "forbidden view definition: spine.probe_with_ord_rows",
+                "forbidden view definition: spine.probe_no_as_alias",
                 "forbidden view definition: spine.probe_bare_as_list",
                 "forbidden function (f/plpgsql): spine.probe_exec_with_ord",
                 "forbidden function (f/plpgsql): spine.probe_exec_local_tmp",
