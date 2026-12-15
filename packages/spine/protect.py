@@ -100,14 +100,20 @@ _APPROVAL_SNAPSHOT_UUID = (
     f"(CASE WHEN btrim(ap.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
     "THEN btrim(ap.artifact->>'snapshot_id')::uuid END)"
 )
+# #3147: Guard `superseded_approval_id` independently inside outer COALESCE so
+# a non-UUID `approval_id` never masks a valid UUID in `superseded_approval_id`.
 _EVENT_APPROVAL_UUID = (
+    "COALESCE("
     "(CASE WHEN COALESCE("
     "NULLIF(btrim(ev.payload->>'approval_id'), ''), "
     "NULLIF(btrim(ev.payload->>'superseded_approval_id'), '')) "
     f"~* '{_UUID_REGEX}' "
     "THEN COALESCE("
     "NULLIF(btrim(ev.payload->>'approval_id'), ''), "
-    "NULLIF(btrim(ev.payload->>'superseded_approval_id'), ''))::uuid END)"
+    "NULLIF(btrim(ev.payload->>'superseded_approval_id'), ''))::uuid END), "
+    "(CASE WHEN NULLIF(btrim(ev.payload->>'superseded_approval_id'), '') "
+    f"~* '{_UUID_REGEX}' "
+    "THEN NULLIF(btrim(ev.payload->>'superseded_approval_id'), '')::uuid END))"
 )
 _EVENT_SNAPSHOT_UUID = (
     f"(CASE WHEN btrim(ap2.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
@@ -168,18 +174,20 @@ def _is_superseded_orphan_confession_slot(
     conn, cur, *, tenant_id: str, card_id: str, audience_idx: int,
 ) -> bool:
     """Return True ONLY when an `unserved` harm-correction slot is a provably
-    superseded zero-delivery orphan (#2849 R1):
+    superseded zero-delivery orphan (#2849 R1, #3148):
       * EVERY notice on `(tenant_id, card_id, audience_idx)` is in
         `('withdrawn', 'rejected')` with ZERO rows in
         `spine.delivery_projections`; AND
-      * EVERY notice on the slot carries a non-NULL `correction_event_id`; AND
-      * EVERY referenced `correction_event_id` already has a `harm_correction`
-        notice on ANOTHER slot (`audience_idx <> this slot`) with a sealed
-        honest end (`notice.resolved` / `notice.expired` in `spine.events`)
-        AND ZERO remaining HR-2 reach holds (`confession_told_first`).
+      * For EVERY distinct `correction_event_id` on the slot (including `None`
+        for direct-C1b confessions where `correction_event_id IS NULL`), there
+        already exists a `harm_correction` notice on ANOTHER slot
+        (`audience_idx <> this slot`) with the matching `correction_event_id`
+        (`IS NOT DISTINCT FROM`), a sealed honest end
+        (`notice.resolved` / `notice.expired` in `spine.events`), AND ZERO
+        remaining HR-2 reach holds (`confession_told_first`).
 
-    Any unconfessed, un-superseded, unkeyed, or delivery-bearing slot returns
-    False (fail closed).
+    Any unconfessed, un-superseded, or delivery-bearing slot returns False
+    (fail closed).
     """
     cur.execute(
         "SELECT n.notice_id::text, n.state, n.correction_event_id::text, "
@@ -194,13 +202,11 @@ def _is_superseded_orphan_confession_slot(
     slot_notices = cur.fetchall()
     if not slot_notices:
         return False
-    corr_ids: list[str] = []
+    corr_ids: list[str | None] = []
     for _nid, state, corr_id, has_deliveries in slot_notices:
         if state not in ("withdrawn", "rejected"):
             return False
         if has_deliveries:
-            return False
-        if corr_id is None:
             return False
         if corr_id not in corr_ids:
             corr_ids.append(corr_id)
@@ -217,7 +223,7 @@ def _is_superseded_orphan_confession_slot(
             "  AND n2.card_id = %s "
             "  AND n2.audience_idx <> %s "
             "  AND n2.harm_correction "
-            "  AND n2.correction_event_id = %s "
+            "  AND n2.correction_event_id IS NOT DISTINCT FROM %s::uuid "
             "ORDER BY n2.notice_id::text",
             (tenant_id, card_id, audience_idx, corr_id),
         )
@@ -349,7 +355,6 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                             "                  AND n.card_id = a.card_id "
                             "                  AND n.audience_idx = a.audience_idx "
                             "                  AND (n.state NOT IN ('withdrawn', 'rejected') "
-                            "                       OR n.correction_event_id IS NULL "
                             "                       OR EXISTS (SELECT 1 "
                             "                                  FROM spine.delivery_projections d "
                             "                                  WHERE d.tenant_id = n.tenant_id "

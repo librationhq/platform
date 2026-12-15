@@ -38,6 +38,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable, Mapping
 
+from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.confession import confession_told_first
 from packages.spine.reasons import (
     is_visible_single_line,
@@ -198,8 +199,6 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
         field="reason",
     )
     canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
     try:
         after = commit_action(
             conn, tenant_id, canonical_card_id, "reopen_for_correction",
@@ -564,7 +563,18 @@ def active_correction_holds(conn, *, tenant_id: str,
         cur.execute(
             "SELECT n.notice_id::text, n.correction_event_id::text "
             "FROM spine.notices n "
-            "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
+            "LEFT JOIN spine.approvals ap "
+            "  ON ap.tenant_id = n.tenant_id "
+            " AND ap.approval_id = n.approval_id "
+            "LEFT JOIN spine.impact_snapshots s "
+            "  ON s.tenant_id = n.tenant_id "
+            " AND s.card_id = n.card_id "
+            " AND s.snapshot_id = (CASE WHEN btrim(ap.artifact->>'snapshot_id') "
+            f"~* '{_UUID_REGEX}' THEN btrim(ap.artifact->>'snapshot_id')::uuid END) "
+            "WHERE n.tenant_id = %s AND n.card_id = %s "
+            "AND (n.harm_correction "
+            "     OR n.correction_event_id IS NOT NULL "
+            "     OR COALESCE(s.harm_correction, FALSE)) "
             "AND (n.state IN ('notice_resolved', 'expired', 'dispatch_expired') "
             "  OR EXISTS (SELECT 1 FROM spine.events e "
             "    WHERE e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
