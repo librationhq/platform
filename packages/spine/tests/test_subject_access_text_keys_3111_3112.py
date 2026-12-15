@@ -282,6 +282,79 @@ class MailtoQuoteDesync3111Tests(unittest.TestCase):
                     self.assertIn(("email", em), loose)
                     self.assertIn(("uri", f"mailto:{em}"), loose)
 
+    def test_sk_r1_p1_1_quote_free_multi_angle_and_trailing_text_addrs(self) -> None:
+        email_cases = [
+            ("Alice <bad <victim@example.org>", ("victim@example.org",)),
+            (
+                "Alice <first@example.org> <second@example.org>",
+                ("first@example.org", "second@example.org"),
+            ),
+            ("Alice <victim@example.org> trailing", ("victim@example.org",)),
+            ("Alice <bad <mailto:victim@example.org>", ("victim@example.org",)),
+        ]
+        for raw_em, expected_emails in email_cases:
+            with self.subTest(raw_em=repr(raw_em)):
+                strict, loose = tk.extract_email_keys(raw_em)
+                self.assertEqual(strict, frozenset())
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+                for em in expected_emails:
+                    self.assertIn(("email", em), loose)
+                    self.assertFalse(_w63_is_allowed([em], [raw_em], em))
+
+        mailto_cases = [
+            (
+                "mailto:alice@example.org?to=Bob <bad <victim@example.org>",
+                ("alice@example.org", "victim@example.org"),
+            ),
+            (
+                "mailto:alice@example.org,Bob <first@example.org> <second@example.org>",
+                ("alice@example.org", "first@example.org", "second@example.org"),
+            ),
+        ]
+        for raw_uri, expected_emails in mailto_cases:
+            with self.subTest(raw_uri=repr(raw_uri)):
+                strict, loose = tk.extract_uri_keys(raw_uri)
+                self.assertEqual(strict, frozenset())
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+                for em in expected_emails:
+                    self.assertIn(("email", em), loose)
+                    self.assertIn(("uri", f"mailto:{em}"), loose)
+                    self.assertFalse(_w63_is_allowed([em], [raw_uri], em))
+
+    def test_sk_r1_p1_2_embedded_quote_mailto_subpieces(self) -> None:
+        cases = [
+            (
+                'mailto:a"b,victim@example.org"@example.org',
+                ("victim@example.org",),
+            ),
+            (
+                'mailto:alice@example.org?to=a"b,victim@example.org"@example.org',
+                ("alice@example.org", "victim@example.org"),
+            ),
+            (
+                'mailto:alice@example.org;a"b;victim@example.org"@example.org',
+                ("alice@example.org", "victim@example.org"),
+            ),
+            (
+                'mailto:"a?b",a"b,victim@example.org"@example.org',
+                ("victim@example.org",),
+            ),
+        ]
+        for raw_uri, expected_emails in cases:
+            with self.subTest(raw_uri=repr(raw_uri)):
+                strict, loose = tk.extract_uri_keys(raw_uri)
+                self.assertEqual(strict, frozenset())
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+                for em in expected_emails:
+                    self.assertIn(("email", em), loose)
+                    self.assertIn(("uri", f"mailto:{em}"), loose)
+                    self.assertFalse(_w63_is_allowed([em], [raw_uri], em))
+
+        # Legitimate single quoted local-part must remain strict without emitting smith@example.org.
+        qs, ql = tk.extract_uri_keys('mailto:"alice,smith"@example.org')
+        self.assertIn(("email", "alice,smith@example.org"), qs)
+        self.assertNotIn(("email", "smith@example.org"), ql)
+
 
 class HomoglyphU04AFAndSmallCapIPA3112Tests(unittest.TestCase):
     """Witnesses for [P1] #3112 U+04AF and Latin small-capital / IPA homoglyphs."""
@@ -389,6 +462,27 @@ class HomoglyphU04AFAndSmallCapIPA3112Tests(unittest.TestCase):
         de_s, de_l = tk.extract_email_keys("alice@m\u00fcnchen.example.org")
         self.assertEqual(de_s, frozenset({("email", "alice@xn--mnchen-3ya.example.org")}))
         self.assertLessEqual(de_s, de_l)
+
+    def test_sk_r1_p2_3_latin_ext_defg_phonetic_epigraphic_small_cap_strict_rejection(self) -> None:
+        listed = (
+            "\ua7fa",  # LATIN LETTER SMALL CAPITAL TURNED M
+            "\u2c7b",  # LATIN LETTER SMALL CAPITAL TURNED E
+            "\ua776",  # LATIN LETTER SMALL CAPITAL RUM
+            "\uab46",  # LATIN LETTER SMALL CAPITAL R WITH RIGHT LEG
+            "\ua7f7",  # LATIN EPIGRAPHIC LETTER SIDEWAYS I
+            "\U0001df02",  # LATIN LETTER SMALL CAPITAL TURNED G
+        )
+        for ch in listed:
+            with self.subTest(cp=f"U+{ord(ch):04X}"):
+                lbl = f"a{ch}b"
+                self.assertFalse(tk._is_valid_strict_ulabel(lbl))
+                u_s, u_l = tk.extract_email_keys(f"alice@{lbl}.example.org")
+                self.assertEqual(u_s, frozenset())
+                self.assertTrue(u_l)
+                a_lbl = "xn--" + lbl.encode("punycode").decode("ascii").lower()
+                a_s, a_l = tk.extract_email_keys(f"alice@{a_lbl}.example.org")
+                self.assertEqual(a_s, frozenset())
+                self.assertTrue(a_l)
 
     def test_spoofed_uri_hosts_emit_folded_loose_and_empty_strict(self) -> None:
         tg_expected = frozenset({("uri", "https://t.me/alice"), ("handle", "alice")})

@@ -1034,9 +1034,13 @@ def _is_valid_strict_ulabel(u: str) -> bool:
             prev_is_ascii = True
             continue
         if (
-            ch in ("\u00df", "\u1e9e", "\u0237", "\ua730", "\ua731", "\ua7af")
+            ch in ("\u00df", "\u1e9e", "\u0237", "\u2c7b")
             or 0x0250 <= code <= 0x02AF
             or 0x1D00 <= code <= 0x1DBF
+            or 0xA720 <= code <= 0xA7FF
+            or 0xAB30 <= code <= 0xAB6F
+            or 0x10780 <= code <= 0x107BF
+            or 0x1DF00 <= code <= 0x1DFFF
         ):
             return False
         cat = unicodedata.category(ch)
@@ -1052,6 +1056,9 @@ def _is_valid_strict_ulabel(u: str) -> bool:
             # Reject IDNA2008-disallowed casefold-divergent scalars (e.g. ᲂ/ᲃ, ſ, ǰ)
             # while allowing Greek final sigma `ς` (U+03C2, PVALID in RFC 5892) inside real Greek words.
             if ch != "\u03c2" and unicodedata.normalize("NFC", ch.casefold()) != ch:
+                return False
+            ch_name = unicodedata.name(ch, "")
+            if "SMALL CAPITAL" in ch_name or "EPIGRAPHIC" in ch_name:
                 return False
             non_ascii_letters.append(ch)
             letter_scripts.add(_letter_script(ch))
@@ -1700,7 +1707,7 @@ def _extract_email_keys_impl(raw_s: str, *, allow_rfc5322: bool) -> _KeyPair:
             angle_inner = _extract_unquoted_angle_addr(cfws_trimmed)
             if angle_inner is not None:
                 angle_loose |= _extract_email_from_angle_inner(angle_inner)
-            if '"' in struct_s and "<" in struct_s and ">" in struct_s:
+            if "<" in struct_s and ">" in struct_s:
                 if not angle_loose or struct_s.count("<") > 1:
                     angle_loose |= _extract_all_angle_addrs_loose(struct_s)
             if angle_loose:
@@ -2256,14 +2263,24 @@ def _extract_mailto_raw_delims_loose(
     raw_pieces = [p.strip() for p in _MAILTO_RAW_DELIM_RE.split(token) if has_visible_character(p)]
     if len(raw_pieces) <= 1:
         return
-    if _QUOTED_EMAIL_RE.fullmatch(token) is not None:
+    is_quoted_email = _QUOTED_EMAIL_RE.fullmatch(token) is not None
+    if is_quoted_email:
         raw_pieces = raw_pieces[:-1]
     for piece in raw_pieces:
-        if piece.isascii() and "@" not in piece and "at" not in piece.lower():
-            continue
-        _, e_l = extract_email_keys(piece)
-        for _, email in e_l:
-            loose.update((("email", email), ("uri", f"mailto:{email}")))
+        if not (piece.isascii() and "@" not in piece and "at" not in piece.lower()):
+            _, e_l = extract_email_keys(piece)
+            for _, email in e_l:
+                loose.update((("email", email), ("uri", f"mailto:{email}")))
+        if not is_quoted_email and '"' in piece:
+            for raw_sub in piece.split('"'):
+                sub = raw_sub.strip()
+                if not has_visible_character(sub) or sub.startswith("@"):
+                    continue
+                if sub.isascii() and "@" not in sub and "at" not in sub.lower():
+                    continue
+                _, sub_l = extract_email_keys(sub)
+                for _, email in sub_l:
+                    loose.update((("email", email), ("uri", f"mailto:{email}")))
 
 
 def _extract_mailto_raw_query_loose(
@@ -2279,8 +2296,18 @@ def _extract_mailto_raw_query_loose(
         if not has_visible_character(piece):
             return
         # Skip broken `tail"@domain` fragment of a well-formed quoted local-part
-        # (e.g. `"alice?smith"@example.org`) while keeping `"carol"@example.org` intact.
+        # (e.g. `"alice?smith"@example.org`), while still scanning `"`-delimited
+        # sub-pieces so embedded `victim@example.org"@example.org` is recovered.
         if not piece.startswith('"') and '"@' in piece:
+            for raw_sub in piece.split('"'):
+                sub = raw_sub.strip()
+                if not has_visible_character(sub) or sub.startswith("@"):
+                    continue
+                if sub.isascii() and "@" not in sub and "at" not in sub.lower():
+                    continue
+                _, sub_l = extract_email_keys(sub)
+                for _, email in sub_l:
+                    loose.update((("email", email), ("uri", f"mailto:{email}")))
             return
         if piece.isascii() and "@" not in piece and "at" not in piece.lower():
             return
