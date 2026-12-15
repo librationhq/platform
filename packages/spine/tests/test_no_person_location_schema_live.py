@@ -214,33 +214,142 @@ ALLOWED_SNOWBALL_PG_CATALOG_FUNCTIONS: frozenset[tuple[str, str]] = frozenset({
     ("dsnowball_lexize", "dsnowball_lexize"),
 })
 
-# Exact 24 PG18 built-in encoding conversion shared libraries in pg_catalog
-# (oid < 16384, referenced by pg_catalog.pg_conversion.conproc).
-ALLOWED_PG_CONVERSION_LIBS: frozenset[str] = frozenset({
-    "$libdir/cyrillic_and_mic",
-    "$libdir/euc2004_sjis2004",
-    "$libdir/euc_cn_and_mic",
-    "$libdir/euc_jp_and_sjis",
-    "$libdir/euc_kr_and_mic",
-    "$libdir/euc_tw_and_big5",
-    "$libdir/latin2_and_win1250",
-    "$libdir/latin_and_mic",
-    "$libdir/utf8_and_big5",
-    "$libdir/utf8_and_cyrillic",
-    "$libdir/utf8_and_euc2004",
-    "$libdir/utf8_and_euc_cn",
-    "$libdir/utf8_and_euc_jp",
-    "$libdir/utf8_and_euc_kr",
-    "$libdir/utf8_and_euc_tw",
-    "$libdir/utf8_and_gb18030",
-    "$libdir/utf8_and_gbk",
-    "$libdir/utf8_and_iso8859",
-    "$libdir/utf8_and_iso8859_1",
-    "$libdir/utf8_and_johab",
-    "$libdir/utf8_and_sjis",
-    "$libdir/utf8_and_sjis2004",
-    "$libdir/utf8_and_uhc",
-    "$libdir/utf8_and_win",
+# Exact closed set of 84 PG18 initdb-installed encoding conversion C handlers in
+# pg_catalog (oid < 16384, referenced by pg_catalog.pg_conversion.conproc),
+# pinned by (proname, prosrc, probin) ([P1-1]).
+ALLOWED_PG_CONVERSION_HANDLERS: frozenset[tuple[str, str, str]] = frozenset({
+    ('big5_to_euc_tw', 'big5_to_euc_tw', '$libdir/euc_tw_and_big5'),
+    ('big5_to_mic', 'big5_to_mic', '$libdir/euc_tw_and_big5'),
+    ('big5_to_utf8', 'big5_to_utf8', '$libdir/utf8_and_big5'),
+    ('euc_cn_to_mic', 'euc_cn_to_mic', '$libdir/euc_cn_and_mic'),
+    ('euc_cn_to_utf8', 'euc_cn_to_utf8', '$libdir/utf8_and_euc_cn'),
+    ('euc_jis_2004_to_shift_jis_2004', 'euc_jis_2004_to_shift_jis_2004', '$libdir/euc2004_sjis2004'),
+    ('euc_jis_2004_to_utf8', 'euc_jis_2004_to_utf8', '$libdir/utf8_and_euc2004'),
+    ('euc_jp_to_mic', 'euc_jp_to_mic', '$libdir/euc_jp_and_sjis'),
+    ('euc_jp_to_sjis', 'euc_jp_to_sjis', '$libdir/euc_jp_and_sjis'),
+    ('euc_jp_to_utf8', 'euc_jp_to_utf8', '$libdir/utf8_and_euc_jp'),
+    ('euc_kr_to_mic', 'euc_kr_to_mic', '$libdir/euc_kr_and_mic'),
+    ('euc_kr_to_utf8', 'euc_kr_to_utf8', '$libdir/utf8_and_euc_kr'),
+    ('euc_tw_to_big5', 'euc_tw_to_big5', '$libdir/euc_tw_and_big5'),
+    ('euc_tw_to_mic', 'euc_tw_to_mic', '$libdir/euc_tw_and_big5'),
+    ('euc_tw_to_utf8', 'euc_tw_to_utf8', '$libdir/utf8_and_euc_tw'),
+    ('gb18030_to_utf8', 'gb18030_to_utf8', '$libdir/utf8_and_gb18030'),
+    ('gbk_to_utf8', 'gbk_to_utf8', '$libdir/utf8_and_gbk'),
+    ('iso8859_1_to_utf8', 'iso8859_1_to_utf8', '$libdir/utf8_and_iso8859_1'),
+    ('iso8859_to_utf8', 'iso8859_to_utf8', '$libdir/utf8_and_iso8859'),
+    ('iso_to_koi8r', 'iso_to_koi8r', '$libdir/cyrillic_and_mic'),
+    ('iso_to_mic', 'iso_to_mic', '$libdir/cyrillic_and_mic'),
+    ('iso_to_win1251', 'iso_to_win1251', '$libdir/cyrillic_and_mic'),
+    ('iso_to_win866', 'iso_to_win866', '$libdir/cyrillic_and_mic'),
+    ('johab_to_utf8', 'johab_to_utf8', '$libdir/utf8_and_johab'),
+    ('koi8r_to_iso', 'koi8r_to_iso', '$libdir/cyrillic_and_mic'),
+    ('koi8r_to_mic', 'koi8r_to_mic', '$libdir/cyrillic_and_mic'),
+    ('koi8r_to_utf8', 'koi8r_to_utf8', '$libdir/utf8_and_cyrillic'),
+    ('koi8r_to_win1251', 'koi8r_to_win1251', '$libdir/cyrillic_and_mic'),
+    ('koi8r_to_win866', 'koi8r_to_win866', '$libdir/cyrillic_and_mic'),
+    ('koi8u_to_utf8', 'koi8u_to_utf8', '$libdir/utf8_and_cyrillic'),
+    ('latin1_to_mic', 'latin1_to_mic', '$libdir/latin_and_mic'),
+    ('latin2_to_mic', 'latin2_to_mic', '$libdir/latin2_and_win1250'),
+    ('latin2_to_win1250', 'latin2_to_win1250', '$libdir/latin2_and_win1250'),
+    ('latin3_to_mic', 'latin3_to_mic', '$libdir/latin_and_mic'),
+    ('latin4_to_mic', 'latin4_to_mic', '$libdir/latin_and_mic'),
+    ('mic_to_big5', 'mic_to_big5', '$libdir/euc_tw_and_big5'),
+    ('mic_to_euc_cn', 'mic_to_euc_cn', '$libdir/euc_cn_and_mic'),
+    ('mic_to_euc_jp', 'mic_to_euc_jp', '$libdir/euc_jp_and_sjis'),
+    ('mic_to_euc_kr', 'mic_to_euc_kr', '$libdir/euc_kr_and_mic'),
+    ('mic_to_euc_tw', 'mic_to_euc_tw', '$libdir/euc_tw_and_big5'),
+    ('mic_to_iso', 'mic_to_iso', '$libdir/cyrillic_and_mic'),
+    ('mic_to_koi8r', 'mic_to_koi8r', '$libdir/cyrillic_and_mic'),
+    ('mic_to_latin1', 'mic_to_latin1', '$libdir/latin_and_mic'),
+    ('mic_to_latin2', 'mic_to_latin2', '$libdir/latin2_and_win1250'),
+    ('mic_to_latin3', 'mic_to_latin3', '$libdir/latin_and_mic'),
+    ('mic_to_latin4', 'mic_to_latin4', '$libdir/latin_and_mic'),
+    ('mic_to_sjis', 'mic_to_sjis', '$libdir/euc_jp_and_sjis'),
+    ('mic_to_win1250', 'mic_to_win1250', '$libdir/latin2_and_win1250'),
+    ('mic_to_win1251', 'mic_to_win1251', '$libdir/cyrillic_and_mic'),
+    ('mic_to_win866', 'mic_to_win866', '$libdir/cyrillic_and_mic'),
+    ('shift_jis_2004_to_euc_jis_2004', 'shift_jis_2004_to_euc_jis_2004', '$libdir/euc2004_sjis2004'),
+    ('shift_jis_2004_to_utf8', 'shift_jis_2004_to_utf8', '$libdir/utf8_and_sjis2004'),
+    ('sjis_to_euc_jp', 'sjis_to_euc_jp', '$libdir/euc_jp_and_sjis'),
+    ('sjis_to_mic', 'sjis_to_mic', '$libdir/euc_jp_and_sjis'),
+    ('sjis_to_utf8', 'sjis_to_utf8', '$libdir/utf8_and_sjis'),
+    ('uhc_to_utf8', 'uhc_to_utf8', '$libdir/utf8_and_uhc'),
+    ('utf8_to_big5', 'utf8_to_big5', '$libdir/utf8_and_big5'),
+    ('utf8_to_euc_cn', 'utf8_to_euc_cn', '$libdir/utf8_and_euc_cn'),
+    ('utf8_to_euc_jis_2004', 'utf8_to_euc_jis_2004', '$libdir/utf8_and_euc2004'),
+    ('utf8_to_euc_jp', 'utf8_to_euc_jp', '$libdir/utf8_and_euc_jp'),
+    ('utf8_to_euc_kr', 'utf8_to_euc_kr', '$libdir/utf8_and_euc_kr'),
+    ('utf8_to_euc_tw', 'utf8_to_euc_tw', '$libdir/utf8_and_euc_tw'),
+    ('utf8_to_gb18030', 'utf8_to_gb18030', '$libdir/utf8_and_gb18030'),
+    ('utf8_to_gbk', 'utf8_to_gbk', '$libdir/utf8_and_gbk'),
+    ('utf8_to_iso8859', 'utf8_to_iso8859', '$libdir/utf8_and_iso8859'),
+    ('utf8_to_iso8859_1', 'utf8_to_iso8859_1', '$libdir/utf8_and_iso8859_1'),
+    ('utf8_to_johab', 'utf8_to_johab', '$libdir/utf8_and_johab'),
+    ('utf8_to_koi8r', 'utf8_to_koi8r', '$libdir/utf8_and_cyrillic'),
+    ('utf8_to_koi8u', 'utf8_to_koi8u', '$libdir/utf8_and_cyrillic'),
+    ('utf8_to_shift_jis_2004', 'utf8_to_shift_jis_2004', '$libdir/utf8_and_sjis2004'),
+    ('utf8_to_sjis', 'utf8_to_sjis', '$libdir/utf8_and_sjis'),
+    ('utf8_to_uhc', 'utf8_to_uhc', '$libdir/utf8_and_uhc'),
+    ('utf8_to_win', 'utf8_to_win', '$libdir/utf8_and_win'),
+    ('win1250_to_latin2', 'win1250_to_latin2', '$libdir/latin2_and_win1250'),
+    ('win1250_to_mic', 'win1250_to_mic', '$libdir/latin2_and_win1250'),
+    ('win1251_to_iso', 'win1251_to_iso', '$libdir/cyrillic_and_mic'),
+    ('win1251_to_koi8r', 'win1251_to_koi8r', '$libdir/cyrillic_and_mic'),
+    ('win1251_to_mic', 'win1251_to_mic', '$libdir/cyrillic_and_mic'),
+    ('win1251_to_win866', 'win1251_to_win866', '$libdir/cyrillic_and_mic'),
+    ('win866_to_iso', 'win866_to_iso', '$libdir/cyrillic_and_mic'),
+    ('win866_to_koi8r', 'win866_to_koi8r', '$libdir/cyrillic_and_mic'),
+    ('win866_to_mic', 'win866_to_mic', '$libdir/cyrillic_and_mic'),
+    ('win866_to_win1251', 'win866_to_win1251', '$libdir/cyrillic_and_mic'),
+    ('win_to_utf8', 'win_to_utf8', '$libdir/utf8_and_win'),
+})
+
+# Exact 5 stock PG18 pg_catalog oid < 16384 pronames that legitimately have
+# BOTH spatial/network AND non-spatial overloads, and their exact 7 spatial rows ([P0-1]).
+ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES: frozenset[str] = frozenset({
+    "length",
+    "max",
+    "min",
+    "text",
+    "trunc",
+})
+
+ALLOWED_STOCK_MIXED_SPATIAL_ROWS: frozenset[tuple[str, str, str]] = frozenset({
+    ("length", "f", "lseg_length"),
+    ("length", "f", "path_length"),
+    ("max", "a", "aggregate_dummy"),
+    ("min", "a", "aggregate_dummy"),
+    ("text", "f", "network_show"),
+    ("trunc", "f", "macaddr8_trunc"),
+    ("trunc", "f", "macaddr_trunc"),
+})
+
+# Exact stock PG18 pg_catalog oid < 16384 (proname, prosrc) entries whose
+# built-in names legitimately contain location/address/client_addr words.
+ALLOWED_PG_CATALOG_LOC_PRONAMES: frozenset[tuple[str, str]] = frozenset({
+    ("pg_tablespace_location", "pg_tablespace_location"),
+    ("pg_get_object_address", "pg_get_object_address"),
+    ("pg_identify_object_as_address", "pg_identify_object_as_address"),
+    ("pg_stat_get_backend_client_addr", "pg_stat_get_backend_client_addr"),
+    ("pg_stat_get_backend_client_port", "pg_stat_get_backend_client_port"),
+    ("inet_client_addr", "inet_client_addr"),
+    ("inet_client_port", "inet_client_port"),
+    ("inet_server_addr", "inet_server_addr"),
+    ("inet_server_port", "inet_server_port"),
+})
+
+# Exact stock PG18 pg_catalog oid < 16384 (proname, prosrc, argname) entries
+# whose built-in OUT parameter names legitimately contain address/client_* words.
+ALLOWED_PG_CATALOG_LOC_PROARGNAMES: frozenset[tuple[str, str, str]] = frozenset({
+    ("pg_stat_get_activity", "pg_stat_get_activity", "client_addr"),
+    ("pg_stat_get_activity", "pg_stat_get_activity", "client_hostname"),
+    ("pg_stat_get_activity", "pg_stat_get_activity", "client_port"),
+    ("pg_stat_get_wal_senders", "pg_stat_get_wal_senders", "client_addr"),
+    ("pg_stat_get_wal_senders", "pg_stat_get_wal_senders", "client_hostname"),
+    ("pg_stat_get_wal_senders", "pg_stat_get_wal_senders", "client_port"),
+    ("pg_hba_file_rules", "pg_hba_file_rules", "address"),
+    ("pg_event_trigger_dropped_objects", "pg_event_trigger_dropped_objects", "address_names"),
+    ("pg_event_trigger_dropped_objects", "pg_event_trigger_dropped_objects", "address_args"),
 })
 
 # Exact closed set of 50 PG18 initdb-installed LANGUAGE sql functions in pg_catalog
@@ -800,6 +909,7 @@ INVARIANT_A_FORBIDDEN_EXACT = frozenset({
     "hashinetextended",
     "hashmacaddrextended",
     "hashmacaddr8extended",
+    "macaddr_sortsupport",
     # Explicit location/geo/tracking identifiers
     "latitude",
     "longitude",
@@ -840,6 +950,7 @@ INVARIANT_A_FORBIDDEN_PREFIXES = (
     "spg_box_quad_",
     "spg_poly_quad_",
     "spg_inet_",
+    "inet_gist_",
 )
 
 # PG18 built-in spatial/network-only SQL operators ([P0-2], R2 [P1-5]).
@@ -993,7 +1104,7 @@ INVARIANT_B_FORBIDDEN_WORDS = frozenset({
     "set_config",
     "pg_read_file",
     "pg_read_binary_file",
-    "pg_ls_dir",
+    "pg_ls_",
     "pg_stat_file",
     "pg_execute_server_program",
     "pg_input_is_valid",
@@ -1044,6 +1155,8 @@ INVARIANT_B_FORBIDDEN_PREFIXES = (
     "spg_box_quad_",
     "spg_poly_quad_",
     "spg_inet_",
+    "inet_gist_",
+    "pg_ls_",
 )
 
 INVARIANT_C_FORBIDDEN_KEYWORDS = frozenset({
@@ -1089,7 +1202,7 @@ INVARIANT_C_FORBIDDEN_KEYWORDS = frozenset({
     "lo_unlink",
     "pg_read_file",
     "pg_read_binary_file",
-    "pg_ls_dir",
+    "pg_ls_",
     "pg_stat_file",
     "pg_execute_server_program",
     "regtype",
@@ -1135,7 +1248,7 @@ INVARIANT_C_FORBIDDEN_KEYWORDS = frozenset({
     "shared_preload_libraries",
 })
 
-INVARIANT_C_FORBIDDEN_PREFIXES = ("lo_",)
+INVARIANT_C_FORBIDDEN_PREFIXES = ("lo_", "pg_ls_")
 
 FORBIDDEN_GUC_NAMES = frozenset({
     "standard_conforming_strings",
@@ -1214,7 +1327,7 @@ FORBIDDEN_PG_CATALOG_INTERNAL_PROSRC_PREFIXES = (
     "cursor_to_xml",
     "pg_read_file",
     "pg_read_binary_file",
-    "pg_ls_dir",
+    "pg_ls_",
     "pg_stat_file",
     "be_lo_",
     "lo_",
@@ -1985,8 +2098,8 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
             if decoded and decoded not in seen:
                 seen.add(decoded)
                 collected.append(decoded)
-        # 2. PG bytea octal escapes `\160\157\151\156\164`
-        if len(_OCTAL_ESC_RE.findall(val)) >= 2:
+        # 2. PG bytea octal escapes `\160` / `\160\157\151\156\164` ([P1-2]: >= 1 escape)
+        if _OCTAL_ESC_RE.search(val):
             oct_dec = _decode_c_escape_string(val)
             if oct_dec and oct_dec != val and oct_dec not in seen:
                 seen.add(oct_dec)
@@ -2711,22 +2824,26 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                     f"[Layer 1 Type] {context}: forbidden unwrapped base type(s) {bad}"
                 )
 
-        # ── 5b. Dynamic pg_catalog.pg_proc Ban ([P0-3]) & Internal C-Symbol Map
-        # Derive EVERY built-in pg_catalog function whose overloads ALL touch
-        # FORBIDDEN_BASE_TYPES (geometric/network I/O, distance, containment,
-        # pg_stat_get_activity, pg_stat_get_wal_senders, etc.) with zero FPs on
-        # polymorphic/overloaded SQL built-ins (min, max, text, length, etc.),
-        # AND collect `pg_catalog` `oid < 16384` `LANGUAGE internal` rows so
-        # Section 20b #1b catches banned C-symbol renames & aliasing!
+        # ── 5b. Dynamic pg_catalog.pg_proc Ban ([P0-1]) & Internal C-Symbol Map
+        # Derive EVERY built-in pg_catalog function where ANY overload touches
+        # FORBIDDEN_BASE_TYPES (excluding ONLY the exact 5 stock mixed-overload
+        # pronames in ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES and `family`), so
+        # renaming a non-spatial builtin onto a spatial proname (`now() -> inetnot`)
+        # can NEVER drop that proname from `dynamic_forbidden_a`!
+        # Also collect all `pg_catalog` `oid < 16384` `pg_proc` rows for Section 20b #1b
+        # (mixed-overload closure, proname/proargnames identifier audit, and C-symbol aliasing).
         cur.execute(
-            "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc, "
-            "       p.prorettype, p.proargtypes::oid[], p.proallargtypes "
+            "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc, p.proargnames, "
+            "       p.prorettype, p.proargtypes::oid[], p.proallargtypes, "
+            "       CASE WHEN p.prokind = 'a' "
+            "            THEN pg_catalog.pg_get_function_identity_arguments(p.oid) END "
             "FROM pg_catalog.pg_proc p "
             "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
             "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
             "WHERE n.nspname = 'pg_catalog'"
         )
         pg_proc_touches: dict[str, list[bool]] = {}
+        pg_catalog_all_rows: list[tuple[int, str, str, str, str, list[str] | None, bool, str | None]] = []
         pg_catalog_internal_rows: list[tuple[int, str, str, str, bool]] = []
         dynamic_spatial_prosrcs: set[str] = set()
         for (
@@ -2735,9 +2852,11 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             prokind,
             lanname,
             prosrc,
+            proargnames,
             rettype,
             argtypes,
             allargtypes,
+            agg_id_args,
         ) in cur.fetchall():
             oids: list[int] = [rettype]
             if argtypes:
@@ -2750,15 +2869,21 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 for _, t in unwrap_base_types(oid)
             )
             pg_proc_touches.setdefault(normalize_ident(pname), []).append(touches)
-            if poid < 16384 and lanname == "internal":
+            if poid < 16384:
                 sym = (prosrc or "").strip()
-                pg_catalog_internal_rows.append((poid, pname, prokind, sym, touches))
-                if prokind == "f" and touches and sym:
-                    dynamic_spatial_prosrcs.add(sym)
+                pg_catalog_all_rows.append(
+                    (poid, pname, prokind, lanname, sym, proargnames, touches, agg_id_args)
+                )
+                if lanname == "internal":
+                    pg_catalog_internal_rows.append((poid, pname, prokind, sym, touches))
+                    if prokind == "f" and touches and sym:
+                        dynamic_spatial_prosrcs.add(sym)
         dynamic_forbidden_a = frozenset(
             pname
             for pname, flags in pg_proc_touches.items()
-            if flags and all(flags) and pname not in DYNAMIC_PG_CATALOG_EXCLUDED
+            if any(flags)
+            and pname not in ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES
+            and pname not in DYNAMIC_PG_CATALOG_EXCLUDED
         )
 
         def audit_sql(
@@ -3176,6 +3301,30 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             violations.append(
                 f"[Layer 1 Conversion] forbidden custom conversion {nspname}.{conname} (oid={coid})"
             )
+
+        cur.execute(
+            "SELECT n.nspname, col.collname, col.collprovider, col.colllocale, col.oid "
+            "FROM pg_catalog.pg_collation col "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = col.collnamespace "
+            "WHERE col.oid >= 16384 "
+            "ORDER BY n.nspname, col.collname, col.oid"
+        )
+        for nspname, collname, collprovider, colllocale, coloid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 Collation] forbidden custom collation {nspname}.{collname} "
+                f"(provider={collprovider!r}, oid={coloid})"
+            )
+            chits = find_forbidden_location_identifier(collname)
+            if chits:
+                violations.append(
+                    f"[Layer 1 Identifier] collation {nspname}.{collname} matches {chits}"
+                )
+            if colllocale:
+                lhits = find_forbidden_location_identifier(colllocale)
+                if lhits:
+                    violations.append(
+                        f"[Layer 1 Identifier] collation {nspname}.{collname} locale {colllocale!r} matches {lhits}"
+                    )
 
         for ts_cat, ts_col, ts_ns, ts_label in (
             ("pg_ts_parser", "prsname", "prsnamespace", "text search parser"),
@@ -3830,7 +3979,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                     )
                     or (
                         bool(is_pg_conversion)
-                        and probin in ALLOWED_PG_CONVERSION_LIBS
+                        and (proname, prosrc or "", probin or "") in ALLOWED_PG_CONVERSION_HANDLERS
                     )
                 )
                 if not is_verified_c:
@@ -3893,10 +4042,68 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 if prosrc:
                     violations.extend(audit_sql(prosrc, context=f"{pctx} prosrc"))
 
-        # 1b. pg_catalog oid < 16384 LANGUAGE internal rename & C-symbol aliasing ([P0-1]):
-        #     Forbid exposing ANY banned dynamic-SQL, filesystem, large-object,
-        #     GUC-mutation, dynamic-type/routine/operator, client-IP/stat, or
-        #     spatial/network internal C symbol under a non-banned proname!
+        # 1b. pg_catalog oid < 16384 mixed spatial/non-spatial overload closure ([P0-1]),
+        #     proname/proargnames identifier audit ([P1-1]), and LANGUAGE internal
+        #     rename & C-symbol aliasing audit:
+        pg_cat_rows_by_norm: dict[str, list[tuple[int, str, str, str, str, list[str] | None, bool, str | None]]] = {}
+        for row in pg_catalog_all_rows:
+            poid, pname, prokind, lanname, sym, proargnames, touches, agg_id_args = row
+            norm_pname = normalize_ident(pname)
+            pg_cat_rows_by_norm.setdefault(norm_pname, []).append(row)
+
+            # [P1-1] Audit proname & proargnames across ALL pg_catalog oid < 16384 routines
+            phits = find_forbidden_location_identifier(pname)
+            if phits:
+                is_allowed_stock_name = (
+                    (pname, sym) in ALLOWED_PG_CATALOG_LOC_PRONAMES
+                    or (
+                        set(phits) <= {"inet", "cidr", "macaddr", "macaddr8"}
+                        and (
+                            touches
+                            or pname.startswith(("inet_gist_", "spg_inet_"))
+                            or pname == "macaddr_sortsupport"
+                        )
+                    )
+                )
+                if not is_allowed_stock_name:
+                    violations.append(
+                        f"[Layer 1 System Pollution] pg_catalog.{pname} (oid={poid}) name matches {phits}"
+                    )
+            for argname in (proargnames or ()):
+                if not argname:
+                    continue
+                ahits = find_forbidden_location_identifier(argname)
+                if ahits and (pname, sym, argname) not in ALLOWED_PG_CATALOG_LOC_PROARGNAMES:
+                    violations.append(
+                        f"[Layer 1 System Pollution] pg_catalog.{pname} (oid={poid}) "
+                        f"param {argname!r} matches {ahits}"
+                    )
+
+        # [P0-1] Closed mixed spatial/non-spatial overload invariant across pg_catalog oid < 16384
+        for norm_pname, rows_for_name in sorted(pg_cat_rows_by_norm.items()):
+            has_spatial = any(r[6] for r in rows_for_name)
+            has_non_spatial = any(not r[6] for r in rows_for_name)
+            if has_spatial and has_non_spatial:
+                if norm_pname not in ALLOWED_STOCK_MIXED_SPATIAL_PRONAMES:
+                    violations.append(
+                        f"[Layer 1 System Pollution] pg_catalog.{norm_pname} "
+                        f"has unexpected mixed spatial/non-spatial overloads"
+                    )
+                else:
+                    for poid, pname, prokind, _lan, sym, _args, touches, agg_id_args in rows_for_name:
+                        if not touches:
+                            continue
+                        is_stock_row = (norm_pname, prokind, sym) in ALLOWED_STOCK_MIXED_SPATIAL_ROWS and (
+                            prokind != "a" or agg_id_args == "inet"
+                        )
+                        if not is_stock_row:
+                            violations.append(
+                                f"[Layer 1 System Pollution] pg_catalog.{pname} (oid={poid}) "
+                                f"has unexpected spatial overload "
+                                f"(kind={prokind!r}, prosrc={sym!r}, args={agg_id_args!r})"
+                            )
+
+        # LANGUAGE internal rename & C-symbol aliasing ([P0-1]):
         for poid, proname, prokind, prosrc, touches in pg_catalog_internal_rows:
             if _is_forbidden_internal_prosrc(prosrc):
                 if not _is_static_layer2_banned_name(proname):
@@ -5271,26 +5478,26 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
                 lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
                 [
                     # Stock PG18 banned builtins under their banned pronames -> 0 FPs!
-                    (2925, "query_to_xml", "f", "internal", "query_to_xml", 25, [25], None),
-                    (2078, "set_config", "f", "internal", "set_config_by_name", 25, [25], None),
-                    (6248, "pg_input_is_valid", "f", "internal", "pg_input_is_valid", 25, [25], None),
-                    (3495, "to_regtype", "f", "internal", "to_regtype", 25, [25], None),
-                    (764, "lo_import", "f", "internal", "be_lo_import", 25, [25], None),
-                    (954, "loread", "f", "internal", "be_loread", 25, [25], None),
-                    (2197, "inet_client_port", "f", "internal", "inet_client_port", 25, [], None),
-                    (2624, "pg_read_file", "f", "internal", "pg_read_file_all", 25, [25], None),
+                    (2925, "query_to_xml", "f", "internal", "query_to_xml", None, 25, [25], None, None),
+                    (2078, "set_config", "f", "internal", "set_config_by_name", None, 25, [25], None, None),
+                    (6248, "pg_input_is_valid", "f", "internal", "pg_input_is_valid", None, 25, [25], None, None),
+                    (3495, "to_regtype", "f", "internal", "to_regtype", None, 25, [25], None, None),
+                    (764, "lo_import", "f", "internal", "be_lo_import", None, 25, [25], None, None),
+                    (954, "loread", "f", "internal", "be_loread", None, 25, [25], None, None),
+                    (2197, "inet_client_port", "f", "internal", "inet_client_port", None, 25, [], None, None),
+                    (2624, "pg_read_file", "f", "internal", "pg_read_file_all", None, 25, [25], None, None),
                     # Stock PG18 overloaded text(inet) -> touches=True -> 0 FPs!
-                    (730, "text", "f", "internal", "network_show", 25, [869], None),
+                    (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
                     # Adversarial renames & C-symbol aliases -> MUST ALL FAIL!
-                    (2925, "pg_benign_xml", "f", "internal", "query_to_xml", 25, [25], None),
-                    (3790, "starts_with", "f", "internal", "pg_input_is_valid", 25, [25, 25], None),
-                    (2026, "pg_backend_pid", "f", "internal", "inet_client_port", 25, [], None),
-                    (3492, "to_regclass", "f", "internal", "to_regtype", 25, [25], None),
-                    (871, "upper", "f", "internal", "pg_read_file_all", 25, [25], None),
-                    (2425, "textsend", "f", "internal", "pg_read_binary_file_all", 25, [25], None),
-                    (2078, "pg_benign_cfg", "f", "internal", "set_config_by_name", 25, [25], None),
-                    (764, "pg_benign_lo", "f", "internal", "be_lo_import", 25, [25], None),
-                    (872, "pg_benign_helper", "f", "internal", "network_show", 25, [25], None),
+                    (2925, "pg_benign_xml", "f", "internal", "query_to_xml", None, 25, [25], None, None),
+                    (3790, "starts_with", "f", "internal", "pg_input_is_valid", None, 25, [25, 25], None, None),
+                    (2026, "pg_backend_pid", "f", "internal", "inet_client_port", None, 25, [], None, None),
+                    (3492, "to_regclass", "f", "internal", "to_regtype", None, 25, [25], None, None),
+                    (871, "upper", "f", "internal", "pg_read_file_all", None, 25, [25], None, None),
+                    (2425, "textsend", "f", "internal", "pg_read_binary_file_all", None, 25, [25], None, None),
+                    (2078, "pg_benign_cfg", "f", "internal", "set_config_by_name", None, 25, [25], None, None),
+                    (764, "pg_benign_lo", "f", "internal", "be_lo_import", None, 25, [25], None, None),
+                    (872, "pg_benign_helper", "f", "internal", "network_show", None, 25, [25], None, None),
                 ],
             ),
         ]
@@ -5325,6 +5532,278 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
                 any(expected in v for v in violations),
                 f"[P0-1] Section 20b #1b missed {expected!r}; got {violations!r}",
             )
+
+    def test_sidekick_r1_p0_1_mixed_spatial_overload_closure_and_any_flags_unit(self):
+        """[P0-1] Zero-DB unit proof that `dynamic_forbidden_a` uses `any(flags)`
+        (excluding only the 5 stock mixed pronames) and Section 20b #1b rejects
+        ALL Side-Kick R1 witnesses (1A point_distance->abs, 1B now->inetnot &
+        statement_timestamp->on_pb, 1C min(inet)->string_agg, and
+        point_distance->text) while keeping 0 FPs on all 5 stock mixed names."""
+        class _FakeCursor:
+            def __init__(self, responses):
+                self._responses = responses
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, query):
+                for pred, rows in self._responses:
+                    if pred(query):
+                        self._rows = rows
+                        return
+                self._rows = []
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, responses):
+                self._responses = responses
+
+            def cursor(self):
+                return _FakeCursor(self._responses)
+
+        responses = [
+            (
+                lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
+                [
+                    (23, "pg_catalog", "int4", "b", 0, 0, 0, "N"),
+                    (25, "pg_catalog", "text", "b", 0, 0, 0, "S"),
+                    (600, "pg_catalog", "point", "b", 701, 0, 0, "G"),
+                    (601, "pg_catalog", "lseg", "b", 600, 0, 0, "G"),
+                    (602, "pg_catalog", "path", "b", 0, 0, 0, "G"),
+                    (603, "pg_catalog", "box", "b", 600, 0, 0, "G"),
+                    (829, "pg_catalog", "macaddr", "b", 0, 0, 0, "U"),
+                    (774, "pg_catalog", "macaddr8", "b", 0, 0, 0, "U"),
+                    (869, "pg_catalog", "inet", "b", 0, 0, 0, "I"),
+                ],
+            ),
+            (
+                lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
+                [
+                    # Stock 5 mixed names with exact 7 spatial rows -> 0 FPs!
+                    (1317, "length", "f", "internal", "textlen", None, 23, [25], None, None),
+                    (1532, "length", "f", "internal", "lseg_length", None, 23, [601], None, None),
+                    (1533, "length", "f", "internal", "path_length", None, 23, [602], None, None),
+                    (2116, "max", "a", "internal", "aggregate_dummy", None, 23, [23], None, "integer"),
+                    (3564, "max", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
+                    (2132, "min", "a", "internal", "aggregate_dummy", None, 23, [23], None, "integer"),
+                    (3565, "min", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
+                    (112, "text", "f", "internal", "chartext", None, 25, [25], None, None),
+                    (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
+                    (1709, "trunc", "f", "internal", "numeric_trunc", None, 23, [23], None, None),
+                    (436, "trunc", "f", "internal", "macaddr_trunc", None, 829, [829], None, None),
+                    (4128, "trunc", "f", "internal", "macaddr8_trunc", None, 774, [774], None, None),
+                    # Witness 1A: point_distance renamed to abs (mixed on non-allowlisted proname!)
+                    (1397, "abs", "f", "internal", "int4abs", None, 23, [23], None, None),
+                    (991, "abs", "f", "internal", "point_distance", None, 23, [600, 600], None, None),
+                    # Witness 1B: now() renamed to inetnot & statement_timestamp() renamed to on_pb
+                    (2627, "inetnot", "f", "internal", "inetnot", None, 869, [869], None, None),
+                    (1299, "inetnot", "f", "internal", "now", None, 25, [], None, None),
+                    (482, "on_pb", "f", "internal", "on_pb", None, 23, [600, 603], None, None),
+                    (2648, "on_pb", "f", "internal", "statement_timestamp", None, 25, [], None, None),
+                    # Witness 1C: min(inet) renamed to string_agg
+                    (3538, "string_agg", "a", "internal", "aggregate_dummy", None, 25, [25, 25], None, "text, text"),
+                    (3566, "string_agg", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
+                    # Extra: point_distance renamed onto stock-mixed `text` -> NOT in ALLOWED_STOCK_MIXED_SPATIAL_ROWS!
+                    (992, "text", "f", "internal", "point_distance", None, 23, [600, 600], None, None),
+                    # Extra: renamed aggregate min(point) -> agg_id_args != 'inet'!
+                    (3567, "min", "a", "internal", "aggregate_dummy", None, 600, [600], None, "point"),
+                ],
+            ),
+            # Also verify a user view calling inetnot() / on_pb() is STILL caught by Invariant A
+            # even when now() was renamed to inetnot and statement_timestamp() was renamed to on_pb!
+            (
+                lambda q: "pg_catalog.pg_get_viewdef(c.oid, true)" in q and "NOT IN ('pg_catalog'" in q,
+                [("spine", "adv_v_1b", "SELECT pg_catalog.inetnot(NULL), pg_catalog.on_pb(NULL, NULL)")],
+            ),
+        ]
+        violations, _ = audit_live_catalog(_FakeConn(responses))
+        for clean_sub in ("lseg_length", "path_length", "network_show", "macaddr_trunc", "macaddr8_trunc"):
+            self.assertFalse(
+                any(clean_sub in v for v in violations),
+                f"Stock mixed spatial row {clean_sub!r} must not be flagged: {violations!r}",
+            )
+        for expected in (
+            "pg_catalog.abs has unexpected mixed spatial/non-spatial overloads",
+            "pg_catalog.inetnot has unexpected mixed spatial/non-spatial overloads",
+            "pg_catalog.on_pb has unexpected mixed spatial/non-spatial overloads",
+            "pg_catalog.string_agg has unexpected mixed spatial/non-spatial overloads",
+            "pg_catalog.text (oid=992) has unexpected spatial overload (kind='f', prosrc='point_distance'",
+            "pg_catalog.min (oid=3567) has unexpected spatial overload (kind='a', prosrc='aggregate_dummy', args='point')",
+            "[Invariant A] view spine.adv_v_1b: forbidden spatial/network/location token 'inetnot'",
+            "[Invariant A] view spine.adv_v_1b: forbidden spatial/network/location token 'on_pb'",
+        ):
+            self.assertTrue(
+                any(expected in v for v in violations),
+                f"[P0-1] Mixed-overload closure missed {expected!r}; got {violations!r}",
+            )
+
+    def test_sidekick_r1_p1_1_pg_catalog_proname_proargnames_and_conv_pin_unit(self):
+        """[P1-1] Zero-DB unit proof that ALL pg_catalog oid<16384 proname &
+        proargnames are audited for location identifiers and pg_conversion C
+        handlers are pinned to the exact 84-entry ALLOWED_PG_CONVERSION_HANDLERS."""
+        self.assertEqual(len(ALLOWED_PG_CONVERSION_HANDLERS), 84)
+
+        class _FakeCursor:
+            def __init__(self, responses):
+                self._responses = responses
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, query):
+                for pred, rows in self._responses:
+                    if pred(query):
+                        self._rows = rows
+                        return
+                self._rows = []
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, responses):
+                self._responses = responses
+
+            def cursor(self):
+                return _FakeCursor(self._responses)
+
+        responses = [
+            (
+                lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
+                [
+                    (25, "pg_catalog", "text", "b", 0, 0, 0, "S"),
+                    (869, "pg_catalog", "inet", "b", 0, 0, 0, "I"),
+                ],
+            ),
+            (
+                lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
+                [
+                    # Stock PG18 utilities whose built-in names/params contain location/address -> 0 FPs!
+                    (3778, "pg_tablespace_location", "f", "internal", "pg_tablespace_location", None, 25, [25], None, None),
+                    (3954, "pg_get_object_address", "f", "internal", "pg_get_object_address", ["type", "object_names"], 25, [25], None, None),
+                    (3839, "pg_identify_object_as_address", "f", "internal", "pg_identify_object_as_address", ["classid"], 25, [25], None, None),
+                    (2022, "pg_stat_get_activity", "f", "internal", "pg_stat_get_activity", ["pid", "client_addr", "client_hostname", "client_port"], 25, [25], [869], None),
+                    (3401, "pg_hba_file_rules", "f", "internal", "pg_hba_file_rules", ["rule_number", "address"], 25, [], None, None),
+                    (3566, "pg_event_trigger_dropped_objects", "f", "internal", "pg_event_trigger_dropped_objects", ["address_names", "address_args"], 25, [], None, None),
+                    (3552, "inet_gist_union", "f", "internal", "inet_gist_union", None, 25, [25], None, None),
+                    (3180, "macaddr_sortsupport", "f", "internal", "macaddr_sortsupport", None, 25, [25], None, None),
+                    # Side-Kick R1 [P1-1] attacks -> MUST ALL FAIL!
+                    (1299, "user_latitude", "f", "internal", "now", None, 25, [], None, None),
+                    (2335, "home_address", "a", "internal", "aggregate_dummy", None, 25, [25], None, "anynonarray"),
+                    (871, "upper", "f", "internal", "upper", ["user_latitude"], 25, [25], None, None),
+                    (4330, "user_latitude", "f", "c", "utf8_to_iso8859_1", None, 25, [25], None, None),
+                ],
+            ),
+            (
+                lambda q: "WHERE n.nspname = 'pg_catalog'" in q and "p.oid < 16384" in q,
+                [
+                    # Renamed pg_conversion C handler -> MUST fail ALLOWED_PG_CONVERSION_HANDLERS!
+                    (4330, "user_latitude", "f", "c", False, "$libdir/utf8_and_iso8859_1", "utf8_to_iso8859_1", None, False, "integer, integer, cstring, internal, integer, boolean", None, None, False, True),
+                    # Stock pg_conversion C handler -> MUST pass with 0 FPs!
+                    (4331, "utf8_to_iso8859_1", "f", "c", False, "$libdir/utf8_and_iso8859_1", "utf8_to_iso8859_1", None, False, "integer, integer, cstring, internal, integer, boolean", None, None, False, True),
+                ],
+            ),
+        ]
+        violations, _ = audit_live_catalog(_FakeConn(responses))
+        for clean_name in (
+            "pg_tablespace_location",
+            "pg_get_object_address",
+            "pg_identify_object_as_address",
+            "pg_stat_get_activity",
+            "pg_hba_file_rules",
+            "pg_event_trigger_dropped_objects",
+            "inet_gist_union",
+            "macaddr_sortsupport",
+            "pg_catalog.utf8_to_iso8859_1",
+        ):
+            self.assertFalse(
+                any(clean_name in v for v in violations),
+                f"Stock PG18 builtin {clean_name!r} must not be flagged: {violations!r}",
+            )
+        for expected in (
+            "pg_catalog.user_latitude (oid=1299) name matches",
+            "pg_catalog.home_address (oid=2335) name matches",
+            "pg_catalog.upper (oid=871) param 'user_latitude' matches",
+            "pg_catalog.user_latitude (oid=4330) name matches",
+            "pg_catalog.user_latitude(integer, integer, cstring, internal, integer, boolean) (oid=4330) has unapproved C handler",
+        ):
+            self.assertTrue(
+                any(expected in v for v in violations),
+                f"[P1-1] audit missed {expected!r}; got {violations!r}",
+            )
+
+    def test_sidekick_r1_p1_2_single_octal_escape_bytea_literals(self):
+        """[P1-2] Single-octal-escape bytea literals (`>= 1` `\\ddd` escape)
+        MUST be decoded and caught by Invariant B."""
+        witnesses = [
+            r"SELECT 'po\151nt';",
+            r"SELECT 'lat\151tude';",
+            r"SELECT 'home_\141ddress';",
+            r"SELECT 'client_\151p';",
+            r"SELECT 'exec\165te';",
+            r"SELECT 'geoh\141sh';",
+        ]
+        for sql in witnesses:
+            v = audit_sql_definition(sql, context="sk-r1-p1-2")
+            self.assertTrue(
+                any("[Invariant B]" in m for m in v),
+                f"[P1-2] Invariant B missed single-octal witness {sql!r} -> {v}",
+            )
+
+    def test_sidekick_r1_p2_1_pg_collation_and_pg_ls_prefix(self):
+        """[P2-1] Custom pg_collation (oid >= 16384) and all PG18 pg_ls_*
+        directory-listing functions MUST fail closed."""
+        for fn in (
+            "pg_ls_logdir",
+            "pg_ls_waldir",
+            "pg_ls_tmpdir",
+            "pg_ls_archive_statusdir",
+            "pg_ls_logicalsnapdir",
+            "pg_ls_logicalmapdir",
+            "pg_ls_replslotdir",
+        ):
+            vc = audit_sql_definition(f"SELECT * FROM {fn}();", context="sk-r1-p2-1-c")
+            self.assertTrue(any("[Invariant C]" in m for m in vc), (fn, vc))
+            vb = audit_sql_definition(f"SELECT '{fn}';", context="sk-r1-p2-1-b")
+            self.assertTrue(any("[Invariant B]" in m for m in vb), (fn, vb))
+            self.assertTrue(_is_forbidden_internal_prosrc(fn))
+
+        class _FakeCursor:
+            def __init__(self):
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, query):
+                if "FROM pg_catalog.pg_collation col" in query:
+                    self._rows = [("spine", "user_latitude", "c", "C", 23001)]
+                else:
+                    self._rows = []
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def cursor(self):
+                return _FakeCursor()
+
+        violations, _ = audit_live_catalog(_FakeConn())
+        self.assertTrue(any("[Layer 1 Collation]" in v for v in violations), violations)
+        self.assertTrue(any("collation spine.user_latitude matches" in v for v in violations), violations)
 
 
 # ── Live PostgreSQL 18 Integration Tests ─────────────────────────────────────
@@ -5806,6 +6285,78 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                     "RETURNS bytea LANGUAGE internal STABLE STRICT AS 'pg_read_binary_file_all'"
                 ],
                 "[Layer 1 System Pollution]",
+            ),
+            # Side-Kick R1 [P0-1] mixed spatial/non-spatial overload closure (Witnesses 1A, 1B, 1C + text)
+            (
+                ["ALTER FUNCTION pg_catalog.point_distance(point, point) RENAME TO abs"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER FUNCTION pg_catalog.box_contain_pt(box, point) RENAME TO abs"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER FUNCTION pg_catalog.network_subeq(inet, inet) RENAME TO abs"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER FUNCTION pg_catalog.now() RENAME TO inetnot"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER FUNCTION pg_catalog.statement_timestamp() RENAME TO on_pb"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER AGGREGATE pg_catalog.min(inet) RENAME TO string_agg"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER FUNCTION pg_catalog.point_distance(point, point) RENAME TO text"],
+                "[Layer 1 System Pollution]",
+            ),
+            # Side-Kick R1 [P1-1] pg_catalog proname/proargnames identifier audit & pg_conversion pin
+            (
+                ["ALTER FUNCTION pg_catalog.now() RENAME TO user_latitude"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER AGGREGATE pg_catalog.array_agg(anynonarray) RENAME TO home_address"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.upper(user_latitude text) "
+                    "RETURNS text LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'upper'"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "ALTER FUNCTION pg_catalog.utf8_to_iso8859_1("
+                    "integer, integer, cstring, internal, integer, boolean) "
+                    "RENAME TO user_latitude"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            # Side-Kick R1 [P1-2] single-octal bytea literal & [P2-1] custom collation + pg_ls_*
+            (
+                [
+                    "CREATE FUNCTION spine.adv_oct1() RETURNS text LANGUAGE sql "
+                    r"AS $$ SELECT 'po\151nt' $$"
+                ],
+                "[Invariant B]",
+            ),
+            (
+                ['CREATE COLLATION spine.user_latitude FROM "C"'],
+                "[Layer 1 Collation]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_ls_wal() RETURNS int LANGUAGE sql "
+                    "AS $$ SELECT count(*)::int FROM pg_ls_waldir() $$"
+                ],
+                "[Invariant C]",
             ),
             (
                 ['CREATE TABLE spine.adv_lunate (id int, "\u03f2oordinates" text)'],
