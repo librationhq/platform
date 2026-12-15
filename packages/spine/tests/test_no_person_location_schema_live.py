@@ -980,19 +980,27 @@ _SQL_RETURNING_CONTEXT_KW: frozenset[str] = frozenset({
     "json", "json_value", "json_query", "json_serialize", "json_object",
     "json_array", "json_objectagg", "json_arrayagg", "json_table", "json_exists",
 })
+# Strictly PostgreSQL 18 RESERVED_KEYWORD and TYPE_FUNC_NAME_KEYWORD tokens
+# (forbidden by PG18 gram.y as unquoted ColId aliases in FROM func() alias(col type, ...)).
+# Unreserved / col_name keywords (`filter`, `within`, `between`, `over`, `values`, ...)
+# are handled contextually so they cannot disable record type-list detection when used as aliases.
 _SQL_NON_ALIAS_KW: frozenset[str] = frozenset({
     "and", "or", "not", "when", "then", "else", "case", "in", "on", "as",
-    "where", "having", "using", "like", "ilike", "similar", "between",
+    "where", "having", "using", "like", "ilike", "similar",
     "is", "select", "from", "join", "union", "intersect", "except",
-    "into", "returning", "over", "filter", "within", "distinct",
+    "into", "returning", "distinct", "group", "order", "for", "with",
+    "all", "any", "some", "check", "default", "cast", "lateral", "only",
+    "table", "to", "cross", "full", "inner", "left", "natural", "outer", "right",
 })
 _SQL_AFTER_DECL_KW: frozenset[str] = frozenset({
     "default", "not", "null", "primary", "unique", "check", "references",
-    "generated", "collate", "constraint",
+    "generated", "collate", "constraint", "storage", "compression",
+    "deferrable", "initially", "options", "enforced", "no",
+    "cascade", "restrict",
 })
 _SQL_AFTER_STRUCT_DECL_KW: frozenset[str] = _SQL_AFTER_DECL_KW | frozenset({
     "path", "format", "exists", "with", "without", "keep", "omit",
-    "error", "empty", "for", "using",
+    "error", "empty", "for", "using", "identity", "nulls",
 })
 _SQL_NON_DECL_PREV_KW: frozenset[str] = frozenset({
     "as", "from", "join", "on", "and", "or", "in", "select", "where", "set",
@@ -1004,6 +1012,17 @@ _SQL_NON_DECL_PREV_KW: frozenset[str] = frozenset({
     "exists", "between", "like", "ilike", "similar", "to", "for", "of",
     "with", "over", "partition", "range", "rows", "groups", "begin", "end",
     "if", "elsif", "loop", "while", "raise", "perform", "execute", "declare",
+    "default",
+})
+_SQL_DDL_TYPE_OPTION_KEYS: frozenset[str] = frozenset({
+    "leftarg", "rightarg", "basetype", "stype", "mstype", "subtype", "element",
+})
+_SQL_UNCONDITIONAL_DDL_TYPE_OPTION_KEYS: frozenset[str] = frozenset({
+    "leftarg", "rightarg", "basetype", "stype", "mstype",
+})
+_SQL_DDL_STOP_KW: frozenset[str] = frozenset({
+    "as", "select", "returns", "begin", "where", "from", "values", "language",
+    "set", "owner", "rename",
 })
 
 
@@ -1135,44 +1154,141 @@ def _find_sql_forbidden_type_refs(
 
     hits: set[str] = set()
     total = len(items)
+
+    def _starts_with_query_or_dml(start_idx: int) -> bool:
+        """True iff the parenthesized block at `start_idx` begins with a CTE
+        PreparableStmt (`SELECT`, `WITH`, `TABLE`, `(`, `VALUES (`, `INSERT INTO`,
+        `MERGE INTO`, `DELETE FROM`, or `UPDATE [ONLY] <rel> ... SET`), never a
+        record column-definition list such as `AS (update point, delete box)`."""
+        t0 = items[start_idx] if start_idx < total else None
+        t1 = items[start_idx + 1] if start_idx + 1 < total else None
+        if t0 == ("punct", "(") or _is_kw(t0, ("select", "with", "table")):
+            return True
+        if _is_kw(t0, ("values",)) and t1 == ("punct", "("):
+            return True
+        if _is_kw(t0, ("insert", "merge")) and _is_kw(t1, ("into",)):
+            return True
+        if _is_kw(t0, ("delete",)) and _is_kw(t1, ("from",)):
+            return True
+        if _is_kw(t0, ("update",)):
+            if _is_kw(t1, ("only",)):
+                return True
+            k = start_idx + 1
+            while k < total:
+                tk, tv = items[k]
+                if tk == "punct" and tv in (",", ")", ";", "("):
+                    break
+                if _is_kw((tk, tv), ("set",)):
+                    return True
+                k += 1
+        return False
+
+    def _is_non_alias_clause_open(tok: tuple[str, str], open_idx: int) -> bool:
+        """Exempt actual `FILTER (WHERE ...)`, `OVER (window_spec)`,
+        `BETWEEN (subquery/expr)`, and `VALUES (expr)` clauses without exempting
+        unreserved/col_name PG18 keywords used as record-function aliases."""
+        kw = _norm_low(tok)
+        n1 = items[open_idx + 1] if open_idx + 1 < total else None
+        n2 = items[open_idx + 2] if open_idx + 2 < total else None
+        if kw == "filter":
+            return _is_kw(n1, ("where",))
+        if kw == "over":
+            return (
+                n1 == ("punct", ")")
+                or _is_kw(n1, ("order",))
+                or (_is_kw(n1, ("partition",)) and _is_kw(n2, ("by",)))
+                or (_is_kw(n1, ("rows", "range", "groups")) and _is_kw(n2, ("between", "unbounded", "current")))
+            )
+        if kw == "between":
+            return (
+                n1 == ("punct", "(")
+                or _is_kw(n1, ("select", "with", "case", "not", "exists"))
+                or (_is_kw(n1, ("values",)) and n2 == ("punct", "("))
+            )
+        if kw == "values":
+            return n1 == ("punct", "(") or _is_kw(
+                n1, ("not", "default", "select", "case", "true", "false", "null")
+            )
+        return False
+
     paren_stack: list[dict[str, bool]] = []
     in_declare = False
+    just_closed_agg_args = False
     for idx, (kind, raw_val) in enumerate(items):
         if kind == "punct" and raw_val == "(":
+            was_agg_args = just_closed_agg_args
+            just_closed_agg_args = False
             p1 = items[idx - 1] if idx >= 1 else None
             p2 = items[idx - 2] if idx >= 2 else None
             is_xmltable = _is_kw(p1, ("xmltable",))
             is_rows_from = _is_kw(p1, ("from",)) and _is_kw(p2, ("rows",))
             is_type_list = False
-            if _is_kw(p1, ("columns",)):
+            is_anon_type_list = False
+            is_ddl_opts = was_agg_args
+            is_ddl_cast = False
+            is_agg_args = False
+            if was_agg_args:
+                pass
+            elif _is_kw(p1, ("columns", "cursor")):
                 is_type_list = True
+            elif _is_id(p1) and _is_kw(p2, ("prepare",)):
+                is_type_list = True
+                is_anon_type_list = True
+            elif _is_kw(p1, ("cast",)):
+                win_c = _stmt_prefix_kws(idx - 1, max_back=6)
+                if "create" in win_c or "drop" in win_c:
+                    is_ddl_cast = True
+            elif _is_kw(p1, ("range",)) and _is_kw(p2, ("as",)):
+                win_r = _stmt_prefix_kws(idx - 2, max_back=20)
+                if "create" in win_r and "type" in win_r:
+                    is_ddl_opts = True
             elif _is_id(p1) and _is_kw(p2, ("as",)):
-                is_type_list = True
+                if not (_is_kw(p1, ("materialized",)) and _starts_with_query_or_dml(idx + 1)):
+                    is_type_list = True
             elif _is_id(p1) and (p2 == ("punct", ")") or _is_kw(p2, ("ordinality",))) and (
-                p1[0] == "quoted_ident" or _norm_low(p1) not in _SQL_NON_ALIAS_KW
+                p1[0] == "quoted_ident"
+                or (_norm_low(p1) not in _SQL_NON_ALIAS_KW and not _is_non_alias_clause_open(p1, idx))
             ):
                 is_type_list = True
             elif _is_kw(p1, ("table",)) and _is_kw(p2, ("returns",)):
                 is_type_list = True
             elif _is_kw(p1, ("as",)):
-                next_after_open = items[idx + 1] if idx + 1 < total else None
                 if _is_kw(p2, ("ordinality",)):
                     is_type_list = True
                 elif p2 == ("punct", ")") and (
                     (paren_stack and paren_stack[-1]["is_rows_from"])
-                    or not _is_kw(next_after_open, ("select", "with", "insert", "update", "delete", "table"))
+                    or not _starts_with_query_or_dml(idx + 1)
                 ):
                     is_type_list = True
                 else:
-                    win = _stmt_prefix_kws(idx - 1, max_back=16)
+                    win = _stmt_prefix_kws(idx - 1, max_back=20)
                     if "create" in win and "type" in win:
                         is_type_list = True
-            elif _is_id(p1):
-                win = _stmt_prefix_kws(idx, max_back=16)
-                if "create" in win and any(k in win for k in ("table", "function", "procedure")):
-                    is_type_list = True
+            else:
+                win = _stmt_prefix_kws(idx, max_back=20)
+                ddl_idx = next((k for k, w in enumerate(win) if w in ("create", "alter", "drop")), None)
+                ddl_span = win[:ddl_idx + 1] if ddl_idx is not None else []
+                if ddl_span and not any(k in ddl_span for k in _SQL_DDL_STOP_KW):
+                    if "operator" in ddl_span:
+                        is_ddl_opts = True
+                        is_anon_type_list = True
+                        is_type_list = True
+                    elif _is_id(p1) and "create" in ddl_span and "table" in ddl_span:
+                        is_type_list = True
+                    elif _is_id(p1) and any(k in ddl_span for k in ("function", "procedure", "aggregate")):
+                        is_type_list = True
+                        is_anon_type_list = True
+                        if "aggregate" in ddl_span:
+                            is_agg_args = True
+                            is_ddl_opts = True
+                    elif _is_id(p1) and "create" in ddl_span and "type" in ddl_span:
+                        is_ddl_opts = True
             paren_stack.append({
                 "type_list": is_type_list,
+                "anon_type_list": is_anon_type_list,
+                "ddl_opts": is_ddl_opts,
+                "ddl_cast": is_ddl_cast,
+                "is_agg_args": is_agg_args,
                 "is_xmltable": is_xmltable,
                 "is_rows_from": is_rows_from,
                 "in_columns": False,
@@ -1180,8 +1296,12 @@ def _find_sql_forbidden_type_refs(
             continue
         if kind == "punct" and raw_val == ")":
             if paren_stack:
-                paren_stack.pop()
+                popped = paren_stack.pop()
+                just_closed_agg_args = bool(popped["is_agg_args"])
+            else:
+                just_closed_agg_args = False
             continue
+        just_closed_agg_args = False
         if kind not in ("ident", "quoted_ident") or not raw_val:
             continue
         low = _normalize_identifier_text(raw_val).casefold()
@@ -1203,12 +1323,45 @@ def _find_sql_forbidden_type_refs(
         if low not in _SQL_AMBIGUOUS_SPATIAL_TYPES:
             continue
 
-        # Walk past optional `pg_catalog.` qualifier before the type name
+        # 0. Unconditional `pg_catalog.<spatial_type>` (2-part `pg_catalog.point`,
+        #    3-part `<db>.pg_catalog.point`, quoted `"pg_catalog"."point"`, or
+        #    `format('...::%I.pg_catalog.point', ...)`): pg_catalog has no benign
+        #    non-spatial object named point/box/line/path/_point/_box/_line/_path.
+        if (
+            idx >= 2
+            and items[idx - 1] == ("punct", ".")
+            and _is_id(items[idx - 2])
+            and _norm_low(items[idx - 2]) == "pg_catalog"
+        ):
+            hits.add(f"sql-type:{low}")
+            continue
+
+        # Walk past optional `[<db>.](pg_catalog|pg_temp|public).` qualifier before the type name
         prev_idx = idx - 1
         if prev_idx >= 1 and items[prev_idx] == ("punct", ".") and _is_id(items[prev_idx - 1]):
-            if _norm_low(items[prev_idx - 1]) == "pg_catalog":
+            if _norm_low(items[prev_idx - 1]) in ("pg_catalog", "pg_temp", "public"):
                 prev_idx -= 2
+                if prev_idx >= 1 and items[prev_idx] == ("punct", ".") and _is_id(items[prev_idx - 1]):
+                    prev_idx -= 2
         prev_tok = items[prev_idx] if prev_idx >= 0 else None
+
+        # For `::`, `CAST(... AS ...)`, and `RETURNS [SETOF] ...`, also walk past
+        # arbitrary schema/db qualifiers and `format()` placeholders (`%I.` / `%s.` / `%1$I.`).
+        cast_prev_idx = prev_idx
+        for _ in range(2):
+            if cast_prev_idx >= 1 and items[cast_prev_idx] == ("punct", ".") and _is_id(items[cast_prev_idx - 1]):
+                cast_prev_idx -= 2
+                if cast_prev_idx >= 0 and items[cast_prev_idx] == ("punct", "%"):
+                    cast_prev_idx -= 1
+                elif (
+                    cast_prev_idx >= 2
+                    and items[cast_prev_idx] == ("punct", "$")
+                    and items[cast_prev_idx - 2] == ("punct", "%")
+                ):
+                    cast_prev_idx -= 3
+                continue
+            break
+        cast_prev_tok = items[cast_prev_idx] if cast_prev_idx >= 0 else None
 
         # Walk past optional array suffix (`[]`, `[N]`, `ARRAY`, `ARRAY[N]`) after type name
         after_arr_idx = idx + 1
@@ -1228,26 +1381,43 @@ def _find_sql_forbidden_type_refs(
             break
         after_arr_tok = items[after_arr_idx] if after_arr_idx < total else None
 
-        # 1. `::point` / `::pg_catalog.box` / `::U&"p\006fint"`
-        if prev_tok == ("punct", "::"):
+        # 1. `::point` / `::pg_catalog.box` / `::postgres.pg_catalog.point` / `::U&"p\006fint"`
+        if cast_prev_tok == ("punct", "::"):
             hits.add(f"sql-type:{low}")
             continue
-        # 2. `CAST(... AS point [[]|ARRAY])`, `CREATE DOMAIN ... AS point`, `RETURNS [SETOF] point`
-        if _is_kw(prev_tok, ("as",)) and (
+        # 2. `CAST(... AS point [[]|ARRAY])`, `CREATE DOMAIN <name> [AS] point`, `RETURNS [SETOF] point`
+        if _is_kw(cast_prev_tok, ("as",)) and (
             next_tok in (("punct", ")"), ("punct", "["))
             or after_arr_tok == ("punct", ")")
             or _is_kw(next_tok, ("array",))
         ):
             hits.add(f"sql-type:{low}")
             continue
-        if _is_kw(prev_tok, ("as",)) and (
+        if (
             after_arr_tok is None
             or after_arr_tok == ("punct", ";")
             or _is_kw(after_arr_tok, _SQL_AFTER_DECL_KW)
-        ) and "domain" in _stmt_prefix_kws(prev_idx, max_back=7):
-            hits.add(f"sql-type:{low}")
-            continue
-        ret_prev_idx = prev_idx - 1 if _is_kw(prev_tok, ("setof",)) else prev_idx
+        ):
+            dom_idx = prev_idx - 1 if _is_kw(prev_tok, ("as",)) else prev_idx
+            if dom_idx >= 0 and _is_id(items[dom_idx]):
+                dom_start = dom_idx
+                dom_parts = 1
+                while (
+                    dom_parts < 3
+                    and dom_start >= 2
+                    and items[dom_start - 1] == ("punct", ".")
+                    and _is_id(items[dom_start - 2])
+                ):
+                    dom_start -= 2
+                    dom_parts += 1
+                if (
+                    dom_start >= 2
+                    and _is_kw(items[dom_start - 1], ("domain",))
+                    and _is_kw(items[dom_start - 2], ("create",))
+                ):
+                    hits.add(f"sql-type:{low}")
+                    continue
+        ret_prev_idx = cast_prev_idx - 1 if _is_kw(cast_prev_tok, ("setof",)) else cast_prev_idx
         if ret_prev_idx >= 0 and _is_kw(items[ret_prev_idx], ("returns",)) and (
             not in_string
             or any(
@@ -1292,18 +1462,66 @@ def _find_sql_forbidden_type_refs(
         ):
             hits.add(f"sql-type:{low}")
             continue
-        # 4. PL/pgSQL variable, record/XMLTABLE/JSON_TABLE column list, or table/function declaration:
-        #    `<var> [CONSTANT] [pg_catalog.]point [[]|ARRAY] (;|:=|=|,|)|EOF|DEFAULT|NOT|NULL|PATH|...)`
+        # 4. PL/pgSQL variable, record/XMLTABLE/JSON_TABLE/CURSOR column or param list,
+        #    table/function/procedure/aggregate/prepare/operator/cast DDL declarations:
+        #    `<var> [CONSTANT] [pg_catalog.]point [[]|ARRAY] (;|:=|=|,|)|EOF|DEFAULT|NOT|NULL|STORAGE|COMPRESSION|PATH|...)`
         #    Quoted identifiers (`"in"`, `"on"`) are NEVER exempted as SQL keywords, and structural
         #    type-list / DECLARE / ADD COLUMN contexts allow unreserved PG keywords (`range`,
         #    `groups`, `set`, `values`, etc.) as column/variable names.
+        top_frame = paren_stack[-1] if paren_stack else None
+        # 4a. Anonymous DDL type slots (`CREATE/ALTER/DROP FUNCTION|PROCEDURE|AGGREGATE|OPERATOR`,
+        #     `PREPARE <name>(point, box)`), DDL type-option assignments (`LEFTARG = point`,
+        #     `RIGHTARG = box`, `STYPE = point`, `BASETYPE = point`, `SUBTYPE = point`),
+        #     and `CREATE/DROP CAST (point AS ...)`.
+        in_anon_slot = bool(
+            top_frame is not None
+            and top_frame["anon_type_list"]
+            and (
+                prev_tok in (("punct", "("), ("punct", ","))
+                or _is_kw(prev_tok, ("in", "out", "inout", "variadic"))
+                or (
+                    _is_kw(prev_tok, ("by",))
+                    and prev_idx >= 1
+                    and _is_kw(items[prev_idx - 1], ("order",))
+                )
+            )
+            and (
+                after_arr_tok is None
+                or after_arr_tok in (("punct", ","), ("punct", ")"), ("punct", ";"), ("punct", "="), ("punct", ":="))
+                or _is_kw(after_arr_tok, ("default", "order"))
+            )
+        )
+        in_ddl_opt = bool(
+            prev_tok == ("punct", "=")
+            and prev_idx >= 1
+            and (
+                _is_kw(items[prev_idx - 1], _SQL_UNCONDITIONAL_DDL_TYPE_OPTION_KEYS)
+                or (
+                    top_frame is not None
+                    and top_frame["ddl_opts"]
+                    and _is_kw(items[prev_idx - 1], _SQL_DDL_TYPE_OPTION_KEYS)
+                )
+            )
+            and (
+                after_arr_tok is None
+                or after_arr_tok in (("punct", ","), ("punct", ")"), ("punct", ";"))
+            )
+        )
+        in_ddl_cast = bool(
+            top_frame is not None
+            and top_frame["ddl_cast"]
+            and prev_tok == ("punct", "(")
+            and _is_kw(after_arr_tok, ("as",))
+        )
+        if in_anon_slot or in_ddl_opt or in_ddl_cast:
+            hits.add(f"sql-type:{low}")
+            continue
         decl_prev_idx = prev_idx
         decl_prev = prev_tok
         if _is_kw(decl_prev, ("constant",)):
             decl_prev_idx = prev_idx - 1
             decl_prev = items[decl_prev_idx] if decl_prev_idx >= 0 else None
         before_decl = items[decl_prev_idx - 1] if decl_prev_idx >= 1 else None
-        top_frame = paren_stack[-1] if paren_stack else None
         in_type_list = bool(
             top_frame is not None and (top_frame["type_list"] or top_frame["in_columns"])
         )
@@ -1469,7 +1687,7 @@ def find_forbidden_location_terms(
                                 worklist.append((cand, depth + 1))
                         elif cand not in seen:
                             seen.add(cand)
-                            if any(c in cand for c in ("(", ":", ";", "/", " ", "\t", "\n", "\r", "\f", "\v")):
+                            if any(c in cand for c in ("(", ":", ";", "/", ".", " ", "\t", "\n", "\r", "\f", "\v")):
                                 hits.update(
                                     _find_sql_forbidden_type_refs(
                                         cand, forbidden_procs=forbidden_procs, in_string=True
@@ -3459,6 +3677,77 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "fn_exec_local_tmp", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE LOCAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END;", 2278, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "fn_exec_global_tmp", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE GLOBAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END;", 2278, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "fn_exec_alt_attr", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'ALTER TYPE pg_temp.t ADD ATTRIBUTE range point'; END;", 2278, [], "")], "forbidden function"),
+            # v4 Side-Kick R2 [P0-1]: unreserved PG18 aliases (filter/within/between/over/values) & bare AS (insert|update|delete|values|merge ...)
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_alias_filter", "v", "SELECT o.overflow_id, (filter.range <@ filter.groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) filter(range point, groups box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_alias_within", "v", "SELECT o.overflow_id, length(within.range) AS d FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) within(range path)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_alias_between", "v", "SELECT o.overflow_id, (between.range <@ between.groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) between(range point, groups box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_alias_over", "v", "SELECT o.overflow_id, (over.range <@ over.groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) over(range point, groups box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_alias_over_part", "v", "SELECT o.overflow_id, (over.partition <@ over.rows) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) over(partition point, rows box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_alias_values", "v", "SELECT o.overflow_id, (values.range <@ values.groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) values(range point, groups box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "mv_alias_filter", "m", "SELECT o.overflow_id, (filter.range <@ filter.groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) filter(range point, groups box)")], "forbidden matview definition"),
+            (SQL_POLICIES, [("spine", "intake_overflow", "pol_alias_filter", "EXISTS (SELECT 1 FROM jsonb_to_record(payload) filter(range point, groups box) WHERE filter.range <@ filter.groups)", "")], "forbidden RLS policy"),
+            (SQL_FUNCTIONS, [("spine", "fn_alias_within_sql", "f", "sql", "j jsonb", "boolean", [], "SELECT (within.range <@ within.groups) FROM jsonb_to_record(j) within(range point, groups box)", 16, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alias_filter_atomic", "f", "sql", "j jsonb", "boolean", [], "CREATE FUNCTION spine.fn_alias_filter_atomic(j jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE BEGIN ATOMIC SELECT (filter.range <@ filter.groups) FROM jsonb_to_record(j) filter(range point, groups box); END;", 16, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alias_filter_exec", "f", "plpgsql", "j jsonb", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE 'SELECT (filter.range <@ filter.groups) FROM jsonb_to_record($1) filter(range point, groups box)' INTO ok USING j; RETURN ok; END;", 16, [3802], "jsonb")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_upd_del", "v", "SELECT o.overflow_id, (update <@ delete) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (update point, delete box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_ins_upd", "v", "SELECT o.overflow_id, (insert <@ update) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (insert point, update box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_del_mrg", "v", "SELECT o.overflow_id, (delete <@ merge) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (delete point, merge box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_val_ins", "v", "SELECT o.overflow_id, (values <@ insert) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (values point, insert box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_upd_txt_pt", "v", "SELECT o.overflow_id, range FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (update text, range point)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_ins_txt_pt", "v", "SELECT o.overflow_id, range FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (insert text, range point)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_del_txt_pt", "v", "SELECT o.overflow_id, range FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (delete text, range point)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_quoted_sel", "v", 'SELECT o.overflow_id, ("select" <@ "with") AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS ("select" point, "with" box)')], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_as_mat_alias", "v", "SELECT o.overflow_id, (materialized.range <@ materialized.groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS materialized(range point, groups box)")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "fn_as_upd_exec", "f", "plpgsql", "j jsonb", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE 'SELECT (update <@ delete) FROM jsonb_to_record($1) AS (update point, delete box)' INTO ok USING j; RETURN ok; END;", 16, [3802], "jsonb")], "forbidden function"),
+            # v4 Side-Kick R2 [P0-2]: 3-part <db>.pg_catalog.<spatial>, quoted, format(), & schema-qualified spatial types
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_3part_cast", "v", "SELECT '(0,0)'::postgres.pg_catalog.point IS NOT NULL AS ok")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_3part_cast_kw", "v", "SELECT CAST('(0,0)' AS postgres.pg_catalog.box) IS NOT NULL AS ok")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_3part_jval", "v", "SELECT JSON_VALUE(payload, '$.a' RETURNING postgres.pg_catalog.point) IS NOT NULL FROM spine.intake_overflow")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "fn_3part_decl", "f", "plpgsql", "", "boolean", [], "DECLARE p postgres.pg_catalog.point; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_3part_jrec", "v", "SELECT r.a FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS r(a postgres.pg_catalog.point)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_3part_quoted", "v", 'SELECT \'(0,0)\'::"postgres"."pg_catalog"."point" IS NOT NULL AS ok')], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_3part_arr", "v", "SELECT '{}'::postgres.pg_catalog._point IS NOT NULL AS ok")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_3part_uesc", "v", r"""SELECT '(0,0)'::"postgres".U&"pg_\0063atalog".U&"p\006fint" IS NOT NULL AS ok""")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "fn_3part_fmt_i", "f", "plpgsql", "", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE format('SELECT ''(0,0)''::%I.pg_catalog.point IS NOT NULL', current_database()) INTO ok; RETURN ok; END;", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_3part_fmt_s", "f", "plpgsql", "v text", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE format('SELECT CAST($1 AS %s.pg_catalog.box) IS NOT NULL', current_database()) INTO ok USING v; RETURN ok; END;", 16, [25], "text")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_3part_concat", "f", "plpgsql", "v text", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE 'SELECT $1::' || format('%I.pg_catalog.point', current_database()) INTO ok USING v; RETURN ok; END;", 16, [25], "text")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_3part_fmt_ii", "f", "plpgsql", "v text", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE format('SELECT $1::%I.%I.point IS NOT NULL', current_database(), 'pg_catalog') INTO ok USING v; RETURN ok; END;", 16, [25], "text")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_pgtemp_cast", "v", "SELECT '(0,0)'::pg_temp.point IS NOT NULL AS ok")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "fn_pgtemp_decl", "f", "plpgsql", "", "boolean", [], "DECLARE p pg_temp.point; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            # v4 Side-Kick R2 [P0-3]: CURSOR params, STORAGE/COMPRESSION/column attrs, anonymous DDL type slots, CREATE DOMAIN without AS
+            (SQL_FUNCTIONS, [("spine", "fn_cursor_kw", "f", "plpgsql", "", "boolean", [], "DECLARE c CURSOR (range point, groups box) FOR SELECT 1; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_scroll_cursor", "f", "plpgsql", "", "boolean", [], "DECLARE c SCROLL CURSOR (range point, groups box) FOR SELECT 1; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_noscroll_cursor", "f", "plpgsql", "", "boolean", [], "DECLARE c NO SCROLL CURSOR (range path) IS SELECT 1; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_cursor_def", "f", "plpgsql", "", "boolean", [], """DECLARE c CURSOR ("in" point := '(0,0)', a text := 'x', groups box DEFAULT '(0,0),(1,1)') FOR SELECT 1; BEGIN RETURN true; END;""", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_tmp_storage", "f", "plpgsql", "", "void", [], "BEGIN CREATE TEMP TABLE t (x point STORAGE PLAIN, y box STORAGE PLAIN, p path COMPRESSION pglz); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alt_storage", "f", "plpgsql", "", "void", [], "BEGIN ALTER TABLE pg_temp.t ADD COLUMN range point STORAGE EXTERNAL; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alt_compress", "f", "plpgsql", "", "void", [], "BEGIN ALTER TABLE pg_temp.t ADD COLUMN range path COMPRESSION lz4; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_tmp_attrs", "f", "plpgsql", "", "void", [], "BEGIN CREATE TEMP TABLE t (x point OPTIONS (k 'v'), y box DEFERRABLE, z path ENFORCED); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alt_attr_casc", "f", "plpgsql", "", "void", [], "BEGIN ALTER TYPE pg_temp.t ADD ATTRIBUTE range point CASCADE; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alt_attr_rest", "f", "plpgsql", "", "void", [], "BEGIN ALTER TYPE pg_temp.t ADD ATTRIBUTE range box RESTRICT; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_anon_fn", "f", "plpgsql", "", "void", [], "BEGIN CREATE FUNCTION pg_temp.f(point, box) RETURNS boolean LANGUAGE sql AS $g$ SELECT $1 <@ $2 $g$; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_anon_fn_modes", "f", "plpgsql", "", "void", [], "BEGIN CREATE OR REPLACE FUNCTION pg_temp.f(IN point, OUT box, INOUT path, VARIADIC point[]) RETURNS record LANGUAGE sql AS $g$ SELECT $1 $g$; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_anon_proc", "f", "plpgsql", "", "void", [], "BEGIN CREATE OR REPLACE PROCEDURE pg_temp.p(point, box, INOUT ok boolean) LANGUAGE plpgsql AS $g$ BEGIN ok := $1 <@ $2; END $g$; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_anon_prepare", "f", "plpgsql", "", "void", [], "BEGIN PREPARE p (point, box) AS SELECT $1 <@ $2; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_anon_prep_exec", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'PREPARE p (point, box) AS SELECT $1 <@ $2'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_op_leftarg", "f", "plpgsql", "", "void", [], "BEGIN CREATE OPERATOR pg_temp.~~> (LEFTARG = point, RIGHTARG = box, FUNCTION = pg_catalog.box_contain_pt); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_op_bare_sym", "f", "plpgsql", "", "void", [], "BEGIN CREATE OPERATOR + (LEFTARG = point, RIGHTARG = box, PROCEDURE = fn); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alt_fn_anon", "f", "plpgsql", "", "void", [], "BEGIN ALTER FUNCTION pg_temp.f(point, box) IMMUTABLE; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_alt_op_anon", "f", "plpgsql", "", "void", [], "BEGIN ALTER OPERATOR pg_temp.~~> (point, box) OWNER TO current_user; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_agg_anon", "f", "plpgsql", "", "void", [], "BEGIN CREATE AGGREGATE pg_temp.agg(point) (SFUNC = fn, STYPE = int); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_agg_stype", "f", "plpgsql", "", "void", [], "BEGIN CREATE AGGREGATE pg_temp.agg(int) (SFUNC = fn, STYPE = point); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_agg_ordby", "f", "plpgsql", "", "void", [], "BEGIN CREATE AGGREGATE pg_temp.agg(ORDER BY point) (SFUNC = fn, STYPE = int); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_agg_pt_ordby", "f", "plpgsql", "", "void", [], "BEGIN CREATE AGGREGATE pg_temp.agg(point ORDER BY box) (SFUNC = fn, STYPE = int); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_agg_basetype", "f", "plpgsql", "", "void", [], "BEGIN CREATE AGGREGATE pg_temp.agg(BASETYPE = point, SFUNC = fn, STYPE = int); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_cast_src", "f", "plpgsql", "", "void", [], "BEGIN CREATE CAST (point AS text) WITH INOUT; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_cast_tgt", "f", "plpgsql", "", "void", [], "BEGIN CREATE CAST (text AS point) WITH INOUT; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_range_sub", "f", "plpgsql", "", "void", [], "BEGIN CREATE TYPE pg_temp.r AS RANGE (SUBTYPE = point); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_dom_2part", "f", "plpgsql", "", "void", [], "BEGIN CREATE DOMAIN pg_temp.range point; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_dom_1part", "f", "plpgsql", "", "void", [], "BEGIN CREATE DOMAIN range point; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_dom_quoted", "f", "plpgsql", "", "void", [], 'BEGIN CREATE DOMAIN "range" point; END;', 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_dom_3part", "f", "plpgsql", "", "void", [], "BEGIN CREATE DOMAIN postgres.pg_temp.range point NOT NULL; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_dom_arr", "f", "plpgsql", "", "void", [], "BEGIN CREATE DOMAIN pg_temp.range point[] DEFAULT '{}'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_dom_exec", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE DOMAIN pg_temp.range point'; END;", 2278, [], "")], "forbidden function"),
             # v4 Side-Kick R1 [P1-1]: pg_stat_wal_receiver / pg_stat_get_wal_receiver() network endpoint exposure
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_wal_rcv", "v", "SELECT sender_host, sender_port, conninfo FROM pg_catalog.pg_stat_wal_receiver")], "forbidden view definition"),
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_wal_rcv_fn", "v", "SELECT sender_host, sender_port, conninfo FROM pg_catalog.pg_stat_get_wal_receiver()")], "forbidden view definition"),
@@ -3510,6 +3799,16 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
                     ("spine", "v_ok", "v", "SELECT max(1) AS m, length('abc') AS l"),
                     ("spine", "v_ok_cte", "v", "WITH cte(a) AS (SELECT box FROM spine.cards) SELECT a FROM cte"),
                     ("spine", "v_ok_cte_bare", "v", "WITH cte(a) AS (SELECT box) SELECT a FROM cte"),
+                    ("spine", "v_ok_cte_mat", "v", "WITH cte(a) AS MATERIALIZED (SELECT box FROM spine.cards) SELECT a FROM cte"),
+                    ("spine", "v_ok_cte_upd", "v", "WITH cte(a) AS (UPDATE spine.cards SET state = 'ok' WHERE path = 'a' RETURNING t.path) SELECT a FROM cte"),
+                    ("spine", "v_ok_cte_del", "v", "WITH cte(a) AS (DELETE FROM spine.cards WHERE path = 'a' RETURNING t.path) SELECT a FROM cte"),
+                    ("spine", "v_ok_cte_ins", "v", "WITH cte(a) AS (INSERT INTO spine.cards (x) VALUES (NOT path) RETURNING t.path) SELECT a FROM cte"),
+                    ("spine", "v_ok_filter", "v", "SELECT count(*) FILTER (WHERE path IS NOT NULL), count(*) FILTER (WHERE path = 'a') FROM spine.cards"),
+                    ("spine", "v_ok_within", "v", "SELECT percentile_disc(0.5) WITHIN GROUP (ORDER BY path) FROM spine.cards"),
+                    ("spine", "v_ok_over", "v", "SELECT count(*) OVER (PARTITION BY card_id ORDER BY path) FROM spine.cards"),
+                    ("spine", "v_ok_between", "v", "SELECT (a + b) BETWEEN (SELECT path FROM spine.cards) AND 10 FROM spine.cards"),
+                    ("spine", "v_ok_cast_path", "v", "SELECT CAST(path AS text), func(card_id, path), jsonb_path_exists(payload, '$.path') FROM spine.cards"),
+                    ("spine", "v_ok_where_sub", "v", "SELECT path, '$.path', 'file.path', '1.0' FROM spine.cards WHERE subtype = path AND element = path"),
                 ],
                 SQL_FUNCTIONS: [
                     (
@@ -3525,6 +3824,16 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
                     (
                         "spine", "f_ok_ret_box", "f", "plpgsql", "", "text", [],
                         "DECLARE box text; BEGIN box := 'ok'; RETURN box; END;",
+                        25, [], "",
+                    ),
+                    (
+                        "spine", "f_ok_default_path", "f", "sql", "a text DEFAULT path", "text", [],
+                        "CREATE FUNCTION spine.f_ok_default_path(a text DEFAULT path) RETURNS text LANGUAGE sql AS $$ SELECT a $$",
+                        25, [25], "text",
+                    ),
+                    (
+                        "spine", "f_ok_ctas_func", "f", "plpgsql", "", "text", [],
+                        "BEGIN CREATE TABLE pg_temp.t_ok AS SELECT func(x, path) FROM spine.cards; RETURN 'ok'; END;",
                         25, [], "",
                     ),
                 ],
@@ -4798,6 +5107,39 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "AS $$ BEGIN EXECUTE 'CREATE GLOBAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END $$",
                 "CREATE FUNCTION spine.probe_exec_alt_attr() RETURNS void LANGUAGE plpgsql VOLATILE "
                 "AS $$ BEGIN EXECUTE 'ALTER TYPE pg_temp.t ADD ATTRIBUTE range point'; END $$",
+                # Side-Kick R2 [P0-1]: unreserved aliases (`filter`, `within`) & bare `AS (update|insert|delete ...)`
+                "CREATE VIEW spine.probe_filter_alias AS SELECT o.overflow_id, (filter.range <@ filter.groups) AS inside "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) filter(range point, groups box)",
+                "CREATE VIEW spine.probe_within_alias AS SELECT o.overflow_id, length(within.range) AS d "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) within(range path)",
+                "CREATE VIEW spine.probe_as_upd_del AS SELECT o.overflow_id, (update <@ delete) AS inside "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (update point, delete box)",
+                "CREATE VIEW spine.probe_as_ins_upd AS SELECT o.overflow_id, (insert <@ update) AS inside "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (insert point, update box)",
+                # Side-Kick R2 [P0-2]: 3-part `<db>.pg_catalog.<spatial>` & `format('%I.pg_catalog.point', ...)`
+                "CREATE VIEW spine.probe_3part_cast AS SELECT '(0,0)'::postgres.pg_catalog.point IS NOT NULL AS ok",
+                "CREATE VIEW spine.probe_3part_jval AS "
+                "SELECT JSON_VALUE(payload, '$.a' RETURNING postgres.pg_catalog.point) IS NOT NULL AS ok "
+                "FROM spine.intake_overflow",
+                "CREATE FUNCTION spine.probe_3part_decl() RETURNS boolean LANGUAGE plpgsql IMMUTABLE "
+                "AS $$ DECLARE p postgres.pg_catalog.point; BEGIN RETURN true; END $$",
+                "CREATE FUNCTION spine.probe_3part_fmt() RETURNS boolean LANGUAGE plpgsql STABLE "
+                "AS $$ DECLARE ok boolean; BEGIN "
+                "EXECUTE format('SELECT ''(0,0)''::%I.pg_catalog.point IS NOT NULL', current_database()) INTO ok; "
+                "RETURN ok; END $$",
+                # Side-Kick R2 [P0-3]: bound CURSOR, STORAGE/COMPRESSION, anonymous DDL slots, CREATE DOMAIN without AS
+                "CREATE FUNCTION spine.probe_cursor_kw() RETURNS boolean LANGUAGE plpgsql IMMUTABLE "
+                "AS $$ DECLARE c CURSOR (range point, groups box) FOR SELECT 1; BEGIN RETURN true; END $$",
+                "CREATE FUNCTION spine.probe_tmp_storage() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN CREATE TEMP TABLE t_st (x point STORAGE PLAIN, y box STORAGE PLAIN, p path COMPRESSION pglz); END $$",
+                "CREATE FUNCTION spine.probe_anon_fn_ddl() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN CREATE FUNCTION pg_temp.f_a(point, box) RETURNS boolean LANGUAGE sql AS $g$ SELECT $1 <@ $2 $g$; END $$",
+                "CREATE FUNCTION spine.probe_anon_prep() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN PREPARE p_a (point, box) AS SELECT $1 <@ $2; END $$",
+                "CREATE FUNCTION spine.probe_op_ddl() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN CREATE OPERATOR pg_temp.~~> (LEFTARG = point, RIGHTARG = box, FUNCTION = pg_catalog.box_contain_pt); END $$",
+                "CREATE FUNCTION spine.probe_dom_no_as() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN CREATE DOMAIN pg_temp.range point; END $$",
             ],
             [
                 "forbidden view definition: spine.probe_fence_kw",
@@ -4823,6 +5165,20 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "forbidden function (f/plpgsql): spine.probe_exec_local_tmp",
                 "forbidden function (f/plpgsql): spine.probe_exec_global_tmp",
                 "forbidden function (f/plpgsql): spine.probe_exec_alt_attr",
+                "forbidden view definition: spine.probe_filter_alias",
+                "forbidden view definition: spine.probe_within_alias",
+                "forbidden view definition: spine.probe_as_upd_del",
+                "forbidden view definition: spine.probe_as_ins_upd",
+                "forbidden view definition: spine.probe_3part_cast",
+                "forbidden view definition: spine.probe_3part_jval",
+                "forbidden function (f/plpgsql): spine.probe_3part_decl",
+                "forbidden function (f/plpgsql): spine.probe_3part_fmt",
+                "forbidden function (f/plpgsql): spine.probe_cursor_kw",
+                "forbidden function (f/plpgsql): spine.probe_tmp_storage",
+                "forbidden function (f/plpgsql): spine.probe_anon_fn_ddl",
+                "forbidden function (f/plpgsql): spine.probe_anon_prep",
+                "forbidden function (f/plpgsql): spine.probe_op_ddl",
+                "forbidden function (f/plpgsql): spine.probe_dom_no_as",
             ],
         )
 
