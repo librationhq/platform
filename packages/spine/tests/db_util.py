@@ -163,7 +163,7 @@ SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x), '')) FROM (
 _last_caller: str | None = None
 _started_id: str | None = None
 _started_pid: int | None = None
-_lease = None
+_lease: tuple[int, int, Path] | None = None
 _atexit_registered: bool = False
 #: The template: (digest, the cluster's fingerprint when it was frozen,
 #: `postgres`'s own description). None until this container's `_freeze` ends.
@@ -202,9 +202,9 @@ def _acquire_lease() -> Path:
     global _lease, _atexit_registered
     pid = os.getpid()
     if _lease is not None and _lease[0] == pid:
-        return Path(_lease[1].name).with_suffix(".cid")
+        return _lease[2]
     if _lease is not None:  # Inherited from a fork, with ownership still in the parent.
-        _lease[1].close()
+        os.close(_lease[1])
         _lease = None
     directory = _state_dir()
     directory.mkdir(mode=0o700, exist_ok=True)
@@ -212,37 +212,36 @@ def _acquire_lease() -> Path:
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) % 0o100:
         raise RuntimeError("test database receipt directory is not private")
     lock = directory / f"worker-{WORKER}.lock"
-    handle = lock.open("a")
+    fd = os.open(lock, os.O_CREAT | os.O_RDONLY | os.O_NOFOLLOW, 0o600)
     try:
-        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError as error:
-        handle.close()
+        os.close(fd)
         raise RuntimeError(f"another process in this checkout owns test worker {WORKER}") from error
     except BaseException:
-        handle.close()
+        os.close(fd)
         raise
-    _lease = pid, handle
+    receipt = lock.with_suffix(".cid")
+    _lease = (pid, fd, receipt)
     if not _atexit_registered:
         atexit.register(_remove_started)
         _atexit_registered = True
-    return lock.with_suffix(".cid")
-
-
-def _read_receipt(receipt: Path) -> tuple[str | None, bool]:
-    """Return (container_id, existed_empty). Raises RuntimeError on a corrupt non-empty receipt."""
-    try:
-        value = receipt.read_text(encoding="ascii").strip()
-    except FileNotFoundError:
-        return None, False
-    if not value:  # A create can fail or be interrupted before Docker writes its ID.
-        return None, True
-    if len(value) != 64 or not all(ch in "0123456789abcdef" for ch in value):
-        raise RuntimeError("test database receipt does not contain a complete Docker ID")
-    return value, False
+    return receipt
 
 
 def _recorded_id(receipt: Path) -> str | None:
-    return _read_receipt(receipt)[0]
+    """Return the recorded 64-hex container ID, or None if missing/empty; raise RuntimeError if corrupt."""
+    try:
+        value = receipt.read_text(encoding="ascii").strip()
+    except FileNotFoundError:
+        return None
+    except UnicodeDecodeError as error:
+        raise RuntimeError("test database receipt does not contain a complete Docker ID") from error
+    if not value:  # A create can fail or be interrupted before Docker writes its ID.
+        return None
+    if len(value) != 64 or not all(ch in "0123456789abcdef" for ch in value):
+        raise RuntimeError("test database receipt does not contain a complete Docker ID")
+    return value
 
 
 def _checkout_label(receipt: Path) -> str:
@@ -250,8 +249,8 @@ def _checkout_label(receipt: Path) -> str:
     return f"libration.spine-test-owner={scope}"
 
 
-def _recover_owned_id(receipt: Path, *, search_by_label: bool = False) -> str | None:
-    container_id, existed_empty = _read_receipt(receipt)
+def _recover_owned_id(receipt: Path) -> str | None:
+    container_id = _recorded_id(receipt)
     owner_label = _checkout_label(receipt)
     if container_id is not None:
         listed = _run("docker", "ps", "-a", "-q", "--no-trunc", "--filter", f"id={container_id}",
@@ -259,11 +258,11 @@ def _recover_owned_id(receipt: Path, *, search_by_label: bool = False) -> str | 
         found = listed.stdout.decode().split()
         if listed.returncode or found not in ([], [container_id]):
             raise RuntimeError("Docker did not verify the test database receipt")
-        return container_id if found else None
-    if not (search_by_label or existed_empty):
-        return None
-    # Interrupted docker create or empty receipt left on disk (#1536): reclaim ONLY
-    # a container carrying this exact lease's owner label and worker name.
+        if found:
+            return container_id
+    # Under the exclusive per-checkout-worker flock, reclaim ONLY a container carrying
+    # this exact lease's owner label and worker name (covers SIGKILL, killed `docker create`
+    # CLI, or empty/absent receipt without ever touching foreign containers).
     listed = _run("docker", "ps", "-a", "-q", "--no-trunc",
                   "--filter", f"label={owner_label}",
                   "--filter", f"name=^/{CONTAINER}$")
@@ -278,12 +277,12 @@ def _recover_owned_id(receipt: Path, *, search_by_label: bool = False) -> str | 
     return recovered
 
 
-def _remove_owned(receipt: Path, *, search_by_label: bool = False) -> None:
+def _remove_owned(receipt: Path) -> None:
     global _started_id, _started_pid, _frozen
     container_id = (
         _started_id
         if _started_pid == os.getpid()
-        else _recover_owned_id(receipt, search_by_label=search_by_label)
+        else _recover_owned_id(receipt)
     )
     if container_id is not None:
         result = _run(*_RM, container_id)
@@ -297,9 +296,9 @@ def _remove_owned(receipt: Path, *, search_by_label: bool = False) -> None:
     _started_id = _started_pid = _frozen = None
 
 
-def _remove_started(*, search_by_label: bool = False) -> None:
+def _remove_started() -> None:
     try:
-        remove_container(search_by_label=search_by_label)
+        remove_container()
     except Exception as error:
         who = f"db_util: worker {WORKER}: container {_started_id or CONTAINER}"
         print(f"{who} not removed: {error}", file=sys.stderr, flush=True)
@@ -314,21 +313,20 @@ def _create_container(*args: str) -> str:
     global _started_id, _started_pid, _lease
     receipt = _acquire_lease()
     try:
-        # If this checkout's previous process died, reclaim its exact recorded ID.
-        # Docker arbitrates the worker name. A conflicting name conveys no ownership.
+        # If this checkout's previous process died, reclaim its exact recorded or
+        # owner-labeled container. Docker arbitrates the worker name; a conflicting
+        # name without our owner label conveys no ownership.
         _remove_owned(receipt)
     except BaseException:
         if _lease is not None and _lease[0] == os.getpid():
-            _lease[1].close()
+            os.close(_lease[1])
             _lease = None
         raise
-    create_failed_cleanly = False
     try:
         # A cold test run can pull the image during create.
         result = _run("docker", "create", "--cidfile", str(receipt), "--name", CONTAINER,
                       "--label", _checkout_label(receipt), *_shard_labels(), *args, timeout=600)
         if result.returncode:
-            create_failed_cleanly = True
             raise RuntimeError("container create failed: " + result.stderr.decode(errors="replace"))
         _started_id = _recorded_id(receipt)
         if _started_id is None:
@@ -336,7 +334,7 @@ def _create_container(*args: str) -> str:
         _started_pid = os.getpid()
         return _started_id
     except BaseException:
-        _remove_started(search_by_label=not create_failed_cleanly)
+        _remove_started()
         raise
 
 
@@ -505,14 +503,16 @@ def stop_db() -> None:
         pass
 
 
-def remove_container(*, search_by_label: bool = False) -> None:
+def remove_container() -> None:
     global _lease
     if _lease is None or _lease[0] != os.getpid():
         return
-    handle = _lease[1]
-    _remove_owned(Path(handle.name).with_suffix(".cid"), search_by_label=search_by_label)
-    handle.close()
-    _lease = None
+    _, fd, receipt = _lease
+    try:
+        _remove_owned(receipt)
+    finally:
+        os.close(fd)
+        _lease = None
 
 
 _CLOCK_SCHEMA = "test_clock"

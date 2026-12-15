@@ -38,7 +38,7 @@ class FakeDaemon:
     def __init__(self):
         self.containers = {}
         self.ids = iter((FIRST, SECOND))
-        self.interrupt = None  # None, "empty" or "absent": how the CLI died after the daemon's create
+        self.interrupt = None  # None, "empty", "absent", or "sigkill_cli"
         self.commands = []
 
     def labelled(self, label):
@@ -61,6 +61,9 @@ class FakeDaemon:
             cidfile.write_text("")  # the CLI opens the receipt before it asks the daemon
             cid = next(self.ids)
             self.containers[cid] = {"name": name, "labels": labels, "running": False}
+            if self.interrupt == "sigkill_cli":
+                cidfile.unlink()
+                return subprocess.CompletedProcess(args, -9, b"", b"")
             if self.interrupt is not None:
                 if self.interrupt == "absent":
                     cidfile.unlink()
@@ -144,6 +147,37 @@ class InterruptBeforeTheReceipt(unittest.TestCase):
                 self.assertEqual(self.daemon.labelled(self.owner), [SECOND])
                 db_util.remove_container()
                 self.assertEqual(self.daemon.labelled(self.owner), [])
+
+    def test_sigkill_absent_receipt_owned_container_is_reclaimed_not_wedged(self):
+        """Post-SIGKILL owned container with no .cid receipt on disk is reclaimed cleanly (#3090 R1 [P1-1a])."""
+        owner_key, owner_val = self.owner.split("=", 1)
+        self.daemon.containers[FIRST] = {
+            "name": db_util.CONTAINER,
+            "labels": {owner_key: owner_val},
+            "running": False,
+        }
+        self.daemon.ids = iter((SECOND,))
+        db_util.start_db()
+        self.assertEqual(db_util._started_id, SECOND)
+        self.assertEqual(self.daemon.labelled(self.owner), [SECOND])
+        db_util.remove_container()
+        self.assertEqual(self.daemon.labelled(self.owner), [])
+
+    def test_killed_docker_create_cli_nonzero_exit_cleans_owned_container_and_unblocks_retry(self):
+        """Non-zero docker create exit (e.g. CLI SIGKILL -9) after daemon create cleans up and does not wedge (#3090 R1 [P1-1b])."""
+        self.daemon.containers.clear()
+        self.daemon.ids = iter((FIRST, SECOND))
+        self.daemon.interrupt = "sigkill_cli"
+        with self.assertRaisesRegex(RuntimeError, "container create failed"):
+            db_util.start_db()
+        self.daemon.interrupt = None
+        self.assertIsNone(db_util._lease)
+        self.assertEqual(self.daemon.labelled(self.owner), [])
+        db_util.start_db()
+        self.assertEqual(db_util._started_id, SECOND)
+        self.assertEqual(self.daemon.labelled(self.owner), [SECOND])
+        db_util.remove_container()
+        self.assertEqual(self.daemon.labelled(self.owner), [])
 
 
 if __name__ == "__main__":

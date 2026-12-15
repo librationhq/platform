@@ -273,11 +273,19 @@ class ContainerOwnership(unittest.TestCase):
         self.commands.append(args)
         action = args[1]
         if action == "ps":
-            correct_filters = (
+            id_filters = (
                 "-a", "-q", "--no-trunc", "--filter", f"id={self.current}",
                 "--filter", f"label={self.current_label}",
             )
-            match = self.current is not None and args[2:] == correct_filters
+            label_filters = (
+                "-a", "-q", "--no-trunc", "--filter", f"label={self.current_label}",
+                "--filter", f"name=^/{db_util.CONTAINER}$",
+            )
+            match = (
+                self.current is not None and
+                self.current_label is not None and
+                args[2:] in (id_filters, label_filters)
+            )
             return subprocess.CompletedProcess(args, 0, self.current.encode() if match else b"", b"")
         if action == "rm":
             if self.current is not None and args[-1] in (self.current, db_util.CONTAINER):
@@ -309,7 +317,12 @@ class ContainerOwnership(unittest.TestCase):
         db_util.start_db()
         create = next(args for args in self.commands if args[1] in ("create", "run"))
         self.assertEqual(create[create.index("-p") + 1], f"127.0.0.1:{db_util.PORT}:5432")
-        create, start, ready, migrate = self.commands
+        pre_ps, create, start, ready, migrate = self.commands
+        self.assertEqual(pre_ps, (
+            "docker", "ps", "-a", "-q", "--no-trunc",
+            "--filter", f"label={self.checkout_label}",
+            "--filter", f"name=^/{db_util.CONTAINER}$",
+        ))
         self.assertEqual(create[:2], ("docker", "create"))
         self.assertEqual(create[create.index("--label") + 1], self.checkout_label)
         self.assertEqual(start, ("docker", "start", self.OWNED))
@@ -326,7 +339,7 @@ class ContainerOwnership(unittest.TestCase):
         db_util.stop_db()
         db_util.remove_container()
         db_util._remove_started()
-        self.assertEqual([args[1] for args in self.commands], ["create"])
+        self.assertEqual([args[1] for args in self.commands], ["ps", "create", "ps"])
         self.assertEqual(self.current, self.FOREIGN)
         self.assertFalse(self.attempted_foreign_removal)
         self.admin.assert_not_called()
@@ -338,7 +351,7 @@ class ContainerOwnership(unittest.TestCase):
                 self.commands.clear()
                 with self.assertRaises(error):
                     db_util.start_db()
-                self.assertEqual([args[1] for args in self.commands], ["create", "start", "rm"])
+                self.assertEqual([args[1] for args in self.commands], ["ps", "create", "start", "rm"])
                 self.assertEqual(self.commands[-1], ("docker", "rm", "-f", "-v", self.OWNED))
                 self.assertIsNone(self.current)
         self.freeze.assert_not_called()
@@ -347,14 +360,14 @@ class ContainerOwnership(unittest.TestCase):
         self.interrupt_create = True
         with self.assertRaises(KeyboardInterrupt):
             db_util.start_db()
-        self.assertEqual([args[1] for args in self.commands], ["create", "ps", "rm"])
+        self.assertEqual([args[1] for args in self.commands], ["ps", "create", "ps", "rm"])
         self.assertEqual(self.commands[-1], ("docker", "rm", "-f", "-v", self.OWNED))
         self.assertIsNone(self.current)
         self.freeze.assert_not_called()
 
     def test_replacement_stands_after_a_lost_owned_container(self):
         db_util.start_db()
-        self.current = self.FOREIGN
+        self.current, self.current_label = self.FOREIGN, None
         self.commands.clear()
         db_util.stop_db()
         with self.assertRaisesRegex(RuntimeError, "already in use"):
@@ -381,8 +394,9 @@ class ContainerOwnership(unittest.TestCase):
         self.current = self.FOREIGN
         with self.assertRaisesRegex(RuntimeError, "already in use"):
             db_util.start_db()
-        self.assertEqual([args[1] for args in self.commands], ["ps", "create"])
+        self.assertEqual([args[1] for args in self.commands], ["ps", "ps", "create", "ps"])
         self.assertEqual(self.current, self.FOREIGN)
+        self.assertFalse(self.attempted_foreign_removal)
 
     def test_well_formed_foreign_receipt_does_not_confer_ownership(self):
         self.state.mkdir(mode=0o700)
@@ -395,7 +409,7 @@ class ContainerOwnership(unittest.TestCase):
             "docker", "ps", "-a", "-q", "--no-trunc", "--filter", f"id={self.FOREIGN}",
             "--filter", f"label={self.checkout_label}",
         ))
-        self.assertEqual([args[1] for args in self.commands], ["ps", "create"])
+        self.assertEqual([args[1] for args in self.commands], ["ps", "ps", "create", "ps"])
         self.assertFalse(self.attempted_foreign_removal)
         self.assertEqual(self.current, self.FOREIGN)
 
@@ -407,8 +421,9 @@ class ContainerOwnership(unittest.TestCase):
         (self.state / filename).write_text(self.FOREIGN)
         with self.assertRaisesRegex(RuntimeError, "already in use"):
             db_util.start_db()
-        self.assertEqual([args[1] for args in self.commands], ["ps", "create"])
+        self.assertEqual([args[1] for args in self.commands], ["ps", "ps", "create", "ps"])
         self.assertEqual(self.current, self.FOREIGN)
+        self.assertFalse(self.attempted_foreign_removal)
 
     def test_incomplete_receipt_never_becomes_a_docker_target(self):
         self.state.mkdir(mode=0o700)
@@ -418,6 +433,34 @@ class ContainerOwnership(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "complete Docker ID"):
             db_util.start_db()
         self.assertEqual(self.commands, [])
+        self.assertIsNone(db_util._lease)
+
+    def test_non_ascii_receipt_raises_runtime_error_without_calling_docker(self):
+        self.state.mkdir(mode=0o700)
+        receipt = self.state / f"worker-{db_util.WORKER}.cid"
+        receipt.write_bytes(b"\xff\xfe\x80")
+        self.addCleanup(receipt.unlink)
+        with self.assertRaisesRegex(RuntimeError, "complete Docker ID"):
+            db_util.start_db()
+        self.assertEqual(self.commands, [])
+        self.assertIsNone(db_util._lease)
+
+    def test_remove_container_releases_lease_when_remove_owned_fails(self):
+        db_util.start_db()
+        self.assertIsNotNone(db_util._lease)
+        with mock.patch.object(db_util, "_remove_owned", side_effect=RuntimeError("transient docker rm failure")):
+            with self.assertRaisesRegex(RuntimeError, "transient docker rm failure"):
+                db_util.remove_container()
+        self.assertIsNone(db_util._lease)
+        # Verify the OS flock was actually released (another FD can acquire LOCK_EX | LOCK_NB).
+        with (self.state / f"worker-{db_util.WORKER}.lock").open("a") as probe:
+            db_util.fcntl.flock(probe, db_util.fcntl.LOCK_EX | db_util.fcntl.LOCK_NB)
+        # Also verify _remove_started catches the error and leaves _lease cleared.
+        db_util._acquire_lease()
+        self.assertIsNotNone(db_util._lease)
+        with mock.patch.object(db_util, "_remove_owned", side_effect=RuntimeError("transient docker ps failure")):
+            db_util._remove_started()
+        self.assertIsNone(db_util._lease)
 
     def test_another_process_cannot_reclaim_a_leased_receipt(self):
         self.state.mkdir(mode=0o700)

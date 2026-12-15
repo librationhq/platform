@@ -83,6 +83,7 @@ import signal
 import statistics
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -152,6 +153,8 @@ WEIGHTS = REPO / "road" / "suite_weights.tsv"
 
 _RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 
+_PROC_LOCK = threading.Lock()
+_STOPPING = False
 #: Live children, by pid. Each is a session leader, so pid == process-group
 #: id and one `killpg` takes its whole tree (unittest, psql, docker CLI).
 _CHILD_PIDS: set[int] = set()
@@ -477,15 +480,25 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | objec
                 receipt_leaf, worker, names, dir_fd=pinned.dir_fd,
             )
             command = unittest_receipt.command(receipt, names)
-        proc = subprocess.Popen(
-            command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-            text=True, start_new_session=True)
-        _STARTED.add(worker)
-        _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
+        with _PROC_LOCK:
+            if _STOPPING:
+                raise RuntimeError(f"statespec-shards: shard {worker} aborted before launch (stopping)")
+            _STARTED.add(worker)
+            proc = subprocess.Popen(
+                command, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                text=True, start_new_session=True)
+            _CHILD_PIDS.add(proc.pid)          # session leader ⇒ pgid == pid
+            abort_now = _STOPPING
+        if abort_now:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
         try:
             out, err = proc.communicate()
         finally:
-            _CHILD_PIDS.discard(proc.pid)
+            with _PROC_LOCK:
+                _CHILD_PIDS.discard(proc.pid)
         seconds = time.monotonic() - started
         if pinned is None:
             count = sum(int(m) for m in _RAN.findall(out + err))
@@ -507,9 +520,29 @@ def run_shard(worker: int, modules: list[str], receipt_dir: pathlib.Path | objec
         return worker, modules, done, seconds, count
 
 
+def _kill_children(*, lock: bool = True) -> None:
+    if lock:
+        with _PROC_LOCK:
+            pids = sorted(_CHILD_PIDS)
+    else:
+        while True:
+            try:
+                pids = sorted(_CHILD_PIDS)
+                break
+            except RuntimeError:
+                continue
+    for pid in pids:
+        try:
+            os.killpg(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+
 def sweep() -> None:
     """Remove this run's containers and anonymous volumes by full ID."""
-    if not REAL_SUITE or not _STARTED:
+    with _PROC_LOCK:
+        has_started = bool(_STARTED)
+    if not REAL_SUITE or not has_started:
         return
     try:
         listed = subprocess.run(["docker", "ps", "-a", "-q", "--no-trunc", "--filter",
@@ -534,11 +567,9 @@ def _die(signum, _frame) -> None:
     only thing standing between a cancelled run and six orphaned unittest
     processes still holding ports and containers.
     """
-    for pid in sorted(_CHILD_PIDS):
-        try:
-            os.killpg(pid, signal.SIGKILL)
-        except (ProcessLookupError, PermissionError):
-            pass
+    global _STOPPING
+    _STOPPING = True
+    _kill_children(lock=False)
     raise SystemExit(f"statespec-shards: ✗ signal {signum} — killed "
                      f"{len(_STARTED)} shard group(s) and swept their "
                      "containers")
@@ -558,6 +589,10 @@ def main(argv=None) -> int:
     if parser.parse_args(() if argv is None else argv).help:
         parser.print_help()
         return 0
+
+    global _STOPPING
+    with _PROC_LOCK:
+        _STOPPING = False
 
     started_at = int(time.time())
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -692,16 +727,24 @@ def main(argv=None) -> int:
             with ThreadPoolExecutor(max_workers=len(chosen)) as pool:
                 futures = [pool.submit(run_shard, worker, shard, pinned_receipts)
                            for worker, shard in chosen]
-                for future in as_completed(futures):
-                    worker, mods, proc, seconds, ran = future.result()
-                    ok = proc.returncode == 0
-                    print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
-                          f"{ran:>4} tests  {seconds:7.1f}s  "
-                          f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
-                    if not ok:
-                        tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
-                        print("    " + "\n    ".join(tail))
-                    results.append((worker, ran, seconds, ok))
+                try:
+                    for future in as_completed(futures):
+                        worker, mods, proc, seconds, ran = future.result()
+                        ok = proc.returncode == 0
+                        print(f"• shard {worker}/{n}: {len(mods):>2} modules  "
+                              f"{ran:>4} tests  {seconds:7.1f}s  "
+                              f"{'✓' if ok else f'✗ FAIL (exit {proc.returncode})'}")
+                        if not ok:
+                            tail = (proc.stdout + proc.stderr).strip().splitlines()[-25:]
+                            print("    " + "\n    ".join(tail))
+                        results.append((worker, ran, seconds, ok))
+                except BaseException:
+                    with _PROC_LOCK:
+                        _STOPPING = True
+                    for future in futures:
+                        future.cancel()
+                    _kill_children(lock=True)
+                    raise
 
             results.sort()
             total_tests = sum(r[1] for r in results)
@@ -718,6 +761,7 @@ def main(argv=None) -> int:
                   f"(slowest {max(times):.1f}s, idlest {min(times):.1f}s)")
             return 0 if ok else 1
         finally:
+            _kill_children(lock=True)
             sweep()
 
 

@@ -1646,5 +1646,69 @@ class ConcurrencyLockTest(unittest.TestCase):
         self.assertIn("GREEN", admitted.stdout)
 
 
+class SignalRaceGuardTest(unittest.TestCase):
+    """Deterministic witnesses for PR #3090 R1 [P1-3]: signal/thread spawn & sweep races."""
+
+    def setUp(self):
+        orig_stopping = statespec_shards._STOPPING
+        orig_started = set(statespec_shards._STARTED)
+        orig_pids = set(statespec_shards._CHILD_PIDS)
+
+        def restore():
+            with statespec_shards._PROC_LOCK:
+                statespec_shards._STOPPING = orig_stopping
+                statespec_shards._STARTED.clear()
+                statespec_shards._STARTED.update(orig_started)
+                statespec_shards._CHILD_PIDS.clear()
+                statespec_shards._CHILD_PIDS.update(orig_pids)
+
+        self.addCleanup(restore)
+        with statespec_shards._PROC_LOCK:
+            statespec_shards._STOPPING = False
+            statespec_shards._STARTED.clear()
+            statespec_shards._CHILD_PIDS.clear()
+
+    def test_run_shard_refuses_spawn_once_stopping_is_set(self):
+        with statespec_shards._PROC_LOCK:
+            statespec_shards._STOPPING = True
+        with mock.patch.object(statespec_shards.subprocess, "Popen") as popen:
+            with self.assertRaisesRegex(RuntimeError, "stopping"):
+                statespec_shards.run_shard(1, ["test_example"])
+            popen.assert_not_called()
+        self.assertEqual(statespec_shards._STARTED, set())
+        self.assertEqual(statespec_shards._CHILD_PIDS, set())
+
+    def test_die_during_popen_kills_spawned_child_and_preserves_started_for_sweep(self):
+        fake_pid = 987654
+        killed = []
+        started_during_popen = []
+
+        class FakeProc:
+            pid = fake_pid
+            args = ["python", "-m", "unittest"]
+            returncode = -9
+
+            def communicate(self):
+                return ("", "")
+
+        def fake_popen(*args, **kwargs):
+            started_during_popen.append(set(statespec_shards._STARTED))
+            # Simulate SIGTERM arriving while Popen is executing (lock-free _die must not deadlock!).
+            with self.assertRaises(SystemExit):
+                statespec_shards._die(signal.SIGTERM, None)
+            return FakeProc()
+
+        with (
+            mock.patch.object(statespec_shards.subprocess, "Popen", side_effect=fake_popen),
+            mock.patch.object(statespec_shards.os, "killpg", side_effect=lambda pid, sig: killed.append((pid, sig))),
+        ):
+            statespec_shards.run_shard(3, ["test_example"])
+
+        self.assertEqual(started_during_popen, [{3}])
+        self.assertIn(3, statespec_shards._STARTED)
+        self.assertIn((fake_pid, signal.SIGKILL), killed)
+        self.assertEqual(statespec_shards._CHILD_PIDS, set())
+
+
 if __name__ == "__main__":
     unittest.main()
