@@ -243,15 +243,15 @@ def _is_closing_fence(line, fence_char, fence_len):
     return len(stripped) - len(rest) >= fence_len and rest.strip(" \t") == ""
 
 
-def _scan_paragraph_links(para, para_offset, spans):
-    """Strictly O(N) paragraph scanner: skips CommonMark §6.1 backtick code spans and validates single-line links."""
-    plen = len(para)
+def _scan_line_links(line, line_start, spans):
+    """Strictly O(N) per-line scanner: skips same-line CommonMark §6.1 backtick code spans and validates inline links."""
+    n = len(line)
     close_runs = {}
     k = 0
-    while k < plen:
-        if para[k] == "`":
+    while k < n:
+        if line[k] == "`":
             r0 = k
-            while k < plen and para[k] == "`":
+            while k < n and line[k] == "`":
                 k += 1
             close_runs.setdefault(k - r0, []).append(r0)
         else:
@@ -261,13 +261,8 @@ def _scan_paragraph_links(para, para_offset, spans):
     bracket_stack = []
     bs_run = 0
     i = 0
-    while i < plen:
-        ch = para[i]
-        if ch == "\n":
-            bracket_stack.clear()
-            bs_run = 0
-            i += 1
-            continue
+    while i < n:
+        ch = line[i]
         if ch == "\\":
             bs_run += 1
             i += 1
@@ -276,7 +271,7 @@ def _scan_paragraph_links(para, para_offset, spans):
         bs_run = 0
         if ch == "`":
             r_end = i
-            while r_end < plen and para[r_end] == "`":
+            while r_end < n and line[r_end] == "`":
                 r_end += 1
             raw_len = r_end - i
             open_len = (raw_len - 1) if escaped else raw_len
@@ -290,10 +285,7 @@ def _scan_paragraph_links(para, para_offset, spans):
                     ptr += 1
                 run_ptr[open_len] = ptr
                 if ptr < len(runs):
-                    close_end = runs[ptr] + open_len
-                    if "\n" in para[i:close_end]:
-                        bracket_stack.clear()
-                    i = close_end
+                    i = runs[ptr] + open_len
                     continue
             i = r_end
             continue
@@ -303,7 +295,7 @@ def _scan_paragraph_links(para, para_offset, spans):
             i += 1
             continue
         if ch == "]":
-            if i + 1 < plen and para[i + 1] == "(":
+            if i + 1 < n and line[i + 1] == "(":
                 if escaped:
                     raise ValueError("ambiguous escaped link delimiter `\\](` is not permitted")
                 if not bracket_stack:
@@ -311,8 +303,8 @@ def _scan_paragraph_links(para, para_offset, spans):
                 bracket_stack.pop()
                 j = i + 2
                 depth = 1
-                while j < plen and para[j] != "\n" and depth > 0:
-                    c2 = para[j]
+                while j < n and depth > 0:
+                    c2 = line[j]
                     if c2 == "(":
                         depth += 1
                         if depth > _MAX_LINK_PAREN_DEPTH:
@@ -326,7 +318,7 @@ def _scan_paragraph_links(para, para_offset, spans):
                     j += 1
                 if depth != 0:
                     raise ValueError("multiline or unclosed link destination `](` is not permitted")
-                spans.append((para_offset + i, para_offset + j))
+                spans.append((line_start + i, line_start + j))
                 i = j
                 continue
             if not escaped and bracket_stack:
@@ -354,21 +346,10 @@ def _validate_and_collect_link_tails(text_lf):
         raise ValueError("approval records may not contain Markdown link reference definitions (`]:`)")
 
     spans = []
-    lines = text_lf.split("\n")
     line_start = 0
     fence_char = None
     fence_len = 0
-    para_start = None
-    para_end = None
-
-    def flush_para():
-        nonlocal para_start, para_end
-        if para_start is not None:
-            _scan_paragraph_links(text_lf[para_start:para_end], para_start, spans)
-            para_start = None
-            para_end = None
-
-    for line in lines:
+    for line in text_lf.split("\n"):
         line_end = line_start + len(line)
         if fence_char is not None:
             if _is_closing_fence(line, fence_char, fence_len):
@@ -380,18 +361,11 @@ def _validate_and_collect_link_tails(text_lf):
         if m_fence:
             marker, info = m_fence.group(1), m_fence.group(2)
             if marker[0] == "~" or "`" not in info:
-                flush_para()
                 fence_char, fence_len = marker[0], len(marker)
                 line_start = line_end + 1
                 continue
-        if line.strip(" \t") == "":
-            flush_para()
-        else:
-            if para_start is None:
-                para_start = line_start
-            para_end = line_end
+        _scan_line_links(line, line_start, spans)
         line_start = line_end + 1
-    flush_para()
     return spans
 
 
@@ -447,7 +421,10 @@ def read_record(text, commit):
     # 2. Entity-decoded + backslash-unescaped + emphasis-stripped text (without removing link tails).
     # 3. Single-line clean link tails stripped + entity-decoded + task checkboxes & inline Markdown stripped.
     unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", decoded_text))
-    inline_decoded = _decode_html_entities(_strip_spans(text_lf, link_tail_spans), reject_esc=True)
+    inline_decoded = _decode_html_entities(
+        _strip_inline_link_tails(_strip_spans(text_lf, link_tail_spans)),
+        reject_esc=True,
+    )
     inline_stripped_text = _TASK_CHECKBOX_RE.sub(r"\1", inline_decoded).translate(_INLINE_STRIP_TRANS)
 
     for fillers_as_space in (True, False):

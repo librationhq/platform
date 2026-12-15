@@ -434,6 +434,9 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             "codespan_multiline_inside_link": base + "[foo `bar\nbaz` qux](https://example.edu)\n",
             # Blockquote soft-wrap APPROVAL:
             "blockquote_softwrap_approval": base + "> APPROVAL\n> : REFUSED\n",
+            # Cross-line heading & GFM table-pipe backtick link-smuggling defense-in-depth
+            "heading_backtick_link_smuggle": base + "# Heading with `\n[APPRO](https://example.edu)VAL: REFUSED `\n",
+            "table_pipe_backtick_link_smuggle": base + "| a ` | [APPRO](https://example.edu)VAL: REFUSED ` |\n",
         }
         for name, text in r3_witnesses.items():
             with self.subTest(r3_witness=name):
@@ -451,6 +454,8 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             "line1_nbsp",
             "codespan_1bt_multiline_link",
             "blockquote_softwrap_approval",
+            "heading_backtick_link_smuggle",
+            "table_pipe_backtick_link_smuggle",
         ):
             with self.subTest(cli_r3=key):
                 res = _run_cli(r3_witnesses[key])
