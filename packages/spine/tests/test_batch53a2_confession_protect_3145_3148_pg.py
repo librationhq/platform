@@ -508,9 +508,10 @@ class Batch53A2ConfessionProtectPgTest(unittest.TestCase):
             )
             self.assertEqual(cur.fetchone(), ("resolved", "protect_complete"))
 
-        # Scenario B: rejected direct-C1b draft slot is reused on retry
+        # Scenario B: rejected direct-C1b draft slot is reused on retry ->
+        # completes with told_first=True -> complete_protect() succeeds cleanly
         card_b, _ = self._card(owner, tenant, protect_state="guiding")
-        _, snap_b = self._seed_confession_snapshot(owner, tenant, card_b)
+        member_b, snap_b = self._seed_confession_snapshot(owner, tenant, card_b)
         with owner.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
@@ -540,11 +541,36 @@ class Batch53A2ConfessionProtectPgTest(unittest.TestCase):
                 (tenant, n_b),
             )
             self.assertEqual(cur.fetchone()[0], 1)
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', expiry = %s "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (expiry, tenant, n_b),
+            )
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
+                "recipient_ref, channel, state) VALUES (%s, %s, %s, 'sms', 'gateway_accepted')",
+                (tenant, n_b, member_b),
+            )
+        resolve_notice(
+            app,
+            tenant_id=tenant,
+            notice_id=n_b,
+            actor_ref="dean-rivera",
+            reason="retried rejected draft reached harmed person",
+        )
+        with owner.cursor() as cur:
+            cur.execute(
+                "SELECT base, protect FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+                (tenant, card_b),
+            )
+            self.assertEqual(cur.fetchone(), ("active", "protect_complete"))
 
-        # Scenario C: pre-existing orphaned direct-C1b slot discharges ONLY after
-        # replacement direct-C1b confession completes with told_first=True
+        # Scenario C (HR-2 fail-closed): an unrelated completed direct-C1b
+        # confession (Alice on slot 1, resolved + folded + told_first=True)
+        # MUST NOT allow discharging a later unconfessed withdrawn direct-C1b
+        # slot (Bob on slot 2, correction_event_id IS NULL).
         card_c, _ = self._card(owner, tenant, protect_state="guiding")
-        member_c, snap_c = self._seed_confession_snapshot(owner, tenant, card_c)
+        alice_c, snap_alice = self._seed_confession_snapshot(owner, tenant, card_c)
         with owner.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
@@ -552,68 +578,64 @@ class Batch53A2ConfessionProtectPgTest(unittest.TestCase):
                 (tenant, card_c, tenant, card_c),
             )
             cur.execute(
-                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
-                "owner_ref, harm_correction, correction_event_id) "
-                "VALUES (%s, %s, 1, 'withdrawn', 'ops-lead', true, NULL)",
-                (tenant, card_c),
-            )
-            cur.execute(
                 "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
                 "reason, rendering_hash, artifact) VALUES (%s, %s, 'dean-rivera', "
-                "'direct replacement', '\\x00'::bytea, %s::jsonb) RETURNING approval_id",
-                (tenant, card_c, json.dumps({"snapshot_id": snap_c})),
+                "'alice direct confession', '\\x00'::bytea, %s::jsonb) RETURNING approval_id",
+                (tenant, card_c, json.dumps({"snapshot_id": snap_alice})),
             )
-            appr_c = cur.fetchone()[0]
+            appr_alice = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
                 "owner_ref, approval_id, expiry, harm_correction, correction_event_id) "
-                "VALUES (%s, %s, 2, 'notice_active', 'ops-lead', %s, %s, true, NULL) "
+                "VALUES (%s, %s, 1, 'notice_active', 'ops-lead', %s, %s, true, NULL) "
                 "RETURNING notice_id::text",
-                (tenant, card_c, appr_c, expiry),
+                (tenant, card_c, appr_alice, expiry),
             )
-            n_rep_c = cur.fetchone()[0]
+            n_alice = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
                 "recipient_ref, channel, state) VALUES (%s, %s, %s, 'sms', 'gateway_accepted')",
-                (tenant, n_rep_c, member_c),
+                (tenant, n_alice, alice_c),
             )
-
-        # Before replacement resolves & folds, orphan slot 1 MUST refuse
-        with self.assertRaisesRegex(ValueError, "harm_correction"):
-            protect.discharge_audience(
-                app,
-                tenant_id=tenant,
-                card_id=card_c,
-                audience_idx=1,
-                actor_ref="dean-rivera",
-                reason="too early: replacement not ended",
+            # Bob's withdrawn direct-C1b confession on slot 2 (zero deliveries, never told)
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
+                "owner_ref, harm_correction, correction_event_id) "
+                "VALUES (%s, %s, 2, 'withdrawn', 'ops-lead', true, NULL)",
+                (tenant, card_c),
             )
 
         resolve_notice(
             app,
             tenant_id=tenant,
-            notice_id=n_rep_c,
+            notice_id=n_alice,
             actor_ref="dean-rivera",
-            reason="replacement reached harmed member",
+            reason="alice reached",
         )
         fold_staging(owner, tenant_id=tenant)
 
-        # Now orphan slot 1 discharges cleanly and completes protect!
-        res_c = protect.discharge_audience(
-            app,
-            tenant_id=tenant,
-            card_id=card_c,
-            audience_idx=1,
-            actor_ref="dean-rivera",
-            reason="superseded direct-C1b zero-delivery orphan",
-        )
-        self.assertEqual(res_c["status"], "discharged")
+        # Attempting to discharge Bob's unconfessed direct-C1b slot 2 MUST FAIL CLOSED!
+        with self.assertRaisesRegex(ValueError, "harm_correction"):
+            protect.discharge_audience(
+                app,
+                tenant_id=tenant,
+                card_id=card_c,
+                audience_idx=2,
+                actor_ref="dean-rivera",
+                reason="unrelated alice confession must not discharge bob slot",
+            )
         with owner.cursor() as cur:
+            cur.execute(
+                "SELECT status FROM spine.audiences "
+                "WHERE tenant_id = %s AND card_id = %s AND audience_idx = 2",
+                (tenant, card_c),
+            )
+            self.assertEqual(cur.fetchone()[0], "unserved")
             cur.execute(
                 "SELECT base, protect FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
                 (tenant, card_c),
             )
-            self.assertEqual(cur.fetchone(), ("active", "protect_complete"))
+            self.assertEqual(cur.fetchone(), ("active", "guiding"))
 
     def test_3147_lineage_parity_active_holds_and_event_approval_uuid(self):
         tenant = "00000000-0000-4000-8000-0000000053a4"

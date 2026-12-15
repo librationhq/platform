@@ -18,10 +18,11 @@ Covers:
      keyed (`correction_event_id != None`) and direct-C1b
      (`correction_event_id is None`) retries without ever reusing slots with
      deliveries, non-confession notices, other states, or mismatched
-     `correction_event_id`; and `protect.discharge_audience()` allows
-     discharging a superseded zero-delivery `withdrawn`/`rejected` direct-C1b
-     orphan slot ONLY when another direct-C1b confession on the same card has
-     a sealed honest end with `told_first=True`.
+     `correction_event_id`; and `protect.discharge_audience()` FAILS CLOSED on
+     unkeyed direct-C1b (`correction_event_id IS NULL`) confession slots even
+     when an unrelated earlier/narrower direct-C1b confession completed on
+     another slot (preventing HR-2 bypass across distinct direct-C1b harmed
+     sets).
   4. #3147: `active_correction_holds()` joins `spine.approvals ->
      spine.impact_snapshots` (`COALESCE(s.harm_correction, FALSE)`) so
      clearing mutable `spine.notices.harm_correction` on an ended direct-C1b
@@ -154,6 +155,8 @@ class Issue3145HarmedRecipientsValidationTest(unittest.TestCase):
             ("empty_str", ""),
             ("bytes", b"m1"),
             ("bytearray", bytearray(b"m1")),
+            ("memoryview_1d", memoryview(b"alice")),
+            ("memoryview_2d", memoryview(b"abcd").cast("B", (2, 2))),
             ("int_42", 42),
             ("int_0", 0),
             ("bool_true", True),
@@ -806,7 +809,11 @@ class Issue3148DirectC1bRecallAndRejectedReuseTest(unittest.TestCase):
 
         return _Store()
 
-    def test_direct_c1b_superseded_orphan_slot_discharges_only_when_direct_replacement_told_first(self):
+    def test_direct_c1b_unkeyed_confession_slot_never_discharges_even_when_another_direct_c1b_completed(self):
+        # HR-2 fail-closed invariant (#3148): `correction_event_id IS NULL` is
+        # NOT a correlation key. An earlier/narrower direct-C1b confession on
+        # another slot (e.g. Alice) MUST NEVER allow discharging an unconfessed
+        # withdrawn/rejected direct-C1b slot (e.g. Bob).
         for orphan_state in ("withdrawn", "rejected"):
             with self.subTest(orphan_state=orphan_state):
                 store = self._make_direct_c1b_discharge_store(
@@ -826,25 +833,27 @@ class Issue3148DirectC1bRecallAndRejectedReuseTest(unittest.TestCase):
                         return_value={"told_first": True, "holding": {}},
                     ),
                 ):
-                    res = protect.discharge_audience(
-                        store,
-                        tenant_id=TENANT,
-                        card_id=CARD,
-                        audience_idx=1,
-                        actor_ref="dean-rivera",
-                        reason="superseded direct-C1b zero-delivery orphan",
-                    )
-                self.assertEqual(res["status"], "discharged")
-                self.assertEqual(store.status, "discharged")
-                self.assertEqual(len(store.staged), 1)
-                cp.assert_called_once()
+                    with self.assertRaisesRegex(ValueError, "harm_correction"):
+                        protect.discharge_audience(
+                            store,
+                            tenant_id=TENANT,
+                            card_id=CARD,
+                            audience_idx=2,
+                            actor_ref="dean-rivera",
+                            reason="attempt to discharge unconfessed direct-C1b slot via unrelated direct-C1b",
+                        )
+                self.assertEqual(store.status, "unserved")
+                self.assertEqual(store.staged, [])
+                cp.assert_not_called()
 
-        # Refused when NO direct-C1b replacement exists (even if a keyed replacement exists!)
-        store_no_direct_rep = self._make_direct_c1b_discharge_store(
+        # Positive control: keyed (`correction_event_id != None`) zero-delivery
+        # superseded orphan slot STILL discharges cleanly AND orphan CAS still
+        # forbids `n.correction_event_id IS NULL` as defense in depth.
+        store_keyed = self._make_direct_c1b_discharge_store(
             slot_notices=[{
                 "notice_id": NOTICE_CONF,
                 "state": "withdrawn",
-                "correction_event_id": None,
+                "correction_event_id": CORR_EVENT,
                 "has_deliveries": False,
             }],
             ended_replacements={CORR_EVENT: [NOTICE_REP]},
@@ -857,77 +866,25 @@ class Issue3148DirectC1bRecallAndRejectedReuseTest(unittest.TestCase):
                 return_value={"told_first": True, "holding": {}},
             ),
         ):
-            with self.assertRaisesRegex(ValueError, "harm_correction"):
-                protect.discharge_audience(
-                    store_no_direct_rep,
-                    tenant_id=TENANT,
-                    card_id=CARD,
-                    audience_idx=1,
-                    actor_ref="dean-rivera",
-                    reason="keyed replacement must not discharge direct-C1b orphan",
-                )
-        self.assertEqual(store_no_direct_rep.status, "unserved")
-        cp.assert_not_called()
-
-        # Refused when replacement direct-C1b has told_first=False
-        store_unreached = self._make_direct_c1b_discharge_store(
-            slot_notices=[{
-                "notice_id": NOTICE_CONF,
-                "state": "withdrawn",
-                "correction_event_id": None,
-                "has_deliveries": False,
-            }],
-            ended_replacements={None: [NOTICE_REP]},
-        )
-        with (
-            mock.patch.object(protect, "complete_protect") as cp,
-            mock.patch.object(
-                protect,
-                "confession_told_first",
-                return_value={"told_first": False, "holding": {"unreached": 1}},
-            ),
-        ):
-            with self.assertRaisesRegex(ValueError, "harm_correction"):
-                protect.discharge_audience(
-                    store_unreached,
-                    tenant_id=TENANT,
-                    card_id=CARD,
-                    audience_idx=1,
-                    actor_ref="dean-rivera",
-                    reason="replacement not told_first yet",
-                )
-        self.assertEqual(store_unreached.status, "unserved")
-        cp.assert_not_called()
-
-        # Refused when direct-C1b orphan carries any delivery row
-        store_deliveries = self._make_direct_c1b_discharge_store(
-            slot_notices=[{
-                "notice_id": NOTICE_CONF,
-                "state": "withdrawn",
-                "correction_event_id": None,
-                "has_deliveries": True,
-            }],
-            ended_replacements={None: [NOTICE_REP]},
-        )
-        with (
-            mock.patch.object(protect, "complete_protect") as cp,
-            mock.patch.object(
-                protect,
-                "confession_told_first",
-                return_value={"told_first": True, "holding": {}},
-            ),
-        ):
-            with self.assertRaisesRegex(ValueError, "harm_correction"):
-                protect.discharge_audience(
-                    store_deliveries,
-                    tenant_id=TENANT,
-                    card_id=CARD,
-                    audience_idx=1,
-                    actor_ref="dean-rivera",
-                    reason="orphan with deliveries must never discharge",
-                )
-        self.assertEqual(store_deliveries.status, "unserved")
-        cp.assert_not_called()
+            res = protect.discharge_audience(
+                store_keyed,
+                tenant_id=TENANT,
+                card_id=CARD,
+                audience_idx=1,
+                actor_ref="dean-rivera",
+                reason="superseded keyed zero-delivery orphan",
+            )
+        self.assertEqual(res["status"], "discharged")
+        self.assertEqual(store_keyed.status, "discharged")
+        self.assertEqual(len(store_keyed.staged), 1)
+        cp.assert_called_once()
+        orphan_updates = [
+            q for q in store_keyed.queries
+            if q.startswith("UPDATE spine.audiences AS a SET status = 'discharged'")
+            and "impact_snapshots" not in q
+        ]
+        self.assertEqual(len(orphan_updates), 1)
+        self.assertIn("n.correction_event_id IS NULL", orphan_updates[0])
 
 
 class Issue3147LineageParityTest(unittest.TestCase):

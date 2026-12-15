@@ -138,7 +138,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     """
     if harmed_recipients is None:
         raw_items: list = []
-    elif (isinstance(harmed_recipients, (str, bytes, bytearray, Mapping))
+    elif (isinstance(harmed_recipients,
+                     (str, bytes, bytearray, memoryview, Mapping))
           or not isinstance(harmed_recipients, Iterable)):
         raise ValueError(
             "harmed_recipients must be a sequence/iterable of recipient refs, "
