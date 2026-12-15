@@ -498,7 +498,12 @@ _SEXUAL_VIOLENCE_STEMS = [
 # still OPEN, still his.
 def _fold(text: str) -> str:
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
-    return "".join(c for c in norm if not unicodedata.combining(c))
+    if norm.isascii():
+        return norm
+    comb = [ord(c) for c in set(norm) if c >= "\x80" and unicodedata.combining(c)]
+    if not comb:
+        return norm
+    return norm.translate(dict.fromkeys(comb, None))
 
 
 # **`\b` IS THE FOURTH TABLE-READING LEG OF THIS LANE, AND ON THIS ONE
@@ -693,6 +698,9 @@ def _is_invisible(c: str) -> bool:
             or 0xE0100 <= o <= 0xE01EF)
 
 
+_LEXICON_DASH_KEYS = frozenset(_LEXICON_DASHES.keys())
+
+
 def _drop_format(text: str) -> str:
     """Every Unicode format character (Cf), Private Use Area code point (Co —
     #2962), combining/enclosing/spacing mark (Mn, Me — #2853; Mc — #2962),
@@ -700,7 +708,32 @@ def _drop_format(text: str) -> str:
     #2962)."""
     if text.isascii():
         return text
-    return "".join(c for c in text if c < "\x80" or not _is_invisible(c))
+    drop = [ord(c) for c in set(text) if c >= "\x80" and _is_invisible(c)]
+    if not drop:
+        return text
+    return text.translate(dict.fromkeys(drop, None))
+
+
+def _fold_and_drop(text: str) -> tuple[str, str, bool, bool]:
+    """Fold `text` and strip invisible/format characters in one shared pass,
+    returning `(folded, dropped, has_shy, has_dash)` so `tripwire_hit` and
+    `spanish_entry_hit` never run NFKD or format stripping twice (#3212)."""
+    norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
+    if norm.isascii():
+        return norm, norm, False, False
+    chars = set(norm)
+    comb = [ord(c) for c in chars if c >= "\x80" and unicodedata.combining(c)]
+    if comb:
+        folded = norm.translate(dict.fromkeys(comb, None))
+        fchars = chars - {chr(o) for o in comb}
+    else:
+        folded = norm
+        fchars = chars
+    inv = [ord(c) for c in fchars if c >= "\x80" and _is_invisible(c)]
+    dropped = folded.translate(dict.fromkeys(inv, None)) if inv else folded
+    has_shy = "\u00ad" in fchars
+    has_dash = any(ord(c) in _LEXICON_DASH_KEYS for c in fchars)
+    return folded, dropped, has_shy, has_dash
 
 
 def _fold_lexicon(text: str) -> str:
@@ -722,12 +755,74 @@ _LEXICON_INNER_HYPHEN = re.compile(r"(?<=[^\W_])-+(?=[^\W_])")
 # matching `_threats()`'s stretch threshold without collapsing normal double
 # letters (`gass`, `class`, `pass`).
 _LEXICON_STRETCH_RUN = re.compile(r"([^\W\d_])\1{2,}")
+_LEXICON_ASCII_STRETCH_RUN = re.compile(r"([a-z])\1{2,}")
 _LEXICON_DOUBLE_PAIR = re.compile(r"([^\W\d_])\1")
 _LEXICON_WORD_TOKEN = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
+_HAS_ASCII_LOWER = re.compile(r"[a-z]")
 # Longest folded lexicon entry is 29 chars ("no me deja salir de su cuarto");
 # a 96-char radius around changed spans covers every multi-word entry with room
 # for extra whitespace while keeping sparse 200 KiB fallbacks tiny.
 _LEXICON_WINDOW_RADIUS = 96
+
+
+def _trie_alternation(terms: list[str]) -> str:
+    """Compile a list of folded open-tail lexicon terms into a prefix-factored
+    regex alternation (preserving `\\s+` for spaces) so scanning long non-ASCII
+    NFKD expansions rejects non-matching characters in O(1) instead of testing
+    240+ flat branches per word boundary (#3212)."""
+    root: dict[str | None, dict] = {}
+    for term in sorted(set(terms)):
+        node = root
+        for ch in term:
+            node = node.setdefault(ch, {})
+        node[None] = {}
+
+    def render(node: dict[str | None, dict]) -> str:
+        has_end = None in node
+        children = sorted((k, v) for k, v in node.items() if k is not None)
+        if not children:
+            return ""
+        parts = []
+        for ch, sub in children:
+            piece = r"\s+" if ch == " " else re.escape(ch)
+            while None not in sub and len(sub) == 1:
+                next_ch, next_sub = next(iter(sub.items()))
+                piece += r"\s+" if next_ch == " " else re.escape(next_ch)
+                sub = next_sub
+            parts.append(piece + render(sub))
+        body = parts[0] if len(parts) == 1 else "(?:" + "|".join(parts) + ")"
+        return "(?:" + body + ")?" if has_end else body
+
+    return render(root)
+
+
+class _FastLexicon:
+    """Drop-in `.search(text)` accelerator equivalent to `_alternation(exact, stems)`.
+
+    Splits exact trailing-boundary terms (`gas\\b`) from leading-boundary stems
+    compiled as a prefix trie (`\\b(?:...)`). `_PATTERN` and `_SPANISH_PATTERN`
+    remain untouched for pinned pattern assertions (#3212)."""
+
+    def __init__(self, exact: list[str], stems: list[str]) -> None:
+        self._exact = (
+            re.compile("|".join(
+                re.escape(_fold(t)).replace(r"\ ", r"\s+") + r"\b" for t in exact
+            ))
+            if exact else None
+        )
+        self._stems = (
+            re.compile(r"\b" + _trie_alternation([_fold(t) for t in stems]))
+            if stems else None
+        )
+
+    def search(self, text: str):
+        if self._exact is not None:
+            m = self._exact.search(text)
+            if m is not None:
+                return m
+        if self._stems is not None:
+            return self._stems.search(text)
+        return None
 
 
 def _build_lexicon_stretch_tables():
@@ -907,14 +1002,19 @@ def _collapse_stretched_double_window(
     return "".join(out), ambiguous_spans
 
 
-def _lexicon_search_stretched(pattern: re.Pattern, text: str) -> bool:
+def _lexicon_search_stretched(
+    pattern,
+    text: str,
+    *,
+    stretch_re: re.Pattern = _LEXICON_STRETCH_RUN,
+) -> bool:
     """Match `pattern` against `text` after collapsing runs of >= 3 identical
     letters on merged local windows around stretched spans (#3179)."""
-    first = _LEXICON_STRETCH_RUN.search(text)
+    first = stretch_re.search(text)
     if first is None:
         return False
     spans = [(first.start(), first.end())]
-    for m in _LEXICON_STRETCH_RUN.finditer(text, first.end()):
+    for m in stretch_re.finditer(text, first.end()):
         spans.append((m.start(), m.end()))
     for win in _merged_windows(text, spans):
         one = _LEXICON_STRETCH_RUN.sub(r"\1", win)
@@ -939,25 +1039,34 @@ def _lexicon_search_stretched(pattern: re.Pattern, text: str) -> bool:
 def _drop_format_keep_shy(text: str) -> str:
     """Drop invisible/format characters except U+00AD SOFT HYPHEN so local
     windows around soft hyphens cannot be pushed apart by stacked invisibles."""
-    return "".join(c for c in text if c < "\x80" or c == "\u00ad" or not _is_invisible(c))
+    if text.isascii():
+        return text
+    drop = [
+        ord(c) for c in set(text)
+        if c >= "\x80" and c != "\u00ad" and _is_invisible(c)
+    ]
+    if not drop:
+        return text
+    return text.translate(dict.fromkeys(drop, None))
 
 
-def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
-    """Match `pattern` against `text` after lexicon folding.
-
-    When U+00AD SOFT HYPHEN is present, check both the stripped reading (so
-    `s\\u00admoke` matches `smoke`, WIRE_GATE_CHECKLIST 4e) and local windows
-    of the hyphen reading (so `self\\u00adharm` still matches `self-harm`,
-    #2293) without re-scanning unrelated prose.
-    """
-    folded = _fold(text)
-    cleaned = _drop_format(folded).translate(_LEXICON_DASHES)
+def _lexicon_match_folded(
+    pattern: re.Pattern,
+    folded: str,
+    dropped: str,
+    has_shy: bool,
+    has_dash: bool,
+) -> bool:
+    fast = _FAST_LEXICON.get(pattern)
+    matcher = fast if fast is not None else pattern
+    stretch_re = _LEXICON_ASCII_STRETCH_RUN if fast is not None else _LEXICON_STRETCH_RUN
+    cleaned = dropped.translate(_LEXICON_DASHES) if has_dash else dropped
     primary = _normalize_separators(cleaned)
-    if pattern.search(primary) is not None:
+    if matcher.search(primary) is not None:
         return True
-    if _lexicon_search_stretched(pattern, primary):
+    if _lexicon_search_stretched(matcher, primary, stretch_re=stretch_re):
         return True
-    if "\u00ad" in folded:
+    if has_shy:
         kept = _drop_format_keep_shy(folded)
         shy_spans = []
         pos = kept.find("\u00ad")
@@ -968,18 +1077,33 @@ def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
             hy_win = _normalize_separators(
                 raw_win.replace("\u00ad", "-").translate(_LEXICON_DASHES)
             )
-            if pattern.search(hy_win) is not None:
+            if matcher.search(hy_win) is not None:
                 return True
-            if _lexicon_search_stretched(pattern, hy_win):
+            if _lexicon_search_stretched(matcher, hy_win, stretch_re=stretch_re):
                 return True
     return False
+
+
+def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
+    """Match `pattern` against `text` after lexicon folding.
+
+    When U+00AD SOFT HYPHEN is present, check both the stripped reading (so
+    `s\\u00admoke` matches `smoke`, WIRE_GATE_CHECKLIST 4e) and local windows
+    of the hyphen reading (so `self\\u00adharm` still matches `self-harm`,
+    #2293) without re-scanning unrelated prose.
+    """
+    folded, dropped, has_shy, has_dash = _fold_and_drop(text)
+    return _lexicon_match_folded(pattern, folded, dropped, has_shy, has_dash)
 
 
 def tripwire_hit(content_text: str) -> bool:
     """The entries' expression, or the rule above (issue 1068); nothing
     else."""
-    return (_lexicon_match(_PATTERN, content_text)
-            or next(_threats(content_text), None) is not None)
+    folded, dropped, has_shy, has_dash = _fold_and_drop(content_text)
+    return (
+        _lexicon_match_folded(_PATTERN, folded, dropped, has_shy, has_dash)
+        or next(_threats_from_dropped(dropped), None) is not None
+    )
 
 
 # 2026-11-26 (#535, slice 1) — not a lexicon version: `tripwire_hit`,
@@ -1024,14 +1148,27 @@ _SPANISH_PATTERN = re.compile(_alternation(
     [t for t in _EXACT if t in _SPANISH],
     [t for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS
      if t in _SPANISH]))
+_FAST_LEXICON = {
+    _PATTERN: _FastLexicon(
+        _EXACT, _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS
+    ),
+    _SPANISH_PATTERN: _FastLexicon(
+        [t for t in _EXACT if t in _SPANISH],
+        [t for t in _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS
+         if t in _SPANISH],
+    ),
+}
 
 
 def spanish_entry_hit(content_text: str) -> bool:
     """A Spanish entry, or a Spanish clause of the rule (issue 1068): what
     the SMS reply reads to add ruling 348's bilingual DRAFT. True only for
     a text `tripwire_hit` holds."""
-    return (_lexicon_match(_SPANISH_PATTERN, content_text)
-            or any(lang == "es" for _c, _a, lang in _threats(content_text)))
+    folded, dropped, has_shy, has_dash = _fold_and_drop(content_text)
+    return (
+        _lexicon_match_folded(_SPANISH_PATTERN, folded, dropped, has_shy, has_dash)
+        or any(lang == "es" for _c, _a, lang in _threats_from_dropped(dropped))
+    )
 
 
 # RULING 127 (2026-09-30; exchange/RULINGS_2026-09-30.md:43-47), cited and
@@ -1401,6 +1538,33 @@ _THREAT_PUNCT = frozenset(_fold("".join(_THREAT_BARRIER_PUNCT)))
 _THREAT_STOP = {"es": frozenset(_THREAT_BARRIER_WORDS_ES),
                 "en": frozenset(_THREAT_BARRIER_WORDS_EN)}
 _THREAT_ES_PASSIVE = [tuple(h.split(" ")) for h in _THREAT_PASSIVE_HEADS_ES]
+# Fast O(1) prefix/set guards for `_threats_from_dropped`: every threat word is
+# pure ASCII lowercase `[a-z]` (all Spanish act base forms have length >= 2), so
+# non-ASCII or non-matching-prefix tokens skip regex evaluation entirely (#3212).
+_RULE_ES_ONE_P2 = frozenset(
+    f[:2] for v in _THREAT_ES_NAMES for f in _forms_es(v)
+)
+_RULE_ES_HEADS_P2 = tuple(
+    (name, head, needs, frozenset(f[:2] for f in _forms_es(head_v)))
+    for (name, head, needs), (_n2, head_v, _w2) in zip(
+        _THREAT_ES_HEADS, _THREAT_PHRASES_ES
+    )
+)
+_RULE_ES_ANY_P2 = _RULE_ES_ONE_P2.union(
+    *(p2 for _n, _h, _nd, p2 in _RULE_ES_HEADS_P2)
+)
+_RULE_ES_PASSIVE_FIRST = frozenset(h[0] for h in _THREAT_ES_PASSIVE)
+_RULE_E1_PERSONS_EN = frozenset(_THREAT_E1_PERSONS_EN)
+_RULE_E1_FORMS_EN = frozenset(_THREAT_E1_FORMS_EN)
+_RULE_E1_BE_EN = frozenset(_THREAT_E1_BE_EN)
+_RULE_PASSIVE_BE_EN = frozenset(_THREAT_PASSIVE_BE_EN)
+_RULE_PASSIVE_SUBJECTS_EN = frozenset(_THREAT_PASSIVE_SUBJECTS_EN)
+_RULE_BARE_PARTICIPLES_EN = frozenset(_THREAT_BARE_PARTICIPLES_EN)
+_RULE_SENDER_EN = frozenset(_THREAT_SENDER_EN)
+_RULE_FORWARDED_EN = frozenset(_THREAT_FORWARDED_EN)
+_RULE_SENDER_ES = frozenset(_THREAT_SENDER_ES)
+_RULE_FORWARDED_ES = frozenset(_THREAT_FORWARDED_ES)
+_RULE_RUN_ACTS_EN = frozenset(a for _n, a, _r in _THREAT_RUNS_EN)
 
 
 def _which(m) -> int:
@@ -1426,37 +1590,48 @@ def _stretched(word: str) -> tuple:
     return (word, word[:k] + c, word[:k] + c + c, word[:k])
 
 
-def _threat_words(text: str):
-    """(words, barrier): `barrier[i]` is true when punctuation stands in the
-    gap before word i."""
-    folded = _drop_format(_fold(text))
+def _threat_words_from_dropped(dropped: str):
+    """(words, barrier) from an already folded-and-format-dropped string."""
     words, barrier, last = [], [], 0
-    for m in _TOKEN.finditer(folded):
-        barrier.append(not _THREAT_PUNCT.isdisjoint(folded[last:m.start()]))
+    for m in _TOKEN.finditer(dropped):
+        barrier.append(not _THREAT_PUNCT.isdisjoint(dropped[last:m.start()]))
         words.append(m.group())
         last = m.end()
     return words, barrier
 
 
-def _threats(content_text: str):
-    """Each (clause, act, language) of the rule in `content_text`, lazily.
-    Every cache it keeps lives and dies with the one call."""
-    words, barrier = _threat_words(content_text)
+def _threat_words(text: str):
+    """(words, barrier): `barrier[i]` is true when punctuation stands in the
+    gap before word i."""
+    return _threat_words_from_dropped(_drop_format(_fold(text)))
+
+
+def _threats_from_dropped(dropped: str):
+    """Each (clause, act, language) of the rule in already folded-and-dropped
+    text, lazily. Every cache it keeps lives and dies with the one call."""
+    if _HAS_ASCII_LOWER.search(dropped) is None:
+        return
+    words, barrier = _threat_words_from_dropped(dropped)
     n = len(words)
-    variants = [_stretched(w) for w in words]
+    # Every threat rule word starts with ASCII `[a-z]`, and `_stretched(w)`
+    # preserves `w[0]`, so tokens not starting with `[a-z]` can never match any
+    # act, pronoun, passive head, person, or stop word (#3212).
+    variants = [_stretched(w) if "a" <= w[0] <= "z" else () for w in words]
     es_memo, en_memo = {}, {}
 
     def among(i, choices):
-        return any(v in choices for v in variants[i])
+        vs = variants[i]
+        return bool(vs) and any(v in choices for v in vs)
 
     def span(i, step, size, lang):
         """Up to `size` word indexes from i in direction `step`, stopped by
         a barrier."""
         out, j = [], i + step
+        stops = _THREAT_STOP[lang]
         while 0 <= j < n and len(out) < size:
             if (barrier[j + 1] if step < 0 else barrier[j]):
                 break
-            if words[j] in _THREAT_STOP[lang]:
+            if words[j] in stops:
                 break
             out.append(j)
             j += step
@@ -1467,15 +1642,23 @@ def _threats(content_text: str):
         `at` (1: after a glued "a"), is a form of a Spanish act or of a
         phrase act's head whose word follows word i. After a glued "a" the
         base must be an infinitive or a gerund."""
+        p2 = w[at:at + 2]
+        if p2 not in _RULE_ES_ANY_P2:
+            return None
+
         def fits(base):
             return at == 0 or base.endswith(_THREAT_ATTACHING_ENDINGS_ES)
-        m = _THREAT_ES_ONE.fullmatch(w, at)
-        if m:
-            k = _which(m)
-            if fits(m.group("a%d" % k)):
-                return (_THREAT_ES_NAMES[k], m.group("a%d" % k),
-                        m.group("tail"))
-        for name, head, needs in _THREAT_ES_HEADS:
+
+        if p2 in _RULE_ES_ONE_P2:
+            m = _THREAT_ES_ONE.fullmatch(w, at)
+            if m:
+                k = _which(m)
+                if fits(m.group("a%d" % k)):
+                    return (_THREAT_ES_NAMES[k], m.group("a%d" % k),
+                            m.group("tail"))
+        for name, head, needs, hp2 in _RULE_ES_HEADS_P2:
+            if p2 not in hp2:
+                continue
             m = head.fullmatch(w, at)
             if m and fits(m.group("a0")) and any(
                     v in needs or (v.endswith("s") and v[:-1] in needs)
@@ -1489,10 +1672,14 @@ def _threats(content_text: str):
         act's form: in each reading of the word, as written, then after a
         glued "a"."""
         if i not in es_memo:
-            es_memo[i] = next(
-                (found for at in (0, 1) for w in variants[i]
-                 if at == 0 or w.startswith("a")
-                 for found in (es_read(i, w, at),) if found), None)
+            vs = variants[i]
+            if not vs:
+                es_memo[i] = None
+            else:
+                es_memo[i] = next(
+                    (found for at in (0, 1) for w in vs
+                     if at == 0 or w.startswith("a")
+                     for found in (es_read(i, w, at),) if found), None)
         return es_memo[i]
 
     def attached(base, tail, pronouns):
@@ -1512,80 +1699,94 @@ def _threats(content_text: str):
     def en_one(i):
         """(act, form, the index the window opens after) for word i."""
         if i not in en_memo:
+            vs = variants[i]
             found = None
-            for w in variants[i]:
-                if w in _THREAT_EN_FORMS:
-                    found = (_THREAT_EN_FORMS[w], w, i)
-                    break
-                if w in _THREAT_EN_HEADS:
-                    name, needs = _THREAT_EN_HEADS[w]
-                    if any(among(j, needs) for j in
-                           span(i, 1, _THREAT_PHRASE_REACH["en"], "en")):
-                        found = (name, w, i)
+            if vs:
+                for w in vs:
+                    if w in _THREAT_EN_FORMS:
+                        found = (_THREAT_EN_FORMS[w], w, i)
                         break
-            if found and found[0] in {a for _n, a, _r in _THREAT_RUNS_EN}:
-                for name, act, run in _THREAT_RUNS_EN:
-                    if act == found[0] and i + len(run) < n and all(
-                            among(i + 1 + k, run[k]) and not barrier[i + 1 + k]
-                            for k in range(len(run))):
-                        found = (name, found[1], i + len(run))
-                        break
+                    if w in _THREAT_EN_HEADS:
+                        name, needs = _THREAT_EN_HEADS[w]
+                        if any(among(j, needs) for j in
+                               span(i, 1, _THREAT_PHRASE_REACH["en"], "en")):
+                            found = (name, w, i)
+                            break
+                if found and found[0] in _RULE_RUN_ACTS_EN:
+                    for name, act, run in _THREAT_RUNS_EN:
+                        if act == found[0] and i + len(run) < n and all(
+                                among(i + 1 + k, run[k]) and not barrier[i + 1 + k]
+                                for k in range(len(run))):
+                            found = (name, found[1], i + len(run))
+                            break
             en_memo[i] = found
         return en_memo[i]
 
     # E1's reading: whether a person word stands earlier in word i's clause
     person_before, seen = [], False
+    en_stops = _THREAT_STOP["en"]
     for i in range(n):
-        if barrier[i] or (i and words[i - 1] in _THREAT_STOP["en"]):
+        if barrier[i] or (i and words[i - 1] in en_stops):
             seen = False
         person_before.append(seen)
-        if among(i, _THREAT_E1_PERSONS_EN):
+        vs = variants[i]
+        if vs and any(v in _RULE_E1_PERSONS_EN for v in vs):
             seen = True
 
     for i in range(n):
+        vs = variants[i]
+        if not vs:
+            continue
         es = es_one(i)
         if es:
             act, base, tail = es
             before = span(i, -1, _THREAT_WINDOW["es"], "es")
-            if any(among(j, _THREAT_SENDER_ES) for j in before):
+            if any(among(j, _RULE_SENDER_ES) for j in before):
                 yield ("sender_before", act, "es")
             if attached(base, tail, _THREAT_SENDER_ES):
                 yield ("sender_attached", act, "es")
-            if any(among(j, _THREAT_FORWARDED_ES) for j in before):
+            if any(among(j, _RULE_FORWARDED_ES) for j in before):
                 yield ("forwarded_before", act, "es")
             if attached(base, tail, _THREAT_FORWARDED_ES):
                 yield ("forwarded_attached", act, "es")
-        for head in _THREAT_ES_PASSIVE:
-            if i + len(head) <= n and all(
-                    among(i + k, (part,)) for k, part in enumerate(head)
-            ) and not any(barrier[i + 1:i + len(head)]):
-                last = i + len(head) - 1
-                for j in span(last, 1, _THREAT_WINDOW["es"], "es"):
-                    p = es_one(j)
-                    if p and p[1].endswith(_THREAT_PARTICIPLE_ENDINGS_ES):
-                        yield ("passive", p[0], "es")
-                        break
+        if any(v in _RULE_ES_PASSIVE_FIRST for v in vs):
+            for head in _THREAT_ES_PASSIVE:
+                if i + len(head) <= n and all(
+                        among(i + k, (part,)) for k, part in enumerate(head)
+                ) and not any(barrier[i + 1:i + len(head)]):
+                    last = i + len(head) - 1
+                    for j in span(last, 1, _THREAT_WINDOW["es"], "es"):
+                        p = es_one(j)
+                        if p and p[1].endswith(_THREAT_PARTICIPLE_ENDINGS_ES):
+                            yield ("passive", p[0], "es")
+                            break
         en = en_one(i)
         if en:
             act, form, opens = en
             after = span(opens, 1, _THREAT_WINDOW["en"], "en")
-            if any(among(j, _THREAT_SENDER_EN) for j in after) and not (
-                    form in _THREAT_E1_FORMS_EN and i > 0
+            if any(among(j, _RULE_SENDER_EN) for j in after) and not (
+                    form in _RULE_E1_FORMS_EN and i > 0
                     and not barrier[i]
-                    and words[i - 1] in _THREAT_E1_BE_EN
+                    and words[i - 1] in _RULE_E1_BE_EN
                     and not person_before[i]):
                 yield ("sender_after", act, "en")
-            if any(among(j, _THREAT_FORWARDED_EN) for j in after):
+            if any(among(j, _RULE_FORWARDED_EN) for j in after):
                 yield ("forwarded_after", act, "en")
-        if among(i, _THREAT_PASSIVE_BE_EN) and any(
-                among(j, _THREAT_PASSIVE_SUBJECTS_EN)
+        if any(v in _RULE_PASSIVE_BE_EN for v in vs) and any(
+                among(j, _RULE_PASSIVE_SUBJECTS_EN)
                 for j in span(i, -1, 3, "en")):
             for j in span(i, 1, _THREAT_WINDOW["en"], "en"):
                 p = en_one(j)
                 if p and ((p[1].endswith(("ed", "en")) and p[1] != p[0])
-                          or p[1] in _THREAT_BARE_PARTICIPLES_EN):
+                          or p[1] in _RULE_BARE_PARTICIPLES_EN):
                     yield ("passive", p[0], "en")
                     break
+
+
+def _threats(content_text: str):
+    """Each (clause, act, language) of the rule in `content_text`, lazily.
+    Every cache it keeps lives and dies with the one call."""
+    yield from _threats_from_dropped(_drop_format(_fold(content_text)))
 
 
 def threat_reasons(content_text: str) -> tuple:

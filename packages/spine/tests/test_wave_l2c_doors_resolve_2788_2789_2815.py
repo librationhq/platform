@@ -356,7 +356,10 @@ class Issue2789PostCommitDoorErrorTests(unittest.TestCase):
                     resp = self.client.post("/ask", data={"words": words})
                 self.assertEqual(resp.status_code, 200, resp.text)
                 self.assertIn(f"/ask/{ASK_TOKEN}", resp.text)
-                fake_conn.close.assert_called_once()
+                # Phase 1 short-lived `fictional()` pre-check closes before
+                # `tripwire_hit` (#3212, #3129), and Phase 2 write connection
+                # closes after commit (#2789).
+                self.assertEqual(fake_conn.close.call_count, 2)
 
     def test_post_ask_report_post_commit_close_error_preserves_receipt_and_seals(self):
         admitted = {
@@ -406,7 +409,8 @@ class Issue2789PostCommitDoorErrorTests(unittest.TestCase):
             self.assertIn(f"/r/{expected_receipt}", resp.text)
             self.assertIn(receipt_door.DEFLECTION_HEADING, resp.text)
             seal_mock.assert_called_once_with(TENANT_A, REPORT_ID)
-            fake_conn.close.assert_called_once()
+            # Phase 1 `fictional()` pre-check + Phase 2 report write (#3212, #3129).
+            self.assertEqual(fake_conn.close.call_count, 2)
 
         # 3) Overflowed emergency + post-commit close error -> 200 + REPORT_QUEUED, no seal!
         with self.subTest(mode="patched_conn_exit_overflowed"), _door_env():

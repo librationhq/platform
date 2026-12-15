@@ -663,8 +663,8 @@ class AskDoorResourceBound3129Tests(unittest.TestCase):
             )
             self.assertLessEqual(
                 scanned_len,
-                record_requests.WORDS_MAX,
-                f"POST /ask/report passed {scanned_len} invalid chars to tripwire_hit()",
+                ask_door._REPORT_MAX_CHARS,
+                f"POST /ask/report passed {scanned_len} invalid chars (> _REPORT_MAX_CHARS) to tripwire_hit()",
             )
         self.assertLess(
             elapsed,
