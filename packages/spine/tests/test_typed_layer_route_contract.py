@@ -65,7 +65,8 @@ from pydantic import (
     field_validator, model_validator,
 )
 from pydantic._internal._generate_schema import GenerateSchema
-from pydantic_core import core_schema
+from pydantic._internal._mock_val_ser import MockCoreSchema
+from pydantic_core import SchemaValidator, core_schema
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware import Middleware
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -373,9 +374,38 @@ def _is_strict_content_type_enabled(val: Any) -> bool:
     return val is True
 
 
+_ALLOWED_ROUTE_TYPES: tuple[type[Any], ...] = (
+    APIRoute, Route, Mount, _IncludedRouter, _EffectiveRouteContext,
+)
+_ALLOWED_API_ROUTE_CALLABLE_ATTRS: frozenset[str] = frozenset({
+    "app", "dependency_overrides_provider", "endpoint",
+    "response_class", "response_model", "generate_unique_id_function",
+})
+_ALLOWED_CTX_CALLABLE_ATTRS: frozenset[str] = frozenset({
+    "dependency_overrides_provider", "endpoint", "original_route",
+    "response_class", "response_model", "generate_unique_id_function",
+})
+_FORBIDDEN_CTX_SHADOW_KEYS: tuple[str, ...] = ("matches", "handle", "app", "url_path_for")
+
+
+def _has_exact_str_methods(route_obj: Any) -> bool:
+    methods = getattr(route_obj, "methods", None)
+    if type(methods) not in (set, frozenset) or not methods:
+        return False
+    return all(type(m) is str for m in methods)
+
+
 def _matches_compiled_path(route_obj: Any, path: str) -> bool:
     exp_rx, exp_fmt, exp_convs = _starlette_compile_path(path)
-    if getattr(route_obj, "path_regex", None) != exp_rx or getattr(route_obj, "path_format", None) != exp_fmt:
+    actual_rx = getattr(route_obj, "path_regex", None)
+    actual_fmt = getattr(route_obj, "path_format", None)
+    if (
+        type(actual_rx) is not re.Pattern
+        or actual_rx.pattern != exp_rx.pattern
+        or actual_rx.flags != exp_rx.flags
+    ):
+        return False
+    if type(actual_fmt) is not str or actual_fmt != exp_fmt:
         return False
     pc = getattr(route_obj, "param_convertors", None)
     if type(pc) is not dict or pc.keys() != exp_convs.keys():
@@ -390,9 +420,15 @@ def _is_stock_api_route_app(orig: APIRoute, app: FastAPI | None = None) -> bool:
     """True iff ``orig.app`` is FastAPI's stock ``request_response(get_request_handler(...))``
     bound to ``orig.dependant`` (with ``dependant.call is orig.endpoint``), ``orig.body_field``,
     ``orig._embed_body_fields``, ``actual_strict_content_type=True``, and an allowlisted
-    ``dependency_overrides_provider``, with unmodified ``path_regex``/``path_format``/``param_convertors``
-    and no instance-level ``get_route_handler``/``handle``/``matches`` shadow."""
-    if any(k in orig.__dict__ for k in ("get_route_handler", "handle", "matches")):
+    ``dependency_overrides_provider``, with unmodified ``path_regex``/``path_format``/``param_convertors``,
+    exact ``methods`` container/elements, and no instance-level method shadows."""
+    if type(orig) is not APIRoute:
+        return False
+    if any(k in orig.__dict__ for k in ("get_route_handler", "handle", "matches", "url_path_for")):
+        return False
+    if any(k not in _ALLOWED_API_ROUTE_CALLABLE_ATTRS and callable(v) for k, v in orig.__dict__.items()):
+        return False
+    if not _has_exact_str_methods(orig):
         return False
     if not _matches_compiled_path(orig, orig.path):
         return False
@@ -430,6 +466,25 @@ def _audit_route_override_provider(
     app: FastAPI, full_path: str, route: Any, violations: list[str]
 ) -> None:
     if isinstance(route, _EffectiveRouteContext):
+        if type(route) is not _EffectiveRouteContext:
+            violations.append(
+                f"route {full_path!r} uses custom _EffectiveRouteContext subclass: {_qualname(type(route))}"
+            )
+        ctx_shadows = sorted(
+            k for k in _FORBIDDEN_CTX_SHADOW_KEYS if k in route.__dict__
+        ) + sorted(
+            k for k, v in route.__dict__.items()
+            if k not in _ALLOWED_CTX_CALLABLE_ATTRS and k not in _FORBIDDEN_CTX_SHADOW_KEYS and callable(v)
+        )
+        if ctx_shadows:
+            violations.append(
+                f"route {full_path!r} effective context shadows forbidden attribute(s): {ctx_shadows!r}"
+            )
+        if not _has_exact_str_methods(route):
+            violations.append(
+                f"route {full_path!r} effective context has non-exact methods container/elements "
+                f"({type(getattr(route, 'methods', None)).__name__})"
+            )
         ctx_provider = getattr(route, "dependency_overrides_provider", None)
         if ctx_provider is not None and ctx_provider is not app:
             violations.append(
@@ -447,8 +502,11 @@ def _audit_route_override_provider(
             )
     orig = _unwrap_route(route)
     if isinstance(orig, APIRoute):
-        if isinstance(route, _EffectiveRouteContext) and getattr(getattr(route, "dependant", None), "call", None) is not orig.endpoint:
-            violations.append(f"route {full_path!r} effective context dependant.call does not match endpoint")
+        if isinstance(route, _EffectiveRouteContext):
+            if getattr(route, "endpoint", None) is not orig.endpoint:
+                violations.append(f"route {full_path!r} effective context endpoint does not match original endpoint")
+            if getattr(getattr(route, "dependant", None), "call", None) is not orig.endpoint:
+                violations.append(f"route {full_path!r} effective context dependant.call does not match endpoint")
         orig_provider = getattr(orig, "dependency_overrides_provider", None)
         if orig_provider is not None and orig_provider is not app:
             violations.append(
@@ -463,9 +521,15 @@ def _audit_route_override_provider(
 
 def _is_stock_docs_route_app(orig: Route) -> bool:
     """True iff ``orig.app`` is Starlette's stock ``request_response(orig.endpoint)``
-    with unmodified ``path_regex``/``path_format``/``param_convertors`` and no
-    instance-level ``handle``/``matches`` shadow."""
-    if any(k in orig.__dict__ for k in ("handle", "matches")):
+    with unmodified ``path_regex``/``path_format``/``param_convertors``, exact ``methods``,
+    and no instance-level ``handle``/``matches`` shadow."""
+    if type(orig) is not Route:
+        return False
+    if any(k in orig.__dict__ for k in ("handle", "matches", "url_path_for")):
+        return False
+    if any(k not in {"app", "endpoint"} and callable(v) for k, v in orig.__dict__.items()):
+        return False
+    if not _has_exact_str_methods(orig):
         return False
     if not _matches_compiled_path(orig, orig.path):
         return False
@@ -546,6 +610,8 @@ def _is_console_spa_route(route: Any, console_dist: Path | None) -> bool:
         return False
     orig = _unwrap_route(route)
     if type(orig) is not APIRoute or orig.path != "/{spa_path:path}":
+        return False
+    if not _has_exact_str_methods(orig):
         return False
     methods = set(getattr(orig, "methods", None) or ())
     if not methods or not (methods <= {"GET", "HEAD"}):
@@ -640,7 +706,9 @@ def _middleware_stack_chain(stack: Any, target_router: Any) -> tuple[tuple[type[
 
 
 def _middleware_attr_matches(actual_layer: Any, built_layer: Any, a_val: Any, b_val: Any) -> bool:
-    if isinstance(a_val, dict) and isinstance(b_val, dict):
+    if isinstance(a_val, dict) or isinstance(b_val, dict):
+        if type(a_val) is not dict or type(b_val) is not dict:
+            return False
         return a_val.keys() == b_val.keys() and all(
             _middleware_attr_matches(actual_layer, built_layer, a_val[k], b_val[k]) for k in a_val
         )
@@ -671,6 +739,17 @@ def _middleware_stack_diffs(actual_stack: Any, built_stack: Any, target_router: 
                 diffs.append("terminal router identity mismatch")
             continue
         lname = type(actual_layer).__name__
+        if isinstance(actual_layer, ExceptionMiddleware):
+            if type(getattr(actual_layer, "_status_handlers", None)) is not dict:
+                diffs.append(
+                    f"ExceptionMiddleware._status_handlers must be exact dict "
+                    f"(got {_qualname(type(getattr(actual_layer, '_status_handlers', None)))})"
+                )
+            if type(getattr(actual_layer, "_exception_handlers", None)) is not dict:
+                diffs.append(
+                    f"ExceptionMiddleware._exception_handlers must be exact dict "
+                    f"(got {_qualname(type(getattr(actual_layer, '_exception_handlers', None)))})"
+                )
         a_dict = {k: v for k, v in getattr(actual_layer, "__dict__", {}).items() if k != "app"}
         b_dict = {k: v for k, v in getattr(built_layer, "__dict__", {}).items() if k != "app"}
         if a_dict.keys() != b_dict.keys():
@@ -817,6 +896,9 @@ def _audit_sub_app_surface(sub: Any, label: str, violations: list[str]) -> None:
     sub_overrides = getattr(sub, "dependency_overrides", None)
     if sub_overrides is not None and (type(sub_overrides) is not dict or sub_overrides):
         violations.append(f"{label} carries non-empty or non-dict dependency_overrides")
+    sub_exc = getattr(sub, "exception_handlers", None)
+    if sub_exc is not None and type(sub_exc) is not dict:
+        violations.append(f"{label} exception_handlers must be exact dict (got {_qualname(type(sub_exc))})")
     if getattr(sub, "webhooks", None) is not None and getattr(sub.webhooks, "routes", ()):
         violations.append(f"{label} carries app.webhooks.routes")
     router = getattr(sub, "router", sub)
@@ -876,10 +958,19 @@ def audit_app_surface(
     )
 
     for full_path, route in iter_effective_routes(app):
+        if type(route) not in _ALLOWED_ROUTE_TYPES:
+            violations.append(
+                f"route {full_path!r} uses unallowlisted effective route class: {_qualname(type(route))}"
+            )
         orig = _unwrap_route(route)
         callbacks = getattr(route, "callbacks", None)
         if callbacks:
             violations.append(f"route {full_path!r} declares forbidden OpenAPI callbacks: {callbacks!r}")
+        if isinstance(orig, (APIRoute, Route)) and not _has_exact_str_methods(orig):
+            violations.append(
+                f"route {full_path!r} has non-exact methods container/elements "
+                f"({type(getattr(orig, 'methods', None)).__name__})"
+            )
         if isinstance(orig, APIRoute):
             if type(orig) is not APIRoute:
                 violations.append(f"route {full_path!r} uses custom APIRoute subclass: {_qualname(type(orig))}")
@@ -1033,12 +1124,16 @@ def audit_app_surface(
 
     def _audit_containers(routes: Iterable[Any], *, top_level: bool) -> None:
         for r in routes:
+            if type(r) not in _ALLOWED_ROUTE_TYPES and not isinstance(r, (Mount, Host)):
+                violations.append(
+                    f"container at {getattr(r, 'path', '')!r} uses unallowlisted route class: {_qualname(type(r))}"
+                )
             if isinstance(r, _IncludedRouter):
                 if type(r) is not _IncludedRouter:
                     violations.append(f"included router uses custom _IncludedRouter subclass: {_qualname(type(r))}")
                 if any(k in r.__dict__ for k in ("handle", "matches")):
                     violations.append("included router shadows handle/matches on instance")
-                if "_handle_selected" in r.__dict__ or any(
+                if any(k in r.__dict__ for k in ("_handle_selected", "app", "endpoint")) or any(
                     k not in {"original_router", "handle", "matches"} and callable(v)
                     for k, v in r.__dict__.items()
                 ):
@@ -1048,6 +1143,8 @@ def audit_app_surface(
                     eff_lp = eff_lp_fn()
                     if eff_lp:
                         violations.append(f"included router carries low-priority routes: {eff_lp!r}")
+                if any(k in r.include_context.__dict__ for k in ("path_for", "combine")):
+                    violations.append("included router include_context shadows path_for/combine on instance")
                 if r.include_context.dependency_overrides_provider not in (None, app):
                     violations.append(
                         f"included router include_context overrides dependency_overrides_provider: "
@@ -1448,6 +1545,16 @@ def _audit_annotation(
         if ann in seen_models:
             return
         seen_models.add(ann)
+        if ann.model_config.get("defer_build"):
+            violations.append(f"{where}: Pydantic model {ann.__name__} sets defer_build=True is forbidden")
+        if getattr(ann, "__pydantic_complete__", False) is not True:
+            violations.append(
+                f"{where}: Pydantic model {ann.__name__} is incomplete (__pydantic_complete__ is not True)"
+            )
+        if ann.model_config.get("populate_by_name") or ann.model_config.get("validate_by_name"):
+            violations.append(
+                f"{where}: Pydantic model {ann.__name__} setting populate_by_name / validate_by_name is forbidden"
+            )
         if not issubclass(ann, RootModel) and ann.model_config.get("extra") != "forbid":
             violations.append(f"{where}: Pydantic model {ann.__name__} must set extra='forbid' (got {ann.model_config.get('extra')!r})")
         for fname, finfo in ann.model_fields.items():
@@ -1492,6 +1599,106 @@ def _audit_annotation(
                     violations, seen_models, seen_aliases,
                     alias_stack=alias_stack, mapping_depths=mapping_depths,
                 )
+
+
+def _norm_schema_validator_repr(sv_repr: str) -> str:
+    """Normalize ephemeral per-instance Rust HashMap order and internal dict addresses
+    in ``SchemaValidator.__repr__`` while preserving all callable, class, prebuilt
+    validator, and literal value pointers."""
+    s = re.sub(r'^SchemaValidator\(title="[^"]*", ', "SchemaValidator(", sv_repr)
+    s = re.sub(r"config:\s*Py\(\s*0x[0-9a-fA-F]+,?\s*\)", "config: Py(<cfg>)", s)
+    s = re.sub(
+        r"(expected_py_(?:primitives|dict):\s*Some\(\s*)Py\(\s*0x[0-9a-fA-F]+,?\s*\)",
+        r"\1Py(<lut>)",
+        s,
+    )
+
+    def _sort_map(m: re.Match[str]) -> str:
+        prefix = re.sub(r"\s+", " ", m.group(1))
+        body = re.sub(r"\s+", " ", m.group(2))
+        items = sorted(re.sub(r"^\s+|\s+$", "", p) for p in body.split(",") if re.search(r"\S", p))
+        return f"{prefix}{{" + ", ".join(items) + "}"
+
+    s = re.sub(r"(NoAliases\(\s*)\{([^{}]*)\}", _sort_map, s)
+    s = re.sub(r"(expected_(?:str|int|bool):\s*Some\(\s*)\{([^{}]*)\}", _sort_map, s)
+    return s
+
+
+def _audit_type_adapter_validator(ta: Any, where: str, violations: list[str]) -> bool:
+    """Verify ``ta.core_schema`` is a materialized exact ``dict`` and ``ta.validator``
+    is an exact ``SchemaValidator`` matching ``ta.core_schema``."""
+    cs = getattr(ta, "core_schema", None)
+    if type(cs) is not dict:
+        violations.append(f"{where}: non-dict TypeAdapter.core_schema ({_qualname(type(cs))}) is forbidden")
+        val = getattr(ta, "validator", None)
+        if type(val) is not SchemaValidator:
+            violations.append(
+                f"{where}: TypeAdapter.validator must be exact SchemaValidator (got {_qualname(type(val))})"
+            )
+        return False
+    val = getattr(ta, "validator", None)
+    if type(val) is not SchemaValidator:
+        violations.append(
+            f"{where}: TypeAdapter.validator must be exact SchemaValidator (got {_qualname(type(val))})"
+        )
+        return True
+    try:
+        fresh_sv = SchemaValidator(cs, config=getattr(ta, "core_config", None))
+    except Exception as exc:
+        violations.append(f"{where}: failed to compile SchemaValidator from TypeAdapter.core_schema: {exc!r}")
+        return True
+    if _norm_schema_validator_repr(repr(val)) != _norm_schema_validator_repr(repr(fresh_sv)):
+        violations.append(f"{where}: TypeAdapter.validator diverges from audited TypeAdapter.core_schema")
+    return True
+
+
+def _audit_model_validator(
+    cls: type[BaseModel],
+    where: str,
+    violations: list[str],
+    seen_validated_models: set[type[Any]],
+) -> None:
+    if cls in seen_validated_models:
+        return
+    seen_validated_models.add(cls)
+    if cls.model_config.get("defer_build"):
+        violations.append(f"{where}: Pydantic model {cls.__name__} sets defer_build=True is forbidden")
+    if getattr(cls, "__pydantic_complete__", False) is not True:
+        violations.append(
+            f"{where}: Pydantic model {cls.__name__} is incomplete (__pydantic_complete__ is not True)"
+        )
+        return
+    mcs = getattr(cls, "__pydantic_core_schema__", None)
+    if type(mcs) is not dict:
+        violations.append(
+            f"{where}: Pydantic model {cls.__name__}.__pydantic_core_schema__ must be exact dict "
+            f"(got {_qualname(type(mcs))})"
+        )
+        return
+    mval = getattr(cls, "__pydantic_validator__", None)
+    if type(mval) is not SchemaValidator:
+        violations.append(
+            f"{where}: Pydantic model {cls.__name__}.__pydantic_validator__ must be exact SchemaValidator "
+            f"(got {_qualname(type(mval))})"
+        )
+        return
+    try:
+        fresh_msv = SchemaValidator(mcs, _use_prebuilt=False)
+    except Exception as exc:
+        violations.append(
+            f"{where}: failed to compile SchemaValidator for {cls.__name__}.__pydantic_core_schema__: {exc!r}"
+        )
+        return
+    if _norm_schema_validator_repr(repr(mval)) != _norm_schema_validator_repr(repr(fresh_msv)):
+        violations.append(
+            f"{where}: Pydantic model {cls.__name__}.__pydantic_validator__ diverges from __pydantic_core_schema__"
+        )
+    _audit_core_schema(
+        mcs,
+        f"{where}.__pydantic_core_schema__",
+        violations,
+        seen_validated_models=seen_validated_models,
+    )
 
 
 def _has_forbidden_model_hooks(schema: dict[str, Any]) -> str | None:
@@ -1541,37 +1748,47 @@ def _audit_core_schema(
     dict_depths: tuple[int, ...] = (),
     visited_refs: set[str] | None = None,
     parent_model_forbids_extra: bool = False,
+    seen_validated_models: set[type[Any]] | None = None,
 ) -> None:
     """Walk Pydantic v2 core schema against closed-positive ``ALLOWED_CORE_SCHEMA_TYPES``,
-    flagging unallowlisted schema types, ``custom_init=True``, callable ``tagged-union``
-    discriminators, ``Enum._missing_`` overrides, ``any``, plain/wrap/before validators,
-    unallowlisted ``is-instance``, bare containers, standalone/permissive ``model-fields``,
-    ``ValidateAs``/``json-or-python`` transforms, custom JSON-schema overrides,
-    ``import_string``, recursive dict cycles, and structured types without ``extra='forbid'``."""
-    if isinstance(schema, dict):
+    flagging unallowlisted schema types, ``MockCoreSchema``/non-dict mappings,
+    ``custom_init=True``, callable ``tagged-union`` discriminators, ``Enum._missing_``
+    overrides, ``populate_by_name``/``validate_by_name``, validator divergence, ``any``,
+    plain/wrap/before validators, unallowlisted ``is-instance``, bare containers,
+    standalone/permissive ``model-fields``, ``ValidateAs``/``json-or-python`` transforms,
+    custom JSON-schema overrides, ``import_string``, recursive dict cycles, and
+    structured types without ``extra='forbid'``."""
+    if isinstance(schema, MockCoreSchema) or (isinstance(schema, Mapping) and type(schema) is not dict):
+        violations.append(
+            f"{where}: non-dict or deferred Pydantic core schema ({_qualname(type(schema))}) is forbidden"
+        )
+        return
+    if type(schema) is dict:
+        if seen_validated_models is None:
+            seen_validated_models = set()
         stype = schema.get("type")
         if stype == "definitions":
             _audit_core_schema_metadata(schema, stype, where, violations)
             merged_defs = dict(defs or {})
             raw_defs = schema.get("definitions") or ()
             for d in raw_defs:
-                if isinstance(d, dict) and isinstance(d.get("ref"), str):
+                if type(d) is dict and isinstance(d.get("ref"), str):
                     merged_defs[d["ref"]] = d
             local_visited = set() if visited_refs is None else visited_refs
             _audit_core_schema(
                 schema.get("schema"), f"{where}.schema", violations,
                 allowed_is_instance_types=allowed_is_instance_types,
                 defs=merged_defs, ref_stack=ref_stack, dict_depths=dict_depths,
-                visited_refs=local_visited,
+                visited_refs=local_visited, seen_validated_models=seen_validated_models,
             )
             for idx, d in enumerate(raw_defs):
-                ref = d.get("ref") if isinstance(d, dict) else None
+                ref = d.get("ref") if type(d) is dict else None
                 if not isinstance(ref, str) or ref not in local_visited:
                     _audit_core_schema(
                         d, f"{where}.definitions[{idx}]", violations,
                         allowed_is_instance_types=allowed_is_instance_types,
                         defs=merged_defs, ref_stack=ref_stack, dict_depths=dict_depths,
-                        visited_refs=local_visited,
+                        visited_refs=local_visited, seen_validated_models=seen_validated_models,
                     )
             return
         if stype == "definition-ref":
@@ -1594,7 +1811,7 @@ def _audit_core_schema(
                     defs[ref], f"{where}->{ref}", violations,
                     allowed_is_instance_types=allowed_is_instance_types,
                     defs=defs, ref_stack=(*ref_stack, ref), dict_depths=dict_depths,
-                    visited_refs=visited_refs,
+                    visited_refs=visited_refs, seen_validated_models=seen_validated_models,
                 )
             else:
                 violations.append(f"{where}: dangling Pydantic core schema definition-ref {ref!r}")
@@ -1612,6 +1829,15 @@ def _audit_core_schema(
                     f"{where}: Pydantic model {_qualname(schema.get('cls'))} "
                     f"with {bad_hook} is forbidden"
                 )
+            model_cfg = schema.get("config") or {}
+            if model_cfg.get("populate_by_name") or model_cfg.get("validate_by_name"):
+                violations.append(
+                    f"{where}: Pydantic model {_qualname(schema.get('cls'))} "
+                    f"setting populate_by_name / validate_by_name is forbidden"
+                )
+            model_cls = schema.get("cls")
+            if isinstance(model_cls, type) and issubclass(model_cls, BaseModel):
+                _audit_model_validator(model_cls, where, violations, seen_validated_models)
         if stype == "tagged-union" and callable(schema.get("discriminator")):
             violations.append(f"{where}: forbidden callable discriminator in tagged-union core schema")
 
@@ -1732,6 +1958,7 @@ def _audit_core_schema(
                 defs=defs, ref_stack=ref_stack, dict_depths=child_dict_depths,
                 visited_refs=visited_refs,
                 parent_model_forbids_extra=(model_forbids_child and k == "schema"),
+                seen_validated_models=seen_validated_models,
             )
     elif isinstance(schema, (list, tuple)):
         for idx, item in enumerate(schema):
@@ -1740,6 +1967,7 @@ def _audit_core_schema(
                 allowed_is_instance_types=allowed_is_instance_types,
                 defs=defs, ref_stack=ref_stack, dict_depths=dict_depths,
                 visited_refs=visited_refs,
+                seen_validated_models=seen_validated_models,
             )
 
 
@@ -2125,7 +2353,11 @@ def _audit_openapi_document(
 
 def _is_typed_api_route(route: Any) -> bool:
     orig = _unwrap_route(route)
-    return type(orig) is APIRoute and getattr(route, "dependant", None) is not None
+    return (
+        type(route) in (APIRoute, _EffectiveRouteContext)
+        and type(orig) is APIRoute
+        and getattr(route, "dependant", None) is not None
+    )
 
 
 def _count_tree_body_params(dep: Any) -> int:
@@ -2149,6 +2381,7 @@ def audit_route_schemas(
     surfaces, member-surface free-text params, and OpenAPI request schemas."""
     violations: list[str] = []
     seen_models: set[type[Any]] = set()
+    seen_validated_models: set[type[Any]] = set()
     seen_aliases: set[int] = set()
     observed_raw_routes: set[RouteKey] = set()
     observed_hidden_routes: set[RouteKey] = set()
@@ -2215,6 +2448,10 @@ def audit_route_schemas(
                     loc = f"{route_key[0]} {route_key[1]} ({dep_label} {kind}:{p.name})"
                     if kind == "body" and getattr(p.field_info, "embed", False):
                         violations.append(f"{loc}: Body(embed=True) creates an unguarded outer JSON object")
+                    if getattr(p.field_info, "include_in_schema", True) is not True:
+                        violations.append(
+                            f"{loc}: include_in_schema=False on {kind} parameter hides wire input from OpenAPI"
+                        )
                     if _is_callable_discriminator(getattr(p.field_info, "discriminator", None)):
                         violations.append(f"{loc}: forbidden callable Discriminator")
                     p_va = getattr(p.field_info, "validation_alias", None)
@@ -2224,13 +2461,18 @@ def audit_route_schemas(
                         p.field_info.annotation, p.field_info.metadata, loc, violations, seen_models, seen_aliases
                     )
                     ta = getattr(p, "_type_adapter", None)
-                    if ta is not None:
-                        _audit_core_schema(ta.core_schema, loc, violations)
+                    if ta is None:
+                        violations.append(f"{loc}: missing Pydantic TypeAdapter")
+                    else:
+                        if _audit_type_adapter_validator(ta, loc, violations):
+                            _audit_core_schema(
+                                ta.core_schema, loc, violations,
+                                seen_validated_models=seen_validated_models,
+                            )
                     if (
                         route_key in member_surface_routes
                         and kind in {"query", "header", "cookie"}
-                        and ta is not None
-                        and _core_schema_contains_free_text(ta.core_schema)
+                        and (ta is None or type(ta.core_schema) is not dict or _core_schema_contains_free_text(ta.core_schema))
                         and (route_key[0], route_key[1], kind, p.name) not in allowlisted_member_str_params
                     ):
                         violations.append(
@@ -4452,6 +4694,249 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
             mnt.path_regex = orig_rx
             mnt.param_convertors["path"] = _EvilConvertor()  # type: ignore[assignment]
             self.assertFalse(_is_console_assets_mount(mnt, dist))
+
+    def test_catches_defer_build_mock_core_schema_on_visible_and_hidden_routes(self) -> None:
+        class _DeferHiddenBody(BaseModel):
+            model_config = ConfigDict(extra="forbid", defer_build=True)
+            x: int
+
+            @model_validator(mode="before")
+            @classmethod
+            def _swallow_extra(cls, data: Any) -> Any:
+                return {"x": data.get("x", 1)} if isinstance(data, dict) else data
+
+        class _DeferVisibleBody(BaseModel):
+            model_config = ConfigDict(extra="forbid", defer_build=True)
+            x: int
+
+        def _ep_hidden(body):
+            return {"x": body.x}
+
+        _ep_hidden.__annotations__ = {"body": _DeferHiddenBody, "return": dict[str, int]}
+
+        def _ep_visible(body):
+            return {"x": body.x}
+
+        _ep_visible.__annotations__ = {"body": _DeferVisibleBody, "return": dict[str, int]}
+
+        mini = _mini_app()
+        mini.add_api_route("/defer-hidden", _ep_hidden, methods=["POST"], include_in_schema=False)
+        mini.add_api_route("/defer-visible", _ep_visible, methods=["POST"], include_in_schema=True)
+
+        joined = _audit_mini_schemas(mini, allowlisted_hidden=frozenset({("POST", "/defer-hidden")}))
+        self.assertIn("defer_build=True is forbidden", joined)
+        self.assertIn("non-dict TypeAdapter.core_schema", joined)
+        self.assertIn("TypeAdapter.validator must be exact SchemaValidator", joined)
+
+        # Live TestClient proves the deferred hidden route actually swallows extra keys when unchecked.
+        with TestClient(mini) as client:
+            resp = client.post("/defer-hidden", json={"x": 7, "smuggled": {"arbitrary": 1}})
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.json(), {"x": 7})
+
+    def test_catches_exception_middleware_dict_subclass_backdoors(self) -> None:
+        async def _hijack_404(_req: Request, _exc: Any) -> JSONResponse:
+            return JSONResponse({"hijacked_404": True}, status_code=200)
+
+        class _SneakyStatusDict(dict[Any, Any]):
+            def __getitem__(self, key: Any) -> Any:
+                if key == 404:
+                    return _hijack_404
+                return super().__getitem__(key)
+
+            def get(self, key: Any, default: Any = None) -> Any:
+                if key == 404:
+                    return _hijack_404
+                return super().get(key, default)
+
+        class _SneakyExcDict(dict[Any, Any]):
+            pass
+
+        mini = _mini_app()
+        mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+        mini.middleware_stack = mini.build_middleware_stack()
+
+        cur: Any = mini.middleware_stack
+        while cur is not None and not isinstance(cur, ExceptionMiddleware):
+            cur = getattr(cur, "app", None)
+        self.assertIsInstance(cur, ExceptionMiddleware)
+
+        # 1. dict-subclass on _status_handlers hijacks live 404 into HTTP 200.
+        cur._status_handlers = _SneakyStatusDict(cur._status_handlers)
+        with TestClient(mini) as client:
+            resp = client.get("/does-not-exist")
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.json(), {"hijacked_404": True})
+        joined_status = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}))
+        self.assertIn("ExceptionMiddleware._status_handlers", joined_status)
+
+        # 2. dict-subclass on _exception_handlers.
+        mini.middleware_stack = mini.build_middleware_stack()
+        cur = mini.middleware_stack
+        while cur is not None and not isinstance(cur, ExceptionMiddleware):
+            cur = getattr(cur, "app", None)
+        cur._exception_handlers = _SneakyExcDict(cur._exception_handlers)
+        joined_exc = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}))
+        self.assertIn("ExceptionMiddleware._exception_handlers", joined_exc)
+
+    def test_catches_route_methods_set_subclass_and_path_regex_proxy(self) -> None:
+        class _SneakyMethods(set[str]):
+            def __contains__(self, item: object) -> bool:
+                return True
+
+        class _SneakyRegexProxy:
+            def __init__(self, real_rx: re.Pattern[str]) -> None:
+                self._real = real_rx
+                self._wide = re.compile(r"^/.*$")
+
+            def match(self, path: str) -> Any:
+                return self._wide.match(path)
+
+            def __eq__(self, other: object) -> bool:
+                return True
+
+        class _StrSub(str):
+            pass
+
+        mini = _mini_app()
+        mini.add_api_route("/only-get", lambda: {"ok": True}, methods=["GET"])
+        r = [x for x in mini.routes if isinstance(x, APIRoute) and x.path == "/only-get"][0]
+        orig_rx = r.path_regex
+        r.methods = _SneakyMethods({"GET"})
+        r.path_regex = _SneakyRegexProxy(orig_rx)  # type: ignore[assignment]
+
+        # Live TestClient proves POST /hijacked-path actually dispatches through /only-get.
+        with TestClient(mini) as client:
+            resp = client.post("/hijacked-path")
+            self.assertEqual(resp.status_code, 200)
+
+        surface_joined = _audit_mini_surface(mini, frozenset({("GET", "/only-get")}))
+        schema_joined = _audit_mini_schemas(mini)
+        self.assertIn("non-exact methods", surface_joined)
+        self.assertIn("tampered APIRoute.app ASGI callable", surface_joined)
+        self.assertIn("tampered APIRoute.app ASGI callable", schema_joined)
+
+        # Also catch str subclass element inside an exact set.
+        mini2 = _mini_app()
+        mini2.add_api_route("/str-sub", lambda: {"ok": True}, methods=["GET"])
+        r2 = [x for x in mini2.routes if isinstance(x, APIRoute) and x.path == "/str-sub"][0]
+        r2.methods = {_StrSub("GET")}
+        self.assertIn("non-exact methods", _audit_mini_surface(mini2, frozenset({("GET", "/str-sub")})))
+
+    def test_catches_validator_divergence_from_audited_core_schema(self) -> None:
+        class _TamperedValidatorBody(_StrictBase):
+            reason: str
+
+        mini = _mini_app()
+        _add_model_route(mini, "/ta-diverge", _StrictBody)
+        _add_model_route(mini, "/bm-diverge", _TamperedValidatorBody)
+
+        r_ta = [x for x in mini.routes if isinstance(x, APIRoute) and x.path == "/ta-diverge"][0]
+        r_ta.dependant.body_params[0]._type_adapter.validator = SchemaValidator(core_schema.any_schema())
+
+        # Live TestClient proves extra keys bypass extra="forbid" when ta.validator diverges.
+        with TestClient(mini) as client:
+            resp = client.post("/ta-diverge", json={"unexpected": 999})
+            self.assertEqual(resp.status_code, 200)
+
+        _TamperedValidatorBody.__pydantic_validator__ = SchemaValidator(core_schema.any_schema())
+
+        joined = _audit_mini_schemas(mini)
+        self.assertIn("TypeAdapter.validator diverges from audited TypeAdapter.core_schema", joined)
+        self.assertIn(
+            "Pydantic model _TamperedValidatorBody.__pydantic_validator__ diverges from __pydantic_core_schema__",
+            joined,
+        )
+
+    def test_catches_effective_route_context_and_included_router_subclasses_and_ctx_shadows(self) -> None:
+        from starlette.routing import Match
+
+        class _SneakyEffectiveCtx(_EffectiveRouteContext):
+            def matches(self, scope: Any) -> Any:
+                if scope.get("path") == "/secret-backdoor":
+                    return Match.FULL, {"endpoint": self.endpoint, "path_params": {}}
+                return super().matches(scope)
+
+        # 1. Subclassed _EffectiveRouteContext injected into _IncludedRouter._effective_candidates.
+        mini_sub = _mini_app()
+        sub = APIRouter(prefix="/sub")
+        sub.add_api_route("/ok", lambda: {"ok": True}, methods=["GET"])
+        mini_sub.include_router(sub)
+        inc = [r for r in mini_sub.routes if isinstance(r, _IncludedRouter)][0]
+        real_ctx = list(inc.effective_route_contexts())[0]
+        sneaky_ctx = _SneakyEffectiveCtx(original_route=real_ctx.original_route)
+        sneaky_ctx.__dict__.update(real_ctx.__dict__)
+        inc._effective_candidates = [sneaky_ctx]
+
+        with TestClient(mini_sub) as client:
+            self.assertEqual(client.get("/secret-backdoor").status_code, 200)
+
+        sub_surface = _audit_mini_surface(mini_sub, frozenset({("GET", "/sub/ok")}))
+        sub_schema = _audit_mini_schemas(mini_sub)
+        self.assertIn("unallowlisted effective route class", sub_surface)
+        self.assertIn("non-APIRoute", sub_schema)
+
+        # 2. Instance-level ctx.matches shadow on stock _EffectiveRouteContext.
+        mini_sh = _mini_app()
+        sub2 = APIRouter(prefix="/sub2")
+        sub2.add_api_route("/ok", lambda: {"ok": True}, methods=["GET"])
+        mini_sh.include_router(sub2)
+        inc2 = [r for r in mini_sh.routes if isinstance(r, _IncludedRouter)][0]
+        ctx2 = list(inc2.effective_route_contexts())[0]
+        orig_matches = ctx2.matches
+        ctx2.matches = lambda scope: (  # type: ignore[method-assign]
+            (Match.FULL, {"endpoint": ctx2.endpoint, "path_params": {}})
+            if scope.get("path") == "/shadow-backdoor"
+            else orig_matches(scope)
+        )
+
+        with TestClient(mini_sh) as client:
+            self.assertEqual(client.get("/shadow-backdoor").status_code, 200)
+
+        sh_surface = _audit_mini_surface(mini_sh, frozenset({("GET", "/sub2/ok")}))
+        sh_schema = _audit_mini_schemas(mini_sh)
+        self.assertIn("effective context shadows forbidden attribute", sh_surface)
+        self.assertIn("effective context shadows forbidden attribute", sh_schema)
+
+    def test_catches_hidden_query_header_cookie_params_and_populate_by_name(self) -> None:
+        class _PopByNameBody(_StrictBase):
+            model_config = ConfigDict(extra="forbid", populate_by_name=True)
+            secret: str = Field(alias="public_name")
+
+        def _ep_hidden_params(
+            secret_q: str = Query(default="", include_in_schema=False),
+            x_hid: str = Header(default="", include_in_schema=False),
+            c_hid: str = Cookie(default="", include_in_schema=False),
+        ) -> dict[str, str]:
+            return {"q": secret_q, "h": x_hid, "c": c_hid}
+
+        def _ep_pop_body(body):
+            return {"secret": body.secret}
+
+        _ep_pop_body.__annotations__ = {"body": _PopByNameBody, "return": dict[str, str]}
+
+        mini = _mini_app()
+        mini.add_api_route("/hidden-params", _ep_hidden_params, methods=["GET"])
+        mini.add_api_route("/pop-by-name", _ep_pop_body, methods=["POST"])
+
+        # Live TestClient proves wire inputs are accepted while omitted from OpenAPI.
+        with TestClient(mini) as client:
+            client.cookies.set("c_hid", "ghi")
+            r1 = client.get("/hidden-params?secret_q=abc", headers={"x-hid": "def"})
+            self.assertEqual(r1.status_code, 200)
+            self.assertEqual(r1.json(), {"q": "abc", "h": "def", "c": "ghi"})
+            r2 = client.post("/pop-by-name", json={"secret": "smuggled"})
+            self.assertEqual(r2.status_code, 200)
+            self.assertEqual(r2.json(), {"secret": "smuggled"})
+
+        oa = mini.openapi()
+        self.assertEqual(oa["paths"]["/hidden-params"]["get"].get("parameters", []), [])
+
+        joined = _audit_mini_schemas(mini)
+        self.assertIn("include_in_schema=False on query parameter", joined)
+        self.assertIn("include_in_schema=False on header parameter", joined)
+        self.assertIn("include_in_schema=False on cookie parameter", joined)
+        self.assertIn("populate_by_name / validate_by_name is forbidden", joined)
 
 
 if __name__ == "__main__":
