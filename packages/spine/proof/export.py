@@ -103,26 +103,52 @@ def _canonicalize_exact_uuid(value: Any, *, field: str) -> str:
 
 
 def _can_open_readonly_snapshot(conn) -> bool:
-    """True when `conn` is an autocommit IDLE connection supporting
-    `conn.transaction()`, so all export reads execute inside ONE consistent
-    `REPEATABLE READ READ ONLY` snapshot without disturbing caller transactions."""
-    if not callable(getattr(conn, "transaction", None)):
-        return False
-    autocommit = getattr(conn, "autocommit", False)
+    """Decide whether to open a `REPEATABLE READ READ ONLY` transaction.
+
+    Matches `console/ledger.py`'s `_read_snapshot` contract:
+    - `IDLE` (whether `autocommit` is `True` or `False`): returns `True` so all
+      chain reads execute in ONE MVCC snapshot and `conn` returns cleanly to
+      `IDLE` on both normal return and exception.
+    - `INTRANS`: returns `False` to preserve the caller-owned transaction.
+    - Minimal offline test doubles without `.info`: returns `False`.
+    - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, or `IDLE` without
+      callable `conn.transaction`): fails closed with `RuntimeError`.
+    """
     info = getattr(conn, "info", None)
+    if info is None:
+        return False
     status = getattr(info, "transaction_status", None)
-    return bool(autocommit) and status == psycopg.pq.TransactionStatus.IDLE
+    if status == psycopg.pq.TransactionStatus.IDLE:
+        if not callable(getattr(conn, "transaction", None)):
+            raise RuntimeError(
+                "terminal seal verification refused: IDLE connection "
+                "does not support conn.transaction()"
+            )
+        return True
+    if status == psycopg.pq.TransactionStatus.INTRANS:
+        return False
+    raise RuntimeError(
+        f"terminal seal verification refused: connection "
+        f"transaction_status is {status!r} (expected IDLE or INTRANS)"
+    )
 
 
 def _read_chain_rows(
     cur,
     *,
     tenant_id: str,
-    card_id: str,
+    card_id: Any,
+    strict_card_id: bool = False,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Read `(events, card_merkle, checkpoints)` on an open cursor after
     enforcing `assert_session_tenant(cur, tenant_id)` and verifying both that
-    `card_id` has events and that the tenant has at least one checkpoint."""
+    `card_id` has events and that the tenant has at least one checkpoint.
+
+    When `strict_card_id` is `True`, validates `card_id` via
+    `_canonicalize_exact_uuid` STRICTLY AFTER `assert_session_tenant` so an
+    unbound or wrong-tenant session is always refused before `card_id` format
+    validation, and before reading any table rows.
+    """
     # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
     # GUC unset RLS empties every read below, and an empty chain would be
     # minted as a 'proof' of nothing"~~ — RETIRED 2026-08-21 (the
@@ -138,6 +164,11 @@ def _read_chain_rows(
     # is a full and valid-looking proof of the WRONG campus's chain.
     # (The same call `checkpoint_card` makes before it reads.)
     assert_session_tenant(cur, tenant_id)
+    card_str = (
+        _canonicalize_exact_uuid(card_id, field="card_id")
+        if strict_card_id
+        else str(card_id)
+    )
     cur.execute(
         "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
         "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
@@ -156,9 +187,9 @@ def _read_chain_rows(
             "prev_hash": _enc(bytes(prev)) if prev is not None else None,
             "row_hash": _enc(bytes(rh)),
         })
-    if not any(e["card_id"] == card_id for e in events):
+    if not any(e["card_id"] == card_str for e in events):
         raise ValueError(
-            f"card {card_id} has no events in tenant {tenant_id} — "
+            f"card {card_str} has no events in tenant {tenant_id} — "
             "there is nothing to export")
     cur.execute(
         "SELECT card_id, event_id, leaf_hash FROM "
@@ -196,19 +227,32 @@ def _read_chain_snapshot(
     conn,
     *,
     tenant_id: str,
-    card_id: str,
+    card_id: Any,
+    strict_card_id: bool = False,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Read `(events, card_merkle, checkpoints)` inside one consistent
-    `REPEATABLE READ READ ONLY` transaction when `conn` is autocommit `IDLE`."""
+    `REPEATABLE READ READ ONLY` transaction whenever `conn` is `IDLE`
+    (regardless of `autocommit`), preserving caller-owned `INTRANS`
+    transactions and failing closed on abnormal states such as `INERROR`."""
     if _can_open_readonly_snapshot(conn):
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
                 )
-                return _read_chain_rows(cur, tenant_id=tenant_id, card_id=card_id)
+                return _read_chain_rows(
+                    cur,
+                    tenant_id=tenant_id,
+                    card_id=card_id,
+                    strict_card_id=strict_card_id,
+                )
     with conn.cursor() as cur:
-        return _read_chain_rows(cur, tenant_id=tenant_id, card_id=card_id)
+        return _read_chain_rows(
+            cur,
+            tenant_id=tenant_id,
+            card_id=card_id,
+            strict_card_id=strict_card_id,
+        )
 
 
 def verify_export_for_terminal_seal(
@@ -222,24 +266,24 @@ def verify_export_for_terminal_seal(
     organ (`worker._terminal`).
 
     Reads the tenant's sealed chain inside a consistent snapshot (enforcing
-    canonical UUIDs and `assert_session_tenant`), serializes to an ephemeral
-    `tempfile.TemporaryDirectory()`, computes `export_sha256`, verifies the
-    round-tripped bundle against `trusted_ca_pem`, extracts ONLY the proved
-    `verification.class_selected` `(card_id, event_id)` pairs, discards the
-    ephemeral bundle and temp directory, and returns ONLY
-    `(verdict, export_sha256, proved_selections)` — never raw bundle bytes,
-    event payloads, or person data, and accepting zero caller-supplied
-    bundle-receiving callbacks.
+    `assert_session_tenant` before validating `card_id` or reading rows),
+    serializes to an ephemeral `tempfile.TemporaryDirectory()`, computes
+    `export_sha256`, verifies the round-tripped bundle against
+    `trusted_ca_pem`, extracts ONLY the proved `verification.class_selected`
+    `(card_id, event_id)` pairs, discards the ephemeral bundle and temp
+    directory, and returns ONLY `(verdict, export_sha256, proved_selections)` —
+    never raw bundle bytes, event payloads, or person data, and accepting zero
+    caller-supplied bundle-receiving callbacks.
 
     Because nothing is exported out of process, this internal self-check stays
     strictly internal to terminal sealing without returning any export bundle.
     """
     canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
-    canon_card = _canonicalize_exact_uuid(card_id, field="card_id")
     events, card_merkle, checkpoints = _read_chain_snapshot(
         conn,
         tenant_id=canon_tenant,
-        card_id=canon_card,
+        card_id=card_id,
+        strict_card_id=True,
     )
     raw_bundle = {
         "format_version": FORMAT_VERSION,

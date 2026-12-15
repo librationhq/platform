@@ -76,12 +76,20 @@ def _make_event_row(
 class _FakeTx:
     def __init__(self, conn: _FakeConn):
         self._conn = conn
+        self._prior_status = None
 
     def __enter__(self):
         self._conn.tx_entered += 1
+        if self._conn.info is not None:
+            self._prior_status = self._conn.info.transaction_status
+            if self._prior_status == TransactionStatus.IDLE:
+                self._conn.info.transaction_status = TransactionStatus.INTRANS
         return self
 
-    def __exit__(self, *exc):
+    def __exit__(self, exc_type, exc, tb):
+        if self._conn.info is not None and self._prior_status == TransactionStatus.IDLE:
+            # Both commit (normal exit) and rollback (exception) return IDLE.
+            self._conn.info.transaction_status = TransactionStatus.IDLE
         return False
 
 
@@ -98,6 +106,13 @@ class _FakeCursor:
 
     def execute(self, sql: str, params=None):
         q = " ".join(sql.split())
+        if (
+            self._conn.info is not None
+            and not self._conn.autocommit
+            and self._conn.info.transaction_status == TransactionStatus.IDLE
+        ):
+            # Model real psycopg3 autocommit=False implicit BEGIN on bare cursor.
+            self._conn.info.transaction_status = TransactionStatus.INTRANS
         self._conn.queries.append((q, params))
         if q == "SELECT spine.current_tenant()":
             self._rows = [(self._conn.session_tenant,)]
@@ -130,13 +145,16 @@ class _FakeConn:
         *,
         session_tenant: str | None = TENANT,
         autocommit: bool = True,
-        tx_status: TransactionStatus = TransactionStatus.IDLE,
+        tx_status: TransactionStatus | None = TransactionStatus.IDLE,
+        with_info: bool = True,
         with_transaction: bool = True,
         event_rows: list[tuple] | None = None,
     ):
         self.session_tenant = session_tenant
         self.autocommit = autocommit
-        self.info = SimpleNamespace(transaction_status=tx_status)
+        self.info = (
+            SimpleNamespace(transaction_status=tx_status) if with_info else None
+        )
         self.queries: list[tuple[str, object]] = []
         self.tx_entered = 0
         self.readonly_snapshot_set = 0
@@ -171,7 +189,7 @@ class _FakeConn:
 
 
 class TestVerifyExportForTerminalSeal(unittest.TestCase):
-    def test_rejects_str_and_uuid_subclasses_before_db_io(self):
+    def test_rejects_str_and_uuid_subclasses_on_tenant_and_card_id(self):
         bad_values = [
             _EvilStr(TENANT),
             _EvilUUID(TENANT),
@@ -183,21 +201,59 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         ]
         for bad in bad_values:
             with self.subTest(field="tenant_id", bad=type(bad).__name__):
-                conn = _FakeConn()
+                conn = _FakeConn(autocommit=False, tx_status=TransactionStatus.IDLE)
                 with self.assertRaises(ValueError):
                     proof_export.verify_export_for_terminal_seal(
                         conn, tenant_id=bad, card_id=CARD
                     )
                 self.assertEqual(conn.queries, [])
                 self.assertEqual(conn.tx_entered, 0)
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
             with self.subTest(field="card_id", bad=type(bad).__name__):
-                conn = _FakeConn()
-                with self.assertRaises(ValueError):
+                conn = _FakeConn(autocommit=False, tx_status=TransactionStatus.IDLE)
+                with self.assertRaises(ValueError) as ctx:
                     proof_export.verify_export_for_terminal_seal(
                         conn, tenant_id=TENANT, card_id=bad
                     )
-                self.assertEqual(conn.queries, [])
-                self.assertEqual(conn.tx_entered, 0)
+                self.assertIn("card_id", str(ctx.exception))
+                # Tenancy check ran first, zero table reads ran, and conn returned to IDLE.
+                self.assertEqual(
+                    [q for q, _ in conn.queries],
+                    [
+                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+                        "SELECT spine.current_tenant()",
+                    ],
+                )
+                self.assertEqual(conn.tx_entered, 1)
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_tenancy_refusal_precedes_malformed_card_id_and_returns_idle(self):
+        other_tenant = "00000000-0000-4000-8000-000000009999"
+        for label, session_tenant in [("wrong_tenant", other_tenant), ("unset_tenant", None)]:
+            for bad_card in ("not-a-uuid", _EvilStr(CARD), None):
+                with self.subTest(session=label, bad_card=type(bad_card).__name__):
+                    conn = _FakeConn(
+                        session_tenant=session_tenant,
+                        autocommit=False,
+                        tx_status=TransactionStatus.IDLE,
+                    )
+                    with self.assertRaises(ValueError) as ctx:
+                        proof_export.verify_export_for_terminal_seal(
+                            conn, tenant_id=TENANT, card_id=bad_card
+                        )
+                    msg = str(ctx.exception)
+                    self.assertNotIn("card_id", msg)
+                    self.assertTrue(
+                        "session's tenant" in msg or "no tenant context" in msg,
+                        f"expected tenancy refusal before card_id validation, got: {msg}",
+                    )
+                    self.assertEqual(conn.tx_entered, 1)
+                    self.assertEqual(conn.readonly_snapshot_set, 1)
+                    self.assertEqual(
+                        conn.info.transaction_status,
+                        TransactionStatus.IDLE,
+                        "autocommit=False IDLE conn must not leak INTRANS on tenancy refusal",
+                    )
 
     def test_accepts_exact_uuid_and_canonicalizes_uppercase_hex(self):
         conn = _FakeConn()
@@ -212,33 +268,99 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         self.assertEqual(len(sha), 64)
         self.assertEqual(proved, {(CARD, EVENT_OK)})
 
-    def test_opens_repeatable_read_readonly_snapshot_on_autocommit_idle(self):
-        conn = _FakeConn(autocommit=True, tx_status=TransactionStatus.IDLE)
+    def test_opens_repeatable_read_readonly_snapshot_on_idle_regardless_of_autocommit(self):
         green = VerifyResult(True, None, "GREEN")
-        with mock.patch.object(proof_export, "verify_export", return_value=green):
+        for autocommit in (True, False):
+            with self.subTest(autocommit=autocommit):
+                conn = _FakeConn(
+                    autocommit=autocommit, tx_status=TransactionStatus.IDLE
+                )
+                with mock.patch.object(
+                    proof_export, "verify_export", return_value=green
+                ):
+                    verdict, sha, proved = proof_export.verify_export_for_terminal_seal(
+                        conn, tenant_id=TENANT, card_id=CARD
+                    )
+                self.assertTrue(verdict.ok)
+                self.assertEqual(len(sha), 64)
+                self.assertEqual(proved, {(CARD, EVENT_OK)})
+                self.assertEqual(conn.tx_entered, 1)
+                self.assertEqual(conn.readonly_snapshot_set, 1)
+                self.assertEqual(
+                    conn.queries[0][0],
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+                )
+                self.assertEqual(
+                    conn.info.transaction_status,
+                    TransactionStatus.IDLE,
+                    "IDLE connection must return cleanly to IDLE after snapshot read",
+                )
+
+    def test_autocommit_false_idle_returns_idle_on_missing_card_or_checkpoint_refusal(self):
+        # Missing card events
+        conn_missing_card = _FakeConn(
+            autocommit=False, tx_status=TransactionStatus.IDLE
+        )
+        other_card = "00000000-0000-4000-8000-00000000c999"
+        with self.assertRaises(ValueError):
             proof_export.verify_export_for_terminal_seal(
-                conn, tenant_id=TENANT, card_id=CARD
+                conn_missing_card, tenant_id=TENANT, card_id=other_card
             )
-        self.assertEqual(conn.tx_entered, 1)
-        self.assertEqual(conn.readonly_snapshot_set, 1)
+        self.assertEqual(conn_missing_card.tx_entered, 1)
+        self.assertEqual(conn_missing_card.readonly_snapshot_set, 1)
         self.assertEqual(
-            conn.queries[0][0],
-            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+            conn_missing_card.info.transaction_status, TransactionStatus.IDLE
         )
 
-    def test_preserves_existing_transaction_when_not_autocommit_idle(self):
+        # Missing checkpoints
+        conn_no_cp = _FakeConn(autocommit=False, tx_status=TransactionStatus.IDLE)
+        conn_no_cp.checkpoint_rows = []
+        with self.assertRaises(ValueError):
+            proof_export.verify_export_for_terminal_seal(
+                conn_no_cp, tenant_id=TENANT, card_id=CARD
+            )
+        self.assertEqual(conn_no_cp.tx_entered, 1)
+        self.assertEqual(conn_no_cp.readonly_snapshot_set, 1)
+        self.assertEqual(conn_no_cp.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_refuses_inerror_and_abnormal_transaction_statuses_fail_closed(self):
+        for bad_status in (
+            TransactionStatus.INERROR,
+            TransactionStatus.UNKNOWN,
+            TransactionStatus.ACTIVE,
+        ):
+            with self.subTest(status=bad_status.name):
+                conn = _FakeConn(autocommit=False, tx_status=bad_status)
+                with self.assertRaises(RuntimeError):
+                    proof_export.verify_export_for_terminal_seal(
+                        conn, tenant_id=TENANT, card_id=CARD
+                    )
+                self.assertEqual(conn.queries, [])
+                self.assertEqual(conn.tx_entered, 0)
+
+        # IDLE connection declaring .info without callable conn.transaction also fails closed.
+        conn_no_tx = _FakeConn(
+            autocommit=False, tx_status=TransactionStatus.IDLE, with_transaction=False
+        )
+        with self.assertRaises(RuntimeError):
+            proof_export.verify_export_for_terminal_seal(
+                conn_no_tx, tenant_id=TENANT, card_id=CARD
+            )
+        self.assertEqual(conn_no_tx.queries, [])
+
+    def test_preserves_existing_transaction_and_minimal_offline_stubs(self):
         cases = [
-            ("in_tx", True, TransactionStatus.INTRANS, True),
-            ("autocommit_false", False, TransactionStatus.IDLE, True),
-            ("no_transaction_method", True, TransactionStatus.IDLE, False),
+            ("in_tx_autocommit_true", True, TransactionStatus.INTRANS, True),
+            ("in_tx_autocommit_false", False, TransactionStatus.INTRANS, True),
+            ("minimal_offline_stub_without_info", False, None, False),
         ]
         green = VerifyResult(True, None, "GREEN")
-        for label, autocommit, status, with_tx in cases:
+        for label, autocommit, status, with_info in cases:
             with self.subTest(case=label):
                 conn = _FakeConn(
                     autocommit=autocommit,
                     tx_status=status,
-                    with_transaction=with_tx,
+                    with_info=with_info,
                 )
                 with mock.patch.object(
                     proof_export, "verify_export", return_value=green
@@ -251,14 +373,23 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
                 self.assertEqual(proved, {(CARD, EVENT_OK)})
                 self.assertEqual(conn.tx_entered, 0)
                 self.assertEqual(conn.readonly_snapshot_set, 0)
+                if with_info:
+                    self.assertEqual(
+                        conn.info.transaction_status, TransactionStatus.INTRANS
+                    )
 
     def test_enforces_assert_session_tenant(self):
         other_tenant = "00000000-0000-4000-8000-000000009999"
-        conn = _FakeConn(session_tenant=other_tenant)
+        conn = _FakeConn(
+            session_tenant=other_tenant,
+            autocommit=False,
+            tx_status=TransactionStatus.IDLE,
+        )
         with self.assertRaises(ValueError):
             proof_export.verify_export_for_terminal_seal(
                 conn, tenant_id=TENANT, card_id=CARD
             )
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
     def test_returns_only_verdict_sha256_and_proved_selections_no_bundle_leak(self):
         conn = _FakeConn()
