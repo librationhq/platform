@@ -6,11 +6,10 @@ balanced under ~120s. Shared apparatus lives in
 """
 import dataclasses
 import importlib
+import json
 import unittest
-from contextlib import contextmanager
 from datetime import datetime, timedelta
 from unittest.mock import patch
-from uuid import UUID
 
 import psycopg
 
@@ -220,11 +219,12 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         so no first deadline ever — or is corrected more than once.
         Construction: B's Origin test (GovernedHandoffCutBOrigin). A head is
         ratified and folded and a member's web report posted; inside a
-        producer transaction stamped `early`, B's typed discovery commits
-        (no stage visible yet: discovery_only, first_due_at null) and the
-        incumbent deflection writer stages the callback on the producer,
-        which then commits. Pass 1 cannot build this state (the overlay and
-        the stage commit together), hence the fixture act. Two beats, no seam.
+        producer transaction, the incumbent member_web callback pair is staged
+        with `clock_timestamp()` (capturing `early`) before B's typed discovery
+        commits (no stage visible yet: discovery_only, first_due_at null), then
+        the producer advances the card overlay and commits. Pass 1 cannot build
+        this state (the overlay and the stage commit together), hence the
+        fixture act. Two beats, no seam.
         Surface: the organ's `origin_corrected` (R7: "S1 origin corrections
         written") and `failures`; the episode's origin columns; the staged
         progress operations.
@@ -239,17 +239,29 @@ class GovernedHandoffCutCDrivenPaths(unittest.TestCase):
         report, card = r.json()['report_id'], r.json()['card_id']
         with psycopg.connect(db_util.DSN, autocommit=True) as producer:
             producer.execute("SELECT set_config('app.tenant_id',%s,false)", (db_util.TENANT,))
+            payload = json.dumps({'surface': 'member_web', 'report_ref': report,
+                                  '_actor': {'type': 'system_job', 'ref': 'member_web_surface'}})
             with producer.transaction():
-                early = producer.execute('SELECT transaction_timestamp()').fetchone()[0]
+                # Genuine uncommitted-stage race: after #3128 switched
+                # _seal_deflection to post-lock clock_timestamp(), stage the
+                # incumbent member_web callback pair before discovery commits
+                # so its clock_timestamp() precedes discovery's origin_at while
+                # remaining invisible until producer commits.
+                producer.execute(
+                    "INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload,created_at)"
+                    " VALUES(%s,%s,'redirect.deflection_sealed',%s,clock_timestamp())",
+                    (db_util.TENANT, card, payload))
+                early = producer.execute(
+                    "INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload,created_at)"
+                    " VALUES(%s,%s,'redirect.contact_attempted',%s,clock_timestamp())"
+                    " RETURNING created_at",
+                    (db_util.TENANT, card, payload)).fetchone()[0]
                 self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) VALUES(%s,%s)',
                                   (db_util.TENANT, card))
-
-                @contextmanager
-                def borrowed():
-                    yield producer
-                with patch.object(self.api, '_conn', borrowed):
-                    self.assertTrue(self.api.deflection_rendered(
-                        UUID(report), self.api.DeflectionSealIn(render_token=r.json()["render_token"])).sealed)
+                producer.execute(
+                    "UPDATE spine.cards SET overlay='contact_attempted'"
+                    " WHERE tenant_id=%s AND card_id=%s AND overlay='engaged'",
+                    (db_util.TENANT, card))
         before = gh.cutc_episode(self, card)
         self.assertEqual((before['origin_basis'], before['first_due_at']), ('discovery_only', None))
         out = gh.cutc_beat(self, None, 'fictional-paths-w1')
