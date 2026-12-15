@@ -64,12 +64,11 @@ class Tripwire2851StretchedE1AndPassiveTest(unittest.TestCase):
                 )
                 self.assertFalse(tripwire.spanish_entry_hit(body))
 
-        # E1 still lets go figurative non-person phrasing (plain and stretched be).
+        # E1 still lets go plain figurative non-person phrasing (unstretched
+        # be-forms only — #2964 reads `_THREAT_E1_BE_EN` as written).
         for benign in (
             "This printer in the cedar lab is killing me",
-            "This printer in the cedar lab isss killing me",
             "The heat in Loop Hall was killing me",
-            "The heat in Loop Hall wasss killing me",
             "That printer's killing me",
         ):
             with self.subTest(benign=benign):

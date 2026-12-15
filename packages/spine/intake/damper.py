@@ -77,6 +77,7 @@ from datetime import datetime
 import psycopg
 
 from packages.spine.intake.intake import PRIORITY_ORDER, engages, intake_report
+from packages.spine.intake.tripwire import _EXTRA_INVISIBLE as _TRIPWIRE_EXTRA_INVISIBLE
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
 
@@ -134,11 +135,14 @@ _SPACE = re.compile(r"\s+")
 
 
 def _ignorable(c: str) -> bool:
-    """Carries no meaning a reader could see: format chars and the
-    variation selectors. NEVER a nonspacing mark — in Thai, Devanagari,
-    Hebrew and Arabic those ARE the word."""
+    """Carries no meaning a reader could see: format chars (Cf), Private Use
+    Area code points (Co, #2962), default-ignorable/blank fillers
+    (tripwire._EXTRA_INVISIBLE, #2962), and the variation selectors. NEVER a
+    lexical combining mark (Mn, Mc) — in Thai, Devanagari, Hebrew and Arabic
+    those ARE the word."""
     o = ord(c)
-    return (unicodedata.category(c) == "Cf"
+    return (unicodedata.category(c) in ("Cf", "Co")
+            or c in _TRIPWIRE_EXTRA_INVISIBLE
             or 0xFE00 <= o <= 0xFE0F or 0xE0100 <= o <= 0xE01EF)
 
 # How many queued submissions a single arrival may carry forward.
