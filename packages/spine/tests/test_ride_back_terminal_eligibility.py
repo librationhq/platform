@@ -9,6 +9,7 @@ from unittest.mock import patch
 from psycopg.pq import TransactionStatus
 
 from packages.spine import page_delivery, ride_back, worker
+from packages.spine.proof import export as proof_export
 
 TENANT = "00000000-0000-4000-8000-000000000001"
 CARD = "00000000-0000-4000-8000-000000000002"
@@ -149,12 +150,20 @@ class FictionalTerminalEligibility(unittest.TestCase):
         ):
             self.enterContext(patch.object(worker, name, return_value=result))
         self.enterContext(patch.object(page_delivery, "beat", return_value={}))
-        self.export = self.enterContext(patch.object(
-            worker, "export_card",
-            return_value={"events": [], "card_merkle": [], "checkpoints": []},
-        ))
         self.verify = self.enterContext(
-            patch.object(worker, "verify_export", return_value=worker.VerifyResult(True, None, "GREEN")))
+            patch.object(proof_export, "verify_export", return_value=worker.VerifyResult(True, None, "GREEN")))
+
+        def _fake_terminal_seal(conn, *, tenant_id, card_id, trusted_ca_pem=None):
+            verdict = proof_export.verify_export(
+                {"events": [], "card_merkle": [], "checkpoints": []},
+                trusted_ca_pem=trusted_ca_pem,
+            )
+            return verdict, "0" * 64, set()
+
+        self.export = self.enterContext(patch.object(
+            worker, "verify_export_for_terminal_seal",
+            side_effect=_fake_terminal_seal,
+        ))
         self.checkpoint = self.enterContext(
             patch.object(worker, "_checkpoint_over", return_value="fictional-checkpoint"))
 

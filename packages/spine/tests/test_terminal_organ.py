@@ -110,6 +110,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import worker  # noqa: E402
+from packages.spine.proof import export as proof_export  # noqa: E402
 from packages.spine.console.holds import read_holds  # noqa: E402
 from packages.spine.notify.dispatch import (  # noqa: E402
     EpochStale, claim_for_send, proceed_to_wire)
@@ -769,7 +770,7 @@ class TheTerminalHolds(unittest.TestCase):
             "(checkpoint 00000000-0000-4000-8000-00000000c0a1)",
             f"anchored: card {card} at 2026-09-24T09:00:00Z "
             f"(checkpoint {older})", stray]))
-        with mock.patch.object(worker, "verify_export", return_value=green):
+        with mock.patch.object(proof_export, "verify_export", return_value=green):
             out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
@@ -799,7 +800,7 @@ class TheTerminalHolds(unittest.TestCase):
         self.assertEqual([(h["card_id"], h["layer"]) for h in out["held"]],
                          [(tampered, "timestamp"), (unsigned, "timestamp")])
         green = VerifyResult(True, None, "2 anchored card(s)")
-        with mock.patch.object(worker, "verify_export", return_value=green):
+        with mock.patch.object(proof_export, "verify_export", return_value=green):
             out = worker._terminal(conn, tenant_id=tenant, sign=self.sign,
                                    trusted_ca_pem=self.ca)
         self.assertEqual(out, {"resolved": 0, "returned": 0, "held": [
@@ -837,7 +838,7 @@ class TheTerminalHolds(unittest.TestCase):
                  f"00000000c0c3 [timestamp] over card {bystander}'s root")
         red = VerifyResult(False, "timestamp",
                            "\n".join([first, own[a], own[b], other]))
-        with mock.patch.object(worker, "verify_export", return_value=red):
+        with mock.patch.object(proof_export, "verify_export", return_value=red):
             out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
@@ -850,7 +851,7 @@ class TheTerminalHolds(unittest.TestCase):
         green = VerifyResult(True, None, "\n".join([
             "3 anchored card(s); all 3 events covered and verified (HEAD "
             "NOT PINNED)", own[a], own[b], other]))
-        with mock.patch.object(worker, "verify_export", return_value=green):
+        with mock.patch.object(proof_export, "verify_export", return_value=green):
             out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
         self.assertEqual(out["errors"], {})
@@ -1096,13 +1097,13 @@ class TheTerminalHolds(unittest.TestCase):
         conn = self._campus(tenant, "terminal-return-race")
         card, _ = self._reopened(conn, tenant)
         worker.beat(conn, tenant_id=tenant, sign=self.sign)  # fold, anchor
-        real = worker.verify_export
+        real = proof_export.verify_export
 
         def approved_meanwhile(*args, **kwargs):
             self._confession(conn, tenant, card, state="approved", reach=None)
             return real(*args, **kwargs)
 
-        with mock.patch.object(worker, "verify_export",
+        with mock.patch.object(proof_export, "verify_export",
                                side_effect=approved_meanwhile):
             out = worker.beat(conn, tenant_id=tenant, sign=self.sign,
                               trusted_ca_pem=self.ca)
