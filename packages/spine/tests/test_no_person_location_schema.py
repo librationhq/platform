@@ -449,6 +449,21 @@ def _collect_renames_from_stmt(stmt: list[Token]) -> list[tuple[str, str]]:
     return out
 
 
+def _parse_range_type_arg(stmt: list[Token], pos: int) -> str:
+    """Parse a `CREATE TYPE ... AS RANGE` type option value (identifier or PG18 Sconst string)."""
+    if pos >= len(stmt):
+        return ""
+    if stmt[pos].kind == "STRING":
+        try:
+            inner = [t for t in tokenize_sql(stmt[pos].value) if t.kind != "COMMENT"]
+        except MigrationLexError:
+            return ""
+        _, name, _ = parse_dotted_target(inner, 0)
+        return name
+    _, name, _ = parse_dotted_target(stmt, pos)
+    return name
+
+
 def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]]:
     """Extract `(host_obj, type_name, line)` references from CREATE/ALTER TABLE, TYPE, and DOMAIN."""
     out: list[tuple[str, str, int]] = []
@@ -521,25 +536,25 @@ def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]
                                 ):
                                     opt = norm_ident(tk)
                                     if opt == "subtype":
-                                        _, ref_type, _ = parse_dotted_target(stmt, k + 2)
+                                        ref_type = _parse_range_type_arg(stmt, k + 2)
                                         if ref_type:
                                             subtype_ref = (ref_type, stmt[k + 2].line)
                                     elif opt == "multirange_type_name":
-                                        _, explicit_mr, _ = parse_dotted_target(stmt, k + 2)
+                                        explicit_mr = _parse_range_type_arg(stmt, k + 2)
                                         if explicit_mr:
                                             mr_name = explicit_mr
                             if subtype_ref is not None:
                                 ref_type, ref_line = subtype_ref
                                 out.append((host_obj, ref_type, ref_line))
-                                # PG18 makeMultirangeTypeName(): if "range" is in the range type
-                                # name, replace the first occurrence with "multirange"; else append
-                                # "_multirange".
-                                effective_mr = mr_name or (
-                                    host_obj.replace("range", "multirange", 1)
-                                    if "range" in host_obj
-                                    else f"{host_obj}_multirange"
-                                )
-                                out.append((effective_mr, ref_type, ref_line))
+                                # PG18 makeMultirangeTypeName() uses case-sensitive strstr("range"),
+                                # so quoted mixed-case names like "MyRange" become "MyRange_multirange"
+                                # while lowercase "pl_range" becomes "pl_multirange": emit both when omitted.
+                                if mr_name:
+                                    out.append((mr_name, ref_type, ref_line))
+                                else:
+                                    out.append((f"{host_obj}_multirange", ref_type, ref_line))
+                                    if "range" in host_obj:
+                                        out.append((host_obj.replace("range", "multirange", 1), ref_type, ref_line))
                     elif tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
                         depth, expect_attr = 0, False
                         k = tpos
@@ -2004,6 +2019,11 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             # Reverse-order ALTER TYPE after attaching explicit or default multirange column
             "CREATE TYPE spine.w AS (x text); CREATE TYPE spine.w_rng AS RANGE (subtype = spine.w, multirange_type_name = spine.w_mr); ALTER TABLE spine.events ADD COLUMN pmr spine.w_mr; ALTER TYPE spine.w ADD ATTRIBUTE room_id text;",
             "CREATE TYPE spine.w AS (x text); CREATE TYPE spine.w_range AS RANGE (subtype = spine.w); ALTER TABLE spine.events ADD COLUMN pmr spine.w_multirange; ALTER TYPE spine.w RENAME ATTRIBUTE x TO room_id;",
+            # [P1-1] Quoted mixed-case range name: PG18 case-sensitive strstr("MyRange", "range") == NULL -> "MyRange_multirange"
+            'CREATE TYPE spine.pl AS (room_id text); CREATE TYPE spine."MyRange" AS RANGE (subtype = spine.pl); ALTER TABLE spine.events ADD COLUMN pmr spine."MyRange_multirange";',
+            # [P1-2] PG18 Sconst string arguments for subtype & multirange_type_name
+            "CREATE TYPE spine.pl AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = 'spine.pl'); ALTER TABLE spine.events ADD COLUMN pr spine.pl_rng;",
+            "CREATE TYPE spine.pl AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = 'spine.pl', multirange_type_name = 'spine.pl_mr'); ALTER TABLE spine.events ADD COLUMN pmr spine.pl_mr;",
         ):
             self._assert_rejected(sql, "[Inv4]")
 
