@@ -49,6 +49,7 @@ import tempfile
 from types import MappingProxyType
 import unittest
 from unittest import mock
+import weakref
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 if str(ROOT) not in sys.path:
@@ -226,6 +227,52 @@ class Anchor3152TenantRootUnorderedViewsAndIteratorsTests(unittest.TestCase):
         exhausted_ud = iter(UserDict({"first": h1}).keys())
         list(exhausted_ud)
         cases.append(("iter_userdict_keys_exhausted", exhausted_ud))
+        exhausted_cs = iter(_CustomSet([h1, h2]))
+        list(exhausted_cs)
+        cases.append(("iter_custom_set_exhausted", exhausted_cs))
+        closed_cs = iter(_CustomSet([h1, h2]))
+        closed_cs.close()
+        cases.append(("iter_custom_set_closed", closed_cs))
+        exhausted_env = iter(os.environ)
+        list(exhausted_env)
+        cases.append(("iter_os_environ_exhausted", exhausted_env))
+
+        class _RefObj:
+            pass
+
+        o1, o2 = _RefObj(), _RefObj()
+        wkd = weakref.WeakKeyDictionary({o1: h1, o2: h2})
+        wvd = weakref.WeakValueDictionary({h1: o1, h2: o2})
+        ws = weakref.WeakSet([o1, o2])
+        cases.extend([
+            ("weakkeydict_values_fresh", wkd.values()),
+            ("iter_weakkeydict_values_fresh", iter(wkd.values())),
+            ("weakvaluedict_keys_fresh", wvd.keys()),
+            ("iter_weakvaluedict_fresh", iter(wvd)),
+            ("iter_weakset_fresh", iter(ws)),
+        ])
+        ex_wkd = wkd.values()
+        list(ex_wkd)
+        cases.append(("weakkeydict_values_exhausted", ex_wkd))
+        ex_wvd = iter(wvd)
+        list(ex_wvd)
+        cases.append(("iter_weakvaluedict_exhausted", ex_wvd))
+        ex_ws = iter(ws)
+        list(ex_ws)
+        cases.append(("iter_weakset_exhausted", ex_ws))
+
+        class _AltSelfSet(AbstractSet):
+            def __init__(this, items):
+                this._items = tuple(items)
+            def __contains__(this, item):
+                return item in this._items
+            def __len__(this):
+                return len(this._items)
+            def __iter__(this):
+                for item in this._items:
+                    yield item
+
+        cases.append(("iter_alt_self_set_fresh", iter(_AltSelfSet([h1, h2]))))
         for label, bad in cases:
             with self.subTest(case=label):
                 with self.assertRaises(ValueError) as ctx:

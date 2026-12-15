@@ -46,6 +46,7 @@ import stat
 import subprocess
 import tempfile
 from types import GeneratorType
+import weakref
 
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
@@ -624,11 +625,45 @@ _UNORDERED_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
 )))
 
 
-_UNORDERED_GENERATOR_CODES: tuple = (
+_UNORDERED_GENERATOR_METHOD_NAMES: frozenset[str] = frozenset({
+    "__iter__",
+    "__reversed__",
+    "keys",
+    "values",
+    "items",
+})
+
+_UNORDERED_GENERATOR_CODES: frozenset = frozenset({
     KeysView.__iter__.__code__,
     ValuesView.__iter__.__code__,
     ItemsView.__iter__.__code__,
-)
+    os._Environ.__iter__.__code__,
+    weakref.WeakSet.__iter__.__code__,
+    weakref.WeakKeyDictionary.keys.__code__,
+    weakref.WeakKeyDictionary.values.__code__,
+    weakref.WeakKeyDictionary.items.__code__,
+    weakref.WeakValueDictionary.keys.__code__,
+    weakref.WeakValueDictionary.values.__code__,
+    weakref.WeakValueDictionary.items.__code__,
+})
+
+
+def _code_belongs_to_unordered_abc(code) -> bool:
+    name = code.co_name
+    if name not in _UNORDERED_GENERATOR_METHOD_NAMES:
+        return False
+    stack: list[type] = [AbstractSet, Mapping, MappingView]
+    seen: set[type] = set()
+    while stack:
+        cls = stack.pop()
+        if cls in seen:
+            continue
+        seen.add(cls)
+        fn = cls.__dict__.get(name)
+        if getattr(fn, "__code__", None) is code:
+            return True
+        stack.extend(cls.__subclasses__())
+    return False
 
 
 def _is_unordered_generator(obj: object) -> bool:
@@ -637,12 +672,15 @@ def _is_unordered_generator(obj: object) -> bool:
     code = obj.gi_code
     if code in _UNORDERED_GENERATOR_CODES:
         return True
+    if code.co_name not in _UNORDERED_GENERATOR_METHOD_NAMES:
+        return False
     frame = obj.gi_frame
-    if frame is not None and code.co_name in ("__iter__", "__reversed__"):
-        owner = frame.f_locals.get("self")
+    if frame is not None and code.co_argcount >= 1:
+        owner = frame.f_locals.get(code.co_varnames[0])
         if isinstance(owner, (AbstractSet, Mapping, MappingView)):
             return True
-    return False
+        return False
+    return _code_belongs_to_unordered_abc(code)
 
 
 def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
