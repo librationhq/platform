@@ -92,7 +92,6 @@ unauthenticated caller (§6's SSO still owed).
 """
 from __future__ import annotations
 
-import uuid
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -109,6 +108,7 @@ from packages.spine.notify.send import (NO_SIGNED_WORDS, Unsendable,
                                         check_sendable, signed_words)
 from packages.spine.notify.templates import render_body
 from packages.spine.notify.withheld import Why, withheld_why
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.statespec.model import (
     Aud, Base, NOTICE_IN_FLIGHT, Protect,
 )
@@ -674,18 +674,11 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
     Raises `LookupError` when this card has no notices in this tenant — the
     caller turns that into ONE flat refusal (`console_api.py`).
     """
-    # AS A UUID, NOT AS A STRING THE CALLER TYPED — `console/ledger.py`
-    # records the door that measured why: an upper-case UUID matched the row
-    # in PostgreSQL but a naive string compare refused it, which here would be
-    # an operator told their card does not exist because of its
-    # capitalisation. A malformed id lands in the same flat refusal, never a
-    # 500.
-    try:
-        wanted = str(uuid.UUID(str(card_id)))
-    except (ValueError, AttributeError, TypeError):
-        raise LookupError(card_id) from None
     with conn.cursor() as cur:
-        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW.
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — AND
+        # BEFORE VALIDATING `card_id` (#3174). Checking `card_id` first would
+        # turn an unset/mismatched session tenant into a 404 (`LookupError`)
+        # instead of failing closed on tenancy (`ValueError`).
         # ~~"With `app.tenant_id` unset, RLS on these FORCE-RLS tables returns
         # EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine F-2, whose
         # class this is): the app connects as `postgres`
@@ -696,11 +689,26 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
         # news failure that can actually happen here. `assert_session_tenant`
         # refuses loudly (naming the GUC) instead.
         assert_session_tenant(cur, tenant_id)
+        try:
+            tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        except ValueError:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            ) from None
+        # STRICT POSTGRESQL UUID FORMS ONLY (#3174) — accepts canonical
+        # hyphenated, 32-hex, `{braced}`, or `uuid.UUID` and rejects
+        # `urn:uuid:`, misplaced hyphens, whitespace-padded strings, and
+        # arbitrary objects. Never reflects raw `card_id` into `LookupError`.
+        try:
+            wanted = require_canonical_uuid(card_id, field="card_id")
+        except ValueError:
+            raise LookupError("card_not_found") from None
         cur.execute(_NOTICES, {"t": tenant_id, "c": wanted})
         cols = [d.name for d in cur.description]
         rows = [dict(zip(cols, r)) for r in cur.fetchall()]
         if not rows:
-            raise LookupError(card_id)
+            raise LookupError("card_not_found")
         cur.execute(_DELIVERIES, {"t": tenant_id, "c": wanted})
         dcols = [d.name for d in cur.description]
         drows = [dict(zip(dcols, r)) for r in cur.fetchall()]

@@ -40,7 +40,10 @@ from datetime import datetime, timedelta, timezone as _tz
 
 _UTC = _tz.utc
 
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+)
 from packages.spine.criteria.expand import expansion_rules
 from packages.spine.workorder.contract import is_name_shaped
 from packages.spine.tenancy import assert_session_tenant
@@ -220,6 +223,37 @@ class Audience:
     thresholds: dict = field(default_factory=dict)
 
 
+def _canonical_tenant_id(tenant_id: object) -> str:
+    """Strictly canonicalize a PostgreSQL UUID ``tenant_id`` before SQL
+    (#3175), never reflecting raw untrusted input in the refusal."""
+    try:
+        return require_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _canonical_card_id(card_id: object) -> str:
+    """Strictly canonicalize a PostgreSQL UUID ``card_id`` before SQL
+    (#3175), refusing whitespace-padded / ``urn:uuid:`` / non-UUID values
+    before any query and never reflecting raw untrusted input."""
+    if card_id is None or (
+        isinstance(card_id, str) and not has_visible_character(card_id)
+    ):
+        raise ValueError(
+            "§5.5: person-membership reads happen inside an ACTIVE CARD "
+            "CONTEXT. This one has none"
+        )
+    try:
+        return require_canonical_uuid(card_id, field="card_id")
+    except ValueError:
+        raise ValueError(
+            "card_id is not a readable UUID, so this read has no card "
+            "context — §5.5 makes reads outside one an anomaly"
+        ) from None
+
+
 def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
     """§5.5's anti-locating guard: person-membership reads happen inside
     an ACTIVE CARD CONTEXT.
@@ -237,30 +271,21 @@ def assert_active_card(cur, tenant_id: str, card_id: str) -> None:
     callers the same day.
     """
     from packages.spine.statespec.model import TERMINALS
-    if not has_visible_character(card_id):
-        raise ValueError(
-            "§5.5: person-membership reads happen inside an ACTIVE CARD "
-            "CONTEXT. This one has none")
-    # A card id that is not a uuid makes the CAST raise a psycopg error
-    # from inside the guard — the same shape the tenancy guard was
-    # refused for, in a message that never says what was wrong.
-    try:
-        cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s", (tenant_id, card_id.strip()))
-        card = cur.fetchone()
-    except Exception as exc:
-        raise ValueError(
-            f"card {card_id!r} is not a readable card id "
-            f"({exc.__class__.__name__}), so this read has no card "
-            "context — §5.5 makes reads outside one an anomaly") from exc
+    canonical_tenant_id = _canonical_tenant_id(tenant_id)
+    canonical_card_id = _canonical_card_id(card_id)
+    cur.execute(
+        "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+        (canonical_tenant_id, canonical_card_id),
+    )
+    card = cur.fetchone()
     if card is None:
         raise ValueError(
-            f"card {card_id!r} does not exist in this tenant, so this "
+            "card does not exist in this tenant, so this "
             "read has no card context at all — §5.5 makes reads outside "
             "one an access-logged anomaly")
     if card[0] in {b.value for b in TERMINALS}:
         raise ValueError(
-            f"card {card_id!r} is {card[0]!r}, a §5.9 TERMINAL: who is "
+            f"card is {card[0]!r}, a §5.9 TERMINAL: who is "
             "affected is not a question a closed card asks, and §5.5 "
             "says these reads happen inside an ACTIVE card context")
 
@@ -358,16 +383,14 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
             "a freshness threshold of zero or less makes every "
             "membership stale, which is inclusion-bias by accident "
             "rather than by a rule somebody chose")
-    if not has_visible_character(card_id):
-        raise ValueError(
-            "§5.5: person-membership reads happen inside an ACTIVE CARD "
-            "CONTEXT. This one has none")
 
     # **THE SIBLING I DID NOT SWEEP.** A door cured this axis in step 1
     # and I did not carry it here — where an empty result is NOBODY
     # NOTIFIED. Measured as a real NOSUPERUSER role: GUC unset → 0 rows,
     # GUC set → 1.
     assert_session_tenant(cur, tenant_id)
+    tenant_id = _canonical_tenant_id(tenant_id)
+    card_id = _canonical_card_id(card_id)
     assert_active_card(cur, tenant_id, card_id)
     reached = {r.node: r for r in expansion.reached}
     if not reached:
@@ -510,6 +533,8 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     would decide their urgency by a rule nobody wrote.
     """
     assert_session_tenant(cur, tenant_id)
+    tenant_id = _canonical_tenant_id(tenant_id)
+    card_id = _canonical_card_id(card_id)
     assert_active_card(cur, tenant_id, card_id)
     reached = {r.node: r for r in expansion.reached}
     if not reached:
@@ -835,7 +860,7 @@ def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
     if isinstance(value, str):
         if not is_name_shaped(value):
             raise ValueError(
-                f"threshold {where!r} holds free text ({value!r:.60}); "
+                f"threshold {where!r} holds free text; "
                 f"a value sealed here can never shred (§5.6, D-023.1), "
                 f"so it must be a name-shaped token")
         return
@@ -885,8 +910,8 @@ def _assert_lawful_threshold(name: str, value) -> None:
             and set(value) != {"consumed", "ratified_value", "why"}):
         raise ValueError(
             f"threshold {name!r} carries some of a `not_consumed()` "
-            f"declaration's fields and not all of them "
-            f"({sorted(value)}); a half-declaration cannot be read as "
+            f"declaration's fields and not all of them; "
+            f"a half-declaration cannot be read as "
             f"either a value or an absence, and this row is immutable")
     if (isinstance(value, dict)
             and set(value) == {"consumed", "ratified_value", "why"}):
@@ -1014,9 +1039,9 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             "say '>25 MEMBERS', and this row is sealed immutable")
     if not audience.tenant_id:
         raise ValueError("an assessment names its tenant")
-    if not is_name_shaped(criteria_version):
+    if not isinstance(criteria_version, str) or not is_name_shaped(criteria_version):
         raise ValueError(
-            f"criteria_version {criteria_version!r} is not a bounded "
+            "criteria_version is not a bounded "
             "printable-ASCII name. No registry ratifies these, so the "
             "shape is the only law there is")
     if not audience.release_id:
@@ -1238,6 +1263,8 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, audience.tenant_id)
+            canonical_tenant_id = _canonical_tenant_id(audience.tenant_id)
+            canonical_card_id = _canonical_card_id(audience.card_id)
             # **THE THIRD RECURRENCE OF THE SAME DEFECT, IN THE ONLY
             # IRREVERSIBLE STEP.** `assert_active_card` exists because I
             # wrote this check twice and got it wrong the second time —
@@ -1245,7 +1272,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             # non-empty-string test, while its own docstring says ONE
             # REFEREE FOR ALL COPIES OF A LAW. A door sealed a permanent
             # record onto a `closed_not_campus` card.
-            assert_active_card(cur, audience.tenant_id, audience.card_id)
+            assert_active_card(cur, canonical_tenant_id, canonical_card_id)
             cur.execute(
                 "INSERT INTO spine.impact_snapshots (tenant_id, card_id, "
                 "criteria_version, graph_release_ref, memberships_digest, "
@@ -1265,7 +1292,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
                 "harm_correction, seeds) "
                 "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
                 "RETURNING snapshot_id",
-                (audience.tenant_id, audience.card_id, criteria_version,
+                (canonical_tenant_id, canonical_card_id, criteria_version,
                  audience.release_id, digest, json.dumps(thresholds),
                  len(audience.people), json.dumps(traces),
                  bool(harm_correction),
@@ -1278,7 +1305,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s,%s,'impact.assessed',%s)",
-                (audience.tenant_id, audience.card_id, json.dumps({
+                (canonical_tenant_id, canonical_card_id, json.dumps({
                     "snapshot_id": snapshot_id,
                     "recipient_count": len(audience.people),
                     "criteria_version": criteria_version,
