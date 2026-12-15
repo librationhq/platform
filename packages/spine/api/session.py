@@ -862,7 +862,8 @@ def oidc_start(request: Request) -> RedirectResponse:
         # Required-but-partial fails CLOSED (misconfigured); otherwise this
         # deployment simply has no crossing wired (the honest T0 posture).
         raise (_oidc_misconfigured() if oidc.required() else _no_idp())
-    refusal = None
+    issuer_mismatch = False
+    unreachable = False
     try:
         doc = oidc.discover(prov.issuer)
         state, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
@@ -884,15 +885,17 @@ def oidc_start(request: Request) -> RedirectResponse:
         # misconfiguration, not an outage, and told apart from one (R4).
         _LOG.warning("the identity provider names a different issuer than "
                      "SPINE_OIDC_ISSUER — a deployment misconfiguration")
-        refusal = _idp_issuer_mismatch
+        issuer_mismatch = True
     except Exception:
         # The provider is unreachable or answering nonsense. That is not a
         # refusal of this person and it is not "unconfigured" either — it is
         # its own fact, said in its own words and logged in full.
         _LOG.exception("the identity provider's discovery could not be read")
-        refusal = _idp_unreachable
-    if refusal is not None:
-        raise refusal() from None
+        unreachable = True
+    if issuer_mismatch:
+        raise _idp_issuer_mismatch() from None
+    if unreachable:
+        raise _idp_unreachable() from None
     return response
 
 
