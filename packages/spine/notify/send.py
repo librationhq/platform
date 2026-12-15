@@ -809,6 +809,8 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     read it, and a direct caller that passes none gets `wall_clock()`
     once."""
     send_clock = send_clock or wall_clock()
+    if dual_control_now is not None:
+        dual_control_now = _dual_control.validate_clock(dual_control_now)
     adapters = {"sms": adapter, "email": email_adapter}
     fictional_only = _any_fictional_only(adapters)
     # N2c (door 4457 A2): the seams answer BEFORE the fence — a refused
@@ -1906,6 +1908,8 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     fresh outbox item), never around it. The drive runs on `send_clock`,
     or on `wall_clock()` read once when a direct caller passes none."""
     send_clock = send_clock or wall_clock()
+    if dual_control_now is not None:
+        dual_control_now = _dual_control.validate_clock(dual_control_now)
     adapters = {"sms": adapter, "email": email_adapter}
     fictional_only = _any_fictional_only(adapters)
     # N2c (door 4457 A2): the seams first, before anything is read.
@@ -2029,6 +2033,32 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     `wall_clock()` read once when a direct caller passes none.
     """
     send_clock = send_clock or wall_clock()
+    if dual_control_now is not None:
+        dual_control_now = _dual_control.validate_clock(dual_control_now)
+    if dual_control_request_id is not None and dual_control_request_ids is not None:
+        raise ValueError(
+            "pass either dual_control_request_id or dual_control_request_ids, not both"
+        )
+    canon_dc_ids: dict[str, str] | None = None
+    canon_single_dc: str | None = None
+    if dual_control_request_ids is not None:
+        if not isinstance(dual_control_request_ids, Mapping):
+            raise ValueError(
+                "dual_control_request_ids must be a mapping of notice_id to request_id"
+            )
+        canon_dc_ids = {}
+        for raw_nid, raw_dc_id in dual_control_request_ids.items():
+            if not isinstance(raw_nid, (str, uuid.UUID)):
+                raise ValueError("dual_control_request_ids keys must be notice UUIDs")
+            canon_nid = _dual_control.validate_request_id(str(raw_nid))
+            canon_val = _dual_control.validate_request_id(raw_dc_id)
+            if canon_nid in canon_dc_ids and canon_dc_ids[canon_nid] != canon_val:
+                raise ValueError(
+                    f"dual_control_request_ids has conflicting entries for notice {canon_nid!r}"
+                )
+            canon_dc_ids[canon_nid] = canon_val
+    elif dual_control_request_id is not None:
+        canon_single_dc = _dual_control.validate_request_id(dual_control_request_id)
     adapters = {"sms": adapter, "email": email_adapter}
     fictional_only = _any_fictional_only(adapters)
     # N2c (door 4457 A2): the seams first, before the scan — an epoch
@@ -2061,33 +2091,12 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
             (tenant_id, send_clock))
         due = [(n, c) for n, c, _ in cur.fetchall()]
-    if dual_control_request_id is not None and dual_control_request_ids is not None:
-        raise ValueError(
-            "pass either dual_control_request_id or dual_control_request_ids, not both"
-        )
-    canon_dc_ids: dict[str, str] | None = None
-    if dual_control_request_ids is not None:
-        if not isinstance(dual_control_request_ids, Mapping):
-            raise ValueError(
-                "dual_control_request_ids must be a mapping of notice_id to request_id"
-            )
-        canon_dc_ids = {}
-        for raw_nid, raw_dc_id in dual_control_request_ids.items():
-            if not isinstance(raw_nid, (str, uuid.UUID)):
-                raise ValueError("dual_control_request_ids keys must be notice UUIDs")
-            canon_nid = _dual_control.validate_request_id(str(raw_nid))
-            canon_val = _dual_control.validate_request_id(raw_dc_id)
-            if canon_nid in canon_dc_ids and canon_dc_ids[canon_nid] != canon_val:
-                raise ValueError(
-                    f"dual_control_request_ids has conflicting entries for notice {canon_nid!r}"
-                )
-            canon_dc_ids[canon_nid] = canon_val
-    elif dual_control_request_id is not None and len(due) > 1:
-        # Side-Kick R1 [P1-2]: A singular dual_control_request_id is bound to
-        # ONE notice; never broadcast it to sibling notices in the batch (which
-        # would clobber sibling Beat-2 auto-resolution). Resolve its target_ref
-        # under tenant_id and forward it ONLY to the matching notice.
-        canon_single_dc = _dual_control.validate_request_id(dual_control_request_id)
+    if canon_single_dc is not None and due:
+        # Side-Kick R1/R2 [P1-2]: A singular dual_control_request_id is bound to
+        # ONE notice; never forward it to an unrelated notice (even when
+        # len(due) == 1, which would clobber that notice's Beat-2 auto-resolution).
+        # Resolve its target_ref under tenant_id and forward it ONLY to the
+        # matching notice.
         canon_dc_ids = {}
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -2120,7 +2129,7 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         dc_req_id = (
             canon_dc_ids.get(canon_notice_key)
             if canon_dc_ids is not None
-            else dual_control_request_id
+            else None
         )
         thaw_lease_id = None
         try:

@@ -1421,6 +1421,62 @@ def _notice_of(payload, outbox_id: str) -> str:
 #: three independent guards.**
 
 
+def _stamp_aggregate_cap_hold_on_epoch_stale(
+    conn,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    outbox_id: str,
+    window_clock: datetime | None,
+    fictional_only: bool,
+) -> None:
+    """When `claim_for_send()` fails with `EpochStale` while a caller-supplied
+    `dual_control_request_id` was provided (e.g. bogus/mismatched/expired grant
+    on a rolling-window breach), re-verify under `lock_tenant_aggregate_cap`
+    whether the rolling-window aggregate cap is currently breached and stamp the
+    sticky `#655` `aggregate_cap_hold` before the original `EpochStale` escapes.
+
+    Never masks the original `EpochStale` (except `NotFictional` when
+    `fictional_only=True` races a live cutover, which rolls back the stamp).
+    """
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+        cur.execute(
+            "SELECT state, approval_id FROM spine.notices "
+            "WHERE tenant_id = %s AND notice_id = %s",
+            (tenant_id, notice_id),
+        )
+        arow = cur.fetchone()
+        if arow is None or arow[0] != "approved" or arow[1] is None:
+            return
+        try:
+            cap, window_seconds, _ = read_cap_policy(cur)
+            fresh_dec, effective_now = check_windowed_aggregate_cap(
+                cur,
+                tenant_id=tenant_id,
+                notice_id=notice_id,
+                cap=cap,
+                window_seconds=window_seconds,
+                window_clock=window_clock,
+                include_live_claims=True,
+            )
+        except (ValueError, EpochStale):
+            return
+        if not fresh_dec.allowed and should_stamp_aggregate_cap_hold(fresh_dec):
+            stamp_aggregate_cap_hold(
+                cur,
+                tenant_id=tenant_id,
+                outbox_id=outbox_id,
+                decision=fresh_dec,
+                held_at=effective_now,
+                approval_id=str(arow[1]),
+                expected_state="pending",
+            )
+            if fictional_only:
+                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+
+
 def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    lease_seconds: int, fictional_only: bool = False,
                    window_clock: datetime | None = None,
@@ -1522,9 +1578,32 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         if fresh_refusal is not None:
             raise fresh_refusal
         if recheck_allowed:
-            epoch = current_epoch(
-                conn, tenant_id=tenant_id, notice_id=notice_id, **epoch_kwargs
+            try:
+                epoch = current_epoch(
+                    conn, tenant_id=tenant_id, notice_id=notice_id, **epoch_kwargs
+                )
+            except EpochStale:
+                if dual_control_request_id is not None:
+                    _stamp_aggregate_cap_hold_on_epoch_stale(
+                        conn,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        outbox_id=outbox_id,
+                        window_clock=window_clock,
+                        fictional_only=fictional_only,
+                    )
+                raise
+    except EpochStale:
+        if dual_control_request_id is not None:
+            _stamp_aggregate_cap_hold_on_epoch_stale(
+                conn,
+                tenant_id=tenant_id,
+                notice_id=notice_id,
+                outbox_id=outbox_id,
+                window_clock=window_clock,
+                fictional_only=fictional_only,
             )
+        raise
 
     cap_refusal: EpochStale | None = None
     claimed = False
@@ -1631,13 +1710,25 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         if claimed and fictional_only:
                             _require_fictional(cur, tenant_id=tenant_id, lock=True)
         if need_dc_pin:
-            epoch = current_epoch(
-                conn,
-                tenant_id=tenant_id,
-                notice_id=notice_id,
-                _pin_dual_control=True,
-                **epoch_kwargs,
-            )
+            try:
+                epoch = current_epoch(
+                    conn,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    _pin_dual_control=True,
+                    **epoch_kwargs,
+                )
+            except EpochStale:
+                if dual_control_request_id is not None:
+                    _stamp_aggregate_cap_hold_on_epoch_stale(
+                        conn,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        outbox_id=outbox_id,
+                        window_clock=window_clock,
+                        fictional_only=fictional_only,
+                    )
+                raise
             continue
         break
     if cap_refusal is not None:

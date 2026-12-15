@@ -6614,6 +6614,452 @@ class DualControlUnitTest(unittest.TestCase):
                 dual_control_now=BASE_NOW,
             )
 
+    # ── Side-Kick Round 2 / Round 3 FINAL Cures (P1-1, P1-2, P2-3) ────────
+
+    def test_sk_r2_p1_1_claim_for_send_stamps_sticky_hold_on_epoch_stale_paths_a_and_b(self):
+        """Side-Kick R2 [P1-1]: claim_for_send MUST stamp #655 sticky
+        aggregate_cap_hold before re-raising EpochStale when a bogus, expired,
+        or mismatched dual_control_request_id fails on a rolling-window breach
+        across BOTH Path A (initial current_epoch + recheck_allowed retry) AND
+        Path B (need_dc_pin=True after claimed->executed race), while preserving
+        fictional_only live-cutover rollback."""
+        from unittest import mock
+        from packages.spine.notify.aggregate_cap import AggregateCapDecision
+        NotFictional = dispatch_mod.NotFictional
+
+        # Create a grant bound to NOTICE_2 (mismatched for NOTICE_1) and an expired grant for NOTICE_1
+        dc_other = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_2,
+            recipient_count=100,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Mismatched grant for NOTICE_2",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=dc_other.request_id,
+            expected_commitment=dc_other.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign NOTICE_2 grant",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        dc_expired = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=100,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Expired grant for NOTICE_1",
+            ttl_seconds=60,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=dc_expired.request_id,
+            expected_commitment=dc_expired.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign expired grant",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        bogus_dc_id = "00000000-0000-4000-8000-00000000dead"
+        snap_id = "00000000-0000-4000-8000-000000000971"
+        approval_id = "00000000-0000-4000-8000-000000000871"
+        outbox_id = "00000000-0000-4000-8000-000000000771"
+        orig_execute = _FakeCursor.execute
+
+        def dispatch_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT pg_advisory_xact_lock("):
+                cur_self._rows = [(None,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT payload_ref FROM spine.outbox"):
+                cur_self._rows = [({"notice_id": NOTICE_1},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry"):
+                cur_self._rows = [("approved", approval_id, "rel-1", None, False)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT state, approval_id FROM spine.notices"):
+                cur_self._rows = [("approved", approval_id)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT token_id FROM spine.approval_tokens"):
+                cur_self._rows = [("tok-1",)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT artifact->>'snapshot_id', approver_ref, artifact, rendering_hash FROM spine.approvals"):
+                cur_self._rows = [(snap_id, "dean-rivera", {"snapshot_id": snap_id}, HASH_A)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT policy_key, value, version FROM spine.send_policy"):
+                cur_self._rows = [
+                    ("global_send_freeze", {"frozen": False}, 1),
+                    ("blast_radius_cap", {"cap": 150, "window_seconds": 86400}, 1),
+                ]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value, version FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+                cur_self._rows = [({"cap": 150, "window_seconds": 86400}, 1)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT frozen, version FROM spine.tenant_send_freeze"):
+                cur_self._rows = [(False, 0)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT recipient_count FROM spine.impact_snapshots"):
+                cur_self._rows = [(100,)]  # candidate <= 150
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        breach_dec = AggregateCapDecision(
+            allowed=False, held_prior=False, cap=150, window_seconds=86400,
+            prior_distinct=80, candidate_distinct=100, combined_distinct=180,
+            in_flight_distinct=0, reason="rolling window 80 + 100 = 180 > 150",
+        )
+        allow_dec = AggregateCapDecision(
+            allowed=True, held_prior=False, cap=150, window_seconds=86400,
+            prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+            in_flight_distinct=0,
+        )
+
+        # Path A: initial current_epoch hits rolling breach & raises plain EpochStale on bogus/mismatched/expired DC
+        for label, bad_dc_id, dc_now in (
+            ("bogus", bogus_dc_id, BASE_NOW + timedelta(seconds=10)),
+            ("mismatched", dc_other.request_id, BASE_NOW + timedelta(seconds=10)),
+            ("expired", dc_expired.request_id, BASE_NOW + timedelta(seconds=120)),
+        ):
+            with self.subTest(path="A", kind=label):
+                with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+                     mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(breach_dec, dc_now)), \
+                     mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+                    with self.assertRaises(dispatch_mod.EpochStale) as ctx:
+                        dispatch_mod.claim_for_send(
+                            self.conn,
+                            tenant_id=T1,
+                            outbox_id=outbox_id,
+                            claimant="worker-a",
+                            lease_seconds=60,
+                            dual_control_request_id=bad_dc_id,
+                            dual_control_now=dc_now,
+                        )
+                    self.assertNotIsInstance(ctx.exception, dispatch_mod.AggregateCapExceeded)
+                    mock_stamp.assert_called_once()
+                    self.assertEqual(mock_stamp.call_args.kwargs.get("expected_state"), "pending")
+                    self.assertEqual(mock_stamp.call_args.kwargs.get("outbox_id"), outbox_id)
+                    self.assertEqual(mock_stamp.call_args.kwargs.get("approval_id"), approval_id)
+
+        # Path A with fictional_only=True: _require_fictional runs inside tx and propagates NotFictional
+        with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(breach_dec, BASE_NOW + timedelta(seconds=10))), \
+             mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp, \
+             mock.patch.object(dispatch_mod, "_require_fictional", side_effect=NotFictional("cutover")) as mock_fic:
+            with self.assertRaises(NotFictional):
+                dispatch_mod.claim_for_send(
+                    self.conn,
+                    tenant_id=T1,
+                    outbox_id=outbox_id,
+                    claimant="worker-a",
+                    lease_seconds=60,
+                    fictional_only=True,
+                    dual_control_request_id=bogus_dc_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=10),
+                )
+            mock_stamp.assert_called_once()
+            mock_fic.assert_called_once()
+            self.assertTrue(mock_fic.call_args.kwargs.get("lock"))
+
+        # Path B: unlocked current_epoch allows, locked tx hits rolling breach -> need_dc_pin=True ->
+        # current_epoch(..., _pin_dual_control=True) raises EpochStale on bogus/mismatched/expired DC ->
+        # MUST stamp sticky aggregate_cap_hold before re-raising EpochStale!
+        for label, bad_dc_id, dc_now in (
+            ("bogus", bogus_dc_id, BASE_NOW + timedelta(seconds=10)),
+            ("mismatched", dc_other.request_id, BASE_NOW + timedelta(seconds=10)),
+            ("expired", dc_expired.request_id, BASE_NOW + timedelta(seconds=120)),
+        ):
+            with self.subTest(path="B", kind=label):
+                phase = {"called": 0}
+
+                def race_breach_agg(_cur, **kw):
+                    phase["called"] += 1
+                    if phase["called"] == 1:
+                        return (allow_dec, dc_now)
+                    return (breach_dec, dc_now)
+
+                with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+                     mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=race_breach_agg), \
+                     mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+                    with self.assertRaises(dispatch_mod.EpochStale) as ctx:
+                        dispatch_mod.claim_for_send(
+                            self.conn,
+                            tenant_id=T1,
+                            outbox_id=outbox_id,
+                            claimant="worker-b",
+                            lease_seconds=60,
+                            dual_control_request_id=bad_dc_id,
+                            dual_control_now=dc_now,
+                        )
+                    self.assertNotIsInstance(ctx.exception, dispatch_mod.AggregateCapExceeded)
+                    mock_stamp.assert_called_once()
+                    self.assertEqual(mock_stamp.call_args.kwargs.get("expected_state"), "pending")
+                    self.assertEqual(mock_stamp.call_args.kwargs.get("outbox_id"), outbox_id)
+
+    def test_sk_r2_p1_2_release_deferred_singular_id_len1_isolation_and_invalid_uuid_consistency(self):
+        """Side-Kick R2 [P1-2]:
+        (a) release_deferred with len(due) == 1 (NOTICE_2 holding Beat-2 DC_B) called with
+            singular dual_control_request_id=DC_A (bound to NOTICE_1) MUST NOT forward DC_A
+            to NOTICE_2 (NOTICE_2 releases cleanly via Beat-2 with ZERO epoch_refused);
+        (b) release_deferred with len(due) == 1 (NOTICE_1) called with DC_A.upper() forwards
+            canonical lowercase DC_A;
+        (c) malformed dual_control_request_id='not-a-uuid' raises ValueError identically for
+            len(due) == 0, 1, and >1 (validated at entry before scanning due)."""
+        from unittest import mock
+        from packages.spine.notify import send as send_mod
+
+        card_a = "00000000-0000-4000-8000-00000000ca21"
+        card_b = "00000000-0000-4000-8000-00000000ca22"
+        dc_a = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=160,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="P1-2 R2 Notice A grant",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+
+        class _DummyAdapter:
+            fictional_only = False
+
+        def _make_due_conn(due_rows):
+            class _Cursor:
+                def __init__(self, db_ref):
+                    self._db = db_ref
+                    self._sql = ""
+                    self._params = None
+                def __enter__(self):
+                    return self
+                def __exit__(self, *a):
+                    return False
+                def execute(self, sql, params=None):
+                    self._sql = " ".join(sql.split())
+                    self._params = params
+                def fetchone(self):
+                    if "current_tenant" in self._sql:
+                        return (T1,)
+                    if "SELECT target_ref FROM spine.dual_control_requests" in self._sql:
+                        rec = self._db.requests.get(self._params[1])
+                        if rec and rec["tenant_id"] == self._params[0] and rec["power_kind"] == "over_cap_send":
+                            return (rec["target_ref"],)
+                        return None
+                    return None
+                def fetchall(self):
+                    return list(due_rows)
+
+            class _Conn:
+                def __init__(self, db_ref):
+                    self._db = db_ref
+                def cursor(self):
+                    return _Cursor(self._db)
+                def transaction(self):
+                    class _Tx:
+                        def __enter__(self_tx):
+                            return self_tx
+                        def __exit__(self_tx, *a):
+                            return False
+                    return _Tx()
+
+            return _Conn(self.db)
+
+        # (a) len(due) == 1 with unrelated NOTICE_2: DC_A MUST NOT be forwarded to NOTICE_2!
+        seen_calls: list[dict] = []
+
+        def capture_verify(conn, **kw):
+            seen_calls.append(kw)
+            return None
+
+        with mock.patch.object(send_mod, "_declared_wires"), \
+             mock.patch.object(send_mod, "_enclosure"), \
+             mock.patch.object(send_mod, "verify_hold_epoch", side_effect=capture_verify), \
+             mock.patch.object(send_mod, "check_sendable"), \
+             mock.patch.object(send_mod, "_drive_queued", return_value={"accepted": 1}), \
+             mock.patch.object(send_mod, "_release_thaw_lease"):
+            res = send_mod.release_deferred(
+                _make_due_conn([(NOTICE_2, card_b, BASE_NOW)]),
+                tenant_id=T1,
+                adapter=_DummyAdapter(),
+                dual_control_request_id=dc_a.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+        self.assertEqual(len(res), 1)
+        self.assertNotIn("epoch_refused", res[0])
+        self.assertEqual(len(seen_calls), 1)
+        self.assertEqual(seen_calls[0]["notice_id"], NOTICE_2)
+        self.assertNotIn(
+            "dual_control_request_id",
+            seen_calls[0],
+            f"Singular DC_A leaked to unrelated NOTICE_2 when len(due)==1: {seen_calls[0]}",
+        )
+        self.assertEqual(seen_calls[0].get("dual_control_now"), BASE_NOW + timedelta(seconds=10))
+
+        # (b) len(due) == 1 with matching NOTICE_1 and uppercase DC_A: forwards canonical lowercase DC_A
+        seen_calls.clear()
+        with mock.patch.object(send_mod, "_declared_wires"), \
+             mock.patch.object(send_mod, "_enclosure"), \
+             mock.patch.object(send_mod, "verify_hold_epoch", side_effect=capture_verify), \
+             mock.patch.object(send_mod, "check_sendable"), \
+             mock.patch.object(send_mod, "_drive_queued", return_value={"accepted": 1}), \
+             mock.patch.object(send_mod, "_release_thaw_lease"):
+            res_match = send_mod.release_deferred(
+                _make_due_conn([(NOTICE_1, card_a, BASE_NOW)]),
+                tenant_id=T1,
+                adapter=_DummyAdapter(),
+                dual_control_request_id=dc_a.request_id.upper(),
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+        self.assertEqual(len(res_match), 1)
+        self.assertEqual(seen_calls[0].get("dual_control_request_id"), dc_a.request_id)
+
+        # (c) Malformed dual_control_request_id raises ValueError identically for len(due) == 0, 1, >1
+        for due_rows in (
+            [],
+            [(NOTICE_2, card_b, BASE_NOW)],
+            [(NOTICE_1, card_a, BASE_NOW), (NOTICE_2, card_b, BASE_NOW)],
+        ):
+            with self.subTest(due_len=len(due_rows)):
+                with mock.patch.object(send_mod, "_declared_wires"), \
+                     mock.patch.object(send_mod, "_enclosure"):
+                    with self.assertRaises(ValueError):
+                        send_mod.release_deferred(
+                            _make_due_conn(due_rows),
+                            tenant_id=T1,
+                            adapter=_DummyAdapter(),
+                            dual_control_request_id="not-a-uuid",
+                        )
+
+    def test_sk_r2_p2_3_pg_catalog_pg_roles_and_unconditional_dual_control_now_entry_validation(self):
+        """Side-Kick R2 [P2-3]:
+        (a) dual_control.py and freeze.py qualify pg_catalog.pg_roles (zero unqualified FROM pg_roles);
+        (b) naive dual_control_now raises ValueError unconditionally at entry of send.run_send,
+            send.resume_send, send.release_deferred (even when len(due)==0 and id is None),
+            freeze.set_freeze, and all dispatch entry points."""
+        import inspect
+        from unittest import mock
+        from packages.spine.notify import send as send_mod
+
+        dc_src = inspect.getsource(dc)
+        freeze_src = inspect.getsource(freeze_mod)
+        self.assertIn("FROM pg_catalog.pg_roles", dc_src)
+        self.assertNotIn("FROM pg_roles", dc_src)
+        self.assertIn("FROM pg_catalog.pg_roles", freeze_src)
+        self.assertNotIn("FROM pg_roles", freeze_src)
+
+        class _DummyAdapter:
+            fictional_only = False
+
+        class _ZeroDueCursor:
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+            def execute(self, sql, params=None):
+                pass
+            def fetchone(self):
+                return (T1,)
+            def fetchall(self):
+                return []
+
+        class _ZeroDueConn:
+            def cursor(self):
+                return _ZeroDueCursor()
+
+        naive_now = datetime(2026, 12, 7, 12, 0, 0)
+        outbox_id = "00000000-0000-4000-8000-000000000772"
+
+        with mock.patch.object(send_mod, "_declared_wires"), \
+             mock.patch.object(send_mod, "_enclosure"):
+            with self.assertRaises(ValueError):
+                send_mod.run_send(
+                    _ZeroDueConn(),
+                    tenant_id=T1,
+                    outbox_id=outbox_id,
+                    claimant="worker-1",
+                    adapter=_DummyAdapter(),
+                    dual_control_request_id=None,
+                    dual_control_now=naive_now,
+                )
+            with self.assertRaises(ValueError):
+                send_mod.resume_send(
+                    _ZeroDueConn(),
+                    tenant_id=T1,
+                    notice_id=NOTICE_1,
+                    adapter=_DummyAdapter(),
+                    dual_control_request_id=None,
+                    dual_control_now=naive_now,
+                )
+            with self.assertRaises(ValueError):
+                send_mod.release_deferred(
+                    _ZeroDueConn(),
+                    tenant_id=T1,
+                    adapter=_DummyAdapter(),
+                    dual_control_request_id=None,
+                    dual_control_now=naive_now,
+                )
+
+        # Also verify freeze.set_freeze and dispatch entry points reject naive dual_control_now unconditionally
+        with self.assertRaises(ValueError):
+            freeze_mod.set_freeze(
+                self.conn,
+                actor_ref="dean-rivera",
+                reason="Naive clock probe",
+                frozen=True,
+                tenant_id=T1,
+                dual_control_request_id=None,
+                dual_control_now=naive_now,
+            )
+        with self.assertRaises(ValueError):
+            dispatch_mod.claim_for_send(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=outbox_id,
+                claimant="worker-1",
+                lease_seconds=60,
+                dual_control_request_id=None,
+                dual_control_now=naive_now,
+            )
+        with self.assertRaises(ValueError):
+            dispatch_mod.prepare_proceed_to_wire(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=outbox_id,
+                claimant="worker-1",
+                dual_control_request_id=None,
+                dual_control_now=naive_now,
+            )
+        with self.assertRaises(ValueError):
+            dispatch_mod.proceed_to_wire(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=outbox_id,
+                claimant="worker-1",
+                dual_control_request_id=None,
+                dual_control_now=naive_now,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -804,7 +804,7 @@ def _require_platform_role_for_global_freeze(conn, *, action: str) -> None:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT current_user, "
-            "COALESCE((SELECT r.rolsuper FROM pg_roles r WHERE r.rolname = current_user), false)"
+            "COALESCE((SELECT r.rolsuper FROM pg_catalog.pg_roles r WHERE r.rolname = current_user), false)"
         )
         row = cur.fetchone()
     if row is None or not bool(row[1]) or str(row[0]) == "spine_app":

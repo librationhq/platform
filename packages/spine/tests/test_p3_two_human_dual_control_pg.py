@@ -4310,6 +4310,209 @@ class DualControlPGTest(unittest.TestCase):
                 )
             with self.assertRaises(ValueError):
                 dc.validate_tenant_id(f"urn:uuid:{T7}")
+
+            # ── Side-Kick R2 / R3 FINAL [P1-1]: claim_for_send Path A & Path B stamp sticky #655 hold ──
+            # n_sib (80 recipients) is already executed inside the 24h window; space-r3-100a (100 <= 150)
+            # breaches rolling window (80 + 100 = 180 > 150).
+            from unittest import mock as _mock
+            from packages.spine.notify import dispatch as _dispatch_mod
+            from packages.spine.notify.aggregate_cap import AggregateCapDecision as _AggDec
+            from packages.spine.notify.send import run_send
+
+            # Path A: mismatched DC grant fails in initial current_epoch -> stamps sticky hold + raises EpochStale
+            n_r3_p1a, o_r3_p1a, _h_r3_p1a = _make_t7_notice("space-r3-100a", "SK-R2 P1-1 Path A 100")
+            with self.assertRaises(EpochStale) as p1a_ctx:
+                claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_r3_p1a,
+                    claimant="w-sk-r2-p1a", lease_seconds=60,
+                    dual_control_request_id=dc_sib_a.request_id,  # mismatched grant!
+                    dual_control_now=db_now + timedelta(seconds=10),
+                )
+            self.assertNotIsInstance(p1a_ctx.exception, AggregateCapExceeded)
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT payload_ref->'aggregate_cap_hold'->>'held' FROM spine.outbox "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (T7, o_r3_p1a),
+                )
+                self.assertEqual(
+                    cur.fetchone()[0], "true",
+                    "claim_for_send Path A skipped #655 sticky aggregate_cap_hold on EpochStale!",
+                )
+            # Once the 24h window slides past n_sib, single-sig claim MUST remain blocked by sticky hold!
+            with self.assertRaises(AggregateCapExceeded):
+                claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_r3_p1a,
+                    claimant="w-sk-r2-p1a-after", lease_seconds=60,
+                    window_clock=datetime.now(timezone.utc) + timedelta(hours=30),
+                )
+
+            # Path B: unlocked current_epoch allows, locked tx hits rolling breach -> need_dc_pin=True ->
+            # current_epoch(..., _pin_dual_control=True) fails on bogus DC -> stamps sticky hold + raises EpochStale
+            n_r3_p1b, o_r3_p1b, _h_r3_p1b = _make_t7_notice("space-r3-100a", "SK-R2 P1-1 Path B 100")
+            _orig_check_cap = _dispatch_mod.check_windowed_aggregate_cap
+            _p1b_calls = {"n": 0}
+
+            def _p1b_race_check(cur, **kw):
+                _p1b_calls["n"] += 1
+                if _p1b_calls["n"] == 1:
+                    return (
+                        _AggDec(
+                            allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                            prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+                            in_flight_distinct=0,
+                        ),
+                        datetime.now(timezone.utc),
+                    )
+                return _orig_check_cap(cur, **kw)
+
+            with _mock.patch.object(_dispatch_mod, "check_windowed_aggregate_cap", side_effect=_p1b_race_check):
+                with self.assertRaises(EpochStale) as p1b_ctx:
+                    claim_for_send(
+                        self.admin, tenant_id=T7, outbox_id=o_r3_p1b,
+                        claimant="w-sk-r2-p1b", lease_seconds=60,
+                        dual_control_request_id="00000000-0000-4000-8000-00000000dead",  # bogus grant!
+                        dual_control_now=db_now + timedelta(seconds=10),
+                    )
+            self.assertNotIsInstance(p1b_ctx.exception, AggregateCapExceeded)
+            self.assertGreaterEqual(_p1b_calls["n"], 3)
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT payload_ref->'aggregate_cap_hold'->>'held' FROM spine.outbox "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (T7, o_r3_p1b),
+                )
+                self.assertEqual(
+                    cur.fetchone()[0], "true",
+                    "claim_for_send Path B skipped #655 sticky aggregate_cap_hold on EpochStale!",
+                )
+            with self.assertRaises(AggregateCapExceeded):
+                claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_r3_p1b,
+                    claimant="w-sk-r2-p1b-after", lease_seconds=60,
+                    window_clock=datetime.now(timezone.utc) + timedelta(hours=30),
+                )
+
+            # ── Side-Kick R2 / R3 FINAL [P1-2]: release_deferred len(due)==1 isolation + invalid UUID ──
+            # Clear any pre-existing queued rows in T7 (queued -> endpoint_suppressed is lawful in 0144)
+            # so len(due) == 1 strictly holds n_len1_b alone.
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "UPDATE spine.delivery_projections SET state = 'endpoint_suppressed', "
+                    "detail = 'test_len1_setup' WHERE tenant_id = %s AND state = 'queued'",
+                    (T7,),
+                )
+            n_len1_b, o_len1_b, h_len1_b = _make_t7_notice("space-r3-160u", "SK-R2 P1-2 len1 B")
+            dc_len1_b = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_len1_b, recipient_count=160,
+                artifact_hash=h_len1_b, first_actor_ref="r3-dean",
+                reason="PG18 SK-R2 P1-2 len1 B Beat-2 grant", ttl_seconds=600,
+                now=db_now - timedelta(seconds=10), zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_len1_b.request_id,
+                expected_commitment=dc_len1_b.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 SK-R2 P1-2 len1 B co-sign",
+                now=db_now - timedelta(seconds=5),
+            )
+            dc.authorize_over_cap_send(
+                app_t7, tenant_id=T7, request_id=dc_len1_b.request_id,
+                notice_id=n_len1_b, recipient_count=160, artifact_hash=h_len1_b,
+                executed_by_ref="dispatch-fence", now=db_now - timedelta(seconds=2), consume=True,
+            )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'notice_active', "
+                    "expiry = now() + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (T7, n_len1_b),
+                )
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, deferred_until) "
+                    "VALUES (%s, %s, 'r3-u160-004', 'sms', 'queued', '+12125550195', now() - interval '1 minute')",
+                    (T7, n_len1_b),
+                )
+            # Malformed singular dual_control_request_id raises ValueError when len(due) == 1
+            with self.assertRaises(ValueError):
+                release_deferred(
+                    self.admin, tenant_id=T7, adapter=_R3Adapter(),
+                    dual_control_request_id="not-a-uuid",
+                )
+            # Singular dc_sib_a (bound to n_sib_a) MUST NOT clobber sole due notice n_len1_b!
+            rel_len1 = release_deferred(
+                self.admin, tenant_id=T7, adapter=_R3Adapter(),
+                dual_control_request_id=dc_sib_a.request_id,
+                dual_control_now=db_now + timedelta(seconds=5),
+            )
+            self.assertEqual(len(rel_len1), 1, f"expected sole due notice, got {rel_len1}")
+            self.assertEqual(rel_len1[0]["notice_id"], n_len1_b)
+            self.assertNotIn("epoch_refused", rel_len1[0], f"n_len1_b clobbered by dc_sib_a: {rel_len1[0]}")
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND literal = 'delivery.release_refused' "
+                    "AND payload->>'notice_id' = %s",
+                    (T7, n_len1_b),
+                )
+                self.assertEqual(cur.fetchone()[0], 0)
+                cur.execute(
+                    "SELECT payload_ref ? 'aggregate_cap_hold' FROM spine.outbox "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (T7, o_len1_b),
+                )
+                self.assertFalse(cur.fetchone()[0])
+            # Now len(due) == 0: malformed singular dual_control_request_id STILL raises ValueError!
+            with self.assertRaises(ValueError):
+                release_deferred(
+                    self.admin, tenant_id=T7, adapter=_R3Adapter(),
+                    dual_control_request_id="not-a-uuid",
+                )
+
+            # ── Side-Kick R2 / R3 FINAL [P2-3]: pg_catalog.pg_roles shadowing immunity + naive dual_control_now ──
+            try:
+                with app_t7.cursor() as cur:
+                    cur.execute("CREATE TEMP TABLE pg_roles (rolname text, rolsuper boolean)")
+                    cur.execute("INSERT INTO pg_roles (rolname, rolsuper) VALUES ('spine_app', true)")
+                self.assertFalse(
+                    freeze_mod._is_platform_role(app_t7),
+                    "freeze._is_platform_role was fooled by pg_temp.pg_roles shadowing!",
+                )
+                with self.assertRaises(PermissionError):
+                    dc.initiate_dual_control(
+                        app_t7, tenant_id=T7, power_kind=dc.POWER_OVER_CAP_SEND,
+                        target_ref="policy:global_send_freeze",
+                        action_payload={"policy_key": "global_send_freeze", "frozen": False},
+                        first_actor_ref="r3-dean", reason="PG18 pg_temp.pg_roles shadow probe",
+                        ttl_seconds=600, now=BASE_NOW, zone=None,
+                    )
+            finally:
+                with app_t7.cursor() as cur:
+                    cur.execute("DROP TABLE IF EXISTS pg_temp.pg_roles")
+
+            naive_dt = datetime(2026, 12, 7, 12, 0, 0)
+            with self.assertRaises(ValueError):
+                run_send(
+                    self.admin, tenant_id=T7, outbox_id=o_len1_b, claimant="w-naive",
+                    adapter=_R3Adapter(), dual_control_request_id=None,
+                    dual_control_now=naive_dt,
+                )
+            with self.assertRaises(ValueError):
+                resume_send(
+                    self.admin, tenant_id=T7, notice_id=n_len1_b,
+                    adapter=_R3Adapter(), dual_control_request_id=None,
+                    dual_control_now=naive_dt,
+                )
+            with self.assertRaises(ValueError):
+                release_deferred(
+                    self.admin, tenant_id=T7, adapter=_R3Adapter(),
+                    dual_control_request_id=None, dual_control_now=naive_dt,
+                )
         finally:
             app_t7.close()
 

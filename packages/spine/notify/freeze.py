@@ -44,7 +44,7 @@ def _is_platform_role(conn) -> bool:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT current_user, "
-            "COALESCE((SELECT r.rolsuper FROM pg_roles r WHERE r.rolname = current_user), false)"
+            "COALESCE((SELECT r.rolsuper FROM pg_catalog.pg_roles r WHERE r.rolname = current_user), false)"
         )
         row = cur.fetchone()
     if row is None:
@@ -465,6 +465,8 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     first row lands only on its first throw. The platform row cannot be
     absent at all any more (0083 refuses its DELETE, TRUNCATE and
     re-key), so `tenant_id=None` is always an UPDATE."""
+    if dual_control_now is not None:
+        dual_control_now = _dual_control.validate_clock(dual_control_now)
     if not isinstance(frozen, bool):
         raise ValueError("frozen must be a boolean")
     if not (
