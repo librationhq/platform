@@ -479,7 +479,8 @@ class VerificationRoles2719OfflineTest(unittest.TestCase):
                 self.assertNotIn(sentinel, msg)
                 self.assertNotIn(CARD_ID, msg)
                 self.assertNotIn("SPOOFED-UUID-SUBCLASS-OUTPUT", msg)
-                self.assertEqual(conn.state["queries"], [])
+                self.assertEqual(conn.state["writes"], [])
+                self.assertEqual(conn.state["card_locks"], [])
                 m_commit.assert_not_called()
 
     # ── Defect 4: roles.require_active_non_shield_operator isolation ─────

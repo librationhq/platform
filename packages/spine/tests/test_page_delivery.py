@@ -201,8 +201,9 @@ class Delivery(unittest.TestCase):
                         (B, EP_B))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, 'pg1-d-oncall')", (D,))
-            # The paged primary of A can sign in and answer (#547).
+            # The paged primary of A (and B's roster primary) can be paged (#547, #3159).
             _operator(cur, A, ONCALL)
+            _operator(cur, B, "pg1-b-oncall")
         cls.client.cookies.clear()
         r = cls.client.post("/api/console/session/login",
                             json={"handle": SEAT, "password": PW})
@@ -1277,14 +1278,17 @@ class Escalation(unittest.TestCase):
                     "(%s, 1, %s, %s, %s, 'fixture')", (B, slot, seat, endpoint))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s, 'pg2-b-oncall')", (B,))
-            # The paged seats of A can sign in (#547): the primary, the
-            # backup, and a seat whose handle differs only in letter case.
-            for handle in (ONCALL, BACKUP, ONCALL_CASED):
+            # The paged seats of A and B (#547, #3159): the primary, the
+            # backups, and a seat whose handle differs only in letter case.
+            for tenant_seed, handle in (
+                (A, ONCALL), (A, BACKUP), (A, BACKUP_2), (A, ONCALL_CASED),
+                (B, "pg2-b-oncall"), (B, B_BACKUP),
+            ):
                 cur.execute(
                     "INSERT INTO spine.operators (tenant_id, handle, "
                     "display_name, password_hash) VALUES (%s, %s, %s, "
                     "crypt(%s, gen_salt('bf')))",
-                    (A, handle, f"Seat {handle}", PW))
+                    (tenant_seed, handle, f"Seat {handle}", PW))
         cls._login(SEAT)
 
     @classmethod

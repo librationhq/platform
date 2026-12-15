@@ -28,7 +28,10 @@ _SEP_RUN = re.compile("[" + SEP + "]+")
 def is_stop_all(body: str) -> bool:
     """Whether the whole body is the two words STOP and ALL: ASCII letters in
     any letter case, separated and surrounded only by `SEP`, optionally
-    ending in one run of `.` and `!`."""
+    ending in one run of `.` and `!`. Returns `False` for any non-exact
+    `str`."""
+    if type(body) is not str:
+        return False
     text = body.strip(SEP).rstrip(".!").strip(SEP)
     words = _SEP_RUN.split(text)
     return (len(words) == 2

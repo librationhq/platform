@@ -121,6 +121,11 @@ class PagingDelivery251825192521PG(unittest.TestCase):
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant,))
             cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, "
+                "display_name, password_hash) VALUES (%s, %s, 'On-Call 2518', "
+                "crypt('meridian-sandbox', gen_salt('bf')))",
+                (tenant, ONCALL))
+            cur.execute(
                 "INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
                 "VALUES (%s, %s)", (tenant, ONCALL))
             cur.execute(
@@ -128,6 +133,11 @@ class PagingDelivery251825192521PG(unittest.TestCase):
                 "seat_ref, endpoint, set_by) VALUES (%s, 1, 'primary', %s, "
                 "%s, 'fixture')", (tenant, ONCALL, EP_PRIMARY))
             if with_backup:
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, "
+                    "display_name, password_hash) VALUES (%s, %s, "
+                    "'Backup 2518', crypt('meridian-sandbox', gen_salt('bf')))",
+                    (tenant, BACKUP))
                 cur.execute(
                     "INSERT INTO spine.oncall_roster (tenant_id, revision, "
                     "slot, seat_ref, endpoint, set_by) VALUES (%s, 1, "

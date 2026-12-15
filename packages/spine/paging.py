@@ -106,19 +106,30 @@ def _ack_minutes(cur) -> int:
     return row[0]["minutes"]
 
 
+def _operational_seat_eligible_sql(seat_expr: str) -> str:
+    """SQL boolean predicate over `%(t)s`: True iff `seat_expr` resolves to
+    an active operator of this campus (`spine.operators.active = true`) who
+    does NOT hold any Ruling-140 shield role (`roles.SHIELD_SEATS` in
+    `spine.operator_roles`, issue #3159)."""
+    from packages.spine.roles import SHIELD_SEATS
+
+    return (
+        "EXISTS (SELECT 1 FROM spine.operators o "
+        f"WHERE o.tenant_id = %(t)s AND o.handle = {seat_expr} AND o.active) "
+        f"AND {seat_expr} NOT IN (" + SHIELD_SEATS + ")"
+    )
+
+
 def _appeal_seat_eligible_sql(seat_expr: str, appeal_id_expr: str) -> str:
     """SQL boolean predicate over `%(t)s` and `%(non_contested)s`: True iff
     `seat_expr` is an active, non-shield operator of this campus who is not
     contested on appeal `appeal_id_expr` (issue #730). Keeps
     `spine.appeals.created_at` strictly inside SQL."""
     from packages.spine.appeal import _contested_sql, _opened_seq_sql
-    from packages.spine.roles import SHIELD_SEATS
 
     return (
-        "EXISTS (SELECT 1 FROM spine.operators o "
-        f"WHERE o.tenant_id = %(t)s AND o.handle = {seat_expr} AND o.active) "
-        f"AND {seat_expr} NOT IN (" + SHIELD_SEATS + ") "
-        "AND NOT EXISTS (SELECT 1 FROM spine.appeals ap "
+        _operational_seat_eligible_sql(seat_expr)
+        + " AND NOT EXISTS (SELECT 1 FROM spine.appeals ap "
         f"WHERE ap.tenant_id = %(t)s AND ap.appeal_id = {appeal_id_expr} "
         "AND ap.concerns ? 'report_id' "
         "AND EXISTS (SELECT 1 FROM ("
@@ -132,12 +143,12 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
              subject_id=None, page_id=None) -> str:
     """What the stale seal may truthfully say: `backup` when the campus's
     newest on-call roster revision names an eligible backup seat, else
-    `none_configured`. For `APPEAL_KIND`, the backup seat must also be
-    active, non-shield, and non-contested on that appeal (issue #730,
-    evaluated strictly inside SQL), and the page must not already have
-    targeted the backup slot directly (via a backup delivery attempt or via
-    `pages.contact_ref` naming the current backup seat). A pure read on the
-    sweep's own cursor."""
+    `none_configured`. Every subject requires the backup seat to resolve to
+    an active non-shield operator (issue #3159) and not already have been
+    targeted via a backup delivery attempt. For `APPEAL_KIND`, the backup
+    seat must also be non-contested on that appeal (issue #730, evaluated
+    strictly inside SQL) and not already named in `pages.contact_ref`. A
+    pure read on the sweep's own cursor."""
     if subject_kind == APPEAL_KIND and subject_id is not None:
         from packages.spine.appeal import _NON_CONTESTED_ACTS
 
@@ -163,11 +174,22 @@ def _cascade(cur, tenant_id: str, *, subject_kind: str | None = None,
             + already_backup_sql,
             params)
         return "backup" if cur.fetchone() is not None else "none_configured"
+    already_backup_sql = ""
+    params = {"t": tenant_id}
+    if page_id is not None:
+        params["page_id"] = page_id
+        already_backup_sql = (
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
+            "      AND a.slot = 'backup')"
+        )
     cur.execute(
-        "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %s "
+        "SELECT 1 FROM spine.oncall_roster r WHERE r.tenant_id = %(t)s "
         "  AND r.slot = 'backup' AND r.revision = (SELECT max(m.revision) "
-        "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
-        (tenant_id, tenant_id))
+        "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
+        "  AND " + _operational_seat_eligible_sql("r.seat_ref")
+        + already_backup_sql,
+        params)
     return "backup" if cur.fetchone() is not None else "none_configured"
 
 

@@ -470,15 +470,16 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
         raise ValueError(
             "an attestation actor handle must not contain leading, trailing, "
             "whitespace, invisible, or control characters")
-    canonical_card_id = _canonical_card_id(card_id)
     actor = {"type": "human", "ref": actor_ref}
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             require_active_non_shield_operator(cur, tenant_id, actor_ref)
-            # Ruling 140: operator and shield-seat enforcement runs before
-            # body-content validation so a shield seat always receives
-            # ShieldSeatRefused rather than a content ValueError.
+            # Ruling 140 (#3157): tenancy and operator/shield-seat enforcement
+            # run before card_id and body-content validation so a shield seat
+            # always receives ShieldSeatRefused (and a cross-tenant/unset-tenant
+            # session fails tenancy) rather than a card_id or content ValueError.
+            canonical_card_id = _canonical_card_id(card_id)
             require_visible_single_line(
                 evidence,
                 field_name="evidence",

@@ -362,8 +362,12 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                         actor_ref="dean-rivera",
                         reason=bad_reason,
                     )
-                self.assertEqual(conn.state["queries"], [])
                 self.assertEqual(conn.state["writes"], [])
+                sqls = [" ".join(q[0].split()) for q in conn.state["queries"]]
+                self.assertFalse(
+                    any(s.startswith("UPDATE spine.escalation_tasks") for s in sqls),
+                    f"invalid reason must fail before UPDATE, got {sqls}",
+                )
 
     def test_store_refuses_str_subclasses_for_reason_and_actor(self):
         class MyStr(str):
@@ -394,8 +398,12 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                         actor_ref="dean-rivera",
                         reason=bad_reason,
                     )
-                self.assertEqual(conn.state["queries"], [])
                 self.assertEqual(conn.state["writes"], [])
+                sqls = [" ".join(q[0].split()) for q in conn.state["queries"]]
+                self.assertFalse(
+                    any(s.startswith("UPDATE spine.escalation_tasks") for s in sqls),
+                    f"invalid reason must fail before UPDATE, got {sqls}",
+                )
 
         with self.subTest(actor_subclass="MyStr"):
             conn = _make_fake_conn()

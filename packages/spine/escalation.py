@@ -542,18 +542,22 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
             "an escalation resolver handle must be a canonical non-empty "
             "handle with no leading, trailing, whitespace, invisible, or "
             "control characters")
-    require_visible_single_line(
-        reason,
-        field_name="reason",
-        empty_message=(
-            "answering an escalation needs a recorded reason: the clock "
-            "noticed silence, and 'handled' with no sentence behind it is "
-            "how silence wins twice"),
-    )
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             require_active_non_shield_operator(cur, tenant_id, actor_ref)
+            # Ruling 140 (#3156): tenancy and active non-shield operator
+            # enforcement run BEFORE reason validation so a shield seat always
+            # receives ShieldSeatRefused (PermissionError) and a cross-tenant
+            # or unset-tenant session fails tenancy before any content ValueError.
+            require_visible_single_line(
+                reason,
+                field_name="reason",
+                empty_message=(
+                    "answering an escalation needs a recorded reason: the clock "
+                    "noticed silence, and 'handled' with no sentence behind it is "
+                    "how silence wins twice"),
+            )
             cur.execute(
                 "UPDATE spine.escalation_tasks SET resolved_at = now(), "
                 "resolved_by = %s, resolution_note = %s "
@@ -797,20 +801,54 @@ _SEALED_APPEAL_ANSWER_SQL = (
 )
 
 
+_SQL_ALIAS_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*", re.ASCII)
+_PG_MAX_IDENT_BYTES = 63
+_SEALED_APPEAL_INNER_ALIASES = frozenset({"_ans", "_ans_op", "_ans_q", "_ans_ev"})
+_ANSWER_ROW_TOKEN_RE = re.compile(r"\b(?:a\.|_ans\.|_ans_q\b|_ans_ev\b)")
+
+
+def _validate_sql_alias(alias: str, *, name: str = "alias",
+                        max_len: int = _PG_MAX_IDENT_BYTES) -> str:
+    """Validate that `alias` is an exact `str` ASCII SQL identifier bounded to
+    PostgreSQL's identifier limit (issue #3158)."""
+    if (type(alias) is not str
+            or len(alias) > max_len
+            or _SQL_ALIAS_RE.fullmatch(alias) is None):
+        raise ValueError(
+            f"{name} must be an exact str SQL identifier matching "
+            f"^[A-Za-z_][A-Za-z0-9_]*$ (at most {max_len} chars)")
+    return alias
+
+
 def _sealed_answer_row_sql(appeal_alias: str = "a",
                            stage_alias: str = "_ans") -> str:
     """WHERE predicate tying a staged `appeal.answered` row (`stage_alias`)
     to `spine.appeals` (`appeal_alias`) as a valid, non-quarantined human
     answer (issue #696). Shared by `sealed_appeal_answer_sql` and the member
     receipt readers (`appeal.receipt`, `appeal.contests`)."""
-    sql = _SEALED_ANSWER_ROW_SQL
-    if appeal_alias != "a":
-        sql = re.sub(r"\ba\.", f"{appeal_alias}.", sql)
-    if stage_alias != "_ans":
-        sql = re.sub(r"\b_ans\.", f"{stage_alias}.", sql)
-        sql = re.sub(r"\b_ans_q\b", f"{stage_alias}_q", sql)
-        sql = re.sub(r"\b_ans_ev\b", f"{stage_alias}_ev", sql)
-    return sql
+    _validate_sql_alias(appeal_alias, name="appeal_alias")
+    _validate_sql_alias(stage_alias, name="stage_alias",
+                        max_len=_PG_MAX_IDENT_BYTES - len("_ev"))
+    appeal_lower = appeal_alias.lower()
+    stage_lower = stage_alias.lower()
+    inner_aliases = {f"{stage_lower}_q", f"{stage_lower}_ev"}
+    if appeal_lower == stage_lower or appeal_lower in inner_aliases:
+        raise ValueError(
+            "appeal_alias and stage_alias must be distinct (case-insensitively) "
+            "and must not collide with inner subquery aliases "
+            f"({stage_alias}_q, {stage_alias}_ev)")
+    if appeal_alias == "a" and stage_alias == "_ans":
+        return _SEALED_ANSWER_ROW_SQL
+    replacements = {
+        "a.": f"{appeal_alias}.",
+        "_ans.": f"{stage_alias}.",
+        "_ans_q": f"{stage_alias}_q",
+        "_ans_ev": f"{stage_alias}_ev",
+    }
+    return _ANSWER_ROW_TOKEN_RE.sub(
+        lambda m: replacements[m.group(0)],
+        _SEALED_ANSWER_ROW_SQL,
+    )
 
 
 def sealed_appeal_answer_sql(alias: str = "a") -> str:
@@ -824,9 +862,14 @@ def sealed_appeal_answer_sql(alias: str = "a") -> str:
     without its sealed human `appeal.answered` act evaluates False, so no
     unsealed row write ends her escalation, silences the appeal clock, drops
     her from the page lane, or shows a forged answer on her receipt page."""
+    _validate_sql_alias(alias, name="alias")
+    if alias.lower() in _SEALED_APPEAL_INNER_ALIASES:
+        raise ValueError(
+            "alias must not collide with inner subquery aliases "
+            "(_ans, _ans_op, _ans_q, _ans_ev)")
     if alias == "a":
         return _SEALED_APPEAL_ANSWER_SQL
-    return re.sub(r"\ba\.", f"{alias}.", _SEALED_APPEAL_ANSWER_SQL)
+    return re.sub(r"\ba\.", lambda _m: f"{alias}.", _SEALED_APPEAL_ANSWER_SQL)
 
 
 def appeal_unanswered_sql(alias: str = "a") -> str:

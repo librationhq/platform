@@ -157,9 +157,10 @@ def new_token() -> tuple[str, bytes]:
 
 
 def hash_of(token: str) -> bytes | None:
-    """The stored hash a link would have, or None for any string that is
-    not the shape of one (never a database read for those)."""
-    if len(token) != TOKEN_LENGTH or not token.isascii():
+    """The stored hash a link would have, or None for any value that is
+    not an exact `str` of the shape of one (never a database read for
+    those)."""
+    if type(token) is not str or len(token) != TOKEN_LENGTH or not token.isascii():
         return None
     return hashlib.sha256(token.encode("ascii")).digest()
 
