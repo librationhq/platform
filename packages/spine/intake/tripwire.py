@@ -496,7 +496,17 @@ _SEXUAL_VIOLENCE_STEMS = [
 # and the 11 above cover the four reserved words, not HELP; with HELP the
 # outlined capitals read differently are 14. Same directions as above;
 # still OPEN, still his.
+def _require_exact_str(value: object, *, field: str = "content_text") -> str:
+    """Refuse `str` subclasses and non-strings (#3262) so overridden `.lower()`,
+    `.translate()`, or `.casefold()` methods can never disagree with C
+    `PyUnicode` buffer readers (`json.dumps`, `content_commitment`, psycopg3)."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be an exact str")
+    return value
+
+
 def _fold(text: str) -> str:
+    _require_exact_str(text)
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
     if norm.isascii():
         return norm
@@ -706,6 +716,7 @@ def _drop_format(text: str) -> str:
     #2962), combining/enclosing/spacing mark (Mn, Me — #2853; Mc — #2962),
     and invisible filler/selector removed (issue 1068, WIRE_GATE_CHECKLIST 4e,
     #2962)."""
+    _require_exact_str(text)
     if text.isascii():
         return text
     drop = [ord(c) for c in set(text) if c >= "\x80" and _is_invisible(c)]
@@ -718,6 +729,7 @@ def _fold_and_drop(text: str) -> tuple[str, str, bool, bool]:
     """Fold `text` and strip invisible/format characters in one shared pass,
     returning `(folded, dropped, has_shy, has_dash)` so `tripwire_hit` and
     `spanish_entry_hit` never run NFKD or format stripping twice (#3212)."""
+    _require_exact_str(text)
     norm = unicodedata.normalize("NFKD", text.lower().replace("’", "'"))
     if norm.isascii():
         return norm, norm, False, False
@@ -757,6 +769,7 @@ _LEXICON_INNER_HYPHEN = re.compile(r"(?<=[^\W_])-+(?=[^\W_])")
 _LEXICON_STRETCH_RUN = re.compile(r"([^\W\d_])\1{2,}")
 _LEXICON_ASCII_STRETCH_RUN = re.compile(r"([a-z])\1{2,}")
 _LEXICON_DOUBLE_PAIR = re.compile(r"([^\W\d_])\1")
+_LEXICON_ANY_RUN = re.compile(r"([^\W\d_])\1+")
 _LEXICON_WORD_TOKEN = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
 _HAS_ASCII_LOWER = re.compile(r"[a-z]")
 # Longest folded lexicon entry is 29 chars ("no me deja salir de su cuarto");
@@ -853,12 +866,16 @@ def _build_lexicon_stretch_tables():
         for words in (_LEXICON_WORD_TOKEN.findall(_fold(entry)),)
         if words and _LEXICON_DOUBLE_PAIR.search(words[-1]) and len(words[-1]) >= 4
     }))
-    tail_skeletons = {
-        _LEXICON_DOUBLE_PAIR.sub(r"\1", w) for w in tail_double_prefixes
+    double_by_skeleton = {
+        _LEXICON_ANY_RUN.sub(r"\1", w): w for w in sorted(double_words)
     }
-    exact_skeletons = {
-        _LEXICON_DOUBLE_PAIR.sub(r"\1", w) for w in double_words
-    } - tail_skeletons
+    tail_by_skeleton = tuple(sorted(
+        ((_LEXICON_ANY_RUN.sub(r"\1", w), w) for w in tail_double_prefixes),
+        key=lambda item: len(item[0]),
+        reverse=True,
+    ))
+    tail_skeletons = {s for s, _w in tail_by_skeleton}
+    exact_skeletons = set(double_by_skeleton) - tail_skeletons
     parts = (
         [r"\b" + re.escape(s) for s in sorted(tail_skeletons, key=len, reverse=True)]
         + [r"\b" + re.escape(s) + r"\b"
@@ -869,6 +886,8 @@ def _build_lexicon_stretch_tables():
         ambiguous_doubles,
         unambiguous_doubles,
         tail_double_prefixes,
+        double_by_skeleton,
+        tail_by_skeleton,
         re.compile("|".join(parts)),
     )
 
@@ -878,6 +897,8 @@ def _build_lexicon_stretch_tables():
     _LEXICON_AMBIGUOUS_DOUBLES,
     _LEXICON_UNAMBIGUOUS_DOUBLES,
     _LEXICON_DOUBLE_TAIL_PREFIXES,
+    _LEXICON_DOUBLE_BY_SKELETON,
+    _LEXICON_DOUBLE_TAIL_BY_SKELETON,
     _LEXICON_DOUBLE_SKELETON_RE,
 ) = _build_lexicon_stretch_tables()
 
@@ -917,9 +938,27 @@ def _merged_windows(text: str, spans, radius: int = _LEXICON_WINDOW_RADIUS) -> l
         if hi <= prev_hi:
             continue
         if lo > prev_hi:
-            while lo > prev_hi and (text[lo - 1].isalnum() or text[lo - 1] == "'"):
+            while lo > prev_hi and (
+                text[lo - 1].isalnum()
+                or (
+                    text[lo - 1] == "'"
+                    and lo - 2 >= prev_hi
+                    and text[lo - 2].isalnum()
+                    and lo < n
+                    and text[lo].isalnum()
+                )
+            ):
                 lo -= 1
-        while hi < n and (text[hi].isalnum() or text[hi] == "'"):
+        while hi < n and (
+            text[hi].isalnum()
+            or (
+                text[hi] == "'"
+                and hi > lo
+                and text[hi - 1].isalnum()
+                and hi + 1 < n
+                and text[hi + 1].isalnum()
+            )
+        ):
             hi += 1
         if expanded and lo <= prev_hi:
             if hi > prev_hi:
@@ -929,36 +968,54 @@ def _merged_windows(text: str, spans, radius: int = _LEXICON_WINDOW_RADIUS) -> l
     return [text[lo:hi] for lo, hi in expanded]
 
 
+def _match_double_prefix_end(word: str, target: str) -> int | None:
+    """Walk `word` and `target` in lockstep by consecutive-character runs.
+
+    Returns the end index in `word` after matching all runs of `target`
+    (requiring every double-letter run in `target` to appear with length >= 2
+    in `word`), or `None` if `word` cannot collapse to `target` (#3265)."""
+    i, n = 0, len(word)
+    j, m = 0, len(target)
+    while j < m:
+        if i >= n:
+            return None
+        ch = target[j]
+        if word[i] != ch:
+            return None
+        t_start = j
+        while j < m and target[j] == ch:
+            j += 1
+        t_len = j - t_start
+        w_start = i
+        while i < n and word[i] == ch:
+            i += 1
+        w_len = i - w_start
+        if t_len >= 2 and w_len < 2:
+            return None
+    return i
+
+
 def _collapse_token_for_double(word: str, double_words=_LEXICON_DOUBLE_WORDS) -> str:
     """Collapse runs of >= 3 identical letters in a single stretched token to
-    1 or 2 letters, choosing a 2-letter collapse when a candidate matches a
-    double-letter lexicon word or an open-tail double-letter prefix
-    (`killll`, `atttacks`, `assssaulting`, `shooooters`, `reacccionan`;
-    #3179)."""
-    runs = []
-    for rm in _LEXICON_STRETCH_RUN.finditer(word):
-        runs.append(rm)
-        if len(runs) > 3:
-            return _LEXICON_STRETCH_RUN.sub(r"\1", word)
-    if not runs:
+    1 or 2 letters in O(len(word)) via precomputed 1-letter-skeleton tables,
+    choosing a 2-letter collapse when a candidate matches a double-letter
+    lexicon word or an open-tail double-letter prefix regardless of how many
+    characters in the panicked token were stretched (#3179, #3265)."""
+    if _LEXICON_STRETCH_RUN.search(word) is None:
         return word
-    prefix_hit = None
-    for mask in range(1, 1 << len(runs)):
-        parts = []
-        pos = 0
-        for idx, rm in enumerate(runs):
-            parts.append(word[pos:rm.start()])
-            ch = rm.group(1)
-            parts.append(ch + ch if (mask & (1 << idx)) else ch)
-            pos = rm.end()
-        parts.append(word[pos:])
-        cand = "".join(parts)
-        if cand in double_words:
-            return cand
-        if prefix_hit is None and cand.startswith(_LEXICON_DOUBLE_TAIL_PREFIXES):
-            prefix_hit = cand
-    if prefix_hit is not None:
-        return prefix_hit
+    skel = _LEXICON_ANY_RUN.sub(r"\1", word)
+    target = _LEXICON_DOUBLE_BY_SKELETON.get(skel)
+    if (
+        target is not None
+        and target in double_words
+        and _match_double_prefix_end(word, target) == len(word)
+    ):
+        return target
+    for tail_skel, tail_word in _LEXICON_DOUBLE_TAIL_BY_SKELETON:
+        if tail_word in double_words and skel.startswith(tail_skel):
+            end_pos = _match_double_prefix_end(word, tail_word)
+            if end_pos is not None:
+                return tail_word + _LEXICON_STRETCH_RUN.sub(r"\1", word[end_pos:])
     return _LEXICON_STRETCH_RUN.sub(r"\1", word)
 
 
@@ -979,10 +1036,28 @@ def _collapse_stretched_double_window(
         if m.start() < last:
             continue
         start = m.start()
-        while start > last and (window[start - 1].isalnum() or window[start - 1] == "'"):
+        while start > last and (
+            window[start - 1].isalnum()
+            or (
+                window[start - 1] == "'"
+                and start - 2 >= last
+                and window[start - 2].isalnum()
+                and start < n
+                and window[start].isalnum()
+            )
+        ):
             start -= 1
         end = m.end()
-        while end < n and (window[end].isalnum() or window[end] == "'"):
+        while end < n and (
+            window[end].isalnum()
+            or (
+                window[end] == "'"
+                and end > start
+                and window[end - 1].isalnum()
+                and end + 1 < n
+                and window[end + 1].isalnum()
+            )
+        ):
             end += 1
         out.append(window[last:start])
         token = window[start:end]
@@ -1020,7 +1095,7 @@ def _lexicon_search_stretched(
         one = _LEXICON_STRETCH_RUN.sub(r"\1", win)
         if pattern.search(one) is not None:
             return True
-        if _LEXICON_DOUBLE_SKELETON_RE.search(one) is not None:
+        if _LEXICON_DOUBLE_SKELETON_RE.search(_LEXICON_DOUBLE_PAIR.sub(r"\1", one)) is not None:
             double_aware, ambig_spans = _collapse_stretched_double_window(win)
             if double_aware != one and pattern.search(double_aware) is not None:
                 return True
@@ -1235,6 +1310,7 @@ _TOKEN = re.compile(r"[^\W_]+")  # ~~letters and digits~~; `_` is a boundary
 
 def _words(content_text: str) -> list[str]:
     """The rule's reading of a word (above); both functions below read it."""
+    _require_exact_str(content_text)
     return ["".join(str(unicodedata.decimal(c)) for c in t)
             if t.isdecimal() else t
             for t in _TOKEN.findall(_fold(content_text).casefold())]
@@ -1245,6 +1321,7 @@ def reserved_word_hit(content_text: str) -> bool:
 
     The first and the last are ruling 127's; the middle one is the v1.15
     clause. (DD-012: each class also holds its Spanish cries.)"""
+    _require_exact_str(content_text)
     words = _words(content_text)
     return bool(words) and (all(w in _RESERVED for w in words)
                             or all(w in _BARE_HELP for w in words)
@@ -1253,6 +1330,7 @@ def reserved_word_hit(content_text: str) -> bool:
 
 def spanish_cry_hit(content_text: str) -> bool:
     """Whether a Spanish cry stands as its own word (DD-012). Never a hold."""
+    _require_exact_str(content_text)
     return not _SPANISH_CRIES.isdisjoint(_words(content_text))
 
 
@@ -1567,6 +1645,51 @@ _RULE_FORWARDED_ES = frozenset(_THREAT_FORWARDED_ES)
 _RULE_RUN_ACTS_EN = frozenset(a for _n, a, _r in _THREAT_RUNS_EN)
 
 
+def _build_threat_double_tables():
+    """Precompute O(1) 1-letter-skeleton lookup tables for double-letter threat
+    words and double-letter Spanish attaching/imperative stems (#3265)."""
+    words: set[str] = set()
+    words.update(_THREAT_EN_FORMS)
+    words.update(_THREAT_EN_HEADS)
+    for _n, _f, needs in _THREAT_PHRASES_EN:
+        words.update(needs)
+    words.update(_THREAT_PASSIVE_BE_EN)
+    words.update(_THREAT_E1_PERSONS_EN)
+    es_verbs = list(_THREAT_ES_NAMES) + [h for _n, h, _w in _THREAT_PHRASES_ES]
+    es_prefixes: set[str] = set()
+    for v in dict.fromkeys(es_verbs):
+        for form in _forms_es(v):
+            words.add(form)
+            if _LEXICON_DOUBLE_PAIR.search(form) and (
+                form.endswith(_THREAT_ATTACHING_ENDINGS_ES)
+                or form in _ES_IMPERATIVE_STEMS
+            ):
+                es_prefixes.add(form)
+    for _n, _h, needs in _THREAT_PHRASES_ES:
+        for nw in needs:
+            f = _fold(nw)
+            words.add(f)
+            words.add(f + "s")
+    double_by_skel = {
+        _LEXICON_ANY_RUN.sub(r"\1", w): w
+        for w in sorted(words)
+        if _LEXICON_DOUBLE_PAIR.search(w)
+    }
+    prefix_by_p2: dict[str, list[tuple[str, str]]] = {}
+    for w in sorted(es_prefixes, key=len, reverse=True):
+        s = _LEXICON_ANY_RUN.sub(r"\1", w)
+        prefix_by_p2.setdefault(s[:2], []).append((s, w))
+    return (
+        double_by_skel,
+        {k: tuple(v) for k, v in prefix_by_p2.items()},
+    )
+
+
+_THREAT_DOUBLE_BY_SKELETON, _THREAT_DOUBLE_ES_PREFIX_BY_P2 = (
+    _build_threat_double_tables()
+)
+
+
 def _which(m) -> int:
     """The index of the act whose named group matched."""
     return next(k for k in range(len(_THREAT_ES_NAMES))
@@ -1574,20 +1697,57 @@ def _which(m) -> int:
 
 
 def _stretched(word: str) -> tuple:
-    """The word, and when its last letter runs three or more times, that
-    run read as one, two or none of the letter (none omitted when the whole
-    word is one letter, #2851). A scan from the end, never a backtracking
-    search."""
+    """The word, plus O(len(word)) collapsed readings for trailing, internal,
+    and leading runs of three or more identical letters (#2851, #3265).
+
+    Preserves the trailing-run zero-drop reading (`word[:k]` when `k > 0`,
+    omitting `""` when `k == 0`) alongside all-1-letter, all-2-letter, and
+    precomputed double-letter skeleton candidates for multi-run panicked
+    tokens (`kkkiiillllled`, `agaaarrrandoooseme`, `maaatame`)."""
+    if _LEXICON_ASCII_STRETCH_RUN.search(word) is None:
+        return (word,)
+    cands = [word]
     end = len(word)
     k = end - 1
     while k > 0 and word[k - 1] == word[end - 1]:
         k -= 1
-    if end - k < 3:
-        return (word,)
-    c = word[end - 1]
-    if k == 0:
-        return (word, c, c + c)
-    return (word, word[:k] + c, word[:k] + c + c, word[:k])
+    if end - k >= 3:
+        c = word[end - 1]
+        if k == 0:
+            cands.extend((c, c + c))
+        else:
+            cands.extend((word[:k] + c, word[:k] + c + c, word[:k]))
+    one = _LEXICON_STRETCH_RUN.sub(r"\1", word)
+    cands.append(one)
+    if end - k >= 3 and k > 0:
+        one_no_tail = _LEXICON_STRETCH_RUN.sub(r"\1", word[:k])
+        if one_no_tail:
+            cands.append(one_no_tail)
+    two = _LEXICON_STRETCH_RUN.sub(r"\1\1", word)
+    cands.append(two)
+    skel = _LEXICON_ANY_RUN.sub(r"\1", word)
+    target = _THREAT_DOUBLE_BY_SKELETON.get(skel)
+    if target is not None and _match_double_prefix_end(word, target) == len(word):
+        cands.append(target)
+    if len(skel) >= 2:
+        for at in (0, 1):
+            if at == 1 and not word.startswith("a"):
+                continue
+            sub_word = word[at:]
+            sub_skel = skel if at == 0 else _LEXICON_ANY_RUN.sub(r"\1", sub_word)
+            if len(sub_skel) < 2:
+                continue
+            pref_list = _THREAT_DOUBLE_ES_PREFIX_BY_P2.get(sub_skel[:2])
+            if not pref_list:
+                continue
+            for p_skel, p_word in pref_list:
+                if sub_skel.startswith(p_skel):
+                    end_pos = _match_double_prefix_end(sub_word, p_word)
+                    if end_pos is not None:
+                        cand = p_word + _LEXICON_STRETCH_RUN.sub(r"\1", sub_word[end_pos:])
+                        cands.append(("a" + cand) if at == 1 else cand)
+                        break
+    return tuple(dict.fromkeys(cands))
 
 
 def _threat_words_from_dropped(dropped: str):

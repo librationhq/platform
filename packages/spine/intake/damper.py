@@ -66,6 +66,7 @@
 # with ranked recommendations, and `overflow_age_seconds` here makes
 # the age observable, which is the half that can be honest without his
 # number. Both are recorded in the ledger, not silently deferred.
+from contextlib import contextmanager
 import hashlib
 import json
 import logging
@@ -76,10 +77,65 @@ from datetime import datetime
 
 import psycopg
 
-from packages.spine.intake.intake import PRIORITY_ORDER, engages, intake_report
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover - defensive fallback
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.intake.intake import (
+    PRIORITY_ORDER,
+    _STRICT_ISO_TS,
+    _materialize_provenance,
+    _normalize_aware_utc,
+    _normalize_occurred_at,
+    _require_storable_text,
+    engages,
+    intake_report,
+)
 from packages.spine.intake.tripwire import _EXTRA_INVISIBLE as _TRIPWIRE_EXTRA_INVISIBLE
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run read-only damper/worker queries without leaking `INTRANS` on
+    `autocommit=False, IDLE` connections (#3262, #3263).
+
+    - `autocommit=False` + `IDLE`: opens a `REPEATABLE READ READ ONLY`
+      transaction via `conn.transaction()`, returning `conn` cleanly to
+      `IDLE` on both normal return and exceptions.
+    - `INTRANS` (caller-owned transaction) or `autocommit=True` or offline
+      test doubles without `conn.info.transaction_status`: runs directly.
+    - Any other live psycopg status (`INERROR`, `ACTIVE`, `UNKNOWN`): fails
+      closed with `RuntimeError`.
+    """
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is None or _TX_IDLE is None:
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False):
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"intake read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
 
 # Registry seeds — founder-ratifiable values, named here so his number
 # replaces a constant rather than a design.
@@ -125,13 +181,29 @@ THROTTLE_CAUSE_CAP = "channel_cap"
 THROTTLE_CAUSES = frozenset({THROTTLE_CAUSE_BURST, THROTTLE_CAUSE_CAP})
 _MAX_THROTTLE_LOG_LIMIT = 10000
 _MAX_DEFERRAL_SECONDS = 86400 * 365
-_STRICT_ISO_TS = re.compile(
-    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
-    r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})\Z"
-)
 
-_PUNCT_EDGE = re.compile(r"^\W+|\W+$", re.UNICODE)
 _SPACE = re.compile(r"\s+")
+
+
+def _trim_non_word_edges(text: str) -> str:
+    """Linear O(N) two-pointer trim over Unicode `\\w` boundaries (#3264).
+
+    Python `re.UNICODE` defines `\\w` as `c == '_' or c.isalnum()` across all
+    1,114,112 code points; scanning inward from both ends is byte-identical
+    to `re.sub(r'^\\W+|\\W+$', '', text)` without quadratic NFA backtracking
+    on long runs of non-word characters (including 4x NFKC-expanding `U+2057`
+    / `U+2A0C`).
+    """
+    n = len(text)
+    lo = 0
+    while lo < n and not (text[lo] == "_" or text[lo].isalnum()):
+        lo += 1
+    if lo == n:
+        return ""
+    hi = n
+    while hi > lo and not (text[hi - 1] == "_" or text[hi - 1].isalnum()):
+        hi -= 1
+    return text[lo:hi]
 
 
 # Issue #3178: non-lexical Unicode Default_Ignorable_Code_Point Mn fillers
@@ -632,6 +704,8 @@ _TYPOGRAPHIC = str.maketrans({
 # HELP alone; its three probes re-driven with "HELP" (three outlined
 # capitals more, held on 16.0.0 only) are at the same note in `tripwire.py`.
 def _script_evidence(text: str) -> bool:
+    if type(text) is not str:
+        raise ValueError("content_text must be an exact str")
     t = text.translate(_TYPOGRAPHIC)
     t = "".join(c for c in t
                 if not unicodedata.category(c).startswith("S"))
@@ -640,6 +714,8 @@ def _script_evidence(text: str) -> bool:
 
 
 def _looks_lep_or_low_confidence(text: str) -> bool:
+    if type(text) is not str:
+        raise ValueError("content_text must be an exact str")
     if _script_evidence(text):
         return True  # non-Latin-1 script or genuinely accented text
     normalized = text.translate(_TYPOGRAPHIC).lower()
@@ -707,6 +783,10 @@ def priority_of(content_text: str, *,
     `intake_report`'s floor on the hold, witnessed by `test_sms_inbound`
     W5), and the quarantine's displayed lane (witnessed by W4b).
     """
+    if type(content_text) is not str:
+        raise ValueError("content_text must be an exact str")
+    if source_channel is not None and type(source_channel) is not str:
+        raise ValueError("source_channel must be an exact str or None")
     if engages(content_text, source_channel):
         return "tripwire_lexicon"
     if _looks_lep_or_low_confidence(content_text):
@@ -728,41 +808,43 @@ _ALLOWED_TIERS = {
 }
 
 
-def _validate(*, source_channel: str, verification_tier: str,
-              content_text, provenance, occurred_at=None) -> None:
-    if source_channel not in ALLOWED_CHANNELS:
+def _validate_and_normalize(*, source_channel: str, verification_tier: str,
+                            content_text, provenance,
+                            occurred_at=None) -> tuple[dict, datetime | None]:
+    if type(source_channel) is not str or source_channel not in ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {source_channel!r}")
-    if verification_tier not in _ALLOWED_TIERS:
+    if type(verification_tier) is not str or verification_tier not in _ALLOWED_TIERS:
         raise ValueError(f"unknown verification_tier {verification_tier!r}")
     # Refused BY DESIGN rather than by accident: without this, a null
     # body reached an AttributeError deep inside the priority
-    # computation, after the lock and after the drain.
-    if not isinstance(content_text, str) \
+    # computation, after the lock and after the drain. Exact `str` only
+    # (#3262) so `BenignLowerStr` subclasses cannot spoof validation.
+    if type(content_text) is not str \
             or not has_visible_character(content_text):
         raise ValueError("content_text must be a non-empty string")
+    _require_storable_text(content_text, field="content_text")
     # Door R4-B: entry validated 3 of the 5 fields it persists, so a bad
     # provenance was accepted and the reporter was told "queued — it
     # will be picked up" when it silently never would be. Refuse it
-    # while the reporter is still there to be told.
-    if not isinstance(provenance, dict):
-        raise ValueError("provenance must be an object (§5.0)")
-    for leg in ("source", "chain"):
-        if leg not in provenance:
-            raise ValueError(
-                f"provenance must carry {{source, chain, time}} — "
-                f"missing {leg!r} (§5.0)")
+    # while the reporter is still there to be told. Materialize exact
+    # JSON types (#3262) so `BenignDict` subclasses cannot spoof legs.
+    clean_provenance = _materialize_provenance(provenance)
     # Door R5-B: R4-B named provenance AND occurred_at; I moved only
     # one, so a bad timestamp still enqueued and the reporter was told
     # "queued" for something that would only ever dead-letter.
-    if occurred_at is not None:
-        if isinstance(occurred_at, str):
-            try:
-                datetime.fromisoformat(occurred_at)
-            except ValueError:
-                raise ValueError(
-                    "occurred_at must be an ISO-8601 timestamp") from None
-        elif not isinstance(occurred_at, datetime):
-            raise ValueError("occurred_at must be a timestamp or None")
+    normalized_occurred_at = _normalize_occurred_at(occurred_at)
+    return clean_provenance, normalized_occurred_at
+
+
+def _validate(*, source_channel: str, verification_tier: str,
+              content_text, provenance, occurred_at=None) -> None:
+    _validate_and_normalize(
+        source_channel=source_channel,
+        verification_tier=verification_tier,
+        content_text=content_text,
+        provenance=provenance,
+        occurred_at=occurred_at,
+    )
 
 
 # THE ~~TWO~~ THREE HOT STATEMENTS, as constants — because a plan test that
@@ -910,20 +992,25 @@ def window_counts(conn, *, tenant_id: str,
     (every row is visibly in the table; nothing is lost) but it is not
     the same quantity, and the two must not be spoken of as one.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     secs = ADMISSION["window_seconds"]
     cap = ADMISSION["unverified_per_window"]
-    with conn.cursor() as cur:
-        cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
-        landed = cur.fetchone()[0]
-        if source_channel == "member_web":
-            cur.execute(_APPEAL_COUNT_SQL, (tenant_id, secs))
-            landed += cur.fetchone()[0]
-        # NO age filter (door F1): an old backlog is still load. With
-        # a window filter here, an unbounded queue stopped registering
-        # after 60s and the door reopened at full rate while the queue
-        # grew forever.
-        cur.execute(_BACKLOG_COUNT_SQL, (tenant_id, cap))
-        queued = cur.fetchone()[0]
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if type(source_channel) is not str:
+                raise ValueError("source_channel must be an exact str")
+            cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
+            landed = cur.fetchone()[0]
+            if source_channel == "member_web":
+                cur.execute(_APPEAL_COUNT_SQL, (tenant_id, secs))
+                landed += cur.fetchone()[0]
+            # NO age filter (door F1): an old backlog is still load. With
+            # a window filter here, an unbounded queue stopped registering
+            # after 60s and the door reopened at full rate while the queue
+            # grew forever.
+            cur.execute(_BACKLOG_COUNT_SQL, (tenant_id, cap))
+            queued = cur.fetchone()[0]
     return landed, queued
 
 
@@ -999,6 +1086,8 @@ def content_key(text: str) -> bytes:
     # CASEFOLD FIRST. `"İ".casefold()` is `i` + U+0307, a COMBINING
     # mark — so a strip that ran before casefold left casefold's own
     # output untouched and `İstanbul` never matched `istanbul`.
+    if type(text) is not str:
+        raise ValueError("content_text must be an exact str")
     t = unicodedata.normalize("NFKC", text).casefold()
     # DROP ONLY WHAT CARRIES NO MEANING. The first version dropped every
     # `Mn` (nonspacing mark), and a door showed what that costs: NFKC
@@ -1021,7 +1110,7 @@ def content_key(text: str) -> bytes:
     # words leaves no space at all once dropped, so `the<ZWSP>gate` must
     # normalise the same as `the gate`.
     t = "".join(t.split())
-    stripped = _PUNCT_EDGE.sub("", t)
+    stripped = _trim_non_word_edges(t)
     # …and when normalising leaves NOTHING, the body is its own key: an
     # all-symbol body (`!!!`, `🔥🔥🔥`) or an all-invisible one otherwise
     # hashed the empty string and every such report shared one key.
@@ -1058,20 +1147,27 @@ def record_content_key(conn, *, tenant_id: str, source_channel: str,
     honest and named in `sweep_expired_keys`: the write path can only
     ever enforce the clock for the key it touches.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     secs = BURST["window_seconds"]
-    with conn.cursor() as cur:
-        cur.execute(
-            "INSERT INTO intake_meta.content_keys "
-            "(tenant_id, source_channel, content_key, expires_at) "
-            "VALUES (%s, %s, %s, now() + make_interval(secs => %s)) "
-            "ON CONFLICT (tenant_id, source_channel, content_key) "
-            "DO UPDATE SET seen_count = CASE "
-            "  WHEN content_keys.expires_at < now() THEN 1 "
-            "  ELSE content_keys.seen_count + 1 END, "
-            "expires_at = now() + make_interval(secs => %s) "
-            "RETURNING seen_count",
-            (tenant_id, source_channel, key, secs, secs))
-        return cur.fetchone()[0]
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if type(source_channel) is not str:
+                raise ValueError("source_channel must be an exact str")
+            if type(key) is not bytes:
+                raise ValueError("key must be exact bytes")
+            cur.execute(
+                "INSERT INTO intake_meta.content_keys "
+                "(tenant_id, source_channel, content_key, expires_at) "
+                "VALUES (%s, %s, %s, now() + make_interval(secs => %s)) "
+                "ON CONFLICT (tenant_id, source_channel, content_key) "
+                "DO UPDATE SET seen_count = CASE "
+                "  WHEN content_keys.expires_at < now() THEN 1 "
+                "  ELSE content_keys.seen_count + 1 END, "
+                "expires_at = now() + make_interval(secs => %s) "
+                "RETURNING seen_count",
+                (tenant_id, source_channel, key, secs, secs))
+            return cur.fetchone()[0]
 
 
 def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
@@ -1082,50 +1178,33 @@ def headroom(conn, *, tenant_id: str, source_channel: str) -> int:
     rule would have moved the arrival path and left the worker damping
     to the old law. The law's arithmetic lives here and both callers ask.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     landed, _queued = window_counts(conn, tenant_id=tenant_id,
                                     source_channel=source_channel)
     return ADMISSION["unverified_per_window"] - landed
 
 
 def _canonical_tenant_id(tenant_id: str) -> str:
-    """Normalise UUID tenant ids to canonical lowercase so advisory lock keys
-    and SQL parameters treat uppercase and lowercase UUID spellings identically."""
-    try:
-        return str(uuid.UUID(str(tenant_id)))
-    except (ValueError, AttributeError, TypeError):
+    """Normalise exact `str`/`uuid.UUID` tenant ids to canonical lowercase so
+    external callers (`appeal.py`) reject `str`/`UUID` subclasses while
+    preserving their existing UUID canonicalization; intake entry points
+    enforce `require_canonical_uuid` directly (#3263)."""
+    if type(tenant_id) is uuid.UUID:
         return str(tenant_id)
+    if type(tenant_id) is not str:
+        raise ValueError(
+            f"tenant_id must be an exact str or uuid.UUID, got {tenant_id!r}"
+        )
+    try:
+        return str(uuid.UUID(tenant_id))
+    except ValueError:
+        return tenant_id
 
 
 def _iso_timestamp(value, *, field: str) -> str:
-    if isinstance(value, datetime):
-        if value.tzinfo is None or value.utcoffset() is None:
-            raise ValueError(
-                f"throttle.{field} must be a timezone-aware timestamp"
-            )
-        return value.isoformat()
-    if isinstance(value, str):
-        if any(ord(c) < 32 or ord(c) == 127 for c in value):
-            raise ValueError(
-                f"throttle.{field} must not contain control characters"
-            )
-        if not _STRICT_ISO_TS.match(value):
-            raise ValueError(
-                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
-            )
-        try:
-            parsed = datetime.fromisoformat(value)
-        except ValueError:
-            raise ValueError(
-                f"throttle.{field} must be a strict timezone-aware ISO-8601 timestamp"
-            ) from None
-        if parsed.tzinfo is None or parsed.utcoffset() is None:
-            raise ValueError(
-                f"throttle.{field} must be a timezone-aware timestamp"
-            )
-        return parsed.isoformat()
-    raise ValueError(
-        f"throttle.{field} must be a timezone-aware datetime or strict ISO-8601 string"
-    )
+    return _normalize_aware_utc(
+        value, field=f"throttle.{field}", allow_str=True
+    ).isoformat()
 
 
 def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
@@ -1139,16 +1218,15 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
     `not_before`, `throttled_at`) and system actor — never `reporter_ref`,
     `content_text`, or `content_key`.
     """
-    if cause not in THROTTLE_CAUSES:
+    if type(cause) is not str or cause not in THROTTLE_CAUSES:
         raise ValueError(f"unknown throttle cause {cause!r}")
-    if channel not in ALLOWED_CHANNELS:
+    if type(channel) is not str or channel not in ALLOWED_CHANNELS:
         raise ValueError(f"unknown source_channel {channel!r}")
-    if priority_lane not in PRIORITY_ORDER:
+    if type(priority_lane) is not str or priority_lane not in PRIORITY_ORDER:
         raise ValueError(f"unknown priority_lane {priority_lane!r}")
-    if not isinstance(deferred, bool):
+    if type(deferred) is not bool:
         raise ValueError("deferred must be a bool")
-    if (not isinstance(deferral_seconds, int)
-            or isinstance(deferral_seconds, bool)
+    if (type(deferral_seconds) is not int
             or deferral_seconds < 0
             or deferral_seconds > _MAX_DEFERRAL_SECONDS):
         raise ValueError(
@@ -1162,19 +1240,13 @@ def _build_throttle_payload(*, cause: str, channel: str, priority_lane: str,
         raise ValueError(
             "deferral_seconds must be 0 and not_before must be None when deferred is False"
         )
-    if (not isinstance(window_seconds, int)
-            or isinstance(window_seconds, bool)
+    if (type(window_seconds) is not int
             or window_seconds <= 0
             or window_seconds > _MAX_DEFERRAL_SECONDS):
         raise ValueError(
             f"window_seconds must be an int in 1..{_MAX_DEFERRAL_SECONDS}"
         )
-    if overflow_id is None:
-        raise ValueError("overflow_id must be a valid UUID")
-    try:
-        canonical_oid = str(uuid.UUID(str(overflow_id)))
-    except (TypeError, ValueError, AttributeError):
-        raise ValueError("overflow_id must be a valid UUID") from None
+    canonical_oid = require_canonical_uuid(overflow_id, field="overflow_id")
     return {
         "scope": THROTTLE_EVENT_SCOPE,
         "window": window_seconds,
@@ -1201,42 +1273,43 @@ def read_throttle_log(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
     and zero reporter PII. Fails closed if the session's `app.tenant_id` does
     not match `tenant_id`.
     """
-    if (not isinstance(limit, int) or isinstance(limit, bool)
-            or limit < 1 or limit > _MAX_THROTTLE_LOG_LIMIT):
-        raise ValueError(
-            f"limit must be an integer in 1..{_MAX_THROTTLE_LOG_LIMIT}"
-        )
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        tenant_id = _canonical_tenant_id(tenant_id)
-        cur.execute(
-            "SELECT e.event_id::text AS id, e.seq, NULL::bigint AS staging_seq, "
-            "true AS sealed, e.recorded_at, e.payload "
-            "FROM spine.events e "
-            "WHERE e.tenant_id = %s AND e.card_id IS NULL "
-            "AND e.literal = %s AND e.payload->>'scope' = %s "
-            "AND e.payload->>'mode' IS DISTINCT FROM 'serious_event' "
-            "UNION ALL "
-            "SELECT s.staging_id::text AS id, NULL::bigint AS seq, "
-            "s.staging_seq, false AS sealed, s.created_at AS recorded_at, "
-            "s.payload "
-            "FROM spine.event_staging s "
-            "WHERE s.tenant_id = %s AND NOT s.folded AND s.card_id IS NULL "
-            "AND s.literal = %s AND s.payload->>'scope' = %s "
-            "AND s.payload->>'mode' IS DISTINCT FROM 'serious_event' "
-            "AND NOT EXISTS ("
-            "SELECT 1 FROM spine.staging_quarantine q "
-            "WHERE q.tenant_id = s.tenant_id "
-            "AND q.staging_row->>'staging_id' = s.staging_id::text"
-            ") "
-            "ORDER BY recorded_at DESC, seq DESC NULLS FIRST, "
-            "staging_seq DESC NULLS LAST, id DESC "
-            "LIMIT %s",
-            (tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
-             tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
-             limit),
-        )
-        rows = cur.fetchall()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if (type(limit) is not int
+                    or limit < 1 or limit > _MAX_THROTTLE_LOG_LIMIT):
+                raise ValueError(
+                    f"limit must be an integer in 1..{_MAX_THROTTLE_LOG_LIMIT}"
+                )
+            cur.execute(
+                "SELECT e.event_id::text AS id, e.seq, NULL::bigint AS staging_seq, "
+                "true AS sealed, e.recorded_at, e.payload "
+                "FROM spine.events e "
+                "WHERE e.tenant_id = %s AND e.card_id IS NULL "
+                "AND e.literal = %s AND e.payload->>'scope' = %s "
+                "AND e.payload->>'mode' IS DISTINCT FROM 'serious_event' "
+                "UNION ALL "
+                "SELECT s.staging_id::text AS id, NULL::bigint AS seq, "
+                "s.staging_seq, false AS sealed, s.created_at AS recorded_at, "
+                "s.payload "
+                "FROM spine.event_staging s "
+                "WHERE s.tenant_id = %s AND NOT s.folded AND s.card_id IS NULL "
+                "AND s.literal = %s AND s.payload->>'scope' = %s "
+                "AND s.payload->>'mode' IS DISTINCT FROM 'serious_event' "
+                "AND NOT EXISTS ("
+                "SELECT 1 FROM spine.staging_quarantine q "
+                "WHERE q.tenant_id = s.tenant_id "
+                "AND q.staging_row->>'staging_id' = s.staging_id::text"
+                ") "
+                "ORDER BY recorded_at DESC, seq DESC NULLS FIRST, "
+                "staging_seq DESC NULLS LAST, id DESC "
+                "LIMIT %s",
+                (tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
+                 tenant_id, THROTTLE_EVENT_LITERAL, THROTTLE_EVENT_SCOPE,
+                 limit),
+            )
+            rows = cur.fetchall()
     out = []
     for record_id, seq, _staging_seq, sealed, recorded_at, payload in rows:
         body = payload if isinstance(payload, dict) else json.loads(payload)
@@ -1282,52 +1355,53 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
     new row's payload, whose `overflow_id` the database picks (the finished
     first row already holds the id). Nothing else reserves an id.
     """
-    # Validate BEFORE anything is enqueued (door R2-2's root cause): the
-    # overflow path used to accept unvalidated input, so the queue could
-    # hold a row the drain would choke on forever — and that choke landed
-    # on whichever member happened to arrive next.
-    _validate(source_channel=source_channel,
-              verification_tier=verification_tier,
-              content_text=content_text, provenance=provenance,
-              occurred_at=occurred_at)
-    # Parse ONCE (door R6): `fromisoformat` accepts shapes `timestamptz`
-    # does not (ISO week dates), so validating the string and then
-    # persisting the same string let entry and storage disagree — the
-    # reporter was told "queued" for something that could only
-    # dead-letter. Normalising here makes the two speak one dialect by
-    # construction, which shuts the class rather than the instance.
-    if isinstance(occurred_at, str):
-        occurred_at = datetime.fromisoformat(occurred_at)
-
-    # ponytail: the advisory lock serialises admission per
-    # tenant × channel — measured ~7ms per queued submission, so ~7s at
-    # 1000-way concurrency, and `hashtext` is int4 so two keys can
-    # collide and serialise against each other (harmless to
-    # correctness). Known ceiling, named rather than discovered later;
-    # the upgrade path is a partitioned counter if a tenant ever
-    # approaches it.
-    # ponytail: 2026-09-30 (ruling 127, EM-2) — no new lock, and the rule
-    # adds compute inside this one on `member_sms` only: at most three
-    # `reserved_word_hit` calls for the arrival (the carve-out, the lane,
-    # the landing) and one per queued text it drains (at most
-    # `_DRAIN_BATCH`). At the 20,000-character field cap door 4738 measured
-    # 2.1–7.9 ms a call on its prototype, and maker 4759 1.25–4.07 ms on the
-    # built function (python 3.14, the door's four bodies), beside
-    # 9.47–12.20 ms per `tripwire_hit` in the same run. Ceiling: the text
-    # is folded once per call; the upgrade is one `engages` result
-    # threaded from here into `intake_report` if the lock's hold time
-    # ever matters.
-    # ONE DECISION, ONE LOCK (door F6): the read-then-write was a
-    # check-then-act race — 40 simultaneous submissions each read a load
-    # below the cap and all admitted, so the real cap was cap + workers.
-    # A transaction-scoped advisory lock keyed on the SAME structural
-    # axis as the limiter itself (tenant × channel — never a person)
-    # makes the decision serial without a lock table.
+    # Canonicalize tenant_id BEFORE touching the connection (#3263).
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     cap = ADMISSION["unverified_per_window"]
     with conn.transaction():
+        # Prove session tenancy FIRST inside the transaction (#3263) before
+        # secondary input validation or acquiring the per-channel lock so
+        # `autocommit=False, IDLE` never leaks dirty `INTRANS` on refusal.
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            tenant_id = _canonical_tenant_id(tenant_id)
+
+        # Validate and materialize ONCE before anything is enqueued (door
+        # R2-2 + #3262): guarantees untrusted `tzinfo.utcoffset()` is never
+        # re-evaluated and `provenance` is materialized once as plain JSON.
+        provenance, occurred_at = _validate_and_normalize(
+            source_channel=source_channel,
+            verification_tier=verification_tier,
+            content_text=content_text,
+            provenance=provenance,
+            occurred_at=occurred_at,
+        )
+        reporter_ref = _require_storable_text(
+            reporter_ref, field="reporter_ref", allow_none=True
+        )
+        if report_id is not None:
+            report_id = require_canonical_uuid(report_id, field="report_id")
+
+        # Precompute tripwire/LEP classification and content_key() BEFORE
+        # acquiring the campus-wide per-channel advisory lock (#3264).
+        engaged = engages(content_text, source_channel)
+        priority = (
+            "tripwire_lexicon"
+            if engaged
+            else (
+                "lep_low_confidence"
+                if _looks_lep_or_low_confidence(content_text)
+                else "normal"
+            )
+        )
+        precomputed_key = (
+            content_key(content_text)
+            if (verification_tier == "unverified" and not engaged)
+            else None
+        )
+
+        # ONE DECISION, ONE LOCK (door F6): acquire the transaction-scoped
+        # advisory lock AFTER pre-lock text normalization/hashing.
+        with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                         (f"{tenant_id}:{source_channel}",))
 
@@ -1417,16 +1491,10 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
         # corroboration too — is never content-throttled either.
         burst = 0
         if (verification_tier == "unverified" and landed + queued < cap
-                and not engages(content_text, source_channel)):
+                and not engaged):
             burst = record_content_key(
                 conn, tenant_id=tenant_id, source_channel=source_channel,
-                key=content_key(content_text))
-        # ONCE. `priority_of` was evaluated only on the overflow
-        # branch (and twice on it), so a report ADMITTED on the fast
-        # path — the common case, and every case when there is no flood
-        # — carried no tier at all and §5.1a(iv)'s floor had nothing to
-        # sort by. Two call sites on two branches can also disagree.
-        priority = priority_of(content_text, source_channel=source_channel)
+                key=precomputed_key)
         is_burst = burst > BURST["identical_tolerance"]
         damped = (verification_tier == "unverified"
                   and (landed + queued >= cap or is_burst))
@@ -1489,7 +1557,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 "VALUES (COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, "
                 "CASE WHEN %s THEN now() + make_interval(secs => %s) END) "
                 "RETURNING overflow_id, enqueued_at, not_before",
-                (key, tenant_id, json.dumps(payload), priority, deferred,
+                (key, tenant_id, json.dumps(payload, allow_nan=False), priority, deferred,
                  BURST["window_seconds"]))
             overflow_id, enqueued_at, not_before = cur.fetchone()
             throttle_event = _build_throttle_payload(
@@ -1508,7 +1576,7 @@ def submit_report(conn, *, tenant_id: str, source_channel: str,
                 "(tenant_id, card_id, literal, payload) "
                 "VALUES (%s, NULL, %s, %s)",
                 (tenant_id, THROTTLE_EVENT_LITERAL,
-                 json.dumps(throttle_event)))
+                 json.dumps(throttle_event, allow_nan=False)))
     # For a fresh web filing, `overflow_id` is the reserved report id.
     return {"disposition": "overflowed", "overflow_id": str(overflow_id)}
 
@@ -1564,6 +1632,14 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     is not active (`ACTIVE`), and old done rows are removed by a
     maintenance role, never the runtime (ruling 172, #516).
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+    if type(source_channel) is not str:
+        raise ValueError("source_channel must be an exact str")
+    if type(limit) is not int or limit < 0:
+        raise ValueError("limit must be a non-negative integer")
     return _drain_locked(conn, tenant_id=tenant_id,
                          source_channel=source_channel, limit=limit)
 
@@ -1708,11 +1784,14 @@ def sweep_expired_keys(conn, *, tenant_id: str) -> int:
     members' words, still stored. The carve-out had silently disabled
     the clock, and nobody had named the coupling.
     """
-    with conn.cursor() as cur:
-        cur.execute(
-            "DELETE FROM intake_meta.content_keys "
-            "WHERE tenant_id = %s AND expires_at < now()", (tenant_id,))
-        return cur.rowcount
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "DELETE FROM intake_meta.content_keys "
+                "WHERE tenant_id = %s AND expires_at < now()", (tenant_id,))
+            return cur.rowcount
 
 
 def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
@@ -1751,6 +1830,12 @@ def sweep_unchanneled(conn, *, tenant_id: str, limit: int = 20) -> int:
     cannot land does not belong in the rate path at all — it belongs in
     the dead-letter, which is where this puts it.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+    if type(limit) is not int or limit < 0:
+        raise ValueError("limit must be a non-negative integer")
     swept = 0
     for _ in range(limit):
         with conn.transaction():
@@ -1803,10 +1888,8 @@ INTAKE_SOURCE = "spine.intake_overflow"
 
 def _readmit_origin_time(conn, tenant_id: str, locator: object, quarantined_at: datetime) -> datetime:
     """Use the finished queue row while retention still preserves its original clock."""
-    if not isinstance(locator, str):
-        return quarantined_at
     try:
-        overflow_id = uuid.UUID(locator)
+        overflow_id = require_canonical_uuid(locator, field="overflow_id")
     except ValueError:
         return quarantined_at
 
@@ -1943,6 +2026,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
     `readmitted_at`, plus whichever of `card_id`/`report_id`/`overflow_id`
     the disposition earned.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if not conn.autocommit:
         raise ValueError(
             "readmit_quarantined requires an AUTOCOMMIT connection: inside a "
@@ -1950,21 +2034,26 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             "savepoints under somebody else's commit, and a rollback there "
             "would leave a quarantine row marked reconciled by a report that "
             "never landed")
-    if not has_visible_character(operator_ref):
-        raise ValueError(
-            "a destroyed report is put back by a NAMED human — a payload that "
-            "re-enters intake on nobody's authority is the machine quietly "
-            "undoing its own destruction with no one accountable for the "
-            "judgment")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "re-admitting carries its reason: why the recorded reason was "
-            "wrong about this payload, or why the defect behind it is cured. "
-            "A report put back with no account is a judgment nobody can "
-            "review")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            quarantine_id = require_canonical_uuid(
+                quarantine_id, field="quarantine_id"
+            )
+            if type(operator_ref) is not str or not has_visible_character(operator_ref):
+                raise ValueError(
+                    "a destroyed report is put back by a NAMED human — a payload that "
+                    "re-enters intake on nobody's authority is the machine quietly "
+                    "undoing its own destruction with no one accountable for the "
+                    "judgment")
+            _require_storable_text(operator_ref, field="operator_ref")
+            if type(reason) is not str or not has_visible_character(reason):
+                raise ValueError(
+                    "re-admitting carries its reason: why the recorded reason was "
+                    "wrong about this payload, or why the defect behind it is cured. "
+                    "A report put back with no account is a judgment nobody can "
+                    "review")
+            _require_storable_text(reason, field="reason")
             # THE CAS. The three columns move TOGETHER — 0101's
             # `staging_quarantine_reconciled_together` refuses any other
             # shape, so this statement is the only spelling the schema
@@ -2035,8 +2124,10 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
         reserved = payload.get("queued_report_id")
         if reserved is not None:
             try:
-                reserved = uuid.UUID(reserved)
-            except (TypeError, ValueError, AttributeError):
+                reserved = require_canonical_uuid(
+                    reserved, field="queued_report_id"
+                )
+            except ValueError:
                 raise ValueError(
                     f"quarantined row {quarantine_id!r} names a reserved "
                     "report id that is not an id, so it cannot be filed "
@@ -2117,7 +2208,7 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
                         # difference is the whole point of the word.
                         "_actor": {"type": "human",
                                    "ref": operator_ref.strip()},
-                    })))
+                    }, allow_nan=False)))
     return {"quarantine_id": str(quarantine_id),
             "readmitted_by": operator_ref.strip(),
             "readmitted_at": reconciled_at.isoformat(), **out}
@@ -2134,11 +2225,14 @@ def overflow_age_seconds(conn, *, tenant_id: str):
     its ruled triggers); making the age observable is the half that can
     be honest without his number.
     """
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
-            "FROM spine.intake_overflow "
-            # a done row is not waiting (ruling 160; `ACTIVE`)
-            "WHERE tenant_id = %s AND " + ACTIVE, (tenant_id,))
-        val = cur.fetchone()[0]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT EXTRACT(EPOCH FROM now() - min(enqueued_at)) "
+                "FROM spine.intake_overflow "
+                # a done row is not waiting (ruling 160; `ACTIVE`)
+                "WHERE tenant_id = %s AND " + ACTIVE, (tenant_id,))
+            val = cur.fetchone()[0]
     return float(val) if val is not None else None
