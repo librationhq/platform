@@ -43,6 +43,7 @@ from packages.spine import dual_control as dc  # noqa: E402
 from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.dispatch import (  # noqa: E402
     EpochStale,
+    NotFictional,
     claim_for_send,
     current_epoch,
     proceed_to_wire,
@@ -69,6 +70,8 @@ from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-0000000000d2"
 T3 = "00000000-0000-4000-8000-0000000000d3"
+T4 = "00000000-0000-4000-8000-0000000000d4"
+T5 = "00000000-0000-4000-8000-0000000000d5"
 T3_RELEASE = "dc-proof-graph/v1"
 BASE_NOW = datetime(2026, 12, 7, 15, 0, 0, tzinfo=timezone.utc)
 
@@ -1973,40 +1976,95 @@ class DualControlPGTest(unittest.TestCase):
         self.assertEqual(_req_state(dc_big.request_id), "consumed")
         self.assertEqual(_consumed_staged_count(dc_big.request_id), 1)
 
-        # (2) dispatch.py: under-cap send MUST NOT burn a caller-supplied dual_control_request_id
+        # (2) dispatch.py: under-cap send MUST NOT burn a caller-supplied dual_control_request_id.
+        # Isolate onto fresh synthetic tenant T4 so prior over-cap sends on T3
+        # do not enter #655's 86400s rolling-window denominator for T4.
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'dc-undercap-campus', 'Dual Control Under-Cap Campus', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (T4,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
+                "VALUES (%s, %s, %s, '{\"source\":\"synthetic\",\"ingestion_run\":\"dc-r2f1-t4\"}') "
+                "ON CONFLICT DO NOTHING",
+                (T4, T3_RELEASE, ontology),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, "
+                "node_id, node_type, label, epistemic_class, provenance) "
+                "VALUES (%s, %s, %s, 'space-dc-r2f1-small', 'space', 'R2F1 Small Hall', "
+                "'asserted_fact', '{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                (T4, T3_RELEASE, ontology),
+            )
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) VALUES "
+                "(%s, 'dc-dean', 'DC Dean', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'dc-provost', 'DC Provost', crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T4, T4),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, 'dc-dean', 'approver', NULL, 'test:dc-r2f1-t4'), "
+                "(%s, 'dc-provost', 'approver', NULL, 'test:dc-r2f1-t4') "
+                "ON CONFLICT DO NOTHING",
+                (T4, T4),
+            )
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                (T4,),
+            )
+            t4_small_card = str(cur.fetchone()[0])
+            for i in range(3):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
+                    "valid_from, source, as_of, mirrored_at) VALUES "
+                    "(%s, %s, 'space-dc-r2f1-small', 'residence', %s, "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
+                    (
+                        T4,
+                        f"dc-r2f1-sm-{t4_small_card[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
+                    ),
+                )
         sm_draft = assess_and_draft(
             self.admin,
-            tenant_id=T3,
-            card_id=small_card,
+            tenant_id=T4,
+            card_id=t4_small_card,
             entities=["space-dc-r2f1-small"],
             owner_ref="dc-dean",
             now=BASE_NOW,
         )
         record_approval(
             self.admin,
-            tenant_id=T3,
+            tenant_id=T4,
             notice_id=sm_draft["notice_id"],
             approver_ref="dc-dean",
             reason="Under-cap non-burn witness",
         )
         with self.admin.cursor() as cur:
-            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
             cur.execute(
                 "SELECT a.rendering_hash FROM spine.notices n "
                 "JOIN spine.approvals a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
                 "WHERE n.tenant_id = %s AND n.notice_id = %s",
-                (T3, sm_draft["notice_id"]),
+                (T4, sm_draft["notice_id"]),
             )
             sm_hash = bytes(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
                 "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id",
-                (T3, json.dumps({"notice_id": sm_draft["notice_id"]})),
+                (T4, json.dumps({"notice_id": sm_draft["notice_id"]})),
             )
             sm_outbox = str(cur.fetchone()[0])
+        app_t4 = self._app_conn(T4)
         dc_unused = dc.initiate_over_cap_send(
-            app_t3,
-            tenant_id=T3,
+            app_t4,
+            tenant_id=T4,
             notice_id=sm_draft["notice_id"],
             recipient_count=3,
             artifact_hash=sm_hash,
@@ -2017,8 +2075,8 @@ class DualControlPGTest(unittest.TestCase):
             zone=None,
         )
         dc.countersign_dual_control(
-            app_t3,
-            tenant_id=T3,
+            app_t4,
+            tenant_id=T4,
             request_id=dc_unused.request_id,
             expected_commitment=dc_unused.action_commitment,
             second_actor_ref="dc-provost",
@@ -2027,21 +2085,35 @@ class DualControlPGTest(unittest.TestCase):
         )
         claim_for_send(
             self.admin,
-            tenant_id=T3,
+            tenant_id=T4,
             outbox_id=sm_outbox,
             claimant="w-r2f1-sm",
             lease_seconds=60,
         )
         proceed_to_wire(
             self.admin,
-            tenant_id=T3,
+            tenant_id=T4,
             outbox_id=sm_outbox,
             claimant="w-r2f1-sm",
             dual_control_request_id=dc_unused.request_id,
             dual_control_now=BASE_NOW + timedelta(seconds=20),
         )
-        self.assertEqual(_req_state(dc_unused.request_id), "countersigned")
-        self.assertEqual(_consumed_staged_count(dc_unused.request_id), 0)
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T4,))
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s",
+                (T4, dc_unused.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], "countersigned")
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = %s "
+                "  AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                (T4, dc.DUAL_CONTROL_EVENT_LITERAL, dc_unused.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T3,))
 
         # (3) freeze.py: non-autocommit refused while IDLE + bidi reason CheckViolation rolls back consumption
         with self.admin.cursor() as cur:
@@ -2657,6 +2729,201 @@ class DualControlPGTest(unittest.TestCase):
                     )
                 self.assertIn("dual_control_timestamps_finite", str(caught_inf.exception))
             c.rollback()
+
+    def test_pg_r4_p0_verify_hold_epoch_fictional_only_rolls_back_dual_control_on_live_tenant(self):
+        """#2299 P0 live PG18 witness: verify_hold_epoch(..., fictional_only=True,
+        dual_control_request_id=...) on a live (synthetic=FALSE) tenant MUST
+        raise NotFictional (never swallowed into EpochStale) and roll back BOTH
+        spine.dual_control_requests ('countersigned') and spine.event_staging."""
+        def _restore_admin_tenant():
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.addCleanup(_restore_admin_tenant)
+
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                "VALUES (%s, 'dc-live-cutover-campus', 'Dual Control Live Cutover Campus', true) "
+                "ON CONFLICT (tenant_id) DO NOTHING",
+                (T5,),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute("SELECT release_id FROM spine.ontology_types WHERE kind = 'edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, ratified_at, note) "
+                "VALUES (%s, 'graph', 'test (dc-r4)', '2026-12-15', 'dc r4 live cutover') "
+                "ON CONFLICT (release_id) DO NOTHING",
+                (T3_RELEASE,),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
+                "VALUES (%s, %s, %s, '{\"source\":\"synthetic\",\"ingestion_run\":\"dc-r4\"}') "
+                "ON CONFLICT DO NOTHING",
+                (T5, T3_RELEASE, ontology),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, "
+                "node_id, node_type, label, epistemic_class, provenance) "
+                "VALUES (%s, %s, %s, 'space-dc-r4-live', 'space', 'R4 Live Hall', "
+                "'asserted_fact', '{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                (T5, T3_RELEASE, ontology),
+            )
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) VALUES "
+                "(%s, 'dc-dean', 'DC Dean', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'dc-provost', 'DC Provost', crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T5, T5),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, 'dc-dean', 'approver', NULL, 'test:dc-r4'), "
+                "(%s, 'dc-provost', 'approver', NULL, 'test:dc-r4') "
+                "ON CONFLICT DO NOTHING",
+                (T5, T5),
+            )
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                (T5,),
+            )
+            live_card = str(cur.fetchone()[0])
+            for i in range(155):
+                cur.execute(
+                    "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
+                    "valid_from, source, as_of, mirrored_at) VALUES "
+                    "(%s, %s, 'space-dc-r4-live', 'residence', %s, "
+                    "'sis.housing', now() - interval '1 hour', now() - interval '1 minute')",
+                    (
+                        T5,
+                        f"dc-r4-live-{live_card[:8]}-{i:03d}",
+                        BASE_NOW - timedelta(days=30),
+                    ),
+                )
+
+        drafted = assess_and_draft(
+            self.admin,
+            tenant_id=T5,
+            card_id=live_card,
+            entities=["space-dc-r4-live"],
+            owner_ref="dc-dean",
+            now=BASE_NOW,
+        )
+        record_approval(
+            self.admin,
+            tenant_id=T5,
+            notice_id=drafted["notice_id"],
+            approver_ref="dc-dean",
+            reason="R4 fictional_only cutover witness",
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute(
+                "SELECT a.rendering_hash FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (T5, drafted["notice_id"]),
+            )
+            rendering_hash = bytes(cur.fetchone()[0])
+            cur.execute(
+                "UPDATE spine.notices SET state = 'dispatching' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T5, drafted["notice_id"]),
+            )
+
+        app_t5 = self._app_conn(T5)
+        dc_live = dc.initiate_over_cap_send(
+            app_t5,
+            tenant_id=T5,
+            notice_id=drafted["notice_id"],
+            recipient_count=155,
+            artifact_hash=rendering_hash,
+            first_actor_ref="dc-dean",
+            reason="Live campus over-cap hold release",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            app_t5,
+            tenant_id=T5,
+            request_id=dc_live.request_id,
+            expected_commitment=dc_live.action_commitment,
+            second_actor_ref="dc-provost",
+            reason="Co-signed live campus hold release",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+
+        # Cut T5 over to live (synthetic = FALSE).
+        with self.admin.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.tenants SET synthetic = false WHERE tenant_id = %s",
+                (T5,),
+            )
+
+        # Fictional-only worker MUST raise NotFictional and roll back BOTH
+        # dual_control_requests ('countersigned') and spine.event_staging.
+        with self.assertRaises(NotFictional):
+            verify_hold_epoch(
+                self.admin,
+                tenant_id=T5,
+                notice_id=drafted["notice_id"],
+                fictional_only=True,
+                dual_control_request_id=dc_live.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s",
+                (T5, dc_live.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], "countersigned")
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = %s "
+                "  AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                (T5, dc.DUAL_CONTROL_EVENT_LITERAL, dc_live.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 0)
+
+        # Non-fictional worker on the same live campus succeeds and consumes once.
+        verify_hold_epoch(
+            self.admin,
+            tenant_id=T5,
+            notice_id=drafted["notice_id"],
+            fictional_only=False,
+            dual_control_request_id=dc_live.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=21),
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T5,))
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s",
+                (T5, dc_live.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], "consumed")
+            cur.execute(
+                "SELECT count(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND literal = %s "
+                "  AND payload->>'request_id' = %s AND payload->>'act' = 'consumed'",
+                (T5, dc.DUAL_CONTROL_EVENT_LITERAL, dc_live.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], 1)
+
+        # Even on an already-consumed grant, a fictional-only worker on live T5
+        # still refuses with NotFictional.
+        with self.assertRaises(NotFictional):
+            verify_hold_epoch(
+                self.admin,
+                tenant_id=T5,
+                notice_id=drafted["notice_id"],
+                fictional_only=True,
+                dual_control_request_id=dc_live.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=25),
+            )
 
 
 if __name__ == "__main__":

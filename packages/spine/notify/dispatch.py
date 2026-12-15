@@ -1007,6 +1007,12 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         f"verification refused: {exc}"
                     ) from exc
                 over_cap_dc_verified = True
+                # #2299: lock spine.tenants FOR SHARE inside this transaction
+                # OUTSIDE the ValueError catch above so a fictional-only worker
+                # racing a live cutover raises NotFictional and rolls back BOTH
+                # dual_control_requests ('consumed') and spine.event_staging.
+                if fictional_only:
+                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
         if freeze_live:
             raise EpochStale(
                 f"the {freeze_which} send FREEZE is live: a held send does not "

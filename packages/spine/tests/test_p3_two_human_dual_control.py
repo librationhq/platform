@@ -3762,6 +3762,136 @@ class DualControlUnitTest(unittest.TestCase):
                     )
         self.assertTrue(self.db.tenant_frozen[T1])
 
+    def test_r4_p0_verify_hold_epoch_fictional_only_rolls_back_dual_control_on_live_tenant(self):
+        """#2299 P0: verify_hold_epoch(..., fictional_only=True, dual_control_request_id=...)
+        on a live (synthetic=False) tenant MUST raise NotFictional (never swallowed into
+        EpochStale), lock spine.tenants FOR SHARE, and roll back BOTH dual_control_requests
+        (stays 'countersigned') and spine.event_staging (zero consumed events)."""
+        from unittest import mock
+        from packages.spine.notify.aggregate_cap import AggregateCapDecision
+
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Fictional-only live-cutover rollback witness",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-signed over-cap hold release",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        staged_before = len(self.db.staged_events)
+        tenant_lock_sqls: list[str] = []
+        orig_execute = _FakeCursor.execute
+        snap_id = "00000000-0000-4000-8000-000000000999"
+
+        def hold_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT pg_advisory_xact_lock("):
+                cur_self._rows = [(None,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
+                cur_self._rows = [(
+                    "dispatching",
+                    "00000000-0000-4000-8000-000000000888",
+                    snap_id,
+                    None,
+                    False,
+                    "dean-rivera",
+                    {"snapshot_id": snap_id},
+                    HASH_A,
+                    "rel-1",
+                    "tpl-1",
+                    {},
+                    "stay clear",
+                    False,
+                )]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT EXISTS(SELECT 1 FROM spine.approval_tokens"):
+                cur_self._rows = [(False, True)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+                cur_self._rows = [({"cap": 150},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'global_send_freeze'"):
+                cur_self._rows = [({"frozen": False},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT frozen FROM spine.tenant_send_freeze"):
+                cur_self._rows = [(False,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT recipient_count FROM spine.impact_snapshots"):
+                cur_self._rows = [(200,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT state FROM spine.dual_control_requests WHERE tenant_id = %s AND request_id = %s"):
+                rec = self.db.requests.get(params[1])
+                cur_self._rows = [(rec["state"],)] if rec and rec["tenant_id"] == params[0] else []
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT synthetic FROM spine.tenants"):
+                tenant_lock_sqls.append(norm)
+                cur_self._rows = [(False,)]
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        _allow_agg = (
+            AggregateCapDecision(
+                allowed=True,
+                held_prior=False,
+                cap=150,
+                window_seconds=86400,
+                prior_distinct=0,
+                candidate_distinct=200,
+                combined_distinct=200,
+                in_flight_distinct=0,
+            ),
+            BASE_NOW + timedelta(seconds=20),
+        )
+
+        with mock.patch.object(_FakeCursor, "execute", hold_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=_allow_agg):
+            with self.assertRaises(dispatch_mod.NotFictional):
+                dispatch_mod.verify_hold_epoch(
+                    self.conn,
+                    tenant_id=T1,
+                    notice_id=NOTICE_1,
+                    fictional_only=True,
+                    dual_control_request_id=req.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=20),
+                )
+        self.assertTrue(
+            any("FOR SHARE" in s for s in tenant_lock_sqls),
+            f"expected FOR SHARE lock on spine.tenants, got {tenant_lock_sqls}",
+        )
+        self.assertEqual(
+            self.db.requests[req.request_id]["state"],
+            "countersigned",
+            "fictional_only verify_hold_epoch burned a live campus dual-control grant!",
+        )
+        self.assertEqual(
+            len(self.db.staged_events),
+            staged_before,
+            "fictional_only verify_hold_epoch leaked a consumed event into event_staging!",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
