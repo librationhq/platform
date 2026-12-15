@@ -87,9 +87,17 @@ the route is an enumeration oracle (§6's SSO still owed).
 from __future__ import annotations
 
 import uuid
+from contextlib import contextmanager
 from datetime import datetime
-
 from typing import Literal
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _TX_IDLE = None
+    _TX_INTRANS = None
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -385,6 +393,48 @@ ORDER BY n.created_at, n.notice_id
 """
 
 
+@contextmanager
+def _read_snapshot(conn):
+    """Run all holds queries inside ONE atomic snapshot without leaking an open
+    transaction (#3172).
+
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on both normal return and exception (including ``LookupError``
+      and ``ValueError``).
+    - ``INTRANS`` (caller-owned transaction, e.g. ``disposition_read``) or
+      ``autocommit=True``: runs directly on ``conn`` without nesting ``BEGIN``
+      or ``SET TRANSACTION``.
+    - Offline test doubles without ``conn.info.transaction_status``: runs
+      directly on ``conn``.
+    - Any other live psycopg status (``INERROR``, ``ACTIVE``, ``UNKNOWN``):
+      fails closed with ``RuntimeError``.
+    """
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is None or _TX_IDLE is None:
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False):
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"holds read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     """The four clauses for one card. Raises `LookupError` when no card row
     is readable in this tenant — the caller turns that into ONE flat 404."""
@@ -397,94 +447,95 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
         wanted = str(uuid.UUID(str(card_id)))
     except (ValueError, AttributeError, TypeError):
         raise LookupError(card_id) from None
-    with conn.cursor() as cur:
-        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW: the
-        # app connects as `postgres` (rolsuper/rolbypassrls) so RLS does not
-        # bind on this path, and a card's holds reported as "none" about the
-        # wrong campus is the zero-rows-as-good-news failure that can
-        # actually happen here.
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT overlay, base FROM spine.cards "
-            "WHERE tenant_id = %s AND card_id = %s", (tenant_id, wanted))
-        card = cur.fetchone()
-        if card is None:
-            raise LookupError(card_id)
-        cur.execute(
-            "SELECT audience_idx, status FROM spine.audiences "
-            "WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' "
-            "ORDER BY audience_idx", (tenant_id, wanted))
-        unserved = [AudienceHold(audience_idx=i, status=s)
-                    for i, s in cur.fetchall()]
-        cur.execute(
-            _IN_FLIGHT_SQL,
-            {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
-        )
-        in_flight: list[NoticeHold] = []
-        cap_holds: list[AggregateCapHoldRow] = []
-        for (nid, aud_idx, nstate, approver_ref, artifact,
-             verified_harm_correction, raw_hold, outbox_state,
-             queued_count) in cur.fetchall():
-            in_flight.append(NoticeHold(
-                notice_id=str(nid), audience_idx=aud_idx, state=nstate))
-            if raw_hold is not None:
-                parsed = parse_aggregate_cap_hold(
-                    raw_hold,
-                    approver_ref=approver_ref,
-                    artifact=artifact,
-                    notice_state=nstate,
-                    outbox_state=outbox_state,
-                    queued_count=int(queued_count or 0),
-                    verified_harm_correction=bool(verified_harm_correction),
-                )
-                if parsed is not None:
-                    cap_holds.append(AggregateCapHoldRow(
-                        notice_id=str(nid),
-                        audience_idx=aud_idx,
-                        state=nstate,
-                        held_at=parsed.held_at,
-                        cap=parsed.cap,
-                        combined_count=parsed.combined_count,
-                        window_seconds=parsed.window_seconds,
-                    ))
-        cur.execute(
-            "SELECT task_id, kind, opened_at FROM spine.escalation_tasks "
-            "WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL "
-            "ORDER BY opened_at", (tenant_id, wanted))
-        open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
-                      for t, k, o in cur.fetchall()]
-        waits = [RestHold(**w) for w in rest_holds(
-            cur, tenant_id=tenant_id, card_id=wanted)]
-        asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
-                                                      wanted)]
-        texted = sms_only(cur, tenant_id, wanted)
-        web = None if texted else web_unrendered(cur, tenant_id, wanted)
-        bare = (not texted and web is None
-                and bare_appeal(cur, tenant_id, wanted))
-        cur.execute(
-            "SELECT EXISTS(SELECT 1 FROM spine.event_staging a "
-            "JOIN spine.event_staging d ON d.tenant_id = a.tenant_id "
-            "AND d.card_id = a.card_id "
-            "WHERE a.tenant_id = %s AND a.card_id = %s "
-            "AND a.literal = 'redirect.contact_attempted' "
-            "AND a.payload->>'variant' = 'human_recorded' "
-            "AND d.literal = 'redirect.deflection_sealed' "
-            "AND d.payload->>'surface' = 'member_web' "
-            "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
-        rendered_late = cur.fetchone()[0]
-        cur.execute(
-            "SELECT COUNT(*) FROM spine.event_staging "
-            "WHERE tenant_id = %s AND card_id = %s "
-            "AND literal = 'redirect.contact_attempted'", (tenant_id, wanted))
-        attempt_count = int(cur.fetchone()[0])
-        alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
-                                            card[0], card[1])
-    if card[1] == "reopened_for_correction":
-        corrections = [CorrectionHold(**h) for h in correction_holds(
-            conn, tenant_id=tenant_id, card_id=wanted)[1]]
-    else:
-        corrections = [CorrectionHold(**h) for h in active_correction_holds(
-            conn, tenant_id=tenant_id, card_id=wanted)]
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW: the
+            # app connects as `postgres` (rolsuper/rolbypassrls) so RLS does not
+            # bind on this path, and a card's holds reported as "none" about the
+            # wrong campus is the zero-rows-as-good-news failure that can
+            # actually happen here.
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT overlay, base FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s", (tenant_id, wanted))
+            card = cur.fetchone()
+            if card is None:
+                raise LookupError(card_id)
+            cur.execute(
+                "SELECT audience_idx, status FROM spine.audiences "
+                "WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' "
+                "ORDER BY audience_idx", (tenant_id, wanted))
+            unserved = [AudienceHold(audience_idx=i, status=s)
+                        for i, s in cur.fetchall()]
+            cur.execute(
+                _IN_FLIGHT_SQL,
+                {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
+            )
+            in_flight: list[NoticeHold] = []
+            cap_holds: list[AggregateCapHoldRow] = []
+            for (nid, aud_idx, nstate, approver_ref, artifact,
+                 verified_harm_correction, raw_hold, outbox_state,
+                 queued_count) in cur.fetchall():
+                in_flight.append(NoticeHold(
+                    notice_id=str(nid), audience_idx=aud_idx, state=nstate))
+                if raw_hold is not None:
+                    parsed = parse_aggregate_cap_hold(
+                        raw_hold,
+                        approver_ref=approver_ref,
+                        artifact=artifact,
+                        notice_state=nstate,
+                        outbox_state=outbox_state,
+                        queued_count=int(queued_count or 0),
+                        verified_harm_correction=bool(verified_harm_correction),
+                    )
+                    if parsed is not None:
+                        cap_holds.append(AggregateCapHoldRow(
+                            notice_id=str(nid),
+                            audience_idx=aud_idx,
+                            state=nstate,
+                            held_at=parsed.held_at,
+                            cap=parsed.cap,
+                            combined_count=parsed.combined_count,
+                            window_seconds=parsed.window_seconds,
+                        ))
+            cur.execute(
+                "SELECT task_id, kind, opened_at FROM spine.escalation_tasks "
+                "WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL "
+                "ORDER BY opened_at", (tenant_id, wanted))
+            open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
+                          for t, k, o in cur.fetchall()]
+            waits = [RestHold(**w) for w in rest_holds(
+                cur, tenant_id=tenant_id, card_id=wanted)]
+            asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
+                                                          wanted)]
+            texted = sms_only(cur, tenant_id, wanted)
+            web = None if texted else web_unrendered(cur, tenant_id, wanted)
+            bare = (not texted and web is None
+                    and bare_appeal(cur, tenant_id, wanted))
+            cur.execute(
+                "SELECT EXISTS(SELECT 1 FROM spine.event_staging a "
+                "JOIN spine.event_staging d ON d.tenant_id = a.tenant_id "
+                "AND d.card_id = a.card_id "
+                "WHERE a.tenant_id = %s AND a.card_id = %s "
+                "AND a.literal = 'redirect.contact_attempted' "
+                "AND a.payload->>'variant' = 'human_recorded' "
+                "AND d.literal = 'redirect.deflection_sealed' "
+                "AND d.payload->>'surface' = 'member_web' "
+                "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
+            rendered_late = cur.fetchone()[0]
+            cur.execute(
+                "SELECT COUNT(*) FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s "
+                "AND literal = 'redirect.contact_attempted'", (tenant_id, wanted))
+            attempt_count = int(cur.fetchone()[0])
+            alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
+                                                card[0], card[1])
+        if card[1] == "reopened_for_correction":
+            corrections = [CorrectionHold(**h) for h in correction_holds(
+                conn, tenant_id=tenant_id, card_id=wanted)[1]]
+        else:
+            corrections = [CorrectionHold(**h) for h in active_correction_holds(
+                conn, tenant_id=tenant_id, card_id=wanted)]
     # THE CANONICAL FORM, not the caller's spelling — the sibling reads'
     # own reason: the surface builds its act URLs from it.
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,
