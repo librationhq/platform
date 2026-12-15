@@ -3812,69 +3812,141 @@ class DualControlPGTest(unittest.TestCase):
                     rhash = bytes(cur.fetchone()[0])
                 return d["notice_id"], oid, rhash
 
-            # ── [P2-4]: Under-cap claim racing sibling commit releases cleanly WITHOUT sticky hold ──
-            n_race, o_race, h_race = _make_t7_notice("space-r3-100b", "P2-4 race 100")
-            dc_race = dc.initiate_over_cap_send(
-                app_t7, tenant_id=T7, notice_id=n_race, recipient_count=100,
-                artifact_hash=h_race, first_actor_ref="r3-dean",
-                reason="PG18 P2-4 pre-signed grant", ttl_seconds=600, now=BASE_NOW, zone=None,
-            )
-            dc.countersign_dual_control(
-                app_t7, tenant_id=T7, request_id=dc_race.request_id,
-                expected_commitment=dc_race.action_commitment,
-                second_actor_ref="r3-provost", reason="PG18 P2-4 co-sign",
-                now=BASE_NOW + timedelta(seconds=5),
-            )
-            # Claim under-cap (0 prior -> pinned_dc_id is None!)
-            ep_race = claim_for_send(
-                self.admin, tenant_id=T7, outbox_id=o_race,
-                claimant="w-r3-race", lease_seconds=60,
-                dual_control_request_id=dc_race.request_id,
-                dual_control_now=BASE_NOW + timedelta(seconds=10),
-            )
-            self.assertNotIn("dual_control_request_id", ep_race["policy_cap"])
-            # Sibling 80-person notice commits before w-r3-race reaches wire (80 + 100 = 180 > 150)!
-            n_sib, o_sib, _h_sib = _make_t7_notice("space-r3-80b", "P2-4 sibling 80")
-            claim_for_send(
-                self.admin, tenant_id=T7, outbox_id=o_sib,
-                claimant="w-r3-sib", lease_seconds=60,
-            )
-            proceed_to_wire(
-                self.admin, tenant_id=T7, outbox_id=o_sib, claimant="w-r3-sib",
-            )
-            # prepare_proceed_to_wire releases as plain EpochStale WITHOUT stamping sticky hold!
-            with self.assertRaises(EpochStale) as caught_race:
-                prepare_proceed_to_wire(
+            # ── [P2-4]: Under-cap claim racing cap drop / sibling commit ──
+            # (a) VALID caller dual_control_request_id -> releases as plain EpochStale
+            #     WITHOUT stamping a sticky aggregate_cap_hold, and retry pins cleanly;
+            # (b) INVALID (uncountersigned) grant -> stamps aggregate_cap_hold and
+            #     raises AggregateCapExceeded.
+            with self.admin.cursor() as cur:
+                cur.execute(
+                    "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
+                )
+                orig_cap_policy = cur.fetchone()[0]
+            try:
+                n_race, o_race, h_race = _make_t7_notice("space-r3-100b", "P2-4 race 100")
+                dc_race = dc.initiate_over_cap_send(
+                    app_t7, tenant_id=T7, notice_id=n_race, recipient_count=100,
+                    artifact_hash=h_race, first_actor_ref="r3-dean",
+                    reason="PG18 P2-4 pre-signed grant", ttl_seconds=600, now=BASE_NOW, zone=None,
+                )
+                dc.countersign_dual_control(
+                    app_t7, tenant_id=T7, request_id=dc_race.request_id,
+                    expected_commitment=dc_race.action_commitment,
+                    second_actor_ref="r3-provost", reason="PG18 P2-4 co-sign",
+                    now=BASE_NOW + timedelta(seconds=5),
+                )
+                # Temporarily raise cap to 200 so o_race (100) claims unpinned AND
+                # sibling n_sib (80) lawfully executes (100 + 80 = 180 <= 200), then
+                # lower cap back to 150 before o_race reaches prepare_proceed_to_wire.
+                with self.admin.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = '{\"cap\": 200}'::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'"
+                    )
+                ep_race = claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_race,
+                    claimant="w-r3-race", lease_seconds=60,
+                    dual_control_request_id=dc_race.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=10),
+                )
+                self.assertNotIn("dual_control_request_id", ep_race["policy_cap"])
+                n_sib, o_sib, _h_sib = _make_t7_notice("space-r3-80b", "P2-4 sibling 80")
+                claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_sib,
+                    claimant="w-r3-sib", lease_seconds=60,
+                )
+                proceed_to_wire(
+                    self.admin, tenant_id=T7, outbox_id=o_sib, claimant="w-r3-sib",
+                )
+                with self.admin.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = %s::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'",
+                        (json.dumps(orig_cap_policy),),
+                    )
+                # (a) VALID grant: prepare_proceed_to_wire releases as plain EpochStale
+                #     WITHOUT stamping sticky aggregate_cap_hold!
+                with self.assertRaises(EpochStale) as caught_race:
+                    prepare_proceed_to_wire(
+                        self.admin, tenant_id=T7, outbox_id=o_race,
+                        claimant="w-r3-race",
+                        dual_control_request_id=dc_race.request_id,
+                        dual_control_now=BASE_NOW + timedelta(seconds=15),
+                    )
+                self.assertNotIsInstance(caught_race.exception, AggregateCapExceeded)
+                with self.admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                    cur.execute(
+                        "SELECT state, payload_ref->'aggregate_cap_hold' FROM spine.outbox "
+                        "WHERE tenant_id = %s AND outbox_id = %s",
+                        (T7, o_race),
+                    )
+                    st_race, hold_race = cur.fetchone()
+                    self.assertEqual(st_race, "pending")
+                    self.assertIsNone(hold_race)
+                # Retry claims cleanly with dc_race pinned and proceeds to wire!
+                ep_retry = claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_race,
+                    claimant="w-r3-race", lease_seconds=60,
+                    dual_control_request_id=dc_race.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=20),
+                )
+                self.assertEqual(ep_retry["policy_cap"]["dual_control_request_id"], dc_race.request_id)
+                proceed_to_wire(
                     self.admin, tenant_id=T7, outbox_id=o_race,
                     claimant="w-r3-race",
                     dual_control_request_id=dc_race.request_id,
-                    dual_control_now=BASE_NOW + timedelta(seconds=15),
+                    dual_control_now=BASE_NOW + timedelta(seconds=25),
                 )
-            self.assertNotIsInstance(caught_race.exception, AggregateCapExceeded)
-            with self.admin.cursor() as cur:
-                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
-                cur.execute(
-                    "SELECT state, payload_ref->'aggregate_cap_hold' FROM spine.outbox "
-                    "WHERE tenant_id = %s AND outbox_id = %s",
-                    (T7, o_race),
+                # (b) INVALID (uncountersigned/pending) grant: MUST stamp sticky
+                #     aggregate_cap_hold and raise AggregateCapExceeded!
+                n_bad, o_bad, h_bad = _make_t7_notice("space-r3-100b", "P2-4 invalid grant 100")
+                dc_bad = dc.initiate_over_cap_send(
+                    app_t7, tenant_id=T7, notice_id=n_bad, recipient_count=100,
+                    artifact_hash=h_bad, first_actor_ref="r3-dean",
+                    reason="PG18 P2-4 pending grant negative witness",
+                    ttl_seconds=600, now=BASE_NOW, zone=None,
                 )
-                st_race, hold_race = cur.fetchone()
-                self.assertEqual(st_race, "pending")
-                self.assertIsNone(hold_race)
-            # Retry claims cleanly with dc_race pinned and proceeds to wire!
-            ep_retry = claim_for_send(
-                self.admin, tenant_id=T7, outbox_id=o_race,
-                claimant="w-r3-race", lease_seconds=60,
-                dual_control_request_id=dc_race.request_id,
-                dual_control_now=BASE_NOW + timedelta(seconds=20),
-            )
-            self.assertEqual(ep_retry["policy_cap"]["dual_control_request_id"], dc_race.request_id)
-            proceed_to_wire(
-                self.admin, tenant_id=T7, outbox_id=o_race,
-                claimant="w-r3-race",
-                dual_control_request_id=dc_race.request_id,
-                dual_control_now=BASE_NOW + timedelta(seconds=25),
-            )
+                with self.admin.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = '{\"cap\": 200}'::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'"
+                    )
+                claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_bad,
+                    claimant="w-r3-bad", lease_seconds=60,
+                )
+                with self.admin.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = %s::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'",
+                        (json.dumps(orig_cap_policy),),
+                    )
+                with self.assertRaises(AggregateCapExceeded):
+                    prepare_proceed_to_wire(
+                        self.admin, tenant_id=T7, outbox_id=o_bad,
+                        claimant="w-r3-bad",
+                        dual_control_request_id=dc_bad.request_id,
+                        dual_control_now=BASE_NOW + timedelta(seconds=25),
+                    )
+                with self.admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                    cur.execute(
+                        "SELECT state, payload_ref->'aggregate_cap_hold' FROM spine.outbox "
+                        "WHERE tenant_id = %s AND outbox_id = %s",
+                        (T7, o_bad),
+                    )
+                    st_bad, hold_bad = cur.fetchone()
+                    self.assertEqual(st_bad, "pending")
+                    self.assertIsInstance(hold_bad, dict)
+                    self.assertIs(hold_bad.get("held"), True)
+            finally:
+                with self.admin.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.send_policy SET value = %s::jsonb "
+                        "WHERE policy_key = 'blast_radius_cap'",
+                        (json.dumps(orig_cap_policy),),
+                    )
 
             # ── [P1-2]: Hold-thaw DC (no claimed_epoch pin) exempts window & resolves on cascade beat ──
             # n_hold (100 people) was dispatched yesterday (>24h ago, under-cap, no claimed_epoch DC pin)
