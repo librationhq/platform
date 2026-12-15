@@ -445,7 +445,7 @@ class HandoffProofBindingAndAuthorityLoaderTest(unittest.TestCase):
 
     def test_load_authority_translates_corrupt_stored_db_body_to_409_store_refused_never_422(self):
         corrupt_cases = [
-            ("non_fictional_endpoint", lambda b: b["contacts"][0].update({"endpoint": "212-555-9999"})),
+            ("non_fictional_endpoint", lambda b: b["contacts"][0].update({"endpoint": "not-a-reserved-endpoint"})),
             ("unknown_template", lambda b: b.update({"template_id": "forged_template_v9"})),
             ("unknown_mode", lambda b: b.update({"mode": "unrestricted_auto"})),
             ("blank_reason", lambda b: b.update({"reason": "   "})),
