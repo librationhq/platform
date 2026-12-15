@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import logging
@@ -28,7 +28,7 @@ from packages.spine.api.session import WitnessedOperator
 # Pass 5 writes pages with paging's own page writer and clock read, reused
 # byte-identical (E-5); paging never imports this module (PR-125 R2).
 from packages.spine.paging import _ack_minutes, _page
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, is_visible_single_line
 from packages.spine.roles import (SHIELD_SEAT_MESSAGE, SHIELD_SEATS,
                                   SHIELD_SEATS_CORRELATED, is_shield_seat)
 from packages.spine.tenancy import assert_session_tenant
@@ -416,22 +416,168 @@ def read_artifact(conn, *, tenant_id, artifact_id):
                 "proof_status": _proof_status(cur, tenant_id, row), "runtime_reason": reason}
 
 
+_ARTIFACT_SNAPSHOT_KEYS = frozenset({
+    "schema", "simulation", "tenant_id", "artifact_id", "request_id",
+    "request_snapshot", "revision", "replaces_artifact_id", "class", "mode",
+    "ratifier_operator_id", "ratified_by", "owner_operator_id", "owner_handle",
+    "contacts", "template_id", "template_text", "slot_types", "graph_release_ref",
+    "settings_version", "valid_from", "expires_at",
+})
+
+
+def _eh_time(dt: datetime) -> str:
+    """Format a tz-aware timestamp to match 0127's `spine.eh_time(timestamptz)`."""
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def _json_strict_equal(left, right) -> bool:
+    """Strict recursive JSON value + exact Python type equality so `1 != 1.0`,
+    `True != 1`, `False != 0`, and subclasses never match."""
+    if type(left) is not type(right):
+        return False
+    if left is None or type(left) is bool or type(left) is int or type(left) is str:
+        return left == right
+    if type(left) is list:
+        return len(left) == len(right) and all(
+            _json_strict_equal(a, b) for a, b in zip(left, right)
+        )
+    if type(left) is dict:
+        if left.keys() != right.keys():
+            return False
+        return (all(type(k) is str for k in left)
+                and all(type(k) is str for k in right)
+                and all(_json_strict_equal(left[k], right[k]) for k in left))
+    return False
+
+
+def _expected_ratification_proof(tenant_id: str, row) -> dict | None:
+    """Recompute the exact 20-key `ratification_proof` payload constructed by
+    `0127::eh_artifact_prepare` from the stored artifact row, immutable
+    snapshot, and original request snapshot. Returns None if any bound field
+    is malformed or inconsistent."""
+    if type(row) is not dict:
+        return None
+    snap = row.get("artifact_snapshot")
+    request = row.get("request_snapshot")
+    if (type(snap) is not dict or set(snap) != _ARTIFACT_SNAPSHOT_KEYS
+            or type(request) is not dict
+            or set(request) != {"action", "tenant_id", "actor_id", "body", "graph_release_ref"}):
+        return None
+    try:
+        if _uuid(row.get("tenant_id")) != tenant_id:
+            return None
+        artifact_id = _uuid(row.get("artifact_id"))
+        request_id = _uuid(row.get("request_id"))
+        ratifier_id = _uuid(row.get("ratifier_operator_id"))
+        owner_id = _uuid(row.get("owner_operator_id"))
+        replaces = row.get("replaces_artifact_id")
+        replaces_id = None if replaces is None else _uuid(replaces)
+        validated_body = artifact_body(request["body"])
+        request_canon_hex = canonical(request).hex()
+        snap_canon = canonical(snap)
+    except HandoffRefused:
+        return None
+    revision = row.get("revision")
+    settings_version = row.get("settings_version")
+    mode = row.get("mode")
+    ratified_by = row.get("ratified_by")
+    graph_release_ref = row.get("graph_release_ref")
+    if (type(revision) is not int or revision < 1
+            or type(settings_version) is not int or settings_version != 1
+            or type(mode) is not str or mode not in ("fake_auto", "human_relay")
+            or type(ratified_by) is not str or not has_visible_character(ratified_by)
+            or type(graph_release_ref) is not str or not graph_release_ref):
+        return None
+    for key in ("tenant_id", "artifact_id", "request_id", "revision", "replaces_artifact_id", "mode",
+                "ratifier_operator_id", "ratified_by", "owner_operator_id", "owner_handle",
+                "graph_release_ref", "settings_version", "request_snapshot"):
+        if not _json_strict_equal(snap[key], row.get(key)):
+            return None
+    if (not _json_strict_equal(snap["schema"], SCHEMA)
+            or snap["simulation"] is not True
+            or not _json_strict_equal(snap["class"], "emergency_handoff")
+            or not _json_strict_equal(snap["template_id"], TEMPLATE_ID)
+            or not _json_strict_equal(snap["template_text"], TEMPLATE)
+            or not _json_strict_equal(snap["slot_types"], {"card_id": "uuid", "report_id": "uuid"})):
+        return None
+    if (not _json_strict_equal(request["action"], "ratify")
+            or not _json_strict_equal(request["tenant_id"], tenant_id)
+            or not _json_strict_equal(request["actor_id"], ratifier_id)
+            or not _json_strict_equal(request["graph_release_ref"], graph_release_ref)
+            or not _json_strict_equal(request_canon_hex, row.get("request_canonical_hex"))):
+        return None
+    if any(not _json_strict_equal(validated_body[k], snap[k]) for k in
+           ("request_id", "replaces_artifact_id", "owner_handle", "contacts", "template_id", "mode")):
+        return None
+    vf_str, ea_str = snap["valid_from"], snap["expires_at"]
+    row_vf, row_ea = row.get("valid_from"), row.get("expires_at")
+    if (type(vf_str) is not str or type(ea_str) is not str
+            or type(row_vf) is not str or type(row_ea) is not str):
+        return None
+    try:
+        vf_dt = datetime.fromisoformat(vf_str)
+        ea_dt = datetime.fromisoformat(ea_str)
+        row_vf_dt = datetime.fromisoformat(row_vf)
+        row_ea_dt = datetime.fromisoformat(row_ea)
+    except ValueError:
+        return None
+    if (vf_dt.tzinfo is None or ea_dt.tzinfo is None
+            or row_vf_dt.tzinfo is None or row_ea_dt.tzinfo is None
+            or row_vf_dt != vf_dt or row_ea_dt != ea_dt
+            or vf_str != _eh_time(vf_dt) or ea_str != _eh_time(ea_dt)
+            or ea_dt - vf_dt != timedelta(seconds=SETTINGS["artifact_validity_seconds"])):
+        return None
+    calculated = hashlib.sha256(snap_canon).hexdigest()
+    if (not _json_strict_equal(calculated, row.get("artifact_sha256"))
+            or not _json_strict_equal(snap_canon.hex(), row.get("artifact_canonical_hex"))):
+        return None
+    proof_contacts = [
+        {
+            "contact_ref": item["contact_ref"],
+            "endpoint_sha256": hashlib.sha256(item["endpoint"].encode("utf-8")).hexdigest(),
+        }
+        for item in validated_body["contacts"]
+    ]
+    return {
+        "schema": SCHEMA,
+        "scope": "tenant",
+        "simulation": True,
+        "artifact_id": artifact_id,
+        "request_id": request_id,
+        "revision": revision,
+        "artifact_sha256": calculated,
+        "replaces_artifact_id": replaces_id,
+        "class": "emergency_handoff",
+        "mode": mode,
+        "owner_operator_id": owner_id,
+        "contacts": proof_contacts,
+        "template_sha256": hashlib.sha256(TEMPLATE.encode("utf-8")).hexdigest(),
+        "slot_types": {"card_id": "uuid", "report_id": "uuid"},
+        "graph_release_ref": graph_release_ref,
+        "settings_version": 1,
+        "valid_from": vf_str,
+        "expires_at": ea_str,
+        "reason": validated_body["reason"],
+        "_actor": {"type": "human", "ref": ratified_by},
+    }
+
+
 def _proof_status(cur, tenant_id, row):
     """PR85: retained staging, sealed local chain, and external anchor differ.
 
     This verifies one artifact's chain-bound fact, not an external timestamp or
     the complete exported history. IDs are transport correlation, not its hash.
     """
-    aid = row["artifact_id"]
-    expected = row["ratification_proof"]
-    if (type(expected) is not dict or expected.get("_actor") !=
-            {"type": "human", "ref": row["ratified_by"]}):
+    expected = _expected_ratification_proof(tenant_id, row)
+    if expected is None or not _json_strict_equal(row.get("ratification_proof"), expected):
         return "refused"
+    aid = expected["artifact_id"]
     cur.execute("SELECT staging_id,card_id,payload,folded,created_at FROM spine.event_staging "
                 "WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' "
                 "AND payload->>'artifact_id'=%s", (tenant_id, aid))
     stages = cur.fetchall()
-    if len(stages) != 1 or stages[0][1] is not None or stages[0][2] != expected:
+    if (len(stages) != 1 or stages[0][1] is not None
+            or not _json_strict_equal(stages[0][2], expected)):
         return "refused"
     sid, _, _, folded, created_at = stages[0]
     cur.execute("SELECT 1 FROM spine.staging_quarantine WHERE tenant_id=%s "
@@ -451,12 +597,18 @@ def _proof_status(cur, tenant_id, row):
         return "refused"
     seq, card, typ, ref, payload, stored, previous, digest, recorded = events[0]
     sealed = {k: v for k, v in expected.items() if k != "_actor"}
-    if card is not None or (typ, ref) != ("human", row["ratified_by"]) or payload != sealed or created_at > recorded:
+    if (type(seq) is not int or seq < 1 or card is not None
+            or type(typ) is not str or type(ref) is not str
+            or (typ, ref) != ("human", row["ratified_by"])
+            or not _json_strict_equal(payload, sealed) or created_at > recorded):
         return "refused"
     envelope = {"tenant_id": tenant_id, "seq": seq, "card_id": None,
                 "literal": "emergency_handoff.artifact_ratified",
                 "actor": {"type": typ, "ref": ref}, "payload": payload}
-    encoded = canonical(envelope)
+    try:
+        encoded = canonical(envelope)
+    except HandoffRefused:
+        return "refused"
     prior = bytes(previous) if previous is not None else b""
     if bytes(stored) != encoded or bytes(digest) != hashlib.sha256(prior + encoded).digest():
         return "refused"
@@ -502,24 +654,21 @@ def load_authority(conn, *, tenant_id, artifact_id):
         cur.execute("LOCK TABLE spine.emergency_handoff_revocations IN SHARE MODE")
         row = _row(cur, artifact_id, tenant_id)
         snap = row["artifact_snapshot"]
-        expected_keys = {"schema", "simulation", "tenant_id", "artifact_id", "request_id",
-                         "request_snapshot", "revision", "replaces_artifact_id", "class", "mode",
-                         "ratifier_operator_id", "ratified_by", "owner_operator_id", "owner_handle",
-                         "contacts", "template_id", "template_text", "slot_types", "graph_release_ref",
-                         "settings_version", "valid_from", "expires_at"}
-        if type(snap) is not dict or set(snap) != expected_keys:
+        if type(snap) is not dict or set(snap) != _ARTIFACT_SNAPSHOT_KEYS:
             _fail("store_refused", "The artifact shape is not this supported contract.")
         for key in ("tenant_id", "artifact_id", "request_id", "revision", "replaces_artifact_id", "mode",
                     "ratifier_operator_id", "ratified_by", "owner_operator_id", "owner_handle",
                     "graph_release_ref", "settings_version", "request_snapshot"):
-            if snap[key] != row[key]:
+            if not _json_strict_equal(snap[key], row[key]):
                 _fail("store_refused", "The artifact columns and immutable snapshot disagree.")
         if (snap["schema"] != SCHEMA or snap["simulation"] is not True
                 or snap["class"] != "emergency_handoff" or snap["template_text"] != TEMPLATE
-                or snap["slot_types"] != {"card_id": "uuid", "report_id": "uuid"}
+                or not _json_strict_equal(snap["slot_types"], {"card_id": "uuid", "report_id": "uuid"})
                 or type(snap["revision"]) is not int or snap["revision"] < 1
                 or type(snap["settings_version"]) is not int or snap["settings_version"] != 1):
             _fail("store_refused", "The artifact's closed values do not verify.")
+        if any(type(snap[k]) is not str or type(row[k]) is not str for k in ("valid_from", "expires_at")):
+            _fail("store_refused", "The artifact validity times are malformed.")
         try:
             time_pairs = [(datetime.fromisoformat(snap[k]), datetime.fromisoformat(row[k]))
                           for k in ("valid_from", "expires_at")]
@@ -528,21 +677,40 @@ def load_authority(conn, *, tenant_id, artifact_id):
         if any(left != right or left.tzinfo is None or right.tzinfo is None
                for left, right in time_pairs):
             _fail("store_refused", "The artifact validity times do not bind its columns.")
+        valid_from_dt, expires_at_dt = time_pairs[0][1], time_pairs[1][1]
+        if expires_at_dt - valid_from_dt != timedelta(seconds=SETTINGS["artifact_validity_seconds"]):
+            _fail("store_refused", "The artifact validity interval does not match supported settings.")
         request = row["request_snapshot"]
         if (type(request) is not dict
                 or set(request) != {"action", "tenant_id", "actor_id", "body", "graph_release_ref"}
                 or request["action"] != "ratify" or request["tenant_id"] != tenant_id
                 or request["actor_id"] != row["ratifier_operator_id"]
-                or request["graph_release_ref"] != row["graph_release_ref"]
-                or canonical(request).hex() != row["request_canonical_hex"]):
+                or request["graph_release_ref"] != row["graph_release_ref"]):
             _fail("store_refused", "The original request does not bind this artifact.")
-        validated_body = artifact_body(request["body"])
-        if any(validated_body[k] != snap[k] for k in
+        try:
+            request_canon_hex = canonical(request).hex()
+        except HandoffRefused:
+            _fail("store_refused", "The original request does not bind this artifact.")
+        if request_canon_hex != row["request_canonical_hex"]:
+            _fail("store_refused", "The original request does not bind this artifact.")
+        try:
+            validated_body = artifact_body(request["body"])
+        except HandoffRefused:
+            _fail("store_refused", "The stored artifact request body does not verify.")
+        if any(not _json_strict_equal(validated_body[k], snap[k]) for k in
                ("request_id", "replaces_artifact_id", "owner_handle", "contacts", "template_id", "mode")):
             _fail("store_refused", "The original request and artifact differ.")
-        calculated = hashlib.sha256(canonical(snap)).hexdigest()
-        if calculated != row["artifact_sha256"] or canonical(snap).hex() != row["artifact_canonical_hex"]:
+        try:
+            snap_canon = canonical(snap)
+        except HandoffRefused:
             _fail("store_refused", "The immutable artifact snapshot does not verify.")
+        calculated = hashlib.sha256(snap_canon).hexdigest()
+        if calculated != row["artifact_sha256"] or snap_canon.hex() != row["artifact_canonical_hex"]:
+            _fail("store_refused", "The immutable artifact snapshot does not verify.")
+        if row["mode"] == "human_relay":
+            _fail("shadow_relay", "Human-relay artifacts do not grant automatic handoff authority.")
+        if row["mode"] != "fake_auto":
+            _fail("store_refused", "The artifact mode is not executable for automatic handoff.")
         cur.execute("SELECT artifact_id FROM spine.emergency_handoff_heads WHERE tenant_id=%s",
                     (tenant_id,))
         head = cur.fetchone()
@@ -885,7 +1053,8 @@ _LIVE = ("waiting_proof", "queued", "awaiting_human")
 #: load_authority's refusals (C.1) that mean the authority moved under a
 #: committed claim: the guard's own reason then decides, hold or manual.
 _MOVED = frozenset({"artifact_head_changed", "artifact_already_revoked", "invalid_transition",
-                    "owner_unavailable", "artifact_proof_pending", "artifact_proof_refused"})
+                    "owner_unavailable", "artifact_proof_pending", "artifact_proof_refused",
+                    "shadow_relay"})
 
 #: eh_episode_guard's own waiting_proof→queued admission, over the row `h`.
 _BINDABLE = (
@@ -1162,13 +1331,27 @@ def _seen(tenant_id, attempt_id, store, digest, kind, receipt=None):
             "request_sha256": digest, "observed_at_db": None, "receipt": receipt}
 
 
-def _observe(cur, tenant_id, attempt_id, store, digest, seen):
+def _observe(cur, tenant_id, attempt_id, store, digest, seen) -> bool:
     """Append the one lookup this transaction acts on (GD: an observation used
-    for a real transition); the fake's status is passed through unchanged."""
-    cur.execute("UPDATE spine.emergency_handoff_attempts SET lookup_observations=lookup_observations||%s::jsonb"
-                " WHERE tenant_id=%s AND attempt_id=%s",
-                (json.dumps([_seen(tenant_id, attempt_id, store, digest, seen.status, seen.receipt)]),
-                 tenant_id, attempt_id))
+    for a real transition); the fake's status is passed through unchanged.
+    Returns True iff `lookup_observations` actually grew (0127's
+    `eh_attempt_guard` may `RETURN OLD` on repeated unavailable/conflict
+    lookups without appending)."""
+    before = cur.execute(
+        "SELECT jsonb_array_length(lookup_observations) FROM spine.emergency_handoff_attempts"
+        " WHERE tenant_id=%s AND attempt_id=%s",
+        (tenant_id, attempt_id),
+    ).fetchone()
+    if before is None:
+        return False
+    after = cur.execute(
+        "UPDATE spine.emergency_handoff_attempts SET lookup_observations=lookup_observations||%s::jsonb"
+        " WHERE tenant_id=%s AND attempt_id=%s"
+        " RETURNING jsonb_array_length(lookup_observations)",
+        (json.dumps([_seen(tenant_id, attempt_id, store, digest, seen.status, seen.receipt)]),
+         tenant_id, attempt_id),
+    ).fetchone()
+    return after is not None and after[0] > before[0]
 
 
 def _unless_idle(conn):
@@ -1326,7 +1509,7 @@ def _recover(conn, t, ep, attempt, fake, out):
                             "'unresolved_claim_recovered' WHERE tenant_id=%s AND attempt_id=%s", (t, attempt))
             return None
         seen = fake.lookup(tenant_id=t, attempt_id=attempt, request_sha256=digest)
-        _observe(cur, t, attempt, store, digest, seen)
+        appended = _observe(cur, t, attempt, store, digest, seen)
         if seen.status == "not_seen":
             # The settle target is the guard's: pending while no reason is
             # computed (drift included), cancelled once one is (U5/U6).
@@ -1338,7 +1521,8 @@ def _recover(conn, t, ep, attempt, fake, out):
             # TC S3: the first known outcome and the close of its recovery, one commit (PR-133 (2); door 4690 A4).
             cur.execute("UPDATE spine.emergency_handoffs SET recovery_pending=false"
                         " WHERE tenant_id=%s AND episode_id=%s", (t, ep))
-        out["recovered"] += 1
+        if appended:
+            out["recovered"] += 1
     return None
 
 
@@ -1743,6 +1927,9 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
         {sent: page rows `_page` inserted, unconfigured: episodes marked
         `unconfigured_contact`, stale: emergency pages sealed stale}.
     """
+    if (type(claimant) is not str or not 1 <= len(claimant) <= 128
+            or not is_visible_single_line(claimant)):
+        _fail("invalid_body", "A visible single-line claimant is required.", 422)
     if conn.isolation_level not in (None, psycopg.IsolationLevel.READ_COMMITTED):
         _fail("connection_contract", "This act requires READ COMMITTED.")
     _connection(conn)

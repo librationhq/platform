@@ -1068,7 +1068,7 @@ class TriageDisposeNotCampusHarmCorrectionBeltTest(unittest.TestCase):
                     orig_execute(sql, args)
 
                 store.execute = _exec  # type: ignore[assignment]
-                with self.assertRaisesRegex(ValueError, "harm-correction"):
+                with self.assertRaisesRegex(ValueError, "harm-correction") as caught:
                     ratify_mod.dispose_not_campus(
                         store,
                         tenant_id=TENANT,
@@ -1076,10 +1076,17 @@ class TriageDisposeNotCampusHarmCorrectionBeltTest(unittest.TestCase):
                         actor_ref="dean-rivera",
                         reason="not campus property",
                     )
+                self.assertEqual(getattr(caught.exception, "holds", ()), ("harm_correction",))
                 self.assertEqual(store.state[0], base)
                 self.assertEqual(store.events, [])
                 self.assertIn("correction_holds_under_lock", store.order)
-                self.assertIn("rollback", store.order)
+                # #3163: ActionRefused is caught by commit_action so the
+                # no-write transaction/savepoint closes cleanly without rolling
+                # back and releasing the FOR NO KEY UPDATE card lock.
+                self.assertIn("commit", store.order)
+                self.assertNotIn("rollback", store.order)
+                self.assertNotIn("write card", store.order)
+                self.assertNotIn("stage proof", store.order)
 
     def test_dispose_not_campus_allows_clean_triaged_card_with_no_harm_correction_holds(self):
         store = _TerminalStore(
