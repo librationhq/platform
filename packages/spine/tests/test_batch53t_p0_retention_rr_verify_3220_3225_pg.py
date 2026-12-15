@@ -885,7 +885,7 @@ class Batch53TLivePgWitness(unittest.TestCase):
                 "'authenticated_member', 'normal', 'Fictional.', '{\"source\": \"member_web\"}'::jsonb)",
                 (t, card_id),
             )
-        pkt = wo_store.compose_packet(app, t, card_id)
+        pkt = wo_store.compose_packet(app, tenant_id=t, card_id=card_id)
         self.assertEqual(pkt.locations, ())
         self.assertEqual(pkt.unresolved_count, 0)
 
