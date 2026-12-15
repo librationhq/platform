@@ -12,7 +12,7 @@ closed-positive layers on web/:
 Fictional data only (@example.edu, @example.org). Zero product edits, zero migrations.
 """
 from html import unescape as html_unescape
-import json, pathlib, re, shutil, subprocess, unittest
+import json, pathlib, re, shutil, subprocess, tempfile, unittest
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 WEB, WEB_SRC = REPO / "web", REPO / "web" / "src"
@@ -32,17 +32,59 @@ ALLOWED_WEB_DEV_DEPENDENCIES = frozenset({
     "@vitejs/plugin-react", "axe-core", "dom-accessibility-api", "jsdom", "typescript", "vite", "vitest",
 })
 ALLOWED_WEB_SCRIPTS = {"dev": "vite", "build": "tsc -b && vite build", "preview": "vite preview", "test": "vitest run --reporter=verbose"}
-STRICT_SEMVER_RE = re.compile(r"\A\^?[0-9]+\.[0-9]+\.[0-9]+\Z")
+STRICT_SEMVER_RE = re.compile(r"\A\^?([0-9]+)\.([0-9]+)\.([0-9]+)\Z")
 LOCK_RESOLVED_RE = re.compile(r"\Ahttps://registry\.npmjs\.org/[A-Za-z0-9@._/\-]+\.tgz\Z")
 LOCK_INTEGRITY_RE = re.compile(r"\A(?:sha512|sha384|sha256)-[A-Za-z0-9+/]+=*\Z")
-LOCK_TELEMETRY_RE = re.compile(
-    r"(?:sentry|posthog|segment|datadog|mixpanel|amplitude|bugsnag|rollbar|logrocket|fullstory|hotjar|heap|intercom|pendo|gtag|google-analytics|plausible|fathom|umami|telemetry|analytics)",
-    re.I,
-)
+ALLOWED_LOCK_PACKAGES = frozenset({
+    "@asamuzakjp/css-color", "@asamuzakjp/dom-selector", "@babel/code-frame", "@babel/compat-data",
+    "@babel/core", "@babel/generator", "@babel/helper-compilation-targets", "@babel/helper-globals",
+    "@babel/helper-module-imports", "@babel/helper-module-transforms", "@babel/helper-plugin-utils",
+    "@babel/helper-string-parser", "@babel/helper-validator-identifier", "@babel/helper-validator-option",
+    "@babel/helpers", "@babel/parser", "@babel/plugin-transform-react-jsx-self",
+    "@babel/plugin-transform-react-jsx-source", "@babel/runtime", "@babel/template", "@babel/traverse",
+    "@babel/types", "@bramus/specificity", "@csstools/color-helpers", "@csstools/css-calc",
+    "@csstools/css-color-parser", "@csstools/css-parser-algorithms",
+    "@csstools/css-syntax-patches-for-csstree", "@csstools/css-tokenizer", "@exodus/bytes",
+    "@jridgewell/gen-mapping", "@jridgewell/remapping", "@jridgewell/resolve-uri",
+    "@jridgewell/sourcemap-codec", "@jridgewell/trace-mapping", "@oxc-project/types",
+    "@rolldown/binding-android-arm64", "@rolldown/binding-darwin-arm64", "@rolldown/binding-darwin-x64",
+    "@rolldown/binding-freebsd-x64", "@rolldown/binding-linux-arm-gnueabihf",
+    "@rolldown/binding-linux-arm64-gnu", "@rolldown/binding-linux-arm64-musl",
+    "@rolldown/binding-linux-ppc64-gnu", "@rolldown/binding-linux-s390x-gnu",
+    "@rolldown/binding-linux-x64-gnu", "@rolldown/binding-linux-x64-musl",
+    "@rolldown/binding-openharmony-arm64", "@rolldown/binding-win32-arm64-msvc",
+    "@rolldown/binding-win32-x64-msvc", "@rolldown/pluginutils", "@standard-schema/spec",
+    "@tanstack/history", "@tanstack/react-router", "@tanstack/react-store", "@tanstack/router-core",
+    "@tanstack/store", "@testing-library/dom", "@testing-library/react", "@types/aria-query",
+    "@types/babel__core", "@types/babel__generator", "@types/babel__template", "@types/babel__traverse",
+    "@types/chai", "@types/deep-eql", "@types/estree", "@types/react", "@types/react-dom",
+    "@vitejs/plugin-react", "@vitest/expect", "@vitest/mocker", "@vitest/pretty-format", "@vitest/runner",
+    "@vitest/snapshot", "@vitest/spy", "@vitest/utils", "ansi-regex", "ansi-styles", "aria-query",
+    "assertion-error", "axe-core", "baseline-browser-mapping", "bidi-js", "browserslist", "caniuse-lite",
+    "chai", "convert-source-map", "cookie-es", "css-tree", "csstype", "data-urls", "debug", "decimal.js",
+    "dequal", "detect-libc", "dom-accessibility-api", "electron-to-chromium", "entities", "es-module-lexer",
+    "escalade", "estree-walker", "expect-type", "fdir", "fsevents", "gensync", "html-encoding-sniffer",
+    "is-potential-custom-element-name", "isbot", "js-tokens", "jsdom", "jsesc", "json5", "lightningcss",
+    "lightningcss-android-arm64", "lightningcss-darwin-arm64", "lightningcss-darwin-x64",
+    "lightningcss-freebsd-x64", "lightningcss-linux-arm-gnueabihf", "lightningcss-linux-arm64-gnu",
+    "lightningcss-linux-arm64-musl", "lightningcss-linux-x64-gnu", "lightningcss-linux-x64-musl",
+    "lightningcss-win32-arm64-msvc", "lightningcss-win32-x64-msvc", "lru-cache", "lz-string",
+    "magic-string", "mdn-data", "ms", "nanoid", "node-releases", "obug", "parse5", "pathe", "picocolors",
+    "picomatch", "postcss", "pretty-format", "punycode", "react", "react-dom", "react-is", "react-refresh",
+    "require-from-string", "rolldown", "saxes", "scheduler", "semver", "seroval", "seroval-plugins",
+    "siginfo", "source-map-js", "stackback", "std-env", "symbol-tree", "tinybench", "tinyexec",
+    "tinyglobby", "tinyrainbow", "tldts", "tldts-core", "tough-cookie", "tr46", "typescript", "undici",
+    "update-browserslist-db", "use-sync-external-store", "vite", "vitest", "w3c-xmlserializer",
+    "webidl-conversions", "whatwg-mimetype", "whatwg-url", "why-is-node-running", "xml-name-validator",
+    "xmlchars", "yallist",
+})
 TSCONFIG_LIB_RE = re.compile(r"\A(?:ES[0-9]{4}|ESNext|DOM|DOM\.Iterable)\Z")
-AUDITED_HARNESS_FILES = frozenset({
+CORE_HARNESS_FILES = frozenset({
     "web/src/FrontDoor.fixture.tsx", "web/src/a11y.server.fixture.ts",
     "web/src/a11y.browser.scan.ts", "web/src/a11y.chromium.mjs",
+})
+AUDITED_HARNESS_FILES = CORE_HARNESS_FILES | frozenset({
+    "web/src/a11y.browser.fixture.ts", "web/src/a11y.fixtures.ts", "web/src/a11y.chromium.d.mts",
 })
 ALLOWED_WEB_TOP_FILES = frozenset({
     "web/.gitignore", "web/index.html", "web/package.json", "web/package-lock.json",
@@ -71,7 +113,12 @@ _URL_HTML_ATTRS = frozenset({
 })
 _SRCSET_HTML_ATTRS = frozenset({"srcset", "imagesrcset"})
 _ASCII_WS = " \t\n\r\f"
-_EXT_URL_RE = re.compile(r"(?:https?|wss?|ftp|file)://|(?:^|[\s\"'(=,;])(?://|/\\|\\\\)|(?:javascript|vbscript|data)\s*:", re.I)
+_EXT_URL_RE = re.compile(
+    r"(?<![a-z0-9+.-])(?:(?:https?|wss?|ftp|file)\s*:\s*(?:[/\\]|[^\s'\"<>)}\]])"
+    r"|(?:blob|filesystem|stun|turns?|javascript|vbscript|data)\s*:)"
+    r"|(?://|/\\|\\/|\\\\)",
+    re.I,
+)
 _TEL_RE = re.compile(r"\Atel:[0-9+\-]+\Z", re.I)
 _TAG_NAME_RE, _WS_SLASH_RE, _WS_RE = re.compile(r"[A-Za-z][A-Za-z0-9_:-]*"), re.compile(r"[ \t\n\r\f/]*"), re.compile(r"[ \t\n\r\f]*")
 _ATTR_NAME_RE, _UNQUOTED_VAL_RE = re.compile(r"[^ \t\n\r\f=/>\"']+"), re.compile(r"[^ \t\n\r\f>]*")
@@ -98,6 +145,10 @@ def _normalize_url(raw: str) -> str:
 def audit_web_inventory(rel_paths: list[str]) -> list[str]:
     findings: list[str] = []
     for rel in sorted(rel_paths):
+        parts = pathlib.PurePosixPath(rel).parts
+        if any(seg in SKIP_DIRS for seg in parts):
+            findings.append(f"{rel}: forbidden nested/tracked skip-dir path under web/")
+            continue
         if rel in ALLOWED_WEB_TOP_FILES or rel in ALLOWED_STATIC_JSON_FILES:
             continue
         if rel.startswith("web/src/"):
@@ -132,6 +183,34 @@ def audit_package_json(text: str, rel: str = "web/package.json") -> list[str]:
     return findings
 
 
+def _semver_satisfies(version: str, spec: str) -> bool:
+    vm = re.fullmatch(r"([0-9]+)\.([0-9]+)\.([0-9]+)(?:[-+][A-Za-z0-9.\-]+)?", version)
+    sm = STRICT_SEMVER_RE.fullmatch(spec)
+    if vm is None or sm is None:
+        return False
+    v_t = (int(vm.group(1)), int(vm.group(2)), int(vm.group(3)))
+    s_t = (int(sm.group(1)), int(sm.group(2)), int(sm.group(3)))
+    if not spec.startswith("^"):
+        return v_t == s_t
+    if s_t[0] > 0:
+        return v_t[0] == s_t[0] and v_t >= s_t
+    if s_t[1] > 0:
+        return v_t[0] == 0 and v_t[1] == s_t[1] and v_t[2] >= s_t[2]
+    return v_t == s_t
+
+
+def _resolve_lock_dep(pkgs: dict[str, object], from_key: str, dep_name: str) -> str | None:
+    cur = from_key
+    while True:
+        cand = f"{cur}/node_modules/{dep_name}" if cur else f"node_modules/{dep_name}"
+        if cand in pkgs:
+            return cand
+        if not cur:
+            return None
+        idx = cur.rfind("node_modules/")
+        cur = "" if idx <= 0 else re.sub(r"/+\Z", "", cur[:idx])
+
+
 def audit_package_lock_json(lock_text: str, pkg_text: str, rel: str = "web/package-lock.json") -> list[str]:
     try:
         lock = _strict_json_loads(lock_text)
@@ -156,6 +235,35 @@ def audit_package_lock_json(lock_text: str, pkg_text: str, rel: str = "web/packa
     for field in ("dependencies", "devDependencies"):
         if root.get(field) != pkg.get(field):
             findings.append(f"{rel}: root packages[''].{field} does not match package.json")
+        if isinstance(pkg.get(field), dict):
+            for dep_name, spec in sorted(pkg[field].items()):
+                target = f"node_modules/{dep_name}"
+                ent = pkgs.get(target)
+                ver = ent.get("version") if isinstance(ent, dict) else None
+                if not isinstance(ver, str) or not isinstance(spec, str) or not _semver_satisfies(ver, spec):
+                    findings.append(f"{rel}: direct {field}.{dep_name} version {ver!r} does not satisfy {spec!r}")
+    seen = {""}
+    queue = [""]
+    while queue:
+        cur = queue.pop(0)
+        ent = pkgs.get(cur)
+        if not isinstance(ent, dict):
+            continue
+        dep_fields = ("dependencies", "devDependencies") if cur == "" else ("dependencies", "optionalDependencies", "peerDependencies")
+        for df in dep_fields:
+            block = ent.get(df)
+            if not isinstance(block, dict):
+                continue
+            for dep_name in sorted(block):
+                target = _resolve_lock_dep(pkgs, cur, dep_name)
+                if target is None:
+                    if df == "dependencies" or cur == "":
+                        findings.append(f"{rel}: unresolved {df} {dep_name!r} from {cur!r}")
+                elif target not in seen:
+                    seen.add(target); queue.append(target)
+    unreachable = sorted(set(pkgs) - seen)
+    if unreachable:
+        findings.append(f"{rel}: unreachable lockfile package entries {unreachable[:5]}")
     for key, entry in sorted(pkgs.items()):
         if key == "":
             continue
@@ -164,17 +272,15 @@ def audit_package_lock_json(lock_text: str, pkg_text: str, rel: str = "web/packa
             continue
         if entry.get("link"):
             findings.append(f"{rel}: linked workspace/local entry forbidden: {key!r}")
-        if LOCK_TELEMETRY_RE.search(key):
-            findings.append(f"{rel}: forbidden telemetry/analytics package {key!r}")
         pkg_name = key.rsplit("node_modules/", 1)[-1]
+        if pkg_name not in ALLOWED_LOCK_PACKAGES:
+            findings.append(f"{rel}: unapproved transitive package {pkg_name!r} ({key!r})")
         base = pkg_name.rsplit("/", 1)[-1]
         ver = entry.get("version")
         resolved = entry.get("resolved")
         expected_resolved = f"https://registry.npmjs.org/{pkg_name}/-/{base}-{ver}.tgz" if isinstance(ver, str) and ver else ""
         if not isinstance(resolved, str) or not expected_resolved or resolved != expected_resolved or not LOCK_RESOLVED_RE.fullmatch(resolved) or ".." in resolved:
             findings.append(f"{rel}: {key} resolved must exactly match {expected_resolved!r}, got {resolved!r}")
-        elif LOCK_TELEMETRY_RE.search(resolved):
-            findings.append(f"{rel}: forbidden telemetry/analytics resolved URL on {key!r}")
         integrity = entry.get("integrity")
         if not isinstance(integrity, str) or not LOCK_INTEGRITY_RE.fullmatch(integrity):
             findings.append(f"{rel}: {key} missing valid SRI integrity")
@@ -237,6 +343,8 @@ def _is_safe_html_url(raw: str) -> bool:
     u = _normalize_url(raw)
     if u == "" or u.startswith("#") or _TEL_RE.fullmatch(u):
         return True
+    if _EXT_URL_RE.search(u):
+        return False
     return not u.startswith(("//", "/\\", "\\")) and ("://" not in u if u.startswith("/") else ":" not in u)
 
 
@@ -366,7 +474,9 @@ def audit_css(text: str, rel: str) -> list[str]:
                     findings.append(f"{rel}: unreadable @import url()")
             else:
                 findings.append(f"{rel}: unreadable @import directive")
-        elif kind == "IDENT" and val.lower() in ("url", "src", "image-set"):
+        elif kind == "IDENT" and val.lower() in (
+            "url", "src", "image-set", "-webkit-image-set", "-moz-image-set", "cross-fade", "-webkit-cross-fade",
+        ):
             j = i + 1
             while j < n and toks[j][0] == "WS":
                 j += 1
@@ -378,6 +488,8 @@ def audit_css(text: str, rel: str) -> list[str]:
                     continue
                 inner, _ = collected
                 non_ws = [(k, v) for k, v in inner if k != "WS"]
+                if any(k == "IDENT" and v.lower() in ("var", "env", "attr") for k, v in non_ws):
+                    findings.append(f"{rel}: dynamic CSS function (var/env/attr) forbidden inside {fn}()")
                 if fn in ("url", "src"):
                     if any(k == "STR" and not _is_safe_css_url(v) for k, v in non_ws):
                         findings.append(f"{rel}: forbidden {fn}() string target")
@@ -386,9 +498,9 @@ def audit_css(text: str, rel: str) -> list[str]:
                         if not _is_safe_css_url(raw_head):
                             findings.append(f"{rel}: forbidden {fn}() target")
                 elif any(k == "STR" and not _is_safe_css_url(v) for k, v in non_ws):
-                    findings.append(f"{rel}: forbidden image-set() target")
+                    findings.append(f"{rel}: forbidden {fn}() target")
     joined = "".join(v for k, v in toks if k != "STR")
-    if re.search(r"(?:https?|wss?|ftp|file)://", joined, re.I):
+    if _EXT_URL_RE.search(joined):
         findings.append(f"{rel}: external URL scheme found in CSS")
     return findings
 
@@ -499,8 +611,9 @@ const P = JSON.parse(fs.readFileSync(0, 'utf8')), C = P.config
 const HARNESS = new Set(C.harnessFiles), EXT_IMP = new Set(C.allowedShippedExternalImports)
 const OK_JSX = new Set(C.allowedNonIdJsxTags), OK_CE = new Set(C.allowedCreateElementTags)
 const BAN_IDS = new Set(['WebSocket','XMLHttpRequest','sendBeacon','eval','Function','globalThis','importScripts',
-  'RTCPeerConnection','WebTransport','Worker','SharedWorker','fromCharCode','fromCodePoint','atob','Reflect',
-  'Audio','FontFace','CSSStyleSheet','open','DOMParser','setHTMLUnsafe','parseHTMLUnsafe'])
+  'RTCPeerConnection','webkitRTCPeerConnection','mozRTCPeerConnection','WebTransport','Worker','SharedWorker',
+  'fromCharCode','fromCodePoint','atob','Reflect','Audio','FontFace','CSSStyleSheet','open','DOMParser',
+  'setHTMLUnsafe','parseHTMLUnsafe','navigation','fetchLater'])
 const BAN_PROPS = new Set(['constructor','__proto__','sendBeacon','innerHTML','outerHTML','insertAdjacentHTML','srcdoc','srcDoc',
   'dangerouslySetInnerHTML','serviceWorker','setAttribute','setAttributeNS','setAttributeNode','setAttributeNodeNS',
   'createAttribute','createAttributeNS','setProperty',
@@ -508,15 +621,17 @@ const BAN_PROPS = new Set(['constructor','__proto__','sendBeacon','innerHTML','o
   'defaultView','contentWindow','contentDocument','backgroundImage','background','style',
   'DOMParser','setHTMLUnsafe','parseHTMLUnsafe','getOwnPropertyDescriptor','getOwnPropertyDescriptors',
   'getPrototypeOf','defineProperty','defineProperties','setPrototypeOf',
-  'attributionSrc','attributionsrc','browsingTopics','browsingtopics'])
+  'attributionSrc','attributionsrc','browsingTopics','browsingtopics',
+  'navigation','webkitRTCPeerConnection','mozRTCPeerConnection','fetchLater','styleSheets','sheet','insertRule','addRule','navigate','location'])
 const BAN_WRITE_PROPS = new Set(['src','href','action','formAction','poster','srcset','srcSet','ping',
   'hostname','host','protocol','port','location','cite','data','imageSrcSet','imagesrcset',
   'attributionSrc','attributionsrc','srcDoc','srcdoc','browsingTopics','browsingtopics'])
 const BAN_JSX = new Set(['script','iframe','object','embed','base','applet','portal','link','meta','style','svg','math'])
+const SAFE_DYNAMIC_JSX_TAGS = new Set(['section','main','div','span','article','aside','header','footer','nav','h1','h2','h3','h4','h5','h6','p'])
 const BAN_CE_LIT = new Set([...BAN_JSX,'form','img','audio','video','source'])
 const BAN_KEYS = new Set([...BAN_IDS,...BAN_PROPS,'fetch','EventSource','Request','setTimeout','setInterval',
   'cloneElement','replace','opener','location','href','src','action','formAction','poster','srcset','srcSet',
-  'ping','hostname','host','protocol','port','imageSrcSet','imagesrcset'])
+  'ping','hostname','host','protocol','port','imageSrcSet','imagesrcset','Image'])
 const GLOBAL_HOSTS = new Set(['window','self','top','parent','frames','opener','document','navigator','location'])
 const ALLOWED_WIN_METHODS = new Set(['addEventListener','removeEventListener'])
 const ALLOWED_LOC_READS = new Set(['search','pathname','hash','origin'])
@@ -525,21 +640,24 @@ const URL_JSX_ATTRS = new Set(['src','href','action','formaction','poster','srcs
   'xlinkhref','xlink:href','background','manifest','codebase','archive','longdesc','usemap','profile'])
 const BAN_JSX_ATTRS = new Set(['dangerouslysetinnerhtml','style','srcdoc','attributionsrc','browsingtopics'])
 const HARNESS_BROWSER_IMPORTS = new Set(['react','react-dom/client','@testing-library/react','@tanstack/react-router','vitest','axe-core','dom-accessibility-api','jsdom'])
-const HARNESS_CHROMIUM_IMPORTS = new Set(['node:crypto','node:child_process','node:fs','node:fs/promises','node:os','node:path','node:string_decoder','node:url','node:timers/promises'])
+const HARNESS_CHROMIUM_IMPORTS = new Set(['node:crypto','node:child_process','node:fs','node:fs/promises','node:os','node:path','node:string_decoder','node:url','node:timers/promises','node:util'])
 const HARNESS_ALLOWED_DYN_IMPORTS = new Set(['axe-core','vite'])
 const HARNESS_BAN_IDS = new Set(['WebSocket','EventSource','XMLHttpRequest','sendBeacon','eval','Function','importScripts',
-  'RTCPeerConnection','WebTransport','Worker','SharedWorker','fromCharCode','fromCodePoint','atob','Reflect',
-  'Audio','FontFace','CSSStyleSheet','setHTMLUnsafe','parseHTMLUnsafe'])
+  'RTCPeerConnection','webkitRTCPeerConnection','mozRTCPeerConnection','WebTransport','Worker','SharedWorker',
+  'fromCharCode','fromCodePoint','atob','Reflect','Audio','FontFace','CSSStyleSheet','setHTMLUnsafe','parseHTMLUnsafe',
+  'open','Image','navigation','fetchLater'])
 const HARNESS_BAN_PROPS = new Set(['constructor','__proto__','sendBeacon','setHTMLUnsafe','parseHTMLUnsafe',
   'getOwnPropertyDescriptor','getOwnPropertyDescriptors','getPrototypeOf','defineProperty','defineProperties','setPrototypeOf',
   'setAttribute','setAttributeNS','setAttributeNode','setAttributeNodeNS','createAttribute','createAttributeNS',
   'setProperty','createContextualFragment','replaceSync',
-  'getBuiltinModule','mainModule','binding','_linkedBinding','dlopen','open','assign','fetch'])
+  'getBuiltinModule','mainModule','binding','_linkedBinding','dlopen','open','assign','fetch','replace','navigate',
+  'navigation','Image','webkitRTCPeerConnection','mozRTCPeerConnection','fetchLater','styleSheets','sheet','insertRule','addRule'])
 const HARNESS_HOSTS = new Set(['globalThis','window','self','top','parent','frames','opener','document','navigator','location','process','Function','Object','Reflect'])
-const EXT_URL = /(?:https?|wss?|ftp|file):\/\/|^(?:\/\/|\/\\|\\\\)|(?:^|\s)(?:javascript|vbscript|data)\s*:/i
+const EXT_URL = /(?<![a-z0-9+.-])(?:(?:https?|wss?|ftp|file)\s*:\s*(?:[\/\\]|[^\s'"<>)}\]])|(?:blob|filesystem|stun|turns?|javascript|vbscript|data)\s*:)|(?:\/\/|\/\\|\\\/|\\\\)/i
 const LOOP_URL = /^(?:https?|wss?):\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:[/?#]|$)/i
 const TEL_RE = /^tel:[0-9+\-]+$/i
 const CDP_WILD = new Set(['http://*','https://*','ws://*','wss://*'])
+const ALLOWED_BROWSER_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self' about:">`
 const normUrl = s => s.replace(/[\x00-\x1f]+/g, '').replace(/^ +| +$/g, '')
 const hasExtUrl = s => EXT_URL.test(normUrl(s))
 const isStrictLoopback = s => s === normUrl(s) && LOOP_URL.test(s)
@@ -560,9 +678,94 @@ const bind = (file, text) => {
   return { sf, checker: ts.createProgram([file], opts, { ...ts.createCompilerHost(opts), getSourceFile: n => n === file ? sf : undefined }).getTypeChecker() }
 }
 const badImport = (from, spec) => {
-  const b = path.posix.normalize(path.posix.join(path.posix.dirname(from), spec.split('?')[0].split('#')[0]))
+  const raw = spec.split('?')[0].split('#')[0]
+  if (/(?:^|\/)(?:dist|\.cache|node_modules)(?:\/|$)/.test(raw)) return true
+  const b = path.posix.normalize(path.posix.join(path.posix.dirname(from), raw))
   const stem = b.replace(/\.(?:tsx?|m?js|cjs|jsx|mts|cts)$/i, '')
-  return /\.test(?:\.[^/]+)?$/.test(b) || HARNESS.has(b) || ['.ts','.tsx','.js','.mjs','.cjs','.jsx','.mts','.cts'].some(e => HARNESS.has(b + e) || HARNESS.has(stem + e))
+  return /(?:^|\/)(?:dist|\.cache|node_modules)(?:\/|$)/.test(b) || /\.test(?:\.[^/]+)?$/.test(b) || HARNESS.has(b) || ['.ts','.tsx','.js','.mjs','.cjs','.jsx','.mts','.cts','.d.mts'].some(e => HARNESS.has(b + e) || HARNESS.has(stem + e))
+}
+const hasSkipDirRelImport = spec => /(?:^|\/)(?:dist|\.cache|node_modules)(?:\/|$)/.test(spec.split('?')[0].split('#')[0])
+const isStrExpr = (e, sf, symOf, reassigned, file, seen = new Set()) => {
+  e = unwrap(e); if (!e) return false
+  if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) || ts.isTemplateExpression(e)) return true
+  if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) return isStrExpr(e.right, sf, symOf, reassigned, file, seen)
+  if (ts.isBinaryExpression(e) && e.operatorToken.kind === ts.SyntaxKind.PlusToken) return isStrExpr(e.left, sf, symOf, reassigned, file, seen) || isStrExpr(e.right, sf, symOf, reassigned, file, seen)
+  if (ts.isCallExpression(e)) {
+    const ce = unwrap(e.expression)
+    if (ts.isIdentifier(ce) && ce.text === 'String') return true
+    if (ts.isPropertyAccessExpression(ce) && ce.name.text === 'replace' && e.arguments.length === 2) return isStrExpr(ce.expression, sf, symOf, reassigned, file, seen)
+    return false
+  }
+  if (ts.isIdentifier(e)) {
+    const s = symOf(e); if (!s || seen.has(s) || s.declarations?.length !== 1) return false
+    const d = s.declarations[0], ns = new Set(seen); ns.add(s)
+    if ((ts.isParameter(d) || ts.isVariableDeclaration(d)) && d.type?.kind === ts.SyntaxKind.StringKeyword) return true
+    if (ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && !reassigned.has(s)) {
+      if (isStrExpr(d.initializer, sf, symOf, reassigned, file, ns)) return true
+      if (file === 'web/src/a11y.chromium.mjs') {
+        const init = unwrap(d.initializer)
+        if (init && ts.isAwaitExpression(init)) {
+          const aw = unwrap(init.expression)
+          if (aw && ts.isCallExpression(aw) && ts.isIdentifier(aw.expression) && aw.expression.text === 'readFile') return true
+        }
+      }
+    }
+    if (file === 'web/src/a11y.chromium.mjs' && ts.isBindingElement(d) && ts.isIdentifier(d.name) && d.name.text === 'code') {
+      const vd = d.parent?.parent
+      if (vd && ts.isVariableDeclaration(vd) && vd.initializer) {
+        const init = unwrap(vd.initializer)
+        if (ts.isAwaitExpression(init) && ts.isCallExpression(unwrap(init.expression)) && ts.isIdentifier(unwrap(init.expression).expression) && unwrap(init.expression).expression.text === 'bundleFixture') return true
+      }
+    }
+  }
+  return false
+}
+const isSafeStaticTagExpr = e => {
+  e = unwrap(e); if (!e) return false
+  const s = cstr(e); if (s !== null) return SAFE_DYNAMIC_JSX_TAGS.has(s)
+  if (ts.isConditionalExpression(e)) return isSafeStaticTagExpr(e.whenTrue) && isSafeStaticTagExpr(e.whenFalse)
+  return false
+}
+const isPureDataConst = (e, sf, symOf, reassigned, mutatedObjs) => {
+  e = unwrap(e); if (!e || !ts.isIdentifier(e)) return false
+  const s = symOf(e); if (!s || reassigned.has(s) || mutatedObjs.has(s) || s.declarations?.length !== 1) return false
+  const d = s.declarations[0]
+  return ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && isPureDataLit(d.initializer)
+}
+const isNumericIdx = (e, sf, symOf, reassigned, seen = new Set()) => {
+  e = unwrap(e); if (!e) return false
+  if (ts.isNumericLiteral(e)) return true
+  if (ts.isPrefixUnaryExpression(e) && (e.operator === ts.SyntaxKind.MinusToken || e.operator === ts.SyntaxKind.PlusToken)) return isNumericIdx(e.operand, sf, symOf, reassigned, seen)
+  if (ts.isBinaryExpression(e) && (e.operatorToken.kind === ts.SyntaxKind.PlusToken || e.operatorToken.kind === ts.SyntaxKind.MinusToken)) {
+    return isNumericIdx(e.left, sf, symOf, reassigned, seen) && isNumericIdx(e.right, sf, symOf, reassigned, seen)
+  }
+  if (ts.isCallExpression(e) && ts.isPropertyAccessExpression(e.expression) && /^(?:findIndex|indexOf|lastIndexOf)$/.test(e.expression.name.text)) return true
+  if (ts.isPropertyAccessExpression(e) && e.name.text === 'length') return true
+  if (ts.isIdentifier(e)) {
+    const s = symOf(e); if (!s || seen.has(s) || reassigned.has(s) || s.declarations?.length !== 1) return false
+    const d = s.declarations[0], ns = new Set(seen); ns.add(s)
+    if (ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const)) return isNumericIdx(d.initializer, sf, symOf, reassigned, ns)
+  }
+  return false
+}
+const isSafeLiteralArrayEveryParam = (e, sf, symOf) => {
+  e = unwrap(e); if (!e || !ts.isIdentifier(e)) return false
+  const s = symOf(e); if (!s || s.declarations?.length !== 1) return false
+  const d = s.declarations[0]
+  if (!ts.isParameter(d)) return false
+  const fn = d.parent
+  if (!(ts.isArrowFunction(fn) || ts.isFunctionExpression(fn)) || fn.parameters[0] !== d) return false
+  const call = fn.parent
+  if (!ts.isCallExpression(call) || call.arguments[0] !== fn || !ts.isPropertyAccessExpression(call.expression) || call.expression.name.text !== 'every') return false
+  const arr = unwrap(call.expression.expression)
+  return ts.isArrayLiteralExpression(arr) && arr.elements.length > 0 && arr.elements.every(el => { const k = cstr(el); return k !== null && !BAN_KEYS.has(k) })
+}
+const resolveConstStr = (e, symOf, reassigned, seen = new Set()) => {
+  const lit = cstr(e); if (lit !== null) return lit
+  e = unwrap(e); if (!e || !ts.isIdentifier(e)) return null
+  const s = symOf(e); if (!s || seen.has(s) || reassigned.has(s) || s.declarations?.length !== 1) return null
+  const d = s.declarations[0], ns = new Set(seen); ns.add(s)
+  return ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) ? resolveConstStr(d.initializer, symOf, reassigned, ns) : null
 }
 const isBlockedWildcard = (n, sf) => { const a = n.parent, p = a?.parent, o = p?.parent, c = o?.parent; return ts.isArrayLiteralExpression(a) && ts.isPropertyAssignment(p) && p.name.getText(sf) === 'urls' && ts.isObjectLiteralExpression(o) && ts.isCallExpression(c) && c.arguments[1] === o && cstr(c.arguments[0]) === 'Network.setBlockedURLs' && ts.isIdentifier(c.expression) && c.expression.text === 'session' }
 const isAssignOp = k => k >= ts.SyntaxKind.FirstAssignment && k <= ts.SyntaxKind.LastAssignment
@@ -590,12 +793,12 @@ const isReactHookDeps = (ident, sf) => {
 
 const isPureDataLit = e => {
   e = unwrap(e); if (!e) return false
-  if (ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) || ts.isNumericLiteral(e)) return true
+  if (cstr(e) !== null || ts.isNumericLiteral(e)) return true
   if (e.kind === ts.SyntaxKind.TrueKeyword || e.kind === ts.SyntaxKind.FalseKeyword || e.kind === ts.SyntaxKind.NullKeyword) return true
   if (ts.isArrayLiteralExpression(e)) return e.elements.every(isPureDataLit)
   if (ts.isObjectLiteralExpression(e)) return e.properties.every(p => {
     if (!ts.isPropertyAssignment(p)) return false
-    const k = ts.isStringLiteral(p.name) || ts.isNoSubstitutionTemplateLiteral(p.name) ? p.name.text : ts.isIdentifier(p.name) ? p.name.text : null
+    const k = ts.isStringLiteral(p.name) || ts.isNoSubstitutionTemplateLiteral(p.name) || ts.isNumericLiteral(p.name) ? p.name.text : ts.isIdentifier(p.name) ? p.name.text : null
     return k !== null && k !== '__proto__' && k !== 'constructor' && isPureDataLit(p.initializer)
   })
   return false
@@ -849,8 +1052,8 @@ const checkJoinOrConcatUrl = (n, symOf, ln, out) => {
 function auditShipped(file, text, out) {
   const { sf, checker, error } = bind(file, text); if (error) { out.push(error); return }
   const symOf = n => checker.getSymbolAtLocation(n)
-  const refs = new Map(), jsxUse = new Map(), reassigned = new Set()
-  const hookSyms = new Set(), readSyms = new Set(), ceSyms = new Set(), cloneSyms = new Set(), reactDefSyms = new Set()
+  const refs = new Map(), jsxUse = new Map(), reassigned = new Set(), mutatedObjs = new Set()
+  const hookSyms = new Set(), readSyms = new Set(), ceSyms = new Set(), cloneSyms = new Set(), reactDefSyms = new Set(), routerSyms = new Set()
   visit(sf, n => {
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && n.importClause) {
       const sp = n.moduleSpecifier.text
@@ -866,11 +1069,26 @@ function auditShipped(file, text, out) {
       }
       if (n.importClause.namedBindings && ts.isNamedImports(n.importClause.namedBindings)) {
         for (const el of n.importClause.namedBindings.elements) {
-          if ((el.propertyName ?? el.name).text === 'useConsoleRead') { const s = symOf(el.name); if (s) hookSyms.add(s) }
+          const orig = (el.propertyName ?? el.name).text, s = symOf(el.name)
+          if (s && orig === 'useConsoleRead') hookSyms.add(s)
+          if (s && orig === 'router' && sp === './router') routerSyms.add(s)
         }
       }
     }
-    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) collectLhsSyms(n.left, symOf, reassigned)
+    if (file === 'web/src/SafetyLine.tsx' && ts.isFunctionDeclaration(n) && n.name?.text === 'StandingHelpEnhancement' && n.parameters.length === 1 && ts.isObjectBindingPattern(n.parameters[0].name)) {
+      const p0 = n.parameters[0]
+      if (p0.type && ts.isTypeLiteralNode(p0.type) && p0.type.members.some(m => ts.isPropertySignature(m) && m.name.getText(sf) === 'router' && m.type && ts.isTypeQueryNode(m.type) && ts.isIdentifier(m.type.exprName) && routerSyms.has(symOf(m.type.exprName)))) {
+        for (const el of p0.name.elements) {
+          if (ts.isIdentifier(el.name) && el.name.text === 'router') { const s = symOf(el.name); if (s) routerSyms.add(s) }
+        }
+      }
+    }
+    if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
+      collectLhsSyms(n.left, symOf, reassigned)
+      let base = unwrap(n.left)
+      while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base)) base = unwrap(base.expression)
+      if (ts.isIdentifier(base)) { const ms = symOf(base); if (ms) mutatedObjs.add(ms) }
+    }
     if ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) && (n.operator === ts.SyntaxKind.PlusPlusToken || n.operator === ts.SyntaxKind.MinusMinusToken)) collectLhsSyms(n.operand, symOf, reassigned)
     if ((ts.isForInStatement(n) || ts.isForOfStatement(n)) && !ts.isVariableDeclarationList(n.initializer)) collectLhsSyms(n.initializer, symOf, reassigned)
     if (ts.isIdentifier(n)) { const s = symOf(n); if (s) (refs.get(s) ?? refs.set(s, []).get(s)).push(n) }
@@ -968,6 +1186,7 @@ function auditShipped(file, text, out) {
   }
   visit(sf, n => {
     const ln = () => `${file}:${lineOf(sf, n)}`
+    if (ts.isMetaProperty(n)) out.push(`${ln()}: MetaProperty (${n.getText(sf)}) forbidden in shipped code`)
     if (ts.isNamespaceImport(n)) out.push(`${ln()}: namespace import forbidden in shipped code`)
     if (ts.isExportDeclaration(n) && n.moduleSpecifier) out.push(`${ln()}: re-export with moduleSpecifier forbidden in shipped code`)
     if (ts.isExportSpecifier(n)) {
@@ -1008,9 +1227,27 @@ function auditShipped(file, text, out) {
     if (ts.isPropertyAccessExpression(n)) {
       const pr = n.name.text
       const isStrReplace = pr === 'replace' && ts.isCallExpression(n.parent) && n.parent.expression === n && n.parent.arguments.length === 2
+        && isStrExpr(n.expression, sf, symOf, reassigned, file)
         && (ts.isRegularExpressionLiteral(unwrap(n.parent.arguments[0])) || cstr(n.parent.arguments[0]) !== null)
       const isReactCE = pr === 'createElement' && ts.isIdentifier(n.expression) && reactDefSyms.has(symOf(n.expression)) && ts.isCallExpression(n.parent) && n.parent.expression === n
-      if (BAN_IDS.has(pr) || (BAN_PROPS.has(pr) && !isReactCE) || pr === 'fetch' || pr === 'EventSource' || pr === 'cloneElement' || (pr === 'replace' && !isStrReplace))
+      const isOkWinLocProp = pr === 'location' && ts.isIdentifier(n.expression) && n.expression.text === 'window' && !symOf(n.expression)?.declarations?.length
+        && ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n && ALLOWED_LOC_READS.has(n.parent.name.text)
+        && !(ts.isBinaryExpression(n.parent.parent) && isAssignOp(n.parent.parent.operatorToken.kind) && unwrap(n.parent.parent.left) === n.parent)
+      const isOkRouterStateLoc = pr === 'location' && ts.isIdentifier(n.expression)
+        && (() => { const d = symOf(n.expression)?.declarations?.[0]; return !!d && ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && d.initializer && ts.isPropertyAccessExpression(unwrap(d.initializer)) && unwrap(d.initializer).name.text === 'state' && ts.isIdentifier(unwrap(d.initializer).expression) && routerSyms.has(symOf(unwrap(d.initializer).expression)) })()
+        && ts.isPropertyAccessExpression(n.parent) && n.parent.expression === n && n.parent.name.text === 'pathname'
+        && !(ts.isBinaryExpression(n.parent.parent) && isAssignOp(n.parent.parent.operatorToken.kind) && unwrap(n.parent.parent.left) === n.parent)
+      const isOkRouterNav = pr === 'navigate' && ts.isIdentifier(n.expression) && routerSyms.has(symOf(n.expression))
+        && ts.isCallExpression(n.parent) && n.parent.expression === n && n.parent.arguments.length === 1
+        && (() => {
+          const arg = unwrap(n.parent.arguments[0])
+          if (!arg || !ts.isObjectLiteralExpression(arg) || arg.properties.length !== 1) return false
+          const p0 = arg.properties[0]
+          if (!ts.isPropertyAssignment(p0) || !ts.isIdentifier(p0.name) || p0.name.text !== 'to') return false
+          const to = cstr(p0.initializer)
+          return to !== null && /^\/[^/\\]/.test(normUrl(to)) && !hasExtUrl(to)
+        })()
+      if (BAN_IDS.has(pr) || (BAN_PROPS.has(pr) && !isReactCE && !isOkWinLocProp && !isOkRouterStateLoc && !isOkRouterNav) || pr === 'fetch' || pr === 'EventSource' || pr === 'cloneElement' || (pr === 'replace' && !isStrReplace))
         out.push(`${ln()}: banned member .${pr}`)
     }
     if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
@@ -1021,9 +1258,17 @@ function auditShipped(file, text, out) {
       if (isBadWrite) out.push(`${ln()}: forbidden sink property assignment`)
     }
     if (ts.isElementAccessExpression(n)) {
-      const k = cstr(n.argumentExpression), base = unwrap(n.expression)
+      const k = cstr(n.argumentExpression), base = unwrap(n.expression), idx = unwrap(n.argumentExpression)
       const bIsHost = ts.isIdentifier(base) && (GLOBAL_HOSTS.has(base.text) || reactDefSyms.has(symOf(base)) || /^(?:React|Function|Object)$/.test(base.text))
-      if ((k !== null && BAN_KEYS.has(k)) || (k === null && bIsHost)) out.push(`${ln()}: banned element access`)
+      const bIsFn = ts.isArrowFunction(base) || ts.isFunctionExpression(base)
+      const okElem = !bIsHost && !bIsFn && !(k !== null && BAN_KEYS.has(k)) && (
+        (k !== null && !BAN_KEYS.has(k))
+        || isNumericIdx(idx, sf, symOf, reassigned)
+        || isNullProtoDict(base)
+        || isPureDataConst(base, sf, symOf, reassigned, mutatedObjs)
+        || isSafeLiteralArrayEveryParam(idx, sf, symOf)
+      )
+      if (!okElem) out.push(`${ln()}: disallowed element access in shipped code`)
     }
     if (ts.isBindingElement(n)) {
       const k = bindingKey(n, sf)
@@ -1053,12 +1298,30 @@ function auditShipped(file, text, out) {
       checkDynElemCallOrNew(n, dynTaint, ln, out)
       checkJoinOrConcatUrl(n, symOf, ln, out)
     }
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && /^[A-Z][a-z]/.test(n.name.text) && isExp(n)) {
+      const init = unwrap(n.initializer)
+      const okExpPascal = !!init && (
+        ts.isArrowFunction(init) || ts.isFunctionExpression(init) || isSafeStaticTagExpr(init)
+        || (ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'createContext')
+      )
+      if (!okExpPascal) out.push(`${ln()}: exported PascalCase non-component binding ${n.name.text} forbidden`)
+    }
     if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
       const tt = n.tagName.getText(sf), isInt = ts.isIdentifier(n.tagName) && /^[a-z]/.test(tt)
       if (!ts.isIdentifier(n.tagName)) { if (!OK_JSX.has(tt)) out.push(`${ln()}: unapproved JSX <${tt}>`) }
-      else if (isInt && BAN_JSX.has(tt.toLowerCase())) out.push(`${ln()}: banned JSX <${tt}>`)
+      else if (isInt) { if (BAN_JSX.has(tt.toLowerCase())) out.push(`${ln()}: banned JSX <${tt}>`) }
+      else {
+        const tsSym = symOf(n.tagName), d = tsSym && !reassigned.has(tsSym) && tsSym.declarations?.length === 1 ? tsSym.declarations[0] : null
+        const okUpper = !!d && (
+          ts.isFunctionDeclaration(d) || ts.isClassDeclaration(d) || ts.isImportSpecifier(d) || ts.isImportClause(d)
+          || (ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && (
+            ts.isArrowFunction(unwrap(d.initializer)) || ts.isFunctionExpression(unwrap(d.initializer)) || isSafeStaticTagExpr(d.initializer)
+          ))
+        )
+        if (!okUpper) out.push(`${ln()}: dynamic/non-component JSX tag <${tt}> forbidden`)
+      }
       for (const a of n.attributes.properties) {
-        if (ts.isJsxSpreadAttribute(a) && (isInt || !ts.isIdentifier(n.tagName))) out.push(`${ln()}: JSX spread on <${tt}>`)
+        if (ts.isJsxSpreadAttribute(a)) out.push(`${ln()}: JSX spread forbidden on <${tt}>`)
         if (ts.isJsxAttribute(a)) {
           const an = (ts.isIdentifier(a.name) ? a.name.text : a.name.getText(sf)).toLowerCase()
           if (BAN_JSX_ATTRS.has(an)) out.push(`${ln()}: JSX ${an} forbidden`)
@@ -1157,7 +1420,9 @@ function auditConfig(file, text, mode, out) {
 function auditHarness(file, text, out) {
   const { sf, checker, error } = bind(file, text); if (error) { out.push(error); return }
   const symOf = n => checker.getSymbolAtLocation(n)
+  const isChromium = file === 'web/src/a11y.chromium.mjs'
   const reassigned = new Set(), mutatedObjs = new Set(), mutatedProps = new Map()
+  const pathToFileUrlSyms = new Set(), spawnSyms = new Set(), execFileSyms = new Set(), promisifySyms = new Set(), routerSyms = new Set()
   const recordPropMut = (sym, prop) => {
     if (!sym) return
     mutatedObjs.add(sym)
@@ -1165,6 +1430,24 @@ function auditHarness(file, text, out) {
     m.add(prop)
   }
   visit(sf, n => {
+    if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier) && n.importClause?.namedBindings && ts.isNamedImports(n.importClause.namedBindings)) {
+      const sp = n.moduleSpecifier.text
+      for (const el of n.importClause.namedBindings.elements) {
+        const orig = (el.propertyName ?? el.name).text, s = symOf(el.name)
+        if (!s) continue
+        if (sp === 'node:url' && orig === 'pathToFileURL') pathToFileUrlSyms.add(s)
+        if (sp === 'node:child_process' && orig === 'spawn') spawnSyms.add(s)
+        if (sp === 'node:child_process' && orig === 'execFile') execFileSyms.add(s)
+        if (sp === 'node:util' && orig === 'promisify') promisifySyms.add(s)
+        if (sp === './router' && orig === 'router') routerSyms.add(s)
+      }
+    }
+    if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.isCallExpression(unwrap(n.initializer))) {
+      const c = unwrap(n.initializer)
+      if (ts.isIdentifier(c.expression) && promisifySyms.has(symOf(c.expression)) && c.arguments.length === 1 && ts.isIdentifier(unwrap(c.arguments[0])) && execFileSyms.has(symOf(unwrap(c.arguments[0])))) {
+        const s = symOf(n.name); if (s) execFileSyms.add(s)
+      }
+    }
     if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
       collectLhsSyms(n.left, symOf, reassigned)
       let base = unwrap(n.left)
@@ -1197,17 +1480,39 @@ function auditHarness(file, text, out) {
   const isNullProtoDict = makeNullProtoChecker(sf, symOf, reassigned)
   const isSafeFileUrlSym = s => {
     const d = s?.declarations?.length === 1 ? s.declarations[0] : null
-    return !!d && ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && isSafeFileUrl(d.initializer)
+    return !!d && ts.isVariableDeclaration(d) && !!(d.parent.flags & ts.NodeFlags.Const) && !reassigned.has(s) && isSafeFileUrl(d.initializer)
   }
   const isSafeFileUrl = e => {
     e = unwrap(e); if (!e) return false
-    if (ts.isPropertyAccessExpression(e) && e.name.text === 'href' && ts.isCallExpression(e.expression) && ts.isIdentifier(e.expression.expression) && e.expression.expression.text === 'pathToFileURL') return true
+    if (ts.isPropertyAccessExpression(e) && e.name.text === 'href' && ts.isCallExpression(e.expression) && ts.isIdentifier(e.expression.expression) && pathToFileUrlSyms.has(symOf(e.expression.expression))) return true
     if (ts.isIdentifier(e)) return isSafeFileUrlSym(symOf(e))
     return false
   }
+  const isSafeSpawnCall = n => {
+    if (!isChromium || n.arguments.length < 2) return false
+    const argsArr = unwrap(n.arguments[1]), opts = n.arguments[2] ? unwrap(n.arguments[2]) : null
+    if (!argsArr || !ts.isArrayLiteralExpression(argsArr)) return false
+    if (opts && ts.isObjectLiteralExpression(opts) && opts.properties.some(p => ts.isSpreadAssignment(p) || (ts.isPropertyAssignment(p) && p.name.getText(sf).replace(/^['"]|['"]$/g, '') === 'shell') || (ts.isShorthandPropertyAssignment(p) && p.name.text === 'shell'))) return false
+    if (opts && !ts.isObjectLiteralExpression(opts)) return false
+    const lits = argsArr.elements.map(el => ts.isSpreadElement(el) ? null : cstr(el))
+    if (lits.length === 1 && lits[0] === '--version') return true
+    const hasHeadless = lits[0] === '--headless'
+    const hasResolverBlock = lits.includes('--host-resolver-rules=MAP * ~NOTFOUND')
+    const hasNoBgNet = lits.includes('--disable-background-networking')
+    const endsBlank = lits[lits.length - 1] === 'about:blank'
+    return hasHeadless && hasResolverBlock && hasNoBgNet && endsBlank
+  }
+  const isSafeExecFileCall = n => {
+    if (!isChromium || n.arguments.length < 2) return false
+    const cmd = unwrap(n.arguments[0]), argsArr = unwrap(n.arguments[1]), opts = n.arguments[2] ? unwrap(n.arguments[2]) : null
+    if (!cmd || cmd.getText(sf) !== 'process.execPath') return false
+    if (!argsArr || !ts.isArrayLiteralExpression(argsArr) || argsArr.elements.length !== 2) return false
+    if (cstr(argsArr.elements[1]) !== '--browser-document') return false
+    if (opts && (!ts.isObjectLiteralExpression(opts) || opts.properties.some(p => ts.isSpreadAssignment(p) || (ts.isPropertyAssignment(p) && p.name.getText(sf).replace(/^['"]|['"]$/g, '') === 'shell')))) return false
+    return true
+  }
   visit(sf, n => {
     const ln = () => `${file}:${lineOf(sf, n)}`
-    const isChromium = file === 'web/src/a11y.chromium.mjs'
     if (ts.isNamespaceImport(n)) out.push(`${ln()}: namespace import forbidden in harness`)
     if (ts.isExportDeclaration(n) && n.moduleSpecifier) out.push(`${ln()}: re-export with moduleSpecifier forbidden in harness`)
     if (ts.isImportDeclaration(n) && ts.isStringLiteral(n.moduleSpecifier)) {
@@ -1216,11 +1521,17 @@ function auditHarness(file, text, out) {
         if (!HARNESS_CHROMIUM_IMPORTS.has(sp)) out.push(`${ln()}: unapproved import ${sp} in a11y.chromium.mjs`)
         if (sp === 'node:child_process') {
           const nb = n.importClause?.namedBindings
-          if (!nb || !ts.isNamedImports(nb) || !nb.elements.every(el => (el.propertyName ?? el.name).text === 'spawn'))
-            out.push(`${ln()}: node:child_process may only import spawn`)
+          if (!nb || !ts.isNamedImports(nb) || !nb.elements.every(el => { const o = (el.propertyName ?? el.name).text; return o === 'spawn' || o === 'execFile' }))
+            out.push(`${ln()}: node:child_process may only import spawn/execFile`)
+        }
+        if (sp === 'node:util') {
+          const nb = n.importClause?.namedBindings
+          if (!nb || !ts.isNamedImports(nb) || !nb.elements.every(el => (el.propertyName ?? el.name).text === 'promisify'))
+            out.push(`${ln()}: node:util may only import promisify`)
         }
       } else if (sp.startsWith('.')) {
-        if (sp.includes('../..') || (sp.startsWith('..') && sp !== '../index.html?raw')) out.push(`${ln()}: unapproved relative import ${sp} in harness`)
+        if (hasSkipDirRelImport(sp) || /\.test(?:\.[^/]+)?$/.test(sp.split('?')[0]) || sp.includes('../..') || (sp.startsWith('..') && sp !== '../index.html?raw'))
+          out.push(`${ln()}: unapproved relative import ${sp} in harness`)
       } else if (!HARNESS_BROWSER_IMPORTS.has(sp)) {
         out.push(`${ln()}: unapproved import ${sp} in harness`)
       }
@@ -1228,16 +1539,30 @@ function auditHarness(file, text, out) {
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && n.expression.text === 'require') out.push(`${ln()}: require() forbidden in harness`)
     if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const mod = cstr(n.arguments[0])
-      if (!isChromium || mod === null || !HARNESS_ALLOWED_DYN_IMPORTS.has(mod)) out.push(`${ln()}: unapproved dynamic import in harness`)
+      const okDyn = (isChromium && mod !== null && HARNESS_ALLOWED_DYN_IMPORTS.has(mod))
+        || (file === 'web/src/a11y.browser.fixture.ts' && mod === './main')
+      if (!okDyn) out.push(`${ln()}: unapproved dynamic import in harness`)
     }
     if (ts.isIdentifier(n)) {
-      const p = n.parent
+      const p = n.parent, s = symOf(n)
       const isNonValue = ts.isTypeReferenceNode(p) || ts.isTypeQueryNode(p) || ts.isPropertySignature(p)
         || (ts.isPropertyAssignment(p) && p.name === n) || (ts.isPropertyAccessExpression(p) && p.name === n)
         || (ts.isImportSpecifier(p) && p.name === n) || (ts.isImportClause(p) && p.name === n)
       if (!isNonValue && n.text === 'require') out.push(`${ln()}: require forbidden in harness`)
       if (!isNonValue && n.text === 'fetch' && !(ts.isCallExpression(p) && p.expression === n)) out.push(`${ln()}: aliasing fetch forbidden in harness`)
       if (!isNonValue && HARNESS_BAN_IDS.has(n.text)) out.push(`${ln()}: banned id ${n.text} in harness`)
+      if (!isNonValue && spawnSyms.has(s) && !(ts.isCallExpression(p) && p.expression === n)) out.push(`${ln()}: aliasing spawn forbidden in harness`)
+      if (!isNonValue && execFileSyms.has(s)) {
+        const okUse = (ts.isCallExpression(p) && p.expression === n)
+          || (ts.isCallExpression(p) && p.arguments[0] === n && ts.isIdentifier(p.expression) && promisifySyms.has(symOf(p.expression)))
+          || (ts.isVariableDeclaration(p) && p.name === n)
+        if (!okUse) out.push(`${ln()}: aliasing execFile forbidden in harness`)
+      }
+      if (isChromium && ts.isIdentifier(n) && (n.text === 'session' || n.text === 'send')) {
+        const isAliasInit = (ts.isVariableDeclaration(p) && unwrap(p.initializer) === n)
+          || (ts.isBinaryExpression(p) && isAssignOp(p.operatorToken.kind) && unwrap(p.right) === n)
+        if (isAliasInit) out.push(`${ln()}: aliasing CDP ${n.text} forbidden`)
+      }
       if (!isNonValue && n.text === 'globalThis') {
         const okSpy = file === 'web/src/FrontDoor.fixture.tsx' && ts.isCallExpression(p) && p.arguments[0] === n && cstr(p.arguments[1]) === 'fetch'
           && ts.isPropertyAccessExpression(p.expression) && p.expression.name.text === 'spyOn'
@@ -1254,7 +1579,20 @@ function auditHarness(file, text, out) {
         && unwrap(n.parent.arguments[1]).properties.length === 1
         && ts.isShorthandPropertyAssignment(unwrap(n.parent.arguments[1]).properties[0])
         && unwrap(n.parent.arguments[1]).properties[0].name.text === 'auditServerPage'
-      if (HARNESS_BAN_IDS.has(pr) || (HARNESS_BAN_PROPS.has(pr) && !okObjAssign)) out.push(`${ln()}: banned member .${pr} in harness`)
+      const okStrReplace = pr === 'replace' && ts.isCallExpression(n.parent) && n.parent.expression === n && n.parent.arguments.length === 2
+        && isStrExpr(n.expression, sf, symOf, reassigned, file)
+        && (ts.isRegularExpressionLiteral(unwrap(n.parent.arguments[0])) || cstr(n.parent.arguments[0]) !== null || ts.isIdentifier(unwrap(n.parent.arguments[0])))
+      const okWinFetchMock = file === 'web/src/a11y.browser.fixture.ts' && pr === 'fetch'
+        && ts.isIdentifier(n.expression) && n.expression.text === 'window'
+        && ts.isBinaryExpression(n.parent) && n.parent.operatorToken.kind === ts.SyntaxKind.EqualsToken && unwrap(n.parent.left) === n
+        && (ts.isArrowFunction(unwrap(n.parent.right)) || ts.isFunctionExpression(unwrap(n.parent.right)))
+      const okBrowserRouterNav = file === 'web/src/a11y.browser.fixture.ts' && pr === 'navigate'
+        && ts.isIdentifier(n.expression) && routerSyms.has(symOf(n.expression))
+      const okInputValDesc = file === 'web/src/a11y.browser.fixture.ts' && pr === 'getOwnPropertyDescriptor'
+        && isUnshadowedObject(n.expression, sf, symOf) && ts.isCallExpression(n.parent) && n.parent.expression === n
+        && n.parent.arguments.length === 2 && cstr(n.parent.arguments[1]) === 'value'
+      if (HARNESS_BAN_IDS.has(pr) || (HARNESS_BAN_PROPS.has(pr) && !okObjAssign && !okStrReplace && !okWinFetchMock && !okBrowserRouterNav && !okInputValDesc))
+        out.push(`${ln()}: banned member .${pr} in harness`)
     }
     if (ts.isBinaryExpression(n) && isAssignOp(n.operatorToken.kind)) {
       const lhs = unwrap(n.left)
@@ -1263,7 +1601,11 @@ function auditHarness(file, text, out) {
         || (ts.isElementAccessExpression(lhs) && (BAN_WRITE_PROPS.has(cstr(lhs.argumentExpression) ?? '') || (isNonNumElem(lhs) && !isNullProtoDict(lhs.expression))))
       if (isBadWrite) out.push(`${ln()}: forbidden sink property assignment in harness`)
     }
-    if (ts.isNewExpression(n)) checkDynElemCallOrNew(n, dynTaint, ln, out)
+    if (ts.isNewExpression(n)) {
+      const c = n.expression.getText(sf)
+      if (c === 'Image' || c.endsWith('.Image')) out.push(`${ln()}: new Image() forbidden in harness`)
+      checkDynElemCallOrNew(n, dynTaint, ln, out)
+    }
     if (ts.isElementAccessExpression(n)) {
       const k = cstr(n.argumentExpression), base = unwrap(n.expression)
       const bIsHost = ts.isIdentifier(base) && HARNESS_HOSTS.has(base.text)
@@ -1274,24 +1616,37 @@ function auditHarness(file, text, out) {
       if (k === null || BAN_KEYS.has(k)) out.push(`${ln()}: banned destructuring in harness`)
     }
     if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
-      if (hasExtUrl(n.text) && !isStrictLoopback(n.text) && !(isChromium && CDP_WILD.has(n.text) && isBlockedWildcard(n, sf))) out.push(`${ln()}: non-loopback URL`)
+      const okCsp = isChromium && n.text === ALLOWED_BROWSER_CSP
+      const okScriptEsc = isChromium && n.text === '<\\/script' && ts.isCallExpression(n.parent) && ts.isPropertyAccessExpression(n.parent.expression) && n.parent.expression.name.text === 'replace'
+      if (hasExtUrl(n.text) && !isStrictLoopback(n.text) && !(isChromium && CDP_WILD.has(n.text) && isBlockedWildcard(n, sf)) && !okCsp && !okScriptEsc) out.push(`${ln()}: non-loopback URL`)
     } else if (ts.isTemplateExpression(n) || (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken)) {
       const f = foldText(n) ?? ''
       if (hasExtUrl(f)) out.push(`${ln()}: dynamic URL expression in harness`)
     }
     if (ts.isCallExpression(n)) {
       const c = n.expression, ct = c.getText(sf)
+      if (ts.isIdentifier(c) && spawnSyms.has(symOf(c)) && !isSafeSpawnCall(n)) out.push(`${ln()}: unapproved spawn() arguments/options`)
+      if (ts.isIdentifier(c) && execFileSyms.has(symOf(c)) && !isSafeExecFileCall(n)) out.push(`${ln()}: unapproved execFile() arguments/options`)
       if ((ts.isIdentifier(c) && c.text === 'fetch') || (ts.isPropertyAccessExpression(c) && /^(?:fetch|request|get|connect|createConnection)$/.test(c.name.text) && /^(?:http|https|net|tls|window|globalThis)$/.test(c.expression.getText(sf)))) {
         const u = cstr(n.arguments[0])
         if (u === null || !isStrictLoopback(u)) out.push(`${ln()}: harness ${ct}() must use strict static loopback literal`)
       }
-      if (ts.isIdentifier(c) && c.text === 'session' && cstr(n.arguments[0]) === 'Page.navigate') {
+      const cdpMethod = resolveConstStr(n.arguments[0], symOf, reassigned)
+      if (cdpMethod === 'Page.navigate') {
         const obj = unwrap(n.arguments[1])
         const urlProp = obj && ts.isObjectLiteralExpression(obj) ? obj.properties.find(p => (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) && p.name.getText(sf) === 'url') : null
         const okShort = urlProp && ts.isShorthandPropertyAssignment(urlProp) && isSafeFileUrlSym(checker.getShorthandAssignmentValueSymbol(urlProp))
         const urlExpr = urlProp && ts.isPropertyAssignment(urlProp) ? urlProp.initializer : null
         const uLit = cstr(urlExpr)
         if (!okShort && !isSafeFileUrl(urlExpr) && !(uLit !== null && isStrictLoopback(uLit))) out.push(`${ln()}: Page.navigate must target pathToFileURL or static loopback`)
+      } else if (cdpMethod === 'Target.createTarget') {
+        const obj = unwrap(n.arguments[1])
+        const urlProp = obj && ts.isObjectLiteralExpression(obj) ? obj.properties.find(p => ts.isPropertyAssignment(p) && p.name.getText(sf) === 'url') : null
+        if (!urlProp || cstr(urlProp.initializer) !== 'about:blank') out.push(`${ln()}: Target.createTarget must target about:blank`)
+      }
+      if (isChromium && ts.isIdentifier(c) && (c.text === 'session' || c.text === 'send')) {
+        const okForward = c.text === 'send' && ts.isIdentifier(n.arguments[0]) && n.arguments[0].text === 'method'
+        if (cdpMethod === null && !okForward) out.push(`${ln()}: dynamic CDP method name forbidden`)
       }
       checkDynElemCallOrNew(n, dynTaint, ln, out)
       checkJoinOrConcatUrl(n, symOf, ln, out)
@@ -1323,17 +1678,29 @@ def audit_ts_files(*, shipped=None, harness=None, vite=None, vitest=None) -> lis
     return json.loads(proc.stdout)["findings"]
 
 
-def _walk_web_files(root: pathlib.Path, suffixes: tuple[str, ...] | None = None) -> list[pathlib.Path]:
-    return [
-        p for p in sorted(root.rglob("*"))
-        if p.is_file() and not (SKIP_DIRS & set(p.relative_to(WEB).parts)) and (suffixes is None or p.name.endswith(suffixes))
-    ]
+def _walk_web_files(root: pathlib.Path, suffixes: tuple[str, ...] | None = None, *, base: pathlib.Path | None = None) -> list[pathlib.Path]:
+    web_root = WEB if base is None else base
+    out: list[pathlib.Path] = []
+    for p in sorted(root.rglob("*")):
+        if not p.is_file():
+            continue
+        rel_parts = p.relative_to(web_root).parts
+        if rel_parts and rel_parts[0] in SKIP_DIRS:
+            continue
+        if suffixes is None or p.name.endswith(suffixes):
+            out.append(p)
+    return out
 
 
 class TestWebEgressLiveTree(unittest.TestCase):
     def test_layer1_inventory_package_configs_and_json_closed_positive(self):
         all_rels = [p.relative_to(REPO).as_posix() for p in _walk_web_files(WEB)]
         self.assertEqual(audit_web_inventory(all_rels), [])
+        tracked_skip = subprocess.run(
+            ["git", "ls-files", "--", "web/dist", "web/.cache", "web/node_modules"],
+            cwd=REPO, capture_output=True, text=True, encoding="utf-8", check=True,
+        ).stdout
+        self.assertEqual(tracked_skip, "", f"tracked files under web skip dirs: {tracked_skip!r}")
         pkg_text = (WEB / "package.json").read_text(encoding="utf-8")
         lock_text = (WEB / "package-lock.json").read_text(encoding="utf-8")
         self.assertEqual(audit_package_json(pkg_text), [])
@@ -1367,16 +1734,31 @@ class TestWebEgressLiveTree(unittest.TestCase):
             if ".test." not in path.name:
                 rel = path.relative_to(REPO).as_posix()
                 (harness if rel in AUDITED_HARNESS_FILES else shipped)[rel] = path.read_text(encoding="utf-8")
-        self.assertEqual(frozenset(harness), AUDITED_HARNESS_FILES)
+        self.assertTrue(CORE_HARNESS_FILES <= frozenset(harness) <= AUDITED_HARNESS_FILES, sorted(harness))
         self.assertGreaterEqual(len(shipped), 15)
         self.assertEqual(audit_ts_files(shipped=shipped, harness=harness), [])
 
 
 class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
     def test_layer1_inventory_package_semver_and_vite_bypasses_fail_closed(self):
-        for bad_path in ("web/public/leak.js", "web/public/p.svg", "web/sub/package.json", "web/.npmrc", "web/postcss.config.js"):
+        for bad_path in (
+            "web/public/leak.js", "web/public/p.svg", "web/sub/package.json", "web/.npmrc", "web/postcss.config.js",
+            "web/src/dist/evil.ts", "web/src/.cache/leak.ts", "web/src/node_modules/evil/index.js",
+        ):
             with self.subTest(bad_path):
                 self.assertTrue(audit_web_inventory([bad_path]), bad_path)
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_web = pathlib.Path(tmp) / "web"
+            (fake_web / "dist").mkdir(parents=True)
+            (fake_web / "dist" / "ok.js").write_text("1", encoding="utf-8")
+            (fake_web / "src" / "dist").mkdir(parents=True)
+            (fake_web / "src" / "dist" / "hidden.ts").write_text("export const x = 1", encoding="utf-8")
+            (fake_web / "src" / "node_modules" / "x").mkdir(parents=True)
+            (fake_web / "src" / "node_modules" / "x" / "leak.js").write_text("1", encoding="utf-8")
+            walked = [p.relative_to(fake_web).as_posix() for p in _walk_web_files(fake_web, base=fake_web)]
+            self.assertNotIn("dist/ok.js", walked)
+            self.assertIn("src/dist/hidden.ts", walked)
+            self.assertIn("src/node_modules/x/leak.js", walked)
         base_pkg = json.loads((WEB / "package.json").read_text(encoding="utf-8"))
         for label, mutate in (
             ("rogue dep", lambda d: d["dependencies"].__setitem__("posthog-js", "^1.0.0")),
@@ -1425,6 +1807,10 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("traversal pkg key", lambda d: d["packages"].__setitem__("node_modules/../evil", {"version": "1.0.0", "resolved": "https://registry.npmjs.org/evil/-/evil-1.0.0.tgz", "integrity": "sha512-AAAA"})),
             ("fsevents resolved swap", lambda d: d["packages"]["node_modules/fsevents"].__setitem__("resolved", "https://registry.npmjs.org/evil-rce/-/evil-rce-1.0.0.tgz")),
             ("react resolved swap", lambda d: d["packages"]["node_modules/react"].__setitem__("resolved", "https://registry.npmjs.org/posthog-js/-/posthog-js-1.0.0.tgz")),
+            ("orphan openai pkg", lambda d: d["packages"].__setitem__("node_modules/openai", {"version": "4.0.0", "resolved": "https://registry.npmjs.org/openai/-/openai-4.0.0.tgz", "integrity": "sha512-AAAA"})),
+            ("orphan anthropic pkg", lambda d: d["packages"].__setitem__("node_modules/@anthropic-ai/sdk", {"version": "0.1.0", "resolved": "https://registry.npmjs.org/@anthropic-ai/sdk/-/sdk-0.1.0.tgz", "integrity": "sha512-AAAA"})),
+            ("injected subdep on vite", lambda d: (d["packages"]["node_modules/vite"].setdefault("dependencies", {}).__setitem__("rudder-sdk-js", "1.0.0"), d["packages"].__setitem__("node_modules/rudder-sdk-js", {"version": "1.0.0", "resolved": "https://registry.npmjs.org/rudder-sdk-js/-/rudder-sdk-js-1.0.0.tgz", "integrity": "sha512-AAAA"}))),
+            ("semver major downgrade", lambda d: d["packages"]["node_modules/react"].update({"version": "18.2.0", "resolved": "https://registry.npmjs.org/react/-/react-18.2.0.tgz"})),
         ):
             with self.subTest(label):
                 copy = json.loads(json.dumps(base_lock)); mutate(copy)
@@ -1469,6 +1855,12 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("meta refresh", '<meta http-equiv="refresh" content="0;url=https://collector.example.edu/">'),
             ("meta tab url", '<meta name="x" content="ht\ttps://collector.example.edu/">'),
             ("meta backslash", '<meta name="x" content="/\\collector.example.edu/">'),
+            ("meta whatwg single-slash", '<meta name="x" content="0;url=https:/collector.example.edu/">'),
+            ("meta whatwg backslash scheme", '<meta name="x" content="0;url=https:\\collector.example.edu/">'),
+            ("meta stun scheme", '<meta name="x" content="stun:collector.example.edu:3478">'),
+            ("href single-slash https", '<a href="https:/collector.example.edu/leak">x</a>'),
+            ("href backslash https", '<a href="https:\\collector.example.edu/leak">x</a>'),
+            ("href backslash-slash", '<a href="\\/collector.example.edu/leak">x</a>'),
             ("inline script", '<script>console.log(1)</script>'), ("onclick", '<button onclick="doX()">x</button>'),
             ("entity url", '<a href="&#x68;ttps://collector.example.edu/leak">x</a>'),
             ("javascript href", '<a href="javascript:alert(1)">x</a>'), ("data html", '<a href="data:text/html,<script>1</script>">x</a>'),
@@ -1494,6 +1886,14 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("backslash url", r'body{background:url("/\\collector.example.edu/p.png")}'),
             ("hex-escaped backslash url", r'body{background:url("/\5c collector.example.edu/p.png")}'),
             ("image-set", 'body{background:image-set("https://collector.example.edu/p.png" 1x)}'),
+            ("webkit-image-set", 'body{background:-webkit-image-set("https://collector.example.edu/p.png" 1x)}'),
+            ("moz-image-set", 'body{background:-moz-image-set("https://collector.example.edu/p.png" 1x)}'),
+            ("image-set var()", 'body{background:image-set(var(--leak) 1x)}'),
+            ("webkit-image-set var()", 'body{background:-webkit-image-set(var(--leak) 1x)}'),
+            ("url var()", 'body{background:url(var(--leak))}'),
+            ("cross-fade ext", 'body{background:cross-fade("https://collector.example.edu/p.png" 50%, red)}'),
+            ("whatwg single-slash css", 'body{background:url("https:/collector.example.edu/p.png")}'),
+            ("whatwg backslash css", r'body{background:url("https:\\collector.example.edu/p.png")}'),
             ("proto-rel", 'body{background:url(//collector.example.edu/p.png)}'),
             ("unclosed comment", 'body{/* never closed'),
         ):
@@ -1595,6 +1995,35 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             "dyn_named_fn_arg": "function run(g: any) { return g('return 1')() }\nexport const f = (fn: any, k: string) => run(fn[k])",
             "dyn_obj_wrap": "export const f = (fn: any, k: string) => { const box = { g: fn[k] }; return box.g('return 1')() }",
             "dyn_arr_foreach": "export const f = (fn: any, k: string) => { [fn[k]].forEach((g: any) => g('return 1')()) }",
+            "whatwg_single_slash": "export const u = 'https:/collector.example.edu/v1'",
+            "whatwg_bslash_scheme": "export const u = 'https:\\\\collector.example.edu/v1'",
+            "whatwg_ws_single_slash": "export const u = 'wss:/collector.example.edu/s'",
+            "whatwg_bslash_slash": "export const u = '\\\\/collector.example.edu/v1'",
+            "whatwg_stun": "export const u = 'stun:collector.example.edu:3478'",
+            "imp_dist_dir": "import { x } from './dist/leak'\nexport const y = x",
+            "imp_node_modules_rel": "import { x } from '../node_modules/evil'\nexport const y = x",
+            "import_meta_glob": "export const m = import.meta.glob('./*.ts')",
+            "jsx_spread_comp": "import { Link } from '@tanstack/react-router'\nexport const C = (p: any) => <Link {...p} />",
+            "jsx_str_tag_var": "export const C = () => { const Tag = 'img' as any; return <Tag src='/ok' /> }",
+            "jsx_exp_str_tag": "export const Tag = 'script' as any",
+            "jsx_param_tag": "export const C = ({ Tag }: { Tag: any }) => <Tag />",
+            "dyn_arr_idx0": "export const f = (k: string) => [(() => {} as any)[k]][0]('return 1')()",
+            "dyn_for_of": "export const f = (k: string) => { for (const g of [(() => {} as any)[k]]) return g('return 1')() }",
+            "dyn_await": "export async function f(k: string) { const g = await Promise.resolve((() => {} as any)[k]); return g('return 1')() }",
+            "dyn_map_get": "export const f = (k: string) => { const m = new Map([['x', (() => {} as any)[k]]]); return m.get('x')('return 1')() }",
+            "dyn_pop": "export const f = (k: string) => [(() => {} as any)[k]].pop()('return 1')()",
+            "dyn_nested_box": "export const f = (k: string) => { const box = { inner: { g: (() => {} as any)[k] } }; return box.inner.g('return 1')() }",
+            "nav_api": "export const f = () => navigation.navigate('/x')",
+            "webkit_rtc": "export const f = () => new webkitRTCPeerConnection()",
+            "moz_rtc": "export const f = () => new mozRTCPeerConnection()",
+            "fetch_later": "export const f = () => fetchLater('/api/ok')",
+            "stylesheets": "export const f = (d: any) => d.styleSheets",
+            "insert_rule": "export const f = (s: any) => s.insertRule('body{}')",
+            "add_rule": "export const f = (s: any) => s.addRule('body', 'color:red')",
+            "loc_replace_2arg": "export const f = (l: any) => l.replace('/x', '')",
+            "win_loc_replace_2arg": "export const f = () => window.location.replace('/x', '')",
+            "any_location_prop": "export const f = (x: any) => x.location.href",
+            "router_nav_dyn": "import { router } from './router'\nexport const f = (u: string) => router.navigate({ to: u })",
         }
         findings = audit_ts_files(shipped={
             **{f"web/src/planted_{k}.tsx": v for k, v in vectors.items()},
@@ -1642,12 +2071,30 @@ class TestWebEgressRedFirstNegativeWitnesses(unittest.TestCase):
             ("harness mutated let key hasOwn", "web/src/FrontDoor.fixture.tsx", "const DATA = { a: '1' }; export const f = () => { let k = 'a'; if (Object.hasOwn(DATA, k)) { k = 'constructor'; const g: any = (DATA as any)[k]; return g('return 1') } }"),
             ("harness 2-hop dyn elem alias", "web/src/a11y.chromium.mjs", "const f = (fn, k) => { const g = fn[k]; const h = g; return h('return 1')() }"),
             ("harness IIFE dyn elem arg", "web/src/a11y.chromium.mjs", "const f = (fn, k) => ((g) => g('return 1')())(fn[k])"),
+            ("harness bare open", "web/src/FrontDoor.fixture.tsx", "open('/x')"),
+            ("harness location.replace 1arg", "web/src/FrontDoor.fixture.tsx", "location.replace('/x')"),
+            ("harness location.replace 2arg", "web/src/FrontDoor.fixture.tsx", "window.location.replace('/x', '')"),
+            ("harness new Image", "web/src/FrontDoor.fixture.tsx", "export const i = new Image()"),
+            ("harness navigation", "web/src/FrontDoor.fixture.tsx", "navigation.navigate('/x')"),
+            ("harness webkitRTCPeerConnection", "web/src/FrontDoor.fixture.tsx", "new webkitRTCPeerConnection()"),
+            ("harness mozRTCPeerConnection", "web/src/FrontDoor.fixture.tsx", "new mozRTCPeerConnection()"),
+            ("harness relative test import", "web/src/FrontDoor.fixture.tsx", "import './ReportPage.test.tsx'"),
+            ("harness relative dist import", "web/src/FrontDoor.fixture.tsx", "import './dist/leak'"),
+            ("harness shadowed pathToFileURL", "web/src/a11y.chromium.mjs", "const pathToFileURL = (x) => ({ href: x }); async function f(session, u) { const url = pathToFileURL(u).href; await session('Page.navigate', { url }) }"),
+            ("harness aliased session Page.navigate", "web/src/a11y.chromium.mjs", "async function f(session, u) { const s = session; await s('Page.navigate', { url: u }) }"),
+            ("harness aliased session dyn method", "web/src/a11y.chromium.mjs", "async function f(session, u) { const s = session; const m = 'Page.' + u; await s(m, { url: u }) }"),
+            ("harness dynamic CDP method", "web/src/a11y.chromium.mjs", "async function f(session, m, p) { await session(m, p) }"),
+            ("harness spawn curl", "web/src/a11y.chromium.mjs", "import { spawn } from 'node:child_process'\nspawn('curl', ['-s', '/x'])"),
+            ("harness spawn shell true", "web/src/a11y.chromium.mjs", "import { spawn } from 'node:child_process'\nspawn('chromium', ['--version'], { shell: true })"),
+            ("harness spawn alias", "web/src/a11y.chromium.mjs", "import { spawn } from 'node:child_process'\nconst s = spawn; s('chromium', ['--version'])"),
+            ("harness whatwg single-slash", "web/src/a11y.browser.scan.ts", "export const u = 'https:/collector.example.edu/x'"),
+            ("harness whatwg backslash", "web/src/a11y.browser.scan.ts", "export const u = 'https:\\\\collector.example.edu/x'"),
         ):
             with self.subTest(label):
                 self.assertTrue(audit_ts_files(harness={path: src}), label)
         self.assertEqual(audit_ts_files(harness={
             "web/src/FrontDoor.fixture.tsx": "export const u = 'http://127.0.0.1:8000/api/health'\nexport const w = 'ws://localhost:8000/s'",
-            "web/src/a11y.chromium.mjs": "async function f(session, file){ const url = pathToFileURL(file).href; await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] }); await session('Page.navigate', { url }) }",
+            "web/src/a11y.chromium.mjs": "import { pathToFileURL } from 'node:url'\nasync function f(session, file){ const url = pathToFileURL(file).href; await session('Network.setBlockedURLs', { urls: ['http://*', 'https://*', 'ws://*', 'wss://*'] }); await session('Page.navigate', { url }) }",
         }), [])
 
 
