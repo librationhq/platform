@@ -1610,8 +1610,9 @@ class Retention854LivePgWitness(unittest.TestCase):
                 r_hc["card_id"],
             )[0][0]
         )
-        with app6.cursor() as cur:
-            cur.execute(
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.cursor() as acur:
+            acur.execute(
                 "UPDATE spine.cards SET base = 'active' "
                 "WHERE tenant_id = %s AND card_id = %s::uuid",
                 (t6, r_hc["card_id"]),
@@ -1653,12 +1654,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             provenance={"source": "member_web", "chain": "direct"},
             arrived_at=T0,
         )
-        with app6.cursor() as cur:
-            cur.execute(
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.cursor() as acur:
+            acur.execute(
                 "UPDATE spine.cards SET base = 'active' "
                 "WHERE tenant_id = %s AND card_id = %s::uuid",
                 (t6, r_notice["card_id"]),
             )
+        with app6.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
                 "VALUES (%s, %s::uuid, 0, 'unserved')",
@@ -1937,12 +1940,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             provenance={"source": "member_web", "chain": "direct"},
             arrived_at=T0,
         )
-        with app10.cursor() as cur:
-            cur.execute(
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.cursor() as acur:
+            acur.execute(
                 "UPDATE spine.cards SET base = 'active' "
                 "WHERE tenant_id = %s AND card_id = %s::uuid",
                 (t10, rep["card_id"]),
             )
+        with app10.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
                 "VALUES (%s, %s::uuid, 0, 'served')",
@@ -2249,8 +2254,9 @@ class Retention854LivePgWitness(unittest.TestCase):
                 r_ic["card_id"],
             )[0][0]
         )
-        with conn_actor.cursor() as cur:
-            cur.execute(
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.cursor() as acur:
+            acur.execute(
                 "UPDATE spine.cards SET base = 'active' "
                 "WHERE tenant_id = %s AND card_id = %s::uuid",
                 (t12, r_ic["card_id"]),
@@ -2288,12 +2294,14 @@ class Retention854LivePgWitness(unittest.TestCase):
         release_id = str(
             self._q(self.admin, "SELECT release_id FROM spine.releases LIMIT 1")[0][0]
         )
-        with conn_actor.cursor() as cur:
-            cur.execute(
+        # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
+        with self.admin.cursor() as acur:
+            acur.execute(
                 "UPDATE spine.cards SET base = 'active' "
                 "WHERE tenant_id = %s AND card_id = %s::uuid",
                 (t12, r_cn["card_id"]),
             )
+        with conn_actor.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
                 "VALUES (%s, %s::uuid, 0, 'unserved')",

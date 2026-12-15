@@ -114,6 +114,15 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             cur.execute(sql, params)
             return cur.fetchall() if cur.description else []
 
+    def _admin_q(self, sql: str, *params):
+        # Fixture setup only: 0160's cards_monotonic_state_guard forbids
+        # non-superuser shortcut jumps on spine.cards; all runtime calls
+        # remain on spine_app.
+        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
+            with admin.cursor() as cur:
+                cur.execute(sql, params)
+                return cur.fetchall() if cur.description else []
+
     def _pipeline_payload(self, card_id: str) -> dict:
         rows = self._q(
             "SELECT payload FROM spine.event_staging "
@@ -214,7 +223,7 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             intake_priority="normal",
         )
         c1, r1 = normal["card_id"], normal["report_id"]
-        self._q(
+        self._admin_q(
             "UPDATE spine.cards SET overlay = 'contact_attempted' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c1,
@@ -238,7 +247,7 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             intake_priority="tripwire_lexicon",
         )
         c2, r2 = held["card_id"], held["report_id"]
-        self._q(
+        self._admin_q(
             "UPDATE spine.cards SET overlay = 'handoff_confirmed' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c2,
@@ -264,7 +273,7 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             intake_priority="normal",
         )
         c3, r3 = confirmed["card_id"], confirmed["report_id"]
-        self._q(
+        self._admin_q(
             "UPDATE spine.cards SET overlay = 'handoff_confirmed' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c3,
@@ -401,7 +410,7 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             intake_priority="tripwire_lexicon",
         )
         c1 = held["card_id"]
-        self._q(
+        self._admin_q(
             "UPDATE spine.cards SET base = 'triaged' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c1,
@@ -437,7 +446,7 @@ class IntakeDistressFloorLivePg(unittest.TestCase):
             intake_priority="tripwire_lexicon",
         )
         c2 = held2["card_id"]
-        self._q(
+        self._admin_q(
             "UPDATE spine.cards SET base = 'triage_review' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c2,

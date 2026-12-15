@@ -310,13 +310,15 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
             content_text="Will be erased before worker beat.",
         )
         shred_envelope(self.conn, tenant_id=T1, dek_id=er_dek)
-        with self.conn.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.cards SET base = 'triaged' "
-                "WHERE tenant_id = %s AND card_id <> %s::uuid "
-                "AND base IN ('received', 'understanding')",
-                (T1, erased_only_card),
-            )
+        # Fixture isolation only: 0160 forbids non-superuser received -> triaged shortcut jumps.
+        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
+            with admin.cursor() as acur:
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'triaged' "
+                    "WHERE tenant_id = %s AND card_id <> %s::uuid "
+                    "AND base IN ('received', 'understanding')",
+                    (T1, erased_only_card),
+                )
 
         calls = []
 
@@ -1004,13 +1006,15 @@ class ShreddedReportsUnderstandLivePg(unittest.TestCase):
             engaged_shred_card,
             bare_card,
         )
-        for cid in all_cards:
-            self._q(
-                "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                T1,
-                cid,
-            )
+        # Fixture clock backdate only: 0160 forbids non-superuser created_at mutation.
+        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
+            with admin.cursor() as acur:
+                for cid in all_cards:
+                    acur.execute(
+                        "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
+                        "WHERE tenant_id = %s AND card_id = %s::uuid",
+                        (T1, cid),
+                    )
 
         escalation.sweep_stale(self.conn, tenant_id=T1, now=FIXED_NOW)
         open_tasks = escalation.read_stale_tasks(self.conn, tenant_id=T1)
