@@ -85,9 +85,10 @@ class ExpiryValidation(unittest.TestCase):
                 self.assertIsNone(self._check(_mint(literal)))
 
     def test_existing_sixty_second_skew_is_preserved(self):
-        self.assertEqual(self._check(_mint("1699999940")), SUBJECT)
-        self.assertEqual(self._check(_mint("1699999940.25")), SUBJECT)
-        self.assertIsNone(self._check(_mint("1699999939.75")))
+        # Tokens expiring within the 60s skew window were issued before expiry (iat < exp).
+        self.assertEqual(self._check(_mint("1699999940", iat=NOW - 300)), SUBJECT)
+        self.assertEqual(self._check(_mint("1699999940.25", iat=NOW - 300)), SUBJECT)
+        self.assertIsNone(self._check(_mint("1699999939.75", iat=NOW - 300)))
 
     def test_signed_missing_or_non_numeric_expiry_is_refused(self):
         for literal in (None, "null", "true", "false", '"1700000300"',
