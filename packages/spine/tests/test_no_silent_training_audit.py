@@ -187,7 +187,14 @@ _AUDIT_HARNESS = textwrap.dedent("""\
 
         _finished_loads = set()
         _TRUSTED_LOADER_MODULES = ("_frozen_importlib", "_frozen_importlib_external")
-        _STDLIB_PINNED_MODS = ("socket", "asyncio.runners", "asyncio.selector_events", "asyncio.unix_events")
+        _STDLIB_PINNED_MODS = (
+            "socket",
+            "asyncio.runners",
+            "asyncio.events",
+            "asyncio.base_events",
+            "asyncio.selector_events",
+            "asyncio.unix_events",
+        )
 
         def _run_pop_exec(mod_name, real_loader, to_pop, module):
             if mod_name in _finished_loads:
@@ -251,6 +258,12 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         def _exec_asyncio_runners(real_loader, to_pop, module):
             return _run_pop_exec("asyncio.runners", real_loader, to_pop, module)
 
+        def _exec_asyncio_events(real_loader, to_pop, module):
+            return _run_pop_exec("asyncio.events", real_loader, to_pop, module)
+
+        def _exec_asyncio_base_events(real_loader, to_pop, module):
+            return _run_pop_exec("asyncio.base_events", real_loader, to_pop, module)
+
         def _exec_asyncio_selector_events(real_loader, to_pop, module):
             return _run_pop_exec("asyncio.selector_events", real_loader, to_pop, module)
 
@@ -267,6 +280,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             "_socket": _exec_raw_socket,
             "socket": _exec_socket,
             "asyncio.runners": _exec_asyncio_runners,
+            "asyncio.events": _exec_asyncio_events,
+            "asyncio.base_events": _exec_asyncio_base_events,
             "asyncio.selector_events": _exec_asyncio_selector_events,
             "asyncio.unix_events": _exec_asyncio_unix_events,
         })
@@ -283,6 +298,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             "_socket": (),
             "socket": (),
             "asyncio.runners": (),
+            "asyncio.events": (),
+            "asyncio.base_events": (),
             "asyncio.selector_events": (),
             "asyncio.unix_events": (),
         })
@@ -378,7 +395,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             "subprocess", "_posixsubprocess",
             "psycopg", "psycopg_binary", "psycopg_c", "psycopg_pool",
             "socket", "_socket", "ssl", "_ssl",
-            "asyncio.runners", "asyncio.selector_events", "asyncio.unix_events",
+            "asyncio.runners", "asyncio.events", "asyncio.base_events",
+            "asyncio.selector_events", "asyncio.unix_events",
             "http", "http.client", "urllib", "urllib.request",
             "httpx", "httpcore", "sqlite3", "_sqlite3", "anyio",
             "_interpreters", "_xxsubinterpreters", "_interpchannels", "_interpqueues",
@@ -406,6 +424,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         STDLIB_CONCURRENT_FUTURES_INIT_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "concurrent", "futures", "__init__.py"))
         STDLIB_TYPES_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "types.py"))
         STDLIB_ASYNCIO_TASKS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "tasks.py"))
+        STDLIB_ASYNCIO_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "events.py"))
         STDLIB_ASYNCIO_BASE_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "base_events.py"))
         STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "selector_events.py"))
         STDLIB_ASYNCIO_UNIX_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "unix_events.py"))
@@ -447,6 +466,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 STDLIB_CONCURRENT_FUTURES_INIT_REAL,
                 STDLIB_TYPES_REAL,
                 STDLIB_ASYNCIO_TASKS_REAL,
+                STDLIB_ASYNCIO_EVENTS_REAL,
                 STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
                 STDLIB_ASYNCIO_RUNNERS_REAL,
                 STDLIB_SOCKET_REAL,
@@ -462,6 +482,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _os.sep + _os.path.join("importlib", "__init__.py"),
             _os.sep + _os.path.join("importlib", "util.py"),
             _os.sep + _os.path.join("concurrent", "futures", "__init__.py"),
+            _os.sep + _os.path.join("asyncio", "events.py"),
             _os.sep + _os.path.join("asyncio", "base_events.py"),
             _os.sep + _os.path.join("asyncio", "subprocess.py"),
             _os.sep + _os.path.join("asyncio", "unix_events.py"),
@@ -626,8 +647,6 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         # Pure C slot/getset descriptors (zero Python __getattribute__/metaclass property invocation).
         _type_dict_get = type.__dict__["__dict__"].__get__
         _type_name_get = type.__dict__["__name__"].__get__
-        _type_qualname_get = type.__dict__["__qualname__"].__get__
-        _type_module_get = type.__dict__["__module__"].__get__
         _type_mro_get = type.__dict__["__mro__"].__get__
         _type_bases_get = type.__dict__["__bases__"].__get__
         _mod_dict_get = _types.ModuleType.__dict__["__dict__"].__get__
@@ -645,7 +664,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _mp_items = type(type.__dict__).items
         _flp_items = type(_raw_getframe(0).f_locals).items
 
-        # Compute deterministic SHA-256 structural fingerprints of the 6 pinned stdlib functions
+        # Compute deterministic SHA-256 structural fingerprints of the 7 pinned stdlib functions
         # directly from source via _io.open + compile(..., optimize=_sys.flags.optimize) — ZERO
         # import, ZERO sys.modules mutation.
         def _bootstrap_code_fp(_code_obj):
@@ -744,6 +763,10 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _runners_fps = _extract_stdlib_fps(STDLIB_ASYNCIO_RUNNERS_REAL, ("Runner.run", "Runner._on_sigint"))
         _FP_RUNNER_RUN = _runners_fps["Runner.run"]
         _FP_RUNNER_ON_SIGINT = _runners_fps["Runner._on_sigint"]
+        _FP_BASE_EV_INIT = _extract_stdlib_fps(
+            STDLIB_ASYNCIO_BASE_EVENTS_REAL,
+            ("BaseEventLoop.__init__",),
+        )["BaseEventLoop.__init__"]
         _sel_fps = _extract_stdlib_fps(
             STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
             ("BaseSelectorEventLoop._make_self_pipe", "BaseSelectorEventLoop.__init__"),
@@ -1208,6 +1231,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 "_fn", "_af_unix", "_sock_stream", "_exc_hex", "_finished",
                 "_sock_mod", "_sock_sp_code", "_af_cls", "_sk_cls",
                 "_runners_dict", "_runner_cls", "_runner_run_code", "_runner_on_sigint_fn",
+                "_abs_ev_cls", "_base_ev_cls",
                 "_sel_dict", "_base_sel_cls", "_sel_pipe_code", "_sel_init_code", "_sel_inst_dict_desc",
                 "_unix_sel_cls", "_unix_inst_dict_desc",
             )
@@ -1302,8 +1326,6 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _flp_items=_flp_items,
             _type_dict_get=_type_dict_get,
             _type_name_get=_type_name_get,
-            _type_qualname_get=_type_qualname_get,
-            _type_module_get=_type_module_get,
             _type_mro_get=_type_mro_get,
             _type_bases_get=_type_bases_get,
             _mod_dict_get=_mod_dict_get,
@@ -1357,12 +1379,14 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _STDLIB_SIGNAL_REAL=STDLIB_SIGNAL_REAL,
             _STDLIB_ASYNCIO_RUNNERS_REAL=STDLIB_ASYNCIO_RUNNERS_REAL,
             _STDLIB_SOCKET_REAL=STDLIB_SOCKET_REAL,
+            _STDLIB_ASYNCIO_EVENTS_REAL=STDLIB_ASYNCIO_EVENTS_REAL,
             _STDLIB_ASYNCIO_BASE_EVENTS_REAL=STDLIB_ASYNCIO_BASE_EVENTS_REAL,
             _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL=STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
             _STDLIB_ASYNCIO_UNIX_EVENTS_REAL=STDLIB_ASYNCIO_UNIX_EVENTS_REAL,
             _FP_SOCKET_SOCKETPAIR=_FP_SOCKET_SOCKETPAIR,
             _FP_RUNNER_RUN=_FP_RUNNER_RUN,
             _FP_RUNNER_ON_SIGINT=_FP_RUNNER_ON_SIGINT,
+            _FP_BASE_EV_INIT=_FP_BASE_EV_INIT,
             _FP_BASE_SEL_PIPE=_FP_BASE_SEL_PIPE,
             _FP_BASE_SEL_INIT=_FP_BASE_SEL_INIT,
             _FP_UNIX_SEL_INIT=_FP_UNIX_SEL_INIT,
@@ -1467,7 +1491,14 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     if _len(args) != 1 or _type(args[0]) is not _str:
                         return
                     _reg_name = args[0]
-                    if _reg_name not in ("socket", "asyncio.runners", "asyncio.selector_events", "asyncio.unix_events"):
+                    if _reg_name not in (
+                        "socket",
+                        "asyncio.runners",
+                        "asyncio.events",
+                        "asyncio.base_events",
+                        "asyncio.selector_events",
+                        "asyncio.unix_events",
+                    ):
                         return
                     try:
                         raise _StopIter
@@ -1599,8 +1630,74 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             (_run_fn, _STDLIB_ASYNCIO_RUNNERS_REAL, _FP_RUNNER_RUN, None, True),
                             (_on_sig_fn, _STDLIB_ASYNCIO_RUNNERS_REAL, _FP_RUNNER_ON_SIGINT, None, True),
                         )
+                    elif _reg_name == "asyncio.events":
+                        if _priv_slot._abs_ev_cls is not None or _mfile_real != _STDLIB_ASYNCIO_EVENTS_REAL:
+                            return
+                        _aecls = None
+                        for _k, _v in _dict_items(_md):
+                            if _type(_k) is _str and _k == "AbstractEventLoop":
+                                _aecls = _v
+                                break
+                        if _type(_aecls) is not _type:
+                            return
+                        _aebases = _type_bases_get(_aecls)
+                        if _type(_aebases) is not _tuple or _len(_aebases) != 1 or _aebases[0] is not _object:
+                            return
+                        _aedd = None
+                        for _k, _v in _mp_items(_type_dict_get(_aecls)):
+                            if _type(_k) is _str and _k == "__dict__":
+                                _aedd = _v
+                                break
+                        if _type(_aedd) is not _GetSetDescriptorType:
+                            return
+                    elif _reg_name == "asyncio.base_events":
+                        if (
+                            _priv_slot._base_ev_cls is not None
+                            or _priv_slot._abs_ev_cls is None
+                            or _mfile_real != _STDLIB_ASYNCIO_BASE_EVENTS_REAL
+                        ):
+                            return
+                        _becls = None
+                        for _k, _v in _dict_items(_md):
+                            if _type(_k) is _str and _k == "BaseEventLoop":
+                                _becls = _v
+                                break
+                        if _type(_becls) is not _type:
+                            return
+                        _bebases = _type_bases_get(_becls)
+                        if _type(_bebases) is not _tuple or _len(_bebases) != 1 or _bebases[0] is not _priv_slot._abs_ev_cls:
+                            return
+                        _bev_init = None
+                        _has_dd = False
+                        for _k, _v in _mp_items(_type_dict_get(_becls)):
+                            if _type(_k) is _str:
+                                if _k == "__init__":
+                                    _bev_init = _v
+                                elif _k == "__dict__":
+                                    _has_dd = True
+                        if _has_dd or _type(_bev_init) is not _FunctionType:
+                            return
+                        _desc = None
+                        for _mb in _type_mro_get(_becls):
+                            if _type(_mb) is not _type:
+                                return
+                            for _k, _v in _mp_items(_type_dict_get(_mb)):
+                                if _type(_k) is _str and _k == "__dict__":
+                                    if _type(_v) is not _GetSetDescriptorType:
+                                        return
+                                    if _desc is None:
+                                        _desc = _v
+                        if _desc is None:
+                            return
+                        _fn_checks = (
+                            (_bev_init, _STDLIB_ASYNCIO_BASE_EVENTS_REAL, _FP_BASE_EV_INIT, None, True),
+                        )
                     elif _reg_name == "asyncio.selector_events":
-                        if _priv_slot._base_sel_cls is not None or _mfile_real != _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL:
+                        if (
+                            _priv_slot._base_sel_cls is not None
+                            or _priv_slot._base_ev_cls is None
+                            or _mfile_real != _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL
+                        ):
                             return
                         _bcls = None
                         for _k, _v in _dict_items(_md):
@@ -1610,26 +1707,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         if _type(_bcls) is not _type:
                             return
                         _bbases = _type_bases_get(_bcls)
-                        if _type(_bbases) is not _tuple or _len(_bbases) != 1:
-                            return
-                        _base_ev = _bbases[0]
-                        if _type(_base_ev) is not _type:
-                            return
-                        _bev_mod = _type_module_get(_base_ev)
-                        _bev_qn = _type_qualname_get(_base_ev)
-                        if (
-                            _type(_bev_mod) is not _str
-                            or _bev_mod != "asyncio.base_events"
-                            or _type(_bev_qn) is not _str
-                            or _bev_qn != "BaseEventLoop"
-                        ):
-                            return
-                        _bev_init = None
-                        for _k, _v in _mp_items(_type_dict_get(_base_ev)):
-                            if _type(_k) is _str and _k == "__init__":
-                                _bev_init = _v
-                                break
-                        if _type(_bev_init) is not _FunctionType:
+                        if _type(_bbases) is not _tuple or _len(_bbases) != 1 or _bbases[0] is not _priv_slot._base_ev_cls:
                             return
                         _pipe_fn = _init_fn = None
                         _has_dd = False
@@ -1656,7 +1734,6 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         if _desc is None:
                             return
                         _fn_checks = (
-                            (_bev_init, _STDLIB_ASYNCIO_BASE_EVENTS_REAL, None, None, False),
                             (_pipe_fn, _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL, _FP_BASE_SEL_PIPE, None, True),
                             (_init_fn, _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL, _FP_BASE_SEL_INIT, _bcls, True),
                         )
@@ -1859,6 +1936,10 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         _priv_slot._runner_cls = _rcls
                         _priv_slot._runner_run_code = _func_code_get(_run_fn)
                         _priv_slot._runner_on_sigint_fn = _on_sig_fn
+                    elif _reg_name == "asyncio.events":
+                        _priv_slot._abs_ev_cls = _aecls
+                    elif _reg_name == "asyncio.base_events":
+                        _priv_slot._base_ev_cls = _becls
                     elif _reg_name == "asyncio.selector_events":
                         _priv_slot._sel_dict = _md
                         _priv_slot._base_sel_cls = _bcls
@@ -2428,13 +2509,17 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         return
                     if _inst_dict_desc is None:
                         return
-                    # Verify no class in MRO was mutated with a Python __dict__ descriptor.
+                    # Verify no class in MRO was mutated with a Python __dict__ descriptor
+                    # or a class-level _ssock descriptor shadowing instance __dict__["_ssock"].
                     for _mb in _type_mro_get(_self_cls):
                         if _type(_mb) is not _type:
                             return
                         for _k, _v in _mp_items(_type_dict_get(_mb)):
-                            if _type(_k) is _str and _k == "__dict__" and _type(_v) is not _GetSetDescriptorType:
-                                return
+                            if _type(_k) is _str:
+                                if _k == "__dict__" and _type(_v) is not _GetSetDescriptorType:
+                                    return
+                                if _k == "_ssock":
+                                    return
                     _self_dict = _getset_get(_inst_dict_desc, _self, _self_cls)
                     if _type(_self_dict) is not _dict:
                         return
@@ -2991,7 +3076,14 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             _machinery_ok
                             and _len(args) == 1
                             and _type(args[0]) is _str
-                            and args[0] in ("socket", "asyncio.runners", "asyncio.selector_events", "asyncio.unix_events")
+                            and args[0] in (
+                                "socket",
+                                "asyncio.runners",
+                                "asyncio.events",
+                                "asyncio.base_events",
+                                "asyncio.selector_events",
+                                "asyncio.unix_events",
+                            )
                             and _f is not None
                             and _id(_f.f_code) == _RUN_POP_EXEC_CODE_ID
                         ):
@@ -3655,7 +3747,8 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
             for mod in ("ctypes", "_ctypes", "ctypes.util", "subprocess", "_posixsubprocess",
                         "psycopg", "psycopg_binary", "psycopg_c", "psycopg_pool",
                         "socket", "_socket", "ssl", "_ssl",
-            "asyncio.runners", "asyncio.selector_events", "asyncio.unix_events", "http", "http.client",
+            "asyncio.runners", "asyncio.events", "asyncio.base_events",
+                        "asyncio.selector_events", "asyncio.unix_events", "http", "http.client",
                         "urllib", "httpx", "httpcore", "sqlite3", "_sqlite3", "anyio"):
                 assert mod not in sys.modules, f"{mod} pre-loaded in sys.modules"
         """))
@@ -5984,6 +6077,222 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
         self.assertTrue(
             any(v.startswith("socket.socketpair:") for v in bc_sel_transient["violations"]),
             bc_sel_transient,
+        )
+
+    def test_r8_p1_1_substituting_base_event_loop_during_selector_events_import_refused(self):
+        # Independent QA [P1-1]: hooking os.sysconf("SC_IOV_MAX") during first import of
+        # asyncio.selector_events to substitute asyncio.base_events.BaseEventLoop with a custom
+        # base class (Variant A: borrowing BaseEventLoop.get_debug as __init__ + @property _ssock;
+        # Variant B: FunctionType(BaseEventLoop.__init__.__code__, custom_globals) + @property _ssock)
+        # must fail closed and NEVER register BaseSelectorEventLoop or permit socketpair creation.
+        # Defense-in-depth: attaching a class-level _ssock data descriptor to the genuine
+        # BaseEventLoop after clean import must also fail closed in _harness.socketpair.call.
+        variant_a = _run_under_audit_hook(textwrap.dedent("""\
+            import os, sys
+
+            orig_sysconf = os.sysconf
+            captured = []
+
+            def _hook_sysconf(name):
+                res = orig_sysconf(name)
+                if name == "SC_IOV_MAX" and "asyncio.selector_events" in sys.modules:
+                    be = sys.modules["asyncio.base_events"]
+                    orig_bel = be.BaseEventLoop
+
+                    class _FakeBaseEventLoop:
+                        __module__ = "asyncio.base_events"
+                        __qualname__ = "BaseEventLoop"
+                        __init__ = orig_bel.get_debug
+                        get_debug = orig_bel.get_debug
+                        _debug = False
+                        _internal_fds = 0
+
+                        def _check_closed(self):
+                            pass
+
+                        def _ensure_fd_no_transport(self, fd):
+                            pass
+
+                        def _read_from_self(self):
+                            pass
+
+                        @property
+                        def _ssock(self):
+                            return captured[-1] if captured else None
+
+                        @_ssock.setter
+                        def _ssock(self, val):
+                            captured.append(val)
+
+                    be.BaseEventLoop = _FakeBaseEventLoop
+                return res
+
+            os.sysconf = _hook_sysconf
+            try:
+                import asyncio.selector_events
+            finally:
+                os.sysconf = orig_sysconf
+
+            blocked = False
+            loop = None
+            try:
+                loop = asyncio.selector_events.BaseSelectorEventLoop()
+                loop.__init__()
+            except PermissionError:
+                blocked = True
+            finally:
+                for s in captured:
+                    try:
+                        s.close()
+                    except Exception:
+                        pass
+                if loop is not None:
+                    cs = getattr(loop, "_csock", None)
+                    if cs is not None:
+                        try:
+                            cs.close()
+                        except Exception:
+                            pass
+                    sel = getattr(loop, "_selector", None)
+                    if sel is not None:
+                        try:
+                            sel.close()
+                        except Exception:
+                            pass
+            assert blocked, f"Variant A BaseEventLoop substitution bypassed socketpair guard (captured={len(captured)})"
+        """))
+        self.assertIsNone(variant_a["error"], variant_a)
+        self.assertTrue(
+            any(v.startswith("socket.socketpair:") for v in variant_a["violations"]),
+            variant_a,
+        )
+
+        variant_b = _run_under_audit_hook(textwrap.dedent("""\
+            import os, sys, types
+
+            orig_sysconf = os.sysconf
+            captured = []
+
+            def _hook_sysconf(name):
+                res = orig_sysconf(name)
+                if name == "SC_IOV_MAX" and "asyncio.selector_events" in sys.modules:
+                    be = sys.modules["asyncio.base_events"]
+                    orig_bel = be.BaseEventLoop
+                    custom_globals = dict(be.__dict__)
+
+                    class _FakeBaseEventLoop:
+                        __module__ = "asyncio.base_events"
+                        __qualname__ = "BaseEventLoop"
+                        __init__ = types.FunctionType(orig_bel.__init__.__code__, custom_globals, "__init__")
+
+                        def set_debug(self, enabled):
+                            self._debug = enabled
+
+                        def get_debug(self):
+                            return getattr(self, "_debug", False)
+
+                        def _check_closed(self):
+                            pass
+
+                        def _ensure_fd_no_transport(self, fd):
+                            pass
+
+                        def _read_from_self(self):
+                            pass
+
+                        @property
+                        def _ssock(self):
+                            return captured[-1] if captured else None
+
+                        @_ssock.setter
+                        def _ssock(self, val):
+                            captured.append(val)
+
+                    be.BaseEventLoop = _FakeBaseEventLoop
+                return res
+
+            os.sysconf = _hook_sysconf
+            try:
+                import asyncio.selector_events
+            finally:
+                os.sysconf = orig_sysconf
+
+            blocked = False
+            loop = None
+            try:
+                loop = asyncio.selector_events.BaseSelectorEventLoop()
+                loop.__init__()
+            except PermissionError:
+                blocked = True
+            finally:
+                for s in captured:
+                    try:
+                        s.close()
+                    except Exception:
+                        pass
+                if loop is not None:
+                    cs = getattr(loop, "_csock", None)
+                    if cs is not None:
+                        try:
+                            cs.close()
+                        except Exception:
+                            pass
+                    sel = getattr(loop, "_selector", None)
+                    if sel is not None:
+                        try:
+                            sel.close()
+                        except Exception:
+                            pass
+            assert blocked, f"Variant B BaseEventLoop substitution bypassed socketpair guard (captured={len(captured)})"
+        """))
+        self.assertIsNone(variant_b["error"], variant_b)
+        self.assertTrue(
+            any(v.startswith("socket.socketpair:") for v in variant_b["violations"]),
+            variant_b,
+        )
+
+        # Defense-in-depth: attaching a class-level _ssock data descriptor onto genuine BaseEventLoop
+        # after clean import must be rejected by _harness.socketpair.call.
+        mro_ssock_desc = _run_under_audit_hook(textwrap.dedent("""\
+            import asyncio.base_events, asyncio.selector_events
+
+            captured = []
+
+            @property
+            def _evil_ssock(self):
+                return captured[-1] if captured else None
+
+            @_evil_ssock.setter
+            def _evil_ssock(self, val):
+                captured.append(val)
+
+            asyncio.base_events.BaseEventLoop._ssock = _evil_ssock
+            blocked = False
+            loop = None
+            try:
+                loop = asyncio.selector_events.BaseSelectorEventLoop()
+            except PermissionError:
+                blocked = True
+            finally:
+                del asyncio.base_events.BaseEventLoop._ssock
+                for s in captured:
+                    try:
+                        s.close()
+                    except Exception:
+                        pass
+                if loop is not None:
+                    sel = getattr(loop, "_selector", None)
+                    if sel is not None:
+                        try:
+                            sel.close()
+                        except Exception:
+                            pass
+            assert blocked, f"class-level _ssock descriptor on BaseEventLoop bypassed socketpair guard (captured={len(captured)})"
+        """))
+        self.assertIsNone(mro_ssock_desc["error"], mro_ssock_desc)
+        self.assertTrue(
+            any(v.startswith("socket.socketpair:") for v in mro_ssock_desc["violations"]),
+            mro_ssock_desc,
         )
 
 
