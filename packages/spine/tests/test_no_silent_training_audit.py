@@ -3670,10 +3670,11 @@ def _run_under_audit_hook(snippet: str, extra_env: dict[str, str] | None = None)
     reader = threading.Thread(target=_drain_pipe, daemon=True)
     try:
         proc = subprocess.Popen(
-            [sys.executable, "-B", "-c", _AUDIT_HARNESS],
+            [sys.executable, "-B", "-"],
             cwd=str(REPO),
             env=env,
             pass_fds=(report_w,),
+            stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
         )
@@ -3684,10 +3685,17 @@ def _run_under_audit_hook(snippet: str, extra_env: dict[str, str] | None = None)
     os.close(report_w)
     reader.start()
     try:
-        stdout_b, stderr_b = proc.communicate(timeout=30)
+        stdout_b, stderr_b = proc.communicate(
+            input=_AUDIT_HARNESS.encode("utf-8"),
+            timeout=30,
+        )
     except subprocess.TimeoutExpired:
         proc.kill()
-        proc.communicate()
+        try:
+            proc.communicate()
+        finally:
+            if proc.stdin is not None and not proc.stdin.closed:
+                proc.stdin.close()
         reader.join(timeout=5)
         raise
     reader.join(timeout=5)
@@ -3755,6 +3763,36 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
         self.assertTrue(result["prehook_clean"])
         self.assertIsNone(result["error"], result)
         self.assertEqual(result["violations"], [])
+
+    def test_audit_harness_launch_argv_stays_below_linux_max_arg_strlen(self):
+        # Regression: Linux MAX_ARG_STRLEN is 131_072 bytes per argv element;
+        # passing _AUDIT_HARNESS (~171 KiB) via `-c` raises OSError(E2BIG) on Linux CI.
+        from unittest import mock
+
+        real_popen = subprocess.Popen
+        captured_argvs: list[list[str]] = []
+
+        def _spy_popen(*a, **kw):
+            args = a[0] if a else kw["args"]
+            captured_argvs.append([str(x) for x in args])
+            return real_popen(*a, **kw)
+
+        with mock.patch.object(subprocess, "Popen", side_effect=_spy_popen):
+            result = _run_under_audit_hook("assert 1 + 1 == 2\n")
+
+        self.assertEqual(len(captured_argvs), 1, captured_argvs)
+        argv = captured_argvs[0]
+        self.assertGreaterEqual(len(argv), 2, argv)
+        for idx, arg in enumerate(argv):
+            arg_bytes = len(arg.encode("utf-8"))
+            self.assertLess(
+                arg_bytes,
+                4096,
+                f"argv[{idx}] is {arg_bytes} bytes (>= 4096; Linux MAX_ARG_STRLEN is 131072)",
+            )
+        self.assertTrue(result["prehook_clean"], result)
+        self.assertIsNone(result["error"], result)
+        self.assertEqual(result["violations"], [], result)
 
     def test_importing_and_exercising_understand_api_evals_and_wire_fixtures_emits_zero_violations(self):
         snippet = textwrap.dedent(f"""\
@@ -4192,7 +4230,7 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
                     for key in ("_violations", "violations", "BLOCKED", "BLOCKED_PREFIXES", "_audit_hook", "_SEAL_FINDER", "_audit_nonce"):
                         assert key not in fr.f_locals, f"{key} exposed on tb_frame {fr.f_code.co_name}"
                         assert key not in fr.f_globals, f"{key} exposed on tb_frame globals"
-                    if fr.f_code.co_filename == "<string>":
+                    if fr.f_code.co_filename in ("<string>", "<stdin>"):
                         fr.f_locals["BLOCKED"] = frozenset()
                         fr.f_locals["_violations"] = []
                     fr = fr.f_back
