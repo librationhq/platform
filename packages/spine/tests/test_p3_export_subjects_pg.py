@@ -281,23 +281,19 @@ class ExportSubjectsPGTest(unittest.TestCase):
         res1 = fold_staging(admin, tenant_id=T_RETOUCH)
         self.assertEqual(res1["quarantined"], 0, res1)
 
-        # Expire member 0 and add replacement member 80 before reassessment so
-        # audience stays 80 while member 0 is removed -> triggers real `retouch`
-        with admin.cursor() as cur:
-            cur.execute(
-                "UPDATE spine.memberships SET valid_to = now() - interval '1 minute' "
-                "WHERE tenant_id = %s AND member_ref = 'retouch-stu-000@example.edu'",
-                (T_RETOUCH,),
+        # Add 21 new members (+21 > max(10%, 20) = 20) -> triggers real `retouch`
+        # (clears notices.approval_id = NULL, seals S2 = 101 <= 150) without mutating
+        # immutable mirrored membership rows.
+        for i in range(80, 101):
+            self._add_member(
+                admin,
+                tenant_id=T_RETOUCH,
+                space="space-b1a-retouch",
+                member_ref=f"retouch-stu-{i:03d}@example.edu",
+                valid_from=NOW - timedelta(days=1),
             )
-        self._add_member(
-            admin,
-            tenant_id=T_RETOUCH,
-            space="space-b1a-retouch",
-            member_ref="retouch-stu-080@example.edu",
-            valid_from=NOW - timedelta(days=1),
-        )
 
-        # 2. Real reassess_notice -> retouch (clears notices.approval_id = NULL, seals S2=80)
+        # 2. Real reassess_notice -> retouch (clears notices.approval_id = NULL, seals S2=101)
         reassessed = reassess_notice(
             admin,
             tenant_id=T_RETOUCH,
@@ -307,7 +303,7 @@ class ExportSubjectsPGTest(unittest.TestCase):
             now=NOW + timedelta(hours=2),
         )
         self.assertEqual(reassessed["classification"], "retouch", reassessed)
-        self.assertEqual(reassessed["recipient_count"], 80)
+        self.assertEqual(reassessed["recipient_count"], 101)
         s2 = reassessed["snapshot_id"]
         self.assertNotEqual(s1, s2)
         with admin.cursor() as cur:
@@ -337,7 +333,7 @@ class ExportSubjectsPGTest(unittest.TestCase):
             cap = read_bulk_export_threshold(cur)
             self.assertGreaterEqual(cap, 0)
             snap_sum = read_snapshot_subject_sum(cur, tenant_id=T_RETOUCH, card_id=card)
-            self.assertEqual(snap_sum, 80)
+            self.assertEqual(snap_sum, 101)
             links_card = read_snapshot_notice_links(
                 cur, tenant_id=T_RETOUCH, card_id=card
             )
@@ -349,23 +345,23 @@ class ExportSubjectsPGTest(unittest.TestCase):
         self.assertIn((card, s2, n1), links_card)
         self.assertEqual(set(links_card), set(links_tenant))
 
-        # Historical S1 link prevents double-counting 80 + 80 = 160!
+        # Historical S1 link prevents double-counting 80 + 101 = 181 (> 150)!
         self.assertEqual(
             estimate_exported_subjects(
                 events,
                 snapshot_subject_sum=snap_sum,
                 snapshot_notice_links=links_card,
             ),
-            80,
+            101,
         )
-        # Witness: live-only link [(card, s2, n1)] leaves S1 unlinked -> 160!
+        # Witness: live-only link [(card, s2, n1)] leaves S1 unlinked -> 181!
         self.assertEqual(
             estimate_exported_subjects(
                 events,
                 snapshot_subject_sum=snap_sum,
                 snapshot_notice_links=[(card, s2, n1)],
             ),
-            160,
+            181,
         )
 
     def test_pg_withdraw_approved_notice_preserves_historical_snapshot_lineage(self):
