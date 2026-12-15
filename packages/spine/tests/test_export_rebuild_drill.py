@@ -10,20 +10,34 @@ shortcuts:
      Also seed a second isolated fictional campus with folded events and ZERO
      checkpoints to prove multi-tenant isolation and unanchored export refusal
      on the rebuilt database.
-  2. Take a real PostgreSQL logical custom-archive backup (`pg_dump -Fc`) over
+  2. Take a real PostgreSQL logical custom-archive backup (`pg_dump -Fc`) AND
+     cluster-globals dump (`pg_dumpall --globals-only --no-role-passwords`) over
      stdout into a host temp directory (zero files written inside the container)
-     and restore it via `pg_restore --exit-on-error` into a brand-new database
-     (`spine_rebuild_drill`, created from `TEMPLATE template0`).
-  3. Prove row-for-row, byte-for-byte parity across all populated tenant tables
-     between the source and rebuilt databases; prove append-only immutability
+     and restore the database via `pg_restore --exit-on-error` into a brand-new
+     database (`spine_rebuild_drill`, created from `TEMPLATE template0`).
+  3. Prove row-for-row, byte-for-byte parity across all 18 populated tenant
+     tables (including `spine.tenants`, `spine.event_staging`, `spine.ai_runs`,
+     and `spine.ai_prose`) between the source and rebuilt databases; prove full
+     catalog parity for ALL user triggers (`NOT tg.tgisinternal`, including
+     every `ENABLE ALWAYS` trigger across all migrations), ALL `pg_class` RLS /
+     FORCE RLS flags, ALL `pg_policies`, ALL `spine_%` role attributes &
+     memberships (including transactional replay of `pg_dumpall --globals-only`),
+     and ALL per-DB `spine_%` table/view grants; prove append-only immutability
      triggers (`ENABLE ALWAYS`) survive backup/restore even under
      `session_replication_role = replica`; run `spine.harden_graph_ri()` per
      migration 0129's logical-restore law; prove re-exporting from the rebuilt
      database yields byte-identical sealed proof bytes (identical SHA-256,
-     chain head, event hashes, Merkle roots, and anchors); and prove
-     `export_card` refuses an unanchored campus on the rebuilt database.
+     chain head, event hashes, Merkle roots, and anchors); prove `export_card`
+     refuses an unanchored campus on the rebuilt database; prove `SET LOCAL ROLE
+     spine_app` and `SET LOCAL ROLE spine_console_reader` (`console.queue`,
+     `console.card_evidence`, `console.intake_backlog`, plus fail-closed
+     `spine.reports` refusal) hold on the rebuilt database; and execute a full
+     post-restore live continuation leg (`intake_report` -> `fold_staging`
+     linked at `source_head_seq + 1` with `prev_hash == source_head_hash` ->
+     `checkpoint_card` -> `checkpoint_tenant` -> `export_card`) before drop.
   4. Destroy `spine_rebuild_drill` completely before verification, then verify
-     the exported bundle with the published standalone zero-producer CLI
+     BOTH the byte-identical restored bundle AND the extended post-restore
+     continuation bundle with the published standalone zero-producer CLI
      (`verifier/verify_libration_export.py`) in an isolated subprocess
      (`python -I`, `PYTHONPATH` absent, `cwd` outside the repo) with pinned CA
      and independently read `--head SEQ:ROWHASH_HEX`.
@@ -35,13 +49,18 @@ shortcuts:
      (`pg_restore --exit-on-error` non-zero exit).
 
 Named failure modes (kill table, written before code):
-  - F1: logical backup omits rows, bytea hashes, or triggers (caught by
-    14-table parity + immutability probes before hardening).
-  - F2: `ENABLE ALWAYS` immutability triggers silently drop or downgrade to
-    origin-only across restore (caught by `session_replication_role = replica`
-    DELETE probe on `spine.events`).
-  - F3: export bytes drift across restore (caught by exact SHA-256 and byte
-    equality between source and rebuilt exports).
+  - F1: logical backup omits rows, bytea hashes, sequences, RLS policies,
+    role globals, or user/internal triggers (caught by 18-table parity + full
+    catalog parity for user triggers, RLS/policies, roles/grants + immutability
+    probes before hardening).
+  - F2: `ENABLE ALWAYS` immutability or guard triggers silently drop or
+    downgrade to origin-only across restore (caught by full `NOT tgisinternal`
+    catalog parity AND `session_replication_role = replica` DELETE probe on
+    `spine.events`).
+  - F3: export bytes drift across restore, or post-restore live writes fail to
+    advance `event_staging_staging_seq_seq` or break chain hash continuity
+    (caught by exact SHA-256/byte equality AND post-restore live continuation
+    leg verified offline after DB drop).
   - F4: verification secretly depends on a live database or producer imports
     (caught by dropping `spine_rebuild_drill` before verification and running
     `verifier/verify_libration_export.py` via `python -I` in a temp cwd with
@@ -51,8 +70,12 @@ Named failure modes (kill table, written before code):
     the negative controls).
   - F6: drill leaks cluster-wide state or leftover databases breaking
     `db_util._CLUSTER` template reuse (caught by pre-registered `addCleanup`
-    `DROP DATABASE ... WITH (FORCE)` and explicit `_CLUSTER` fingerprint
-    equality check).
+    `DROP DATABASE ... WITH (FORCE)`, transactional globals replay rollback,
+    and explicit `_CLUSTER` fingerprint equality check).
+  - F7: `spine_console_reader` view grants or `REVOKE ALL` base-table shields
+    drift across backup/restore (caught by `SET LOCAL ROLE spine_console_reader`
+    reads on `console.queue`, `console.card_evidence`, `console.intake_backlog`
+    and `InsufficientPrivilege` probe on `spine.reports`).
 """
 from __future__ import annotations
 
@@ -62,6 +85,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -88,6 +112,8 @@ from packages.spine.store.anchor import (  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
+from packages.spine.understand import contracts as C  # noqa: E402
+from packages.spine.understand.runs import record_step, report_ref  # noqa: E402
 
 VERIFIER = REPO / "verifier" / "verify_libration_export.py"
 
@@ -106,12 +132,16 @@ CORRUPT_DB = "spine_corrupt_drill"
 # Every tenant-scoped table populated by the drill walk, paired with its
 # deterministic primary-key ordering for row-for-row, byte-for-byte parity.
 _TENANT_PARITY_TABLES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("tenants", ("tenant_id",)),
     ("cards", ("card_id",)),
     ("reports", ("report_id",)),
+    ("event_staging", ("staging_id",)),
     ("events", ("seq",)),
     ("chain_state", ("tenant_id",)),
     ("card_merkle", ("card_id", "event_id")),
     ("checkpoints", ("checkpoint_id",)),
+    ("ai_runs", ("run_id",)),
+    ("ai_prose", ("run_id",)),
     ("impact_snapshots", ("snapshot_id",)),
     ("audiences", ("card_id", "audience_idx")),
     ("notices", ("notice_id",)),
@@ -120,6 +150,14 @@ _TENANT_PARITY_TABLES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("graph_releases", ("release_id",)),
     ("graph_nodes", ("release_id", "node_id")),
     ("dek_registry", ("dek_id",)),
+)
+
+_EXPECTED_SPINE_ROLES: tuple[str, ...] = (
+    "spine_app",
+    "spine_console_owner",
+    "spine_console_reader",
+    "spine_graph_owner",
+    "spine_routing_reader",
 )
 
 _RI_CENSUS_COUNT_SQL = """
@@ -137,6 +175,60 @@ WHERE n.nspname NOT LIKE 'pg\\_%'
         AND a.attname = 'tenant_id'
         AND NOT a.attisdropped
   )
+"""
+
+_USER_TRIGGERS_CATALOG_SQL = """
+SELECT n.nspname, c.relname, tg.tgname, tg.tgenabled::text
+FROM pg_catalog.pg_trigger tg
+JOIN pg_catalog.pg_class c ON c.oid = tg.tgrelid
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname NOT LIKE 'pg\\_%'
+  AND n.nspname <> 'information_schema'
+  AND NOT tg.tgisinternal
+ORDER BY 1, 2, 3
+"""
+
+_RLS_CATALOG_SQL = """
+SELECT n.nspname, c.relname, c.relrowsecurity, c.relforcerowsecurity
+FROM pg_catalog.pg_class c
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname NOT LIKE 'pg\\_%'
+  AND n.nspname <> 'information_schema'
+  AND c.relkind IN ('r', 'p')
+ORDER BY 1, 2
+"""
+
+_POLICIES_CATALOG_SQL = """
+SELECT schemaname, tablename, policyname, permissive,
+       roles::text[], cmd, qual, with_check
+FROM pg_catalog.pg_policies
+WHERE schemaname NOT LIKE 'pg\\_%'
+  AND schemaname <> 'information_schema'
+ORDER BY 1, 2, 3
+"""
+
+_SPINE_ROLES_SQL = """
+SELECT rolname, rolsuper, rolinherit, rolcreaterole, rolcreatedb,
+       rolcanlogin, rolreplication, rolbypassrls
+FROM pg_catalog.pg_roles
+WHERE rolname LIKE 'spine\\_%'
+ORDER BY rolname
+"""
+
+_SPINE_ROLE_MEMBERS_SQL = """
+SELECT r.rolname, m.rolname, a.admin_option, a.inherit_option, a.set_option
+FROM pg_catalog.pg_auth_members a
+JOIN pg_catalog.pg_roles r ON r.oid = a.roleid
+JOIN pg_catalog.pg_roles m ON m.oid = a.member
+WHERE r.rolname LIKE 'spine\\_%'
+ORDER BY 1, 2
+"""
+
+_SPINE_TABLE_GRANTS_SQL = """
+SELECT grantee, table_schema, table_name, privilege_type, is_grantable
+FROM information_schema.role_table_grants
+WHERE grantee LIKE 'spine\\_%'
+ORDER BY 1, 2, 3, 4
 """
 
 _SEQUENCES_SQL = """
@@ -518,6 +610,25 @@ class ExportRebuildDrill(unittest.TestCase):
             arrived_at=NOW,
         )
         card_1 = r1["card_id"]
+        record_step(
+            self.conn,
+            tenant_id=TENANT,
+            card_id=card_1,
+            step="u1",
+            model_id="claude-haiku-4-5",
+            model_version="20251001",
+            prompt="fictional export rebuild drill u1 prompt",
+            input_refs=[report_ref(r1["report_id"])],
+            source_refs=[report_ref(r1["report_id"])],
+            response=C.U1Relevance(
+                rationale="Rebuild Hall second-floor hallway lighting outage.",
+                confidence=0.91,
+                campus_relevant=True,
+                emergency_like=False,
+                category_hint="facilities.lighting",
+                person_implicating=False,
+            ),
+        )
         drafted = assess_and_draft(
             self.conn,
             tenant_id=TENANT,
@@ -798,6 +909,387 @@ class ExportRebuildDrill(unittest.TestCase):
                 )
             app_conn.rollback()
 
+    def _assert_console_reader_views_after_restore(
+        self,
+        rebuilt_dsn: str,
+        *,
+        card_1: str,
+        card_2: str,
+        unanchored_card: str,
+    ) -> None:
+        """Prove `SET LOCAL ROLE spine_console_reader` view grants, tenant
+        isolation, and base-table `REVOKE ALL` shield survive backup/restore
+        across `console.queue`, `console.card_evidence`, and
+        `console.intake_backlog`."""
+        with psycopg.connect(rebuilt_dsn, autocommit=False) as reader_conn:
+            with reader_conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_console_reader")
+                cur.execute(
+                    "SELECT current_user, rolsuper, rolbypassrls "
+                    "FROM pg_catalog.pg_roles WHERE rolname = current_user"
+                )
+                role_name, is_super, bypass_rls = cur.fetchone()
+                self.assertEqual(role_name, "spine_console_reader")
+                self.assertFalse(is_super, "spine_console_reader must be NOSUPERUSER")
+                self.assertFalse(
+                    bypass_rls, "spine_console_reader must be NOBYPASSRLS"
+                )
+
+                # (a) TENANT context: sees both TENANT cards, card_1's AI
+                #     evidence row, and zero backlog; cannot read spine.reports.
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)", (TENANT,)
+                )
+                cur.execute(
+                    "SELECT card_id::text, content_shredded, report_count "
+                    "FROM console.queue ORDER BY card_id"
+                )
+                q_rows = cur.fetchall()
+                self.assertEqual(
+                    {r[0] for r in q_rows},
+                    {card_1, card_2},
+                    f"console.queue under TENANT diverged after restore: {q_rows}",
+                )
+                for _cid, shredded, rep_count in q_rows:
+                    self.assertFalse(shredded)
+                    self.assertEqual(rep_count, 1)
+
+                cur.execute(
+                    "SELECT card_id::text, step, evidence_withheld, claim "
+                    "FROM console.card_evidence ORDER BY card_id, step"
+                )
+                ev_rows = cur.fetchall()
+                self.assertEqual(
+                    len(ev_rows),
+                    1,
+                    f"console.card_evidence under TENANT diverged: {ev_rows}",
+                )
+                self.assertEqual(ev_rows[0][0], card_1)
+                self.assertEqual(ev_rows[0][1], "u1")
+                self.assertFalse(ev_rows[0][2])
+                self.assertEqual(
+                    ev_rows[0][3]["_prose"]["rationale"],
+                    "Rebuild Hall second-floor hallway lighting outage.",
+                )
+
+                cur.execute(
+                    "SELECT waiting, waiting_tripwire, oldest_enqueued_at, "
+                    "waiting_deferred FROM console.intake_backlog"
+                )
+                self.assertEqual(cur.fetchall(), [(0, 0, None, 0)])
+
+                # Fail-closed base-table shield (migration 0017 REVOKE ALL).
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    with reader_conn.transaction():
+                        cur.execute("SELECT count(*) FROM spine.reports")
+
+                # (b) UNANCHORED_TENANT context: isolated from TENANT cards &
+                #     AI evidence.
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (UNANCHORED_TENANT,),
+                )
+                cur.execute("SELECT card_id::text FROM console.queue")
+                self.assertEqual(
+                    {r[0] for r in cur.fetchall()},
+                    {unanchored_card},
+                    "console.queue under UNANCHORED_TENANT leaked TENANT cards",
+                )
+                cur.execute("SELECT count(*) FROM console.card_evidence")
+                self.assertEqual(
+                    cur.fetchone()[0],
+                    0,
+                    "console.card_evidence under UNANCHORED_TENANT leaked TENANT rows",
+                )
+                cur.execute(
+                    "SELECT waiting, waiting_tripwire, oldest_enqueued_at, "
+                    "waiting_deferred FROM console.intake_backlog"
+                )
+                self.assertEqual(cur.fetchall(), [(0, 0, None, 0)])
+
+                # (c) Empty app.tenant_id: fail-closed on all console views.
+                cur.execute("SELECT set_config('app.tenant_id', '', true)")
+                cur.execute("SELECT count(*) FROM console.queue")
+                self.assertEqual(cur.fetchone()[0], 0)
+                cur.execute("SELECT count(*) FROM console.card_evidence")
+                self.assertEqual(cur.fetchone()[0], 0)
+                cur.execute(
+                    "SELECT waiting, waiting_tripwire, oldest_enqueued_at, "
+                    "waiting_deferred FROM console.intake_backlog"
+                )
+                self.assertEqual(cur.fetchall(), [(0, 0, None, 0)])
+            reader_conn.rollback()
+
+    def _assert_globals_dump_and_role_parity(
+        self,
+        rebuilt_dsn: str,
+        *,
+        workdir: Path,
+        source_roles: list[tuple],
+        source_members: list[tuple],
+        source_grants: list[tuple],
+    ) -> None:
+        """Capture `pg_dumpall --globals-only --no-role-passwords`, verify
+        every platform role's DDL/attributes/memberships are captured, prove
+        exact `pg_roles`/`pg_auth_members` parity via transactional replay of
+        the globals dump (rolled back cleanly with zero cluster residue), and
+        verify per-database `spine_%` table/view grant parity on REBUILD_DB."""
+        globals_res = db_util._run(
+            "docker",
+            "exec",
+            db_util.CONTAINER,
+            "pg_dumpall",
+            "-U",
+            "postgres",
+            "--globals-only",
+            "--no-role-passwords",
+        )
+        self.assertEqual(
+            globals_res.returncode,
+            0,
+            f"pg_dumpall --globals-only failed: "
+            f"{globals_res.stderr.decode(errors='replace')}",
+        )
+        globals_sql = globals_res.stdout.decode("utf-8")
+        globals_path = workdir / "cluster_globals.sql"
+        globals_path.write_text(globals_sql, encoding="utf-8")
+
+        non_comment_lines = [
+            line.strip()
+            for line in globals_sql.splitlines()
+            if line.strip() and not line.strip().startswith("--")
+        ]
+        statements = [
+            stmt.strip()
+            for stmt in "\n".join(non_comment_lines).split(";")
+            if stmt.strip()
+        ]
+
+        replay_stmts: list[str] = []
+        for role in _EXPECTED_SPINE_ROLES:
+            create_matches = [
+                s for s in statements if s == f"CREATE ROLE {role}"
+            ]
+            alter_matches = [
+                s for s in statements if s.startswith(f"ALTER ROLE {role} WITH ")
+            ]
+            grant_matches = [
+                s for s in statements if s.startswith(f"GRANT {role} TO postgres")
+            ]
+            self.assertEqual(
+                len(create_matches),
+                1,
+                f"globals dump missing CREATE ROLE {role}: {create_matches}",
+            )
+            self.assertEqual(
+                len(alter_matches),
+                1,
+                f"globals dump missing ALTER ROLE {role} WITH ...: {alter_matches}",
+            )
+            alter_tokens = set(alter_matches[0].split())
+            for attr in (
+                "NOSUPERUSER",
+                "NOCREATEROLE",
+                "NOCREATEDB",
+                "NOLOGIN",
+                "NOREPLICATION",
+                "NOBYPASSRLS",
+            ):
+                self.assertIn(
+                    attr,
+                    alter_tokens,
+                    f"globals dump ALTER ROLE {role} missing {attr}: "
+                    f"{alter_matches[0]}",
+                )
+            self.assertGreaterEqual(
+                len(grant_matches),
+                1,
+                f"globals dump missing GRANT {role} TO postgres",
+            )
+            replay_stmts.extend(create_matches)
+            replay_stmts.extend(alter_matches)
+            replay_stmts.extend(grant_matches)
+
+        # Transactional replay of the dumped globals DDL under ephemeral role
+        # names proves exact `pg_roles` + `pg_auth_members` restoration parity
+        # without colliding with cluster roles or mutating `db_util._CLUSTER`.
+        with psycopg.connect(rebuilt_dsn, autocommit=False) as probe_conn:
+            with probe_conn.cursor() as cur:
+                cur.execute(_SPINE_ROLES_SQL)
+                self.assertEqual(cur.fetchall(), source_roles)
+                cur.execute(_SPINE_ROLE_MEMBERS_SQL)
+                self.assertEqual(cur.fetchall(), source_members)
+                cur.execute(_SPINE_TABLE_GRANTS_SQL)
+                self.assertEqual(
+                    cur.fetchall(),
+                    source_grants,
+                    "per-database spine_% table/view grants diverged after restore",
+                )
+
+                for stmt in replay_stmts:
+                    rewritten = re.sub(r"\bspine_", "spine_drill_probe_", stmt)
+                    cur.execute(rewritten)
+
+                cur.execute(
+                    "SELECT replace(rolname, 'spine_drill_probe_', 'spine_'), "
+                    "       rolsuper, rolinherit, rolcreaterole, rolcreatedb, "
+                    "       rolcanlogin, rolreplication, rolbypassrls "
+                    "FROM pg_catalog.pg_roles "
+                    "WHERE rolname LIKE 'spine\\_drill\\_probe\\_%' "
+                    "ORDER BY 1"
+                )
+                replayed_roles = cur.fetchall()
+                self.assertEqual(
+                    replayed_roles,
+                    source_roles,
+                    "globals dump replay diverged from source pg_roles attributes",
+                )
+
+                cur.execute(
+                    "SELECT replace(r.rolname, 'spine_drill_probe_', 'spine_'), "
+                    "       m.rolname, a.admin_option, a.inherit_option, "
+                    "       a.set_option "
+                    "FROM pg_catalog.pg_auth_members a "
+                    "JOIN pg_catalog.pg_roles r ON r.oid = a.roleid "
+                    "JOIN pg_catalog.pg_roles m ON m.oid = a.member "
+                    "WHERE r.rolname LIKE 'spine\\_drill\\_probe\\_%' "
+                    "ORDER BY 1, 2"
+                )
+                replayed_members = cur.fetchall()
+                self.assertEqual(
+                    replayed_members,
+                    source_members,
+                    "globals dump replay diverged from source pg_auth_members",
+                )
+            probe_conn.rollback()
+
+    def _run_post_restore_continuation_leg(
+        self,
+        rebuilt_dsn: str,
+        *,
+        workdir: Path,
+        source_head_seq: int,
+        source_head_raw: bytes,
+        source_export: dict,
+        pre_staging_seq: int,
+    ) -> tuple[Path, str, str]:
+        """Execute a full post-restore live write/fold/anchor/export cycle on
+        `REBUILD_DB` under `SET ROLE spine_app` (`NOSUPERUSER NOBYPASSRLS`):
+        `intake_report()` -> `fold_staging()` (proving `seq == source_head_seq
+        + 1` linked to `prev_hash == source_head_hash` using the restored
+        `event_staging_staging_seq_seq`) -> `checkpoint_card()` ->
+        `checkpoint_tenant()` -> `export_card()`."""
+        signer = local_tsa_signer(self.tsa_dir)
+        with psycopg.connect(rebuilt_dsn, autocommit=True) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET ROLE spine_app")
+                cur.execute(
+                    "SELECT current_user, rolsuper, rolbypassrls "
+                    "FROM pg_catalog.pg_roles WHERE rolname = current_user"
+                )
+                self.assertEqual(cur.fetchone(), ("spine_app", False, False))
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, false)", (TENANT,)
+                )
+
+            r_post = intake_report(
+                app_conn,
+                tenant_id=TENANT,
+                source_channel="member_web",
+                reporter_ref="erd-post-restore@example.edu",
+                verification_tier="authenticated_member",
+                content_text=(
+                    "Post-restore thermostat check in Rebuild Hall corridor C."
+                ),
+                provenance={
+                    "source": "member_web",
+                    "chain": ["member_web"],
+                    "time": (NOW + timedelta(minutes=20)).isoformat(),
+                },
+                intake_priority="normal",
+                arrived_at=NOW + timedelta(minutes=20),
+            )
+            card_post = r_post["card_id"]
+
+            with app_conn.cursor() as cur:
+                cur.execute(
+                    "SELECT last_value FROM pg_catalog.pg_sequences "
+                    "WHERE schemaname = 'spine' "
+                    "  AND sequencename = 'event_staging_staging_seq_seq'"
+                )
+                post_staging_seq = cur.fetchone()[0]
+            self.assertGreater(
+                post_staging_seq,
+                pre_staging_seq,
+                "restored event_staging_staging_seq_seq did not advance on "
+                "post-restore intake_report",
+            )
+
+            folded = fold_staging(app_conn, tenant_id=TENANT)
+            self.assertEqual(folded["quarantined"], 0, folded)
+            self.assertEqual(folded["sealed"], 1, folded)
+
+            with app_conn.cursor() as cur:
+                cur.execute(
+                    "SELECT head_seq, head_hash FROM spine.chain_state "
+                    "WHERE tenant_id = %s",
+                    (TENANT,),
+                )
+                cont_head_seq, cont_head_raw = cur.fetchone()
+                self.assertEqual(
+                    cont_head_seq,
+                    source_head_seq + 1,
+                    "post-restore fold did not land at source_head_seq + 1",
+                )
+                cur.execute(
+                    "SELECT seq, card_id::text, literal, prev_hash, row_hash "
+                    "FROM spine.events WHERE tenant_id = %s AND seq = %s",
+                    (TENANT, source_head_seq + 1),
+                )
+                ev_row = cur.fetchone()
+                self.assertIsNotNone(ev_row)
+                self.assertEqual(ev_row[0], source_head_seq + 1)
+                self.assertEqual(ev_row[1], card_post)
+                self.assertEqual(ev_row[2], "report.received")
+                self.assertEqual(
+                    bytes(ev_row[3]),
+                    bytes(source_head_raw),
+                    "post-restore event prev_hash did not link to source_head_hash",
+                )
+                self.assertEqual(bytes(ev_row[4]), bytes(cont_head_raw))
+
+            cp_post = checkpoint_card(
+                app_conn, tenant_id=TENANT, card_id=card_post, sign=signer
+            )
+            cp_tenant_post = checkpoint_tenant(
+                app_conn, tenant_id=TENANT, sign=signer
+            )
+            self.assertTrue(cp_post and cp_tenant_post)
+
+            cont_export = export_card(
+                app_conn, tenant_id=TENANT, card_id=card_post
+            )
+
+        cont_export_path = workdir / "rebuilt_continued_proof.json"
+        write_export(cont_export_path, cont_export)
+        self.assertEqual(
+            len(cont_export["events"]),
+            len(source_export["events"]) + 1,
+        )
+        self.assertEqual(
+            cont_export["events"][: len(source_export["events"])],
+            source_export["events"],
+            "post-restore continuation mutated pre-backup chain prefix",
+        )
+        cont_tip = cont_export["events"][-1]
+        self.assertEqual(cont_tip["seq"], source_head_seq + 1)
+        self.assertEqual(
+            base64.b64decode(cont_tip["prev_hash"]),
+            bytes(source_head_raw),
+        )
+        cont_head_arg = f"{cont_head_seq}:{bytes(cont_head_raw).hex()}"
+        return cont_export_path, cont_head_arg, card_post
+
     def test_end_to_end_backup_rebuild_destroy_and_zero_producer_cli_verify(self):
         workdir = Path(tempfile.mkdtemp(prefix="libration-erd-drill-"))
         self.addCleanup(shutil.rmtree, workdir, True)
@@ -838,10 +1330,12 @@ class ExportRebuildDrill(unittest.TestCase):
             self.assertGreater(
                 len(rows), 0, f"source table spine.{table} is empty — vacuous parity"
             )
-        source_unanchored_events = _snapshot_tenant_tables(
+        source_unanchored_snapshot = _snapshot_tenant_tables(
             self.conn, UNANCHORED_TENANT
-        )["events"]
-        self.assertEqual(len(source_unanchored_events), 1)
+        )
+        self.assertEqual(len(source_unanchored_snapshot["events"]), 1)
+        self.assertEqual(len(source_unanchored_snapshot["tenants"]), 1)
+        self.assertEqual(len(source_unanchored_snapshot["event_staging"]), 1)
 
         with self.conn.cursor() as cur:
             cur.execute(_RI_CENSUS_COUNT_SQL)
@@ -856,6 +1350,49 @@ class ExportRebuildDrill(unittest.TestCase):
                 0,
                 "source DB has non-ENABLE-ALWAYS internal tenant-scoped RI triggers",
             )
+            cur.execute(_USER_TRIGGERS_CATALOG_SQL)
+            source_user_triggers = cur.fetchall()
+            source_always_user_triggers = [
+                t for t in source_user_triggers if t[3] == "A"
+            ]
+            self.assertGreaterEqual(
+                len(source_always_user_triggers),
+                50,
+                f"expected >= 50 user ENABLE ALWAYS triggers across migrations, "
+                f"got {len(source_always_user_triggers)}",
+            )
+            cur.execute(_RLS_CATALOG_SQL)
+            source_rls_catalog = cur.fetchall()
+            source_force_rls = {
+                (sch, tbl): (rls, force)
+                for sch, tbl, rls, force in source_rls_catalog
+            }
+            for tbl, _pk in _TENANT_PARITY_TABLES:
+                self.assertEqual(
+                    source_force_rls.get(("spine", tbl)),
+                    (True, True),
+                    f"source spine.{tbl} lacks ENABLE + FORCE RLS",
+                )
+            cur.execute(_POLICIES_CATALOG_SQL)
+            source_policies = cur.fetchall()
+            self.assertGreaterEqual(
+                len(source_policies),
+                50,
+                f"expected >= 50 RLS policies in pg_policies, got "
+                f"{len(source_policies)}",
+            )
+            cur.execute(_SPINE_ROLES_SQL)
+            source_roles = cur.fetchall()
+            self.assertEqual(
+                tuple(r[0] for r in source_roles),
+                _EXPECTED_SPINE_ROLES,
+                f"unexpected spine_% roles on source cluster: {source_roles}",
+            )
+            cur.execute(_SPINE_ROLE_MEMBERS_SQL)
+            source_members = cur.fetchall()
+            cur.execute(_SPINE_TABLE_GRANTS_SQL)
+            source_grants = cur.fetchall()
+            self.assertGreater(len(source_grants), 0)
             cur.execute(_SEQUENCES_SQL)
             source_sequences = cur.fetchall()
         source_seq_map = {
@@ -923,6 +1460,30 @@ class ExportRebuildDrill(unittest.TestCase):
             with rebuilt_conn.cursor() as cur:
                 cur.execute("SELECT current_database()")
                 self.assertEqual(cur.fetchone()[0], REBUILD_DB)
+                # Full user trigger catalog parity (NOT tgisinternal, including
+                # EVERY tgenabled = 'A' ENABLE ALWAYS trigger across all 156
+                # migrations) checked BEFORE harden_graph_ri() to prove native
+                # pg_dump/pg_restore survival.
+                cur.execute(_USER_TRIGGERS_CATALOG_SQL)
+                rebuilt_user_triggers_pre = cur.fetchall()
+                self.assertEqual(
+                    rebuilt_user_triggers_pre,
+                    source_user_triggers,
+                    "user triggers (including ENABLE ALWAYS) diverged across restore",
+                )
+                # Full RLS & policy catalog parity across all spine/intake_meta tables.
+                cur.execute(_RLS_CATALOG_SQL)
+                self.assertEqual(
+                    cur.fetchall(),
+                    source_rls_catalog,
+                    "pg_class relrowsecurity/relforcerowsecurity diverged after restore",
+                )
+                cur.execute(_POLICIES_CATALOG_SQL)
+                self.assertEqual(
+                    cur.fetchall(),
+                    source_policies,
+                    "pg_catalog.pg_policies diverged after restore",
+                )
                 # Explicit post-restore RI hardening per migration 0129, with
                 # non-vacuous total-trigger parity against the source DB.
                 cur.execute("SELECT spine.harden_graph_ri()")
@@ -933,6 +1494,12 @@ class ExportRebuildDrill(unittest.TestCase):
                     (source_ri_total, 0),
                     "post-restore internal tenant-scoped RI triggers diverged "
                     "from source total or left non-ENABLE-ALWAYS triggers",
+                )
+                cur.execute(_USER_TRIGGERS_CATALOG_SQL)
+                self.assertEqual(
+                    cur.fetchall(),
+                    source_user_triggers,
+                    "user triggers changed unexpectedly after harden_graph_ri()",
                 )
                 cur.execute(_SEQUENCES_SQL)
                 rebuilt_sequences = cur.fetchall()
@@ -956,10 +1523,12 @@ class ExportRebuildDrill(unittest.TestCase):
                 source_snapshot,
                 "rebuilt database diverged from source database across tenant tables",
             )
-            rebuilt_unanchored_events = _snapshot_tenant_tables(
+            rebuilt_unanchored_snapshot = _snapshot_tenant_tables(
                 rebuilt_conn, UNANCHORED_TENANT
-            )["events"]
-            self.assertEqual(rebuilt_unanchored_events, source_unanchored_events)
+            )
+            self.assertEqual(
+                rebuilt_unanchored_snapshot, source_unanchored_snapshot
+            )
 
             with rebuilt_conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (TENANT,))
@@ -1035,6 +1604,43 @@ class ExportRebuildDrill(unittest.TestCase):
             expected_export_sha256=source_export_sha256,
         )
 
+        # Prove `spine_console_reader` views (`console.queue`,
+        # `console.card_evidence`, `console.intake_backlog`) and base-table
+        # `REVOKE ALL` shield survive backup/restore.
+        self._assert_console_reader_views_after_restore(
+            rebuilt_dsn,
+            card_1=card_1,
+            card_2=card_2,
+            unanchored_card=unanchored_card,
+        )
+
+        # Prove `pg_dumpall --globals-only` captures all platform roles/grants
+        # and replays cleanly to exact `pg_roles` + `pg_auth_members` parity.
+        self._assert_globals_dump_and_role_parity(
+            rebuilt_dsn,
+            workdir=workdir,
+            source_roles=source_roles,
+            source_members=source_members,
+            source_grants=source_grants,
+        )
+
+        # Post-restore live continuation leg (before dropping REBUILD_DB):
+        # intake_report -> fold_staging (seq == source_head_seq + 1,
+        # prev_hash == source_head_hash) -> checkpoint_card ->
+        # checkpoint_tenant -> export_card.
+        cont_export_path, cont_head_arg, card_post = (
+            self._run_post_restore_continuation_leg(
+                rebuilt_dsn,
+                workdir=workdir,
+                source_head_seq=source_head_seq,
+                source_head_raw=bytes(source_head_raw),
+                source_export=source_export,
+                pre_staging_seq=rebuilt_seq_map[
+                    ("spine", "event_staging_staging_seq_seq")
+                ],
+            )
+        )
+
         # ── LEG 4: Destroy rebuilt DB, verify with zero-producer CLI ────────
         self._drop_database(REBUILD_DB)
         with psycopg.connect(db_util._ADMIN_DSN, autocommit=True) as admin:
@@ -1065,6 +1671,29 @@ class ExportRebuildDrill(unittest.TestCase):
         self.assertIn(f"anchored: card {card_1}", verdict.stdout)
         self.assertIn(f"anchored: card {card_2}", verdict.stdout)
         self.assertIn("anchored: tenant chain", verdict.stdout)
+
+        # Also verify the extended post-restore continuation export via the
+        # standalone CLI with REBUILD_DB completely destroyed.
+        cont_verdict = _run_published_verifier(
+            cont_export_path,
+            ca_path=ca_path,
+            head_arg=cont_head_arg,
+            cwd=workdir,
+        )
+        self.assertEqual(
+            cont_verdict.returncode,
+            0,
+            f"published CLI rejected post-restore continuation export: "
+            f"{cont_verdict.stdout}{cont_verdict.stderr}",
+        )
+        self.assertTrue(
+            cont_verdict.stdout.startswith("GREEN:"), cont_verdict.stdout
+        )
+        self.assertIn("head pinned and reached", cont_verdict.stdout)
+        self.assertIn(f"anchored: card {card_1}", cont_verdict.stdout)
+        self.assertIn(f"anchored: card {card_2}", cont_verdict.stdout)
+        self.assertIn(f"anchored: card {card_post}", cont_verdict.stdout)
+        self.assertIn("anchored: tenant chain", cont_verdict.stdout)
 
         # ── LEG 5: Fail-closed negative controls ────────────────────────────
         # 5.1: 1-byte tamper in exported event payload -> RED [canonical].
