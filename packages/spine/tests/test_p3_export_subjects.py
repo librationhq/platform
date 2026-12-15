@@ -30,6 +30,7 @@ with zero database dependency, covering:
 from __future__ import annotations
 
 import ast
+from collections import UserList, deque
 from decimal import Decimal
 import pathlib
 from types import MappingProxyType
@@ -1127,6 +1128,273 @@ class ExportSubjectsUnitTests(unittest.TestCase):
                 ],
             ),
             240,
+        )
+
+    # ── 8. Side-Kick Round 1 cures (1 P0 / 3 P1 / 3 P2) ───────────────
+
+    @staticmethod
+    def _case_variants(word: str, count: int) -> list[str]:
+        """Generate `count` distinct ASCII case variants of `word`."""
+        alpha_positions = [idx for idx, ch in enumerate(word) if ch.isalpha()]
+        assert 1 << len(alpha_positions) >= count
+        out: list[str] = []
+        for mask in range(count):
+            chars = list(word.lower())
+            for bit, pos in enumerate(alpha_positions):
+                if (mask >> bit) & 1:
+                    chars[pos] = chars[pos].upper()
+            out.append("".join(chars))
+        return out
+
+    def test_sk_r1_p0_1_zwsp_case_variant_and_sibling_keys_never_collapse(self):
+        # 1. 200 distinct case-variant keys carrying distinct ZWSP-tainted emails
+        # inside ONE Mapping MUST count as 200 (never collapse to 1!).
+        for label, literal, payload in (
+            (
+                "member_ref_case_variants",
+                "report.received",
+                {
+                    k: f"victim-{i:04d}@example.edu\u200b"
+                    for i, k in enumerate(self._case_variants("member_ref", 200))
+                },
+            ),
+            (
+                "recipients_case_variants",
+                "report.received",
+                {
+                    k: f"victim-{i:04d}@example.edu\u200b"
+                    for i, k in enumerate(self._case_variants("recipients", 200))
+                },
+            ),
+            (
+                "subjects_case_variants",
+                "report.received",
+                {
+                    k: f"victim-{i:04d}@example.edu\u200b"
+                    for i, k in enumerate(self._case_variants("subjects", 200))
+                },
+            ),
+            (
+                "subjects_recipient_case_variants",
+                "report.received",
+                {
+                    "subjects": {
+                        k: f"victim-{i:04d}@example.edu\u200b"
+                        for i, k in enumerate(self._case_variants("recipient", 200))
+                    }
+                },
+            ),
+            (
+                "access_record_request_case_variants",
+                "access.member_view",
+                {
+                    "subjects": {
+                        k: f"victim-{i:04d}@example.edu\u200b"
+                        for i, k in enumerate(
+                            self._case_variants("record_request", 200)
+                        )
+                    }
+                },
+            ),
+        ):
+            with self.subTest(case=label):
+                self.assertEqual(
+                    es.estimate_exported_subjects(
+                        [_ev(literal=literal, payload=payload)]
+                    ),
+                    200,
+                )
+
+        # 2. Sibling lowercase `members` and `subjects` keys inside the same
+        # Mapping under `effective_pk="members"` MUST NOT collide (2, not 1!).
+        self.assertEqual(
+            es.estimate_exported_subjects(
+                [
+                    _ev(
+                        payload={
+                            "members": {
+                                "members": "a@example.edu\u200b",
+                                "subjects": "b@example.edu\u200b",
+                            }
+                        }
+                    )
+                ]
+            ),
+            2,
+        )
+
+    def test_sk_r1_p1_1_generator_and_iterator_events_are_not_exhausted(self):
+        gen_200 = (
+            _ev(payload={"member_ref": f"gen-{i:04d}@example.edu"})
+            for i in range(200)
+        )
+        self.assertEqual(es.estimate_exported_subjects(gen_200), 200)
+
+        # Iterator over multi-event notice lifecycle still computes lineage + count
+        lifecycle_iter = iter(
+            [
+                _ev(
+                    literal="impact.assessed",
+                    payload={"snapshot_id": SNAP_1, "recipient_count": 80},
+                ),
+                _ev(
+                    literal="notice.approved",
+                    actor_type="hu" + "man",
+                    actor_ref="dean-rivera",
+                    payload={"notice_id": NOTICE_1, "snapshot_id": SNAP_1},
+                ),
+                _ev(
+                    literal="notice.dispatched",
+                    payload={"notice_id": NOTICE_1, "recipient_count": 80},
+                ),
+            ]
+        )
+        self.assertEqual(es.estimate_exported_subjects(lifecycle_iter), 80)
+
+        # Non-collection / string / bytes / Mapping `events` fail closed
+        for label, bad_events in (
+            ("str", "not-an-event-list"),
+            ("bytes", b"not-an-event-list"),
+            ("bytearray", bytearray(b"not-an-event-list")),
+            ("mapping", _ev(payload={"member_ref": "stu-0001"})),
+            ("int", 123),
+        ):
+            with self.subTest(bad_events=label):
+                with self.assertRaises(PermissionError):
+                    es.estimate_exported_subjects(bad_events)  # type: ignore[arg-type]
+
+    def test_sk_r1_p1_2_non_json_collections_and_scalar_payloads_fail_closed(self):
+        victims_200 = [f"nonjson-{i:04d}@example.edu" for i in range(200)]
+        bad_payloads = [
+            ("top_level_userlist", UserList([{"member_ref": v} for v in victims_200])),
+            ("top_level_set", set(victims_200)),
+            ("top_level_frozenset", frozenset(victims_200)),
+            ("top_level_deque", deque(victims_200)),
+            ("top_level_str", "raw-string-payload"),
+            ("top_level_int", 42),
+            ("top_level_bool", True),
+            ("top_level_float", 3.14),
+            ("nested_generic_userlist", {"extra": UserList([{"member_ref": v} for v in victims_200])}),
+            ("nested_generic_set", {"extra": set(victims_200)}),
+            ("nested_generic_deque", {"extra": deque(victims_200)}),
+            ("nested_generic_generator", {"extra": (v for v in victims_200)}),
+            ("nested_list_userlist", {"extra": [UserList(victims_200)]}),
+            ("members_list_userlist", {"members": [UserList(victims_200)]}),
+            ("members_list_set", {"members": [set(victims_200)]}),
+            ("members_list_frozenset", {"members": [frozenset(victims_200)]}),
+            ("members_list_deque", {"members": [deque(victims_200)]}),
+            ("members_list_generator", {"members": [(v for v in victims_200)]}),
+        ]
+        for label, bad_payload in bad_payloads:
+            with self.subTest(bad_payload=label):
+                with self.assertRaises(PermissionError):
+                    es.estimate_exported_subjects([_ev(payload=bad_payload)])
+
+    def test_sk_r1_p1_3_nested_access_subjects_not_exempt_and_access_mapping_items_counted(
+        self,
+    ):
+        id_refs_200 = [f"id-{i:04d}" for i in range(200)]
+
+        # 1. Nested `extra.subjects.<bucket>` (depth > 0) on access literals MUST NOT
+        # inherit internal-ID bucket exemption!
+        for access_lit in (
+            "access.member_view",
+            "access.export_generated",
+            "access.audience_viewed",
+        ):
+            with self.subTest(nested_access=access_lit):
+                self.assertGreaterEqual(
+                    es.estimate_exported_subjects(
+                        [
+                            _ev(
+                                literal=access_lit,
+                                payload={"extra": {"subjects": {"card": id_refs_200}}},
+                            )
+                        ]
+                    ),
+                    200,
+                )
+
+        # Top-level list payload wrapping `{"subjects": {"card": [...]}}` is depth > 0 -> NOT exempt!
+        self.assertGreaterEqual(
+            es.estimate_exported_subjects(
+                [
+                    _ev(
+                        literal="access.member_view",
+                        payload=[{"subjects": {"card": id_refs_200}}],
+                    )
+                ]
+            ),
+            200,
+        )
+
+        # 2. Mapping / empty-list items inside `subjects.<bucket>` list MUST NEVER yield 0!
+        for label, bad_items in (
+            ("mapping_null_member_ref", [{"member_ref": None} for _ in range(200)]),
+            ("empty_mapping", [{} for _ in range(200)]),
+            ("mapping_zero_count", [{"recipient_count": 0} for _ in range(200)]),
+            ("empty_list", [[] for _ in range(200)]),
+        ):
+            with self.subTest(access_items=label):
+                self.assertEqual(
+                    es.estimate_exported_subjects(
+                        [
+                            _ev(
+                                literal="access.member_view",
+                                payload={"subjects": {"card": bad_items}},
+                            )
+                        ]
+                    ),
+                    200,
+                )
+
+    def test_sk_r1_p2_1_dead_reassessed_dedup_key_removed(self):
+        self.assertFalse(hasattr(es, "_reassessed_dedup_key"))
+
+    def test_sk_r1_p2_2_empty_tuple_policy_row_fails_closed(self):
+        with self.assertRaises(PermissionError):
+            es.read_bulk_export_threshold(_FakeCursor(policy_row=()))
+
+    def test_sk_r1_p2_3_huge_int_over_4300_digits_counted_without_value_error(self):
+        base = 10**5000
+        # 200 distinct 5,000-digit ints in members dict -> 201 (key + 200 ints)
+        self.assertEqual(
+            es.estimate_exported_subjects(
+                [_ev(payload={"members": {"sid": base + i}}) for i in range(200)]
+            ),
+            201,
+        )
+        # 200 distinct 5,000-digit ints in subjects dict -> 201
+        self.assertEqual(
+            es.estimate_exported_subjects(
+                [_ev(payload={"subjects": {"sid": base + i}}) for i in range(200)]
+            ),
+            201,
+        )
+        # 200 distinct 5,000-digit ints in access.member_view list -> 200
+        self.assertEqual(
+            es.estimate_exported_subjects(
+                [
+                    _ev(
+                        literal="access.member_view",
+                        payload={"subjects": {"card": [base + i for i in range(200)]}},
+                    )
+                ]
+            ),
+            200,
+        )
+        # 200 distinct 5,000-digit ints as access.member_view scalar -> 200
+        self.assertEqual(
+            es.estimate_exported_subjects(
+                [
+                    _ev(
+                        literal="access.member_view",
+                        payload={"subjects": {"card": base + i}},
+                    )
+                    for i in range(200)
+                ]
+            ),
+            200,
         )
 
 

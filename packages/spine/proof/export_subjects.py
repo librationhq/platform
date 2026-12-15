@@ -29,7 +29,7 @@ Design invariants:
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from decimal import Decimal
 import hashlib
 import math
@@ -280,8 +280,18 @@ def _has_forbidden_char(text: str) -> bool:
     )
 
 
+def _is_unsupported_container(value: Any) -> bool:
+    """True for non-JSON Python iterables (`UserList`, `set`, `frozenset`,
+    `deque`, `bytes`, `bytearray`, generators, custom `Sequence`/`Set`
+    subclasses) that must fail closed rather than be silently skipped or
+    collapsed."""
+    return isinstance(value, Iterable) and not isinstance(
+        value, (str, Mapping, list, tuple)
+    )
+
+
 def _add_person_ref(
-    distinct_subjects: set[tuple[str, ...]],
+    distinct_subjects: set[tuple[str | int, ...]],
     raw: Any,
     *,
     fallback_token: tuple[str, ...],
@@ -301,8 +311,9 @@ def _enqueue_person_collection(
     *,
     event_idx: int,
     node_idx: int,
+    sub_idx: int,
     key: str,
-    distinct_subjects: set[tuple[str, ...]],
+    distinct_subjects: set[tuple[str | int, ...]],
     stack: list[_StackFrame],
     depth: int,
 ) -> int:
@@ -328,7 +339,14 @@ def _enqueue_person_collection(
         _add_person_ref(
             distinct_subjects,
             value,
-            fallback_token=("anon", "scalar", str(event_idx), str(node_idx), key),
+            fallback_token=(
+                "anon",
+                "scalar",
+                str(event_idx),
+                str(node_idx),
+                str(sub_idx),
+                key,
+            ),
         )
         return 0
     if isinstance(value, (list, tuple, Mapping)):
@@ -349,7 +367,7 @@ def _handle_person_map_value(
     event_idx: int,
     node_idx: int,
     sub_idx: int,
-    distinct_subjects: set[tuple[str, ...]],
+    distinct_subjects: set[tuple[str | int, ...]],
     stack: list[_StackFrame],
     depth: int,
 ) -> None:
@@ -388,7 +406,7 @@ def _handle_person_map_value(
             )
         return
     if type(v) is int:
-        distinct_subjects.add(("int", str(v)))
+        distinct_subjects.add(("int", v))
         return
     if type(v) is float:
         if not math.isfinite(v):
@@ -410,7 +428,7 @@ def _scan_event_payload(
     payload: Any,
     *,
     event_idx: int,
-    distinct_subjects: set[tuple[str, ...]],
+    distinct_subjects: set[tuple[str | int, ...]],
     event_literal: Any = None,
 ) -> tuple[int, int]:
     """Iteratively extract distinct person references and declared subject
@@ -420,14 +438,18 @@ def _scan_event_payload(
     nested `declared_sum` strictly additive even when top-level notice-lifecycle
     counts deduplicate across linked events. Fails closed with `PermissionError`
     on malformed subject-count values, non-exact `str` literals/scopes/keys/refs,
-    cycles, or excessive nesting depth."""
+    unsupported non-JSON containers, cycles, or excessive nesting depth."""
     if event_literal is not None and type(event_literal) is not str:
         raise PermissionError(
             "malformed event literal in exported event; "
             "refusing bulk export fail-closed"
         )
-    if payload is None or not isinstance(payload, (Mapping, list, tuple)):
+    if payload is None:
         return (0, 0)
+    if not isinstance(payload, (Mapping, list, tuple)):
+        raise PermissionError(
+            "malformed exported event payload; refusing bulk export fail-closed"
+        )
 
     scoped_person_ref_keys = (
         _EVENT_SCOPED_PERSON_REF_KEYS.get(event_literal, frozenset())
@@ -499,10 +521,63 @@ def _scan_event_payload(
         if isinstance(node, (list, tuple)):
             if in_access_id_list:
                 for item_idx, el in enumerate(node):
-                    if isinstance(el, (Mapping, list, tuple)):
+                    if isinstance(el, Mapping):
                         stack.append(
                             (el, depth + 1, "subjects", None, False, 0, False)
                         )
+                        has_person_ref = False
+                        for sub_k, sub_v in el.items():
+                            if type(sub_k) is not str:
+                                raise PermissionError(
+                                    "malformed key in exported event payload; "
+                                    "refusing bulk export fail-closed"
+                                )
+                            sub_k_cf = sub_k.casefold()
+                            if (
+                                sub_k_cf in _PERSON_REF_KEYS
+                                or sub_k_cf in scoped_person_ref_keys
+                            ) and sub_v is not None:
+                                if type(sub_v) is not str:
+                                    raise PermissionError(
+                                        f"malformed {sub_k_cf} in exported "
+                                        "event payload; refusing bulk export "
+                                        "fail-closed"
+                                    )
+                                has_person_ref = True
+                            elif sub_k_cf in _SUBJECT_COUNT_KEYS or (
+                                is_record_request_door and sub_k_cf == "count"
+                            ):
+                                if type(sub_v) is not int or sub_v < 0:
+                                    raise PermissionError(
+                                        f"malformed {sub_k_cf} in exported "
+                                        "event payload; refusing bulk export "
+                                        "fail-closed"
+                                    )
+                        if not has_person_ref:
+                            distinct_subjects.add(
+                                (
+                                    "anon",
+                                    "access_item",
+                                    str(event_idx),
+                                    str(node_idx),
+                                    str(item_idx),
+                                )
+                            )
+                    elif isinstance(el, (list, tuple)):
+                        if len(el) == 0:
+                            distinct_subjects.add(
+                                (
+                                    "anon",
+                                    "access_item",
+                                    str(event_idx),
+                                    str(node_idx),
+                                    str(item_idx),
+                                )
+                            )
+                        else:
+                            stack.append(
+                                (el, depth + 1, "subjects", None, False, 0, False)
+                            )
                     elif isinstance(el, str):
                         if type(el) is not str:
                             raise PermissionError(
@@ -523,7 +598,7 @@ def _scan_event_payload(
                             ),
                         )
                     elif type(el) is int:
-                        distinct_subjects.add(("int", str(el)))
+                        distinct_subjects.add(("int", el))
                     elif type(el) is float:
                         if not math.isfinite(el):
                             raise PermissionError(
@@ -613,6 +688,11 @@ def _scan_event_payload(
                                     str(item_idx),
                                 )
                             )
+                    elif _is_unsupported_container(item):
+                        raise PermissionError(
+                            f"malformed {person_key} entry in exported "
+                            "event payload; refusing bulk export fail-closed"
+                        )
                     else:
                         distinct_subjects.add(
                             (
@@ -628,6 +708,11 @@ def _scan_event_payload(
                 for item in node:
                     if isinstance(item, (Mapping, list, tuple)):
                         stack.append((item, depth + 1, None, None, False, 0, False))
+                    elif _is_unsupported_container(item):
+                        raise PermissionError(
+                            "malformed container in exported event payload; "
+                            "refusing bulk export fail-closed"
+                        )
             continue
 
         # `node` is a Mapping (unified count/ref/collection/subjects scanner)
@@ -667,6 +752,7 @@ def _scan_event_payload(
                         "ref",
                         str(event_idx),
                         str(node_idx),
+                        str(sub_idx),
                         k_cf,
                     ),
                 )
@@ -681,6 +767,7 @@ def _scan_event_payload(
                     v,
                     event_idx=event_idx,
                     node_idx=node_idx,
+                    sub_idx=sub_idx,
                     key=k_cf,
                     distinct_subjects=distinct_subjects,
                     stack=stack,
@@ -694,7 +781,8 @@ def _scan_event_payload(
 
             if in_subjects_map:
                 if (
-                    effective_pk is None
+                    depth == 1
+                    and effective_pk is None
                     and k_cf in _ACCESS_INTERNAL_ID_BUCKETS
                     and event_literal in _ACCESS_SUBJECT_MAP_LITERALS
                 ):
@@ -720,11 +808,12 @@ def _scan_event_payload(
                                 "access_scalar",
                                 str(event_idx),
                                 str(node_idx),
+                                str(sub_idx),
                                 k_cf,
                             ),
                         )
                     elif type(v) is int:
-                        distinct_subjects.add(("int", str(v)))
+                        distinct_subjects.add(("int", v))
                     elif type(v) is float:
                         if not math.isfinite(v):
                             raise PermissionError(
@@ -743,6 +832,7 @@ def _scan_event_payload(
                         v,
                         event_idx=event_idx,
                         node_idx=node_idx,
+                        sub_idx=sub_idx,
                         key=f"subjects.{k_cf}",
                         distinct_subjects=distinct_subjects,
                         stack=stack,
@@ -788,6 +878,7 @@ def _scan_event_payload(
                         v,
                         event_idx=event_idx,
                         node_idx=node_idx,
+                        sub_idx=sub_idx,
                         key=effective_pk if effective_pk is not None else "subjects",
                         distinct_subjects=distinct_subjects,
                         stack=stack,
@@ -837,6 +928,11 @@ def _scan_event_payload(
                 stack.append(
                     (v, depth + 1, child_container_person_key, None, False, 0, False)
                 )
+            elif _is_unsupported_container(v):
+                raise PermissionError(
+                    "malformed container in exported event payload; "
+                    "refusing bulk export fail-closed"
+                )
 
         if depth == 0:
             top_level_max = dict_max_count
@@ -853,27 +949,6 @@ def _canonical_exact_str_uuid(value: Any, *, field: str) -> str | None:
         return canonicalize_exact_uuid(value, field=field)
     except ValueError:
         return None
-
-
-def _reassessed_dedup_key(event: Mapping[str, Any]) -> tuple[str, str] | None:
-    """Return canonical `(card_id, notice_id)` when `event` is an
-    `impact.reassessed` event naming both a valid exact-`str` canonical UUID
-    `card_id` and a valid exact-`str` canonical UUID `notice_id`."""
-    literal = event.get("literal")
-    if type(literal) is not str or literal != "impact.reassessed":
-        return None
-    clean_card = _canonical_exact_str_uuid(event.get("card_id"), field="card_id")
-    if clean_card is None:
-        return None
-    payload = event.get("payload")
-    if not isinstance(payload, Mapping):
-        return None
-    clean_notice = _canonical_exact_str_uuid(
-        payload.get("notice_id"), field="notice_id"
-    )
-    if clean_notice is None:
-        return None
-    return (clean_card, clean_notice)
 
 
 def _build_snapshot_notice_lineage(
@@ -1010,7 +1085,7 @@ def _active_bulk_export_ceremony_act(
 
 
 def estimate_exported_subjects(
-    events: Sequence[Mapping[str, Any]],
+    events: Iterable[Mapping[str, Any]],
     *,
     snapshot_subject_sum: int = 0,
     exclude_dual_control_request_id: str | None = None,
@@ -1033,6 +1108,16 @@ def estimate_exported_subjects(
         lineage on `{impact.assessed, notice.dispatched, impact.reassessed}`
         for the same card.
     """
+    if isinstance(events, (str, bytes, bytearray, Mapping)):
+        raise PermissionError(
+            "malformed exported events collection; refusing bulk export fail-closed"
+        )
+    try:
+        materialized_events = tuple(events)
+    except TypeError as exc:
+        raise PermissionError(
+            "malformed exported events collection; refusing bulk export fail-closed"
+        ) from exc
     if type(snapshot_subject_sum) is not int or snapshot_subject_sum < 0:
         raise PermissionError(
             "malformed snapshot subject sum; refusing bulk export fail-closed"
@@ -1054,14 +1139,14 @@ def estimate_exported_subjects(
     else:
         canon_exclude_target = None
     linked_notice_for_snapshot = _build_snapshot_notice_lineage(
-        events,
+        materialized_events,
         snapshot_notice_links=snapshot_notice_links,
     )
-    distinct_subjects: set[tuple[str, ...]] = set()
+    distinct_subjects: set[tuple[str | int, ...]] = set()
     event_subject_sum = 0
     notice_max_by_key: dict[tuple[str, str], int] = {}
     excluded_ceremony_acts: set[str] = set()
-    for idx, event in enumerate(events):
+    for idx, event in enumerate(materialized_events):
         if not isinstance(event, Mapping):
             raise PermissionError(
                 "malformed exported event row; refusing bulk export fail-closed"
@@ -1117,7 +1202,11 @@ def read_bulk_export_threshold(cur) -> int:
         "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
     )
     row = cur.fetchone()
-    if row is None or not isinstance(row[0], Mapping):
+    if (
+        not row
+        or not isinstance(row, (tuple, list))
+        or not isinstance(row[0], Mapping)
+    ):
         raise PermissionError(
             "the blast_radius_cap policy row is missing or malformed — "
             "refusing bulk export fail-closed"
@@ -1183,7 +1272,7 @@ def read_snapshot_subject_sum(
     row = cur.fetchone()
     if row is None:
         return 0
-    if len(row) != 2:
+    if not isinstance(row, (tuple, list)) or len(row) != 2:
         raise PermissionError(
             "malformed impact_snapshots subject count; refusing bulk export fail-closed"
         )
