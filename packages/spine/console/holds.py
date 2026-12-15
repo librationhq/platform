@@ -98,7 +98,11 @@ from packages.spine.console.notice_read import (
     parse_aggregate_cap_hold,
 )
 from packages.spine.notify.aggregate_cap import _SNAPSHOT_UUID
-from packages.spine.notify.correction import RETURN_HOLDS, correction_holds
+from packages.spine.notify.correction import (
+    RETURN_HOLDS,
+    active_correction_holds,
+    correction_holds,
+)
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
 from packages.spine.ride_back import holds_rows
 from packages.spine.route.apply import waiting_alarm_holds
@@ -257,11 +261,13 @@ class AggregateCapHoldRow(BaseModel):
 
 
 class CardHolds(BaseModel):
-    """One card's four clauses, as facts — and, for a card reopened for
-    correction, what holds its return (a fifth list, empty otherwise); and,
-    for a card whose protection reached nobody, what holds its rest (a
-    sixth, ruling 118, empty otherwise); and the ride-back ask (a seventh,
-    2026-09-30, empty when none was made or a YES ended it)."""
+    """One card's four clauses, as facts — plus harm-correction and HR-2 reach
+    holds (a fifth list, populated via `correction_holds` for
+    `reopened_for_correction` cards and via `active_correction_holds` for
+    non-reopened cards, #2849); and, for a card whose protection reached
+    nobody, what holds its rest (a sixth, ruling 118, empty otherwise); and
+    the ride-back ask (a seventh, 2026-09-30, empty when none was made or a
+    YES ended it)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -288,7 +294,9 @@ class CardHolds(BaseModel):
     unserved: list[AudienceHold]
     in_flight: list[NoticeHold]
     open_tasks: list[TaskHold]
-    #: U11i (door 4525): empty unless `base` is `reopened_for_correction`.
+    #: U11i (door 4525) & #2849: populated via `correction_holds()` for
+    #: `reopened_for_correction` cards and via `active_correction_holds()` for
+    #: non-reopened cards.
     correction_holds: list[CorrectionHold] = []
     #: Ruling 118: empty unless the card is at the rest gate, no audience
     #: slot is `served`, and a notice's rail item is still live.
@@ -471,9 +479,12 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
         attempt_count = int(cur.fetchone()[0])
         alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
                                             card[0], card[1])
-    corrections = ([CorrectionHold(**h) for h in correction_holds(
-        conn, tenant_id=tenant_id, card_id=wanted)[1]]
-        if card[1] == "reopened_for_correction" else [])
+    if card[1] == "reopened_for_correction":
+        corrections = [CorrectionHold(**h) for h in correction_holds(
+            conn, tenant_id=tenant_id, card_id=wanted)[1]]
+    else:
+        corrections = [CorrectionHold(**h) for h in active_correction_holds(
+            conn, tenant_id=tenant_id, card_id=wanted)]
     # THE CANONICAL FORM, not the caller's spelling — the sibling reads'
     # own reason: the surface builds its act URLs from it.
     return CardHolds(card_id=wanted, overlay=card[0], unserved=unserved,

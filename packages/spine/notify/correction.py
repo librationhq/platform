@@ -432,57 +432,87 @@ def correction_holds(conn, *, tenant_id: str,
             "ORDER BY e.seq", (tenant_id, tenant_id, canonical_card_id))
         ended = cur.fetchall()
         # every harm correction on the card with no confession whose honest
-        # end is sealed — in ANY stretch (B3). The harmed list's length is
-        # TOTAL (-1 where it is not a list): `jsonb_array_length` RAISES on a
-        # scalar, and one doctored row then took the terminal organ down for
-        # the whole campus every beat (door 4525 A11b).
-        cur.execute(
-            "SELECT e.event_id::text, "
-            "  CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = "
-            "  'array' THEN jsonb_array_length(e.payload->'harmed_recipients')"
-            "  ELSE -1 END AS people, "
-            "  (SELECT n.notice_id::text FROM spine.notices n "
-            "    WHERE n.tenant_id = %s AND n.card_id = e.card_id "
-            "    AND n.correction_event_id = e.event_id "
-            "    ORDER BY n.created_at DESC LIMIT 1) "
-            "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
-            "AND e.literal = 'correction.issued' "
-            "AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
-            "  THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
-            "  ELSE true END "
-            "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
-            "  JOIN spine.events x ON x.tenant_id = %s "
-            "  AND x.card_id = n.card_id "
-            "  AND x.literal IN ('notice.resolved', 'notice.expired') "
-            "  AND x.payload->>'notice_id' = n.notice_id::text "
-            "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
-            "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
-            "ORDER BY e.seq",
-            (tenant_id, tenant_id, canonical_card_id, tenant_id, tenant_id))
-        named = cur.fetchall()
-        # …every one STAGED here and not yet in the chain (A6)…
-        cur.execute(
-            "SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients') = "
-            "  'array' THEN jsonb_array_length(payload->'harmed_recipients') "
-            "  ELSE -1 END FROM spine.event_staging "
-            "WHERE tenant_id = %s AND card_id = %s "
-            "AND literal = 'correction.issued' AND NOT folded "
-            "AND CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
-            "  THEN jsonb_array_length(payload->'harmed_recipients') > 0 "
-            "  ELSE true END "
-            "ORDER BY created_at, staging_seq", (tenant_id, canonical_card_id))
-        staged = [n for (n,) in cur.fetchall()]
-        # …and every one the fold QUARANTINED, unreconciled (A11)
-        cur.execute(
-            "SELECT count(*) FROM spine.staging_quarantine "
-            "WHERE tenant_id = %s AND staging_row->>'card_id' = %s "
-            "AND staging_row->>'literal' = 'correction.issued' "
-            "AND CASE WHEN jsonb_typeof(staging_row->'payload'->"
-            "  'harmed_recipients') = 'array' THEN jsonb_array_length("
-            "  staging_row->'payload'->'harmed_recipients') > 0 "
-            "  ELSE true END "
-            "AND reconciled_at IS NULL", (tenant_id, canonical_card_id))
-        quarantined = cur.fetchone()[0]
+        # end is sealed — in ANY stretch (B3) — plus staged (A6) and
+        # quarantined (A11) rows, read through the shared helper also used
+        # for active / pending-proof cards (#2849).
+        named, staged, quarantined = _read_unconfessed_corrections(
+            cur, tenant_id, canonical_card_id)
+    holds = _unconfessed_holds(named, staged, quarantined)
+    since = [(notice, correction) for notice, correction, seq in ended
+             if seq > reopened and correction is not None]
+    if not since and not holds:
+        holds.append(_hold(None, None, "awaiting_confession", 0))
+    holds += _reach_holds(
+        conn, tenant_id, [(notice, correction) for notice, correction, _seq in ended])
+    return list(dict.fromkeys(c for _n, c in since)), holds
+
+
+def _read_unconfessed_corrections(
+    cur, tenant_id: str, canonical_card_id: str,
+) -> tuple[list[tuple[str, int, str | None]], list[int], int]:
+    """Read unconfessed sealed, staged, and unreconciled quarantined
+    `correction.issued` rows with non-empty (or unreadable non-array)
+    `harmed_recipients` on one card."""
+    # every harm correction on the card with no confession whose honest
+    # end is sealed — in ANY stretch (B3). The harmed list's length is
+    # TOTAL (-1 where it is not a list): `jsonb_array_length` RAISES on a
+    # scalar, and one doctored row then took the terminal organ down for
+    # the whole campus every beat (door 4525 A11b).
+    cur.execute(
+        "SELECT e.event_id::text, "
+        "  CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = "
+        "  'array' THEN jsonb_array_length(e.payload->'harmed_recipients')"
+        "  ELSE -1 END AS people, "
+        "  (SELECT n.notice_id::text FROM spine.notices n "
+        "    WHERE n.tenant_id = %s AND n.card_id = e.card_id "
+        "    AND n.correction_event_id = e.event_id "
+        "    ORDER BY n.created_at DESC LIMIT 1) "
+        "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
+        "AND e.literal = 'correction.issued' "
+        "AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+        "  THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
+        "  ELSE true END "
+        "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+        "  JOIN spine.events x ON x.tenant_id = %s "
+        "  AND x.card_id = n.card_id "
+        "  AND x.literal IN ('notice.resolved', 'notice.expired') "
+        "  AND x.payload->>'notice_id' = n.notice_id::text "
+        "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
+        "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
+        "ORDER BY e.seq",
+        (tenant_id, tenant_id, canonical_card_id, tenant_id, tenant_id))
+    named = cur.fetchall()
+    # …every one STAGED here and not yet in the chain (A6)…
+    cur.execute(
+        "SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients') = "
+        "  'array' THEN jsonb_array_length(payload->'harmed_recipients') "
+        "  ELSE -1 END FROM spine.event_staging "
+        "WHERE tenant_id = %s AND card_id = %s "
+        "AND literal = 'correction.issued' AND NOT folded "
+        "AND CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
+        "  THEN jsonb_array_length(payload->'harmed_recipients') > 0 "
+        "  ELSE true END "
+        "ORDER BY created_at, staging_seq", (tenant_id, canonical_card_id))
+    staged = [n for (n,) in cur.fetchall()]
+    # …and every one the fold QUARANTINED, unreconciled (A11)
+    cur.execute(
+        "SELECT count(*) FROM spine.staging_quarantine "
+        "WHERE tenant_id = %s AND staging_row->>'card_id' = %s "
+        "AND staging_row->>'literal' = 'correction.issued' "
+        "AND CASE WHEN jsonb_typeof(staging_row->'payload'->"
+        "  'harmed_recipients') = 'array' THEN jsonb_array_length("
+        "  staging_row->'payload'->'harmed_recipients') > 0 "
+        "  ELSE true END "
+        "AND reconciled_at IS NULL", (tenant_id, canonical_card_id))
+    quarantined = cur.fetchone()[0]
+    return named, staged, quarantined
+
+
+def _unconfessed_holds(
+    named: list[tuple[str, int, str | None]],
+    staged: list[int],
+    quarantined: int,
+) -> list[dict]:
     holds = [_hold(None, None, "correction_not_sealed", n) if n > 0
              else _hold(None, None, "correction_unreadable", 0)
              for n in staged]
@@ -490,11 +520,14 @@ def correction_holds(conn, *, tenant_id: str,
     holds += [_hold(correction, notice, "awaiting_confession", n) if n > 0
               else _hold(correction, notice, "correction_unreadable", 0)
               for correction, n, notice in named]
-    since = [(notice, correction) for notice, correction, seq in ended
-             if seq > reopened and correction is not None]
-    if not since and not holds:
-        holds.append(_hold(None, None, "awaiting_confession", 0))
-    for notice, correction, _seq in ended:
+    return holds
+
+
+def _reach_holds(
+    conn, tenant_id: str, ended: list[tuple[str, str | None]],
+) -> list[dict]:
+    holds: list[dict] = []
+    for notice, correction in ended:
         # HR-2's one law (the settlement's row `PR-194` and ruling 216;
         # the bare "194" here corrected 2026-11-04): the guard's per-person
         # terminal, read from the shared predicate, never a second copy
@@ -502,7 +535,47 @@ def correction_holds(conn, *, tenant_id: str,
                                         notice_id=notice)["holding"]
         holds += [_hold(correction, notice, reason, n)
                   for reason, n in holding.items()]
-    return list(dict.fromkeys(c for _n, c in since)), holds
+    return holds
+
+
+def active_correction_holds(conn, *, tenant_id: str,
+                            card_id: str) -> list[dict]:
+    """For a non-reopened card (`active`, `resolved_pending_proof`, etc.):
+    everything on the harm-correction / HR-2 track that holds the card from
+    closing (#2849):
+      * any unconfessed `correction.issued` naming `harmed_recipients` (or
+        carrying an unreadable non-array list) — sealed in `spine.events`,
+        staged in `spine.event_staging`, or unreconciled in
+        `spine.staging_quarantine`; AND
+      * any ended `harm_correction` confession notice (`notice_resolved`,
+        `expired`, `dispatch_expired`, or carrying a sealed `notice.resolved` /
+        `notice.expired` event) whose harmed recipients are not all told first
+        under HR-2 (`confession_told_first`).
+
+    ONE READ FOR BOTH SIDES: `worker.py::_terminal` enforces this under lock
+    (`belt=`) for `resolve_pending_proof`, `seal_proof`, and `close_unverified`,
+    and `console/holds.py::read_holds` surfaces it on `CardHolds.correction_holds`.
+    """
+    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        named, staged, quarantined = _read_unconfessed_corrections(
+            cur, tenant_id, canonical_card_id)
+        cur.execute(
+            "SELECT n.notice_id::text, n.correction_event_id::text "
+            "FROM spine.notices n "
+            "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
+            "AND (n.state IN ('notice_resolved', 'expired', 'dispatch_expired') "
+            "  OR EXISTS (SELECT 1 FROM spine.events e "
+            "    WHERE e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
+            "    AND e.literal IN ('notice.resolved', 'notice.expired') "
+            "    AND e.payload->>'notice_id' = n.notice_id::text)) "
+            "ORDER BY n.created_at, n.notice_id",
+            (tenant_id, canonical_card_id))
+        ended = cur.fetchall()
+    holds = _unconfessed_holds(named, staged, quarantined)
+    holds += _reach_holds(conn, tenant_id, ended)
+    return holds
 
 
 def _hold(correction, notice, reason, people) -> dict:

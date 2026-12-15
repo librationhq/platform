@@ -576,59 +576,105 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # and effect on it.~~ **Done (R-1): the engine does exactly
             # that.** A second confession on this card waits at the lock,
             # then seats the next slot fresh.
-            try:
-                commit_action(conn, tenant_id, card_id, "audience_added",
-                              None, rides="impact.assessed")
-            except ActionRefused as exc:
-                base, protect = ((exc.state.base.value,
-                                  exc.state.protect.value)
-                                 if exc.state else (None, None))
-                if base != Base.REOPENED_FOR_CORRECTION.value:
-                    # ── OFF THE LIVE SPAN (U11g, door 4463 A1): the card
-                    # has LEFT `active` with its track complete —
-                    # `resolved_pending_proof` (0003's I3 forces the
-                    # completion) or a terminal. The statespec enables
-                    # `audience_added` on neither, so a slot would sit owed
-                    # under `protect_complete` (I1 broken), and no notice
-                    # advances off `active` or the reopened state. Raising
-                    # rolls the whole act back: no slot, no seal, no
-                    # approval. U11h (door 4471 A2): a terminal is refused
-                    # whatever its track; C1c reads the same refusal above
-                    # C1a's mint (A1), and this locked read stays the belt.
-                    _refuse_off_span(card_id, base, protect)
-                    # ponytail: a card BEFORE the track opens (the suite's
-                    # confession fixtures sit on `triaged` cards; door 4471
-                    # W1 measured 83 tests on that ceiling) still gets its
-                    # slot by hand and no move — today's shape, off the
-                    # model. Refuse here once the fixtures route their cards.
+            reused_idx: int | None = None
+            if correction_event_id is not None:
+                # #2849: lock the card first and check whether a lawful retry
+                # of this same `correction_event_id` on an active card can
+                # reuse an existing `unserved` slot that carries ONLY
+                # withdrawn confession notice(s) for this correction (and zero
+                # other notices). Reusing that slot prevents orphaning an
+                # undischargable `harm_correction` slot and deadlocking
+                # `complete_protect()`.
+                cur.execute(
+                    "SELECT base, protect FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                    (tenant_id, card_id))
+                card_row = cur.fetchone()
+                if (card_row is not None
+                        and card_row[0] == Base.ACTIVE.value
+                        and card_row[1] == Protect.GUIDING.value):
                     cur.execute(
-                        "INSERT INTO spine.audiences (tenant_id, card_id, "
-                        "audience_idx) SELECT %s, %s, "
-                        "COALESCE(MAX(audience_idx), -1) + 1 "
-                        "FROM spine.audiences "
-                        "WHERE tenant_id = %s AND card_id = %s",
-                        (tenant_id, card_id, tenant_id, card_id))
-                # else ── THE FROZEN AUDIENCE-OF-RECORD (U11g, door 4463 A2
-                # — settled by the hand on canon's letter). §5.9's reopen
-                # row opens "a fresh notice lifecycle on the (frozen) sealed
-                # audience-of-record", and the statespec agrees: on this
-                # base `audience_added` is disabled and `notice_draft_aud{i}`
-                # drafts on an EXISTING slot whatever its status. So no slot
-                # is seated, no seal lands, and `protect` stays where the
-                # terminal left it (I1 unconditional; I3 keeps its
-                # `protect_complete` for the return). The confession rides
-                # the newest slot already seated — C1a refused unless a
-                # signed notice, and so its slot, is on this card. The slot
-                # is bookkeeping; who is reached is the confession's own
-                # sealed snapshot (0086's lineage).
-            # THE SLOT this confession composes on: the one just seated, or
-            # the reopened card's newest — read under the lock, so no other
-            # confession's slot can be between.
-            cur.execute(
-                "SELECT COALESCE(MAX(audience_idx), -1) "
-                "FROM spine.audiences WHERE tenant_id = %s AND card_id = %s",
-                (tenant_id, card_id))
-            audience_idx = cur.fetchone()[0]
+                        "SELECT a.audience_idx FROM spine.audiences a "
+                        "WHERE a.tenant_id = %s AND a.card_id = %s "
+                        "  AND a.status = 'unserved' "
+                        "  AND EXISTS ("
+                        "    SELECT 1 FROM spine.notices n "
+                        "    WHERE n.tenant_id = a.tenant_id "
+                        "      AND n.card_id = a.card_id "
+                        "      AND n.audience_idx = a.audience_idx "
+                        "      AND n.harm_correction "
+                        "      AND n.correction_event_id = %s "
+                        "      AND n.state = 'withdrawn') "
+                        "  AND NOT EXISTS ("
+                        "    SELECT 1 FROM spine.notices n2 "
+                        "    WHERE n2.tenant_id = a.tenant_id "
+                        "      AND n2.card_id = a.card_id "
+                        "      AND n2.audience_idx = a.audience_idx "
+                        "      AND (NOT n2.harm_correction "
+                        "           OR n2.correction_event_id IS DISTINCT FROM %s "
+                        "           OR n2.state <> 'withdrawn')) "
+                        "ORDER BY a.audience_idx DESC LIMIT 1",
+                        (tenant_id, card_id, correction_event_id,
+                         correction_event_id))
+                    found = cur.fetchone()
+                    if found is not None:
+                        reused_idx = found[0]
+            if reused_idx is not None:
+                audience_idx = reused_idx
+            else:
+                try:
+                    commit_action(conn, tenant_id, card_id, "audience_added",
+                                  None, rides="impact.assessed")
+                except ActionRefused as exc:
+                    base, protect = ((exc.state.base.value,
+                                      exc.state.protect.value)
+                                     if exc.state else (None, None))
+                    if base != Base.REOPENED_FOR_CORRECTION.value:
+                        # ── OFF THE LIVE SPAN (U11g, door 4463 A1): the card
+                        # has LEFT `active` with its track complete —
+                        # `resolved_pending_proof` (0003's I3 forces the
+                        # completion) or a terminal. The statespec enables
+                        # `audience_added` on neither, so a slot would sit owed
+                        # under `protect_complete` (I1 broken), and no notice
+                        # advances off `active` or the reopened state. Raising
+                        # rolls the whole act back: no slot, no seal, no
+                        # approval. U11h (door 4471 A2): a terminal is refused
+                        # whatever its track; C1c reads the same refusal above
+                        # C1a's mint (A1), and this locked read stays the belt.
+                        _refuse_off_span(card_id, base, protect)
+                        # ponytail: a card BEFORE the track opens (the suite's
+                        # confession fixtures sit on `triaged` cards; door 4471
+                        # W1 measured 83 tests on that ceiling) still gets its
+                        # slot by hand and no move — today's shape, off the
+                        # model. Refuse here once the fixtures route their cards.
+                        cur.execute(
+                            "INSERT INTO spine.audiences (tenant_id, card_id, "
+                            "audience_idx) SELECT %s, %s, "
+                            "COALESCE(MAX(audience_idx), -1) + 1 "
+                            "FROM spine.audiences "
+                            "WHERE tenant_id = %s AND card_id = %s",
+                            (tenant_id, card_id, tenant_id, card_id))
+                    # else ── THE FROZEN AUDIENCE-OF-RECORD (U11g, door 4463 A2
+                    # — settled by the hand on canon's letter). §5.9's reopen
+                    # row opens "a fresh notice lifecycle on the (frozen) sealed
+                    # audience-of-record", and the statespec agrees: on this
+                    # base `audience_added` is disabled and `notice_draft_aud{i}`
+                    # drafts on an EXISTING slot whatever its status. So no slot
+                    # is seated, no seal lands, and `protect` stays where the
+                    # terminal left it (I1 unconditional; I3 keeps its
+                    # `protect_complete` for the return). The confession rides
+                    # the newest slot already seated — C1a refused unless a
+                    # signed notice, and so its slot, is on this card. The slot
+                    # is bookkeeping; who is reached is the confession's own
+                    # sealed snapshot (0086's lineage).
+                # THE SLOT this confession composes on: the one just seated, or
+                # the reopened card's newest — read under the lock, so no other
+                # confession's slot can be between.
+                cur.execute(
+                    "SELECT COALESCE(MAX(audience_idx), -1) "
+                    "FROM spine.audiences WHERE tenant_id = %s AND card_id = %s",
+                    (tenant_id, card_id))
+                audience_idx = cur.fetchone()[0]
 
         notice_id = compose_notice(
             conn, tenant_id=tenant_id, card_id=card_id,

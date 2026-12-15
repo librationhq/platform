@@ -43,6 +43,7 @@ may follow later if a read ever needs one.
 """
 from __future__ import annotations
 
+from packages.spine.notify.correction import active_correction_holds
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import _action, commit_action
 from packages.spine.statespec.model import REFINEMENT, Base, CardState
@@ -429,8 +430,23 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
         "disposition_reason": reason,
         "_actor": {"type": "human", "ref": actor_ref},
     }
+    def _no_harm_correction_holds(_card) -> bool:
+        holds = active_correction_holds(
+            conn, tenant_id=tenant_id, card_id=card_id)
+        if holds:
+            detail = "; ".join(
+                f"{h['reason']} {h['notice_id'] or h['correction_event_id'] or h['people']}"
+                for h in holds
+            )
+            raise ValueError(
+                f"card {card_id!r} still carries active harm-correction "
+                f"hold(s) ({detail}) — it cannot be closed not_campus until "
+                "those harmed people are confessed to and reached")
+        return True
+
     # The read above is a LAWFULNESS check, never the authority: the CAS
     # inside `commit_action` re-asserts `base` at the write, so a card that
-    # moved in between is refused rather than written over.
+    # moved in between is refused rather than written over, and the belt
+    # enforces active harm-correction / HR-2 holds under the card lock (#2849).
     commit_action(conn, tenant_id, card_id, "early_not_campus", payload,
-                  expect_base=base)
+                  expect_base=base, belt=_no_harm_correction_holds)
