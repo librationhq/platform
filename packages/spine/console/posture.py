@@ -67,13 +67,68 @@ reading it would go looking for a column grant to widen.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from packages.spine import roles
+from packages.spine.notify import serious_event as _serious_event
+from packages.spine.notify.serious_event import (
+    RESERVED_SCOPE_ZONES,
+    SeriousEventError,
+    validate_scope_zone,
+)
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run a multi-statement posture read without leaking an open transaction.
+
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on both normal return and exception.
+    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
+      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles without ``conn.info.transaction_status``: runs
+      directly on ``conn``.
+    - Any other live psycopg status (``INERROR``, ``ACTIVE``, ``UNKNOWN``):
+      fails closed with ``RuntimeError``.
+    """
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is None or _TX_IDLE is None:
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False):
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"posture read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
 
 #: The fence's own two defaults, as one expression. Kept as a single string so
 #: the drift witness has one thing to compare against.
@@ -248,59 +303,66 @@ class SendPosture(BaseModel):
 
 
 def read_send_posture(conn, *, tenant_id: str) -> SendPosture:
-    """The `Sends` row's whole truth. Read-only; opens no transaction."""
-    with conn.cursor() as cur:
-        cur.execute(f"SELECT {_FENCE}", {"t": tenant_id})
-        frozen_globally, frozen_for_campus = cur.fetchone()
-        # **A SEPARATE STATEMENT, AND THAT IS THE POINT.** `_FENCE` exists to
-        # reproduce the fence's predicate and nothing else — the drift
-        # witness extracts `notify/send.py`'s own legs and asserts the two
-        # ANSWER alike at every step — and the heartbeat is not the fence's
-        # business: putting a liveness column inside the predicate that
-        # decides whether bytes may move is exactly the "two readings of one
-        # switch" this file's header refuses. One extra primary-key lookup,
-        # and the fence's expression stays the fence's.
-        cur.execute("SELECT last_beat_at FROM spine.tenants "
-                    "WHERE tenant_id = %(t)s", {"t": tenant_id})
-        beat = cur.fetchone()
-        # Fetched whatever the switches say, open included: an id the console
-        # keys her words by and never renders (`_CAMPUS_EPISODE`).
-        cur.execute(_CAMPUS_EPISODE, {
-            "t": tenant_id,
-            "a": "frozen" if frozen_for_campus else "unfrozen"})
-        episode = cur.fetchone()
-        posture = SendPosture(
-            sends_open=not frozen_globally and not frozen_for_campus,
-            frozen_globally=frozen_globally,
-            frozen_for_campus=frozen_for_campus,
-            # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
-            # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
-            # on `spine.current_tenant()`, so a session whose GUC does not
-            # match reads NO row here — the same silent zero this repo's
-            # tenancy guard exists for. It cannot mislead: the honest answer
-            # for "no row" and for "row with no beat" is the identical
-            # sentence, *no heartbeat recorded*, which is the safe direction
-            # in both worlds.
-            last_beat_at=beat[0] if beat else None,
-            campus_episode=episode[0] if episode else None)
-        if posture.sends_open:
-            # No episode is SHOWN when sends are open, deliberately: the
-            # last freeze that was LIFTED is history, and showing its human,
-            # reason or time beside an open switch reads as a live freeze.
-            # Only the campus's episode id is fetched while open, above, and
-            # nothing renders it.
-            return posture
-        # A GLOBAL freeze stops every campus's sends, so when both are thrown
-        # it is the wider truth and the one this seat must be told about.
-        scope = "global" if posture.frozen_globally else "tenant"
-        cur.execute(_EPISODE, {"t": tenant_id, "s": scope})
-        row = cur.fetchone()
-        if row:
-            actor_ref, reason, at = row
-            posture = posture.model_copy(update={
-                "scope": scope, "thrown_by": actor_ref,
-                "reason": reason, "at": at})
-    return posture
+    """The `Sends` row's whole truth.
+
+    Read-only: wraps ``autocommit=False, IDLE`` connections in a single
+    ``REPEATABLE READ READ ONLY`` transaction returning cleanly to ``IDLE``,
+    and joins caller-owned ``INTRANS`` or ``autocommit=True`` connections.
+    """
+    tid = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(f"SELECT {_FENCE}", {"t": tid})
+            frozen_globally, frozen_for_campus = cur.fetchone()
+            # **A SEPARATE STATEMENT, AND THAT IS THE POINT.** `_FENCE` exists to
+            # reproduce the fence's predicate and nothing else — the drift
+            # witness extracts `notify/send.py`'s own legs and asserts the two
+            # ANSWER alike at every step — and the heartbeat is not the fence's
+            # business: putting a liveness column inside the predicate that
+            # decides whether bytes may move is exactly the "two readings of one
+            # switch" this file's header refuses. One extra primary-key lookup,
+            # and the fence's expression stays the fence's.
+            cur.execute("SELECT last_beat_at FROM spine.tenants "
+                        "WHERE tenant_id = %(t)s", {"t": tid})
+            beat = cur.fetchone()
+            # Fetched whatever the switches say, open included: an id the console
+            # keys her words by and never renders (`_CAMPUS_EPISODE`).
+            cur.execute(_CAMPUS_EPISODE, {
+                "t": tid,
+                "a": "frozen" if frozen_for_campus else "unfrozen"})
+            episode = cur.fetchone()
+            posture = SendPosture(
+                sends_open=not frozen_globally and not frozen_for_campus,
+                frozen_globally=frozen_globally,
+                frozen_for_campus=frozen_for_campus,
+                # **A MISSING CAMPUS ROW READS THE SAME AS AN UNBEATEN ONE, and
+                # that is not a swallowed error.** `spine.tenants` is FORCE-RLS'd
+                # on `spine.current_tenant()`, so a session whose GUC does not
+                # match reads NO row here — the same silent zero this repo's
+                # tenancy guard exists for. It cannot mislead: the honest answer
+                # for "no row" and for "row with no beat" is the identical
+                # sentence, *no heartbeat recorded*, which is the safe direction
+                # in both worlds.
+                last_beat_at=beat[0] if beat else None,
+                campus_episode=episode[0] if episode else None)
+            if posture.sends_open:
+                # No episode is SHOWN when sends are open, deliberately: the
+                # last freeze that was LIFTED is history, and showing its human,
+                # reason or time beside an open switch reads as a live freeze.
+                # Only the campus's episode id is fetched while open, above, and
+                # nothing renders it.
+                return posture
+            # A GLOBAL freeze stops every campus's sends, so when both are thrown
+            # it is the wider truth and the one this seat must be told about.
+            scope = "global" if posture.frozen_globally else "tenant"
+            cur.execute(_EPISODE, {"t": tid, "s": scope})
+            row = cur.fetchone()
+            if row:
+                actor_ref, reason, at = row
+                posture = posture.model_copy(update={
+                    "scope": scope, "thrown_by": actor_ref,
+                    "reason": reason, "at": at})
+        return posture
 
 
 class SeriousEventModePosture(BaseModel):
@@ -332,6 +394,47 @@ class SeriousEventSeatScope(BaseModel):
     may_activate_campus_wide: bool
     allowed_zones: list[str]
 
+    @model_validator(mode="after")
+    def _validate_invariants(self) -> SeriousEventSeatScope:
+        seen: set[str] = set()
+        for zone in self.allowed_zones:
+            try:
+                validate_scope_zone(zone)
+            except SeriousEventError as exc:
+                raise ValueError(
+                    f"invalid or reserved zone {zone!r} in allowed_zones: {exc}"
+                ) from None
+            if zone in seen:
+                raise ValueError(f"duplicate zone {zone!r} in allowed_zones")
+            seen.add(zone)
+
+        if self.posture_scope == "campus_wide":
+            if not self.may_activate_campus_wide:
+                raise ValueError(
+                    "posture_scope='campus_wide' requires may_activate_campus_wide=True"
+                )
+            if self.allowed_zones:
+                raise ValueError(
+                    "posture_scope='campus_wide' requires allowed_zones=[]"
+                )
+        elif self.posture_scope == "zone_scoped":
+            if self.may_activate_campus_wide:
+                raise ValueError(
+                    "posture_scope='zone_scoped' requires may_activate_campus_wide=False"
+                )
+            if not self.allowed_zones:
+                raise ValueError(
+                    "posture_scope='zone_scoped' requires non-empty allowed_zones"
+                )
+        else:
+            if self.may_activate_campus_wide:
+                raise ValueError(
+                    "posture_scope='none' requires may_activate_campus_wide=False"
+                )
+            if self.allowed_zones:
+                raise ValueError("posture_scope='none' requires allowed_zones=[]")
+        return self
+
 
 class SeriousEventPosture(BaseModel):
     """Standing console readout of active serious-event mode episodes and
@@ -345,6 +448,47 @@ class SeriousEventPosture(BaseModel):
     automation_suspended: bool
     episodes: list[SeriousEventModePosture]
     this_seat: SeriousEventSeatScope | None = None
+
+    @model_validator(mode="after")
+    def _validate_invariants(self) -> SeriousEventPosture:
+        seen_ids: set[str] = set()
+        for ep in self.episodes:
+            if ep.mode_id in seen_ids:
+                raise ValueError(f"duplicate mode_id {ep.mode_id!r} in episodes")
+            seen_ids.add(ep.mode_id)
+
+        has_episodes = len(self.episodes) > 0
+        if self.active != has_episodes:
+            raise ValueError(
+                f"active={self.active!r} contradicts len(episodes)={len(self.episodes)}"
+            )
+
+        has_campus_wide = any(ep.scope_zone is None for ep in self.episodes)
+        if self.campus_wide_active != has_campus_wide:
+            raise ValueError(
+                f"campus_wide_active={self.campus_wide_active!r} contradicts "
+                f"episodes (has_campus_wide={has_campus_wide!r})"
+            )
+        if self.automation_suspended != has_campus_wide:
+            raise ValueError(
+                f"automation_suspended={self.automation_suspended!r} contradicts "
+                f"campus_wide_active={self.campus_wide_active!r}"
+            )
+
+        if self.this_seat is not None:
+            if self.this_seat.posture_scope == "none" and has_episodes:
+                raise ValueError(
+                    "this_seat.posture_scope='none' must not carry live episodes"
+                )
+            if self.this_seat.posture_scope == "zone_scoped":
+                allowed = set(self.this_seat.allowed_zones)
+                for ep in self.episodes:
+                    if ep.scope_zone is None or ep.scope_zone not in allowed:
+                        raise ValueError(
+                            f"zone_scoped posture episode scope_zone={ep.scope_zone!r} "
+                            "is outside this_seat.allowed_zones"
+                        )
+        return self
 
 
 #: Active, non-shield `approver` scope grants for a single seat on one campus
@@ -370,6 +514,18 @@ WHERE r.tenant_id = %(t)s
 """
 
 
+def _is_activatable_scope_zone(zone: object) -> bool:
+    """True iff `zone` is a valid non-reserved serious-event scope zone
+    (excludes `RESERVED_SCOPE_ZONES` case-insensitively, #3169)."""
+    if not isinstance(zone, str) or zone.casefold() in RESERVED_SCOPE_ZONES:
+        return False
+    try:
+        validate_scope_zone(zone)
+    except SeriousEventError:
+        return False
+    return True
+
+
 def authorized_serious_event_scopes(
     conn,
     *,
@@ -382,23 +538,30 @@ def authorized_serious_event_scopes(
     `spine.operator_roles`, and excluded if holding any shield seat
     (`shield_officer`, `shield_backup`, Ruling 140).
 
+    Excludes `RESERVED_SCOPE_ZONES` (`'campus'`, `'intake.damper'`,
+    case-insensitive) from activatable `allowed_zones` (#3169).
     Fail-closed: non-canonical handles, inactive seats, non-approvers, and
     shield seats all return `(False, frozenset())`.
     """
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if not roles.is_canonical_operator_handle(actor_ref):
-            return (False, frozenset())
-        cur.execute(
-            _AUTHORIZED_SERIOUS_EVENT_SCOPES,
-            {"t": tenant_id, "h": actor_ref},
-        )
-        rows = cur.fetchall()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if not roles.is_canonical_operator_handle(actor_ref):
+                return (False, frozenset())
+            cur.execute(
+                _AUTHORIZED_SERIOUS_EVENT_SCOPES,
+                {"t": tenant_id, "h": actor_ref},
+            )
+            rows = cur.fetchall()
     if not rows:
         return (False, frozenset())
     if any(zone is None for (zone,) in rows):
         return (True, frozenset())
-    return (False, frozenset(zone for (zone,) in rows if zone is not None))
+    return (
+        False,
+        frozenset(zone for (zone,) in rows if _is_activatable_scope_zone(zone)),
+    )
 
 
 def read_serious_event_posture(
@@ -410,8 +573,11 @@ def read_serious_event_posture(
 ) -> SeriousEventPosture:
     """Read currently-live serious-event mode episodes for `tenant_id`.
 
-    Read-only; opens no transaction. Passes `now` explicitly (defaulting to
-    aware UTC only at callers that omit it).
+    Read-only: wraps ``autocommit=False, IDLE`` connections in a single
+    ``REPEATABLE READ READ ONLY`` transaction returning cleanly to ``IDLE``,
+    and joins caller-owned ``INTRANS`` or ``autocommit=True`` connections.
+    Passes `now` explicitly (defaulting to aware UTC only at callers that
+    omit it).
 
     When `actor_ref` is provided (required on all console HTTP routes, #2694),
     `this_seat` is always populated strictly from the caller's own active,
@@ -421,55 +587,60 @@ def read_serious_event_posture(
       and see campus-wide and all zoned episodes (`campus_wide_active` /
       `automation_suspended` reflect live campus-wide posture).
     - Zone-scoped approvers receive `posture_scope="zone_scoped"` with
-      deterministically sorted `allowed_zones` and see ONLY episodes whose
-      `scope_zone` is in their authorized zone set (`campus_wide_active=False`,
-      `automation_suspended=False`, zero leakage of campus-wide or foreign
-      zones, preserving `_FLAT_MISS_SERIOUS_EVENT` concealment).
+      deterministically sorted `allowed_zones` (excluding reserved system
+      scopes) and see ONLY episodes whose `scope_zone` is in their authorized
+      zone set (`campus_wide_active=False`, `automation_suspended=False`, zero
+      leakage of campus-wide or foreign zones, preserving
+      `_FLAT_MISS_SERIOUS_EVENT` concealment).
     - Non-approvers, inactive seats, non-canonical handles, and shield seats
       receive `posture_scope="none"` and an empty inactive posture.
     """
-    from packages.spine.notify.serious_event import active_serious_event_modes
-
+    tid = require_canonical_uuid(tenant_id, field="tenant_id")
     at = now if now is not None else datetime.now(timezone.utc)
     seat_scope: SeriousEventSeatScope | None = None
-    if actor_ref is not None:
-        campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
-            conn, tenant_id=tenant_id, actor_ref=actor_ref,
-        )
-        if campus_wide_auth:
-            seat_scope = SeriousEventSeatScope(
-                posture_scope="campus_wide",
-                may_activate_campus_wide=True,
-                allowed_zones=[],
+    with _read_snapshot(conn):
+        if actor_ref is not None:
+            campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
+                conn, tenant_id=tid, actor_ref=actor_ref,
             )
-        elif allowed_zones:
-            seat_scope = SeriousEventSeatScope(
-                posture_scope="zone_scoped",
-                may_activate_campus_wide=False,
-                allowed_zones=sorted(allowed_zones),
+            if campus_wide_auth:
+                seat_scope = SeriousEventSeatScope(
+                    posture_scope="campus_wide",
+                    may_activate_campus_wide=True,
+                    allowed_zones=[],
+                )
+            elif allowed_zones:
+                seat_scope = SeriousEventSeatScope(
+                    posture_scope="zone_scoped",
+                    may_activate_campus_wide=False,
+                    allowed_zones=sorted(allowed_zones),
+                )
+            else:
+                seat_scope = SeriousEventSeatScope(
+                    posture_scope="none",
+                    may_activate_campus_wide=False,
+                    allowed_zones=[],
+                )
+            if not campus_wide_auth and not allowed_zones:
+                return SeriousEventPosture(
+                    active=False,
+                    campus_wide_active=False,
+                    automation_suspended=False,
+                    episodes=[],
+                    this_seat=seat_scope,
+                )
+            live = _serious_event.active_serious_event_modes(
+                conn, tenant_id=tid, now=at,
             )
+            if not campus_wide_auth:
+                live = [
+                    ep for ep in live
+                    if ep.scope_zone is not None and ep.scope_zone in allowed_zones
+                ]
         else:
-            seat_scope = SeriousEventSeatScope(
-                posture_scope="none",
-                may_activate_campus_wide=False,
-                allowed_zones=[],
+            live = _serious_event.active_serious_event_modes(
+                conn, tenant_id=tid, now=at,
             )
-        if not campus_wide_auth and not allowed_zones:
-            return SeriousEventPosture(
-                active=False,
-                campus_wide_active=False,
-                automation_suspended=False,
-                episodes=[],
-                this_seat=seat_scope,
-            )
-        live = active_serious_event_modes(conn, tenant_id=tenant_id, now=at)
-        if not campus_wide_auth:
-            live = [
-                ep for ep in live
-                if ep.scope_zone is not None and ep.scope_zone in allowed_zones
-            ]
-    else:
-        live = active_serious_event_modes(conn, tenant_id=tenant_id, now=at)
     campus_wide = any(ep.scope_zone is None for ep in live)
     return SeriousEventPosture(
         active=bool(live),
