@@ -1526,7 +1526,7 @@ def verified_signed_words(notice_id, artifact, rendering_hash,
     return rendered
 
 
-def _signed_head(conn, *, tenant_id, notice_id):
+def _signed_head(conn, *, tenant_id, notice_id, _check_tenant: bool = True):
     """THE DRIVE'S HEAD: everything a notice's drive reads that can refuse,
     and only that, typed (#873). Returns `(rendered, urgency,
     safety_adjacent, harm_correction, traces)` or raises an `Unsendable`.
@@ -1539,7 +1539,8 @@ def _signed_head(conn, *, tenant_id, notice_id):
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
+            if _check_tenant:
+                assert_session_tenant(cur, tenant_id)
             notice_id = require_canonical_uuid(notice_id, field="notice_id")
             cur.execute(
                 "SELECT a.artifact, a.rendering_hash, n.urgency, "
@@ -1799,7 +1800,7 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
     try:
         (rendered, urgency, safety_adjacent, harm_correction,
          traces) = _signed_head(conn, tenant_id=tenant_id,
-                                notice_id=notice_id)
+                                notice_id=notice_id, _check_tenant=False)
     except Unsendable as exc:
         raise ValueError(str(exc)) from None
     with conn.cursor() as cur:

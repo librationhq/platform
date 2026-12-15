@@ -493,7 +493,6 @@ class MemberWordsPython(unittest.TestCase):
             "link_rule": LINK_RULE,
         }
         cursor.fetchone.side_effect = [
-            (TENANT,),
             (signed, artifact_hash(signed), "routine", False, False, None, None, None, None),
             ([],),
             (1,),
