@@ -76,7 +76,14 @@ _RAW_HTML_RE = re.compile(r"<[A-Za-z/!?]")
 _EMAIL_AUTOLINK_RE = re.compile(r"<[^<>\s@]+@[^<>\s@]+>")
 _BLOCKQUOTE_PREFIX_RE = re.compile(r"(?m)^[ \t>]+")
 _HEADER_FORBIDDEN_MD_RE = re.compile(r"\]\(|[*~\\]|__|(?:^|[^A-Za-z0-9])_|_(?:[^A-Za-z0-9]|$)")
-_SETEXT_UNDERLINE_RE = re.compile(r"[ \t]*(?:=+|-+)[ \t]*")
+_ANSI_ESCAPE_RE = re.compile(
+    r"\x1b(?:\[[0-9:;<=>?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[PX^_][^\x1b]*\x1b\\|[ -/]*[0-~])"
+)
+_INVISIBLE_MN = frozenset(
+    {"\u2d7f", "\u1039", "\u17d2", "\U0001107f", "\U00011a47", "\U00011a99", "\U00011f42"}
+    | {chr(cp) for cp in range(0x1DA9B, 0x1DAA0)}
+    | {chr(cp) for cp in range(0x1DAA1, 0x1DAB0)}
+)
 _BODY_ANYWHERE_HEADER_RE = re.compile(
     r"(?:^|[^a-z0-9])(?:commit\s+approved|approved\s+by|made\s+by|attacked\s+by|orchestrated\s+by|integration)\s*:"
 )
@@ -159,6 +166,10 @@ def _is_unassigned_portable(c):
     return idx >= 0 and cp <= _ASSIGNED_AFTER_15[idx][1]
 
 
+def _is_invisible_mn(c):
+    return c in _INVISIBLE_MN or (unicodedata.category(c) == "Mn" and unicodedata.combining(c) == 9)
+
+
 def _strip_invisibles_unicode(text, *, strip_cc=False, fillers_as_space=True):
     pre = []
     for c in text:
@@ -179,7 +190,7 @@ def _strip_invisibles_unicode(text, *, strip_cc=False, fillers_as_space=True):
                 out.append(" ")
             continue
         cat = unicodedata.category(c)
-        if cat == "Cf" or _IGNORABLE.match(c) or _is_unassigned_portable(c):
+        if cat == "Cf" or _IGNORABLE.match(c) or _is_unassigned_portable(c) or _is_invisible_mn(c):
             continue
         if strip_cc and cat in ("Cc", "Co", "Cs"):
             if fillers_as_space and c == "\t":
@@ -241,7 +252,7 @@ def _check_character_hygiene(text, *, allow_esc=False):
         for c in text:
             if _is_unassigned_portable(c):
                 raise ValueError("the record contains an unassigned or non-portable Unicode character")
-            if unicodedata.category(c) == "Cf" or c in _BLANK_FILLERS or _IGNORABLE.match(c):
+            if unicodedata.category(c) == "Cf" or c in _BLANK_FILLERS or _IGNORABLE.match(c) or _is_invisible_mn(c):
                 raise ValueError("the record contains a forbidden Unicode format, Bidi, or invisible character")
 
 
@@ -330,10 +341,10 @@ def _validate_and_collect_link_tails(text_lf):
 
 
 def name_of(words, *, fillers_as_space=True, collapse_spaces=False):
-    """The name a line gives, as it is compared: inline Markdown and HTML entities unwrapped, compatibility-normalized
-    with format/ignorable/control characters stripped before splitting on a first parenthesis, with letter case read
-    away and blanks folded to one."""
-    unwrapped = _unwrap_inline_markdown(words)
+    """The name a line gives, as it is compared: ANSI escapes, inline Markdown and HTML entities unwrapped,
+    compatibility-normalized with format/ignorable/control characters stripped before splitting on a first
+    parenthesis, with letter case read away and blanks folded to one."""
+    unwrapped = _unwrap_inline_markdown(_ANSI_ESCAPE_RE.sub("", words))
     text = _strip_invisibles(unwrapped, strip_cc=True, fillers_as_space=fillers_as_space).split("(", 1)[0]
     folded = _fold_d146(text)
     if not any(c.isalnum() for c in folded):
@@ -360,7 +371,7 @@ def read_record(text, commit):
     for key, line in zip(LINES, lines[1:1 + len(LINES)]):
         if not line.startswith(key + ":"):
             raise ValueError(f"line {LINES.index(key) + 2} must begin `{key}:`")
-        got[key] = line[len(key) + 1:].strip()
+        got[key] = line[len(key) + 1:].strip(" \t")
     if len(got) != len(LINES):
         raise ValueError(f"the record must begin with seven lines: APPROVAL, {', '.join(LINES)}")
     if got["Commit approved"] != commit:
@@ -372,15 +383,10 @@ def read_record(text, commit):
             raise ValueError(f"header line {idx} may not contain HTML character references")
         if _HEADER_FORBIDDEN_MD_RE.search(line) or line.count("`") >= 2:
             raise ValueError(f"header line {idx} may not contain Markdown links, formatting, or escapes")
-    first_para_lines = []
-    for line in lines:
-        if line.strip(" \t") == "":
-            break
-        first_para_lines.append(line)
-    if "\n".join(first_para_lines).count("`") >= 2:
-        raise ValueError("header paragraph may not contain paired backtick code spans")
-    if len(lines) > 1 + len(LINES) and _SETEXT_UNDERLINE_RE.fullmatch(lines[1 + len(LINES)]):
-        raise ValueError("header block may not be followed immediately by a setext heading underline")
+    if "\n".join(lines[:1 + len(LINES)]).count("`") >= 2:
+        raise ValueError("header block may not contain paired backtick code spans")
+    if len(lines) > 1 + len(LINES) and lines[1 + len(LINES)].strip(" \t") != "":
+        raise ValueError("header block must be followed by a blank line or end of record")
 
     # Zero-skipping closed-positive syntax gate across the entire record (strictly O(N)).
     link_tail_spans = _validate_and_collect_link_tails(text_lf)
@@ -404,7 +410,17 @@ def read_record(text, commit):
                 or not view.split("\n", 1)[0].lstrip().startswith("approval:")
             ):
                 raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
-            body_lines = view.split("\n")[1 + len(LINES):]
+            view_lines = view.split("\n")
+            for hdr_line in view_lines[1:1 + len(LINES)]:
+                hdr_val = hdr_line.split(":", 1)[1] if ":" in hdr_line else hdr_line
+                if (
+                    _BODY_ANYWHERE_HEADER_RE.search(hdr_val)
+                    or _BODY_ANYWHERE_COMPACT_HEADER_RE.search(hdr_val)
+                ):
+                    raise ValueError(
+                        "a line the tool reads is given twice (including inside another header line)"
+                    )
+            body_lines = view_lines[1 + len(LINES):]
             body_view = "\n".join(body_lines)
             body_unquoted = _BLOCKQUOTE_PREFIX_RE.sub("", body_view)
             if (
@@ -439,11 +455,23 @@ def read_record(text, commit):
         raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
     for key in ("Approved by", "Orchestrated by", "Attacked by", "Made by"):
         visible_role = unicodedata.normalize(
-            "NFKC", _strip_invisibles(_unwrap_inline_markdown(got[key]), strip_cc=True, fillers_as_space=True).split("(", 1)[0]
+            "NFKC",
+            _strip_invisibles(
+                _unwrap_inline_markdown(_ANSI_ESCAPE_RE.sub("", got[key])),
+                strip_cc=True,
+                fillers_as_space=True,
+            ).split("(", 1)[0],
         )
         if not any(c.isalnum() for c in visible_role):
             raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
-    approver_forms = role_forms["Approved by"]
+    approver_forms = role_forms["Approved by"] | (
+        {
+            name_of(got["Approved by"].replace("\x1b", ""), fillers_as_space=mode, collapse_spaces=compact)
+            for mode in (True, False)
+            for compact in (False, True)
+        }
+        - {""}
+    )
     if approver_forms & role_forms["Made by"]:
         raise ValueError("the approver is the session that made the change: nobody approves what they made")
     if approver_forms & role_forms["Orchestrated by"]:
@@ -458,7 +486,9 @@ def read_record(text, commit):
             raise ValueError("`Integration:` names the integration that was tested")
 
     raw_display = _strip_invisibles(got["Approved by"], strip_cc=False, fillers_as_space=True).split("(", 1)[0]
-    visible_display = _strip_invisibles(_unwrap_inline_markdown(raw_display), strip_cc=True, fillers_as_space=True)
+    visible_display = _strip_invisibles(
+        _unwrap_inline_markdown(_ANSI_ESCAPE_RE.sub("", raw_display)), strip_cc=True, fillers_as_space=True
+    )
     if not any(c.isalnum() for c in visible_display):
         raise ValueError("`Approved by:` must display a non-empty name")
     display = shown(unicodedata.normalize("NFKC", raw_display).strip())
