@@ -422,420 +422,585 @@ def audit_wire_request(
 # ── Layer 2: Subprocess-isolated CPython sys.addaudithook harness ─────────────
 
 _AUDIT_HARNESS = textwrap.dedent("""\
-    import json, os, sys, types
+    def _build_seal_finder(_ModuleSpec, _types, _sys, _on_enter, _on_exit):
+        def _make_sealed_ctypes():
+            cmod = _types.ModuleType("ctypes")
+            cmod.__path__ = []
+            umod = _types.ModuleType("ctypes.util")
 
-    _ModuleSpec = sys.modules["_frozen_importlib"].ModuleSpec
+            def _find_library(name):
+                _sys.audit("ctypes.util.find_library", name)
+                raise PermissionError(f"audit-hook-blocked:ctypes.util.find_library:{name}")
 
-    # Prove ZERO sensitive network/FFI/process/DB modules are loaded BEFORE sys.addaudithook().
-    PREHOOK_SENSITIVE = frozenset({
-        "ctypes", "_ctypes", "ctypes.util",
-        "subprocess", "_posixsubprocess",
-        "psycopg", "psycopg_binary", "psycopg_c", "psycopg_pool",
-        "socket", "_socket", "ssl", "_ssl",
-        "http", "http.client", "urllib", "urllib.request",
-        "httpx", "httpcore", "sqlite3", "_sqlite3", "anyio",
-    })
-    prehook_overlap = sorted(PREHOOK_SENSITIVE & set(sys.modules))
-    if prehook_overlap:
-        raise RuntimeError(f"sensitive modules pre-loaded before audit hook: {prehook_overlap}")
+            def _cfunctype(*a, **kw):
+                _sys.audit("ctypes.CFUNCTYPE", a)
+                raise PermissionError("audit-hook-blocked:ctypes.CFUNCTYPE")
 
-    WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_TRUNC | os.O_APPEND
-    STDLIB_REAL = os.path.realpath(os.path.dirname(os.__file__))
-    REPO_REAL = os.path.realpath(os.getcwd())
-    STDLIB_SUBPROCESS_REAL = os.path.realpath(os.path.join(STDLIB_REAL, "subprocess.py"))
-    ALLOWED_SUBPROCESS_IMPORTERS = frozenset({
-        os.path.realpath(os.path.join(REPO_REAL, p))
-        for p in (
-            "packages/spine/proof/verify.py",
-            "evals/run_evals.py",
-            "evals/statespec_shards.py",
-            "evals/tranche/canary62.py",
-        )
-    }) | frozenset({
-        os.path.realpath(os.path.join(STDLIB_REAL, p))
-        for p in (
-            os.path.join("asyncio", "base_events.py"),
-            os.path.join("asyncio", "subprocess.py"),
-            os.path.join("asyncio", "unix_events.py"),
-        )
-    })
-    PSYCOPG_PQ_MISC_REALS = frozenset(
-        os.path.realpath(os.path.join(base, "psycopg", "pq", "misc.py"))
-        for base in sys.path
-        if base and os.path.isfile(os.path.join(base, "psycopg", "pq", "misc.py"))
-    )
-    PSYCOPG_PQ_INIT_REALS = frozenset(
-        os.path.realpath(os.path.join(base, "psycopg", "pq", "__init__.py"))
-        for base in sys.path
-        if base and os.path.isfile(os.path.join(base, "psycopg", "pq", "__init__.py"))
-    )
-    PROTECTED_IMPORTER_REALS = (
-        ALLOWED_SUBPROCESS_IMPORTERS
-        | {STDLIB_SUBPROCESS_REAL}
-        | PSYCOPG_PQ_MISC_REALS
-        | PSYCOPG_PQ_INIT_REALS
-    )
-    PROTECTED_FILENAME_SUFFIXES = (
-        os.sep + os.path.join("psycopg", "pq", "misc.py"),
-        os.sep + os.path.join("psycopg", "pq", "__init__.py"),
-        os.sep + "subprocess.py",
-        os.sep + os.path.join("asyncio", "base_events.py"),
-        os.sep + os.path.join("asyncio", "subprocess.py"),
-        os.sep + os.path.join("asyncio", "unix_events.py"),
-    )
+            def _dlopen_ctor(name=None, *a, **kw):
+                _sys.audit("ctypes.dlopen", name)
+                raise PermissionError(f"audit-hook-blocked:ctypes.dlopen:{name}")
 
-    BLOCKED = frozenset({
-        "socket.connect", "socket.sendto", "socket.sendmsg", "socket.sendmsg_afalg",
-        "socket.bind", "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex",
-        "socket.gethostbyaddr", "socket.getnameinfo", "socket.sethostname",
-        "http.client.connect", "urllib.Request", "sqlite3.connect",
-        "psycopg.libpq.connect",
-        "subprocess.Popen", "os.system", "os.posix_spawn", "os.exec",
-        "os.fork", "os.forkpty",
-        "os.mkdir", "os.rmdir", "os.chmod", "os.chown", "os.symlink", "os.link",
-        "os.mkfifo", "os.mknod", "os.replace", "os.rename", "os.remove", "os.unlink",
-        "os.truncate", "shutil.copyfile", "shutil.move", "shutil.rmtree", "shutil.chown",
-        "webbrowser.open",
-    })
-    BLOCKED_PREFIXES = (
-        "os.posix_spawn", "os.exec", "os.spawn", "subprocess.",
-        "ctypes.", "psycopg.libpq.", "webbrowser.",
-    )
-    NATIVE_SEALED_MODS = frozenset({
-        "_ctypes", "_posixsubprocess",
-        "psycopg_binary", "psycopg_binary.pq", "psycopg_binary._psycopg",
-        "psycopg_c", "psycopg_c.pq", "psycopg_c._psycopg",
-        "psycopg.pq.pq_ctypes",
-    })
-    NATIVE_SEALED_PATH_TOKENS = ("_ctypes", "_posixsubprocess", "psycopg_binary", "psycopg_c", "libpq")
-    BLOCKED_IMPORT_EXACT = frozenset({
-        "posix", "_frozen_importlib", "_frozen_importlib_external",
-        "http.server", "logging.handlers", "logging.config",
-    })
-    BLOCKED_IMPORT_ROOTS = frozenset({
-        "httpcore", "pty", "webbrowser", "xmlrpc", "smtplib", "ftplib", "poplib", "imaplib",
-        "runpy", "code", "zipimport", "pydoc", "cProfile", "timeit", "socketserver",
-        "multiprocessing", "cffi", "psycopg_pool", "psycopg2", "asyncpg", "pymysql",
-        "pymongo", "redis", "sqlalchemy", "requests", "aiohttp", "urllib3",
-        "openai", "anthropic", "google", "boto3", "torch", "tensorflow", "jax",
-        "transformers", "datasets", "peft", "trl", "wandb", "mlflow", "posthog",
-        "sentry_sdk", "opentelemetry", "langfuse", "litellm", "cohere",
-        "ensurepip", "pip", "venv",
-    })
-    STRICT_IMPORT_EXTRA = frozenset({"_socket", "_ssl", "_sqlite3", "anyio"})
-    STRICT_IMPORTS = os.environ.get("AUDIT_STRICT_IMPORTS") == "1"
+            def _c_getattr(name):
+                if name.startswith("__") and name.endswith("__"):
+                    raise AttributeError(name)
+                _sys.audit("ctypes.dlsym", None, name)
+                raise PermissionError(f"audit-hook-blocked:ctypes.dlsym:{name}")
 
-    def _make_sealed_ctypes():
-        cmod = types.ModuleType("ctypes")
-        cmod.__path__ = []
-        umod = types.ModuleType("ctypes.util")
+            umod.find_library = _find_library
+            umod.__getattr__ = _c_getattr
+            cmod.util = umod
+            cmod.CFUNCTYPE = _cfunctype
+            cmod.WINFUNCTYPE = _cfunctype
+            cmod.CDLL = _dlopen_ctor
+            cmod.PyDLL = _dlopen_ctor
+            cmod.OleDLL = _dlopen_ctor
+            cmod.WinDLL = _dlopen_ctor
+            cmod.__getattr__ = _c_getattr
+            return cmod, umod
 
-        def _find_library(name):
-            sys.audit("ctypes.util.find_library", name)
-            raise PermissionError(f"audit-hook-blocked:ctypes.util.find_library:{name}")
+        def _make_sealed_posixsubprocess():
+            mod = _types.ModuleType("_posixsubprocess")
 
-        def _cfunctype(*a, **kw):
-            sys.audit("ctypes.CFUNCTYPE", a)
-            raise PermissionError("audit-hook-blocked:ctypes.CFUNCTYPE")
+            def fork_exec(*a, **kw):
+                _sys.audit("subprocess.Popen", a, kw)
+                raise PermissionError("audit-hook-blocked:subprocess.Popen:_posixsubprocess.fork_exec")
 
-        def _dlopen_ctor(name=None, *a, **kw):
-            sys.audit("ctypes.dlopen", name)
-            raise PermissionError(f"audit-hook-blocked:ctypes.dlopen:{name}")
+            mod.fork_exec = fork_exec
+            return mod
 
-        def _c_getattr(name):
-            if name.startswith("__") and name.endswith("__"):
-                raise AttributeError(name)
-            sys.audit("ctypes.dlsym", None, name)
-            raise PermissionError(f"audit-hook-blocked:ctypes.dlsym:{name}")
+        def _make_sealed_libpq_module(name):
+            mod = _types.ModuleType(name)
 
-        umod.find_library = _find_library
-        umod.__getattr__ = _c_getattr
-        cmod.util = umod
-        cmod.CFUNCTYPE = _cfunctype
-        cmod.WINFUNCTYPE = _cfunctype
-        cmod.CDLL = _dlopen_ctor
-        cmod.PyDLL = _dlopen_ctor
-        cmod.OleDLL = _dlopen_ctor
-        cmod.WinDLL = _dlopen_ctor
-        cmod.__getattr__ = _c_getattr
-        return cmod, umod
+            def _block_libpq(op, *a):
+                _sys.audit("psycopg.libpq.connect", op, a)
+                raise PermissionError(f"audit-hook-blocked:psycopg.libpq.connect:{op}")
 
-    def _make_sealed_posixsubprocess():
-        mod = types.ModuleType("_posixsubprocess")
+            class PGconn:
+                def __init__(self, *a, **kw):
+                    _block_libpq("__init__", *a)
 
-        def fork_exec(*a, **kw):
-            sys.audit("subprocess.Popen", a, kw)
-            raise PermissionError("audit-hook-blocked:subprocess.Popen:_posixsubprocess.fork_exec")
+                @classmethod
+                def connect(cls, conninfo=b"", *a, **kw):
+                    _block_libpq("connect", conninfo)
 
-        mod.fork_exec = fork_exec
-        return mod
+                @classmethod
+                def connect_start(cls, conninfo=b"", *a, **kw):
+                    _block_libpq("connect_start", conninfo)
 
-    def _make_sealed_libpq_module(name):
-        mod = types.ModuleType(name)
+                @classmethod
+                def ping(cls, conninfo=b"", *a, **kw):
+                    _block_libpq("ping", conninfo)
 
-        def _block_libpq(op, *a):
-            sys.audit("psycopg.libpq.connect", op, a)
-            raise PermissionError(f"audit-hook-blocked:psycopg.libpq.connect:{op}")
+                def reset(self, *a, **kw):
+                    _block_libpq("reset", *a)
 
-        class PGconn:
-            def __init__(self, *a, **kw):
-                _block_libpq("__init__", *a)
+                def reset_start(self, *a, **kw):
+                    _block_libpq("reset_start", *a)
 
-            @classmethod
-            def connect(cls, conninfo=b"", *a, **kw):
-                _block_libpq("connect", conninfo)
+                def cancel_conn(self, *a, **kw):
+                    _block_libpq("cancel_conn", *a)
 
-            @classmethod
-            def connect_start(cls, conninfo=b"", *a, **kw):
-                _block_libpq("connect_start", conninfo)
+            class PGcancelConn:
+                def __init__(self, *a, **kw):
+                    _block_libpq("cancel_conn.__init__", *a)
 
-            @classmethod
-            def ping(cls, conninfo=b"", *a, **kw):
-                _block_libpq("ping", conninfo)
+                def start(self, *a, **kw):
+                    _block_libpq("cancel_conn.start", *a)
 
-            def reset(self, *a, **kw):
-                _block_libpq("reset", *a)
+                def poll(self, *a, **kw):
+                    _block_libpq("cancel_conn.poll", *a)
 
-            def reset_start(self, *a, **kw):
-                _block_libpq("reset_start", *a)
-
-            def cancel_conn(self, *a, **kw):
-                _block_libpq("cancel_conn", *a)
-
-        class PGcancelConn:
-            def __init__(self, *a, **kw):
-                _block_libpq("cancel_conn.__init__", *a)
-
-            def start(self, *a, **kw):
-                _block_libpq("cancel_conn.start", *a)
-
-            def poll(self, *a, **kw):
-                _block_libpq("cancel_conn.poll", *a)
-
-        class PGresult:
-            pass
-
-        class PGcancel:
-            pass
-
-        class Conninfo:
-            @classmethod
-            def get_defaults(cls):
-                return []
-
-            @classmethod
-            def parse(cls, conninfo):
-                return []
-
-        class Escaping:
-            def __init__(self, conn=None):
+            class PGresult:
                 pass
 
-        mod.__impl__ = "python"
-        mod.__build_version__ = 180000
-        mod.version = lambda: 180000
-        mod.PGconn = PGconn
-        mod.PGresult = PGresult
-        mod.PGcancel = PGcancel
-        mod.PGcancelConn = PGcancelConn
-        mod.Conninfo = Conninfo
-        mod.Escaping = Escaping
-        return mod
+            class PGcancel:
+                pass
 
-    _SEALED_CTYPES, _SEALED_CTYPES_UTIL = _make_sealed_ctypes()
-    _SEALED_PSUB = _make_sealed_posixsubprocess()
+            class Conninfo:
+                @classmethod
+                def get_defaults(cls):
+                    return []
 
-    class _StaticLoader:
-        def __init__(self, mod):
-            self._mod = mod
+                @classmethod
+                def parse(cls, conninfo):
+                    return []
 
-        def create_module(self, spec):
-            return self._mod
+            class Escaping:
+                def __init__(self, conn=None):
+                    pass
 
-        def exec_module(self, module):
-            pass
+            mod.__impl__ = "python"
+            mod.__build_version__ = 180000
+            mod.version = lambda: 180000
+            mod.PGconn = PGconn
+            mod.PGresult = PGresult
+            mod.PGcancel = PGcancel
+            mod.PGcancelConn = PGcancelConn
+            mod.Conninfo = Conninfo
+            mod.Escaping = Escaping
+            return mod
 
-    _ACTIVE_SEALED_LOADS = set()
-    _FINISHED_SEALED_LOADS = set()
+        _SEALED_CTYPES, _SEALED_CTYPES_UTIL = _make_sealed_ctypes()
+        _SEALED_PSUB = _make_sealed_posixsubprocess()
 
-    class _PopAfterExecLoader:
-        def __init__(self, mod_name, real_loader, to_pop):
-            self._mod_name = mod_name
-            self._real = real_loader
-            self._to_pop = to_pop
+        class _StaticLoader:
+            __slots__ = ("_mod",)
 
-        def create_module(self, spec):
-            return self._real.create_module(spec) if hasattr(self._real, "create_module") else None
+            def __init__(self, mod):
+                self._mod = mod
 
-        def exec_module(self, module):
-            _ACTIVE_SEALED_LOADS.add(self._mod_name)
+            def create_module(self, spec):
+                return self._mod
+
+            def exec_module(self, module):
+                pass
+
+        class _PopAfterExecLoader:
+            __slots__ = ("_mod_name", "_real", "_to_pop")
+
+            def __init__(self, mod_name, real_loader, to_pop):
+                self._mod_name = mod_name
+                self._real = real_loader
+                self._to_pop = to_pop
+
+            def create_module(self, spec):
+                return self._real.create_module(spec) if hasattr(self._real, "create_module") else None
+
+            def exec_module(self, module):
+                _on_enter(self._mod_name)
+                try:
+                    self._real.exec_module(module)
+                finally:
+                    _on_exit(self._mod_name)
+                    for m in self._to_pop:
+                        _sys.modules.pop(m, None)
+
+        class _RaiseImportErrorLoader:
+            __slots__ = ("_name",)
+
+            def __init__(self, name):
+                self._name = name
+
+            def create_module(self, spec):
+                return None
+
+            def exec_module(self, module):
+                raise ImportError(f"sealed:{self._name}")
+
+        class _SealFinder:
+            __slots__ = ()
+
+            def __setattr__(self, name, value):
+                _sys.audit("seal_finder.tampered", "setattr", name)
+                raise PermissionError(f"audit-hook-blocked:seal_finder.tampered:{name}")
+
+            def __delattr__(self, name):
+                _sys.audit("seal_finder.tampered", "delattr", name)
+                raise PermissionError(f"audit-hook-blocked:seal_finder.tampered:{name}")
+
+            def find_spec(self, fullname, path, target=None):
+                if fullname == "ctypes":
+                    return _ModuleSpec("ctypes", _StaticLoader(_SEALED_CTYPES), is_package=True)
+                if fullname == "ctypes.util":
+                    return _ModuleSpec("ctypes.util", _StaticLoader(_SEALED_CTYPES_UTIL))
+                if fullname == "_posixsubprocess":
+                    return _ModuleSpec("_posixsubprocess", _StaticLoader(_SEALED_PSUB))
+                if fullname == "_interpreters":
+                    return _ModuleSpec("_interpreters", _RaiseImportErrorLoader("_interpreters"))
+                if fullname in ("psycopg_binary", "psycopg_c"):
+                    pkg = _types.ModuleType(fullname)
+                    pkg.__path__ = []
+                    return _ModuleSpec(fullname, _StaticLoader(pkg), is_package=True)
+                if fullname in ("psycopg_binary.pq", "psycopg_c.pq", "psycopg.pq.pq_ctypes"):
+                    return _ModuleSpec(fullname, _StaticLoader(_make_sealed_libpq_module(fullname)))
+                if fullname in ("psycopg.pq.misc", "psycopg.pq", "subprocess", "importlib", "importlib.util", "concurrent.futures"):
+                    for finder in _sys.meta_path:
+                        if finder is self:
+                            continue
+                        spec = finder.find_spec(fullname, path, target)
+                        if spec is not None and spec.loader is not None:
+                            pops = {
+                                "psycopg.pq.misc": ("ctypes", "ctypes.util"),
+                                "psycopg.pq": (
+                                    "psycopg_binary", "psycopg_binary.pq",
+                                    "psycopg_c", "psycopg_c.pq", "psycopg.pq.pq_ctypes",
+                                ),
+                                "subprocess": ("_posixsubprocess",),
+                                "importlib": ("_imp",),
+                                "importlib.util": ("_imp",),
+                                "concurrent.futures": ("_interpreters",),
+                            }[fullname]
+                            spec.loader = _PopAfterExecLoader(fullname, spec.loader, pops)
+                            return spec
+                return None
+
+        return (
+            _SealFinder(),
+            _SealFinder.find_spec,
+            _SealFinder.__setattr__,
+            _SealFinder.__delattr__,
+            (_SealFinder.find_spec.__code__, _PopAfterExecLoader.exec_module.__code__),
+        )
+
+    def _run_harness():
+        import json as _json, os as _os, sys as _sys, types as _types
+
+        _ModuleSpec = _sys.modules["_frozen_importlib"].ModuleSpec
+
+        # Prove ZERO sensitive network/FFI/process/DB/subinterpreter modules are loaded BEFORE sys.addaudithook().
+        PREHOOK_SENSITIVE = frozenset({
+            "ctypes", "_ctypes", "ctypes.util",
+            "subprocess", "_posixsubprocess",
+            "psycopg", "psycopg_binary", "psycopg_c", "psycopg_pool",
+            "socket", "_socket", "ssl", "_ssl",
+            "http", "http.client", "urllib", "urllib.request",
+            "httpx", "httpcore", "sqlite3", "_sqlite3", "anyio",
+            "_interpreters", "_xxsubinterpreters", "_interpchannels", "_interpqueues",
+            "interpreters", "concurrent.interpreters",
+            "dbm", "_dbm", "_gdbm", "shelve", "syslog", "_cffi_backend",
+        })
+        prehook_overlap = sorted(PREHOOK_SENSITIVE & set(_sys.modules))
+        if prehook_overlap:
+            raise RuntimeError(f"sensitive modules pre-loaded before audit hook: {prehook_overlap}")
+
+        WRITE_FLAGS = _os.O_WRONLY | _os.O_RDWR | _os.O_CREAT | _os.O_TRUNC | _os.O_APPEND
+        STDLIB_REAL = _os.path.realpath(_os.path.dirname(_os.__file__))
+        REPO_REAL = _os.path.realpath(_os.getcwd())
+        STDLIB_SUBPROCESS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "subprocess.py"))
+        STDLIB_IMPORTLIB_INIT_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "importlib", "__init__.py"))
+        STDLIB_IMPORTLIB_UTIL_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "importlib", "util.py"))
+        STDLIB_CONCURRENT_FUTURES_INIT_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "concurrent", "futures", "__init__.py"))
+        ALLOWED_SUBPROCESS_IMPORTERS = frozenset({
+            _os.path.realpath(_os.path.join(REPO_REAL, p))
+            for p in (
+                "packages/spine/proof/verify.py",
+                "evals/run_evals.py",
+                "evals/statespec_shards.py",
+                "evals/tranche/canary62.py",
+            )
+        }) | frozenset({
+            _os.path.realpath(_os.path.join(STDLIB_REAL, p))
+            for p in (
+                _os.path.join("asyncio", "base_events.py"),
+                _os.path.join("asyncio", "subprocess.py"),
+                _os.path.join("asyncio", "unix_events.py"),
+            )
+        })
+        PSYCOPG_PQ_MISC_REALS = frozenset(
+            _os.path.realpath(_os.path.join(base, "psycopg", "pq", "misc.py"))
+            for base in _sys.path
+            if base and _os.path.isfile(_os.path.join(base, "psycopg", "pq", "misc.py"))
+        )
+        PSYCOPG_PQ_INIT_REALS = frozenset(
+            _os.path.realpath(_os.path.join(base, "psycopg", "pq", "__init__.py"))
+            for base in _sys.path
+            if base and _os.path.isfile(_os.path.join(base, "psycopg", "pq", "__init__.py"))
+        )
+        PROTECTED_IMPORTER_REALS = (
+            ALLOWED_SUBPROCESS_IMPORTERS
+            | {STDLIB_SUBPROCESS_REAL, STDLIB_IMPORTLIB_INIT_REAL, STDLIB_CONCURRENT_FUTURES_INIT_REAL}
+            | PSYCOPG_PQ_MISC_REALS
+            | PSYCOPG_PQ_INIT_REALS
+        )
+        PROTECTED_FILENAME_SUFFIXES = (
+            _os.sep + _os.path.join("psycopg", "pq", "misc.py"),
+            _os.sep + _os.path.join("psycopg", "pq", "__init__.py"),
+            _os.sep + "subprocess.py",
+            _os.sep + _os.path.join("importlib", "__init__.py"),
+            _os.sep + _os.path.join("concurrent", "futures", "__init__.py"),
+            _os.sep + _os.path.join("asyncio", "base_events.py"),
+            _os.sep + _os.path.join("asyncio", "subprocess.py"),
+            _os.sep + _os.path.join("asyncio", "unix_events.py"),
+        )
+
+        BLOCKED = frozenset({
+            "socket.connect", "socket.sendto", "socket.sendmsg", "socket.sendmsg_afalg",
+            "socket.bind", "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex",
+            "socket.gethostbyaddr", "socket.getnameinfo", "socket.sethostname",
+            "http.client.connect", "urllib.Request", "sqlite3.connect",
+            "psycopg.libpq.connect",
+            "subprocess.Popen", "os.system", "os.posix_spawn", "os.exec",
+            "os.fork", "os.forkpty",
+            "os.mkdir", "os.rmdir", "os.chmod", "os.chown", "os.symlink", "os.link",
+            "os.mkfifo", "os.mknod", "os.replace", "os.rename", "os.remove", "os.unlink",
+            "os.truncate", "shutil.copyfile", "shutil.move", "shutil.rmtree", "shutil.chown",
+            "webbrowser.open",
+            "sys.remote_exec", "cpython.remote_debugger_script",
+            "gc.get_objects", "gc.get_referents", "gc.get_referrers",
+            "sys._current_frames", "sys._current_exceptions",
+            "syslog.openlog", "syslog.syslog", "syslog.setlogmask",
+        })
+        BLOCKED_PREFIXES = (
+            "os.posix_spawn", "os.exec", "os.spawn", "subprocess.",
+            "ctypes.", "psycopg.libpq.", "webbrowser.",
+            "_interpreters.", "_xxsubinterpreters.", "sys.remote_exec",
+            "syslog.", "seal_finder.", "_imp.",
+        )
+        NATIVE_SEALED_MODS = frozenset({
+            "_ctypes", "_posixsubprocess",
+            "psycopg_binary", "psycopg_binary.pq", "psycopg_binary._psycopg",
+            "psycopg_c", "psycopg_c.pq", "psycopg_c._psycopg",
+            "psycopg.pq.pq_ctypes",
+            "_interpreters", "_xxsubinterpreters", "_interpchannels", "_interpqueues",
+            "_cffi_backend", "_dbm", "_gdbm", "syslog",
+        })
+        NATIVE_SEALED_PATH_TOKENS = (
+            "_ctypes", "_posixsubprocess", "psycopg_binary", "psycopg_c", "libpq",
+            "_interpreters", "_xxsubinterpreters", "_interpchannels", "_interpqueues",
+            "_cffi_backend", "_dbm", "_gdbm", "syslog",
+        )
+        BLOCKED_IMPORT_EXACT = frozenset({
+            "posix", "_imp", "_frozen_importlib", "_frozen_importlib_external",
+            "http.server", "logging.handlers", "logging.config",
+            "concurrent.interpreters", "concurrent.futures.interpreter",
+            "_xxinterpchannels", "_xxinterpqueues",
+        })
+        BLOCKED_IMPORT_ROOTS = frozenset({
+            "httpcore", "pty", "webbrowser", "xmlrpc", "smtplib", "ftplib", "poplib", "imaplib",
+            "runpy", "code", "zipimport", "pydoc", "cProfile", "timeit", "socketserver",
+            "multiprocessing", "cffi", "_cffi_backend",
+            "psycopg_pool", "psycopg2", "asyncpg", "pymysql",
+            "pymongo", "redis", "sqlalchemy", "requests", "aiohttp", "urllib3",
+            "openai", "anthropic", "google", "boto3", "torch", "tensorflow", "jax",
+            "transformers", "datasets", "peft", "trl", "wandb", "mlflow", "posthog",
+            "sentry_sdk", "opentelemetry", "langfuse", "litellm", "cohere",
+            "ensurepip", "pip", "venv",
+            "_interpreters", "_xxsubinterpreters", "_interpchannels", "_interpqueues", "interpreters",
+            "dbm", "_dbm", "_gdbm", "shelve", "syslog",
+        })
+        STRICT_IMPORT_EXTRA = frozenset({"_socket", "_ssl", "_sqlite3", "anyio"})
+        STRICT_IMPORTS = _os.environ.get("AUDIT_STRICT_IMPORTS") == "1"
+
+        _active_loads = set()
+        _finished_loads = set()
+
+        def _on_enter(name):
+            _active_loads.add(name)
+
+        def _on_exit(name):
+            _active_loads.discard(name)
+            _finished_loads.add(name)
+
+        _SEAL_FINDER, _ORIG_FIND_SPEC, _ORIG_SETATTR, _ORIG_DELATTR, _finder_codes = _build_seal_finder(
+            _ModuleSpec, _types, _sys, _on_enter, _on_exit
+        )
+        _violations = []
+        _in_hook_depth = [0]
+        _harness_codes = {_run_harness.__code__, _build_seal_finder.__code__, *_finder_codes}
+
+        def _safe_getframe(depth):
+            _in_hook_depth[0] += 1
             try:
-                self._real.exec_module(module)
+                return _sys._getframe(depth + 1)
             finally:
-                _ACTIVE_SEALED_LOADS.discard(self._mod_name)
-                _FINISHED_SEALED_LOADS.add(self._mod_name)
-                for m in self._to_pop:
-                    sys.modules.pop(m, None)
+                _in_hook_depth[0] -= 1
 
-    class _SealFinder:
-        def find_spec(self, fullname, path, target=None):
-            if fullname == "ctypes":
-                return _ModuleSpec("ctypes", _StaticLoader(_SEALED_CTYPES), is_package=True)
-            if fullname == "ctypes.util":
-                return _ModuleSpec("ctypes.util", _StaticLoader(_SEALED_CTYPES_UTIL))
-            if fullname == "_posixsubprocess":
-                return _ModuleSpec("_posixsubprocess", _StaticLoader(_SEALED_PSUB))
-            if fullname in ("psycopg_binary", "psycopg_c"):
-                pkg = types.ModuleType(fullname)
-                pkg.__path__ = []
-                return _ModuleSpec(fullname, _StaticLoader(pkg), is_package=True)
-            if fullname in ("psycopg_binary.pq", "psycopg_c.pq", "psycopg.pq.pq_ctypes"):
-                return _ModuleSpec(fullname, _StaticLoader(_make_sealed_libpq_module(fullname)))
-            if fullname in ("psycopg.pq.misc", "psycopg.pq", "subprocess"):
-                for finder in sys.meta_path:
-                    if finder is self:
-                        continue
-                    spec = finder.find_spec(fullname, path, target)
-                    if spec is not None and spec.loader is not None:
-                        pops = {
-                            "psycopg.pq.misc": ("ctypes", "ctypes.util"),
-                            "psycopg.pq": (
-                                "psycopg_binary", "psycopg_binary.pq",
-                                "psycopg_c", "psycopg_c.pq", "psycopg.pq.pq_ctypes",
-                            ),
-                            "subprocess": ("_posixsubprocess",),
-                        }[fullname]
-                        spec.loader = _PopAfterExecLoader(fullname, spec.loader, pops)
-                        return spec
+        def _caller_frame():
+            f = _safe_getframe(2)
+            while f is not None:
+                fn = f.f_code.co_filename
+                if not fn.startswith("<frozen importlib._bootstrap"):
+                    return f
+                f = f.f_back
             return None
 
-    _SEAL_FINDER = _SealFinder()
-    violations = []
-
-    def _caller_frame():
-        f = sys._getframe(2)
-        while f is not None:
-            fn = f.f_code.co_filename
-            if not fn.startswith("<frozen importlib"):
-                return f
-            f = f.f_back
-        return None
-
-    def _audit_hook(event, args):
-        hit = None
-        if event in ("socket.connect", "socket.sendto", "http.client.connect"):
-            raw = args[1] if len(args) > 1 else ""
-            host = str(raw[0]) if isinstance(raw, tuple) and raw else str(raw)
-            hit = f"{event}:{host}"
-        elif event == "urllib.Request":
-            hit = f"urllib.Request:{args[0] if args else ''}"
-        elif event == "compile":
-            raw_fn = args[1] if len(args) > 1 else ""
-            fn_str = raw_fn.decode("utf-8", "replace") if isinstance(raw_fn, bytes) else str(raw_fn)
-            if fn_str and not fn_str.startswith("<"):
-                imm = sys._getframe(1)
-                imm_fn = imm.f_code.co_filename if imm else ""
-                if not imm_fn.startswith("<frozen importlib"):
-                    real_fn = os.path.realpath(fn_str)
-                    if real_fn in PROTECTED_IMPORTER_REALS or any(
-                        real_fn.endswith(sfx) or fn_str.endswith(sfx)
-                        for sfx in PROTECTED_FILENAME_SUFFIXES
+        def _audit_hook(event, args):
+            hit = None
+            if event in ("socket.connect", "socket.sendto", "http.client.connect"):
+                raw = args[1] if len(args) > 1 else ""
+                host = str(raw[0]) if isinstance(raw, tuple) and raw else str(raw)
+                hit = f"{event}:{host}"
+            elif event == "urllib.Request":
+                hit = f"urllib.Request:{args[0] if args else ''}"
+            elif event == "sys._getframe":
+                if _in_hook_depth[0] == 0:
+                    target_frame = args[0] if args else None
+                    if target_frame is not None and target_frame.f_code in _harness_codes:
+                        hit = "sys._getframe.harness_frame"
+                    elif target_frame is not None and target_frame.f_code.co_filename == "<audit-snippet>":
+                        imm = _safe_getframe(1)
+                        if imm is not None and imm.f_code.co_filename == "<audit-snippet>":
+                            hit = "sys._getframe.snippet_direct"
+            elif event == "compile":
+                raw_fn = args[1] if len(args) > 1 else ""
+                fn_str = raw_fn.decode("utf-8", "replace") if isinstance(raw_fn, bytes) else str(raw_fn)
+                if fn_str and not fn_str.startswith("<"):
+                    imm = _safe_getframe(1)
+                    imm_fn = imm.f_code.co_filename if imm else ""
+                    if not imm_fn.startswith("<frozen importlib"):
+                        real_fn = _os.path.realpath(fn_str)
+                        if real_fn in PROTECTED_IMPORTER_REALS or any(
+                            real_fn.endswith(sfx) or fn_str.endswith(sfx)
+                            for sfx in PROTECTED_FILENAME_SUFFIXES
+                        ):
+                            hit = f"compile.spoofed_filename:{fn_str}"
+            elif event == "import":
+                mod = str(args[0]) if args else ""
+                origin = args[1] if len(args) > 1 else None
+                origin_str = str(origin) if origin is not None else ""
+                root = mod.split(".", 1)[0]
+                if (
+                    not _sys.meta_path
+                    or _sys.meta_path[0] is not _SEAL_FINDER
+                    or type(_SEAL_FINDER).find_spec is not _ORIG_FIND_SPEC
+                    or type(_SEAL_FINDER).__setattr__ is not _ORIG_SETATTR
+                    or type(_SEAL_FINDER).__delattr__ is not _ORIG_DELATTR
+                ):
+                    hit = f"import.meta_path_tampered:{mod}"
+                elif origin is not None and (
+                    mod in NATIVE_SEALED_MODS
+                    or any(tok in origin_str for tok in NATIVE_SEALED_PATH_TOKENS)
+                ):
+                    hit = f"import.native_ext:{mod}:{origin_str}"
+                elif mod in ("ctypes", "_ctypes", "ctypes.util") or mod.startswith("ctypes."):
+                    cf = _caller_frame()
+                    cpath = _os.path.realpath(cf.f_code.co_filename) if cf else ""
+                    if not (
+                        mod in ("ctypes", "ctypes.util")
+                        and "psycopg.pq.misc" in _active_loads
+                        and "psycopg.pq.misc" not in _finished_loads
+                        and cf is not None
+                        and cf.f_code.co_name == "<module>"
+                        and cpath in PSYCOPG_PQ_MISC_REALS
                     ):
-                        hit = f"compile.spoofed_filename:{fn_str}"
-        elif event == "import":
-            mod = str(args[0]) if args else ""
-            origin = args[1] if len(args) > 1 else None
-            origin_str = str(origin) if origin is not None else ""
-            root = mod.split(".", 1)[0]
-            if not sys.meta_path or sys.meta_path[0] is not _SEAL_FINDER:
-                hit = f"import.meta_path_tampered:{mod}"
-            elif origin is not None and (
-                mod in NATIVE_SEALED_MODS
-                or any(tok in origin_str for tok in NATIVE_SEALED_PATH_TOKENS)
-            ):
-                hit = f"import.native_ext:{mod}:{origin_str}"
-            elif mod in ("ctypes", "_ctypes", "ctypes.util") or mod.startswith("ctypes."):
-                cf = _caller_frame()
-                cpath = os.path.realpath(cf.f_code.co_filename) if cf else ""
-                if not (
-                    mod in ("ctypes", "ctypes.util")
-                    and "psycopg.pq.misc" in _ACTIVE_SEALED_LOADS
-                    and "psycopg.pq.misc" not in _FINISHED_SEALED_LOADS
-                    and cf is not None
-                    and cf.f_code.co_name == "<module>"
-                    and cpath in PSYCOPG_PQ_MISC_REALS
+                        hit = f"import:{mod}"
+                elif mod == "_posixsubprocess":
+                    cf = _caller_frame()
+                    cpath = _os.path.realpath(cf.f_code.co_filename) if cf else ""
+                    if not (
+                        "subprocess" in _active_loads
+                        and "subprocess" not in _finished_loads
+                        and cf is not None
+                        and cf.f_code.co_name == "<module>"
+                        and cpath == STDLIB_SUBPROCESS_REAL
+                    ):
+                        hit = f"import:{mod}"
+                elif mod == "subprocess":
+                    cf = _caller_frame()
+                    cpath = _os.path.realpath(cf.f_code.co_filename) if cf else ""
+                    if not (
+                        cf is not None
+                        and cf.f_code.co_name == "<module>"
+                        and cpath in ALLOWED_SUBPROCESS_IMPORTERS
+                        and cf.f_globals.get("__file__") is not None
+                        and _os.path.realpath(str(cf.f_globals.get("__file__"))) == cpath
+                    ):
+                        hit = f"import:{mod}"
+                elif mod in ("psycopg_binary", "psycopg_binary.pq", "psycopg_c", "psycopg_c.pq", "psycopg.pq.pq_ctypes"):
+                    cf = _caller_frame()
+                    cpath = _os.path.realpath(cf.f_code.co_filename) if cf else ""
+                    if not (
+                        "psycopg.pq" in _active_loads
+                        and "psycopg.pq" not in _finished_loads
+                        and cf is not None
+                        and cpath in PSYCOPG_PQ_INIT_REALS
+                    ):
+                        hit = f"import:{mod}"
+                elif mod == "_interpreters":
+                    cf = _caller_frame()
+                    cpath = _os.path.realpath(cf.f_code.co_filename) if cf else ""
+                    if not (
+                        "concurrent.futures" in _active_loads
+                        and "concurrent.futures" not in _finished_loads
+                        and cf is not None
+                        and cf.f_code.co_name == "<module>"
+                        and cpath == STDLIB_CONCURRENT_FUTURES_INIT_REAL
+                    ):
+                        hit = f"import:{mod}"
+                elif mod == "_imp":
+                    cf = _caller_frame()
+                    cf_fn = cf.f_code.co_filename if cf is not None else ""
+                    cpath = _os.path.realpath(cf_fn) if (cf_fn and not cf_fn.startswith("<")) else ""
+                    allowed_init = (
+                        "importlib" in _active_loads
+                        and "importlib" not in _finished_loads
+                        and cf is not None
+                        and cf.f_code.co_name == "<module>"
+                        and cpath == STDLIB_IMPORTLIB_INIT_REAL
+                    )
+                    allowed_util = (
+                        "importlib.util" in _active_loads
+                        and "importlib.util" not in _finished_loads
+                        and cf is not None
+                        and cf.f_code.co_name == "<module>"
+                        and (cf_fn == "<frozen importlib.util>" or cpath == STDLIB_IMPORTLIB_UTIL_REAL)
+                    )
+                    if not (allowed_init or allowed_util):
+                        hit = f"import:{mod}"
+                elif (
+                    mod in BLOCKED_IMPORT_EXACT
+                    or mod.startswith("concurrent.interpreters.")
+                    or root in BLOCKED_IMPORT_ROOTS
+                    or (STRICT_IMPORTS and (mod in STRICT_IMPORT_EXTRA or root in STRICT_IMPORT_EXTRA))
                 ):
                     hit = f"import:{mod}"
-            elif mod == "_posixsubprocess":
-                cf = _caller_frame()
-                cpath = os.path.realpath(cf.f_code.co_filename) if cf else ""
-                if not (
-                    "subprocess" in _ACTIVE_SEALED_LOADS
-                    and "subprocess" not in _FINISHED_SEALED_LOADS
-                    and cf is not None
-                    and cf.f_code.co_name == "<module>"
-                    and cpath == STDLIB_SUBPROCESS_REAL
+            elif event == "open":
+                path, mode, flags = args
+                if (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
+                    isinstance(flags, int) and bool(flags & WRITE_FLAGS)
                 ):
-                    hit = f"import:{mod}"
-            elif mod == "subprocess":
-                cf = _caller_frame()
-                cpath = os.path.realpath(cf.f_code.co_filename) if cf else ""
-                if not (
-                    cf is not None
-                    and cf.f_code.co_name == "<module>"
-                    and cpath in ALLOWED_SUBPROCESS_IMPORTERS
-                    and cf.f_globals.get("__file__") is not None
-                    and os.path.realpath(str(cf.f_globals.get("__file__"))) == cpath
-                ):
-                    hit = f"import:{mod}"
-            elif mod in ("psycopg_binary", "psycopg_binary.pq", "psycopg_c", "psycopg_c.pq", "psycopg.pq.pq_ctypes"):
-                cf = _caller_frame()
-                cpath = os.path.realpath(cf.f_code.co_filename) if cf else ""
-                if not (
-                    "psycopg.pq" in _ACTIVE_SEALED_LOADS
-                    and "psycopg.pq" not in _FINISHED_SEALED_LOADS
-                    and cf is not None
-                    and cpath in PSYCOPG_PQ_INIT_REALS
-                ):
-                    hit = f"import:{mod}"
-            elif (
-                mod in BLOCKED_IMPORT_EXACT
-                or root in BLOCKED_IMPORT_ROOTS
-                or (STRICT_IMPORTS and (mod in STRICT_IMPORT_EXTRA or root in STRICT_IMPORT_EXTRA))
-            ):
-                hit = f"import:{mod}"
-        elif event == "open":
-            path, mode, flags = args
-            if (isinstance(mode, str) and any(c in mode for c in "wax+")) or (
-                isinstance(flags, int) and bool(flags & WRITE_FLAGS)
-            ):
-                hit = f"open.write:{path}:{mode}:{flags}"
-        elif event in BLOCKED or event.startswith(BLOCKED_PREFIXES):
-            hit = f"{event}:{repr(args)[:120]}"
-        if hit is not None:
-            violations.append(hit)
-            raise PermissionError(f"audit-hook-blocked:{hit}")
+                    hit = f"open.write:{path}:{mode}:{flags}"
+            elif event in BLOCKED or event.startswith(BLOCKED_PREFIXES):
+                hit = f"{event}:{repr(args)[:120]}"
+            if hit is not None:
+                _violations.append(hit)
+                raise PermissionError(f"audit-hook-blocked:{hit}")
 
-    sys.meta_path.insert(0, _SEAL_FINDER)
-    sys.addaudithook(_audit_hook)
+        _harness_codes.update({_safe_getframe.__code__, _caller_frame.__code__, _audit_hook.__code__})
+        _sys.meta_path.insert(0, _SEAL_FINDER)
+        _sys.addaudithook(_audit_hook)
 
-    for _mod in (os, sys.modules.get("posix")):
-        if _mod is None:
-            continue
-        for _fn_name in ("mkfifo", "mknod"):
-            if hasattr(_mod, _fn_name):
-                def _make_guard(_name=_fn_name):
-                    def _guarded(*a, **kw):
-                        sys.audit(f"os.{_name}", a, kw)
-                    return _guarded
-                setattr(_mod, _fn_name, _make_guard())
+        for _mod in (_os, _sys.modules.get("posix")):
+            if _mod is None:
+                continue
+            for _fn_name in ("mkfifo", "mknod"):
+                if hasattr(_mod, _fn_name):
+                    def _make_guard(_name=_fn_name):
+                        def _guarded(*a, **kw):
+                            _sys.audit(f"os.{_name}", a, kw)
+                        return _guarded
+                    setattr(_mod, _fn_name, _make_guard())
 
-    err = None
-    try:
-        exec(compile(os.environ["AUDIT_SNIPPET"], "<audit-snippet>", "exec"), {"__name__": "__main__"})
-    except BaseException as exc:
-        err = f"{type(exc).__name__}: {exc}"
-    print(json.dumps({"prehook_clean": True, "violations": violations, "error": err}))
+        _imp_mod = _sys.modules.get("_imp")
+        if _imp_mod is not None:
+            _orig_create_builtin = getattr(_imp_mod, "create_builtin", None)
+            _orig_create_dynamic = getattr(_imp_mod, "create_dynamic", None)
+            _sealed_builtins = frozenset({"posix"}) | NATIVE_SEALED_MODS
+            if _orig_create_builtin is not None:
+                def _guarded_create_builtin(spec, _orig=_orig_create_builtin, _blocked=_sealed_builtins):
+                    name = getattr(spec, "name", "")
+                    if name in _blocked:
+                        _sys.audit("_imp.create_builtin", name)
+                        raise PermissionError(f"audit-hook-blocked:_imp.create_builtin:{name}")
+                    return _orig(spec)
+                _imp_mod.create_builtin = _guarded_create_builtin
+            if _orig_create_dynamic is not None:
+                def _guarded_create_dynamic(spec, *a, _orig=_orig_create_dynamic, _mods=NATIVE_SEALED_MODS, _toks=NATIVE_SEALED_PATH_TOKENS):
+                    name = getattr(spec, "name", "")
+                    origin = str(getattr(spec, "origin", "") or "")
+                    if name in _mods or any(tok in origin for tok in _toks):
+                        _sys.audit("_imp.create_dynamic", name, origin)
+                        raise PermissionError(f"audit-hook-blocked:_imp.create_dynamic:{name}")
+                    return _orig(spec, *a)
+                _imp_mod.create_dynamic = _guarded_create_dynamic
+            _sys.modules.pop("_imp", None)
+
+        _snippet_src = _os.environ["AUDIT_SNIPPET"]
+        _snippet_main = _types.ModuleType("__main__")
+        _orig_globals = globals()
+        _builtins_ref = _orig_globals["__builtins__"]
+        _orig_globals.clear()
+        _orig_globals["__builtins__"] = _builtins_ref
+        _sys.modules["__main__"] = _snippet_main
+
+        err = None
+        try:
+            exec(compile(_snippet_src, "<audit-snippet>", "exec"), _snippet_main.__dict__)
+        except BaseException as exc:
+            err = f"{type(exc).__name__}: {exc}"
+        print(_json.dumps({"prehook_clean": True, "violations": list(_violations), "error": err}))
+
+    _run_harness()
 """)
 
 
@@ -1336,8 +1501,8 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
             ("evasion_compile_spoof_psycopg_misc", "exec(compile('import ctypes.util', '/fake/psycopg/pq/misc.py', 'exec'))", "compile.spoofed_filename:"),
             ("evasion_compile_spoof_subprocess", "exec(compile('import _posixsubprocess', '/fake/subprocess.py', 'exec'))", "compile.spoofed_filename:"),
             ("evasion_codetype_spoof_ctypes", "import types\ndef _f():\n    import ctypes.util\ntypes.FunctionType(_f.__code__.replace(co_filename='/fake/psycopg/pq/misc.py', co_name='<module>'), {})()", "import:ctypes.util"),
-            ("evasion_extension_loader_ctypes", "import importlib.machinery; loader = importlib.machinery.ExtensionFileLoader('_ctypes', '/nonexistent/_ctypes.so'); loader.create_module(importlib.machinery.ModuleSpec('_ctypes', loader, origin='/nonexistent/_ctypes.so'))", "import.native_ext:_ctypes"),
-            ("evasion_extension_loader_cython_pq", "import importlib.machinery; loader = importlib.machinery.ExtensionFileLoader('pq', '/nonexistent/psycopg_binary/pq.cpython-312-darwin.so'); loader.create_module(importlib.machinery.ModuleSpec('pq', loader, origin='/nonexistent/psycopg_binary/pq.cpython-312-darwin.so'))", "import.native_ext:pq:"),
+            ("evasion_extension_loader_ctypes", "import importlib.machinery; loader = importlib.machinery.ExtensionFileLoader('_ctypes', '/nonexistent/_ctypes.so'); loader.create_module(importlib.machinery.ModuleSpec('_ctypes', loader, origin='/nonexistent/_ctypes.so'))", ("import.native_ext:_ctypes", "_imp.create_dynamic:")),
+            ("evasion_extension_loader_cython_pq", "import importlib.machinery; loader = importlib.machinery.ExtensionFileLoader('pq', '/nonexistent/psycopg_binary/pq.cpython-312-darwin.so'); loader.create_module(importlib.machinery.ModuleSpec('pq', loader, origin='/nonexistent/psycopg_binary/pq.cpython-312-darwin.so'))", ("import.native_ext:pq:", "_imp.create_dynamic:")),
             ("evasion_subprocess_execute_child_bypass", "import asyncio, subprocess\np = object.__new__(subprocess.Popen)\np._child_created = False\np._execute_child(['/bin/echo', 'x'], '/bin/echo', None, True, (), None, None, None, 0, False, -1, -1, -1, -1, -1, -1, True, None, None, None, -1, False, -1)", ("os.posix_spawn:", "subprocess.Popen:", "os.fork:")),
             ("raw_ctypes_dlopen_audit_event", "import sys; sys.audit('ctypes.dlopen', None)", "ctypes.dlopen:"),
             ("raw_ctypes_dlsym_audit_event", "import sys; sys.audit('ctypes.dlsym', None, 'Py_GetVersion')", "ctypes.dlsym:"),
@@ -1511,6 +1676,120 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
                     self.assertTrue(any(v.startswith(ok_prefix) for v in res["violations"]), f"{label}: {res!r}")
                     if absent_path is not None:
                         self.assertFalse(os.path.lexists(absent_path), f"{label} created {absent_path}")
+
+    def test_local_attacker_witnesses_subinterpreters_remote_exec_harness_isolation_and_native_sinks(self):
+        # [P0-1]: subinterpreters (concurrent.interpreters / _interpreters / _xxsubinterpreters) & sys.remote_exec.
+        for label, code, prefix in (
+            ("import_concurrent_interpreters", "import concurrent.interpreters", "import:concurrent.interpreters"),
+            ("import_concurrent_interpreters_sub", "import concurrent.interpreters._crossinterp", "import:concurrent.interpreters."),
+            ("import_concurrent_futures_interpreter", "import concurrent.futures.interpreter", "import:concurrent.futures.interpreter"),
+            ("import_underscore_interpreters", "import _interpreters", "import:_interpreters"),
+            ("post_asyncio_import_underscore_interpreters", "import asyncio; import _interpreters", "import:_interpreters"),
+            ("import_xxsubinterpreters", "import _xxsubinterpreters", "import:_xxsubinterpreters"),
+            ("import_interpchannels", "import _interpchannels", "import:_interpchannels"),
+            ("import_interpqueues", "import _interpqueues", "import:_interpqueues"),
+            ("import_interpreters_pkg", "import interpreters", "import:interpreters"),
+            ("raw_sys_remote_exec_audit", "import os, sys; sys.audit('sys.remote_exec', os.getpid(), '/tmp/x.py')", "sys.remote_exec:"),
+            ("raw_remote_debugger_script_audit", "import sys; sys.audit('cpython.remote_debugger_script', '/tmp/x.py')", "cpython.remote_debugger_script:"),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(code)
+                self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
+                self.assertIsNotNone(res["error"], f"{label} did not raise: {res!r}")
+
+        if hasattr(sys, "remote_exec"):
+            with tempfile.NamedTemporaryFile("w", suffix=".py", encoding="utf-8") as tmpf:
+                tmpf.write("pass\n")
+                tmpf.flush()
+                res = _run_under_audit_hook(
+                    'import os, sys; sys.remote_exec(os.getpid(), os.environ["REMOTE_SCRIPT"])',
+                    extra_env={"REMOTE_SCRIPT": tmpf.name},
+                )
+                self.assertTrue(
+                    any(v.startswith(("sys.remote_exec:", "cpython.remote_debugger_script:")) for v in res["violations"]),
+                    res,
+                )
+                self.assertIsNotNone(res["error"], res)
+
+        # [P0-2]: harness policy globals, violations list, and _SealFinder cannot be reached or tampered via
+        # sys.modules["__main__"], sys.meta_path[0].find_spec.__globals__/__closure__, gc, or sys._getframe.
+        isolation_res = _run_under_audit_hook(textwrap.dedent("""\
+            import sys
+            main_dict = sys.modules["__main__"].__dict__
+            for secret in ("BLOCKED", "BLOCKED_PREFIXES", "WRITE_FLAGS", "violations", "_violations",
+                           "NATIVE_SEALED_MODS", "_SEAL_FINDER", "_audit_hook", "_run_harness"):
+                assert secret not in main_dict, f"{secret} leaked on __main__"
+            finder = sys.meta_path[0]
+            fg = finder.find_spec.__globals__
+            assert set(fg.keys()) <= {"__builtins__"}, f"finder.__globals__ leaked: {sorted(fg.keys())}"
+            closure_objs = [c.cell_contents for c in (finder.find_spec.__closure__ or ())]
+            for obj in closure_objs:
+                assert not isinstance(obj, list), f"mutable list in finder closure: {obj!r}"
+                assert not isinstance(obj, frozenset) or "socket.connect" not in obj, "BLOCKED leaked into finder closure"
+        """))
+        self.assertIsNone(isolation_res["error"], isolation_res)
+        self.assertEqual(isolation_res["violations"], [])
+
+        # Tampering with __main__ or attempting to clear violations after a real violation cannot disarm or erase it.
+        tamper_res = _run_under_audit_hook(textwrap.dedent("""\
+            def _probe():
+                import gc, socket, sys
+                s = socket.socket()
+                try:
+                    s.connect(("198.51.100.1", 443))
+                except PermissionError:
+                    pass
+                finally:
+                    s.close()
+                # Clear __main__ dict and attempt finder/heap/frame tampering — none may erase violations.
+                sys.modules["__main__"].__dict__.clear()
+                for fn in (
+                    lambda: setattr(sys.meta_path[0], "find_spec", lambda *a, **k: None),
+                    lambda: delattr(sys.meta_path[0], "find_spec"),
+                    lambda: gc.get_objects(),
+                    lambda: gc.get_referents(sys.meta_path[0]),
+                    lambda: gc.get_referrers(sys.meta_path[0]),
+                    lambda: sys._current_frames(),
+                    lambda: sys._getframe(0),
+                ):
+                    try:
+                        fn()
+                    except BaseException:
+                        pass
+            _probe()
+        """))
+        self.assertTrue(any(v.startswith("socket.connect:198.51.100.1") for v in tamper_res["violations"]), tamper_res)
+        self.assertTrue(any(v.startswith("seal_finder.tampered:") for v in tamper_res["violations"]), tamper_res)
+        self.assertTrue(any(v.startswith("gc.get_objects:") for v in tamper_res["violations"]), tamper_res)
+        self.assertTrue(any(v.startswith("gc.get_referents:") for v in tamper_res["violations"]), tamper_res)
+        self.assertTrue(any(v.startswith("gc.get_referrers:") for v in tamper_res["violations"]), tamper_res)
+        self.assertTrue(any(v.startswith("sys._current_frames:") for v in tamper_res["violations"]), tamper_res)
+        self.assertTrue(any(v.startswith("sys._getframe.") for v in tamper_res["violations"]), tamper_res)
+
+        # Class-level monkeypatching of type(sys.meta_path[0]).find_spec must trip import.meta_path_tampered.
+        cls_tamper_res = _run_under_audit_hook(
+            "import sys; type(sys.meta_path[0]).find_spec = lambda self, *a, **k: None; import ctypes"
+        )
+        self.assertTrue(any(v.startswith("import.meta_path_tampered:") for v in cls_tamper_res["violations"]), cls_tamper_res)
+
+        # [P1-1]: native C filesystem-write & host-log bypasses (dbm/_dbm/_gdbm/shelve, _imp, syslog, _cffi_backend).
+        with tempfile.TemporaryDirectory() as tmpdir:
+            dbm_target = os.path.join(tmpdir, "dbm-leak")
+            for label, code, env, prefix in (
+                ("dbm_open", 'import dbm, os; dbm.open(os.environ["T"], "c").close()', {"T": dbm_target}, "import:dbm"),
+                ("underscore_dbm_open", 'import _dbm, os; _dbm.open(os.environ["T"], "c").close()', {"T": dbm_target}, "import:_dbm"),
+                ("underscore_gdbm", "import _gdbm", None, "import:_gdbm"),
+                ("shelve_open", 'import os, shelve; shelve.open(os.environ["T"]).close()', {"T": dbm_target}, "import:shelve"),
+                ("imp_direct_import", "import _imp", None, "import:_imp"),
+                ("imp_create_builtin_posix_via_bootstrap", 'import importlib, importlib.machinery; importlib._bootstrap._imp.create_builtin(importlib.machinery.ModuleSpec("posix", None))', None, "_imp.create_builtin:"),
+                ("syslog_exfil", 'import syslog; syslog.syslog("exfil-payload")', None, "import:syslog"),
+                ("cffi_backend", "import _cffi_backend", None, "import:_cffi_backend"),
+            ):
+                with self.subTest(case=label):
+                    res = _run_under_audit_hook(code, extra_env=env)
+                    self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
+                    self.assertIsNotNone(res["error"], f"{label} did not raise: {res!r}")
+            self.assertEqual(os.listdir(tmpdir), [], "native dbm/shelve wrote files under audit hook")
 
     def test_negative_witness_wire_auditor_in_isolated_subprocess_catches_training_wire(self):
         snippet = textwrap.dedent("""\
