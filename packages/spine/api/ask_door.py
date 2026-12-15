@@ -422,14 +422,151 @@ def _keepable(words: str) -> str:
     return prefix[:lo]
 
 
+#: Fallback ceiling matching `door.ReportIn.content_text`'s `max_length`
+#: (derived dynamically via `_report_max_chars(door)` on `/ask/report`; #3210).
+_REPORT_MAX_CHARS = 20_000
+
+
+def _report_max_chars(door_mod) -> int:
+    """Read `ReportIn.content_text`'s lawful character ceiling from `door_mod`."""
+    field = door_mod.ReportIn.model_fields.get("content_text")
+    if field is not None:
+        for meta in field.metadata:
+            bound = getattr(meta, "max_length", None)
+            if isinstance(bound, int) and bound > 0:
+                return bound
+    return _REPORT_MAX_CHARS
+
+
+def _strip_invisible(words: str) -> str:
+    """Strip leading and trailing non-visible characters (whitespace, control
+    chars including NUL, and Unicode format/invisible chars) so leading padding
+    cannot push crisis words past a bounded scan window (#3210)."""
+    n = len(words)
+    lo = 0
+    while lo < n and not (words[lo].isprintable() and not words[lo].isspace()):
+        lo += 1
+    if lo == n:
+        return ""
+    hi = n
+    while hi > lo and not (words[hi - 1].isprintable() and not words[hi - 1].isspace()):
+        hi -= 1
+    return words[lo:hi]
+
+
+def _is_window_word_char(c: str) -> bool:
+    return c.isalnum() or c == "'" or c == "-"
+
+
+def _bounded_windows(text: str, max_chars: int) -> tuple[str, ...]:
+    """Return 1..3 windows of `text`, each of length <= `max_chars`.
+
+    When `len(text) <= max_chars`, returns `(text,)` whole. When oversized,
+    returns word-boundary-safe head and tail windows (plus a small bridge
+    window when head and tail meet near `max_chars` so a crisis phrase
+    straddling the seam is never split in half; #3210)."""
+    n = len(text)
+    if n <= max_chars:
+        return (text,)
+
+    head_end = max_chars
+    if (head_end < n
+            and _is_window_word_char(text[head_end - 1])
+            and _is_window_word_char(text[head_end])):
+        back = head_end
+        floor = max(1, head_end - 64)
+        while back > floor and _is_window_word_char(text[back - 1]):
+            back -= 1
+        if back > floor:
+            head_end = back
+    head = text[:head_end]
+
+    tail_start = n - max_chars
+    if (tail_start > 0
+            and _is_window_word_char(text[tail_start - 1])
+            and _is_window_word_char(text[tail_start])):
+        fwd = tail_start
+        ceil = min(n - 1, tail_start + 64)
+        while fwd < ceil and _is_window_word_char(text[fwd]):
+            fwd += 1
+        if fwd < ceil:
+            tail_start = fwd
+    tail = text[tail_start:]
+
+    windows = [head]
+    bridge_half = min(256, max_chars // 2)
+    if bridge_half > 0 and head_end - bridge_half < tail_start <= head_end + bridge_half:
+        b_lo = max(0, head_end - bridge_half)
+        b_hi = min(n, head_end + bridge_half)
+        if (b_lo > 0
+                and _is_window_word_char(text[b_lo - 1])
+                and _is_window_word_char(text[b_lo])):
+            fwd = b_lo
+            ceil = min(b_hi - 1, b_lo + 64)
+            while fwd < ceil and _is_window_word_char(text[fwd]):
+                fwd += 1
+            if fwd < ceil:
+                b_lo = fwd
+        if (b_hi < n
+                and _is_window_word_char(text[b_hi - 1])
+                and _is_window_word_char(text[b_hi])):
+            back = b_hi
+            floor = max(b_lo + 1, b_hi - 64)
+            while back > floor and _is_window_word_char(text[back - 1]):
+                back -= 1
+            if back > floor:
+                b_hi = back
+        if b_hi > b_lo and b_hi - b_lo <= max_chars:
+            bridge = text[b_lo:b_hi]
+            if bridge != head and bridge != tail:
+                windows.append(bridge)
+    if tail != head:
+        windows.append(tail)
+    return tuple(windows)
+
+
 def _tripwire_bounded(words: str, *, max_chars: int) -> bool:
-    """Evaluate `tripwire_hit` on at most `max_chars` characters outside any
-    DB connection so oversized NFKD-expanding inputs cannot stall a worker
-    thread or hold a DB connection open (#3129)."""
-    window = words[:max_chars]
-    if not has_visible_character(window):
+    """Evaluate `tripwire_hit` on word-boundary-safe windows of at most
+    `max_chars` characters outside any DB connection (#3129, #3210).
+
+    Strips leading/trailing non-visible characters first and checks both
+    NUL-stripped and NUL-spaced forms when embedded NUL bytes appear so NUL
+    bytes can neither hide an intra-word crisis term nor glue a crisis word
+    onto a preceding token."""
+    trimmed = _strip_invisible(words)
+    if not trimmed:
         return False
-    return tripwire_hit(window)
+    if "\x00" in trimmed:
+        no_nul = _strip_invisible(trimmed.replace("\x00", ""))
+        if no_nul and any(tripwire_hit(win) for win in _bounded_windows(no_nul, max_chars)):
+            return True
+        spaced = _strip_invisible(trimmed.replace("\x00", " "))
+        if spaced and spaced != no_nul:
+            return any(tripwire_hit(win) for win in _bounded_windows(spaced, max_chars))
+        return False
+    return any(tripwire_hit(win) for win in _bounded_windows(trimmed, max_chars))
+
+
+def _require_fictional(tenant_id: str) -> HTMLResponse | None:
+    """Verify `record_requests.fictional(conn, tenant_id) is True` on a
+    short-lived connection BEFORE any CPU-bound tripwire scan runs (#3212),
+    closing the connection before returning `None` so no DB connection is ever
+    held open while `tripwire_hit` executes (#3129)."""
+    is_synthetic = False
+    try:
+        with _conn(tenant_id) as conn:
+            if record_requests.fictional(conn, tenant_id) is not True:
+                return not_here()
+            is_synthetic = True
+    except psycopg.Error as exc:
+        if not is_synthetic:
+            log.warning("ask door: the campus read failed (%s)",
+                        type(exc).__name__)
+            return _unavailable_seated()
+        log.warning(
+            "ask door: connection cleanup failed after campus read (%s)",
+            type(exc).__name__)
+    return None
 
 
 def _valid(words: str) -> bool:
@@ -443,37 +580,33 @@ def _valid(words: str) -> bool:
 
 def _file(words: str, base: str) -> HTMLResponse:
     tenant_id = _tenant()
-    is_synthetic = False
+    gate = _require_fictional(tenant_id)
+    if gate is not None:
+        return gate
     valid = _valid(words)
-    # Run the CPU/NFKD tripwire BEFORE opening a DB connection so pool slots
-    # are never held during scanning, bounded to WORDS_MAX chars (#3129).
+    # Run the CPU/NFKD tripwire AFTER proving synthetic=true and OUTSIDE any DB
+    # connection so non-fictional campuses fail fast (404) and pool slots are
+    # never held during scanning (#3129, #3210, #3212).
     hit = _tripwire_bounded(words, max_chars=record_requests.WORDS_MAX)
-    guidance: tuple[str, ...] = ()
+    # THE GUIDANCE FIRST on a proven fictional campus, before any write: a
+    # write that fails never costs her the §5.8 deflection.
+    guidance: tuple[str, ...] = _guidance() if hit else ()
+    if not valid:
+        return _composed(guidance, _p(_why(words)), _d("N-6"),
+                         _form(_keepable(words)), status=422)
     filed: tuple[str, str] | None = None
     try:
         with _conn(tenant_id) as conn:
-            if record_requests.fictional(conn, tenant_id) is not True:
-                return not_here()
-            is_synthetic = True
-            # THE GUIDANCE FIRST on a proven fictional campus, before any
-            # write: a write that fails never costs her the §5.8 deflection.
-            guidance = _guidance() if hit else ()
-            if valid:
-                filed = record_requests.file_request(
-                    conn, tenant_id=tenant_id, words=words, tripwire=hit)
+            filed = record_requests.file_request(
+                conn, tenant_id=tenant_id, words=words, tripwire=hit)
     except psycopg.Error as exc:
         if filed is None:
             # by class only: never her words, never a token
             log.warning("ask door: the request could not be written (%s)",
                         type(exc).__name__)
-            if not is_synthetic:
-                return _unavailable_seated()
-            return _unavailable(guidance, words if valid else None)
+            return _unavailable(guidance, words)
         log.warning("ask door: connection cleanup failed after commit (%s)",
                     type(exc).__name__)
-    if not valid:
-        return _composed(guidance, _p(_why(words)), _d("N-6"),
-                         _form(_keepable(words)), status=422)
     token, request_id = filed
     link = f"/ask/{token}"
     parts = [_reference(record_requests.ref(request_id)),
@@ -536,9 +669,9 @@ def _report(words: str) -> HTMLResponse:
     """Her press: her words, filed through the report door's own path."""
     from packages.spine.api import app as door   # the report door's module
     tenant_id = _tenant()
-    is_synthetic = False
-    hit = False
-    guidance: tuple[str, ...] = ()
+    gate = _require_fictional(tenant_id)
+    if gate is not None:
+        return gate
     out: dict | None = None
     engaged = False
     try:
@@ -549,68 +682,16 @@ def _report(words: str) -> HTMLResponse:
         # (issue 1113) the rule `submit_report` refuses by, asked here first:
         # words with nothing visible are refused, never filed into a 500
         body = None
-    # Run tripwire BEFORE opening a DB connection; bound already-invalid
-    # submissions to WORDS_MAX chars so oversized NFKD payloads cannot stall
-    # the worker thread while preserving §5.8 deflection (#3129).
+    # Run tripwire AFTER proving synthetic=true and OUTSIDE any DB connection,
+    # honoring `ReportIn.content_text`'s full 20,000-char ceiling so lawful-
+    # length NUL/oversized submissions never lose §5.8 deflection (#3129,
+    # #3210, #3212).
     hit = (
         tripwire_hit(body.content_text)
         if body is not None
-        else _tripwire_bounded(words, max_chars=record_requests.WORDS_MAX)
+        else _tripwire_bounded(words, max_chars=_report_max_chars(door))
     )
-    try:
-        with _conn(tenant_id) as conn:
-            if record_requests.fictional(conn, tenant_id) is not True:
-                return not_here()
-            is_synthetic = True
-            guidance = _guidance() if hit else ()
-            if body is not None:
-                out = door.submit_report(
-                    conn, tenant_id=tenant_id,
-                    source_channel=door.MEMBER_WEB_CHANNEL, reporter_ref=None,
-                    verification_tier=door._witnessed_tier(),
-                    content_text=body.content_text, occurred_at=None,
-                    provenance=door._server_provenance())
-                if out["disposition"] != "overflowed":
-                    try:
-                        with conn.cursor() as cur:
-                            try:
-                                assert_session_tenant(cur, tenant_id)
-                            except ValueError as exc:
-                                if (
-                                    isinstance(exc.__cause__, psycopg.Error)
-                                    and not isinstance(
-                                        exc.__cause__,
-                                        psycopg.errors.InvalidTextRepresentation,
-                                    )
-                                ):
-                                    raise exc.__cause__ from None
-                                raise
-                            cur.execute(
-                                "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
-                                "AND card_id = %s", (tenant_id, out["card_id"]))
-                            row = cur.fetchone()
-                            engaged = row is not None and row[0] == "engaged"
-                    except psycopg.Error as exc:
-                        # The report already committed; a transient post-commit
-                        # read fault must never discard the one-time /r/{receipt}
-                        # link or skip §5.8 deflection sealing when the words
-                        # tripped the wire (`_seal_deflection` verifies live
-                        # overlay on its own connection and refuses cleanly with
-                        # 409 if not engaged).
-                        log.warning(
-                            "ask door: post-commit overlay read failed (%s) on card %s",
-                            type(exc).__name__, out["card_id"])
-                        engaged = hit
-    except psycopg.Error as exc:
-        if out is None:
-            log.warning("ask door: the report could not be filed (%s)",
-                        type(exc).__name__)
-            if not is_synthetic:
-                return _unavailable_seated()
-            return _unavailable(guidance, None)
-        log.warning(
-            "ask door: connection cleanup failed after report commit (%s)",
-            type(exc).__name__)
+    guidance: tuple[str, ...] = _guidance() if hit else ()
     if body is None:
         # nothing filed, and no form here: a form on this page would
         # post to the report door under the question's label (E4)
@@ -619,6 +700,53 @@ def _report(words: str) -> HTMLResponse:
                          f"{html.escape(ASK_DRAFTS['N-5'])}</a> "
                          f"<small>{receipt_door.NOT_SEATED}</small>"
                          "</p>", status=422)
+    try:
+        with _conn(tenant_id) as conn:
+            out = door.submit_report(
+                conn, tenant_id=tenant_id,
+                source_channel=door.MEMBER_WEB_CHANNEL, reporter_ref=None,
+                verification_tier=door._witnessed_tier(),
+                content_text=body.content_text, occurred_at=None,
+                provenance=door._server_provenance())
+            if out["disposition"] != "overflowed":
+                try:
+                    with conn.cursor() as cur:
+                        try:
+                            assert_session_tenant(cur, tenant_id)
+                        except ValueError as exc:
+                            if (
+                                isinstance(exc.__cause__, psycopg.Error)
+                                and not isinstance(
+                                    exc.__cause__,
+                                    psycopg.errors.InvalidTextRepresentation,
+                                )
+                            ):
+                                raise exc.__cause__ from None
+                            raise
+                        cur.execute(
+                            "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
+                            "AND card_id = %s", (tenant_id, out["card_id"]))
+                        row = cur.fetchone()
+                        engaged = row is not None and row[0] == "engaged"
+                except psycopg.Error as exc:
+                    # The report already committed; a transient post-commit
+                    # read fault must never discard the one-time /r/{receipt}
+                    # link or skip §5.8 deflection sealing when the words
+                    # tripped the wire (`_seal_deflection` verifies live
+                    # overlay on its own connection and refuses cleanly with
+                    # 409 if not engaged).
+                    log.warning(
+                        "ask door: post-commit overlay read failed (%s) on card %s",
+                        type(exc).__name__, out["card_id"])
+                    engaged = hit
+    except psycopg.Error as exc:
+        if out is None:
+            log.warning("ask door: the report could not be filed (%s)",
+                        type(exc).__name__)
+            return _unavailable(guidance, None)
+        log.warning(
+            "ask door: connection cleanup failed after report commit (%s)",
+            type(exc).__name__)
     if out["disposition"] == "overflowed":
         return _composed(guidance, receipt_door._drafted(REPORT_QUEUED))
     if engaged:

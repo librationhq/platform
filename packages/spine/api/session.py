@@ -735,7 +735,7 @@ def _set_session_cookie(request: Request, response: Response,
     response.set_cookie(
         SESSION_COOKIE, mint_token(operator.operator_id, tenant_id),
         max_age=SESSION_TTL_SECONDS, httponly=True, samesite="strict",
-        secure=request.url.scheme == "https", path="/")
+        secure=request.scope.get("scheme") == "https", path="/")
 
 
 @router.post("/session/login", response_model=WhoAmI)
@@ -878,7 +878,7 @@ def oidc_start(request: Request) -> RedirectResponse:
         response.set_cookie(
             OIDC_FLOW_COOKIE, _mint_flow(state, nonce),
             max_age=OIDC_FLOW_TTL_SECONDS, httponly=True, samesite="lax",
-            secure=request.url.scheme == "https",
+            secure=request.scope.get("scheme") == "https",
             path="/api/console/session/oidc")
     except oidc.IssuerMismatch:
         # The provider ANSWERED and named a different issuer — a deployment
