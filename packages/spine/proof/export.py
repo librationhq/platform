@@ -75,6 +75,65 @@ _EVENT_B64 = ("canonical_bytes", "prev_hash", "row_hash")
 _MERKLE_B64 = ("leaf_hash",)
 _CHECKPOINT_B64 = ("root_hash",)
 
+# Fail-closed denylist of pure infrastructure/audit/facility namespaces that do
+# not directly carry person-data subjects (an unrecognized/new namespace is
+# treated as person-bearing by default).
+_NON_PERSON_INFRA_NAMESPACES = frozenset({
+    "access",
+    "anchor",
+    "degrade",
+    "restore",
+    "dual_control",
+    "understand",
+    "route",
+    "workorder",
+    "assign",
+})
+
+
+def _export_subject_bound_breakdown(
+    events: list[dict],
+    snapshot_subject_sum: int,
+) -> dict[str, int]:
+    """Compute the four components of the tenant proof-bundle subject bound."""
+    person_bearing_events = sum(
+        1
+        for e in events
+        if str(e.get("literal") or "").split(".", 1)[0]
+        not in _NON_PERSON_INFRA_NAMESPACES
+    )
+    distinct_cards = len(
+        {e["card_id"] for e in events if e.get("card_id") is not None}
+    )
+    distinct_human_actors = len(
+        {
+            e["actor_ref"]
+            for e in events
+            if e.get("actor_type") == "human" and e.get("actor_ref")
+        }
+    )
+    return {
+        "snapshot_subject_sum": int(snapshot_subject_sum),
+        "person_bearing_events": person_bearing_events,
+        "distinct_cards": distinct_cards,
+        "distinct_human_actors": distinct_human_actors,
+    }
+
+
+def _export_subject_bound(
+    events: list[dict],
+    snapshot_subject_sum: int,
+) -> int:
+    """Unified person-data subject bound used by BOTH `export_card()` and
+    `export_bulk_with_dual_control()`."""
+    parts = _export_subject_bound_breakdown(events, snapshot_subject_sum)
+    return max(
+        parts["snapshot_subject_sum"],
+        parts["person_bearing_events"],
+        parts["distinct_cards"],
+        parts["distinct_human_actors"],
+    )
+
 
 def _enc(b: bytes | None) -> str | None:
     return None if b is None else base64.b64encode(b).decode("ascii")
@@ -155,25 +214,30 @@ def _export_card_inner(
             raise ValueError(
                 f"tenant {tenant_id} has no checkpoint — the export would anchor "
                 "nothing; refusing to mint a proof that proves nothing")
-        max_recipients = 0
+        snapshot_subject_sum = 0
         if read_max_recipients or enforce_bulk_gate:
             # Because `export_card` exports the ENTIRE tenant's genesis-rooted
             # chain, `card_merkle`, and `checkpoints`, the bulk-audience check
-            # MUST be tenant-wide: a small sibling card in a tenant holding any
-            # >cap snapshot cannot bypass two-human dual control to exfiltrate
-            # the same tenant bundle (nor under-declare `subject_count`).
+            # MUST be tenant-wide and sum per-card MAX(recipient_count) across
+            # cards (catching both 1x200 and 5x100=500 without double-counting
+            # reassessments on one card).
             cur.execute(
-                "SELECT COALESCE(MAX(recipient_count), 0) "
-                "FROM spine.impact_snapshots "
-                "WHERE tenant_id = %s",
+                "SELECT COALESCE(SUM(card_max), 0) "
+                "FROM ("
+                "    SELECT MAX(recipient_count) AS card_max "
+                "    FROM spine.impact_snapshots "
+                "    WHERE tenant_id = %s "
+                "    GROUP BY card_id"
+                ") s",
                 (tenant_id,),
             )
-            max_row = cur.fetchone()
-            max_recipients = int(max_row[0]) if max_row and max_row[0] is not None else 0
+            sum_row = cur.fetchone()
+            snapshot_subject_sum = (
+                int(sum_row[0]) if sum_row and sum_row[0] is not None else 0
+            )
         if enforce_bulk_gate:
-            # Always read blast_radius_cap (fail closed even when max_recipients == 0)
-            # and bound against max(len(events), max_recipients) so an event-heavy
-            # tenant cannot bypass dual control when recipient_count is small/zero.
+            # Always read blast_radius_cap (fail closed even when snapshot_subject_sum == 0)
+            # and enforce the unified `_export_subject_bound`.
             cur.execute(
                 "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
             )
@@ -189,17 +253,21 @@ def _export_card_inner(
                     "blast_radius_cap is missing or malformed — refusing unguarded bulk export"
                 )
             cap = int(prow[0]["cap"])
-            actual_bound = max(len(events), max_recipients)
+            actual_bound = _export_subject_bound(events, snapshot_subject_sum)
             if actual_bound > cap:
+                parts = _export_subject_bound_breakdown(events, snapshot_subject_sum)
                 raise PermissionError(
                     f"tenant {tenant_id} export bound ({actual_bound} > cap {cap}; "
-                    f"events={len(events)}, max_recipients={max_recipients}) "
+                    f"snapshot_subject_sum={parts['snapshot_subject_sum']}, "
+                    f"person_bearing_events={parts['person_bearing_events']}, "
+                    f"distinct_cards={parts['distinct_cards']}, "
+                    f"distinct_human_actors={parts['distinct_human_actors']}) "
                     "requires two-human dual control via export_bulk_with_dual_control"
                 )
     return (
         {"format_version": FORMAT_VERSION, "events": events,
          "card_merkle": card_merkle, "checkpoints": checkpoints},
-        max_recipients,
+        snapshot_subject_sum,
     )
 
 
@@ -212,7 +280,7 @@ def export_card_for_verification(conn, *, tenant_id: str, card_id: str) -> dict:
     queries so a campus that has lawfully executed a >cap notice is never
     deadlocked in `resolved_pending_proof`.
     """
-    bundle, _max_recipients = _export_card_inner(
+    bundle, _snapshot_subject_sum = _export_card_inner(
         conn,
         tenant_id=tenant_id,
         card_id=card_id,
@@ -229,12 +297,12 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
     events, or the tenant has no checkpoint at all — we refuse to mint a proof
     that must fail rather than hand a skeptic a doomed bundle.
 
-    Refuses with PermissionError when `max(len(events), max_recipients)`
-    exceeds `blast_radius_cap` (or if `blast_radius_cap` is missing/malformed/
-    non-positive): bulk exports must go through `export_bulk_with_dual_control`.
-    Internal proof verification (which never releases bytes externally) uses
-    `export_card_for_verification`."""
-    bundle, _max_recipients = _export_card_inner(
+    Refuses with PermissionError when `_export_subject_bound(events,
+    snapshot_subject_sum)` exceeds `blast_radius_cap` (or if `blast_radius_cap`
+    is missing/malformed/non-positive): bulk exports must go through
+    `export_bulk_with_dual_control`. Internal proof verification (which never
+    releases bytes externally) uses `export_card_for_verification`."""
+    bundle, _snapshot_subject_sum = _export_card_inner(
         conn,
         tenant_id=tenant_id,
         card_id=card_id,
@@ -262,7 +330,7 @@ def export_bulk_with_dual_control(
     Enforces:
       - `export_scope == f"card:{canonical_card_id}"` so a grant signed for
         card A can never export card B;
-      - `subject_count >= max(len(bundle["events"]), max_snapshot_recipients)`
+      - `subject_count >= _export_subject_bound(bundle["events"], snapshot_subject_sum)`
         inside the same PostgreSQL transaction so an under-declared
         `subject_count` fails closed and rolls back BOTH `state='consumed'`
         and `spine.event_staging`;
@@ -295,18 +363,25 @@ def export_bulk_with_dual_control(
             now=now,
             zone=None,
         )
-        bundle, max_recipients = _export_card_inner(
+        bundle, snapshot_subject_sum = _export_card_inner(
             conn,
             tenant_id=tenant_id,
             card_id=canonical_card_id,
             enforce_bulk_gate=False,
             read_max_recipients=True,
         )
-        actual_bound = max(len(bundle["events"]), max_recipients)
+        actual_bound = _export_subject_bound(bundle["events"], snapshot_subject_sum)
         if subject_count < actual_bound:
+            parts = _export_subject_bound_breakdown(
+                bundle["events"], snapshot_subject_sum
+            )
             raise ValueError(
                 f"authorized subject_count ({subject_count}) is less than "
-                f"actual export bound ({actual_bound})"
+                f"actual export bound ({actual_bound}; "
+                f"snapshot_subject_sum={parts['snapshot_subject_sum']}, "
+                f"person_bearing_events={parts['person_bearing_events']}, "
+                f"distinct_cards={parts['distinct_cards']}, "
+                f"distinct_human_actors={parts['distinct_human_actors']})"
             )
         return bundle
 

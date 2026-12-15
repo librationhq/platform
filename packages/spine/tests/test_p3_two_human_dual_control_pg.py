@@ -3151,10 +3151,9 @@ class DualControlPGTest(unittest.TestCase):
                 with self.admin.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T6,))
                     cur.execute(
-                        "SELECT outbox_id::text FROM spine.outbox "
-                        "WHERE tenant_id = %s AND payload_ref->>'notice_id' = %s "
-                        "ORDER BY created_at DESC LIMIT 1",
-                        (T6, d["notice_id"]),
+                        "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
+                        "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id::text",
+                        (T6, json.dumps({"notice_id": d["notice_id"]})),
                     )
                     oid = cur.fetchone()[0]
                     cur.execute(

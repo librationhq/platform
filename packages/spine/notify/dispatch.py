@@ -334,7 +334,8 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                   window_clock: datetime | None = None,
                   dual_control_request_id: str | None = None,
                   dual_control_now: datetime | None = None,
-                  dual_control_zone: str | None = None) -> dict:
+                  dual_control_zone: str | None = None,
+                  _pin_dual_control: bool = False) -> dict:
     """What can be observed of §5.7's epoch, right now.
 
     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
@@ -614,21 +615,11 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
             # occurs on a single-over-cap=False notice (e.g. 80 + 100 = 180 > 150),
             # honor a valid countersigned `over_cap_send` grant; when under-cap,
             # never require or pin `dual_control_request_id` (R2-F1 preservation).
-            agg_decision, _ = check_windowed_aggregate_cap(
-                cur,
-                tenant_id=tenant_id,
-                notice_id=notice_id,
-                cap=cap,
-                window_seconds=window_seconds,
-                window_clock=window_clock,
-                include_live_claims=False,
-            )
-            if not agg_decision.allowed:
-                if cand_two_human or dual_control_request_id is None:
-                    raise AggregateCapExceeded(
-                        agg_decision.reason or "rolling-window aggregate cap exceeded",
-                        decision=agg_decision,
-                    )
+            if (
+                _pin_dual_control
+                and not cand_two_human
+                and dual_control_request_id is not None
+            ):
                 over_cap_dc = _verify_epoch_dc()
                 agg_decision, _ = check_windowed_aggregate_cap(
                     cur,
@@ -645,6 +636,38 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                         agg_decision.reason or "rolling-window aggregate cap exceeded",
                         decision=agg_decision,
                     )
+            else:
+                agg_decision, _ = check_windowed_aggregate_cap(
+                    cur,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    cap=cap,
+                    window_seconds=window_seconds,
+                    window_clock=window_clock,
+                    include_live_claims=False,
+                )
+                if not agg_decision.allowed:
+                    if cand_two_human or dual_control_request_id is None:
+                        raise AggregateCapExceeded(
+                            agg_decision.reason or "rolling-window aggregate cap exceeded",
+                            decision=agg_decision,
+                        )
+                    over_cap_dc = _verify_epoch_dc()
+                    agg_decision, _ = check_windowed_aggregate_cap(
+                        cur,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        cap=cap,
+                        window_seconds=window_seconds,
+                        window_clock=window_clock,
+                        include_live_claims=False,
+                        dual_control_authorized=True,
+                    )
+                    if not agg_decision.allowed:
+                        raise AggregateCapExceeded(
+                            agg_decision.reason or "rolling-window aggregate cap exceeded",
+                            decision=agg_decision,
+                        )
     policy_cap_leg: dict = {"stored": True, "cap": cap, "version": capver,
                             "window_seconds": window_seconds}
     if over_cap_dc is not None:
@@ -1411,91 +1434,118 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
 
     cap_refusal: EpochStale | None = None
     claimed = False
-    expected_approval_id = (
-        epoch.get("approval", {}).get("approval_id")
-        if isinstance(epoch, dict) and isinstance(epoch.get("approval"), dict)
-        else None
-    )
-    claim_dc_authorized = bool(
-        isinstance(epoch, dict)
-        and isinstance(epoch.get("policy_cap"), dict)
-        and epoch["policy_cap"].get("dual_control_request_id")
-    )
-    # #655 + #2299: wrap the per-tenant aggregate-cap serialization,
-    # `pending -> claimed` UPDATE, and (when `fictional_only`) `SELECT
-    # synthetic ... FOR SHARE` (`advisory_lock -> outbox -> tenants`, acyclic)
-    # in one transaction so a concurrent synthetic -> live cutover rolls back
-    # the claim and leaves the outbox row `pending`.
-    with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
-        cur.execute(
-            "SELECT state, approval_id FROM spine.notices "
-            "WHERE tenant_id = %s AND notice_id = %s",
-            (tenant_id, notice_id),
+    for _attempt in range(2):
+        cap_refusal = None
+        claimed = False
+        need_dc_pin = False
+        expected_approval_id = (
+            epoch.get("approval", {}).get("approval_id")
+            if isinstance(epoch, dict) and isinstance(epoch.get("approval"), dict)
+            else None
         )
-        arow = cur.fetchone()
-        if (
-            arow is None
-            or arow[0] != "approved"
-            or arow[1] is None
-            or (
-                expected_approval_id is not None
-                and str(arow[1]) != expected_approval_id
+        claim_dc_authorized = bool(
+            isinstance(epoch, dict)
+            and isinstance(epoch.get("policy_cap"), dict)
+            and epoch["policy_cap"].get("dual_control_request_id")
+        )
+        # #655 + #2299: wrap the per-tenant aggregate-cap serialization,
+        # `pending -> claimed` UPDATE, and (when `fictional_only`) `SELECT
+        # synthetic ... FOR SHARE` (`advisory_lock -> outbox -> tenants`, acyclic)
+        # in one transaction so a concurrent synthetic -> live cutover rolls back
+        # the claim and leaves the outbox row `pending`.
+        with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+            cur.execute(
+                "SELECT state, approval_id FROM spine.notices "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (tenant_id, notice_id),
             )
-        ):
-            cap_refusal = EpochStale(
-                f"notice {notice_id!r} is no longer 'approved' with its "
-                "pinned approval — refusing to claim or stamp "
-                "aggregate_cap_hold"
-            )
-        else:
-            try:
-                cap, window_seconds, _ = read_cap_policy(cur)
-            except ValueError as exc:
-                cap_refusal = EpochStale(str(exc))
-            else:
-                decision, effective_now = check_windowed_aggregate_cap(
-                    cur,
-                    tenant_id=tenant_id,
-                    notice_id=notice_id,
-                    cap=cap,
-                    window_seconds=window_seconds,
-                    window_clock=window_clock,
-                    include_live_claims=True,
-                    **({"dual_control_authorized": True}
-                       if claim_dc_authorized else {}),
+            arow = cur.fetchone()
+            if (
+                arow is None
+                or arow[0] != "approved"
+                or arow[1] is None
+                or (
+                    expected_approval_id is not None
+                    and str(arow[1]) != expected_approval_id
                 )
-                if not decision.allowed:
-                    if should_stamp_aggregate_cap_hold(decision):
-                        stamp_aggregate_cap_hold(
-                            cur,
-                            tenant_id=tenant_id,
-                            outbox_id=outbox_id,
-                            decision=decision,
-                            held_at=effective_now,
-                            approval_id=str(arow[1]),
-                            expected_state="pending",
-                        )
-                        if fictional_only:
-                            _require_fictional(cur, tenant_id=tenant_id, lock=True)
-                    cap_refusal = AggregateCapExceeded(
-                        decision.reason or "rolling-window aggregate cap exceeded",
-                        decision=decision,
-                    )
+            ):
+                cap_refusal = EpochStale(
+                    f"notice {notice_id!r} is no longer 'approved' with its "
+                    "pinned approval — refusing to claim or stamp "
+                    "aggregate_cap_hold"
+                )
+            else:
+                try:
+                    cap, window_seconds, _ = read_cap_policy(cur)
+                except ValueError as exc:
+                    cap_refusal = EpochStale(str(exc))
                 else:
-                    cur.execute(
-                        "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
-                        "claimed_at = clock_timestamp(), "
-                        "lease_expires_at = clock_timestamp() + "
-                        "make_interval(secs => %s), claimed_epoch = %s "
-                        "WHERE tenant_id = %s AND outbox_id = %s "
-                        "AND state = 'pending'",
-                        (claimant, lease_seconds, json.dumps(epoch), tenant_id,
-                         outbox_id))
-                    claimed = (cur.rowcount == 1)
-                    if claimed and fictional_only:
-                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                    decision, effective_now = check_windowed_aggregate_cap(
+                        cur,
+                        tenant_id=tenant_id,
+                        notice_id=notice_id,
+                        cap=cap,
+                        window_seconds=window_seconds,
+                        window_clock=window_clock,
+                        include_live_claims=True,
+                        **({"dual_control_authorized": True}
+                           if claim_dc_authorized else {}),
+                    )
+                    if not decision.allowed:
+                        if (
+                            dual_control_request_id is not None
+                            and not claim_dc_authorized
+                            and _attempt == 0
+                        ):
+                            # Live-claim concurrency or a `claimed -> executed`
+                            # race breached the rolling-window cap after the
+                            # unlocked `current_epoch()` check. Exit the tx
+                            # WITHOUT stamping a sticky aggregate_cap_hold,
+                            # verify & pin the caller's over_cap_send grant,
+                            # and re-enter the locked claim transaction.
+                            need_dc_pin = True
+                        else:
+                            if should_stamp_aggregate_cap_hold(decision):
+                                stamp_aggregate_cap_hold(
+                                    cur,
+                                    tenant_id=tenant_id,
+                                    outbox_id=outbox_id,
+                                    decision=decision,
+                                    held_at=effective_now,
+                                    approval_id=str(arow[1]),
+                                    expected_state="pending",
+                                )
+                                if fictional_only:
+                                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                            cap_refusal = AggregateCapExceeded(
+                                decision.reason or "rolling-window aggregate cap exceeded",
+                                decision=decision,
+                            )
+                    else:
+                        cur.execute(
+                            "UPDATE spine.outbox SET state = 'claimed', claimant = %s, "
+                            "claimed_at = clock_timestamp(), "
+                            "lease_expires_at = clock_timestamp() + "
+                            "make_interval(secs => %s), claimed_epoch = %s "
+                            "WHERE tenant_id = %s AND outbox_id = %s "
+                            "AND state = 'pending'",
+                            (claimant, lease_seconds, json.dumps(epoch), tenant_id,
+                             outbox_id))
+                        claimed = (cur.rowcount == 1)
+                        if claimed and fictional_only:
+                            _require_fictional(cur, tenant_id=tenant_id, lock=True)
+        if need_dc_pin:
+            epoch = current_epoch(
+                conn,
+                tenant_id=tenant_id,
+                notice_id=notice_id,
+                _pin_dual_control=True,
+                **epoch_kwargs,
+            )
+            continue
+        break
     if cap_refusal is not None:
         raise cap_refusal
     if not claimed:
@@ -1586,6 +1636,7 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
         epoch_kwargs["dual_control_request_id"] = pinned_dc_id
         epoch_kwargs["dual_control_now"] = dual_control_now
         epoch_kwargs["dual_control_zone"] = None
+        epoch_kwargs["_pin_dual_control"] = True
     try:
         now_epoch = current_epoch(conn, tenant_id=tenant_id,
                                   notice_id=notice_id, **epoch_kwargs)

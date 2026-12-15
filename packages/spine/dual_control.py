@@ -439,7 +439,7 @@ def _assert_conn_isolation_attr(conn) -> None:
         )
         is_rc_str = (
             isinstance(conn_iso, str)
-            and conn_iso.strip().lower() == "read committed"
+            and conn_iso.lower() == "read committed"
         )
         if not (is_rc_enum or is_rc_str):
             raise ValueError(
@@ -2051,7 +2051,7 @@ def authorize_over_cap_send(
             now=now,
             zone=zone,
         )
-    return require_dual_control(
+    record = require_dual_control(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
@@ -2061,6 +2061,18 @@ def authorize_over_cap_send(
         now=now,
         zone=zone,
     )
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
+        _resolve_executor_actor(
+            conn,
+            tenant_id=record.tenant_id,
+            executor=validated_executor,
+            power_kind=POWER_OVER_CAP_SEND,
+            require_human=False,
+            lock_roles=True,
+        )
+    return record
 
 
 def build_structural_graph_edit_payload(

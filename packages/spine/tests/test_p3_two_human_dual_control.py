@@ -389,17 +389,12 @@ class _FakeCursor:
             self.rowcount = 1
             return
 
-        if "COALESCE(MAX(recipient_count), 0)" in norm and "FROM spine.impact_snapshots" in norm:
-            if len(params) == 2:
-                t_id, c_id = params
-                self._rows = [(self.conn.db.fake_card_recipients.get((t_id, c_id), 0),)]
-            else:
-                t_id = params[0]
-                tenant_max = max(
-                    (cnt for (tid, _cid), cnt in self.conn.db.fake_card_recipients.items() if tid == t_id),
-                    default=0,
-                )
-                self._rows = [(tenant_max,)]
+        if "COALESCE(SUM(card_max), 0)" in norm and "FROM spine.impact_snapshots" in norm:
+            t_id = params[0]
+            tenant_sum = sum(
+                cnt for (tid, _cid), cnt in self.conn.db.fake_card_recipients.items() if tid == t_id
+            )
+            self._rows = [(tenant_sum,)]
             return
 
         if "FROM spine.events WHERE tenant_id = %s" in norm:
@@ -4677,6 +4672,591 @@ class DualControlUnitTest(unittest.TestCase):
         self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod._db_now))
         self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod.verify_hold_epoch))
         self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod.proceed_to_wire_in_tx))
+
+    # ── Round 2 Follow-Up Cures (Export Bound, Dispatch Race, Over-Cap Executor) ──
+
+    def test_r2_followup_1_unified_export_subject_bound(self):
+        """Cure #1: unified _export_subject_bound across export_card() and
+        export_bulk_with_dual_control(), with per-card summed impact_snapshots max."""
+        self.assertTrue(
+            hasattr(proof_export, "_export_subject_bound"),
+            "proof_export._export_subject_bound must exist",
+        )
+        cards4 = [
+            "00000000-0000-4000-8000-00000000ca01",
+            "00000000-0000-4000-8000-00000000ca02",
+            "00000000-0000-4000-8000-00000000ca03",
+            "00000000-0000-4000-8000-00000000ca04",
+        ]
+        infra_literals = (
+            "access.member_view",
+            "workorder.opened",
+            "understand.classified",
+            "route.routed",
+            "assign.claimed",
+            "anchor.sealed",
+            "dual_control.initiated",
+            "degrade.entered",
+            "restore.completed",
+        )
+        # (a) 200 infra events across 4 cards / 8 human actors with 16 snapshot recipients SUCCEEDS
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                cards4[(i - 1) % 4],
+                infra_literals[(i - 1) % len(infra_literals)],
+                "human",
+                f"op-{(i - 1) % 8}",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 201)
+        ]
+        self.db.fake_card_recipients.clear()
+        for c in cards4:
+            self.db.fake_card_recipients[(T1, c)] = 4  # 4 * 4 = 16
+        bundle = proof_export.export_card(self.conn, tenant_id=T1, card_id=cards4[0])
+        self.assertEqual(len(bundle["events"]), 200)
+        self.assertEqual(proof_export._export_subject_bound(bundle["events"], 16), 16)
+
+        # (b) 5 cards x 100 recipients (500 > 150) FAILS with PermissionError
+        cards5 = [f"00000000-0000-4000-8000-00000000cb0{i}" for i in range(1, 6)]
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                cards5[i - 1],
+                "access.member_view",
+                "human",
+                "dean-rivera",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 6)
+        ]
+        self.db.fake_card_recipients.clear()
+        for c in cards5:
+            self.db.fake_card_recipients[(T1, c)] = 100  # 5 * 100 = 500
+        with self.assertRaises(PermissionError) as ctx_b:
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=cards5[0])
+        self.assertIn("500", str(ctx_b.exception))
+        self.assertIn("snapshot_subject_sum=500", str(ctx_b.exception))
+
+        # (c) 500 notice.drafted/report.received events with 0 snapshots FAILS with PermissionError
+        self.db.fake_card_recipients.clear()
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                cards5[0],
+                "notice.drafted" if i % 2 == 0 else "report.received",
+                "system_job",
+                "worker",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 501)
+        ]
+        with self.assertRaises(PermissionError) as ctx_c:
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=cards5[0])
+        self.assertIn("person_bearing_events=500", str(ctx_c.exception))
+
+        # (d) 200 distinct cards (even with infra events & 0 snapshots) FAILS with PermissionError
+        cards200 = [f"00000000-0000-4000-8000-00000000cc{i:02x}" for i in range(1, 201)]
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                cards200[i - 1],
+                "workorder.opened",
+                "system_job",
+                "worker",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 201)
+        ]
+        with self.assertRaises(PermissionError) as ctx_d:
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=cards200[0])
+        self.assertIn("distinct_cards=200", str(ctx_d.exception))
+
+        # (e) 200 distinct human actors (even on access.member_view) FAILS with PermissionError
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                cards5[0],
+                "access.member_view",
+                "human",
+                f"human-actor-{i:03d}",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 201)
+        ]
+        with self.assertRaises(PermissionError) as ctx_e:
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=cards5[0])
+        self.assertIn("distinct_human_actors=200", str(ctx_e.exception))
+
+        # (f) export_bulk_with_dual_control enforces the EXACT same _export_subject_bound
+        # Under-declared (199 < 200 distinct human actors) fails and rolls back; exact 200 succeeds!
+        req_199 = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope=f"card:{cards5[0]}",
+            subject_count=199,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Under-declared distinct human actors probe",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_199.request_id,
+            expected_commitment=req_199.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Co-sign 199 probe",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        with self.assertRaises(ValueError):
+            proof_export.export_bulk_with_dual_control(
+                self.conn,
+                tenant_id=T1,
+                card_id=cards5[0],
+                request_id=req_199.request_id,
+                export_scope=f"card:{cards5[0]}",
+                subject_count=199,
+                query_hash=HASH_A,
+                executed_by_ref="export-worker",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+        self.assertEqual(self.db.requests[req_199.request_id]["state"], "countersigned")
+
+        # 5 cards x 100 = 500 snapshots + 200 infra events (1 card, 1 actor):
+        # bound is 500 (from summed snapshots), NOT 100 (max) and NOT 200 (events)!
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                cards5[0],
+                "access.member_view",
+                "human",
+                "dean-rivera",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 201)
+        ]
+        self.db.fake_card_recipients.clear()
+        for c in cards5:
+            self.db.fake_card_recipients[(T1, c)] = 100  # sum = 500
+        req_250 = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope=f"card:{cards5[0]}",
+            subject_count=250,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Under-declared against 5x100 snapshot sum",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_250.request_id,
+            expected_commitment=req_250.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Co-sign 250 probe",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        with self.assertRaises(ValueError):
+            proof_export.export_bulk_with_dual_control(
+                self.conn,
+                tenant_id=T1,
+                card_id=cards5[0],
+                request_id=req_250.request_id,
+                export_scope=f"card:{cards5[0]}",
+                subject_count=250,
+                query_hash=HASH_A,
+                executed_by_ref="export-worker",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+        self.assertEqual(self.db.requests[req_250.request_id]["state"], "countersigned")
+
+        req_500 = dc.initiate_bulk_person_export(
+            self.conn,
+            tenant_id=T1,
+            export_scope=f"card:{cards5[0]}",
+            subject_count=500,
+            query_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Exact 5x100 snapshot sum export",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req_500.request_id,
+            expected_commitment=req_500.action_commitment,
+            second_actor_ref="shield-officer",
+            reason="Co-sign exact 500 export",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        ok_bulk = proof_export.export_bulk_with_dual_control(
+            self.conn,
+            tenant_id=T1,
+            card_id=cards5[0],
+            request_id=req_500.request_id,
+            export_scope=f"card:{cards5[0]}",
+            subject_count=500,
+            query_hash=HASH_A,
+            executed_by_ref="export-worker",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        self.assertEqual(len(ok_bulk["events"]), 200)
+        self.assertEqual(self.db.requests[req_500.request_id]["state"], "consumed")
+
+    def test_r2_followup_3_live_claim_and_claimed_to_executed_race_with_valid_dc(self):
+        """Cure #3: live-claim concurrency and claimed->executed race with valid
+        over_cap_send DC pin DC without stamping sticky aggregate_cap_hold,
+        prepare_proceed_to_wire pins DC cleanly when live claim vanishes, active
+        freeze still refuses, and genuinely under-cap sends never burn grants."""
+        from unittest import mock
+        from packages.spine.notify.aggregate_cap import AggregateCapDecision
+
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=100,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Concurrent 80+100=180 > 150 override",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Confirmed concurrent 80+100 override",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        snap_id = "00000000-0000-4000-8000-000000000902"
+        approval_id = "00000000-0000-4000-8000-000000000802"
+        outbox_id = "00000000-0000-4000-8000-000000000702"
+        orig_execute = _FakeCursor.execute
+        stored_claimed_epoch: list[dict] = []
+        freeze_state = {"global": False}
+
+        def dispatch_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT pg_advisory_xact_lock("):
+                cur_self._rows = [(None,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT payload_ref FROM spine.outbox"):
+                cur_self._rows = [({"notice_id": NOTICE_1},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT payload_ref, claimed_epoch, state, claimant FROM spine.outbox"):
+                cur_self._rows = [({"notice_id": NOTICE_1}, stored_claimed_epoch[-1], "claimed", "worker-b")]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry"):
+                cur_self._rows = [("approved", approval_id, "rel-1", None, False)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT state, approval_id FROM spine.notices"):
+                cur_self._rows = [("approved", approval_id)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT token_id FROM spine.approval_tokens"):
+                cur_self._rows = [("tok-1",)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT artifact->>'snapshot_id', approver_ref, artifact, rendering_hash FROM spine.approvals"):
+                cur_self._rows = [(snap_id, "dean-rivera", {"snapshot_id": snap_id}, HASH_A)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT policy_key, value, version FROM spine.send_policy"):
+                cur_self._rows = [
+                    ("global_send_freeze", {"frozen": freeze_state["global"]}, 1),
+                    ("blast_radius_cap", {"cap": 150, "window_seconds": 86400}, 1),
+                ]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value, version FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+                cur_self._rows = [({"cap": 150, "window_seconds": 86400}, 1)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT frozen, version FROM spine.tenant_send_freeze"):
+                cur_self._rows = [(False, 0)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT recipient_count FROM spine.impact_snapshots"):
+                cur_self._rows = [(100,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("UPDATE spine.outbox SET state = 'claimed'"):
+                stored_claimed_epoch.append(json.loads(params[2]))
+                cur_self.rowcount = 1
+                cur_self._rows = []
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        # (a) Live-claim concurrency: include_live_claims=False allows, include_live_claims=True blocks unless DC!
+        def live_claim_agg(_cur, **kw):
+            if kw.get("dual_control_authorized"):
+                return (
+                    AggregateCapDecision(
+                        allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                        prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+                        in_flight_distinct=180,
+                    ),
+                    BASE_NOW + timedelta(seconds=10),
+                )
+            if kw.get("include_live_claims"):
+                return (
+                    AggregateCapDecision(
+                        allowed=False, held_prior=False, cap=150, window_seconds=86400,
+                        prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+                        in_flight_distinct=180, reason="live claim 80 + 100 = 180 > 150",
+                    ),
+                    BASE_NOW + timedelta(seconds=10),
+                )
+            return (
+                AggregateCapDecision(
+                    allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                    prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+                    in_flight_distinct=100,
+                ),
+                BASE_NOW + timedelta(seconds=10),
+            )
+
+        with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=live_claim_agg), \
+             mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+            claimed_ep = dispatch_mod.claim_for_send(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=outbox_id,
+                claimant="worker-b",
+                lease_seconds=60,
+                dual_control_request_id=req.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+            mock_stamp.assert_not_called()
+            self.assertEqual(claimed_ep["policy_cap"]["dual_control_request_id"], req.request_id)
+            self.assertEqual(stored_claimed_epoch[-1]["policy_cap"]["dual_control_request_id"], req.request_id)
+
+            # Now Worker A's live claim vanishes before wire -> prepare_proceed_to_wire STILL matches pinned epoch!
+            nid, wire_ep = dispatch_mod.prepare_proceed_to_wire(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=outbox_id,
+                claimant="worker-b",
+                dual_control_request_id=req.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=15),
+            )
+            self.assertEqual(nid, NOTICE_1)
+            self.assertEqual(wire_ep["policy_cap"]["dual_control_request_id"], req.request_id)
+
+            # Active freeze STILL refuses even when _pin_dual_control=True
+            freeze_state["global"] = True
+            with self.assertRaises(dispatch_mod.EpochStale):
+                dispatch_mod.current_epoch(
+                    self.conn,
+                    tenant_id=T1,
+                    notice_id=NOTICE_1,
+                    dual_control_request_id=req.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=15),
+                    _pin_dual_control=True,
+                )
+            freeze_state["global"] = False
+
+        # (b) claimed -> executed race: initial unlocked current_epoch sees 0 prior,
+        # then before locked tx another notice finishes executing (prior_distinct=80 -> 180 > 150)!
+        race_phase = {"executed": False}
+
+        def race_agg(_cur, **kw):
+            if kw.get("dual_control_authorized"):
+                return (
+                    AggregateCapDecision(
+                        allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                        prior_distinct=80, candidate_distinct=100, combined_distinct=180,
+                        in_flight_distinct=180,
+                    ),
+                    BASE_NOW + timedelta(seconds=10),
+                )
+            if not race_phase["executed"]:
+                race_phase["executed"] = True  # Worker A commits executed right after Worker B's current_epoch!
+                return (
+                    AggregateCapDecision(
+                        allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                        prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+                        in_flight_distinct=100,
+                    ),
+                    BASE_NOW + timedelta(seconds=10),
+                )
+            return (
+                AggregateCapDecision(
+                    allowed=False, held_prior=False, cap=150, window_seconds=86400,
+                    prior_distinct=80, candidate_distinct=100, combined_distinct=180,
+                    in_flight_distinct=180, reason="80 executed + 100 = 180 > 150",
+                ),
+                BASE_NOW + timedelta(seconds=10),
+            )
+
+        with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=race_agg), \
+             mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+            race_ep = dispatch_mod.claim_for_send(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=outbox_id,
+                claimant="worker-b",
+                lease_seconds=60,
+                dual_control_request_id=req.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+            mock_stamp.assert_not_called()
+            self.assertEqual(race_ep["policy_cap"]["dual_control_request_id"], req.request_id)
+
+        # (c) Genuinely under-cap send (both include_live_claims=False and True allow)
+        # MUST NOT pin dual_control_request_id and MUST NOT burn the grant!
+        def under_cap_agg(_cur, **kw):
+            return (
+                AggregateCapDecision(
+                    allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                    prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+                    in_flight_distinct=100,
+                ),
+                BASE_NOW + timedelta(seconds=10),
+            )
+
+        with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=under_cap_agg):
+            under_ep = dispatch_mod.claim_for_send(
+                self.conn,
+                tenant_id=T1,
+                outbox_id=outbox_id,
+                claimant="worker-b",
+                lease_seconds=60,
+                dual_control_request_id=req.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+            self.assertNotIn("dual_control_request_id", under_ep["policy_cap"])
+            self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
+
+    def test_r2_followup_4_authorize_over_cap_send_consume_false_enforces_executor(self):
+        """Cure #4: authorize_over_cap_send(consume=False) allows system_job
+        ('dispatch-fence') while rejecting dual-roled shield seats with
+        ShieldSeatRefused and inactive operators with PermissionError."""
+        from packages.spine import roles as roles_mod
+
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Over-cap executor check on consume=False",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign over-cap executor check",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+
+        # System job 'dispatch-fence' succeeds without consuming
+        verified = dc.authorize_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            executed_by_ref="dispatch-fence",
+            now=BASE_NOW + timedelta(seconds=10),
+            consume=False,
+        )
+        self.assertEqual(verified.request_id, req.request_id)
+        self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
+
+        # Dual-roled shield seats raise ShieldSeatRefused on consume=False
+        self.db.add_operator(T1, "dual-shield-oc", active=True)
+        self.db.add_role(T1, "dual-shield-oc", "approver", None)
+        self.db.add_role(T1, "dual-shield-oc", "shield_officer", None)
+        self.db.add_operator(T1, "dual-backup-oc", active=True)
+        self.db.add_role(T1, "dual-backup-oc", "approver", None)
+        self.db.add_role(T1, "dual-backup-oc", "shield_backup", None)
+        for shield_handle in ("dual-shield-oc", "dual-backup-oc"):
+            with self.subTest(shield_handle=shield_handle):
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    dc.authorize_over_cap_send(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=req.request_id,
+                        notice_id=NOTICE_1,
+                        recipient_count=200,
+                        artifact_hash=HASH_A,
+                        executed_by_ref=shield_handle,
+                        now=BASE_NOW + timedelta(seconds=10),
+                        consume=False,
+                    )
+
+        # Inactive operator raises PermissionError on consume=False
+        self.db.add_operator(T1, "inactive-oc", active=False)
+        self.db.add_role(T1, "inactive-oc", "approver", None)
+        with self.assertRaises(PermissionError):
+            dc.authorize_over_cap_send(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                executed_by_ref="inactive-oc",
+                now=BASE_NOW + timedelta(seconds=10),
+                consume=False,
+            )
+        self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
 
 
 if __name__ == "__main__":
