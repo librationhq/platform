@@ -179,8 +179,8 @@ UNARY_ONLY_SPATIAL_NET_OPS: frozenset[str] = frozenset({"@@", "?|"})
 _UNARY_PREFIX_KWS: frozenset[str] = frozenset(
     "select where and or not case when then else having on return values set "
     "default using is in like ilike between similar from as distinct all any "
-    "some returning order by group perform if elsif while check filter over "
-    "partition collate raise assert exit continue into".split()
+    "some returning order by group perform if elsif elseif while check filter "
+    "over partition collate raise assert exit continue into".split()
 )
 
 # Broadened person-identifying column pattern used for both dynamic `_PERSON_TABLES`
@@ -447,6 +447,177 @@ def _collect_renames_from_stmt(stmt: list[Token]) -> list[tuple[str, str]]:
     return out
 
 
+def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]]:
+    """Extract `(host_obj, type_name, line)` references from CREATE/ALTER TABLE, TYPE, and DOMAIN."""
+    out: list[tuple[str, str, int]] = []
+    n = len(stmt)
+    for idx, tok in enumerate(stmt):
+        if tok.kind != "IDENT" or tok.quoted or (idx > 0 and stmt[idx - 1].kind == "PUNCT" and stmt[idx - 1].value == "."):
+            continue
+        kw = norm_ident(tok)
+        if kw == "create":
+            j = idx + 1
+            while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
+                j += 1
+            target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+            if target == "table":
+                tpos = j + 1
+                while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "not", "exists"):
+                    tpos += 1
+                _, host_obj, tpos = parse_dotted_target(stmt, tpos)
+                if not host_obj:
+                    continue
+                depth, expect_col = 0, False
+                k = tpos
+                while k < n:
+                    tk = stmt[k]
+                    if tk.kind == "PUNCT" and tk.value == "(":
+                        depth += 1
+                        if depth == 1:
+                            expect_col = True
+                    elif tk.kind == "PUNCT" and tk.value == ")":
+                        depth = max(0, depth - 1)
+                        expect_col = False
+                    elif tk.kind == "PUNCT" and tk.value == "," and depth == 1:
+                        expect_col = True
+                    elif tk.kind == "IDENT" and expect_col and depth == 1:
+                        expect_col = False
+                        if tk.quoted or norm_ident(tk) not in _TABLE_CONSTRAINT_HEADS:
+                            _, ref_type, next_k = parse_dotted_target(stmt, k + 1)
+                            if ref_type:
+                                out.append((host_obj, ref_type, stmt[k + 1].line))
+                                k = next_k
+                                continue
+                    k += 1
+            elif target == "type":
+                _, host_obj, tpos = parse_dotted_target(stmt, j + 1)
+                if not host_obj:
+                    continue
+                if tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) == "as":
+                    tpos += 1
+                    if tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
+                        depth, expect_attr = 0, False
+                        k = tpos
+                        while k < n:
+                            tk = stmt[k]
+                            if tk.kind == "PUNCT" and tk.value == "(":
+                                depth += 1
+                                if depth == 1:
+                                    expect_attr = True
+                            elif tk.kind == "PUNCT" and tk.value == ")":
+                                depth = max(0, depth - 1)
+                                expect_attr = False
+                                if depth == 0:
+                                    break
+                            elif tk.kind == "PUNCT" and tk.value == "," and depth == 1:
+                                expect_attr = True
+                            elif tk.kind == "IDENT" and expect_attr and depth == 1:
+                                expect_attr = False
+                                _, ref_type, next_k = parse_dotted_target(stmt, k + 1)
+                                if ref_type:
+                                    out.append((host_obj, ref_type, stmt[k + 1].line))
+                                    k = next_k
+                                    continue
+                            k += 1
+            elif target == "domain":
+                _, host_obj, tpos = parse_dotted_target(stmt, j + 1)
+                if not host_obj:
+                    continue
+                if tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) == "as":
+                    tpos += 1
+                if tpos < n:
+                    _, ref_type, _ = parse_dotted_target(stmt, tpos)
+                    if ref_type:
+                        out.append((host_obj, ref_type, stmt[tpos].line))
+        elif kw == "alter":
+            j = idx + 1
+            while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
+                j += 1
+            target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+            if target == "table":
+                tpos = j + 1
+                while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "exists", "only"):
+                    tpos += 1
+                _, host_obj, tpos = parse_dotted_target(stmt, tpos)
+                if not host_obj:
+                    continue
+                depth = 0
+                for k in range(tpos, n):
+                    tk = stmt[k]
+                    if tk.kind == "PUNCT" and tk.value in "()":
+                        depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                    elif depth == 0 and tk.kind == "IDENT" and not tk.quoted:
+                        w = norm_ident(tk)
+                        if w == "add":
+                            cpos = k + 1
+                            if cpos < n and not stmt[cpos].quoted and norm_ident(stmt[cpos]) == "column":
+                                cpos += 1
+                            while cpos < n and not stmt[cpos].quoted and norm_ident(stmt[cpos]) in ("if", "not", "exists"):
+                                cpos += 1
+                            if cpos < n and stmt[cpos].kind == "IDENT":
+                                col_tok = stmt[cpos]
+                                if (col_tok.quoted or norm_ident(col_tok) not in _TABLE_CONSTRAINT_HEADS) and cpos + 1 < n:
+                                    _, ref_type, _ = parse_dotted_target(stmt, cpos + 1)
+                                    if ref_type:
+                                        out.append((host_obj, ref_type, stmt[cpos + 1].line))
+                        elif w == "alter":
+                            ap = k + 1
+                            if ap < n and not stmt[ap].quoted and norm_ident(stmt[ap]) == "column":
+                                ap += 1
+                            if ap < n and stmt[ap].kind == "IDENT":
+                                ap += 1
+                                if (
+                                    ap + 1 < n
+                                    and not stmt[ap].quoted and norm_ident(stmt[ap]) == "set"
+                                    and not stmt[ap + 1].quoted and norm_ident(stmt[ap + 1]) == "data"
+                                ):
+                                    ap += 2
+                                if ap + 1 < n and not stmt[ap].quoted and norm_ident(stmt[ap]) == "type":
+                                    _, ref_type, _ = parse_dotted_target(stmt, ap + 1)
+                                    if ref_type:
+                                        out.append((host_obj, ref_type, stmt[ap + 1].line))
+            elif target == "type":
+                _, host_obj, tpos = parse_dotted_target(stmt, j + 1)
+                if not host_obj:
+                    continue
+                depth = 0
+                for k in range(tpos, n):
+                    tk = stmt[k]
+                    if tk.kind == "PUNCT" and tk.value in "()":
+                        depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                    elif depth == 0 and tk.kind == "IDENT" and not tk.quoted:
+                        w = norm_ident(tk)
+                        if (
+                            w == "add"
+                            and k + 3 < n
+                            and not stmt[k + 1].quoted
+                            and norm_ident(stmt[k + 1]) == "attribute"
+                            and stmt[k + 2].kind == "IDENT"
+                        ):
+                            _, ref_type, _ = parse_dotted_target(stmt, k + 3)
+                            if ref_type:
+                                out.append((host_obj, ref_type, stmt[k + 3].line))
+                        elif (
+                            w == "alter"
+                            and k + 2 < n
+                            and not stmt[k + 1].quoted
+                            and norm_ident(stmt[k + 1]) == "attribute"
+                            and stmt[k + 2].kind == "IDENT"
+                        ):
+                            ap = k + 3
+                            if (
+                                ap + 1 < n
+                                and not stmt[ap].quoted and norm_ident(stmt[ap]) == "set"
+                                and not stmt[ap + 1].quoted and norm_ident(stmt[ap + 1]) == "data"
+                            ):
+                                ap += 2
+                            if ap + 1 < n and not stmt[ap].quoted and norm_ident(stmt[ap]) == "type":
+                                _, ref_type, _ = parse_dotted_target(stmt, ap + 1)
+                                if ref_type:
+                                    out.append((host_obj, ref_type, stmt[ap + 1].line))
+    return out
+
+
 def _collect_person_tables_from_sql(sql: str, found: set[str], depth: int = 0) -> None:
     if depth > 4:
         return
@@ -461,6 +632,10 @@ def _collect_person_tables_from_sql(sql: str, found: set[str], depth: int = 0) -
         for tbl, col_raw, _ in _collect_table_columns_from_stmt(stmt):
             if is_person_column(col_raw):
                 found.add(tbl)
+        for host_obj, ref_type, _ in _collect_type_refs_from_stmt(stmt):
+            base_type = ref_type.lstrip("_") if ref_type.startswith("_") else ref_type
+            if ref_type in found or base_type in found:
+                found.add(host_obj)
         for body_tok, _ in extract_routine_bodies(stmt):
             _collect_person_tables_from_sql(body_tok.value, found, depth + 1)
 
@@ -647,6 +822,18 @@ def _check_invariant_4_stmt(
     # 4a'. Person-place column/attribute co-location across CREATE/ALTER TABLE and TYPE
     for tbl, col_raw, col_line in _collect_table_columns_from_stmt(stmt):
         _record_table_col(table_coloc, tbl, col_raw, col_line, violations)
+
+    # 4a''. Propagate person/place tags through composite/domain type references
+    for host_obj, ref_type, ref_line in _collect_type_refs_from_stmt(stmt):
+        base_type = ref_type.lstrip("_") if ref_type.startswith("_") else ref_type
+        src_tags = table_coloc.get(ref_type) or table_coloc.get(base_type)
+        if src_tags:
+            merged = table_coloc.setdefault(host_obj, set())
+            merged.update(src_tags)
+            if "person" in merged and "place" in merged:
+                violations.append(
+                    f"L{ref_line} [Inv4]: forbidden person-place co-location on {host_obj!r} via composite type {ref_type!r}"
+                )
 
     # 4b. Unpinned %TYPE / %ROWTYPE indirection forbidden (can smuggle JSONB/J-row types)
     for i in range(1, len(stmt)):
@@ -1500,6 +1687,55 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             'CREATE TABLE spine.t (id uuid, "\u0127ome_address" text);',
         ):
             self._assert_rejected(sql, "[Inv1]")
+
+    def test_delta_attacker_3_findings_fail_closed(self) -> None:
+        # [P0-1] Split composite-type co-location propagation (all 4 repros + arrays/ALTER TYPE/DOMAIN/cross-migration)
+        for sql in (
+            "CREATE TYPE spine.place_wrap AS (room_id text); ALTER TABLE spine.events ADD COLUMN pw spine.place_wrap;",
+            "CREATE TYPE spine.place_wrap AS (room_id text); ALTER TABLE spine.events ADD COLUMN pw _place_wrap;",
+            "CREATE TYPE spine.place_wrap AS (room_id text); ALTER TABLE spine.events ALTER COLUMN note TYPE spine.place_wrap;",
+            "CREATE TYPE spine.person_wrap AS (member_id uuid); CREATE TABLE spine.sneaky (id uuid, pw spine.person_wrap, room_id text);",
+            "CREATE TYPE spine.p_wrap AS (member_id uuid); CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TABLE spine.sneaky (id uuid, p spine.p_wrap, pl spine.pl_wrap);",
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pp_wrap AS (member_id uuid, pl spine.pl_wrap);",
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pp_wrap AS (member_id uuid); ALTER TYPE spine.pp_wrap ADD ATTRIBUTE pl spine.pl_wrap;",
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE DOMAIN spine.pl_dom AS spine.pl_wrap; ALTER TABLE spine.events ADD COLUMN pd spine.pl_dom;",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P0-1] Cross-migration derive_person_tables propagates person-carrying composite columns
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = pathlib.Path(tmp)
+            (tmp_dir / "0200_wrap.sql").write_text(
+                "CREATE TYPE spine.person_wrap AS (member_id uuid);\n"
+                "CREATE TABLE spine.holder (id uuid PRIMARY KEY, pw spine.person_wrap);\n",
+                encoding="utf-8",
+            )
+            dyn = derive_person_tables(tmp_dir)
+            self.assertIn("person_wrap", dyn)
+            self.assertIn("holder", dyn)
+            vs = audit_sql("0201_bad.sql", "ALTER TABLE spine.holder ADD COLUMN room_id text;", person_tables=dyn)
+            self.assertTrue(vs and "[Inv4]" in vs[0], f"Expected Inv4 rejection, got: {vs}")
+
+        # [P2-1] PL/pgSQL ELSEIF prefix keyword catches unary @@ and ?|
+        for sql in (
+            "DO $$ BEGIN IF false THEN NULL; ELSEIF ?| l THEN NULL; END IF; END $$;",
+            "DO $$ BEGIN IF false THEN NULL; ELSEIF (@@ b) IS NOT NULL THEN NULL; END IF; END $$;",
+        ):
+            self._assert_rejected(sql, "[Inv2]")
+
+        # [P2-2] Bracket/paren/brace/angle punctuation in quoted identifiers normalized by Inv1 & Inv4
+        for sql in (
+            'CREATE TABLE spine.t (id uuid, "user(location)" text);',
+            'CREATE TABLE spine.t (id uuid, "client{ip}" text);',
+            'CREATE TABLE spine.t (id uuid, "home<address>" text);',
+        ):
+            self._assert_rejected(sql, "[Inv1]")
+        for sql in (
+            'ALTER TABLE spine.events ADD COLUMN "room[id]" text;',
+            'ALTER TABLE spine.events ADD COLUMN "room(id)" text;',
+            'CREATE TABLE spine.t (id uuid, "member[id]" uuid, "room{id}" text);',
+        ):
+            self._assert_rejected(sql, "[Inv4]")
 
 
 if __name__ == "__main__":

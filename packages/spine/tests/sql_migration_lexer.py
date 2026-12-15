@@ -76,7 +76,8 @@ _INVISIBLE_FILLERS = frozenset(
 _CAMEL_BOUNDARY_1 = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _CAMEL_BOUNDARY_2 = re.compile(r"(?<=[A-Z])(?=[A-Z][a-z])")
 _WS_RUN_RE = re.compile(r"[ \t\r\n\f\v]+")
-_IDENT_SEP_PUNCT_RE = re.compile(r"[$./:+@#%&*|?,;~`^!=\\-]+")
+_IDENT_SEP_CHARS = "$./:+@#%&*|?,;~`^!=\\()[]{}<>-"
+_IDENT_SEP_PUNCT_RE = re.compile(r"[$./:+@#%&*|?,;~`^!=\\()\[\]{}<>-]+")
 _UNDERSCORE_RUN_RE = re.compile(r"_+")
 
 
@@ -118,7 +119,7 @@ def normalize_text(text: str, *, strip_all_cc: bool = False) -> str:
     else:
         lowered = _CAMEL_BOUNDARY_2.sub(" ", _CAMEL_BOUNDARY_1.sub(" ", folded)).lower()
     if strip_all_cc:
-        if any(c in lowered for c in "$./:+@#%&*|?,;~`^!=\\-"):
+        if any(c in lowered for c in _IDENT_SEP_CHARS):
             lowered = _IDENT_SEP_PUNCT_RE.sub("_", lowered)
     elif "$" in lowered:
         lowered = lowered.replace("$", "_")
