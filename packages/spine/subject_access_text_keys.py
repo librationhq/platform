@@ -126,10 +126,15 @@ _PRE_CONFUSABLE: dict[str, str] = _char_map((
 # Post-NFKD/casefold visual homoglyphs (case-invariant Cyrillic/Greek/Latin
 # lowercase lookalikes and punctuation). Disjoint from `_PRE_CONFUSABLE`.
 _POST_CONFUSABLE: dict[str, str] = _char_map((
-    ("\u0430\u0441\u0435\u04bb\u0456\u0458\u04cf\u043e\u0440\u0455\u0445\u0443\u0501\u051b\u051d\u0475",
-     "acehijlopsxydqwv"),
+    ("\u0430\u0441\u0435\u04bb\u0456\u0458\u04cf\u043e\u0440\u0455\u0445\u0443\u0501\u051b\u051d\u0475\u04af",
+     "acehijlopsxydqwvy"),
     ("\u03b1\u03b5\u03b9\u03ba\u03bd\u03bf\u03c1\u03c4\u03c5\u03c7\u03f3\u0131\u0261",
      "aeikvoptuxjig"),
+    (
+        "\u1d00\u0299\u1d04\u1d05\u1d07\ua730\u0262\u029c\u026a\u1d0a\u1d0b\u029f\u1d0d"
+        "\u0274\u1d0f\u1d18\ua7af\u0280\ua731\u1d1b\u1d1c\u1d20\u1d21\u028f\u1d22\u0251\u0237",
+        "abcdefghijklmnopqrstuvwyzaj",
+    ),
     ("\u3002\uff61\u00b7\u2219\u2022\u2027\u30fb\u22c5", "."),
     ("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\u2043\ufe58\u058a\u1806", "-"),
     ("\u2795", "+"),
@@ -1028,7 +1033,11 @@ def _is_valid_strict_ulabel(u: str) -> bool:
                 return False
             prev_is_ascii = True
             continue
-        if ch in ("\u00df", "\u1e9e"):
+        if (
+            ch in ("\u00df", "\u1e9e", "\u0237", "\ua730", "\ua731", "\ua7af")
+            or 0x0250 <= code <= 0x02AF
+            or 0x1D00 <= code <= 0x1DBF
+        ):
             return False
         cat = unicodedata.category(ch)
         if (
@@ -1546,11 +1555,22 @@ def _strip_rfc5322_comments(text: str) -> tuple[bool, str]:
 
 
 def _extract_unquoted_angle_addr(text: str) -> str | None:
-    """Locate a single unquoted trailing `<addr>` span outside double quotes in O(N)."""
-    if "<" not in text or not text.endswith(">"):
+    """Locate a single unquoted trailing `<addr>` span outside double quotes in O(N).
+
+    If an opening quote is never closed before EOF (or a stray trailing `"` follows
+    `>`), falls back to scanning for the trailing `<addr>` span so malformed quotes
+    cannot hide recipients from loose extraction.
+    """
+    if "<" not in text or ">" not in text:
         return None
+    if not text.endswith(">"):
+        stripped_q = text.rstrip('"').rstrip()
+        if stripped_q == text or not stripped_q.endswith(">"):
+            return None
+        text = stripped_q
     in_quote = False
     escaped = False
+    quote_open_idx = -1
     open_idx = -1
     close_idx = -1
     for idx, ch in enumerate(text):
@@ -1562,9 +1582,11 @@ def _extract_unquoted_angle_addr(text: str) -> str | None:
                 escaped = True
             elif ch == '"':
                 in_quote = False
+                quote_open_idx = -1
             continue
         if ch == '"':
             in_quote = True
+            quote_open_idx = idx
         elif ch == "<":
             if open_idx != -1 or close_idx != -1:
                 return None
@@ -1573,10 +1595,17 @@ def _extract_unquoted_angle_addr(text: str) -> str | None:
             if open_idx == -1 or close_idx != -1:
                 return None
             close_idx = idx
-    if in_quote or open_idx == -1 or close_idx != len(text) - 1:
+    if in_quote and quote_open_idx != -1:
+        tail = text[quote_open_idx:]
+        r_open = tail.rfind("<")
+        if r_open != -1 and ">" not in tail[r_open + 1 : -1]:
+            inner = tail[r_open + 1 : -1].strip()
+            return inner if has_visible_character(inner) else None
+        return None
+    if open_idx == -1 or close_idx != len(text) - 1:
         return None
     inner = text[open_idx + 1 : close_idx].strip()
-    return inner if inner else None
+    return inner if has_visible_character(inner) else None
 
 
 def _extract_email_from_angle_inner(angle_inner: str) -> frozenset[tuple[str, str]]:
@@ -1735,6 +1764,7 @@ _SUPPORTED_URI_SCHEMES: frozenset[str] = frozenset({
 _URI_STRUCT_DELIMS: frozenset[str] = frozenset({":", "/", "\\", "?", "#", "&", "=", ";", ","})
 _URL_ASCII_WS_TRANS = str.maketrans("", "", "\t\n\r")
 _DQUOTE_CONFUSABLE_TRANS = str.maketrans({ch: '"' for ch in "\u201c\u201d\u201e\u201f\u00ab\u00bb\u301d\u301e\u2033\uff02"})
+_MAILTO_RAW_DELIM_RE = re.compile(r"[,;]")
 _MAX_TG_UID_DIGITS = 20
 
 
@@ -2209,6 +2239,90 @@ def _split_mailto_parts(text: str) -> tuple[str, str, bool, bool]:
     return (text, "", False, False)
 
 
+def _extract_mailto_raw_delims_loose(
+    loose: set[tuple[str, str]],
+    token: str,
+) -> None:
+    """Loose-only raw `,`/`;` split for quote-containing `mailto:` tokens.
+
+    Recovers recipients swallowed by quote-pairing desync (even or odd `"` counts)
+    while skipping the trailing `tail\"@domain` fragment of a well-formed
+    `\"local\"@domain` address so legitimate quoted commas/semicolons never emit
+    spurious tail addresses.
+    """
+    if '"' not in token or ("," not in token and ";" not in token):
+        return
+    raw_pieces = [p.strip() for p in _MAILTO_RAW_DELIM_RE.split(token) if has_visible_character(p)]
+    if len(raw_pieces) <= 1:
+        return
+    if _QUOTED_EMAIL_RE.fullmatch(token) is not None:
+        raw_pieces = raw_pieces[:-1]
+    for piece in raw_pieces:
+        if piece.isascii() and "@" not in piece and "at" not in piece.lower():
+            continue
+        _, e_l = extract_email_keys(piece)
+        for _, email in e_l:
+            loose.update((("email", email), ("uri", f"mailto:{email}")))
+
+
+def _extract_mailto_raw_query_loose(
+    loose: set[tuple[str, str]],
+    norm_rest: str,
+    primary_path: str,
+    primary_query: str,
+) -> None:
+    """Loose-only raw `?`/`#` split ignoring quotes when `mailto:` carries quotes."""
+    norm_rest_q = norm_rest.translate(_DQUOTE_CONFUSABLE_TRANS)
+    if '"' not in norm_rest_q or ("?" not in norm_rest_q and "#" not in norm_rest_q):
+        return
+    q_idx = norm_rest.find("?")
+    h_idx = norm_rest.find("#")
+    if q_idx != -1 and (h_idx == -1 or q_idx < h_idx):
+        alt_path = norm_rest[:q_idx]
+        alt_queries = (
+            [norm_rest[q_idx + 1 : h_idx], norm_rest[q_idx + 1 :]]
+            if h_idx != -1
+            else [norm_rest[q_idx + 1 :]]
+        )
+    elif h_idx != -1:
+        alt_path = norm_rest[:h_idx]
+        alt_queries = [norm_rest[q_idx + 1 :]] if q_idx != -1 else []
+    else:
+        return
+
+    if alt_path != primary_path and has_visible_character(alt_path):
+        _, dec_alt_path = _unquote_normalized_bounded(alt_path, max_rounds=MAX_UNQUOTE_ROUNDS)
+        alt_path_q = (
+            _normalize_uri_delimiters(dec_alt_path)
+            .removeprefix("//")
+            .translate(_DQUOTE_CONFUSABLE_TRANS)
+        )
+        for addr in (p.strip() for p in _split_unquoted(alt_path_q, ",") if has_visible_character(p)):
+            for sub in (s.strip() for s in _split_unquoted(addr, ";") if has_visible_character(s)):
+                _, e_l = extract_email_keys(sub)
+                for _, email in e_l:
+                    loose.update((("email", email), ("uri", f"mailto:{email}")))
+                _extract_mailto_raw_delims_loose(loose, sub)
+
+    seen_queries: set[str] = {primary_query}
+    for alt_q in alt_queries:
+        if not alt_q or alt_q in seen_queries:
+            continue
+        seen_queries.add(alt_q)
+        _, q_params = _parse_query_params(alt_q, frozenset({"to", "cc", "bcc"}))
+        for _, v, plus_v in q_params:
+            for cand_v in (v, plus_v):
+                if cand_v is None:
+                    continue
+                vq = cand_v.translate(_DQUOTE_CONFUSABLE_TRANS)
+                for addr in (p.strip() for p in _split_unquoted(vq, ",") if has_visible_character(p)):
+                    for sub in (s.strip() for s in _split_unquoted(addr, ";") if has_visible_character(s)):
+                        _, e_l = extract_email_keys(sub)
+                        for _, email in e_l:
+                            loose.update((("email", email), ("uri", f"mailto:{email}")))
+                        _extract_mailto_raw_delims_loose(loose, sub)
+
+
 def _extract_uri_keys_once(
     stripped: str,
     *,
@@ -2291,11 +2405,14 @@ def _extract_uri_keys_once(
                 if strict_ok and len(sub_raw) == 1:
                     for _, email in e_s:
                         strict.update((("email", email), ("uri", f"mailto:{email}")))
+                _extract_mailto_raw_delims_loose(loose, sub)
         for addr in query_rcpts:
             for sub in (s.strip() for s in _split_unquoted(addr, ";") if has_visible_character(s)):
                 _, e_l = extract_email_keys(sub)
                 for _, email in e_l:
                     loose.update((("email", email), ("uri", f"mailto:{email}")))
+                _extract_mailto_raw_delims_loose(loose, sub)
+        _extract_mailto_raw_query_loose(loose, norm_rest, raw_path, raw_query)
 
     elif scheme in ("tel", "sms"):
         _extract_tel_sms_recipients(strict, loose, scheme, norm_rest, obf=obf)
@@ -2576,7 +2693,12 @@ def _extract_uri_keys_once(
         if has_backslash:
             norm_rest = prefix_part.replace("\\", "/") + norm_rest[split_at:]
         if (parsed := _safe_urlsplit(f"{scheme}:{norm_rest}")) is not None:
-            host_dec_obf, host = _decode_uri_host((parsed.hostname or "").strip())
+            raw_host = parsed.hostname or ""
+            if raw_host and not parsed.netloc.isascii():
+                hostport = parsed.netloc.rsplit("@", 1)[-1]
+                if not hostport.startswith("["):
+                    raw_host = hostport.rsplit(":", 1)[0] if ":" in hostport else hostport
+            host_dec_obf, host = _decode_uri_host(raw_host.strip())
             host_obf = (
                 obf
                 or has_backslash
