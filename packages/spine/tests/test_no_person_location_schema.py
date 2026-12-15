@@ -66,6 +66,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 import hashlib
 import pathlib
 import re
@@ -164,7 +165,7 @@ ALLOWED_JSON_BASE_TABLE_NAMES: frozenset[str] = frozenset(
     r for _, r, _ in ALLOWED_JSON_BASE_COLUMNS
 )
 ALLOWED_JSON_COL_NAMES: frozenset[str] = frozenset(
-    c for _, _, c in ALLOWED_JSON_BASE_COLUMNS
+    c for _, _, c in ALLOWED_JSON_COLUMNS
 )
 ALLOWED_JSON_VIEWS: frozenset[tuple[str, str]] = frozenset(
     (s, r) for s, r, _ in ALLOWED_JSON_VIEW_COLUMNS
@@ -1353,7 +1354,7 @@ _SQL_NULL = object()
 def _match_typed_literal_prefix(
     toks: list[Token], start: int, allowed_types: frozenset[str]
 ) -> int | None:
-    """If ``toks[start:]`` begins with ``[pg_catalog.] <allowed_type> [varying] <STR>``,
+    """If ``toks[start:]`` begins with ``[pg_catalog.] <allowed_type> [varying] [(typmod...)] <STR>``,
     return the index of the ``STR`` token; otherwise return ``None``."""
     n = len(toks)
     j = start
@@ -1369,6 +1370,20 @@ def _match_typed_literal_prefix(
     j += 1
     if j < n and toks[j].kind == "IDENT" and normalize_ident(toks[j].value) in allowed_types:
         j += 1
+    if j < n and toks[j] == Token("OP", "("):
+        k = j + 1
+        ok = False
+        while k < n and toks[k] != Token("OP", ")"):
+            if toks[k].kind == "NUM":
+                ok = True
+                k += 1
+                if k < n and toks[k] == Token("OP", ","):
+                    k += 1
+                continue
+            ok = False
+            break
+        if ok and k < n and toks[k] == Token("OP", ")"):
+            j = k + 1
     if j < n and toks[j].kind == "STR":
         return j
     return None
@@ -1420,9 +1435,12 @@ def _parse_pg_int(raw: str) -> int | None:
         if clean.lower().startswith("0b"):
             return int(clean, 2)
         if "." in clean or "e" in clean.lower():
+            dec = Decimal(clean)
+            if dec == dec.to_integral_value():
+                return int(dec)
             return None
         return int(clean, 10)
-    except ValueError:
+    except (ValueError, InvalidOperation):
         return None
 
 
@@ -1875,7 +1893,8 @@ def _eval_const_scalar(toks: list[Token]) -> tuple[str, object] | None:
 
 
 def _eval_const_bool(toks: list[Token]) -> bool | None:
-    """Evaluate a constant boolean condition for searched ``CASE WHEN ... THEN ...``."""
+    """Evaluate a constant boolean condition supporting ``OR``, ``AND``, ``NOT``,
+    ``IS [NOT] NULL``, ``IS [NOT] TRUE|FALSE``, and binary comparisons."""
     cleaned = _strip_benign_casts(toks)
     while (
         len(cleaned) >= 3
@@ -1885,12 +1904,40 @@ def _eval_const_bool(toks: list[Token]) -> bool | None:
         cleaned = _strip_benign_casts(cleaned[1:-1])
     if not cleaned:
         return None
-    if len(cleaned) == 1 and cleaned[0].kind == "IDENT" and not cleaned[0].quoted:
-        w = normalize_ident(cleaned[0].value)
-        if w == "true":
-            return True
-        if w == "false":
-            return False
+
+    # 1. Lowest precedence: top-level `OR`
+    depth = 0
+    for idx, tk in enumerate(cleaned):
+        if tk == Token("OP", "("):
+            depth += 1
+        elif tk == Token("OP", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and tk.kind == "IDENT" and not tk.quoted and normalize_ident(tk.value) == "or":
+            lhs = _eval_const_bool(cleaned[:idx])
+            rhs = _eval_const_bool(cleaned[idx + 1 :])
+            if lhs is True or rhs is True:
+                return True
+            if lhs is False and rhs is False:
+                return False
+            return None
+
+    # 2. Next precedence: top-level `AND`
+    depth = 0
+    for idx, tk in enumerate(cleaned):
+        if tk == Token("OP", "("):
+            depth += 1
+        elif tk == Token("OP", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and tk.kind == "IDENT" and not tk.quoted and normalize_ident(tk.value) == "and":
+            lhs = _eval_const_bool(cleaned[:idx])
+            rhs = _eval_const_bool(cleaned[idx + 1 :])
+            if lhs is False or rhs is False:
+                return False
+            if lhs is True and rhs is True:
+                return True
+            return None
+
+    # 3. Prefix `NOT`
     if (
         len(cleaned) >= 2
         and cleaned[0].kind == "IDENT"
@@ -1899,7 +1946,54 @@ def _eval_const_bool(toks: list[Token]) -> bool | None:
     ):
         sub = _eval_const_bool(cleaned[1:])
         return (not sub) if sub is not None else None
-    # Binary comparison at depth 0: =, <>, !=, <, <=, >, >=
+
+    # 4. Postfix `IS [NOT] (NULL | TRUE | FALSE)` at depth 0
+    depth = 0
+    is_idx = -1
+    for idx, tk in enumerate(cleaned):
+        if tk == Token("OP", "("):
+            depth += 1
+        elif tk == Token("OP", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and tk.kind == "IDENT" and not tk.quoted and normalize_ident(tk.value) == "is":
+            is_idx = idx
+    if is_idx != -1 and is_idx + 1 < len(cleaned):
+        neg = False
+        r_idx = is_idx + 1
+        if cleaned[r_idx].kind == "IDENT" and not cleaned[r_idx].quoted and normalize_ident(cleaned[r_idx].value) == "not":
+            neg = True
+            r_idx += 1
+        if r_idx == len(cleaned) - 1 and cleaned[r_idx].kind == "IDENT" and not cleaned[r_idx].quoted:
+            pred = normalize_ident(cleaned[r_idx].value)
+            lhs_toks = cleaned[:is_idx]
+            if pred == "null":
+                lhs_val = _eval_const_scalar(lhs_toks)
+                if lhs_val is not None:
+                    res = lhs_val[0] == "null"
+                    return (not res) if neg else res
+                lhs_b = _eval_const_bool(lhs_toks)
+                if lhs_b is not None:
+                    return True if neg else False
+            elif pred in ("true", "false"):
+                target_b = pred == "true"
+                lhs_b = _eval_const_bool(lhs_toks)
+                if lhs_b is None:
+                    lhs_val = _eval_const_scalar(lhs_toks)
+                    if lhs_val is not None and lhs_val[0] == "null":
+                        return True if neg else False
+                else:
+                    res = lhs_b is target_b
+                    return (not res) if neg else res
+
+    # 5. Bare boolean literal
+    if len(cleaned) == 1 and cleaned[0].kind == "IDENT" and not cleaned[0].quoted:
+        w = normalize_ident(cleaned[0].value)
+        if w == "true":
+            return True
+        if w == "false":
+            return False
+
+    # 6. Binary comparison at depth 0: =, <>, !=, <, <=, >, >=
     depth = 0
     for idx, tk in enumerate(cleaned):
         if tk == Token("OP", "("):
@@ -1998,15 +2092,14 @@ def _eval_sql_case(inner: list[Token]) -> str | object | None:
 
 def _eval_pg_array_elements(toks: list[Token]) -> list[str | None] | None:
     cleaned = _strip_benign_casts(toks)
-    if (
-        len(cleaned) >= 5
-        and cleaned[-4] == Token("OP", "::")
-        and cleaned[-3].kind == "IDENT"
-        and normalize_ident(cleaned[-3].value) in _SAFE_CAST_TYPES
-        and cleaned[-2] == Token("OP", "[")
-        and cleaned[-1] == Token("OP", "]")
-    ):
-        cleaned = cleaned[:-4]
+    # Strip trailing `:: [pg_catalog.] <safe_type> [(typmod)] []`
+    if len(cleaned) >= 5 and cleaned[-2] == Token("OP", "[") and cleaned[-1] == Token("OP", "]"):
+        for cast_idx in range(len(cleaned) - 4, -1, -1):
+            if cleaned[cast_idx] == Token("OP", "::"):
+                end_cast = _match_safe_cast_at(cleaned[:-2], cast_idx)
+                if end_cast == len(cleaned) - 2:
+                    cleaned = cleaned[:cast_idx]
+                break
     if (
         len(cleaned) >= 3
         and cleaned[0].kind == "IDENT"
@@ -2450,7 +2543,8 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                         changed = True
                         continue
 
-            # 2. Unwrap single-string parentheses `('foo')` AND scalar `(SELECT 'foo')`
+            # 2. Unwrap single-string parentheses `('foo')`, scalar `(SELECT 'foo' [LIMIT n])`,
+            #    and `(VALUES ('foo') [LIMIT n])`
             if work[i] == Token("OP", "("):
                 if (
                     i + 2 < n
@@ -2466,18 +2560,67 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                     i += 3
                     changed = True
                     continue
-                if (
-                    i + 3 < n
-                    and work[i + 1].kind == "IDENT"
-                    and not work[i + 1].quoted
-                    and normalize_ident(work[i + 1].value) == "select"
-                    and work[i + 2].kind == "STR"
-                    and work[i + 3] == Token("OP", ")")
-                ):
-                    nxt.append(work[i + 2])
-                    i += 4
-                    changed = True
-                    continue
+                close_p = _find_matching_paren(work, i)
+                if close_p is not None and close_p > i + 2:
+                    sub_inner = work[i + 1 : close_p]
+                    # `(SELECT <STR> [LIMIT <int>])`
+                    if (
+                        sub_inner[0].kind == "IDENT"
+                        and not sub_inner[0].quoted
+                        and normalize_ident(sub_inner[0].value) == "select"
+                        and len(sub_inner) >= 2
+                        and sub_inner[1].kind == "STR"
+                    ):
+                        rest = sub_inner[2:]
+                        if not rest:
+                            nxt.append(sub_inner[1])
+                            i = close_p + 1
+                            changed = True
+                            continue
+                        if (
+                            len(rest) >= 2
+                            and rest[0].kind == "IDENT"
+                            and not rest[0].quoted
+                            and normalize_ident(rest[0].value) == "limit"
+                        ):
+                            lim = _eval_int_expr(rest[1:])
+                            if lim is not None:
+                                nxt.append(
+                                    sub_inner[1] if lim >= 1 else Token("IDENT", "null", quoted=False)
+                                )
+                                i = close_p + 1
+                                changed = True
+                                continue
+                    # `(VALUES (<STR>) [LIMIT <int>])`
+                    if (
+                        sub_inner[0].kind == "IDENT"
+                        and not sub_inner[0].quoted
+                        and normalize_ident(sub_inner[0].value) == "values"
+                        and len(sub_inner) >= 4
+                        and sub_inner[1] == Token("OP", "(")
+                        and sub_inner[2].kind == "STR"
+                        and sub_inner[3] == Token("OP", ")")
+                    ):
+                        rest = sub_inner[4:]
+                        if not rest:
+                            nxt.append(sub_inner[2])
+                            i = close_p + 1
+                            changed = True
+                            continue
+                        if (
+                            len(rest) >= 2
+                            and rest[0].kind == "IDENT"
+                            and not rest[0].quoted
+                            and normalize_ident(rest[0].value) == "limit"
+                        ):
+                            lim = _eval_int_expr(rest[1:])
+                            if lim is not None:
+                                nxt.append(
+                                    sub_inner[2] if lim >= 1 else Token("IDENT", "null", quoted=False)
+                                )
+                                i = close_p + 1
+                                changed = True
+                                continue
 
             # 2b. Fold constant `CASE [expr] WHEN ... THEN ... [ELSE ...] END`
             if work[i].kind == "IDENT" and not work[i].quoted and normalize_ident(work[i].value) == "case":
@@ -2694,6 +2837,190 @@ def _is_allowlisted_json_table(schema: str, tbl: str, qualified: bool) -> bool:
     return tbl in ALLOWED_JSON_BASE_TABLE_NAMES
 
 
+def _is_allowlisted_json_relation(schema: str, rel: str, qualified: bool) -> bool:
+    """Return True if ``(schema, rel)`` names any allowlisted JSON base table OR view."""
+    if qualified:
+        return (schema, rel) in ALLOWED_JSON_BASE_TABLES or (schema, rel) in ALLOWED_JSON_VIEWS
+    return rel in ALLOWED_JSON_ROWTYPE_NAMES
+
+
+_SQL_FROM_CLAUSE_STOPS = frozenset({
+    "where", "on", "using", "join", "inner", "left", "right", "full", "cross",
+    "natural", "lateral", "group", "order", "having", "limit", "offset",
+    "fetch", "union", "intersect", "except", "window", "for", "with", "set",
+})
+
+
+def _view_has_whole_row_json_projection(vbody: list[Token]) -> bool:
+    """Return True if a VIEW query projects a whole-row composite value carrying
+    an allowlisted JSON table/view (e.g. ``SELECT e AS ev FROM spine.events e``,
+    ``SELECT ROW(e) ...``, ``SELECT t FROM (TABLE spine.events) t``, or CTE)."""
+    n = len(vbody)
+    bound: set[str] = set(ALLOWED_JSON_ROWTYPE_NAMES)
+
+    # Pass 1: Collect aliases & CTE names referencing allowlisted JSON tables/views
+    for _ in range(3):
+        prev_size = len(bound)
+        for idx, tk in enumerate(vbody):
+            # CTE: `WITH [RECURSIVE] <cte> [(cols)] AS (...)` or `, <cte> [(cols)] AS (...)`
+            if _is_kw(tk, "as") and idx >= 1 and idx + 1 < n and vbody[idx + 1] == Token("OP", "("):
+                close_c = _find_matching_paren(vbody, idx + 1)
+                if close_c is not None:
+                    cte_idents = {
+                        normalize_ident(t.value)
+                        for t in vbody[idx + 2 : close_c]
+                        if t.kind == "IDENT"
+                    }
+                    if cte_idents & bound:
+                        # Look left for CTE name (skip optional `(col1, col2)`)
+                        cname_idx = idx - 1
+                        if vbody[cname_idx] == Token("OP", ")"):
+                            d = 1
+                            cname_idx -= 1
+                            while cname_idx >= 0 and d > 0:
+                                if vbody[cname_idx] == Token("OP", ")"):
+                                    d += 1
+                                elif vbody[cname_idx] == Token("OP", "("):
+                                    d -= 1
+                                cname_idx -= 1
+                        if cname_idx >= 0 and vbody[cname_idx].kind == "IDENT":
+                            bound.add(normalize_ident(vbody[cname_idx].value))
+
+            if not (_is_kw(tk, "from") or _is_kw(tk, "join")):
+                continue
+            j = idx + 1
+            if j < n and _is_kw(vbody[j], "lateral"):
+                j += 1
+            if j < n and vbody[j] == Token("OP", "("):
+                close_p = _find_matching_paren(vbody, j)
+                if close_p is not None:
+                    sub_idents = {
+                        normalize_ident(t.value)
+                        for t in vbody[j + 1 : close_p]
+                        if t.kind == "IDENT"
+                    }
+                    if sub_idents & bound:
+                        a_idx = close_p + 1
+                        if a_idx < n and _is_kw(vbody[a_idx], "as"):
+                            a_idx += 1
+                        if a_idx < n and vbody[a_idx].kind == "IDENT":
+                            alias = normalize_ident(vbody[a_idx].value)
+                            if alias not in _SQL_FROM_CLAUSE_STOPS or vbody[a_idx].quoted:
+                                bound.add(alias)
+            else:
+                if j < n and _is_kw(vbody[j], "only"):
+                    j += 1
+                parsed = _parse_qualified_name(vbody, j)
+                if parsed is not None:
+                    _, rel_name, after_rel = parsed
+                    if rel_name in bound:
+                        a_idx = after_rel
+                        if a_idx < n and _is_kw(vbody[a_idx], "as"):
+                            a_idx += 1
+                        if a_idx < n and vbody[a_idx].kind == "IDENT":
+                            alias = normalize_ident(vbody[a_idx].value)
+                            if alias not in _SQL_FROM_CLAUSE_STOPS or vbody[a_idx].quoted:
+                                bound.add(alias)
+        if len(bound) == prev_size:
+            break
+
+    # Pass 2: Inspect EVERY SELECT projection list for bare whole-row references
+    for idx, tk in enumerate(vbody):
+        if not _is_kw(tk, "select"):
+            continue
+        start = idx + 1
+        if start < n and _is_kw(vbody[start], "all"):
+            start += 1
+        elif start < n and _is_kw(vbody[start], "distinct"):
+            start += 1
+            if start < n and _is_kw(vbody[start], "on") and start + 1 < n and vbody[start + 1] == Token("OP", "("):
+                close_d = _find_matching_paren(vbody, start + 1)
+                if close_d is not None:
+                    start = close_d + 1
+        # Scan until matching FROM / UNION / INTERSECT / EXCEPT / ')' at depth 0
+        depth = 0
+        end = n
+        for m in range(start, n):
+            t = vbody[m]
+            if t == Token("OP", "("):
+                depth += 1
+            elif t == Token("OP", ")"):
+                if depth == 0:
+                    end = m
+                    break
+                depth -= 1
+            elif depth == 0 and t.kind == "IDENT" and not t.quoted and normalize_ident(t.value) in (
+                "from", "where", "group", "having", "union", "intersect", "except", "order", "limit",
+            ):
+                end = m
+                break
+        for item in _split_top_level_commas(vbody[start:end]):
+            if not item:
+                continue
+            # Strip trailing `[AS] <output_alias>`
+            expr = item
+            if len(expr) >= 3 and _is_kw(expr[-2], "as") and expr[-1].kind == "IDENT":
+                expr = expr[:-2]
+            elif (
+                len(expr) >= 2
+                and expr[-1].kind == "IDENT"
+                and (expr[-2].kind in ("IDENT", "STR", "NUM") or expr[-2] == Token("OP", ")"))
+            ):
+                expr = expr[:-1]
+            p = 0
+            while p < len(expr):
+                et = expr[p]
+                # Skip nested `(SELECT ...)` / `(WITH ...)` subqueries here: Pass 2
+                # audits each inner `SELECT` projection list on its own iteration.
+                if (
+                    et == Token("OP", "(")
+                    and p + 1 < len(expr)
+                    and (_is_kw(expr[p + 1], "select") or _is_kw(expr[p + 1], "with"))
+                ):
+                    sub_close = _find_matching_paren(expr, p)
+                    if sub_close is not None:
+                        p = sub_close + 1
+                        continue
+                if et.kind != "IDENT":
+                    p += 1
+                    continue
+                nm = normalize_ident(et.value)
+                if nm not in bound:
+                    p += 1
+                    continue
+                # Qualified column access `alias.col` is NOT whole-row
+                if p + 1 < len(expr) and expr[p + 1] == Token("OP", "."):
+                    p += 1
+                    continue
+                # Function call `name(...)` is NOT whole-row
+                if p + 1 < len(expr) and expr[p + 1] == Token("OP", "("):
+                    p += 1
+                    continue
+                # Column name after `.` (e.g. `other.r`) is NOT whole-row unless it's `schema.<json_rel>`
+                if p > 0 and expr[p - 1] == Token("OP", ".") and nm not in ALLOWED_JSON_ROWTYPE_NAMES:
+                    p += 1
+                    continue
+                return True
+    return False
+
+
+_ROUTINE_SEARCH_PATH_TERMINATORS = frozenset({
+    "as", "begin", "return", "returns", "language", "set", "security",
+    "immutable", "stable", "volatile", "strict", "parallel", "cost",
+    "rows", "support", "leakproof", "not", "external", "window", "called",
+})
+
+
+def _is_routine_ddl_stmt(stmt: list[Token]) -> bool:
+    """Return True iff ``stmt`` is a ``CREATE/ALTER FUNCTION|PROCEDURE`` header."""
+    if not stmt or not (_is_kw(stmt[0], "create") or _is_kw(stmt[0], "alter")):
+        return False
+    for k in range(1, min(len(stmt), 6)):
+        if _is_kw(stmt[k], "function") or _is_kw(stmt[k], "procedure"):
+            return True
+    return False
+
+
 def _audit_search_path_schemas(schemas: list[str], context: str) -> list[str]:
     """Validate an explicit list of ``SET search_path`` schema names without
     stripping whitespace (rejects empty/Unicode-whitespace schemas and ``$user``)."""
@@ -2733,6 +3060,7 @@ def _find_validated_search_path_pg_temp_indices(stmt: list[Token]) -> set[int]:
     of a ``SET [LOCAL|SESSION] search_path (=|TO) ...`` clause."""
     allowed: set[int] = set()
     n = len(stmt)
+    is_routine_ddl = _is_routine_ddl_stmt(stmt)
     for idx, tok in enumerate(stmt):
         if not _is_kw(tok, "set") or idx + 1 >= n:
             continue
@@ -2742,21 +3070,29 @@ def _find_validated_search_path_pg_temp_indices(stmt: list[Token]) -> set[int]:
         if j >= n or _ident_norm(stmt[j]) != "search_path":
             continue
         k = j + 1
+        if k < n and _is_kw(stmt[k], "from"):
+            continue
         if k < n and (stmt[k] == Token("OP", "=") or _is_kw(stmt[k], "to")):
             k += 1
+        expect_schema = True
+        saw_any = False
         while k < n:
             tk = stmt[k]
             if tk == Token("OP", ","):
+                expect_schema = True
                 k += 1
                 continue
             if tk.kind in ("IDENT", "STR"):
                 val = normalize_ident(tk.value)
-                if tk.kind == "IDENT" and not tk.quoted and val in (
-                    "default", "as", "begin", "return", "returns", "language", "from",
-                ):
-                    break
+                if tk.kind == "IDENT" and not tk.quoted:
+                    if val == "default" and expect_schema and not saw_any:
+                        break
+                    if val in _ROUTINE_SEARCH_PATH_TERMINATORS and not expect_schema and is_routine_ddl:
+                        break
                 if val == "pg_temp":
                     allowed.add(k)
+                saw_any = True
+                expect_schema = False
                 k += 1
                 continue
             break
@@ -2881,7 +3217,12 @@ def _audit_select_into_invariant(
             if prev_kw in ("insert", "merge"):
                 if k == 1:
                     is_genuine_dml = True
-                elif _is_kw(stmt[k - 2], "atomic"):
+                elif (
+                    k >= 4
+                    and _is_kw(stmt[0], "create")
+                    and _is_kw(stmt[k - 3], "begin")
+                    and _is_kw(stmt[k - 2], "atomic")
+                ):
                     is_genuine_dml = True
                 elif stmt[k - 2] == Token("OP", "(") and k >= 3 and _is_kw(stmt[k - 3], "as"):
                     is_genuine_dml = True
@@ -3098,12 +3439,18 @@ def _audit_statement_ddl_invariants(
 
         # 6. `CREATE [OR REPLACE] [RECURSIVE] VIEW <schema>.<view> ...` JSON ratchet
         elif i < n and _is_kw(stmt[i], "view"):
+            v_qual = (
+                i + 3 < n
+                and stmt[i + 1].kind == "IDENT"
+                and stmt[i + 2] == Token("OP", ".")
+                and stmt[i + 3].kind == "IDENT"
+            )
             parsed = _parse_qualified_name(stmt, i + 1)
             if parsed is not None:
                 schema, view, after_name = parsed
                 vbody = _slice_until_next_ddl(stmt, after_name)
                 if not allow_legacy_json_ddl:
-                    if (schema, view) in ALLOWED_JSON_VIEWS:
+                    if (schema, view) in ALLOWED_JSON_VIEWS or (not v_qual and view in ALLOWED_JSON_VIEW_NAMES):
                         _emit_c(
                             f"json_view_replace:{schema}.{view}",
                             f"forbidden CREATE/REPLACE of allowlisted JSON view {schema}.{view} in unpinned migration",
@@ -3117,11 +3464,12 @@ def _audit_statement_ddl_invariants(
                                     f"unallowlisted json/jsonb expression in view {schema}.{view}",
                                 )
                                 break
-                        # Ban projecting an allowlisted JSON column or `*` or `AS TABLE` from an allowlisted JSON table
+                        # Ban projecting an allowlisted JSON column, `*`, `TABLE`, `ROW(...)`,
+                        # or whole-row composite from ANY allowlisted JSON table OR view!
                         body_idents = {
                             normalize_ident(tk.value) for tk in vbody if tk.kind == "IDENT"
                         }
-                        if body_idents & ALLOWED_JSON_BASE_TABLE_NAMES:
+                        if body_idents & ALLOWED_JSON_ROWTYPE_NAMES:
                             has_json_col_ref = bool(body_idents & ALLOWED_JSON_COL_NAMES)
                             has_star = any(
                                 vbody[k] == Token("OP", "*")
@@ -3132,16 +3480,26 @@ def _audit_statement_ddl_invariants(
                                 )
                                 for k in range(len(vbody))
                             )
-                            has_as_table = any(
-                                _is_kw(vbody[k], "as")
+                            has_table_stmt = any(
+                                _is_kw(tk, "table") for tk in vbody
+                            )
+                            has_row_ctor = any(
+                                _is_kw(vbody[k], "row")
                                 and k + 1 < len(vbody)
-                                and _is_kw(vbody[k + 1], "table")
+                                and vbody[k + 1] == Token("OP", "(")
                                 for k in range(len(vbody))
                             )
-                            if has_json_col_ref or has_star or has_as_table:
+                            has_whole_row = _view_has_whole_row_json_projection(vbody)
+                            if (
+                                has_json_col_ref
+                                or has_star
+                                or has_table_stmt
+                                or has_row_ctor
+                                or has_whole_row
+                            ):
                                 _emit_c(
                                     f"json_view_proj:{schema}.{view}",
-                                    f"view {schema}.{view} projects JSON/JSONB column from allowlisted table",
+                                    f"view {schema}.{view} projects JSON/JSONB column or composite row from allowlisted relation",
                                 )
 
         # 7. `CREATE TYPE` / `CREATE DOMAIN` wrapping json/jsonb or JSON table rowtype
@@ -3162,12 +3520,13 @@ def _audit_statement_ddl_invariants(
                 f"forbidden json/jsonb/rowtype inside ALTER {obj_kind.upper()}",
             )
 
-    # 9. `ALTER TABLE <schema>.<table> [*] ...`: ADD/ALTER/RENAME/SET SCHEMA/ATTACH PARTITION
-    if head == "alter" and n >= 3 and _is_kw(stmt[1], "table"):
+    # 9. `ALTER TABLE|VIEW <schema>.<rel> [*] ...`: ADD/ALTER/RENAME/SET SCHEMA/ATTACH PARTITION
+    if head == "alter" and n >= 3 and (_is_kw(stmt[1], "table") or _is_kw(stmt[1], "view")):
+        is_alter_view = _is_kw(stmt[1], "view")
         j = 2
         if j + 1 < n and _is_kw(stmt[j], "if") and _is_kw(stmt[j + 1], "exists"):
             j += 2
-        if j < n and _is_kw(stmt[j], "only"):
+        if not is_alter_view and j < n and _is_kw(stmt[j], "only"):
             j += 1
         t_qual = (
             j + 2 < n
@@ -3179,30 +3538,30 @@ def _audit_statement_ddl_invariants(
         if parsed is not None:
             schema, tbl, after_name = parsed
             # Consume optional `*` descendant-table marker (`ALTER TABLE spine.cards * ADD ...`)
-            if after_name < n and stmt[after_name] == Token("OP", "*"):
+            if not is_alter_view and after_name < n and stmt[after_name] == Token("OP", "*"):
                 after_name += 1
             actions_toks = _slice_until_next_ddl(stmt, after_name)
-            touches_json_tbl = _is_allowlisted_json_table(schema, tbl, t_qual)
+            touches_json_rel = _is_allowlisted_json_relation(schema, tbl, t_qual)
             for action in _split_top_level_commas(actions_toks):
                 if not action or action[0].kind != "IDENT":
                     continue
                 act = normalize_ident(action[0].value)
-                # Forbid RENAME / SET SCHEMA / ATTACH PARTITION on allowlisted JSON tables
-                if touches_json_tbl and not allow_legacy_json_ddl:
+                # Forbid RENAME / SET SCHEMA / ATTACH PARTITION on allowlisted JSON tables & views
+                if touches_json_rel and not allow_legacy_json_ddl:
                     if act == "rename":
                         _emit_c(
                             f"json_rename:{schema}.{tbl}",
-                            f"forbidden RENAME on allowlisted JSON table {schema}.{tbl}",
+                            f"forbidden RENAME on allowlisted JSON relation {schema}.{tbl}",
                         )
                     elif act == "set" and len(action) >= 2 and _is_kw(action[1], "schema"):
                         _emit_c(
                             f"json_set_schema:{schema}.{tbl}",
-                            f"forbidden SET SCHEMA on allowlisted JSON table {schema}.{tbl}",
+                            f"forbidden SET SCHEMA on allowlisted JSON relation {schema}.{tbl}",
                         )
                     elif act == "attach" and len(action) >= 2 and _is_kw(action[1], "partition"):
                         _emit_c(
                             f"json_attach_partition:{schema}.{tbl}",
-                            f"forbidden ATTACH PARTITION on allowlisted JSON table {schema}.{tbl}",
+                            f"forbidden ATTACH PARTITION on allowlisted JSON relation {schema}.{tbl}",
                         )
 
                 if act == "add" and len(action) >= 3:
@@ -3628,29 +3987,34 @@ def _audit_sql_recursive(
                         rhs_schemas: list[str] = []
                         explicit_empty = False
                         saw_default = False
+                        expect_schema = True
+                        is_routine_ddl = _is_routine_ddl_stmt(stmt)
                         while k < n_tok:
                             tk = stmt[k]
                             if tk == Token("OP", ","):
+                                expect_schema = True
                                 k += 1
                                 continue
                             if tk.kind in ("IDENT", "STR"):
                                 val = normalize_ident(tk.value)
-                                if tk.kind == "IDENT" and not tk.quoted and val in (
-                                    "default", "as", "begin", "return", "returns", "language",
-                                ):
-                                    if val == "default":
+                                if tk.kind == "IDENT" and not tk.quoted:
+                                    if val == "default" and expect_schema and not rhs_schemas and not explicit_empty:
                                         saw_default = True
                                         if "set_search_path_default" not in pin_c and "set_search_path_default" not in reported_c:
                                             reported_c.add("set_search_path_default")
                                             violations.append(
                                                 f"[Invariant C] {context}: forbidden SET search_path TO DEFAULT"
                                             )
-                                    break
-                                if tk.kind == "STR" and tk.value == "" and not rhs_schemas:
+                                        break
+                                    if val in _ROUTINE_SEARCH_PATH_TERMINATORS and not expect_schema and is_routine_ddl:
+                                        break
+                                if tk.kind == "STR" and tk.value == "" and expect_schema and not rhs_schemas and not explicit_empty:
                                     explicit_empty = True
+                                    expect_schema = False
                                     k += 1
                                     continue
                                 rhs_schemas.append(val)
+                                expect_schema = False
                                 k += 1
                                 continue
                             break
@@ -4412,6 +4776,86 @@ class NoPersonLocationStaticGuardTest(unittest.TestCase):
         for sql in p2_1_pocs:
             v = audit_migration_sql(sql, filename="0157_p2_1.sql")
             self.assertTrue(any("[Invariant B]" in m for m in v), f"[P2-1] missed: {sql!r} -> {v}")
+
+    def test_local_attacker_r2_all_4_findings_p1_p2_caught(self):
+        # ── [P1-1] Allowlisted JSON Views & Whole-Row Projections (14 PoCs) ──
+        r2_p1_1_pocs = [
+            "CREATE VIEW spine.adv_v1 AS SELECT rule FROM graph.edge_expansion;",
+            "CREATE VIEW spine.adv_v2 AS SELECT attrs FROM graph.nodes;",
+            "CREATE VIEW spine.adv_v3 AS SELECT provenance FROM graph.edges;",
+            "CREATE VIEW spine.adv_v4 AS SELECT compiled_from FROM graph.releases;",
+            "CREATE VIEW spine.adv_v5 AS SELECT claim FROM console.card_evidence;",
+            "CREATE VIEW spine.adv_v6 AS SELECT * FROM graph.nodes;",
+            "CREATE VIEW spine.adv_v7 AS TABLE graph.nodes;",
+            "SET search_path = graph, pg_catalog; CREATE OR REPLACE VIEW nodes AS SELECT 1 AS id;",
+            "ALTER VIEW graph.nodes RENAME COLUMN attrs TO attrs_x;",
+            "ALTER VIEW graph.nodes RENAME TO nodes_renamed;",
+            "ALTER VIEW graph.nodes SET SCHEMA spine;",
+            "ALTER TABLE graph.nodes RENAME COLUMN attrs TO attrs_x;",
+            "CREATE VIEW spine.adv_wr1 AS SELECT e AS ev FROM spine.events e;",
+            "CREATE VIEW spine.adv_wr2 AS SELECT ROW(e) AS ev FROM spine.events e;",
+            "CREATE VIEW spine.adv_wr3 AS SELECT t FROM (TABLE spine.events) t;",
+            "CREATE VIEW spine.adv_wr4 AS SELECT n AS node_row FROM graph.nodes n;",
+        ]
+        for sql in r2_p1_1_pocs:
+            v = audit_migration_sql(sql, filename="0157_r2_p1_1.sql")
+            self.assertTrue(any("[Invariant C]" in m for m in v), f"[R2 P1-1] missed: {sql!r} -> {v}")
+
+        # Benign non-JSON view referencing non-JSON columns of an allowlisted JSON table MUST still pass!
+        self.assertEqual(
+            audit_migration_sql(
+                "CREATE VIEW spine.v_ok_reports AS SELECT r.report_id, r.tenant_id FROM spine.reports r;",
+                filename="0157_ok_view.sql",
+            ),
+            [],
+        )
+
+        # ── [P1-2] `_audit_select_into_invariant` `atomic` unreserved keyword (2 PoCs) ──
+        r2_p1_2_pocs = [
+            "SELECT atomic insert INTO spine.adv_tbl;",
+            "SELECT atomic merge INTO spine.adv_tbl;",
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT atomic insert INTO spine.adv_tbl; END;",
+        ]
+        for sql in r2_p1_2_pocs:
+            v = audit_migration_sql(sql, filename="0157_r2_p1_2.sql")
+            self.assertTrue(any("[Invariant C]" in m for m in v), f"[R2 P1-2] missed: {sql!r} -> {v}")
+
+        # Genuine `CREATE FUNCTION ... BEGIN ATOMIC INSERT INTO ...` remains allowed!
+        self.assertEqual(
+            audit_migration_sql(
+                "CREATE FUNCTION spine.f_ok() RETURNS void LANGUAGE sql BEGIN ATOMIC INSERT INTO spine.tenants (tenant_id) VALUES (gen_random_uuid()); END;",
+                filename="0157_ok_atomic.sql",
+            ),
+            [],
+        )
+
+        # ── [P1-3] `SET search_path` unreserved keyword truncation (4 PoCs) ──
+        r2_p1_3_pocs = [
+            "SET search_path = pg_catalog, begin, evil_schema;",
+            "SET search_path = pg_catalog, return, evil_schema;",
+            "SET search_path = pg_catalog, language, evil_schema;",
+            "SET search_path = '', begin, evil_schema;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, begin AS $$ SELECT 1 $$;",
+        ]
+        for sql in r2_p1_3_pocs:
+            v = audit_migration_sql(sql, filename="0157_r2_p1_3.sql")
+            self.assertTrue(any("[Invariant C]" in m for m in v), f"[R2 P1-3] missed: {sql!r} -> {v}")
+
+        # ── [P2-1] Remaining Invariant B Constant-Folding Edge Cases (9 PoCs) ──
+        r2_p2_1_pocs = [
+            "SELECT varchar(10) 'po' || character varying(10) 'int';",
+            "SELECT bpchar(2) 'po' || pg_catalog.varchar(3) 'int';",
+            "SELECT chr(112.0::int) || 'oint';",
+            "SELECT chr(CAST(112.00 AS integer)) || 'oint';",
+            "SELECT array_to_string('{po,int}'::pg_catalog.text[], '');",
+            "SELECT concat(VARIADIC '{po,int}'::pg_catalog.varchar[]);",
+            "SELECT CASE WHEN 1 = 1 AND NULL IS NULL THEN 'po' END || CASE WHEN false OR (1 < 2 IS TRUE) THEN 'int' END;",
+            "SELECT CASE WHEN 'a' IS NOT NULL AND false IS NOT TRUE THEN 'point' END;",
+            "SELECT (VALUES ('po')) || (SELECT 'int' LIMIT 1);",
+        ]
+        for sql in r2_p2_1_pocs:
+            v = audit_migration_sql(sql, filename="0157_r2_p2_1.sql")
+            self.assertTrue(any("[Invariant B]" in m for m in v), f"[R2 P2-1] missed: {sql!r} -> {v}")
 
 
 if __name__ == "__main__":
