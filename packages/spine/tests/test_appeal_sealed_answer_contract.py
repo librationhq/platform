@@ -312,6 +312,141 @@ class SealedAppealAnswerContract(unittest.TestCase):
                     reason="Fictional: expired.", policy=bad_policy)
             self.assertEqual(empty_cur.calls, [])
 
+    def test_record_expired_accepts_established_retention_policy_without_clocks(self):  # noqa: E501
+        """Issue #3114: `answer_appeal(outcome='record_expired')` must check
+        `spine.retention_policies` (established institutional retention
+        schedules, active or superseded) in addition to
+        `spine.retention_clocks`, while keeping strict tenant isolation and
+        refusing unknown policies."""
+        now = datetime(2026, 12, 15, 7, 0, tzinfo=timezone.utc)
+        t2 = "00000000-0000-4000-8000-000000000002"
+        retention_policies = {
+            (T1, "campus-30d-v1"),
+            (T1, "campus-30d-v2"),
+        }
+        retention_clocks = {
+            (T1, "legacy-notice-clock-only"),
+        }
+
+        class _PolicyTableCursor(_RecordingCursor):
+            def __init__(self, ones):
+                super().__init__(ones=ones)
+                self._next_policy_hit = None
+                self._policy_mode = False
+
+            def execute(self, sql, params=None):
+                super().execute(sql, params)
+                self._policy_mode = (
+                    "spine.retention_policies" in sql
+                    or "spine.retention_clocks" in sql
+                )
+                if not self._policy_mode:
+                    return
+                branches = re.split(r"\bUNION\s+ALL\b", sql, flags=re.IGNORECASE)
+                p = list(params or ())
+                idx = 0
+                matched = False
+                for branch in branches:
+                    if "spine.retention_policies" in branch:
+                        table = retention_policies
+                    elif "spine.retention_clocks" in branch:
+                        table = retention_clocks
+                    else:
+                        raise AssertionError(f"unexpected policy branch: {branch!r}")
+                    if ("tenant_id = %s" not in branch
+                            or "policy_ref = %s" not in branch
+                            or "spine.is_visible_text(policy_ref)" not in branch):
+                        raise AssertionError(
+                            f"policy branch missing tenant/visible guard: {branch!r}")
+                    pair = (p[idx], p[idx + 1])
+                    idx += 2
+                    if pair in table:
+                        matched = True
+                if idx != len(p):
+                    raise AssertionError(
+                        f"policy query param mismatch: consumed {idx} of {len(p)}")
+                self._next_policy_hit = (1,) if matched else None
+
+            def fetchone(self):
+                if self._policy_mode:
+                    self._policy_mode = False
+                    return self._next_policy_hit
+                return super().fetchone()
+
+        def _run(tenant_id, policy):
+            cur = _PolicyTableCursor(ones=[
+                ("1s",),                                   # current_setting
+                ("routed", SEAT, CARD_ID, True, now, SEAT),  # _locked
+                (False,),                                  # _shield
+                (False,),                                  # _contests
+                (now,),                                    # clock_timestamp()
+                (now,),                                    # INSERT RETURNING
+                (CARD_ID,),                                # UPDATE RETURNING
+            ])
+            with mock.patch.object(appeal, "_settle",
+                                   return_value=(CARD_ID, True)), \
+                    mock.patch.object(appeal, "assert_session_tenant"):
+                out = appeal.answer_appeal(
+                    _RecordingConn(cur), tenant_id=tenant_id,
+                    appeal_id=APPEAL_ID, by=SEAT, outcome="record_expired",
+                    reason="Fictional: expired under campus retention policy.",
+                    policy=policy)
+            return out, cur
+
+        # 1. Established policies in spine.retention_policies with ZERO clock rows
+        for pol in ("campus-30d-v2", "campus-30d-v1"):
+            with self.subTest(established_policy=pol):
+                out, cur = _run(T1, pol)
+                self.assertEqual(out, {
+                    "appeal_id": APPEAL_ID,
+                    "outcome": "record_expired",
+                    "answered_by": SEAT,
+                })
+                policy_sqls = [
+                    (s, p) for s, p in cur.calls
+                    if "spine.retention_policies" in s or "spine.retention_clocks" in s
+                ]
+                self.assertEqual(len(policy_sqls), 1)
+                self.assertIn("spine.retention_policies", policy_sqls[0][0])
+                self.assertIn("spine.retention_clocks", policy_sqls[0][0])
+                self.assertEqual(policy_sqls[0][1], (T1, pol, T1, pol))
+                stage_params = next(
+                    p for s, p in cur.calls
+                    if "INSERT INTO spine.event_staging" in s)
+                self.assertEqual(json.loads(stage_params[3])["policy"], pol)
+
+        # 2. Legacy clock-only policy in spine.retention_clocks still accepted
+        out_legacy, _ = _run(T1, "legacy-notice-clock-only")
+        self.assertEqual(out_legacy["outcome"], "record_expired")
+
+        # 3. Cross-tenant policy (exists on T1, not T2) and unknown policy refused
+        for bad_tenant, bad_pol in (
+            (t2, "campus-30d-v2"),
+            (T1, "never-established-policy"),
+        ):
+            with self.subTest(tenant=bad_tenant, refused_policy=bad_pol):
+                cur = _PolicyTableCursor(ones=[
+                    ("1s",),
+                    ("routed", SEAT, CARD_ID, True, now, SEAT),
+                    (False,),
+                    (False,),
+                ])
+                with mock.patch.object(appeal, "_settle",
+                                       return_value=(CARD_ID, True)), \
+                        mock.patch.object(appeal, "assert_session_tenant"), \
+                        self.assertRaisesRegex(
+                            ValueError,
+                            "this campus runs no retention policy by that name"):
+                    appeal.answer_appeal(
+                        _RecordingConn(cur), tenant_id=bad_tenant,
+                        appeal_id=APPEAL_ID, by=SEAT, outcome="record_expired",
+                        reason="Fictional: should be refused.",
+                        policy=bad_pol)
+                self.assertFalse(
+                    any("INSERT INTO spine.event_staging" in s
+                        or "UPDATE spine.appeals" in s for s, _ in cur.calls),
+                    "refused policy must write nothing")
+
     def test_answer_and_take_over_canonicalize_uuid_appeal_id_and_reject_malformed(self):  # noqa: E501
         """D4: Non-canonical UUID `appeal_id` (uppercase / unhyphenated /
         braced) is canonicalized to lowercase hyphenated UUID before staging
