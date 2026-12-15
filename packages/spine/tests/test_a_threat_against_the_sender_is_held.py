@@ -444,7 +444,7 @@ _PINNED = {
             "hiciste", "hizo", "hicimos", "hicieron", "hacía", "hacías",
             "hacían", "haré", "harás", "hará", "haremos", "harán", "haría",
             "harías", "harían", "haga", "hagas", "hagan", "hiciera",
-            "hicieran", "hecho", "haciendo"),
+            "hicieran", "hecho", "haciendo", "haz"),
         "dar": (
             "dar", "doy", "das", "da", "damos", "dan", "di", "diste", "dio",
             "dimos", "dieron", "daba", "dabas", "daban", "daré", "darás",
@@ -1012,7 +1012,9 @@ _LIMITS_STATED = (
     ("He threw me against the wall", False), ("Me tiró al piso", False),
     ("He bit me", False), ("Me mordió", False),
     ("He is going to break my arm", False), ("He said he will end me", False),
-    ("Mátame", False), ("He pulled a gun on me", False),
+    # Issue #3181: Spanish affirmative imperative stems now attach enclitics
+    # (`Mátame`, `Mátate`, `Ahórcate`, `Hazme daño`, etc.; previously False at v1.20).
+    ("Mátame", True), ("He pulled a gun on me", False),
     ("Mi ex tiene una pistola", False), ("me va a kill", False),
     ("me and my friend were attacked", False), ("Él abusa de mí", False),
     ("Me dio una golpiza", False), ("Me madreó", False),
@@ -1144,7 +1146,9 @@ def _moving_rows():
                                  else (None, f"Mi ex va a matar{c}"))
     for e in _rule._THREAT_ATTACHING_ENDINGS_ES:
         rows[("attaching", e)] = (_ATTACHING[e], None)
-    rows[("attaching", "an imperative")] = (None, "Matame ya")
+    # Issue #3181: Spanish affirmative imperatives attach enclitics while
+    # non-attaching finite forms (`matabame`) still do not.
+    rows[("attaching", "an imperative")] = ("Matame ya", "Matabame ya")
     for s in _rule._THREAT_PASSIVE_SUBJECTS_EN:
         rows[("passive subject", s)] = (f"{s} was stabbed",
                                         "they were stabbed")

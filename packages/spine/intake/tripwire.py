@@ -700,7 +700,7 @@ def _drop_format(text: str) -> str:
     #2962)."""
     if text.isascii():
         return text
-    return "".join(c for c in text if not _is_invisible(c))
+    return "".join(c for c in text if c < "\x80" or not _is_invisible(c))
 
 
 def _fold_lexicon(text: str) -> str:
@@ -711,20 +711,267 @@ def _fold_lexicon(text: str) -> str:
     return _drop_format(_fold(text)).translate(_LEXICON_DASHES)
 
 
+# Issue #3180: `_` is a word separator in `_TOKEN` (`[^\W_]+`) and `-` directly
+# between word characters joins multi-word emergency phrases (`active-shooter`,
+# `heart-attack`, `not-breathing`, `sexual-assault`, `death-threat`,
+# `kill-myself`) while keeping spaced dashes (`self — harm`) untouched.
+_LEXICON_INNER_HYPHEN = re.compile(r"(?<=[^\W_])-+(?=[^\W_])")
+
+# Issue #3179: runs of >= 3 identical letters in panicked typing (`gassss`,
+# `can'ttt`, `killll`, `estoyyy`, `no puedooo`) collapse to 1 or 2 letters,
+# matching `_threats()`'s stretch threshold without collapsing normal double
+# letters (`gass`, `class`, `pass`).
+_LEXICON_STRETCH_RUN = re.compile(r"([^\W\d_])\1{2,}")
+_LEXICON_DOUBLE_PAIR = re.compile(r"([^\W\d_])\1")
+_LEXICON_WORD_TOKEN = re.compile(r"[^\W_]+(?:'[^\W_]+)?")
+# Longest folded lexicon entry is 29 chars ("no me deja salir de su cuarto");
+# a 96-char radius around changed spans covers every multi-word entry with room
+# for extra whitespace while keeping sparse 200 KiB fallbacks tiny.
+_LEXICON_WINDOW_RADIUS = 96
+
+
+def _build_lexicon_stretch_tables():
+    open_entries = _STEMS + _SELF_HARM_STEMS + _SEXUAL_VIOLENCE_STEMS
+    all_entries = _EXACT + open_entries
+    all_words = frozenset(
+        w for entry in all_entries for w in _LEXICON_WORD_TOKEN.findall(_fold(entry))
+    )
+    double_words = frozenset(
+        w for w in all_words if _LEXICON_DOUBLE_PAIR.search(w)
+    )
+    # Double-letter lexicon words whose 1-letter collapse is ALSO a lexicon
+    # word (`off`/`of`, `too`/`to`, `imma`/`ima`), so phrases combining one of
+    # them with another stretched double-letter stem (e.g. `handful offf
+    # pilllls`, `whole bottttle offf pilllls`) also try the 1-letter reading.
+    ambiguous_doubles = frozenset(
+        w for w in double_words
+        if _LEXICON_DOUBLE_PAIR.sub(r"\1", w) in all_words
+    )
+    unambiguous_doubles = double_words - ambiguous_doubles
+    # Final double-letter words of open-tail entries (`attack`, `assault`,
+    # `shooter`, `shooting`, `reacciona`, `roofie`, etc.) where inflected tails
+    # (`atttacks`, `assssaulting`, `shooooters`, `reacccionan`) still match
+    # `_PATTERN`.
+    tail_double_prefixes = tuple(sorted({
+        words[-1]
+        for entry in open_entries
+        for words in (_LEXICON_WORD_TOKEN.findall(_fold(entry)),)
+        if words and _LEXICON_DOUBLE_PAIR.search(words[-1]) and len(words[-1]) >= 4
+    }))
+    tail_skeletons = {
+        _LEXICON_DOUBLE_PAIR.sub(r"\1", w) for w in tail_double_prefixes
+    }
+    exact_skeletons = {
+        _LEXICON_DOUBLE_PAIR.sub(r"\1", w) for w in double_words
+    } - tail_skeletons
+    parts = (
+        [r"\b" + re.escape(s) for s in sorted(tail_skeletons, key=len, reverse=True)]
+        + [r"\b" + re.escape(s) + r"\b"
+           for s in sorted(exact_skeletons, key=len, reverse=True)]
+    )
+    return (
+        double_words,
+        ambiguous_doubles,
+        unambiguous_doubles,
+        tail_double_prefixes,
+        re.compile("|".join(parts)),
+    )
+
+
+(
+    _LEXICON_DOUBLE_WORDS,
+    _LEXICON_AMBIGUOUS_DOUBLES,
+    _LEXICON_UNAMBIGUOUS_DOUBLES,
+    _LEXICON_DOUBLE_TAIL_PREFIXES,
+    _LEXICON_DOUBLE_SKELETON_RE,
+) = _build_lexicon_stretch_tables()
+
+
+def _normalize_separators(text: str) -> str:
+    """Treat `_` as a word separator (matching `_TOKEN`) and `-+` directly
+    between word characters as a phrase separator without altering spaced
+    dashes (`self — harm`) or `_PATTERN.pattern` (#3180). Every hyphenated
+    lexicon stem (`self-harm`, `non-consensual`) already has a space-separated
+    twin (`self harm`, `non consensual`), so one pass covers both."""
+    if "_" in text:
+        text = text.replace("_", " ")
+    if "-" in text:
+        text = _LEXICON_INNER_HYPHEN.sub(" ", text)
+    return text
+
+
+def _merged_windows(text: str, spans, radius: int = _LEXICON_WINDOW_RADIUS) -> list[str]:
+    """Return merged slices of `text` covering each `(start, end)` span with
+    `radius` context on both sides, expanded to non-word boundaries so no word
+    is split across a window edge. Strictly O(N): raw intervals merge first and
+    word-boundary expansion clamps at previous coverage so every character of
+    `text` is inspected at most once."""
+    n = len(text)
+    raw: list[list[int]] = []
+    for start, end in spans:
+        lo = max(0, start - radius)
+        hi = min(n, end + radius)
+        if raw and lo <= raw[-1][1]:
+            if hi > raw[-1][1]:
+                raw[-1][1] = hi
+        else:
+            raw.append([lo, hi])
+    expanded: list[list[int]] = []
+    for lo, hi in raw:
+        prev_hi = expanded[-1][1] if expanded else 0
+        if hi <= prev_hi:
+            continue
+        if lo > prev_hi:
+            while lo > prev_hi and (text[lo - 1].isalnum() or text[lo - 1] == "'"):
+                lo -= 1
+        while hi < n and (text[hi].isalnum() or text[hi] == "'"):
+            hi += 1
+        if expanded and lo <= prev_hi:
+            if hi > prev_hi:
+                expanded[-1][1] = hi
+        else:
+            expanded.append([lo, hi])
+    return [text[lo:hi] for lo, hi in expanded]
+
+
+def _collapse_token_for_double(word: str, double_words=_LEXICON_DOUBLE_WORDS) -> str:
+    """Collapse runs of >= 3 identical letters in a single stretched token to
+    1 or 2 letters, choosing a 2-letter collapse when a candidate matches a
+    double-letter lexicon word or an open-tail double-letter prefix
+    (`killll`, `atttacks`, `assssaulting`, `shooooters`, `reacccionan`;
+    #3179)."""
+    runs = []
+    for rm in _LEXICON_STRETCH_RUN.finditer(word):
+        runs.append(rm)
+        if len(runs) > 3:
+            return _LEXICON_STRETCH_RUN.sub(r"\1", word)
+    if not runs:
+        return word
+    prefix_hit = None
+    for mask in range(1, 1 << len(runs)):
+        parts = []
+        pos = 0
+        for idx, rm in enumerate(runs):
+            parts.append(word[pos:rm.start()])
+            ch = rm.group(1)
+            parts.append(ch + ch if (mask & (1 << idx)) else ch)
+            pos = rm.end()
+        parts.append(word[pos:])
+        cand = "".join(parts)
+        if cand in double_words:
+            return cand
+        if prefix_hit is None and cand.startswith(_LEXICON_DOUBLE_TAIL_PREFIXES):
+            prefix_hit = cand
+    if prefix_hit is not None:
+        return prefix_hit
+    return _LEXICON_STRETCH_RUN.sub(r"\1", word)
+
+
+def _collapse_stretched_double_window(
+    window: str,
+    double_words=_LEXICON_DOUBLE_WORDS,
+) -> tuple[str, list[tuple[int, int]]]:
+    """Strictly O(n) single-pass normalizer over only the tokens in `window`
+    that contain a 3+ letter run, using a per-call cache (zero cross-call
+    state). Also returns spans of tokens that resolved to an ambiguous double
+    word (`off`/`of`, `too`/`to`, `imma`/`ima`)."""
+    n = len(window)
+    out: list[str] = []
+    ambiguous_spans: list[tuple[int, int]] = []
+    memo: dict[str, str] = {}
+    last = 0
+    for m in _LEXICON_STRETCH_RUN.finditer(window):
+        if m.start() < last:
+            continue
+        start = m.start()
+        while start > last and (window[start - 1].isalnum() or window[start - 1] == "'"):
+            start -= 1
+        end = m.end()
+        while end < n and (window[end].isalnum() or window[end] == "'"):
+            end += 1
+        out.append(window[last:start])
+        token = window[start:end]
+        collapsed = memo.get(token)
+        if collapsed is None:
+            collapsed = _collapse_token_for_double(token, double_words)
+            memo[token] = collapsed
+        if collapsed in _LEXICON_AMBIGUOUS_DOUBLES:
+            ambiguous_spans.append((start, end))
+        out.append(collapsed)
+        last = end
+        if last == n:
+            break
+    if last == 0:
+        return window, ambiguous_spans
+    out.append(window[last:])
+    return "".join(out), ambiguous_spans
+
+
+def _lexicon_search_stretched(pattern: re.Pattern, text: str) -> bool:
+    """Match `pattern` against `text` after collapsing runs of >= 3 identical
+    letters on merged local windows around stretched spans (#3179)."""
+    first = _LEXICON_STRETCH_RUN.search(text)
+    if first is None:
+        return False
+    spans = [(first.start(), first.end())]
+    for m in _LEXICON_STRETCH_RUN.finditer(text, first.end()):
+        spans.append((m.start(), m.end()))
+    for win in _merged_windows(text, spans):
+        one = _LEXICON_STRETCH_RUN.sub(r"\1", win)
+        if pattern.search(one) is not None:
+            return True
+        if _LEXICON_DOUBLE_SKELETON_RE.search(one) is not None:
+            double_aware, ambig_spans = _collapse_stretched_double_window(win)
+            if double_aware != one and pattern.search(double_aware) is not None:
+                return True
+            if ambig_spans:
+                for sub_win in _merged_windows(win, ambig_spans):
+                    unambig, _ = _collapse_stretched_double_window(
+                        sub_win, _LEXICON_UNAMBIGUOUS_DOUBLES
+                    )
+                    if (unambig != sub_win
+                            and unambig != _LEXICON_STRETCH_RUN.sub(r"\1", sub_win)
+                            and pattern.search(unambig) is not None):
+                        return True
+    return False
+
+
+def _drop_format_keep_shy(text: str) -> str:
+    """Drop invisible/format characters except U+00AD SOFT HYPHEN so local
+    windows around soft hyphens cannot be pushed apart by stacked invisibles."""
+    return "".join(c for c in text if c < "\x80" or c == "\u00ad" or not _is_invisible(c))
+
+
 def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
     """Match `pattern` against `text` after lexicon folding.
 
     When U+00AD SOFT HYPHEN is present, check both the stripped reading (so
-    `s\\u00admoke` matches `smoke`, WIRE_GATE_CHECKLIST 4e) and the hyphen
-    reading (so `self\\u00adharm` still matches `self-harm`, #2293).
+    `s\\u00admoke` matches `smoke`, WIRE_GATE_CHECKLIST 4e) and local windows
+    of the hyphen reading (so `self\\u00adharm` still matches `self-harm`,
+    #2293) without re-scanning unrelated prose.
     """
     folded = _fold(text)
-    if pattern.search(_drop_format(folded).translate(_LEXICON_DASHES)) is not None:
+    cleaned = _drop_format(folded).translate(_LEXICON_DASHES)
+    primary = _normalize_separators(cleaned)
+    if pattern.search(primary) is not None:
+        return True
+    if _lexicon_search_stretched(pattern, primary):
         return True
     if "\u00ad" in folded:
-        as_hyphen = _drop_format(folded.replace("\u00ad", "-")).translate(
-            _LEXICON_DASHES)
-        return pattern.search(as_hyphen) is not None
+        kept = _drop_format_keep_shy(folded)
+        shy_spans = []
+        pos = kept.find("\u00ad")
+        while pos != -1:
+            shy_spans.append((pos, pos + 1))
+            pos = kept.find("\u00ad", pos + 1)
+        for raw_win in _merged_windows(kept, shy_spans):
+            hy_win = _normalize_separators(
+                raw_win.replace("\u00ad", "-").translate(_LEXICON_DASHES)
+            )
+            if pattern.search(hy_win) is not None:
+                return True
+            if _lexicon_search_stretched(pattern, hy_win):
+                return True
     return False
 
 
@@ -955,7 +1202,7 @@ _THREAT_IRREGULAR_ES = {
         "hiciste", "hizo", "hicimos", "hicieron", "hacía", "hacías",
         "hacían", "haré", "harás", "hará", "haremos", "harán", "haría",
         "harías", "harían", "haga", "hagas", "hagan", "hiciera", "hicieran",
-        "hecho", "haciendo"),
+        "hecho", "haciendo", "haz"),
     "dar": (
         "dar", "doy", "das", "da", "damos", "dan", "di", "diste", "dio",
         "dimos", "dieron", "daba", "dabas", "daban", "daré", "darás", "dará",
@@ -1105,6 +1352,35 @@ def _alternatives(forms):
                                                    reverse=True))
 
 
+def _imperative_stems_es() -> frozenset[str]:
+    """Folded Spanish affirmative imperative stems (tú / usted / ustedes)
+    derived from the declared Spanish act and phrase-head verbs (#3181)."""
+    stems: set[str] = set()
+    irregular_imp = {
+        "herir": ("hiere", "hiera", "hieran"),
+        "hacer": ("haz", "haga", "hagan"),
+        "dar": ("da", "de", "den"),
+    }
+    verbs = list(_THREAT_ACTS_ES) + list(_THREAT_IRREGULAR_ES) + [
+        head for _name, head, _words in _THREAT_PHRASES_ES
+    ]
+    for verb in dict.fromkeys(verbs):
+        if verb in irregular_imp:
+            stems.update(_fold(f) for f in irregular_imp[verb])
+        elif verb.endswith("ar"):
+            stem = _fold(verb[:-2])
+            stem_e = _fold(_THREAT_ACTS_ES.get(verb, verb[:-2]))
+            stems.update((stem + "a", stem_e + "e", stem_e + "en"))
+        elif verb.endswith("ir"):
+            stem = _fold(verb[:-2])
+            stems.update((stem + "e", stem + "a", stem + "an"))
+    return frozenset(stems)
+
+
+_ES_IMPERATIVE_STEMS = _imperative_stems_es()
+# English false-positive collisions where an imperative stem + `te` spells an
+# ordinary English word (#3181: "violate" = viola+te, "disparate" = dispara+te).
+_ES_ENCLITIC_EXCLUSIONS = frozenset({"violate", "disparate"})
 _THREAT_ES_NAMES = list(_THREAT_ACTS_ES) + [
     v for v in _THREAT_IRREGULAR_ES if v not in {h for _n, h, _w in
                                                  _THREAT_PHRASES_ES}]
@@ -1220,8 +1496,18 @@ def _threats(content_text: str):
         return es_memo[i]
 
     def attached(base, tail, pronouns):
-        return bool(tail) and base.endswith(_THREAT_ATTACHING_ENDINGS_ES) \
-            and any(tail.startswith(p) for p in pronouns)
+        if not tail or (base + tail) in _ES_ENCLITIC_EXCLUSIONS:
+            return False
+        if not (base.endswith(_THREAT_ATTACHING_ENDINGS_ES)
+                or base in _ES_IMPERATIVE_STEMS):
+            return False
+        # Direct enclitic (`matarme`, `mátate`, `mátenme`, `hazme`, `dame`) or
+        # reflexive `se`-first double enclitic (`agarrándoseme`, `agarrárseme`,
+        # `haciéndoseme`, `agárreseme`; #3181).
+        return any(
+            tail.startswith(p) or (tail.startswith("se") and tail[2:] == p)
+            for p in pronouns
+        )
 
     def en_one(i):
         """(act, form, the index the window opens after) for word i."""
