@@ -93,7 +93,14 @@ class Batch53A1RetentionLivePgWitness(unittest.TestCase):
             return cur.fetchall()
 
     def _seed_campus(self, tenant_id: str, slug: str, handles: tuple[str, ...]) -> dict[str, str]:
-        """Seed a fresh synthetic campus with campus-wide `shield_officer` operators."""
+        """Seed a fresh synthetic campus with distinct campus-wide hold roles per handle.
+
+        `spine.operator_roles` enforces `UNIQUE (tenant_id, role) WHERE role IN
+        ('shield_officer', 'shield_backup')`, so distinct roles (`shield_officer`,
+        `shield_backup`, then `approver` with `zone IS NULL`) are assigned and
+        verified for every seeded handle (never silently skipped).
+        """
+        role_slots = ("shield_officer", "shield_backup")
         with self.admin.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
@@ -101,18 +108,17 @@ class Batch53A1RetentionLivePgWitness(unittest.TestCase):
                 (tenant_id, slug, f"{slug} (synthetic)"),
             )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
-            for handle in handles:
+            for idx, handle in enumerate(handles):
+                role = role_slots[idx] if idx < len(role_slots) else "approver"
                 cur.execute(
                     "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
-                    "VALUES (%s, %s, %s, crypt('meridian-sandbox', gen_salt('bf'))) "
-                    "ON CONFLICT DO NOTHING",
+                    "VALUES (%s, %s, %s, crypt('meridian-sandbox', gen_salt('bf')))",
                     (tenant_id, handle, f"{handle} (fictional)"),
                 )
                 cur.execute(
                     "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
-                    "VALUES (%s, %s, 'shield_officer', NULL, 'test:b53a1') "
-                    "ON CONFLICT DO NOTHING",
-                    (tenant_id, handle),
+                    "VALUES (%s, %s, %s, NULL, 'test:b53a1')",
+                    (tenant_id, handle, role),
                 )
             cur.execute(
                 "SELECT handle, operator_id::text FROM spine.operators "
@@ -120,7 +126,15 @@ class Batch53A1RetentionLivePgWitness(unittest.TestCase):
                 (tenant_id,),
             )
             op_ids = {str(h): str(oid) for h, oid in cur.fetchall()}
+            cur.execute(
+                "SELECT handle FROM spine.operator_roles "
+                "WHERE tenant_id = %s AND zone IS NULL",
+                (tenant_id,),
+            )
+            granted_handles = {str(r[0]) for r in cur.fetchall()}
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.assertEqual(set(op_ids), set(handles))
+        self.assertEqual(granted_handles, set(handles))
         return op_ids
 
     def _set_gucs(
@@ -383,6 +397,8 @@ class Batch53A1RetentionLivePgWitness(unittest.TestCase):
             ({"operator_ref": "dean-rivera"}, "app.operator_ref = dean-rivera"),
             ({"reader_seat": " Dean-Rivera "}, "whitespace-padded handle GUC"),
             ({"operator_id": f"urn:uuid:{op_upper_id}"}, "wrapped UUID GUC"),
+            ({"reader_operator_id": "Dean-Rivera"}, "uuid-only reader_operator_id carrying handle"),
+            ({"operator_id": "Dean-Rivera"}, "uuid-only operator_id carrying handle"),
         ):
             self._set_gucs(app_guc, **guc_kwargs)
             with self.assertRaises(LookupError, msg=label) as ctx_s:
@@ -470,6 +486,127 @@ class Batch53A1RetentionLivePgWitness(unittest.TestCase):
             rep_elev["report_id"],
         )[0][0]
         self.assertIn("implicating lowercase dean-rivera", elev_text)
+
+    def test_pg_3144_cross_operator_uuid_handle_collision_and_uuid_guc_slots(self):
+        """[P1] Live PG18 witness: if `op_2.handle == op_1.operator_id` (lower or upper),
+        implicated `op_2` spoofing `lifted_by='Dean-Rivera'` under `app.reader_seat` /
+        `app.operator_ref` gets flat LookupError on active & already-lifted holds;
+        UUID-only GUC slots reject handle strings."""
+        t = "00000000-0000-4000-8000-000000005303"
+        op_ids = self._seed_campus(t, "b53a1-3144-uuid-collision", ("Dean-Rivera",))
+        op1_id = op_ids["Dean-Rivera"]
+
+        # Seat a second campus-wide approver whose handle is op1_id.upper()
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+                "VALUES (%s, %s, 'UUID Twin (fictional)', crypt('meridian-sandbox', gen_salt('bf'))) "
+                "RETURNING operator_id::text",
+                (t, op1_id.upper()),
+            )
+            op2_id = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, %s, 'approver', NULL, 'test:b53a1')",
+                (t, op1_id.upper()),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        self.assertNotEqual(op1_id, op2_id)
+
+        app = self._app_conn(t, autocommit=True)
+        app_guc = self._app_conn(t, autocommit=True)
+
+        retention.establish_retention_policy(
+            app,
+            tenant_id=t,
+            policy_ref="b53a1-3144-col-60s",
+            retention_seconds=60,
+            established_by="Dean-Rivera",
+            now=T0,
+        )
+        rep_elev = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="shielded-3144-col@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Shielded report implicating UUID-handle twin operator.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        card_elev = rep_elev["card_id"]
+
+        h_hist = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "tenant"},
+            placed_by="Dean-Rivera",
+            reason="Fictional historical hold before elevation.",
+            now=T0 + timedelta(seconds=2),
+        )["hold_id"]
+        retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_hist,
+            lifted_by="Dean-Rivera",
+            reason="Fictional historical lift before elevation.",
+            now=T0 + timedelta(seconds=5),
+        )
+
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+            cur.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (t, rep_elev["report_id"]),
+            )
+            cur.execute(
+                "UPDATE spine.cards SET implicated_refs = %s "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                ([op2_id], t, card_elev),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        h_active = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "tenant"},
+            placed_by="Dean-Rivera",
+            reason="Fictional active hold under UUID-handle collision.",
+            now=T0 + timedelta(seconds=10),
+        )["hold_id"]
+
+        for guc_kwargs, label in (
+            ({"reader_seat": op1_id.upper()}, "upper-reader_seat"),
+            ({"reader_seat": op1_id}, "lower-reader_seat"),
+            ({"operator_ref": op1_id.upper()}, "upper-operator_ref"),
+            ({"operator_ref": op1_id}, "lower-operator_ref"),
+            ({"reader_operator_id": "Dean-Rivera"}, "uuid-only reader_operator_id handle"),
+            ({"operator_id": "Dean-Rivera"}, "uuid-only operator_id handle"),
+        ):
+            self._set_gucs(app_guc, **guc_kwargs)
+            for target_hid in (h_active, h_hist):
+                with self.assertRaises(LookupError, msg=f"{label} on {target_hid}") as ctx:
+                    retention.lift_legal_hold(
+                        app_guc,
+                        tenant_id=t,
+                        hold_id=target_hid,
+                        lifted_by="Dean-Rivera",
+                        reason="Fictional UUID-handle collision spoof.",
+                        now=T0 + timedelta(seconds=20),
+                    )
+                self.assertEqual(str(ctx.exception), f"no legal hold {target_hid!r} in tenant {t}")
+
+        unlifted = self._q(
+            app,
+            "SELECT lifted_at FROM spine.legal_holds "
+            "WHERE tenant_id = %s AND hold_id = %s::uuid",
+            t,
+            h_active,
+        )[0][0]
+        self.assertIsNone(unlifted)
 
 
 if __name__ == "__main__":

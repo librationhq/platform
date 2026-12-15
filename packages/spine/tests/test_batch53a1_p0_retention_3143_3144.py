@@ -544,6 +544,134 @@ class Issue3144ExactSelfLiftAuthorityTest(unittest.TestCase):
         )
         self.assertEqual(blocked, {CARD_ELEV})
 
+    def test_uuid_only_guc_slots_reject_handle_strings(self):
+        """`session_gucs[2]` (`app.reader_operator_id`) and `session_gucs[3]`
+        (`app.operator_id`) enforce `uuid_only=True` and reject handle strings."""
+        cur = _ScriptedCursor(_base_handlers(op_id=OP_UPPER_ID))
+        for bad_gucs, label in (
+            ((None, None, "Dean-Rivera", None), "app.reader_operator_id carrying handle"),
+            ((None, None, None, "Dean-Rivera"), "app.operator_id carrying handle"),
+            (("Dean-Rivera", None, "Dean-Rivera", OP_UPPER_ID), "slot 2 handle alongside valid slot 0/3"),
+            (("Dean-Rivera", None, OP_UPPER_ID, "Dean-Rivera"), "slot 3 handle alongside valid slot 0/2"),
+        ):
+            self.assertFalse(
+                retention._is_genuine_self_lift(
+                    cur,
+                    tenant_id=T1,
+                    placed_by="Dean-Rivera",
+                    raw_handle="Dean-Rivera",
+                    actor="Dean-Rivera",
+                    operator_id=OP_UPPER_ID,
+                    session_gucs=bad_gucs,
+                ),
+                f"must reject {label}: {bad_gucs!r}",
+            )
+
+    def test_cross_operator_uuid_handle_collision_all_four_vectors_and_already_lifted_oracle(self):
+        """[P1] Cross-operator UUID-handle collision (`op_2.handle == op_1.operator_id`
+        in lower or upper hex) fails closed across all 4 vectors (active + already-lifted):
+          1. lower-reader_seat: op_2=(OP2, OP1_ID), GUC reader_seat=OP1_ID
+          2. upper-reader_seat: op_2=(OP2, OP1_ID.upper()), GUC reader_seat=OP1_ID.upper()
+          3. lower-operator_ref: op_2=(OP2, OP1_ID), GUC operator_ref=OP1_ID
+          4. uuid-placed-upper-handle: op_2=(OP2, OP1_ID.upper()), placed_by=OP1_ID
+        """
+        due_t = RECV_T0 + timedelta(days=1)
+        cases = (
+            (
+                "lower-reader_seat",
+                OP_UPPER_ID,
+                "Dean-Rivera",
+                (OP_UPPER_ID, None, None, None),
+            ),
+            (
+                "upper-reader_seat",
+                OP_UPPER_ID.upper(),
+                "Dean-Rivera",
+                (OP_UPPER_ID.upper(), None, None, None),
+            ),
+            (
+                "lower-operator_ref",
+                OP_UPPER_ID,
+                "Dean-Rivera",
+                (None, OP_UPPER_ID, None, None),
+            ),
+            (
+                "uuid-placed-upper-handle",
+                OP_UPPER_ID.upper(),
+                OP_UPPER_ID,
+                (None, None, None, None),
+            ),
+        )
+
+        for label, op2_handle, placed_by_val, guc_tuple in cases:
+            collision_rows = [
+                (OP_UPPER_ID, "Dean-Rivera"),
+                (OP_LOWER_ID, op2_handle),
+            ]
+            # Direct `_is_genuine_self_lift` check (both with and without operator_id)
+            for passed_op_id in (OP_UPPER_ID, None):
+                cur = _ScriptedCursor(
+                    [
+                        (
+                            lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                            collision_rows,
+                        ),
+                    ]
+                )
+                self.assertFalse(
+                    retention._is_genuine_self_lift(
+                        cur,
+                        tenant_id=T1,
+                        placed_by=placed_by_val,
+                        raw_handle="Dean-Rivera",
+                        actor="Dean-Rivera",
+                        operator_id=passed_op_id,
+                        session_gucs=guc_tuple,
+                    ),
+                    f"direct _is_genuine_self_lift must fail closed for {label} (op_id={passed_op_id})",
+                )
+
+            # End-to-end `lift_legal_hold()` check: active AND already-lifted AND backdated
+            # MUST ALL raise flat LookupError (zero state/timestamp oracle, zero UPDATE)!
+            for lifted_at_val, probe_now, state_label in (
+                (None, due_t, "active"),
+                (due_t, due_t + timedelta(hours=1), "already-lifted"),
+                (None, RECV_T0 - timedelta(hours=1), "backdated"),
+            ):
+                conn = _ScriptedConn(
+                    [
+                        (
+                            lambda sql, _p: "current_setting('app.reader_seat'" in sql,
+                            [guc_tuple],
+                        ),
+                        self._elevated_handler(CARD_ELEV, [OP_LOWER_ID]),
+                        (
+                            lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                            [({"kind": "tenant"}, RECV_T0, lifted_at_val, placed_by_val, None)],
+                        ),
+                        (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_ELEV,)]),
+                        (
+                            lambda sql, _p: "SELECT operator_id, handle FROM spine.operators" in sql,
+                            collision_rows,
+                        ),
+                    ]
+                    + _base_handlers(op_id=OP_UPPER_ID)
+                )
+                with patch("packages.spine.retention.holds_role", return_value=True):
+                    with self.assertRaises(
+                        LookupError, msg=f"{label} ({state_label}) must raise flat LookupError"
+                    ) as ctx:
+                        retention.lift_legal_hold(
+                            conn,
+                            tenant_id=T1,
+                            hold_id=HOLD_1,
+                            lifted_by="Dean-Rivera",
+                            reason="Fictional UUID-handle collision spoof attempt.",
+                            now=probe_now,
+                        )
+                self.assertEqual(str(ctx.exception), f"no legal hold {HOLD_1!r} in tenant {T1}")
+                self.assertFalse(any("UPDATE spine.legal_holds" in s for s, _ in conn.executed))
+
 
 if __name__ == "__main__":
     unittest.main()

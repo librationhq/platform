@@ -540,6 +540,37 @@ def _matches_exact_placer(
     return False
 
 
+def _query_matching_operators(
+    cur,
+    *,
+    tenant_id: str,
+    exact_handles: list[str],
+    lower_uuids: list[str],
+    uuids: list[str],
+) -> list[tuple[Any, Any]]:
+    """Query `spine.operators` rows in `tenant_id` matching any exact handle,
+    any lowercase UUID handle collision, or any operator UUID."""
+    clauses: list[str] = []
+    params: list[Any] = [tenant_id]
+    if exact_handles:
+        clauses.append("handle = ANY(%s::text[])")
+        params.append(exact_handles)
+    if lower_uuids:
+        clauses.append("lower(handle) = ANY(%s::text[])")
+        params.append(lower_uuids)
+    if uuids:
+        clauses.append("operator_id = ANY(%s::uuid[])")
+        params.append(uuids)
+    if not clauses:
+        return []
+    cur.execute(
+        "SELECT operator_id, handle FROM spine.operators "
+        f"WHERE tenant_id = %s AND ({' OR '.join(clauses)})",
+        tuple(params),
+    )
+    return list(cur.fetchall())
+
+
 def _is_genuine_self_lift(
     cur,
     *,
@@ -555,15 +586,23 @@ def _is_genuine_self_lift(
 
     Authority-granting invariant (strictly exact, NEVER `.casefold()`):
     `spine.operators` enforces case-sensitive `UNIQUE (tenant_id, handle)` and
-    `_require_campus_role()` authenticates exact `o.handle = %s`. Therefore
-    `placed_by` is resolved against `spine.operators` using exact case-sensitive
-    `handle` OR exact canonical UUID `operator_id` to at most ONE operator row
-    (failing closed if ambiguous). Every explicit caller claim (`raw_handle`,
-    `actor`, `operator_id`) AND every non-empty W6-3 session GUC
-    (`app.reader_seat`, `app.operator_ref`, `app.reader_operator_id`,
-    `app.operator_id`) must match ONLY that single operator's exact handle or
-    canonical lowercase UUID, rejecting whitespace, control/invisible chars,
-    wrapped UUIDs, and case-colliding sibling operators.
+    `_require_campus_role()` authenticates exact `o.handle = %s`. Therefore:
+      1. `placed_by` is resolved against `spine.operators` using exact
+         case-sensitive `handle` OR exact canonical UUID `operator_id` to at
+         most ONE operator row (failing closed if ambiguous).
+      2. ALL non-empty claims (`placed_by`, `actor`, `raw_handle`,
+         `operator_id`, all non-empty `session_gucs`, plus `allowed_uuid`
+         itself) are checked against `spine.operators` (`handle = ANY(...)`,
+         `lower(handle) = ANY(...)`, `operator_id = ANY(...)`): if ANY second
+         operator (`operator_id != allowed_uuid`) matches ANY claim's exact
+         handle, `lower(handle) == uuid`, or UUID, fail closed (`False`).
+      3. Every explicit caller claim (`raw_handle`, `actor`, `operator_id`)
+         AND every non-empty W6-3 session GUC (`app.reader_seat`,
+         `app.operator_ref`, `app.reader_operator_id`, `app.operator_id`) must
+         match ONLY that single operator's exact handle or canonical lowercase
+         UUID, with `uuid_only=True` enforced on `operator_id` and the UUID-only
+         GUC slots `session_gucs[2]` (`app.reader_operator_id`) and
+         `session_gucs[3]` (`app.operator_id`).
     """
     if isinstance(placed_by, uuid.UUID):
         placer_handle: str | None = None
@@ -587,50 +626,104 @@ def _is_genuine_self_lift(
     if operator_id is not None and _exact_canonical_uuid(operator_id) is None:
         return False
 
-    if placer_handle is not None and placer_uuid is not None:
-        cur.execute(
-            "SELECT operator_id, handle FROM spine.operators "
-            "WHERE tenant_id = %s AND (handle = %s OR operator_id = %s::uuid)",
-            (tenant_id, placer_handle, placer_uuid),
-        )
-    elif placer_uuid is not None:
-        cur.execute(
-            "SELECT operator_id, handle FROM spine.operators "
-            "WHERE tenant_id = %s AND operator_id = %s::uuid",
-            (tenant_id, placer_uuid),
-        )
-    else:
-        cur.execute(
-            "SELECT operator_id, handle FROM spine.operators "
-            "WHERE tenant_id = %s AND handle = %s",
-            (tenant_id, placer_handle),
-        )
+    non_empty_gucs: list[tuple[int, Any]] = []
+    for idx, raw_guc in enumerate(session_gucs):
+        if raw_guc is None or raw_guc == "":
+            continue
+        if idx in (2, 3):
+            if _exact_canonical_uuid(raw_guc) is None:
+                return False
+        elif not (
+            isinstance(raw_guc, uuid.UUID)
+            or (isinstance(raw_guc, str) and _is_exact_self_lift_str(raw_guc))
+        ):
+            return False
+        non_empty_gucs.append((idx, raw_guc))
 
-    matched: dict[str, tuple[str, str]] = {}
-    for op_row in cur.fetchall():
-        if len(op_row) < 2:
-            continue
-        row_uuid = _exact_canonical_uuid(op_row[0])
-        row_handle = (
-            op_row[1]
-            if isinstance(op_row[1], str) and _is_exact_self_lift_str(op_row[1])
-            else None
+    claim_handles: set[str] = set()
+    claim_uuids: set[str] = set()
+
+    def _collect_claim(val: Any) -> None:
+        if val is None:
+            return
+        if isinstance(val, str):
+            claim_handles.add(val)
+        cu = _exact_canonical_uuid(val)
+        if cu is not None:
+            claim_uuids.add(cu)
+
+    _collect_claim(placed_by)
+    _collect_claim(actor)
+    _collect_claim(raw_handle)
+    _collect_claim(operator_id)
+    for _idx, raw_guc in non_empty_gucs:
+        _collect_claim(raw_guc)
+
+    def _valid_op_rows(raw_rows: Sequence[Any]) -> list[tuple[str, str]]:
+        out: list[tuple[str, str]] = []
+        for op_row in raw_rows:
+            if len(op_row) < 2:
+                continue
+            row_uuid = _exact_canonical_uuid(op_row[0])
+            row_handle = (
+                op_row[1]
+                if isinstance(op_row[1], str) and _is_exact_self_lift_str(op_row[1])
+                else None
+            )
+            if row_uuid is not None and row_handle is not None:
+                out.append((row_uuid, row_handle))
+        return out
+
+    op_rows = _valid_op_rows(
+        _query_matching_operators(
+            cur,
+            tenant_id=tenant_id,
+            exact_handles=sorted(claim_handles),
+            lower_uuids=sorted(claim_uuids),
+            uuids=sorted(claim_uuids),
         )
-        if row_uuid is None or row_handle is None:
-            continue
+    )
+
+    placer_matched: dict[str, tuple[str, str]] = {}
+    for row_uuid, row_handle in op_rows:
         if (
             (placer_handle is not None and row_handle == placer_handle)
             or (placer_uuid is not None and row_uuid == placer_uuid)
         ):
-            matched[row_uuid] = (row_uuid, row_handle)
+            placer_matched[row_uuid] = (row_uuid, row_handle)
 
-    if len(matched) > 1:
+    if len(placer_matched) > 1:
         return False
-    if len(matched) == 1:
-        allowed_uuid, allowed_handle = next(iter(matched.values()))
+    if len(placer_matched) == 1:
+        allowed_uuid, allowed_handle = next(iter(placer_matched.values()))
     else:
         allowed_handle = placer_handle
         allowed_uuid = placer_uuid
+
+    uuid_targets = set(claim_uuids)
+    if allowed_uuid is not None and allowed_uuid not in uuid_targets:
+        uuid_targets.add(allowed_uuid)
+        op_rows.extend(
+            _valid_op_rows(
+                _query_matching_operators(
+                    cur,
+                    tenant_id=tenant_id,
+                    exact_handles=[],
+                    lower_uuids=[allowed_uuid],
+                    uuids=[],
+                )
+            )
+        )
+
+    for row_uuid, row_handle in op_rows:
+        if row_uuid == allowed_uuid:
+            continue
+        if (
+            row_handle in claim_handles
+            or row_uuid in uuid_targets
+            or row_handle.lower() in uuid_targets
+        ):
+            return False
 
     if not _matches_exact_placer(
         actor, allowed_handle=allowed_handle, allowed_uuid=allowed_uuid
@@ -648,11 +741,12 @@ def _is_genuine_self_lift(
     ):
         return False
 
-    for raw_guc in session_gucs:
-        if raw_guc is None or raw_guc == "":
-            continue
+    for idx, raw_guc in non_empty_gucs:
         if not _matches_exact_placer(
-            raw_guc, allowed_handle=allowed_handle, allowed_uuid=allowed_uuid
+            raw_guc,
+            allowed_handle=allowed_handle,
+            allowed_uuid=allowed_uuid,
+            uuid_only=(idx in (2, 3)),
         ):
             return False
     return True
