@@ -103,12 +103,45 @@ ALLOWED_SEARCH_PATH_SCHEMAS = frozenset({
 ALLOWED_EVENT_TRIGGERS = frozenset({
     ("graph_ri_stays_always", "ddl_command_end", "spine", "harden_graph_ri_on_ddl"),
 })
-ALLOWED_INFORMATION_SCHEMA_TABLES = frozenset({
-    "sql_features",
-    "sql_implementation_info",
-    "sql_parts",
-    "sql_sizing",
-})
+ALLOWED_INFORMATION_SCHEMA_TABLES: dict[str, frozenset[str]] = {
+    "sql_features": frozenset({
+        "feature_id",
+        "feature_name",
+        "sub_feature_id",
+        "sub_feature_name",
+        "is_supported",
+        "is_verified_by",
+        "comments",
+    }),
+    "sql_implementation_info": frozenset({
+        "implementation_info_id",
+        "implementation_info_name",
+        "integer_value",
+        "character_value",
+        "comments",
+    }),
+    "sql_parts": frozenset({
+        "feature_id",
+        "feature_name",
+        "is_supported",
+        "is_verified_by",
+        "comments",
+    }),
+    "sql_sizing": frozenset({
+        "sizing_id",
+        "sizing_name",
+        "supported_value",
+        "comments",
+    }),
+}
+
+# Exact single exclusion for live dynamic pg_catalog.pg_proc derivation:
+# `family(inet)` is the sole overload of `family` in PG18 pg_catalog, while
+# `spine.taxonomy_leaves` (0005_releases.sql) has a benign `family` text column
+# whose CHECK constraint references `family`. Because `family(inet)` can only
+# consume an already-banned `inet` value (never construct one), excluding ONLY
+# `family` from the dynamic pg_catalog.pg_proc set preserves 0 FPs.
+DYNAMIC_PG_CATALOG_EXCLUDED = frozenset({"family"})
 
 # Exact ratchet of landed json/jsonb columns across migrations 0001..0156:
 # 50 active base-table columns + 7 active view columns = 57 entries.
@@ -394,6 +427,146 @@ INVARIANT_A_FORBIDDEN_EXACT = frozenset({
     "earth_box",
     "gc_dist",
     "geo_distance",
+    # PG geometric/network I/O, distance, containment, and stat backend functions
+    # (static baseline; live PG18 audit ALSO dynamically bans EVERY pg_catalog.pg_proc
+    # whose overloads all touch FORBIDDEN_BASE_TYPES!)
+    "point_in",
+    "point_out",
+    "point_recv",
+    "point_send",
+    "point_add",
+    "point_sub",
+    "point_mul",
+    "point_div",
+    "point_distance",
+    "point_horiz",
+    "point_vert",
+    "point_above",
+    "point_below",
+    "point_left",
+    "point_right",
+    "point_eq",
+    "point_ne",
+    "poly_in",
+    "poly_out",
+    "poly_recv",
+    "poly_send",
+    "poly_contain_pt",
+    "poly_contained",
+    "poly_contains",
+    "poly_distance",
+    "poly_npoints",
+    "poly_center",
+    "box_in",
+    "box_out",
+    "box_recv",
+    "box_send",
+    "box_area",
+    "box_center",
+    "box_diagonal",
+    "box_distance",
+    "box_intersect",
+    "box_overlap",
+    "box_contain",
+    "box_contain_pt",
+    "circle_in",
+    "circle_out",
+    "circle_recv",
+    "circle_send",
+    "circle_center",
+    "circle_distance",
+    "pt_contained_circle",
+    "pt_contained_poly",
+    "path_in",
+    "path_out",
+    "path_recv",
+    "path_send",
+    "path_npoints",
+    "path_length",
+    "path_distance",
+    "path_inter",
+    "lseg_in",
+    "lseg_out",
+    "lseg_recv",
+    "lseg_send",
+    "lseg_distance",
+    "lseg_length",
+    "lseg_center",
+    "lseg_interpt",
+    "lseg_intersect",
+    "line_in",
+    "line_out",
+    "line_recv",
+    "line_send",
+    "line_distance",
+    "line_interpt",
+    "line_intersect",
+    "dist_pp",
+    "dist_pl",
+    "dist_ps",
+    "dist_pb",
+    "dist_pc",
+    "dist_ppoly",
+    "dist_ppath",
+    "dist_sl",
+    "dist_sb",
+    "dist_cpoly",
+    "dist_polyp",
+    "close_ps",
+    "close_pl",
+    "close_pb",
+    "close_ls",
+    "close_lseg",
+    "close_sb",
+    "area",
+    "diagonal",
+    "diameter",
+    "radius",
+    "npoints",
+    "isclosed",
+    "isopen",
+    "pclose",
+    "popen",
+    "bound_box",
+    "inet_in",
+    "inet_out",
+    "inet_recv",
+    "inet_send",
+    "cidr_in",
+    "cidr_out",
+    "cidr_recv",
+    "cidr_send",
+    "macaddr_in",
+    "macaddr_out",
+    "macaddr_recv",
+    "macaddr_send",
+    "macaddr8_in",
+    "macaddr8_out",
+    "macaddr8_recv",
+    "macaddr8_send",
+    "inet_same_family",
+    "inet_merge",
+    "inetmi",
+    "inetmi_int8",
+    "inetpl",
+    "network_eq",
+    "network_ne",
+    "network_lt",
+    "network_le",
+    "network_gt",
+    "network_ge",
+    "network_sub",
+    "network_subeq",
+    "network_sup",
+    "network_supeq",
+    "network_overlap",
+    "network_show",
+    "macaddr_trunc",
+    "macaddr8_trunc",
+    "pg_stat_get_activity",
+    "pg_stat_get_wal_senders",
+    "pg_stat_get_backend_client_addr",
+    "pg_stat_get_backend_client_port",
     # PG network / client-IP catalog views, columns, and functions
     "client_addr",
     "client_hostname",
@@ -603,16 +776,30 @@ INVARIANT_C_FORBIDDEN_KEYWORDS = frozenset({
     "pg_execute_server_program",
     "regtype",
     "to_regtype",
+    "regtypein",
+    "regtypeout",
+    "regtyperecv",
+    "regtypesend",
     "regproc",
     "to_regproc",
+    "regprocin",
+    "regprocout",
     "regprocedure",
     "to_regprocedure",
+    "regprocedurein",
+    "regprocedureout",
     "regoper",
     "to_regoper",
+    "regoperin",
+    "regoperout",
     "regoperator",
     "to_regoperator",
+    "regoperatorin",
+    "regoperatorout",
     "pg_input_is_valid",
     "pg_input_error_info",
+    "set_config",
+    "discard",
 })
 
 # Exact SHA-256 legacy pins:
@@ -1266,43 +1453,106 @@ def _parse_pg_int(raw: str) -> int | None:
 
 
 def _eval_int_expr(toks: list[Token]) -> int | None:
-    """Evaluate simple integer constant expressions like `112`, `0x70`, `100 + 12`."""
-    if not toks:
+    """Recursive-descent evaluator for constant integer expressions supporting
+    ``+``, ``-``, ``*``, ``/``, ``%``, unary ``+``/``-``, parentheses, and
+    ``ascii(<str>)`` / ``length(<str>)``."""
+    cleaned = _strip_benign_casts(toks)
+    if not cleaned:
         return None
-    # Unwrap outer parens
-    if toks[0] == Token("OP", "(") and toks[-1] == Token("OP", ")"):
-        depth = 0
-        wraps = True
-        for idx, t in enumerate(toks):
-            if t == Token("OP", "("):
-                depth += 1
-            elif t == Token("OP", ")"):
-                depth -= 1
-                if depth == 0 and idx < len(toks) - 1:
-                    wraps = False
-                    break
-        if wraps:
-            return _eval_int_expr(toks[1:-1])
-    # Single number
-    if len(toks) == 1 and toks[0].kind == "NUM":
-        return _parse_pg_int(toks[0].value)
-    # Unary +/-
-    if len(toks) == 2 and toks[0].kind == "OP" and toks[0].value in ("+", "-") and toks[1].kind == "NUM":
-        val = _parse_pg_int(toks[1].value)
+    pos = 0
+    n = len(cleaned)
+
+    def _parse_add() -> int | None:
+        nonlocal pos
+        val = _parse_mul()
         if val is None:
             return None
-        return -val if toks[0].value == "-" else val
-    # Binary + / - / *
-    if len(toks) == 3 and toks[1].kind == "OP" and toks[1].value in ("+", "-", "*"):
-        lhs = _eval_int_expr([toks[0]])
-        rhs = _eval_int_expr([toks[2]])
-        if lhs is not None and rhs is not None:
-            if toks[1].value == "+":
-                return lhs + rhs
-            if toks[1].value == "-":
-                return lhs - rhs
-            return lhs * rhs
-    return None
+        while pos < n and cleaned[pos].kind == "OP" and cleaned[pos].value in ("+", "-"):
+            op = cleaned[pos].value
+            pos += 1
+            rhs = _parse_mul()
+            if rhs is None:
+                return None
+            val = val + rhs if op == "+" else val - rhs
+        return val
+
+    def _parse_mul() -> int | None:
+        nonlocal pos
+        val = _parse_unary()
+        if val is None:
+            return None
+        while pos < n and cleaned[pos].kind == "OP" and cleaned[pos].value in ("*", "/", "%"):
+            op = cleaned[pos].value
+            pos += 1
+            rhs = _parse_unary()
+            if rhs is None:
+                return None
+            if op == "*":
+                val = val * rhs
+            elif rhs == 0:
+                return None
+            elif op == "/":
+                # PostgreSQL integer division truncates toward zero
+                val = int(val / rhs)
+            else:
+                val = val - int(val / rhs) * rhs
+        return val
+
+    def _parse_unary() -> int | None:
+        nonlocal pos
+        if pos < n and cleaned[pos].kind == "OP" and cleaned[pos].value in ("+", "-"):
+            op = cleaned[pos].value
+            pos += 1
+            val = _parse_unary()
+            if val is None:
+                return None
+            return -val if op == "-" else val
+        return _parse_atom()
+
+    def _parse_atom() -> int | None:
+        nonlocal pos
+        if pos >= n:
+            return None
+        tk = cleaned[pos]
+        if tk == Token("OP", "("):
+            pos += 1
+            val = _parse_add()
+            if val is None or pos >= n or cleaned[pos] != Token("OP", ")"):
+                return None
+            pos += 1
+            return val
+        if tk.kind == "NUM":
+            pos += 1
+            return _parse_pg_int(tk.value)
+        if tk.kind == "IDENT":
+            fn = normalize_ident(tk.value)
+            start = pos
+            if fn == "pg_catalog" and pos + 2 < n and cleaned[pos + 1] == Token("OP", ".") and cleaned[pos + 2].kind == "IDENT":
+                fn = normalize_ident(cleaned[pos + 2].value)
+                pos += 2
+            if fn in ("ascii", "length", "char_length", "character_length") and pos + 1 < n and cleaned[pos + 1] == Token("OP", "("):
+                depth = 1
+                j = pos + 2
+                while j < n and depth > 0:
+                    if cleaned[j] == Token("OP", "("):
+                        depth += 1
+                    elif cleaned[j] == Token("OP", ")"):
+                        depth -= 1
+                    j += 1
+                if depth == 0:
+                    arg = _single_str(cleaned[pos + 2 : j - 1])
+                    if arg is not None:
+                        pos = j
+                        if fn == "ascii":
+                            return ord(arg[0]) if arg else 0
+                        return len(arg)
+            pos = start
+        return None
+
+    res = _parse_add()
+    if res is None or pos != n:
+        return None
+    return res
 
 
 def _decode_pg_bytea_hex_or_escape(val: str, fmt: str) -> str | None:
@@ -1356,10 +1606,10 @@ def _split_call_args(toks: list[Token]) -> list[list[Token]]:
     cur: list[Token] = []
     depth = 0
     for t in toks:
-        if t == Token("OP", "("):
+        if t in (Token("OP", "("), Token("OP", "[")):
             depth += 1
             cur.append(t)
-        elif t == Token("OP", ")"):
+        elif t in (Token("OP", ")"), Token("OP", "]")):
             depth -= 1
             cur.append(t)
         elif t == Token("OP", ",") and depth == 0:
@@ -1406,7 +1656,175 @@ def _single_str(toks: list[Token]) -> str | None:
     return None
 
 
-def _eval_string_func(fn_name: str, raw_args: list[list[Token]]) -> str | None:
+def _eval_sql_trim(inner: list[Token]) -> str | None:
+    """Evaluate SQL-standard ``TRIM([BOTH|LEADING|TRAILING] [chars] FROM s)``."""
+    # Locate top-level FROM keyword
+    depth = 0
+    from_idx = -1
+    for idx, tk in enumerate(inner):
+        if tk == Token("OP", "("):
+            depth += 1
+        elif tk == Token("OP", ")"):
+            depth -= 1
+        elif depth == 0 and tk.kind == "IDENT" and normalize_ident(tk.value) == "from":
+            from_idx = idx
+            break
+    if from_idx == -1:
+        return None
+    mode = "both"
+    lhs = inner[:from_idx]
+    if lhs and lhs[0].kind == "IDENT" and normalize_ident(lhs[0].value) in ("both", "leading", "trailing"):
+        mode = normalize_ident(lhs[0].value)
+        lhs = lhs[1:]
+    chars: str | None = None
+    if lhs:
+        chars = _single_str(lhs)
+        if chars is None:
+            return None
+    target = _single_str(inner[from_idx + 1 :])
+    if target is None:
+        return None
+    if mode == "leading":
+        return target.lstrip(chars)
+    if mode == "trailing":
+        return target.rstrip(chars)
+    return target.strip(chars)
+
+
+def _eval_sql_overlay(inner: list[Token]) -> str | None:
+    """Evaluate ``OVERLAY(s PLACING rep FROM start [FOR count])``."""
+    depth = 0
+    placing_idx = from_idx = for_idx = -1
+    for idx, tk in enumerate(inner):
+        if tk == Token("OP", "("):
+            depth += 1
+        elif tk == Token("OP", ")"):
+            depth -= 1
+        elif depth == 0 and tk.kind == "IDENT":
+            kw = normalize_ident(tk.value)
+            if kw == "placing" and placing_idx == -1:
+                placing_idx = idx
+            elif kw == "from" and placing_idx != -1 and from_idx == -1:
+                from_idx = idx
+            elif kw == "for" and from_idx != -1 and for_idx == -1:
+                for_idx = idx
+    if placing_idx == -1 or from_idx == -1:
+        return None
+    base = _single_str(inner[:placing_idx])
+    rep = _single_str(inner[placing_idx + 1 : from_idx])
+    start_toks = inner[from_idx + 1 : for_idx] if for_idx != -1 else inner[from_idx + 1 :]
+    start = _eval_int_expr(start_toks)
+    if base is None or rep is None or start is None:
+        return None
+    count = _eval_int_expr(inner[for_idx + 1 :]) if for_idx != -1 else len(rep)
+    if count is None or count < 0 or start < 1:
+        return None
+    s0 = start - 1
+    return base[:s0] + rep + base[s0 + count :]
+
+
+def _eval_sql_substring_keywords(inner: list[Token]) -> str | None:
+    """Evaluate SQL-standard ``SUBSTRING(s FROM start [FOR count])``."""
+    depth = 0
+    from_idx = for_idx = -1
+    for idx, tk in enumerate(inner):
+        if tk == Token("OP", "("):
+            depth += 1
+        elif tk == Token("OP", ")"):
+            depth -= 1
+        elif depth == 0 and tk.kind == "IDENT":
+            kw = normalize_ident(tk.value)
+            if kw == "from" and from_idx == -1:
+                from_idx = idx
+            elif kw == "for" and from_idx != -1 and for_idx == -1:
+                for_idx = idx
+    if from_idx == -1:
+        return None
+    base = _single_str(inner[:from_idx])
+    start_toks = inner[from_idx + 1 : for_idx] if for_idx != -1 else inner[from_idx + 1 :]
+    start = _eval_int_expr(start_toks)
+    if base is None or start is None:
+        return None
+    if for_idx != -1:
+        count = _eval_int_expr(inner[for_idx + 1 :])
+        if count is None or count < 0:
+            return None
+        s0 = start - 1
+        lo = max(0, s0)
+        hi = max(0, s0 + count)
+        return base[lo:hi]
+    return base[max(0, start - 1) :]
+
+
+def _eval_pg_array_elements(toks: list[Token]) -> list[str | None] | None:
+    """Extract constant string/null elements from ``ARRAY[...]`` or `'{a,b}'` literal."""
+    cleaned = _strip_benign_casts(toks)
+    # Strip trailing `::text[]` / `::varchar[]`
+    if (
+        len(cleaned) >= 5
+        and cleaned[-4] == Token("OP", "::")
+        and cleaned[-3].kind == "IDENT"
+        and normalize_ident(cleaned[-3].value) in _SAFE_CAST_TYPES
+        and cleaned[-2] == Token("OP", "[")
+        and cleaned[-1] == Token("OP", "]")
+    ):
+        cleaned = cleaned[:-4]
+    if (
+        len(cleaned) >= 3
+        and cleaned[0].kind == "IDENT"
+        and normalize_ident(cleaned[0].value) == "array"
+        and cleaned[1] == Token("OP", "[")
+        and cleaned[-1] == Token("OP", "]")
+    ):
+        elems: list[str | None] = []
+        inner = cleaned[2:-1]
+        if not inner:
+            return []
+        for part in _split_call_args(inner):
+            if len(part) == 1 and part[0].kind == "IDENT" and normalize_ident(part[0].value) == "null":
+                elems.append(None)
+                continue
+            s = _single_str(part)
+            if s is not None:
+                elems.append(s)
+            else:
+                iv = _eval_int_expr(part)
+                if iv is None:
+                    return None
+                elems.append(str(iv))
+        return elems
+    # String-encoded PG array literal '{po,int}'
+    lit = _single_str(cleaned)
+    if lit is not None and lit.startswith("{") and lit.endswith("}"):
+        body = lit[1:-1]
+        if not body:
+            return []
+        out: list[str | None] = []
+        for item in body.split(","):
+            s = item.strip()
+            if s.upper() == "NULL":
+                out.append(None)
+            elif len(s) >= 2 and s[0] == '"' and s[-1] == '"':
+                out.append(s[1:-1].replace('\\"', '"').replace("\\\\", "\\"))
+            else:
+                out.append(s)
+        return out
+    return None
+
+
+def _eval_string_func(fn_name: str, inner: list[Token]) -> str | None:
+    if fn_name == "trim":
+        sql_trim = _eval_sql_trim(inner)
+        if sql_trim is not None:
+            return sql_trim
+    if fn_name == "overlay":
+        return _eval_sql_overlay(inner)
+    if fn_name == "substring":
+        sql_sub = _eval_sql_substring_keywords(inner)
+        if sql_sub is not None:
+            return sql_sub
+
+    raw_args = _split_call_args(inner)
     if fn_name == "chr" and len(raw_args) == 1:
         cp = _eval_int_expr(_strip_benign_casts(raw_args[0]))
         if cp is not None and 0 < cp <= 0x10FFFF:
@@ -1458,6 +1876,96 @@ def _eval_string_func(fn_name: str, raw_args: list[list[Token]]) -> str | None:
         if s0 is not None and s1 is not None and s2 is not None:
             return s0.replace(s1, s2)
         return None
+    if fn_name == "translate" and len(raw_args) == 3:
+        s0, s_from, s_to = (_single_str(a) for a in raw_args)
+        if s0 is not None and s_from is not None and s_to is not None:
+            mapping: dict[str, str] = {}
+            for idx, ch in enumerate(s_from):
+                if ch not in mapping:
+                    mapping[ch] = s_to[idx] if idx < len(s_to) else ""
+            return "".join(mapping.get(ch, ch) for ch in s0)
+        return None
+    if fn_name in ("substr", "substring") and 2 <= len(raw_args) <= 3:
+        s0 = _single_str(raw_args[0])
+        start = _eval_int_expr(raw_args[1])
+        if s0 is None or start is None:
+            return None
+        if len(raw_args) == 3:
+            count = _eval_int_expr(raw_args[2])
+            if count is None or count < 0:
+                return None
+            s_idx = start - 1
+            return s0[max(0, s_idx) : max(0, s_idx + count)]
+        return s0[max(0, start - 1) :]
+    if fn_name == "left" and len(raw_args) == 2:
+        s0 = _single_str(raw_args[0])
+        cnt = _eval_int_expr(raw_args[1])
+        if s0 is None or cnt is None:
+            return None
+        if cnt >= 0:
+            return s0[:cnt]
+        return s0[: max(0, len(s0) + cnt)]
+    if fn_name == "right" and len(raw_args) == 2:
+        s0 = _single_str(raw_args[0])
+        cnt = _eval_int_expr(raw_args[1])
+        if s0 is None or cnt is None:
+            return None
+        if cnt > 0:
+            return s0[-cnt:]
+        if cnt == 0:
+            return ""
+        return s0[min(len(s0), -cnt) :]
+    if fn_name in ("lpad", "rpad") and 2 <= len(raw_args) <= 3:
+        s0 = _single_str(raw_args[0])
+        length = _eval_int_expr(raw_args[1])
+        fill = _single_str(raw_args[2]) if len(raw_args) == 3 else " "
+        if s0 is None or length is None or fill is None or length < 0 or length > 4096:
+            return None
+        if len(s0) >= length:
+            return s0[:length]
+        if not fill:
+            return s0
+        need = length - len(s0)
+        pad = (fill * ((need // len(fill)) + 1))[:need]
+        return (pad + s0) if fn_name == "lpad" else (s0 + pad)
+    if fn_name == "repeat" and len(raw_args) == 2:
+        s0 = _single_str(raw_args[0])
+        cnt = _eval_int_expr(raw_args[1])
+        if s0 is None or cnt is None or cnt < 0 or cnt > 1024 or len(s0) * cnt > 4096:
+            return None
+        return s0 * cnt
+    if fn_name == "array_to_string" and 2 <= len(raw_args) <= 3:
+        elems = _eval_pg_array_elements(raw_args[0])
+        sep = _single_str(raw_args[1])
+        null_str = _single_str(raw_args[2]) if len(raw_args) == 3 else None
+        if elems is None or sep is None:
+            return None
+        out_parts: list[str] = []
+        for el in elems:
+            if el is None:
+                if null_str is not None:
+                    out_parts.append(null_str)
+            else:
+                out_parts.append(el)
+        return sep.join(out_parts)
+    if fn_name == "regexp_replace" and 3 <= len(raw_args) <= 4:
+        s0, pat, rep = (_single_str(raw_args[k]) for k in range(3))
+        flags_s = _single_str(raw_args[3]) if len(raw_args) == 4 else ""
+        if (
+            s0 is None
+            or pat is None
+            or rep is None
+            or flags_s is None
+            or len(s0) > 4096
+            or len(pat) > 256
+        ):
+            return None
+        re_flags = re.IGNORECASE if "i" in flags_s else 0
+        count = 0 if "g" in flags_s else 1
+        try:
+            return re.sub(pat, rep, s0, count=count, flags=re_flags)
+        except re.error:
+            return None
     if fn_name == "lower" and len(raw_args) == 1:
         s = _single_str(raw_args[0])
         return s.casefold() if s is not None else None
@@ -1493,6 +2001,8 @@ def _eval_string_func(fn_name: str, raw_args: list[list[Token]]) -> str | None:
 
 _FOLDABLE_FUNCS = frozenset({
     "chr", "concat", "concat_ws", "format", "reverse", "replace",
+    "translate", "overlay", "substr", "substring", "left", "right",
+    "lpad", "rpad", "repeat", "array_to_string", "regexp_replace",
     "lower", "upper", "btrim", "ltrim", "rtrim", "trim", "decode",
     "convert_from",
 })
@@ -1574,6 +2084,38 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                 changed = True
                 continue
 
+            # 1b. Unwrap benign `CAST(<expr> AS <safe_type>)`
+            if (
+                work[i].kind == "IDENT"
+                and normalize_ident(work[i].value) == "cast"
+                and i + 1 < n
+                and work[i + 1] == Token("OP", "(")
+            ):
+                depth = 1
+                j = i + 2
+                as_idx = -1
+                while j < n and depth > 0:
+                    if work[j] == Token("OP", "("):
+                        depth += 1
+                    elif work[j] == Token("OP", ")"):
+                        depth -= 1
+                    elif depth == 1 and work[j].kind == "IDENT" and normalize_ident(work[j].value) == "as":
+                        as_idx = j
+                    j += 1
+                if depth == 0 and as_idx != -1:
+                    lhs_toks = work[i + 2 : as_idx]
+                    rhs_toks = work[as_idx + 1 : j - 1]
+                    rhs_idents = [
+                        normalize_ident(t.value)
+                        for t in rhs_toks
+                        if t.kind == "IDENT" and normalize_ident(t.value) != "pg_catalog"
+                    ]
+                    if rhs_idents and all(t in _SAFE_CAST_TYPES for t in rhs_idents):
+                        nxt.extend(lhs_toks)
+                        i = j
+                        changed = True
+                        continue
+
             # 2. Unwrap single-string parentheses: `('foo')` -> `'foo'`
             if (
                 work[i] == Token("OP", "(")
@@ -1645,7 +2187,7 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                     j += 1
                 if depth == 0:
                     inner = work[lparen_idx + 1 : j - 1]
-                    folded = _eval_string_func(fn_name, _split_call_args(inner))
+                    folded = _eval_string_func(fn_name, inner)
                     if folded is not None:
                         _add(folded)
                         nxt.append(Token("STR", folded, quoted=True))
@@ -1711,16 +2253,20 @@ def audit_sql_definition(
     context: str,
     kind: str = "sql",
     pin_key: tuple[str, str, str, str] | None = None,
+    extra_forbidden_a: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Run the THREE unconditional Layer 2 invariants (A, B, C) on ``sql``.
 
     Zero ``gram.y`` context-guessing:
     - Invariant A bans forbidden spatial/network/location identifier tokens
-      everywhere in ``sql``.
+      (plus live dynamically-derived ``pg_catalog.pg_proc`` spatial/network/stat
+      function names via ``extra_forbidden_a``) everywhere in ``sql``.
     - Invariant B bans forbidden spatial/network/location/dynamic-SQL words in
-      all raw and constant-folded string literals in ``sql``.
+      all raw and constant-folded string literals in ``sql`` (with camelCase
+      splitting).
     - Invariant C bans dynamic SQL / out-of-band execution / dynamic type
-      resolution / unsafe ``search_path`` mutations everywhere in ``sql``.
+      resolution / session-role & unsafe ``search_path`` mutations everywhere
+      in ``sql``.
 
     ``pin_key`` (``(nspname, proname, identity_args, sha256(prosrc))``) is ONLY
     supplied for ``pg_proc.prosrc`` and ONLY exempts the exact single legacy
@@ -1751,7 +2297,7 @@ def audit_sql_definition(
         norm = normalize_ident(tok.value)
         stripped = norm.lstrip("_")
         hit: str | None = None
-        if stripped in INVARIANT_A_FORBIDDEN_EXACT:
+        if stripped in INVARIANT_A_FORBIDDEN_EXACT or stripped in extra_forbidden_a:
             hit = stripped
         elif any(stripped.startswith(pfx) for pfx in INVARIANT_A_FORBIDDEN_PREFIXES):
             hit = stripped
@@ -1765,17 +2311,29 @@ def audit_sql_definition(
                 f"[Invariant A] {context}: forbidden spatial/network/location token {hit!r}"
             )
 
-    # ── Invariant B: Unconditional String-Literal Ban (with Folding) ────────
+    # ── Invariant B: Unconditional String-Literal Ban (with Folding + camelCase)
     reported_b: set[str] = set()
     for s in extract_all_strings(tokens):
-        norm_s = normalize_text(s)
+        # Preserve original case briefly to split camelCase (e.g. `homeAddress` -> `home_address`)
+        decomposed = unicodedata.normalize("NFKD", s)
+        cleaned_case = "".join(
+            ch for ch in decomposed
+            if unicodedata.category(ch) not in ("Cf", "Mn", "Cc")
+            or ch in ("\n", "\r", "\t")
+        ).translate(_HOMOGLYPHS)
+        norm_s = cleaned_case.casefold()
+        camel_s = _CAMEL_2.sub(r"\1_\2", _CAMEL_1.sub(r"\1_\2", cleaned_case)).casefold()
+
         word_tokens = set(re.findall(r"[a-z0-9_]+", norm_s))
         sub_tokens = [w for w in _NON_ALNUM_RE.split(norm_s) if w]
-        all_candidates = set(word_tokens) | set(sub_tokens)
+        camel_subs = [w for w in _NON_ALNUM_RE.split(camel_s) if w]
+
+        all_candidates = set(word_tokens) | set(sub_tokens) | set(camel_subs)
         for w in list(word_tokens):
             all_candidates.add(w.lstrip("_"))
-        for idx in range(len(sub_tokens) - 1):
-            all_candidates.add(f"{sub_tokens[idx]}_{sub_tokens[idx + 1]}")
+        for seq in (sub_tokens, camel_subs):
+            for idx in range(len(seq) - 1):
+                all_candidates.add(f"{seq[idx]}_{seq[idx + 1]}")
         for cand in sorted(all_candidates):
             if not cand:
                 continue
@@ -1789,22 +2347,23 @@ def audit_sql_definition(
                     f"[Invariant B] {context}: forbidden word {cand!r} in string literal"
                 )
 
-    # ── Invariant C: Unconditional Dynamic SQL / Execution / search_path Ban ─
+    # ── Invariant C: Unconditional Dynamic SQL / Execution / Session Ban ────
     reported_c: set[str] = set()
     n_tok = len(tokens)
     for idx, tok in enumerate(tokens):
         if tok.kind != "IDENT":
             continue
         norm = normalize_ident(tok.value)
+        stripped_c = norm.lstrip("_")
 
-        # 1. Forbidden dynamic-SQL / file-IO / dynamic-type keywords
-        if norm in INVARIANT_C_FORBIDDEN_KEYWORDS:
-            if norm == "execute" and idx == trigger_exec_idx:
+        # 1. Forbidden dynamic-SQL / file-IO / dynamic-type / session-config keywords
+        if stripped_c in INVARIANT_C_FORBIDDEN_KEYWORDS:
+            if stripped_c == "execute" and idx == trigger_exec_idx:
                 continue
-            if norm not in pin_c and norm not in reported_c:
-                reported_c.add(norm)
+            if stripped_c not in pin_c and stripped_c not in reported_c:
+                reported_c.add(stripped_c)
                 violations.append(
-                    f"[Invariant C] {context}: forbidden dynamic-SQL/execution token {norm!r}"
+                    f"[Invariant C] {context}: forbidden dynamic-SQL/execution token {stripped_c!r}"
                 )
 
         # 2. Anonymous DO code block (`DO $$...$$` or `DO LANGUAGE ...`)
@@ -1819,59 +2378,113 @@ def audit_sql_definition(
                         f"[Invariant C] {context}: forbidden anonymous DO block"
                     )
 
-        # 3. `SET [LOCAL|SESSION] search_path ...` or `RESET search_path`
+        # 3. `RESET search_path | ALL | ROLE | SESSION AUTHORIZATION`
         if norm == "reset" and idx + 1 < n_tok and tokens[idx + 1].kind == "IDENT":
-            if normalize_ident(tokens[idx + 1].value) == "search_path":
-                if "reset_search_path" not in reported_c:
-                    reported_c.add("reset_search_path")
+            nxt_kw = normalize_ident(tokens[idx + 1].value)
+            if nxt_kw in ("search_path", "all", "role"):
+                tag = f"reset_{nxt_kw}"
+                if tag not in reported_c:
+                    reported_c.add(tag)
                     violations.append(
-                        f"[Invariant C] {context}: forbidden RESET search_path"
+                        f"[Invariant C] {context}: forbidden RESET {nxt_kw.upper()}"
                     )
+            elif (
+                nxt_kw == "session"
+                and idx + 2 < n_tok
+                and tokens[idx + 2].kind == "IDENT"
+                and normalize_ident(tokens[idx + 2].value) == "authorization"
+            ):
+                if "reset_session_authorization" not in reported_c:
+                    reported_c.add("reset_session_authorization")
+                    violations.append(
+                        f"[Invariant C] {context}: forbidden RESET SESSION AUTHORIZATION"
+                    )
+
+        # 4. `SET [LOCAL|SESSION] (ROLE | SESSION AUTHORIZATION | search_path ...)`
         if norm == "set" and idx + 1 < n_tok:
             j = idx + 1
             if tokens[j].kind == "IDENT" and normalize_ident(tokens[j].value) in ("local", "session"):
-                j += 1
-            if j < n_tok and tokens[j].kind == "IDENT" and normalize_ident(tokens[j].value) == "search_path":
-                # Collect RHS schemas until `;` or SQL keyword boundary
-                k = j + 1
-                if k < n_tok and (
-                    tokens[k] == Token("OP", "=")
-                    or (tokens[k].kind == "IDENT" and normalize_ident(tokens[k].value) == "to")
+                # Note: `SET SESSION AUTHORIZATION ...` has `authorization` right after `session`
+                if (
+                    normalize_ident(tokens[j].value) == "session"
+                    and j + 1 < n_tok
+                    and tokens[j + 1].kind == "IDENT"
+                    and normalize_ident(tokens[j + 1].value) == "authorization"
                 ):
-                    k += 1
-                rhs_schemas: list[str] = []
-                while k < n_tok:
-                    tk = tokens[k]
-                    if tk == Token("OP", ";"):
-                        break
-                    if tk == Token("OP", ","):
+                    if "set_session_authorization" not in reported_c:
+                        reported_c.add("set_session_authorization")
+                        violations.append(
+                            f"[Invariant C] {context}: forbidden SET SESSION AUTHORIZATION"
+                        )
+                    continue
+                j += 1
+            if j < n_tok and tokens[j].kind == "IDENT":
+                target_guc = normalize_ident(tokens[j].value)
+                if target_guc == "role":
+                    if "set_role" not in reported_c:
+                        reported_c.add("set_role")
+                        violations.append(
+                            f"[Invariant C] {context}: forbidden SET ROLE"
+                        )
+                elif (
+                    target_guc == "session"
+                    and j + 1 < n_tok
+                    and tokens[j + 1].kind == "IDENT"
+                    and normalize_ident(tokens[j + 1].value) == "authorization"
+                ):
+                    if "set_session_authorization" not in reported_c:
+                        reported_c.add("set_session_authorization")
+                        violations.append(
+                            f"[Invariant C] {context}: forbidden SET SESSION AUTHORIZATION"
+                        )
+                elif target_guc == "search_path":
+                    k = j + 1
+                    if k < n_tok and (
+                        tokens[k] == Token("OP", "=")
+                        or (tokens[k].kind == "IDENT" and not tokens[k].quoted and normalize_ident(tokens[k].value) == "to")
+                    ):
                         k += 1
-                        continue
-                    if tk.kind in ("IDENT", "STR"):
-                        val = normalize_ident(tk.value)
-                        if val in ("default", "as", "begin", "return", "returns", "language"):
-                            if val == "default" and "set_search_path_default" not in reported_c:
-                                reported_c.add("set_search_path_default")
-                                violations.append(
-                                    f"[Invariant C] {context}: forbidden SET search_path TO DEFAULT"
-                                )
+                    rhs_schemas: list[str] = []
+                    explicit_empty = False
+                    saw_default = False
+                    while k < n_tok:
+                        tk = tokens[k]
+                        if tk == Token("OP", ";"):
                             break
-                        rhs_schemas.append(val)
-                        k += 1
-                        continue
-                    break
-                for v in audit_search_path_value(",".join(rhs_schemas), context):
-                    if v not in violations:
-                        violations.append(v)
-
-        # 4. `set_config('search_path', ...)`
-        if norm == "set_config" and idx + 2 < n_tok and tokens[idx + 1] == Token("OP", "("):
-            if tokens[idx + 2].kind == "STR" and normalize_ident(tokens[idx + 2].value) == "search_path":
-                if "set_config_search_path" not in reported_c:
-                    reported_c.add("set_config_search_path")
-                    violations.append(
-                        f"[Invariant C] {context}: forbidden set_config('search_path', ...)"
-                    )
+                        if tk == Token("OP", ","):
+                            k += 1
+                            continue
+                        if tk.kind in ("IDENT", "STR"):
+                            val = normalize_ident(tk.value)
+                            # ONLY unquoted SQL clause keywords end a SET search_path RHS
+                            if tk.kind == "IDENT" and not tk.quoted and val in (
+                                "default", "as", "begin", "return", "returns", "language"
+                            ):
+                                if val == "default":
+                                    saw_default = True
+                                    if "set_search_path_default" not in reported_c:
+                                        reported_c.add("set_search_path_default")
+                                        violations.append(
+                                            f"[Invariant C] {context}: forbidden SET search_path TO DEFAULT"
+                                        )
+                                break
+                            if tk.kind == "STR" and tk.value == "" and not rhs_schemas:
+                                explicit_empty = True
+                                k += 1
+                                continue
+                            rhs_schemas.append(val)
+                            k += 1
+                            continue
+                        break
+                    if not rhs_schemas and not explicit_empty and not saw_default:
+                        if "empty_search_path" not in reported_c:
+                            reported_c.add("empty_search_path")
+                            violations.append(
+                                f"[Invariant C] {context}: unparseable or empty SET search_path"
+                            )
+                    for v in audit_search_path_value(",".join(rhs_schemas), context):
+                        if v not in violations:
+                            violations.append(v)
 
     return violations
 
@@ -2015,6 +2628,51 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                     f"[Layer 1 Type] {context}: forbidden unwrapped base type(s) {bad}"
                 )
 
+        # ── 5b. Dynamic pg_catalog.pg_proc Ban ([P0-3]) ────────────────────
+        # Derive EVERY built-in pg_catalog function whose overloads ALL touch
+        # FORBIDDEN_BASE_TYPES (geometric/network I/O, distance, containment,
+        # pg_stat_get_activity, pg_stat_get_wal_senders, etc.) with zero FPs on
+        # polymorphic/overloaded SQL built-ins (min, max, text, length, etc.).
+        cur.execute(
+            "SELECT p.proname, p.prorettype, p.proargtypes::oid[], p.proallargtypes "
+            "FROM pg_catalog.pg_proc p "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+            "WHERE n.nspname = 'pg_catalog'"
+        )
+        pg_proc_touches: dict[str, list[bool]] = {}
+        for pname, rettype, argtypes, allargtypes in cur.fetchall():
+            oids: list[int] = [rettype]
+            if argtypes:
+                oids.extend(argtypes)
+            if allargtypes:
+                oids.extend(allargtypes)
+            touches = any(
+                t in FORBIDDEN_BASE_TYPES
+                for oid in oids
+                for _, t in unwrap_base_types(oid)
+            )
+            pg_proc_touches.setdefault(normalize_ident(pname), []).append(touches)
+        dynamic_forbidden_a = frozenset(
+            pname
+            for pname, flags in pg_proc_touches.items()
+            if flags and all(flags) and pname not in DYNAMIC_PG_CATALOG_EXCLUDED
+        )
+
+        def audit_sql(
+            sql: str,
+            *,
+            context: str,
+            kind: str = "sql",
+            pin_key: tuple[str, str, str, str] | None = None,
+        ) -> list[str]:
+            return audit_sql_definition(
+                sql,
+                context=context,
+                kind=kind,
+                pin_key=pin_key,
+                extra_forbidden_a=dynamic_forbidden_a,
+            )
+
         # ── 6. User & pg_temp Schemas ──────────────────────────────────────
         cur.execute(
             f"SELECT n.nspname FROM pg_catalog.pg_namespace n "
@@ -2060,9 +2718,12 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                             f"[Layer 1 JSON Ratchet] unapproved json/jsonb column {col_ctx}"
                         )
 
-        # ── 8. User-Defined Types (domains, composites, ranges, multiranges, enums)
+        # ── 8. User-Defined Types (domains + defaults, composites, ranges, enums)
         cur.execute(
-            f"SELECT t.oid, n.nspname, t.typname, t.typtype, t.typrelid "
+            f"SELECT t.oid, n.nspname, t.typname, t.typtype, t.typrelid, "
+            f"       CASE WHEN t.typdefaultbin IS NOT NULL "
+            f"            THEN pg_catalog.pg_get_expr(t.typdefaultbin, 0) END, "
+            f"       t.typdefault "
             f"FROM pg_catalog.pg_type t "
             f"JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
             f"LEFT JOIN pg_catalog.pg_class c ON c.oid = t.typrelid "
@@ -2072,7 +2733,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             f"       OR (t.typtype = 'c' AND c.relkind = 'c')) "
             f"ORDER BY n.nspname, t.typname"
         )
-        for toid, nspname, typname, typtype, typrelid in cur.fetchall():
+        for toid, nspname, typname, typtype, typrelid, typdef_expr, typdef_raw in cur.fetchall():
             tctx = f"type {nspname}.{typname}"
             if normalize_ident(typname).lstrip("_") in FORBIDDEN_BASE_TYPES:
                 violations.append(f"[Layer 1 Type] forbidden user type name {tctx}")
@@ -2098,6 +2759,16 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                 if any(t in JSON_BASE_TYPES for _, t in bases):
                     violations.append(
                         f"[Layer 1 JSON Ratchet] domain {nspname}.{typname} wraps json/jsonb"
+                    )
+                if typdef_expr:
+                    violations.extend(
+                        audit_sql(typdef_expr, context=f"domain default {nspname}.{typname}")
+                    )
+                elif typdef_raw:
+                    # Literal domain default without typdefaultbin node tree
+                    escaped = typdef_raw.replace("'", "''")
+                    violations.extend(
+                        audit_sql(f"'{escaped}'", context=f"domain default {nspname}.{typname}")
                     )
 
         # Enum labels
@@ -2126,7 +2797,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
         )
         for nspname, relname, viewdef in cur.fetchall():
             violations.extend(
-                audit_sql_definition(viewdef or "", context=f"view {nspname}.{relname}")
+                audit_sql(viewdef or "", context=f"view {nspname}.{relname}")
             )
 
         # ── 10. Rules (pg_rewrite) ─────────────────────────────────────────
@@ -2149,7 +2820,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             rhits = find_forbidden_location_identifier(rulename)
             if rhits:
                 violations.append(f"[Layer 1 Identifier] {rctx} matches {rhits}")
-            violations.extend(audit_sql_definition(ruledef or "", context=rctx))
+            violations.extend(audit_sql(ruledef or "", context=rctx))
 
         # ── 11. Functions, Procedures, Aggregates (pg_proc) ────────────────
         cur.execute(
@@ -2239,7 +2910,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             # Check parameter default expressions (ZERO legacy pins)
             if arg_defaults:
                 violations.extend(
-                    audit_sql_definition(arg_defaults, context=f"{fctx} argdefaults")
+                    audit_sql(arg_defaults, context=f"{fctx} argdefaults")
                 )
 
             # Check prosrc with exact SHA-256 legacy pins
@@ -2253,7 +2924,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                 ):
                     matched_pins.add(pin_key)
                 violations.extend(
-                    audit_sql_definition(
+                    audit_sql(
                         prosrc,
                         context=f"{fctx} prosrc",
                         pin_key=pin_key,
@@ -2263,7 +2934,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             # Check SQL-standard BEGIN ATOMIC / RETURN bodies (ZERO legacy pins)
             if has_sqlbody and funcdef_sqlbody:
                 violations.extend(
-                    audit_sql_definition(
+                    audit_sql(
                         funcdef_sqlbody,
                         context=f"{fctx} prosqlbody",
                     )
@@ -2312,7 +2983,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             chits = find_forbidden_location_identifier(conname)
             if chits:
                 violations.append(f"[Layer 1 Identifier] {cctx} matches {chits}")
-            violations.extend(audit_sql_definition(condef or "", context=cctx))
+            violations.extend(audit_sql(condef or "", context=cctx))
 
         # ── 14. Column Defaults & Generated Columns (STORED + PG18 VIRTUAL) ─
         cur.execute(
@@ -2328,8 +2999,26 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
         )
         for nspname, relname, attname, expr in cur.fetchall():
             violations.extend(
-                audit_sql_definition(
+                audit_sql(
                     expr or "", context=f"attrdef {nspname}.{relname}.{attname}"
+                )
+            )
+
+        # ── 14b. Partitioned Table Key Expressions (pg_partitioned_table) ──
+        cur.execute(
+            f"SELECT n.nspname, c.relname, "
+            f"       pg_catalog.pg_get_expr(pt.partexprs, pt.partrelid) "
+            f"FROM pg_catalog.pg_partitioned_table pt "
+            f"JOIN pg_catalog.pg_class c ON c.oid = pt.partrelid "
+            f"JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+            f"WHERE {user_schema_filter} AND pt.partexprs IS NOT NULL "
+            f"ORDER BY n.nspname, c.relname"
+        )
+        for nspname, relname, partexprs in cur.fetchall():
+            violations.extend(
+                audit_sql(
+                    partexprs or "",
+                    context=f"partition expr {nspname}.{relname}",
                 )
             )
 
@@ -2347,7 +3036,26 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             ihits = find_forbidden_location_identifier(idxname)
             if ihits:
                 violations.append(f"[Layer 1 Identifier] {ictx} matches {ihits}")
-            violations.extend(audit_sql_definition(idxdef or "", context=ictx))
+            violations.extend(audit_sql(idxdef or "", context=ictx))
+
+        # ── 15b. Extended Statistics Objects (pg_statistic_ext.stxexprs) ───
+        cur.execute(
+            f"SELECT n.nspname, sx.stxname, c.relname, "
+            f"       CASE WHEN sx.stxexprs IS NOT NULL "
+            f"            THEN pg_catalog.pg_get_expr(sx.stxexprs, sx.stxrelid) END "
+            f"FROM pg_catalog.pg_statistic_ext sx "
+            f"JOIN pg_catalog.pg_namespace n ON n.oid = sx.stxnamespace "
+            f"JOIN pg_catalog.pg_class c ON c.oid = sx.stxrelid "
+            f"WHERE {user_schema_filter} "
+            f"ORDER BY n.nspname, sx.stxname"
+        )
+        for nspname, stxname, relname, stxexprs in cur.fetchall():
+            sctx = f"statistics {nspname}.{stxname} on {relname}"
+            shits = find_forbidden_location_identifier(stxname)
+            if shits:
+                violations.append(f"[Layer 1 Identifier] {sctx} matches {shits}")
+            if stxexprs:
+                violations.extend(audit_sql(stxexprs, context=sctx))
 
         # ── 16. RLS Policies ───────────────────────────────────────────────
         cur.execute(
@@ -2366,10 +3074,10 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             if phits:
                 violations.append(f"[Layer 1 Identifier] {pctx} matches {phits}")
             if polqual:
-                violations.extend(audit_sql_definition(polqual, context=f"{pctx} USING"))
+                violations.extend(audit_sql(polqual, context=f"{pctx} USING"))
             if polwithcheck:
                 violations.extend(
-                    audit_sql_definition(polwithcheck, context=f"{pctx} WITH CHECK")
+                    audit_sql(polwithcheck, context=f"{pctx} WITH CHECK")
                 )
 
         # ── 17. Triggers (names, WHEN quals, trigger arguments) ────────────
@@ -2397,7 +3105,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             if thits:
                 violations.append(f"[Layer 1 Identifier] {tctx} matches {thits}")
             violations.extend(
-                audit_sql_definition(tgdef or "", context=tctx, kind="trigger")
+                audit_sql(tgdef or "", context=tctx, kind="trigger")
             )
 
         # ── 18. SQL Comments (pg_description on user objects) ──────────────
@@ -2445,48 +3153,121 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                         )
                     )
 
-        # ── 20. Anti-Pollution Checks on pg_catalog & information_schema ───
-        # 20a. pg_catalog must contain zero user tables/matviews/foreign tables,
-        # zero non-pg_* views, zero triggers/policies, zero plpgsql functions,
-        # and zero location-named user objects (oid >= 16384).
+        # ── 20. Anti-Pollution Checks on pg_catalog & information_schema ([P0-1])
+        # In PostgreSQL 18, all initdb-created objects in pg_catalog and
+        # information_schema have oid < 16384 (FirstNormalObjectId). ANY object
+        # with oid >= 16384 in either system schema is unconditionally forbidden.
         cur.execute(
-            "SELECT c.relname, c.relkind, c.oid "
+            "SELECT n.nspname, c.relname, c.relkind, c.oid "
             "FROM pg_catalog.pg_class c "
             "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-            "WHERE n.nspname = 'pg_catalog' AND c.oid >= 16384"
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND c.oid >= 16384 "
+            "ORDER BY n.nspname, c.relname"
         )
-        for relname, relkind, _oid in cur.fetchall():
-            if relkind in ("r", "p", "m", "f"):
-                violations.append(
-                    f"[Layer 1 System Pollution] user relation pg_catalog.{relname} ({relkind})"
-                )
-            elif relkind == "v" and not relname.startswith("pg_"):
-                violations.append(
-                    f"[Layer 1 System Pollution] non-pg_* view pg_catalog.{relname}"
-                )
-            hits = find_forbidden_location_identifier(relname)
-            if hits:
-                violations.append(
-                    f"[Layer 1 System Pollution] pg_catalog.{relname} matches {hits}"
-                )
+        for nspname, relname, relkind, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user relation {nspname}.{relname} ({relkind}, oid>=16384)"
+            )
 
         cur.execute(
-            "SELECT p.proname, l.lanname "
+            "SELECT n.nspname, p.proname, l.lanname, p.oid "
             "FROM pg_catalog.pg_proc p "
             "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
             "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
-            "WHERE n.nspname = 'pg_catalog' AND p.oid >= 16384"
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND p.oid >= 16384 "
+            "ORDER BY n.nspname, p.proname"
         )
-        for proname, lanname in cur.fetchall():
-            if lanname not in ("internal", "c", "sql"):
-                violations.append(
-                    f"[Layer 1 System Pollution] pg_catalog.{proname} uses language {lanname!r}"
-                )
-            hits = find_forbidden_location_identifier(proname)
-            if hits:
-                violations.append(
-                    f"[Layer 1 System Pollution] pg_catalog.{proname} matches {hits}"
-                )
+        for nspname, proname, lanname, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user function {nspname}.{proname} ({lanname}, oid>=16384)"
+            )
+
+        cur.execute(
+            "SELECT n.nspname, t.typname, t.typtype, t.oid "
+            "FROM pg_catalog.pg_type t "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND t.oid >= 16384 "
+            "ORDER BY n.nspname, t.typname"
+        )
+        for nspname, typname, typtype, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user type {nspname}.{typname} ({typtype}, oid>=16384)"
+            )
+
+        cur.execute(
+            "SELECT n.nspname, c.relname, r.rulename, r.oid "
+            "FROM pg_catalog.pg_rewrite r "
+            "JOIN pg_catalog.pg_class c ON c.oid = r.ev_class "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND r.oid >= 16384 "
+            "ORDER BY n.nspname, c.relname, r.rulename"
+        )
+        for nspname, relname, rulename, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user rule {nspname}.{relname}.{rulename} (oid>=16384)"
+            )
+
+        cur.execute(
+            "SELECT n.nspname, coalesce(c.relname, t.typname), con.conname, con.oid "
+            "FROM pg_catalog.pg_constraint con "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = con.connamespace "
+            "LEFT JOIN pg_catalog.pg_class c ON c.oid = con.conrelid "
+            "LEFT JOIN pg_catalog.pg_type t ON t.oid = con.contypid "
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND con.oid >= 16384 "
+            "ORDER BY n.nspname, con.conname"
+        )
+        for nspname, objname, conname, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user constraint {nspname}.{objname}.{conname} (oid>=16384)"
+            )
+
+        cur.execute(
+            "SELECT n.nspname, c.relname, a.attname, d.oid "
+            "FROM pg_catalog.pg_attrdef d "
+            "JOIN pg_catalog.pg_class c ON c.oid = d.adrelid "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+            "JOIN pg_catalog.pg_attribute a "
+            "  ON a.attrelid = d.adrelid AND a.attnum = d.adnum "
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND d.oid >= 16384 "
+            "ORDER BY n.nspname, c.relname, a.attnum"
+        )
+        for nspname, relname, attname, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user attrdef {nspname}.{relname}.{attname} (oid>=16384)"
+            )
+
+        cur.execute(
+            "SELECT n.nspname, c.relname, i.indexrelid "
+            "FROM pg_catalog.pg_index i "
+            "JOIN pg_catalog.pg_class c ON c.oid = i.indexrelid "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND i.indexrelid >= 16384 "
+            "ORDER BY n.nspname, c.relname"
+        )
+        for nspname, idxname, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user index {nspname}.{idxname} (oid>=16384)"
+            )
+
+        cur.execute(
+            "SELECT n.nspname, o.oprname, o.oid "
+            "FROM pg_catalog.pg_operator o "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = o.oprnamespace "
+            "WHERE n.nspname IN ('pg_catalog', 'information_schema') "
+            "  AND o.oid >= 16384 "
+            "ORDER BY n.nspname, o.oprname"
+        )
+        for nspname, oprname, _oid in cur.fetchall():
+            violations.append(
+                f"[Layer 1 System Pollution] user operator {nspname}.{oprname} (oid>=16384)"
+            )
 
         cur.execute(
             "SELECT n.nspname, c.relname, t.tgname "
@@ -2512,8 +3293,9 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                 f"[Layer 1 System Pollution] policy {polname} on {nspname}.{relname}"
             )
 
-        # 20b. information_schema must contain zero unexpected base tables,
-        # zero non-_pg_* / non-sql functions, and zero spatial/network/location objects.
+        # Enforce exact column allowlist on the 4 built-in information_schema tables
+        # (catches `ALTER TABLE information_schema.sql_features ADD COLUMN ...`,
+        # which keeps pg_class.oid < 16384!) and check all information_schema columns.
         cur.execute(
             "SELECT c.relname, c.relkind, c.oid "
             "FROM pg_catalog.pg_class c "
@@ -2526,26 +3308,23 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                 violations.append(
                     f"[Layer 1 System Pollution] unapproved table information_schema.{relname}"
                 )
-            hits = find_forbidden_location_identifier(relname)
-            if hits:
-                violations.append(
-                    f"[Layer 1 System Pollution] information_schema.{relname} matches {hits}"
-                )
+            expected_cols = ALLOWED_INFORMATION_SCHEMA_TABLES.get(relname) if relkind == "r" else None
             for attname, atttypid in rel_attrs.get(reloid, ()):
+                if expected_cols is not None and attname not in expected_cols:
+                    violations.append(
+                        f"[Layer 1 System Pollution] unexpected column information_schema.{relname}.{attname}"
+                    )
                 check_type_oid(atttypid, f"information_schema.{relname}.{attname}")
-
-        cur.execute(
-            "SELECT p.proname, l.lanname "
-            "FROM pg_catalog.pg_proc p "
-            "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
-            "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
-            "WHERE n.nspname = 'information_schema'"
-        )
-        for proname, lanname in cur.fetchall():
-            if lanname != "sql" or not proname.startswith("_pg_"):
-                violations.append(
-                    f"[Layer 1 System Pollution] unexpected function information_schema.{proname} ({lanname})"
-                )
+                bases = unwrap_base_types(atttypid)
+                if any(t in JSON_BASE_TYPES for _, t in bases):
+                    violations.append(
+                        f"[Layer 1 System Pollution] json/jsonb column information_schema.{relname}.{attname}"
+                    )
+                col_hits = find_forbidden_location_identifier(attname)
+                if col_hits:
+                    violations.append(
+                        f"[Layer 1 System Pollution] information_schema.{relname}.{attname} matches {col_hits}"
+                    )
 
     return violations, matched_pins
 
@@ -2673,6 +3452,26 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             "SELECT client_addr FROM pg_stat_activity",
             "SELECT ST_MakePoint(1.0, 2.0)",
             "SELECT ll_to_earth(1.0, 2.0)",
+            # [P0-3] PG18 geometric / network / stat backend functions
+            "SELECT point_in('(0,0)')",
+            "SELECT poly_in('((0,0),(1,1),(0,1))')",
+            "SELECT poly_contain_pt(a, b)",
+            "SELECT point_distance(a, b)",
+            "SELECT box_in('((0,0),(1,1))')",
+            "SELECT circle_in('<(0,0),1>')",
+            "SELECT path_in('((0,0),(1,1))')",
+            "SELECT lseg_in('((0,0),(1,1))')",
+            "SELECT line_in('{1,2,3}')",
+            "SELECT inet_in('192.0.2.1')",
+            "SELECT cidr_in('192.0.2.0/24')",
+            "SELECT macaddr_in('08:00:2b:01:02:03')",
+            "SELECT macaddr8_in('08:00:2b:01:02:03:04:05')",
+            "SELECT pt_contained_circle(a, b)",
+            "SELECT dist_pp(a, b)",
+            "SELECT area(x)",
+            "SELECT * FROM pg_stat_get_activity(NULL)",
+            "SELECT * FROM pg_stat_get_wal_senders()",
+            "SELECT pg_stat_get_backend_client_addr(1)",
             # Homoglyph / NFKD / zero-width obfuscated identifiers
             "SELECT x::\uff50\uff4f\uff49\uff4e\uff54",          # fullwidth point
             "SELECT x::p\u043eint",                              # Cyrillic о
@@ -2720,6 +3519,29 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             "SELECT 'user_\u200blocation'",
             "SELECT 'l\u0430titude'",  # Cyrillic а
             "SELECT 'home_address'",
+            # [P1-5] Extended constant folding & camelCase string splitting
+            "SELECT chr((100 + 20) - 8) || chr(222 / 2) || chr(315 % 210) || chr(11 * 10) || chr(-(-116))",
+            "SELECT chr(ascii('p')) || 'oint'",
+            "SELECT translate('qoknu', 'qku', 'pit')",
+            "SELECT overlay('pxxnt' placing 'oi' from 2 for 2)",
+            "SELECT substr('xxpointyy', 3, 5)",
+            "SELECT substring('xxpointyy' from 3 for 5)",
+            "SELECT left('pointxx', 5)",
+            "SELECT right('xxpoint', 5)",
+            "SELECT lpad('nt', 5, 'poi')",
+            "SELECT rpad('po', 5, 'int')",
+            "SELECT repeat('ip_', 1) || 'addr'",
+            "SELECT array_to_string(ARRAY['po', 'int'], '')",
+            "SELECT array_to_string('{po,int}'::text[], '')",
+            "SELECT regexp_replace('p123int', '[0-9]+', 'o')",
+            "SELECT trim(BOTH 'x' FROM 'xxpointxx')",
+            "SELECT CAST('po' AS text) || CAST('int' AS character varying)",
+            "SELECT 'homeAddress'",
+            "SELECT 'userLocation'",
+            "SELECT 'ipAddress'",
+            "SELECT 'clientIp'",
+            "SELECT 'postalCode'",
+            "SELECT 'macAddress'",
         ]
         for sql in attacks:
             violations = audit_sql_definition(sql, context="attack-b")
@@ -2751,6 +3573,26 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             "SELECT pg_input_is_valid('(0,0)', t);",
             "SELECT to_regtype(t);",
             "SELECT t::regtype;",
+            # [P0-4] Leading-underscore reg* arrays, *in/*out I/O, set_config, RESET/DISCARD/ROLE, quoted search_path
+            "SELECT NULL::_regtype;",
+            "SELECT NULL::_regproc;",
+            "SELECT NULL::_regprocedure;",
+            "SELECT NULL::_regoper;",
+            "SELECT NULL::_regoperator;",
+            "SELECT regtypein('text');",
+            "SELECT regprocin('now');",
+            "SELECT set_config('app.x', 'y', true);",
+            "RESET ALL;",
+            "DISCARD ALL;",
+            "DISCARD TEMP;",
+            "SET ROLE spine_app;",
+            "SET LOCAL ROLE NONE;",
+            "SET SESSION AUTHORIZATION DEFAULT;",
+            "RESET ROLE;",
+            "RESET SESSION AUTHORIZATION;",
+            'SET LOCAL search_path = "as", information_schema;',
+            'SET search_path = "begin", evil_schema;',
+            "SET search_path = ;",
             "SET search_path = information_schema;",
             "SET LOCAL search_path TO evil_schema;",
             "SET search_path TO DEFAULT;",
@@ -3048,13 +3890,48 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ),
             (["CREATE FOREIGN DATA WRAPPER adv_fdw"], "[Layer 1 FDW]"),
             (["CREATE EXTENSION vector"], "[Layer 1 Extension]"),
-            # pg_temp & information_schema pollution
+            # pg_temp & information_schema pollution ([P0-1])
             (["CREATE TEMP TABLE adv_tmp (p point)"], "[Layer 1 Type]"),
             (["CREATE TABLE information_schema.adv_is (id int)"], "[Layer 1 System Pollution]"),
             (
                 [
                     "CREATE FUNCTION information_schema.adv_fn() RETURNS int LANGUAGE sql "
                     "AS $$ SELECT 1 $$"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION information_schema._pg_evil() RETURNS text LANGUAGE sql "
+                    "AS $$ SELECT '(0,0)'::point::text $$"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["CREATE VIEW information_schema.adv_v AS SELECT 1 AS ok"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                ["ALTER TABLE information_schema.sql_features ADD COLUMN extra_col text"],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "ALTER TABLE information_schema.sql_features "
+                    "ADD CONSTRAINT adv_ck CHECK (feature_id <> '')"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "ALTER TABLE information_schema.sql_features "
+                    "ALTER COLUMN comments SET DEFAULT 'x'"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE INDEX adv_is_idx ON information_schema.sql_features (feature_id)"
                 ],
                 "[Layer 1 System Pollution]",
             ),
@@ -3163,6 +4040,128 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 [
                     "CREATE FUNCTION spine.adv_sp() RETURNS int LANGUAGE sql "
                     "SET search_path = information_schema AS $$ SELECT 1 $$"
+                ],
+                "[Invariant C]",
+            ),
+            # [P0-2] Domain DEFAULT, partitioned table key expr, extended statistics expr
+            (
+                ["CREATE DOMAIN spine.adv_dom_def AS text DEFAULT inet_client_addr()::text"],
+                "[Invariant A]",
+            ),
+            (
+                [
+                    "CREATE TABLE spine.adv_part (id int, t text) "
+                    "PARTITION BY LIST ((id + area(box '((0,0),(1,1))')::int))"
+                ],
+                "[Invariant A]",
+            ),
+            (
+                [
+                    "CREATE TABLE spine.adv_stx_t (id int, t text)",
+                    "CREATE STATISTICS spine.adv_stx "
+                    "ON (id + area(box '((0,0),(1,1))')::int) FROM spine.adv_stx_t",
+                ],
+                "[Invariant A]",
+            ),
+            # [P0-3] Built-in pg_catalog geometric/network/stat functions (including
+            # `inetnot`, which is NOT in the static list — proving live dynamic pg_proc derivation!)
+            (
+                [
+                    "CREATE FUNCTION spine.adv_pgproc_io() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT point_in('(0,0)')::text $$"
+                ],
+                "[Invariant A]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_pgproc_stat() RETURNS int LANGUAGE sql AS $$ "
+                    "SELECT count(*)::int FROM pg_stat_get_activity(NULL) $$"
+                ],
+                "[Invariant A]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_pgproc_dyn() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT inetnot(NULL)::text $$"
+                ],
+                "[Invariant A]",
+            ),
+            # [P1-5] Extended constant folding & camelCase string literals
+            (
+                [
+                    "CREATE FUNCTION spine.adv_overlay() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT overlay('pxxnt' placing 'oi' from 2 for 2) $$"
+                ],
+                "[Invariant B]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_translate() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT translate('qoknu', 'qku', 'pit') $$"
+                ],
+                "[Invariant B]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_arrstr() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT array_to_string(ARRAY['po', 'int'], '') $$"
+                ],
+                "[Invariant B]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_camel() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT 'homeAddress' $$"
+                ],
+                "[Invariant B]",
+            ),
+            # [P0-4] Leading-underscore reg* arrays, regtypein, set_config, RESET/DISCARD/ROLE, quoted search_path
+            (
+                [
+                    "CREATE FUNCTION spine.adv_arr_regtype() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT NULL::_regtype::text $$"
+                ],
+                "[Invariant C]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_regtypein() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT regtypein('text')::text $$"
+                ],
+                "[Invariant C]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_setcfg() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT set_config('app.x', 'y', true) $$"
+                ],
+                "[Invariant C]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_reset_all() RETURNS void LANGUAGE plpgsql AS $$ "
+                    "BEGIN RESET ALL; END; $$"
+                ],
+                "[Invariant C]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_discard() RETURNS void LANGUAGE plpgsql AS $$ "
+                    "BEGIN DISCARD TEMP; END; $$"
+                ],
+                "[Invariant C]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_set_role() RETURNS void LANGUAGE plpgsql AS $$ "
+                    "BEGIN SET LOCAL ROLE NONE; END; $$"
+                ],
+                "[Invariant C]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_quoted_sp() RETURNS void LANGUAGE plpgsql AS $$ "
+                    'BEGIN SET LOCAL search_path = "as", information_schema; END; $$'
                 ],
                 "[Invariant C]",
             ),
