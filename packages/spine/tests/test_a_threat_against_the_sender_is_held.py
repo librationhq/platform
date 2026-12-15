@@ -531,11 +531,12 @@ _PINNED = {
                                  "can", "could", "please", "thank",
                                  "thanks", "let"),
     "_THREAT_E1_FORMS_EN": ("killing", "killin", "murdering", "murderin"),
-    "_THREAT_E1_BE_EN": ("is", "are", "am", "was", "were", "s", "re", "m",
-                         "im", "its", "thats", "youre", "hes", "shes",
+    "_THREAT_E1_BE_EN": ("is", "are", "was", "were", "s", "re",
+                         "its", "thats", "youre", "hes", "shes",
                          "theyre"),
     "_THREAT_E1_PERSONS_EN": (
-        "he", "she", "they", "him", "her", "them", "hes", "shes", "theyre",
+        "i", "he", "she", "they", "him", "her", "them", "hes", "shes",
+        "theyre",
         "someone", "somebody", "ex", "boyfriend", "girlfriend", "husband",
         "wife", "partner", "bf", "gf", "fiance", "fiancee", "dad", "father",
         "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
@@ -1227,7 +1228,8 @@ _STRETCHED_LISTS = (
 #: The lists read as written, on purpose: a barrier word only ever stops a
 #: window, so a stretched one ("sooo", "queee") never stops one (toward
 #: holding): "The ball hit sooo me" is held, "The ball hit so me" is not.
-_READ_AS_WRITTEN = ("barrier ES", "barrier EN", "barrier EN, E1's clause")
+_READ_AS_WRITTEN = ("barrier ES", "barrier EN", "barrier EN, E1's clause",
+                    "E1 be")
 #: The readings of a word the rule declares (tripwire.py, the rule's
 #: header), each a way a phone writes the word: its last letter run three
 #: times ("stretched"), a format character inside it ("format"); on a
