@@ -63,6 +63,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN PAGES, STALE FIRST. DRAFT fixed clock: a backup past its stored
@@ -306,6 +307,13 @@ def open_dispatch(conn, *, tenant_id: str) -> OpenDispatch:
         # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW — the
         # tenancy tooth, first, the sibling reads' verbatim posture.
         assert_session_tenant(cur, tenant_id)
+        try:
+            tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        except ValueError:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            ) from None
         cur.execute(_PAGES, {"t": tenant_id})
         page_rows = cur.fetchall()
         attempts: dict[str, list[DispatchAttempt]] = {

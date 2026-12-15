@@ -162,6 +162,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine.notify.owed import SEAT_HOLDS
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 # THE OPEN QUEUE, HIGH-NEED FIRST. The founder's page mark sorts to the top
@@ -285,6 +286,13 @@ def read_escalations(conn, *, tenant_id: str) -> OpenEscalations:
         # is unreached" said about the wrong campus is the silent zero that
         # actually reaches this seat. Refuse loudly (naming the GUC) instead.
         assert_session_tenant(cur, tenant_id)
+        try:
+            tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        except ValueError:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            ) from None
         cur.execute(_OPEN, {"t": tenant_id})
         rows = cur.fetchall()
     return OpenEscalations(escalations=[

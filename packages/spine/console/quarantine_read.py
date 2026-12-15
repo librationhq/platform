@@ -119,8 +119,21 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict
 
-from packages.spine.intake.damper import INTAKE_SOURCE, priority_of
+from packages.spine.intake.damper import (
+    ALLOWED_CHANNELS,
+    INTAKE_SOURCE,
+    _ALLOWED_TIERS as _DAMPER_ALLOWED_TIERS,
+    priority_of,
+)
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
+
+#: Closed ratified allowlists for fields surfaced out of `staging_row` (#3176).
+#: Derived directly from `intake/damper.py` (single source of truth). Any
+#: unrecognised or poisoned value maps to `None` so untrusted strings never
+#: breach this surface's zero-person-data contract.
+_ALLOWED_CHANNELS = frozenset(ALLOWED_CHANNELS)
+_ALLOWED_TIERS = frozenset(_DAMPER_ALLOWED_TIERS)
 
 #: The marker `intake/damper.py`'s two writers put on a REPORT-shaped row.
 #: `store/fold.py`'s rows carry no `source` key at all — they are an
@@ -260,6 +273,13 @@ def read_quarantine(conn, *, tenant_id: str) -> OpenQuarantine:
         # the surface built because something WAS destroyed — is the same lie
         # by another route. Refuse loudly, naming the GUC.
         assert_session_tenant(cur, tenant_id)
+        try:
+            tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        except ValueError:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            ) from None
         cur.execute(_OPEN, {"t": tenant_id})
         rows = cur.fetchall()
     return OpenQuarantine(quarantined=[
@@ -279,28 +299,41 @@ def _row(quarantine_id, reason, created_at, staging_row) -> QuarantinedRow:
     prove something was destroyed at all.
     """
     row = staging_row if isinstance(staging_row, dict) else {}
-    payload = row.get("payload")
-    if not isinstance(payload, dict):
-        payload = {}
-    text = payload.get("content_text")
-    channel = payload.get("source_channel")
-    if not isinstance(channel, str):
-        channel = None
+    raw_source = row.get("source")
+    is_intake = type(raw_source) is str and raw_source == INTAKE_SOURCE
+    source = INTAKE_SOURCE if is_intake else None
+
+    claimed_channel: str | None = None
+    claimed_tier: str | None = None
+    claimed_lane: str | None = None
+    if is_intake:
+        payload = row.get("payload")
+        if isinstance(payload, dict):
+            raw_channel = payload.get("source_channel")
+            if type(raw_channel) is str and raw_channel in _ALLOWED_CHANNELS:
+                claimed_channel = raw_channel
+            raw_tier = payload.get("verification_tier")
+            if type(raw_tier) is str and raw_tier in _ALLOWED_TIERS:
+                claimed_tier = raw_tier
+            text = payload.get("content_text")
+            if type(text) is str and text:
+                # THE WORDS ARE READ AND NOT RETURNED. `priority_of` is the
+                # arrival path's own function (one home — `damper.headroom`'s
+                # lesson), and its closed 3-word answer is the only thing
+                # that leaves this line. It is asked with the ratified
+                # CLAIMED channel (ruling 127: a texted reserved word is the
+                # emergency lane on a text only).
+                claimed_lane = priority_of(
+                    text, source_channel=claimed_channel
+                )
+
     return QuarantinedRow(
         quarantine_id=str(quarantine_id),
         reason=reason,
         quarantined_at=created_at,
-        source=row.get("source") if isinstance(row.get("source"), str)
-        else None,
-        readmittable=row.get("source") == INTAKE_SOURCE,
-        claimed_channel=channel,
-        claimed_tier=payload.get("verification_tier")
-        if isinstance(payload.get("verification_tier"), str) else None,
-        # THE WORDS ARE READ AND NOT RETURNED. `priority_of` is the arrival
-        # path's own function (one home — `damper.headroom`'s lesson), and
-        # its answer is the only thing that leaves this line. It is asked
-        # with the CLAIMED channel (ruling 127: a texted reserved word is
-        # the emergency lane on a text only).
-        claimed_lane=priority_of(text, source_channel=channel)
-        if isinstance(text, str) and text else None,
+        source=source,
+        readmittable=is_intake,
+        claimed_channel=claimed_channel,
+        claimed_tier=claimed_tier,
+        claimed_lane=claimed_lane,
     )
