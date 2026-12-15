@@ -137,8 +137,8 @@ class Batch53XNotifyPgTest(unittest.TestCase):
         with owner.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.memberships "
-                "(tenant_id, member_ref, entity_ref, relation, source, as_of) "
-                "VALUES (%s, %s, 'space-hall', 'residence', 'sis.housing', now()) "
+                "(tenant_id, member_ref, entity_ref, relation, valid_from, source, as_of) "
+                "VALUES (%s, %s, 'space-hall', 'residence', now() - interval '1 hour', 'sis.housing', now()) "
                 "RETURNING membership_id::text",
                 (tenant, member_ref),
             )
