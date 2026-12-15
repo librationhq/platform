@@ -195,9 +195,51 @@ def _fail(layer, detail):
     return VerifyResult(ok=False, failed_layer=layer, detail=detail)
 
 
+def _string_defect(s: str) -> str | None:
+    """Why `s` is not valid portable RFC-8259 UTF-8 / PostgreSQL text, or
+    None. Rejects NUL bytes (`\\x00`, forbidden in PostgreSQL text/jsonb)
+    and UTF-16 surrogates (`0xD800..0xDFFF`, invalid in RFC 8259 UTF-8 JSON
+    and rejected by strict UTF-8 / non-Python verifiers)."""
+    if "\x00" in s:
+        return "contains NUL byte (\\u0000)"
+    try:
+        s.encode("utf-8")
+    except UnicodeEncodeError:
+        return "contains lone UTF-16 surrogate"
+    return None
+
+
+def _find_string_defect(value) -> str | None:
+    """Iteratively scan `value` (dicts, lists, tuples, strings — both dict
+    keys and values; skipping `bytes`) for NUL bytes or UTF-16 surrogates."""
+    todo = [value]
+    while todo:
+        v = todo.pop()
+        if isinstance(v, str):
+            defect = _string_defect(v)
+            if defect is not None:
+                return defect
+        elif isinstance(v, dict):
+            for k, val in v.items():
+                if isinstance(k, str):
+                    defect = _string_defect(k)
+                    if defect is not None:
+                        return defect
+                if isinstance(val, (str, dict, list, tuple)):
+                    todo.append(val)
+        elif isinstance(v, (list, tuple)):
+            for item in v:
+                if isinstance(item, (str, dict, list, tuple)):
+                    todo.append(item)
+    return None
+
+
 # ── the hashing, re-implemented so the verifier depends on no producer ──
 def _canonical(envelope: dict) -> bytes:
     # MUST match store/fold.py byte-for-byte, on purpose re-stated here.
+    defect = _find_string_defect(envelope)
+    if defect is not None:
+        raise ValueError(f"canonical envelope string {defect}")
     return json.dumps(envelope, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=True).encode()
 
@@ -465,6 +507,17 @@ def _verify_leaf_sources(events):
         if type(seq) is int and literal in ("claim.ratified", "claim.reratified"):
             first_ratifications.setdefault((tenant, card), seq)
         payload = event["payload"]
+        if literal in ("verification.class_selected", "verification.confirmed"):
+            if not isinstance(payload, dict):
+                return f"event seq {seq!r}: {literal} payload must be a JSON object", []
+            if literal == "verification.confirmed":
+                if "_class_selection_staging_id" in payload:
+                    return (f"event seq {seq!r}: leaked _class_selection_staging_id "
+                            "on verification.confirmed"), []
+                continue
+            if "_leaf_source_staging_id" in payload:
+                return (f"event seq {seq!r}: leaked _leaf_source_staging_id "
+                        "on verification.class_selected"), []
         if not isinstance(payload, dict):
             continue
         if (literal in ("route.resolved", "route.exception")
@@ -517,6 +570,10 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     unpinned, because a self-contained bundle cannot prove its own head."""
     if _too_deep(export):  # before any layer reads it (door 4624's A1)
         return _fail("unusable", _TOO_DEEP)
+    string_defect = _find_string_defect(export)
+    if string_defect is not None:
+        return _fail("unusable", "the bundle cannot be read "
+                     f"(ValueError: export string {string_defect})")
     # the version (2026-10-31): none is version 1, judged exactly as before;
     # 2 widens (e) by the tenant checkpoint; anything else is never read
     v2 = isinstance(export, dict) and "format_version" in export
