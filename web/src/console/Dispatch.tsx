@@ -316,9 +316,16 @@ async function post(url: string, body: unknown, fallback: string,
     const parsed = await r.json().catch(() => null)
     try {
       // A validation 422's detail is a LIST, not a sentence — only a
-      // string detail is the server's own words; anything else earns the
-      // honest fallback (door 1's note ii).
-      const detail = typeof parsed?.detail === 'string' ? parsed.detail : null
+      // string detail or structured `{ code, message }` is the server's own
+      // words; anything else earns the honest fallback (door 1's note ii).
+      const detail = typeof parsed?.detail === 'string'
+        ? parsed.detail
+        : parsed?.detail !== null
+          && typeof parsed?.detail === 'object'
+          && !Array.isArray(parsed.detail)
+          && typeof (parsed.detail as { message?: unknown }).message === 'string'
+          ? (parsed.detail as { message: string }).message
+          : null
       throw new Error(detail || `${fallback} (${r.status})`)
     } catch (err) {
       tagAuthError(err, r)
@@ -663,7 +670,7 @@ function ReassignAct(
         min={1}
         value={minutes}
         disabled={sending}
-        onChange={(ev) => setMinutes(ev.target.value)}
+        onChange={(ev) => { setRefused(null); setMinutes(ev.target.value) }}
       />
       <label className="reasonlabel" htmlFor={`rewhy-${a.assignment_id}`}
              id={`rewhy-label-${a.assignment_id}`}>
@@ -844,7 +851,7 @@ function AssignAct(
             min={1}
             value={minutes}
             disabled={sending}
-            onChange={(ev) => setMinutes(ev.target.value)}
+            onChange={(ev) => { setRefused(null); setMinutes(ev.target.value) }}
           />
           <HoldToSign
             ready={ready}

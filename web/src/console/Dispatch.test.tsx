@@ -657,3 +657,41 @@ describe('an act answered 401 asks the session seam', () => {
     expect(posts(calls)).toHaveLength(1)
   })
 })
+
+describe('issue 2746 — editing ack_minutes clears stale refusal banners', () => {
+  it('ReassignAct clears its stale refusal banner when ack_minutes changes', async () => {
+    const detail = 'ack_minutes exceeds campus cap'
+    mockWire(lane({ assignments: [assignment()] }), [{ detail }, 409])
+    const { container } = render(
+      <main className="console"><Dispatch seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector(`#remins-${ASSIGNMENT}`)).toBeTruthy())
+    fireEvent.change(container.querySelector(`#reseat-${ASSIGNMENT}`)!, { target: { value: 'ops-lead' } })
+    fireEvent.change(container.querySelector(`#rewhy-${ASSIGNMENT}`)!, { target: { value: 'shift handoff' } })
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('Hold to reassign'))!
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(container.textContent).toContain(detail), { timeout: HOLD_MS * 3 })
+
+    fireEvent.change(container.querySelector(`#remins-${ASSIGNMENT}`)!, { target: { value: '15' } })
+    expect(container.textContent).not.toContain(detail)
+  })
+
+  it('AssignAct clears its stale refusal banner when ack_minutes changes', async () => {
+    const detail = 'ack_minutes exceeds campus cap'
+    mockWire(lane(), [{ detail }, 409])
+    const { container } = render(
+      <main className="console"><Dispatch seat={SEAT} /></main>,
+    )
+    await waitFor(() => expect(container.querySelector('#assign-mins')).toBeTruthy())
+    fireEvent.change(container.querySelector('#assign-card')!, { target: { value: CARD } })
+    fireEvent.change(container.querySelector('#assign-seat')!, { target: { value: 'ops-lead' } })
+    const btn = [...container.querySelectorAll('.signhold')].find(
+      (el) => el.textContent!.includes('Hold to assign the case'))!
+    fireEvent.pointerDown(btn)
+    await waitFor(() => expect(container.textContent).toContain(detail), { timeout: HOLD_MS * 3 })
+
+    fireEvent.change(container.querySelector('#assign-mins')!, { target: { value: '20' } })
+    expect(container.textContent).not.toContain(detail)
+  })
+})

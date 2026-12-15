@@ -28,6 +28,11 @@ from typing import Callable
 
 from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
                                                CallResult,
+                                               ProviderStreamError,
+                                               _StrictJSONError,
+                                               _loads_strict,
+                                               _require_bool,
+                                               _require_port,
                                                _require_positive_int,
                                                _require_positive_timeout,
                                                stream_call)
@@ -76,7 +81,9 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
     model_served: str | None = None
     for raw in events:
         try:
-            obj = json.loads(raw)
+            obj = _loads_strict(raw)
+        except _StrictJSONError as exc:
+            raise ProviderStreamError("malformed_event", str(exc)) from exc
         except (json.JSONDecodeError, ValueError):
             continue
         if not isinstance(obj, dict):
@@ -93,18 +100,22 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 if isinstance(piece, str):
                     text.append(piece)
         elif kind == "message_start":
-            usage = (obj.get("message") or {}).get("usage") or {}
-            if "input_tokens" in usage:
-                tokens_in = usage["input_tokens"]
-            if "output_tokens" in usage:
-                tokens_out = usage["output_tokens"]
-            served = (obj.get("message") or {}).get("model")
+            msg = obj.get("message") or {}
+            usage = msg.get("usage") or {}
+            ti = usage.get("input_tokens")
+            to = usage.get("output_tokens")
+            if isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0:
+                tokens_in = ti
+            if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
+                tokens_out = to
+            served = msg.get("model")
             if isinstance(served, str) and served:
                 model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
             usage = obj.get("usage") or {}
-            if "output_tokens" in usage:      # cumulative — the last wins
-                tokens_out = usage["output_tokens"]
+            to = usage.get("output_tokens")
+            if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
+                tokens_out = to
     return "".join(text), tokens_in, tokens_out, model_served
 
 
@@ -119,7 +130,9 @@ def _anthropic_refused(events: list[str]) -> bool:
     reason = None
     for raw in events:
         try:
-            frame = json.loads(raw)
+            frame = _loads_strict(raw)
+        except _StrictJSONError as exc:
+            raise ProviderStreamError("malformed_event", str(exc)) from exc
         except (json.JSONDecodeError, ValueError):
             continue
         if not isinstance(frame, dict) or frame.get("type") != "message_delta":
@@ -157,6 +170,8 @@ def make_anthropic_call(*, model: str, api_key: str,
         "hard_timeout_seconds", hard_timeout_seconds
     )
     max_tokens = _require_positive_int("max_tokens", max_tokens)
+    _require_port("port", port)
+    _require_bool("tls", tls)
     headers = {
         "x-api-key": api_key,
         "anthropic-version": _VERSION,
@@ -197,7 +212,9 @@ def make_anthropic_call(*, model: str, api_key: str,
             output = Abstained(cause="refusal")
         else:
             try:
-                output = json.loads(text)
+                output = _loads_strict(text)
+            except _StrictJSONError:
+                output = Abstained(cause="invalid_output")
             except (json.JSONDecodeError, ValueError):
                 output = text
         return CallResult(output, tokens_in, tokens_out, model_served)
@@ -223,7 +240,9 @@ def _assemble_openai(events: list[str]) -> tuple[str, int | None,
     model_served: str | None = None
     for raw in events:
         try:
-            obj = json.loads(raw)
+            obj = _loads_strict(raw)
+        except _StrictJSONError as exc:
+            raise ProviderStreamError("malformed_event", str(exc)) from exc
         except (json.JSONDecodeError, ValueError):
             continue
         if not isinstance(obj, dict):
@@ -290,6 +309,8 @@ def make_openai_compat_call(*, model: str, api_key: str,
     max_completion_tokens = _require_positive_int(
         "max_completion_tokens", max_completion_tokens
     )
+    _require_port("port", port)
+    _require_bool("tls", tls)
     headers = {
         "authorization": f"Bearer {api_key}",
         "content-type": "application/json",
@@ -330,7 +351,9 @@ def make_openai_compat_call(*, model: str, api_key: str,
         text, tokens_in, tokens_out, model_served = _assemble_openai(
             raw["events"])
         try:
-            output = json.loads(text)
+            output = _loads_strict(text)
+        except _StrictJSONError:
+            output = Abstained(cause="invalid_output")
         except (json.JSONDecodeError, ValueError):
             output = text
         return CallResult(output, tokens_in, tokens_out, model_served)
@@ -359,26 +382,28 @@ def chars_in_events(events) -> int:
     was green around a corpse. So: a string event is parsed as JSON
     here, an unparseable one counts zero, and the pipeline witness now
     drives REAL chunks through a truncation and demands tokens_out > 0."""
-    import json as _json
     total = 0
     for ev in events or ():
         if isinstance(ev, str):
             try:
-                ev = _json.loads(ev)
+                ev = _loads_strict(ev)
             except ValueError:
                 continue
         if not isinstance(ev, dict):
             continue
         try:
             choices = ev.get("choices")
-            if choices:
-                delta = (choices[0] or {}).get("delta") or {}
-                content = delta.get("content")
-                if isinstance(content, str):
-                    total += len(content)
+            if isinstance(choices, list) and choices:
+                first = choices[0]
+                if isinstance(first, dict):
+                    delta = first.get("delta") or {}
+                    content = delta.get("content") if isinstance(delta, dict) else None
+                    if isinstance(content, str):
+                        total += len(content)
                 continue
             if ev.get("type") == "content_block_delta":
-                text = (ev.get("delta") or {}).get("text")
+                delta = ev.get("delta")
+                text = delta.get("text") if isinstance(delta, dict) else None
                 if isinstance(text, str):
                     total += len(text)
         except (AttributeError, IndexError, TypeError):

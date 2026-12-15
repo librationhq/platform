@@ -87,8 +87,9 @@ def _is_campus_contact_source(source: object) -> bool:
 
 
 def _campus_records_last_gave_to(live_holders, superseded_rows, sole_member: str) -> bool:
-    """Return True iff `sole_member`'s latest live contact row comes from a campus record
-    and is strictly more recent (`(as_of, mirrored_at)`) than:
+    """Return True iff `sole_member` holds a live campus-record contact row whose timestamps
+    strictly dominate (`as_of > other.as_of` and `mirrored_at >= other.mirrored_at`):
+      * every non-campus live contact row for `sole_member`,
       * every other live holder on the number, AND
       * every superseded campus-record assignment to another member on the number."""
     sole_rows = [row for row in live_holders if row[0] == sole_member]
@@ -97,22 +98,27 @@ def _campus_records_last_gave_to(live_holders, superseded_rows, sole_member: str
         row for row in superseded_rows
         if row[0] != sole_member and _is_campus_contact_source(row[2])
     ]
-    if not sole_rows:
+    sole_campus_rows = [row for row in sole_rows if _is_campus_contact_source(row[2])]
+    sole_non_campus_rows = [row for row in sole_rows if not _is_campus_contact_source(row[2])]
+    if not sole_campus_rows:
         return False
-    for row in (*live_holders, *other_superseded_campus_rows):
+    checked_rows = (*live_holders, *other_superseded_campus_rows)
+    for row in checked_rows:
         if row[3] is None or row[4] is None:
             return False
+    competing = (*sole_non_campus_rows, *other_live_rows, *other_superseded_campus_rows)
     try:
-        latest_sole_key = max((row[3], row[4]) for row in sole_rows)
-        latest_sole_rows = [row for row in sole_rows if (row[3], row[4]) == latest_sole_key]
-        if not all(_is_campus_contact_source(row[2]) for row in latest_sole_rows):
-            return False
-        for row in (*other_live_rows, *other_superseded_campus_rows):
-            if (row[3], row[4]) >= latest_sole_key:
-                return False
+        ref = checked_rows[0]
+        for row in checked_rows:
+            _ = row[3] < ref[3]
+            _ = row[4] < ref[4]
+            _ = row[3] < row[4]
+        return any(
+            all(c[3] > comp[3] and c[4] >= comp[4] for comp in competing)
+            for c in sole_campus_rows
+        )
     except TypeError:
         return False
-    return True
 
 
 def secret() -> bytes | None:

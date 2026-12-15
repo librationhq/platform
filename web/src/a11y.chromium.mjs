@@ -1,13 +1,18 @@
 import { createHash } from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants as fsConstants, readdirSync, realpathSync, rmSync, statSync } from 'node:fs'
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { constants as osConstants, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { setTimeout as delay } from 'node:timers/promises'
+import { promisify } from 'node:util'
 
+const execute = promisify(execFile)
+const SCRIPT_TAG = '<script type="module" src="/src/main.tsx"></script>'
+const BROWSER_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; frame-src 'self' about:">`
+const OUTPUT_TAG = '<output id="browser-audit" hidden></output>'
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 
 async function loadAxeRules(tags) {
@@ -925,6 +930,67 @@ async function auditServer(pages, memberReport, env = process.env) {
   return { pages: names, observations, failures, diagnostics }
 }
 
+async function compileBrowserDocument() {
+  const template = await readFile(new URL('../index.html', import.meta.url), 'utf8')
+  const { code, css } = await bundleFixture('./a11y.browser.fixture.ts')
+  if (!template.includes(SCRIPT_TAG) || !css) throw new Error('The served SPA shell or its styles are missing.')
+  const script = `<script>${code.replace(/<\/script/gi, '<\\/script')}</script>`
+  // All resources are in this one document. It needs no server or listener.
+  return template
+    .replace('<head>', () => `<head>${BROWSER_CSP}<style>${css}</style>`)
+    .replace(SCRIPT_TAG, () => OUTPUT_TAG + script)
+}
+
+export async function browserDocument() {
+  // A fresh process lets Vite select its regular application build defaults.
+  const { stdout } = await execute(process.execPath, [fileURLToPath(import.meta.url), '--browser-document'], {
+    cwd: fileURLToPath(new URL('../', import.meta.url)),
+    env: { PATH: process.env.PATH },
+    timeout: 25000,
+    maxBuffer: 8 * 1024 * 1024,
+  })
+  return stdout
+}
+
+async function auditSpa(env = process.env) {
+  const commandDeadline = parsePositiveMs(env, commandDeadlineVariable, 60000)
+  if (commandDeadline.refused) {
+    throw new Error(`${commandDeadlineVariable} must be a whole number of milliseconds.`)
+  }
+  const browser = await findChromium(env)
+  if (browser.error) {
+    if (browser.unavailable && !browser.required) {
+      return { unavailable: browser.error }
+    }
+    throw new Error(browser.error)
+  }
+  const runs = []
+  await withChromium(browser.command, async (directory, session) => {
+    const html = await compileBrowserDocument()
+    for (const [width, theme] of [[1280, 'light'], [640, 'light'], [320, 'light'], [1280, 'dark']]) {
+      const file = join(directory, `spa-${runs.length}.html`)
+      await loadAuditPage(session, file, html, width, theme === 'dark', commandDeadline.limitMs)
+      const output = await pollPage(
+        session,
+        'document.querySelector("#browser-audit")?.textContent',
+        { timeoutMs: commandDeadline.limitMs },
+      )
+      if (typeof output !== 'string') {
+        throw new BrowserDiagnostic('Chromium returned an unreadable audit result.')
+      }
+      const report = JSON.parse(decodeURIComponent(output))
+      if (!report || typeof report !== 'object' || Array.isArray(report)) {
+        throw new BrowserDiagnostic('Chromium returned an unreadable audit result.')
+      }
+      if ('error' in report) {
+        throw new Error(`${width} CSS px (${theme}): ${report.error}`)
+      }
+      runs.push({ width, theme, report })
+    }
+  }, { commandTimeoutMs: commandDeadline.limitMs })
+  return { version: browser.version, runs }
+}
+
 function isMainModule() {
   if (!process.argv[1]) return false
   try {
@@ -948,6 +1014,15 @@ if (isMainModule()) {
       } else {
         process.stderr.write(`${error.message}\n`)
       }
+      process.exitCode = 1
+    }
+  } else if (process.argv[2] === '--browser-document') {
+    process.stdout.write(await compileBrowserDocument())
+  } else if (process.argv[2] === '--spa') {
+    try {
+      process.stdout.write(JSON.stringify(await auditSpa()))
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
       process.exitCode = 1
     }
   } else {

@@ -2003,15 +2003,38 @@ def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:
     return row[0] if row else None
 
 
+_PRE_GUIDING_PROTECT = frozenset({
+    Protect.NONE.value,
+    Protect.IMPACT_ASSESSING.value,
+    Protect.IMPACT_ESTIMATED.value,
+})
+
+
 def _refuse_off_span(card_id: str, base: str | None,
                      protect: str | None) -> None:
     """Refuse a confession on a card off the live span — the ONE predicate
-    and sentence both sites read (U11h, door 4471 A1/A2): C1c above C1a's
-    irreversible mint, so the refusal seals nothing, and C1b under the card
-    lock, as the belt. Off the span is neither `active` nor
-    `reopened_for_correction`, with the track complete (U11g) or on a §5.9
-    terminal whatever its track (A2 — door 4471's P6 approved a confession
-    and seated an owed slot on `(closed_not_campus, guiding)`, I5 broken)."""
+    and sentence both sites read (U11h, door 4471 A1/A2; #2860): C1c above
+    C1a's irreversible mint, so the refusal seals nothing, and C1b under the
+    card lock, as the belt. Off the span is:
+      - an `active` card whose protect track has not yet reached `guiding`
+        (`none`, `impact_assessing`, `impact_estimated`): statespec enables
+        `audience_added` only on `(active, guiding | protect_complete)`, so
+        falling through to a manual slot-0 insert would leave `protect`
+        uncompletable (`complete_protect` requires `guiding`) and collide
+        with `assess_and_draft()`'s slot 0 (#2860); or
+      - neither `active` nor `reopened_for_correction`, with the track
+        complete (U11g) or on a §5.9 terminal whatever its track (A2 — door
+        4471's P6 approved a confession and seated an owed slot on
+        `(closed_not_campus, guiding)`, I5 broken)."""
+    if base == Base.ACTIVE.value and protect in _PRE_GUIDING_PROTECT:
+        raise ValueError(
+            f"card {card_id!r} is {base!r} with its protect track at "
+            f"{protect!r}: a confession seats a newly owed audience only "
+            "once an active card's protect track is 'guiding' or "
+            "'protect_complete' (statespec audience_added). Seating a slot "
+            "before 'guiding' would leave the protect track uncompletable "
+            "and collide with initial drafting. Nothing was written — no "
+            "slot, no seal, no approval")
     if (base not in (Base.ACTIVE.value, Base.REOPENED_FOR_CORRECTION.value)
             and (protect == Protect.PROTECT_COMPLETE.value
                  or base in {b.value for b in TERMINALS})):

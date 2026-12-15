@@ -204,7 +204,14 @@ async function postSeriousEvent(
   onResponse?.(r)
   if (!r.ok) {
     const body = await r.json().catch(() => null)
-    const detail = typeof body?.detail === 'string' ? body.detail : null
+    const detail = typeof body?.detail === 'string'
+      ? body.detail
+      : body?.detail !== null
+        && typeof body?.detail === 'object'
+        && !Array.isArray(body.detail)
+        && typeof (body.detail as { message?: unknown }).message === 'string'
+        ? (body.detail as { message: string }).message
+        : null
     throw new Error(detail || `${fallback} (${r.status})`)
   }
   const next: unknown = await r.json().catch(() => null)

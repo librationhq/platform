@@ -213,7 +213,14 @@ function ReadmitAct(
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
+        const detail = typeof body?.detail === 'string'
+          ? body.detail
+          : body?.detail !== null
+            && typeof body?.detail === 'object'
+            && !Array.isArray(body.detail)
+            && typeof (body.detail as { message?: unknown }).message === 'string'
+            ? (body.detail as { message: string }).message
+            : null
         // The server's own sentence, never narrowed (§7.3: mark + reason).
         // A 409 telling this operator that a colleague already put this row
         // back, or that the arrival path refuses the payload, is the most

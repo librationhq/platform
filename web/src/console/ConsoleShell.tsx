@@ -193,7 +193,7 @@ function useSeat(captureCheckSeqRef: { current: () => number }): {
         if (!r.ok) throw new Error(r.statusText)
         const w = (await r.json()) as WhoAmI
         if (sameSeat(asked.who, w)) {
-          if (refused && hooks) hooks.onConfirmed()
+          if (hooks) hooks.onConfirmed()
           return
         }
         if (hooks) {
@@ -213,7 +213,7 @@ function useSeat(captureCheckSeqRef: { current: () => number }): {
       ? { at: 'out', ended: true } : now))
   }, [])
   const switchSeat = useCallback((who: WhoAmI) => {
-    setSeat((now) => (now.at === 'in' ? { at: 'in', who } : now))
+    setSeat((now) => (now.at === 'in' || now.at === 'error' ? { at: 'in', who } : now))
   }, [])
   return {
     seat, refresh, recheck, endFromError, endLive, switchSeat,
@@ -646,7 +646,14 @@ function FreezeSwitch(
       res = r
       if (!r.ok) {
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
+        const detail = typeof body?.detail === 'string'
+          ? body.detail
+          : body?.detail !== null
+            && typeof body?.detail === 'object'
+            && !Array.isArray(body.detail)
+            && typeof (body.detail as { message?: unknown }).message === 'string'
+            ? (body.detail as { message: string }).message
+            : null
         // The server's own sentence, never narrowed (§7.3: mark + reason) — a
         // 409 telling this operator that a colleague already stopped the
         // campus, and why, is the most useful thing this surface can say.
@@ -1096,10 +1103,21 @@ export function ConsoleShell() {
   // this tab no 401 at all, so the console asks the seam whenever the tab
   // comes back into view: the name in the masthead must be the seat the
   // server will record ("no act without a name on it" needs the true name).
+  // Routed through the same `SeatMemoryBacking` `RecheckHooks` path as
+  // `askSeam` (issue 2708) while preserving `refused = false` transport-error
+  // semantics.
   useEffect(() => {
-    if (seat.at !== 'in') return
+    if (seat.at !== 'in' || typist === null) return
     const look = () => {
-      if (document.visibilityState !== 'hidden') recheck(seat, false)
+      if (document.visibilityState === 'hidden') return
+      if (liveSeatRef.current !== seat) return
+      const seq = beginRecheck(typist, sessionGen, false)
+      if (seq === null) return
+      recheck(seat, false, {
+        onConfirmed: () => finishRecheckConfirmed(typist, sessionGen, seq, false),
+        onEnded: (transportError) => finishRecheckEnded(typist, sessionGen, seq, transportError, false),
+        onSwitched: (w) => finishRecheckSwitched(typist, sessionGen, seq, w, false),
+      })
     }
     window.addEventListener('focus', look)
     document.addEventListener('visibilitychange', look)
@@ -1107,7 +1125,10 @@ export function ConsoleShell() {
       window.removeEventListener('focus', look)
       document.removeEventListener('visibilitychange', look)
     }
-  }, [seat, recheck])
+  }, [
+    seat, typist, sessionGen, liveSeatRef, recheck,
+    beginRecheck, finishRecheckConfirmed, finishRecheckEnded, finishRecheckSwitched,
+  ])
   const onSignedIn = useCallback(() => {
     resetForSignIn()
     refresh()
