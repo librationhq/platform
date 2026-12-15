@@ -3196,11 +3196,24 @@ def _iter_target_nodes(node: ast.AST) -> Iterator[ast.AST]:
         yield node
 
 
-def _extract_possible_targets(expr: ast.AST, env: dict[str, object]) -> list[object]:
+def _extract_possible_targets(
+    expr: ast.AST,
+    env: dict[str, object],
+    possible_values: dict[str, list[object]] | None = None,
+) -> list[object]:
     if isinstance(expr, ast.IfExp):
-        return _extract_possible_targets(expr.body, env) + _extract_possible_targets(expr.orelse, env)
+        return _extract_possible_targets(expr.body, env, possible_values) + _extract_possible_targets(
+            expr.orelse, env, possible_values
+        )
+    out: list[object] = []
     resolved = _resolve_ast_target(expr, env)
-    return [resolved] if resolved is not None else []
+    if resolved is not None:
+        out.append(resolved)
+    if possible_values and isinstance(expr, ast.Name) and expr.id in possible_values:
+        for pv in possible_values[expr.id]:
+            if all(pv is not existing for existing in out):
+                out.append(pv)
+    return out
 
 
 def _extract_assignment_pairs(lhs: ast.AST, rhs: ast.AST) -> Iterator[tuple[str, ast.AST]]:
@@ -3373,12 +3386,12 @@ def _collect_symbol_env(
         while fp_changed:
             fp_changed = False
             for name, val_expr in syntax.raw_assignments:
-                for cand in _extract_possible_targets(val_expr, alias_env):
+                for cand in _extract_possible_targets(val_expr, alias_env, possible_values):
                     bucket = possible_values.setdefault(name, [])
                     if all(cand is not existing for existing in bucket):
                         bucket.append(cand)
                         fp_changed = True
-                if name in syntax.global_or_nonlocal_names:
+                if name in invalidated or name in syntax.global_or_nonlocal_names:
                     continue
                 resolved_rhs = _resolve_ast_target(val_expr, alias_env, attr_log=attr_log)
                 if resolved_rhs is not None and (name not in alias_env or alias_env[name] is not resolved_rhs):
@@ -3396,7 +3409,7 @@ def _collect_symbol_env(
             env[name] = alias_env.get(name, _LOCAL_SHADOW_SENTINEL)
     if syntax.nested_assignments:
         for name, val_expr in syntax.nested_assignments:
-            for cand in _extract_possible_targets(val_expr, alias_env):
+            for cand in _extract_possible_targets(val_expr, alias_env, possible_values):
                 bucket = possible_values.setdefault(name, [])
                 if all(cand is not existing for existing in bucket):
                     bucket.append(cand)
@@ -17483,6 +17496,208 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     )
         finally:
             sys.modules.pop(ext_mod_name, None)
+
+    def test_multiply_assigned_local_callables_fixed_point_terminates_and_fails_closed(self):
+        """Regression test: multiply-assigned local callables must not infinite-loop in `_collect_symbol_env`
+        while preserving fail-closed census enforcement on HTML, chained, reflective, and ambiguous locals.
+        """
+        import signal
+        import threading
+        import time
+
+        def _fp_safe_refusal_a():
+            return {"ok": False, "code": "refusal_a"}
+
+        def _fp_safe_refusal_b():
+            return {"ok": False, "code": "refusal_b"}
+
+        def _fp_html_refusal():
+            return HTMLResponse("<main><h1>fictional-refusal</h1></main>")
+
+        def ep_two_safe_callables(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_safe_refusal_b
+            return refusal()
+
+        def ep_mixed_safe_then_html(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_html_refusal
+            return refusal()
+
+        def ep_mixed_html_then_safe(flag: bool = False):
+            if flag:
+                refusal = _fp_html_refusal
+            else:
+                refusal = _fp_safe_refusal_a
+            return refusal()
+
+        def ep_chained_mixed_callable(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_html_refusal
+            chosen = refusal
+            return chosen()
+
+        def ep_chained_safe_callable(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_safe_refusal_b
+            chosen = refusal
+            return chosen()
+
+        def ep_ambiguous_media_type(flag: bool = False):
+            if flag:
+                mt = "application/json"
+            else:
+                mt = "text/html"
+            alias_mt = mt
+            return Response("<p>fictional</p>", media_type=alias_mt)
+
+        def ep_mixed_reflective_callable(flag: bool = False):
+            if flag:
+                fn = _fp_safe_refusal_a
+            else:
+                fn = getattr
+            return fn(api, "app")
+
+        def ep_mixed_response_ctor(flag: bool = False):
+            if flag:
+                ctor = JSONResponse
+            else:
+                ctor = Response
+            return ctor("<h1>fictional</h1>", media_type="text/html")
+
+        def ep_single_assigned_chain():
+            a = _fp_safe_refusal_a
+            b = a
+            return b()
+
+        @contextmanager
+        def _bounded_alarm(seconds: float):
+            if not (hasattr(signal, "SIGALRM") and threading.current_thread() is threading.main_thread()):
+                yield
+                return
+
+            def _on_alarm(_signum, _frame):
+                raise TimeoutError(f"fixed-point loop did not terminate within {seconds}s")
+
+            prev_handler = signal.signal(signal.SIGALRM, _on_alarm)
+            signal.setitimer(signal.ITIMER_REAL, seconds)
+            try:
+                yield
+            finally:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, prev_handler)
+
+        # 1. Direct `_collect_symbol_env` verification: terminates promptly without ping-ponging `alias_env`,
+        #    keeps invalidated locals shadowed in `env`/`local_ast`, and preserves all candidate targets in `possible_values`.
+        t0 = time.monotonic()
+        with _bounded_alarm(2.0):
+            syntax_safe, err_safe = _parse_callable_syntax(ep_two_safe_callables)
+            self.assertIsNone(err_safe)
+            assert syntax_safe is not None
+            env_s, _, local_ast_s, pv_s, _, _ = _collect_symbol_env(
+                ep_two_safe_callables, syntax_safe.tree, syntax=syntax_safe
+            )
+
+            syntax_chain, err_chain = _parse_callable_syntax(ep_chained_mixed_callable)
+            self.assertIsNone(err_chain)
+            assert syntax_chain is not None
+            env_c, _, local_ast_c, pv_c, _, _ = _collect_symbol_env(
+                ep_chained_mixed_callable, syntax_chain.tree, syntax=syntax_chain
+            )
+
+            syntax_mt, err_mt = _parse_callable_syntax(ep_ambiguous_media_type)
+            self.assertIsNone(err_mt)
+            assert syntax_mt is not None
+            env_mt, _, _, _, _, _ = _collect_symbol_env(
+                ep_ambiguous_media_type, syntax_mt.tree, syntax=syntax_mt
+            )
+
+            syntax_single, err_single = _parse_callable_syntax(ep_single_assigned_chain)
+            self.assertIsNone(err_single)
+            assert syntax_single is not None
+            env_one, _, _, _, _, _ = _collect_symbol_env(
+                ep_single_assigned_chain, syntax_single.tree, syntax=syntax_single
+            )
+        elapsed_direct = time.monotonic() - t0
+        self.assertLess(elapsed_direct, 1.0, f"_collect_symbol_env took unexpectedly long: {elapsed_direct:.3f}s")
+
+        self.assertIs(env_s.get("refusal"), _LOCAL_SHADOW_SENTINEL)
+        self.assertNotIn("refusal", local_ast_s)
+        self.assertIn(_fp_safe_refusal_a, pv_s.get("refusal", ()))
+        self.assertIn(_fp_safe_refusal_b, pv_s.get("refusal", ()))
+
+        self.assertIs(env_c.get("refusal"), _LOCAL_SHADOW_SENTINEL)
+        self.assertIs(env_c.get("chosen"), _LOCAL_SHADOW_SENTINEL)
+        self.assertNotIn("refusal", local_ast_c)
+        self.assertIn(_fp_safe_refusal_a, pv_c.get("chosen", ()))
+        self.assertIn(_fp_html_refusal, pv_c.get("chosen", ()))
+
+        # Invalidated `mt` must never poison downstream single-assigned `alias_mt` with one branch's literal.
+        self.assertIs(env_mt.get("mt"), _LOCAL_SHADOW_SENTINEL)
+        self.assertIs(env_mt.get("alias_mt"), _LOCAL_SHADOW_SENTINEL)
+
+        # Single-assigned chained aliases must still resolve cleanly through the fixed-point loop.
+        self.assertIs(env_one.get("a"), _fp_safe_refusal_a)
+        self.assertIs(env_one.get("b"), _fp_safe_refusal_a)
+
+        # 2. Public-entry verification via `html_route_inventory` and live HTTP (`TestClient`).
+        safe_routes = [
+            APIRoute("/api/_fp_two_safe", ep_two_safe_callables, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_chained_safe", ep_chained_safe_callable, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_single_chain", ep_single_assigned_chain, methods=["GET"], response_model=None),
+        ]
+        bad_routes = [
+            ("mixed_safe_then_html", APIRoute("/api/_fp_mixed_a", ep_mixed_safe_then_html, methods=["GET"], response_model=None)),
+            ("mixed_html_then_safe", APIRoute("/api/_fp_mixed_b", ep_mixed_html_then_safe, methods=["GET"], response_model=None)),
+            ("chained_mixed_html", APIRoute("/api/_fp_chained_bad", ep_chained_mixed_callable, methods=["GET"], response_model=None)),
+            ("ambiguous_media_type", APIRoute("/api/_fp_ambiguous_mt", ep_ambiguous_media_type, methods=["GET"], response_model=None)),
+            ("mixed_reflective", APIRoute("/api/_fp_mixed_refl", ep_mixed_reflective_callable, methods=["GET"], response_model=None)),
+            ("mixed_response_ctor", APIRoute("/api/_fp_mixed_ctor", ep_mixed_response_ctor, methods=["GET"], response_model=None)),
+        ]
+
+        live_app = FastAPI(openapi_url=None)
+        for r in safe_routes:
+            live_app.router.routes.append(r)
+        for _lbl, r in bad_routes:
+            live_app.router.routes.append(r)
+        with TestClient(live_app, base_url="http://example.edu") as client:
+            r_safe = client.get("/api/_fp_two_safe?flag=true")
+            self.assertEqual(r_safe.status_code, 200)
+            self.assertIn("application/json", r_safe.headers.get("content-type", ""))
+            r_html = client.get("/api/_fp_mixed_a?flag=false")
+            self.assertEqual(r_html.status_code, 200)
+            self.assertIn("text/html", r_html.headers.get("content-type", ""))
+
+        census_app = FastAPI(openapi_url=None)
+        census_app.router.routes.extend(campus_routes())
+        for r in safe_routes:
+            _insert_before_catchall(census_app, r)
+        for _lbl, r in bad_routes:
+            _insert_before_catchall(census_app, r)
+
+        with _bounded_alarm(5.0):
+            obs_fp, viol_fp = html_route_inventory(census_app)
+
+        for r in safe_routes:
+            self.assertNotIn(("GET", r.path), obs_fp)
+            self.assertFalse(
+                any(r.path in v for v in viol_fp),
+                f"safe multiply-assigned route false-positived: {r.path} in {viol_fp}",
+            )
+        for label, r in bad_routes:
+            with self.subTest(fp_bad_route=label):
+                self.assertTrue(
+                    ("GET", r.path) in obs_fp or any(r.path in v for v in viol_fp),
+                    f"unsafe multiply-assigned route ({label}) escaped html_route_inventory: obs={obs_fp} viol={viol_fp}",
+                )
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
