@@ -363,7 +363,7 @@ class TestGateAIamAndSecretsLeastPrivilege(unittest.TestCase):
         self.assertRegex(hb_td, r'requires_compatibilities\s*=\s*\[\s*"FARGATE"\s*\]')
 
         reg_conds = _extract_blocks(ecs_td_reg, 'condition')
-        cond_by_var: dict[str, tuple[str, list[str]]] = {}
+        cond_by_key: dict[tuple[str, str], list[str]] = {}
         for cond in reg_conds:
             t_m = re.search(r'test\s*=\s*"([^"]+)"', cond)
             v_m = re.search(r'variable\s*=\s*"([^"]+)"', cond)
@@ -371,15 +371,24 @@ class TestGateAIamAndSecretsLeastPrivilege(unittest.TestCase):
             self.assertIsNotNone(t_m, f'condition missing test:\n{cond}')
             self.assertIsNotNone(v_m, f'condition missing variable:\n{cond}')
             self.assertIsNotNone(vals_m, f'condition missing values:\n{cond}')
-            cond_by_var[v_m.group(1)] = (t_m.group(1), re.findall(r'"([^"]+)"', vals_m.group(1)))
+            key = (v_m.group(1), t_m.group(1))
+            self.assertNotIn(key, cond_by_key, f'duplicate condition {key!r} in EcsTaskDefinitionRegister')
+            cond_by_key[key] = re.findall(r'"([^"]+)"', vals_m.group(1))
 
+        # AWS ECS Service Authorization Reference condition key types:
+        # - ecs:compute-compatibility is ArrayOfString -> ForAllValues:StringEquals
+        #   paired with Null = ["false"] so an empty/missing requiresCompatibilities
+        #   list cannot bypass ForAllValues:StringEquals.
+        # - ecs:task-cpu and ecs:task-memory are Numeric -> NumericEquals.
+        # - ecs:privileged is String (not Bool) -> StringEqualsIfExists.
         self.assertEqual(
-            cond_by_var,
+            cond_by_key,
             {
-                'ecs:compute-compatibility': ('StringEquals', ['FARGATE']),
-                'ecs:task-cpu': ('NumericEquals', [hb_cpu.group(1)]),
-                'ecs:task-memory': ('NumericEquals', [hb_mem.group(1)]),
-                'ecs:privileged': ('BoolIfExists', ['false']),
+                ('ecs:compute-compatibility', 'ForAllValues:StringEquals'): ['FARGATE'],
+                ('ecs:compute-compatibility', 'Null'): ['false'],
+                ('ecs:task-cpu', 'NumericEquals'): [hb_cpu.group(1)],
+                ('ecs:task-memory', 'NumericEquals'): [hb_mem.group(1)],
+                ('ecs:privileged', 'StringEqualsIfExists'): ['false'],
             },
         )
         self.assertEqual(hb_cpu.group(1), '256')

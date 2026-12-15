@@ -119,10 +119,19 @@ data "aws_iam_policy_document" "deploy_permissions" {
     actions   = ["ecs:RegisterTaskDefinition"]
     resources = ["*"] # AWS ECS Developer Guide uses "*" for RegisterTaskDefinition; fenced by ECS condition keys below + iam:PassRole
 
+    # ecs:compute-compatibility is an ArrayOfString context key; pair
+    # ForAllValues:StringEquals with Null = false so an empty/missing
+    # requiresCompatibilities list cannot bypass the set operator.
     condition {
-      test     = "StringEquals"
+      test     = "ForAllValues:StringEquals"
       variable = "ecs:compute-compatibility"
       values   = ["FARGATE"]
+    }
+
+    condition {
+      test     = "Null"
+      variable = "ecs:compute-compatibility"
+      values   = ["false"]
     }
 
     condition {
@@ -137,8 +146,9 @@ data "aws_iam_policy_document" "deploy_permissions" {
       values   = ["512"]
     }
 
+    # ecs:privileged is a String-typed AWS ECS condition key (not Bool).
     condition {
-      test     = "BoolIfExists"
+      test     = "StringEqualsIfExists"
       variable = "ecs:privileged"
       values   = ["false"]
     }
