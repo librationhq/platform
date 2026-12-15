@@ -1628,9 +1628,21 @@ def _is_safe_alter_table_action(act: list[tuple[str, str]]) -> bool:
     # VALIDATE CONSTRAINT <name_or_fmt>
     if len(act) >= 3 and _is_word(act[0], "validate") and _is_word(act[1], "constraint"):
         return _consume_single_ident_or_format(act, 2) == len(act)
-    # REPLICA IDENTITY ...
-    if len(act) >= 3 and _is_word(act[0], "replica") and _is_word(act[1], "identity"):
-        return True
+    # REPLICA IDENTITY { DEFAULT | FULL | NOTHING | USING INDEX <index_or_fmt> }
+    if _is_word(act[0], "replica") and len(act) >= 3 and _is_word(act[1], "identity"):
+        if (
+            len(act) == 3
+            and act[2][0] == "WORD"
+            and act[2][1] in ("default", "full", "nothing")
+        ):
+            return True
+        if (
+            len(act) >= 5
+            and _is_word(act[2], "using")
+            and _is_word(act[3], "index")
+        ):
+            return _consume_single_ident_or_format(act, 4) == len(act)
+        return False
     # CLUSTER ON <index_or_fmt>
     if len(act) >= 3 and _is_word(act[0], "cluster") and _is_word(act[1], "on"):
         return _consume_single_ident_or_format(act, 2) == len(act)
@@ -1779,11 +1791,28 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
                 stripped = fmt_str.replace("%%", "")
                 if _FORMAT_S_RE.search(stripped):
                     return "format() with unquoted %s specifier"
+                spec_matches = list(_FORMAT_SPEC_RE.finditer(stripped))
+                for m in spec_matches:
+                    if m.group(0).endswith("L"):
+                        return "format() with %L specifier is refused"
+                    prev_ch = stripped[m.start() - 1] if m.start() > 0 else ""
+                    next_ch = stripped[m.end()] if m.end() < len(stripped) else ""
+                    if prev_ch and not (prev_ch.isspace() or prev_ch == "."):
+                        return (
+                            f"format() specifier {m.group(0)!r} not isolated "
+                            f"from preceding character {prev_ch!r}"
+                        )
+                    if next_ch and not (
+                        next_ch.isspace() or next_ch in (".", ",", ";", "*")
+                    ):
+                        return (
+                            f"format() specifier {m.group(0)!r} not isolated "
+                            f"from following character {next_ch!r}"
+                        )
                 try:
                     inner = tokenize_sql(fmt_str, strict=True)
                 except ValueError as exc:
                     return f"malformed SQL in format() string ({exc})"
-                spec_count = len(_FORMAT_SPEC_RE.findall(stripped))
                 top_level_specs = 0
                 p = 0
                 while p < len(inner):
@@ -1797,11 +1826,40 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
                             p = nxt
                             continue
                     p += 1
-                if top_level_specs != spec_count:
+                if top_level_specs != len(spec_matches):
                     return (
                         "format() specifier hidden inside string, "
                         "quoted identifier, or comment"
                     )
+                stmts = _split_statements(inner)
+                if not stmts:
+                    return "empty format() SQL statement"
+                for sub_stmt in stmts:
+                    if not (
+                        len(sub_stmt) >= 3
+                        and _is_word(sub_stmt[0], "alter")
+                        and _is_word(sub_stmt[1], "table")
+                    ):
+                        return (
+                            f"format() statement starting with {sub_stmt[0][1]!r} "
+                            "is refused; only literal ALTER TABLE safe actions "
+                            "are allowed inside EXECUTE format()"
+                        )
+                    idx = 2
+                    if (
+                        idx + 1 < len(sub_stmt)
+                        and _is_word(sub_stmt[idx], "if")
+                        and _is_word(sub_stmt[idx + 1], "exists")
+                    ):
+                        idx += 2
+                    if idx < len(sub_stmt) and _is_word(sub_stmt[idx], "only"):
+                        idx += 1
+                    rel_end = _consume_relname_or_format(sub_stmt, idx)
+                    if rel_end == idx:
+                        return "format() ALTER TABLE missing target relation"
+                    hit = _alter_actions_mutate_schema(sub_stmt[rel_end:])
+                    if hit is not None:
+                        return f"{hit} inside format()"
                 return _find_ddl_in_block_tokens(inner, depth=depth + 1)
     return "opaque dynamic EXECUTE expression"
 
@@ -4080,6 +4138,74 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
                 is_before_row=True,
             )
         )
+
+    def test_fails_closed_on_delta_p0_1_format_keyword_synthesis_and_concat(self):
+        """Delta Local Attacker P0-1: EXECUTE [pg_catalog.]format() must never
+        synthesize unreserved DDL keywords via %I or glue adjacent %I%I into
+        reserved keywords (CREATE/TABLE/INTO), nor allow non-ALTER-TABLE shapes."""
+        vectors = [
+            (
+                "do_format_unreserved_alter_add",
+                "DO $$ BEGIN EXECUTE format("
+                "'%I TABLE spine.reports %I COLUMN fmt_unres_leak text', 'alter', 'add');"
+                " END $$;",
+            ),
+            (
+                "do_format_adjacent_concat_create_table",
+                "DO $$ BEGIN EXECUTE format("
+                "'%I%I %I%I spine.fmt_concat_pwn (secret_phone text)', 'cre', 'ate', 'tab', 'le');"
+                " END $$;",
+            ),
+            (
+                "do_format_adjacent_concat_select_into",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT 1 %I%I spine.pwn_into', 'i', 'nto');"
+                " END $$;",
+            ),
+            (
+                "do_format_set_search_path",
+                "DO $$ BEGIN EXECUTE format("
+                "'%I %I = public', 'set', 'search_path');"
+                " END $$;",
+            ),
+            (
+                "do_format_select_set_config",
+                "DO $$ BEGIN EXECUTE format("
+                "'SELECT %I(%L, %L, false)', 'set_config', 'search_path', 'public');"
+                " END $$;",
+            ),
+            (
+                "do_format_drop_table",
+                "DO $$ BEGIN EXECUTE format("
+                "'%I TABLE spine.reports', 'drop');"
+                " END $$;",
+            ),
+            (
+                "do_format_explain_analyze_ctas",
+                "DO $$ BEGIN EXECUTE format("
+                "'%I ANALYZE %I%I %I%I spine.exp_pwn AS SELECT 1 AS secret', "
+                "'explain', 'cre', 'ate', 'tab', 'le');"
+                " END $$;",
+            ),
+            (
+                "fn_pg_catalog_format_unreserved_alter_add",
+                "CREATE FUNCTION spine.fn_fmt_unres() RETURNS void LANGUAGE plpgsql AS $$ "
+                "BEGIN EXECUTE pg_catalog.format("
+                "'%I TABLE spine.reports %I COLUMN fmt_fn_leak text', 'alter', 'add');"
+                " END $$;",
+            ),
+            (
+                "fn_pg_catalog_format_adjacent_concat_create_table",
+                "CREATE FUNCTION spine.fn_fmt_concat() RETURNS void LANGUAGE plpgsql AS $$ "
+                "BEGIN EXECUTE pg_catalog.format("
+                "'%I%I %I%I spine.fmt_fn_pwn (secret_phone text)', 'cre', 'ate', 'tab', 'le');"
+                " END $$;",
+            ),
+        ]
+        for label, sql in vectors:
+            with self.subTest(delta_p0_1=label):
+                with self.assertRaises(ValueError, msg=f"Delta P0-1 vector {label} was not refused"):
+                    derive_tables_from_sql([("9999_delta_p0_1.sql", sql)])
 
 
 if __name__ == "__main__":
