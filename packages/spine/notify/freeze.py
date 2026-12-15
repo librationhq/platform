@@ -105,7 +105,7 @@ def _require_platform_role(conn, *, action: str) -> None:
 
 def build_global_freeze_change_payload(*, frozen: bool) -> tuple[str, dict]:
     """Build canonical `(target_ref, payload)` bound to a global send-freeze state change."""
-    if not isinstance(frozen, bool):
+    if type(frozen) is not bool:
         raise ValueError("frozen must be a boolean")
     return (
         GLOBAL_FREEZE_TARGET_REF,
@@ -116,7 +116,7 @@ def build_global_freeze_change_payload(*, frozen: bool) -> tuple[str, dict]:
 def build_tenant_freeze_change_payload(*, tenant_id: str, frozen: bool) -> tuple[str, dict]:
     """Build canonical `(target_ref, payload)` bound to a tenant send-freeze state change."""
     canonical_tenant = _dual_control.validate_tenant_id(tenant_id)
-    if not isinstance(frozen, bool):
+    if type(frozen) is not bool:
         raise ValueError("frozen must be a boolean")
     return (
         f"policy:tenant_send_freeze:{canonical_tenant}",
@@ -178,6 +178,7 @@ def authorize_global_freeze_change(
             executed_by_ref=validated_executor,
             now=now,
             zone=None,
+            require_human_executor=True,
         )
     return _dual_control._require_dual_control_with_executor(
         conn,
@@ -189,6 +190,7 @@ def authorize_global_freeze_change(
         executed_by_ref=validated_executor,
         now=now,
         zone=None,
+        require_human_executor=True,
     )
 
 
@@ -246,6 +248,7 @@ def authorize_tenant_freeze_change(
             executed_by_ref=validated_executor,
             now=now,
             zone=None,
+            require_human_executor=True,
         )
     return _dual_control._require_dual_control_with_executor(
         conn,
@@ -257,6 +260,7 @@ def authorize_tenant_freeze_change(
         executed_by_ref=validated_executor,
         now=now,
         zone=None,
+        require_human_executor=True,
     )
 
 
@@ -310,13 +314,12 @@ def _apply_global_freeze_with_dual_control(
                     "this switch is already where you are putting it — refusing "
                     "to consume a dual-control grant on a no-op"
                 )
-            dc_now = now
-            if dc_now is None:
-                cur.execute("SELECT clock_timestamp()")
-                dc_now = cur.fetchone()[0]
         # Strict acyclic lock order: send_policy -> dual_control_requests ->
-        # operators (FOR SHARE) -> operator_roles (SHARE). `require_human_executor=True`
-        # enforces active operator seat AND Ruling 140 shield-seat exclusion.
+        # operators (FOR SHARE) -> operator_roles (SHARE). Passing `now=now`
+        # directly lets `_consume_dual_control_in_tx` evaluate `clock_timestamp()`
+        # STRICTLY AFTER acquiring all locks when `now is None` (#3215).
+        # `require_human_executor=True` enforces active operator seat AND
+        # Ruling 140 shield-seat exclusion.
         consumed = _dual_control._consume_dual_control_in_tx(
             conn,
             tenant_id=tenant_id,
@@ -325,7 +328,7 @@ def _apply_global_freeze_with_dual_control(
             target_ref=target_ref,
             action_payload=payload,
             executed_by_ref=validated_executor,
-            now=dc_now,
+            now=now,
             zone=None,
             require_human_executor=True,
         )
@@ -388,10 +391,6 @@ def _apply_tenant_freeze_with_dual_control(
                     "this switch is already where you are putting it — refusing "
                     "to consume a dual-control grant on a no-op"
                 )
-            dc_now = now
-            if dc_now is None:
-                cur.execute("SELECT clock_timestamp()")
-                dc_now = cur.fetchone()[0]
         consumed = _dual_control._consume_dual_control_in_tx(
             conn,
             tenant_id=tenant_id,
@@ -400,7 +399,7 @@ def _apply_tenant_freeze_with_dual_control(
             target_ref=target_ref,
             action_payload=payload,
             executed_by_ref=validated_executor,
-            now=dc_now,
+            now=now,
             zone=None,
             require_human_executor=True,
         )
@@ -436,6 +435,7 @@ def lift_global_freeze(
     before any SQL, then locks `spine.send_policy`, consumes the single-use
     grant, and flips `global_send_freeze` atomically in one transaction.
     """
+    now_utc = _dual_control.validate_clock(now)
     return _apply_global_freeze_with_dual_control(
         conn,
         tenant_id=tenant_id,
@@ -443,7 +443,7 @@ def lift_global_freeze(
         frozen=False,
         actor_ref=actor_ref,
         reason=reason,
-        now=now,
+        now=now_utc,
     )
 
 
@@ -458,6 +458,7 @@ def lift_tenant_freeze(
 ) -> _dual_control.DualControlRequest:
     """Lift this tenant's `spine.tenant_send_freeze` (`frozen=False`) under a
     countersigned two-human dual-control grant in ONE atomic transaction."""
+    now_utc = _dual_control.validate_clock(now)
     return _apply_tenant_freeze_with_dual_control(
         conn,
         tenant_id=tenant_id,
@@ -465,7 +466,7 @@ def lift_tenant_freeze(
         frozen=False,
         actor_ref=actor_ref,
         reason=reason,
-        now=now,
+        now=now_utc,
     )
 
 
@@ -499,7 +500,7 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     re-key), so `tenant_id=None` is always an UPDATE."""
     if dual_control_now is not None:
         dual_control_now = _dual_control.validate_clock(dual_control_now)
-    if not isinstance(frozen, bool):
+    if type(frozen) is not bool:
         raise ValueError("frozen must be a boolean")
     # Enforce exact str + 0107/0109 single-line visible text (rejecting
     # \n/\r/\t/C0/C1/DEL/U+2028/U+2029, bidi controls U+202A-202E/U+2066-2069,

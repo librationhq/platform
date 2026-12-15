@@ -1001,15 +1001,6 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         (tenant_id, canon_snap_id))
             srow = cur.fetchone()
         single_over_cap = bool(srow and srow[0] is not None and srow[0] > cap)
-        cached_dc_now: datetime | None = dual_control_now
-
-        def _get_tx_dc_now() -> datetime:
-            nonlocal cached_dc_now
-            if cached_dc_now is None:
-                cur.execute("SELECT clock_timestamp()")
-                cached_dc_now = cur.fetchone()[0]
-            return cached_dc_now
-
         def _resolve_eff_hold_dc_candidates() -> tuple[list[str], bool, bool]:
             if dual_control_request_id is not None:
                 return ([dual_control_request_id], True, False)
@@ -1020,7 +1011,23 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 and srow[0] is not None
                 and rendering_hash is not None
             ):
-                rank_now = _get_tx_dc_now()
+                if dual_control_now is not None:
+                    expiry_sql = "  AND dcr.expires_at > %s "
+                    rank_params: tuple = (
+                        tenant_id,
+                        str(notice_id),
+                        int(srow[0]),
+                        bytes(rendering_hash).hex(),
+                        dual_control_now,
+                    )
+                else:
+                    expiry_sql = "  AND dcr.expires_at > clock_timestamp() "
+                    rank_params = (
+                        tenant_id,
+                        str(notice_id),
+                        int(srow[0]),
+                        bytes(rendering_hash).hex(),
+                    )
                 cur.execute(
                     "SELECT dcr.request_id::text "
                     "FROM spine.dual_control_requests dcr "
@@ -1035,17 +1042,11 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     "  AND dcr.second_operator_id <> dcr.first_operator_id "
                     "  AND dcr.action_payload->'recipient_count' = to_jsonb(%s::int) "
                     "  AND dcr.action_payload->>'artifact_hash' = %s "
-                    "  AND dcr.expires_at > %s "
+                    + expiry_sql +
                     "ORDER BY dcr.consumed_at DESC NULLS LAST, "
                     "         dcr.expires_at DESC, "
                     "         dcr.request_id DESC",
-                    (
-                        tenant_id,
-                        str(notice_id),
-                        int(srow[0]),
-                        bytes(rendering_hash).hex(),
-                        rank_now,
-                    ),
+                    rank_params,
                 )
                 candidates = [r[0] for r in cur.fetchall() if r and r[0]]
                 from_consumed_query = bool(candidates)
@@ -1085,14 +1086,14 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 raise EpochStale(
                     f"the {freeze_which} send FREEZE is live: a held send "
                     "does not outlive the kill switch")
-            dc_now = _get_tx_dc_now()
             try:
                 if not explicit and from_consumed_query:
                     # Two-phase multi-candidate verification: locks all distinct
                     # candidate signers in `spine.operators FOR SHARE` in
                     # canonical ascending `operator_id` order BEFORE taking a
                     # single `LOCK TABLE spine.operator_roles IN SHARE MODE`
-                    # (prevents 40P01 AB-BA lock-order inversion across retries).
+                    # (prevents 40P01 AB-BA lock-order inversion across retries)
+                    # and evaluates post-lock `clock_timestamp()` when `now=None`.
                     _dual_control._verify_any_consumed_over_cap_send_in_tx(
                         conn,
                         tenant_id=tenant_id,
@@ -1100,7 +1101,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         notice_id=notice_id,
                         recipient_count=int(srow[0]),
                         artifact_hash=bytes(rendering_hash),
-                        now=dc_now,
+                        now=dual_control_now,
                     )
                 else:
                     validated_dc_id = _dual_control.validate_request_id(
@@ -1124,13 +1125,15 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                             notice_id=notice_id,
                             recipient_count=int(srow[0]),
                             artifact_hash=bytes(rendering_hash),
-                            now=dc_now,
+                            now=dual_control_now,
                         )
                     else:
                         # Fresh countersigned hold-release grant: consume once
                         # inside this transaction so it can never be replayed
                         # indefinitely across holds, and rolls back if any
-                        # later guard refuses.
+                        # later guard refuses. Pass `now=dual_control_now`
+                        # directly so `clock_timestamp()` is evaluated AFTER
+                        # acquiring locks when `dual_control_now is None` (#3215).
                         dc_target, dc_payload = (
                             _dual_control.build_over_cap_send_payload(
                                 notice_id=notice_id,
@@ -1147,7 +1150,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                             target_ref=dc_target,
                             action_payload=dc_payload,
                             executed_by_ref="dispatch-hold",
-                            now=dc_now,
+                            now=dual_control_now,
                             zone=None,
                         )
             except (ValueError, PermissionError) as exc:
@@ -2156,11 +2159,6 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
                 "cannot resolve signed audience or rendering_hash for over-cap "
                 "dual-control consumption"
             )
-        if dual_control_now is not None:
-            dc_now = dual_control_now
-        else:
-            cur.execute("SELECT clock_timestamp()")
-            dc_now = cur.fetchone()[0]
         try:
             dc_target, dc_payload = _dual_control.build_over_cap_send_payload(
                 notice_id=notice_id,
@@ -2168,6 +2166,9 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
                 artifact_hash=bytes(dc_meta[1]),
                 zone=None,
             )
+            # Pass `now=dual_control_now` directly so `_consume_dual_control_in_tx`
+            # evaluates `clock_timestamp()` AFTER acquiring all locks when
+            # `dual_control_now is None` (#3215).
             consumed_dc = _dual_control._consume_dual_control_in_tx(
                 cur.connection,
                 tenant_id=tenant_id,
@@ -2176,7 +2177,7 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
                 target_ref=dc_target,
                 action_payload=dc_payload,
                 executed_by_ref=claimant,
-                now=dc_now,
+                now=dual_control_now,
                 zone=None,
             )
         except (ValueError, PermissionError) as exc:
