@@ -43,18 +43,25 @@ import base64
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import hashlib
+import inspect
 import json
+import os
 import pathlib
 import sys
 from types import MappingProxyType
 import unittest
+from unittest.mock import DEFAULT, MagicMock, patch
 from uuid import UUID
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
-
+from fastapi.testclient import TestClient
 import psycopg  # noqa: E402
 from packages.spine import dual_control as dc  # noqa: E402
+from packages.spine import worker as worker_mod  # noqa: E402
+from packages.spine.api import app as api_app_mod  # noqa: E402
+from packages.spine.api import console_api as console_api_mod  # noqa: E402
+from packages.spine.api import session as session_mod  # noqa: E402
 from packages.spine.proof import export as export_mod  # noqa: E402
+from packages.spine.proof.verify import VerifyResult  # noqa: E402
 from packages.spine.store.anchor import tenant_root  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
 from packages.spine.tests.test_p3_two_human_dual_control import (  # noqa: E402
@@ -167,6 +174,11 @@ class _ExportFakeCursor(_FakeCursor):
 
         if norm.upper() == "SELECT CLOCK_TIMESTAMP()":
             self._rows = [(self.conn.db.clock_now,)]
+            return
+
+        if norm.startswith("SELECT set_config('app.tenant_id'"):
+            self.conn.tenant_id = params[0]
+            self._rows = [(params[0],)]
             return
 
         if "FROM spine.impact_snapshots" in norm and "AND card_id = %s" in norm:
@@ -1418,6 +1430,538 @@ class ExportDualControlUnitTests(unittest.TestCase):
             f"proof/export.py must spell machine actor types instead of {forbidden!r} "
             f"(found on lines {hits})",
         )
+
+    # ── 11. Round 2 cures: P0-1, P0-2, P1-1, P1-2 ──────────────────────
+
+    def test_r2_p0_1_public_export_functions_have_zero_bypass_knob(self):
+        for fn in (export_mod.export_card, export_mod.export_card_scoped):
+            params = set(inspect.signature(fn).parameters)
+            self.assertEqual(
+                params,
+                {
+                    "conn",
+                    "tenant_id",
+                    "card_id",
+                    "dual_control_request_id",
+                    "dual_control_now",
+                    "dual_control_zone",
+                    "executed_by_ref",
+                },
+                f"{fn.__name__} must not grow any dual-control bypass parameter",
+            )
+
+    def test_r2_p0_1_verify_export_for_terminal_seal_unblocks_over_cap_without_returning_bundle(
+        self,
+    ):
+        sel_evt = "00000000-0000-4000-8000-000000000001"
+        self.db.fake_card_recipients[(T1, CARD_1)] = 80
+        self.db.fake_card_recipients[(T1, CARD_2)] = 80
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="verification.class_selected",
+                    payload={"leaf_proof_version": 1, "recipient_count": 80},
+                ),
+                _event_row(
+                    2,
+                    card_id=CARD_2,
+                    literal="notice.drafted",
+                    payload={"recipient_count": 80},
+                ),
+            ],
+        )
+        # Public export_card MUST still refuse without dual control (160 > 150)
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Even if blast_radius_cap is missing, internal terminal verification
+        # does not query send_policy or return raw bundle/PII.
+        self.db.blast_radius_cap_missing = True
+        verdict, sha_hex, proved = export_mod.verify_export_for_terminal_seal(
+            self.conn,
+            tenant_id=T1,
+            card_id=CARD_1,
+            verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
+                True, None, "GREEN"
+            ),
+        )
+        self.assertIsInstance(verdict, VerifyResult)
+        self.assertTrue(verdict.ok)
+        self.assertEqual(len(sha_hex), 64)
+        self.assertTrue(all(c in "0123456789abcdef" for c in sha_hex))
+        self.assertEqual(proved, {(CARD_1, sel_evt)})
+
+        # When verification fails, proved_selections is strictly empty
+        verdict_bad, _sha2, proved_bad = export_mod.verify_export_for_terminal_seal(
+            self.conn,
+            tenant_id=T1,
+            card_id=CARD_1,
+            verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
+                False, "timestamp", "RED"
+            ),
+        )
+        self.assertFalse(verdict_bad.ok)
+        self.assertEqual(proved_bad, set())
+
+        # Tenant binding & exact UUID enforcement still hold on internal helper
+        with self.assertRaises(ValueError):
+            export_mod.verify_export_for_terminal_seal(
+                self.conn,
+                tenant_id=T2,
+                card_id=CARD_1,
+                verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
+                    True, None, "GREEN"
+                ),
+            )
+        with self.assertRaises(ValueError):
+            export_mod.verify_export_for_terminal_seal(
+                self.conn,
+                tenant_id=T1,
+                card_id=_SpoofStr(CARD_1),
+                verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
+                    True, None, "GREEN"
+                ),
+            )
+
+    def test_r2_p0_1_worker_terminal_seals_over_cap_campus_while_export_card_refuses(
+        self,
+    ):
+        self.db.fake_card_recipients[(T1, CARD_1)] = 80
+        self.db.fake_card_recipients[(T1, CARD_2)] = 80
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(1, card_id=CARD_1, payload={"recipient_count": 80}),
+                _event_row(2, card_id=CARD_2, payload={"recipient_count": 80}),
+            ],
+        )
+        # Public export_card refuses without dual control
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Extend stub cursor to return one pending card for worker._terminal
+        orig_execute = _ExportFakeCursor.execute
+
+        def _term_execute(cur_self, sql: str, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT card_id::text, base FROM spine.cards"):
+                cur_self._idx = 0
+                cur_self._rows = [(CARD_1, "resolved_pending_proof")]
+                return
+            return orig_execute(cur_self, sql, params)
+
+        committed: list[tuple[str, str, dict]] = []
+
+        def _fake_commit(conn, tid, cid, action, payload_fn, **kw):
+            committed.append((cid, action, payload_fn(None)))
+
+        with (
+            patch.object(_ExportFakeCursor, "execute", _term_execute),
+            patch.object(worker_mod, "complete_recalls", return_value=0),
+            patch.object(worker_mod, "_corrected", return_value={}),
+            patch.object(worker_mod, "_verdict_errors", return_value=[]),
+            patch.object(
+                worker_mod.ride_back, "terminal_close_candidates", return_value={}
+            ),
+            patch.object(worker_mod, "_current_machine_selection", return_value=None),
+            patch.object(worker_mod, "_checkpoint_over", return_value="cp-over-cap"),
+            patch.object(
+                worker_mod,
+                "verify_export",
+                return_value=VerifyResult(True, None, "GREEN"),
+            ),
+            patch.object(worker_mod, "commit_action", side_effect=_fake_commit),
+            patch.object(worker_mod, "_seal", return_value={}),
+        ):
+            out = worker_mod._terminal(
+                self.conn,
+                tenant_id=T1,
+                sign=lambda q: q,
+                trusted_ca_pem=b"fictional-ca",
+            )
+        self.assertEqual(out["resolved"], 1)
+        self.assertEqual(out["held"], [])
+        self.assertEqual(len(committed), 1)
+        self.assertEqual(committed[0][0], CARD_1)
+        self.assertEqual(committed[0][1], "seal_proof")
+        self.assertEqual(len(committed[0][2]["export_sha256"]), 64)
+
+    def test_r2_p0_2_correction_harmed_recipients_and_living_audience_counts_trigger_refusal(
+        self,
+    ):
+        # 500 harmed_recipients on correction.issued -> must refuse with zero PII
+        harmed = [f"harmed-student-{i:04d}@example.edu" for i in range(500)]
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="correction.issued",
+                    actor_type="system_job",
+                    actor_ref="correction-worker",
+                    payload={
+                        "corrects_event_id": "00000000-0000-4000-8000-0000000000aa",
+                        "reason": "fictional correction",
+                        "harmed_recipients": harmed,
+                    },
+                )
+            ],
+        )
+        plan = export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(plan["subject_count"], 500)
+        with self.assertRaises(PermissionError) as ctx:
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertNotIn("harmed-student-", str(ctx.exception))
+        self.assertNotIn("@example.edu", str(ctx.exception))
+
+        # living_audience observed_count=500 and approved_count=300
+        for key, count_val in (("observed_count", 500), ("approved_count", 300)):
+            with self.subTest(count_key=key):
+                self.db.seed_events(
+                    T1,
+                    [
+                        _event_row(
+                            1,
+                            card_id=CARD_1,
+                            literal="impact.reassessed",
+                            payload={
+                                "notice_id": "00000000-0000-4000-8000-00000000b001",
+                                key: count_val,
+                            },
+                        )
+                    ],
+                )
+                plan_c = export_mod.plan_bulk_export(
+                    self.conn, tenant_id=T1, card_id=CARD_1
+                )
+                self.assertEqual(plan_c["subject_count"], count_val)
+                with self.assertRaises(PermissionError):
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # notice.dispatched signed_count=250 (even when recipient_count=5)
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={
+                        "signed_count": 250,
+                        "recipient_count": 5,
+                        "withdrawn_count": 245,
+                    },
+                )
+            ],
+        )
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            250,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+    def test_r2_p0_2_system_job_person_refs_and_collections_all_trigger_refusal(self):
+        scalar_keys = (
+            "owner_ref",
+            "assignee",
+            "approver_ref",
+            "first_actor_ref",
+            "second_actor_ref",
+            "grantee_ref",
+            "seat_ref",
+            "reached_ref",
+            "holder",
+            "contact",
+            "their_assignee",
+        )
+        for key in scalar_keys:
+            with self.subTest(scalar_key=key):
+                rows = [
+                    _event_row(
+                        i + 1,
+                        card_id=CARD_1,
+                        actor_type="system_job",
+                        actor_ref="spine.worker",
+                        payload={key: f"person-{key}-{i:04d}@example.edu"},
+                    )
+                    for i in range(200)
+                ]
+                self.db.seed_events(T1, rows)
+                plan = export_mod.plan_bulk_export(
+                    self.conn, tenant_id=T1, card_id=CARD_1
+                )
+                self.assertEqual(plan["subject_count"], 200)
+                with self.assertRaises(PermissionError) as ctx:
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+                self.assertNotIn("@example.edu", str(ctx.exception))
+
+        # Collection keys including cascade (list AND scalar), implicated_refs,
+        # implicated_scope, harmed_refs, affected_refs, notified_refs, backups
+        collection_keys = (
+            "cascade",
+            "implicated_refs",
+            "implicated_scope",
+            "harmed_refs",
+            "affected_refs",
+            "notified_refs",
+            "backups",
+        )
+        for key in collection_keys:
+            with self.subTest(collection_key=key):
+                rows = [
+                    _event_row(
+                        i + 1,
+                        card_id=CARD_1,
+                        actor_type="system_job",
+                        actor_ref="spine.worker",
+                        payload={key: [f"coll-{key}-{i:04d}@example.edu"]},
+                    )
+                    for i in range(200)
+                ]
+                self.db.seed_events(T1, rows)
+                plan = export_mod.plan_bulk_export(
+                    self.conn, tenant_id=T1, card_id=CARD_1
+                )
+                self.assertEqual(plan["subject_count"], 200)
+                with self.assertRaises(PermissionError) as ctx:
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+                self.assertNotIn("@example.edu", str(ctx.exception))
+
+        # Scalar string cascade across 200 system_job events
+        rows = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                actor_type="system_job",
+                actor_ref="paging.sweep",
+                payload={"cascade": f"oncall-{i:04d}@example.edu"},
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            200,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+    def test_r2_p1_2_repeated_impact_reassessed_deduplicates_per_card_notice_pair(self):
+        notice_a = "00000000-0000-4000-8000-00000000a001"
+        # 16 reassessments of ONE 10-person notice -> subject_count == 10 (allowed!)
+        rows_same = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="impact.reassessed",
+                payload={
+                    "notice_id": notice_a,
+                    "previous_count": 10,
+                    "recipient_count": 10,
+                    "approved_count": 10,
+                    "observed_count": 10,
+                },
+            )
+            for i in range(16)
+        ]
+        self.db.seed_events(T1, rows_same)
+        plan_same = export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(plan_same["subject_count"], 10)
+        self.assertFalse(plan_same["requires_dual_control"])
+        bundle = export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(len(bundle["events"]), 16)
+
+        # Peak max is preserved across fluctuating reassessments of one notice
+        rows_fluct = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="impact.reassessed",
+                payload={"notice_id": notice_a, "recipient_count": c},
+            )
+            for i, c in enumerate((10, 45, 20, 12))
+        ]
+        self.db.seed_events(T1, rows_fluct)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            45,
+        )
+
+        # 16 DISTINCT notices of 10 recipients on same card -> 160 > 150 (REFUSED!)
+        rows_distinct_notices = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="impact.reassessed",
+                payload={
+                    "notice_id": f"00000000-0000-4000-8000-00000000a{i:03d}",
+                    "recipient_count": 10,
+                },
+            )
+            for i in range(16)
+        ]
+        self.db.seed_events(T1, rows_distinct_notices)
+        plan_dn = export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(plan_dn["subject_count"], 160)
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # 16 DISTINCT cards reusing same notice_id -> 160 > 150 (REFUSED!)
+        rows_distinct_cards = [
+            _event_row(
+                i + 1,
+                card_id=(
+                    CARD_1
+                    if i == 0
+                    else f"44444444-4444-4444-8444-44444444{i:04d}"
+                ),
+                literal="impact.reassessed",
+                payload={"notice_id": notice_a, "recipient_count": 10},
+            )
+            for i in range(16)
+        ]
+        self.db.seed_events(T1, rows_distinct_cards)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            160,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Fail-closed when notice_id is missing/blank/invisible/spoofed or card_id=None
+        fail_closed_cases = [
+            ("missing_notice_id", CARD_1, "impact.reassessed", {"recipient_count": 10}),
+            ("blank_notice_id", CARD_1, "impact.reassessed", {"notice_id": "   ", "recipient_count": 10}),
+            ("zwsp_notice_id", CARD_1, "impact.reassessed", {"notice_id": "\u200b", "recipient_count": 10}),
+            ("none_notice_id", CARD_1, "impact.reassessed", {"notice_id": None, "recipient_count": 10}),
+            ("spoof_notice_id", CARD_1, "impact.reassessed", {"notice_id": _SpoofStr(notice_a), "recipient_count": 10}),
+            ("spoof_literal", CARD_1, _SpoofStr("impact.reassessed"), {"notice_id": notice_a, "recipient_count": 10}),
+            ("non_reassess_literal", CARD_1, "notice.drafted", {"notice_id": notice_a, "recipient_count": 10}),
+        ]
+        for label, cid, lit, pl in fail_closed_cases:
+            with self.subTest(fail_closed_case=label):
+                rows = [
+                    _event_row(i + 1, card_id=cid, literal=lit, payload=dict(pl))
+                    for i in range(16)
+                ]
+                self.db.seed_events(T1, rows)
+                self.assertEqual(
+                    export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                        "subject_count"
+                    ],
+                    160,
+                )
+                with self.assertRaises(PermissionError):
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Distinct person refs inside repeated impact.reassessed still count all 200
+        rows_refs = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="impact.reassessed",
+                payload={
+                    "notice_id": notice_a,
+                    "recipient_count": 1,
+                    "member_ref": f"reassess-person-{i:04d}@example.edu",
+                },
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows_refs)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            200,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+    def test_r2_p1_1_console_export_route_returns_403_not_500_and_preserves_flat_404(
+        self,
+    ):
+        op_id = "00000000-0000-4000-8000-000000009999"
+        absent_card = "99999999-9999-4999-8999-999999999999"
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    i + 1,
+                    card_id=CARD_1,
+                    payload={"member_ref": f"route-student-{i:04d}@example.edu"},
+                )
+                for i in range(160)
+            ],
+        )
+
+        # Wrap our _ExportFakeConn so console_api's `with _conn() as conn:` works
+        class _CtxConn:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def __enter__(self):
+                return self._inner
+
+            def __exit__(self, *exc):
+                return False
+
+        directory = MagicMock()
+        dir_cur = directory.cursor.return_value.__enter__.return_value
+        dir_cur.fetchone.side_effect = lambda: (
+            (op_id, "dc-dean", "Dean Rivera", "Fictional Campus")
+            if dir_cur.execute.call_args.args[0].startswith("SELECT o.operator_id")
+            else None
+            if "operator_session_ends" in dir_cur.execute.call_args.args[0]
+            else (T1,)
+        )
+
+        with (
+            patch.object(
+                console_api_mod, "_conn", side_effect=lambda: _CtxConn(self.conn)
+            ),
+            patch.object(session_mod, "_conn") as sess_conn,
+            patch.dict(
+                os.environ,
+                {
+                    "SPINE_TENANT_ID": T1,
+                    "SPINE_DATABASE_URL": "fictional-db",
+                    "SPINE_SESSION_SECRET": "fictional-test-seed",
+                },
+            ),
+        ):
+            sess_conn.return_value.__enter__.return_value = directory
+            with TestClient(api_app_mod.app, raise_server_exceptions=True) as client:
+                client.cookies.set(
+                    session_mod.SESSION_COOKIE,
+                    session_mod.mint_token(op_id, T1),
+                )
+                # Over-cap existing card -> HTTP 403 (NEVER 500!), zero PII, no audit seal
+                r_403 = client.get(f"/api/console/cards/{CARD_1}/export")
+                self.assertEqual(r_403.status_code, 403, r_403.text)
+                self.assertIn("dual-control", r_403.json()["detail"])
+                self.assertNotIn("route-student-", r_403.text)
+                self.assertNotIn("@example.edu", r_403.text)
+                self.assertEqual(self.db.staged_events, [])
+
+                # Nonexistent card on same over-cap campus -> flat 404 (no oracle!)
+                r_404 = client.get(f"/api/console/cards/{absent_card}/export")
+                self.assertEqual(r_404.status_code, 404, r_404.text)
+                self.assertEqual(r_404.json()["detail"], console_api_mod._FLAT_MISS)
+                self.assertEqual(self.db.staged_events, [])
 
 
 if __name__ == "__main__":

@@ -198,13 +198,8 @@ class TerminalHarmCorrectionGateTest(unittest.TestCase):
             mock.patch.object(worker, "_seal", return_value={}),
             mock.patch.object(
                 worker,
-                "export_card",
-                return_value={"events": [], "card_merkle": [], "checkpoints": []},
-            ),
-            mock.patch.object(
-                worker,
-                "verify_export",
-                return_value=worker.VerifyResult(True, None, "GREEN"),
+                "verify_export_for_terminal_seal",
+                return_value=(worker.VerifyResult(True, None, "GREEN"), "0" * 64, set()),
             ),
             mock.patch.object(
                 worker, "_checkpoint_over", return_value="fictional-checkpoint"

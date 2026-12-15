@@ -41,6 +41,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine import dual_control as dc  # noqa: E402
+from packages.spine import worker as worker_mod  # noqa: E402
 from packages.spine.proof.export import (  # noqa: E402
     compute_export_query_hash,
     export_card,
@@ -66,6 +67,9 @@ T_SPLIT = "00000000-0000-4000-8000-00000000e503"
 T_SNAP = "00000000-0000-4000-8000-00000000e504"
 T_ACTOR = "00000000-0000-4000-8000-00000000e505"
 T_SYS = "00000000-0000-4000-8000-00000000e506"
+T_TERM = "00000000-0000-4000-8000-00000000e507"
+T_CORR = "00000000-0000-4000-8000-00000000e508"
+T_REASSESS = "00000000-0000-4000-8000-00000000e509"
 
 BASE_NOW = datetime(2026, 12, 15, 16, 0, 0, tzinfo=timezone.utc)
 
@@ -88,6 +92,9 @@ class ExportDualControlPGTest(unittest.TestCase):
             (T_SNAP, "exp-dc-snap", "Export DC Snapshot College"),
             (T_ACTOR, "exp-dc-actor", "Export DC Actor College"),
             (T_SYS, "exp-dc-sys", "Export DC System College"),
+            (T_TERM, "exp-dc-term", "Export DC Terminal College"),
+            (T_CORR, "exp-dc-corr", "Export DC Correction College"),
+            (T_REASSESS, "exp-dc-reassess", "Export DC Reassess College"),
         ):
             cls._seed_tenant_seats(tid, slug, name)
 
@@ -518,6 +525,129 @@ class ExportDualControlPGTest(unittest.TestCase):
         bundle = export_card(conn_s, tenant_id=T_SYS, card_id=card_s)
         self.assertEqual(len(bundle["events"]), 160)
         self._verify_bundle(bundle)
+
+    def test_pg_r2_p0_1_terminal_organ_seals_over_cap_campus_while_export_card_refuses(
+        self,
+    ):
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T_TERM,))
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, protect, overlay) "
+                "VALUES (%s, 'resolved_pending_proof', 'verified_resolved', "
+                "'protect_complete', 'none') RETURNING card_id::text",
+                (T_TERM,),
+            )
+            card_a = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') "
+                "RETURNING card_id::text",
+                (T_TERM,),
+            )
+            card_b = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, "
+                "ratified_at, note) VALUES ('term-rel/v1', 'graph', "
+                "'founder (test)', '2026-12-15', 'terminal over-cap witness') "
+                "ON CONFLICT (release_id) DO NOTHING"
+            )
+            for cid in (card_a, card_b):
+                cur.execute(
+                    "INSERT INTO spine.impact_snapshots ("
+                    "tenant_id, card_id, criteria_version, graph_release_ref, "
+                    "memberships_digest, threshold_versions, recipient_count, "
+                    "inclusion_traces"
+                    ") VALUES (%s, %s, 'v1', 'term-rel/v1', %s, '{}'::jsonb, 80, '[]'::jsonb)",
+                    (T_TERM, cid, b"\xbb" * 32),
+                )
+        rows = [
+            (
+                card_a,
+                "notice.drafted",
+                {"recipient_count": 80, "_actor": {"type": "system_job", "ref": "draft-worker"}},
+            ),
+            (
+                card_b,
+                "notice.drafted",
+                {"recipient_count": 80, "_actor": {"type": "system_job", "ref": "draft-worker"}},
+            ),
+        ]
+        self._stage_and_seal(T_TERM, [card_a, card_b], rows)
+
+        conn = self._app_conn(T_TERM)
+        # Public export_card MUST still refuse without two-human dual control (160 > 150)
+        with self.assertRaises(PermissionError):
+            export_card(conn, tenant_id=T_TERM, card_id=card_a)
+
+        # Worker terminal organ seals proof cleanly via verify_export_for_terminal_seal
+        out = worker_mod._terminal(
+            conn,
+            tenant_id=T_TERM,
+            sign=self.signer,
+            trusted_ca_pem=self.trusted_ca,
+        )
+        self.assertEqual(out["resolved"], 1, out)
+        self.assertEqual(out["held"], [], out)
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+                (T_TERM, card_a),
+            )
+            self.assertEqual(cur.fetchone()[0], "resolved")
+
+        # Even after sealing, public export_card STILL refuses without dual control
+        with self.assertRaises(PermissionError):
+            export_card(conn, tenant_id=T_TERM, card_id=card_a)
+
+    def test_pg_r2_p0_2_harmed_recipients_and_p1_2_reassessed_dedup(self):
+        # P0-2: correction.issued carrying 160 harmed_recipients refuses export_card
+        card_c = self._create_card(T_CORR)
+        harmed = [f"pg-harmed-{i:04d}@example.edu" for i in range(160)]
+        self._stage_and_seal(
+            T_CORR,
+            [card_c],
+            [
+                (
+                    card_c,
+                    "correction.issued",
+                    {
+                        "corrects_event_id": "00000000-0000-4000-8000-0000000000cc",
+                        "reason": "fictional correction",
+                        "harmed_recipients": harmed,
+                        "_actor": {"type": "human", "ref": "dc-dean"},
+                    },
+                )
+            ],
+        )
+        conn_c = self._app_conn(T_CORR)
+        with self.assertRaises(PermissionError) as ctx:
+            export_card(conn_c, tenant_id=T_CORR, card_id=card_c)
+        self.assertNotIn("pg-harmed-", str(ctx.exception))
+        self.assertNotIn("@example.edu", str(ctx.exception))
+
+        # P1-2: 16 repeated impact.reassessed events on the same (card, notice_id)
+        # with recipient_count=10 stay at subject_count=10 -> export allowed!
+        card_r = self._create_card(T_REASSESS)
+        notice_id = "00000000-0000-4000-8000-00000000f101"
+        reassess_rows = [
+            (
+                card_r,
+                "impact.reassessed",
+                {
+                    "notice_id": notice_id,
+                    "previous_count": 10,
+                    "recipient_count": 10,
+                    "_actor": {"type": "system_job", "ref": "notify.reassess"},
+                },
+            )
+            for _ in range(16)
+        ]
+        self._stage_and_seal(T_REASSESS, [card_r], reassess_rows)
+        conn_r = self._app_conn(T_REASSESS)
+        plan_r = plan_bulk_export(conn_r, tenant_id=T_REASSESS, card_id=card_r)
+        self.assertEqual(plan_r["subject_count"], 10)
+        bundle_r = export_card(conn_r, tenant_id=T_REASSESS, card_id=card_r)
+        self.assertEqual(len(bundle_r["events"]), 16)
+        self._verify_bundle(bundle_r)
 
 
 if __name__ == "__main__":

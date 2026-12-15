@@ -92,6 +92,16 @@ class AccessRecords(unittest.TestCase):
         self.assertEqual(result.status_code, 404)
         self.assertEqual(self.staged(self.cursor), [])
 
+    def test_dual_control_refusal_on_export_returns_403_and_stages_no_audit_event(self):
+        self.export.side_effect = PermissionError(
+            "bulk person-data export (160 subjects exceeds threshold 150) "
+            "requires two-person dual-control authorization"
+        )
+        result = self.client.get(EXPORT)
+        self.assertEqual(result.status_code, 403)
+        self.assertIn("dual-control", result.json()["detail"])
+        self.assertEqual(self.staged(self.cursor), [])
+
 
     def assert_access_census(self):
         resolved, unknown = _resolved()
