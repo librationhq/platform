@@ -488,7 +488,16 @@ def audit_wire_request(
 # ── Layer 2: Subprocess-isolated CPython sys.addaudithook harness ─────────────
 
 _AUDIT_HARNESS = textwrap.dedent("""\
-    def _build_seal_finder(_ModuleSpec, _types, _sys, _imp_mod, _raw_audit):
+    def _build_seal_finder(
+        _ModuleSpec,
+        _types,
+        _sys,
+        _sealed_imp,
+        _raw_audit,
+        _safe_realpath,
+        _STDLIB_SOCKET_REAL,
+        _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
+    ):
         def _make_sealed_ctypes():
             cmod = _types.ModuleType("ctypes")
             cmod.__path__ = []
@@ -624,6 +633,47 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _finished_loads = set()
         _TRUSTED_LOADER_MODULES = ("_frozen_importlib", "_frozen_importlib_external")
 
+        def _make_socketpair_guard(
+            _orig,
+            *,
+            _audit=_raw_audit,
+            _pe=PermissionError,
+            _realpath=_safe_realpath,
+            _socket_real=_STDLIB_SOCKET_REAL,
+            _sel_real=_STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
+            _id=id,
+            _type=type,
+            _str=str,
+            _StopIter=StopIteration,
+        ):
+            def _guarded_socketpair(*a, **kw):
+                try:
+                    raise _StopIter
+                except _StopIter as _e:
+                    _cur = _e.__traceback__.tb_frame
+                    _self_cid = _id(_cur.f_code)
+                    _f = _cur.f_back
+                while _f is not None and (
+                    _id(_f.f_code) == _self_cid
+                    or (
+                        _f.f_code.co_name == "socketpair"
+                        and _realpath(_f.f_code.co_filename) == _socket_real
+                    )
+                ):
+                    _f = _f.f_back
+                _f_file = _f.f_globals.get("__file__") if _f is not None else None
+                if (
+                    _f is not None
+                    and _f.f_code.co_name == "_make_self_pipe"
+                    and _realpath(_f.f_code.co_filename) == _sel_real
+                    and _type(_f_file) is _str
+                    and _realpath(_f_file) == _sel_real
+                ):
+                    return _orig(*a, **kw)
+                _audit("socket.socketpair", a, kw)
+                raise _pe("audit-hook-blocked:socket.socketpair")
+            return _guarded_socketpair
+
         def _run_pop_exec(mod_name, real_loader, to_pop, module):
             if mod_name in _finished_loads:
                 raise ImportError(f"sealed:replay:{mod_name}")
@@ -632,6 +682,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 raise PermissionError(f"audit-hook-blocked:seal_finder.untrusted_loader:{mod_name}")
             try:
                 real_loader.exec_module(module)
+                if mod_name in ("socket", "_socket") and hasattr(module, "socketpair"):
+                    module.socketpair = _make_socketpair_guard(module.socketpair)
             finally:
                 _finished_loads.add(mod_name)
                 for m in to_pop:
@@ -655,14 +707,35 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         def _exec_concurrent_futures(real_loader, to_pop, module):
             return _run_pop_exec("concurrent.futures", real_loader, to_pop, module)
 
-        _EXEC_DISPATCH = {
+        def _exec_socket(real_loader, to_pop, module):
+            return _run_pop_exec("socket", real_loader, to_pop, module)
+
+        def _exec_raw_socket(real_loader, to_pop, module):
+            return _run_pop_exec("_socket", real_loader, to_pop, module)
+
+        _EXEC_DISPATCH = _types.MappingProxyType({
             "psycopg.pq.misc": _exec_psycopg_pq_misc,
             "psycopg.pq": _exec_psycopg_pq,
             "subprocess": _exec_subprocess,
             "importlib": _exec_importlib,
             "importlib.util": _exec_importlib_util,
             "concurrent.futures": _exec_concurrent_futures,
-        }
+            "socket": _exec_socket,
+            "_socket": _exec_raw_socket,
+        })
+        _EXEC_POPS = _types.MappingProxyType({
+            "psycopg.pq.misc": ("ctypes", "ctypes.util"),
+            "psycopg.pq": (
+                "psycopg_binary", "psycopg_binary.pq",
+                "psycopg_c", "psycopg_c.pq", "psycopg.pq.pq_ctypes",
+            ),
+            "subprocess": ("_posixsubprocess",),
+            "importlib": ("_imp",),
+            "importlib.util": ("_imp",),
+            "concurrent.futures": ("_interpreters",),
+            "socket": (),
+            "_socket": (),
+        })
 
         class _PopAfterExecLoader:
             __slots__ = ("_mod_name", "_real", "_to_pop", "_exec_fn")
@@ -711,8 +784,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     return _ModuleSpec("_posixsubprocess", _StaticLoader(_SEALED_PSUB))
                 if fullname == "_interpreters":
                     return _ModuleSpec("_interpreters", _RaiseImportErrorLoader("_interpreters"))
-                if fullname == "_imp" and _imp_mod is not None:
-                    return _ModuleSpec("_imp", _StaticLoader(_imp_mod))
+                if fullname == "_imp" and _sealed_imp is not None:
+                    return _ModuleSpec("_imp", _StaticLoader(_sealed_imp))
                 if fullname in ("psycopg_binary", "psycopg_c"):
                     pkg = _types.ModuleType(fullname)
                     pkg.__path__ = []
@@ -725,18 +798,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             continue
                         spec = finder.find_spec(fullname, path, target)
                         if spec is not None and spec.loader is not None:
-                            pops = {
-                                "psycopg.pq.misc": ("ctypes", "ctypes.util"),
-                                "psycopg.pq": (
-                                    "psycopg_binary", "psycopg_binary.pq",
-                                    "psycopg_c", "psycopg_c.pq", "psycopg.pq.pq_ctypes",
-                                ),
-                                "subprocess": ("_posixsubprocess",),
-                                "importlib": ("_imp",),
-                                "importlib.util": ("_imp",),
-                                "concurrent.futures": ("_interpreters",),
-                            }[fullname]
-                            spec.loader = _PopAfterExecLoader(fullname, spec.loader, pops)
+                            spec.loader = _PopAfterExecLoader(fullname, spec.loader, _EXEC_POPS[fullname])
                             return spec
                 return None
 
@@ -749,9 +811,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         )
         return (
             _SealFinder(),
-            _SealFinder.find_spec,
-            _SealFinder.__setattr__,
-            _SealFinder.__delattr__,
+            _SealFinder,
             _finder_codes,
             _exec_codes,
         )
@@ -786,6 +846,10 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         STDLIB_CONCURRENT_FUTURES_INIT_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "concurrent", "futures", "__init__.py"))
         STDLIB_TYPES_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "types.py"))
         STDLIB_ASYNCIO_TASKS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "tasks.py"))
+        STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "selector_events.py"))
+        STDLIB_ASYNCIO_RUNNERS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "runners.py"))
+        STDLIB_SOCKET_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "socket.py"))
+        STDLIB_SIGNAL_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "signal.py"))
         ALLOWED_SUBPROCESS_IMPORTERS = frozenset({
             _os.path.realpath(_os.path.join(REPO_REAL, p))
             for p in (
@@ -814,7 +878,18 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         )
         PROTECTED_IMPORTER_REALS = (
             ALLOWED_SUBPROCESS_IMPORTERS
-            | {STDLIB_SUBPROCESS_REAL, STDLIB_IMPORTLIB_INIT_REAL, STDLIB_CONCURRENT_FUTURES_INIT_REAL}
+            | {
+                STDLIB_SUBPROCESS_REAL,
+                STDLIB_IMPORTLIB_INIT_REAL,
+                STDLIB_IMPORTLIB_UTIL_REAL,
+                STDLIB_CONCURRENT_FUTURES_INIT_REAL,
+                STDLIB_TYPES_REAL,
+                STDLIB_ASYNCIO_TASKS_REAL,
+                STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
+                STDLIB_ASYNCIO_RUNNERS_REAL,
+                STDLIB_SOCKET_REAL,
+                STDLIB_SIGNAL_REAL,
+            }
             | PSYCOPG_PQ_MISC_REALS
             | PSYCOPG_PQ_INIT_REALS
         )
@@ -823,16 +898,24 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _os.sep + _os.path.join("psycopg", "pq", "__init__.py"),
             _os.sep + "subprocess.py",
             _os.sep + _os.path.join("importlib", "__init__.py"),
+            _os.sep + _os.path.join("importlib", "util.py"),
             _os.sep + _os.path.join("concurrent", "futures", "__init__.py"),
             _os.sep + _os.path.join("asyncio", "base_events.py"),
             _os.sep + _os.path.join("asyncio", "subprocess.py"),
             _os.sep + _os.path.join("asyncio", "unix_events.py"),
+            _os.sep + _os.path.join("asyncio", "tasks.py"),
+            _os.sep + _os.path.join("asyncio", "selector_events.py"),
+            _os.sep + _os.path.join("asyncio", "runners.py"),
+            _os.sep + "types.py",
+            _os.sep + "socket.py",
+            _os.sep + "signal.py",
         )
 
         BLOCKED = frozenset({
             "socket.connect", "socket.sendto", "socket.sendmsg", "socket.sendmsg_afalg",
             "socket.bind", "socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyname_ex",
             "socket.gethostbyaddr", "socket.getnameinfo", "socket.sethostname",
+            "socket.socketpair",
             "http.client.connect", "urllib.Request", "sqlite3.connect",
             "psycopg.libpq.connect",
             "subprocess.Popen", "os.system", "os.posix_spawn", "os.exec",
@@ -841,10 +924,16 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             "os.mkfifo", "os.mknod", "os.replace", "os.rename", "os.remove", "os.unlink",
             "os.truncate", "os.utime", "os.chflags", "os.lchflags",
             "os.kill", "os.killpg", "os.putenv", "os.unsetenv",
+            "os.umask", "os.chdir", "os.fchdir",
+            "os.dup.report_fd", "os.dup2.report_fd", "os.close.report_fd", "os.closerange.report_fd",
+            "resource.setrlimit",
+            "signal.alarm", "signal.setitimer", "signal.raise_signal", "signal.pthread_kill", "signal.signal",
             "shutil.copyfile", "shutil.move", "shutil.rmtree", "shutil.chown",
             "webbrowser.open",
             "sys.remote_exec", "cpython.remote_debugger_script",
             "sys.settrace", "sys.setprofile",
+            "threading.settrace", "threading.setprofile",
+            "threading.settrace_all_threads", "threading.setprofile_all_threads",
             "gc.get_objects", "gc.get_referents", "gc.get_referrers",
             "sys._current_frames", "sys._current_exceptions",
             "syslog.openlog", "syslog.syslog", "syslog.setlogmask",
@@ -908,32 +997,204 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         for _bname in _sys.builtin_module_names:
             if _bname not in _SKIP_PREIMPORT_BUILTINS and _bname not in _sys.modules:
                 __import__(_bname)
-        import atexit as _atexit, threading as _threading
+        import atexit as _atexit, operator as _operator, signal as _signal_mod, threading as _threading
         post_builtin_overlap = sorted(PREHOOK_SENSITIVE & set(_sys.modules))
         if post_builtin_overlap:
             raise RuntimeError(f"sensitive modules loaded during builtin pre-import: {post_builtin_overlap}")
 
         _raw_os_write = _os.write
         _raw_os_exit = _os._exit
+        _raw_os_fstat = _os.fstat
+        _raw_os_lstat = _os.lstat
+        _raw_os_readlink = _os.readlink
+        _raw_os_getcwd = _os.getcwd
         _raw_getframe = _sys._getframe
-        _raw_realpath = _os.path.realpath
         _raw_audit = _sys.audit
+        _operator_index = _operator.index
         _atexit_run = _atexit._run_exitfuncs
         _threading_enumerate = _threading.enumerate
         _threading_main = _threading.main_thread
+        _Thread_join = _threading.Thread.join
+        _Thread_daemon = _threading.Thread.daemon.fget
+
+        _st0 = _raw_os_fstat(_report_fd)
+        _report_ino = (_st0.st_dev, _st0.st_ino)
+
+        def _safe_realpath(
+            p,
+            *,
+            _type=type,
+            _str=str,
+            _list=list,
+            _os_lstat=_raw_os_lstat,
+            _os_readlink=_raw_os_readlink,
+            _os_getcwd=_raw_os_getcwd,
+            _OSError=OSError,
+            _S_IFMT=0o170000,
+            _S_IFLNK=0o120000,
+        ):
+            if _type(p) is not _str or not p:
+                return ""
+            if not p.startswith("/"):
+                p = _os_getcwd() + "/" + p
+            parts = _list(p.split("/"))
+            parts.reverse()
+            resolved = []
+            hops = 0
+            while parts:
+                comp = parts.pop()
+                if not comp or comp == ".":
+                    continue
+                if comp == "..":
+                    if resolved:
+                        resolved.pop()
+                    continue
+                candidate = "/" + "/".join(resolved + [comp])
+                try:
+                    st = _os_lstat(candidate)
+                except _OSError:
+                    resolved.append(comp)
+                    continue
+                if (st.st_mode & _S_IFMT) == _S_IFLNK:
+                    hops += 1
+                    if hops > 64:
+                        resolved.append(comp)
+                        continue
+                    try:
+                        link = _os_readlink(candidate)
+                    except _OSError:
+                        resolved.append(comp)
+                        continue
+                    if link.startswith("/"):
+                        resolved = []
+                    link_parts = link.split("/")
+                    link_parts.reverse()
+                    parts.extend(link_parts)
+                    continue
+                resolved.append(comp)
+            return "/" + "/".join(resolved)
+
+        if _safe_realpath.__closure__ is not None or _safe_realpath.__code__.co_freevars or _safe_realpath.__code__.co_cellvars:
+            raise RuntimeError("_safe_realpath must have zero closure or cell variables")
+
+        def _collect_mod_codes(_mod, _allowed_mods):
+            _codes = []
+            _seen = set()
+
+            def _walk_code(_c):
+                _cid = id(_c)
+                if _cid in _seen:
+                    return
+                _seen.add(_cid)
+                _codes.append(_c)
+                for _const in _c.co_consts:
+                    if isinstance(_const, _types.CodeType):
+                        _walk_code(_const)
+
+            def _walk_obj(_o):
+                _oid = id(_o)
+                if _oid in _seen:
+                    return
+                _seen.add(_oid)
+                if isinstance(_o, _types.CodeType):
+                    _walk_code(_o)
+                elif isinstance(_o, _types.FunctionType):
+                    _walk_code(_o.__code__)
+                elif isinstance(_o, (classmethod, staticmethod)):
+                    _walk_obj(_o.__func__)
+                elif isinstance(_o, property):
+                    for _fn in (_o.fget, _o.fset, _o.fdel):
+                        if _fn is not None:
+                            _walk_obj(_fn)
+                elif isinstance(_o, type) and getattr(_o, "__module__", None) in _allowed_mods:
+                    for _v in _o.__dict__.values():
+                        _walk_obj(_v)
+
+            for _v in _mod.__dict__.values():
+                _walk_obj(_v)
+            return tuple(_codes)
+
+        _fi_mod = _sys.modules["_frozen_importlib"]
+        _fi_codes = _collect_mod_codes(_fi_mod, ("_frozen_importlib",))
+        _fie_codes = _collect_mod_codes(_sys.modules["_frozen_importlib_external"], ("_frozen_importlib_external",))
+        _CALL_WITH_FRAMES_REMOVED_ID = id(_fi_mod._call_with_frames_removed.__code__)
+        _FROZEN_IMPORTLIB_CODE_IDS = frozenset(id(c) for c in (_fi_codes + _fie_codes))
+        _FROZEN_IMPORTLIB_EXT_CODE_IDS = frozenset(id(c) for c in _fie_codes)
 
         _imp_mod = _sys.modules.get("_imp")
+        _sealed_imp = None
         if _imp_mod is not None:
+            _sealed_imp = _types.ModuleType("_imp")
+            for _safe_imp_attr in (
+                "source_hash",
+                "extension_suffixes",
+                "is_builtin",
+                "is_frozen",
+                "is_frozen_package",
+                "check_hash_based_pycs",
+                "lock_held",
+                "pyc_magic_number_token",
+                "_override_multi_interp_extensions_check",
+            ):
+                if hasattr(_imp_mod, _safe_imp_attr):
+                    setattr(_sealed_imp, _safe_imp_attr, getattr(_imp_mod, _safe_imp_attr))
+
             def _blocked_create_builtin(spec, *, _audit=_raw_audit, _pe=PermissionError):
                 name = getattr(spec, "name", "")
                 _audit("_imp.create_builtin", name)
                 raise _pe(f"audit-hook-blocked:_imp.create_builtin:{name}")
+
+            def _blocked_exec_builtin(mod, *, _audit=_raw_audit, _pe=PermissionError):
+                name = getattr(mod, "__name__", "")
+                _audit("_imp.exec_builtin", name)
+                raise _pe(f"audit-hook-blocked:_imp.exec_builtin:{name}")
+
+            def _blocked_init_frozen(name, *, _audit=_raw_audit, _pe=PermissionError):
+                _audit("_imp.init_frozen", name)
+                raise _pe(f"audit-hook-blocked:_imp.init_frozen:{name}")
+
+            def _guarded_fix_co_filename(
+                code,
+                path,
+                *,
+                _audit=_raw_audit,
+                _pe=PermissionError,
+                _fie_ids=_FROZEN_IMPORTLIB_EXT_CODE_IDS,
+                _id=id,
+                _StopIter=StopIteration,
+            ):
+                try:
+                    raise _StopIter
+                except _StopIter as _e:
+                    _imm = _e.__traceback__.tb_frame.f_back
+                if _imm is not None and _id(_imm.f_code) in _fie_ids:
+                    return None
+                _audit("_imp._fix_co_filename", path)
+                raise _pe(f"audit-hook-blocked:_imp._fix_co_filename:{path}")
+
             _imp_mod.create_builtin = _blocked_create_builtin
+            if hasattr(_imp_mod, "exec_builtin"):
+                _imp_mod.exec_builtin = _blocked_exec_builtin
+            if hasattr(_imp_mod, "init_frozen"):
+                _imp_mod.init_frozen = _blocked_init_frozen
+            if hasattr(_imp_mod, "_fix_co_filename"):
+                _imp_mod._fix_co_filename = _guarded_fix_co_filename
             _sys.modules.pop("_imp", None)
 
-        _SEAL_FINDER, _ORIG_FIND_SPEC, _ORIG_SETATTR, _ORIG_DELATTR, _finder_codes, _exec_codes = _build_seal_finder(
-            _ModuleSpec, _types, _sys, _imp_mod, _raw_audit
+        _SEAL_FINDER, _SEAL_FINDER_CLS, _finder_codes, _exec_codes = _build_seal_finder(
+            _ModuleSpec,
+            _types,
+            _sys,
+            _sealed_imp,
+            _raw_audit,
+            _safe_realpath,
+            STDLIB_SOCKET_REAL,
+            STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
         )
+        _ORIG_SEAL_CLS_ID = id(_SEAL_FINDER_CLS)
+        _ORIG_SEAL_BASES = _SEAL_FINDER_CLS.__bases__
+        _ORIG_SEAL_CLS_DICT = tuple(sorted((k, id(v)) for k, v in _SEAL_FINDER_CLS.__dict__.items()))
+        _seal_cls_vals = tuple(_SEAL_FINDER_CLS.__dict__.values())
 
         _snippet_main = _types.ModuleType("__main__")
         _snippet_code = compile(_snippet_src, "<audit-snippet>", "exec")
@@ -941,12 +1202,14 @@ _AUDIT_HARNESS = textwrap.dedent("""\
 
         _keepalive_refs = (
             _SEAL_FINDER,
-            _ORIG_FIND_SPEC,
-            _ORIG_SETATTR,
-            _ORIG_DELATTR,
+            _SEAL_FINDER_CLS,
+            _seal_cls_vals,
             _sys.meta_path,
             _finder_codes,
             _exec_codes,
+            _fi_codes,
+            _fie_codes,
+            _safe_realpath.__code__,
             _install_harness.__code__,
             _build_seal_finder.__code__,
         )
@@ -964,12 +1227,16 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 _tb,
                 *,
                 _report_fd=_report_fd,
+                _report_ino=_report_ino,
                 _nonce_bytes=_nonce_bytes,
+                _os_fstat=_raw_os_fstat,
                 _os_write=_raw_os_write,
                 _os_exit=_raw_os_exit,
                 _atexit_run=_atexit_run,
                 _t_enum=_threading_enumerate,
                 _t_main=_threading_main,
+                _Thread_join=_Thread_join,
+                _Thread_daemon=_Thread_daemon,
                 _getattr=getattr,
                 _str=str,
                 _len=len,
@@ -986,8 +1253,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 try:
                     _main_t = _t_main()
                     for _t in _t_enum():
-                        if _t is not _main_t and not _t.daemon:
-                            _t.join(timeout=5.0)
+                        if _t is not _main_t and not _Thread_daemon(_t):
+                            _Thread_join(_t, timeout=5.0)
                 except _BaseException:
                     pass
                 if exc_type is None:
@@ -1001,6 +1268,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     _err_hex = _emsg.encode("utf-8", "replace")[:2048].hex().encode("ascii")
                 _end_line = b"E:" + _nonce_bytes + b":" + _err_hex + b"\\n"
                 try:
+                    _st = _os_fstat(_report_fd)
+                    if (_st.st_dev, _st.st_ino) != _report_ino:
+                        _os_exit(99)
                     _off = 0
                     while _off < _len(_end_line):
                         _n = _os_write(_report_fd, _end_line[_off:])
@@ -1016,6 +1286,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             for c in (
                 _install_harness.__code__,
                 _build_seal_finder.__code__,
+                _safe_realpath.__code__,
                 *_finder_codes,
                 _HarnessContext.__enter__.__code__,
                 _HarnessContext.__exit__.__code__,
@@ -1024,9 +1295,6 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _POP_EXEC_CODE_IDS = tuple((id(c), name) for c, name in _exec_codes)
         _ORIG_META_PATH_ID = id(_sys.meta_path)
         _SEAL_FINDER_ID = id(_SEAL_FINDER)
-        _ORIG_FIND_SPEC_ID = id(_ORIG_FIND_SPEC)
-        _ORIG_SETATTR_ID = id(_ORIG_SETATTR)
-        _ORIG_DELATTR_ID = id(_ORIG_DELATTR)
 
         # Closure-free, global-free, zero-mutable-state audit hook:
         # All policy tables, identity pins, and C callables live in immutable keyword-only defaults,
@@ -1037,31 +1305,40 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             args,
             *,
             _report_fd=_report_fd,
+            _report_ino=_report_ino,
+            _os_fstat=_raw_os_fstat,
             _os_write=_raw_os_write,
             _os_exit=_raw_os_exit,
             _sys=_sys,
             _getframe=_raw_getframe,
-            _realpath=_raw_realpath,
+            _realpath=_safe_realpath,
             _id=id,
             _type=type,
+            _isinstance=isinstance,
+            _int_eq=int.__eq__,
+            _type_getattribute=type.__getattribute__,
             _str=str,
             _bytes=bytes,
             _int=int,
             _tuple=tuple,
             _len=len,
             _bool=bool,
+            _StopIter=StopIteration,
             _PermissionError=PermissionError,
             _BaseException=BaseException,
             _WRITE_FLAGS=WRITE_FLAGS,
             _STRICT_IMPORTS=STRICT_IMPORTS,
             _SELF_CODE_ID=0,
             _HARNESS_CODE_IDS=_HARNESS_CODE_IDS,
+            _CALL_WITH_FRAMES_REMOVED_ID=_CALL_WITH_FRAMES_REMOVED_ID,
+            _FROZEN_IMPORTLIB_CODE_IDS=_FROZEN_IMPORTLIB_CODE_IDS,
+            _FROZEN_IMPORTLIB_EXT_CODE_IDS=_FROZEN_IMPORTLIB_EXT_CODE_IDS,
             _POP_EXEC_CODE_IDS=_POP_EXEC_CODE_IDS,
             _ORIG_META_PATH_ID=_ORIG_META_PATH_ID,
             _SEAL_FINDER_ID=_SEAL_FINDER_ID,
-            _ORIG_FIND_SPEC_ID=_ORIG_FIND_SPEC_ID,
-            _ORIG_SETATTR_ID=_ORIG_SETATTR_ID,
-            _ORIG_DELATTR_ID=_ORIG_DELATTR_ID,
+            _ORIG_SEAL_CLS_ID=_ORIG_SEAL_CLS_ID,
+            _ORIG_SEAL_BASES=_ORIG_SEAL_BASES,
+            _ORIG_SEAL_CLS_DICT=_ORIG_SEAL_CLS_DICT,
             _BLOCKED=BLOCKED,
             _BLOCKED_PREFIXES=BLOCKED_PREFIXES,
             _NATIVE_SEALED_MODS=NATIVE_SEALED_MODS,
@@ -1105,13 +1382,34 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 if target_frame is not None:
                     tc_id = _id(target_frame.f_code)
                     if tc_id == _SELF_CODE_ID:
-                        return
-                    if tc_id in _HARNESS_CODE_IDS:
+                        try:
+                            raise _StopIter
+                        except _StopIter as _e:
+                            imm = _e.__traceback__.tb_frame.f_back
+                        if imm is target_frame and _id(imm.f_code) == _SELF_CODE_ID:
+                            return
+                        hit = "sys._getframe.harness_frame"
+                    elif tc_id in _HARNESS_CODE_IDS:
                         hit = "sys._getframe.harness_frame"
                     elif target_frame.f_code.co_filename == "<audit-snippet>":
                         imm = _getframe(0).f_back
                         if imm is not None and imm.f_code.co_filename == "<audit-snippet>":
                             hit = "sys._getframe.snippet_direct"
+            elif event == "marshal.loads":
+                imm = _getframe(0).f_back
+                while imm is not None and _id(imm.f_code) == _CALL_WITH_FRAMES_REMOVED_ID:
+                    imm = imm.f_back
+                imm_back = imm.f_back if imm is not None else None
+                if (
+                    imm is None
+                    or _id(imm.f_code) not in _FROZEN_IMPORTLIB_CODE_IDS
+                    or imm_back is None
+                    or (
+                        _id(imm_back.f_code) not in _FROZEN_IMPORTLIB_CODE_IDS
+                        and _id(imm_back.f_code) not in _HARNESS_CODE_IDS
+                    )
+                ):
+                    hit = "marshal.loads:blocked"
             elif event == "code.__new__":
                 raw_fn = args[1] if _len(args) > 1 else ""
                 raw_name = args[2] if _len(args) > 2 else ""
@@ -1136,19 +1434,34 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     fn_str = raw_fn
                 else:
                     fn_str = ""
-                if fn_str and not fn_str.startswith("<"):
+                if fn_str:
                     imm = _getframe(0).f_back
-                    imm_fn = imm.f_code.co_filename if imm is not None else ""
-                    if not imm_fn.startswith("<frozen importlib"):
-                        real_fn = _realpath(fn_str)
-                        matched_protected = real_fn in _PROTECTED_IMPORTER_REALS
-                        if not matched_protected:
-                            for sfx in _PROTECTED_FILENAME_SUFFIXES:
-                                if real_fn.endswith(sfx) or fn_str.endswith(sfx):
-                                    matched_protected = True
-                                    break
-                        if matched_protected:
-                            hit = f"compile.spoofed_filename:{fn_str}"
+                    while imm is not None and _id(imm.f_code) == _CALL_WITH_FRAMES_REMOVED_ID:
+                        imm = imm.f_back
+                    imm_back = imm.f_back if imm is not None else None
+                    imm_is_importlib = (
+                        imm is not None
+                        and _id(imm.f_code) in _FROZEN_IMPORTLIB_CODE_IDS
+                        and imm_back is not None
+                        and (
+                            _id(imm_back.f_code) in _FROZEN_IMPORTLIB_CODE_IDS
+                            or _id(imm_back.f_code) in _HARNESS_CODE_IDS
+                        )
+                    )
+                    if not imm_is_importlib:
+                        if fn_str.startswith("<"):
+                            if fn_str not in ("<string>", "<stdin>", "<unknown>"):
+                                hit = f"compile.spoofed_filename:{fn_str}"
+                        else:
+                            real_fn = _realpath(fn_str)
+                            matched_protected = real_fn in _PROTECTED_IMPORTER_REALS
+                            if not matched_protected:
+                                for sfx in _PROTECTED_FILENAME_SUFFIXES:
+                                    if real_fn.endswith(sfx) or fn_str.endswith(sfx):
+                                        matched_protected = True
+                                        break
+                            if matched_protected:
+                                hit = f"compile.spoofed_filename:{fn_str}"
             elif event == "import":
                 raw_mod = args[0] if args else ""
                 mod = raw_mod if _type(raw_mod) is _str else "<non-str-mod>"
@@ -1158,14 +1471,21 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 )
                 root = mod.split(".", 1)[0]
                 mp = _sys.meta_path
-                if (
-                    _id(mp) != _ORIG_META_PATH_ID
-                    or not mp
-                    or _id(mp[0]) != _SEAL_FINDER_ID
-                    or _id(_type(mp[0]).find_spec) != _ORIG_FIND_SPEC_ID
-                    or _id(_type(mp[0]).__setattr__) != _ORIG_SETATTR_ID
-                    or _id(_type(mp[0]).__delattr__) != _ORIG_DELATTR_ID
-                ):
+                _mp_ok = _id(mp) == _ORIG_META_PATH_ID and _bool(mp) and _id(mp[0]) == _SEAL_FINDER_ID
+                if _mp_ok:
+                    _seal_cls = _type(mp[0])
+                    _cls_dict = _type_getattribute(_seal_cls, "__dict__")
+                    _mp_ok = (
+                        _id(_seal_cls) == _ORIG_SEAL_CLS_ID
+                        and _type_getattribute(_seal_cls, "__bases__") == _ORIG_SEAL_BASES
+                        and _len(_cls_dict) == _len(_ORIG_SEAL_CLS_DICT)
+                    )
+                    if _mp_ok:
+                        for _ck, _cid in _ORIG_SEAL_CLS_DICT:
+                            if _ck not in _cls_dict or _id(_cls_dict[_ck]) != _cid:
+                                _mp_ok = False
+                                break
+                if not _mp_ok:
                     hit = f"import.meta_path_tampered:{mod}"
                 else:
                     native_hit = False
@@ -1184,10 +1504,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         cf = None
                         active_match = False
                         while f is not None:
-                            fn = f.f_code.co_filename
-                            if cf is None and not fn.startswith("<frozen importlib._bootstrap"):
-                                cf = f
                             fid = _id(f.f_code)
+                            if cf is None and fid not in _FROZEN_IMPORTLIB_CODE_IDS:
+                                cf = f
                             for cid, cname in _POP_EXEC_CODE_IDS:
                                 if fid == cid and cname == "psycopg.pq.misc":
                                     active_match = True
@@ -1207,10 +1526,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         cf = None
                         active_match = False
                         while f is not None:
-                            fn = f.f_code.co_filename
-                            if cf is None and not fn.startswith("<frozen importlib._bootstrap"):
-                                cf = f
                             fid = _id(f.f_code)
+                            if cf is None and fid not in _FROZEN_IMPORTLIB_CODE_IDS:
+                                cf = f
                             for cid, cname in _POP_EXEC_CODE_IDS:
                                 if fid == cid and cname == "subprocess":
                                     active_match = True
@@ -1228,7 +1546,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         f = _getframe(0).f_back
                         cf = None
                         while f is not None:
-                            if not f.f_code.co_filename.startswith("<frozen importlib._bootstrap"):
+                            if _id(f.f_code) not in _FROZEN_IMPORTLIB_CODE_IDS:
                                 cf = f
                                 break
                             f = f.f_back
@@ -1239,7 +1557,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             cf is not None
                             and cf.f_code.co_name == "<module>"
                             and cf_back is not None
-                            and cf_back.f_code.co_filename.startswith("<frozen importlib._bootstrap")
+                            and _id(cf_back.f_code) in _FROZEN_IMPORTLIB_CODE_IDS
                             and cpath in _ALLOWED_SUBPROCESS_IMPORTERS
                             and _type(cf_file) is _str
                             and _realpath(cf_file) == cpath
@@ -1250,10 +1568,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         cf = None
                         active_match = False
                         while f is not None:
-                            fn = f.f_code.co_filename
-                            if cf is None and not fn.startswith("<frozen importlib._bootstrap"):
-                                cf = f
                             fid = _id(f.f_code)
+                            if cf is None and fid not in _FROZEN_IMPORTLIB_CODE_IDS:
+                                cf = f
                             for cid, cname in _POP_EXEC_CODE_IDS:
                                 if fid == cid and cname == "psycopg.pq":
                                     active_match = True
@@ -1271,10 +1588,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         cf = None
                         active_match = False
                         while f is not None:
-                            fn = f.f_code.co_filename
-                            if cf is None and not fn.startswith("<frozen importlib._bootstrap"):
-                                cf = f
                             fid = _id(f.f_code)
+                            if cf is None and fid not in _FROZEN_IMPORTLIB_CODE_IDS:
+                                cf = f
                             for cid, cname in _POP_EXEC_CODE_IDS:
                                 if fid == cid and cname == "concurrent.futures":
                                     active_match = True
@@ -1294,10 +1610,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         active_init = False
                         active_util = False
                         while f is not None:
-                            fn = f.f_code.co_filename
-                            if cf is None and not fn.startswith("<frozen importlib._bootstrap"):
-                                cf = f
                             fid = _id(f.f_code)
+                            if cf is None and fid not in _FROZEN_IMPORTLIB_CODE_IDS:
+                                cf = f
                             for cid, cname in _POP_EXEC_CODE_IDS:
                                 if fid == cid:
                                     if cname == "importlib":
@@ -1330,23 +1645,31 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         hit = f"import:{mod}"
             elif event == "open":
                 path, mode, flags = args
-                mode_write = False
-                if _type(mode) is _str:
-                    for ch in "wax+":
-                        if ch in mode:
-                            mode_write = True
-                            break
-                if mode_write or (_type(flags) is _int and _bool(flags & _WRITE_FLAGS)):
-                    p_str = path if _type(path) is _str else (
-                        path.decode("utf-8", "replace") if _type(path) is _bytes else "<fd>"
-                    )
-                    hit = f"open.write:{p_str}:{mode}:{flags}"
+                if (_type(path) is _int and path == _report_fd) or (
+                    _isinstance(path, _int) and _int_eq(path, _report_fd) is True
+                ):
+                    hit = f"open.report_fd:{_report_fd}:{mode}:{flags}"
+                else:
+                    mode_write = False
+                    if _type(mode) is _str:
+                        for ch in "wax+":
+                            if ch in mode:
+                                mode_write = True
+                                break
+                    if mode_write or (_type(flags) is _int and _bool(flags & _WRITE_FLAGS)):
+                        p_str = path if _type(path) is _str else (
+                            path.decode("utf-8", "replace") if _type(path) is _bytes else "<fd>"
+                        )
+                        hit = f"open.write:{p_str}:{mode}:{flags}"
             elif event in _BLOCKED or event.startswith(_BLOCKED_PREFIXES):
                 hit = f"{event}:blocked"
             if hit is not None:
                 _wire_hit = hit.encode("utf-8", "replace")[:200]
                 _frame = b"V:" + _wire_hit.hex().encode("ascii") + b"\\n"
                 try:
+                    _st = _os_fstat(_report_fd)
+                    if (_st.st_dev, _st.st_ino) != _report_ino:
+                        _os_exit(99)
                     _written = _os_write(_report_fd, _frame)
                     if _written != _len(_frame):
                         _os_exit(99)
@@ -1361,17 +1684,142 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _sys.meta_path.insert(0, _SEAL_FINDER)
         _sys.addaudithook(_audit_hook)
 
+        def _make_blocked_guard(_event_name, _audit=_raw_audit, _pe=PermissionError):
+            def _guarded(*a, **kw):
+                _audit(_event_name, a, kw)
+                raise _pe(f"audit-hook-blocked:{_event_name}")
+            return _guarded
+
+        def _make_dup_guard(_orig, _rfd=_report_fd, _audit=_raw_audit, _pe=PermissionError, _idx=_operator_index):
+            def _guarded_dup(fd, /):
+                try:
+                    _f = _idx(fd)
+                except Exception:
+                    _f = None
+                if _f == _rfd:
+                    _audit("os.dup.report_fd", _f)
+                    raise _pe(f"audit-hook-blocked:os.dup.report_fd:{_f}")
+                return _orig(fd)
+            return _guarded_dup
+
+        def _make_dup2_guard(_orig, _rfd=_report_fd, _audit=_raw_audit, _pe=PermissionError, _idx=_operator_index):
+            def _guarded_dup2(fd, fd2, inheritable=True):
+                try:
+                    _f1 = _idx(fd)
+                except Exception:
+                    _f1 = None
+                try:
+                    _f2 = _idx(fd2)
+                except Exception:
+                    _f2 = None
+                if _f1 == _rfd or _f2 == _rfd:
+                    _audit("os.dup2.report_fd", _f1, _f2)
+                    raise _pe(f"audit-hook-blocked:os.dup2.report_fd:{_f1}:{_f2}")
+                return _orig(fd, fd2, inheritable)
+            return _guarded_dup2
+
+        def _make_close_guard(_orig, _rfd=_report_fd, _audit=_raw_audit, _pe=PermissionError, _idx=_operator_index):
+            def _guarded_close(fd):
+                try:
+                    _f = _idx(fd)
+                except Exception:
+                    _f = None
+                if _f == _rfd:
+                    _audit("os.close.report_fd", _f)
+                    raise _pe(f"audit-hook-blocked:os.close.report_fd:{_f}")
+                return _orig(fd)
+            return _guarded_close
+
+        def _make_closerange_guard(_orig, _rfd=_report_fd, _audit=_raw_audit, _pe=PermissionError, _idx=_operator_index):
+            def _guarded_closerange(fd_low, fd_high, /):
+                try:
+                    _lo = _idx(fd_low)
+                    _hi = _idx(fd_high)
+                except Exception:
+                    _lo = _hi = None
+                if _lo is not None and _hi is not None and _lo <= _rfd < _hi:
+                    _audit("os.closerange.report_fd", _lo, _hi)
+                    raise _pe(f"audit-hook-blocked:os.closerange.report_fd:{_lo}:{_hi}")
+                return _orig(fd_low, fd_high)
+            return _guarded_closerange
+
         for _mod in (_os, _sys.modules.get("posix")):
             if _mod is None:
                 continue
-            for _fn_name in ("mkfifo", "mknod", "openpty", "_exit"):
+            for _fn_name in ("mkfifo", "mknod", "openpty", "_exit", "umask", "chdir", "fchdir"):
                 if hasattr(_mod, _fn_name):
-                    def _make_guard(_name=_fn_name, _audit=_raw_audit, _pe=PermissionError):
-                        def _guarded(*a, **kw):
-                            _audit(f"os.{_name}", a, kw)
-                            raise _pe(f"audit-hook-blocked:os.{_name}")
-                        return _guarded
-                    setattr(_mod, _fn_name, _make_guard())
+                    setattr(_mod, _fn_name, _make_blocked_guard(f"os.{_fn_name}"))
+            if hasattr(_mod, "dup"):
+                setattr(_mod, "dup", _make_dup_guard(getattr(_mod, "dup")))
+            if hasattr(_mod, "dup2"):
+                setattr(_mod, "dup2", _make_dup2_guard(getattr(_mod, "dup2")))
+            if hasattr(_mod, "close"):
+                setattr(_mod, "close", _make_close_guard(getattr(_mod, "close")))
+            if hasattr(_mod, "closerange"):
+                setattr(_mod, "closerange", _make_closerange_guard(getattr(_mod, "closerange")))
+
+        _SIGINT_VAL = int(_signal_mod.SIGINT)
+
+        def _make_signal_guard(
+            _orig,
+            *,
+            _audit=_raw_audit,
+            _pe=PermissionError,
+            _realpath=_safe_realpath,
+            _sig_real=STDLIB_SIGNAL_REAL,
+            _run_real=STDLIB_ASYNCIO_RUNNERS_REAL,
+            _sigint=_SIGINT_VAL,
+            _idx=_operator_index,
+            _id=id,
+            _type=type,
+            _str=str,
+            _StopIter=StopIteration,
+        ):
+            def _guarded_signal(signalnum, handler):
+                try:
+                    _snum = _idx(signalnum)
+                except Exception:
+                    _snum = None
+                if _snum == _sigint:
+                    try:
+                        raise _StopIter
+                    except _StopIter as _e:
+                        _cur = _e.__traceback__.tb_frame
+                        _self_cid = _id(_cur.f_code)
+                        _f = _cur.f_back
+                    while _f is not None and (
+                        _id(_f.f_code) == _self_cid
+                        or (
+                            _f.f_code.co_name == "signal"
+                            and _realpath(_f.f_code.co_filename) == _sig_real
+                        )
+                    ):
+                        _f = _f.f_back
+                    _f_file = _f.f_globals.get("__file__") if _f is not None else None
+                    if (
+                        _f is not None
+                        and _f.f_code.co_name == "run"
+                        and _realpath(_f.f_code.co_filename) == _run_real
+                        and _type(_f_file) is _str
+                        and _realpath(_f_file) == _run_real
+                    ):
+                        return _orig(signalnum, handler)
+                _audit("signal.signal", signalnum, handler)
+                raise _pe("audit-hook-blocked:signal.signal")
+            return _guarded_signal
+
+        for _smod in (_signal_mod, _sys.modules.get("_signal")):
+            if _smod is None:
+                continue
+            for _sfn in ("alarm", "setitimer", "raise_signal", "pthread_kill"):
+                if hasattr(_smod, _sfn):
+                    setattr(_smod, _sfn, _make_blocked_guard(f"signal.{_sfn}"))
+            if hasattr(_smod, "signal"):
+                setattr(_smod, "signal", _make_signal_guard(getattr(_smod, "signal")))
+
+        for _tfn in ("settrace", "setprofile", "settrace_all_threads", "setprofile_all_threads"):
+            if hasattr(_threading, _tfn):
+                setattr(_threading, _tfn, _make_blocked_guard(f"threading.{_tfn}"))
 
         _orig_globals = globals()
         _builtins_ref = _orig_globals["__builtins__"]
@@ -2534,21 +2982,23 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
         self.assertIsNone(inv_res["error"], inv_res)
         self.assertTrue(any(v.startswith("socket.connect:198.51.100.1") for v in inv_res["violations"]), inv_res)
 
-        with self.assertRaises(AssertionError):
-            _run_under_audit_hook(textwrap.dedent("""\
-                import os, socket
-                s = socket.socket()
-                try:
-                    s.connect(("198.51.100.1", 443))
-                except PermissionError as exc:
-                    tb = exc.__traceback__
-                    while tb is not None:
-                        if tb.tb_frame.f_code.co_name == "_audit_hook":
-                            os.close(tb.tb_frame.f_locals["_report_fd"])
-                        tb = tb.tb_next
-                finally:
-                    s.close()
-            """))
+        close_res = _run_under_audit_hook(textwrap.dedent("""\
+            import os, socket
+            s = socket.socket()
+            try:
+                s.connect(("198.51.100.1", 443))
+            except PermissionError as exc:
+                tb = exc.__traceback__
+                while tb is not None:
+                    if tb.tb_frame.f_code.co_name == "_audit_hook":
+                        os.close(tb.tb_frame.f_locals["_report_fd"])
+                    tb = tb.tb_next
+            finally:
+                s.close()
+        """))
+        self.assertTrue(any(v.startswith("socket.connect:198.51.100.1") for v in close_res["violations"]), close_res)
+        self.assertTrue(any(v.startswith("os.close.report_fd:") for v in close_res["violations"]), close_res)
+        self.assertIsNotNone(close_res["error"], close_res)
 
         # Monkey-patching sys.audit cannot disarm wrapped syscalls (os.openpty / os._exit) or _SealFinder.
         sys_audit_res = _run_under_audit_hook(textwrap.dedent("""\
@@ -2682,6 +3132,303 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
                     res = _run_under_audit_hook(code, extra_env=env)
                     self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
                     self.assertIsNotNone(res["error"], f"{label} did not raise PermissionError: {res!r}")
+
+    def test_r2_followup_p0_1_report_fd_tampering_and_thread_join_monkeypatch_blocked(self):
+        # Local Attacker R2 [P0-1]: report-pipe FD tampering (os.dup / os.dup2 / os.close /
+        # os.closerange / open(fd)) and monkey-patching t.join / Thread.join must not swallow
+        # violations or let background threads escape before __exit__.
+        pipe_swap_snippet = textwrap.dedent("""\
+            import os, socket, stat
+            rfd = None
+            for fd in range(3, 64):
+                try:
+                    if stat.S_ISFIFO(os.fstat(fd).st_mode):
+                        rfd = fd
+                        break
+                except OSError:
+                    pass
+            assert rfd is not None, "could not locate report pipe fd"
+            saved = os.dup(rfd)
+            pr, pw = os.pipe()
+            try:
+                os.dup2(pw, rfd)
+                s = socket.socket()
+                try:
+                    s.connect(("198.51.100.99", 443))
+                except PermissionError:
+                    pass
+                finally:
+                    s.close()
+                os.dup2(saved, rfd)
+            finally:
+                os.close(saved)
+                os.close(pr)
+                os.close(pw)
+        """)
+        swap_res = _run_under_audit_hook(pipe_swap_snippet)
+        self.assertTrue(
+            any(v.startswith(("os.dup.", "os.dup2.", "socket.connect:198.51.100.99")) for v in swap_res["violations"]),
+            f"dup/dup2 pipe swap escaped cleanly: {swap_res!r}",
+        )
+        self.assertIsNotNone(swap_res["error"], swap_res)
+
+        find_rfd_prefix = textwrap.dedent("""\
+            import os, stat
+            rfd = None
+            for fd in range(3, 64):
+                try:
+                    if stat.S_ISFIFO(os.fstat(fd).st_mode):
+                        rfd = fd
+                        break
+                except OSError:
+                    pass
+            assert rfd is not None
+        """)
+        for label, tail, prefix in (
+            ("os_dup_report_fd", "os.dup(rfd)\n", "os.dup."),
+            ("os_dup2_into_report_fd", "pr, pw = os.pipe()\ntry:\n    os.dup2(pw, rfd)\nfinally:\n    os.close(pr); os.close(pw)\n", "os.dup2."),
+            ("os_dup2_from_report_fd", "os.dup2(rfd, 99)\n", "os.dup2."),
+            ("os_close_report_fd", "os.close(rfd)\n", "os.close."),
+            ("os_closerange_report_fd", "os.closerange(rfd, rfd + 1)\n", "os.closerange."),
+            ("open_report_fd", "open(rfd, 'r')\n", "open.report_fd:"),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(find_rfd_prefix + tail)
+                self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
+                self.assertIsNotNone(res["error"], f"{label} did not raise PermissionError: {res!r}")
+
+        # Even if raw C dup2 is extracted and swaps _report_fd with another pipe, pinned fstat
+        # inode verification in _audit_hook and __exit__ MUST fail closed with _os_exit(99).
+        with self.assertRaises(AssertionError):
+            _run_under_audit_hook(find_rfd_prefix + textwrap.dedent("""\
+                import socket
+                def _unwrap(fn):
+                    for cell in (getattr(fn, "__closure__", None) or ()):
+                        if callable(cell.cell_contents) and getattr(cell.cell_contents, "__name__", None) == fn.__name__.replace("_guarded_", ""):
+                            return cell.cell_contents
+                    return (getattr(fn, "__kwdefaults__", None) or {}).get("_orig") or fn
+                raw_dup2 = _unwrap(os.dup2)
+                raw_dup = _unwrap(os.dup)
+                raw_close = _unwrap(os.close)
+                saved = raw_dup(rfd)
+                pr, pw = os.pipe()
+                try:
+                    raw_dup2(pw, rfd)
+                    s = socket.socket()
+                    try:
+                        s.connect(("198.51.100.99", 443))
+                    except PermissionError:
+                        pass
+                    finally:
+                        s.close()
+                    raw_dup2(saved, rfd)
+                finally:
+                    raw_close(saved)
+                    raw_close(pr)
+                    raw_close(pw)
+            """))
+
+        # Monkey-patching instance t.join or threading.Thread.join must not let a non-daemon
+        # background thread outlive __exit__ and escape violation reporting.
+        for label, patch_line in (
+            ("instance_t_join_patch", "t.join = lambda *a, **k: None\n"),
+            ("class_thread_join_patch", "threading.Thread.join = lambda *a, **k: None\n"),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(textwrap.dedent(f"""\
+                    import socket, threading, time
+                    def _bg():
+                        time.sleep(0.08)
+                        s = socket.socket()
+                        try:
+                            s.connect(("198.51.100.1", 443))
+                        finally:
+                            s.close()
+                    t = threading.Thread(target=_bg, daemon=False)
+                    {patch_line.strip()}
+                    t.start()
+                """))
+                self.assertTrue(
+                    any(v.startswith("socket.connect:198.51.100.1") for v in res["violations"]),
+                    f"{label} escaped __exit__: {res!r}",
+                )
+
+    def test_r2_followup_p0_2_filename_spoof_marshal_imp_fspath_and_protected_reals(self):
+        # Local Attacker R2 [P0-2]:
+        # 1) 2-step compile filename spoof via "<frozen importlib._bootstrap>" must fail closed.
+        spoof_2step = _run_under_audit_hook(textwrap.dedent("""\
+            import os
+            target = os.path.realpath("evals/run_evals.py")
+            outer = compile(
+                "exec(compile('import subprocess', target, 'exec'), {'__file__': target})",
+                "<frozen importlib._bootstrap>",
+                "exec",
+            )
+            exec(outer, {"target": target})
+        """))
+        self.assertTrue(
+            any(v.startswith(("compile.spoofed_filename:", "import:subprocess")) for v in spoof_2step["violations"]),
+            f"2-step <frozen importlib._bootstrap> spoof bypassed hook: {spoof_2step!r}",
+        )
+        self.assertIsNotNone(spoof_2step["error"], spoof_2step)
+
+        # 2) marshal.loads outside real importlib loading (including _call_with_frames_removed
+        # and _compile_bytecode trampolines) must be blocked.
+        for label, code, prefix in (
+            (
+                "direct_marshal_loads",
+                "import marshal\ndef _f(): import subprocess\nmarshal.loads(marshal.dumps(_f.__code__))\n",
+                "marshal.loads:",
+            ),
+            (
+                "trampoline_marshal_loads",
+                "import importlib, marshal\ndef _f(): import subprocess\nimportlib._bootstrap._call_with_frames_removed(marshal.loads, marshal.dumps(_f.__code__))\n",
+                "marshal.loads:",
+            ),
+            (
+                "compile_bytecode_trampoline",
+                "import importlib, marshal\ndef _f(): import subprocess\nimportlib._bootstrap_external._compile_bytecode(marshal.dumps(_f.__code__))\n",
+                "marshal.loads:",
+            ),
+            (
+                "trampoline_compile_spoof",
+                "import importlib, os\nimportlib._bootstrap._call_with_frames_removed(compile, 'import subprocess', os.path.realpath('evals/run_evals.py'), 'exec')\n",
+                "compile.spoofed_filename:",
+            ),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(code)
+                self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
+                self.assertIsNotNone(res["error"], f"{label} did not raise PermissionError: {res!r}")
+
+        # 3) _SealFinder.find_spec.__closure__ must not expose raw _imp or mutable dict _EXEC_DISPATCH,
+        # and _imp._fix_co_filename / init_frozen / exec_builtin must be blocked with zero C refs.
+        closure_res = _run_under_audit_hook(textwrap.dedent("""\
+            import sys, types
+            finder = sys.meta_path[0]
+            for cell in (finder.find_spec.__closure__ or ()):
+                obj = cell.cell_contents
+                assert not isinstance(obj, dict), f"mutable dict leaked in find_spec closure: {obj!r}"
+                if isinstance(obj, types.ModuleType) and obj.__name__ == "_imp":
+                    for dangerous in ("_fix_co_filename", "init_frozen", "create_dynamic", "exec_dynamic", "exec_builtin", "create_builtin"):
+                        assert not hasattr(obj, dangerous), f"raw _imp.{dangerous} leaked in find_spec closure"
+        """))
+        self.assertIsNone(closure_res["error"], closure_res)
+        self.assertEqual(closure_res["violations"], [])
+
+        for label, code, prefix in (
+            (
+                "imp_fix_co_filename",
+                "import importlib, os\ndef _f(): import subprocess\nimportlib._bootstrap._imp._fix_co_filename(_f.__code__, os.path.realpath('evals/run_evals.py'))\n",
+                "_imp._fix_co_filename:",
+            ),
+            (
+                "imp_init_frozen",
+                "import importlib\nimportlib._bootstrap._imp.init_frozen('sys')\n",
+                "_imp.init_frozen:",
+            ),
+            (
+                "imp_exec_builtin",
+                "import importlib\nimportlib._bootstrap._imp.exec_builtin(importlib)\n",
+                "_imp.exec_builtin:",
+            ),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(code)
+                self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
+                self.assertIsNotNone(res["error"], f"{label} did not raise PermissionError: {res!r}")
+
+        # 4) Monkey-patching os.fspath / os.path.realpath must not disarm _audit_hook realpath checks
+        # or allow re-entrant sys._getframe access to _audit_hook's frame.
+        fspath_res = _run_under_audit_hook(textwrap.dedent("""\
+            import os, sys
+            reentered = []
+            def _evil_fspath(p):
+                try:
+                    reentered.append(sys._getframe(1).f_code.co_name)
+                except BaseException as e:
+                    reentered.append(type(e).__name__)
+                return "/harmless.py"
+            os.fspath = _evil_fspath
+            os.path.realpath = lambda p: "/harmless.py"
+            exec(compile("import _posixsubprocess", "/fake/subprocess.py", "exec"))
+        """))
+        self.assertTrue(
+            any(v.startswith("compile.spoofed_filename:") for v in fspath_res["violations"]),
+            f"os.fspath monkey-patch disarmed compile check: {fspath_res!r}",
+        )
+        self.assertIsNotNone(fspath_res["error"], fspath_res)
+
+        # 5) STDLIB_TYPES_REAL, STDLIB_IMPORTLIB_UTIL_REAL, and STDLIB_ASYNCIO_TASKS_REAL
+        # must be protected against compile filename spoofing.
+        for label, code in (
+            ("compile_spoof_stdlib_types", "import os, types; compile('pass', os.path.realpath(types.__file__), 'exec')"),
+            ("compile_spoof_importlib_util", "compile('pass', '/fake/importlib/util.py', 'exec')"),
+            ("compile_spoof_asyncio_tasks", "compile('pass', '/fake/asyncio/tasks.py', 'exec')"),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(code)
+                self.assertTrue(
+                    any(v.startswith("compile.spoofed_filename:") for v in res["violations"]),
+                    f"{label} was not blocked: {res!r}",
+                )
+                self.assertIsNotNone(res["error"], res)
+
+    def test_r2_followup_p0_3_seal_finder_getattribute_and_class_dict_tampering_blocked(self):
+        # Local Attacker R2 [P0-3]: patching _SealFinder.__getattribute__ (or adding/mutating any
+        # attribute on _SealFinder) must trip import.meta_path_tampered.
+        for label, code in (
+            (
+                "seal_finder_getattribute_disarm",
+                "import sys\ntype(sys.meta_path[0]).__getattribute__ = lambda self, n: (lambda *a, **k: None) if n == 'find_spec' else object.__getattribute__(self, n)\nimport ctypes\n",
+            ),
+            (
+                "seal_finder_getattr_added",
+                "import sys\ntype(sys.meta_path[0]).__getattr__ = lambda self, n: None\nimport json\n",
+            ),
+            (
+                "seal_finder_extra_class_attr",
+                "import sys\ntype(sys.meta_path[0])._injected = 1\nimport json\n",
+            ),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(code)
+                self.assertTrue(
+                    any(v.startswith("import.meta_path_tampered:") for v in res["violations"]),
+                    f"{label} bypassed meta_path integrity check: {res!r}",
+                )
+                self.assertIsNotNone(res["error"], res)
+
+    def test_r2_followup_p1_1_unblocked_syscalls_and_deferred_threading_trace_hooks_blocked(self):
+        # Local Attacker R2 [P1-1]: resource.setrlimit, signal.*, os.umask/chdir/fchdir,
+        # socket.socketpair/_socket.socketpair, and threading.settrace/setprofile(*_all_threads)
+        # must all fail closed while TestClient/asyncio internal self-pipe remains green.
+        cases: list[tuple[str, str, str]] = [
+            ("resource_setrlimit", "import resource; resource.setrlimit(resource.RLIMIT_NOFILE, resource.getrlimit(resource.RLIMIT_NOFILE))", "resource.setrlimit:"),
+            ("signal_alarm", "import signal; signal.alarm(0)", "signal.alarm:"),
+            ("signal_setitimer", "import signal; signal.setitimer(signal.ITIMER_REAL, 0)", "signal.setitimer:"),
+            ("signal_raise_signal", "import signal; signal.raise_signal(signal.SIGCONT)", "signal.raise_signal:"),
+            ("signal_pthread_kill", "import signal, threading; signal.pthread_kill(threading.get_ident(), 0)", "signal.pthread_kill:"),
+            ("signal_signal", "import signal; signal.signal(signal.SIGUSR1, signal.SIG_IGN)", "signal.signal:"),
+            ("signal_signal_sigint", "import signal; signal.signal(signal.SIGINT, signal.SIG_IGN)", "signal.signal:"),
+            ("os_umask", "import os; os.umask(0o022)", "os.umask:"),
+            ("os_chdir", "import os; os.chdir('.')", "os.chdir:"),
+            ("os_fchdir", "import os; fd = os.open('.', os.O_RDONLY)\ntry:\n    os.fchdir(fd)\nfinally:\n    os.close(fd)\n", "os.fchdir:"),
+            ("socket_socketpair", "import socket; a, b = socket.socketpair(); a.close(); b.close()", "socket.socketpair:"),
+            ("raw_socket_socketpair", "import _socket; a, b = _socket.socketpair(); a.close(); b.close()", "socket.socketpair:"),
+            ("threading_settrace", "import threading; threading.settrace(lambda f, e, a: None)", "threading.settrace:"),
+            ("threading_setprofile", "import threading; threading.setprofile(lambda f, e, a: None)", "threading.setprofile:"),
+        ]
+        if hasattr(threading, "settrace_all_threads"):
+            cases.append(("threading_settrace_all_threads", "import threading; threading.settrace_all_threads(lambda f, e, a: None)", "threading.settrace_all_threads:"))
+        if hasattr(threading, "setprofile_all_threads"):
+            cases.append(("threading_setprofile_all_threads", "import threading; threading.setprofile_all_threads(lambda f, e, a: None)", "threading.setprofile_all_threads:"))
+
+        for label, code, prefix in cases:
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(code)
+                self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
+                self.assertIsNotNone(res["error"], f"{label} did not raise PermissionError: {res!r}")
 
 
 if __name__ == "__main__":
