@@ -90,18 +90,83 @@ _NON_PERSON_INFRA_NAMESPACES = frozenset({
     "assign",
 })
 
+# Person-bearing roster list keys counted across non-infrastructure event
+# payloads (e.g. `correction.issued` carrying `harmed_recipients`).
+_PERSON_ROSTER_KEYS = frozenset({
+    "harmed_recipients",
+    "recipients",
+    "members",
+    "people",
+    "affected",
+    "person_refs",
+    "member_refs",
+    "added_recipients",
+    "removed_recipients",
+})
+
+
+def _count_payload_roster_subjects(payload: object) -> int:
+    """Iteratively walk JSON-like payloads and sum `len(v)` across
+    person-bearing roster list keys."""
+    if not isinstance(payload, (dict, list, tuple)):
+        return 0
+    total = 0
+    stack: list[object] = [payload]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            for key, val in node.items():
+                if key in _PERSON_ROSTER_KEYS and isinstance(val, (list, tuple)):
+                    total += len(val)
+                    stack.append(val)
+                elif isinstance(val, (dict, list, tuple)):
+                    stack.append(val)
+        elif isinstance(node, (list, tuple)):
+            for item in node:
+                if isinstance(item, (dict, list, tuple)):
+                    stack.append(item)
+    return total
+
+
+def _collect_access_subjects(payload: object, out: set[str]) -> None:
+    """Collect distinct non-empty subject IDs from `access.*` `payload['subjects']`."""
+    if not isinstance(payload, dict):
+        return
+    subjects = payload.get("subjects")
+    if subjects is None:
+        return
+    stack: list[object] = [subjects]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, str):
+            if node != "":
+                out.add(node)
+        elif isinstance(node, int) and not isinstance(node, bool):
+            out.add(str(node))
+        elif isinstance(node, dict):
+            for val in node.values():
+                stack.append(val)
+        elif isinstance(node, (list, tuple, set)):
+            for item in node:
+                stack.append(item)
+
 
 def _export_subject_bound_breakdown(
     events: list[dict],
     snapshot_subject_sum: int,
 ) -> dict[str, int]:
-    """Compute the four components of the tenant proof-bundle subject bound."""
-    person_bearing_events = sum(
-        1
-        for e in events
-        if str(e.get("literal") or "").split(".", 1)[0]
-        not in _NON_PERSON_INFRA_NAMESPACES
-    )
+    """Compute all six components of the tenant proof-bundle subject bound."""
+    person_bearing_events = 0
+    payload_roster_subjects = 0
+    access_subjects: set[str] = set()
+    for e in events:
+        ns = str(e.get("literal") or "").split(".", 1)[0]
+        payload = e.get("payload")
+        if ns == "access":
+            _collect_access_subjects(payload, access_subjects)
+        elif ns not in _NON_PERSON_INFRA_NAMESPACES:
+            person_bearing_events += 1
+            payload_roster_subjects += _count_payload_roster_subjects(payload)
     distinct_cards = len(
         {e["card_id"] for e in events if e.get("card_id") is not None}
     )
@@ -115,6 +180,8 @@ def _export_subject_bound_breakdown(
     return {
         "snapshot_subject_sum": int(snapshot_subject_sum),
         "person_bearing_events": person_bearing_events,
+        "payload_roster_subjects": payload_roster_subjects,
+        "distinct_access_subjects": len(access_subjects),
         "distinct_cards": distinct_cards,
         "distinct_human_actors": distinct_human_actors,
     }
@@ -130,6 +197,8 @@ def _export_subject_bound(
     return max(
         parts["snapshot_subject_sum"],
         parts["person_bearing_events"],
+        parts["payload_roster_subjects"],
+        parts["distinct_access_subjects"],
         parts["distinct_cards"],
         parts["distinct_human_actors"],
     )
@@ -218,18 +287,26 @@ def _export_card_inner(
         if read_max_recipients or enforce_bulk_gate:
             # Because `export_card` exports the ENTIRE tenant's genesis-rooted
             # chain, `card_merkle`, and `checkpoints`, the bulk-audience check
-            # MUST be tenant-wide and sum per-card MAX(recipient_count) across
-            # cards (catching both 1x200 and 5x100=500 without double-counting
-            # reassessments on one card).
+            # MUST be tenant-wide: sum per-card MAX(recipient_count) across
+            # ordinary snapshots (avoiding double-counting reassessments on one
+            # card) PLUS SUM(recipient_count) across independent harm-correction
+            # snapshots (each confession names a distinct harmed audience).
             cur.execute(
-                "SELECT COALESCE(SUM(card_max), 0) "
-                "FROM ("
-                "    SELECT MAX(recipient_count) AS card_max "
+                "SELECT "
+                "  COALESCE(("
+                "    SELECT SUM(card_max) FROM ("
+                "      SELECT MAX(recipient_count) AS card_max "
+                "      FROM spine.impact_snapshots "
+                "      WHERE tenant_id = %s AND NOT harm_correction "
+                "      GROUP BY card_id"
+                "    ) ordinary"
+                "  ), 0) "
+                "  + COALESCE(("
+                "    SELECT SUM(recipient_count) "
                 "    FROM spine.impact_snapshots "
-                "    WHERE tenant_id = %s "
-                "    GROUP BY card_id"
-                ") s",
-                (tenant_id,),
+                "    WHERE tenant_id = %s AND harm_correction"
+                "  ), 0)",
+                (tenant_id, tenant_id),
             )
             sum_row = cur.fetchone()
             snapshot_subject_sum = (
@@ -260,6 +337,8 @@ def _export_card_inner(
                     f"tenant {tenant_id} export bound ({actual_bound} > cap {cap}; "
                     f"snapshot_subject_sum={parts['snapshot_subject_sum']}, "
                     f"person_bearing_events={parts['person_bearing_events']}, "
+                    f"payload_roster_subjects={parts['payload_roster_subjects']}, "
+                    f"distinct_access_subjects={parts['distinct_access_subjects']}, "
                     f"distinct_cards={parts['distinct_cards']}, "
                     f"distinct_human_actors={parts['distinct_human_actors']}) "
                     "requires two-human dual control via export_bulk_with_dual_control"
@@ -380,6 +459,8 @@ def export_bulk_with_dual_control(
                 f"actual export bound ({actual_bound}; "
                 f"snapshot_subject_sum={parts['snapshot_subject_sum']}, "
                 f"person_bearing_events={parts['person_bearing_events']}, "
+                f"payload_roster_subjects={parts['payload_roster_subjects']}, "
+                f"distinct_access_subjects={parts['distinct_access_subjects']}, "
                 f"distinct_cards={parts['distinct_cards']}, "
                 f"distinct_human_actors={parts['distinct_human_actors']})"
             )

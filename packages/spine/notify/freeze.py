@@ -137,30 +137,17 @@ def authorize_global_freeze_change(
             now=now,
             zone=None,
         )
-    record = _dual_control.require_dual_control(
+    return _dual_control._require_dual_control_with_executor(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
         power_kind=_dual_control.POWER_OVER_CAP_SEND,
         target_ref=target_ref,
         action_payload=payload,
+        executed_by_ref=validated_executor,
         now=now,
         zone=None,
     )
-    # Ruling 140: bar any shield seat from authorizing operational freeze acts
-    # even on the read-only (`consume=False`) path.
-    with conn.transaction():
-        with conn.cursor() as cur:
-            _dual_control._assert_tx_read_committed(cur)
-        _dual_control._resolve_executor_actor(
-            conn,
-            tenant_id=tenant_id,
-            executor=validated_executor,
-            power_kind=_dual_control.POWER_OVER_CAP_SEND,
-            require_human=False,
-            lock_roles=True,
-        )
-    return record
 
 
 def initiate_tenant_freeze_change(
@@ -218,30 +205,17 @@ def authorize_tenant_freeze_change(
             now=now,
             zone=None,
         )
-    record = _dual_control.require_dual_control(
+    return _dual_control._require_dual_control_with_executor(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
         power_kind=_dual_control.POWER_OVER_CAP_SEND,
         target_ref=target_ref,
         action_payload=payload,
+        executed_by_ref=validated_executor,
         now=now,
         zone=None,
     )
-    # Ruling 140: bar any shield seat from authorizing operational freeze acts
-    # even on the read-only (`consume=False`) path.
-    with conn.transaction():
-        with conn.cursor() as cur:
-            _dual_control._assert_tx_read_committed(cur)
-        _dual_control._resolve_executor_actor(
-            conn,
-            tenant_id=tenant_id,
-            executor=validated_executor,
-            power_kind=_dual_control.POWER_OVER_CAP_SEND,
-            require_human=False,
-            lock_roles=True,
-        )
-    return record
 
 
 def _apply_global_freeze_with_dual_control(
@@ -268,6 +242,7 @@ def _apply_global_freeze_with_dual_control(
     if not (has_visible_character(actor_ref) and has_visible_character(reason)):
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
+    _dual_control.validate_visible_reason(reason, field_name="reason")
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
     validated_executor = _dual_control.validate_target_ref(actor_ref)
     _dual_control._assert_connection_contract(conn)
@@ -346,6 +321,7 @@ def _apply_tenant_freeze_with_dual_control(
     if not (has_visible_character(actor_ref) and has_visible_character(reason)):
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
+    _dual_control.validate_visible_reason(reason, field_name="reason")
     target_ref, payload = build_tenant_freeze_change_payload(
         tenant_id=tenant_id, frozen=frozen
     )
@@ -487,6 +463,12 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
         # the zero-width class (`packages/spine/reasons.py`, which carries the
         # driven table: this route answered **200** to `reason="​"` and
         # really did stop the campus).
+        raise ValueError("a freeze needs a named human and a reason — "
+                         "the gravest switch is never anonymous")
+    if not (
+        any(not ch.isspace() and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS for ch in actor_ref)
+        and any(not ch.isspace() and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS for ch in reason)
+    ):
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
     if dual_control_request_id is not None:

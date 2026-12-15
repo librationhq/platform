@@ -317,7 +317,7 @@ class _StubCursor:
                 and card["protect"] == "protect_complete"
             ]
             return
-        if "COALESCE(SUM(card_max), 0)" in q and "FROM spine.impact_snapshots" in q:
+        if "card_max" in q and "FROM spine.impact_snapshots" in q:
             self._rows = [(0,)]
             return
         if q.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):

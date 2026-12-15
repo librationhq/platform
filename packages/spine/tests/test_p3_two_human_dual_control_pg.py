@@ -3427,6 +3427,567 @@ class DualControlPGTest(unittest.TestCase):
         finally:
             app_t6.close()
 
+    def test_pg_r3_final_cures_all_five_findings(self):
+        """Live PG18 integration assertions for ALL 5 Side-Kick Round 2 (Final Round 3) cures:
+        [P1-1] Bulk-export subject bound (harm_correction multi-snapshot sum +
+               correction.issued harmed_recipients roster + access.* distinct subjects)
+        [P1-2] Hold-thaw consumed over_cap_send grant (no o.claimed_epoch pin)
+               exempts 24h rolling window AND resolves across subsequent cascade beats
+        [P1-3] Ruling 140 shield-seat exclusion across ALL operational powers
+               (initiate, countersign, refuse, revoke, consume, authorize consume=False)
+               and inactive-operator refusal on consume=False across all 4 authorize_*
+        [P2-4] Under-cap claim racing sibling commit while carrying valid caller
+               dual_control_request_id releases as EpochStale WITHOUT sticky hold,
+               and retry claims cleanly with the grant pinned
+        [P2-5] Freeze-lift ceremonies reject invisible blank fillers (U+13441/U+2800/U+3164)
+               and release_deferred canonicalizes uppercase UUID keys in dual_control_request_ids
+        """
+        from packages.spine.notify.aggregate_cap import check_windowed_aggregate_cap
+        from packages.spine.notify.send import release_deferred
+
+        T7 = "00000000-0000-4000-8000-0000000000d7"
+        T8 = "00000000-0000-4000-8000-0000000000d8"
+        T9 = "00000000-0000-4000-8000-0000000000d9"
+
+        with self.admin.cursor() as cur:
+            for tid, slug, dname in (
+                (T7, "dc-r3-main", "DC R3 Main Campus"),
+                (T8, "dc-r3-corr", "DC R3 Correction Roster Campus"),
+                (T9, "dc-r3-access", "DC R3 Access Distinct Campus"),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
+                    "VALUES (%s, %s, %s, true) ON CONFLICT (tenant_id) DO NOTHING",
+                    (tid, slug, dname),
+                )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+            cur.execute("SELECT release_id FROM spine.ontology_types WHERE kind = 'edge' LIMIT 1")
+            ontology = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.releases (release_id, kind, ratified_by, ratified_at, note) "
+                "VALUES (%s, 'graph', 'test (dc-r3)', '2026-12-15', 'dc r3 cures') "
+                "ON CONFLICT (release_id) DO NOTHING",
+                (T3_RELEASE,),
+            )
+            cur.execute(
+                "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
+                "VALUES (%s, %s, %s, '{\"source\":\"synthetic\",\"ingestion_run\":\"dc-r3\"}') "
+                "ON CONFLICT DO NOTHING",
+                (T7, T3_RELEASE, ontology),
+            )
+            for node_id, label in (
+                ("space-r3-100a", "R3 Hall 100A"),
+                ("space-r3-80a", "R3 Hall 80A"),
+                ("space-r3-60a", "R3 Hall 60A"),
+                ("space-r3-100b", "R3 Hall 100B"),
+                ("space-r3-80b", "R3 Hall 80B"),
+                ("space-r3-160u", "R3 Hall 160U"),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.graph_nodes (tenant_id, release_id, ontology_release, "
+                    "node_id, node_type, label, epistemic_class, provenance) "
+                    "VALUES (%s, %s, %s, %s, 'space', %s, 'asserted_fact', "
+                    "'{\"source_document\":\"plan.pdf\"}') ON CONFLICT DO NOTHING",
+                    (T7, T3_RELEASE, ontology, node_id, label),
+                )
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) VALUES "
+                "(%s, 'r3-dean', 'R3 Dean', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'r3-provost', 'R3 Provost', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'r3-shield', 'R3 Shield', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'r3-dual-shield', 'R3 Dual Shield', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'r3-dual-backup', 'R3 Dual Backup', crypt('meridian-sandbox', gen_salt('bf')), true), "
+                "(%s, 'r3-inactive', 'R3 Inactive', crypt('meridian-sandbox', gen_salt('bf')), false), "
+                "(%s, 'r3-grantee', 'R3 Grantee', crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO NOTHING",
+                (T7, T7, T7, T7, T7, T7, T7),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, 'r3-dean', 'approver', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-provost', 'approver', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-shield', 'shield_officer', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-dual-shield', 'approver', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-dual-shield', 'shield_officer', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-dual-backup', 'approver', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-dual-backup', 'shield_backup', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-inactive', 'approver', NULL, 'test:dc-r3'), "
+                "(%s, 'r3-grantee', 'on_call', NULL, 'test:dc-r3') "
+                "ON CONFLICT DO NOTHING",
+                (T7, T7, T7, T7, T7, T7, T7, T7, T7),
+            )
+            for node_id, prefix, count in (
+                ("space-r3-100a", "r3-a100", 100),
+                ("space-r3-80a", "r3-a80", 80),
+                ("space-r3-60a", "r3-a60", 60),
+                ("space-r3-100b", "r3-b100", 100),
+                ("space-r3-80b", "r3-b80", 80),
+                ("space-r3-160u", "r3-u160", 160),
+            ):
+                for i in range(count):
+                    cur.execute(
+                        "INSERT INTO spine.memberships (tenant_id, member_ref, entity_ref, relation, "
+                        "valid_from, source, as_of, mirrored_at) VALUES "
+                        "(%s, %s, %s, 'residence', %s, 'sis.housing', "
+                        "now() - interval '1 hour', now() - interval '1 minute')",
+                        (T7, f"{prefix}-{i:03d}", node_id, BASE_NOW - timedelta(days=30)),
+                    )
+
+        app_t7 = self._app_conn(T7)
+        tsa_dir = tempfile.mkdtemp(prefix="dc-r3-tsa-")
+        self.addCleanup(shutil.rmtree, tsa_dir, True)
+        _generate_local_tsa(pathlib.Path(tsa_dir))
+        signer = local_tsa_signer(tsa_dir)
+
+        try:
+            # ── [P1-3]: Shield-seat exclusion across ALL operational powers & consume=False ──
+            for sh in ("r3-dual-shield", "r3-dual-backup"):
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    dc.initiate_structural_graph_edit(
+                        app_t7, tenant_id=T7, graph_id="r3-g-shield",
+                        release_hash=HASH_A, first_actor_ref=sh,
+                        reason="PG18 shield graph initiate", ttl_seconds=600, now=BASE_NOW,
+                    )
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    dc.initiate_privileged_capability_grant(
+                        app_t7, tenant_id=T7, grantee_ref="r3-grantee",
+                        capability_name="approver", zone=None, first_actor_ref=sh,
+                        reason="PG18 shield cap initiate", ttl_seconds=600, now=BASE_NOW,
+                    )
+            g_req = dc.initiate_structural_graph_edit(
+                app_t7, tenant_id=T7, graph_id="r3-g-op",
+                release_hash=HASH_A, first_actor_ref="r3-dean",
+                reason="PG18 valid graph edit", ttl_seconds=600, now=BASE_NOW,
+            )
+            c_req = dc.initiate_privileged_capability_grant(
+                app_t7, tenant_id=T7, grantee_ref="r3-grantee",
+                capability_name="approver", zone="zone-north", first_actor_ref="r3-dean",
+                reason="PG18 valid cap grant", ttl_seconds=600, now=BASE_NOW,
+            )
+            for req_obj in (g_req, c_req):
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    dc.countersign_dual_control(
+                        app_t7, tenant_id=T7, request_id=req_obj.request_id,
+                        expected_commitment=req_obj.action_commitment,
+                        second_actor_ref="r3-dual-shield",
+                        reason="PG18 shield countersign", now=BASE_NOW + timedelta(seconds=5),
+                    )
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    dc.revoke_dual_control(
+                        app_t7, tenant_id=T7, request_id=req_obj.request_id,
+                        revoked_by_ref="r3-dual-backup",
+                        reason="PG18 shield revoke", now=BASE_NOW + timedelta(seconds=5),
+                    )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=g_req.request_id,
+                expected_commitment=g_req.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 co-sign graph",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=c_req.request_id,
+                expected_commitment=c_req.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 co-sign cap",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            b_req = dc.initiate_bulk_person_export(
+                app_t7, tenant_id=T7, export_scope="r3-scope",
+                subject_count=200, query_hash=HASH_A,
+                first_actor_ref="r3-dean", reason="PG18 valid bulk",
+                ttl_seconds=600, now=BASE_NOW,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=b_req.request_id,
+                expected_commitment=b_req.action_commitment,
+                second_actor_ref="r3-shield", reason="PG18 shield bulk co-sign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            for flag in (False, True):
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    dc.authorize_structural_graph_edit(
+                        app_t7, tenant_id=T7, request_id=g_req.request_id,
+                        graph_id="r3-g-op", release_hash=HASH_A,
+                        executed_by_ref="r3-dual-shield",
+                        now=BASE_NOW + timedelta(seconds=10), consume=flag,
+                    )
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    dc.authorize_privileged_capability_grant(
+                        app_t7, tenant_id=T7, request_id=c_req.request_id,
+                        grantee_ref="r3-grantee", capability_name="approver",
+                        zone="zone-north", executed_by_ref="r3-dual-backup",
+                        now=BASE_NOW + timedelta(seconds=10), consume=flag,
+                    )
+            # Inactive operator refused on consume=False across structural_graph_edit,
+            # bulk_person_export, and privileged_capability_grant
+            with self.assertRaises(PermissionError):
+                dc.authorize_structural_graph_edit(
+                    app_t7, tenant_id=T7, request_id=g_req.request_id,
+                    graph_id="r3-g-op", release_hash=HASH_A,
+                    executed_by_ref="r3-inactive",
+                    now=BASE_NOW + timedelta(seconds=10), consume=False,
+                )
+            with self.assertRaises(PermissionError):
+                dc.authorize_bulk_person_export(
+                    app_t7, tenant_id=T7, request_id=b_req.request_id,
+                    export_scope="r3-scope", subject_count=200, query_hash=HASH_A,
+                    executed_by_ref="r3-inactive",
+                    now=BASE_NOW + timedelta(seconds=10), consume=False,
+                )
+            with self.assertRaises(PermissionError):
+                dc.authorize_privileged_capability_grant(
+                    app_t7, tenant_id=T7, request_id=c_req.request_id,
+                    grantee_ref="r3-grantee", capability_name="approver",
+                    zone="zone-north", executed_by_ref="r3-inactive",
+                    now=BASE_NOW + timedelta(seconds=10), consume=False,
+                )
+            # Active shield seat IS allowed on bulk_person_export(consume=False)
+            b_ok = dc.authorize_bulk_person_export(
+                app_t7, tenant_id=T7, request_id=b_req.request_id,
+                export_scope="r3-scope", subject_count=200, query_hash=HASH_A,
+                executed_by_ref="r3-shield",
+                now=BASE_NOW + timedelta(seconds=10), consume=False,
+            )
+            self.assertEqual(b_ok.state, "countersigned")
+
+            # ── [P1-1]: Export subject-bound (harm_correction snapshots, correction roster, access.*) ──
+            # (1a) Single card with 1 ordinary snapshot (20) + 2 harm_correction snapshots (90 each) = 200 > 150
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T8,))
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                    (T8,),
+                )
+                t8_card = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.impact_snapshots ("
+                    "tenant_id, card_id, criteria_version, graph_release_ref, "
+                    "memberships_digest, threshold_versions, recipient_count, harm_correction"
+                    ") VALUES "
+                    "(%s, %s, 'v1', %s, %s, '{}', 20, false), "
+                    "(%s, %s, 'v1', %s, %s, '{}', 90, true), "
+                    "(%s, %s, 'v1', %s, %s, '{}', 90, true)",
+                    (T8, t8_card, T3_RELEASE, HASH_A,
+                     T8, t8_card, T3_RELEASE, HASH_A,
+                     T8, t8_card, T3_RELEASE, HASH_A),
+                )
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, %s, 'correction.issued', %s::jsonb)",
+                    (T8, t8_card, json.dumps({
+                        "harmed_recipients": [f"h-{i:04d}" for i in range(210)],
+                        "reason": "PG18 correction roster bound witness",
+                        "_actor": {"type": "human", "ref": "r3-dean"},
+                    })),
+                )
+            self.assertEqual(fold_staging(self.admin, tenant_id=T8)["quarantined"], 0)
+            checkpoint_card(self.admin, tenant_id=T8, card_id=t8_card, sign=signer)
+            checkpoint_tenant(self.admin, tenant_id=T8, sign=signer)
+            with self.assertRaises(PermissionError) as pe_t8:
+                export_card(self.admin, tenant_id=T8, card_id=t8_card)
+            self.assertIn("snapshot_subject_sum=200", str(pe_t8.exception))
+            self.assertIn("payload_roster_subjects=210", str(pe_t8.exception))
+
+            # (1b) access.member_view: 180 clicks on 5 distinct subjects PASSES,
+            #      then 200 distinct subjects REFUSES!
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T9,))
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                    (T9,),
+                )
+                t9_card = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, %s, 'notice.drafted', '{\"notice_id\":\"00000000-0000-4000-8000-000000000909\"}')",
+                    (T9, t9_card),
+                )
+                for i in range(180):
+                    cur.execute(
+                        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                        "VALUES (%s, NULL, 'access.member_view', %s::jsonb)",
+                        (T9, json.dumps({
+                            "scope": "member_view",
+                            "subjects": {"member": [f"walk-m-{i % 5}"]},
+                        })),
+                    )
+            self.assertEqual(fold_staging(self.admin, tenant_id=T9)["quarantined"], 0)
+            checkpoint_card(self.admin, tenant_id=T9, card_id=t9_card, sign=signer)
+            checkpoint_tenant(self.admin, tenant_id=T9, sign=signer)
+            walk_bundle = export_card(self.admin, tenant_id=T9, card_id=t9_card)
+            self.assertGreaterEqual(len(walk_bundle["events"]), 181)
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T9,))
+                cur.execute(
+                    "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, NULL, 'access.member_view', %s::jsonb)",
+                    (T9, json.dumps({
+                        "scope": "member_view",
+                        "subjects": {"member": [f"bulk-m-{i:04d}" for i in range(200)]},
+                    })),
+                )
+            self.assertEqual(fold_staging(self.admin, tenant_id=T9)["quarantined"], 0)
+            checkpoint_tenant(self.admin, tenant_id=T9, sign=signer)
+            with self.assertRaises(PermissionError) as pe_t9:
+                export_card(self.admin, tenant_id=T9, card_id=t9_card)
+            self.assertIn("distinct_access_subjects=205", str(pe_t9.exception))
+
+            # ── Helper to mint approved notices on T7 ──
+            def _make_t7_notice(node_id: str, label: str) -> tuple[str, str, bytes]:
+                with self.admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                    cur.execute(
+                        "INSERT INTO spine.cards (tenant_id, base) VALUES (%s, 'triaged') RETURNING card_id",
+                        (T7,),
+                    )
+                    cid = str(cur.fetchone()[0])
+                d = assess_and_draft(
+                    self.admin, tenant_id=T7, card_id=cid,
+                    entities=[node_id], owner_ref="r3-dean", now=BASE_NOW,
+                )
+                record_approval(
+                    self.admin, tenant_id=T7, notice_id=d["notice_id"],
+                    approver_ref="r3-dean", reason=f"PG18 {label}",
+                )
+                with self.admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                    cur.execute(
+                        "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "
+                        "VALUES (%s, 'notice.dispatch', %s) RETURNING outbox_id::text",
+                        (T7, json.dumps({"notice_id": d["notice_id"]})),
+                    )
+                    oid = cur.fetchone()[0]
+                    cur.execute(
+                        "SELECT a.rendering_hash FROM spine.notices n "
+                        "JOIN spine.approvals a ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+                        "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                        (T7, d["notice_id"]),
+                    )
+                    rhash = bytes(cur.fetchone()[0])
+                return d["notice_id"], oid, rhash
+
+            # ── [P2-4]: Under-cap claim racing sibling commit releases cleanly WITHOUT sticky hold ──
+            n_race, o_race, h_race = _make_t7_notice("space-r3-100b", "P2-4 race 100")
+            dc_race = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_race, recipient_count=100,
+                artifact_hash=h_race, first_actor_ref="r3-dean",
+                reason="PG18 P2-4 pre-signed grant", ttl_seconds=600, now=BASE_NOW, zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_race.request_id,
+                expected_commitment=dc_race.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 P2-4 co-sign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            # Claim under-cap (0 prior -> pinned_dc_id is None!)
+            ep_race = claim_for_send(
+                self.admin, tenant_id=T7, outbox_id=o_race,
+                claimant="w-r3-race", lease_seconds=60,
+                dual_control_request_id=dc_race.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+            self.assertNotIn("dual_control_request_id", ep_race["policy_cap"])
+            # Sibling 80-person notice commits before w-r3-race reaches wire (80 + 100 = 180 > 150)!
+            n_sib, o_sib, _h_sib = _make_t7_notice("space-r3-80b", "P2-4 sibling 80")
+            claim_for_send(
+                self.admin, tenant_id=T7, outbox_id=o_sib,
+                claimant="w-r3-sib", lease_seconds=60,
+            )
+            proceed_to_wire(
+                self.admin, tenant_id=T7, outbox_id=o_sib, claimant="w-r3-sib",
+            )
+            # prepare_proceed_to_wire releases as plain EpochStale WITHOUT stamping sticky hold!
+            with self.assertRaises(EpochStale) as caught_race:
+                prepare_proceed_to_wire(
+                    self.admin, tenant_id=T7, outbox_id=o_race,
+                    claimant="w-r3-race",
+                    dual_control_request_id=dc_race.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=15),
+                )
+            self.assertNotIsInstance(caught_race.exception, AggregateCapExceeded)
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT state, payload_ref->'aggregate_cap_hold' FROM spine.outbox "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (T7, o_race),
+                )
+                st_race, hold_race = cur.fetchone()
+                self.assertEqual(st_race, "pending")
+                self.assertIsNone(hold_race)
+            # Retry claims cleanly with dc_race pinned and proceeds to wire!
+            ep_retry = claim_for_send(
+                self.admin, tenant_id=T7, outbox_id=o_race,
+                claimant="w-r3-race", lease_seconds=60,
+                dual_control_request_id=dc_race.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+            self.assertEqual(ep_retry["policy_cap"]["dual_control_request_id"], dc_race.request_id)
+            proceed_to_wire(
+                self.admin, tenant_id=T7, outbox_id=o_race,
+                claimant="w-r3-race",
+                dual_control_request_id=dc_race.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=25),
+            )
+
+            # ── [P1-2]: Hold-thaw DC (no claimed_epoch pin) exempts window & resolves on cascade beat ──
+            # n_hold (100 people) was dispatched yesterday (>24h ago, under-cap, no claimed_epoch DC pin)
+            # and wakes up while n_sib (80 people) is inside the 24h window -> 80 + 100 = 180 > 150.
+            n_hold, o_hold, h_hold = _make_t7_notice("space-r3-100a", "P1-2 hold-thaw 100")
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                old_ts = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
+                cur.execute(
+                    "UPDATE spine.outbox SET state = 'executed', "
+                    "payload_ref = payload_ref || jsonb_build_object('dispatched_at', %s::text), "
+                    "claimed_at = now() - interval '30 hours', "
+                    "claimed_epoch = '{\"policy_cap\":{\"cap\":150}}'::jsonb "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (old_ts, T7, o_hold),
+                )
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'notice_active', "
+                    "expiry = now() + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (T7, n_hold),
+                )
+                phone_prefix = "+1212" + "55501"
+                for i in range(100):
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, "
+                        " created_at, updated_at, accepted_at) VALUES "
+                        "(%s, %s, %s, 'sms', 'dispatched', %s, "
+                        " now() - interval '5 minutes', now() - interval '5 minutes', "
+                        " now() - interval '5 minutes')",
+                        (T7, n_hold, f"r3-a100-{i:03d}", f"{phone_prefix}{i % 100:02d}"),
+                    )
+            dc_hold = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_hold, recipient_count=100,
+                artifact_hash=h_hold, first_actor_ref="r3-dean",
+                reason="PG18 P1-2 hold-thaw override", ttl_seconds=600, now=BASE_NOW, zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_hold.request_id,
+                expected_commitment=dc_hold.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 P1-2 co-sign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            # Beat 1: consumes dc_hold via dispatch-hold (without writing o.claimed_epoch)
+            verify_hold_epoch(
+                self.admin, tenant_id=T7, notice_id=n_hold,
+                dual_control_request_id=dc_hold.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+            # Beat 2 (email cascade beat): dual_control_request_id=None MUST resolve consumed grant!
+            verify_hold_epoch(
+                self.admin, tenant_id=T7, notice_id=n_hold,
+                dual_control_request_id=None,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+            # Non-poisoning: fresh 60-person single-sig notice succeeds (80 + 60 = 140 <= 150,
+            # because n_hold's 100 dispatched rows are EXEMPT via consumed over_cap_send grant!)
+            n_60, _o_60, _h_60 = _make_t7_notice("space-r3-60a", "P1-2 non-poison 60")
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                dec_60, _ = check_windowed_aggregate_cap(
+                    cur, tenant_id=T7, notice_id=n_60, cap=150, window_seconds=86400,
+                    include_live_claims=True,
+                )
+            self.assertTrue(
+                dec_60.allowed,
+                f"Hold-thaw DC notice poisoned 24h rolling window: {dec_60}",
+            )
+            self.assertEqual(dec_60.prior_distinct, 80)
+
+            # ── [P2-5]: Freeze-lift rejects invisible blank fillers & release_deferred uppercase UUID keys ──
+            frz_r3 = freeze_mod.initiate_tenant_freeze_change(
+                app_t7, tenant_id=T7, frozen=False, first_actor_ref="r3-dean",
+                reason="PG18 P2-5 freeze lift blank test", ttl_seconds=600, now=BASE_NOW,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=frz_r3.request_id,
+                expected_commitment=frz_r3.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 P2-5 co-sign lift",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            freeze_mod.set_freeze(
+                app_t7, actor_ref="r3-dean", reason="PG18 P2-5 throw freeze",
+                frozen=True, tenant_id=T7,
+            )
+            try:
+                for filler in ("\U00013441", "\u2800", "\u3164"):
+                    with self.assertRaises(ValueError):
+                        freeze_mod.lift_tenant_freeze(
+                            app_t7, tenant_id=T7, request_id=frz_r3.request_id,
+                            actor_ref="r3-dean", reason=filler,
+                            now=BASE_NOW + timedelta(seconds=10),
+                        )
+            finally:
+                freeze_mod.set_freeze(
+                    app_t7, actor_ref="r3-dean", reason="PG18 P2-5 cleanup lift",
+                    frozen=False, tenant_id=T7,
+                )
+
+            # release_deferred with uppercase UUID key in dual_control_request_ids
+            n_u, _o_u, h_u = _make_t7_notice("space-r3-160u", "P2-5 uppercase key 160")
+            dc_u = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_u, recipient_count=160,
+                artifact_hash=h_u, first_actor_ref="r3-dean",
+                reason="PG18 P2-5 uppercase key hold release", ttl_seconds=600,
+                now=BASE_NOW, zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_u.request_id,
+                expected_commitment=dc_u.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 P2-5 uppercase key co-sign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'notice_active', "
+                    "expiry = now() + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (T7, n_u),
+                )
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, "
+                    " deferred_until) VALUES "
+                    "(%s, %s, 'r3-u160-000', 'sms', 'queued', '+12125550199', "
+                    " now() - interval '1 minute')",
+                    (T7, n_u),
+                )
+
+            class _R3Adapter:
+                wire = "fake"
+                def __init__(self):
+                    self.sent: list[str] = []
+                def send(self, *, endpoint, body, client_ref):
+                    self.sent.append(endpoint)
+                    return f"SM-{client_ref[:8]}"
+
+            adapter = _R3Adapter()
+            rel_out = release_deferred(
+                self.admin,
+                tenant_id=T7,
+                adapter=adapter,
+                dual_control_request_ids={n_u.upper(): dc_u.request_id.upper()},
+                dual_control_now=BASE_NOW + timedelta(seconds=10),
+            )
+            u_entry = [r for r in rel_out if r.get("notice_id") == n_u]
+            self.assertEqual(len(u_entry), 1, f"release_deferred output: {rel_out}")
+            self.assertNotIn("epoch_refused", u_entry[0], f"uppercase UUID key dropped: {u_entry[0]}")
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT state FROM spine.dual_control_requests WHERE request_id = %s",
+                    (dc_u.request_id,),
+                )
+                self.assertEqual(cur.fetchone()[0], "consumed")
+        finally:
+            app_t7.close()
+
 
 if __name__ == "__main__":
     unittest.main()

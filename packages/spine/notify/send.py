@@ -136,6 +136,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from psycopg.errors import CheckViolation, RaiseException
 
+from packages.spine import dual_control as _dual_control
 from packages.spine.notify.aggregate_cap import ThawGrant, _canonical_uuid
 from packages.spine.notify.cascade import OVERRIDES_QUIET, _UNPLACED, plan_channels
 # **THE SEAL'S OWN ARITHMETIC, reused, never re-spelled**: the send
@@ -1040,7 +1041,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     fictional_only=fictional_only,
                     **({"pinned_dc_id": pinned_dc_id,
                         "dual_control_now": dual_control_now}
-                       if pinned_dc_id is not None else {}))
+                       if pinned_dc_id is not None
+                       else ({"dual_control_request_id": dual_control_request_id,
+                              "dual_control_now": dual_control_now}
+                             if dual_control_request_id is not None else {})))
                 if cap_refusal is None and fictional_only:
                     _require_fictional(cur, tenant_id=tenant_id, lock=True)
                 if cap_refusal is None:
@@ -2056,6 +2060,23 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
             (tenant_id, send_clock))
         due = [(n, c) for n, c, _ in cur.fetchall()]
+    canon_dc_ids: dict[str, str] | None = None
+    if dual_control_request_ids is not None:
+        if not isinstance(dual_control_request_ids, Mapping):
+            raise ValueError(
+                "dual_control_request_ids must be a mapping of notice_id to request_id"
+            )
+        canon_dc_ids = {}
+        for raw_nid, raw_dc_id in dual_control_request_ids.items():
+            if not isinstance(raw_nid, (str, uuid.UUID)):
+                raise ValueError("dual_control_request_ids keys must be notice UUIDs")
+            canon_nid = _dual_control.validate_request_id(str(raw_nid))
+            canon_val = _dual_control.validate_request_id(raw_dc_id)
+            if canon_nid in canon_dc_ids and canon_dc_ids[canon_nid] != canon_val:
+                raise ValueError(
+                    f"dual_control_request_ids has conflicting entries for notice {canon_nid!r}"
+                )
+            canon_dc_ids[canon_nid] = canon_val
     released = []
     for notice_id, card_id in due:
         # #2299: re-check enclosure between notices so a cutover after an
@@ -2067,9 +2088,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # and continue: one notice's stop order must not silence another
         # notice's morning release, and the rows stay queued because an
         # epoch refusal is recoverable, never an ending.
+        canon_notice_key = _dual_control.validate_request_id(str(notice_id))
         dc_req_id = (
-            dual_control_request_ids.get(str(notice_id))
-            if dual_control_request_ids is not None
+            canon_dc_ids.get(canon_notice_key)
+            if canon_dc_ids is not None
             else None
         ) or dual_control_request_id
         thaw_lease_id = None

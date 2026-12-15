@@ -85,6 +85,13 @@ GRAVEST_POWERS: frozenset[str] = frozenset({
     POWER_PRIVILEGED_CAPABILITY_GRANT,
 })
 
+#: Ruling 140 operational powers from which shield seats (`shield_officer`,
+#: `shield_backup`) are strictly excluded as both signers and executors
+#: (only `bulk_person_export` admits shield-seat participation).
+_OPERATIONAL_SHIELD_BARRED_POWERS: frozenset[str] = frozenset(
+    p for p in GRAVEST_POWERS if p != POWER_BULK_PERSON_EXPORT
+)
+
 #: Role requirements and zone-scoping law per gravest power.
 #: Campus-wide powers (`allow_zone_scope=False`) refuse a non-None zone and
 #: require a campus-wide role grant (`zone IS NULL` in `spine.operator_roles`).
@@ -552,7 +559,8 @@ def _resolve_executor_actor(
       deactivation serializes cleanly.
     - If `executor` matches an active operator seat in `spine.operators`,
       attributes the seal and `consumed_by_ref` to that seat's canonical handle
-      (and for `POWER_OVER_CAP_SEND`, enforces Ruling 140 shield-seat exclusion).
+      (and for all operational powers `power_kind != POWER_BULK_PERSON_EXPORT`,
+      enforces Ruling 140 shield-seat exclusion).
     - If `executor` matches an INACTIVE operator seat or is AMBIGUOUS across
       multiple seats, fails closed with `PermissionError` (never silently
       downgrades a deactivated operator to `system_job`).
@@ -588,7 +596,7 @@ def _resolve_executor_actor(
                 "executed_by_ref seat is inactive and cannot execute a dual-control authorization"
             )
         handle = str(rows[0][1])
-        if power_kind == POWER_OVER_CAP_SEND:
+        if power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
             if lock_roles:
                 _lock_operator_roles_share(conn, tenant_id=tenant_id)
             with conn.cursor() as cur:
@@ -727,7 +735,7 @@ def _assert_operator_role_authorized(
     """Verify `handle` satisfies `power_kind`'s role and shield-seat rules
     (caller must already hold `LOCK TABLE spine.operator_roles IN SHARE MODE`
     in the active transaction)."""
-    if power_kind == POWER_OVER_CAP_SEND:
+    if power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
         with conn.cursor() as cur:
             if roles.is_shield_seat(cur, tenant_id, handle):
                 raise roles.ShieldSeatRefused()
@@ -1538,6 +1546,130 @@ def revoke_dual_control(
     return updated_record
 
 
+def _require_dual_control_in_tx(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    power_kind: str,
+    target_ref: str,
+    action_payload: Mapping[str, Any],
+    now: datetime,
+    zone: str | None = None,
+) -> DualControlRequest:
+    """Read-only verification of a countersigned grant INSIDE a caller's open
+    `READ COMMITTED` transaction (no consumption)."""
+    tenant_id = validate_tenant_id(tenant_id)
+    request_id = validate_request_id(request_id)
+    power_kind = validate_power_kind(power_kind)
+    target_ref = validate_target_ref(target_ref)
+    zone = _check_zone_for_power(power_kind, zone)
+    now_utc = validate_clock(now)
+    expected_commitment = compute_action_commitment(
+        tenant_id=tenant_id,
+        power_kind=power_kind,
+        target_ref=target_ref,
+        action_payload=action_payload,
+        zone=zone,
+    )
+    _assert_in_transaction_contract(conn)
+
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
+            "WHERE tenant_id = %s AND request_id = %s",
+            (tenant_id, request_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        raise ValueError("dual-control request not found in this tenant")
+    record = _row_to_request(row)
+    _verify_countersigned_record(
+        conn,
+        record=record,
+        tenant_id=tenant_id,
+        power_kind=power_kind,
+        target_ref=target_ref,
+        expected_commitment=expected_commitment,
+        zone=zone,
+        now_utc=now_utc,
+        lock_roles=True,
+    )
+    return record
+
+
+def _require_dual_control_with_executor(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    power_kind: str,
+    target_ref: str,
+    action_payload: Mapping[str, Any],
+    executed_by_ref: str,
+    now: datetime,
+    zone: str | None = None,
+    require_human_executor: bool = False,
+) -> DualControlRequest:
+    """Read-only (`consume=False`) verification of BOTH a countersigned grant
+    AND its executing actor inside ONE `READ COMMITTED` transaction, preserving
+    the strict acyclic lock order `dual_control_requests -> operators -> operator_roles`."""
+    tenant_id = validate_tenant_id(tenant_id)
+    request_id = validate_request_id(request_id)
+    power_kind = validate_power_kind(power_kind)
+    target_ref = validate_target_ref(target_ref)
+    zone = _check_zone_for_power(power_kind, zone)
+    executor = validate_target_ref(executed_by_ref)
+    now_utc = validate_clock(now)
+    expected_commitment = compute_action_commitment(
+        tenant_id=tenant_id,
+        power_kind=power_kind,
+        target_ref=target_ref,
+        action_payload=action_payload,
+        zone=zone,
+    )
+    _assert_connection_contract(conn)
+
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s",
+                (tenant_id, request_id),
+            )
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError("dual-control request not found in this tenant")
+        record = _row_to_request(row)
+        actor_type, actor_ref = _resolve_executor_actor(
+            conn,
+            tenant_id=tenant_id,
+            executor=executor,
+            power_kind=None,
+            require_human=require_human_executor,
+            lock_roles=False,
+        )
+        _verify_countersigned_record(
+            conn,
+            record=record,
+            tenant_id=tenant_id,
+            power_kind=power_kind,
+            target_ref=target_ref,
+            expected_commitment=expected_commitment,
+            zone=zone,
+            now_utc=now_utc,
+            lock_roles=True,
+        )
+        if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
+            with conn.cursor() as cur:
+                if roles.is_shield_seat(cur, tenant_id, actor_ref):
+                    raise roles.ShieldSeatRefused()
+    return record
+
+
 def require_dual_control(
     conn,
     *,
@@ -1686,7 +1818,7 @@ def _consume_dual_control_in_tx(
         now_utc=now_utc,
         lock_roles=True,
     )
-    if actor_type == _HUMAN_ACTOR_TYPE and power_kind == POWER_OVER_CAP_SEND:
+    if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
         with conn.cursor() as cur:
             if roles.is_shield_seat(cur, tenant_id, actor_ref):
                 raise roles.ShieldSeatRefused()
@@ -2051,28 +2183,17 @@ def authorize_over_cap_send(
             now=now,
             zone=zone,
         )
-    record = require_dual_control(
+    return _require_dual_control_with_executor(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
         power_kind=POWER_OVER_CAP_SEND,
         target_ref=target_ref,
         action_payload=payload,
+        executed_by_ref=validated_executor,
         now=now,
         zone=zone,
     )
-    with conn.transaction():
-        with conn.cursor() as cur:
-            _assert_tx_read_committed(cur)
-        _resolve_executor_actor(
-            conn,
-            tenant_id=record.tenant_id,
-            executor=validated_executor,
-            power_kind=POWER_OVER_CAP_SEND,
-            require_human=False,
-            lock_roles=True,
-        )
-    return record
 
 
 def build_structural_graph_edit_payload(
@@ -2149,13 +2270,14 @@ def authorize_structural_graph_edit(
             now=now,
             zone=None,
         )
-    return require_dual_control(
+    return _require_dual_control_with_executor(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
         power_kind=POWER_STRUCTURAL_GRAPH_EDIT,
         target_ref=target_ref,
         action_payload=payload,
+        executed_by_ref=validated_executor,
         now=now,
         zone=None,
     )
@@ -2243,13 +2365,14 @@ def authorize_bulk_person_export(
             now=now,
             zone=None,
         )
-    return require_dual_control(
+    return _require_dual_control_with_executor(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
         power_kind=POWER_BULK_PERSON_EXPORT,
         target_ref=target_ref,
         action_payload=payload,
+        executed_by_ref=validated_executor,
         now=now,
         zone=None,
     )
@@ -2359,13 +2482,14 @@ def authorize_privileged_capability_grant(
             now=now,
             zone=zone,
         )
-    return require_dual_control(
+    return _require_dual_control_with_executor(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
         power_kind=POWER_PRIVILEGED_CAPABILITY_GRANT,
         target_ref=target_ref,
         action_payload=payload,
+        executed_by_ref=validated_executor,
         now=now,
         zone=zone,
     )
