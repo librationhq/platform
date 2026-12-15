@@ -55,7 +55,7 @@ from uuid import UUID
 import psycopg
 
 from packages.spine import roles
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 #: Closed-table event literal staged atomically into `spine.event_staging` for
@@ -256,19 +256,13 @@ def validate_visible_reason(
 def validate_tenant_id(tenant_id: str) -> str:
     if not isinstance(tenant_id, str):
         raise ValueError("tenant_id must be a UUID string")
-    try:
-        return str(UUID(tenant_id.strip()))
-    except (ValueError, AttributeError, TypeError) as exc:
-        raise ValueError("tenant_id must be a valid UUID") from exc
+    return require_canonical_uuid(tenant_id, field="tenant_id")
 
 
 def validate_request_id(request_id: str) -> str:
     if not isinstance(request_id, str):
         raise ValueError("request_id must be a UUID string")
-    try:
-        return str(UUID(request_id.strip()))
-    except (ValueError, AttributeError, TypeError) as exc:
-        raise ValueError("request_id must be a valid UUID") from exc
+    return require_canonical_uuid(request_id, field="request_id")
 
 
 def validate_power_kind(power_kind: str) -> str:
@@ -330,10 +324,9 @@ def _normalize_digest_bytes(value: bytes | bytearray | memoryview | str, *, fiel
             raise ValueError(f"{field_name} must be exactly 32 bytes")
         return raw
     if isinstance(value, str):
-        s = value.strip()
-        if not _HEX64_RE.fullmatch(s):
+        if not _HEX64_RE.fullmatch(value):
             raise ValueError(f"{field_name} must be 32 bytes or 64 hex characters")
-        return bytes.fromhex(s)
+        return bytes.fromhex(value)
     raise ValueError(f"{field_name} must be 32 bytes or 64 hex characters")
 
 
@@ -787,6 +780,97 @@ def _resolve_authorized_operator(
     return (operator_id, handle)
 
 
+_GLOBAL_SEND_FREEZE_TARGET_REF = "policy:global_send_freeze"
+
+
+def _is_global_send_freeze_target(
+    target_ref: str | None,
+    action_payload: Mapping[str, Any] | None,
+) -> bool:
+    """True when a dual-control request targets platform-wide `global_send_freeze`."""
+    if isinstance(target_ref, str) and target_ref.lower() == _GLOBAL_SEND_FREEZE_TARGET_REF:
+        return True
+    if isinstance(action_payload, Mapping):
+        pk = action_payload.get("policy_key")
+        if isinstance(pk, str) and pk.lower() == "global_send_freeze":
+            return True
+    return False
+
+
+def _require_platform_role_for_global_freeze(conn, *, action: str) -> None:
+    """Refuse tenant-scoped `spine_app` (or any non-superuser role) from
+    creating, countersigning, refusing, revoking, or consuming a
+    platform-wide `global_send_freeze` dual-control request."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT current_user, "
+            "COALESCE((SELECT r.rolsuper FROM pg_roles r WHERE r.rolname = current_user), false)"
+        )
+        row = cur.fetchone()
+    if row is None or not bool(row[1]) or str(row[0]) == "spine_app":
+        raise PermissionError(
+            f"{action} affects platform-wide global_send_freeze and cannot be "
+            "executed by tenant-scoped role spine_app"
+        )
+
+
+def _validate_locked_operator_rows(
+    rows: list[tuple[str, str, bool]],
+    *,
+    field_name: str,
+) -> tuple[str, str]:
+    if not rows:
+        raise PermissionError(f"{field_name} seat is not registered in this tenant")
+    if len(rows) > 1:
+        raise PermissionError(f"ambiguous {field_name} reference matches multiple seats")
+    operator_id, handle, active = rows[0]
+    if not active:
+        raise PermissionError(
+            f"{field_name} seat is inactive and cannot participate in dual-control"
+        )
+    return (str(operator_id), str(handle))
+
+
+def _lock_operators_for_share(
+    conn,
+    *,
+    tenant_id: str,
+    handles_lower: Iterable[str],
+    operator_ids: Iterable[str],
+) -> list[tuple[str, str, bool]]:
+    """Lock all matching `spine.operators` rows in ONE query ordered by
+    `operator_id ASC FOR SHARE`, strictly BEFORE any `operator_roles` lock."""
+    sorted_handles = sorted({h for h in handles_lower if h})
+    sorted_ids = sorted({validate_request_id(oid) for oid in operator_ids if oid})
+    if not sorted_handles and not sorted_ids:
+        return []
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT operator_id, handle, active FROM spine.operators "
+            "WHERE tenant_id = %s "
+            "AND (lower(handle) = ANY(%s) OR operator_id = ANY(%s::uuid[])) "
+            "ORDER BY operator_id ASC FOR SHARE",
+            (tenant_id, sorted_handles, sorted_ids),
+        )
+        return [(str(r[0]), str(r[1]), bool(r[2])) for r in cur.fetchall()]
+
+
+def _match_locked_operator_rows(
+    locked_rows: list[tuple[str, str, bool]],
+    *,
+    canonical_ref: str,
+    as_uuid: str | None,
+) -> list[tuple[str, str, bool]]:
+    if as_uuid is not None:
+        canon_uuid = validate_request_id(as_uuid)
+        return [
+            r for r in locked_rows
+            if r[1].lower() == canonical_ref or validate_request_id(r[0]) == canon_uuid
+        ]
+    return [r for r in locked_rows if r[1].lower() == canonical_ref]
+
+
 def _verify_capability_grant_policy(
     conn,
     *,
@@ -794,6 +878,7 @@ def _verify_capability_grant_policy(
     action_payload: Mapping[str, Any],
     zone: str | None,
     signer_operator_ids: tuple[str, ...],
+    prelocked_grantee_rows: list[tuple[str, str, bool]] | None = None,
 ) -> None:
     """Enforce D5 & R2-F3 invariants for `privileged_capability_grant`:
     - `action_payload` must explicitly declare `zone` matching the request `zone`
@@ -819,12 +904,19 @@ def _verify_capability_grant_policy(
     grantee_ref = action_payload.get("grantee_ref")
     if not isinstance(grantee_ref, str):
         raise ValueError("privileged_capability_grant requires a valid grantee_ref")
-    grantee_operator_id, _grantee_handle = _resolve_active_operator(
-        conn,
-        tenant_id=tenant_id,
-        actor_ref=grantee_ref,
-        field_name="grantee_ref",
-    )
+    if prelocked_grantee_rows is not None:
+        canonicalize_actor_ref(grantee_ref, field_name="grantee_ref")
+        grantee_operator_id, _grantee_handle = _validate_locked_operator_rows(
+            prelocked_grantee_rows,
+            field_name="grantee_ref",
+        )
+    else:
+        grantee_operator_id, _grantee_handle = _resolve_active_operator(
+            conn,
+            tenant_id=tenant_id,
+            actor_ref=grantee_ref,
+            field_name="grantee_ref",
+        )
     grantee_uuid = validate_request_id(grantee_operator_id)
     for signer_id in signer_operator_ids:
         if grantee_uuid == validate_request_id(signer_id):
@@ -1017,6 +1109,8 @@ def initiate_dual_control(
     except OverflowError as exc:
         raise ValueError("now + ttl_seconds overflows datetime range") from exc
     _assert_connection_contract(conn)
+    if _is_global_send_freeze_target(target_ref, action_payload):
+        _require_platform_role_for_global_freeze(conn, action="initiate_dual_control")
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1124,48 +1218,86 @@ def countersign_dual_control(
         if row is None:
             raise ValueError("dual-control request not found in this tenant")
         record = _row_to_request(row)
+        if _is_global_send_freeze_target(record.target_ref, record.action_payload):
+            _require_platform_role_for_global_freeze(
+                conn, action="countersign_dual_control"
+            )
 
         # D8(1): Authorize and verify distinctness BEFORE comparing the
         # commitment so unauthorized callers cannot use this as a digest oracle.
-        # Strict acyclic lock order: lock `second`, `first` (without leaking
-        # `first` status yet), and optional `grantee` in `spine.operators FOR SHARE`
-        # BEFORE taking `LOCK TABLE spine.operator_roles IN SHARE MODE`.
-        second_operator_id, second_handle = _resolve_active_operator(
+        # Strict acyclic lock order (Side-Kick R1 [P1-1]): lock ALL operator
+        # rows (`second`, `first`, and optional `grantee`) in ONE canonical
+        # `ORDER BY operator_id ASC FOR SHARE` query BEFORE taking
+        # `LOCK TABLE spine.operator_roles IN SHARE MODE`, and validate `first`
+        # and `grantee` from those already-locked in-memory rows (preserving
+        # D8(1) no-oracle order while executing ZERO `spine.operators FOR SHARE`
+        # after `operator_roles SHARE`).
+        canon_second = canonicalize_actor_ref(
+            second_actor_ref, field_name="second_actor_ref"
+        )
+        second_uuid = _parse_optional_uuid(canon_second)
+        handles_to_lock: list[str] = [canon_second]
+        ids_to_lock: list[str] = [record.first_operator_id]
+        if second_uuid is not None:
+            ids_to_lock.append(second_uuid)
+        try:
+            canon_first: str | None = canonicalize_actor_ref(
+                record.first_actor_ref, field_name="first_actor_ref"
+            )
+        except ValueError:
+            canon_first = None
+        first_ref_uuid = (
+            _parse_optional_uuid(canon_first) if canon_first is not None else None
+        )
+        if canon_first is not None:
+            handles_to_lock.append(canon_first)
+        if first_ref_uuid is not None:
+            ids_to_lock.append(first_ref_uuid)
+        canon_grantee: str | None = None
+        grantee_ref_uuid: str | None = None
+        if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+            g_ref = record.action_payload.get("grantee_ref")
+            if isinstance(g_ref, str):
+                try:
+                    canon_grantee = canonicalize_actor_ref(
+                        g_ref, field_name="grantee_ref"
+                    )
+                except ValueError:
+                    canon_grantee = None
+                if canon_grantee is not None:
+                    handles_to_lock.append(canon_grantee)
+                    grantee_ref_uuid = _parse_optional_uuid(canon_grantee)
+                    if grantee_ref_uuid is not None:
+                        ids_to_lock.append(grantee_ref_uuid)
+
+        locked_op_rows = _lock_operators_for_share(
             conn,
             tenant_id=tenant_id,
-            actor_ref=second_actor_ref,
+            handles_lower=handles_to_lock,
+            operator_ids=ids_to_lock,
+        )
+        second_operator_id, second_handle = _validate_locked_operator_rows(
+            _match_locked_operator_rows(
+                locked_op_rows, canonical_ref=canon_second, as_uuid=second_uuid
+            ),
             field_name="second_actor_ref",
         )
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "SELECT 1 FROM spine.operators "
-                "WHERE tenant_id = %s AND operator_id = %s::uuid FOR SHARE",
-                (tenant_id, record.first_operator_id),
+        prelocked_first_rows = (
+            _match_locked_operator_rows(
+                locked_op_rows, canonical_ref=canon_first, as_uuid=first_ref_uuid
             )
-            cur.fetchall()
-            if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
-                g_ref = record.action_payload.get("grantee_ref")
-                if isinstance(g_ref, str):
-                    try:
-                        canon_g = canonicalize_actor_ref(g_ref, field_name="grantee_ref")
-                    except ValueError:
-                        canon_g = None
-                    if canon_g is not None:
-                        g_uuid = _parse_optional_uuid(canon_g)
-                        if g_uuid is not None:
-                            cur.execute(
-                                "SELECT 1 FROM spine.operators "
-                                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid) FOR SHARE",
-                                (tenant_id, canon_g, g_uuid),
-                            )
-                        else:
-                            cur.execute(
-                                "SELECT 1 FROM spine.operators "
-                                "WHERE tenant_id = %s AND lower(handle) = %s FOR SHARE",
-                                (tenant_id, canon_g),
-                            )
-                        cur.fetchall()
+            if canon_first is not None
+            else []
+        )
+        prelocked_grantee_rows = (
+            _match_locked_operator_rows(
+                locked_op_rows,
+                canonical_ref=canon_grantee,
+                as_uuid=grantee_ref_uuid,
+            )
+            if canon_grantee is not None
+            else []
+        )
         _lock_operator_roles_share(conn, tenant_id=tenant_id)
         _assert_operator_role_authorized(
             conn,
@@ -1213,6 +1345,35 @@ def countersign_dual_control(
             raise PermissionError("dual-control request has already been consumed")
         if now_utc < record.created_at:
             raise ValueError("dual-control countersign timestamp precedes request creation")
+
+        def _validate_prelocked_first_and_grantee() -> None:
+            canonicalize_actor_ref(record.first_actor_ref, field_name="first_actor_ref")
+            first_op_id, first_handle = _validate_locked_operator_rows(
+                prelocked_first_rows, field_name="first_actor_ref"
+            )
+            _assert_operator_role_authorized(
+                conn,
+                tenant_id=tenant_id,
+                handle=first_handle,
+                power_kind=record.power_kind,
+                zone=record.zone,
+            )
+            if validate_request_id(first_op_id) != validate_request_id(
+                record.first_operator_id
+            ):
+                raise PermissionError(
+                    "initiating operator identity changed after initiation"
+                )
+            if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+                _verify_capability_grant_policy(
+                    conn,
+                    tenant_id=tenant_id,
+                    action_payload=record.action_payload,
+                    zone=record.zone,
+                    signer_operator_ids=(first_op_id, second_operator_id),
+                    prelocked_grantee_rows=prelocked_grantee_rows,
+                )
+
         if record.state == "countersigned":
             same_second = (
                 record.second_operator_id is not None
@@ -1229,29 +1390,7 @@ def countersign_dual_control(
                     )
                 if now_utc >= record.expires_at:
                     raise PermissionError("dual-control request has expired")
-                first_op_id, _first_handle = _resolve_authorized_operator(
-                    conn,
-                    tenant_id=tenant_id,
-                    actor_ref=record.first_actor_ref,
-                    power_kind=record.power_kind,
-                    zone=record.zone,
-                    field_name="first_actor_ref",
-                    lock_roles=False,
-                )
-                if validate_request_id(first_op_id) != validate_request_id(
-                    record.first_operator_id
-                ):
-                    raise PermissionError(
-                        "initiating operator identity changed after initiation"
-                    )
-                if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
-                    _verify_capability_grant_policy(
-                        conn,
-                        tenant_id=tenant_id,
-                        action_payload=record.action_payload,
-                        zone=record.zone,
-                        signer_operator_ids=(first_op_id, second_operator_id),
-                    )
+                _validate_prelocked_first_and_grantee()
                 return record
             raise ValueError(
                 "dual-control request has already been countersigned by another operator"
@@ -1262,30 +1401,9 @@ def countersign_dual_control(
         if now_utc >= record.expires_at:
             raise PermissionError("dual-control request has expired")
 
-        # Re-verify initiating operator is still active, authorized, and unchanged.
-        first_op_id, _first_handle = _resolve_authorized_operator(
-            conn,
-            tenant_id=tenant_id,
-            actor_ref=record.first_actor_ref,
-            power_kind=record.power_kind,
-            zone=record.zone,
-            field_name="first_actor_ref",
-            lock_roles=False,
-        )
-        if validate_request_id(first_op_id) != validate_request_id(
-            record.first_operator_id
-        ):
-            raise PermissionError(
-                "initiating operator identity changed after initiation"
-            )
-        if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
-            _verify_capability_grant_policy(
-                conn,
-                tenant_id=tenant_id,
-                action_payload=record.action_payload,
-                zone=record.zone,
-                signer_operator_ids=(first_op_id, second_operator_id),
-            )
+        # Re-verify initiating operator (and optional grantee) from the rows
+        # already locked FOR SHARE before `operator_roles SHARE`.
+        _validate_prelocked_first_and_grantee()
 
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -1355,6 +1473,8 @@ def refuse_dual_control(
         if row is None:
             raise ValueError("dual-control request not found in this tenant")
         record = _row_to_request(row)
+        if _is_global_send_freeze_target(record.target_ref, record.action_payload):
+            _require_platform_role_for_global_freeze(conn, action="refuse_dual_control")
 
         refuser_operator_id, refuser_handle = _resolve_authorized_operator(
             conn,
@@ -1468,6 +1588,8 @@ def revoke_dual_control(
         if row is None:
             raise ValueError("dual-control request not found in this tenant")
         record = _row_to_request(row)
+        if _is_global_send_freeze_target(record.target_ref, record.action_payload):
+            _require_platform_role_for_global_freeze(conn, action="revoke_dual_control")
 
         revoker_operator_id, revoker_handle = _resolve_authorized_operator(
             conn,
@@ -1585,6 +1707,12 @@ def _require_dual_control_in_tx(
     if row is None:
         raise ValueError("dual-control request not found in this tenant")
     record = _row_to_request(row)
+    if _is_global_send_freeze_target(target_ref, action_payload) or _is_global_send_freeze_target(
+        record.target_ref, record.action_payload
+    ):
+        _require_platform_role_for_global_freeze(
+            conn, action="_require_dual_control_in_tx"
+        )
     _verify_countersigned_record(
         conn,
         record=record,
@@ -1630,6 +1758,10 @@ def _require_dual_control_with_executor(
         zone=zone,
     )
     _assert_connection_contract(conn)
+    if _is_global_send_freeze_target(target_ref, action_payload):
+        _require_platform_role_for_global_freeze(
+            conn, action="_require_dual_control_with_executor"
+        )
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1644,6 +1776,10 @@ def _require_dual_control_with_executor(
         if row is None:
             raise ValueError("dual-control request not found in this tenant")
         record = _row_to_request(row)
+        if _is_global_send_freeze_target(record.target_ref, record.action_payload):
+            _require_platform_role_for_global_freeze(
+                conn, action="_require_dual_control_with_executor"
+            )
         actor_type, actor_ref = _resolve_executor_actor(
             conn,
             tenant_id=tenant_id,
@@ -1696,6 +1832,8 @@ def require_dual_control(
         zone=zone,
     )
     _assert_connection_contract(conn)
+    if _is_global_send_freeze_target(target_ref, action_payload):
+        _require_platform_role_for_global_freeze(conn, action="require_dual_control")
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1710,6 +1848,8 @@ def require_dual_control(
         if row is None:
             raise ValueError("dual-control request not found in this tenant")
         record = _row_to_request(row)
+        if _is_global_send_freeze_target(record.target_ref, record.action_payload):
+            _require_platform_role_for_global_freeze(conn, action="require_dual_control")
         _verify_countersigned_record(
             conn,
             record=record,
@@ -1783,6 +1923,8 @@ def _consume_dual_control_in_tx(
         zone=zone,
     )
     _assert_in_transaction_contract(conn)
+    if _is_global_send_freeze_target(target_ref, action_payload):
+        _require_platform_role_for_global_freeze(conn, action="consume_dual_control")
 
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1795,6 +1937,8 @@ def _consume_dual_control_in_tx(
     if row is None:
         raise ValueError("dual-control request not found in this tenant")
     record = _row_to_request(row)
+    if _is_global_send_freeze_target(record.target_ref, record.action_payload):
+        _require_platform_role_for_global_freeze(conn, action="consume_dual_control")
     # Lock executor row in `spine.operators FOR SHARE` BEFORE taking
     # `LOCK TABLE spine.operator_roles IN SHARE MODE` inside
     # `_verify_countersigned_record` so every mutator follows one strict
@@ -1877,6 +2021,8 @@ def consume_dual_control(
         zone=zone,
     )
     _assert_connection_contract(conn)
+    if _is_global_send_freeze_target(target_ref, action_payload):
+        _require_platform_role_for_global_freeze(conn, action="consume_dual_control")
 
     with conn.transaction():
         return _consume_dual_control_in_tx(

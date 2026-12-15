@@ -241,6 +241,17 @@ BEGIN
         IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN
             RETURN NEW;
         END IF;
+        IF pg_catalog.lower(NEW.target_ref) = 'policy:global_send_freeze'
+           OR pg_catalog.lower(COALESCE(NEW.action_payload->>'policy_key', '')) = 'global_send_freeze' THEN
+            IF current_user = 'spine_app'
+               OR NOT COALESCE(
+                   (SELECT r.rolsuper FROM pg_catalog.pg_roles r WHERE r.rolname = current_user),
+                   false
+               ) THEN
+                RAISE EXCEPTION USING ERRCODE = 'insufficient_privilege',
+                    MESSAGE = 'global_send_freeze dual-control requests require a platform superuser role';
+            END IF;
+        END IF;
         IF NEW.state <> 'pending' THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'a dual-control request must be initiated in pending state';
@@ -255,6 +266,18 @@ BEGIN
                 MESSAGE = 'dual-control first_operator_id does not match first_actor_ref in spine.operators';
         END IF;
         RETURN NEW;
+    END IF;
+    -- UPDATE: platform-wide global_send_freeze requests require a platform superuser role
+    IF pg_catalog.lower(OLD.target_ref) = 'policy:global_send_freeze'
+       OR pg_catalog.lower(COALESCE(OLD.action_payload->>'policy_key', '')) = 'global_send_freeze' THEN
+        IF current_user = 'spine_app'
+           OR NOT COALESCE(
+               (SELECT r.rolsuper FROM pg_catalog.pg_roles r WHERE r.rolname = current_user),
+               false
+           ) THEN
+            RAISE EXCEPTION USING ERRCODE = 'insufficient_privilege',
+                MESSAGE = 'global_send_freeze dual-control requests require a platform superuser role';
+        END IF;
     END IF;
     -- UPDATE: initiation columns are immutable at rest
     IF NEW.request_id IS DISTINCT FROM OLD.request_id

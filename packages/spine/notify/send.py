@@ -2061,6 +2061,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
             "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
             (tenant_id, send_clock))
         due = [(n, c) for n, c, _ in cur.fetchall()]
+    if dual_control_request_id is not None and dual_control_request_ids is not None:
+        raise ValueError(
+            "pass either dual_control_request_id or dual_control_request_ids, not both"
+        )
     canon_dc_ids: dict[str, str] | None = None
     if dual_control_request_ids is not None:
         if not isinstance(dual_control_request_ids, Mapping):
@@ -2078,6 +2082,29 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                     f"dual_control_request_ids has conflicting entries for notice {canon_nid!r}"
                 )
             canon_dc_ids[canon_nid] = canon_val
+    elif dual_control_request_id is not None and len(due) > 1:
+        # Side-Kick R1 [P1-2]: A singular dual_control_request_id is bound to
+        # ONE notice; never broadcast it to sibling notices in the batch (which
+        # would clobber sibling Beat-2 auto-resolution). Resolve its target_ref
+        # under tenant_id and forward it ONLY to the matching notice.
+        canon_single_dc = _dual_control.validate_request_id(dual_control_request_id)
+        canon_dc_ids = {}
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT target_ref FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s "
+                "AND power_kind = 'over_cap_send'",
+                (tenant_id, canon_single_dc),
+            )
+            dc_trow = cur.fetchone()
+        if dc_trow and dc_trow[0]:
+            try:
+                target_nid = _dual_control.validate_request_id(str(dc_trow[0]))
+            except ValueError:
+                target_nid = None
+            if target_nid is not None:
+                canon_dc_ids[target_nid] = canon_single_dc
     released = []
     for notice_id, card_id in due:
         # #2299: re-check enclosure between notices so a cutover after an
@@ -2093,8 +2120,8 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         dc_req_id = (
             canon_dc_ids.get(canon_notice_key)
             if canon_dc_ids is not None
-            else None
-        ) or dual_control_request_id
+            else dual_control_request_id
+        )
         thaw_lease_id = None
         try:
             # #2619: `verify_hold_epoch` checks `routable_channels`,

@@ -1261,8 +1261,18 @@ class DualControlPGTest(unittest.TestCase):
                     reason="Premature un-countersigned lift",
                     now=BASE_NOW + timedelta(seconds=5),
                 )
+            with self.assertRaises(PermissionError):
+                dc.countersign_dual_control(
+                    app_t3,
+                    tenant_id=T3,
+                    request_id=frz_req.request_id,
+                    expected_commitment=frz_req.action_commitment,
+                    second_actor_ref="dc-provost",
+                    reason="Tenant spine_app cannot countersign global freeze",
+                    now=BASE_NOW + timedelta(seconds=10),
+                )
             dc.countersign_dual_control(
-                app_t3,
+                self.admin,
                 tenant_id=T3,
                 request_id=frz_req.request_id,
                 expected_commitment=frz_req.action_commitment,
@@ -1983,7 +1993,7 @@ class DualControlPGTest(unittest.TestCase):
                 now=BASE_NOW,
             )
             dc.countersign_dual_control(
-                app_t3,
+                self.admin,
                 tenant_id=T3,
                 request_id=frz_req.request_id,
                 expected_commitment=frz_req.action_commitment,
@@ -4054,6 +4064,252 @@ class DualControlPGTest(unittest.TestCase):
                     (T7, n_p1),
                 )
                 self.assertEqual(cur.fetchone()[0], "notice_active")
+
+            # ── Side-Kick R1 [P1-1]: countersign_dual_control initial + retry on capability grant ──
+            cap_p11 = dc.initiate_privileged_capability_grant(
+                app_t7, tenant_id=T7, grantee_ref="r3-grantee", capability_name="approver",
+                zone=None, first_actor_ref="r3-dean", reason="PG18 SK-R1 P1-1 cap grant",
+                ttl_seconds=600, now=BASE_NOW,
+            )
+            cs_p11 = dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=cap_p11.request_id,
+                expected_commitment=cap_p11.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 SK-R1 P1-1 initial co-sign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            self.assertEqual(cs_p11.state, "countersigned")
+            cs_p11_retry = dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=cap_p11.request_id,
+                expected_commitment=cap_p11.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 SK-R1 P1-1 retry co-sign",
+                now=BASE_NOW + timedelta(seconds=10),
+            )
+            self.assertEqual(cs_p11_retry.state, "countersigned")
+
+            # ── Side-Kick R1 [P1-3]: spine_app blocked from policy:global_send_freeze in BOTH API and 0157 trigger ──
+            with self.assertRaises(PermissionError):
+                dc.initiate_dual_control(
+                    app_t7, tenant_id=T7, power_kind=dc.POWER_OVER_CAP_SEND,
+                    target_ref="policy:global_send_freeze",
+                    action_payload={"policy_key": "global_send_freeze", "frozen": False},
+                    first_actor_ref="r3-dean", reason="PG18 spine_app direct API bypass",
+                    ttl_seconds=600, now=BASE_NOW, zone=None,
+                )
+            with self.assertRaises(PermissionError):
+                dc.initiate_dual_control(
+                    app_t7, tenant_id=T7, power_kind=dc.POWER_OVER_CAP_SEND,
+                    target_ref="policy:decoy",
+                    action_payload={"policy_key": "global_send_freeze", "frozen": False},
+                    first_actor_ref="r3-dean", reason="PG18 spine_app policy_key bypass",
+                    ttl_seconds=600, now=BASE_NOW, zone=None,
+                )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT operator_id::text FROM spine.operators "
+                    "WHERE tenant_id = %s AND handle = 'r3-dean'",
+                    (T7,),
+                )
+                r3_dean_id = cur.fetchone()[0]
+                cur.execute(
+                    "SELECT operator_id::text FROM spine.operators "
+                    "WHERE tenant_id = %s AND handle = 'r3-provost'",
+                    (T7,),
+                )
+                r3_provost_id = cur.fetchone()[0]
+            # Direct raw SQL INSERT under spine_app MUST fail with InsufficientPrivilege from 0157 trigger!
+            for raw_target, raw_payload in (
+                ("policy:global_send_freeze", '{"policy_key":"global_send_freeze","frozen":false}'),
+                ("policy:decoy", '{"policy_key":"global_send_freeze","frozen":false}'),
+            ):
+                with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    with app_t7.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO spine.dual_control_requests ("
+                            "tenant_id, power_kind, target_ref, action_commitment, action_payload, "
+                            "zone, state, first_actor_ref, first_operator_id, reason, created_at, "
+                            "ttl_seconds, expires_at) VALUES ("
+                            "%s, 'over_cap_send', %s, %s, %s::jsonb, NULL, 'pending', "
+                            "'r3-dean', %s, 'Raw SQL bypass probe', %s, 600, %s)",
+                            (
+                                T7, raw_target, HASH_A, raw_payload,
+                                r3_dean_id, BASE_NOW, BASE_NOW + timedelta(seconds=600),
+                            ),
+                        )
+            # Platform superuser initiates global_send_freeze; spine_app CANNOT countersign (API or raw UPDATE) or consume!
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+            gf_req = freeze_mod.initiate_global_freeze_change(
+                self.admin, tenant_id=T7, frozen=False, first_actor_ref="r3-dean",
+                reason="PG18 SK-R1 P1-3 platform-owned global freeze request",
+                ttl_seconds=600, now=BASE_NOW,
+            )
+            with self.assertRaises(PermissionError):
+                dc.countersign_dual_control(
+                    app_t7, tenant_id=T7, request_id=gf_req.request_id,
+                    expected_commitment=gf_req.action_commitment,
+                    second_actor_ref="r3-provost", reason="spine_app countersign bypass",
+                    now=BASE_NOW + timedelta(seconds=5),
+                )
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                with app_t7.cursor() as cur:
+                    cur.execute(
+                        "UPDATE spine.dual_control_requests SET state = 'countersigned', "
+                        "second_actor_ref = 'r3-provost', second_operator_id = %s, "
+                        "second_reason = 'Raw SQL UPDATE bypass', countersigned_at = %s "
+                        "WHERE tenant_id = %s AND request_id = %s",
+                        (r3_provost_id, BASE_NOW + timedelta(seconds=5), T7, gf_req.request_id),
+                    )
+            dc.countersign_dual_control(
+                self.admin, tenant_id=T7, request_id=gf_req.request_id,
+                expected_commitment=gf_req.action_commitment,
+                second_actor_ref="r3-provost", reason="Platform superuser co-sign",
+                now=BASE_NOW + timedelta(seconds=5),
+            )
+            with self.assertRaises(PermissionError):
+                dc.consume_dual_control(
+                    app_t7, tenant_id=T7, request_id=gf_req.request_id,
+                    power_kind=dc.POWER_OVER_CAP_SEND,
+                    target_ref="policy:global_send_freeze",
+                    action_payload={"policy_key": "global_send_freeze", "frozen": False},
+                    executed_by_ref="r3-dean", now=BASE_NOW + timedelta(seconds=10), zone=None,
+                )
+
+            # ── Side-Kick R1 [P1-2]: singular dual_control_request_id isolation + sticky #655 hold ──
+            n_sib_a, _o_sib_a, h_sib_a = _make_t7_notice("space-r3-160u", "SK-R1 P1-2 sib A")
+            n_sib_b, _o_sib_b, h_sib_b = _make_t7_notice("space-r3-160u", "SK-R1 P1-2 sib B")
+            dc_sib_a = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_sib_a, recipient_count=160,
+                artifact_hash=h_sib_a, first_actor_ref="r3-dean",
+                reason="PG18 P1-2 sib A grant", ttl_seconds=600, now=db_now - timedelta(seconds=10), zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_sib_a.request_id,
+                expected_commitment=dc_sib_a.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 P1-2 sib A co-sign",
+                now=db_now - timedelta(seconds=5),
+            )
+            dc_sib_b = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_sib_b, recipient_count=160,
+                artifact_hash=h_sib_b, first_actor_ref="r3-dean",
+                reason="PG18 P1-2 sib B consumed grant", ttl_seconds=600, now=db_now - timedelta(seconds=10), zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_sib_b.request_id,
+                expected_commitment=dc_sib_b.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 P1-2 sib B co-sign",
+                now=db_now - timedelta(seconds=5),
+            )
+            dc.authorize_over_cap_send(
+                app_t7, tenant_id=T7, request_id=dc_sib_b.request_id,
+                notice_id=n_sib_b, recipient_count=160, artifact_hash=h_sib_b,
+                executed_by_ref="dispatch-fence", now=db_now - timedelta(seconds=2), consume=True,
+            )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                for nid_s, mref, ph in (
+                    (n_sib_a, "r3-u160-002", "+12125550197"),
+                    (n_sib_b, "r3-u160-003", "+12125550196"),
+                ):
+                    cur.execute(
+                        "UPDATE spine.notices SET state = 'notice_active', "
+                        "expiry = now() + interval '7 days' "
+                        "WHERE tenant_id = %s AND notice_id = %s",
+                        (T7, nid_s),
+                    )
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, deferred_until) "
+                        "VALUES (%s, %s, %s, 'sms', 'queued', %s, now() - interval '1 minute')",
+                        (T7, nid_s, mref, ph),
+                    )
+            # Passing BOTH singular & mapping raises ValueError
+            with self.assertRaises(ValueError):
+                release_deferred(
+                    self.admin, tenant_id=T7, adapter=_R3Adapter(),
+                    dual_control_request_id=dc_sib_a.request_id,
+                    dual_control_request_ids={n_sib_a: dc_sib_a.request_id},
+                )
+            # Singular dc_sib_a applies ONLY to n_sib_a; sibling n_sib_b auto-resolves dc_sib_b cleanly!
+            rel_sib = release_deferred(
+                self.admin, tenant_id=T7, adapter=_R3Adapter(),
+                dual_control_request_id=dc_sib_a.request_id,
+                dual_control_now=db_now + timedelta(seconds=5),
+            )
+            rel_by_nid = {r["notice_id"]: r for r in rel_sib}
+            self.assertIn(n_sib_a, rel_by_nid)
+            self.assertIn(n_sib_b, rel_by_nid)
+            self.assertNotIn("epoch_refused", rel_by_nid[n_sib_a], f"n_sib_a refused: {rel_by_nid[n_sib_a]}")
+            self.assertNotIn("epoch_refused", rel_by_nid[n_sib_b], f"n_sib_b clobbered by dc_sib_a: {rel_by_nid[n_sib_b]}")
+
+            # Rolling-window breach on under-per-send-cap notice (100 <= 150, 80+100=180 > 150)
+            # passed a mismatched DC grant MUST still stamp #655 sticky aggregate_cap_hold!
+            n_sticky, o_sticky, _h_sticky = _make_t7_notice("space-r3-100a", "SK-R1 P1-2 sticky hold 100")
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                old_sticky_ts = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
+                cur.execute(
+                    "UPDATE spine.outbox SET state = 'executed', "
+                    "payload_ref = payload_ref || jsonb_build_object('dispatched_at', %s::text), "
+                    "claimed_at = now() - interval '30 hours', "
+                    "claimed_epoch = '{\"policy_cap\":{\"cap\":150}}'::jsonb "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (old_sticky_ts, T7, o_sticky),
+                )
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'notice_active', "
+                    "expiry = now() + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (T7, n_sticky),
+                )
+                sticky_prefix = "+1212" + "55501"
+                for i in range(100):
+                    cur.execute(
+                        "INSERT INTO spine.delivery_projections "
+                        "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, deferred_until) "
+                        "VALUES (%s, %s, %s, 'sms', 'queued', %s, now() - interval '5 minutes')",
+                        (T7, n_sticky, f"r3-a100-{i:03d}", f"{sticky_prefix}{i % 100:02d}"),
+                    )
+            with self.assertRaises(EpochStale):
+                verify_hold_epoch(
+                    self.admin, tenant_id=T7, notice_id=n_sticky,
+                    dual_control_request_id=dc_sib_a.request_id,  # mismatched grant!
+                    dual_control_now=db_now + timedelta(seconds=10),
+                )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT payload_ref ? 'aggregate_cap_hold' FROM spine.outbox "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (T7, o_sticky),
+                )
+                self.assertTrue(
+                    cur.fetchone()[0],
+                    "verify_hold_epoch skipped #655 sticky aggregate_cap_hold when mismatched DC failed!",
+                )
+
+            # ── Side-Kick R1 [P1-4] & [P2-5]: naive dual_control_now + freeze boundary guards ──
+            with self.assertRaises(ValueError) as naive_ctx:
+                verify_hold_epoch(
+                    self.admin, tenant_id=T7, notice_id=n_sib_b,
+                    dual_control_request_id=None,
+                    dual_control_now=datetime(2026, 12, 7, 12, 0, 0),  # naive!
+                )
+            self.assertNotIsInstance(naive_ctx.exception, EpochStale)
+            with self.assertRaises(ValueError):
+                freeze_mod.lift_tenant_freeze(
+                    app_t7, tenant_id=T7, request_id=dc_sib_a.request_id,
+                    actor_ref=123, reason="non-str actor", now=BASE_NOW,  # type: ignore[arg-type]
+                )
+            with self.assertRaises(ValueError):
+                freeze_mod.set_freeze(
+                    app_t7, actor_ref="r3-dean", reason="mismatched dc tenant",
+                    frozen=False, tenant_id=T7,
+                    dual_control_request_id=dc_sib_a.request_id,
+                    dual_control_tenant_id=T1, dual_control_now=BASE_NOW,
+                )
+            with self.assertRaises(ValueError):
+                dc.validate_tenant_id(f"urn:uuid:{T7}")
         finally:
             app_t7.close()
 

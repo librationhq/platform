@@ -239,9 +239,15 @@ def _apply_global_freeze_with_dual_control(
     `spine.event_staging` if the freeze UPDATE or its `0083`/`0107`/`0109`
     triggers fail.
     """
-    if not (has_visible_character(actor_ref) and has_visible_character(reason)):
+    if not (
+        isinstance(actor_ref, str)
+        and isinstance(reason, str)
+        and has_visible_character(actor_ref)
+        and has_visible_character(reason)
+    ):
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
+    tenant_id = _dual_control.validate_tenant_id(tenant_id)
     _dual_control.validate_visible_reason(reason, field_name="reason")
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
     validated_executor = _dual_control.validate_target_ref(actor_ref)
@@ -318,9 +324,15 @@ def _apply_tenant_freeze_with_dual_control(
 ) -> _dual_control.DualControlRequest:
     """Atomically verify, consume a dual-control grant, and flip this tenant's
     `spine.tenant_send_freeze` row in ONE PostgreSQL transaction."""
-    if not (has_visible_character(actor_ref) and has_visible_character(reason)):
+    if not (
+        isinstance(actor_ref, str)
+        and isinstance(reason, str)
+        and has_visible_character(actor_ref)
+        and has_visible_character(reason)
+    ):
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
+    tenant_id = _dual_control.validate_tenant_id(tenant_id)
     _dual_control.validate_visible_reason(reason, field_name="reason")
     target_ref, payload = build_tenant_freeze_change_payload(
         tenant_id=tenant_id, frozen=frozen
@@ -482,9 +494,18 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
                          "the gravest switch is never anonymous")
     if dual_control_request_id is not None:
         if tenant_id is not None:
+            canon_tenant = _dual_control.validate_tenant_id(tenant_id)
+            if dual_control_tenant_id is not None:
+                canon_dc_tenant = _dual_control.validate_tenant_id(
+                    dual_control_tenant_id
+                )
+                if canon_dc_tenant != canon_tenant:
+                    raise ValueError(
+                        "dual_control_tenant_id must match tenant_id when both are provided"
+                    )
             _apply_tenant_freeze_with_dual_control(
                 conn,
-                tenant_id=tenant_id,
+                tenant_id=canon_tenant,
                 request_id=dual_control_request_id,
                 frozen=bool(frozen),
                 actor_ref=actor_ref,
