@@ -230,6 +230,50 @@ def capture_sources(entries: Sequence[tuple[str, bytes]]) -> list[Migration]:
     return result
 
 
+def _capture_fd(dfd: int) -> list[Migration]:
+    try:
+        names = sorted(name for name in os.listdir(dfd) if name.endswith('.sql'))
+    except OSError:
+        raise ValueError('migration directory cannot be read') from None
+    if not names:
+        raise ValueError('no migration files')
+    versions = []
+    for name in names:
+        if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', name):
+            raise ValueError(f'unsupported migration filename: {shown(name)}')
+        versions.append(name[:4])
+    if len(set(versions)) != len(versions):
+        raise ValueError('duplicate migration version')
+    if versions != [f'{i:04d}' for i in range(1, len(names) + 1)]:
+        raise ValueError('migration versions must be contiguous from 0001')
+    # Exactly one non-blocking, nofollow regular-file read per entry; execution never reopens it.
+    entries: list[tuple[str, bytes]] = []
+    for name in names:
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(f'migration file {shown(name)} is a link') from None
+            raise ValueError(f'migration file {shown(name)} cannot be read') from None
+        try:
+            try:
+                is_reg = stat.S_ISREG(os.fstat(fd).st_mode)
+            except OSError:
+                raise ValueError(f'migration file {shown(name)} cannot be read') from None
+            if not is_reg:
+                raise ValueError(f'migration file {shown(name)} is not a regular file')
+        except BaseException:
+            os.close(fd)
+            raise
+        try:
+            with os.fdopen(fd, 'rb') as stream:
+                data = stream.read()
+        except OSError:
+            raise ValueError(f'migration file {shown(name)} cannot be read') from None
+        entries.append((name, data))
+    return capture_sources(entries)
+
+
 def capture(directory: Path) -> list[Migration]:
     dfd = None
     try:
@@ -237,47 +281,39 @@ def capture(directory: Path) -> list[Migration]:
             dfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
         except OSError:
             raise ValueError('migration directory cannot be opened') from None
+        return _capture_fd(dfd)
+    finally:
+        if dfd is not None:
+            os.close(dfd)
+
+
+def capture_subpath(root: Path, rel: str) -> list[Migration]:
+    """Capture migrations from a subpath under root, refusing symlinks at every subpath component."""
+    parts = rel.split('/')
+    if not parts or any(part in ('', '.', '..') for part in parts):
+        raise ValueError(f'bundle path {shown(rel)} cannot be opened')
+    dfd = None
+    try:
         try:
-            names = sorted(name for name in os.listdir(dfd) if name.endswith('.sql'))
+            dfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
         except OSError:
-            raise ValueError('migration directory cannot be read') from None
-        if not names:
-            raise ValueError('no migration files')
-        versions = []
-        for name in names:
-            if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', name):
-                raise ValueError(f'unsupported migration filename: {shown(name)}')
-            versions.append(name[:4])
-        if len(set(versions)) != len(versions):
-            raise ValueError('duplicate migration version')
-        if versions != [f'{i:04d}' for i in range(1, len(names) + 1)]:
-            raise ValueError('migration versions must be contiguous from 0001')
-        # Exactly one non-blocking, nofollow regular-file read per entry; execution never reopens it.
-        entries: list[tuple[str, bytes]] = []
-        for name in names:
+            raise ValueError('migration directory cannot be opened') from None
+        for part in parts:
             try:
-                fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
             except OSError as exc:
                 if exc.errno == errno.ELOOP:
-                    raise ValueError(f'migration file {shown(name)} is a link') from None
-                raise ValueError(f'migration file {shown(name)} cannot be read') from None
-            try:
-                try:
-                    is_reg = stat.S_ISREG(os.fstat(fd).st_mode)
-                except OSError:
-                    raise ValueError(f'migration file {shown(name)} cannot be read') from None
-                if not is_reg:
-                    raise ValueError(f'migration file {shown(name)} is not a regular file')
-            except BaseException:
-                os.close(fd)
-                raise
-            try:
-                with os.fdopen(fd, 'rb') as stream:
-                    data = stream.read()
-            except OSError:
-                raise ValueError(f'migration file {shown(name)} cannot be read') from None
-            entries.append((name, data))
-        return capture_sources(entries)
+                    raise ValueError(f'bundle path {shown(rel)} is a link') from None
+                if exc.errno == errno.ENOTDIR:
+                    try:
+                        if stat.S_ISLNK(os.lstat(part, dir_fd=dfd).st_mode):
+                            raise ValueError(f'bundle path {shown(rel)} is a link') from None
+                    except OSError:
+                        pass
+                raise ValueError('migration directory cannot be opened') from None
+            os.close(dfd)
+            dfd = next_fd
+        return _capture_fd(dfd)
     finally:
         if dfd is not None:
             os.close(dfd)
@@ -1264,8 +1300,8 @@ def prepare_pg_env(dsn: str, environ: Mapping[str, str]) -> dict[str, str]:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL TLS protocol version is invalid')
         if _TLS_VERSION_RANK[min_ver] > _TLS_VERSION_RANK[max_ver]:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL ssl_min_protocol_version exceeds ssl_max_protocol_version')
-    if merged.get('PGSSLNEGOTIATION') == 'direct' and merged.get('PGSSLMODE'):
-        if merged['PGSSLMODE'] not in _STRICT_AMBIENT_SSLMODES:
+    if merged.get('PGSSLNEGOTIATION') == 'direct':
+        if merged.get('PGSSLMODE') not in _STRICT_AMBIENT_SSLMODES:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL sslnegotiation=direct requires a strict sslmode')
     merged['PGCLIENTENCODING'] = 'UTF8'
     return merged

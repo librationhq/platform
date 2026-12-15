@@ -331,6 +331,42 @@ class TestIssue3082NonBlockingCaptureAndBundle(unittest.TestCase):
             after_fds = len(list(fd_dir.iterdir()))
             self.assertLessEqual(after_fds, before_fds + 2, f'FD leak detected: {before_fds} -> {after_fds}')
 
+    def test_release_bundle_build_refuses_symlinked_source_migrations_dir(self):
+        outside_migs = self.scratch / 'outside-migrations'
+        outside_migs.mkdir()
+        (outside_migs / '0001_ok.sql').write_text(_fixture_sql(self.migrate.PLACEHOLDER), encoding='utf-8')
+
+        src = self.scratch / 'source-mig-link'
+        for rel in self.migrate.BUNDLE_FILES:
+            (src / rel).parent.mkdir(parents=True, exist_ok=True)
+            (src / rel).write_bytes((ROOT / rel).read_bytes())
+        (src / 'db/migrations').symlink_to(outside_migs)
+
+        out = self.scratch / 'out-mig-link'
+        with self.assertRaisesRegex(ValueError, r'bundle path db/migrations is a link'):
+            release_bundle.build(src, None, 'fiction-3082', out)
+        self.assertFalse(out.exists())
+
+        # Symlink at intermediate component (source/db) must also be refused by capture_subpath().
+        src_db_link = self.scratch / 'source-db-link'
+        src_db_link.mkdir()
+        real_db = self.scratch / 'real-db'
+        (real_db / 'migrations').mkdir(parents=True)
+        (real_db / 'migrations' / '0001_ok.sql').write_text(_fixture_sql(self.migrate.PLACEHOLDER), encoding='utf-8')
+        (src_db_link / 'db').symlink_to(real_db)
+        with self.assertRaisesRegex(ValueError, r'bundle path db/migrations is a link'):
+            self.migrate.capture_subpath(src_db_link, 'db/migrations')
+
+        # Positive control: real source/db/migrations directory builds cleanly.
+        (src / 'db/migrations').unlink()
+        (src / 'db/migrations').mkdir()
+        (src / 'db/migrations' / '0001_ok.sql').write_text(_fixture_sql(self.migrate.PLACEHOLDER), encoding='utf-8')
+        out_ok = self.scratch / 'out-mig-ok'
+        sha, count = release_bundle.build(src, None, 'fiction-3082', out_ok)
+        self.assertEqual(len(sha), 64)
+        self.assertEqual(count, 1)
+        self.assertTrue(out_ok.is_dir())
+
 
 class TestIssue3083DsnSmugglingAndSiblingParams(unittest.TestCase):
     """#3083: %2C smuggling in ?hostaddr=/?port= and strict validation of 12 sibling libpq params."""
@@ -471,6 +507,25 @@ class TestIssue3083DsnSmugglingAndSiblingParams(unittest.TestCase):
                     self.migrate.dsn_env(
                         f'postgresql://owner@rds.example.edu/spine?sslmode={weak}&sslnegotiation=direct'
                     )
+
+    def test_prepare_pg_env_requires_strict_sslmode_for_sslnegotiation_direct(self):
+        dsn_direct = 'postgresql://owner:fiction_secret@rds.example.edu/spine?sslnegotiation=direct'
+        # Omitted PGSSLMODE or scrubbed weak ambient PGSSLMODE must fail closed.
+        for ambient in ({}, {'PGSSLMODE': 'disable'}, {'PGSSLMODE': 'allow'}, {'PGSSLMODE': 'prefer'}):
+            with self.subTest(ambient=ambient):
+                with self.assertRaisesRegex(ValueError, 'sslnegotiation=direct requires a strict sslmode') as ctx:
+                    self.migrate.prepare_pg_env(dsn_direct, ambient)
+                self.assertNotIn('fiction_secret', str(ctx.exception))
+
+        # Positive controls: strict ambient PGSSLMODE or explicit strict DSN sslmode composes cleanly.
+        for mode in ('require', 'verify-ca', 'verify-full'):
+            with self.subTest(strict_ambient=mode):
+                merged = self.migrate.prepare_pg_env(dsn_direct, {'PGSSLMODE': mode})
+                self.assertEqual(merged['PGSSLNEGOTIATION'], 'direct')
+                self.assertEqual(merged['PGSSLMODE'], mode)
+        merged_explicit = self.migrate.prepare_pg_env(f'{dsn_direct}&sslmode=verify-full', {})
+        self.assertEqual(merged_explicit['PGSSLNEGOTIATION'], 'direct')
+        self.assertEqual(merged_explicit['PGSSLMODE'], 'verify-full')
 
 
 class TestIssue3084TerminalEscapeAndPathSanitization(unittest.TestCase):

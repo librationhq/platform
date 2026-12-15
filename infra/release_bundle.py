@@ -43,7 +43,11 @@ def build(source: Path, migrations: Path | None, version: str, out: Path) -> tup
             if str(exc) == f'bundle file {migrate.shown(rel)} is missing':
                 raise ValueError(f'required source file {migrate.shown(rel)} is missing') from None
             raise
-    corpus = migrate.capture(migrations if migrations is not None else source / 'db/migrations')
+    corpus = (
+        migrate.capture(migrations)
+        if migrations is not None
+        else migrate.capture_subpath(source, 'db/migrations')
+    )
     data = migrate.manifest_bytes(version, [[rel, hashlib.sha256(files[rel]).hexdigest()] for rel in files],
                                   [[m.version, m.name, m.sha] for m in corpus])
     staging = Path(tempfile.mkdtemp(prefix='.release-bundle-', dir=out.parent))
