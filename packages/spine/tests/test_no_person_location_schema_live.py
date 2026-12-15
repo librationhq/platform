@@ -336,6 +336,14 @@ ALLOWED_PG_CATALOG_LOC_PRONAMES: frozenset[tuple[str, str]] = frozenset({
     ("inet_client_port", "inet_client_port"),
     ("inet_server_addr", "inet_server_addr"),
     ("inet_server_port", "inet_server_port"),
+    ("inet_spg_config", "inet_spg_config"),
+    ("inet_spg_choose", "inet_spg_choose"),
+    ("inet_spg_picksplit", "inet_spg_picksplit"),
+    ("inet_spg_inner_consistent", "inet_spg_inner_consistent"),
+    ("inet_spg_leaf_consistent", "inet_spg_leaf_consistent"),
+    ("brin_minmax_multi_distance_macaddr", "brin_minmax_multi_distance_macaddr"),
+    ("brin_minmax_multi_distance_macaddr8", "brin_minmax_multi_distance_macaddr8"),
+    ("brin_minmax_multi_distance_inet", "brin_minmax_multi_distance_inet"),
 })
 
 # Exact stock PG18 pg_catalog oid < 16384 (proname, prosrc, argname) entries
