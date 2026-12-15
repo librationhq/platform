@@ -1247,6 +1247,69 @@ def _audit_guc_set(
             state.add(ln, "unallowlisted-schema", f"SET search_path = {name}")
 
 
+def _is_cte_with_kw(stmt: list[Token], idx: int) -> bool:
+    """True only when `WITH` at idx introduces a CTE clause, never WITH ORDINALITY/TIME/etc."""
+    if idx < 0 or idx >= len(stmt) or not _is_kw(stmt[idx], "with"):
+        return False
+    if idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "ordinality"):
+        return False
+    if idx == 0 or _is_stmt_or_block_start(stmt, idx):
+        return True
+    prev = stmt[idx - 1]
+    return (prev.kind == "OP" and prev.value == "(") or (
+        prev.kind == "IDENT" and prev.value in ("as", "query", "union", "intersect", "except", "all", "distinct")
+    )
+
+
+def _is_cte_or_view_as_query(stmt: list[Token], as_idx: int) -> bool:
+    """True only when `) AS (` belongs to a WITH CTE or CREATE VIEW column list."""
+    if as_idx < 3 or stmt[as_idx - 1].kind != "OP" or stmt[as_idx - 1].value != ")":
+        return False
+    depth, open_p = 0, -1
+    for p in range(as_idx - 1, -1, -1):
+        if stmt[p].kind == "OP" and stmt[p].value == ")":
+            depth += 1
+        elif stmt[p].kind == "OP" and stmt[p].value == "(":
+            depth -= 1
+            if depth == 0:
+                open_p = p
+                break
+    if open_p < 2:
+        return False
+    name_idx = open_p - 1
+    if stmt[name_idx].kind not in ("IDENT", "QIDENT"):
+        return False
+    if name_idx >= 2 and stmt[name_idx - 1].kind == "OP" and stmt[name_idx - 1].value == ".":
+        # Schema-qualified name before `(` can only be CREATE VIEW schema.v(...) AS (...), never a CTE.
+        v_idx = name_idx - 2
+        return v_idx >= 1 and stmt[v_idx].kind in ("IDENT", "QIDENT") and _is_kw(stmt[v_idx - 1], "view")
+    prev = stmt[name_idx - 1]
+    if _is_kw(prev, "view") or _is_cte_with_kw(stmt, name_idx - 1):
+        return True
+    if _is_kw(prev, "recursive") and name_idx >= 2 and _is_cte_with_kw(stmt, name_idx - 2):
+        return True
+    if prev.kind == "OP" and prev.value == ",":
+        # Subsequent CTE `, cte2(...) AS (...)` vs `FROM t1, fn(...) AS (...)`.
+        d = 0
+        for p in range(name_idx - 2, -1, -1):
+            t = stmt[p]
+            if t.kind == "OP" and t.value == ")":
+                d += 1
+            elif t.kind == "OP" and t.value == "(":
+                if d == 0:
+                    return False
+                d -= 1
+            elif d == 0:
+                if _is_cte_with_kw(stmt, p):
+                    return True
+                if t.kind == "IDENT" and t.value in (
+                    "from", "join", "select", "where", "group", "having", "order",
+                    "returning", "values", "insert", "update", "delete", "merge",
+                ):
+                    return False
+    return False
+
+
 def _is_cte_query_body(items: list[list[Token]]) -> bool:
     """True only when AS (...) holds a CTE/view query body, never a record coldeflist."""
     if not items or not items[0]:
@@ -1260,25 +1323,46 @@ def _is_cte_query_body(items: list[list[Token]]) -> bool:
     if t0.value == "values":
         return len(first) >= 2 and first[1].kind == "OP" and first[1].value == "("
     if t0.value in ("insert", "merge"):
-        return len(first) >= 2 and _is_kw(first[1], "into")
+        return len(first) >= 3 and _is_kw(first[1], "into")
     if t0.value == "delete":
-        return len(first) >= 2 and _is_kw(first[1], "from")
+        return len(first) >= 3 and _is_kw(first[1], "from")
     if t0.value == "update":
-        if len(first) < 2:
+        if len(first) < 5:
             return False
-        if _is_kw(first[1], "only"):
-            return True
-        return any(_is_kw(first[m], "set") and not _is_kw(first[m - 1], "collate") for m in range(2, len(first)))
+        for m in range(2, len(first) - 2):
+            if (
+                _is_kw(first[m], "set")
+                and first[m - 1].kind != "OP"
+                and not _is_kw(first[m - 1], "collate")
+                and any(t.kind == "OP" and t.value == "=" for t in first[m + 1 :])
+            ):
+                return True
+        return False
     return False
 
 
-def _audit_record_coldefs(state: _AuditState, items: list[list[Token]], context: str) -> None:
+def _is_nested_columns_clause(item: list[Token]) -> bool:
+    """True only for JSON_TABLE NESTED [PATH] '<str>' [AS <alias>] COLUMNS (...)."""
+    if len(item) < 3 or not _is_kw(item[0], "nested"):
+        return False
+    if _is_kw(item[1], "path"):
+        return len(item) >= 4 and item[2].kind == "STRING" and any(_is_kw(t, "columns") for t in item[3:])
+    return item[1].kind == "STRING" and any(_is_kw(t, "columns") for t in item[2:])
+
+
+def _audit_record_coldefs(
+    state: _AuditState,
+    items: list[list[Token]],
+    context: str,
+    *,
+    is_table_columns: bool = False,
+) -> None:
     for item in items:
         if len(item) < 2 or item[0].kind not in ("IDENT", "QIDENT") or item[1].kind not in ("IDENT", "QIDENT"):
             continue
-        if item[0].kind == "IDENT" and item[0].value == "nested" and (_is_kw(item[1], "path") or item[1].kind == "STRING"):
+        if is_table_columns and _is_nested_columns_clause(item):
             continue
-        if _is_kw(item[1], "for"):
+        if is_table_columns and len(item) >= 3 and _is_kw(item[1], "for") and _is_kw(item[2], "ordinality"):
             continue
         qtype, _, was_q = _read_qname_ex(item, 1)
         _check_ddl_type(state, item[1].line, qtype, f"{context} {item[0].value}", was_quoted=was_q)
@@ -1287,10 +1371,15 @@ def _audit_record_coldefs(state: _AuditState, items: list[list[Token]], context:
 def _collect_columns_path_tokens(items: list[list[Token]], exempt_path_tokens: set[int]) -> None:
     """Record exact STRING tokens belonging to JSON_TABLE / XMLTABLE PATH clauses."""
     for item in items:
-        if len(item) >= 4 and _is_kw(item[0], "nested") and _is_kw(item[1], "path") and item[2].kind == "STRING" and _is_kw(item[3], "columns"):
+        if _is_nested_columns_clause(item) and _is_kw(item[1], "path"):
             exempt_path_tokens.add(id(item[2]))
             continue
-        if len(item) < 4 or item[0].kind not in ("IDENT", "QIDENT") or item[1].kind not in ("IDENT", "QIDENT") or _is_kw(item[1], "for"):
+        if (
+            len(item) < 4
+            or item[0].kind not in ("IDENT", "QIDENT")
+            or item[1].kind not in ("IDENT", "QIDENT")
+            or (len(item) >= 3 and _is_kw(item[1], "for") and _is_kw(item[2], "ordinality"))
+        ):
             continue
         _, p, _ = _read_qname_ex(item, 1)
         while p < len(item) and item[p].kind == "IDENT" and item[p].value in (
@@ -1302,12 +1391,38 @@ def _collect_columns_path_tokens(items: list[list[Token]], exempt_path_tokens: s
             _, p = _split_paren_items(item, p)
         while p + 1 < len(item) and item[p].kind == "OP" and item[p].value == "[" and item[p + 1].kind == "OP" and item[p + 1].value == "]":
             p += 2
-        if p + 1 < len(item) and _is_kw(item[p], "format") and _is_kw(item[p + 1], "json"):
-            p += 2
-            if p + 1 < len(item) and _is_kw(item[p], "encoding"):
+        while p < len(item):
+            if _is_kw(item[p], "exists") or _is_kw(item[p], "null"):
+                p += 1
+            elif _is_kw(item[p], "not") and p + 1 < len(item) and _is_kw(item[p + 1], "null"):
                 p += 2
-        if p + 1 < len(item) and _is_kw(item[p], "path") and item[p + 1].kind == "STRING":
-            exempt_path_tokens.add(id(item[p + 1]))
+            elif _is_kw(item[p], "format") and p + 1 < len(item) and _is_kw(item[p + 1], "json"):
+                p += 2
+                if p + 1 < len(item) and _is_kw(item[p], "encoding"):
+                    p += 2
+            elif _is_kw(item[p], "collate") and p + 1 < len(item):
+                p += 2
+            elif _is_kw(item[p], "default") and p + 1 < len(item):
+                nxt = item[p + 1]
+                if _is_kw(nxt, "path") and p + 2 < len(item) and item[p + 2].kind == "STRING":
+                    break
+                if nxt.kind == "OP" and nxt.value == "(":
+                    _, p = _split_paren_items(item, p + 1)
+                elif nxt.kind == "OP" and nxt.value in ("+", "-") and p + 2 < len(item) and item[p + 2].kind == "NUMBER":
+                    p += 3
+                elif nxt.kind in ("STRING", "NUMBER"):
+                    p += 2
+                elif nxt.kind in ("IDENT", "QIDENT"):
+                    _, p, _ = _read_qname_ex(item, p + 1)
+                    if p < len(item) and item[p].kind == "OP" and item[p].value == "(":
+                        _, p = _split_paren_items(item, p)
+                else:
+                    break
+            elif _is_kw(item[p], "path") and p + 1 < len(item) and item[p + 1].kind == "STRING":
+                exempt_path_tokens.add(id(item[p + 1]))
+                break
+            else:
+                break
 
 
 def _is_insert_values_clause(stmt: list[Token], idx: int) -> bool:
@@ -1366,7 +1481,7 @@ def _audit_table_columns_func(
     for k, tok in enumerate(body):
         if _is_kw(tok, "columns") and k + 1 < len(body) and body[k + 1].kind == "OP" and body[k + 1].value == "(":
             col_items = _split_paren_items(body, k + 1)[0]
-            _audit_record_coldefs(state, col_items, f"{fn.upper()} COLUMNS")
+            _audit_record_coldefs(state, col_items, f"{fn.upper()} COLUMNS", is_table_columns=True)
             _collect_columns_path_tokens(col_items, exempt_path_tokens)
     in_cols = False
     for item in top_items:
@@ -1376,10 +1491,10 @@ def _audit_table_columns_func(
                 in_cols = True
                 rest = item[col_pos + 1 :]
                 if rest and not (rest[0].kind == "OP" and rest[0].value == "("):
-                    _audit_record_coldefs(state, [rest], f"{fn.upper()} COLUMNS")
+                    _audit_record_coldefs(state, [rest], f"{fn.upper()} COLUMNS", is_table_columns=True)
                     _collect_columns_path_tokens([rest], exempt_path_tokens)
         else:
-            _audit_record_coldefs(state, [item], f"{fn.upper()} COLUMNS")
+            _audit_record_coldefs(state, [item], f"{fn.upper()} COLUMNS", is_table_columns=True)
             _collect_columns_path_tokens([item], exempt_path_tokens)
 
 
@@ -1452,7 +1567,10 @@ def _audit_statement(
                             _check_ddl_type(state, flat[k].line, qtype, f"{fn.upper()} RETURNING", was_quoted=was_q)
                 elif fn in _TABLE_COLUMNS_FUNCS:
                     _audit_table_columns_func(state, stmt, idx + 1, fn, exempt_path_tokens)
-                elif idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")":
+                elif idx > 0 and (
+                    (stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")")
+                    or (_is_kw(stmt[idx - 1], "ordinality") and idx >= 2 and _is_kw(stmt[idx - 2], "with"))
+                ):
                     is_clause_kw = (tok.kind == "IDENT" and fn in _NON_ALIAS_CLAUSE_KWS) or _is_insert_values_clause(stmt, idx)
                     items = _split_paren_items(stmt, idx + 1)[0]
                     first = items[0][0] if (items and items[0]) else None
@@ -1493,9 +1611,18 @@ def _audit_statement(
             if _is_kw(tok, "as"):
                 if idx + 2 < len(stmt) and stmt[idx + 1].kind in ("IDENT", "QIDENT") and stmt[idx + 2].kind == "OP" and stmt[idx + 2].value == "(":
                     _audit_record_coldefs(state, _split_paren_items(stmt, idx + 2)[0], f"record alias {stmt[idx + 1].value}")
-                elif idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")" and idx + 1 < len(stmt) and stmt[idx + 1].kind == "OP" and stmt[idx + 1].value == "(":
+                elif (
+                    idx > 0
+                    and (
+                        (stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")")
+                        or (_is_kw(stmt[idx - 1], "ordinality") and idx >= 2 and _is_kw(stmt[idx - 2], "with"))
+                    )
+                    and idx + 1 < len(stmt)
+                    and stmt[idx + 1].kind == "OP"
+                    and stmt[idx + 1].value == "("
+                ):
                     as_items = _split_paren_items(stmt, idx + 1)[0]
-                    if not _is_cte_query_body(as_items):
+                    if not (_is_cte_or_view_as_query(stmt, idx) and _is_cte_query_body(as_items)):
                         _audit_record_coldefs(state, as_items, "record column")
 
             if tok.kind == "IDENT" and tok.value == "execute":
@@ -2137,6 +2264,63 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         self._assert_caught("SELECT path '((0,0),(1,1))';", "forbidden-type", "path")
         self._assert_caught("SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (id text DEFAULT path '((0,0),(1,1))'));", "forbidden-type", "path")
         self._assert_caught("SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (id text PATH '$.latitude'));", "forbidden-location-term", "latitude")
+
+    def test_catches_v4_r3_nested_path_update_table_set_and_allows_pg18_columns_options(self) -> None:
+        # 1. [P0-1] AS (nested path) in record functions and JSON_TABLE COLUMNS (nested path).
+        for nested_sql in [
+            "CREATE VIEW spine.v_sneaky_nested_path AS SELECT nested AS pt FROM jsonb_to_record('{\"nested\":\"((0,0),(1,1))\"}'::jsonb) AS (nested path);",
+            "SELECT * FROM json_to_record('{}'::json) AS (nested path);",
+            "SELECT * FROM jsonb_to_recordset('[]'::jsonb) AS (nested path);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) AS x(nested path);",
+            "SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (nested path));",
+        ]:
+            with self.subTest(nested_sql=nested_sql):
+                self._assert_caught(nested_sql, "forbidden-type", "path")
+
+        # 2. [P0-2] AS (update <schema>.set, ...) and keyword-prefixed coldeflists in FROM ... AS (...).
+        sneaky_set_sql = (
+            "CREATE TABLE spine.set (x int); "
+            "CREATE VIEW spine.v_sneaky_table_set AS "
+            "SELECT p, ip, net, b, poly, circ, ls, pt, ln "
+            "FROM jsonb_to_record('{\"p\":\"(1,2)\"}'::jsonb) "
+            "AS (update spine.set, p point, ip inet, net cidr, b box, poly polygon, circ circle, ls lseg, pt path, ln line);"
+        )
+        self._assert_caught(sneaky_set_sql, "unallowlisted-type", "spine.set")
+        for bad_type in ("point", "inet", "cidr", "box", "polygon", "circle", "lseg", "path", "line"):
+            self._assert_caught(sneaky_set_sql, "forbidden-type", bad_type)
+        for kw_coldef_sql in [
+            "WITH c1 AS (SELECT 1) SELECT * FROM spine.t, jsonb_to_record('{}'::jsonb) AS (update spine.set, p point);",
+            "SELECT * FROM unnest(ARRAY[1]) WITH ORDINALITY, jsonb_to_record('{}'::jsonb) AS (update spine.set, p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) WITH ORDINALITY AS (p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) WITH ORDINALITY x(p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) AS (select spine.foo, p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) AS (values spine.foo, p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) AS (update only, p point);",
+        ]:
+            with self.subTest(kw_coldef_sql=kw_coldef_sql):
+                self._assert_caught(kw_coldef_sql, "forbidden-type", "point")
+
+        # 3. [P2-1] Benign PG18 JSON_TABLE (EXISTS PATH, NESTED PATH ... AS alias) & XMLTABLE (NOT NULL PATH, DEFAULT ... PATH).
+        for benign_sql in [
+            "CREATE VIEW spine.v_benign_jt_exists AS SELECT has_a FROM JSON_TABLE('{\"a\":1}'::jsonb, '$' COLUMNS (has_a bool EXISTS PATH '$.a'));",
+            "CREATE VIEW spine.v_benign_jt_nested_as AS SELECT id FROM JSON_TABLE('{\"a\":{\"id\":\"abc\"}}'::jsonb, '$' COLUMNS (NESTED PATH '$.a' AS sub_a COLUMNS (id text PATH '$.id')));",
+            "CREATE VIEW spine.v_benign_xt_nn AS SELECT id FROM XMLTABLE('/r' PASSING ('<r><id>1</id></r>'::xml) COLUMNS id text NOT NULL PATH 'id');",
+            "CREATE VIEW spine.v_benign_xt_def AS SELECT id FROM XMLTABLE('/r' PASSING ('<r><id>1</id></r>'::xml) COLUMNS id text DEFAULT 'x' PATH 'id');",
+            "WITH c1 AS (SELECT 1), c2(id) AS (UPDATE spine.t SET status = 'ok' RETURNING id) SELECT id FROM c2;",
+        ]:
+            with self.subTest(benign_sql=benign_sql):
+                violations, _ = audit_migration_sql(benign_sql, "9999_benign_r3.sql")
+                self.assertEqual(violations, [])
+
+        # Still catch p path as declared type even alongside PATH / NOT NULL, and DEFAULT expr containing path '...'.
+        for bad_path_sql in [
+            "SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (p path PATH '$.p'));",
+            "SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (p path NOT NULL));",
+            "SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (id text PATH '$.id' DEFAULT path '((0,0),(1,1))' ON EMPTY));",
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r/>'::xml COLUMNS id text DEFAULT (1) + path '((0,0),(1,1))' PATH 'id');",
+        ]:
+            with self.subTest(bad_path_sql=bad_path_sql):
+                self._assert_caught(bad_path_sql, "forbidden-type", "path")
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
         benign = (
