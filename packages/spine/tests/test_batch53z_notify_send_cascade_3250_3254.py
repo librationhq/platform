@@ -1270,5 +1270,138 @@ class TestAttackerFindingsBatch53Z(unittest.TestCase):
                     cascade_mod.plan_channels(**kw)
 
 
+class _BadTzRaisesTypeError(tzinfo):
+    def utcoffset(self, dt):
+        raise TypeError("broken tzinfo implementation")
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "BADTZ"
+
+
+class _BadTzReturnsWrongType(tzinfo):
+    def utcoffset(self, dt):
+        return "not-a-timedelta"
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "BADTYPE"
+
+
+class TestSideKickRound1Findings(unittest.TestCase):
+    """Fail-first regression tests for PR #3275 Side-Kick Round 1 findings."""
+
+    def test_r1_p1_2_deeply_nested_artifact_raises_malformed_seal_not_recursion_error(self) -> None:
+        # Build 1,200-deep nested dict iteratively (exceeds default Python recursion limit 1,000)
+        deep: dict = {"leaf": "ok"}
+        for _ in range(1200):
+            deep = {"nested": deep}
+        art, good_hash, own = _valid_artifact("Campus alert: stay clear of Alder Hall.")
+        art_deep = dict(art, criteria_trace=deep)
+
+        with self.assertRaises(send_mod.MalformedSeal):
+            send_mod.verified_signed_words(NOTICE_A, art_deep, good_hash, own)
+
+        # Must also classify cleanly as words_refused inside release_deferred without starving sibling
+        clean_art, clean_hash, clean_own = _valid_artifact("Campus alert: sibling notice is clean.")
+
+        def handler(sql, params):
+            if "FROM spine.delivery_projections d" in sql:
+                return [(NOTICE_A, CARD_A, NOW_UTC), (NOTICE_B, CARD_A, NOW_UTC)]
+            if "FROM spine.notices n JOIN spine.approvals a" in sql:
+                nid = params[1]
+                if nid == NOTICE_A:
+                    return [(art_deep, good_hash, "routine", False, False, *own)]
+                return [(clean_art, clean_hash, "routine", False, False, *clean_own)]
+            if "SELECT inclusion_traces FROM spine.impact_snapshots" in sql:
+                return [([{"reason_refs": [MEMBER_A]}],)]
+            return []
+
+        conn = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=False, handler=handler)
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(send_mod, "verify_hold_epoch", return_value=None),
+            mock.patch.object(send_mod, "record_unsendable", return_value=True) as m_rec,
+            mock.patch.object(send_mod, "_drive_queued", return_value={"accepted": 1}) as m_drive,
+            mock.patch.object(send_mod, "_release_thaw_lease"),
+        ):
+            out = send_mod.release_deferred(
+                conn, tenant_id=TENANT_A, adapter=_FakeAdapter(), send_clock=NOW_UTC
+            )
+        self.assertEqual(len(out), 2)
+        self.assertEqual(out[0], {"notice_id": NOTICE_A, "words_refused": "malformed"})
+        self.assertEqual(out[1], {"notice_id": NOTICE_B, "accepted": 1})
+        m_rec.assert_called_once()
+        m_drive.assert_called_once()
+
+    def test_r1_p1_3_record_unsendable_non_fictional_commits_and_inerror_fails_closed(self) -> None:
+        conn = _Psycopg3TxStateConn(session_tenant=TENANT_A, autocommit=False)
+        wrote = send_mod.record_unsendable(
+            conn,
+            tenant_id=TENANT_A,
+            notice_id=NOTICE_A,
+            refused=send_mod.LegacySeal("legacy"),
+            fictional_only=False,
+        )
+        self.assertTrue(wrote)
+        self.assertEqual(conn.savepoints, 0)
+        self.assertEqual(
+            conn.committed_updates,
+            1,
+            "record_unsendable(fictional_only=False) left UPDATE uncommitted!",
+        )
+        self.assertEqual(
+            conn.info.transaction_status,
+            TransactionStatus.IDLE,
+            "record_unsendable(fictional_only=False) leaked IDLE -> INTRANS!",
+        )
+
+        # Connection already in INERROR MUST fail closed with RuntimeError
+        for label, fn in (
+            ("check_sendable", lambda c: send_mod.check_sendable(c, tenant_id=TENANT_A, notice_id=NOTICE_A)),
+            ("record_unsendable", lambda c: send_mod.record_unsendable(c, tenant_id=TENANT_A, notice_id=NOTICE_A, refused=send_mod.LegacySeal("legacy"))),
+            ("record_dlr", lambda c: send_mod.record_dlr(c, tenant_id=TENANT_A, provider_ref="SM-1", status="delivered", channel="sms")),
+        ):
+            with self.subTest(inerror_entry=label):
+                conn_err = _Psycopg3TxStateConn(
+                    session_tenant=TENANT_A,
+                    autocommit=False,
+                    initial_status=TransactionStatus.INERROR,
+                )
+                with self.assertRaises(RuntimeError):
+                    fn(conn_err)
+
+    def test_r1_p2_1_bad_tz_utcoffset_and_tz_aware_quiet_hours_raise_value_error(self) -> None:
+        for bad_tz in (_BadTzRaisesTypeError(), _BadTzReturnsWrongType()):
+            bad_dt = datetime(2026, 8, 7, 9, 14, tzinfo=bad_tz)
+            with self.subTest(bad_tz=type(bad_tz).__name__, target="send"):
+                with self.assertRaises(ValueError):
+                    send_mod._validate_exact_clock(bad_dt, label="send_clock")
+            with self.subTest(bad_tz=type(bad_tz).__name__, target="cascade"):
+                with self.assertRaises(ValueError):
+                    cascade_mod.plan_channels(
+                        urgency="routine", safety_adjacent=False, channels=("sms",),
+                        tenant_timezone=TZ_LA, quiet_hours=QUIET,
+                        cascade_window_minutes=15, now=bad_dt,
+                    )
+
+        for label, bad_quiet in (
+            ("aware_start_offset", {"start": "21:00+05:00", "end": "08:00"}),
+            ("aware_end_utc_z", {"start": "21:00", "end": "08:00Z"}),
+            ("aware_both", {"start": "21:00-07:00", "end": "08:00-07:00"}),
+        ):
+            with self.subTest(quiet_case=label):
+                with self.assertRaises(ValueError):
+                    cascade_mod.plan_channels(
+                        urgency="routine", safety_adjacent=False, channels=("sms",),
+                        tenant_timezone=TZ_LA, quiet_hours=bad_quiet,
+                        cascade_window_minutes=15, now=NOW_UTC,
+                    )
+
+
 if __name__ == "__main__":
     unittest.main()

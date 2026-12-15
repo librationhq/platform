@@ -136,7 +136,10 @@ def _validate_exact_clock(now: object, *, label: str = "now") -> tuple[datetime,
         raise ValueError(f"{label} must be an exact timezone-aware datetime")
     if now.tzinfo is None:
         raise ValueError(f"{label} must carry a UTC offset")
-    offset = now.utcoffset()
+    try:
+        offset = now.utcoffset()
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must carry a valid UTC offset") from exc
     if (offset is None
             or type(offset) is not timedelta
             or not (-timedelta(days=1) < offset < timedelta(days=1))):
@@ -195,9 +198,13 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         raise ValueError("quiet_hours 'start' and 'end' must be exact strings")
     # Snapshot plain strings ONCE so a dict/str cannot mutate across reads.
     clean_quiet = {"start": raw_start, "end": raw_end}
-    # Validate ISO time shape upfront once.
-    time.fromisoformat(raw_start)
-    time.fromisoformat(raw_end)
+    # Validate naive HH:MM wall-clock ISO time shape upfront once.
+    start_t = time.fromisoformat(raw_start)
+    end_t = time.fromisoformat(raw_end)
+    if start_t.tzinfo is not None or end_t.tzinfo is not None:
+        raise ValueError(
+            "quiet_hours 'start' and 'end' must be naive wall-clock times without timezone offsets"
+        )
     chan_list = list(channels)
     if any(type(c) is not str for c in chan_list):
         raise ValueError("channels must contain exact strings")

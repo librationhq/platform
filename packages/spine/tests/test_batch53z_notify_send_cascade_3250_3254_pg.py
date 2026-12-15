@@ -818,6 +818,30 @@ class TestBatch53ZNotifySendCascadePG(unittest.TestCase):
             detail = cur.fetchone()[0]
         self.assertIn("batch53z durable commit witness", detail)
 
+        # Also prove record_unsendable(fictional_only=False) on autocommit=False, IDLE
+        # commits durably and leaves conn_nc in IDLE (Round 1 [P1-3])!
+        wrote_non_fict = send_mod.record_unsendable(
+            conn_nc,
+            tenant_id=T1,
+            notice_id=nid,
+            refused=send_mod.LegacySeal("batch53z non-fictional durable commit witness"),
+            fictional_only=False,
+        )
+        self.assertTrue(wrote_non_fict)
+        self.assertEqual(
+            conn_nc.info.transaction_status,
+            TransactionStatus.IDLE,
+            "record_unsendable(fictional_only=False) left autocommit=False conn in INTRANS!",
+        )
+        with reader.cursor() as cur:
+            cur.execute(
+                "SELECT detail FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s AND recipient_ref = 'm53z-53z-acfalse-00'",
+                (T1, nid),
+            )
+            detail_nf = cur.fetchone()[0]
+        self.assertIn("batch53z non-fictional durable commit witness", detail_nf)
+
 
 if __name__ == "__main__":
     unittest.main()

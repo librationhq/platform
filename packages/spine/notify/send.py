@@ -224,6 +224,11 @@ def _read_only_tx_if_idle(conn):
     autocommit = getattr(conn, "autocommit", True)
     info = getattr(conn, "info", None)
     status = getattr(info, "transaction_status", None) if info is not None else None
+    if status == TransactionStatus.INERROR:
+        raise RuntimeError(
+            "connection is in an aborted transaction (INERROR); "
+            "roll back before calling notify.send"
+        )
     if autocommit is False and status == TransactionStatus.IDLE:
         with conn.transaction():
             with conn.cursor() as cur:
@@ -260,7 +265,10 @@ def _validate_exact_clock(value: object, *, label: str = "send_clock") -> dateti
         raise ValueError(f"{label} must be an exact timezone-aware datetime")
     if value.tzinfo is None:
         raise ValueError(f"{label} must carry a UTC offset")
-    offset = value.utcoffset()
+    try:
+        offset = value.utcoffset()
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError(f"{label} must carry a valid UTC offset") from exc
     if (offset is None
             or type(offset) is not timedelta
             or not (-timedelta(days=1) < offset < timedelta(days=1))):
@@ -278,20 +286,36 @@ def _validate_exact_clock(value: object, *, label: str = "send_clock") -> dateti
     return utc_naive.replace(tzinfo=timezone.utc)
 
 
-def _has_exact_json_types(value: object) -> bool:
+_MAX_ARTIFACT_DEPTH = 100
+
+
+def _has_exact_json_types(value: object, *, max_depth: int = _MAX_ARTIFACT_DEPTH) -> bool:
     """True iff `value` contains only exact built-in JSON-compatible Python
-    types (no `dict`/`list`/`str`/`int`/`float`/`bool` subclasses, #3253)."""
-    t = type(value)
-    if t in (str, int, float, bool, type(None)):
-        return True
-    if t is list:
-        return all(_has_exact_json_types(item) for item in value)
-    if t is dict:
-        return all(
-            type(k) is str and _has_exact_json_types(v)
-            for k, v in value.items()
-        )
-    return False
+    types (no `dict`/`list`/`str`/`int`/`float`/`bool` subclasses, #3253)
+    within `max_depth` nesting. Implemented iteratively with an explicit stack
+    so deeply nested JSONB artifacts never raise uncaught `RecursionError`."""
+    stack: list[tuple[object, int]] = [(value, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > max_depth:
+            return False
+        t = type(cur)
+        if t in (str, int, float, bool, type(None)):
+            continue
+        if t is list:
+            next_depth = depth + 1
+            for item in cur:
+                stack.append((item, next_depth))
+            continue
+        if t is dict:
+            next_depth = depth + 1
+            for k, v in cur.items():
+                if type(k) is not str:
+                    return False
+                stack.append((v, next_depth))
+            continue
+        return False
+    return True
 
 
 _CANON_DLR_STATUS = {
@@ -1463,7 +1487,7 @@ def verified_signed_words(notice_id, artifact, rendering_hash,
         # ValueError / UnicodeEncodeError. No statement runs here, so no
         # database error can be classed by this arm.
         computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
-    except (KeyError, TypeError, AttributeError, ValueError, UnicodeEncodeError):
+    except (KeyError, TypeError, AttributeError, ValueError, UnicodeEncodeError, RecursionError):
         raise MalformedSeal(
             f"notice {notice_id!r}'s stored artifact cannot be hashed: it "
             "lacks a field its seal covers, or carries one that is not "
@@ -1622,7 +1646,7 @@ def record_unsendable(conn, *, tenant_id: str, notice_id: str,
                 "AND detail IS DISTINCT FROM %s",
                 (detail, tenant_id, notice_id, detail))
             return cur.rowcount > 0
-    with conn.cursor() as cur:
+    with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.delivery_projections SET detail = %s "
             "WHERE tenant_id = %s AND notice_id = %s AND state = 'queued' "
