@@ -566,7 +566,7 @@ LEFT JOIN LATERAL (
 
 _NOTICES = f"""
 SELECT n.notice_id, n.state, n.owner_ref, n.urgency, n.harm_correction,
-       n.expiry, n.correction_event_id, n.instruction,
+       n.expiry, n.correction_event_id, n.instruction, n.approval_id,
        a.approver_ref, a.reason, a.approved_at, a.artifact,
        ce.literal AS corrected_literal, ce.recorded_at AS corrected_at,
        c.base AS card_base, c.protect AS card_protect,
@@ -582,6 +582,7 @@ JOIN spine.audiences aud
       AND aud.audience_idx = n.audience_idx
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+      AND a.card_id = n.card_id
 LEFT JOIN spine.impact_snapshots s
        ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id
       AND s.snapshot_id = {_SNAPSHOT_UUID}
@@ -796,7 +797,9 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
             audience_status=r["audience_status"],
             recipient_count=recipient_count,
             words_body=words.body,
-            has_prior_approval=approval is not None,
+            has_prior_approval=(
+                r.get("approval_id") is not None or approval is not None
+            ),
         )
         aggregate_cap_hold = parse_aggregate_cap_hold(
             r.get("aggregate_cap_hold_raw"),
