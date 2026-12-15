@@ -13,11 +13,12 @@ Verifies the cured invariants from Proactive Sweep Part 3 ([P0-1a], [P0-1b],
     job_workflow_ref, event_name), MigrateReadsTheDsn bound ONLY to
     SPINE_MIGRATE_DATABASE_URL (never SPINE_DATABASE_URL, never in runtime
     spine_env_secrets), apprunner:ListServices present, ECS service actions
-    scoped to heartbeat service ARN, EcsTaskDefinitionRegister scoped to
-    heartbeat task-definition family ARN (never "*"), every iam:PassRole
-    scoped by iam:PassedToService (ecs-tasks.amazonaws.com vs
-    build.apprunner.amazonaws.com), and every Secrets Manager secret protected
-    by aws_secretsmanager_secret_policy (block_public_policy = true,
+    scoped to heartbeat service ARN, EcsTaskDefinitionDescribe split from
+    EcsTaskDefinitionRegister with ECS condition fences
+    (ecs:compute-compatibility, ecs:task-cpu, ecs:task-memory, ecs:privileged),
+    every iam:PassRole scoped by iam:PassedToService (ecs-tasks.amazonaws.com
+    vs build.apprunner.amazonaws.com), and every Secrets Manager secret
+    protected by aws_secretsmanager_secret_policy (block_public_policy = true,
     DenyInsecureTransport, plus explicit DenyRuntimeRoles on
     SPINE_MIGRATE_DATABASE_URL).
   - infra/s3_object_lock.tf: explicit depends_on versioning + bucket policy
@@ -338,22 +339,66 @@ class TestGateAIamAndSecretsLeastPrivilege(unittest.TestCase):
         self.assertIn('aws_ecs_service.heartbeat.arn', ecs_deploy)
         self.assertNotIn('"*"', ecs_deploy)
 
-        # EcsTaskDefinitionRegister scopes to the heartbeat task-definition family ARN (never "*").
-        ecs_td = by_sid['EcsTaskDefinitionRegister']
-        ecs_td_actions = set(re.findall(r'"(ecs:[^"]+)"', ecs_td))
-        self.assertEqual(ecs_td_actions, {'ecs:RegisterTaskDefinition', 'ecs:DescribeTaskDefinition'})
-        self.assertNotIn('"*"', ecs_td)
-        self.assertRegex(
-            ecs_td,
-            r'resources\s*=\s*\[\s*"\$\{aws_ecs_task_definition\.heartbeat\.arn_without_revision\}:\*"\s*\]',
+        # EcsTaskDefinitionDescribe: AWS ECS Service Authorization Reference
+        # supports no resource-level ARN scoping for DescribeTaskDefinition.
+        ecs_td_desc = by_sid['EcsTaskDefinitionDescribe']
+        desc_actions = re.search(r'actions\s*=\s*\[([^\]]+)\]', ecs_td_desc, re.DOTALL)
+        self.assertIsNotNone(desc_actions)
+        self.assertEqual(set(re.findall(r'"([^"]+)"', desc_actions.group(1))), {'ecs:DescribeTaskDefinition'})
+        self.assertRegex(ecs_td_desc, r'resources\s*=\s*\[\s*"\*"\s*\]')
+
+        # EcsTaskDefinitionRegister: split onto its own statement with AWS ECS
+        # condition keys pinned to infra/fargate.tf's heartbeat task definition.
+        ecs_td_reg = by_sid['EcsTaskDefinitionRegister']
+        reg_actions = re.search(r'actions\s*=\s*\[([^\]]+)\]', ecs_td_reg, re.DOTALL)
+        self.assertIsNotNone(reg_actions)
+        self.assertEqual(set(re.findall(r'"([^"]+)"', reg_actions.group(1))), {'ecs:RegisterTaskDefinition'})
+        self.assertRegex(ecs_td_reg, r'resources\s*=\s*\[\s*"\*"\s*\]')
+
+        hb_td = _single_block(INFRA / 'fargate.tf', 'resource', 'aws_ecs_task_definition', 'heartbeat')
+        hb_cpu = re.search(r'\bcpu\s*=\s*"(\d+)"', hb_td)
+        hb_mem = re.search(r'\bmemory\s*=\s*"(\d+)"', hb_td)
+        self.assertIsNotNone(hb_cpu)
+        self.assertIsNotNone(hb_mem)
+        self.assertRegex(hb_td, r'requires_compatibilities\s*=\s*\[\s*"FARGATE"\s*\]')
+
+        reg_conds = _extract_blocks(ecs_td_reg, 'condition')
+        cond_by_var: dict[str, tuple[str, list[str]]] = {}
+        for cond in reg_conds:
+            t_m = re.search(r'test\s*=\s*"([^"]+)"', cond)
+            v_m = re.search(r'variable\s*=\s*"([^"]+)"', cond)
+            vals_m = re.search(r'values\s*=\s*\[([^\]]+)\]', cond, re.DOTALL)
+            self.assertIsNotNone(t_m, f'condition missing test:\n{cond}')
+            self.assertIsNotNone(v_m, f'condition missing variable:\n{cond}')
+            self.assertIsNotNone(vals_m, f'condition missing values:\n{cond}')
+            cond_by_var[v_m.group(1)] = (t_m.group(1), re.findall(r'"([^"]+)"', vals_m.group(1)))
+
+        self.assertEqual(
+            cond_by_var,
+            {
+                'ecs:compute-compatibility': ('StringEquals', ['FARGATE']),
+                'ecs:task-cpu': ('NumericEquals', [hb_cpu.group(1)]),
+                'ecs:task-memory': ('NumericEquals', [hb_mem.group(1)]),
+                'ecs:privileged': ('BoolIfExists', ['false']),
+            },
         )
+        self.assertEqual(hb_cpu.group(1), '256')
+        self.assertEqual(hb_mem.group(1), '512')
 
         # Across deploy_permissions, ONLY genuinely AWS-unscopable actions may use bare "*".
         wildcard_sids = {
             sid for sid, stmt in by_sid.items()
             if re.search(r'resources\s*=\s*\[[^\]]*"\*"', stmt)
         }
-        self.assertEqual(wildcard_sids, {'EcrLogin', 'AppRunnerListServices'})
+        self.assertEqual(
+            wildcard_sids,
+            {
+                'EcrLogin',
+                'AppRunnerListServices',
+                'EcsTaskDefinitionDescribe',
+                'EcsTaskDefinitionRegister',
+            },
+        )
 
         # Every iam:PassRole statement is strictly fenced by iam:PassedToService.
         pass_stmts = [s for s in stmts if '"iam:PassRole"' in s]

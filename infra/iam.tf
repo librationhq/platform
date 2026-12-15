@@ -110,9 +110,38 @@ data "aws_iam_policy_document" "deploy_permissions" {
     resources = [aws_ecs_service.heartbeat.arn]
   }
   statement {
+    sid       = "EcsTaskDefinitionDescribe"
+    actions   = ["ecs:DescribeTaskDefinition"]
+    resources = ["*"] # AWS ECS Service Authorization Reference supports no resource-level ARN scoping for DescribeTaskDefinition
+  }
+  statement {
     sid       = "EcsTaskDefinitionRegister"
-    actions   = ["ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition"]
-    resources = ["${aws_ecs_task_definition.heartbeat.arn_without_revision}:*"]
+    actions   = ["ecs:RegisterTaskDefinition"]
+    resources = ["*"] # AWS ECS Developer Guide uses "*" for RegisterTaskDefinition; fenced by ECS condition keys below + iam:PassRole
+
+    condition {
+      test     = "StringEquals"
+      variable = "ecs:compute-compatibility"
+      values   = ["FARGATE"]
+    }
+
+    condition {
+      test     = "NumericEquals"
+      variable = "ecs:task-cpu"
+      values   = ["256"]
+    }
+
+    condition {
+      test     = "NumericEquals"
+      variable = "ecs:task-memory"
+      values   = ["512"]
+    }
+
+    condition {
+      test     = "BoolIfExists"
+      variable = "ecs:privileged"
+      values   = ["false"]
+    }
   }
   statement {
     sid       = "PassOnlyTheTaskRoles"
