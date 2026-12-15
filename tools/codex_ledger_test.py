@@ -1161,6 +1161,67 @@ class Faults(LedgerCase):
         with self.assertRaises(RuntimeError):
             self.run_ledger(self.main)
 
+    def test_failed_or_null_successor_second_read_never_falls_back_to_stale(self):
+        """#3100 defect 1: a failed, null, empty, or malformed second read of a candidate successor must fail closed,
+        record it in not_read, and never certify the retired Codex PR as in flight."""
+        for label, bad in (
+            ("exception", RuntimeError("fictional outage")),
+            ("not-found", L.NotFound("pulls/206")),
+            ("null", None),
+            ("empty-dict", {}),
+            ("list", []),
+            ("missing-state", {"number": 206, "head": {"ref": "buildout/successor", "sha": self.root}}),
+        ):
+            with self.subTest(label):
+                self.gh.instead = {"pulls/206": bad}
+                rows = self.run_ledger(self.main)
+                self.assertEqual(rows[202]["fate"], "needs a successor")
+                self.assertEqual(rows[202]["successors"], [])
+                self.assertIn("the second reading of #206", self.data["not_read"])
+
+    def test_successor_second_read_rechecks_codex_prefix_and_head_ref(self):
+        """#3100 defect 2: if the fresh second read shows a retired codex/ head branch or missing/invalid head.ref,
+        the candidate is rejected fail-closed and never certified as a live non-Codex successor."""
+        successor = next(p for p in self.gh.pulls if p["number"] == 206)
+        with self.subTest("moved-to-codex-branch"):
+            self.gh.instead = {"pulls/206": {**successor, "head": {"ref": "codex/retired-now", "sha": successor["head"]["sha"]}}}
+            rows = self.run_ledger(self.main)
+            self.assertEqual(rows[202]["fate"], "needs a successor")
+            self.assertEqual(rows[202]["successors"], [])
+            self.assertIn("named by #206, itself a retired Codex pull request: no successor", rows[202]["evidence"])
+        for label, bad_head in (
+            ("head-none", None),
+            ("ref-none", {"ref": None, "sha": successor["head"]["sha"]}),
+            ("ref-empty", {"ref": "", "sha": successor["head"]["sha"]}),
+            ("ref-int", {"ref": 42, "sha": successor["head"]["sha"]}),
+        ):
+            with self.subTest(label):
+                self.gh.instead = {"pulls/206": {**successor, "head": bad_head}}
+                rows = self.run_ledger(self.main)
+                self.assertEqual(rows[202]["fate"], "needs a successor")
+                self.assertEqual(rows[202]["successors"], [])
+                self.assertIn("the second reading of #206", self.data["not_read"])
+
+    def test_walled_pr_skips_successors_and_leaks_no_successor_metadata(self):
+        """#3100 defect 3: a founder-walled PR is 'not checkable here' with nothing proposed beside it;
+        successors() is not called and no successor metadata or retired-PR notes are attached."""
+        walled_head = self.land(self.root, {"sheets/zz-hidden-succ.md": b"fictional\n"})
+        self.gh.add_pull(207, walled_head, "codex/walled-target")
+        self.gh.add_pull(208, self.land(self.root, {"README.md": b"succ\n"}), "buildout/walled-succ",
+                         body="Supersedes #207.")
+        self.gh.add_pull(209, self.land(self.root, {"tools/a.py": b"a = 9\n"}), "codex/walled-peer",
+                         body="Carries #207.")
+        self.gh.calls.clear()
+        rows = self.run_ledger(self.main)
+        row = rows[207]
+        self.assertEqual(row["fate"], "not checkable here")
+        self.assertEqual(row["successors"], [])
+        self.assertEqual(row["evidence"], ["it changes 1 walled path(s): not read, fetched or named here"])
+        self.assertFalse(any(c.endswith("/pulls/208") for c in self.gh.calls), self.gh.calls)
+        md_row = next(line for line in self.md.splitlines() if line.startswith("| #207 "))
+        self.assertNotIn("208", md_row)
+        self.assertNotIn("209", md_row)
+
 
 class Transport(LedgerCase):
     def test_the_gh_transport_gets_only(self):
@@ -1184,6 +1245,14 @@ class Transport(LedgerCase):
         calls = [json.loads(line) for line in log.read_text().splitlines()]
         self.assertTrue(calls)
         self.assertTrue(all(c[:3] == ["api", "--method", "GET"] and len(c) == 4 for c in calls))
+
+    def test_gh_transport_rejects_empty_stdout(self):
+        """#3100: GhTransport.get() must raise on empty stdout instead of silently decoding as None."""
+        stub = self.dir / "gh-empty"
+        stub.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(0)\n")
+        stub.chmod(0o755)
+        with self.assertRaises(RuntimeError):
+            L.GhTransport(str(stub)).get("repos/librationhq/platform/pulls/1")
 
 
 if __name__ == "__main__":

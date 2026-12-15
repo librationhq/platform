@@ -328,7 +328,16 @@ def watch(app, inventory, policy, caller):
             continue
         bad_sample_since = None
         if alert:
-            verify_lifecycle(app, pr, action)
+            if not current(app, pr):
+                print("PR superseded or closed.")
+                return 0
+            try:
+                verify_lifecycle(app, pr, action)
+            except ValueError as err:
+                if str(err) == "ambiguous PR lifecycle" and not current(app, pr):
+                    print("PR superseded or closed.")
+                    return 0
+                raise
             if not current(app, pr):
                 print("PR superseded or closed.")
                 return 0

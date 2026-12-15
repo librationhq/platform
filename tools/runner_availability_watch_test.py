@@ -405,6 +405,75 @@ os.execv(str(root/'scoped-api'), [str(root/'scoped-api'), *sys.argv[1:]])
             with self.assertRaises(ValueError):
                 watch.deliver(self.policy, 683, self.pr, evidence, "No runner had taken the suite.")
 
+    def test_close_merge_or_force_push_with_real_timeline_events_exits_zero(self):
+        """#3101: a real GitHub close, merge, or force-push updates both PR state/head and GraphQL timelineItems;
+        watch must exit 0 ('PR superseded or closed.') rather than failing verification with exit 2."""
+        cases = (
+            ("closed", {"state": "closed"}, [{"event": "closed", "created_at": self.at}]),
+            ("merged", {"state": "closed"}, [
+                {"event": "merged", "created_at": self.at},
+                {"event": "closed", "created_at": self.at},
+            ]),
+            ("force-pushed", {"head": {**self.pr["head"], "sha": "f" * 40}}, [
+                {"event": "head_ref_force_pushed", "created_at": self.at},
+            ]),
+        )
+        for label, pr_patch, timeline_events in cases:
+            with self.subTest(transition=label):
+                count_file = self.root / f"transition-{label}"
+                count_file.write_text("0")
+                wrapper = self.root / f"wrapper-{label}"
+                graph_after = graph_result(timeline_events)
+                wrapper.write_text(
+                    f"#!{sys.executable}\n"
+                    "import json, os, sys\n"
+                    "from pathlib import Path\n"
+                    "root = Path(__file__).parent\n"
+                    f"count_file = Path({str(count_file)!r})\n"
+                    "seen = int(count_file.read_text())\n"
+                    f"if sys.argv[7] == {PR!r}:\n"
+                    "    count_file.write_text(str(seen + 1))\n"
+                    "    if seen == 1:\n"
+                    "        data = json.loads((root / 'responses').read_text())\n"
+                    f"        data[{PR!r}]['body'].update({pr_patch!r})\n"
+                    f"        data['graphql']['body'] = {graph_after!r}\n"
+                    "        (root / 'responses').write_text(json.dumps(data))\n"
+                    "elif sys.argv[7] == 'graphql' and seen >= 1:\n"
+                    "    data = json.loads((root / 'responses').read_text())\n"
+                    f"    data['graphql']['body'] = {graph_after!r}\n"
+                    "    (root / 'responses').write_text(json.dumps(data))\n"
+                    "os.execv(str(root / 'scoped-api'), [str(root / 'scoped-api'), *sys.argv[1:]])\n",
+                    encoding="utf-8",
+                )
+                wrapper.chmod(0o700)
+                self.check(0, "PR superseded or closed.", wrapper=wrapper)
+
+        # Mid-alert race: PR closes right between the pre-lifecycle current() check and verify_lifecycle().
+        with self.subTest(transition="mid-alert-close"):
+            count_file = self.root / "transition-mid-alert"
+            count_file.write_text("0")
+            wrapper = self.root / "wrapper-mid-alert"
+            graph_after = graph_result([{"event": "closed", "created_at": self.at}])
+            wrapper.write_text(
+                f"#!{sys.executable}\n"
+                "import json, os, sys\n"
+                "from pathlib import Path\n"
+                "root = Path(__file__).parent\n"
+                f"count_file = Path({str(count_file)!r})\n"
+                "seen = int(count_file.read_text())\n"
+                f"if sys.argv[7] == {PR!r}:\n"
+                "    count_file.write_text(str(seen + 1))\n"
+                "elif sys.argv[7] == 'graphql':\n"
+                "    data = json.loads((root / 'responses').read_text())\n"
+                f"    data[{PR!r}]['body']['state'] = 'closed'\n"
+                f"    data['graphql']['body'] = {graph_after!r}\n"
+                "    (root / 'responses').write_text(json.dumps(data))\n"
+                "os.execv(str(root / 'scoped-api'), [str(root / 'scoped-api'), *sys.argv[1:]])\n",
+                encoding="utf-8",
+            )
+            wrapper.chmod(0o700)
+            self.check(0, "PR superseded or closed.", wrapper=wrapper)
+
 
 if __name__ == "__main__":
     unittest.main()
