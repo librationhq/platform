@@ -215,7 +215,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
         cur = _RecordingCursor(ones=[
             ("1s",),                # _hold_cards: current_setting lock_timeout
-            ("routed", SEAT, CARD_ID, True, now, SEAT),  # _locked
+            ("routed", SEAT, CARD_ID, True, now),  # _locked: short FOR UPDATE
+            (SEAT, False, None),                   # _locked: post-lock meta
             (False,),               # _shield
             (False,),               # _contests
             (now,),                 # _stage_under_the_lock: clock_timestamp()
@@ -258,11 +259,12 @@ class SealedAppealAnswerContract(unittest.TestCase):
         payloads so 0153 and `card_scope` admit and fold them."""
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
         cur = _RecordingCursor(ones=[
-            ("routed", SEAT, None, False, now, SEAT),  # _locked (card_id=None)
-            (False,),                                  # _shield
-            (now,),                                    # clock_timestamp()
-            (now,),                                    # INSERT RETURNING
-            (None,),                                   # UPDATE RETURNING card_id
+            ("routed", SEAT, None, False, now),    # _locked: short FOR UPDATE
+            (SEAT, False, None),                   # _locked: post-lock meta
+            (False,),                              # _shield
+            (now,),                                # clock_timestamp()
+            (now,),                                # INSERT RETURNING
+            (None,),                               # UPDATE RETURNING card_id
         ])
         with mock.patch.object(appeal, "_settle", return_value=(None, False)), \
                 mock.patch.object(appeal, "assert_session_tenant"):
@@ -280,10 +282,11 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertEqual(payload["checked_cards"], [])
 
         tcur = _RecordingCursor(ones=[
-            ("routed", "other-seat", None, False, now, "other-seat"),  # _locked
-            (False,),                                                  # _shield
-            (now,),                                                    # clock
-            (now,),                                                    # INSERT
+            ("routed", "other-seat", None, False, now),  # _locked: FOR UPDATE
+            ("other-seat", False, None),                 # _locked: meta
+            (False,),                                    # _shield
+            (now,),                                      # clock
+            (now,),                                      # INSERT
         ])
         with mock.patch.object(appeal, "_settle", return_value=(None, False)), \
                 mock.patch.object(appeal, "assert_session_tenant"):
@@ -375,13 +378,14 @@ class SealedAppealAnswerContract(unittest.TestCase):
 
         def _run(tenant_id, policy):
             cur = _PolicyTableCursor(ones=[
-                ("1s",),                                   # current_setting
-                ("routed", SEAT, CARD_ID, True, now, SEAT),  # _locked
-                (False,),                                  # _shield
-                (False,),                                  # _contests
-                (now,),                                    # clock_timestamp()
-                (now,),                                    # INSERT RETURNING
-                (CARD_ID,),                                # UPDATE RETURNING
+                ("1s",),                               # current_setting
+                ("routed", SEAT, CARD_ID, True, now),  # _locked: FOR UPDATE
+                (SEAT, False, None),                   # _locked: meta
+                (False,),                              # _shield
+                (False,),                              # _contests
+                (now,),                                # clock_timestamp()
+                (now,),                                # INSERT RETURNING
+                (CARD_ID,),                            # UPDATE RETURNING
             ])
             with mock.patch.object(appeal, "_settle",
                                    return_value=(CARD_ID, True)), \
@@ -427,7 +431,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
             with self.subTest(tenant=bad_tenant, refused_policy=bad_pol):
                 cur = _PolicyTableCursor(ones=[
                     ("1s",),
-                    ("routed", SEAT, CARD_ID, True, now, SEAT),
+                    ("routed", SEAT, CARD_ID, True, now),
+                    (SEAT, False, None),
                     (False,),
                     (False,),
                 ])
@@ -461,7 +466,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         # answer_appeal canonicalizes uppercase UUID
         cur = _RecordingCursor(ones=[
             ("1s",),
-            ("routed", SEAT, CARD_ID, True, now, SEAT),
+            ("routed", SEAT, CARD_ID, True, now),
+            (SEAT, False, None),
             (False,),
             (False,),
             (now,),
@@ -490,7 +496,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         # take_over_appeal canonicalizes uppercase UUID too
         tcur = _RecordingCursor(ones=[
             ("1s",),
-            ("routed", "other-seat", CARD_ID, True, now, "other-seat"),
+            ("routed", "other-seat", CARD_ID, True, now),
+            ("other-seat", False, None),
             (False,),
             (False,),
             (now,),
@@ -531,7 +538,8 @@ class SealedAppealAnswerContract(unittest.TestCase):
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
         cur = _RecordingCursor(ones=[
             ("1s",),
-            ("routed", SEAT, CARD_ID, True, now, SEAT),
+            ("routed", SEAT, CARD_ID, True, now),
+            (SEAT, False, None),
             (False,),
             (False,),
             (now,),

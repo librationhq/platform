@@ -357,6 +357,96 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
         )
         self.assertLess(cards_idx, reports_idx)
 
+    def test_locked_for_update_query_fits_within_pg_stat_activity_truncation_limit(self):
+        raw_sqls: list[str] = []
+
+        class _RawCaptureCursor:
+            def __init__(self, *, state="routed", routed_to="ops-lead",
+                         holder=None, elevated=True, implicated_refs=None):
+                self._state = state
+                self._routed_to = routed_to
+                self._holder = holder
+                self._elevated = elevated
+                self._implicated_refs = implicated_refs
+                self._one = None
+
+            def execute(self, sql, params=None):
+                raw_sqls.append(sql)
+                if "FOR UPDATE" in sql:
+                    if "LEFT JOIN spine.cards" in sql:
+                        # Legacy single-statement shape (fails byte-limit assertion below).
+                        self._one = (
+                            self._state, self._holder, CARD_ID, True, OPENED_AT,
+                            self._routed_to, self._elevated, self._implicated_refs,
+                        )
+                    else:
+                        self._one = (
+                            self._state, self._routed_to, CARD_ID, True, OPENED_AT,
+                        )
+                elif "FROM spine.appeals a LEFT JOIN spine.cards c" in sql:
+                    self._one = (self._holder, self._elevated, self._implicated_refs)
+                else:
+                    raise AssertionError(f"Unexpected SQL in _locked: {sql}")
+
+            def fetchone(self):
+                return self._one
+
+        # 1. Retro-elevated appeal: short FOR UPDATE lock + post-lock metadata read
+        cur = _RawCaptureCursor(
+            state="routed", routed_to="ops-lead", holder=None,
+            elevated=True, implicated_refs=["ops-lead"],
+        )
+        got = appeal._locked(cur, TENANT, APPEAL_ID)
+        self.assertEqual(
+            got,
+            ("routed", None, CARD_ID, True, OPENED_AT, "ops-lead", True, ["ops-lead"]),
+        )
+        for_update_sqls = [q for q in raw_sqls if "FOR UPDATE" in q]
+        self.assertEqual(len(for_update_sqls), 1)
+        lock_sql = for_update_sqls[0]
+        lock_bytes = lock_sql.encode("utf-8")
+        self.assertLess(
+            len(lock_bytes),
+            512,
+            f"_locked() FOR UPDATE statement is {len(lock_bytes)} bytes; must be < 512 "
+            "bytes so PostgreSQL pg_stat_activity (track_activity_query_size=1024) "
+            "never truncates FROM spine.appeals ... FOR UPDATE",
+        )
+        head_512 = lock_bytes[:512].decode("utf-8", errors="ignore")
+        self.assertIn("FROM spine.appeals", head_512)
+        self.assertIn("FOR UPDATE", head_512)
+        self.assertLess(head_512.index("FROM spine.appeals"), head_512.index("FOR UPDATE"))
+
+        # Post-lock metadata query runs immediately after FOR UPDATE (same cursor)
+        self.assertEqual(len(raw_sqls), 2)
+        meta_sql = raw_sqls[1]
+        self.assertNotIn("FOR UPDATE", meta_sql)
+        self.assertIn(appeal._HOLDER_SQL, meta_sql)
+        self.assertIn("shield_level <> 'default'", meta_sql)
+        self.assertIn("c.implicated_refs", meta_sql)
+        self.assertIn("LEFT JOIN spine.cards c", meta_sql)
+
+        # 2. Answered appeal: elevated stays silent (returns row for caller's
+        #    hidden-seat LookupError check); non-elevated raises ANSWERED_ALREADY.
+        raw_sqls.clear()
+        elev_ans = appeal._locked(
+            _RawCaptureCursor(state="answered", routed_to="shield-officer",
+                              holder="shield-officer", elevated=True,
+                              implicated_refs=None),
+            TENANT, APPEAL_ID,
+        )
+        self.assertEqual(elev_ans[0], "answered")
+        self.assertTrue(elev_ans[6])
+
+        with self.assertRaises(ValueError) as ctx:
+            appeal._locked(
+                _RawCaptureCursor(state="answered", routed_to="ops-lead",
+                                  holder="ops-lead", elevated=False,
+                                  implicated_refs=None),
+                TENANT, APPEAL_ID,
+            )
+        self.assertEqual(str(ctx.exception), appeal.ANSWERED_ALREADY)
+
     def test_answer_and_take_over_hide_pre_routing_or_implicated_elevated_even_if_answered(self):
         for state in ("routed", "answered"):
             for implicated_refs, by in (
@@ -384,6 +474,9 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                                 CARD_ID,
                                 True,
                                 OPENED_AT,
+                            )
+                        if "FROM spine.appeals a LEFT JOIN spine.cards c" in sql:
+                            return (
                                 "shield-officer",
                                 True,
                                 implicated_refs,
@@ -435,6 +528,9 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                     CARD_ID,
                     True,
                     OPENED_AT,
+                )
+            if "FROM spine.appeals a LEFT JOIN spine.cards c" in sql:
+                return (
                     "shield-officer",
                     True,
                     ["ops-lead"],

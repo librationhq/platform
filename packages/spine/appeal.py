@@ -2077,29 +2077,53 @@ _HOLDER_SQL = (
 
 
 def _locked(cur, tenant_id, appeal_id):
-    """The appeal under its row lock (`FOR UPDATE OF a`), taken after her
+    """The appeal under its row lock (`FOR UPDATE`), taken after her
     card's and reports' (`_hold_cards`; round three's D1 + #3193), so an
-    answer racing a take-over or retro-elevation is settled by it. Returns
-    `(state, holder, card_id, anchored, created_at, routed_to, elevated,
-    implicated_refs)` (`holder` is `_HOLDER_SQL`'s, nobody once the routed
-    seat has left; `routed_to` is the row as written)."""
+    answer racing a take-over or retro-elevation is settled by it.
+
+    Two statements, intentionally:
+      1. A short `FOR UPDATE` on `spine.appeals a` (< 250 bytes) so
+         PostgreSQL's `pg_stat_activity.query` (`track_activity_query_size =
+         1024` bytes) never truncates `FROM spine.appeals ... FOR UPDATE`
+         while waiting on the row lock.
+      2. Immediately after acquiring the row lock (still under
+         `cards FOR SHARE -> reports FOR SHARE -> appeals FOR UPDATE`), a
+         fresh-snapshot read of `_HOLDER_SQL`, `elevated`, and
+         `c.implicated_refs` via `LEFT JOIN spine.cards c`.
+
+    Returns `(state, holder, card_id, anchored, created_at, routed_to,
+    elevated, implicated_refs)` (`holder` is `_HOLDER_SQL`'s, nobody once
+    the routed seat has left or is ineligible on an elevated appeal;
+    `routed_to` is the row as written)."""
     cur.execute(
-        "SELECT a.state, " + _HOLDER_SQL + ", a.card_id, "
-        "a.concerns ? 'report_id', a.created_at, a.routed_to, "
+        "SELECT a.state, a.routed_to, a.card_id, "
+        "a.concerns ? 'report_id', a.created_at "
+        "FROM spine.appeals a "
+        "WHERE a.tenant_id = %s AND a.appeal_id = %s "
+        "FOR UPDATE",
+        (tenant_id, appeal_id))
+    row = cur.fetchone()
+    if row is None:
+        raise LookupError("no appeal with that id in this campus")
+    state, routed_to, card_id, anchored, created_at = row
+    cur.execute(
+        "SELECT " + _HOLDER_SQL + ", "
         "EXISTS (SELECT 1 FROM spine.reports r "
         "  WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
         "  AND r.shield_level <> 'default'), c.implicated_refs "
         "FROM spine.appeals a LEFT JOIN spine.cards c "
         "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
-        "WHERE a.tenant_id = %s AND a.appeal_id = %s FOR UPDATE OF a",
+        "WHERE a.tenant_id = %s AND a.appeal_id = %s",
         (tenant_id, appeal_id))
-    row = cur.fetchone()
-    if row is None:
+    meta = cur.fetchone()
+    if meta is None:
         raise LookupError("no appeal with that id in this campus")
-    elevated = bool(row[6]) if len(row) >= 8 else False
-    if not elevated and row[0] == "answered":
+    holder, elevated, implicated_refs = meta
+    elevated = bool(elevated)
+    if not elevated and state == "answered":
         raise ValueError(ANSWERED_ALREADY)
-    return row
+    return (state, holder, card_id, anchored, created_at, routed_to,
+            elevated, implicated_refs)
 
 
 def _unpack_locked(row):
