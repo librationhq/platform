@@ -4628,6 +4628,135 @@ def _eval_string_func(fn_name: str, inner: list[Token]) -> str | object | None:
                             elif idx_r < 0:
                                 parent.insert(0, new_val)
         return json.dumps(doc, separators=(",", ":"))
+    if fn_name in ("jsonb_object", "json_object") and 1 <= len(raw_args) <= 2:
+        if len(raw_args) == 1:
+            elems = _eval_pg_array_elements(raw_args[0])
+            if elems is None or len(elems) % 2 != 0:
+                return None
+            obj_o: dict[str, object] = {}
+            for k_i in range(0, len(elems), 2):
+                k_s = elems[k_i]
+                if k_s is None:
+                    return None
+                obj_o[k_s] = elems[k_i + 1]
+            return json.dumps(obj_o, separators=(",", ":"))
+        keys_a = _eval_pg_array_elements(raw_args[0])
+        vals_a = _eval_pg_array_elements(raw_args[1])
+        if keys_a is None or vals_a is None or len(keys_a) != len(vals_a):
+            return None
+        obj_o2: dict[str, object] = {}
+        for k_s, v_s in zip(keys_a, vals_a):
+            if k_s is None:
+                return None
+            obj_o2[k_s] = v_s
+        return json.dumps(obj_o2, separators=(",", ":"))
+    if fn_name in ("jsonb_strip_nulls", "json_strip_nulls") and 1 <= len(raw_args) <= 2:
+        js0 = _single_json_str(raw_args[0])
+        if js0 is None:
+            return None
+        ok_j, doc = _parse_json_doc_str(js0)
+        if not ok_j:
+            return None
+        strip_arr = False
+        if len(raw_args) == 2:
+            sb = _eval_const_bool(raw_args[1])
+            if sb is None:
+                return None
+            strip_arr = sb
+
+        def _strip_nulls(node: object) -> object:
+            if isinstance(node, dict):
+                return {k: _strip_nulls(v) for k, v in node.items() if v is not None}
+            if isinstance(node, list):
+                return [_strip_nulls(x) for x in node if (not strip_arr or x is not None)]
+            return node
+
+        return json.dumps(_strip_nulls(doc), separators=(",", ":"))
+    if fn_name == "jsonb_concat" and len(raw_args) == 2:
+        js0 = _single_json_str(raw_args[0])
+        js1 = _single_json_str(raw_args[1])
+        if js0 is None or js1 is None:
+            return None
+        ok0, d0 = _parse_json_doc_str(js0)
+        ok1, d1 = _parse_json_doc_str(js1)
+        if ok0 and ok1:
+            if isinstance(d0, dict) and isinstance(d1, dict):
+                return json.dumps({**d0, **d1}, separators=(",", ":"))
+            if isinstance(d0, list) and isinstance(d1, list):
+                return json.dumps(d0 + d1, separators=(",", ":"))
+        return None
+    if fn_name == "jsonb_delete" and len(raw_args) == 2:
+        js0 = _single_json_str(raw_args[0])
+        if js0 is None:
+            return None
+        ok0, doc = _parse_json_doc_str(js0)
+        if not ok0:
+            return None
+        arr_k = _eval_pg_array_elements(raw_args[1])
+        if arr_k is not None:
+            drop_s = {k for k in arr_k if k is not None}
+            if isinstance(doc, dict):
+                doc = {k: v for k, v in doc.items() if k not in drop_s}
+            elif isinstance(doc, list):
+                doc = [x for x in doc if not (isinstance(x, str) and x in drop_s)]
+            return json.dumps(doc, separators=(",", ":"))
+        sk = _single_str(raw_args[1])
+        if sk is not None:
+            if isinstance(doc, dict):
+                doc.pop(sk, None)
+            elif isinstance(doc, list):
+                doc = [x for x in doc if x != sk]
+            return json.dumps(doc, separators=(",", ":"))
+        ik = _eval_int_expr(raw_args[1])
+        if ik is not None and isinstance(doc, list):
+            idx_d = ik if ik >= 0 else len(doc) + ik
+            if 0 <= idx_d < len(doc):
+                del doc[idx_d]
+            return json.dumps(doc, separators=(",", ":"))
+        return None
+    if fn_name == "jsonb_delete_path" and len(raw_args) == 2:
+        js0 = _single_json_str(raw_args[0])
+        if js0 is None:
+            return None
+        ok0, doc = _parse_json_doc_str(js0)
+        if not ok0:
+            return None
+        path_elems = _eval_pg_array_elements(raw_args[1])
+        if path_elems is None:
+            return None
+        if path_elems and all(seg is not None for seg in path_elems):
+            parent_d: object = doc
+            ok_w = True
+            for seg in path_elems[:-1]:
+                assert seg is not None
+                if isinstance(parent_d, dict) and seg in parent_d:
+                    parent_d = parent_d[seg]
+                elif isinstance(parent_d, list):
+                    si = _parse_pg_int(seg.strip())
+                    if si is None:
+                        ok_w = False
+                        break
+                    si = si if si >= 0 else len(parent_d) + si
+                    if 0 <= si < len(parent_d):
+                        parent_d = parent_d[si]
+                    else:
+                        ok_w = False
+                        break
+                else:
+                    ok_w = False
+                    break
+            if ok_w:
+                last_d = path_elems[-1]
+                assert last_d is not None
+                if isinstance(parent_d, dict):
+                    parent_d.pop(last_d, None)
+                elif isinstance(parent_d, list):
+                    si = _parse_pg_int(last_d.strip())
+                    if si is not None:
+                        si = si if si >= 0 else len(parent_d) + si
+                        if 0 <= si < len(parent_d):
+                            del parent_d[si]
+        return json.dumps(doc, separators=(",", ":"))
     if fn_name == "upper" and len(raw_args) == 1:
         s = _single_str(raw_args[0])
         return s.upper() if s is not None else None
@@ -4687,6 +4816,9 @@ _FOLDABLE_FUNCS = frozenset({
     "jsonb_build_object", "json_build_object",
     "jsonb_build_array", "json_build_array",
     "jsonb_set", "jsonb_set_lax", "jsonb_insert",
+    "jsonb_object", "json_object",
+    "jsonb_strip_nulls", "json_strip_nulls",
+    "jsonb_concat", "jsonb_delete", "jsonb_delete_path",
     "to_jsonb", "to_json",
 })
 
@@ -7074,26 +7206,42 @@ def _view_has_whole_row_json_projection(vbody: list[Token]) -> bool:
 
     def _is_in_from_clause(pos_idx: int) -> bool:
         """Return True iff ``vbody[pos_idx]`` sits at a ``FROM``/``JOIN`` table-item
-        position (and NOT inside a ``SELECT``/``WHERE``/``ORDER BY``/``GROUP BY`` list)."""
+        position (and NOT inside a ``SELECT``/``WHERE``/``ORDER BY``/``GROUP BY`` list).
+        Handles comma-separated SRFs after ``JOIN ... ON <cond>`` and grouped
+        parenthesized ``FROM ((...))`` table expressions."""
         tk_p = vbody[pos_idx]
         if _is_kw(tk_p, "from") or _is_kw(tk_p, "join"):
             return not (pos_idx > 0 and _is_kw(vbody[pos_idx - 1], "as"))
         d_back = 0
+        saw_comma = tk_p == Token("OP", ",")
         for b_i in range(pos_idx - 1, -1, -1):
             bt = vbody[b_i]
             if bt == Token("OP", ")"):
                 d_back += 1
             elif bt == Token("OP", "("):
                 if d_back == 0:
-                    return False
+                    if b_i > 0 and vbody[b_i - 1].kind == "IDENT" and not (
+                        not vbody[b_i - 1].quoted
+                        and normalize_ident(vbody[b_i - 1].value) in (
+                            "from", "join", "lateral", "where", "on", "select", "and", "or", "not",
+                        )
+                    ):
+                        return False
+                    continue
                 d_back -= 1
+            elif d_back == 0 and bt == Token("OP", ","):
+                saw_comma = True
             elif d_back == 0 and bt.kind == "IDENT" and not bt.quoted:
                 if b_i > 0 and _is_kw(vbody[b_i - 1], "as"):
                     continue
                 bkw = normalize_ident(bt.value)
                 if bkw in ("from", "join"):
                     return True
-                if bkw in ("select", "where", "group", "having", "order", "limit", "on", "window", "values"):
+                if bkw == "on":
+                    if saw_comma:
+                        continue
+                    return False
+                if bkw in ("select", "where", "group", "having", "order", "limit", "window", "values"):
                     return False
         return False
 
@@ -10592,6 +10740,40 @@ class NoPersonLocationStaticGuardTest(unittest.TestCase):
         for sql in r4_p1_1_a_pocs:
             v = audit_migration_sql(sql, filename="0157_r4_p1_1a.sql")
             self.assertTrue(any("[Invariant A]" in m for m in v), f"[R4 P1-1 A] missed: {sql!r} -> {v}")
+
+    def test_local_attacker_r5_srf_after_on_grouped_from_and_jsonb_func_aliases(self):
+        # ── [P0-1] Comma-separated SRFs after `JOIN ... ON <cond>` & double-parenthesized SRFs in `FROM` ──
+        r5_p0_1_pocs = [
+            "CREATE VIEW spine.v_on_srf1 AS SELECT x AS bag FROM spine.cards c JOIN spine.events e ON c.id IS NOT NULL, unnest(ARRAY[e]) AS x;",
+            "CREATE VIEW spine.v_on_srf2 AS SELECT f.x AS bag FROM spine.cards c JOIN spine.events e ON true, LATERAL unnest(ARRAY[e]) AS f(x);",
+            "CREATE VIEW spine.v_on_srf3 AS SELECT x AS bag FROM spine.cards c JOIN spine.events e ON true, pg_catalog.unnest(ARRAY[e]) AS x;",
+            "CREATE VIEW spine.v_on_srf4 AS SELECT x AS bag FROM spine.cards c FULL OUTER JOIN spine.events e ON c.id = e.id, unnest(ARRAY[e]) AS x;",
+            "CREATE VIEW spine.v_grp_srf1 AS SELECT x AS bag FROM spine.events e, ((unnest(ARRAY[e]) AS x CROSS JOIN spine.cards c));",
+            "CREATE VIEW spine.v_grp_srf2 AS SELECT x AS bag FROM spine.events e CROSS JOIN ((unnest(ARRAY[e]) AS x CROSS JOIN spine.cards c));",
+            "CREATE VIEW spine.v_grp_srf3 AS SELECT x AS bag FROM spine.cards c JOIN spine.events e ON true, ((unnest(ARRAY[e]) AS x CROSS JOIN spine.cards c2));",
+            "CREATE VIEW spine.v_cte_on_srf AS WITH q AS (SELECT x AS bag FROM spine.cards c JOIN spine.events e ON true, unnest(ARRAY[e]) AS x) SELECT q.bag FROM q;",
+        ]
+        for sql in r5_p0_1_pocs:
+            v = audit_migration_sql(sql, filename="0157_r5_p0_1.sql")
+            self.assertTrue(any("[Invariant C]" in m for m in v), f"[R5 P0-1] missed: {sql!r} -> {v}")
+
+        # ── [P1-1] Functional JSONB builder/mutator aliases (`jsonb_object`, `jsonb_strip_nulls`, `jsonb_concat`, `jsonb_delete`, `jsonb_delete_path`) ──
+        r5_p1_1_pocs = [
+            "SELECT jsonb_object(ARRAY['a', 'po']) ->> 'a' || 'int';",
+            "SELECT pg_catalog.jsonb_object(ARRAY['a'], ARRAY['po']) ->> 'a' || 'int';",
+            "SELECT json_object(ARRAY['a', 'po', 'b', 'int']) ->> 'a' || json_object(ARRAY['a', 'po', 'b', 'int']) ->> 'b';",
+            'SELECT string_agg(value, \'\' ORDER BY key) FROM jsonb_each_text(jsonb_strip_nulls(\'{"a":"po","x":null,"b":"int"}\'::jsonb));',
+            'SELECT string_agg(value, \'\' ORDER BY key) FROM json_each_text(pg_catalog.json_strip_nulls(\'{"a":"po","x":null,"b":"int"}\'::json));',
+            'SELECT string_agg(v, \'\') FROM jsonb_array_elements_text(jsonb_strip_nulls(\'["po",null,"int"]\'::jsonb, true)) AS v;',
+            'SELECT pg_catalog.jsonb_concat(\'{"a":"po"}\'::jsonb, \'{"b":"int"}\'::jsonb) ->> \'a\' || jsonb_concat(\'{"a":"po"}\'::jsonb, \'{"b":"int"}\'::jsonb) ->> \'b\';',
+            'SELECT string_agg(value, \'\' ORDER BY key) FROM jsonb_each_text(jsonb_delete(\'{"a":"po","z":"X","b":"int"}\'::jsonb, \'z\'));',
+            'SELECT string_agg(v, \'\') FROM jsonb_array_elements_text(pg_catalog.jsonb_delete(\'["X","po","int"]\'::jsonb, 0)) AS v;',
+            'SELECT string_agg(value, \'\' ORDER BY key) FROM jsonb_each_text(jsonb_delete(\'{"a":"po","z":"X","y":"Y","b":"int"}\'::jsonb, ARRAY[\'z\', \'y\']));',
+            'SELECT string_agg(v, \'\') FROM jsonb_array_elements_text(pg_catalog.jsonb_delete_path(\'{"arr":["X","po","int"]}\'::jsonb, \'{arr,0}\'::text[]) -> \'arr\') AS v;',
+        ]
+        for sql in r5_p1_1_pocs:
+            v = audit_migration_sql(sql, filename="0157_r5_p1_1.sql")
+            self.assertTrue(any("[Invariant B]" in m for m in v), f"[R5 P1-1] missed: {sql!r} -> {v}")
 
 
 if __name__ == "__main__":
