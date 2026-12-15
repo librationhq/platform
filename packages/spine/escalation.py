@@ -446,7 +446,8 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
             "handoff_tasks": opened_handoffs}
 
 
-def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
+def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
+              opened_at=None) -> str | None:
     """The TASK and the AXIS — the one writer of both. Opens a task of
     `kind` on the card (idempotent under 0115's one-open-per-kind index) and
     sets `stale_pending`; returns the new task's id, or `None` when one of
@@ -459,14 +460,25 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str) -> str | None:
     stages its clock's word beside it, and the second No carries the task
     id inside its own `verification.negative` — no escalation word is true
     of "a second No" (`report.stale_escalated` names a clock that ran out).
-    The caller owns the transaction."""
-    cur.execute(
-        "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
-        "kind) VALUES (%s, %s, %s) "
-        "ON CONFLICT (tenant_id, card_id, kind) "
-        "  WHERE resolved_at IS NULL DO NOTHING "
-        "RETURNING task_id",
-        (tenant_id, card_id, kind))
+    The caller owns the transaction. When `opened_at` is supplied (e.g. a
+    post-lock `clock_timestamp()`, #3192), `opened_at` is stamped explicitly
+    rather than falling back to transaction-start `DEFAULT now()`."""
+    if opened_at is None:
+        cur.execute(
+            "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+            "kind) VALUES (%s, %s, %s) "
+            "ON CONFLICT (tenant_id, card_id, kind) "
+            "  WHERE resolved_at IS NULL DO NOTHING "
+            "RETURNING task_id",
+            (tenant_id, card_id, kind))
+    else:
+        cur.execute(
+            "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
+            "kind, opened_at) VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (tenant_id, card_id, kind) "
+            "  WHERE resolved_at IS NULL DO NOTHING "
+            "RETURNING task_id",
+            (tenant_id, card_id, kind, opened_at))
     row = cur.fetchone()
     if row is None:
         return None

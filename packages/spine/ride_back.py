@@ -294,7 +294,7 @@ def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
     for its whole window while these hold (PR-149, as corrected by PR-151)."""
     cur.execute(
         "SELECT t.synthetic, a.state IN ('sent', 'outcome_ambiguous') "
-        "AND a.window_ends_at > now(), c.base = 'active' "
+        "AND a.window_ends_at > clock_timestamp(), c.base = 'active' "
         "AND c.resolve = 'work_done', EXISTS (SELECT 1 FROM spine.reports r "
         "WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
         "AND r.shield_level <> 'default'), "
@@ -370,10 +370,12 @@ def _hash(text: str) -> bytes:
 
 
 def _clock(cur, tenant_id: str):
-    """The database's `now()`, the campus's own timezone (Q-31) and the
-    ratified quiet window (0075/0082) — every ride-back clock reads these."""
+    """The database's live `clock_timestamp()` (#3192: never frozen
+    transaction-start `now()` across lock waits), the campus's own timezone
+    (Q-31) and the ratified quiet window (0075/0082) — every ride-back clock
+    reads these."""
     cur.execute(
-        "SELECT now(), t.timezone, (SELECT p.value FROM spine.send_policy p "
+        "SELECT clock_timestamp(), t.timezone, (SELECT p.value FROM spine.send_policy p "
         "WHERE p.policy_key = 'quiet_hours') FROM spine.tenants t "
         "WHERE t.tenant_id = %s", (tenant_id,))
     return cur.fetchone()
@@ -411,8 +413,10 @@ def _window_hours(cur) -> int:
 
 
 def _lock(cur, tenant_id: str, ask_id: str) -> dict | None:
-    """The card FOR UPDATE, then the ask FOR UPDATE — the one lock order
-    (plan v3 §1.5). The ask as read under both locks, or `None`."""
+    """The card FOR UPDATE, then its reports ORDER BY report_id FOR SHARE
+    (#3194: prevents concurrent retro-elevation write-skew), then the ask
+    FOR UPDATE — canonical lock order (`cards -> reports -> ride_back_asks`;
+    plan v3 §1.5 + #3194). The ask as read under all three locks, or `None`."""
     cur.execute("SELECT card_id FROM spine.ride_back_asks WHERE "
                 "tenant_id = %s AND ask_id = %s", (tenant_id, ask_id))
     row = cur.fetchone()
@@ -420,6 +424,10 @@ def _lock(cur, tenant_id: str, ask_id: str) -> dict | None:
         return None
     cur.execute("SELECT 1 FROM spine.cards WHERE tenant_id = %s "
                 "AND card_id = %s FOR UPDATE", (tenant_id, row[0]))
+    cur.execute("SELECT report_id FROM spine.reports WHERE tenant_id = %s "
+                "AND card_id = %s ORDER BY report_id FOR SHARE",
+                (tenant_id, row[0]))
+    cur.fetchall()
     cur.execute(_ASK + "a.ask_id = %s FOR UPDATE", (tenant_id, ask_id))
     return _row(cur.fetchone())
 
@@ -433,10 +441,13 @@ def _end(cur, tenant_id: str, ask_id: str, state: str, why: str) -> None:
 def _seal_sent(cur, tenant_id: str, ask: dict, *, window, wire, outcome,
                recovered: bool = False) -> None:
     """`verification.ride_back_sent` — the wire's answer, the ask's window;
-    never the number, the token or the words."""
+    never the number, the token or the words. Stamps `created_at =
+    clock_timestamp()` explicitly (#3192) so lock waits never backdate the
+    sealed event to transaction start."""
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
-        "payload) VALUES (%s, %s, 'verification.ride_back_sent', %s)",
+        "payload, created_at) VALUES (%s, %s, 'verification.ride_back_sent', "
+        "%s, clock_timestamp())",
         (tenant_id, ask["card_id"], json.dumps({
             "ask_id": ask["ask_id"], "approval_id": ask["approval_id"],
             "leaf": ask["leaf"], "class": RIDE_BACK_CLASS, "channel": "sms",
@@ -580,6 +591,13 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                         "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
             if cur.fetchone() is None:
                 raise LookupError(card_id)
+            # #3194: canonical lock order `cards -> reports -> ride_back_asks`
+            # before `askable()` reads `shield_level` / `reporter_ref`.
+            cur.execute("SELECT report_id FROM spine.reports WHERE "
+                        "tenant_id = %s AND card_id = %s "
+                        "ORDER BY report_id FOR SHARE",
+                        (tenant_id, card_id))
+            cur.fetchall()
             ok, term = askable(cur, tenant_id, card_id, at="approve")
             if not ok:
                 raise ValueError(_refusal(term))
@@ -749,7 +767,7 @@ def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
             if (again, number) != (text, endpoint):
                 return "contended"  # moved under the open wire: next beat
             cur.execute("UPDATE spine.ride_back_asks SET state = 'sending', "
-                        "claimant = %s, sending_at = now() "
+                        "claimant = %s, sending_at = clock_timestamp() "
                         "WHERE tenant_id = %s AND ask_id = %s",
                         (claimant, tenant_id, ask_id))
             hours = _window_hours(cur)
@@ -779,7 +797,7 @@ def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
     with conn.transaction(), conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.ride_back_asks SET state = %s, provider_ref = %s, "
-            "wire = %s, window_ends_at = now() + make_interval(hours => %s) "
+            "wire = %s, window_ends_at = clock_timestamp() + make_interval(hours => %s) "
             "WHERE tenant_id = %s AND ask_id = %s AND state = 'sending' "
             "RETURNING window_ends_at",
             (state, ref, wire, hours, tenant_id, ask_id))
@@ -851,9 +869,9 @@ def _recover(conn, tenant_id: str, report: dict) -> None:
     def decide(cur, ask):
         cur.execute(
             "UPDATE spine.ride_back_asks SET state = 'outcome_ambiguous', "
-            "window_ends_at = now() + make_interval(hours => %s) "
+            "window_ends_at = clock_timestamp() + make_interval(hours => %s) "
             "WHERE tenant_id = %s AND ask_id = %s AND state = 'sending' "
-            "AND sending_at < now() - make_interval(secs => %s) "
+            "AND sending_at < clock_timestamp() - make_interval(secs => %s) "
             "RETURNING window_ends_at",
             (_window_hours(cur), tenant_id, ask["ask_id"],
              STALE_SENDING_SECONDS))
@@ -871,11 +889,11 @@ def _lapse(conn, tenant_id: str, report: dict) -> None:
     def decide(cur, ask):
         cur.execute("UPDATE spine.ride_back_asks SET state = 'lapsed' "
                     "WHERE tenant_id = %s AND ask_id = %s AND state = ANY(%s) "
-                    "AND window_ends_at <= now()",
+                    "AND window_ends_at <= clock_timestamp()",
                     (tenant_id, ask["ask_id"], list(LIVE)))
         return "lapsed" if cur.rowcount == 1 else None
     _each(conn, tenant_id, report, "lapse",
-          _asks_in(conn, tenant_id, LIVE, " AND a.window_ends_at <= now()"),
+          _asks_in(conn, tenant_id, LIVE, " AND a.window_ends_at <= clock_timestamp()"),
           decide)
 
 
@@ -960,7 +978,7 @@ _LIVE_TOKEN = (
     "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
     "WHERE a.tenant_id = %s AND a.page_token = %s "
     "AND a.state IN ('sent', 'outcome_ambiguous') "
-    "AND a.window_ends_at > now() AND t.synthetic "
+    "AND a.window_ends_at > clock_timestamp() AND t.synthetic "
     "AND EXISTS (SELECT 1 FROM spine.approvals ap "
     "WHERE ap.tenant_id = a.tenant_id AND ap.card_id = a.card_id "
     "AND ap.approval_id = a.approval_id) "
@@ -1071,13 +1089,19 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                 card_id = ask["card_id"]
                 if word == "unsure":
                     cur.execute("UPDATE spine.ride_back_asks SET unsure_at "
-                                "= now() WHERE tenant_id = %s AND ask_id = %s "
-                                "AND unsure_at IS NULL",
+                                "= clock_timestamp() WHERE tenant_id = %s "
+                                "AND ask_id = %s AND unsure_at IS NULL",
                                 (tenant_id, ask["ask_id"]))
                     return True
                 if word == "yes" and not askable(cur, tenant_id, card_id,
                                                  at="answer")[0]:
                     return False
+                # #3192: sample live post-lock `clock_timestamp()` after `_lock()`
+                # so `escalation_tasks.opened_at`, `ride_back_asks.answered_at`,
+                # and `event_staging.created_at` never backdate to transaction
+                # start `now()` across lock waits.
+                cur.execute("SELECT clock_timestamp()")
+                post_lock_now = cur.fetchone()[0]
                 payload = {"class": RIDE_BACK_CLASS, "leaf": ask["leaf"],
                            "ask_id": ask["ask_id"], "answer": word}
                 action = "resolve_verified"
@@ -1092,17 +1116,19 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                     if n >= RIDE_BACK_NEGATIVES_BEFORE_ESCALATION:
                         task = open_task(cur, tenant_id=tenant_id,
                                          card_id=card_id,
-                                         kind=ESCALATION_KIND)
+                                         kind=ESCALATION_KIND,
+                                         opened_at=post_lock_now)
                         if task is not None:
                             payload["escalation_task_id"] = task
                 cur.execute("UPDATE spine.ride_back_asks SET state = "
-                            "'answered', answer = %s, answered_at = now() "
+                            "'answered', answer = %s, answered_at = %s "
                             "WHERE tenant_id = %s AND ask_id = %s",
-                            (word, tenant_id, ask["ask_id"]))
+                            (word, post_lock_now, tenant_id, ask["ask_id"]))
             commit_action(conn, tenant_id, card_id, action,
                           {**payload, "_actor": _human(
                               f"reporter-of:{ask['report_id']}")},
-                          expect_base="active", expect_resolve="work_done")
+                          expect_base="active", expect_resolve="work_done",
+                          staged_at=post_lock_now)
     except ActionRefused:
         return False
     return True

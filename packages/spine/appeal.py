@@ -279,6 +279,7 @@ from datetime import datetime
 
 import psycopg
 
+from packages.spine.console.ledger import _canonical_seat_ref
 from packages.spine.escalation import (
     _sealed_answer_row_sql, start_appeal_clock)
 from packages.spine.intake import damper
@@ -713,17 +714,186 @@ def _contests(cur, tenant_id, card_id, since, seat,
     return cur.fetchone()[0]
 
 
+def _canonical_implicated_set(implicated_refs) -> set[str]:
+    """Canonical non-empty set of implicated claims on an elevated card."""
+    if not implicated_refs:
+        return set()
+    return {
+        canon
+        for ref in implicated_refs
+        if (canon := _canonical_seat_ref(ref)) is not None
+    }
+
+
+def _operator_alias_sets(operators_rows) -> list[set[str]]:
+    """Build per-operator `{operator_id, handle}` canonical alias sets for
+    W6-3 handle <-> UUID alias expansion."""
+    alias_sets: list[set[str]] = []
+    for row in operators_rows or ():
+        if len(row) < 2:
+            continue
+        aliases = {
+            canon
+            for raw in (row[0], row[1])
+            if (canon := _canonical_seat_ref(raw)) is not None
+        }
+        if aliases:
+            alias_sets.append(aliases)
+    return alias_sets
+
+
+def _seat_matches_implicated(
+    seat: str | None,
+    implicated_claims: set[str],
+    alias_sets: list[set[str]],
+) -> bool:
+    """True when `seat` matches any claim in `implicated_claims` directly or
+    through tenant-scoped `spine.operators` handle <-> operator_id aliases."""
+    if seat is None or not implicated_claims:
+        return False
+    canon_seat = _canonical_seat_ref(seat)
+    if canon_seat is None:
+        return False
+    expanded_seat = {canon_seat}
+    expanded_implicated = set(implicated_claims)
+    for aliases in alias_sets:
+        if aliases & expanded_seat:
+            expanded_seat.update(aliases)
+        if aliases & expanded_implicated:
+            expanded_implicated.update(aliases)
+    return bool(expanded_seat & expanded_implicated)
+
+
+def _fetch_operator_alias_sets(cur, tenant_id: str) -> list[set[str]]:
+    cur.execute(
+        "SELECT operator_id, handle FROM spine.operators "
+        "WHERE tenant_id = %s",
+        (tenant_id,),
+    )
+    return _operator_alias_sets(cur.fetchall())
+
+
+def _active_shield(cur, tenant_id, seat) -> bool:
+    """Whether `seat` is an ACTIVE designated shield seat (`shield_officer` or
+    `shield_backup`) in this campus's directory (#3193)."""
+    if seat is None:
+        return False
+    from packages.spine.roles import SHIELD_SEATS
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS + ") s "
+        "JOIN spine.operators o ON o.tenant_id = %(t)s "
+        "AND o.handle = s.handle AND o.active "
+        "WHERE s.handle = %(seat)s)",
+        {"t": tenant_id, "seat": seat},
+    )
+    return bool(cur.fetchone()[0])
+
+
+def _appeal_hidden_from_seat(
+    cur,
+    tenant_id: str,
+    seat: str | None,
+    *,
+    elevated: bool,
+    implicated_refs,
+    is_active_shield: bool | None = None,
+    alias_sets: list[set[str]] | None = None,
+) -> bool:
+    """B-16 / W6-3 visibility gate for elevated appeals (#3193):
+    - Non-elevated appeals are never hidden here.
+    - Pre-routing / unresolved `implicated_refs` (NULL, empty, or blank-only)
+      fail closed: hidden from ALL non-shield seats (including inactive shield
+      seats and `seat=None`); visible only to active designated shield seats.
+    - Populated `implicated_refs`: hidden from any seat matching an implicated
+      claim (directly or via `spine.operators` handle <-> UUID alias), even if
+      that seat holds a shield role.
+    """
+    if not elevated:
+        return False
+    implicated_claims = _canonical_implicated_set(implicated_refs)
+    if is_active_shield is None:
+        is_active_shield = (
+            False if seat is None else _active_shield(cur, tenant_id, seat)
+        )
+    if not implicated_claims:
+        return not is_active_shield
+    if seat is None:
+        return False
+    if alias_sets is None:
+        alias_sets = _fetch_operator_alias_sets(cur, tenant_id)
+    return _seat_matches_implicated(seat, implicated_claims, alias_sets)
+
+
+def _redact_elevated_concerns(concerns) -> dict:
+    """W4-P2a allowlist redaction of elevated appeal `concerns` (#3193):
+    omits narrative prose (`description`, `uncovered_claim` prose fields) so
+    no re-identifying words leak while keeping `Appeals.tsx::isConcerns` valid."""
+    if not isinstance(concerns, dict):
+        return {}
+    redacted: dict = {}
+    if "report_id" in concerns:
+        redacted["report_id"] = concerns["report_id"]
+    if "emergency" in concerns:
+        redacted["emergency"] = concerns["emergency"]
+    if "uncovered_claim" in concerns:
+        redacted["uncovered_claim"] = {}
+    return redacted
+
+
 def _route(cur, tenant_id, card_id, *, anchored: bool) -> str | None:
-    """THE NAMED HUMAN who holds her new appeal (issue #651), or None. ONE
-    statement, so the seats she contests and the order are read together:
-    for a question with no object first the card's live assignee; then the
-    on-call contact (0120); the roster's backup at its current revision
-    (0134); the registry's campus-wide seats (`roles.CAMPUS_WIDE_SEATS`);
-    each an ACTIVE seat of this campus's directory, never a shield seat
-    (`roles.SHIELD_SEATS`), and, for a contest of a report, never a seat she
-    contests as of now (the appeal's own transaction's moment, which is
-    what its row's `created_at` will be)."""
+    """THE NAMED HUMAN who holds her new appeal (issue #651 + #3193), or None.
+
+    On a non-elevated card, ONE statement reads the seats she contests and the
+    operational order together: for a question with no object first the card's
+    live assignee; then the on-call contact (0120); the roster's backup at its
+    current revision (0134); the registry's campus-wide seats
+    (`roles.CAMPUS_WIDE_SEATS`); each an ACTIVE seat, never a shield seat
+    (`roles.SHIELD_SEATS`, Ruling 140), and never a seat she contests.
+
+    On an elevated card (`EXISTS` report with `shield_level <> 'default'`,
+    #3193 / AC-16 fork F-2 / W6-3), routes ONLY to an active, non-contested,
+    non-implicated designated shield seat (`shield_officer` before
+    `shield_backup`), never to an operational non-shield seat."""
     from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
+    elevated, implicated_refs = False, None
+    if card_id is not None:
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM spine.reports r "
+            "  WHERE r.tenant_id = %(t)s AND r.card_id = %(card)s "
+            "  AND r.shield_level <> 'default'), c.implicated_refs "
+            "FROM spine.cards c "
+            "WHERE c.tenant_id = %(t)s AND c.card_id = %(card)s",
+            {"t": tenant_id, "card": card_id},
+        )
+        shield_row = cur.fetchone()
+        if shield_row is not None:
+            elevated, implicated_refs = bool(shield_row[0]), shield_row[1]
+    if elevated:
+        cur.execute(
+            "WITH contested AS ("
+            + _contested_sql("%(contested)s", "now()", _BEFORE_ANY_SEQ)
+            + ") "
+            "SELECT o.operator_id, o.handle "
+            "FROM spine.operator_roles r "
+            "JOIN spine.operators o "
+            "  ON o.tenant_id = r.tenant_id AND o.handle = r.handle AND o.active "
+            "WHERE r.tenant_id = %(t)s "
+            "  AND r.role IN ('shield_officer', 'shield_backup') "
+            "  AND NOT EXISTS (SELECT 1 FROM contested k WHERE k.handle = o.handle) "
+            "ORDER BY CASE r.role WHEN 'shield_officer' THEN 0 ELSE 1 END, o.handle",
+            {"t": tenant_id, "contested": card_id if anchored else None,
+             "non_contested": _NON_CONTESTED_ACTS},
+        )
+        candidates = cur.fetchall()
+        implicated_claims = _canonical_implicated_set(implicated_refs)
+        alias_sets = (
+            _fetch_operator_alias_sets(cur, tenant_id)
+            if implicated_claims and candidates else []
+        )
+        for _op_id, handle in candidates:
+            if not _seat_matches_implicated(handle, implicated_claims, alias_sets):
+                return handle
+        return None
     cur.execute(
         "WITH contested AS ("
         + _contested_sql("%(contested)s", "now()", _BEFORE_ANY_SEQ)
@@ -1176,6 +1346,22 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     "WHERE tenant_id = %s AND card_id = %s "
                     f"AND {_CAN_ENGAGE}",
                     (tenant_id, card_id))
+        # #3193: lock `cards -> reports FOR SHARE` before `_route` evaluates
+        # `shield_level` so concurrent retro-elevation serializes cleanly.
+        if report_id is not None:
+            if not hit:
+                cur.execute(
+                    "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
+                    "AND card_id = %s FOR SHARE",
+                    (tenant_id, card_id),
+                )
+                cur.fetchone()
+            cur.execute(
+                "SELECT 1 FROM spine.reports WHERE tenant_id = %s "
+                "AND card_id = %s ORDER BY report_id FOR SHARE",
+                (tenant_id, card_id),
+            )
+            cur.fetchall()
         # issue #651: never a seat she contests (`_route`)
         held_by = _route(cur, tenant_id, card_id,
                          anchored=report_id is not None)
@@ -1376,6 +1562,9 @@ ALREADY_YOURS = "You already hold this appeal. Nothing was written."
 SHIELD_SEAT = ("A shield seat stands outside the dispatch and approval chain, "
                "so it neither answers an appeal nor takes one over: another "
                "seat must. Nothing was written.")
+ELEVATED_SHIELD_ONLY = (
+    "This appeal concerns an elevated report, so only a designated shield seat "
+    "may hold, take over, or answer it. Nothing was written.")
 ANSWERED_ALREADY = ("this appeal is answered already, and an answer is "
                     "sealed (0112)")
 #: (2026-11-26, issue #635, first slice) the three refusals of a handling
@@ -1513,7 +1702,7 @@ _POLL = ("SELECT NOT current_setting('track_activities')::boolean, ("
          + _UNSEEN + "), (" + _OLDER_IN_FLIGHT + ")")
 
 
-def _settle(conn, tenant_id, appeal_id):
+def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
     """WAIT, BOUNDED, UNTIL NO ACT DATED BEFORE HER APPEAL CAN STILL ARRIVE
     (issue #651, round three's D1; the reviewer's K1 and its class). Called
     by the answer and the take-over before their own transaction.
@@ -1615,13 +1804,24 @@ def _settle(conn, tenant_id, appeal_id):
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
-            "SELECT card_id, concerns ? 'report_id', created_at, state "
-            "FROM spine.appeals WHERE tenant_id = %s AND appeal_id = %s",
+            "SELECT a.card_id, a.concerns ? 'report_id', a.created_at, a.state, "
+            "EXISTS (SELECT 1 FROM spine.reports r "
+            "  WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
+            "  AND r.shield_level <> 'default'), c.implicated_refs "
+            "FROM spine.appeals a LEFT JOIN spine.cards c "
+            "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+            "WHERE a.tenant_id = %s AND a.appeal_id = %s",
             (tenant_id, appeal_id))
         row = cur.fetchone()
         if row is None:
             raise LookupError("no appeal with that id in this campus")
-        card_id, anchored, since, state = row
+        card_id, anchored, since, state, elevated, implicated_refs = row
+        # #3193: enforce B-16/W6-3 silence BEFORE answering state/settle so
+        # hidden seats always receive a flat 404 (never 409/503 oracle).
+        if elevated and by is not None and _appeal_hidden_from_seat(
+            cur, tenant_id, by, elevated=True, implicated_refs=implicated_refs,
+        ):
+            raise LookupError("no appeal with that id in this campus")
         if state == "answered":
             raise ValueError(ANSWERED_ALREADY)
         deadline = time.monotonic() + SETTLE_SECONDS
@@ -1671,6 +1871,13 @@ def _hold_cards(cur, tenant_id, cards) -> None:
             "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id FOR SHARE",
             (tenant_id, sorted(cards)))
+        # #3193: canonical lock order `cards -> reports -> appeals` so
+        # concurrent retro-elevation on `spine.reports` serializes before
+        # `answer_appeal` / `take_over_appeal` evaluates `shield_level`.
+        cur.execute(
+            "SELECT 1 FROM spine.reports WHERE tenant_id = %s "
+            "AND card_id = ANY(%s::uuid[]) ORDER BY card_id, report_id FOR SHARE",
+            (tenant_id, sorted(cards)))
     except psycopg.errors.LockNotAvailable:
         raise CardBusy("card_busy", CARD_HELD) from None
     cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
@@ -1702,29 +1909,63 @@ _HOLDER_SQL = (
 
 
 def _locked(cur, tenant_id, appeal_id):
-    """The appeal under its row lock (`FOR UPDATE`), taken after her card's
-    (`_hold_cards`; round three's D1), so an answer racing a take-over is
-    settled by it. Returns `(state, holder, card_id, anchored, created_at,
-    routed_to)`: `holder` is `_HOLDER_SQL`'s, nobody once the routed seat
-    has left (D3); `routed_to` is the row as written."""
+    """The appeal under its row lock (`FOR UPDATE OF a`), taken after her
+    card's and reports' (`_hold_cards`; round three's D1 + #3193), so an
+    answer racing a take-over or retro-elevation is settled by it. Returns
+    `(state, holder, card_id, anchored, created_at, routed_to, elevated,
+    implicated_refs)` (`holder` is `_HOLDER_SQL`'s, nobody once the routed
+    seat has left; `routed_to` is the row as written)."""
     cur.execute(
         "SELECT a.state, " + _HOLDER_SQL + ", a.card_id, "
-        "a.concerns ? 'report_id', a.created_at, a.routed_to "
-        "FROM spine.appeals a WHERE a.tenant_id = %s "
-        "AND a.appeal_id = %s FOR UPDATE", (tenant_id, appeal_id))
+        "a.concerns ? 'report_id', a.created_at, a.routed_to, "
+        "EXISTS (SELECT 1 FROM spine.reports r "
+        "  WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
+        "  AND r.shield_level <> 'default'), c.implicated_refs "
+        "FROM spine.appeals a LEFT JOIN spine.cards c "
+        "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+        "WHERE a.tenant_id = %s AND a.appeal_id = %s FOR UPDATE OF a",
+        (tenant_id, appeal_id))
     row = cur.fetchone()
     if row is None:
         raise LookupError("no appeal with that id in this campus")
-    if row[0] == "answered":
+    elevated = bool(row[6]) if len(row) >= 8 else False
+    if not elevated and row[0] == "answered":
         raise ValueError(ANSWERED_ALREADY)
     return row
 
 
+def _unpack_locked(row):
+    if len(row) == 6:
+        return (*row, False, None)
+    return row[0], row[1], row[2], row[3], row[4], row[5], bool(row[6]), row[7]
+
+
+def _effective_elevated_holder(
+    cur,
+    tenant_id: str,
+    held_by: str | None,
+    *,
+    implicated_refs,
+    alias_sets: list[set[str]],
+) -> str | None:
+    """On an elevated appeal, a non-shield or implicated `routed_to` seat
+    (e.g. after retro-elevation) is no longer an eligible holder."""
+    if held_by is None:
+        return None
+    if not _active_shield(cur, tenant_id, held_by):
+        return None
+    implicated_claims = _canonical_implicated_set(implicated_refs)
+    if _seat_matches_implicated(held_by, implicated_claims, alias_sets):
+        return None
+    return held_by
+
+
 def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
     """An answer to a question with no object names the cards it was
-    checked against (issue #651). Each must be a card of this campus, and
-    none may carry an act of the answering seat from before she asked
-    (`_contested_sql`, one statement for every named card)."""
+    checked against (issue #651). Each must be a card of this campus, none
+    may be an elevated card hidden from `by` (#3193), and none may carry an
+    act of the answering seat from before she asked (`_contested_sql`, one
+    statement for every named card)."""
     if len(set(cards)) != len(cards):
         raise ValueError("an answer names each card it was checked against "
                          "once")
@@ -1734,17 +1975,32 @@ def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
         "SELECT n.card::text, c.card_id IS NOT NULL, EXISTS (SELECT 1 FROM ("
         + _contested_sql("n.card", "%(since)s",
                          _opened_seq_sql("%(appeal)s"))
-        + ") k WHERE k.handle = %(seat)s) "
+        + ") k WHERE k.handle = %(seat)s), "
+        "EXISTS (SELECT 1 FROM spine.reports r "
+        "  WHERE r.tenant_id = %(t)s AND r.card_id = n.card "
+        "  AND r.shield_level <> 'default'), c.implicated_refs "
         "FROM unnest(%(cards)s::uuid[]) AS n(card) "
         "LEFT JOIN spine.cards c ON c.tenant_id = %(t)s "
         "AND c.card_id = n.card",
         {"t": tenant_id, "cards": list(cards), "since": since, "seat": by,
          "appeal": str(appeal_id), "non_contested": _NON_CONTESTED_ACTS})
     rows = cur.fetchall()
-    if not all(found for _, found, _ in rows):
+    if not all(row[1] for row in rows):
         raise ValueError("an answer names only cards of this campus, and "
                          "one of those it names is not readable here")
-    if any(acted for _, _, acted in rows):
+    elevated_rows = [row for row in rows if len(row) >= 5 and row[3]]
+    if elevated_rows:
+        is_active_shield = _active_shield(cur, tenant_id, by)
+        alias_sets = _fetch_operator_alias_sets(cur, tenant_id)
+        for row in elevated_rows:
+            if _appeal_hidden_from_seat(
+                cur, tenant_id, by, elevated=True, implicated_refs=row[4],
+                is_active_shield=is_active_shield, alias_sets=alias_sets,
+            ):
+                raise ValueError(
+                    "an answer names only cards of this campus, and "
+                    "one of those it names is not readable here")
+    if any(row[2] for row in rows):
         raise NotThisSeat("contested_on_a_named_card",
                           CONTESTED_ON_A_NAMED_CARD, held_by=by,
                           may_take_over=False)
@@ -1828,14 +2084,42 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(
             "record-expired cites a visible retention policy name")
     appeal_id = _canonical_appeal_id(appeal_id)
-    card_id, anchored = _settle(conn, tenant_id, appeal_id)
+    card_id, anchored = _settle(conn, tenant_id, appeal_id, by=by)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        _hold_cards(cur, tenant_id, [str(card_id)] if anchored else
-                    sorted({str(c) for c in checked_cards or []}))
-        _, held_by, card_id, anchored, since, _ = _locked(cur, tenant_id,
-                                                          appeal_id)
-        if _shield(cur, tenant_id, by):
+        lock_cards = sorted(
+            ({str(card_id)} if card_id is not None else set())
+            | ({str(c) for c in (checked_cards or [])} if not anchored else set())
+        )
+        _hold_cards(cur, tenant_id, lock_cards)
+        (state, held_by, card_id, anchored, since, _routed_to,
+         elevated, implicated_refs) = _unpack_locked(
+            _locked(cur, tenant_id, appeal_id))
+        if elevated:
+            is_active_shield = _active_shield(cur, tenant_id, by)
+            implicated_claims = _canonical_implicated_set(implicated_refs)
+            alias_sets = (
+                _fetch_operator_alias_sets(cur, tenant_id)
+                if implicated_claims else []
+            )
+            if _appeal_hidden_from_seat(
+                cur, tenant_id, by, elevated=True,
+                implicated_refs=implicated_refs,
+                is_active_shield=is_active_shield,
+                alias_sets=alias_sets,
+            ):
+                raise LookupError("no appeal with that id in this campus")
+            if state == "answered":
+                raise ValueError(ANSWERED_ALREADY)
+            held_by = _effective_elevated_holder(
+                cur, tenant_id, held_by,
+                implicated_refs=implicated_refs, alias_sets=alias_sets,
+            )
+            if not is_active_shield:
+                raise NotThisSeat(
+                    "elevated_shield_only", ELEVATED_SHIELD_ONLY,
+                    held_by=held_by, may_take_over=False)
+        elif _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)
         if anchored and _contests(cur, tenant_id, card_id, since, by,
@@ -1930,13 +2214,39 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     if not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
     appeal_id = _canonical_appeal_id(appeal_id)
-    card_id, anchored = _settle(conn, tenant_id, appeal_id)
+    card_id, anchored = _settle(conn, tenant_id, appeal_id, by=by)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        _hold_cards(cur, tenant_id, [str(card_id)] if anchored else [])
-        _, held_by, card_id, anchored, since, routed_to = _locked(
-            cur, tenant_id, appeal_id)
-        if _shield(cur, tenant_id, by):
+        _hold_cards(cur, tenant_id,
+                    [str(card_id)] if card_id is not None else [])
+        (state, held_by, card_id, anchored, since, routed_to,
+         elevated, implicated_refs) = _unpack_locked(
+            _locked(cur, tenant_id, appeal_id))
+        if elevated:
+            is_active_shield = _active_shield(cur, tenant_id, by)
+            implicated_claims = _canonical_implicated_set(implicated_refs)
+            alias_sets = (
+                _fetch_operator_alias_sets(cur, tenant_id)
+                if implicated_claims else []
+            )
+            if _appeal_hidden_from_seat(
+                cur, tenant_id, by, elevated=True,
+                implicated_refs=implicated_refs,
+                is_active_shield=is_active_shield,
+                alias_sets=alias_sets,
+            ):
+                raise LookupError("no appeal with that id in this campus")
+            if state == "answered":
+                raise ValueError(ANSWERED_ALREADY)
+            held_by = _effective_elevated_holder(
+                cur, tenant_id, held_by,
+                implicated_refs=implicated_refs, alias_sets=alias_sets,
+            )
+            if not is_active_shield:
+                raise NotThisSeat(
+                    "elevated_shield_only", ELEVATED_SHIELD_ONLY,
+                    held_by=held_by, may_take_over=False)
+        elif _shield(cur, tenant_id, by):
             raise NotThisSeat("shield_seat", SHIELD_SEAT, held_by=held_by,
                               may_take_over=False)
         if anchored and _contests(cur, tenant_id, card_id, since, by,
@@ -2108,6 +2418,11 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
         # holds nothing there. Each carries `emergency`, that sealed
         # verdict, read from the act's retained staging row (0131).)
         cur.execute(
+            "WITH tenant_ops AS ("
+            "  SELECT COALESCE(jsonb_agg(jsonb_build_array("
+            "    op.operator_id::text, op.handle)), '[]'::jsonb) AS ops "
+            "  FROM spine.operators op WHERE op.tenant_id = %(t)s"
+            ") "
             "SELECT a.appeal_id::text, a.card_id::text, a.state, "
             + _HOLDER_SQL + ", a.concerns, a.created_at, c.overlay, "
             "a.concerns ? 'report_id' AND EXISTS (SELECT 1 FROM ("
@@ -2115,9 +2430,21 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
                              _opened_seq_sql("a.appeal_id::text"))
             + ") k WHERE k.handle = %(seat)s), "
             "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
-            + ") z WHERE z.handle = %(seat)s), e.hit "
+            + ") z WHERE z.handle = %(seat)s), e.hit, "
+            "EXISTS (SELECT 1 FROM spine.reports r "
+            "  WHERE r.tenant_id = a.tenant_id AND r.card_id = a.card_id "
+            "  AND r.shield_level <> 'default') AS elevated, "
+            "c.implicated_refs, "
+            "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
+            + ") za JOIN spine.operators so ON so.tenant_id = %(t)s "
+            "  AND so.handle = za.handle AND so.active "
+            "  WHERE za.handle = %(seat)s) AS caller_active_shield, "
+            "EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
+            + ") zh WHERE zh.handle = a.routed_to) AS holder_is_shield, "
+            "tenant_ops.ops "
             "FROM spine.appeals a JOIN spine.cards c "
             "ON c.tenant_id = a.tenant_id AND c.card_id = a.card_id "
+            "CROSS JOIN tenant_ops "
             "CROSS JOIN LATERAL (SELECT EXISTS (SELECT 1 "
             "  FROM spine.event_staging o WHERE o.tenant_id = a.tenant_id "
             "  AND o.card_id = a.card_id AND o.literal = 'appeal.opened' "
@@ -2130,23 +2457,76 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
              "non_contested": _NON_CONTESTED_ACTS})
         rows = cur.fetchall()
     out = []
-    for a, c, s, h, k, t, o, contested, shield, hit in rows:
-        item = {"appeal_id": a, "card_id": c, "state": s, "held_by": h,
-                "concerns": k, "opened_at": t, "overlay": o,
-                "emergency": hit}
+    alias_sets_cache = None
+    for row in rows:
+        (a, c, s, h, k, t, o, contested, shield, hit,
+         elevated, implicated_refs, caller_active_shield,
+         holder_is_shield, ops_raw) = row
+        elevated = bool(elevated)
+        caller_active_shield = bool(caller_active_shield)
+        holder_is_shield = bool(holder_is_shield)
+        if elevated:
+            implicated_claims = _canonical_implicated_set(implicated_refs)
+            # B-16 / W6-3 fail-closed pre-routing gate: hide elevated appeals
+            # with NULL / empty implicated_refs from all non-shield callers.
+            if not implicated_claims and not caller_active_shield:
+                continue
+            if alias_sets_cache is None:
+                alias_sets_cache = _operator_alias_sets(ops_raw)
+            # W6-3 implicated-chain silence: hide from any implicated seat.
+            if seat is not None and _seat_matches_implicated(
+                seat, implicated_claims, alias_sets_cache,
+            ):
+                continue
+            eff_h = (
+                h
+                if (h is not None and holder_is_shield
+                    and not _seat_matches_implicated(
+                        h, implicated_claims, alias_sets_cache))
+                else None
+            )
+            # W4-P2a + Founder Ruling 2026-12-01: narrative words are shown
+            # only to the active, non-implicated, non-contested shield seat
+            # that holds the contest; all other visible seats receive
+            # metadata with `content_withheld = True`.
+            can_read_words = bool(
+                seat is not None
+                and caller_active_shield
+                and not contested
+                and eff_h == seat
+            )
+            withheld = not can_read_words
+            shown_concerns = _redact_elevated_concerns(k) if withheld else k
+        else:
+            eff_h = h
+            withheld = False
+            shown_concerns = k
+        item = {"appeal_id": a, "card_id": c, "state": s, "held_by": eff_h,
+                "concerns": shown_concerns, "opened_at": t, "overlay": o,
+                "emergency": hit, "content_withheld": withheld}
         if seat is not None:
-            item["this_seat"] = _this_seat(seat, h, contested, shield)
+            item["this_seat"] = _this_seat(
+                seat, eff_h, contested,
+                caller_active_shield if elevated else shield,
+                elevated=elevated,
+            )
         out.append(item)
     return out
 
 
-def _this_seat(seat, held_by, contested, shield=False) -> dict:
-    """What `seat` may do with one appeal, and why not (issue #651): the
-    same causes, in the same order, as `answer_appeal` and
-    `take_over_appeal` refuse (round two: a shield seat first, D3; and the
-    take-over now refuses a contested holder as contested, as this reads,
-    where it said "already yours": the check's F4)."""
-    if shield:
+def _this_seat(seat, held_by, contested, shield=False, *,
+               elevated: bool = False) -> dict:
+    """What `seat` may do with one appeal, and why not (issue #651 + #3193):
+    the same causes, in the same order, as `answer_appeal` and
+    `take_over_appeal` refuse (round two: a shield seat first on non-elevated
+    appeals, D3; non-shield seat refused on elevated appeals, #3193; and the
+    take-over refuses a contested holder as contested, F4)."""
+    if elevated:
+        if not shield:
+            return {"may_answer": False, "may_take_over": False,
+                    "code": "elevated_shield_only",
+                    "message": ELEVATED_SHIELD_ONLY}
+    elif shield:
         return {"may_answer": False, "may_take_over": False,
                 "code": "shield_seat", "message": SHIELD_SEAT}
     if contested:
