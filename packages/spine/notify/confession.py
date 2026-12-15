@@ -85,7 +85,7 @@ from psycopg import pq
 from packages.spine.criteria.expand import expand
 from packages.spine.criteria.people import (
     Audience, Recipient, dedupe, seal_assessment, union_declared_dependencies)
-from packages.spine.notify.aggregate_cap import _OUTBOX_NOTICE_UUID
+from packages.spine.notify.aggregate_cap import _OUTBOX_NOTICE_UUID, _UUID_REGEX
 from packages.spine.notify.compose import (
     URGENCY_FLOOR, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
@@ -200,7 +200,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                 "  AND a.approval_id = n.approval_id "
                 "JOIN spine.impact_snapshots s "
                 "  ON s.tenant_id = n.tenant_id "
-                "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+                "  AND s.snapshot_id = (CASE WHEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n') "
+                f"~* '{_UUID_REGEX}' THEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END) "
                 "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
                 (canonical_tenant_id, canonical_corrected_notice_id, canonical_card_id))
             signed = cur.fetchone()
@@ -1756,7 +1757,12 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
         cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
                     "WHERE tenant_id = %s AND snapshot_id = %s",
                     (canonical_tenant_id, snapshot_id))
-        traces = cur.fetchone()[0]
+        snap_row = cur.fetchone()
+        if snap_row is None:
+            raise ValueError(
+                f"confession {notice_id!r} references missing impact snapshot "
+                f"{snapshot_id!r}: there is no sealed harmed set to tally")
+        traces = snap_row[0]
         # THE SHIELD WALK — the sealed traces carry references and no
         # person, so the harmed names are resolved back through the guarded
         # mirror. This is `send.py`'s own join, deliberately NOT extracted
@@ -1961,14 +1967,20 @@ def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:
     match and must never be allowed to read as one.
     """
     cur.execute(
-        "SELECT a.artifact->>'snapshot_id' "
+        "SELECT btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n') "
         "FROM spine.notices n "
         "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
         "  AND a.approval_id = n.approval_id "
         "WHERE n.tenant_id = %s AND n.notice_id = %s",
         (tenant_id, notice_id))
     row = cur.fetchone()
-    return row[0] if row else None
+    if not row or row[0] is None:
+        return None
+    raw = str(row[0]).strip(" \t\r\n")
+    try:
+        return require_canonical_uuid(raw, field="snapshot_id")
+    except ValueError:
+        return None
 
 
 _PRE_GUIDING_PROTECT = frozenset({

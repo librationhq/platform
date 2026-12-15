@@ -1139,7 +1139,7 @@ class SideKickR1P1AutocommitFalseIdleTests(unittest.TestCase):
                 return [("quarantined", None, 0, None, 0)], 1
             if q.startswith("SELECT harm_correction, correction_event_id FROM spine.notices"):
                 return [(True, CORR_EVENT_ID)], 1
-            if q.startswith("SELECT a.artifact->>'snapshot_id'"):
+            if "artifact->>'snapshot_id'" in q:
                 return [(SNAP_ID,)], 1
             if q.startswith("SELECT inclusion_traces FROM spine.impact_snapshots"):
                 return [([{"reason_refs": [OP_ID]}],)], 1
@@ -1371,6 +1371,154 @@ class SideKickR1P3AndP21Tests(unittest.TestCase):
         for sql in captured:
             self.assertIn("btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n')", sql)
             self.assertNotIn("btrim(ap.artifact->>'snapshot_id')", sql)
+
+    def test_confession_reach_and_mint_trim_and_canonicalize_artifact_snapshot_id(self):
+        """Regression witness for live PG18 `InvalidTextRepresentation`: when
+        `approvals.artifact->>'snapshot_id'` carries surrounding `\\t`/`\\n`/`\\r`/space,
+        `confession_reach` must strip & canonicalize before querying
+        `spine.impact_snapshots`, malformed values must fail closed without
+        querying `spine.impact_snapshots`, and `mint_correction_audience` must
+        use 2-arg `btrim(..., E' \\t\\r\\n')` guarded by `_UUID_REGEX`."""
+        for label, raw_snap in (
+            ("tab_newline", f"\t{SNAP_ID}\n"),
+            ("crlf_braced_upper", f"\r\n  {{{SNAP_ID.upper()}}}\t"),
+            ("hex32_whitespace", f" \t{SNAP_ID.replace('-', '')}\n "),
+        ):
+            with self.subTest(artifact_snapshot_id=label):
+                executed: list[tuple[str, object]] = []
+
+                class _Cur:
+                    def __init__(self):
+                        self._rows: list[tuple] = []
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *_exc):
+                        return False
+
+                    def execute(self, sql: str, params=None):
+                        q = " ".join(sql.split())
+                        executed.append((q, params))
+                        self._rows = []
+                        if q == "SELECT spine.current_tenant()":
+                            self._rows = [(TENANT_A,)]
+                        elif q.startswith("SELECT harm_correction, correction_event_id FROM spine.notices"):
+                            self._rows = [(True, CORR_EVENT_ID)]
+                        elif "artifact->>'snapshot_id'" in q and "FROM spine.notices n" in q:
+                            # Return raw padded string to prove Python canonicalization too.
+                            self._rows = [(raw_snap,)]
+                        elif q.startswith("SELECT inclusion_traces FROM spine.impact_snapshots"):
+                            # Emulate PG uuid_in: reject any unstripped \t/\n or non-canonical form!
+                            passed_sid = params[1]
+                            if any(ch in passed_sid for ch in " \t\r\n") or passed_sid != SNAP_ID:
+                                raise AssertionError(
+                                    f"invalid/non-canonical snapshot_id passed to impact_snapshots: {passed_sid!r}"
+                                )
+                            self._rows = [([{"reason_refs": [OP_ID]}],)]
+                        elif q.startswith("SELECT DISTINCT member_ref FROM spine.memberships"):
+                            self._rows = [("student-a@example.edu",)]
+                        elif q.startswith("SELECT recipient_ref, channel, state FROM spine.delivery_projections"):
+                            self._rows = [("student-a@example.edu", "sms", "gateway_accepted")]
+                        else:
+                            raise AssertionError(f"unexpected SQL: {q}")
+
+                    def fetchone(self):
+                        return self._rows[0] if self._rows else None
+
+                    def fetchall(self):
+                        return list(self._rows)
+
+                class _Conn:
+                    def cursor(self):
+                        return _Cur()
+
+                out = confession_mod.confession_reach(
+                    _Conn(), tenant_id=TENANT_A, notice_id=NOTICE_ID
+                )
+                self.assertEqual(out["harmed"]["student-a@example.edu"]["outcome"], "reached")
+                bound_sqls = [q for q, _ in executed if "artifact->>'snapshot_id'" in q]
+                self.assertEqual(len(bound_sqls), 1)
+                self.assertIn("btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')", bound_sqls[0])
+
+        # Malformed artifact snapshot_id fails closed BEFORE querying impact_snapshots!
+        malformed_queries: list[str] = []
+
+        class _BadCur:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, _params=None):
+                q = " ".join(sql.split())
+                malformed_queries.append(q)
+                if q == "SELECT spine.current_tenant()":
+                    self._rows = [(TENANT_A,)]
+                elif q.startswith("SELECT harm_correction, correction_event_id FROM spine.notices"):
+                    self._rows = [(True, CORR_EVENT_ID)]
+                elif "artifact->>'snapshot_id'" in q:
+                    self._rows = [("\tnot-a-uuid\n",)]
+                else:
+                    raise AssertionError(f"must not query impact_snapshots on malformed snapshot_id: {q}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+        class _BadConn:
+            def cursor(self):
+                return _BadCur()
+
+        with self.assertRaisesRegex(ValueError, "carries no approval"):
+            confession_mod.confession_reach(_BadConn(), tenant_id=TENANT_A, notice_id=NOTICE_ID)
+        told = confession_mod.confession_told_first(_BadConn(), tenant_id=TENANT_A, notice_id=NOTICE_ID)
+        self.assertEqual(told, {"told_first": False, "holding": {"reach_unreadable": 0}})
+
+        # mint_correction_audience SQL also uses 2-arg btrim guarded by _UUID_REGEX
+        mint_sqls: list[str] = []
+
+        class _MintCur:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, _params=None):
+                q = " ".join(sql.split())
+                mint_sqls.append(q)
+                self._rows = [(TENANT_A,)] if q == "SELECT spine.current_tenant()" else []
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+        class _MintConn:
+            def cursor(self):
+                return _MintCur()
+
+            @contextlib.contextmanager
+            def transaction(self):
+                yield
+
+        with self.assertRaisesRegex(ValueError, "no approved impact snapshot"):
+            confession_mod.mint_correction_audience(
+                _MintConn(),
+                tenant_id=TENANT_A,
+                card_id=CARD_ID,
+                corrected_notice_id=ORIG_NOTICE_ID,
+                harmed_recipients=["student-a@example.edu"],
+            )
+        snap_join_sqls = [q for q in mint_sqls if "FROM spine.notices n" in q]
+        self.assertEqual(len(snap_join_sqls), 1)
+        self.assertIn("btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')", snap_join_sqls[0])
+        self.assertIn(aggregate_cap._UUID_REGEX, snap_join_sqls[0])
 
 
 if __name__ == "__main__":
