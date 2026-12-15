@@ -45,7 +45,7 @@ from __future__ import annotations
 
 from packages.spine.notify.correction import active_correction_holds
 from packages.spine.reasons import has_visible_character
-from packages.spine.route.apply import _action, commit_action
+from packages.spine.route.apply import ActionRefused, _action, commit_action
 from packages.spine.statespec.model import REFINEMENT, Base, CardState
 
 #: U4's ratified vocabulary (`understand/contracts.py`) — restated at this
@@ -434,14 +434,25 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
         holds = active_correction_holds(
             conn, tenant_id=tenant_id, card_id=card_id)
         if holds:
-            detail = "; ".join(
-                f"{h['reason']} {h['notice_id'] or h['correction_event_id'] or h['people']}"
-                for h in holds
+            parts = []
+            for h in holds:
+                reason_code = h["reason"]
+                people = h["people"]
+                if type(people) is int and people > 0:
+                    parts.append(
+                        f"{reason_code} ({people} "
+                        f"{'person' if people == 1 else 'people'})"
+                    )
+                else:
+                    parts.append(reason_code)
+            summary = "; ".join(parts)
+            raise ActionRefused(
+                f"this card still carries active harm-correction hold(s) "
+                f"({summary}) — it cannot be closed not_campus until "
+                "those harmed people are confessed to and reached",
+                _card,
+                ("harm_correction",),
             )
-            raise ValueError(
-                f"card {card_id!r} still carries active harm-correction "
-                f"hold(s) ({detail}) — it cannot be closed not_campus until "
-                "those harmed people are confessed to and reached")
         return True
 
     # The read above is a LAWFULNESS check, never the authority: the CAS
