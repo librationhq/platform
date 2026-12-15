@@ -5250,6 +5250,13 @@ class DualControlUnitTest(unittest.TestCase):
         class _ReleaseConn:
             def cursor(self):
                 return _ReleaseCursor()
+            def transaction(self):
+                class _Tx:
+                    def __enter__(self_tx):
+                        return self_tx
+                    def __exit__(self_tx, *a):
+                        return False
+                return _Tx()
 
         class _DummyAdapter:
             fictional_only = False
@@ -5731,6 +5738,336 @@ class DualControlUnitTest(unittest.TestCase):
                     dual_control_request_id=None,
                     dual_control_now=renew_t + timedelta(seconds=30),
                 )
+
+    def test_r3_local_attacker_p1_send_resume_and_release_forward_dual_control_now_when_id_is_none(self):
+        """Local Attacker [P1]: Both send.resume_send and send.release_deferred MUST
+        forward dual_control_now to verify_hold_epoch even when dual_control_request_id
+        is None (Beat 2 auto-resolution), so an explicit expired clock refuses instead
+        of falling back to clock_timestamp() and failing open; passing neither still
+        omits both kwargs for legacy mock compatibility."""
+        from unittest import mock
+        from packages.spine.notify import send as send_mod
+
+        card_id = "00000000-0000-4000-8000-00000000ca99"
+        expired_clock = BASE_NOW + timedelta(hours=2)
+
+        class _DummyAdapter:
+            fictional_only = False
+
+        # (1) resume_send: dual_control_request_id=None + dual_control_now=expired_clock
+        class _ResumeCursor:
+            def __init__(self):
+                self._sql = ""
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+            def execute(self, sql, params=None):
+                self._sql = " ".join(sql.split())
+            def fetchone(self):
+                if "current_tenant" in self._sql:
+                    return (T1,)
+                return ("dispatching", card_id)
+
+        class _ResumeConn:
+            def cursor(self):
+                return _ResumeCursor()
+
+        seen_resume_kwargs: list[dict] = []
+
+        def fake_resume_verify(conn, **kw):
+            seen_resume_kwargs.append(kw)
+            if kw.get("dual_control_now") == expired_clock:
+                raise dispatch_mod.EpochStale("dual-control request has expired")
+            return None
+
+        with mock.patch.object(send_mod, "_declared_wires"), \
+             mock.patch.object(send_mod, "_enclosure"), \
+             mock.patch.object(send_mod, "verify_hold_epoch", side_effect=fake_resume_verify), \
+             mock.patch.object(send_mod, "_drive_queued", return_value={"sent": 1}), \
+             mock.patch.object(send_mod, "_activate"), \
+             mock.patch.object(send_mod, "_release_thaw_lease"):
+            with self.assertRaisesRegex(dispatch_mod.EpochStale, "expired"):
+                send_mod.resume_send(
+                    _ResumeConn(),
+                    tenant_id=T1,
+                    notice_id=NOTICE_1,
+                    adapter=_DummyAdapter(),
+                    dual_control_request_id=None,
+                    dual_control_now=expired_clock,
+                )
+            self.assertEqual(len(seen_resume_kwargs), 1)
+            self.assertEqual(seen_resume_kwargs[0].get("dual_control_now"), expired_clock)
+            self.assertNotIn("dual_control_request_id", seen_resume_kwargs[0])
+
+            # Legacy compatibility: passing neither omits both kwargs
+            seen_resume_kwargs.clear()
+            send_mod.resume_send(
+                _ResumeConn(),
+                tenant_id=T1,
+                notice_id=NOTICE_1,
+                adapter=_DummyAdapter(),
+            )
+            self.assertNotIn("dual_control_request_id", seen_resume_kwargs[0])
+            self.assertNotIn("dual_control_now", seen_resume_kwargs[0])
+
+        # (2) release_deferred: dual_control_request_id=None + dual_control_now=expired_clock
+        class _ReleaseCursor:
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+            def execute(self, sql, params=None):
+                pass
+            def fetchone(self):
+                return (T1,)
+            def fetchall(self):
+                return [(NOTICE_1, card_id, BASE_NOW)]
+
+        class _ReleaseConn:
+            def cursor(self):
+                return _ReleaseCursor()
+            def transaction(self):
+                class _Tx:
+                    def __enter__(self_tx):
+                        return self_tx
+                    def __exit__(self_tx, *a):
+                        return False
+                return _Tx()
+
+        seen_release_kwargs: list[dict] = []
+
+        def fake_release_verify(conn, **kw):
+            seen_release_kwargs.append(kw)
+            if kw.get("dual_control_now") == expired_clock:
+                raise dispatch_mod.EpochStale("dual-control request has expired")
+            return None
+
+        with mock.patch.object(send_mod, "_declared_wires"), \
+             mock.patch.object(send_mod, "_enclosure"), \
+             mock.patch.object(send_mod, "verify_hold_epoch", side_effect=fake_release_verify), \
+             mock.patch.object(send_mod, "check_sendable"), \
+             mock.patch.object(send_mod, "_drive_queued", return_value={"sent": 1}), \
+             mock.patch.object(send_mod, "_release_thaw_lease"):
+            res = send_mod.release_deferred(
+                _ReleaseConn(),
+                tenant_id=T1,
+                adapter=_DummyAdapter(),
+                dual_control_request_id=None,
+                dual_control_now=expired_clock,
+            )
+            self.assertEqual(len(seen_release_kwargs), 1)
+            self.assertEqual(seen_release_kwargs[0].get("dual_control_now"), expired_clock)
+            self.assertNotIn("dual_control_request_id", seen_release_kwargs[0])
+            self.assertEqual(len(res), 1)
+            self.assertIn("epoch_refused", res[0])
+            self.assertIn("expired", res[0]["epoch_refused"])
+
+            # Legacy compatibility: passing neither omits both kwargs
+            seen_release_kwargs.clear()
+            send_mod.release_deferred(
+                _ReleaseConn(),
+                tenant_id=T1,
+                adapter=_DummyAdapter(),
+            )
+            self.assertNotIn("dual_control_request_id", seen_release_kwargs[0])
+            self.assertNotIn("dual_control_now", seen_release_kwargs[0])
+
+    def test_r3_local_attacker_p2_multi_candidate_hold_verification_preserves_canonical_lock_order(self):
+        """Local Attacker [P2]: When Beat 2 iterates multiple candidate consumed grants
+        and candidate #1 (dc_newer) fails AFTER role-check (active signer whose approver
+        role was revoked) before candidate #2 (dc_older) succeeds, ZERO
+        `SELECT ... FROM spine.operators ... FOR SHARE` may execute AFTER
+        `LOCK TABLE spine.operator_roles IN SHARE MODE` (prevents 40P01 AB-BA deadlock)."""
+        from unittest import mock
+        from packages.spine.notify.aggregate_cap import AggregateCapDecision
+
+        self.db.add_operator(T1, "counsel-patel", active=True)
+        self.db.add_role(T1, "counsel-patel", "approver", None)
+
+        # dc_older: consumed at BASE_NOW + 10s by dean-rivera + provost-chen (both stay active + approver)
+        dc_older = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Older valid consumed grant dc_older",
+            ttl_seconds=86400,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=dc_older.request_id,
+            expected_commitment=dc_older.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign dc_older",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        dc.authorize_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            request_id=dc_older.request_id,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            executed_by_ref="dispatch-fence",
+            now=BASE_NOW + timedelta(seconds=10),
+            consume=True,
+        )
+
+        # dc_newer: consumed at BASE_NOW + 20s by dean-rivera + counsel-patel
+        dc_newer = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Newer consumed grant dc_newer before role revocation",
+            ttl_seconds=600,
+            now=BASE_NOW + timedelta(seconds=12),
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=dc_newer.request_id,
+            expected_commitment=dc_newer.action_commitment,
+            second_actor_ref="counsel-patel",
+            reason="Co-sign dc_newer",
+            now=BASE_NOW + timedelta(seconds=15),
+        )
+        dc.authorize_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            request_id=dc_newer.request_id,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            executed_by_ref="dispatch-hold",
+            now=BASE_NOW + timedelta(seconds=20),
+            consume=True,
+        )
+
+        # Revoke counsel-patel's approver role while keeping counsel-patel ACTIVE in spine.operators!
+        self.db.remove_roles(T1, "counsel-patel")
+
+        snap_id = "00000000-0000-4000-8000-000000000994"
+        approval_id = "00000000-0000-4000-8000-000000000884"
+        orig_execute = _FakeCursor.execute
+
+        def lock_spy_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT pg_advisory_xact_lock("):
+                cur_self._rows = [(None,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
+                cur_self._rows = [(
+                    "notice_active", approval_id, snap_id, None, False,
+                    "dean-rivera", {"snapshot_id": snap_id}, HASH_A,
+                    "rel-1", "tpl-1", {}, "stay clear", False,
+                )]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT EXISTS(SELECT 1 FROM spine.approval_tokens"):
+                cur_self._rows = [(False, True)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+                cur_self._rows = [({"cap": 150, "window_seconds": 86400},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'global_send_freeze'"):
+                cur_self._rows = [({"frozen": False},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT frozen FROM spine.tenant_send_freeze"):
+                cur_self._rows = [(False,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT recipient_count FROM spine.impact_snapshots"):
+                cur_self._rows = [(200,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT dcr.request_id::text FROM spine.dual_control_requests dcr"):
+                t_id, nid_raw, rc_val, hash_hex = params[:4]
+                rank_now = params[4]
+                matches = [
+                    r for r in self.db.requests.values()
+                    if r["tenant_id"] == t_id
+                    and r["power_kind"] == "over_cap_send"
+                    and r["zone"] is None
+                    and r["target_ref"] == str(nid_raw).lower()
+                    and r["state"] == "consumed"
+                    and r["action_payload"].get("recipient_count") == rc_val
+                    and r["action_payload"].get("artifact_hash") == hash_hex
+                    and r["expires_at"] > rank_now
+                ]
+                matches.sort(
+                    key=lambda r: (
+                        r["consumed_at"] or BASE_NOW,
+                        r["expires_at"],
+                        r["request_id"],
+                    ),
+                    reverse=True,
+                )
+                cur_self._rows = [(r["request_id"],) for r in matches]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT state FROM spine.dual_control_requests WHERE tenant_id = %s AND request_id = %s"):
+                rec = self.db.requests.get(params[1])
+                cur_self._rows = [(rec["state"],)] if rec and rec["tenant_id"] == params[0] else []
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        def allow_agg(_cur, **kw):
+            return (
+                AggregateCapDecision(
+                    allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                    prior_distinct=0, candidate_distinct=200, combined_distinct=200,
+                    in_flight_distinct=0,
+                ),
+                BASE_NOW + timedelta(seconds=30),
+            )
+
+        self.db.executed_sql.clear()
+        with mock.patch.object(_FakeCursor, "execute", lock_spy_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=allow_agg):
+            dispatch_mod.verify_hold_epoch(
+                self.conn,
+                tenant_id=T1,
+                notice_id=NOTICE_1,
+                dual_control_request_id=None,
+                dual_control_now=BASE_NOW + timedelta(seconds=30),
+            )
+
+        op_lock_indices = [
+            i for i, s in enumerate(self.db.executed_sql)
+            if "FROM spine.operators" in s and "FOR SHARE" in s
+        ]
+        role_lock_indices = [
+            i for i, s in enumerate(self.db.executed_sql)
+            if s == "LOCK TABLE spine.operator_roles IN SHARE MODE"
+        ]
+        self.assertTrue(op_lock_indices, f"Expected spine.operators FOR SHARE: {self.db.executed_sql}")
+        self.assertEqual(
+            len(role_lock_indices),
+            1,
+            f"Expected single LOCK TABLE spine.operator_roles IN SHARE MODE: {self.db.executed_sql}",
+        )
+        self.assertLess(
+            max(op_lock_indices),
+            min(role_lock_indices),
+            "Lock order inverted! spine.operators FOR SHARE executed AFTER "
+            f"LOCK TABLE spine.operator_roles IN SHARE MODE: op_locks={op_lock_indices}, "
+            f"role_locks={role_lock_indices}",
+        )
 
 
 if __name__ == "__main__":

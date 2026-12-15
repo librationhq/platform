@@ -1944,9 +1944,10 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
         budget_available=budget_ok,
         return_vetted=True,
         **({"fictional_only": True} if fictional_only else {}),
-        **({"dual_control_request_id": dual_control_request_id,
-            "dual_control_now": dual_control_now}
-           if dual_control_request_id is not None else {}))
+        **({"dual_control_request_id": dual_control_request_id}
+           if dual_control_request_id is not None else {}),
+        **({"dual_control_now": dual_control_now}
+           if dual_control_now is not None else {}))
     if isinstance(raw_grant, ThawGrant):
         thaw_lease_id = raw_grant.lease_id
         vetted_delivery_ids = raw_grant.vetted_delivery_ids
@@ -2110,9 +2111,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                 budget_available=budget_ok,
                 return_vetted=True,
                 **({"fictional_only": True} if fictional_only else {}),
-                **({"dual_control_request_id": dc_req_id,
-                    "dual_control_now": dual_control_now}
-                   if dc_req_id is not None else {}))
+                **({"dual_control_request_id": dc_req_id}
+                   if dc_req_id is not None else {}),
+                **({"dual_control_now": dual_control_now}
+                   if dual_control_now is not None else {}))
             if isinstance(raw_grant, ThawGrant):
                 thaw_lease_id = raw_grant.lease_id
                 vetted_delivery_ids = raw_grant.vetted_delivery_ids

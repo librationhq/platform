@@ -3254,7 +3254,7 @@ class DualControlPGTest(unittest.TestCase):
                and release_deferred canonicalizes uppercase UUID keys in dual_control_request_ids
         """
         from packages.spine.notify.aggregate_cap import check_windowed_aggregate_cap
-        from packages.spine.notify.send import release_deferred
+        from packages.spine.notify.send import release_deferred, resume_send
 
         T7 = "00000000-0000-4000-8000-0000000000d7"
 
@@ -3776,6 +3776,34 @@ class DualControlPGTest(unittest.TestCase):
                     dual_control_request_id=None,
                     dual_control_now=BASE_NOW + timedelta(seconds=40),
                 )
+                # Local Attacker [P2]: When newer dc_short's active signer loses its `approver` role,
+                # two-phase verification locks all candidate operators BEFORE locking operator_roles
+                # and recovers cleanly via dc_long without lock-order inversion!
+                with self.admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                    cur.execute(
+                        "UPDATE spine.operators SET active = true "
+                        "WHERE tenant_id = %s AND handle IN ('r3-provost', 'r3-counsel')",
+                        (T7,),
+                    )
+                    cur.execute(
+                        "DELETE FROM spine.operator_roles "
+                        "WHERE tenant_id = %s AND handle = 'r3-counsel' AND role = 'approver'",
+                        (T7,),
+                    )
+                verify_hold_epoch(
+                    self.admin, tenant_id=T7, notice_id=n_hold,
+                    dual_control_request_id=None,
+                    dual_control_now=BASE_NOW + timedelta(seconds=42),
+                )
+                with self.admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                    cur.execute(
+                        "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                        "VALUES (%s, 'r3-counsel', 'approver', NULL, 'test:dc-r3') "
+                        "ON CONFLICT DO NOTHING",
+                        (T7,),
+                    )
                 # Reverse fallback: re-activate r3-provost & deactivate r3-counsel -> Beat 2 skips deactivated dc_short and recovers via dc_long!
                 with self.admin.cursor() as cur:
                     cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
@@ -3818,6 +3846,12 @@ class DualControlPGTest(unittest.TestCase):
                     cur.execute(
                         "UPDATE spine.operators SET active = true "
                         "WHERE tenant_id = %s AND handle IN ('r3-provost', 'r3-counsel')",
+                        (T7,),
+                    )
+                    cur.execute(
+                        "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                        "VALUES (%s, 'r3-counsel', 'approver', NULL, 'test:dc-r3') "
+                        "ON CONFLICT DO NOTHING",
                         (T7,),
                     )
             # Non-poisoning: fresh 60-person single-sig notice succeeds (80 + 60 = 140 <= 150,
@@ -3929,6 +3963,97 @@ class DualControlPGTest(unittest.TestCase):
                     (dc_u.request_id,),
                 )
                 self.assertEqual(cur.fetchone()[0], "consumed")
+
+            # ── Local Attacker [P1]: resume_send & release_deferred forward dual_control_now
+            #    even when dual_control_request_id is None (Beat 2 auto-resolution) ──
+            # Create a consumed over-cap grant that is UNEXPIRED under live clock_timestamp()
+            # (db_now + 590s) but EXPIRED under explicit dual_control_now (db_now + 700s):
+            # if dual_control_now were dropped, live PG18 would fail open and send!
+            n_p1, _o_p1, h_p1 = _make_t7_notice("space-r3-160u", "P1 Beat-2 clock 160")
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT clock_timestamp()")
+                db_now = cur.fetchone()[0]
+            dc_p1 = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_p1, recipient_count=160,
+                artifact_hash=h_p1, first_actor_ref="r3-dean",
+                reason="PG18 P1 Beat-2 dual_control_now witness", ttl_seconds=600,
+                now=db_now - timedelta(seconds=10), zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_p1.request_id,
+                expected_commitment=dc_p1.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 P1 Beat-2 co-sign",
+                now=db_now - timedelta(seconds=5),
+            )
+            dc.authorize_over_cap_send(
+                app_t7, tenant_id=T7, request_id=dc_p1.request_id,
+                notice_id=n_p1, recipient_count=160, artifact_hash=h_p1,
+                executed_by_ref="dispatch-fence",
+                now=db_now - timedelta(seconds=2), consume=True,
+            )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "UPDATE spine.notices SET state = 'dispatching', "
+                    "expiry = now() + interval '7 days' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (T7, n_p1),
+                )
+                cur.execute(
+                    "INSERT INTO spine.delivery_projections "
+                    "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, "
+                    " deferred_until) VALUES "
+                    "(%s, %s, 'r3-u160-001', 'sms', 'queued', '+12125550198', "
+                    " now() - interval '1 minute')",
+                    (T7, n_p1),
+                )
+            expired_clock = db_now + timedelta(seconds=700)
+            adapter_p1 = _R3Adapter()
+            with self.assertRaises(EpochStale):
+                resume_send(
+                    self.admin,
+                    tenant_id=T7,
+                    notice_id=n_p1,
+                    adapter=adapter_p1,
+                    dual_control_request_id=None,
+                    dual_control_now=expired_clock,
+                )
+            self.assertEqual(
+                adapter_p1.sent, [],
+                "resume_send dropped dual_control_now on Beat 2 and failed open!",
+            )
+            rel_p1 = release_deferred(
+                self.admin,
+                tenant_id=T7,
+                adapter=adapter_p1,
+                dual_control_request_id=None,
+                dual_control_now=expired_clock,
+            )
+            p1_entry = [r for r in rel_p1 if r.get("notice_id") == n_p1]
+            self.assertEqual(len(p1_entry), 1, f"release_deferred P1 output: {rel_p1}")
+            self.assertIn(
+                "epoch_refused", p1_entry[0],
+                f"release_deferred dropped dual_control_now on Beat 2 and failed open: {p1_entry[0]}",
+            )
+            self.assertEqual(adapter_p1.sent, [])
+            # Positive control: unexpired explicit dual_control_now succeeds on Beat 2
+            # (does not raise EpochStale and activates n_p1 from 'dispatching' -> 'notice_active')
+            resumed_p1 = resume_send(
+                self.admin,
+                tenant_id=T7,
+                notice_id=n_p1,
+                adapter=adapter_p1,
+                dual_control_request_id=None,
+                dual_control_now=db_now + timedelta(seconds=5),
+            )
+            self.assertEqual(resumed_p1.get("notice_id"), n_p1, f"unexpected resume_send result: {resumed_p1}")
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT state FROM spine.notices WHERE tenant_id = %s AND notice_id = %s",
+                    (T7, n_p1),
+                )
+                self.assertEqual(cur.fetchone()[0], "notice_active")
         finally:
             app_t7.close()
 

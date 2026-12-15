@@ -989,10 +989,11 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
             srow = cur.fetchone()
         single_over_cap = bool(srow and srow[0] is not None and srow[0] > cap)
 
-        def _resolve_eff_hold_dc_candidates() -> tuple[list[str], bool]:
+        def _resolve_eff_hold_dc_candidates() -> tuple[list[str], bool, bool]:
             if dual_control_request_id is not None:
-                return ([dual_control_request_id], True)
+                return ([dual_control_request_id], True, False)
             candidates: list[str] = []
+            from_consumed_query = False
             if (
                 srow
                 and srow[0] is not None
@@ -1030,6 +1031,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     ),
                 )
                 candidates = [r[0] for r in cur.fetchall() if r and r[0]]
+                from_consumed_query = bool(candidates)
             if not candidates:
                 cur.execute(
                     "SELECT o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
@@ -1044,10 +1046,13 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 pinned_row = cur.fetchone()
                 if pinned_row and pinned_row[0]:
                     candidates = [pinned_row[0]]
-            return (candidates, False)
+            return (candidates, False, from_consumed_query)
 
         def _verify_or_consume_hold_dc(
-            candidate_dc_ids: list[str], *, explicit: bool
+            candidate_dc_ids: list[str],
+            *,
+            explicit: bool,
+            from_consumed_query: bool,
         ) -> None:
             if not srow or srow[0] is None:
                 raise EpochStale(
@@ -1068,11 +1073,26 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
             else:
                 cur.execute("SELECT clock_timestamp()")
                 dc_now = cur.fetchone()[0]
-            verified = False
-            last_exc: Exception | None = None
-            for cand_dc_id in candidate_dc_ids:
-                try:
-                    validated_dc_id = _dual_control.validate_request_id(cand_dc_id)
+            try:
+                if not explicit and from_consumed_query:
+                    # Two-phase multi-candidate verification: locks all distinct
+                    # candidate signers in `spine.operators FOR SHARE` in
+                    # canonical ascending `operator_id` order BEFORE taking a
+                    # single `LOCK TABLE spine.operator_roles IN SHARE MODE`
+                    # (prevents 40P01 AB-BA lock-order inversion across retries).
+                    _dual_control._verify_any_consumed_over_cap_send_in_tx(
+                        conn,
+                        tenant_id=tenant_id,
+                        request_ids=candidate_dc_ids,
+                        notice_id=notice_id,
+                        recipient_count=int(srow[0]),
+                        artifact_hash=bytes(rendering_hash),
+                        now=dc_now,
+                    )
+                else:
+                    validated_dc_id = _dual_control.validate_request_id(
+                        candidate_dc_ids[0]
+                    )
                     cur.execute(
                         "SELECT state FROM spine.dual_control_requests "
                         "WHERE tenant_id = %s AND request_id = %s",
@@ -1117,17 +1137,11 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                             now=dc_now,
                             zone=None,
                         )
-                    verified = True
-                    break
-                except (ValueError, PermissionError) as exc:
-                    last_exc = exc
-                    if explicit:
-                        break
-            if not verified:
+            except (ValueError, PermissionError) as exc:
                 raise EpochStale(
                     f"notice {notice_id!r}: over-cap dual-control hold "
-                    f"verification refused: {last_exc}"
-                ) from last_exc
+                    f"verification refused: {exc}"
+                ) from exc
             # #2299: lock spine.tenants FOR SHARE inside this transaction
             # OUTSIDE the ValueError catch above so a fictional-only worker
             # racing a live cutover raises NotFictional and rolls back BOTH
@@ -1136,14 +1150,20 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
 
         if not cand_two_human and single_over_cap:
-            dc_candidates, dc_explicit = _resolve_eff_hold_dc_candidates()
+            dc_candidates, dc_explicit, dc_from_consumed = (
+                _resolve_eff_hold_dc_candidates()
+            )
             if not dc_candidates:
                 raise EpochStale(
                     f"notice {notice_id!r}: the cap moved under the hold "
                     f"— the signed audience is {srow[0]} people and "
                     f"E9.2's cap is now {cap}; the operator's stop order "
                     "stops held sends too")
-            _verify_or_consume_hold_dc(dc_candidates, explicit=dc_explicit)
+            _verify_or_consume_hold_dc(
+                dc_candidates,
+                explicit=dc_explicit,
+                from_consumed_query=dc_from_consumed,
+            )
             over_cap_dc_verified = True
         if freeze_live:
             raise EpochStale(
@@ -1162,9 +1182,15 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                if over_cap_dc_verified else {}),
         )
         if not agg_decision.allowed and not cand_two_human and not over_cap_dc_verified:
-            dc_candidates, dc_explicit = _resolve_eff_hold_dc_candidates()
+            dc_candidates, dc_explicit, dc_from_consumed = (
+                _resolve_eff_hold_dc_candidates()
+            )
             if dc_candidates:
-                _verify_or_consume_hold_dc(dc_candidates, explicit=dc_explicit)
+                _verify_or_consume_hold_dc(
+                    dc_candidates,
+                    explicit=dc_explicit,
+                    from_consumed_query=dc_from_consumed,
+                )
                 over_cap_dc_verified = True
                 agg_decision, effective_now = check_windowed_aggregate_cap(
                     cur,

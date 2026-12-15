@@ -40,7 +40,7 @@ Key security invariants:
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -1924,7 +1924,7 @@ def build_over_cap_send_payload(
     )
 
 
-def _verify_consumed_over_cap_send_body(
+def _load_and_validate_consumed_over_cap_record(
     conn,
     *,
     tenant_id: str,
@@ -1933,6 +1933,9 @@ def _verify_consumed_over_cap_send_body(
     expected_commitment: bytes,
     now_utc: datetime,
 ) -> DualControlRequest:
+    """Load one consumed `over_cap_send` request and validate all row-level
+    shape, commitment, causal-timestamp, expiry, and distinct-actor invariants
+    (acquires NO `spine.operators` or `spine.operator_roles` locks)."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1987,6 +1990,26 @@ def _verify_consumed_over_cap_send_body(
         second_operator_id=record.second_operator_id,
         act_name="authorize",
     )
+    return record
+
+
+def _verify_consumed_over_cap_send_body(
+    conn,
+    *,
+    tenant_id: str,
+    request_id: str,
+    target_ref: str,
+    expected_commitment: bytes,
+    now_utc: datetime,
+) -> DualControlRequest:
+    record = _load_and_validate_consumed_over_cap_record(
+        conn,
+        tenant_id=tenant_id,
+        request_id=request_id,
+        target_ref=target_ref,
+        expected_commitment=expected_commitment,
+        now_utc=now_utc,
+    )
     first_op_id, first_handle = _resolve_active_operator(
         conn,
         tenant_id=tenant_id,
@@ -2027,6 +2050,168 @@ def _verify_consumed_over_cap_send_body(
         zone=None,
     )
     return record
+
+
+def _verify_any_consumed_over_cap_send_in_tx(
+    conn,
+    *,
+    tenant_id: str,
+    request_ids: Iterable[str],
+    notice_id: str,
+    recipient_count: int,
+    artifact_hash: bytes | bytearray | memoryview | str,
+    now: datetime,
+) -> DualControlRequest:
+    """Two-phase multi-candidate sibling of `_verify_consumed_over_cap_send_in_tx`.
+
+    Preserves the strict canonical lock order (`spine.operators FOR SHARE` in
+    ascending `operator_id` order BEFORE a single `LOCK TABLE
+    spine.operator_roles IN SHARE MODE`) across all candidate consumed grants,
+    so a candidate whose active signer lost its `approver` role never leaves
+    `spine.operator_roles` locked before a later candidate acquires
+    `spine.operators FOR SHARE` (prevents 40P01 AB-BA deadlocks).
+    """
+    tenant_id = validate_tenant_id(tenant_id)
+    now_utc = validate_clock(now)
+    target_ref, payload = build_over_cap_send_payload(
+        notice_id=notice_id,
+        recipient_count=recipient_count,
+        artifact_hash=artifact_hash,
+        zone=None,
+    )
+    expected_commitment = compute_action_commitment(
+        tenant_id=tenant_id,
+        power_kind=POWER_OVER_CAP_SEND,
+        target_ref=target_ref,
+        action_payload=payload,
+        zone=None,
+    )
+    _assert_in_transaction_contract(conn)
+
+    # Phase 1a: load & shape-validate each candidate (zero operator/role locks).
+    shape_ok: list[DualControlRequest] = []
+    last_exc: Exception | None = None
+    for raw_req_id in request_ids:
+        try:
+            canon_req_id = validate_request_id(raw_req_id)
+            rec = _load_and_validate_consumed_over_cap_record(
+                conn,
+                tenant_id=tenant_id,
+                request_id=canon_req_id,
+                target_ref=target_ref,
+                expected_commitment=expected_commitment,
+                now_utc=now_utc,
+            )
+            shape_ok.append(rec)
+        except (ValueError, PermissionError) as exc:
+            last_exc = exc
+    if not shape_ok:
+        if last_exc is not None:
+            raise last_exc
+        raise PermissionError("no consumed over_cap_send dual-control candidates")
+
+    # Phase 1b: acquire `spine.operators FOR SHARE` across ALL distinct signers
+    # in canonical ascending `operator_id` order, strictly BEFORE taking
+    # `LOCK TABLE spine.operator_roles IN SHARE MODE`.
+    distinct_signers: dict[tuple[str, str], tuple[str, str]] = {}
+    for rec in shape_ok:
+        for actor_ref, op_id_raw, fname in (
+            (rec.first_actor_ref, rec.first_operator_id, "first_actor_ref"),
+            (rec.second_actor_ref, rec.second_operator_id, "second_actor_ref"),
+        ):
+            assert actor_ref is not None and op_id_raw is not None
+            canon_op_id = validate_request_id(op_id_raw)
+            canon_ref = canonicalize_actor_ref(actor_ref, field_name=fname)
+            key = (canon_op_id, canon_ref)
+            if key not in distinct_signers:
+                distinct_signers[key] = (actor_ref, fname)
+
+    resolved_ops: dict[tuple[str, str], tuple[str, str] | Exception] = {}
+    for key in sorted(distinct_signers):
+        actor_ref, fname = distinct_signers[key]
+        try:
+            resolved_ops[key] = _resolve_active_operator(
+                conn,
+                tenant_id=tenant_id,
+                actor_ref=actor_ref,
+                field_name=fname,
+            )
+        except (ValueError, PermissionError) as exc:
+            resolved_ops[key] = exc
+
+    phase2_candidates: list[tuple[DualControlRequest, str, str]] = []
+    for rec in shape_ok:
+        assert rec.second_actor_ref is not None and rec.second_operator_id is not None
+        first_op_expected = validate_request_id(rec.first_operator_id)
+        second_op_expected = validate_request_id(rec.second_operator_id)
+        first_key = (
+            first_op_expected,
+            canonicalize_actor_ref(rec.first_actor_ref, field_name="first_actor_ref"),
+        )
+        second_key = (
+            second_op_expected,
+            canonicalize_actor_ref(rec.second_actor_ref, field_name="second_actor_ref"),
+        )
+        first_res = resolved_ops[first_key]
+        if isinstance(first_res, Exception):
+            last_exc = first_res
+            continue
+        second_res = resolved_ops[second_key]
+        if isinstance(second_res, Exception):
+            last_exc = second_res
+            continue
+        first_op_id, first_handle = first_res
+        second_op_id, second_handle = second_res
+        if (
+            validate_request_id(first_op_id) != first_op_expected
+            or validate_request_id(second_op_id) != second_op_expected
+        ):
+            last_exc = PermissionError(
+                "operator directory identity changed after signing"
+            )
+            continue
+        try:
+            _assert_distinct_actors(
+                first_actor_ref=first_handle,
+                first_operator_id=first_op_id,
+                second_actor_ref=second_handle,
+                second_operator_id=second_op_id,
+                act_name="authorize",
+            )
+        except (ValueError, PermissionError) as exc:
+            last_exc = exc
+            continue
+        phase2_candidates.append((rec, first_handle, second_handle))
+
+    if not phase2_candidates:
+        assert last_exc is not None
+        raise last_exc
+
+    # Phase 2: acquire `LOCK TABLE spine.operator_roles IN SHARE MODE` ONCE,
+    # strictly after all `spine.operators FOR SHARE` locks, and verify roles in
+    # original candidate priority order.
+    _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    for rec, first_handle, second_handle in phase2_candidates:
+        try:
+            _assert_operator_role_authorized(
+                conn,
+                tenant_id=tenant_id,
+                handle=first_handle,
+                power_kind=POWER_OVER_CAP_SEND,
+                zone=None,
+            )
+            _assert_operator_role_authorized(
+                conn,
+                tenant_id=tenant_id,
+                handle=second_handle,
+                power_kind=POWER_OVER_CAP_SEND,
+                zone=None,
+            )
+            return rec
+        except (ValueError, PermissionError) as exc:
+            last_exc = exc
+    assert last_exc is not None
+    raise last_exc
 
 
 def _verify_consumed_over_cap_send_in_tx(
