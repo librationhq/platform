@@ -1564,7 +1564,10 @@ def _audit_table_columns_func(
                     elif case_depth == 0:
                         prev_is_expr_end = p > 0 and (
                             item[p - 1].kind in ("IDENT", "QIDENT", "STRING", "NUMBER")
-                            or (item[p - 1].kind == "OP" and item[p - 1].value in (")", "]"))
+                            or (
+                                item[p - 1].kind == "OP"
+                                and (item[p - 1].value in (")", "]") or item[p - 1].value.startswith("$"))
+                            )
                         )
                         if not saw_passing and _is_kw(tok, "passing") and prev_is_expr_end:
                             saw_passing = True
@@ -1616,7 +1619,7 @@ def _in_from_clause(stmt: list[Token], idx: int) -> bool:
                 return True
             if t.value in (
                 "select", "where", "having", "order", "group",
-                "returning", "values", "set", "on", "using", "window", "filter",
+                "returning", "window", "limit", "offset", "union", "intersect", "except",
             ):
                 return False
     return False
@@ -1749,6 +1752,13 @@ def _audit_statement(
                                     and len(items[0]) >= 3
                                     and not (items[0][2].kind == "OP" and items[0][2].value == "[")
                                     and not _is_kw(items[0][2], "collate")
+                                    and not (
+                                        _is_kw(items[0][2], "array")
+                                        and (
+                                            len(items[0]) == 3
+                                            or not (items[0][3].kind == "OP" and items[0][3].value in ("[", "("))
+                                        )
+                                    )
                                 )
                                 or (
                                     len(items) == 1
@@ -2673,6 +2683,12 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             "SELECT * FROM spine.t JOIN jsonb_to_record('{}'::jsonb) over(partition by text, p point) ON true;",
             "SELECT * FROM jsonb_to_record('{}'::jsonb) WITH ORDINALITY over(partition by text, p point);",
             "SELECT * FROM jsonb_to_record('{}'::jsonb) WITH ORDINALITY over(rows unbounded preceding, p point);",
+            "SELECT * FROM spine.t JOIN spine.u ON t.id = u.id, jsonb_to_record('{}'::jsonb) over(partition by ARRAY, p point);",
+            'SELECT * FROM spine.t JOIN spine.u ON t.id = u.id, jsonb_to_record(\'{}\'::jsonb) over(partition by ARRAY COLLATE "C", p point);',
+            "SELECT * FROM spine.t JOIN spine.u USING (id), jsonb_to_record('{}'::jsonb) over(partition by text, p point);",
+            "SELECT * FROM spine.events filter, jsonb_to_record('{}'::jsonb) over(partition by text, p point);",
+            "SELECT * FROM spine.events set, jsonb_to_record('{}'::jsonb) over(partition by text, p point);",
+            "SELECT * FROM spine.events values, jsonb_to_record('{}'::jsonb) over(partition by text, p point);",
         ]:
             with self.subTest(over_sql=over_sql):
                 self._assert_caught(over_sql, "forbidden-type", "point")
@@ -2703,6 +2719,9 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             "SELECT text AS p FROM (SELECT '/r'::text AS passing, '<r><text>(1,2)</text></r>'::xml AS columns) t, XMLTABLE(passing PASSING columns COLUMNS text point);",
             "SELECT text AS p FROM (SELECT '<r><text>(1,2)</text></r>'::xml AS passing) t, XMLTABLE('/r' PASSING passing COLUMNS text point);",
             "SELECT text AS p FROM (SELECT '<r><text>(1,2)</text></r>'::xml AS columns) t, XMLTABLE('/r' PASSING CASE WHEN true THEN columns END COLUMNS text point);",
+            "SELECT p FROM XMLTABLE($1 PASSING $2 COLUMNS p point);",
+            "SELECT p FROM XMLTABLE('/r' PASSING $1 COLUMNS p point);",
+            "CREATE FUNCTION spine.f(text) RETURNS SETOF text LANGUAGE sql AS $$ SELECT p::text FROM XMLTABLE($1 PASSING ('<r><p>(1,2)</p></r>'::xml) COLUMNS p point) $$;",
         ]:
             with self.subTest(xt_bad_sql=xt_bad_sql):
                 self._assert_caught(xt_bad_sql, "forbidden-type", "point")
@@ -2736,6 +2755,9 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             "SELECT count(*) FILTER (WHERE active) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM spine.events;",
             "SELECT count(*) OVER (GROUPS CURRENT ROW) FROM spine.events;",
             "SELECT a IS DISTINCT FROM count(*) OVER (PARTITION BY tenant_id) FROM spine.events;",
+            "SELECT count(*) OVER (PARTITION BY ARRAY[tenant_id]) FROM spine.events;",
+            "SELECT id FROM XMLTABLE($1 PASSING $2 COLUMNS id text PATH 'id');",
+            "CREATE FUNCTION spine.f(text) RETURNS SETOF text LANGUAGE sql AS $$ SELECT id FROM XMLTABLE($1 PASSING ('<r><id>1</id></r>'::xml) COLUMNS id text PATH 'id') $$;",
         ]:
             with self.subTest(benign_r2_sql=benign_r2_sql):
                 violations, _ = audit_migration_sql(benign_r2_sql, "9999_benign_v5_r2.sql")
