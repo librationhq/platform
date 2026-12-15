@@ -35,6 +35,7 @@ Failure modes tested:
 import pathlib
 import re
 import sys
+import time
 import unicodedata
 import unittest
 
@@ -163,6 +164,12 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
             ("Took tooo manyyy pills tonight", False),
             ("Swallowed a handful offf pills", False),
             ("Going to jump offf the roof", False),
+            ("I am better offf dead", False),
+            ("handful offf pilllls", False),
+            ("took allll offf my pills", False),
+            ("whole bottttle offf pilllls", False),
+            ("swallllowed a bunch offf pilllls", False),
+            ("took a bunch offf pilllls", False),
         )
         for body, is_spanish in mixed:
             with self.subTest(body=body):
@@ -240,11 +247,32 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
                 4,
                 290_000,
             ),
+            (
+                "200 KiB single giant stretched token",
+                "aaabbb" * 33_334,
+                2,
+                2,
+                310_000,
+            ),
+            (
+                "200 KiB shy-joined single giant stretched token",
+                "bottttleee\u00ad" * 18_500,
+                5,
+                5,
+                750_000,
+            ),
         )
         for label, body, max_full_scans, max_calls, max_chars in cases:
             with self.subTest(case=label):
                 counter = CountingPattern(tripwire._PATTERN)
+                t0 = time.process_time()
                 self.assertFalse(tripwire._lexicon_match(counter, body))
+                elapsed = time.process_time() - t0
+                self.assertLess(
+                    elapsed,
+                    3.0,
+                    f"{label}: _lexicon_match took {elapsed:.2f}s CPU (>= 3.0s)",
+                )
                 self.assertLessEqual(
                     counter.full_scans,
                     max_full_scans,

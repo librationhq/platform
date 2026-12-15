@@ -700,7 +700,7 @@ def _drop_format(text: str) -> str:
     #2962)."""
     if text.isascii():
         return text
-    return "".join(c for c in text if not _is_invisible(c))
+    return "".join(c for c in text if c < "\x80" or not _is_invisible(c))
 
 
 def _fold_lexicon(text: str) -> str:
@@ -739,6 +739,15 @@ def _build_lexicon_stretch_tables():
     double_words = frozenset(
         w for w in all_words if _LEXICON_DOUBLE_PAIR.search(w)
     )
+    # Double-letter lexicon words whose 1-letter collapse is ALSO a lexicon
+    # word (`off`/`of`, `too`/`to`, `imma`/`ima`), so phrases combining one of
+    # them with another stretched double-letter stem (e.g. `handful offf
+    # pilllls`, `whole bottttle offf pilllls`) also try the 1-letter reading.
+    ambiguous_doubles = frozenset(
+        w for w in double_words
+        if _LEXICON_DOUBLE_PAIR.sub(r"\1", w) in all_words
+    )
+    unambiguous_doubles = double_words - ambiguous_doubles
     # Final double-letter words of open-tail entries (`attack`, `assault`,
     # `shooter`, `shooting`, `reacciona`, `roofie`, etc.) where inflected tails
     # (`atttacks`, `assssaulting`, `shooooters`, `reacccionan`) still match
@@ -760,11 +769,19 @@ def _build_lexicon_stretch_tables():
         + [r"\b" + re.escape(s) + r"\b"
            for s in sorted(exact_skeletons, key=len, reverse=True)]
     )
-    return double_words, tail_double_prefixes, re.compile("|".join(parts))
+    return (
+        double_words,
+        ambiguous_doubles,
+        unambiguous_doubles,
+        tail_double_prefixes,
+        re.compile("|".join(parts)),
+    )
 
 
 (
     _LEXICON_DOUBLE_WORDS,
+    _LEXICON_AMBIGUOUS_DOUBLES,
+    _LEXICON_UNAMBIGUOUS_DOUBLES,
     _LEXICON_DOUBLE_TAIL_PREFIXES,
     _LEXICON_DOUBLE_SKELETON_RE,
 ) = _build_lexicon_stretch_tables()
@@ -786,60 +803,81 @@ def _normalize_separators(text: str) -> str:
 def _merged_windows(text: str, spans, radius: int = _LEXICON_WINDOW_RADIUS) -> list[str]:
     """Return merged slices of `text` covering each `(start, end)` span with
     `radius` context on both sides, expanded to non-word boundaries so no word
-    is split across a window edge."""
+    is split across a window edge. Strictly O(N): raw intervals merge first and
+    word-boundary expansion clamps at previous coverage so every character of
+    `text` is inspected at most once."""
     n = len(text)
-    merged: list[list[int]] = []
+    raw: list[list[int]] = []
     for start, end in spans:
         lo = max(0, start - radius)
         hi = min(n, end + radius)
-        while lo > 0 and (text[lo - 1].isalnum() or text[lo - 1] == "'"):
-            lo -= 1
+        if raw and lo <= raw[-1][1]:
+            if hi > raw[-1][1]:
+                raw[-1][1] = hi
+        else:
+            raw.append([lo, hi])
+    expanded: list[list[int]] = []
+    for lo, hi in raw:
+        prev_hi = expanded[-1][1] if expanded else 0
+        if hi <= prev_hi:
+            continue
+        if lo > prev_hi:
+            while lo > prev_hi and (text[lo - 1].isalnum() or text[lo - 1] == "'"):
+                lo -= 1
         while hi < n and (text[hi].isalnum() or text[hi] == "'"):
             hi += 1
-        if merged and lo <= merged[-1][1]:
-            if hi > merged[-1][1]:
-                merged[-1][1] = hi
+        if expanded and lo <= prev_hi:
+            if hi > prev_hi:
+                expanded[-1][1] = hi
         else:
-            merged.append([lo, hi])
-    return [text[lo:hi] for lo, hi in merged]
+            expanded.append([lo, hi])
+    return [text[lo:hi] for lo, hi in expanded]
 
 
-def _collapse_token_for_double(word: str) -> str:
+def _collapse_token_for_double(word: str, double_words=_LEXICON_DOUBLE_WORDS) -> str:
     """Collapse runs of >= 3 identical letters in a single stretched token to
     1 or 2 letters, choosing a 2-letter collapse when a candidate matches a
     double-letter lexicon word or an open-tail double-letter prefix
     (`killll`, `atttacks`, `assssaulting`, `shooooters`, `reacccionan`;
     #3179)."""
-    runs = list(_LEXICON_STRETCH_RUN.finditer(word))
+    runs = []
+    for rm in _LEXICON_STRETCH_RUN.finditer(word):
+        runs.append(rm)
+        if len(runs) > 3:
+            return _LEXICON_STRETCH_RUN.sub(r"\1", word)
     if not runs:
         return word
-    if len(runs) <= 3:
-        prefix_hit = None
-        for mask in range(1, 1 << len(runs)):
-            parts = []
-            pos = 0
-            for idx, rm in enumerate(runs):
-                parts.append(word[pos:rm.start()])
-                ch = rm.group(1)
-                parts.append(ch + ch if (mask & (1 << idx)) else ch)
-                pos = rm.end()
-            parts.append(word[pos:])
-            cand = "".join(parts)
-            if cand in _LEXICON_DOUBLE_WORDS:
-                return cand
-            if prefix_hit is None and cand.startswith(_LEXICON_DOUBLE_TAIL_PREFIXES):
-                prefix_hit = cand
-        if prefix_hit is not None:
-            return prefix_hit
+    prefix_hit = None
+    for mask in range(1, 1 << len(runs)):
+        parts = []
+        pos = 0
+        for idx, rm in enumerate(runs):
+            parts.append(word[pos:rm.start()])
+            ch = rm.group(1)
+            parts.append(ch + ch if (mask & (1 << idx)) else ch)
+            pos = rm.end()
+        parts.append(word[pos:])
+        cand = "".join(parts)
+        if cand in double_words:
+            return cand
+        if prefix_hit is None and cand.startswith(_LEXICON_DOUBLE_TAIL_PREFIXES):
+            prefix_hit = cand
+    if prefix_hit is not None:
+        return prefix_hit
     return _LEXICON_STRETCH_RUN.sub(r"\1", word)
 
 
-def _collapse_stretched_double_window(window: str) -> str:
+def _collapse_stretched_double_window(
+    window: str,
+    double_words=_LEXICON_DOUBLE_WORDS,
+) -> tuple[str, list[tuple[int, int]]]:
     """Strictly O(n) single-pass normalizer over only the tokens in `window`
     that contain a 3+ letter run, using a per-call cache (zero cross-call
-    state)."""
+    state). Also returns spans of tokens that resolved to an ambiguous double
+    word (`off`/`of`, `too`/`to`, `imma`/`ima`)."""
     n = len(window)
     out: list[str] = []
+    ambiguous_spans: list[tuple[int, int]] = []
     memo: dict[str, str] = {}
     last = 0
     for m in _LEXICON_STRETCH_RUN.finditer(window):
@@ -855,14 +893,18 @@ def _collapse_stretched_double_window(window: str) -> str:
         token = window[start:end]
         collapsed = memo.get(token)
         if collapsed is None:
-            collapsed = _collapse_token_for_double(token)
+            collapsed = _collapse_token_for_double(token, double_words)
             memo[token] = collapsed
+        if collapsed in _LEXICON_AMBIGUOUS_DOUBLES:
+            ambiguous_spans.append((start, end))
         out.append(collapsed)
         last = end
+        if last == n:
+            break
     if last == 0:
-        return window
+        return window, ambiguous_spans
     out.append(window[last:])
-    return "".join(out)
+    return "".join(out), ambiguous_spans
 
 
 def _lexicon_search_stretched(pattern: re.Pattern, text: str) -> bool:
@@ -879,16 +921,25 @@ def _lexicon_search_stretched(pattern: re.Pattern, text: str) -> bool:
         if pattern.search(one) is not None:
             return True
         if _LEXICON_DOUBLE_SKELETON_RE.search(one) is not None:
-            double_aware = _collapse_stretched_double_window(win)
+            double_aware, ambig_spans = _collapse_stretched_double_window(win)
             if double_aware != one and pattern.search(double_aware) is not None:
                 return True
+            if ambig_spans:
+                for sub_win in _merged_windows(win, ambig_spans):
+                    unambig, _ = _collapse_stretched_double_window(
+                        sub_win, _LEXICON_UNAMBIGUOUS_DOUBLES
+                    )
+                    if (unambig != sub_win
+                            and unambig != _LEXICON_STRETCH_RUN.sub(r"\1", sub_win)
+                            and pattern.search(unambig) is not None):
+                        return True
     return False
 
 
 def _drop_format_keep_shy(text: str) -> str:
     """Drop invisible/format characters except U+00AD SOFT HYPHEN so local
     windows around soft hyphens cannot be pushed apart by stacked invisibles."""
-    return "".join(c for c in text if c == "\u00ad" or not _is_invisible(c))
+    return "".join(c for c in text if c < "\x80" or c == "\u00ad" or not _is_invisible(c))
 
 
 def _lexicon_match(pattern: re.Pattern, text: str) -> bool:
