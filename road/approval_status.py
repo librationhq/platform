@@ -25,8 +25,9 @@ closed-positive plain-text/inline-Markdown subset (strictly O(N), zero CommonMar
 (`Cf`, including Bidi overrides/isolates), default-ignorable, and blank-filler characters, raw HTML tags,
 comments, declarations, autolinks, HTML character references, fenced code blocks (`` ``` `` / `~~~`), `$` / GFM
 MathJax delimiters, Markdown images, reference links/definitions, and multiline, pipe/backtick-spanning, or
-non-clean inline link delimiters are refused fail-closed, while CommonMark 0.31.2 §6.1 code spans (single/multi-backtick
-and multiline boundary-space stripping) are normalized across both raw and block-prefix-stripped views.
+non-clean inline link delimiters, backticks on non-line-3 headers, and unclosed, multiline, or pipe-spanning backtick
+code spans in the body are refused fail-closed, while balanced single-line, single-cell CommonMark 0.31.2 §6.1 code
+spans are normalized in O(N) with headers isolated from body code-span state.
 
 WHOSE status counts is road/approval_identity.toml's, read as road/attack_status.py reads its own file: when
 `creator` names a login only a status that login created counts, and none on a pull request that login opened;
@@ -148,13 +149,14 @@ def _strip_inline_link_tails(text):
     return "".join(out)
 
 
-def _unwrap_code_spans(text):
+def _unwrap_code_spans(text, *, strict=False):
     """Exact CommonMark 0.31.2 §6.1 code-span unwrapper (strictly O(N), zero backtracking).
 
     Matches opening backtick runs (respecting odd preceding backslashes outside code spans) with the next
     maximal backtick run of identical length (backslashes inside code spans are literal), converts internal
     line endings to ASCII space, and strips one leading and one trailing ASCII space when the span begins and
-    ends with ASCII space and is not composed solely of spaces.
+    ends with ASCII space and is not composed solely of spaces. When `strict=True`, any unclosed opening
+    backtick run raises ValueError fail-closed.
     """
     if "`" not in text:
         return text
@@ -208,6 +210,8 @@ def _unwrap_code_spans(text):
                         out.append(inner)
                         i = close_end
                         continue
+                if strict:
+                    raise ValueError("unclosed, multiline, or pipe-spanning backtick code span is not permitted")
                 out.append(text[open_start:j])
             i = j
             continue
@@ -215,6 +219,19 @@ def _unwrap_code_spans(text):
         out.append(ch)
         i += 1
     return "".join(out)
+
+
+def _unwrap_body_code_spans_strict(body_lines):
+    """Enforce closed-positive single-line, single-cell CommonMark §6.1 code spans across body lines (strictly O(N))."""
+    out = []
+    for line in body_lines:
+        if "`" not in line:
+            out.append(line)
+        elif "|" in line:
+            out.append("|".join(_unwrap_code_spans(seg, strict=True) for seg in line.split("|")))
+        else:
+            out.append(_unwrap_code_spans(line, strict=True))
+    return "\n".join(out)
 
 
 def _unwrap_inline_markdown(text):
@@ -464,7 +481,7 @@ def read_record(text, commit):
                 raise ValueError(f"header line {idx} contains a blank-filler character")
             if _ANY_HTML_ENTITY_RE.search(line):
                 raise ValueError(f"header line {idx} may not contain HTML character references")
-            if _HEADER_FORBIDDEN_MD_RE.search(line) or line.count("`") >= 2:
+            if _HEADER_FORBIDDEN_MD_RE.search(line) or (idx != 3 and "`" in line) or line.count("`") >= 2:
                 raise ValueError(f"header line {idx} may not contain Markdown links, formatting, or escapes")
         if "\n".join(candidate_lines[:1 + len(LINES)]).count("`") >= 2:
             raise ValueError("header block may not contain paired backtick code spans")
@@ -478,33 +495,27 @@ def read_record(text, commit):
     _validate_and_collect_link_tails(text_lf)
     link_tail_spans = _validate_and_collect_link_tails(ansi_stripped)
 
-    # Six strictly O(N), zero-blinding views:
+    # Four strictly O(N), zero-blinding views with headers isolated from body code spans:
     # 1. Raw folded text (catches literal APPROVAL: anywhere, including inside link URLs or code spans).
     # 2. Closed SGR ANSI-stripped text (catches ANSI-split headers/tokens on line 3).
-    # 3-4. CommonMark §6.1 code-span-unwrapped + backslash-unescaped + emphasis-stripped (raw & block-prefix-stripped).
-    # 5-6. Single-line clean link tails stripped + code-span-unwrapped + task checkboxes & inline Markdown stripped
-    #      (both raw and block-prefix-stripped so multiline blockquote/list code spans unwrap identically to GitHub).
-    code_unwrapped = _unwrap_code_spans(ansi_stripped)
-    unquoted_code_unwrapped = _unwrap_code_spans(_BLOCKQUOTE_PREFIX_RE.sub("", ansi_stripped))
+    # 3. Single-line, single-cell CommonMark §6.1 code-span-unwrapped + backslash-unescaped + emphasis-stripped.
+    # 4. Single-line clean link tails stripped + strict code-span-unwrapped + task checkboxes & inline Markdown stripped.
+    hdr_end = 1 + len(LINES)
+    ansi_hdr = "\n".join(ansi_lines[:hdr_end])
+    ansi_body_unwrapped = _unwrap_body_code_spans_strict(ansi_lines[hdr_end:])
+    code_unwrapped = f"{ansi_hdr}\n{ansi_body_unwrapped}" if len(ansi_lines) > hdr_end else ansi_hdr
     unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", code_unwrapped))
-    unquoted_unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", unquoted_code_unwrapped))
-    link_stripped = _strip_spans(ansi_stripped, link_tail_spans)
+
+    link_stripped_lines = _strip_spans(ansi_stripped, link_tail_spans).split("\n")
+    ls_hdr = "\n".join(link_stripped_lines[:hdr_end])
+    ls_body_unwrapped = _unwrap_body_code_spans_strict(link_stripped_lines[hdr_end:])
+    ls_unwrapped = f"{ls_hdr}\n{ls_body_unwrapped}" if len(link_stripped_lines) > hdr_end else ls_hdr
     inline_stripped_text = _TASK_CHECKBOX_RE.sub(
-        r"\1", _strip_inline_link_tails(_unwrap_code_spans(link_stripped))
-    ).translate(_INLINE_STRIP_TRANS)
-    unquoted_inline_stripped_text = _TASK_CHECKBOX_RE.sub(
-        r"\1", _strip_inline_link_tails(_unwrap_code_spans(_BLOCKQUOTE_PREFIX_RE.sub("", link_stripped)))
+        r"\1", _strip_inline_link_tails(ls_unwrapped)
     ).translate(_INLINE_STRIP_TRANS)
 
     for fillers_as_space in (True, False):
-        for raw_view in (
-            text_lf,
-            ansi_stripped,
-            unescaped_text,
-            unquoted_unescaped_text,
-            inline_stripped_text,
-            unquoted_inline_stripped_text,
-        ):
+        for raw_view in (text_lf, ansi_stripped, unescaped_text, inline_stripped_text):
             view = _fold_d146(_strip_invisibles(raw_view, strip_cc=True, fillers_as_space=fillers_as_space))
             unquoted = _BLOCKQUOTE_PREFIX_RE.sub("", view)
             if (

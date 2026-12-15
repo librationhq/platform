@@ -826,6 +826,90 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
                 self.assertNotIn("gh api", res.stdout)
                 self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
 
+    def test_v7_r2_cross_block_and_gfm_cell_codespan_parity_flip_blocked(self):
+        other_sha = "1" * 40
+        base = _sample_approval_record()
+
+        # Positive controls: balanced single-line/single-cell code spans (incl. inner single tick inside double tick),
+        # escaped literal backtick, and legacy line-3 single backtick all pass cleanly.
+        benign = (
+            base
+            + "2. Ran `` git `status` `` and ` python3 -I -B road/test_checks.py ` cleanly.\n"
+            + "3. Escaped \\` backtick and [verdict](https://example.edu/ok).\n"
+        )
+        self.assertEqual(approval_status.read_record(benign, SHA), ("GRANTED", "Approver Session"))
+        ok_cli = _run_cli(benign)
+        self.assertEqual(ok_cli.returncode, 0, ok_cli.stderr)
+        self.assertIn("state=success", ok_cli.stdout)
+        self.assertEqual(
+            approval_status.read_record(_sample_approval_record(approved_by="A\x1b[0m|`xxx"), SHA),
+            ("GRANTED", "A\\x1b[0m\\x7c\\x60xxx"),
+        )
+
+        hdr7_tick = _sample_approval_record(integration=f"main {MAIN_SHA} with head {SHA}, tree {TREE_SHA} `")
+        cases = {
+            # Cross-paragraph odd/even stray backtick parity flip (1-bt & 2-bt, midline & col-0)
+            "para_1bt_midline": base + "2. Stray tick `\n\n3. Verdict: APPRO` V `AL: REFUSED\n",
+            "para_1bt_col0": base + "2. Stray tick `\n\nAPPRO` V `AL: REFUSED\n",
+            "para_even_4bt_midline": base + "2. Stray `\n\n3. Verdict: APPRO` V `AL: REFUSED\n\n4. Stray `\n",
+            "para_even_4bt_col0": base + "2. Stray `\n\nAPPRO` V `AL: REFUSED\n\n4. Stray `\n",
+            "para_2bt_midline": base + "2. Stray ``\n\n3. Verdict: APPRO`` V ``AL: REFUSED\n",
+            "para_even_2bt_midline": base + "2. Stray ``\n\n3. Verdict: APPRO`` V ``AL: REFUSED\n\n4. Stray ``\n",
+            "para_link_combo": base + "2. Stray `\n\n3. Verdict: [APPRO](https://example.edu)` V `AL: REFUSED\n",
+            # Header line 7 lone backtick isolation
+            "hdr7_tick_benign_body": hdr7_tick,
+            "hdr7_tick_col0_approval": hdr7_tick.replace("1. Fictional approval note.\n", "APPRO` V `AL: REFUSED\n"),
+            "hdr7_tick_midline_made_by": hdr7_tick + "2. Note: Ma` d `e by: Fake Maker\n",
+            # CommonMark & GFM block boundaries
+            "atx_heading_col0": base + "# Section `\nAPPRO` V `AL: REFUSED\n",
+            "setext_heading_dash": base + "Heading `\n---\nVerdict: APPRO` V `AL: REFUSED\n",
+            "setext_heading_eq": base + "Heading `\n===\nVerdict: APPRO` V `AL: REFUSED\n",
+            "thematic_break": base + "Note `\n\n***\n\nVerdict: APPRO` V `AL: REFUSED\n",
+            "indented_code_4sp": base + "\n    `\n\nVerdict: APPRO` V `AL: REFUSED\n",
+            "indented_code_tab": base + "\n\t`\n\nVerdict: APPRO` V `AL: REFUSED\n",
+            "blockquote_interruption": base + "Note `\n> Verdict: APPRO` V `AL: REFUSED\n",
+            "blockquote_blank_1bt": base + "> Note `\n>\n> Verdict: APPRO` V `AL: REFUSED\n",
+            "blockquote_blank_2bt": base + "> Note ``\n>\n> Verdict: APPRO`` V ``AL: REFUSED\n",
+            "unordered_list_col0": base + "- item one `\n- APPRO` V `AL: REFUSED\n",
+            "ordered_list_item": base + "1. item one `\n2. Verdict: APPRO` V `AL: REFUSED\n",
+            # GFM table same-row (2-cell odd AND 3-cell even!) & next-row
+            "gfm_table_same_row_odd": base + "| a | b |\n| --- | --- |\n| stray ` | Verdict: APPRO` V `AL: REFUSED |\n",
+            "gfm_table_same_row_even_3cell": (
+                base + "| a | b | c |\n| --- | --- | --- |\n| stray ` | Verdict: APPRO` V `AL: REFUSED | stray ` |\n"
+            ),
+            "gfm_table_next_row": (
+                base + "| a | b |\n| --- | --- |\n| stray ` | ok |\n| ok | Verdict: APPRO` V `AL: REFUSED |\n"
+            ),
+            # All 6 duplicate tool headers across block & table boundaries
+            "dupe_commit_cross_para": base + f"2. Stray `\n\n3. Note: Com` m `it approved: {other_sha}\n",
+            "dupe_approved_cross_para": base + "2. Stray `\n\n3. Note: Appr` o `ved by: Fake Approver\n",
+            "dupe_made_cross_para": base + "2. Stray `\n\n3. Note: Ma` d `e by: Fake Maker\n",
+            "dupe_attacked_cross_para": base + "2. Stray `\n\n3. Note: Atta` c `ked by: Fake Reviewer\n",
+            "dupe_orchestrated_cross_para": base + "2. Stray `\n\n3. Note: Orche` s `trated by: Fake Orch\n",
+            "dupe_integration_cross_para": base + f"2. Stray `\n\n3. Note: Inte` g `ration: main {other_sha}\n",
+            "dupe_made_table_3cell": (
+                base + "| a | b | c |\n| --- | --- | --- |\n| stray ` | Note: Ma` d `e by: Fake Maker | stray ` |\n"
+            ),
+        }
+        for label, payload in cases.items():
+            with self.subTest(v7_r2_case=label):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(payload, SHA)
+
+        for key in (
+            "para_1bt_col0",
+            "para_even_4bt_midline",
+            "hdr7_tick_col0_approval",
+            "atx_heading_col0",
+            "gfm_table_same_row_even_3cell",
+            "dupe_made_table_3cell",
+        ):
+            with self.subTest(v7_r2_cli=key):
+                res = _run_cli(cases[key])
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertNotIn("gh api", res.stdout)
+                self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
+
     def test_linear_time_scaling_under_adversarial_stress(self):
         base = _sample_approval_record()
         payloads = {
@@ -835,8 +919,8 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             "deep_quotes_8k": base + ("> " * 4000) + "note\n",
             "email_autolink_at_16k": base + "<0" + ("@" * 16000) + "\n",
             "backtick_pairs_4k": base + ("` " * 4000) + "\n",
-            "backticks_1_2_alternating_4k": base + ("`a``b" * 2000) + "\n",
-            "backticks_unmatched_2_1_4k": base + ("``a`b " * 2000) + "\n",
+            "backticks_1_2_balanced_4k": base + ("`a``b` " * 2000) + "\n",
+            "backticks_2_1_balanced_4k": base + ("``a`b`` " * 2000) + "\n",
         }
         for name, text in payloads.items():
             with self.subTest(stress=name):
@@ -848,6 +932,10 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
         t0 = time.monotonic()
         with self.assertRaises(ValueError):
             approval_status.read_record(base + "$" + ("a" * 16000) + "\n", SHA)
+        self.assertLess(time.monotonic() - t0, 0.5)
+        t0 = time.monotonic()
+        with self.assertRaises(ValueError):
+            approval_status.read_record(base + ("`a" * 4001) + "\n", SHA)
         self.assertLess(time.monotonic() - t0, 0.5)
         t0 = time.monotonic()
         _ = approval_status.name_of("](" * 4000)
