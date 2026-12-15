@@ -2536,12 +2536,12 @@ def _decode_json_unicode_escapes(val: str) -> str:
 
 
 def _extract_string_agg_values(work: list[Token]) -> list[str]:
-    """Fold ``string_agg(<col>, <sep>)`` over inline ``(VALUES ('a'), ('b'))``
-    or ``unnest(ARRAY['a', 'b'])`` constant sources in ``work``."""
+    """Fold ``string_agg([DISTINCT|ALL] <col>, <sep> [ORDER BY <col> [ASC|DESC]])``
+    over inline ``(VALUES ...)`` or ``unnest(ARRAY[...])`` constant sources in ``work``."""
     out: list[str] = []
     n = len(work)
-    # Locate any `string_agg(col_or_expr, sep)` calls
-    agg_calls: list[tuple[str | None, str]] = []
+    # Locate any `string_agg(...)` calls: (col_name, sep, distinct, order_col, order_desc)
+    agg_calls: list[tuple[str | None, str, bool, str | None, bool]] = []
     for idx, tk in enumerate(work):
         if tk.kind == "IDENT" and normalize_ident(tk.value) == "string_agg" and idx + 1 < n and work[idx + 1] == Token("OP", "("):
             close_p = _find_matching_paren(work, idx + 1)
@@ -2549,15 +2549,38 @@ def _extract_string_agg_values(work: list[Token]) -> list[str]:
                 continue
             args = _split_call_args(work[idx + 2 : close_p])
             if len(args) >= 2:
-                sep = _single_str(args[1])
+                # Strip trailing top-level `ORDER BY <col> [ASC|DESC]` from `args[1]`
+                sep_toks = args[1]
+                order_col: str | None = None
+                order_desc = False
+                od = 0
+                for m in range(len(sep_toks) - 1):
+                    if sep_toks[m] == Token("OP", "("):
+                        od += 1
+                    elif sep_toks[m] == Token("OP", ")"):
+                        od = max(0, od - 1)
+                    elif od == 0 and _is_kw(sep_toks[m], "order") and _is_kw(sep_toks[m + 1], "by"):
+                        order_tail = sep_toks[m + 2 :]
+                        sep_toks = sep_toks[:m]
+                        if order_tail and order_tail[0].kind == "IDENT":
+                            order_col = normalize_ident(order_tail[0].value)
+                        if any(_is_kw(ot, "desc") for ot in order_tail):
+                            order_desc = True
+                        break
+                sep = _single_str(sep_toks)
                 if sep is not None:
-                    arg0 = _strip_benign_casts(args[0])
+                    arg0 = list(args[0])
+                    is_distinct = False
+                    if arg0 and (_is_kw(arg0[0], "distinct") or _is_kw(arg0[0], "all")):
+                        is_distinct = _is_kw(arg0[0], "distinct")
+                        arg0 = arg0[1:]
+                    arg0 = _strip_benign_casts(arg0)
                     s0 = _single_str(arg0)
                     if s0 is not None:
                         out.append(s0)
                     else:
                         col = normalize_ident(arg0[0].value) if len(arg0) == 1 and arg0[0].kind == "IDENT" else None
-                        agg_calls.append((col, sep))
+                        agg_calls.append((col, sep, is_distinct, order_col, order_desc))
     if not agg_calls:
         return out
 
@@ -2609,13 +2632,27 @@ def _extract_string_agg_values(work: list[Token]) -> list[str]:
                             for t in work[scan + 1 : cl_c]
                             if t.kind == "IDENT"
                         ]
-                for col, sep in agg_calls:
+                for col, sep, is_distinct, order_col, order_desc in agg_calls:
                     col_idx = col_names.index(col) if (col and col in col_names) else 0
+                    ordered_rows = list(rows)
+                    if order_col and order_col in col_names:
+                        ord_idx = col_names.index(order_col)
+                        def _sort_key(r: list[str | None]) -> tuple[int, int, str]:
+                            v = r[ord_idx] if ord_idx < len(r) else None
+                            if v is None:
+                                return (2, 0, "")
+                            try:
+                                return (0, int(v, 10), v)
+                            except ValueError:
+                                return (1, 0, v)
+                        ordered_rows.sort(key=_sort_key, reverse=order_desc)
                     vals = [
                         r[col_idx]
-                        for r in rows
+                        for r in ordered_rows
                         if col_idx < len(r) and r[col_idx] is not None
                     ]
+                    if is_distinct:
+                        vals = list(dict.fromkeys(vals))
                     if vals:
                         out.append(sep.join(vals))
 
@@ -2628,9 +2665,12 @@ def _extract_string_agg_values(work: list[Token]) -> list[str]:
             elems = _eval_pg_array_elements(work[idx + 2 : cl])
             if elems:
                 vals = [e for e in elems if e is not None]
-                for _, sep in agg_calls:
-                    if vals:
-                        out.append(sep.join(vals))
+                for _, sep, is_distinct, _, order_desc in agg_calls:
+                    cur_vals = list(dict.fromkeys(vals)) if is_distinct else list(vals)
+                    if order_desc:
+                        cur_vals.reverse()
+                    if cur_vals:
+                        out.append(sep.join(cur_vals))
     return out
 
 
@@ -3243,24 +3283,45 @@ def _is_routine_ddl_stmt(stmt: list[Token]) -> bool:
 
 def _is_update_set_clause(stmt: list[Token], set_idx: int) -> bool:
     """Return True iff ``stmt[set_idx]`` is the ``SET`` keyword of an
-    ``UPDATE <tbl> SET ...`` or ``ON CONFLICT ... DO UPDATE SET ...`` clause
-    (never a standalone ``SET [LOCAL|SESSION] <guc>`` or routine ``SET``)."""
-    depth = 0
-    for k in range(set_idx - 1, -1, -1):
-        tk = stmt[k]
-        if tk == Token("OP", ")"):
-            depth += 1
-        elif tk == Token("OP", "("):
-            if depth == 0:
+    ``UPDATE [ONLY] [schema.]tbl [*] [[AS] alias] SET <col> = ...`` or
+    ``ON CONFLICT ... DO UPDATE SET <col> = ...`` clause (never a standalone
+    ``SET [LOCAL|SESSION] <guc>`` or routine ``SET`` on a function named ``update``)."""
+    # (a) Must be `SET <col> = ...`
+    if set_idx + 2 >= len(stmt) or stmt[set_idx + 2] != Token("OP", "="):
+        return False
+    # Locate nearest preceding unquoted `UPDATE` within the target-table header window
+    u_idx = -1
+    for k in range(set_idx - 1, max(-1, set_idx - 9), -1):
+        if _is_kw(stmt[k], "update"):
+            u_idx = k
+            break
+    if u_idx == -1:
+        return False
+    # (b) `UPDATE` must sit at a genuine DML starter (never `.`, `returns`, `function`, `procedure`)
+    if u_idx > 0:
+        prev = stmt[u_idx - 1]
+        if prev in (Token("OP", "("), Token("OP", ")")):
+            pass
+        elif (
+            prev.kind == "IDENT"
+            and not prev.quoted
+            and normalize_ident(prev.value) in ("do", "begin", "then", "else", "loop", "atomic")
+        ):
+            pass
+        else:
+            return False
+    # (c) Tokens between `UPDATE` and `SET` must be empty (`DO UPDATE SET`) OR strictly
+    #     `[ONLY] [schema .] tbl [*] [[AS] alias]` (only IDENT, `.`, `*`, and no routine/SQL clause keywords)
+    for bt in stmt[u_idx + 1 : set_idx]:
+        if bt.kind == "IDENT":
+            if not bt.quoted and normalize_ident(bt.value) in (
+                "returns", "return", "language", "set", "function", "procedure",
+                "from", "where", "select", "create", "alter", "drop",
+            ):
                 return False
-            depth -= 1
-        elif depth == 0 and tk.kind == "IDENT" and not tk.quoted:
-            w = normalize_ident(tk.value)
-            if w == "update":
-                return True
-            if w in ("create", "alter", "begin", "then", "else", "loop", "do"):
-                return False
-    return False
+        elif bt not in (Token("OP", "."), Token("OP", "*")):
+            return False
+    return True
 
 
 def _audit_search_path_schemas(schemas: list[str], context: str) -> list[str]:
@@ -5174,6 +5235,11 @@ class NoPersonLocationStaticGuardTest(unittest.TestCase):
             "ALTER SYSTEM SET standard_conforming_strings = off;",
             "SET ROLE spine_app;",
             "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET role = 'spine_app' AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.update() RETURNS int LANGUAGE sql SET role = 'postgres' AS $$ SELECT 1 $$;",
+            "ALTER FUNCTION spine.update() SET role = 'postgres';",
+            "CREATE PROCEDURE spine.update() LANGUAGE plpgsql SET role = 'postgres' AS $$ BEGIN END; $$;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET app.update = '1' SET role = 'postgres' AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS update LANGUAGE sql SET role = 'postgres' AS $$ SELECT 1 $$;",
         ]
         for sql in inv_c_pocs:
             v = audit_migration_sql(sql, filename="0157_sk_c.sql")
@@ -5206,6 +5272,9 @@ class NoPersonLocationStaticGuardTest(unittest.TestCase):
             "SELECT '<a>&#112;&#111;&#105;&#110;&#116;</a>'::xml;",
             "SELECT string_agg(x, '') FROM (VALUES ('po'), ('int')) AS t(x);",
             "SELECT string_agg(b, '') FROM (VALUES ('ok', 'in'), ('ok', 'et')) AS t(a, b);",
+            "SELECT string_agg(x, '' ORDER BY i) FROM (VALUES (2, 'int'), (1, 'po')) AS t(i, x);",
+            "SELECT string_agg(x, '' ORDER BY i DESC) FROM (VALUES (1, 'int'), (2, 'po')) AS t(i, x);",
+            "SELECT string_agg(DISTINCT b, '') FROM (VALUES ('ok', 'in'), ('ok', 'et')) AS t(a, b);",
             "SELECT string_agg(x, '') FROM unnest(ARRAY['po', 'int']) AS x;",
         ]
         for sql in inv_b_pocs:
