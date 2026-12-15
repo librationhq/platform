@@ -65,7 +65,8 @@ from __future__ import annotations
 import base64
 import json
 
-from packages.spine.proof.verify import FORMAT_VERSION, MAX_DEPTH
+from packages.spine.proof.verify import (
+    FORMAT_VERSION, MAX_DEPTH, _find_string_defect)
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
@@ -272,6 +273,9 @@ def read_export(path) -> dict:
             for _ in range(MAX_DEPTH):
                 export = [export]
             return {"nested past the parser's own limit": export}
+    defect = _find_string_defect(export)
+    if defect is not None:
+        raise ValueError(f"export string {defect}")
     for e in export["events"]:
         for k in _EVENT_B64:
             e[k] = _dec(e[k])
