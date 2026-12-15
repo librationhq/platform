@@ -18,15 +18,18 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import stat
 import sys
 import time
 from uuid import UUID, uuid4
 
 import psycopg
 from packages.spine.tenancy import assert_session_tenant
-from .alert_port import FictionalLocalPort, canonical, payload_digest
+from .alert_port import FictionalLocalPort, canonical, loads_strict_json, payload_digest
 
 SCHEMA = 1
+MAX_CONFIG_BYTES = 65536
+_SQLITE_SIDECARS = ('-journal', '-wal', '-shm')
 
 
 class Refusal(Exception):
@@ -111,8 +114,13 @@ class Config:
             raise Refusal('invalid_source_context') from None
         if type(self.enabled) is not bool or self.mode not in ('observation_only', 'fictional_local'):
             raise Refusal('explicit_mode_and_expectation_required')
-        if not isinstance(self.state_dir, str) or not Path(self.state_dir).is_absolute():
+        if type(self.state_dir) is not str:
             raise Refusal('absolute_state_directory_required')
+        _normalize_state_dir(
+            self.state_dir,
+            refusal_reason='absolute_state_directory_required',
+            refusal_code=2,
+        )
         if self.mode == 'fictional_local':
             label(self.receiver_id)
             if (not isinstance(self.socket_path, str) or not Path(self.socket_path).is_absolute()
@@ -139,24 +147,181 @@ class Config:
                                    expected_since=self.expected_since, policy=asdict(self.policy)))
 
 
+def _read_regular_file(path, max_bytes=MAX_CONFIG_BYTES):
+    flags = os.O_RDONLY
+    if hasattr(os, 'O_NOFOLLOW'):
+        flags |= os.O_NOFOLLOW
+    if hasattr(os, 'O_NONBLOCK'):
+        flags |= os.O_NONBLOCK
+    fd = os.open(path, flags)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError('not_regular_file')
+        chunks = []
+        total = 0
+        while True:
+            chunk = os.read(fd, min(4096, max_bytes + 1 - total))
+            if not chunk:
+                break
+            chunks.append(chunk)
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError('config_too_large')
+        return b''.join(chunks)
+    finally:
+        os.close(fd)
+
+
+def _normalize_state_dir(state_dir, *, refusal_reason='required_state_unavailable', refusal_code=3):
+    if isinstance(state_dir, Path):
+        raw = os.fspath(state_dir)
+    elif type(state_dir) is str:
+        raw = state_dir
+    else:
+        raise Refusal(refusal_reason, refusal_code)
+    if not raw or '\x00' in raw or not raw.startswith('/'):
+        raise Refusal(refusal_reason, refusal_code)
+    parts = raw.split('/')
+    if any(part in ('.', '..') for part in parts):
+        raise Refusal(refusal_reason, refusal_code)
+    stripped = raw.rstrip('/')
+    if not stripped:
+        raise Refusal(refusal_reason, refusal_code)
+    return Path(re.sub(r'/+', '/', stripped))
+
+
+def _open_state_dir(state_dir):
+    normalized = _normalize_state_dir(state_dir)
+    flags = os.O_RDONLY
+    if hasattr(os, 'O_DIRECTORY'):
+        flags |= os.O_DIRECTORY
+    if hasattr(os, 'O_NOFOLLOW'):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(normalized, flags)
+    except (OSError, ValueError):
+        raise Refusal('required_state_unavailable', 3) from None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISDIR(st.st_mode):
+            raise Refusal('required_state_unavailable', 3)
+    except BaseException:
+        os.close(fd)
+        raise
+    return fd
+
+
+def _verify_state_dir_unchanged(state_dir, dir_st):
+    normalized = _normalize_state_dir(state_dir)
+    try:
+        cur = os.lstat(normalized)
+    except (OSError, ValueError):
+        raise Refusal('required_state_unavailable', 3) from None
+    if (stat.S_ISLNK(cur.st_mode) or not stat.S_ISDIR(cur.st_mode)
+            or (cur.st_dev, cur.st_ino) != (dir_st.st_dev, dir_st.st_ino)):
+        raise Refusal('required_state_unavailable', 3)
+
+
+def _check_journal_sidecars(state_dir, dir_fd, *, forbid_existing=False):
+    normalized = _normalize_state_dir(state_dir)
+    for suffix in _SQLITE_SIDECARS:
+        name = 'journal.sqlite' + suffix
+        full = normalized / name
+        try:
+            dir_side = os.lstat(name, dir_fd=dir_fd)
+        except FileNotFoundError:
+            dir_side = None
+        except OSError:
+            raise Refusal('required_state_unavailable', 3) from None
+        try:
+            path_side = os.lstat(full)
+        except FileNotFoundError:
+            path_side = None
+        except OSError:
+            raise Refusal('required_state_unavailable', 3) from None
+        if forbid_existing:
+            if dir_side is not None or path_side is not None:
+                raise Refusal('required_state_unavailable', 3)
+            continue
+        if (dir_side is None) != (path_side is None):
+            raise Refusal('required_state_unavailable', 3)
+        if dir_side is not None:
+            if (stat.S_ISLNK(dir_side.st_mode) or not stat.S_ISREG(dir_side.st_mode)
+                    or stat.S_ISLNK(path_side.st_mode) or not stat.S_ISREG(path_side.st_mode)
+                    or (dir_side.st_dev, dir_side.st_ino) != (path_side.st_dev, path_side.st_ino)):
+                raise Refusal('required_state_unavailable', 3)
+
+
+def _fsync_file(path, *, dir_fd=None, mode=None):
+    flags = os.O_RDONLY
+    if hasattr(os, 'O_NOFOLLOW'):
+        flags |= os.O_NOFOLLOW
+    fd = os.open(path, flags, dir_fd=dir_fd)
+    try:
+        if mode is not None:
+            os.fchmod(fd, mode)
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def _unlink_quiet(path, *, dir_fd=None):
+    try:
+        os.unlink(path, dir_fd=dir_fd)
+    except FileNotFoundError:
+        pass
+
+
 def load_config(path):
     try:
-        raw = json.loads(Path(path).read_text())
-        raw['policy'] = Policy(**raw['policy'])
-        return Config(**raw)
+        raw = loads_strict_json(_read_regular_file(path))
+        if type(raw) is not dict or type(raw.get('policy')) is not dict:
+            raise Refusal('configuration_missing_or_invalid')
+        data = dict(raw)
+        data['policy'] = Policy(**data['policy'])
+        return Config(**data)
     except Refusal:
         raise
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, RecursionError):
         raise Refusal('configuration_missing_or_invalid') from None
 
 
 @contextmanager
 def lifetime_lock(config, initializing=False):
-    path = Path(config.state_dir) / 'observer.lock'
+    dir_fd = _open_state_dir(config.state_dir)
+    fd = None
     try:
-        handle = path.open('a+b' if initializing else 'r+b')
-    except OSError:
-        raise Refusal('required_state_unavailable', 3) from None
+        flags = os.O_RDWR
+        if initializing:
+            flags |= os.O_CREAT
+        if hasattr(os, 'O_NOFOLLOW'):
+            flags |= os.O_NOFOLLOW
+        if hasattr(os, 'O_NONBLOCK'):
+            flags |= os.O_NONBLOCK
+        try:
+            fd = os.open('observer.lock', flags, 0o600, dir_fd=dir_fd)
+        except OSError:
+            raise Refusal('required_state_unavailable', 3) from None
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode):
+                raise Refusal('required_state_unavailable', 3)
+            os.fchmod(fd, 0o600)
+        except Refusal:
+            os.close(fd)
+            fd = None
+            raise
+        except OSError:
+            os.close(fd)
+            fd = None
+            raise Refusal('required_state_unavailable', 3) from None
+        handle = os.fdopen(fd, 'r+b')
+        fd = None
+    finally:
+        if fd is not None:
+            os.close(fd)
+        os.close(dir_fd)
     try:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -170,23 +335,78 @@ def lifetime_lock(config, initializing=False):
 class Journal:
     """One append-only event stream with explicit short FULL-sync commits."""
     def __init__(self, config, readonly=False):
-        path = (Path(config.state_dir) / 'journal.sqlite').resolve()
+        state_dir = _normalize_state_dir(config.state_dir)
+        dir_fd = _open_state_dir(state_dir)
         try:
-            self.conn = sqlite3.connect(path.as_uri() + ('?mode=ro' if readonly else '?mode=rw'),
-                                        uri=True, isolation_level=None, timeout=1)
-            self.conn.execute('PRAGMA query_only=' + ('ON' if readonly else 'OFF'))
-            if not readonly:
-                self.conn.execute('PRAGMA synchronous=FULL')
-            row = self.conn.execute('SELECT data FROM identity').fetchone()
-            self.identity = json.loads(row[0])
-            if (self.identity['schema_version'] != SCHEMA or
-                    self.identity['observer_id'] != config.observer_id or
-                    self.identity['tenant_id'] != config.tenant_id):
-                raise Refusal('journal_identity_mismatch', 3)
-        except Exception:
-            if hasattr(self, 'conn'):
-                self.conn.close()
-            raise
+            dir_st = os.fstat(dir_fd)
+            try:
+                st = os.lstat('journal.sqlite', dir_fd=dir_fd)
+            except OSError:
+                raise Refusal('required_state_unavailable', 3) from None
+            if stat.S_ISLNK(st.st_mode) or not stat.S_ISREG(st.st_mode):
+                raise Refusal('required_state_unavailable', 3)
+            open_flags = os.O_RDONLY if readonly else os.O_RDWR
+            if hasattr(os, 'O_NOFOLLOW'):
+                open_flags |= os.O_NOFOLLOW
+            if hasattr(os, 'O_NONBLOCK'):
+                open_flags |= os.O_NONBLOCK
+            try:
+                check_fd = os.open('journal.sqlite', open_flags, dir_fd=dir_fd)
+            except OSError:
+                raise Refusal('required_state_unavailable', 3) from None
+            try:
+                fst = os.fstat(check_fd)
+                if not stat.S_ISREG(fst.st_mode) or (fst.st_dev, fst.st_ino) != (st.st_dev, st.st_ino):
+                    raise Refusal('required_state_unavailable', 3)
+            finally:
+                os.close(check_fd)
+            _verify_state_dir_unchanged(state_dir, dir_st)
+            _check_journal_sidecars(state_dir, dir_fd)
+            path = state_dir / 'journal.sqlite'
+
+            def _verify_bound_target():
+                _verify_state_dir_unchanged(state_dir, dir_st)
+                try:
+                    after_dir_st = os.lstat('journal.sqlite', dir_fd=dir_fd)
+                    after_path_st = os.lstat(path)
+                except OSError:
+                    raise Refusal('required_state_unavailable', 3) from None
+                if (stat.S_ISLNK(after_dir_st.st_mode) or not stat.S_ISREG(after_dir_st.st_mode)
+                        or (after_dir_st.st_dev, after_dir_st.st_ino) != (st.st_dev, st.st_ino)
+                        or stat.S_ISLNK(after_path_st.st_mode) or not stat.S_ISREG(after_path_st.st_mode)
+                        or (after_path_st.st_dev, after_path_st.st_ino) != (st.st_dev, st.st_ino)):
+                    raise Refusal('required_state_unavailable', 3)
+                _check_journal_sidecars(state_dir, dir_fd)
+
+            try:
+                self.conn = sqlite3.connect(path.as_uri() + ('?mode=ro' if readonly else '?mode=rw'),
+                                            uri=True, isolation_level=None, timeout=1)
+                _verify_bound_target()
+                self.conn.execute('PRAGMA query_only=' + ('ON' if readonly else 'OFF'))
+                if not readonly:
+                    self.conn.execute('PRAGMA synchronous=FULL')
+                row = self.conn.execute('SELECT data FROM identity').fetchone()
+                _verify_bound_target()
+                if row is None:
+                    raise Refusal('required_state_unavailable', 3)
+                try:
+                    self.identity = loads_strict_json(row[0])
+                except ValueError:
+                    raise Refusal('required_state_unavailable', 3) from None
+                if (type(self.identity) is not dict or
+                        type(self.identity.get('schema_version')) is not int or
+                        self.identity.get('schema_version') != SCHEMA or
+                        type(self.identity.get('observer_id')) is not str or
+                        self.identity.get('observer_id') != config.observer_id or
+                        type(self.identity.get('tenant_id')) is not str or
+                        self.identity.get('tenant_id') != config.tenant_id):
+                    raise Refusal('journal_identity_mismatch', 3)
+            except Exception:
+                if hasattr(self, 'conn'):
+                    self.conn.close()
+                raise
+        finally:
+            os.close(dir_fd)
 
     def close(self):
         self.conn.close()
@@ -202,8 +422,15 @@ class Journal:
             raise
 
     def events(self):
-        return [dict(sequence=n, kind=k, data=json.loads(d)) for n, k, d in
-                self.conn.execute('SELECT sequence,kind,data FROM events ORDER BY sequence')]
+        try:
+            rows = []
+            for n, k, d in self.conn.execute('SELECT sequence,kind,data FROM events ORDER BY sequence'):
+                if type(n) is not int or type(k) is not str:
+                    raise Refusal('required_state_unavailable', 3)
+                rows.append(dict(sequence=n, kind=k, data=loads_strict_json(d)))
+            return rows
+        except ValueError:
+            raise Refusal('required_state_unavailable', 3) from None
 
     def export(self):
         return materialize(self.identity, self.events())
@@ -211,25 +438,78 @@ class Journal:
 
 def initialize(config):
     with lifetime_lock(config, initializing=True):
-        path = Path(config.state_dir) / 'journal.sqlite'
+        state_dir = _normalize_state_dir(config.state_dir)
+        dir_fd = _open_state_dir(state_dir)
         try:
-            fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-        except FileExistsError:
-            raise Refusal('journal_already_exists', 3) from None
-        os.close(fd)
-        conn = sqlite3.connect(path, isolation_level=None)
-        try:
-            conn.execute('PRAGMA journal_mode=DELETE')
-            conn.execute('PRAGMA synchronous=FULL')
-            conn.execute('BEGIN IMMEDIATE')
-            conn.execute('CREATE TABLE identity(data TEXT NOT NULL)')
-            conn.execute('CREATE TABLE events(sequence INTEGER PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL)')
-            conn.execute('INSERT INTO identity VALUES (?)', (canonical(dict(schema_version=SCHEMA,
-                         journal_id=str(uuid4()), observer_id=config.observer_id,
-                         tenant_id=config.tenant_id, initialized_at=utc_now())),))
-            conn.execute('COMMIT')
+            dir_st = os.fstat(dir_fd)
+            try:
+                existing = os.lstat('journal.sqlite', dir_fd=dir_fd)
+            except FileNotFoundError:
+                pass
+            except OSError:
+                raise Refusal('required_state_unavailable', 3) from None
+            else:
+                if stat.S_ISLNK(existing.st_mode):
+                    raise Refusal('required_state_unavailable', 3)
+                raise Refusal('journal_already_exists', 3)
+            _verify_state_dir_unchanged(state_dir, dir_st)
+            _check_journal_sidecars(state_dir, dir_fd, forbid_existing=True)
+            tmp_name = f'.journal.sqlite.init.{os.getpid()}.{uuid4().hex}.tmp'
+            tmp_path = state_dir / tmp_name
+            flags = os.O_CREAT | os.O_EXCL | os.O_RDWR
+            if hasattr(os, 'O_NOFOLLOW'):
+                flags |= os.O_NOFOLLOW
+            fd = os.open(tmp_name, flags, 0o600, dir_fd=dir_fd)
+            try:
+                os.fchmod(fd, 0o600)
+                tmp_st = os.fstat(fd)
+            finally:
+                os.close(fd)
+            try:
+                _verify_state_dir_unchanged(state_dir, dir_st)
+                try:
+                    conn = sqlite3.connect(tmp_path.as_uri() + '?mode=rw', uri=True, isolation_level=None)
+                except sqlite3.OperationalError:
+                    _verify_state_dir_unchanged(state_dir, dir_st)
+                    raise
+                try:
+                    _verify_state_dir_unchanged(state_dir, dir_st)
+                    try:
+                        cur_dir_tmp = os.lstat(tmp_name, dir_fd=dir_fd)
+                        cur_path_tmp = os.lstat(tmp_path)
+                    except OSError:
+                        raise Refusal('required_state_unavailable', 3) from None
+                    if (stat.S_ISLNK(cur_dir_tmp.st_mode) or not stat.S_ISREG(cur_dir_tmp.st_mode)
+                            or (cur_dir_tmp.st_dev, cur_dir_tmp.st_ino) != (tmp_st.st_dev, tmp_st.st_ino)
+                            or stat.S_ISLNK(cur_path_tmp.st_mode) or not stat.S_ISREG(cur_path_tmp.st_mode)
+                            or (cur_path_tmp.st_dev, cur_path_tmp.st_ino) != (tmp_st.st_dev, tmp_st.st_ino)):
+                        raise Refusal('required_state_unavailable', 3)
+                    conn.execute('PRAGMA journal_mode=DELETE')
+                    conn.execute('PRAGMA synchronous=FULL')
+                    conn.execute('BEGIN IMMEDIATE')
+                    conn.execute('CREATE TABLE identity(data TEXT NOT NULL)')
+                    conn.execute('CREATE TABLE events(sequence INTEGER PRIMARY KEY, kind TEXT NOT NULL, data TEXT NOT NULL)')
+                    conn.execute('INSERT INTO identity VALUES (?)', (canonical(dict(schema_version=SCHEMA,
+                                 journal_id=str(uuid4()), observer_id=config.observer_id,
+                                 tenant_id=config.tenant_id, initialized_at=utc_now())),))
+                    conn.execute('COMMIT')
+                finally:
+                    conn.close()
+                _verify_state_dir_unchanged(state_dir, dir_st)
+                _check_journal_sidecars(state_dir, dir_fd, forbid_existing=True)
+                _fsync_file(tmp_name, dir_fd=dir_fd, mode=0o600)
+                try:
+                    os.link(tmp_name, 'journal.sqlite', src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+                except FileExistsError:
+                    raise Refusal('journal_already_exists', 3) from None
+                _unlink_quiet(tmp_name, dir_fd=dir_fd)
+                os.fsync(dir_fd)
+            finally:
+                _unlink_quiet(tmp_name, dir_fd=dir_fd)
+                for suffix in _SQLITE_SIDECARS:
+                    _unlink_quiet(tmp_name + suffix, dir_fd=dir_fd)
         finally:
-            conn.close()
+            os.close(dir_fd)
 
 
 def materialize(identity, events):

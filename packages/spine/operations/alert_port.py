@@ -2,11 +2,135 @@
 from dataclasses import dataclass
 import hashlib
 import json
+import math
+import re
 import socket
 import time
+import unicodedata
+
+from packages.spine.reasons import is_visible_single_line
 
 BOUNDARY = 'fictional_local_unix_v1'
 MAX_BYTES = 65536
+MAX_JSON_DEPTH = 64
+MAX_RECEIPT_ID_LENGTH = 256
+RECEIPT_KEYS = frozenset({
+    'boundary',
+    'receiver_id',
+    'message_id',
+    'episode_id',
+    'payload_sha256',
+    'receipt_id',
+})
+_REFUSED_REASONS = frozenset({'temporary_refusal', 'payload_mismatch', 'invalid_message'})
+_LONE_SURROGATE_RE = re.compile(r'[\ud800-\udfff]')
+_FORBIDDEN_RECEIPT_CATEGORIES = frozenset({'Cf', 'Cc', 'Cs', 'Zl', 'Zp', 'Cn', 'Co'})
+_INVISIBLE_RECEIPT_CHARS = frozenset({
+    '\U00013441', '\U00013442',  # Egyptian Hieroglyph full/half blanks
+    '\U00016fe4', '\U0001bc9d', '\U0001d159',  # Khitan/Duployan/Musical blanks
+    '\u034f', '\u115f', '\u1160', '\u3164', '\uffa0',
+    '\u17b4', '\u17b5', '\u180b', '\u180c', '\u180d', '\u180e', '\u180f', '\u2800',
+    *(chr(cp) for cp in range(0xFE00, 0xFE10)),
+    *(chr(cp) for cp in range(0xE0100, 0xE01F0)),
+})
+
+
+def _is_valid_receipt_id(receipt_id):
+    if (not is_visible_single_line(receipt_id)
+            or receipt_id[0].isspace()
+            or receipt_id[-1].isspace()
+            or len(receipt_id) > MAX_RECEIPT_ID_LENGTH):
+        return False
+    for ch in receipt_id:
+        if (not ch.isprintable()
+                or ch in _INVISIBLE_RECEIPT_CHARS
+                or unicodedata.category(ch) in _FORBIDDEN_RECEIPT_CATEGORIES):
+            return False
+    return True
+
+
+def _reject_duplicate_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError('duplicate_json_key')
+        obj[key] = value
+    return obj
+
+
+def _reject_non_finite_constant(_token):
+    raise ValueError('non_finite_json_constant')
+
+
+def _parse_finite_float(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError('non_finite_json_number')
+    return value
+
+
+def _check_json_depth(text, max_depth=MAX_JSON_DEPTH):
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == '\\':
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == '{' or ch == '[':
+            depth += 1
+            if depth > max_depth:
+                raise ValueError('json_nesting_too_deep')
+        elif ch == '}' or ch == ']':
+            if depth > 0:
+                depth -= 1
+
+
+def _reject_lone_surrogates(value):
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if type(item) is str:
+            if _LONE_SURROGATE_RE.search(item) is not None:
+                raise ValueError('invalid_json_surrogate')
+        elif type(item) is dict:
+            for key, inner in item.items():
+                if type(key) is str and _LONE_SURROGATE_RE.search(key) is not None:
+                    raise ValueError('invalid_json_surrogate')
+                stack.append(inner)
+        elif type(item) is list:
+            stack.extend(item)
+
+
+def loads_strict_json(raw):
+    """Decode one RFC 8259 JSON value, refusing duplicate keys, non-finite
+    numbers, lone UTF-16 surrogates, invalid UTF-8, and deep nesting."""
+    if isinstance(raw, (bytes, bytearray)):
+        text = bytes(raw).decode('utf-8')
+    elif type(raw) is str:
+        if _LONE_SURROGATE_RE.search(raw) is not None:
+            raise ValueError('invalid_json_surrogate')
+        text = raw
+    else:
+        raise ValueError('invalid_json_input')
+    _check_json_depth(text)
+    try:
+        parsed = json.loads(
+            text,
+            object_pairs_hook=_reject_duplicate_keys,
+            parse_constant=_reject_non_finite_constant,
+            parse_float=_parse_finite_float,
+        )
+    except RecursionError:
+        raise ValueError('json_nesting_too_deep') from None
+    _reject_lone_surrogates(parsed)
+    return parsed
 
 
 def canonical(value):
@@ -26,22 +150,38 @@ class Outcome:
 
 def validate_receipt(reply, message, receiver_id):
     """Transport success without all boundary identities is unknown."""
-    if not isinstance(reply, dict):
+    if type(reply) is not dict:
         return Outcome('unknown', 'invalid_receipt')
-    if reply.get('outcome') == 'refused' and reply.get('reason') in {
-            'temporary_refusal', 'payload_mismatch', 'invalid_message'}:
-        return Outcome('refused', reply['reason'])
+    outcome = reply.get('outcome')
+    if type(outcome) is not str:
+        return Outcome('unknown', 'invalid_receipt')
+    if outcome == 'refused':
+        reason = reply.get('reason')
+        if set(reply) == {'outcome', 'reason'} and type(reason) is str and reason in _REFUSED_REASONS:
+            return Outcome('refused', reason)
+        return Outcome('unknown', 'invalid_receipt')
     receipt = reply.get('receipt')
-    if reply.get('outcome') != 'accepted' or not isinstance(receipt, dict):
+    if outcome != 'accepted' or set(reply) != {'outcome', 'receipt'} or type(receipt) is not dict:
         return Outcome('unknown', 'invalid_receipt')
     expected = dict(boundary=BOUNDARY, receiver_id=receiver_id,
                     message_id=message['message_id'], episode_id=message['episode_id'],
                     payload_sha256=payload_digest(message))
-    if any(receipt.get(k) != v for k, v in expected.items()):
+    if any(type(receipt.get(k)) is not str or receipt.get(k) != v for k, v in expected.items()):
         return Outcome('unknown', 'receipt_identity_mismatch')
-    if not isinstance(receipt.get('receipt_id'), str) or not receipt['receipt_id']:
+    if set(receipt) != RECEIPT_KEYS:
         return Outcome('unknown', 'invalid_receipt')
-    return Outcome('accepted', 'accepted_at_fictional_boundary', receipt)
+    receipt_id = receipt.get('receipt_id')
+    if not _is_valid_receipt_id(receipt_id):
+        return Outcome('unknown', 'invalid_receipt')
+    closed = dict(
+        boundary=expected['boundary'],
+        receiver_id=expected['receiver_id'],
+        message_id=expected['message_id'],
+        episode_id=expected['episode_id'],
+        payload_sha256=expected['payload_sha256'],
+        receipt_id=receipt_id,
+    )
+    return Outcome('accepted', 'accepted_at_fictional_boundary', closed)
 
 
 def read_line(sock, deadline):
@@ -59,7 +199,7 @@ def read_line(sock, deadline):
             line, _, rest = data.partition(b'\n')
             if rest:
                 raise ValueError('extra_frame')
-            return json.loads(line)
+            return loads_strict_json(line)
     raise ValueError('frame_too_large')
 
 
@@ -78,5 +218,5 @@ class FictionalLocalPort:
                 sock.sendall((canonical(message) + '\n').encode())
                 reply = read_line(sock, deadline)
             return validate_receipt(reply, message, self.receiver_id)
-        except (OSError, ValueError, TimeoutError):
+        except (OSError, ValueError, TimeoutError, RecursionError):
             return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
