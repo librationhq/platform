@@ -148,7 +148,8 @@ from packages.spine.notify.dispatch import (
     clear_notice_thaw, prepare_proceed_to_wire, proceed_to_wire_in_tx,
     renew_notice_thaw, verify_hold_epoch)
 from packages.spine.notify.locking import lock_notice_parent
-from packages.spine.notify.provider import SendNotAttempted, opened
+from packages.spine.notify.provider import (AFTER_THE_RECORD_MOVED,
+                                            SendNotAttempted, opened)
 from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
@@ -1807,11 +1808,16 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
                   delivery_id=delivery_id, expect="sending", to="failed",
                   detail=str(exc), notice_id=notice_id, send_clock=send_clock,
                   **said)
-        except SendAmbiguous as exc:
+        except (SendAmbiguous, SendNotAttempted) as exc:
             counts["ambiguous"] += 1
+            detail = (
+                AFTER_THE_RECORD_MOVED
+                if isinstance(exc, SendNotAttempted)
+                else str(exc)
+            )
             _move(conn, tenant_id=tenant_id, card_id=card_id,
                   delivery_id=delivery_id, expect="sending",
-                  to="outcome_ambiguous", detail=str(exc),
+                  to="outcome_ambiguous", detail=detail,
                   notice_id=notice_id, send_clock=send_clock,
                   **said)
         else:
