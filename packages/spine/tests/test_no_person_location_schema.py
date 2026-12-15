@@ -2886,7 +2886,7 @@ def _view_has_whole_row_json_projection(vbody: list[Token]) -> bool:
                         if cname_idx >= 0 and vbody[cname_idx].kind == "IDENT":
                             bound.add(normalize_ident(vbody[cname_idx].value))
 
-            if not (_is_kw(tk, "from") or _is_kw(tk, "join")):
+            if not (_is_kw(tk, "from") or _is_kw(tk, "join") or tk == Token("OP", ",")):
                 continue
             j = idx + 1
             if j < n and _is_kw(vbody[j], "lateral"):
@@ -4796,6 +4796,8 @@ class NoPersonLocationStaticGuardTest(unittest.TestCase):
             "CREATE VIEW spine.adv_wr2 AS SELECT ROW(e) AS ev FROM spine.events e;",
             "CREATE VIEW spine.adv_wr3 AS SELECT t FROM (TABLE spine.events) t;",
             "CREATE VIEW spine.adv_wr4 AS SELECT n AS node_row FROM graph.nodes n;",
+            "CREATE VIEW spine.adv_wr5 AS SELECT e FROM spine.cards c, spine.events e;",
+            "CREATE VIEW spine.adv_wr6 AS SELECT n FROM spine.cards c, graph.nodes n;",
         ]
         for sql in r2_p1_1_pocs:
             v = audit_migration_sql(sql, filename="0157_r2_p1_1.sql")
