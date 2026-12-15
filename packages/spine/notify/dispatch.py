@@ -568,11 +568,6 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                 raise _DualControlEpochStale(
                     f"notice {notice_id!r} lacks approval rendering_hash "
                     "for over-cap dual-control verification")
-            dc_now = (
-                dual_control_now
-                if dual_control_now is not None
-                else _db_now(conn)
-            )
             try:
                 dc_req = _dual_control.authorize_over_cap_send(
                     conn,
@@ -582,7 +577,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                     recipient_count=int(srow[0]),
                     artifact_hash=bytes(rendering_hash),
                     executed_by_ref="dispatch-fence",
-                    now=dc_now,
+                    now=dual_control_now,
                     zone=None,
                     consume=False,
                 )
@@ -1811,11 +1806,6 @@ def _has_valid_unpinned_over_cap_grant_in_tx(
     dc_meta = cur.fetchone()
     if dc_meta is None or dc_meta[0] is None or dc_meta[1] is None:
         return False
-    if dual_control_now is not None:
-        dc_now = dual_control_now
-    else:
-        cur.execute("SELECT clock_timestamp()")
-        dc_now = cur.fetchone()[0]
     try:
         dc_target, dc_payload = _dual_control.build_over_cap_send_payload(
             notice_id=notice_id,
@@ -1830,7 +1820,7 @@ def _has_valid_unpinned_over_cap_grant_in_tx(
             power_kind=_dual_control.POWER_OVER_CAP_SEND,
             target_ref=dc_target,
             action_payload=dc_payload,
-            now=dc_now,
+            now=dual_control_now,
             zone=None,
         )
     except (ValueError, PermissionError):

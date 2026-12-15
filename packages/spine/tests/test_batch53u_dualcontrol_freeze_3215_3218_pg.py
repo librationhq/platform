@@ -44,7 +44,7 @@ Fictional data only (example.edu, 555-01xx).
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 import hashlib
 import pathlib
 import sys
@@ -79,6 +79,28 @@ def _app_dsn() -> str:
 class _EvilStr(str):
     def lower(self) -> str:
         return "benign"
+
+
+class _BypassClock(datetime):
+    def astimezone(self, tz=None):
+        return self
+
+    def __ge__(self, other):
+        return False
+
+    def __lt__(self, other):
+        return False
+
+
+class _RaisingTz(tzinfo):
+    def utcoffset(self, dt):
+        raise TypeError("broken tzinfo")
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "BAD"
 
 
 class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
@@ -636,6 +658,245 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
             consume=True,
         )
         self.assertEqual(g_ok.state, "consumed")
+
+    def test_r1_p1_1_clock_subclass_and_evil_tzinfo_refused_live_pg(self):
+        conn = self._app_conn(T_SYN)
+        now = self._db_clock(conn)
+        req = dc.initiate_over_cap_send(
+            conn,
+            tenant_id=T_SYN,
+            notice_id=NOTICE_3,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="b53u-dean",
+            reason="PG18 R1 P1-1 bypass clock test",
+            ttl_seconds=60,
+            now=now,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T_SYN,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="b53u-provost",
+            reason="PG18 R1 P1-1 co-sign",
+            now=now + timedelta(seconds=1),
+        )
+        expired_bypass = _BypassClock(
+            now.year + 1, now.month, min(now.day, 28), now.hour, now.minute, now.second,
+            tzinfo=timezone.utc,
+        )
+        target_ref, payload = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_3, recipient_count=200, artifact_hash=HASH_A, zone=None
+        )
+        for bad_now in (
+            expired_bypass,
+            datetime(now.year, now.month, now.day, now.hour, now.minute, tzinfo=_RaisingTz()),
+        ):
+            with self.assertRaises(ValueError):
+                dc.require_dual_control(
+                    conn,
+                    tenant_id=T_SYN,
+                    request_id=req.request_id,
+                    power_kind=dc.POWER_OVER_CAP_SEND,
+                    target_ref=target_ref,
+                    action_payload=payload,
+                    now=bad_now,
+                )
+            with self.assertRaises(ValueError):
+                dc.authorize_over_cap_send(
+                    conn,
+                    tenant_id=T_SYN,
+                    request_id=req.request_id,
+                    notice_id=NOTICE_3,
+                    recipient_count=200,
+                    artifact_hash=HASH_A,
+                    executed_by_ref="dispatch-fence",
+                    now=bad_now,
+                    consume=False,
+                )
+
+    def test_r1_p1_2_p1_3_lock_wait_expiry_refused_in_require_in_tx_and_authorize_over_cap_send(self):
+        conn_setup = self._app_conn(T_SYN)
+        conn_holder = self._app_conn(T_SYN)
+        conn_a = self._app_conn(T_SYN)
+        conn_b = self._app_conn(T_SYN)
+
+        t0 = self._db_clock(conn_setup)
+        req = dc.initiate_over_cap_send(
+            conn_setup,
+            tenant_id=T_SYN,
+            notice_id=NOTICE_3,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="b53u-dean",
+            reason="PG18 R1 P1-2/P1-3 lock-wait expiry",
+            ttl_seconds=1,
+            now=t0,
+        )
+        dc.countersign_dual_control(
+            conn_setup,
+            tenant_id=T_SYN,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="b53u-provost",
+            reason="PG18 R1 P1-2/P1-3 co-sign",
+            now=t0,
+        )
+        target_ref, payload = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_3, recipient_count=200, artifact_hash=HASH_A, zone=None
+        )
+
+        # Verify autocommit=False, IDLE safety on authorize_over_cap_send(now=None)
+        non_ac = psycopg.connect(_app_dsn(), autocommit=False)
+        self.addCleanup(non_ac.close)
+        with non_ac.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T_SYN,))
+        non_ac.commit()
+        self.assertEqual(non_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+        with self.assertRaises(ValueError):
+            dc.authorize_over_cap_send(
+                non_ac,
+                tenant_id=T_SYN,
+                request_id=req.request_id,
+                notice_id=NOTICE_3,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                executed_by_ref="dispatch-fence",
+                now=None,
+                consume=False,
+            )
+        self.assertEqual(non_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+
+        locked = threading.Event()
+        release = threading.Event()
+        exc_a: list[BaseException] = []
+        exc_b: list[BaseException] = []
+
+        def hold_roles():
+            with conn_holder.transaction():
+                with conn_holder.cursor() as cur:
+                    cur.execute("LOCK TABLE spine.operator_roles IN EXCLUSIVE MODE")
+                locked.set()
+                release.wait(timeout=5.0)
+
+        def run_require_in_tx():
+            try:
+                with conn_a.transaction():
+                    dc._require_dual_control_in_tx(
+                        conn_a,
+                        tenant_id=T_SYN,
+                        request_id=req.request_id,
+                        power_kind=dc.POWER_OVER_CAP_SEND,
+                        target_ref=target_ref,
+                        action_payload=payload,
+                        now=None,
+                    )
+            except BaseException as exc:  # noqa: BLE001
+                exc_a.append(exc)
+
+        def run_authorize_over_cap():
+            try:
+                dc.authorize_over_cap_send(
+                    conn_b,
+                    tenant_id=T_SYN,
+                    request_id=req.request_id,
+                    notice_id=NOTICE_3,
+                    recipient_count=200,
+                    artifact_hash=HASH_A,
+                    executed_by_ref="dispatch-fence",
+                    now=None,
+                    consume=False,
+                )
+            except BaseException as exc:  # noqa: BLE001
+                exc_b.append(exc)
+
+        t_hold = threading.Thread(target=hold_roles)
+        t_hold.start()
+        self.assertTrue(locked.wait(timeout=3.0))
+        ta = threading.Thread(target=run_require_in_tx)
+        tb = threading.Thread(target=run_authorize_over_cap)
+        ta.start()
+        tb.start()
+        time.sleep(1.3)
+        release.set()
+        t_hold.join(timeout=5.0)
+        ta.join(timeout=5.0)
+        tb.join(timeout=5.0)
+
+        self.assertEqual(len(exc_a), 1)
+        self.assertIsInstance(exc_a[0], PermissionError)
+        self.assertEqual(len(exc_b), 1)
+        self.assertIsInstance(exc_b[0], PermissionError)
+
+    def test_r1_p2_1_non_bool_consume_and_require_human_executor_refused_live_pg(self):
+        conn = self._app_conn(T_SYN)
+        now = self._db_clock(conn)
+        oc_req = dc.initiate_over_cap_send(
+            conn,
+            tenant_id=T_SYN,
+            notice_id=NOTICE_3,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="b53u-dean",
+            reason="PG18 R1 P2-1 exact bool test",
+            ttl_seconds=600,
+            now=now,
+        )
+        dc.countersign_dual_control(
+            conn,
+            tenant_id=T_SYN,
+            request_id=oc_req.request_id,
+            expected_commitment=oc_req.action_commitment,
+            second_actor_ref="b53u-provost",
+            reason="PG18 R1 P2-1 co-sign",
+            now=now + timedelta(seconds=1),
+        )
+        target_ref, payload = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_3, recipient_count=200, artifact_hash=HASH_A, zone=None
+        )
+        with self.assertRaises(ValueError):
+            dc.authorize_over_cap_send(
+                conn,
+                tenant_id=T_SYN,
+                request_id=oc_req.request_id,
+                notice_id=NOTICE_3,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                executed_by_ref="dispatch-fence",
+                now=now + timedelta(seconds=5),
+                consume="false",  # type: ignore[arg-type]
+            )
+        with self.assertRaises(ValueError):
+            dc.consume_dual_control(
+                conn,
+                tenant_id=T_SYN,
+                request_id=oc_req.request_id,
+                power_kind=dc.POWER_OVER_CAP_SEND,
+                target_ref=target_ref,
+                action_payload=payload,
+                executed_by_ref="dispatch-fence",
+                now=now + timedelta(seconds=5),
+                require_human_executor="false",  # type: ignore[arg-type]
+            )
+        with self.assertRaises(ValueError):
+            freeze_mod.authorize_tenant_freeze_change(
+                conn,
+                tenant_id=T_SYN,
+                request_id=oc_req.request_id,
+                frozen=True,
+                executed_by_ref="b53u-dean",
+                now=now + timedelta(seconds=5),
+                consume="false",  # type: ignore[arg-type]
+            )
+        # Grant must still be unconsumed ('countersigned')!
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s",
+                (T_SYN, oc_req.request_id),
+            )
+            self.assertEqual(cur.fetchone()[0], "countersigned")
 
 
 if __name__ == "__main__":

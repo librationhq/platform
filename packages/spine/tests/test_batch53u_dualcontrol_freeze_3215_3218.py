@@ -44,7 +44,7 @@ Fictional data only (example.edu, 555-01xx).
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 import hashlib
 import json
 import pathlib
@@ -1593,6 +1593,445 @@ class Issue3218CapabilityGrantPolicyAndFreezeHumanExecutorTest(unittest.TestCase
             now=BASE_NOW + timedelta(seconds=20),
         )
         self.assertEqual(consumed.state, "consumed")
+
+
+class _BypassClock(datetime):
+    """datetime subclass that lies in comparisons to bypass expiry checks."""
+
+    def astimezone(self, tz=None):
+        return self
+
+    def __ge__(self, other):
+        return False
+
+    def __lt__(self, other):
+        return False
+
+
+class _NaiveReturnClock(datetime):
+    """datetime subclass whose astimezone() returns a naive datetime."""
+
+    def astimezone(self, tz=None):
+        return datetime(self.year, self.month, self.day, self.hour, self.minute, self.second)
+
+
+class _SpoofAddClock(datetime):
+    """datetime subclass whose addition returns year 2099."""
+
+    def astimezone(self, tz=None):
+        return self
+
+    def __add__(self, other):
+        return datetime(2099, 1, 1, tzinfo=timezone.utc)
+
+
+class _RaisingTz(tzinfo):
+    def utcoffset(self, dt):
+        raise TypeError("broken tzinfo")
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "BAD"
+
+
+class _EvilTimedelta(timedelta):
+    pass
+
+
+class _EvilOffsetTz(tzinfo):
+    def utcoffset(self, dt):
+        return _EvilTimedelta(hours=1)
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "EVIL"
+
+
+class _FlippingTz(tzinfo):
+    """tzinfo returning different offsets on 1st vs 2nd utcoffset() call (TOCTOU probe)."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def utcoffset(self, dt):
+        self.calls += 1
+        return timedelta(hours=1 if self.calls == 1 else -5)
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "FLIP"
+
+
+class SideKickRound1FindingsTest(unittest.TestCase):
+    """Fail-first witnesses for Side-Kick Round 1 findings ([P1-1], [P1-2], [P1-3], [P2-1])."""
+
+    def setUp(self) -> None:
+        self.db = _Batch53uFakeDB()
+        self.conn = self.db.open_session(T1)
+
+    def test_p1_1_validate_clock_rejects_datetime_subclasses_and_evil_tzinfo(self):
+        # 1. Exact type(now) is datetime rejects _BypassClock, _NaiveReturnClock, _SpoofAddClock
+        expired_bypass = _BypassClock(2027, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
+        naive_ret = _NaiveReturnClock(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
+        spoof_add = _SpoofAddClock(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
+        for bad_clock in (expired_bypass, naive_ret, spoof_add):
+            with self.subTest(bad_clock=type(bad_clock).__name__):
+                with self.assertRaises(ValueError):
+                    dc.validate_clock(bad_clock)
+
+        # 2. Custom tzinfo raising TypeError -> ValueError (never raw TypeError)
+        with self.assertRaises(ValueError):
+            dc.validate_clock(datetime(2026, 12, 15, 12, 0, 0, tzinfo=_RaisingTz()))
+
+        # 3. Custom tzinfo returning timedelta subclass -> ValueError
+        with self.assertRaises(ValueError):
+            dc.validate_clock(datetime(2026, 12, 15, 12, 0, 0, tzinfo=_EvilOffsetTz()))
+
+        # 4. utcoffset() called strictly ONCE (prevents double-utcoffset TOCTOU)
+        flip_tz = _FlippingTz()
+        utc_val = dc.validate_clock(datetime(2026, 12, 15, 12, 0, 0, tzinfo=flip_tz))
+        self.assertEqual(flip_tz.calls, 1)
+        self.assertIs(type(utc_val), datetime)
+        self.assertIs(utc_val.tzinfo, timezone.utc)
+        self.assertEqual(utc_val, datetime(2026, 12, 15, 11, 0, 0, tzinfo=timezone.utc))
+
+        # 5. End-to-end: _BypassClock cannot pass a 365-day-expired grant through require_dual_control
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Bypass clock E2E check",
+            ttl_seconds=60,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign bypass clock test",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        target_ref, payload = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_1, recipient_count=200, artifact_hash=HASH_A, zone=None
+        )
+        with self.assertRaises(ValueError):
+            dc.require_dual_control(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                power_kind=dc.POWER_OVER_CAP_SEND,
+                target_ref=target_ref,
+                action_payload=payload,
+                now=expired_bypass,
+            )
+
+    def test_p1_2_require_in_tx_and_unpinned_over_cap_grant_evaluate_clock_post_lock(self):
+        from unittest import mock
+
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="P1-2 post-lock require_in_tx test",
+            ttl_seconds=30,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign P1-2 test",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        target_ref, payload = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_1, recipient_count=200, artifact_hash=HASH_A, zone=None
+        )
+        # Direct _require_dual_control_in_tx(now=None) refuses grant expiring during lock wait
+        self.db.clock = BASE_NOW + timedelta(seconds=25)
+        self.db.advance_clock_on_lock["operator_roles"] = timedelta(seconds=10)
+        self.db.executed_sql.clear()
+        with self.assertRaises(PermissionError):
+            with self.conn.transaction():
+                dc._require_dual_control_in_tx(
+                    self.conn,
+                    tenant_id=T1,
+                    request_id=req.request_id,
+                    power_kind=dc.POWER_OVER_CAP_SEND,
+                    target_ref=target_ref,
+                    action_payload=payload,
+                    now=None,
+                )
+        idx_roles = next(
+            i for i, s in enumerate(self.db.executed_sql)
+            if s == "LOCK TABLE spine.operator_roles IN SHARE MODE"
+        )
+        idx_clk = next(
+            i for i, s in enumerate(self.db.executed_sql)
+            if s == "SELECT clock_timestamp()"
+        )
+        self.assertLess(idx_roles, idx_clk)
+
+        # dispatch._has_valid_unpinned_over_cap_grant_in_tx(dual_control_now=None)
+        # returns False (does NOT skip #655 sticky hold!) when grant expires during lock wait
+        orig_exec = _Batch53uCursor.execute
+
+        def meta_exec(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT s.recipient_count, a.rendering_hash FROM spine.notices"):
+                cur_self._rows = [(200, HASH_A)]
+                cur_self._idx = 0
+                return
+            return orig_exec(cur_self, sql, params)
+
+        self.db.clock = BASE_NOW + timedelta(seconds=25)
+        self.db.advance_clock_on_lock["operator_roles"] = timedelta(seconds=10)
+        with mock.patch.object(_Batch53uCursor, "execute", meta_exec):
+            with self.conn.transaction(), self.conn.cursor() as cur:
+                valid = dispatch_mod._has_valid_unpinned_over_cap_grant_in_tx(
+                    cur,
+                    tenant_id=T1,
+                    notice_id=NOTICE_1,
+                    dual_control_request_id=req.request_id,
+                    dual_control_now=None,
+                )
+        self.assertFalse(valid)
+
+    def test_p1_3_authorize_over_cap_send_and_current_epoch_evaluate_clock_post_lock(self):
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="P1-3 post-lock authorize_over_cap_send test",
+            ttl_seconds=30,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign P1-3 test",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        # 1. authorize_over_cap_send(now=None, consume=False) evaluates clock AFTER all 3 locks
+        self.db.clock = BASE_NOW + timedelta(seconds=25)
+        self.db.advance_clock_on_lock["operator_roles"] = timedelta(seconds=10)
+        self.db.executed_sql.clear()
+        with self.assertRaises(PermissionError):
+            dc.authorize_over_cap_send(
+                self.conn,
+                tenant_id=T1,
+                request_id=req.request_id,
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                executed_by_ref="dispatch-fence",
+                now=None,
+                zone=None,
+                consume=False,
+            )
+        idx_dcr = next(
+            i for i, s in enumerate(self.db.executed_sql)
+            if "FROM spine.dual_control_requests" in s and "FOR SHARE" in s
+        )
+        idx_ops = next(
+            i for i, s in enumerate(self.db.executed_sql)
+            if "FROM spine.operators" in s and "FOR SHARE" in s
+        )
+        idx_roles = next(
+            i for i, s in enumerate(self.db.executed_sql)
+            if s == "LOCK TABLE spine.operator_roles IN SHARE MODE"
+        )
+        idx_clk = next(
+            i for i, s in enumerate(self.db.executed_sql)
+            if s == "SELECT clock_timestamp()"
+        )
+        self.assertLess(idx_dcr, idx_ops)
+        self.assertLess(idx_ops, idx_roles)
+        self.assertLess(idx_roles, idx_clk)
+
+        # 2. autocommit=False, IDLE safety: authorize_over_cap_send(now=None) must
+        #    refuse BEFORE executing any SQL (zero clock_timestamp / zero INTRANS strand)
+        non_ac = self.db.open_session(T1, autocommit=False)
+        self.db.executed_sql.clear()
+        with self.assertRaises(ValueError):
+            dc.authorize_over_cap_send(
+                non_ac,
+                tenant_id=T1,
+                request_id=req.request_id,
+                notice_id=NOTICE_1,
+                recipient_count=200,
+                artifact_hash=HASH_A,
+                executed_by_ref="dispatch-fence",
+                now=None,
+                zone=None,
+                consume=False,
+            )
+        self.assertEqual(self.db.executed_sql, [])
+        self.assertEqual(non_ac.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+
+        # 3. current_epoch source must pass now=dual_control_now directly (no pre-lock _db_now)
+        import inspect
+
+        src = inspect.getsource(dispatch_mod.current_epoch)
+        self.assertNotIn("_db_now(conn)", src)
+        self.assertIn("now=dual_control_now", src)
+
+    def test_p2_1_exact_bool_enforced_on_consume_and_require_human_executor(self):
+        # Create a live countersigned over_cap_send grant and a tenant freeze grant
+        oc_req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=200,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="P2-1 exact bool test",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=oc_req.request_id,
+            expected_commitment=oc_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign P2-1 test",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        target_ref, payload = dc.build_over_cap_send_payload(
+            notice_id=NOTICE_1, recipient_count=200, artifact_hash=HASH_A, zone=None
+        )
+
+        # Non-bool consume (including truthy "false"!) MUST raise ValueError and NOT burn grant!
+        for bad_bool in ("false", "true", 0, 1, None, []):
+            with self.subTest(bad_bool=bad_bool):
+                with self.assertRaises(ValueError):
+                    dc.authorize_over_cap_send(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        notice_id=NOTICE_1,
+                        recipient_count=200,
+                        artifact_hash=HASH_A,
+                        executed_by_ref="dispatch-fence",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        consume=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    dc.authorize_structural_graph_edit(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        graph_id="graph-1",
+                        release_hash=HASH_A,
+                        executed_by_ref="dean-rivera",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        consume=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    dc.authorize_bulk_person_export(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        export_scope="scope-1",
+                        subject_count=50,
+                        query_hash=HASH_A,
+                        executed_by_ref="dean-rivera",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        consume=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    dc.authorize_privileged_capability_grant(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        grantee_ref="r-okafor",
+                        capability_name="approver",
+                        zone="zone-north",
+                        executed_by_ref="dean-rivera",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        consume=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    freeze_mod.authorize_global_freeze_change(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        frozen=True,
+                        executed_by_ref="dean-rivera",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        consume=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    freeze_mod.authorize_tenant_freeze_change(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        frozen=True,
+                        executed_by_ref="dean-rivera",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        consume=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    dc.consume_dual_control(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        power_kind=dc.POWER_OVER_CAP_SEND,
+                        target_ref=target_ref,
+                        action_payload=payload,
+                        executed_by_ref="dispatch-fence",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        require_human_executor=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    dc._require_dual_control_with_executor(
+                        self.conn,
+                        tenant_id=T1,
+                        request_id=oc_req.request_id,
+                        power_kind=dc.POWER_OVER_CAP_SEND,
+                        target_ref=target_ref,
+                        action_payload=payload,
+                        executed_by_ref="dispatch-fence",
+                        now=BASE_NOW + timedelta(seconds=10),
+                        require_human_executor=bad_bool,  # type: ignore[arg-type]
+                    )
+                with self.assertRaises(ValueError):
+                    with self.conn.transaction():
+                        dc._consume_dual_control_in_tx(
+                            self.conn,
+                            tenant_id=T1,
+                            request_id=oc_req.request_id,
+                            power_kind=dc.POWER_OVER_CAP_SEND,
+                            target_ref=target_ref,
+                            action_payload=payload,
+                            executed_by_ref="dispatch-fence",
+                            now=BASE_NOW + timedelta(seconds=10),
+                            require_human_executor=bad_bool,  # type: ignore[arg-type]
+                        )
+        # Verify the grant was NEVER burned by consume="false"
+        self.assertEqual(self.db.requests[oc_req.request_id]["state"], "countersigned")
 
 
 if __name__ == "__main__":

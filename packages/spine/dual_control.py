@@ -321,13 +321,44 @@ def validate_ttl_seconds(ttl_seconds: int) -> int:
     return ttl_seconds
 
 
+def _validate_bool(value: bool, *, field_name: str) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{field_name} must be a boolean")
+    return value
+
+
 def validate_clock(now: datetime) -> datetime:
-    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+    if type(now) is not datetime or now.tzinfo is None:
         raise ValueError("now must be a timezone-aware datetime")
     try:
-        return now.astimezone(timezone.utc)
+        offset = now.utcoffset()
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError("now must be a timezone-aware datetime") from exc
+    if (
+        offset is None
+        or type(offset) is not timedelta
+        or not (-timedelta(days=1) < offset < timedelta(days=1))
+    ):
+        raise ValueError("now must be a timezone-aware datetime")
+    try:
+        naive_utc = (
+            datetime(
+                now.year,
+                now.month,
+                now.day,
+                now.hour,
+                now.minute,
+                now.second,
+                now.microsecond,
+            )
+            - offset
+        )
     except OverflowError as exc:
         raise ValueError("now overflows UTC datetime range") from exc
+    utc = naive_utc.replace(tzinfo=timezone.utc)
+    if type(utc) is not datetime or utc.tzinfo is not timezone.utc:
+        raise ValueError("now must be a timezone-aware datetime")
+    return utc
 
 
 def _normalize_digest_bytes(value: bytes | bytearray | memoryview | str, *, field_name: str) -> bytes:
@@ -643,6 +674,8 @@ def _resolve_executor_actor(
       honestly as a `system_job` (e.g. `dispatch-fence`, `dispatch-hold`,
       `export-worker`).
     """
+    _validate_bool(require_human, field_name="require_human")
+    _validate_bool(lock_roles, field_name="lock_roles")
     canonical_ref = canonicalize_actor_ref(executor, field_name="executed_by_ref")
     as_uuid = _parse_optional_uuid(canonical_ref)
     locked_rows = _lock_operators_for_share(
@@ -811,6 +844,7 @@ def _resolve_authorized_operator(
 ) -> tuple[str, str]:
     """Resolve an active operator in `spine.operators` (`FOR SHARE`) and verify
     role authority under `LOCK TABLE spine.operator_roles IN SHARE MODE`."""
+    _validate_bool(lock_roles, field_name="lock_roles")
     operator_id, handle = _resolve_active_operator(
         conn,
         tenant_id=tenant_id,
@@ -961,6 +995,7 @@ def _resolve_executor_from_locked_rows(
     require_human: bool,
 ) -> tuple[str, str]:
     """Resolve `(actor_type, actor_ref)` from already-locked `spine.operators` rows."""
+    _validate_bool(require_human, field_name="require_human")
     rows = _match_locked_operator_rows(
         locked_rows, canonical_ref=canonical_ref, as_uuid=as_uuid
     )
@@ -1180,6 +1215,7 @@ def _verify_countersigned_record(
 ) -> None:
     # D1: Re-validate persisted text fields against invisible / bidi smuggling
     # so pre-existing or forged rows can never be consumed.
+    _validate_bool(lock_roles, field_name="lock_roles")
     validate_target_ref(record.target_ref)
     validate_visible_reason(record.reason, field_name="reason")
 
@@ -1904,18 +1940,24 @@ def _require_dual_control_in_tx(
     power_kind: str,
     target_ref: str,
     action_payload: Mapping[str, Any],
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
 ) -> DualControlRequest:
     """Read-only verification of a countersigned grant INSIDE a caller's open
     `READ COMMITTED` transaction (acquires `FOR SHARE` on the request row so
-    concurrent revocation/consumption blocks until the guarded tx ends)."""
+    concurrent revocation/consumption blocks until the guarded tx ends).
+
+    When `now is None`, evaluates `SELECT clock_timestamp()` STRICTLY AFTER
+    acquiring `dual_control_requests FOR SHARE`, `spine.operators ORDER BY
+    operator_id ASC FOR SHARE`, and `LOCK TABLE spine.operator_roles IN SHARE
+    MODE`, so grants expiring across lock waits fail closed.
+    """
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
-    now_utc = validate_clock(now)
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
     cleaned_payload, payload_json = _materialize_action_payload(action_payload)
     expected_commitment = _compute_commitment_from_canonical(
         tenant_id=tenant_id,
@@ -1950,6 +1992,10 @@ def _require_dual_control_in_tx(
         executor=None,
     )
     _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    if now_utc is None:
+        with conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            now_utc = validate_clock(cur.fetchone()[0])
     _verify_countersigned_record(
         conn,
         record=record,
@@ -1975,20 +2021,26 @@ def _require_dual_control_with_executor(
     target_ref: str,
     action_payload: Mapping[str, Any],
     executed_by_ref: str,
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
     require_human_executor: bool = False,
 ) -> DualControlRequest:
     """Read-only (`consume=False`) verification of BOTH a countersigned grant
     AND its executing actor inside ONE `READ COMMITTED` transaction, preserving
-    the strict acyclic lock order `dual_control_requests -> operators -> operator_roles`."""
+    the strict acyclic lock order `dual_control_requests -> operators -> operator_roles`.
+
+    When `now is None`, evaluates `SELECT clock_timestamp()` STRICTLY AFTER
+    acquiring all three locks inside the transaction (and AFTER checking
+    `_assert_connection_contract(conn)`, keeping `autocommit=False, IDLE` safe).
+    """
+    _validate_bool(require_human_executor, field_name="require_human_executor")
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
     executor = validate_target_ref(executed_by_ref)
-    now_utc = validate_clock(now)
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
     cleaned_payload, payload_json = _materialize_action_payload(action_payload)
     expected_commitment = _compute_commitment_from_canonical(
         tenant_id=tenant_id,
@@ -2037,6 +2089,10 @@ def _require_dual_control_with_executor(
             require_human=require_human_executor,
         )
         _lock_operator_roles_share(conn, tenant_id=tenant_id)
+        if now_utc is None:
+            with conn.cursor() as cur:
+                cur.execute("SELECT clock_timestamp()")
+                now_utc = validate_clock(cur.fetchone()[0])
         _verify_countersigned_record(
             conn,
             record=record,
@@ -2176,6 +2232,7 @@ def _consume_dual_control_in_tx(
     The wired door MUST call `_assert_connection_contract(conn)` before opening
     `with conn.transaction():` and then call this helper inside that transaction.
     """
+    _validate_bool(require_human_executor, field_name="require_human_executor")
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
@@ -2284,18 +2341,19 @@ def consume_dual_control(
     target_ref: str,
     action_payload: Mapping[str, Any],
     executed_by_ref: str,
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
     require_human_executor: bool = False,
 ) -> DualControlRequest:
     """Atomically verify and consume a countersigned dual-control authorization (single-use)."""
+    _validate_bool(require_human_executor, field_name="require_human_executor")
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
     executor = validate_target_ref(executed_by_ref)
-    now_utc = validate_clock(now)
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
     # Materialize payload ONCE before opening a transaction
     cleaned_payload, _payload_json = _materialize_action_payload(action_payload)
     _assert_connection_contract(conn)
@@ -2754,10 +2812,11 @@ def authorize_over_cap_send(
     recipient_count: int,
     artifact_hash: bytes | bytearray | memoryview | str,
     executed_by_ref: str,
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_over_cap_send_payload(
         notice_id=notice_id,
         recipient_count=recipient_count,
@@ -2847,6 +2906,7 @@ def authorize_structural_graph_edit(
     now: datetime,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_structural_graph_edit_payload(
         graph_id=graph_id,
         release_hash=release_hash,
@@ -2941,6 +3001,7 @@ def authorize_bulk_person_export(
     now: datetime,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_bulk_person_export_payload(
         export_scope=export_scope,
         subject_count=subject_count,
@@ -3058,6 +3119,7 @@ def authorize_privileged_capability_grant(
     now: datetime,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_privileged_capability_grant_payload(
         grantee_ref=grantee_ref,
         capability_name=capability_name,

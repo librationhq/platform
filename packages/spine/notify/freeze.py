@@ -163,6 +163,8 @@ def authorize_global_freeze_change(
     consume: bool = True,
 ) -> _dual_control.DualControlRequest:
     """Verify (and optionally consume) a platform-role countersigned dual-control grant for `global_send_freeze`."""
+    if type(consume) is not bool:
+        raise ValueError("consume must be a boolean")
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
     validated_executor = _dual_control.validate_target_ref(executed_by_ref)
     _dual_control._assert_connection_contract(conn)
@@ -233,6 +235,8 @@ def authorize_tenant_freeze_change(
     consume: bool = True,
 ) -> _dual_control.DualControlRequest:
     """Verify (and optionally consume) a countersigned dual-control grant for this tenant's send freeze."""
+    if type(consume) is not bool:
+        raise ValueError("consume must be a boolean")
     target_ref, payload = build_tenant_freeze_change_payload(
         tenant_id=tenant_id, frozen=frozen
     )
