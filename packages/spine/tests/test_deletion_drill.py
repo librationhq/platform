@@ -545,7 +545,7 @@ class DeletionDrillLivePg(unittest.TestCase):
             " AND t.table_name = c.table_name "
             "WHERE t.table_type = 'BASE TABLE' "
             "  AND c.table_schema NOT IN ('pg_catalog', 'information_schema') "
-            "  AND c.table_schema NOT LIKE 'pg\\_%' "
+            "  AND c.table_schema NOT LIKE %s "
             "  AND EXISTS ("
             "      SELECT 1 FROM information_schema.columns tc "
             "      WHERE tc.table_schema = c.table_schema "
@@ -558,7 +558,8 @@ class DeletionDrillLivePg(unittest.TestCase):
             "      OR c.udt_name IN ('_text', '_varchar', '_bpchar', "
             "                        '_jsonb', '_json')"
             "  ) "
-            "ORDER BY c.table_schema, c.table_name, c.ordinal_position"
+            "ORDER BY c.table_schema, c.table_name, c.ordinal_position",
+            "pg\\_%",
         )
         grouped: dict[str, list[tuple[str, str, str, str, str]]] = {}
         discovered_cols: set[tuple[str, str]] = set()

@@ -159,6 +159,20 @@ _EXPECTED_SPINE_ROLES: tuple[str, ...] = (
     "spine_graph_owner",
     "spine_routing_reader",
 )
+# Migration 0017 deliberately grants `spine_console_owner` to NOBODY ("exists
+# only to own a view"), while the other four platform roles are assumable by
+# `postgres` via `GRANT <role> TO CURRENT_USER`.
+_ASSUMABLE_SPINE_ROLES: frozenset[str] = frozenset(
+    {
+        "spine_app",
+        "spine_console_reader",
+        "spine_graph_owner",
+        "spine_routing_reader",
+    }
+)
+_NON_ASSUMABLE_SPINE_ROLES: frozenset[str] = frozenset(
+    {"spine_console_owner"}
+)
 
 _RI_CENSUS_COUNT_SQL = """
 SELECT count(*),
@@ -1054,16 +1068,16 @@ class ExportRebuildDrill(unittest.TestCase):
         globals_path = workdir / "cluster_globals.sql"
         globals_path.write_text(globals_sql, encoding="utf-8")
 
-        non_comment_lines = [
-            line.strip()
-            for line in globals_sql.splitlines()
-            if line.strip() and not line.strip().startswith("--")
-        ]
-        statements = [
-            stmt.strip()
-            for stmt in "\n".join(non_comment_lines).split(";")
-            if stmt.strip()
-        ]
+        non_comment_lines: list[str] = []
+        for line in globals_sql.splitlines():
+            stripped_line = line.strip()
+            if len(stripped_line) > 0 and not stripped_line.startswith("--"):
+                non_comment_lines.append(stripped_line)
+        statements: list[str] = []
+        for raw_stmt in "\n".join(non_comment_lines).split(";"):
+            stripped_stmt = raw_stmt.strip()
+            if len(stripped_stmt) > 0:
+                statements.append(stripped_stmt)
 
         replay_stmts: list[str] = []
         for role in _EXPECTED_SPINE_ROLES:
@@ -1074,7 +1088,7 @@ class ExportRebuildDrill(unittest.TestCase):
                 s for s in statements if s.startswith(f"ALTER ROLE {role} WITH ")
             ]
             grant_matches = [
-                s for s in statements if s.startswith(f"GRANT {role} TO postgres")
+                s for s in statements if s.startswith(f"GRANT {role} TO ")
             ]
             self.assertEqual(
                 len(create_matches),
@@ -1101,11 +1115,25 @@ class ExportRebuildDrill(unittest.TestCase):
                     f"globals dump ALTER ROLE {role} missing {attr}: "
                     f"{alter_matches[0]}",
                 )
-            self.assertGreaterEqual(
-                len(grant_matches),
-                1,
-                f"globals dump missing GRANT {role} TO postgres",
-            )
+            if role in _NON_ASSUMABLE_SPINE_ROLES:
+                self.assertEqual(
+                    len(grant_matches),
+                    0,
+                    f"non-assumable definer-view owner {role} must have zero "
+                    f"role-membership GRANTs in globals dump: {grant_matches}",
+                )
+            else:
+                self.assertIn(role, _ASSUMABLE_SPINE_ROLES)
+                postgres_grants = [
+                    s
+                    for s in grant_matches
+                    if s.startswith(f"GRANT {role} TO postgres")
+                ]
+                self.assertGreaterEqual(
+                    len(postgres_grants),
+                    1,
+                    f"globals dump missing GRANT {role} TO postgres",
+                )
             replay_stmts.extend(create_matches)
             replay_stmts.extend(alter_matches)
             replay_stmts.extend(grant_matches)
