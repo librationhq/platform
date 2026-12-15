@@ -2173,8 +2173,9 @@ class DualControlPGTest(unittest.TestCase):
                 non_ac.info.transaction_status,
                 psycopg.pq.TransactionStatus.IDLE,
             )
-            # Bidi-reversed reason passes has_visible_character but fails 0109's spine.is_visible_text CHECK
-            with self.assertRaises(psycopg.errors.CheckViolation):
+            # (a) Bidi-reversed reason is caught pre-DB by validate_visible_reason (ValueError)
+            # without touching or consuming the grant.
+            with self.assertRaises(ValueError):
                 freeze_mod.lift_global_freeze(
                     self.admin,
                     tenant_id=T3,
@@ -2185,13 +2186,55 @@ class DualControlPGTest(unittest.TestCase):
                 )
             self.assertEqual(_req_state(frz_req.request_id), "countersigned")
             self.assertEqual(_consumed_staged_count(frz_req.request_id), 0)
+            # (b) Genuine DB-level failure inside the freeze UPDATE rolls back BOTH
+            # dual_control_requests ('countersigned') and spine.event_staging (0 staged rows).
+            with self.admin.cursor() as cur:
+                cur.execute(
+                    "CREATE OR REPLACE FUNCTION spine._tmp_dc_r2f1_abort() "
+                    "RETURNS trigger LANGUAGE plpgsql AS $$ "
+                    "BEGIN "
+                    "  IF NEW.policy_key = 'global_send_freeze' THEN "
+                    "    RAISE EXCEPTION 'simulated freeze write failure' "
+                    "      USING ERRCODE = 'check_violation'; "
+                    "  END IF; "
+                    "  RETURN NEW; "
+                    "END; $$"
+                )
+                cur.execute(
+                    "DROP TRIGGER IF EXISTS tmp_dc_r2f1_abort ON spine.send_policy"
+                )
+                cur.execute(
+                    "CREATE TRIGGER tmp_dc_r2f1_abort "
+                    "BEFORE UPDATE ON spine.send_policy "
+                    "FOR EACH ROW EXECUTE FUNCTION spine._tmp_dc_r2f1_abort()"
+                )
+            try:
+                with self.assertRaises(psycopg.errors.CheckViolation):
+                    freeze_mod.lift_global_freeze(
+                        self.admin,
+                        tenant_id=T3,
+                        request_id=frz_req.request_id,
+                        actor_ref="dc-dean",
+                        reason="Valid lift aborted by DB trigger for rollback witness",
+                        now=BASE_NOW + timedelta(seconds=16),
+                    )
+            finally:
+                with self.admin.cursor() as cur:
+                    cur.execute(
+                        "DROP TRIGGER IF EXISTS tmp_dc_r2f1_abort ON spine.send_policy"
+                    )
+                    cur.execute(
+                        "DROP FUNCTION IF EXISTS spine._tmp_dc_r2f1_abort()"
+                    )
+            self.assertEqual(_req_state(frz_req.request_id), "countersigned")
+            self.assertEqual(_consumed_staged_count(frz_req.request_id), 0)
             # Retry with valid reason succeeds
             lifted = freeze_mod.lift_global_freeze(
                 self.admin,
                 tenant_id=T3,
                 request_id=frz_req.request_id,
                 actor_ref="dc-dean",
-                reason="Clean lift after rolled-back bidi attempt",
+                reason="Clean lift after rolled-back DB trigger attempt",
                 now=BASE_NOW + timedelta(seconds=17),
             )
             self.assertEqual(lifted.state, "consumed")
@@ -3494,19 +3537,21 @@ class DualControlPGTest(unittest.TestCase):
                 "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) VALUES "
                 "(%s, 'r3-dean', 'R3 Dean', crypt('meridian-sandbox', gen_salt('bf')), true), "
                 "(%s, 'r3-provost', 'R3 Provost', crypt('meridian-sandbox', gen_salt('bf')), true), "
-                "(%s, 'r3-shield', 'R3 Shield', crypt('meridian-sandbox', gen_salt('bf')), true), "
                 "(%s, 'r3-dual-shield', 'R3 Dual Shield', crypt('meridian-sandbox', gen_salt('bf')), true), "
                 "(%s, 'r3-dual-backup', 'R3 Dual Backup', crypt('meridian-sandbox', gen_salt('bf')), true), "
                 "(%s, 'r3-inactive', 'R3 Inactive', crypt('meridian-sandbox', gen_salt('bf')), false), "
                 "(%s, 'r3-grantee', 'R3 Grantee', crypt('meridian-sandbox', gen_salt('bf')), true) "
                 "ON CONFLICT (tenant_id, handle) DO NOTHING",
-                (T7, T7, T7, T7, T7, T7, T7),
+                (T7, T7, T7, T7, T7, T7),
             )
+            # 0137 `operator_roles_one_shield_seat_each` allows at most ONE
+            # `shield_officer` and ONE `shield_backup` per tenant: seat
+            # `r3-dual-shield` as T7's sole `shield_officer` (+ `approver`) and
+            # `r3-dual-backup` as T7's sole `shield_backup` (+ `approver`).
             cur.execute(
                 "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
                 "(%s, 'r3-dean', 'approver', NULL, 'test:dc-r3'), "
                 "(%s, 'r3-provost', 'approver', NULL, 'test:dc-r3'), "
-                "(%s, 'r3-shield', 'shield_officer', NULL, 'test:dc-r3'), "
                 "(%s, 'r3-dual-shield', 'approver', NULL, 'test:dc-r3'), "
                 "(%s, 'r3-dual-shield', 'shield_officer', NULL, 'test:dc-r3'), "
                 "(%s, 'r3-dual-backup', 'approver', NULL, 'test:dc-r3'), "
@@ -3514,8 +3559,10 @@ class DualControlPGTest(unittest.TestCase):
                 "(%s, 'r3-inactive', 'approver', NULL, 'test:dc-r3'), "
                 "(%s, 'r3-grantee', 'on_call', NULL, 'test:dc-r3') "
                 "ON CONFLICT DO NOTHING",
-                (T7, T7, T7, T7, T7, T7, T7, T7, T7),
+                (T7, T7, T7, T7, T7, T7, T7, T7),
             )
+            self.assertTrue(roles_mod.is_shield_seat(cur, T7, "r3-dual-shield"))
+            self.assertTrue(roles_mod.is_shield_seat(cur, T7, "r3-dual-backup"))
             for node_id, prefix, count in (
                 ("space-r3-100a", "r3-a100", 100),
                 ("space-r3-80a", "r3-a80", 80),
@@ -3599,7 +3646,7 @@ class DualControlPGTest(unittest.TestCase):
             dc.countersign_dual_control(
                 app_t7, tenant_id=T7, request_id=b_req.request_id,
                 expected_commitment=b_req.action_commitment,
-                second_actor_ref="r3-shield", reason="PG18 shield bulk co-sign",
+                second_actor_ref="r3-dual-shield", reason="PG18 shield bulk co-sign",
                 now=BASE_NOW + timedelta(seconds=5),
             )
             for flag in (False, True):
@@ -3644,7 +3691,7 @@ class DualControlPGTest(unittest.TestCase):
             b_ok = dc.authorize_bulk_person_export(
                 app_t7, tenant_id=T7, request_id=b_req.request_id,
                 export_scope="r3-scope", subject_count=200, query_hash=HASH_A,
-                executed_by_ref="r3-shield",
+                executed_by_ref="r3-dual-shield",
                 now=BASE_NOW + timedelta(seconds=10), consume=False,
             )
             self.assertEqual(b_ok.state, "countersigned")
@@ -3884,6 +3931,41 @@ class DualControlPGTest(unittest.TestCase):
                 dual_control_request_id=None,
                 dual_control_now=BASE_NOW + timedelta(seconds=20),
             )
+            # Local Attacker [P1]: even when outbox.claimed_epoch pins an EXPIRED older
+            # grant dc_old, a subsequent unexpired renewal dc_new consumed on Beat 1
+            # MUST win on Beat 2 (dual_control_request_id=None)!
+            dc_old = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_hold, recipient_count=100,
+                artifact_hash=h_hold, first_actor_ref="r3-dean",
+                reason="PG18 expired pinned grant witness", ttl_seconds=10,
+                now=BASE_NOW - timedelta(seconds=300), zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_old.request_id,
+                expected_commitment=dc_old.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 expired grant co-sign",
+                now=BASE_NOW - timedelta(seconds=295),
+            )
+            dc.authorize_over_cap_send(
+                app_t7, tenant_id=T7, request_id=dc_old.request_id,
+                notice_id=n_hold, recipient_count=100, artifact_hash=h_hold,
+                executed_by_ref="dispatch-fence",
+                now=BASE_NOW - timedelta(seconds=294), consume=True,
+            )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "UPDATE spine.outbox SET claimed_epoch = "
+                    "jsonb_build_object('policy_cap', jsonb_build_object('cap', 150, 'dual_control_request_id', %s)) "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (dc_old.request_id, T7, o_hold),
+                )
+            # dc_old is expired at BASE_NOW + 25s, dc_hold is unexpired -> Beat 2 MUST pick dc_hold!
+            verify_hold_epoch(
+                self.admin, tenant_id=T7, notice_id=n_hold,
+                dual_control_request_id=None,
+                dual_control_now=BASE_NOW + timedelta(seconds=25),
+            )
             # Non-poisoning: fresh 60-person single-sig notice succeeds (80 + 60 = 140 <= 150,
             # because n_hold's 100 dispatched rows are EXEMPT via consumed over_cap_send grant!)
             n_60, _o_60, _h_60 = _make_t7_notice("space-r3-60a", "P1-2 non-poison 60")
@@ -3927,6 +4009,14 @@ class DualControlPGTest(unittest.TestCase):
                     app_t7, actor_ref="r3-dean", reason="PG18 P2-5 cleanup lift",
                     frozen=False, tenant_id=T7,
                 )
+
+            # Local Attacker [P2]: split-witness invisible pairs refused on set_freeze
+            for split_bad in ("\u00ad\U00013441", "\ue000\u2800", "\u00ad\u3164"):
+                with self.assertRaisesRegex(ValueError, "never anonymous"):
+                    freeze_mod.set_freeze(
+                        app_t7, actor_ref="r3-dean", reason=split_bad,
+                        frozen=True, tenant_id=T7,
+                    )
 
             # release_deferred with uppercase UUID key in dual_control_request_ids
             n_u, _o_u, h_u = _make_t7_notice("space-r3-160u", "P2-5 uppercase key 160")

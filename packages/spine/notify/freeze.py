@@ -455,20 +455,29 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     re-key), so `tenant_id=None` is always an UPDATE."""
     if not isinstance(frozen, bool):
         raise ValueError("frozen must be a boolean")
-    if not (has_visible_character(actor_ref)
-            and has_visible_character(reason)):
+    if not (
+        isinstance(actor_ref, str)
+        and isinstance(reason, str)
+        and any(
+            ch.isprintable()
+            and not ch.isspace()
+            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
+            for ch in actor_ref
+        )
+        and any(
+            ch.isprintable()
+            and not ch.isspace()
+            and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
+            for ch in reason
+        )
+    ):
         # The reason half was `not reason`, which passed a SINGLE SPACE —
         # weaker even than the `.strip()` its siblings used, on the gravest
-        # switch in the product. `has_visible_character` closes both that and
-        # the zero-width class (`packages/spine/reasons.py`, which carries the
-        # driven table: this route answered **200** to `reason="​"` and
-        # really did stop the campus).
-        raise ValueError("a freeze needs a named human and a reason — "
-                         "the gravest switch is never anonymous")
-    if not (
-        any(not ch.isspace() and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS for ch in actor_ref)
-        and any(not ch.isspace() and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS for ch in reason)
-    ):
+        # switch in the product. Requiring a SINGLE character to satisfy
+        # `isprintable() and not isspace() and ord(ch) not in _FORBIDDEN_CODEPOINTS`
+        # closes spaces, zero-width controls, invisible blank fillers, and
+        # split-witness pairs (`\u00ad\U00013441`, `\ue000\u2800`) simultaneously
+        # while still accepting visible-plus-invisible strings byte-for-byte.
         raise ValueError("a freeze needs a named human and a reason — "
                          "the gravest switch is never anonymous")
     if dual_control_request_id is not None:

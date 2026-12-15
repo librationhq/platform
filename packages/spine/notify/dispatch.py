@@ -991,25 +991,17 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
 
         def _resolve_eff_hold_dc_id() -> str | None:
             eff_id = dual_control_request_id
-            if eff_id is None:
-                cur.execute(
-                    "SELECT o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
-                    "FROM spine.outbox o "
-                    "WHERE o.tenant_id = %s "
-                    "  AND o.payload_ref->>'notice_id' = %s "
-                    "  AND o.state IN ('executed', 'acknowledged') "
-                    "  AND (o.claimed_epoch->'policy_cap' ? 'dual_control_request_id') "
-                    "ORDER BY o.claimed_at DESC NULLS LAST, o.outbox_id DESC LIMIT 1",
-                    (tenant_id, str(notice_id)),
-                )
-                pinned_row = cur.fetchone()
-                eff_id = pinned_row[0] if pinned_row and pinned_row[0] else None
             if (
                 eff_id is None
                 and srow
                 and srow[0] is not None
                 and rendering_hash is not None
             ):
+                if dual_control_now is not None:
+                    rank_now = dual_control_now
+                else:
+                    cur.execute("SELECT clock_timestamp()")
+                    rank_now = cur.fetchone()[0]
                 cur.execute(
                     "SELECT dcr.request_id::text "
                     "FROM spine.dual_control_requests dcr "
@@ -1024,11 +1016,32 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     "  AND dcr.second_operator_id <> dcr.first_operator_id "
                     "  AND dcr.action_payload->'recipient_count' = to_jsonb(%s::int) "
                     "  AND dcr.action_payload->>'artifact_hash' = %s "
-                    "ORDER BY dcr.expires_at DESC, dcr.consumed_at DESC NULLS LAST, dcr.request_id DESC LIMIT 1",
-                    (tenant_id, str(notice_id), int(srow[0]), bytes(rendering_hash).hex()),
+                    "ORDER BY (dcr.expires_at > %s) DESC, dcr.expires_at DESC, "
+                    "         dcr.consumed_at DESC NULLS LAST, dcr.request_id DESC "
+                    "LIMIT 1",
+                    (
+                        tenant_id,
+                        str(notice_id),
+                        int(srow[0]),
+                        bytes(rendering_hash).hex(),
+                        rank_now,
+                    ),
                 )
                 consumed_row = cur.fetchone()
                 eff_id = consumed_row[0] if consumed_row and consumed_row[0] else None
+            if eff_id is None:
+                cur.execute(
+                    "SELECT o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
+                    "FROM spine.outbox o "
+                    "WHERE o.tenant_id = %s "
+                    "  AND o.payload_ref->>'notice_id' = %s "
+                    "  AND o.state IN ('executed', 'acknowledged') "
+                    "  AND (o.claimed_epoch->'policy_cap' ? 'dual_control_request_id') "
+                    "ORDER BY o.claimed_at DESC NULLS LAST, o.outbox_id DESC LIMIT 1",
+                    (tenant_id, str(notice_id)),
+                )
+                pinned_row = cur.fetchone()
+                eff_id = pinned_row[0] if pinned_row and pinned_row[0] else None
             return eff_id
 
         def _verify_or_consume_hold_dc(eff_dc_id: str) -> None:
