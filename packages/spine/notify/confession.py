@@ -75,7 +75,7 @@ from __future__ import annotations
 
 import json
 import threading
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -91,7 +91,10 @@ from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
                                                  _OBLIGATION_ENDED,
                                                  reached_only_after_end)
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    is_visible_single_line,
+)
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import TERMINALS, Base, Protect
 from packages.spine.tenancy import assert_session_tenant
@@ -133,8 +136,24 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     membership AND no live declaration of her own on a place the corrected
     notice reached; a refusal of ③b's own comes before that one.)*
     """
-    harmed = sorted({h for h in (harmed_recipients or [])
-                     if has_visible_character(h)})
+    if harmed_recipients is None:
+        raw_items: list = []
+    elif (isinstance(harmed_recipients,
+                     (str, bytes, bytearray, memoryview, Mapping))
+          or not isinstance(harmed_recipients, Iterable)):
+        raise ValueError(
+            "harmed_recipients must be a sequence/iterable of recipient refs, "
+            "not a bare string, bytes, mapping, or scalar — a confession must "
+            "name each harmed person explicitly")
+    else:
+        raw_items = list(harmed_recipients)
+    if not all(isinstance(h, str) and is_visible_single_line(h)
+               for h in raw_items):
+        raise ValueError(
+            "a confession must know who it is owed to — no harmed member was "
+            "named for a blank, whitespace-only, invisible, multiline, "
+            "control, or non-string harmed_recipients entry")
+    harmed = sorted(set(raw_items))
     if not harmed:
         # The safety floor never fails quiet (the same law `issue_correction`
         # carries): a confession that knows no one it is owed to is not a
@@ -143,178 +162,179 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             "a confession must know who it is owed to — no harmed member was "
             "named")
 
-    with conn.cursor() as cur:
-        # ~~"The reads below rely on RLS to scope to this tenant; an unset
-        # GUC would return ZERO rows and read as 'the notice was never
-        # signed'."~~ — RETIRED 2026-08-25 (the census arc): this path's
-        # connection is `_conn()`'s `postgres` — rolsuper/rolbypassrls,
-        # measured and recorded in ratified retire-form at
-        # `api/console_api.py:236-238` — so RLS does not bind here and an
-        # unset GUC zeroes nothing. The reads below carry their own
-        # `WHERE n.tenant_id = %s`, so the real failure is the OTHER one:
-        # the read SUCCEEDS against whatever tenant this work was handed,
-        # full and valid-looking. This guard is the only belt — it proves
-        # the session may see the tenant BEFORE any row is read. Fail loud
-        # on the missing context (the `resolve_people` idiom); never sign
-        # a confession into a campus nobody granted.
-        assert_session_tenant(cur, tenant_id)
-
-        # ① THE CORRECTED NOTICE → ITS APPROVED SNAPSHOT. The join walks
-        #    notice → approval → the snapshot the human actually signed
-        #    (`send.py`'s own resolution: `a.artifact->>'snapshot_id'`). A
-        #    DRAFT notice has a NULL `approval_id` and joins to nothing —
-        #    which is the refusal, not an error. `n.card_id = %s` keeps the
-        #    confession and the guidance it corrects on ONE card.
-        cur.execute(
-            "SELECT s.graph_release_ref, s.criteria_version, "
-            "       s.threshold_versions, s.seeds "
-            "FROM spine.notices n "
-            "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-            "  AND a.approval_id = n.approval_id "
-            "JOIN spine.impact_snapshots s "
-            "  ON s.tenant_id = n.tenant_id "
-            "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
-            (tenant_id, corrected_notice_id, card_id))
-        signed = cur.fetchone()
-        if signed is None:
-            raise ValueError(
-                f"corrected notice {corrected_notice_id!r} has no approved "
-                "impact snapshot on this card: a confession is sealed "
-                "against the exact graph release whose guidance harmed, and "
-                "guidance no named human approved was never signed to "
-                "confess against")
-        release_id, criteria_version, sealed_thresholds, seeds = signed
-
-        # ② EACH NAMED-HARMED MEMBER → THEIR REAL MEMBERSHIP ROW(S). Queried
-        #    by member (the human named PEOPLE), not by entity, and limited
-        #    to the institution's current belief (`superseded_at IS NULL`).
-        #    A member with no row cannot be given an honest Recipient.
-        #    (Corrected 2026-12-01, #1107: not by this read alone. ③b below
-        #    may give her one from her own declaration, and ③c decides.)
-        cur.execute(
-            "SELECT member_ref, entity_ref, relation, source, as_of, "
-            "       membership_id "
-            "FROM spine.memberships "
-            "WHERE tenant_id = %s AND member_ref = ANY(%s) "
-            "  AND superseded_at IS NULL "
-            "ORDER BY member_ref, entity_ref, relation, source",
-            (tenant_id, harmed))
-        rows = cur.fetchall()
-    # 2026-12-01 (#1107): the refusal that stood here now stands after ③b,
-    # below. A named person with no membership row may still hold a live
-    # declaration on a place the corrected notice reached, and ③b already
-    # builds her real Recipient; refused here, she refused the apology for
-    # everyone named with her.
-
-    # ③ THE NAMED AUDIENCE — no graph walk. `entity_path` is empty because
-    #    no edge reached these people: they were NAMED, and the sealed
-    #    trace's `edge_types` says so honestly ([]). `as_of` rides from the
-    #    real row so the digest commits to real evidence; `stale` is the
-    #    same honest computation `resolve_people` makes against the borrowed
-    #    freshness threshold (declared/high_need/under_doubt stay False — a
-    #    named-harm inclusion carries none of those computed reasons).
-    #    2026-11-27 (#560, slice 1): from this change a named person's
-    #    unrevoked declaration on a place the corrected notice reached is
-    #    sealed as its own reason through `union_declared_dependencies`
-    #    (③b below); the rest of this comment still holds for every other
-    #    named person, and for every membership reason.
-    #    2026-12-01 (#1107): ③b's declaration also RESOLVES a named person
-    #    with no membership row; her only reasons are then ③b's, and the
-    #    refusal reads both (③c).
-    freshness = int(sealed_thresholds.get("freshness_threshold_seconds", 0))
-    now = datetime.now(timezone.utc)
-    recipients = tuple(
-        Recipient(
-            member_ref=member_ref, entity_ref=entity_ref, entity_path=(),
-            relation=relation, source=source, as_of=as_of,
-            stale=(now - as_of) > timedelta(seconds=freshness),
-            membership_ref=str(membership_id))
-        for member_ref, entity_ref, relation, source, as_of, membership_id
-        in rows)
-
-    # ③b THE DECLARED AMONG THE NAMED (#560, slice 1; R6 flag 6: `high_need`
-    #    IS `declared`). A named person who told the campus a place blocks
-    #    her, on a place the corrected notice's own assessment reached, is
-    #    the most-at-risk class on the correction exactly as on an ordinary
-    #    notice: so the mark is computed by §5.5 step 4's own function, live
-    #    at this authorization (a declaration revoked since is not chased; one
-    #    placed since counts), never borrowed from the harm's trace. The
-    #    reached set is re-expanded from the seeds the corrected snapshot
-    #    sealed (0139), under its own graph release, ontology and depth, as
-    #    `living_candidate.py` re-expands a signed context. Only the NAMED
-    #    keep what it adds, appended after their memberships, unaltered:
-    #    nobody unnamed enters a confession. Seeds NULL (a confession being
-    #    corrected, or a snapshot sealed before 0139): nothing is read, as
-    #    before. A release whose rule lacks `high_need_on_blocks` refuses
-    #    here, before anything is sealed.
-    if seeds is not None:
-        ontology = str(sealed_thresholds.get("ontology_release", ""))
+    with conn.transaction():
         with conn.cursor() as cur:
+            # ~~"The reads below rely on RLS to scope to this tenant; an unset
+            # GUC would return ZERO rows and read as 'the notice was never
+            # signed'."~~ — RETIRED 2026-08-25 (the census arc): this path's
+            # connection is `_conn()`'s `postgres` — rolsuper/rolbypassrls,
+            # measured and recorded in ratified retire-form at
+            # `api/console_api.py:236-238` — so RLS does not bind here and an
+            # unset GUC zeroes nothing. The reads below carry their own
+            # `WHERE n.tenant_id = %s`, so the real failure is the OTHER one:
+            # the read SUCCEEDS against whatever tenant this work was handed,
+            # full and valid-looking. This guard is the only belt — it proves
+            # the session may see the tenant BEFORE any row is read. Fail loud
+            # on the missing context (the `resolve_people` idiom); never sign
+            # a confession into a campus nobody granted.
             assert_session_tenant(cur, tenant_id)
-            reached = expand(
-                cur, tenant_id=tenant_id, release_id=str(release_id),
-                ontology_release=ontology, seeds=list(seeds),
-                max_depth=int(sealed_thresholds["depth_bound"]), doubt=False)
-            declared = union_declared_dependencies(
-                cur, tenant_id=tenant_id, card_id=str(card_id),
-                expansion=reached, ontology_release=ontology,
-                audience=Audience(recipients=()))
-        named = set(harmed)
-        recipients += tuple(r for r in declared.recipients
-                            if r.member_ref in named)
 
-    # ③c ONE JUDGMENT, USED TWICE (2026-12-01, #1107). A named person
-    #    resolves when ② found her current membership OR ③b found her live
-    #    declaration on the reach: the Recipients above ARE the evidence, so
-    #    who is unresolved is read off them and no second query exists. A
-    #    refusal of ③b's own (no rule, no key, an expansion reaching
-    #    nothing) therefore comes before this one.
-    resolved = {r.member_ref for r in recipients}
-    unresolvable = [h for h in harmed if h not in resolved]
-    if unresolvable:
-        # FAIL LOUD — never a fabricated reason_ref, never a silent drop.
-        raise ValueError(
-            f"{len(unresolvable)} of the named harmed members cannot be "
-            "resolved to a membership in this tenant or to their own live "
-            "declaration on a place the corrected notice reached: a "
-            "confession's Recipients are built from REAL evidence, so a "
-            "person with neither cannot be sealed honestly. That is "
-            "C2/D-034's reach-ref territory (the ruled-but-unbuilt "
-            "retention) — refusing the whole confession rather than sealing "
-            "a guess into an immutable row")
+            # ① THE CORRECTED NOTICE → ITS APPROVED SNAPSHOT. The join walks
+            #    notice → approval → the snapshot the human actually signed
+            #    (`send.py`'s own resolution: `a.artifact->>'snapshot_id'`). A
+            #    DRAFT notice has a NULL `approval_id` and joins to nothing —
+            #    which is the refusal, not an error. `n.card_id = %s` keeps the
+            #    confession and the guidance it corrects on ONE card.
+            cur.execute(
+                "SELECT s.graph_release_ref, s.criteria_version, "
+                "       s.threshold_versions, s.seeds "
+                "FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+                "  AND a.approval_id = n.approval_id "
+                "JOIN spine.impact_snapshots s "
+                "  ON s.tenant_id = n.tenant_id "
+                "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
+                (tenant_id, corrected_notice_id, card_id))
+            signed = cur.fetchone()
+            if signed is None:
+                raise ValueError(
+                    f"corrected notice {corrected_notice_id!r} has no approved "
+                    "impact snapshot on this card: a confession is sealed "
+                    "against the exact graph release whose guidance harmed, and "
+                    "guidance no named human approved was never signed to "
+                    "confess against")
+            release_id, criteria_version, sealed_thresholds, seeds = signed
 
-    audience = dedupe(Audience(
-        recipients=recipients, tenant_id=str(tenant_id), card_id=str(card_id),
-        # THE COVENANT: the exact release + ontology + thresholds the harm
-        # was signed under, borrowed rather than recomputed.
-        release_id=str(release_id),
-        ontology_release=str(sealed_thresholds.get("ontology_release", "")),
-        freshness_threshold_seconds=freshness,
-        rules_applied=tuple(tuple(x)
-                            for x in sealed_thresholds.get("rules_applied", ())),
-        thresholds={k: sealed_thresholds[k] for k in _AUDIENCE_THRESHOLD_KEYS
-                    if k in sealed_thresholds}))
+            # ② EACH NAMED-HARMED MEMBER → THEIR REAL MEMBERSHIP ROW(S). Queried
+            #    by member (the human named PEOPLE), not by entity, and limited
+            #    to the institution's current belief (`superseded_at IS NULL`).
+            #    A member with no row cannot be given an honest Recipient.
+            #    (Corrected 2026-12-01, #1107: not by this read alone. ③b below
+            #    may give her one from her own declaration, and ③c decides.)
+            cur.execute(
+                "SELECT member_ref, entity_ref, relation, source, as_of, "
+                "       membership_id "
+                "FROM spine.memberships "
+                "WHERE tenant_id = %s AND member_ref = ANY(%s) "
+                "  AND superseded_at IS NULL "
+                "ORDER BY member_ref, entity_ref, relation, source",
+                (tenant_id, harmed))
+            rows = cur.fetchall()
+        # 2026-12-01 (#1107): the refusal that stood here now stands after ③b,
+        # below. A named person with no membership row may still hold a live
+        # declaration on a place the corrected notice reached, and ③b already
+        # builds her real Recipient; refused here, she refused the apology for
+        # everyone named with her.
 
-    # ④ THE REGISTRY-SIDE THRESHOLDS are everything the borrowed set holds
-    #    that the Audience did not just supply — handed straight back so the
-    #    seal reproduces the harm's threshold context exactly (no collision:
-    #    these keys are disjoint from the ones the Audience supplies).
-    registry_thresholds = {
-        k: v for k, v in sealed_thresholds.items()
-        if k not in _AUDIENCE_THRESHOLD_KEYS and k not in _SEAL_TYPED_KEYS}
+        # ③ THE NAMED AUDIENCE — no graph walk. `entity_path` is empty because
+        #    no edge reached these people: they were NAMED, and the sealed
+        #    trace's `edge_types` says so honestly ([]). `as_of` rides from the
+        #    real row so the digest commits to real evidence; `stale` is the
+        #    same honest computation `resolve_people` makes against the borrowed
+        #    freshness threshold (declared/high_need/under_doubt stay False — a
+        #    named-harm inclusion carries none of those computed reasons).
+        #    2026-11-27 (#560, slice 1): from this change a named person's
+        #    unrevoked declaration on a place the corrected notice reached is
+        #    sealed as its own reason through `union_declared_dependencies`
+        #    (③b below); the rest of this comment still holds for every other
+        #    named person, and for every membership reason.
+        #    2026-12-01 (#1107): ③b's declaration also RESOLVES a named person
+        #    with no membership row; her only reasons are then ③b's, and the
+        #    refusal reads both (③c).
+        freshness = int(sealed_thresholds.get("freshness_threshold_seconds", 0))
+        now = datetime.now(timezone.utc)
+        recipients = tuple(
+            Recipient(
+                member_ref=member_ref, entity_ref=entity_ref, entity_path=(),
+                relation=relation, source=source, as_of=as_of,
+                stale=(now - as_of) > timedelta(seconds=freshness),
+                membership_ref=str(membership_id))
+            for member_ref, entity_ref, relation, source, as_of, membership_id
+            in rows)
 
-    # ⑤ SEALED INTO THE CONFESSION'S OWN LINEAGE (0086). This is the row
-    #    that makes a card carry TWO answers at once — "who is affected?"
-    #    and "who did we harm?" — and every "the card's newest snapshot"
-    #    read in the repo was written when there was only ever one. The
-    #    marker is what lets those reads keep asking for the newest of
-    #    THEIR OWN kind; without it this line silently re-aims the next
-    #    ordinary approval on this card at the harmed handful.
-    return seal_assessment(conn, audience=audience,
-                           criteria_version=criteria_version,
-                           registry_thresholds=registry_thresholds,
-                           harm_correction=True)
+        # ③b THE DECLARED AMONG THE NAMED (#560, slice 1; R6 flag 6: `high_need`
+        #    IS `declared`). A named person who told the campus a place blocks
+        #    her, on a place the corrected notice's own assessment reached, is
+        #    the most-at-risk class on the correction exactly as on an ordinary
+        #    notice: so the mark is computed by §5.5 step 4's own function, live
+        #    at this authorization (a declaration revoked since is not chased; one
+        #    placed since counts), never borrowed from the harm's trace. The
+        #    reached set is re-expanded from the seeds the corrected snapshot
+        #    sealed (0139), under its own graph release, ontology and depth, as
+        #    `living_candidate.py` re-expands a signed context. Only the NAMED
+        #    keep what it adds, appended after their memberships, unaltered:
+        #    nobody unnamed enters a confession. Seeds NULL (a confession being
+        #    corrected, or a snapshot sealed before 0139): nothing is read, as
+        #    before. A release whose rule lacks `high_need_on_blocks` refuses
+        #    here, before anything is sealed.
+        if seeds is not None:
+            ontology = str(sealed_thresholds.get("ontology_release", ""))
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                reached = expand(
+                    cur, tenant_id=tenant_id, release_id=str(release_id),
+                    ontology_release=ontology, seeds=list(seeds),
+                    max_depth=int(sealed_thresholds["depth_bound"]), doubt=False)
+                declared = union_declared_dependencies(
+                    cur, tenant_id=tenant_id, card_id=str(card_id),
+                    expansion=reached, ontology_release=ontology,
+                    audience=Audience(recipients=()))
+            named = set(harmed)
+            recipients += tuple(r for r in declared.recipients
+                                if r.member_ref in named)
+
+        # ③c ONE JUDGMENT, USED TWICE (2026-12-01, #1107). A named person
+        #    resolves when ② found her current membership OR ③b found her live
+        #    declaration on the reach: the Recipients above ARE the evidence, so
+        #    who is unresolved is read off them and no second query exists. A
+        #    refusal of ③b's own (no rule, no key, an expansion reaching
+        #    nothing) therefore comes before this one.
+        resolved = {r.member_ref for r in recipients}
+        unresolvable = [h for h in harmed if h not in resolved]
+        if unresolvable:
+            # FAIL LOUD — never a fabricated reason_ref, never a silent drop.
+            raise ValueError(
+                f"{len(unresolvable)} of the named harmed members cannot be "
+                "resolved to a membership in this tenant or to their own live "
+                "declaration on a place the corrected notice reached: a "
+                "confession's Recipients are built from REAL evidence, so a "
+                "person with neither cannot be sealed honestly. That is "
+                "C2/D-034's reach-ref territory (the ruled-but-unbuilt "
+                "retention) — refusing the whole confession rather than sealing "
+                "a guess into an immutable row")
+
+        audience = dedupe(Audience(
+            recipients=recipients, tenant_id=str(tenant_id), card_id=str(card_id),
+            # THE COVENANT: the exact release + ontology + thresholds the harm
+            # was signed under, borrowed rather than recomputed.
+            release_id=str(release_id),
+            ontology_release=str(sealed_thresholds.get("ontology_release", "")),
+            freshness_threshold_seconds=freshness,
+            rules_applied=tuple(tuple(x)
+                                for x in sealed_thresholds.get("rules_applied", ())),
+            thresholds={k: sealed_thresholds[k] for k in _AUDIENCE_THRESHOLD_KEYS
+                        if k in sealed_thresholds}))
+
+        # ④ THE REGISTRY-SIDE THRESHOLDS are everything the borrowed set holds
+        #    that the Audience did not just supply — handed straight back so the
+        #    seal reproduces the harm's threshold context exactly (no collision:
+        #    these keys are disjoint from the ones the Audience supplies).
+        registry_thresholds = {
+            k: v for k, v in sealed_thresholds.items()
+            if k not in _AUDIENCE_THRESHOLD_KEYS and k not in _SEAL_TYPED_KEYS}
+
+        # ⑤ SEALED INTO THE CONFESSION'S OWN LINEAGE (0086). This is the row
+        #    that makes a card carry TWO answers at once — "who is affected?"
+        #    and "who did we harm?" — and every "the card's newest snapshot"
+        #    read in the repo was written when there was only ever one. The
+        #    marker is what lets those reads keep asking for the newest of
+        #    THEIR OWN kind; without it this line silently re-aims the next
+        #    ordinary approval on this card at the harmed handful.
+        return seal_assessment(conn, audience=audience,
+                               criteria_version=criteria_version,
+                               registry_thresholds=registry_thresholds,
+                               harm_correction=True)
 
 
 def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
@@ -577,48 +597,57 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # that.** A second confession on this card waits at the lock,
             # then seats the next slot fresh.
             reused_idx: int | None = None
-            if correction_event_id is not None:
-                # #2849: lock the card first and check whether a lawful retry
-                # of this same `correction_event_id` on an active card can
-                # reuse an existing `unserved` slot that carries ONLY
-                # withdrawn confession notice(s) for this correction (and zero
-                # other notices). Reusing that slot prevents orphaning an
-                # undischargable `harm_correction` slot and deadlocking
-                # `complete_protect()`.
+            # #2849 / #3148: lock the card first and check whether a lawful
+            # retry on an active guiding card (either keyed to this same
+            # `correction_event_id` or a direct-C1b retry with
+            # `correction_event_id IS NULL`) can reuse an existing `unserved`
+            # slot that carries ONLY zero-delivery `withdrawn`/`rejected`
+            # confession notice(s) with the matching `correction_event_id`
+            # (and zero other notices). Reusing that slot prevents orphaning
+            # an undischargable `harm_correction` slot and deadlocking
+            # `complete_protect()`.
+            cur.execute(
+                "SELECT base, protect FROM spine.cards "
+                "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                (tenant_id, card_id))
+            card_row = cur.fetchone()
+            if (card_row is not None
+                    and card_row[0] == Base.ACTIVE.value
+                    and card_row[1] == Protect.GUIDING.value):
                 cur.execute(
-                    "SELECT base, protect FROM spine.cards "
-                    "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
-                    (tenant_id, card_id))
-                card_row = cur.fetchone()
-                if (card_row is not None
-                        and card_row[0] == Base.ACTIVE.value
-                        and card_row[1] == Protect.GUIDING.value):
-                    cur.execute(
-                        "SELECT a.audience_idx FROM spine.audiences a "
-                        "WHERE a.tenant_id = %s AND a.card_id = %s "
-                        "  AND a.status = 'unserved' "
-                        "  AND EXISTS ("
-                        "    SELECT 1 FROM spine.notices n "
-                        "    WHERE n.tenant_id = a.tenant_id "
-                        "      AND n.card_id = a.card_id "
-                        "      AND n.audience_idx = a.audience_idx "
-                        "      AND n.harm_correction "
-                        "      AND n.correction_event_id = %s "
-                        "      AND n.state = 'withdrawn') "
-                        "  AND NOT EXISTS ("
-                        "    SELECT 1 FROM spine.notices n2 "
-                        "    WHERE n2.tenant_id = a.tenant_id "
-                        "      AND n2.card_id = a.card_id "
-                        "      AND n2.audience_idx = a.audience_idx "
-                        "      AND (NOT n2.harm_correction "
-                        "           OR n2.correction_event_id IS DISTINCT FROM %s "
-                        "           OR n2.state <> 'withdrawn')) "
-                        "ORDER BY a.audience_idx DESC LIMIT 1",
-                        (tenant_id, card_id, correction_event_id,
-                         correction_event_id))
-                    found = cur.fetchone()
-                    if found is not None:
-                        reused_idx = found[0]
+                    "SELECT a.audience_idx FROM spine.audiences a "
+                    "WHERE a.tenant_id = %s AND a.card_id = %s "
+                    "  AND a.status = 'unserved' "
+                    "  AND EXISTS ("
+                    "    SELECT 1 FROM spine.notices n "
+                    "    WHERE n.tenant_id = a.tenant_id "
+                    "      AND n.card_id = a.card_id "
+                    "      AND n.audience_idx = a.audience_idx "
+                    "      AND n.harm_correction "
+                    "      AND n.correction_event_id IS NOT DISTINCT FROM %s::uuid "
+                    "      AND n.state IN ('withdrawn', 'rejected') "
+                    "      AND NOT EXISTS ("
+                    "        SELECT 1 FROM spine.delivery_projections d "
+                    "        WHERE d.tenant_id = n.tenant_id "
+                    "          AND d.notice_id = n.notice_id)) "
+                    "  AND NOT EXISTS ("
+                    "    SELECT 1 FROM spine.notices n2 "
+                    "    WHERE n2.tenant_id = a.tenant_id "
+                    "      AND n2.card_id = a.card_id "
+                    "      AND n2.audience_idx = a.audience_idx "
+                    "      AND (NOT n2.harm_correction "
+                    "           OR n2.correction_event_id IS DISTINCT FROM %s::uuid "
+                    "           OR n2.state NOT IN ('withdrawn', 'rejected') "
+                    "           OR EXISTS ("
+                    "             SELECT 1 FROM spine.delivery_projections d2 "
+                    "             WHERE d2.tenant_id = n2.tenant_id "
+                    "               AND d2.notice_id = n2.notice_id))) "
+                    "ORDER BY a.audience_idx DESC LIMIT 1",
+                    (tenant_id, card_id, correction_event_id,
+                     correction_event_id))
+                found = cur.fetchone()
+                if found is not None:
+                    reused_idx = found[0]
             if reused_idx is not None:
                 audience_idx = reused_idx
             else:
@@ -1477,13 +1506,25 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
             f"{actor_type!r} {actor_ref!r}: a confession may only ever name "
             "the people a NAMED HUMAN named, and a machine-authored "
             "correction is exactly the row this boundary exists to refuse")
-    harmed = [h for h in (payload.get("harmed_recipients") or [])
-              if has_visible_character(h)]
-    if not harmed:
+    raw_harmed = payload.get("harmed_recipients")
+    if not isinstance(raw_harmed, list):
+        raise ValueError(
+            f"correction {correction_event_id!r} carries a non-list "
+            f"harmed_recipients value ({type(raw_harmed).__name__}): a "
+            "confession requires an explicit JSON list of named harmed people")
+    if not raw_harmed:
         raise ValueError(
             f"correction {correction_event_id!r} names no harmed people: it "
             "is a lawful correction of the record and it is not a "
             "confession — there is nobody this act is owed to")
+    if not all(isinstance(h, str) and is_visible_single_line(h)
+               for h in raw_harmed):
+        raise ValueError(
+            f"correction {correction_event_id!r} carries an invalid "
+            "harmed_recipients entry (blank, whitespace-only, invisible, "
+            "multiline, control, or non-string): a confession must name every "
+            "harmed person explicitly rather than silently dropping entries")
+    harmed = list(raw_harmed)
     corrected_notice_id = payload.get("corrects_notice_id")
     if not corrected_notice_id:
         raise ValueError(

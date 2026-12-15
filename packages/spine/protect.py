@@ -100,14 +100,20 @@ _APPROVAL_SNAPSHOT_UUID = (
     f"(CASE WHEN btrim(ap.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
     "THEN btrim(ap.artifact->>'snapshot_id')::uuid END)"
 )
+# #3147: Guard `superseded_approval_id` independently inside outer COALESCE so
+# a non-UUID `approval_id` never masks a valid UUID in `superseded_approval_id`.
 _EVENT_APPROVAL_UUID = (
+    "COALESCE("
     "(CASE WHEN COALESCE("
     "NULLIF(btrim(ev.payload->>'approval_id'), ''), "
     "NULLIF(btrim(ev.payload->>'superseded_approval_id'), '')) "
     f"~* '{_UUID_REGEX}' "
     "THEN COALESCE("
     "NULLIF(btrim(ev.payload->>'approval_id'), ''), "
-    "NULLIF(btrim(ev.payload->>'superseded_approval_id'), ''))::uuid END)"
+    "NULLIF(btrim(ev.payload->>'superseded_approval_id'), ''))::uuid END), "
+    "(CASE WHEN NULLIF(btrim(ev.payload->>'superseded_approval_id'), '') "
+    f"~* '{_UUID_REGEX}' "
+    "THEN NULLIF(btrim(ev.payload->>'superseded_approval_id'), '')::uuid END))"
 )
 _EVENT_SNAPSHOT_UUID = (
     f"(CASE WHEN btrim(ap2.artifact->>'snapshot_id') ~* '{_UUID_REGEX}' "
