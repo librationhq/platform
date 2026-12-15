@@ -2330,3 +2330,224 @@ describe('attack on issue 1111 round two: witnesses that pass on the head', () =
       said: [['status', detail, 0]], controls, focus })
   })
 })
+
+describe('PANEL-SITTING-1 — Storm card navigation stays in-shell and preserves SeatMemoryScope', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    window.history.replaceState({}, '', '/')
+  })
+
+  it('opens and switches cards via pushState/popstate without remounting SeatMemoryScope or losing drafts and in-flight locks',
+    async () => {
+      const CARD_1 = '11111111-2222-4333-8444-555555555601'
+      const CARD_2 = '11111111-2222-4333-8444-555555555602'
+      const NOTICE_1 = 'aaaaaaaa-0000-4000-8000-000000000601'
+      const NOTICE_2 = 'aaaaaaaa-0000-4000-8000-000000000602'
+      const AT = '2026-12-15T10:00:00.000Z'
+
+      let whoamiCalls = 0
+      const freezePosts: string[] = []
+      const neverSettleFreeze = new Promise<Response>(() => {})
+      const noticeFor = (noticeId: string, body: string) => ({
+        notice_id: noticeId,
+        state: 'draft',
+        owner_ref: 'ops-lead',
+        urgency: 'urgent',
+        harm_correction: false,
+        expiry: '2026-12-16T10:00:00.000Z',
+        approval: null,
+        recipient_count: 12,
+        deliveries: [],
+        confession: null,
+        words: { source: 'notice_columns', body, refusal: null, instruction: null },
+      })
+      const emptyHolds = (cardId: string) => ({
+        card_id: cardId,
+        overlay: 'none',
+        live_overlays: [],
+        unserved: [],
+        in_flight: [],
+        open_tasks: [],
+        correction_holds: [],
+        rest_holds: [],
+        sms_only: false,
+        attempt_open: false,
+      })
+      const emptyLedger = (cardId: string) => ({
+        card_id: cardId,
+        entries: [],
+        chain: {
+          entries: 0,
+          breaks: 0,
+          first_break: null,
+          at: AT,
+          checked: ['canonical', 'chain'],
+          unchecked: ['merkle', 'timestamp', 'coverage'],
+        },
+      })
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        const url = String(input)
+        if (url.endsWith('/session/whoami')) {
+          whoamiCalls += 1
+          return Promise.resolve(jsonResponse(OPERATOR))
+        }
+        if (init?.method === 'POST' && url.endsWith('/send-posture/freeze')) {
+          freezePosts.push(url)
+          return neverSettleFreeze
+        }
+        if (url.endsWith('/send-posture/serious-event')) {
+          return Promise.resolve(jsonResponse({
+            active: false,
+            campus_wide_active: false,
+            automation_suspended: false,
+            episodes: [],
+            this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
+          }))
+        }
+        if (url.endsWith('/send-posture')) {
+          return Promise.resolve(jsonResponse({
+            sends_open: true,
+            frozen_for_campus: false,
+            thrown_by: null,
+            reason: null,
+            at: null,
+            last_beat_at: null,
+            campus_episode: null,
+          }))
+        }
+        if (url.endsWith('/queue')) {
+          return Promise.resolve(jsonResponse({
+            rows: [
+              {
+                card_id: CARD_1, base: 'triage_review', resolve: 'none', protect: 'none', overlay: 'none',
+                stale_pending: false, report_id: 'r-601', source_channel: 'member_web',
+                verification_tier: 'unverified', intake_priority: 'normal', intake_rank: 3,
+                received_at: AT, occurred_at: null, content_withheld: false,
+                content_text: 'north walkway fixture flickering', assist_state: 'understood',
+                floored: false, card_created_at: AT, content_shredded: false, report_count: 1,
+              },
+              {
+                card_id: CARD_2, base: 'triage_review', resolve: 'none', protect: 'none', overlay: 'none',
+                stale_pending: false, report_id: 'r-602', source_channel: 'member_web',
+                verification_tier: 'unverified', intake_priority: 'normal', intake_rank: 3,
+                received_at: AT, occurred_at: null, content_withheld: false,
+                content_text: 'south ramp ice patch reported', assist_state: 'understood',
+                floored: false, card_created_at: AT, content_shredded: false, report_count: 1,
+              },
+            ],
+            total: 2,
+            backlog: { waiting: 0, waiting_tripwire: 0, oldest_enqueued_at: null, waiting_deferred: 0 },
+            assist_banner: null,
+          }))
+        }
+        if (url.endsWith('/escalations')) return Promise.resolve(jsonResponse({ escalations: [] }))
+        if (url.endsWith('/quarantine')) return Promise.resolve(jsonResponse({ quarantined: [] }))
+        if (url.endsWith('/dispatch')) {
+          return Promise.resolve(jsonResponse({ pages: [], assignments: [], follow_ups: [] }))
+        }
+        if (url.endsWith('/record-requests')) {
+          return Promise.resolve(jsonResponse({ detail: 'this seat holds no shield role' }, 403))
+        }
+        if (url.endsWith('/appeals')) return Promise.resolve(jsonResponse({ appeals: [] }))
+        if (url.endsWith(`/cards/${CARD_1}/notices`)) {
+          return Promise.resolve(jsonResponse({
+            card_id: CARD_1,
+            notices: [noticeFor(NOTICE_1, 'Card one advisory words.')],
+          }))
+        }
+        if (url.endsWith(`/cards/${CARD_2}/notices`)) {
+          return Promise.resolve(jsonResponse({
+            card_id: CARD_2,
+            notices: [noticeFor(NOTICE_2, 'Card two advisory words.')],
+          }))
+        }
+        if (url.endsWith(`/cards/${CARD_1}/holds`)) return Promise.resolve(jsonResponse(emptyHolds(CARD_1)))
+        if (url.endsWith(`/cards/${CARD_2}/holds`)) return Promise.resolve(jsonResponse(emptyHolds(CARD_2)))
+        if (url.endsWith(`/cards/${CARD_1}/ledger`)) return Promise.resolve(jsonResponse(emptyLedger(CARD_1)))
+        if (url.endsWith(`/cards/${CARD_2}/ledger`)) return Promise.resolve(jsonResponse(emptyLedger(CARD_2)))
+        if (url.endsWith('/late-disposition')) return Promise.resolve(jsonResponse({ detail: 'not applicable' }, 404))
+        return Promise.resolve(jsonResponse({ detail: `unhandled ${url}` }, 404))
+      })
+
+      window.history.replaceState({}, '', '/console')
+      const { container } = await at('/console')
+
+      const link1 = await screen.findByRole('link', { name: `Open card ${CARD_1}` })
+      const link2 = screen.getByRole('link', { name: `Open card ${CARD_2}` })
+      expect(container.querySelector('section.caseroom')).toBeNull()
+
+      // 1. Seed an unsent draft in Dispatch's assign card field AND start an in-flight FreezeSwitch lock
+      const assignCard = await screen.findByLabelText('The card to assign, by its id')
+      fireEvent.change(assignCard, { target: { value: 'Unsent assign draft across card switch' } })
+
+      const cover = await screen.findByRole('button', { name: 'Lift the cover' })
+      fireEvent.click(cover)
+      const freezeInput = screen.getByLabelText('Why this campus stops, in your words') as HTMLInputElement
+      fireEvent.change(freezeInput, { target: { value: 'In-flight freeze reason' } })
+      const freezeBtn = screen.getByRole('button', { name: /Hold to stop every send/ }) as HTMLButtonElement
+      expect(freezeBtn.disabled).toBe(false)
+
+      vi.useFakeTimers()
+      fireEvent.pointerDown(freezeBtn)
+      act(() => { vi.advanceTimersByTime(FREEZE_HOLD_MS) })
+      vi.useRealTimers()
+      await waitFor(() => expect(freezePosts).toHaveLength(1))
+      expect(freezeBtn.disabled).toBe(true)
+
+      const pushSpy = vi.spyOn(window.history, 'pushState')
+
+      // 2. Unmodified primary click on CARD_1 opens CaseRoom in-shell via pushState
+      const click1 = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+      fireEvent(link1, click1)
+      expect(click1.defaultPrevented).toBe(true)
+      expect(pushSpy).toHaveBeenCalledWith(null, '', `/console?card=${encodeURIComponent(CARD_1)}`)
+      expect(window.location.search).toBe(`?card=${CARD_1}`)
+
+      await waitFor(() => {
+        expect(container.querySelector('section.caseroom')?.textContent).toContain('Card one advisory words.')
+      })
+      expect((screen.getByLabelText('The card to assign, by its id') as HTMLInputElement).value)
+        .toBe('Unsent assign draft across card switch')
+      expect((screen.getByRole('button', { name: /Hold to stop every send/ }) as HTMLButtonElement).disabled)
+        .toBe(true)
+      expect(whoamiCalls).toBe(1)
+
+      // 3. Clicking CARD_2 switches CaseRoom to CARD_2 without losing SeatMemoryScope drafts or locks
+      const click2 = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+      fireEvent(link2, click2)
+      expect(click2.defaultPrevented).toBe(true)
+      expect(window.location.search).toBe(`?card=${CARD_2}`)
+
+      await waitFor(() => {
+        expect(container.querySelector('section.caseroom')?.textContent).toContain('Card two advisory words.')
+      })
+      expect(container.querySelector('section.caseroom')?.textContent).not.toContain('Card one advisory words.')
+      expect((screen.getByLabelText('The card to assign, by its id') as HTMLInputElement).value)
+        .toBe('Unsent assign draft across card switch')
+      expect((screen.getByRole('button', { name: /Hold to stop every send/ }) as HTMLButtonElement).disabled)
+        .toBe(true)
+
+      // 4. popstate back to CARD_1 restores CARD_1, and popstate back to /console closes CaseRoom
+      window.history.replaceState(null, '', `/console?card=${CARD_1}`)
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+      await waitFor(() => {
+        expect(container.querySelector('section.caseroom')?.textContent).toContain('Card one advisory words.')
+      })
+      expect((screen.getByLabelText('The card to assign, by its id') as HTMLInputElement).value)
+        .toBe('Unsent assign draft across card switch')
+      expect((screen.getByRole('button', { name: /Hold to stop every send/ }) as HTMLButtonElement).disabled)
+        .toBe(true)
+
+      window.history.replaceState(null, '', '/console')
+      act(() => { window.dispatchEvent(new PopStateEvent('popstate')) })
+      await waitFor(() => {
+        expect(container.querySelector('section.caseroom')).toBeNull()
+      })
+      expect((screen.getByLabelText('The card to assign, by its id') as HTMLInputElement).value)
+        .toBe('Unsent assign draft across card switch')
+      expect((screen.getByRole('button', { name: /Hold to stop every send/ }) as HTMLButtonElement).disabled)
+        .toBe(true)
+      expect(whoamiCalls).toBe(1)
+    })
+})

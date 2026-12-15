@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { useConsoleRead } from './session'
 
 /** Screen 2 · STORM — the operator queue, drawn whole.
@@ -125,7 +125,27 @@ function words(r: QueueRow): string | null {
 
 const cardHref = (cardId: string) => `/console?card=${encodeURIComponent(cardId)}`
 
-function Row({ r }: { r: QueueRow }) {
+function safeCardId(v: unknown): string {
+  if (typeof v !== 'string') return ''
+  const trimmed = v.trim()
+  return trimmed.length > 0 && trimmed !== '.' && trimmed !== '..' ? trimmed : ''
+}
+
+function Row({ r, onOpenCard }: { r: QueueRow; onOpenCard?: (cardId: string) => void }) {
+  const safeId = safeCardId(r.card_id)
+  function handleOpenCard(e: MouseEvent<HTMLAnchorElement>) {
+    if (!onOpenCard || !safeId) return
+    if (
+      e.defaultPrevented
+      || e.button !== 0
+      || e.metaKey
+      || e.ctrlKey
+      || e.shiftKey
+      || e.altKey
+    ) return
+    e.preventDefault()
+    onOpenCard(safeId)
+  }
   return (
     // `.card.esccard` is the PROVEN GROUND (the R-4 re-door's B1): the
     // esc atoms' contrast pairs are ledgered on `--raised`, and a bare
@@ -163,9 +183,17 @@ function Row({ r }: { r: QueueRow }) {
         {' · '}
         <span className="mono">{age(r.received_at)}</span>
       </div>
-      <div className="actrow">
-        <a className="ghost" href={cardHref(r.card_id)}>Open card {r.card_id}</a>
-      </div>
+      {safeId.length > 0 && (
+        <div className="actrow">
+          <a
+            className="ghost"
+            href={cardHref(safeId)}
+            onClick={onOpenCard ? handleOpenCard : undefined}
+          >
+            Open card {safeId}
+          </a>
+        </div>
+      )}
       </div>
     </div>
   )
@@ -207,7 +235,7 @@ function Brief({ d }: { d: QueuePage }) {
   )
 }
 
-export function Storm() {
+export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } = {}) {
   const read = useConsoleRead()
   const [data, setData] = useState<QueuePage | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
@@ -274,9 +302,10 @@ export function Storm() {
         <p className="escrefused" role="status">{data.assist_banner}</p>
       )}
       <Brief d={data} />
-      {data.rows.map((r) => (
-        <Row key={r.card_id} r={r} />
-      ))}
+      {data.rows.map((r, i) => {
+        const key = safeCardId(r.card_id) || `row-${i}`
+        return <Row key={key} r={r} onOpenCard={onOpenCard} />
+      })}
     </section>
   )
 }
