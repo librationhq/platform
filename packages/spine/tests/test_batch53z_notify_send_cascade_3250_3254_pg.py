@@ -26,7 +26,7 @@ Verifies against real PostgreSQL 18 migrations, triggers, CHECK constraints,
      `CrossTenantStr` DC map key, `_EvilTokenStr`) and all 15 non-canonical
      RFC 4648 §3.5 base64url pad-bit variants.
 
-Fictional data only (`@example.edu`, `+120155501xx`).
+Fictional data only (`@example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 
@@ -44,6 +44,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
+from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine import dual_control as dc  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
@@ -62,7 +63,7 @@ B64URL_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678
 
 
 def _fictional_phone(last_two: int) -> str:
-    return "+1201" + f"55501{last_two:02d}"
+    return "-".join(("+1", "555", f"01{last_two:02d}"))
 
 
 class CrossTenantStr(str):
@@ -734,6 +735,88 @@ class TestBatch53ZNotifySendCascadePG(unittest.TestCase):
             with app.cursor() as cur:
                 self.assertTrue(send_mod.stop_email_by_link(cur, tenant_id=T1, delivery_id=email_deliv, record=True))
                 self.assertFalse(send_mod.stop_email_by_link(cur, tenant_id=T1, delivery_id=email_deliv, record=True))
+
+    def test_pg_finding1_autocommit_false_idle_no_intrans_leak_and_record_unsendable_commits(self) -> None:
+        """Live PG18 verification under `spine_app` (`autocommit=False, IDLE`):
+          1. Error returns on all 8 entry points return `conn` to `IDLE` (no
+             `IDLE -> INTRANS` leak).
+          2. `record_unsendable(conn, ..., fictional_only=True)` commits its
+             UPDATE durably via a real top-level transaction (visible from a
+             second connection) rather than an uncommitted SAVEPOINT."""
+        _, nid, _obid, _ = self._seed_approved_notice(
+            tenant_id=T1, sfx="53z-acfalse", label="Willow Hall 53Z", phone_base=70
+        )
+        # Seed a queued delivery row on nid so record_unsendable has a real row to update
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.notices SET state = 'notice_active', "
+                "expiry = now() + interval '7 days' "
+                "WHERE tenant_id = %s AND notice_id = %s",
+                (T1, nid),
+            )
+            cur.execute(
+                "INSERT INTO spine.delivery_projections "
+                "(tenant_id, notice_id, recipient_ref, channel, state, endpoint, deferred_until) "
+                "VALUES (%s, %s, 'm53z-53z-acfalse-00', 'sms', 'queued', %s, now() - interval '1 minute')",
+                (T1, nid, _fictional_phone(70)),
+            )
+
+        # Open a real psycopg3 `autocommit=False` `spine_app` connection in `IDLE`
+        conn_nc = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(conn_nc.close)
+        with conn_nc.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        conn_nc.commit()
+        self.assertEqual(conn_nc.info.transaction_status, TransactionStatus.IDLE)
+
+        naive_dt = datetime(2026, 12, 15, 12, 0)
+        error_cases = [
+            ("run_send", lambda: send_mod.run_send(conn_nc, tenant_id=T1, outbox_id="bad", claimant="w", adapter=object(), dual_control_now=naive_dt)),
+            ("check_sendable", lambda: send_mod.check_sendable(conn_nc, tenant_id=T1, notice_id="bad")),
+            ("record_unsendable", lambda: send_mod.record_unsendable(conn_nc, tenant_id=T1, notice_id="bad", refused=send_mod.LegacySeal("legacy"))),
+            ("resume_send", lambda: send_mod.resume_send(conn_nc, tenant_id=T1, notice_id="bad", adapter=object())),
+            ("release_deferred_pre", lambda: send_mod.release_deferred(conn_nc, tenant_id=T1, adapter=object(), dual_control_request_id="bad")),
+            ("release_deferred_dc", lambda: send_mod.release_deferred(conn_nc, tenant_id=T1, adapter=_RecordingWire(), send_clock=self.live_now, dual_control_request_id=str(uuid.uuid4()))),
+            ("record_dlr", lambda: send_mod.record_dlr(conn_nc, tenant_id=T1, provider_ref="SM-1", status="bogus", channel="sms")),
+            ("mark_ambiguous", lambda: send_mod.mark_ambiguous(conn_nc, tenant_id=T1, older_than_seconds=60, send_clock=self.live_now, fictional_only="false")),
+            ("reconcile_ambiguous", lambda: send_mod.reconcile_ambiguous(conn_nc, tenant_id=T1, adapter=object(), now=naive_dt)),
+        ]
+        for label, fn in error_cases:
+            with self.subTest(entry=label):
+                with self.assertRaises(ValueError):
+                    fn()
+                self.assertEqual(
+                    conn_nc.info.transaction_status,
+                    TransactionStatus.IDLE,
+                    f"{label} leaked IDLE -> INTRANS on live PG18 autocommit=False!",
+                )
+
+        # Happy-path commit test: record_unsendable(fictional_only=True) on autocommit=False, IDLE
+        # MUST commit durably (visible from an independent spine_app reader) and leave conn_nc IDLE!
+        wrote = send_mod.record_unsendable(
+            conn_nc,
+            tenant_id=T1,
+            notice_id=nid,
+            refused=send_mod.LegacySeal("batch53z durable commit witness"),
+            fictional_only=True,
+        )
+        self.assertTrue(wrote)
+        self.assertEqual(
+            conn_nc.info.transaction_status,
+            TransactionStatus.IDLE,
+            "record_unsendable(fictional_only=True) left autocommit=False conn in INTRANS!",
+        )
+        reader = self._app_conn(T1, autocommit=True)
+        with reader.cursor() as cur:
+            cur.execute(
+                "SELECT detail FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s AND recipient_ref = 'm53z-53z-acfalse-00'",
+                (T1, nid),
+            )
+            detail = cur.fetchone()[0]
+        self.assertIn("batch53z durable commit witness", detail)
 
 
 if __name__ == "__main__":

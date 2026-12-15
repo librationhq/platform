@@ -1,6 +1,6 @@
 """Fail-first offline regression suite for Batch 53Z (#3250, #3251, #3252, #3253, #3254).
 
-Zero database, zero sleeps, fictional data only (`@example.edu`, `+120155501xx`).
+Zero database, zero sleeps, fictional data only (`@example.edu`, `555-01xx`).
 
 Covers all 5 issues:
   - #3250 [P0]: `CrossTenantStr` tenancy/SQL/wire/token split-brain bypass,
@@ -30,6 +30,8 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from psycopg.pq import TransactionStatus  # noqa: E402
+
 from packages.spine.notify import cascade as cascade_mod  # noqa: E402
 from packages.spine.notify import send as send_mod  # noqa: E402
 from packages.spine.notify.compose import artifact_hash  # noqa: E402
@@ -53,7 +55,7 @@ DC_BAD_TARGET = "00000000-0000-4000-8000-000000005326"
 MEMBER_A = "00000000-0000-4000-8000-000000005331"
 PAGE_TOKEN_A = "00000000-0000-4000-8000-000000005341"
 
-PHONE_FICTIONAL = "+1201" + "5550171"
+PHONE_FICTIONAL = "+1-555-0171"
 EMAIL_FICTIONAL = "resident-53z@example.edu"
 STOP_SECRET = "fictional-batch53z-stop-secret"
 NOW_UTC = datetime(2026, 8, 7, 9, 14, tzinfo=timezone.utc)  # 02:14 AM PDT
@@ -862,6 +864,410 @@ class TestIssue3254EmailStopTokenCanonicalBase64URL(unittest.TestCase):
                 send_mod.read_email_stop_token(evil_tok, TENANT_A),
                 "str-subclass overriding __len__/__add__ bypassed read_email_stop_token!",
             )
+
+
+class _Psycopg3TxInfo:
+    def __init__(self, status: TransactionStatus = TransactionStatus.IDLE):
+        self.transaction_status = status
+
+
+class _Psycopg3TxStateConn:
+    """Faithful psycopg3 `autocommit=False` transaction state-machine double.
+
+    Models real psycopg3 semantics:
+      - Executing any SQL outside `with conn.transaction():` when `autocommit=False`
+        and `IDLE` implicitly begins a transaction (`IDLE -> INTRANS`) that stays
+        open until commit/rollback!
+      - Opening `with conn.transaction():` when `IDLE` begins a top-level tx
+        (`top_level_txs += 1`) and returns to `IDLE` on exit (commit or rollback).
+      - Opening `with conn.transaction():` when ALREADY `INTRANS` creates only a
+        `SAVEPOINT` (`savepoints += 1`) and leaves `conn` in `INTRANS` on exit!
+    """
+
+    def __init__(
+        self,
+        *,
+        session_tenant: str | None = TENANT_A,
+        autocommit: bool = False,
+        initial_status: TransactionStatus = TransactionStatus.IDLE,
+        handler=None,
+    ):
+        self.session_tenant = session_tenant
+        self.autocommit = autocommit
+        self.info = _Psycopg3TxInfo(initial_status)
+        self.handler = handler
+        self.top_level_txs = 0
+        self.savepoints = 0
+        self.read_only_txs = 0
+        self.committed_updates = 0
+        self._pending_updates = 0
+        self.executed: list[str] = []
+
+    @contextmanager
+    def transaction(self):
+        if self.info.transaction_status == TransactionStatus.IDLE:
+            self.top_level_txs += 1
+            self.info.transaction_status = TransactionStatus.INTRANS
+            try:
+                yield
+            except BaseException:
+                self._pending_updates = 0
+                self.info.transaction_status = TransactionStatus.IDLE
+                raise
+            else:
+                self.committed_updates += self._pending_updates
+                self._pending_updates = 0
+                self.info.transaction_status = TransactionStatus.IDLE
+        else:
+            # Already INTRANS -> SAVEPOINT only (never commits top-level tx!)
+            self.savepoints += 1
+            saved_pending = self._pending_updates
+            try:
+                yield
+            except BaseException:
+                self._pending_updates = saved_pending
+                raise
+
+    def cursor(self):
+        parent = self
+
+        class _Cur:
+            def __init__(self_c):
+                self_c._rows = []
+                self_c.rowcount = 0
+
+            def __enter__(self_c):
+                return self_c
+
+            def __exit__(self_c, *exc):
+                return False
+
+            def execute(self_c, sql, params=None):
+                norm = " ".join(sql.split())
+                parent.executed.append(norm)
+                if not parent.autocommit and parent.info.transaction_status == TransactionStatus.IDLE:
+                    # Implicit psycopg3 transaction start!
+                    parent.info.transaction_status = TransactionStatus.INTRANS
+                if norm == "SET TRANSACTION READ ONLY":
+                    parent.read_only_txs += 1
+                    self_c._rows = []
+                    return
+                if norm == "SELECT spine.current_tenant()":
+                    self_c._rows = [(parent.session_tenant,)]
+                    return
+                if norm.startswith("UPDATE spine.delivery_projections SET detail"):
+                    parent._pending_updates += 1
+                    self_c.rowcount = 1
+                    self_c._rows = []
+                    return
+                if parent.handler is not None:
+                    res = parent.handler(norm, params)
+                    if isinstance(res, list):
+                        self_c._rows = res
+                        return
+                self_c._rows = []
+
+            def fetchone(self_c):
+                return self_c._rows[0] if self_c._rows else None
+
+            def fetchall(self_c):
+                return list(self_c._rows)
+
+        return _Cur()
+
+
+class _FlipOn2Tz(tzinfo):
+    """Call #1 returns UTC+0 (night: 02:14 AM PDT); call #2 returns UTC-12 (afternoon)."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def utcoffset(self, dt):
+        self.calls += 1
+        return timedelta(0) if self.calls == 1 else timedelta(hours=-12)
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "FLIP2"
+
+
+class _FlipToNoneTz(tzinfo):
+    """Call #1 returns UTC+0; call #2 returns None (triggers host-OS local TZ in astimezone!)."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def utcoffset(self, dt):
+        self.calls += 1
+        return timedelta(0) if self.calls == 1 else None
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "FLIPNONE"
+
+
+class _ExplodeSecondTz(tzinfo):
+    """Call #1 returns UTC+0; call #2 raises RuntimeError."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def utcoffset(self, dt):
+        self.calls += 1
+        if self.calls >= 2:
+            raise RuntimeError("second utcoffset() call must never occur")
+        return timedelta(0)
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "BOOM2"
+
+
+class _SubTimedelta(timedelta):
+    pass
+
+
+class _SubTdTz(tzinfo):
+    def utcoffset(self, dt):
+        return _SubTimedelta(0)
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "SUBTD"
+
+
+class _FalsyDT(datetime):
+    """`datetime` subclass whose `__bool__` returns False."""
+
+    def __bool__(self) -> bool:
+        return False
+
+
+class _BoomBoolDT(datetime):
+    """`datetime` subclass whose `__bool__` raises RuntimeError."""
+
+    def __bool__(self) -> bool:
+        raise RuntimeError("__bool__ must never run before tenancy check")
+
+
+class _FlipQuietDict(dict):
+    """`dict` subclass flipping quiet_hours across reads."""
+
+    def __init__(self):
+        super().__init__(start="21:00", end="08:00")
+        self._reads = 0
+
+    def __getitem__(self, key):
+        if key == "end":
+            self._reads += 1
+            if self._reads >= 2:
+                return "02:15"
+        return super().__getitem__(key)
+
+
+class TestAttackerFindingsBatch53Z(unittest.TestCase):
+    """Fail-first regression tests for Attacker 456d385d findings 1-4."""
+
+    def test_finding1_p0_no_idle_to_intrans_leak_across_all_8_entry_points(self) -> None:
+        naive_dt = datetime(2026, 8, 7, 12, 0)
+        bare_wire = object()
+
+        def dc_missing_handler(sql, params):
+            if "FROM spine.delivery_projections d" in sql:
+                return [(NOTICE_A, CARD_A, NOW_UTC)]
+            if "SELECT target_ref FROM spine.dual_control_requests" in sql:
+                return []
+            return []
+
+        cases = [
+            ("run_send", lambda c: send_mod.run_send(c, tenant_id=TENANT_A, outbox_id="bad", claimant="w", adapter=bare_wire, send_clock=NOW_UTC, dual_control_now=naive_dt), None),
+            ("check_sendable", lambda c: send_mod.check_sendable(c, tenant_id=TENANT_A, notice_id="bad"), None),
+            ("record_unsendable_err", lambda c: send_mod.record_unsendable(c, tenant_id=TENANT_A, notice_id="bad", refused=send_mod.LegacySeal("legacy")), None),
+            ("resume_send", lambda c: send_mod.resume_send(c, tenant_id=TENANT_A, notice_id="bad", adapter=bare_wire, send_clock=NOW_UTC), None),
+            ("release_deferred_precheck", lambda c: send_mod.release_deferred(c, tenant_id=TENANT_A, adapter=bare_wire, send_clock=NOW_UTC, dual_control_request_id="bad"), None),
+            ("release_deferred_missing_dc", lambda c: send_mod.release_deferred(c, tenant_id=TENANT_A, adapter=_FakeAdapter(), send_clock=NOW_UTC, dual_control_request_id=DC_BAD), dc_missing_handler),
+            ("record_dlr", lambda c: send_mod.record_dlr(c, tenant_id=TENANT_A, provider_ref="SM-1", status="bogus", channel="sms"), None),
+            ("mark_ambiguous", lambda c: send_mod.mark_ambiguous(c, tenant_id=TENANT_A, older_than_seconds=60, send_clock=NOW_UTC, fictional_only="false"), None),
+            ("reconcile_ambiguous", lambda c: send_mod.reconcile_ambiguous(c, tenant_id=TENANT_A, adapter=bare_wire, now=naive_dt), None),
+        ]
+        for label, fn, h in cases:
+            with self.subTest(entry=label):
+                conn = _Psycopg3TxStateConn(session_tenant=TENANT_A, autocommit=False, handler=h)
+                with self.assertRaises(ValueError):
+                    fn(conn)
+                self.assertEqual(
+                    conn.info.transaction_status,
+                    TransactionStatus.IDLE,
+                    f"{label} leaked IDLE -> INTRANS on autocommit=False!",
+                )
+                self.assertGreaterEqual(conn.read_only_txs, 1, f"{label} did not use READ ONLY tx")
+
+        # Also verify wrong-tenant error leaves conn IDLE!
+        conn_wrong = _Psycopg3TxStateConn(session_tenant=TENANT_B, autocommit=False)
+        with self.assertRaises(ValueError):
+            send_mod.record_dlr(conn_wrong, tenant_id=TENANT_A, provider_ref="SM-1", status="delivered", channel="sms")
+        self.assertEqual(conn_wrong.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_finding1_p0_record_unsendable_fictional_only_commits_top_level_tx_not_savepoint(self) -> None:
+        def handler(sql, params):
+            if "SELECT synthetic FROM spine.tenants" in sql:
+                return [(True,)]
+            return []
+
+        conn = _Psycopg3TxStateConn(session_tenant=TENANT_A, autocommit=False, handler=handler)
+        with mock.patch.object(
+            send_mod,
+            "lock_notice_parent",
+            return_value=LockedNotice(
+                card_id=CARD_A, audience_idx=0, harm_correction=False,
+                state="notice_active", approval_id=APPROVAL_A,
+                base="active", protect="alerting",
+            ),
+        ):
+            wrote = send_mod.record_unsendable(
+                conn, tenant_id=TENANT_A, notice_id=NOTICE_A,
+                refused=send_mod.LegacySeal("legacy"), fictional_only=True,
+            )
+        self.assertTrue(wrote)
+        self.assertEqual(conn.savepoints, 0, "record_unsendable(fictional_only=True) demoted tx into SAVEPOINT!")
+        self.assertEqual(conn.committed_updates, 1, "record_unsendable(fictional_only=True) failed to commit UPDATE!")
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Already-INTRANS caller transaction must NOT be disturbed
+        conn_in = _Psycopg3TxStateConn(
+            session_tenant=TENANT_A, autocommit=False, initial_status=TransactionStatus.INTRANS
+        )
+        with self.assertRaises(ValueError):
+            send_mod.check_sendable(conn_in, tenant_id=TENANT_A, notice_id="bad")
+        self.assertEqual(conn_in.info.transaction_status, TransactionStatus.INTRANS)
+        self.assertEqual(conn_in.read_only_txs, 0)
+
+    def test_finding2_p1_single_utcoffset_no_toctou_in_send_and_cascade(self) -> None:
+        # 1. FlipOn2Tz: quiet hours MUST hold AND utcoffset() called ONCE
+        tz_flip2 = _FlipOn2Tz()
+        dt_flip2 = datetime(2026, 8, 7, 9, 14, tzinfo=tz_flip2)
+        plans = {
+            p.channel: p
+            for p in cascade_mod.plan_channels(
+                urgency="routine", safety_adjacent=False, channels=("sms",),
+                tenant_timezone=TZ_LA, quiet_hours=QUIET,
+                cascade_window_minutes=15, now=dt_flip2,
+            )
+        }
+        self.assertEqual(tz_flip2.calls, 1, "cascade called utcoffset() more than once!")
+        self.assertIsNotNone(plans["sms"].deferred_until, "FlipOn2Tz bypassed quiet hours!")
+
+        # 2. FlipToNoneTz: must NOT fall back to host OS local TZ; utcoffset() called ONCE
+        tz_none = _FlipToNoneTz()
+        dt_none = datetime(2026, 8, 7, 9, 14, tzinfo=tz_none)
+        out_dt = send_mod._validate_exact_clock(dt_none, label="send_clock")
+        self.assertEqual(tz_none.calls, 1, "send._validate_exact_clock called utcoffset() more than once!")
+        self.assertEqual(out_dt, NOW_UTC)
+        self.assertIs(out_dt.tzinfo, timezone.utc)
+
+        # 3. ExplodeSecondTz: must NOT trigger second utcoffset() RuntimeError
+        for label, fn in (
+            ("send", lambda d: send_mod._validate_exact_clock(d, label="send_clock")),
+            (
+                "cascade",
+                lambda d: cascade_mod.plan_channels(
+                    urgency="routine", safety_adjacent=False, channels=("sms",),
+                    tenant_timezone=TZ_LA, quiet_hours=QUIET,
+                    cascade_window_minutes=15, now=d,
+                ),
+            ),
+        ):
+            with self.subTest(module=label):
+                tz_boom = _ExplodeSecondTz()
+                dt_boom = datetime(2026, 8, 7, 9, 14, tzinfo=tz_boom)
+                fn(dt_boom)
+                self.assertEqual(tz_boom.calls, 1)
+
+        # 4. timedelta subclass offset rejected with ValueError
+        dt_subtd = datetime(2026, 8, 7, 9, 14, tzinfo=_SubTdTz())
+        with self.assertRaises(ValueError):
+            send_mod._validate_exact_clock(dt_subtd, label="send_clock")
+        with self.assertRaises(ValueError):
+            cascade_mod.plan_channels(
+                urgency="routine", safety_adjacent=False, channels=("sms",),
+                tenant_timezone=TZ_LA, quiet_hours=QUIET,
+                cascade_window_minutes=15, now=dt_subtd,
+            )
+
+    def test_finding3_p1_falsy_send_clock_and_pre_tenancy_bool_blocked(self) -> None:
+        falsy_dt = _FalsyDT(2026, 8, 7, 9, 14, tzinfo=timezone.utc)
+        boom_dt = _BoomBoolDT(2026, 8, 7, 9, 14, tzinfo=timezone.utc)
+        wire = _FakeAdapter()
+
+        # Falsy values MUST raise ValueError (never silently replaced by wall_clock())
+        for bad_clock in (falsy_dt, False, "", 0):
+            for label, fn in (
+                ("run_send", lambda c, clk=bad_clock: send_mod.run_send(c, tenant_id=TENANT_A, outbox_id=OUTBOX_A, claimant="w", adapter=wire, send_clock=clk)),
+                ("_drive_queued", lambda c, clk=bad_clock: send_mod._drive_queued(c, tenant_id=TENANT_A, card_id=CARD_A, notice_id=NOTICE_A, adapters={"sms": wire}, send_clock=clk)),
+                ("resume_send", lambda c, clk=bad_clock: send_mod.resume_send(c, tenant_id=TENANT_A, notice_id=NOTICE_A, adapter=wire, send_clock=clk)),
+                ("release_deferred", lambda c, clk=bad_clock: send_mod.release_deferred(c, tenant_id=TENANT_A, adapter=wire, send_clock=clk)),
+                ("mark_ambiguous", lambda c, clk=bad_clock: send_mod.mark_ambiguous(c, tenant_id=TENANT_A, older_than_seconds=60, send_clock=clk)),
+                ("reconcile_ambiguous", lambda c, clk=bad_clock: send_mod.reconcile_ambiguous(c, tenant_id=TENANT_A, adapter=wire, now=clk)),
+            ):
+                with self.subTest(entry=label, clock=repr(bad_clock)):
+                    conn = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=True)
+                    with self.assertRaises(ValueError):
+                        fn(conn)
+
+        # BoomBoolDT with mismatched tenant MUST fail on session tenant FIRST (never invoke __bool__)
+        for label, fn in (
+            ("run_send", lambda c: send_mod.run_send(c, tenant_id=TENANT_A, outbox_id=OUTBOX_A, claimant="w", adapter=wire, send_clock=boom_dt)),
+            ("resume_send", lambda c: send_mod.resume_send(c, tenant_id=TENANT_A, notice_id=NOTICE_A, adapter=wire, send_clock=boom_dt)),
+            ("release_deferred", lambda c: send_mod.release_deferred(c, tenant_id=TENANT_A, adapter=wire, send_clock=boom_dt)),
+            ("mark_ambiguous", lambda c: send_mod.mark_ambiguous(c, tenant_id=TENANT_A, older_than_seconds=60, send_clock=boom_dt)),
+            ("reconcile_ambiguous", lambda c: send_mod.reconcile_ambiguous(c, tenant_id=TENANT_A, adapter=wire, now=boom_dt)),
+        ):
+            with self.subTest(boom_entry=label):
+                conn = _StrictConn(session_tenant=TENANT_B, forbid_domain_sql=True)
+                with self.assertRaises(ValueError) as ctx:
+                    fn(conn)
+                self.assertIn("session's tenant", str(ctx.exception))
+
+    def test_finding4_p2_cascade_exact_types_for_quiet_window_tz_and_channels(self) -> None:
+        class _SubStr(str):
+            pass
+
+        class _SubInt(int):
+            pass
+
+        base = dict(
+            urgency="routine",
+            safety_adjacent=False,
+            channels=("sms", "email"),
+            tenant_timezone=TZ_LA,
+            quiet_hours=QUIET,
+            cascade_window_minutes=15,
+            now=NOW_UTC,
+        )
+        bad_overrides = [
+            ("FlipQuietDict", {"quiet_hours": _FlipQuietDict()}),
+            ("quiet_start_substr", {"quiet_hours": {"start": _SubStr("21:00"), "end": "08:00"}}),
+            ("quiet_end_substr", {"quiet_hours": {"start": "21:00", "end": _SubStr("08:00")}}),
+            ("cascade_window_bool_true", {"cascade_window_minutes": True}),
+            ("cascade_window_bool_false", {"cascade_window_minutes": False}),
+            ("cascade_window_subint", {"cascade_window_minutes": _SubInt(15)}),
+            ("cascade_window_negative", {"cascade_window_minutes": -1}),
+            ("tenant_tz_substr", {"tenant_timezone": _SubStr(TZ_LA)}),
+            ("channel_substr", {"channels": (_SubStr("sms"), "email")}),
+        ]
+        for label, override in bad_overrides:
+            with self.subTest(case=label):
+                kw = dict(base, **override)
+                with self.assertRaises(ValueError, msg=f"{label} was accepted by plan_channels!"):
+                    cascade_mod.plan_channels(**kw)
 
 
 if __name__ == "__main__":

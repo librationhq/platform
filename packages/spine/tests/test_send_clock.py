@@ -144,24 +144,47 @@ def _is_helper_call(node):
 
 
 def _admitted_default(fn, stmt):
-    """`P = P or wall_clock()`, P the entry's own clock keyword, as the first
-    statement after the docstring of an entry that defaults it."""
+    """Entry clock default in a `DEFAULTED` function's top-level prelude:
+    either `P = P or wall_clock()` (first statement after docstring) or
+    strict-identity `P = wall_clock() if P is None else _validate_exact_clock(P, ...)`
+    after tenant/UUID prelude checks (#3250/#3253)."""
     if fn.name not in DEFAULTED:
-        return False
+        return None
     body = fn.body[1:] if (isinstance(fn.body[0], ast.Expr) and isinstance(
         fn.body[0].value, ast.Constant)) else fn.body
     p = TAKERS[fn.name]
-    return (bool(body) and body[0] is stmt and isinstance(stmt, ast.Assign)
-            and len(stmt.targets) == 1
+    if not (isinstance(stmt, ast.Assign) and len(stmt.targets) == 1
             and isinstance(stmt.targets[0], ast.Name)
-            and stmt.targets[0].id == p and isinstance(stmt.value, ast.BoolOp)
+            and stmt.targets[0].id == p):
+        return None
+    # Legacy form: `P = P or wall_clock()` as the very first statement
+    if (bool(body) and body[0] is stmt
+            and isinstance(stmt.value, ast.BoolOp)
             and isinstance(stmt.value.op, ast.Or)
             and len(stmt.value.values) == 2
             and isinstance(stmt.value.values[0], ast.Name)
             and stmt.value.values[0].id == p
             and _is_helper_call(stmt.value.values[1])
             and not stmt.value.values[1].args
-            and not stmt.value.values[1].keywords)
+            and not stmt.value.values[1].keywords):
+        return stmt.value.values[1]
+    # Strict-identity form: `P = wall_clock() if P is None else _validate_exact_clock(P, ...)`
+    # inside the entry's top-level prelude (first 5 statements after docstring).
+    if (stmt in body[:5]
+            and isinstance(stmt.value, ast.IfExp)
+            and isinstance(stmt.value.test, ast.Compare)
+            and isinstance(stmt.value.test.left, ast.Name)
+            and stmt.value.test.left.id == p
+            and len(stmt.value.test.ops) == 1
+            and isinstance(stmt.value.test.ops[0], ast.Is)
+            and len(stmt.value.test.comparators) == 1
+            and isinstance(stmt.value.test.comparators[0], ast.Constant)
+            and stmt.value.test.comparators[0].value is None
+            and _is_helper_call(stmt.value.body)
+            and not stmt.value.body.args
+            and not stmt.value.body.keywords):
+        return stmt.value.body
+    return None
 
 
 def _admitted_fallback(fn_name, const, parents):
@@ -189,9 +212,11 @@ def _scan(src, fn_name, region, own_clock, fn=None):
                for c in ast.iter_child_nodes(p)}
     admitted = set()
     if fn is not None:
-        for stmt in fn.body[:2]:
-            if _admitted_default(fn, stmt):
-                admitted.add(id(stmt.value.values[1]))
+        for stmt in fn.body[:6]:
+            call = _admitted_default(fn, stmt)
+            if call is not None:
+                admitted.add(id(call))
+                break
     for node in ast.walk(region):
         if isinstance(node, ast.Call):
             tok = _process_clock(node)

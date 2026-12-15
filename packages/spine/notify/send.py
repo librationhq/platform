@@ -123,6 +123,7 @@ from __future__ import annotations
 
 import base64
 from collections.abc import Mapping
+from contextlib import contextmanager
 import hashlib
 import hmac
 import json
@@ -135,6 +136,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from psycopg.errors import CheckViolation, RaiseException
+from psycopg.pq import TransactionStatus
 
 from packages.spine import dual_control as _dual_control
 from packages.spine.notify.aggregate_cap import ThawGrant, _canonical_uuid
@@ -209,6 +211,36 @@ def wall_clock() -> datetime:
     return datetime.now(timezone.utc)
 
 
+@contextmanager
+def _read_only_tx_if_idle(conn):
+    """Wrap a pre-validation or read-only query in a short READ ONLY
+    transaction ONLY when `conn` is a psycopg3 `autocommit=False` connection
+    currently in `IDLE`, so the read commits/rolls back cleanly and returns
+    `conn` to `IDLE` instead of leaking `INTRANS` on error or demoting a
+    subsequent `with conn.transaction():` into an uncommitted `SAVEPOINT`.
+
+    Leaves `autocommit=True` connections, already-`INTRANS` connections, and
+    minimal offline test doubles untouched."""
+    autocommit = getattr(conn, "autocommit", True)
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None) if info is not None else None
+    if autocommit is False and status == TransactionStatus.IDLE:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            yield
+    else:
+        yield
+
+
+def _assert_session_tenant_conn(conn, tenant_id: str) -> None:
+    """Enforce `assert_session_tenant` without leaking `IDLE -> INTRANS` on
+    psycopg3 `autocommit=False` connections."""
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+
+
 def _require_exact_bool(value: object, *, field: str) -> bool:
     """Reject non-bool values and stateful `__bool__` objects (#3253)."""
     if type(value) is not bool:
@@ -219,24 +251,31 @@ def _require_exact_bool(value: object, *, field: str) -> bool:
 def _validate_exact_clock(value: object, *, label: str = "send_clock") -> datetime:
     """Require an exact timezone-aware `datetime` (never a `datetime` subclass
     whose `.astimezone()` can forge quiet hours, cap aging, or reconciliation
-    windows). Preserves identity for genuine stdlib `timezone`/`ZoneInfo`
-    clocks while rebuilding a plain UTC `datetime` for custom `tzinfo`
-    subclasses (#3253)."""
+    windows). Reads `value.utcoffset()` ONCE, verifies an exact `timedelta`
+    within (-24h, +24h), and computes UTC directly without calling
+    `value.astimezone(...)` so a custom `tzinfo` subclass cannot flip offsets
+    or fall back to host-OS local time across reads (#3253). Preserves identity
+    for genuine stdlib `timezone`/`ZoneInfo` clocks."""
     if type(value) is not datetime:
         raise ValueError(f"{label} must be an exact timezone-aware datetime")
-    if value.tzinfo is None or value.utcoffset() is None:
+    if value.tzinfo is None:
         raise ValueError(f"{label} must carry a UTC offset")
+    offset = value.utcoffset()
+    if (offset is None
+            or type(offset) is not timedelta
+            or not (-timedelta(days=1) < offset < timedelta(days=1))):
+        raise ValueError(f"{label} must carry a valid UTC offset")
     try:
-        raw_utc = value.astimezone(timezone.utc)
+        utc_naive = datetime(
+            value.year, value.month, value.day,
+            value.hour, value.minute, value.second,
+            value.microsecond,
+        ) - offset
     except OverflowError as exc:
         raise ValueError(f"{label} overflows UTC datetime range") from exc
     if type(value.tzinfo) in (timezone, ZoneInfo):
         return value
-    return datetime(
-        raw_utc.year, raw_utc.month, raw_utc.day,
-        raw_utc.hour, raw_utc.minute, raw_utc.second,
-        raw_utc.microsecond, tzinfo=timezone.utc,
-    )
+    return utc_naive.replace(tzinfo=timezone.utc)
 
 
 def _has_exact_json_types(value: object) -> bool:
@@ -813,8 +852,9 @@ def _enclosure(conn, *, tenant_id, adapters) -> None:
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if not _any_fictional_only(adapters):
         return
-    with conn.cursor() as cur:
-        _require_fictional(cur, tenant_id=tenant_id, lock=False)
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            _require_fictional(cur, tenant_id=tenant_id, lock=False)
 
 
 def _planning_timezone_for_notice(
@@ -880,11 +920,13 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     expiry default, the minted rows' stamps and the `deferred` count all
     read it, and a direct caller that passes none gets `wall_clock()`
     once."""
-    send_clock = send_clock or wall_clock()
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-    send_clock = _validate_exact_clock(send_clock, label="send_clock")
+    _assert_session_tenant_conn(conn, tenant_id)
+    send_clock = (
+        wall_clock()
+        if send_clock is None
+        else _validate_exact_clock(send_clock, label="send_clock")
+    )
     outbox_id = require_canonical_uuid(outbox_id, field="outbox_id")
     if dual_control_now is not None:
         dual_control_now = _dual_control.validate_clock(
@@ -1471,77 +1513,78 @@ def _signed_head(conn, *, tenant_id, notice_id):
     is no `Unsendable` and which no caller of this function catches as one.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        notice_id = require_canonical_uuid(notice_id, field="notice_id")
-        cur.execute(
-            "SELECT a.artifact, a.rendering_hash, n.urgency, "
-            "n.safety_adjacent, n.harm_correction, n.template_release, "
-            "n.template_id, n.template_slots, n.instruction "
-            "FROM spine.notices n "
-            "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
-            (tenant_id, notice_id))
-        sealed = cur.fetchone()
-    if sealed is None:
-        raise NoSignedArtifact(
-            f"notice {notice_id!r} has no approved rendering artifact to "
-            "source the wire text from — the wire carries only words a "
-            "named human signed (D-086 (2)), and there is no generic "
-            "line to fall back to")
-    (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
-     *own_content) = sealed
-    rendered = verified_signed_words(notice_id, artifact, rendering_hash,
-                                     own_content)
-    # `snapshot_id` is inside the hash just checked, so it is present and
-    # the approver's own. Validate canonical UUID shape before querying PG so
-    # a malformed `snapshot_id` raises typed `NoSignedSnapshot` (`Unsendable`)
-    # instead of `psycopg.errors.InvalidTextRepresentation` (#2617).
-    try:
-        canon_snap_id = _canonical_uuid(
-            artifact.get("snapshot_id"), label="snapshot_id"
-        )
-    except ValueError:
-        raise NoSignedSnapshot(
-            f"notice {notice_id!r} has a malformed signed snapshot_id — "
-            "refusing to drive an audience nobody signed") from None
-    with conn.cursor() as cur:
-        cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
-                    "WHERE tenant_id = %s AND snapshot_id = %s",
-                    (tenant_id, canon_snap_id))
-        snap = cur.fetchone()
-    if snap is None:
-        raise NoSignedSnapshot(
-            f"notice {notice_id!r} has no approved signed snapshot — "
-            "refusing to drive an audience nobody signed")
-    traces = snap[0]
-    # `_signed_audience`'s own test, asked here so the check and the drive
-    # cannot disagree about it. Guard malformed JSONB shapes and validate
-    # every `reason_ref` as a canonical UUID (#2617) matching `_signed_audience`'s
-    # `ANY(%s::uuid[])` contract so `check_sendable` classifies them as
-    # `NoReasonRefs` (`Unsendable`) rather than crashing `release_deferred`
-    # and starving sibling notices.
-    if type(traces) is not list:
-        raise NoReasonRefs(NO_REASON_REFS)
-    if traces:
-        has_ref = False
-        for entry in traces:
-            if type(entry) is not dict:
-                raise NoReasonRefs(NO_REASON_REFS)
-            refs = entry.get("reason_refs", [])
-            if type(refs) not in (list, tuple):
-                raise NoReasonRefs(NO_REASON_REFS)
-            for ref in refs:
-                if type(ref) is not str:
-                    raise NoReasonRefs(NO_REASON_REFS)
-                try:
-                    _canonical_uuid(ref, label="reason_ref")
-                except ValueError:
-                    raise NoReasonRefs(NO_REASON_REFS) from None
-                has_ref = True
-        if not has_ref:
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            notice_id = require_canonical_uuid(notice_id, field="notice_id")
+            cur.execute(
+                "SELECT a.artifact, a.rendering_hash, n.urgency, "
+                "n.safety_adjacent, n.harm_correction, n.template_release, "
+                "n.template_id, n.template_slots, n.instruction "
+                "FROM spine.notices n "
+                "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (tenant_id, notice_id))
+            sealed = cur.fetchone()
+        if sealed is None:
+            raise NoSignedArtifact(
+                f"notice {notice_id!r} has no approved rendering artifact to "
+                "source the wire text from — the wire carries only words a "
+                "named human signed (D-086 (2)), and there is no generic "
+                "line to fall back to")
+        (artifact, rendering_hash, urgency, safety_adjacent, harm_correction,
+         *own_content) = sealed
+        rendered = verified_signed_words(notice_id, artifact, rendering_hash,
+                                         own_content)
+        # `snapshot_id` is inside the hash just checked, so it is present and
+        # the approver's own. Validate canonical UUID shape before querying PG so
+        # a malformed `snapshot_id` raises typed `NoSignedSnapshot` (`Unsendable`)
+        # instead of `psycopg.errors.InvalidTextRepresentation` (#2617).
+        try:
+            canon_snap_id = _canonical_uuid(
+                artifact.get("snapshot_id"), label="snapshot_id"
+            )
+        except ValueError:
+            raise NoSignedSnapshot(
+                f"notice {notice_id!r} has a malformed signed snapshot_id — "
+                "refusing to drive an audience nobody signed") from None
+        with conn.cursor() as cur:
+            cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
+                        "WHERE tenant_id = %s AND snapshot_id = %s",
+                        (tenant_id, canon_snap_id))
+            snap = cur.fetchone()
+        if snap is None:
+            raise NoSignedSnapshot(
+                f"notice {notice_id!r} has no approved signed snapshot — "
+                "refusing to drive an audience nobody signed")
+        traces = snap[0]
+        # `_signed_audience`'s own test, asked here so the check and the drive
+        # cannot disagree about it. Guard malformed JSONB shapes and validate
+        # every `reason_ref` as a canonical UUID (#2617) matching `_signed_audience`'s
+        # `ANY(%s::uuid[])` contract so `check_sendable` classifies them as
+        # `NoReasonRefs` (`Unsendable`) rather than crashing `release_deferred`
+        # and starving sibling notices.
+        if type(traces) is not list:
             raise NoReasonRefs(NO_REASON_REFS)
-    return rendered, urgency, safety_adjacent, harm_correction, traces
+        if traces:
+            has_ref = False
+            for entry in traces:
+                if type(entry) is not dict:
+                    raise NoReasonRefs(NO_REASON_REFS)
+                refs = entry.get("reason_refs", [])
+                if type(refs) not in (list, tuple):
+                    raise NoReasonRefs(NO_REASON_REFS)
+                for ref in refs:
+                    if type(ref) is not str:
+                        raise NoReasonRefs(NO_REASON_REFS)
+                    try:
+                        _canonical_uuid(ref, label="reason_ref")
+                    except ValueError:
+                        raise NoReasonRefs(NO_REASON_REFS) from None
+                    has_ref = True
+            if not has_ref:
+                raise NoReasonRefs(NO_REASON_REFS)
+        return rendered, urgency, safety_adjacent, harm_correction, traces
 
 
 def check_sendable(conn, *, tenant_id: str, notice_id: str) -> None:
@@ -1564,8 +1607,7 @@ def record_unsendable(conn, *, tenant_id: str, notice_id: str,
     refusal (0079), and widening it is the founder's (#873, decision 3).
     Returns whether a row was written."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+    _assert_session_tenant_conn(conn, tenant_id)
     fictional_only = _require_exact_bool(fictional_only, field="fictional_only")
     notice_id = require_canonical_uuid(notice_id, field="notice_id")
     detail = f"release refused: {refused}"
@@ -1713,11 +1755,14 @@ def _drive_queued(conn, *, tenant_id, card_id, notice_id,
 
     "Due" and every stamp below use `send_clock`, which each send path
     passes; a direct caller that passes none gets `wall_clock()` once."""
-    send_clock = send_clock or wall_clock()
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     card_id = require_canonical_uuid(card_id, field="card_id")
     notice_id = require_canonical_uuid(notice_id, field="notice_id")
-    send_clock = _validate_exact_clock(send_clock, label="send_clock")
+    send_clock = (
+        wall_clock()
+        if send_clock is None
+        else _validate_exact_clock(send_clock, label="send_clock")
+    )
     wires = _declared_wires(adapters)
     fictional_only = _any_fictional_only(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
@@ -2063,11 +2108,13 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     other state loudly — an `approved` notice goes through the FENCE (a
     fresh outbox item), never around it. The drive runs on `send_clock`,
     or on `wall_clock()` read once when a direct caller passes none."""
-    send_clock = send_clock or wall_clock()
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-    send_clock = _validate_exact_clock(send_clock, label="send_clock")
+    _assert_session_tenant_conn(conn, tenant_id)
+    send_clock = (
+        wall_clock()
+        if send_clock is None
+        else _validate_exact_clock(send_clock, label="send_clock")
+    )
     notice_id = require_canonical_uuid(notice_id, field="notice_id")
     if dual_control_now is not None:
         dual_control_now = _dual_control.validate_clock(
@@ -2082,12 +2129,13 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
     # N2c (door 4457 A2): the seams first, before anything is read.
     _declared_wires(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT state, card_id FROM spine.notices WHERE "
-                    "tenant_id = %s AND notice_id = %s",
-                    (tenant_id, notice_id))
-        row = cur.fetchone()
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT state, card_id FROM spine.notices WHERE "
+                        "tenant_id = %s AND notice_id = %s",
+                        (tenant_id, notice_id))
+            row = cur.fetchone()
     if row is None:
         raise ValueError(f"no notice {notice_id!r} in this tenant")
     state, card_id = row
@@ -2199,11 +2247,13 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     "Due" is measured on `send_clock`, the beat's send clock, or on
     `wall_clock()` read once when a direct caller passes none.
     """
-    send_clock = send_clock or wall_clock()
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-    send_clock = _validate_exact_clock(send_clock, label="send_clock")
+    _assert_session_tenant_conn(conn, tenant_id)
+    send_clock = (
+        wall_clock()
+        if send_clock is None
+        else _validate_exact_clock(send_clock, label="send_clock")
+    )
     if dual_control_now is not None:
         dual_control_now = _dual_control.validate_clock(
             _validate_exact_clock(dual_control_now, label="dual_control_now")
@@ -2243,32 +2293,33 @@ def release_deferred(conn, *, tenant_id: str, adapter,
     # refusal below writes and seals, and a bare seam must not reach it.
     _declared_wires(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        # Due rows only, and their notices' identities — one statement, so
-        # a notice that activates between the scan and the drive cannot
-        # strand its own rows a second time.
-        cur.execute(
-            # NULL genuinely means DUE NOW this time. `24482a8` claimed
-            # this cure and deleted a REDUNDANT clause while
-            # `deferred_until <= now()` — which NULL fails — sat one line
-            # below; the RED-first witness this cure lacked now exists
-            # and went red against that tree. Ordered by OLDEST DUE
-            # FIRST (not by uuid): the longest-waiting notice releases
-            # first, and the order is a fact a witness can arrange
-            # rather than a die roll.
-            "SELECT d.notice_id, n.card_id, "
-            "       min(d.deferred_until) AS due_since "
-            "FROM spine.delivery_projections d "
-            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-            "  AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.state = 'queued' "
-            "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
-            "  AND n.state IN ('dispatching','notice_active') "
-            "GROUP BY d.notice_id, n.card_id "
-            "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
-            (tenant_id, send_clock))
-        due = [(n, c) for n, c, _ in cur.fetchall()]
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            # Due rows only, and their notices' identities — one statement, so
+            # a notice that activates between the scan and the drive cannot
+            # strand its own rows a second time.
+            cur.execute(
+                # NULL genuinely means DUE NOW this time. `24482a8` claimed
+                # this cure and deleted a REDUNDANT clause while
+                # `deferred_until <= now()` — which NULL fails — sat one line
+                # below; the RED-first witness this cure lacked now exists
+                # and went red against that tree. Ordered by OLDEST DUE
+                # FIRST (not by uuid): the longest-waiting notice releases
+                # first, and the order is a fact a witness can arrange
+                # rather than a die roll.
+                "SELECT d.notice_id, n.card_id, "
+                "       min(d.deferred_until) AS due_since "
+                "FROM spine.delivery_projections d "
+                "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                "  AND n.notice_id = d.notice_id "
+                "WHERE d.tenant_id = %s AND d.state = 'queued' "
+                "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
+                "  AND n.state IN ('dispatching','notice_active') "
+                "GROUP BY d.notice_id, n.card_id "
+                "ORDER BY due_since ASC NULLS FIRST, d.notice_id",
+                (tenant_id, send_clock))
+            due = [(n, c) for n, c, _ in cur.fetchall()]
     if canon_single_dc is not None:
         # Side-Kick R1/R2 [P1-2] + #3252: A singular dual_control_request_id
         # is bound to ONE notice; resolve its target_ref under tenant_id and
@@ -2277,15 +2328,16 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # valid over_cap_send grant with a canonical notice UUID in this tenant
         # (never silently drop it and fall back to Beat-2 auto-resolution).
         canon_dc_ids = {}
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "SELECT target_ref FROM spine.dual_control_requests "
-                "WHERE tenant_id = %s AND request_id = %s "
-                "AND power_kind = 'over_cap_send'",
-                (tenant_id, canon_single_dc),
-            )
-            dc_trow = cur.fetchone()
+        with _read_only_tx_if_idle(conn):
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                cur.execute(
+                    "SELECT target_ref FROM spine.dual_control_requests "
+                    "WHERE tenant_id = %s AND request_id = %s "
+                    "AND power_kind = 'over_cap_send'",
+                    (tenant_id, canon_single_dc),
+                )
+                dc_trow = cur.fetchone()
         if not dc_trow or not dc_trow[0]:
             raise ValueError(
                 f"dual_control_request_id {canon_single_dc!r} does not name "
@@ -2753,18 +2805,19 @@ def _dlr_row(conn, *, tenant_id, provider_ref, channel):
     and email rows made both doors refuse her real bounce on every retry.
     Each door now answers only about its own channel's rows."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT d.delivery_id, n.card_id, d.notice_id, "
-            "       d.recipient_ref, d.channel, d.state, d.endpoint "
-            "FROM spine.delivery_projections d "
-            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-            "AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.receipt_ref = %s "
-            "AND d.channel = %s",
-            (tenant_id, provider_ref, channel))
-        rows = cur.fetchall()
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT d.delivery_id, n.card_id, d.notice_id, "
+                "       d.recipient_ref, d.channel, d.state, d.endpoint "
+                "FROM spine.delivery_projections d "
+                "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                "AND n.notice_id = d.notice_id "
+                "WHERE d.tenant_id = %s AND d.receipt_ref = %s "
+                "AND d.channel = %s",
+                (tenant_id, provider_ref, channel))
+            rows = cur.fetchall()
     if not rows:
         raise ValueError(
             f"no {channel} delivery carries ref {provider_ref!r} — "
@@ -2866,8 +2919,7 @@ def record_dlr(conn, *, tenant_id: str, provider_ref: str,
     is enough to tell a destroyed fact from a harmless duplicate, which
     was the point; it is not what the commit said."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+    _assert_session_tenant_conn(conn, tenant_id)
     if type(status) is not str or status not in _CANON_DLR_STATUS:
         raise ValueError(f"unknown DLR status {status!r} — refusing to "
                          "guess what the carrier meant")
@@ -3027,25 +3079,28 @@ def mark_ambiguous(conn, *, tenant_id: str,
     was recorded, resent and handed to a NEW call between the read and the
     move is not stolen, and a row another sweeper or the worker moved
     first is skipped (`EpochStale`), never written over."""
-    send_clock = send_clock or wall_clock()
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-    send_clock = _validate_exact_clock(send_clock, label="send_clock")
+    _assert_session_tenant_conn(conn, tenant_id)
+    send_clock = (
+        wall_clock()
+        if send_clock is None
+        else _validate_exact_clock(send_clock, label="send_clock")
+    )
     fictional_only = _require_exact_bool(fictional_only, field="fictional_only")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if fictional_only:
-            _require_fictional(cur, tenant_id=tenant_id, lock=False)
-        cur.execute(
-            "SELECT d.delivery_id, n.card_id, d.updated_at, d.attempt_count "
-            "FROM spine.delivery_projections d "
-            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-            "AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.state = 'sending' "
-            "AND d.updated_at < %s - make_interval(secs => %s)",
-            (tenant_id, send_clock, older_than_seconds))
-        stuck = cur.fetchall()
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if fictional_only:
+                _require_fictional(cur, tenant_id=tenant_id, lock=False)
+            cur.execute(
+                "SELECT d.delivery_id, n.card_id, d.updated_at, d.attempt_count "
+                "FROM spine.delivery_projections d "
+                "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                "AND n.notice_id = d.notice_id "
+                "WHERE d.tenant_id = %s AND d.state = 'sending' "
+                "AND d.updated_at < %s - make_interval(secs => %s)",
+                (tenant_id, send_clock, older_than_seconds))
+            stuck = cur.fetchall()
     swept = 0
     for delivery_id, card_id, since, attempts in stuck:
         # No parent lock (#483), deliberately: `sending → outcome_ambiguous`
@@ -3158,12 +3213,14 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     beat's domain `now`: the beat passes its send clock here (as `now`),
     every move below is stamped with it, and a direct caller that passes
     none gets `wall_clock()` once."""
-    now = now or wall_clock()
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-    now = _validate_exact_clock(
-        now, label="reconcile_ambiguous: the send clock"
+    _assert_session_tenant_conn(conn, tenant_id)
+    now = (
+        wall_clock()
+        if now is None
+        else _validate_exact_clock(
+            now, label="reconcile_ambiguous: the send clock"
+        )
     )
     # A repeated campus hour still counts in elapsed time.
     retry_cutoff = now.astimezone(timezone.utc) - RECONCILIATION_WINDOW
@@ -3171,17 +3228,18 @@ def reconcile_ambiguous(conn, *, tenant_id: str, adapter, email_adapter=None,
     wires = _declared_wires(seams)
     fictional_only = _any_fictional_only(seams)
     _enclosure(conn, tenant_id=tenant_id, adapters=seams)
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT d.delivery_id, n.card_id, d.notice_id, d.channel, "
-            "d.updated_at, d.attempt_count "
-            "FROM spine.delivery_projections d "
-            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-            "AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.state = 'outcome_ambiguous' "
-            "ORDER BY d.updated_at, d.delivery_id", (tenant_id,))
-        rows = cur.fetchall()
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT d.delivery_id, n.card_id, d.notice_id, d.channel, "
+                "d.updated_at, d.attempt_count "
+                "FROM spine.delivery_projections d "
+                "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+                "AND n.notice_id = d.notice_id "
+                "WHERE d.tenant_id = %s AND d.state = 'outcome_ambiguous' "
+                "ORDER BY d.updated_at, d.delivery_id", (tenant_id,))
+            rows = cur.fetchall()
     counts = dict.fromkeys(("reconciled", "resent", "waiting", "exhausted",
                             "raced", "ended", "refused", "refused_other"), 0)
     for delivery_id, card_id, notice_id, channel, since, attempts in rows:

@@ -128,22 +128,28 @@ def _next_window_end(local: datetime, quiet: dict) -> datetime:
 
 def _validate_exact_clock(now: object, *, label: str = "now") -> tuple[datetime, timezone | ZoneInfo]:
     """Require an exact timezone-aware `datetime` (never a `datetime` subclass
-    whose `.astimezone()` can bypass quiet hours) and rebuild a plain UTC
-    `datetime` so even a custom `tzinfo` subclass cannot flip offsets across
-    reads (#3253)."""
+    whose `.astimezone()` can bypass quiet hours). Reads `now.utcoffset()` ONCE,
+    verifies an exact `timedelta` within (-24h, +24h), and computes UTC directly
+    without calling `now.astimezone(...)` so a custom `tzinfo` subclass cannot
+    flip offsets or fall back to host-OS local time across reads (#3253)."""
     if type(now) is not datetime:
         raise ValueError(f"{label} must be an exact timezone-aware datetime")
-    if now.tzinfo is None or now.utcoffset() is None:
+    if now.tzinfo is None:
         raise ValueError(f"{label} must carry a UTC offset")
+    offset = now.utcoffset()
+    if (offset is None
+            or type(offset) is not timedelta
+            or not (-timedelta(days=1) < offset < timedelta(days=1))):
+        raise ValueError(f"{label} must carry a valid UTC offset")
     try:
-        raw_utc = now.astimezone(timezone.utc)
+        utc_naive = datetime(
+            now.year, now.month, now.day,
+            now.hour, now.minute, now.second,
+            now.microsecond,
+        ) - offset
     except OverflowError as exc:
         raise ValueError(f"{label} overflows UTC datetime range") from exc
-    now_utc = datetime(
-        raw_utc.year, raw_utc.month, raw_utc.day,
-        raw_utc.hour, raw_utc.minute, raw_utc.second,
-        raw_utc.microsecond, tzinfo=timezone.utc,
-    )
+    now_utc = utc_naive.replace(tzinfo=timezone.utc)
     out_tz = now.tzinfo if type(now.tzinfo) in (timezone, ZoneInfo) else timezone.utc
     return now_utc, out_tz
 
@@ -177,10 +183,28 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         raise ValueError("harm_correction must be a bool")
     if urgency is not None and type(urgency) is not str:
         raise ValueError("urgency must be a plain string or None")
+    if tenant_timezone is not None and type(tenant_timezone) is not str:
+        raise ValueError("tenant_timezone must be an exact string or None")
+    if type(cascade_window_minutes) is not int or cascade_window_minutes < 0:
+        raise ValueError("cascade_window_minutes must be a non-negative exact int")
+    if type(quiet_hours) is not dict:
+        raise ValueError("quiet_hours must be an exact dict")
+    raw_start = quiet_hours.get("start")
+    raw_end = quiet_hours.get("end")
+    if type(raw_start) is not str or type(raw_end) is not str:
+        raise ValueError("quiet_hours 'start' and 'end' must be exact strings")
+    # Snapshot plain strings ONCE so a dict/str cannot mutate across reads.
+    clean_quiet = {"start": raw_start, "end": raw_end}
+    # Validate ISO time shape upfront once.
+    time.fromisoformat(raw_start)
+    time.fromisoformat(raw_end)
+    chan_list = list(channels)
+    if any(type(c) is not str for c in chan_list):
+        raise ValueError("channels must contain exact strings")
     now_utc, out_tz = _validate_exact_clock(now, label="now")
 
-    ordered = [c for c in CASCADE_ORDER if c in channels]
-    ordered += [c for c in channels if c not in CASCADE_ORDER]
+    ordered = [c for c in CASCADE_ORDER if c in chan_list]
+    ordered += [c for c in chan_list if c not in CASCADE_ORDER]
 
     overrides = harm_correction or safety_adjacent \
         or urgency in OVERRIDES_QUIET
@@ -201,11 +225,11 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
     reason = unplaced_reason
     if held_class:
         local = now_utc.astimezone(ZoneInfo(tenant_timezone))
-        if _in_quiet_hours(local, quiet_hours):
-            release_local = _next_window_end(local, quiet_hours)
+        if _in_quiet_hours(local, clean_quiet):
+            release_local = _next_window_end(local, clean_quiet)
             base_utc = release_local.astimezone(timezone.utc)
             reason = (f"held for quiet hours "
-                      f"({quiet_hours['start']}–{quiet_hours['end']} "
+                      f"({clean_quiet['start']}–{clean_quiet['end']} "
                       f"{tenant_timezone}) — released "
                       f"{release_local.isoformat()}")
 
