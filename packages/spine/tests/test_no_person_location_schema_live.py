@@ -1266,6 +1266,7 @@ def _find_sql_forbidden_type_refs(
             is_cast = _is_kw(p1, ("cast", "xmlserialize"))
             is_sqljson = _is_kw(p1, _SQL_RETURNING_CONTEXT_KW)
             is_type_list = False
+            is_columns_list = False
             is_anon_type_list = False
             is_ddl_opts = was_agg_args
             is_ddl_cast = False
@@ -1292,6 +1293,8 @@ def _find_sql_forbidden_type_refs(
                 and any(k in hdr for k in ("table", "function", "procedure", "aggregate", "type"))
             ):
                 is_type_list = True
+                if _is_kw(p1, ("columns",)):
+                    is_columns_list = True
             elif _is_kw(p1, ("range",)) and _is_kw(p2, ("as",)):
                 win_r = _stmt_prefix_kws(idx - 2, max_back=20)
                 if "create" in win_r and "type" in win_r:
@@ -1339,6 +1342,7 @@ def _find_sql_forbidden_type_refs(
                             is_ddl_opts = True
             paren_stack.append({
                 "type_list": is_type_list,
+                "is_columns_list": is_columns_list,
                 "anon_type_list": is_anon_type_list,
                 "ddl_opts": is_ddl_opts,
                 "ddl_cast": is_ddl_cast,
@@ -1366,9 +1370,18 @@ def _find_sql_forbidden_type_refs(
                 if low == "declare":
                     in_declare = True
                 elif low == "begin":
+                    is_plpgsql_label = (
+                        idx >= 5
+                        and items[idx - 1] == ("punct", ">")
+                        and items[idx - 2] == ("punct", ">")
+                        and _is_id(items[idx - 3])
+                        and items[idx - 4] == ("punct", "<")
+                        and items[idx - 5] == ("punct", "<")
+                    )
                     if (
                         idx == 0
-                        or items[idx - 1] in (("punct", ";"), ("punct", ">"))
+                        or items[idx - 1] == ("punct", ";")
+                        or is_plpgsql_label
                         or _is_kw(items[idx - 1], ("declare",))
                     ):
                         in_declare = False
@@ -1403,7 +1416,7 @@ def _find_sql_forbidden_type_refs(
         prev_idx = idx - 1
         stripped_qual = 0
         while stripped_qual < 2 and prev_idx >= 1 and items[prev_idx] == ("punct", "."):
-            fmt_next = _strip_format_qual(prev_idx)
+            fmt_next = _strip_format_qual(prev_idx) if in_string else None
             if fmt_next is not None:
                 prev_idx = fmt_next
                 stripped_qual += 1
@@ -1539,15 +1552,33 @@ def _find_sql_forbidden_type_refs(
             continue
         # 3. Constructor call `point(...)` / `box(...)` or typed (array) literal `point '(0,0)'` / `point[] '{"(0,0)"}'`
         #    Exempt `JSON_TABLE` / `XMLTABLE` `COLUMNS (... PATH '...')` and `NESTED PATH '...'` clauses.
+        after_str = items[idx + 2] if idx + 2 < total else None
         is_table_path_clause = (
             low == "path"
             and kind == "ident"
+            and stripped_qual == 0
             and next_tok is not None
             and next_tok[0] == "string"
             and top_frame is not None
-            and (top_frame["type_list"] or top_frame["in_columns"])
-            and prev_tok not in (("punct", "("), ("punct", ","), ("punct", "="), ("punct", ":="))
-            and not _is_kw(prev_tok, ("default", "passing"))
+            and (top_frame["is_columns_list"] or top_frame["in_columns"])
+            and (
+                prev_tok in (("punct", "]"), ("punct", ")"))
+                or (
+                    _is_id(prev_tok)
+                    and (
+                        _is_kw(prev_tok, ("nested", "exists", "json", "utf8"))
+                        or not _is_kw(prev_tok, _SQL_NON_DECL_PREV_KW | frozenset({"passing"}))
+                    )
+                )
+            )
+            and (
+                after_str is None
+                or after_str in (("punct", ","), ("punct", ")"))
+                or _is_kw(
+                    after_str,
+                    ("columns", "as", "default", "not", "null", "with", "without", "keep", "omit", "error", "empty"),
+                )
+            )
         )
         if not is_table_path_clause and (
             next_tok == ("punct", "(")
@@ -3879,6 +3910,20 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "fn_drop_cast_if_exists_src", "f", "plpgsql", "", "void", [], "BEGIN DROP CAST IF EXISTS (point AS text); END;", 2278, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "fn_drop_cast_if_exists_tgt", "f", "plpgsql", "", "void", [], "BEGIN DROP CAST IF EXISTS (text AS point); END;", 2278, [], "")], "forbidden function"),
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_jtbl_def_path_lit", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a text DEFAULT path '((0,0),(1,1))' PATH '$.a')) AS jt")], "forbidden view definition"),
+            # v4 Delta-Attacker catches on 2a8dcb45 (2 P0, 1 P2):
+            # [P0-1]: typed `path '...'` literals inside DEFAULT/expr/non-COLUMNS type lists
+            (SQL_FUNCTIONS, [("spine", "fn_tbl_def_path_case", "f", "plpgsql", "", "void", [], "BEGIN CREATE TEMP TABLE t (x text DEFAULT CASE WHEN true THEN path '((0,0),(1,1))'::text END); END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_fn_def_path_lit", "f", "plpgsql", "", "void", [], "BEGIN CREATE FUNCTION pg_temp.f(x text DEFAULT '' || path '((0,0),(1,1))'::text) RETURNS text LANGUAGE sql AS $g$ SELECT x $g$; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_cur_def_path_lit", "f", "plpgsql", "", "boolean", [], "DECLARE c CURSOR (x text DEFAULT CASE WHEN true THEN path '((0,0),(1,1))'::text END) FOR SELECT 1; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_jtbl_def_case_path", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a text DEFAULT CASE WHEN true THEN path '((0,0),(1,1))'::text END PATH '$.a')) AS jt")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_jtbl_def_not_path", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a boolean DEFAULT NOT path '((0,0),(1,1))' IS NULL PATH '$.a')) AS jt")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_jtbl_def_cat_path", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a text DEFAULT '' || path '((0,0),(1,1))'::text PATH '$.a')) AS jt")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_jtbl_def_dist_path", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a boolean DEFAULT x IS DISTINCT FROM path '((0,0),(1,1))' PATH '$.a')) AS jt")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_xml_def_case_path", "v", "SELECT a FROM XMLTABLE('/r' PASSING ('<r/>'::xml) COLUMNS a text DEFAULT CASE WHEN true THEN path '((0,0),(1,1))'::text END)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_jtbl_qual_path_lit", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a text DEFAULT pg_temp.path '((0,0),(1,1))' PATH '$.a')) AS jt")], "forbidden view definition"),
+            # [P0-2]: in_declare not cleared by `1 > begin` or `1 >> begin`
+            (SQL_FUNCTIONS, [("spine", "fn_decl_gt_begin", "f", "plpgsql", "", "boolean", [], "DECLARE c CURSOR FOR SELECT 1 > begin FROM t; range point; groups box; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_decl_rshift_begin", "f", "plpgsql", "", "boolean", [], "DECLARE c CURSOR FOR SELECT 1 >> begin FROM t; range point; groups box; BEGIN RETURN true; END;", 16, [], "")], "forbidden function"),
             # v4 Side-Kick R1 [P1-1]: pg_stat_wal_receiver / pg_stat_get_wal_receiver() network endpoint exposure
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_wal_rcv", "v", "SELECT sender_host, sender_port, conninfo FROM pg_catalog.pg_stat_wal_receiver")], "forbidden view definition"),
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_wal_rcv_fn", "v", "SELECT sender_host, sender_port, conninfo FROM pg_catalog.pg_stat_get_wal_receiver()")], "forbidden view definition"),
@@ -3941,11 +3986,13 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
                     ("spine", "v_ok_cast_path", "v", "SELECT CAST(path AS text), func(card_id, path), jsonb_path_exists(payload, '$.path') FROM spine.cards"),
                     ("spine", "v_ok_where_sub", "v", "SELECT path, '$.path', 'file.path', '1.0' FROM spine.cards WHERE subtype = path AND element = path"),
                     # [P1-1] benign zero-FP controls: JSON_TABLE/XMLTABLE PATH '...', DML RETURNING path;, (SELECT col AS path)
-                    ("spine", "v_ok_jtbl_path", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a text PATH '$.a', NESTED PATH '$.items' COLUMNS (c text PATH '$.c'))) AS jt"),
-                    ("spine", "v_ok_xml_path", "v", "SELECT a FROM XMLTABLE('/r' PASSING ('<r><a>1</a></r>'::xml) COLUMNS a text PATH 'a')"),
+                    ("spine", "v_ok_jtbl_path", "v", "SELECT jt.a FROM spine.intake_overflow o, JSON_TABLE(o.payload, '$' COLUMNS (a text PATH '$.a', b text[] PATH '$.b', c varchar(10) PATH '$.c', d jsonb FORMAT JSON ENCODING UTF8 PATH '$.d', e boolean EXISTS PATH '$.e', NESTED PATH '$.items' COLUMNS (f text PATH '$.f'))) AS jt"),
+                    ("spine", "v_ok_xml_path", "v", "SELECT a FROM XMLTABLE('/r' PASSING ('<r><a>1</a></r>'::xml) COLUMNS a text PATH 'a', b text[] PATH 'b', c varchar(10) PATH 'c')"),
                     ("spine", "v_ok_sub_as_path", "v", "SELECT (SELECT card_id AS path)"),
                     ("spine", "v_ok_cte_as_box", "v", "WITH c AS (SELECT 1 AS box) SELECT box FROM c"),
                     ("spine", "v_ok_cte_ret_path", "v", "WITH c AS (UPDATE spine.cards SET state = 'ok' RETURNING path) SELECT path FROM c"),
+                    # [P2-1] modulo operator before s.path outside format() string literal
+                    ("spine", "v_ok_mod_s_path", "v", "SELECT x % s.path, y FROM spine.cards s"),
                 ],
                 SQL_FUNCTIONS: [
                     (
