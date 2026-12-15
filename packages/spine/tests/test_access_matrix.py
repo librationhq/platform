@@ -251,9 +251,16 @@ class AccessMatrixTest(unittest.TestCase):
         printing a diff, because the rubber-stamp failure mode is the
         one this file most has to survive."""
         self.assertEqual(
-            len(self.surfaces), 97,
+            len(self.surfaces), 98,
             f"the surface count moved to {len(self.surfaces)}. A table or "
-            "view entered or left the system. (96→97 on 2026-12-14 for issue "
+            "view entered or left the system. (97→98 on 2026-12-15, for "
+            "Phase 3 P0 two_human_dual_control (0157): "
+            "spine.dual_control_requests, two-human dual-control authorization "
+            "requests for the four gravest powers, tenant-scoped, RLS-ENABLED "
+            "and RLS-FORCED, no grant to any matrix role: the migration writes "
+            "no GRANT, and spine_app's reach rides 0116's DEFAULT PRIVILEGES. "
+            "Staff handles, commitments, and reasons only, never member PII. "
+            "Before: 96→97 on 2026-12-14 for issue "
             "#854's 0156_institutional_retention_schedule: "
             "spine.retention_policies, per-campus institutional content "
             "retention schedules, tenant-scoped, RLS-ENABLED and RLS-FORCED, "

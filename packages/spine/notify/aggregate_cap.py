@@ -1034,6 +1034,7 @@ def check_windowed_aggregate_cap(
     window_clock: datetime | None = None,
     include_live_claims: bool = False,
     thaw_only: bool = False,
+    dual_control_authorized: bool = False,
 ) -> tuple[AggregateCapDecision, datetime]:
     """Evaluate Gate 6's rolling-window aggregate cap against live PG state.
 
@@ -1054,6 +1055,9 @@ def check_windowed_aggregate_cap(
         include_live_claims, label="include_live_claims"
     )
     thaw_only = _require_exact_bool(thaw_only, label="thaw_only")
+    dual_control_authorized = _require_exact_bool(
+        dual_control_authorized, label="dual_control_authorized"
+    )
     assert_session_tenant(cur, tenant_id)
     enforce_upper_bound = window_clock is not None
     now_utc = effective_window_clock(cur, window_clock)
@@ -1120,7 +1124,10 @@ def check_windowed_aggregate_cap(
     _cand_approval_id, cand_approver_ref, cand_artifact, cand_count, cand_traces = crow[:5]
     cand_harm_correction = len(crow) >= 6 and crow[5] is True
 
-    cand_two_human = is_two_human_approval(cand_approver_ref, cand_artifact)
+    cand_two_human = (
+        is_two_human_approval(cand_approver_ref, cand_artifact)
+        or dual_control_authorized
+    )
 
     vetted_queued_ids: frozenset[str] | None = None
     if thaw_only:
@@ -1251,7 +1258,28 @@ def check_windowed_aggregate_cap(
         f"       a.approver_ref, a.artifact, "
         f"       s.recipient_count, s.inclusion_traces, "
         f"       ({base_in}) AS base_in_window, "
-        f"       {_outbox_cap_held_sql('o')} AS is_held "
+        f"       {_outbox_cap_held_sql('o')} AS is_held, "
+        f"       EXISTS ("
+        f"           SELECT 1 FROM spine.dual_control_requests dcr "
+        f"           WHERE dcr.tenant_id = o.tenant_id "
+        f"             AND dcr.power_kind = 'over_cap_send' "
+        f"             AND dcr.zone IS NULL "
+        f"             AND dcr.target_ref = lower(n.notice_id::text) "
+        f"             AND dcr.state = 'consumed' "
+        f"             AND dcr.second_actor_ref IS NOT NULL "
+        f"             AND lower(dcr.second_actor_ref) <> lower(dcr.first_actor_ref) "
+        f"             AND dcr.second_operator_id IS NOT NULL "
+        f"             AND dcr.second_operator_id <> dcr.first_operator_id "
+        f"             AND ("
+        f"                 lower(COALESCE(o.claimed_epoch->'policy_cap'->>'dual_control_request_id', '')) = dcr.request_id::text "
+        f"                 OR ("
+        f"                     s.recipient_count IS NOT NULL "
+        f"                     AND a.rendering_hash IS NOT NULL "
+        f"                     AND dcr.action_payload->'recipient_count' = to_jsonb(s.recipient_count) "
+        f"                     AND dcr.action_payload->>'artifact_hash' = encode(a.rendering_hash, 'hex')"
+        f"                 )"
+        f"             )"
+        f"       ) AS dc_two_human "
         f"FROM spine.outbox o "
         f"JOIN spine.notices n "
         f"  ON n.tenant_id = o.tenant_id "
@@ -1275,22 +1303,24 @@ def check_windowed_aggregate_cap(
         },
     )
     outbox_rows = cur.fetchall()
-    for (
-        p_nid,
-        p_at,
-        p_approver,
-        p_artifact,
-        p_count,
-        p_traces,
-        p_base_in,
-        p_is_held,
-    ) in outbox_rows:
+    for row in outbox_rows:
+        (
+            p_nid,
+            p_at,
+            p_approver,
+            p_artifact,
+            p_count,
+            p_traces,
+            p_base_in,
+            p_is_held,
+        ) = row[:8]
+        p_dc_two_human = len(row) >= 9 and row[8] is True
         canon_p_nid = canonical_notice_id(str(p_nid))
         if p_base_in:
             seen_outbox_notices.add(canon_p_nid)
         if p_is_held and not p_base_in:
             continue
-        two_human = is_two_human_approval(p_approver, p_artifact)
+        two_human = is_two_human_approval(p_approver, p_artifact) or p_dc_two_human
         if two_human:
             continue
         p_members = _resolve_notice_recipients(
@@ -1342,16 +1372,48 @@ def check_windowed_aggregate_cap(
         f"))"
     )
     outbox_hold_notice_uuid = _outbox_notice_uuid("o_hold")
+    outbox_dc_notice_uuid = _outbox_notice_uuid("o_dc")
     cur.execute(
         f"SELECT d.notice_id::text, {effective_proj_ts}, "
         f"       a.approver_ref, a.artifact, "
-        f"       array_agg(DISTINCT d.recipient_ref) "
+        f"       array_agg(DISTINCT d.recipient_ref), "
+        f"       EXISTS ("
+        f"           SELECT 1 FROM spine.dual_control_requests dcr "
+        f"           WHERE dcr.tenant_id = %(t)s::uuid "
+        f"             AND dcr.power_kind = 'over_cap_send' "
+        f"             AND dcr.zone IS NULL "
+        f"             AND dcr.target_ref = lower(d.notice_id::text) "
+        f"             AND dcr.state = 'consumed' "
+        f"             AND dcr.second_actor_ref IS NOT NULL "
+        f"             AND lower(dcr.second_actor_ref) <> lower(dcr.first_actor_ref) "
+        f"             AND dcr.second_operator_id IS NOT NULL "
+        f"             AND dcr.second_operator_id <> dcr.first_operator_id "
+        f"             AND ("
+        f"                 EXISTS ("
+        f"                     SELECT 1 FROM spine.outbox o_dc "
+        f"                     WHERE o_dc.tenant_id = dcr.tenant_id "
+        f"                       AND o_dc.side_effect_type = 'notice.dispatch' "
+        f"                       AND o_dc.state IN ('executed', 'acknowledged') "
+        f"                       AND {outbox_dc_notice_uuid} = d.notice_id "
+        f"                       AND lower(COALESCE(o_dc.claimed_epoch->'policy_cap'->>'dual_control_request_id', '')) = dcr.request_id::text"
+        f"                 ) "
+        f"                 OR ("
+        f"                     s.recipient_count IS NOT NULL "
+        f"                     AND a.rendering_hash IS NOT NULL "
+        f"                     AND dcr.action_payload->'recipient_count' = to_jsonb(s.recipient_count) "
+        f"                     AND dcr.action_payload->>'artifact_hash' = encode(a.rendering_hash, 'hex')"
+        f"                 )"
+        f"             )"
+        f"       ) AS dc_two_human "
         f"FROM spine.delivery_projections d "
         f"JOIN spine.notices n "
         f"  ON n.tenant_id = d.tenant_id AND n.notice_id = d.notice_id "
         f"{wire_attempt_lateral} "
         f"LEFT JOIN spine.approvals a "
         f"  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+        f"LEFT JOIN spine.impact_snapshots s "
+        f"  ON s.tenant_id = n.tenant_id "
+        f" AND s.snapshot_id = {_SNAPSHOT_UUID} "
         f"WHERE d.tenant_id = %(t)s "
         f"  AND d.notice_id <> %(n)s::uuid "
         f"  AND (d.state = ANY(%(counted_states)s) OR d.attempt_count > 0) "
@@ -1365,7 +1427,7 @@ def check_windowed_aggregate_cap(
         f"             AND (o_hold.payload_ref->'aggregate_cap_hold'->'held') = 'true'::jsonb"
         f"       )) "
         f"  AND ({created_in} OR {accepted_in} OR {wire_updated_in}) "
-        f"GROUP BY d.notice_id, a.approver_ref, a.artifact "
+        f"GROUP BY d.notice_id, a.approver_ref, a.artifact, a.rendering_hash, s.recipient_count "
         f"ORDER BY d.notice_id",
         {
             "t": tenant_id,
@@ -1379,11 +1441,13 @@ def check_windowed_aggregate_cap(
         },
     )
     proj_rows = cur.fetchall()
-    for p_nid, p_at, p_approver, p_artifact, p_refs in proj_rows:
+    for row in proj_rows:
+        p_nid, p_at, p_approver, p_artifact, p_refs = row[:5]
+        p_dc_two_human = len(row) >= 6 and row[5] is True
         canon_p_nid = canonical_notice_id(str(p_nid))
         if canon_p_nid in seen_outbox_notices:
             continue
-        two_human = is_two_human_approval(p_approver, p_artifact)
+        two_human = is_two_human_approval(p_approver, p_artifact) or p_dc_two_human
         if two_human:
             continue
         priors.append(
@@ -1400,7 +1464,20 @@ def check_windowed_aggregate_cap(
         cur.execute(
             f"SELECT n.notice_id::text, "
             f"       a.approver_ref, a.artifact, "
-            f"       s.recipient_count, s.inclusion_traces "
+            f"       s.recipient_count, s.inclusion_traces, "
+            f"       EXISTS ("
+            f"           SELECT 1 FROM spine.dual_control_requests dcr "
+            f"           WHERE dcr.tenant_id = o.tenant_id "
+            f"             AND dcr.power_kind = 'over_cap_send' "
+            f"             AND dcr.zone IS NULL "
+            f"             AND dcr.target_ref = lower(n.notice_id::text) "
+            f"             AND dcr.state IN ('countersigned', 'consumed') "
+            f"             AND dcr.second_actor_ref IS NOT NULL "
+            f"             AND lower(dcr.second_actor_ref) <> lower(dcr.first_actor_ref) "
+            f"             AND dcr.second_operator_id IS NOT NULL "
+            f"             AND dcr.second_operator_id <> dcr.first_operator_id "
+            f"             AND lower(COALESCE(o.claimed_epoch->'policy_cap'->>'dual_control_request_id', '')) = dcr.request_id::text"
+            f"       ) AS dc_two_human "
             f"FROM spine.outbox o "
             f"JOIN spine.notices n "
             f"  ON n.tenant_id = o.tenant_id "
@@ -1418,8 +1495,10 @@ def check_windowed_aggregate_cap(
             (tenant_id, notice_id),
         )
         claim_rows = cur.fetchall()
-        for c_nid, c_approver, c_artifact, c_count, c_traces in claim_rows:
-            if is_two_human_approval(c_approver, c_artifact):
+        for row in claim_rows:
+            c_nid, c_approver, c_artifact, c_count, c_traces = row[:5]
+            c_dc_two_human = len(row) >= 6 and row[5] is True
+            if is_two_human_approval(c_approver, c_artifact) or c_dc_two_human:
                 continue
             canon_c_nid = canonical_notice_id(str(c_nid))
             c_members = _resolve_notice_recipients(
