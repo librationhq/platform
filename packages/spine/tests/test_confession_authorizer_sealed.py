@@ -562,12 +562,30 @@ class ConfessionAuthorizerSealed(unittest.TestCase):
                 set_freeze(self.conn, actor_ref=A, frozen=False,
                            tenant_id=T1, reason="the hijack was ruled out")
         with self.subTest(case="d1: a discharged slot, under the locks"):
-            harm, _ = self._drafts()
-            card, idx = self._slot_of(harm)
+            harm_existing, _ = self._drafts()
+            card, _ = self._slot_of(harm_existing)
+            # #2849 forbids discharging a slot already carrying a
+            # harm_correction draft; discharge a fresh unserved slot first,
+            # then compose the harm_correction draft onto that discharged slot
+            # so `record_approval`'s "was discharged" refusal ordering stays
+            # tested verbatim.
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT COALESCE(MAX(audience_idx), -1) + 1 FROM "
+                    "spine.audiences WHERE tenant_id = %s AND card_id = %s",
+                    (T1, card))
+                idx = cur.fetchone()[0]
+                cur.execute(
+                    "INSERT INTO spine.audiences (tenant_id, card_id, "
+                    "audience_idx) VALUES (%s,%s,%s)", (T1, card, idx))
             discharge_audience(self.conn, tenant_id=T1, card_id=card,
                                audience_idx=idx, actor_ref=A,
                                reason="the wing emptied before anyone was "
                                       "told")
+            harm = compose_notice(self.conn, tenant_id=T1, card_id=card,
+                                  audience_idx=idx, owner_ref=A, entities=[],
+                                  urgency="urgent", safety_adjacent=True,
+                                  harm_correction=True)
             self._refused_by_main(harm, "was discharged", route=True)
 
 

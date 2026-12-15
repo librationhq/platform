@@ -232,14 +232,18 @@ main.console {
   margin-top: 20px;
   flex-wrap: wrap;
 }
+/* Solid `--seal-deep` fill with a 1px `--seal` top inset bevel so axe-core
+   deterministically computes WCAG 2.2 AA contrast for the export label and
+   caption instead of returning `color-contrast` incomplete on a CSS gradient. */
 .console .sealbtn {
   display: inline-block;
-  background: linear-gradient(var(--seal), var(--seal-deep));
+  background: var(--seal-deep);
   color: var(--on-seal);
   border: none;
   border-radius: var(--r-md);
   font: 600 var(--fs-link) / 1.2 var(--ui);
   padding: 12px 18px;
+  box-shadow: inset 0 1px 0 var(--seal);
 }
 /* L208 — the caption §11-A9 minted `--on-seal-soft` for, because no token
    could say it and a builder had to hardcode the literal §12 then rejects. */
@@ -494,6 +498,7 @@ main.console {
 .console .theact .refused,
 .console .escact .refused,
 .console .freezebox .refused,
+.console .railcard .refused,
 .console .sebox .refused {
   color: var(--warn-text);
   font-size: var(--fs-caption);

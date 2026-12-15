@@ -1,7 +1,7 @@
 """#946, the founder's answer R4 A of 2 December 2026, with the addition he kept: "a definite refusal for one
 recipient is a 'no' and does not stop the round's other pages". This module witnesses the DECLARATION that carries
 that addition: where the Twilio-shaped adapter classifies an answer, it declares a definite refusal for one recipient
-(the wall's two refusals, and a complete 4xx whose provider code is on `twilio_shape.ONE_RECIPIENT_CODES`) on the
+(the wall's two refusals, and a complete 400 whose provider code is on `twilio_shape.ONE_RECIPIENT_CODES`) on the
 same `SendRefused`, and every exception it raises keeps its class, its whole text and its empty chain.
 
 Failure modes named before the code, each a row below:
@@ -114,7 +114,7 @@ STUB_ROWS = {
     "a 4xx with no code": (403, b"{}", SendRefused, "refused by the provider: HTTP 403", False),
     "a 4xx whose body is not JSON": (400, b"no", SendRefused, "refused by the provider: HTTP 400", False),
     "the invalid-number code under 404": (404, json.dumps({"code": 21211}).encode(), SendRefused,
-                                          "refused by the provider: HTTP 404, code 21211", True),
+                                          "refused by the provider: HTTP 404, code 21211", False),
     "the invalid-number code under 500": (500, json.dumps({"code": 21211}).encode(), SendAmbiguous,
                                           "provider error after the request: HTTP 500", None),
     "the invalid-number code under 429": (429, json.dumps({"code": 21211}).encode(), SendAmbiguous,

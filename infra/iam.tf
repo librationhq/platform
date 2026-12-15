@@ -110,9 +110,48 @@ data "aws_iam_policy_document" "deploy_permissions" {
     resources = [aws_ecs_service.heartbeat.arn]
   }
   statement {
+    sid       = "EcsTaskDefinitionDescribe"
+    actions   = ["ecs:DescribeTaskDefinition"]
+    resources = ["*"] # AWS ECS Service Authorization Reference supports no resource-level ARN scoping for DescribeTaskDefinition
+  }
+  statement {
     sid       = "EcsTaskDefinitionRegister"
-    actions   = ["ecs:RegisterTaskDefinition", "ecs:DescribeTaskDefinition"]
-    resources = ["*"] # AWS ECS does not support resource-level ARN scoping for task-definition actions; iam:PassRole below is the fence
+    actions   = ["ecs:RegisterTaskDefinition"]
+    resources = ["*"] # AWS ECS Developer Guide uses "*" for RegisterTaskDefinition; fenced by ECS condition keys below + iam:PassRole
+
+    # ecs:compute-compatibility is an ArrayOfString context key; pair
+    # ForAllValues:StringEquals with Null = false so an empty/missing
+    # requiresCompatibilities list cannot bypass the set operator.
+    condition {
+      test     = "ForAllValues:StringEquals"
+      variable = "ecs:compute-compatibility"
+      values   = ["FARGATE"]
+    }
+
+    condition {
+      test     = "Null"
+      variable = "ecs:compute-compatibility"
+      values   = ["false"]
+    }
+
+    condition {
+      test     = "NumericEquals"
+      variable = "ecs:task-cpu"
+      values   = ["256"]
+    }
+
+    condition {
+      test     = "NumericEquals"
+      variable = "ecs:task-memory"
+      values   = ["512"]
+    }
+
+    # ecs:privileged is a String-typed AWS ECS condition key (not Bool).
+    condition {
+      test     = "StringEqualsIfExists"
+      variable = "ecs:privileged"
+      values   = ["false"]
+    }
   }
   statement {
     sid       = "PassOnlyTheTaskRoles"

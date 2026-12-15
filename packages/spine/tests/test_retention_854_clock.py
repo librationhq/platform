@@ -794,7 +794,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
                     ),
                     (
                         lambda sql, _p: "payload->>'managed_by'" in sql and "FROM spine.event_staging" in sql,
-                        [(retention.WORKER_ACTOR_REF,)],
+                        [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
                     ),
                     (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                     (lambda sql, _p: "FROM spine.appeals" in sql, []),
@@ -941,7 +941,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 (lambda sql, _p: "FROM spine.retention_pauses" in sql, pauses_for),
                 (
                     lambda sql, _p: "payload->>'managed_by'" in sql and "FROM spine.event_staging" in sql,
-                    [(retention.WORKER_ACTOR_REF,)],
+                    [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
                 ),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                 (lambda sql, _p: "FROM spine.appeals" in sql, []),
@@ -1337,7 +1337,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 ),
                 (
                     lambda sql, _p: "payload->>'managed_by'" in sql and "FROM spine.event_staging" in sql,
-                    [(retention.WORKER_ACTOR_REF,)],
+                    [("system_job", retention.WORKER_ACTOR_REF, retention.WORKER_ACTOR_REF)],
                 ),
                 (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
                 (lambda sql, _p: "FROM spine.appeals" in sql, []),

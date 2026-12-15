@@ -44,24 +44,38 @@ web/tsconfig.tsbuildinfo
 **/*.[Jj][Kk][Ss]
 **/*.[Ss][Qq][Ll][Ii][Tt][Ee]*
 **/*.[Dd][Bb]
-**/.[Nn][Pp][Mm][Rr][Cc]
-**/.[Pp][Yy][Pp][Ii][Rr][Cc]
+**/.[Nn][Pp][Mm][Rr][Cc]*
+**/.[Pp][Yy][Pp][Ii][Rr][Cc]*
+**/*[Pp][Gg][Pp][Aa][Ss][Ss]*
+**/*[Pp][Gg]_[Ss][Ee][Rr][Vv][Ii][Cc][Ee].[Cc][Oo][Nn][Ff]*
+**/.[Ss][Ss][Hh]
 **/[Ii][Dd]_[Rr][Ss][Aa]*
 **/[Ii][Dd]_[Ee][Dd]25519*
 **/[Ii][Dd]_[Ee][Cc][Dd][Ss][Aa]*
-**/.[Nn][Ee][Tt][Rr][Cc]
+**/[Ii][Dd]_[Dd][Ss][Aa]*
+**/.[Gg][Ii][Tt]-[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss]*
+**/.[Nn][Ee][Tt][Rr][Cc]*
+**/.[Dd][Oo][Cc][Kk][Ee][Rr]
+**/.[Kk][Uu][Bb][Ee]
+**/.[Gg][Nn][Uu][Pp][Gg]
+**/.[Cc][Oo][Nn][Ff][Ii][Gg]/[Gg][Cc][Ll][Oo][Uu][Dd]
+**/[Aa][Pp][Pp][Ll][Ii][Cc][Aa][Tt][Ii][Oo][Nn]_[Dd][Ee][Ff][Aa][Uu][Ll][Tt]_[Cc][Rr][Ee][Dd][Ee][Nn][Tt][Ii][Aa][Ll][Ss].[Jj][Ss][Oo][Nn]
+**/.[Aa][Zz][Uu][Rr][Ee]
+**/*.[Kk][Dd][Bb][Xx]
 **/.[Aa][Ww][Ss]
 **/*.[Pp]8
 **/*.[Tt][Ff][Vv][Aa][Rr][Ss]*
 **/*.[Tt][Ff][Ss][Tt][Aa][Tt][Ee]*
-**/[Ss][Hh][Ee][Ee][Tt][Ss]
+**/*[Ss][Hh][Ee][Ee][Tt][Ss]*
 **/[Ee][Xx][Cc][Hh][Aa][Nn][Gg][Ee]
-**/[Ff][Oo][Uu][Nn][Dd][Ee][Rr]-[Ll][Aa][Nn][Ee]
-**/[Ss][Ee][Aa][Ll][Ee][Dd]-[Ll][Aa][Nn][Ee]
+**/*[Ff][Oo][Uu][Nn][Dd][Ee][Rr]-[Ll][Aa][Nn][Ee]*
+**/*[Ff][Oo][Uu][Nn][Dd][Ee][Rr]_[Ll][Aa][Nn][Ee]*
+**/*[Ss][Ee][Aa][Ll][Ee][Dd]-[Ll][Aa][Nn][Ee]*
+**/*[Ss][Ee][Aa][Ll][Ee][Dd]_[Ll][Aa][Nn][Ee]*
 **/*[Dd][Oo][Ss][Ss][Ii][Ee][Rr]*
 **/[Cc][Rr][Uu][Cc][Ii][Bb][Ll][Ee]
-**/[Aa][Nn][Ss][Ww][Ee][Rr][Ss]*
-**/1_[Vv][Ii][Ss][Ii][Oo][Nn]*
+**/*[Aa][Nn][Ss][Ww][Ee][Rr][Ss]*
+**/*1_[Vv][Ii][Ss][Ii][Oo][Nn]*
 
 # Test suites — zero runtime imports; keeps production image free of test
 # fixtures, fakes, and golden artifacts at any package depth.
@@ -71,6 +85,8 @@ packages/**/[Tt][Ee][Ss][Tt][Ss]
 **/.venv*
 **/venv
 **/.pytest_cache
+**/.[Cc][Oo][Vv][Ee][Rr][Aa][Gg][Ee]*
+**/*.[Ee][Gg][Gg]-[Ii][Nn][Ff][Oo]
 web/.cache
 **/*.pyo
 **/*.pyd

@@ -200,9 +200,9 @@ def capture_sources(entries: Sequence[tuple[str, bytes]]) -> list[Migration]:
     versions = []
     for name, source in entries:
         if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', name):
-            raise ValueError(f'unsupported migration filename: {name}')
+            raise ValueError(f'unsupported migration filename: {shown(name)}')
         if type(source) is not bytes:
-            raise ValueError(f'{name}: migration source must be bytes')
+            raise ValueError(f'{shown(name)}: migration source must be bytes')
         versions.append(name[:4])
     if len(set(versions)) != len(versions):
         raise ValueError('duplicate migration version')
@@ -230,19 +230,93 @@ def capture_sources(entries: Sequence[tuple[str, bytes]]) -> list[Migration]:
     return result
 
 
-def capture(directory: Path) -> list[Migration]:
-    paths = sorted(directory.glob('*.sql'))
-    if not paths: raise ValueError('no migration files')
+def _capture_fd(dfd: int) -> list[Migration]:
+    try:
+        names = sorted(name for name in os.listdir(dfd) if name.endswith('.sql'))
+    except OSError:
+        raise ValueError('migration directory cannot be read') from None
+    if not names:
+        raise ValueError('no migration files')
     versions = []
-    for path in paths:
-        if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', path.name):
-            raise ValueError(f'unsupported migration filename: {path.name}')
-        versions.append(path.name[:4])
-    if len(set(versions)) != len(versions): raise ValueError('duplicate migration version')
-    if versions != [f'{i:04d}' for i in range(1,len(paths)+1)]:
+    for name in names:
+        if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', name):
+            raise ValueError(f'unsupported migration filename: {shown(name)}')
+        versions.append(name[:4])
+    if len(set(versions)) != len(versions):
+        raise ValueError('duplicate migration version')
+    if versions != [f'{i:04d}' for i in range(1, len(names) + 1)]:
         raise ValueError('migration versions must be contiguous from 0001')
-    # Exactly one read per file; execution never reopens it.
-    return capture_sources([(path.name, path.read_bytes()) for path in paths])
+    # Exactly one non-blocking, nofollow regular-file read per entry; execution never reopens it.
+    entries: list[tuple[str, bytes]] = []
+    for name in names:
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+        except OSError as exc:
+            if exc.errno == errno.ELOOP:
+                raise ValueError(f'migration file {shown(name)} is a link') from None
+            raise ValueError(f'migration file {shown(name)} cannot be read') from None
+        try:
+            try:
+                is_reg = stat.S_ISREG(os.fstat(fd).st_mode)
+            except OSError:
+                raise ValueError(f'migration file {shown(name)} cannot be read') from None
+            if not is_reg:
+                raise ValueError(f'migration file {shown(name)} is not a regular file')
+        except BaseException:
+            os.close(fd)
+            raise
+        try:
+            with os.fdopen(fd, 'rb') as stream:
+                data = stream.read()
+        except OSError:
+            raise ValueError(f'migration file {shown(name)} cannot be read') from None
+        entries.append((name, data))
+    return capture_sources(entries)
+
+
+def capture(directory: Path) -> list[Migration]:
+    dfd = None
+    try:
+        try:
+            dfd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
+        except OSError:
+            raise ValueError('migration directory cannot be opened') from None
+        return _capture_fd(dfd)
+    finally:
+        if dfd is not None:
+            os.close(dfd)
+
+
+def capture_subpath(root: Path, rel: str) -> list[Migration]:
+    """Capture migrations from a subpath under root, refusing symlinks at every subpath component."""
+    parts = rel.split('/')
+    if not parts or any(part in ('', '.', '..') for part in parts):
+        raise ValueError(f'bundle path {shown(rel)} cannot be opened')
+    dfd = None
+    try:
+        try:
+            dfd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
+        except OSError:
+            raise ValueError('migration directory cannot be opened') from None
+        for part in parts:
+            try:
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dfd)
+            except OSError as exc:
+                if exc.errno == errno.ELOOP:
+                    raise ValueError(f'bundle path {shown(rel)} is a link') from None
+                if exc.errno == errno.ENOTDIR:
+                    try:
+                        if stat.S_ISLNK(os.lstat(part, dir_fd=dfd).st_mode):
+                            raise ValueError(f'bundle path {shown(rel)} is a link') from None
+                    except OSError:
+                        pass
+                raise ValueError('migration directory cannot be opened') from None
+            os.close(dfd)
+            dfd = next_fd
+        return _capture_fd(dfd)
+    finally:
+        if dfd is not None:
+            os.close(dfd)
 
 
 def verify_sql(count: str) -> str:
@@ -482,10 +556,10 @@ def _read(root: Path, rel: str) -> bytes:
         raise ValueError(f'bundle file {shown(rel)} cannot be read')
     dir_fd = None
     try:
-        dir_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
+        dir_fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NONBLOCK)
         for part in parts[:-1]:
             try:
-                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=dir_fd)
+                next_fd = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=dir_fd)
             except OSError as exc:
                 if exc.errno == errno.ELOOP:
                     raise ValueError(f'bundle path {shown(rel)} is a link') from None
@@ -592,7 +666,11 @@ def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
         if hashlib.sha256(body).hexdigest() != digest:
             raise ValueError(f'bundle file {shown(rel)} differs from its manifest digest')
         verified_files[rel] = body
-    if Path(migrations_dir).resolve() != (root / 'db/migrations').resolve():
+    try:
+        same_dir = Path(migrations_dir).resolve() == (root / 'db/migrations').resolve()
+    except OSError:
+        same_dir = False
+    if not same_dir:
         raise ValueError("MIGRATIONS_DIR is not the bundle's own corpus")
     raw_migrations: list[tuple[str, bytes]] = []
     for _, name, digest in obj['migrations']:  # Before lexing: an edit is named, whatever it breaks.
@@ -661,10 +739,19 @@ _VALID_SSLMODES = _STRICT_AMBIENT_SSLMODES | _WEAK_AMBIENT_SSLMODES
 _STRICT_AMBIENT_TLS_VERSIONS = frozenset({'TLSv1.2', 'TLSv1.3'})
 _WEAK_AMBIENT_TLS_VERSIONS = frozenset({'TLSv1', 'TLSv1.1'})
 _VALID_TLS_VERSIONS = _STRICT_AMBIENT_TLS_VERSIONS | _WEAK_AMBIENT_TLS_VERSIONS
+_TLS_VERSION_RANK = {'TLSv1': 0, 'TLSv1.1': 1, 'TLSv1.2': 2, 'TLSv1.3': 3}
 _WEAK_AMBIENT_CHANNELBINDING = frozenset({'disable', 'prefer'})
 _VALID_CHANNELBINDING = frozenset({'require'}) | _WEAK_AMBIENT_CHANNELBINDING
 _KNOWN_REQUIREAUTH_METHODS = frozenset({'none', 'password', 'md5', 'scram-sha-256', 'gss', 'sspi', 'oauth'})
 _STRICT_AMBIENT_REQUIREAUTH = frozenset({'scram-sha-256', 'gss', 'sspi'})
+_NONEMPTY_PATH_PARAMS = frozenset({'passfile', 'sslcert', 'sslkey', 'sslcrl', 'sslcrldir'})
+_VALID_SSLNEGOTIATION = frozenset({'postgres', 'direct'})
+_VALID_GSSENCMODE = frozenset({'disable', 'prefer', 'require'})
+_VALID_BINARY_FLAGS = frozenset({'0', '1'})
+_VALID_TARGET_SESSION_ATTRS = frozenset({
+    'any', 'read-write', 'read-only', 'primary', 'standby', 'prefer-standby',
+})
+_VALID_LOAD_BALANCE_HOSTS = frozenset({'disable', 'random'})
 _HEX_DIGITS = frozenset('0123456789abcdefABCDEF')
 _IPV6_ZONE_RE = re.compile(r'^[A-Za-z0-9._-]+$')
 
@@ -817,6 +904,30 @@ def _validate_ssl_min_protocol_version(value: str, *, source: str) -> None:
         raise ValueError(f'{source} has an unrecognized value')
 
 
+def _validate_ssl_max_protocol_version(value: str, *, source: str) -> None:
+    if value not in _STRICT_AMBIENT_TLS_VERSIONS:
+        raise ValueError(f'{source} has an unrecognized or unsupported value')
+
+
+def _validate_nonempty_path(value: str, *, source: str) -> None:
+    try:
+        value.encode('utf-8', errors='strict')
+    except UnicodeEncodeError:
+        raise ValueError(f'{source} has invalid UTF-8 encoding') from None
+    if not value or not value.strip() or value != value.strip() or _has_ascii_control(value):
+        raise ValueError(f'{source} has an invalid value')
+
+
+_MAX_CONNECT_TIMEOUT = (1 << 31) - 1
+
+
+def _validate_connect_timeout(value: str, *, source: str) -> None:
+    if not (1 <= len(value) <= 10) or not value.isascii() or not value.isdigit():
+        raise ValueError(f'{source} has an invalid value')
+    if int(value) > _MAX_CONNECT_TIMEOUT:
+        raise ValueError(f'{source} has an invalid value')
+
+
 def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str) -> None:
     if key in seen_keys:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains a duplicate parameter')
@@ -830,6 +941,9 @@ def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str
     elif key == 'hostaddr':
         if not value:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr')
+    elif key == 'port':
+        if not value:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
     elif key == 'dbname':
         if not value.strip():
             raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid dbname')
@@ -845,6 +959,32 @@ def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str
         _validate_ssl_min_protocol_version(
             value, source='SPINE_MIGRATE_DATABASE_URL ssl_min_protocol_version'
         )
+    elif key == 'ssl_max_protocol_version':
+        _validate_ssl_max_protocol_version(
+            value, source='SPINE_MIGRATE_DATABASE_URL ssl_max_protocol_version'
+        )
+    elif key in _NONEMPTY_PATH_PARAMS:
+        _validate_nonempty_path(value, source=f'SPINE_MIGRATE_DATABASE_URL {key}')
+    elif key == 'sslnegotiation':
+        if value not in _VALID_SSLNEGOTIATION:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL sslnegotiation has an unrecognized value')
+    elif key == 'gssencmode':
+        if value not in _VALID_GSSENCMODE:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL gssencmode has an unrecognized value')
+    elif key == 'sslsni':
+        if value not in _VALID_BINARY_FLAGS:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL sslsni has an invalid value')
+    elif key == 'sslcompression':
+        if value not in _VALID_BINARY_FLAGS:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL sslcompression has an invalid value')
+    elif key == 'connect_timeout':
+        _validate_connect_timeout(value, source='SPINE_MIGRATE_DATABASE_URL connect_timeout')
+    elif key == 'target_session_attrs':
+        if value not in _VALID_TARGET_SESSION_ATTRS:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL target_session_attrs has an unrecognized value')
+    elif key == 'load_balance_hosts':
+        if value not in _VALID_LOAD_BALANCE_HOSTS:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL load_balance_hosts has an unrecognized value')
     seen_keys.add(key)
     params[key] = value
 
@@ -1025,6 +1165,29 @@ def dsn_env(dsn: str) -> dict[str, str]:
                         _validate_host_entry(decoded_entry)
                         decoded_hosts.append(decoded_entry)
                     _set_param(params, seen_keys, 'host', ','.join(decoded_hosts))
+                elif key == 'hostaddr':
+                    if not raw_val:
+                        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr')
+                    decoded_addrs = []
+                    for raw_entry in raw_val.split(','):
+                        decoded_entry = _strict_unquote(raw_entry)
+                        if ',' in decoded_entry:
+                            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid hostaddr')
+                        _validate_hostaddr_entry(decoded_entry)
+                        decoded_addrs.append(decoded_entry)
+                    _set_param(params, seen_keys, 'hostaddr', ','.join(decoded_addrs))
+                elif key == 'port':
+                    if not raw_val:
+                        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
+                    decoded_ports = []
+                    for raw_entry in raw_val.split(','):
+                        decoded_entry = _strict_unquote(raw_entry)
+                        if ',' in decoded_entry:
+                            raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
+                        if decoded_entry != '':
+                            _validate_single_port(decoded_entry)
+                        decoded_ports.append(decoded_entry)
+                    _set_param(params, seen_keys, 'port', ','.join(decoded_ports))
                 else:
                     value = _strict_unquote(raw_val)
                     _set_param(params, seen_keys, key, value)
@@ -1112,8 +1275,36 @@ def dsn_env(dsn: str) -> dict[str, str]:
     host_count = len(host_parts) or len(hostaddr_parts) or 1
     if 'port' in params:
         _validate_port_param(params['port'], host_count)
+    if 'ssl_min_protocol_version' in params and 'ssl_max_protocol_version' in params:
+        if _TLS_VERSION_RANK[params['ssl_min_protocol_version']] > _TLS_VERSION_RANK[params['ssl_max_protocol_version']]:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL ssl_min_protocol_version exceeds ssl_max_protocol_version')
+    if params.get('sslnegotiation') == 'direct' and 'sslmode' in params:
+        if params['sslmode'] not in _STRICT_AMBIENT_SSLMODES:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL sslnegotiation=direct requires a strict sslmode')
 
     return {_DSN_PARAM_TO_ENV[key]: value for key, value in params.items()}
+
+
+def prepare_pg_env(dsn: str, environ: Mapping[str, str]) -> dict[str, str]:
+    """Validate DSN and merge strictly TLS-strengthening ambient PG* settings fail-closed."""
+    pg_env = dsn_env(dsn)
+    ambient_tls = _snapshot_ambient_tls(environ)
+    merged = dict(pg_env)
+    for key, value in ambient_tls.items():
+        if not merged.get(key):
+            merged[key] = value
+    min_ver = merged.get('PGSSLMINPROTOCOLVERSION')
+    max_ver = merged.get('PGSSLMAXPROTOCOLVERSION')
+    if min_ver and max_ver:
+        if min_ver not in _TLS_VERSION_RANK or max_ver not in _TLS_VERSION_RANK:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL TLS protocol version is invalid')
+        if _TLS_VERSION_RANK[min_ver] > _TLS_VERSION_RANK[max_ver]:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL ssl_min_protocol_version exceeds ssl_max_protocol_version')
+    if merged.get('PGSSLNEGOTIATION') == 'direct':
+        if merged.get('PGSSLMODE') not in _STRICT_AMBIENT_SSLMODES:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL sslnegotiation=direct requires a strict sslmode')
+    merged['PGCLIENTENCODING'] = 'UTF8'
+    return merged
 
 
 def main() -> int:
@@ -1121,8 +1312,7 @@ def main() -> int:
         raise ValueError('explicit gated release word is required')
     dsn = os.environ.get('SPINE_MIGRATE_DATABASE_URL')
     if not dsn: raise ValueError('SPINE_MIGRATE_DATABASE_URL is required')
-    pg_env = dsn_env(dsn)
-    ambient_tls = _snapshot_ambient_tls(os.environ)
+    merged_pg_env = prepare_pg_env(dsn, os.environ)
     root = Path(__file__).resolve().parents[1]
     named = os.environ.get('RELEASE_BUNDLE')
     bundle = None
@@ -1141,14 +1331,8 @@ def main() -> int:
     for key in list(os.environ):
         if key.startswith('PG'):
             os.environ.pop(key, None)
-    os.environ.update(pg_env)
-    for key, value in ambient_tls.items():
-        if not pg_env.get(key):
-            os.environ[key] = value
+    os.environ.update(merged_pg_env)
     os.environ.pop('SPINE_MIGRATE_DATABASE_URL', None)
-    # Also bind psql's startup encoding; the ASCII-only SQL preamble explicitly
-    # seats/checks it even when the connection DSN overrides startup defaults.
-    os.environ['PGCLIENTENCODING'] = 'UTF8'
     print(f'migrate: captured {len(migrations)} migration files before connecting',flush=True)
     if bundle:
         version, sha = shown(bundle[0]), bundle[1]
@@ -1168,6 +1352,9 @@ def main() -> int:
 if __name__ == '__main__':
     try:
         raise SystemExit(main())
-    except (ValueError, OSError, UnicodeError) as exc:
-        print(f'migrate: REFUSED: {exc}',file=sys.stderr)
+    except (ValueError, UnicodeError) as exc:
+        print(f'migrate: REFUSED: {shown(str(exc))}', file=sys.stderr)
+        raise SystemExit(1)
+    except OSError as exc:
+        print(f'migrate: REFUSED: {shown(exc.strerror or "I/O error")}', file=sys.stderr)
         raise SystemExit(1)

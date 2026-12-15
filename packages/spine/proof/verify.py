@@ -195,9 +195,65 @@ def _fail(layer, detail):
     return VerifyResult(ok=False, failed_layer=layer, detail=detail)
 
 
+def _string_defect(s: str) -> str | None:
+    """Why `s` is not valid portable RFC-8259 UTF-8 / PostgreSQL text, or
+    None. Rejects NUL bytes (`\\x00`, forbidden in PostgreSQL text/jsonb)
+    and UTF-16 surrogates (`0xD800..0xDFFF`, invalid in RFC 8259 UTF-8 JSON
+    and rejected by strict UTF-8 / non-Python verifiers). Calls unbound `str`
+    methods so `str` subclasses cannot spoof `__contains__` or `encode`."""
+    if str.__contains__(s, "\x00"):
+        return "contains NUL byte (\\u0000)"
+    try:
+        str.encode(s, "utf-8")
+    except UnicodeEncodeError:
+        return "contains lone UTF-16 surrogate"
+    return None
+
+
+def _find_string_defect(value) -> str | None:
+    """Iteratively scan `value` (dicts, lists, tuples, strings — both dict
+    keys and values; skipping `bytes`) for NUL bytes or UTF-16 surrogates.
+    Tracks container ids so cyclic references and shared-reference DAGs
+    complete in O(V+E) time, and uses unbound container iterators so
+    subclasses cannot hide elements."""
+    todo = [value]
+    seen: set[int] = set()
+    while todo:
+        v = todo.pop()
+        if isinstance(v, str):
+            defect = _string_defect(v)
+            if defect is not None:
+                return defect
+        elif isinstance(v, dict):
+            vid = id(v)
+            if vid in seen:
+                continue
+            seen.add(vid)
+            for k, val in dict.items(v):
+                if isinstance(k, str):
+                    defect = _string_defect(k)
+                    if defect is not None:
+                        return defect
+                if isinstance(val, (str, dict, list, tuple)):
+                    todo.append(val)
+        elif isinstance(v, (list, tuple)):
+            vid = id(v)
+            if vid in seen:
+                continue
+            seen.add(vid)
+            items = list.__iter__(v) if isinstance(v, list) else tuple.__iter__(v)
+            for item in items:
+                if isinstance(item, (str, dict, list, tuple)):
+                    todo.append(item)
+    return None
+
+
 # ── the hashing, re-implemented so the verifier depends on no producer ──
 def _canonical(envelope: dict) -> bytes:
     # MUST match store/fold.py byte-for-byte, on purpose re-stated here.
+    defect = _find_string_defect(envelope)
+    if defect is not None:
+        raise ValueError(f"canonical envelope string {defect}")
     return json.dumps(envelope, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=True).encode()
 
@@ -377,17 +433,45 @@ _TOO_DEEP = (f"the bundle cannot be read (it nests more than {MAX_DEPTH} "
 
 
 def _too_deep(value) -> bool:
-    """Whether `value` nests more than MAX_DEPTH arrays and objects — one
-    walk over a list of what is left to visit, never a recursion, which is
-    what such a value breaks; the CLI's `too_deep`."""
-    todo = [(value, 1)]
-    while todo:
-        v, depth = todo.pop()
-        if isinstance(v, (dict, list)):
-            if depth > MAX_DEPTH:
+    """Whether `value` nests more than MAX_DEPTH arrays, tuples and objects
+    (or contains a reference cycle) — iterative post-order DFS in O(V+E)
+    time, never a recursion, safe on cycles and shared-reference DAGs; the
+    CLI's `too_deep`."""
+    if not isinstance(value, (dict, list, tuple)):
+        return False
+    stack = [(value, 1, False)]
+    active: set[int] = set()
+    height: dict[int, int] = {}
+    while stack:
+        v, depth, exiting = stack.pop()
+        vid = id(v)
+        if exiting:
+            active.remove(vid)
+            children = (dict.values(v) if isinstance(v, dict) else
+                        list.__iter__(v) if isinstance(v, list) else
+                        tuple.__iter__(v))
+            max_child = 0
+            for c in children:
+                if isinstance(c, (dict, list, tuple)):
+                    ch = height[id(c)]
+                    if ch > max_child:
+                        max_child = ch
+            height[vid] = 1 + max_child
+            continue
+        if depth > MAX_DEPTH or vid in active:
+            return True
+        if vid in height:
+            if depth + height[vid] - 1 > MAX_DEPTH:
                 return True
-            todo.extend((c, depth + 1)
-                        for c in (v.values() if isinstance(v, dict) else v))
+            continue
+        active.add(vid)
+        stack.append((v, depth, True))
+        children = (dict.values(v) if isinstance(v, dict) else
+                    list.__iter__(v) if isinstance(v, list) else
+                    tuple.__iter__(v))
+        for c in children:
+            if isinstance(c, (dict, list, tuple)):
+                stack.append((c, depth + 1, False))
     return False
 
 
@@ -465,6 +549,17 @@ def _verify_leaf_sources(events):
         if type(seq) is int and literal in ("claim.ratified", "claim.reratified"):
             first_ratifications.setdefault((tenant, card), seq)
         payload = event["payload"]
+        if literal in ("verification.class_selected", "verification.confirmed"):
+            if not isinstance(payload, dict):
+                return f"event seq {seq!r}: {literal} payload must be a JSON object", []
+            if literal == "verification.confirmed":
+                if "_class_selection_staging_id" in payload:
+                    return (f"event seq {seq!r}: leaked _class_selection_staging_id "
+                            "on verification.confirmed"), []
+                continue
+            if "_leaf_source_staging_id" in payload:
+                return (f"event seq {seq!r}: leaked _leaf_source_staging_id "
+                        "on verification.class_selected"), []
         if not isinstance(payload, dict):
             continue
         if (literal in ("route.resolved", "route.exception")
@@ -517,6 +612,10 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     unpinned, because a self-contained bundle cannot prove its own head."""
     if _too_deep(export):  # before any layer reads it (door 4624's A1)
         return _fail("unusable", _TOO_DEEP)
+    string_defect = _find_string_defect(export)
+    if string_defect is not None:
+        return _fail("unusable", "the bundle cannot be read "
+                     f"(ValueError: export string {string_defect})")
     # the version (2026-10-31): none is version 1, judged exactly as before;
     # 2 widens (e) by the tenant checkpoint; anything else is never read
     v2 = isinstance(export, dict) and "format_version" in export

@@ -144,7 +144,8 @@ class FictionalTerminalEligibility(unittest.TestCase):
             # Phase 3 [P1]: serious-event TTL expiry organ, the same
             ("_expire_serious_event_modes", []),
             ("complete_recalls", 0), ("_corrected", {}), ("_verdict_errors", []),
-            ("rest_holds", []), ("_stop_requested", False),
+            ("rest_holds", []), ("active_correction_holds", []),
+            ("_stop_requested", False),
         ):
             self.enterContext(patch.object(worker, name, return_value=result))
         self.enterContext(patch.object(page_delivery, "beat", return_value={}))

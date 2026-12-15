@@ -664,35 +664,40 @@ _LEXICON_DASHES = str.maketrans({
 # `_PATTERN.pattern`, `test_intake`'s FLOOR Cn pin, and Ruling 127's
 # reserved-word token fold remain untouched.
 _EXTRA_INVISIBLE = frozenset({
-    "\u034f",  # COMBINING GRAPHEME JOINER
-    "\u115f",  # HANGUL CHOSEONG FILLER
-    "\u1160",  # HANGUL JUNGSEONG FILLER (also NFKD target of U+3164, U+FFA0)
-    "\u17b4",  # KHMER VOWEL INHERENT AQ
-    "\u17b5",  # KHMER VOWEL INHERENT AA
-    "\u180b",  # MONGOLIAN FREE VARIATION SELECTOR ONE
-    "\u180c",  # MONGOLIAN FREE VARIATION SELECTOR TWO
-    "\u180d",  # MONGOLIAN FREE VARIATION SELECTOR THREE
-    "\u180f",  # MONGOLIAN FREE VARIATION SELECTOR FOUR
-    "\u3164",  # HANGUL FILLER
-    "\uffa0",  # HALFWIDTH HANGUL FILLER
+    "\u034f",      # COMBINING GRAPHEME JOINER
+    "\u115f",      # HANGUL CHOSEONG FILLER
+    "\u1160",      # HANGUL JUNGSEONG FILLER (also NFKD target of U+3164, U+FFA0)
+    "\u17b4",      # KHMER VOWEL INHERENT AQ
+    "\u17b5",      # KHMER VOWEL INHERENT AA
+    "\u180b",      # MONGOLIAN FREE VARIATION SELECTOR ONE
+    "\u180c",      # MONGOLIAN FREE VARIATION SELECTOR TWO
+    "\u180d",      # MONGOLIAN FREE VARIATION SELECTOR THREE
+    "\u180f",      # MONGOLIAN FREE VARIATION SELECTOR FOUR
+    "\u3164",      # HANGUL FILLER
+    "\uffa0",      # HALFWIDTH HANGUL FILLER
+    "\U00013441",  # EGYPTIAN HIEROGLYPH FULL BLANK (#2962)
+    "\U00013442",  # EGYPTIAN HIEROGLYPH HALF BLANK (#2962)
+    "\U0001d159",  # MUSICAL SYMBOL NULL NOTEHEAD (#2962)
 })
 
 
 def _is_invisible(c: str) -> bool:
-    """True for Unicode Cf format characters, nonspacing/enclosing marks
-    (Mn, Me — #2853), variation selectors, and default-ignorable invisible
-    fillers (WIRE_GATE_CHECKLIST 4e)."""
+    """True for Unicode Cf format characters, Co Private Use Area code points
+    (#2962), combining/enclosing/spacing marks (Mn, Me — #2853; Mc — #2962),
+    variation selectors, and default-ignorable/blank fillers
+    (WIRE_GATE_CHECKLIST 4e, #2962)."""
     o = ord(c)
-    return (unicodedata.category(c) in ("Cf", "Mn", "Me")
+    return (unicodedata.category(c) in ("Cf", "Co", "Mn", "Me", "Mc")
             or c in _EXTRA_INVISIBLE
             or 0xFE00 <= o <= 0xFE0F
             or 0xE0100 <= o <= 0xE01EF)
 
 
 def _drop_format(text: str) -> str:
-    """Every Unicode format character (Cf), nonspacing/enclosing mark
-    (Mn, Me — #2853), and invisible filler/selector removed (issue 1068,
-    WIRE_GATE_CHECKLIST 4e)."""
+    """Every Unicode format character (Cf), Private Use Area code point (Co —
+    #2962), combining/enclosing/spacing mark (Mn, Me — #2853; Mc — #2962),
+    and invisible filler/selector removed (issue 1068, WIRE_GATE_CHECKLIST 4e,
+    #2962)."""
     if text.isascii():
         return text
     return "".join(c for c in text if not _is_invisible(c))
@@ -1061,10 +1066,10 @@ _THREAT_BARRIER_WORDS_EN = ("when", "if", "because", "but", "so", "can",
 #: E1: the act forms it reads, the be-forms and contractions that must stand
 #: right before them, and the person words that keep the text held.
 _THREAT_E1_FORMS_EN = ("killing", "killin", "murdering", "murderin")
-_THREAT_E1_BE_EN = ("is", "are", "am", "was", "were", "s", "re", "m", "im",
+_THREAT_E1_BE_EN = ("is", "are", "was", "were", "s", "re",
                     "its", "thats", "youre", "hes", "shes", "theyre")
 _THREAT_E1_PERSONS_EN = (
-    "he", "she", "they", "him", "her", "them", "hes", "shes", "theyre",
+    "i", "he", "she", "they", "him", "her", "them", "hes", "shes", "theyre",
     "someone", "somebody", "ex", "boyfriend", "girlfriend", "husband",
     "wife", "partner", "bf", "gf", "fiance", "fiancee", "dad", "father",
     "stepdad", "stepfather", "mom", "mother", "stepmom", "stepmother",
@@ -1281,7 +1286,7 @@ def _threats(content_text: str):
             if any(among(j, _THREAT_SENDER_EN) for j in after) and not (
                     form in _THREAT_E1_FORMS_EN and i > 0
                     and not barrier[i]
-                    and any(v in _THREAT_E1_BE_EN for v in variants[i - 1][:3])
+                    and words[i - 1] in _THREAT_E1_BE_EN
                     and not person_before[i]):
                 yield ("sender_after", act, "en")
             if any(among(j, _THREAT_FORWARDED_EN) for j in after):

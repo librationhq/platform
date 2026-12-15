@@ -91,6 +91,7 @@ exactly as it was when it commits. Fictional campuses, no network, and a
 local test authority (`openssl`) only.
 """
 import base64
+import functools
 import hashlib
 import json
 import os
@@ -363,8 +364,13 @@ class TheTerminalHolds(unittest.TestCase):
         def beat_with(error):
             with mock.patch.object(worker, "commit_action", side_effect=error) as commit:
                 result = worker.beat(conn, **seams)
-            commit.assert_called_once_with(conn, tenant, card, "resolve_pending_proof", None,
-                                           expect_base="active", expect_resolve="verified_resolved")
+            commit.assert_called_once_with(
+                conn, tenant, card, "resolve_pending_proof", None,
+                expect_base="active", expect_resolve="verified_resolved",
+                belt=mock.ANY)
+            belt = commit.call_args.kwargs["belt"]
+            self.assertIsInstance(belt, functools.partial)
+            self.assertIs(belt.func, worker._active_correction_belt)
             return result
 
         other = beat_with(RuntimeError("fictional transition failure"))

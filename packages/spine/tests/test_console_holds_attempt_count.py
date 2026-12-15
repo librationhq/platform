@@ -78,6 +78,7 @@ class CardHoldsAttemptCountTest(unittest.TestCase):
             with (
                 mock.patch("packages.spine.console.holds.assert_session_tenant"),
                 mock.patch("packages.spine.console.holds.rest_holds", return_value=[]),
+                mock.patch("packages.spine.console.holds.active_correction_holds", return_value=[]),
                 mock.patch("packages.spine.console.holds.holds_rows", return_value=[]),
                 mock.patch("packages.spine.console.holds.sms_only", return_value=True),
                 mock.patch("packages.spine.console.holds.waiting_alarm_holds", return_value=False),
