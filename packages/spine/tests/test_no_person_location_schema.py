@@ -1,0 +1,1082 @@
+"""Slim, fail-closed static migration guard against person-location schema drift.
+
+Paired with live PG18 catalog verification (Layer 1, #3195), this --no-database
+fast-check guard enforces four mathematically fail-closed invariants over SQL
+migrations with zero constant-folding emulator and zero grammar arms race
+(Refs #2214):
+  1. Identifiers, strings & comments: reject person-location & device-tracking
+     concepts across NFKD + pre/post-NFKD homoglyphs, U&/UESCAPE, byte-level
+     E'...' hex/octal escapes & adjacent-literal joins, X'...' hex, bytea
+     escapes, and nested comments, while preserving campus/building/zone/room/
+     place vocabulary.
+  2. Spatial & network types/functions (Invariant A): exact normalized
+     identifier matching for PG18 geometric/network/PostGIS base types (plus
+     `_point`, `_inet`, ...) and spatial/network functions (`width`, `height`,
+     `area`, `center`, `diameter`, `radius`, `npoints`, `inet_*`, `st_*`, ...).
+  3. Escape hatches (Invariant C): reject dynamic `EXECUTE` (outside
+     `CREATE TRIGGER ... EXECUTE FUNCTION|PROCEDURE`, `GRANT|REVOKE EXECUTE`,
+     and pinned landed hardening migrations), `*_to_xml*`/`xml*`, `pg_read_*`/
+     `pg_ls_*`/`pg_stat_file*`, `to_reg*`/`reg*in|out|recv|send`, `pg_input_*`,
+     `lo_*`/`loread`/`lowrite`, `dblink*`, `*_fdw`, `postgis*`, `earthdistance`,
+     `cube`, `COPY`, `CREATE LANGUAGE`, `ALTER SYSTEM`, `LOAD`, `IMPORT`,
+     `PREPARE`, `session_replication_role`, and unpinned `set_config`.
+  4. Pinned-DDL ratchet: exact (filename, sha256) pinning of landed migrations
+     using `VIEW`/`MATERIALIZED VIEW`, `CREATE SCHEMA|EXTENSION|EVENT TRIGGER`,
+     `ALTER FUNCTION`, or `jsonb` columns/returns; strict `pg_catalog`/`pg_toast`/
+     `pg_temp`/`information_schema` rules; rejection of unpinned DDL classes,
+     CTAS, `LIKE`, `INHERITS`, `OF`, and top-level `SELECT ... INTO`.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import pathlib
+import re
+import time
+import unicodedata
+import unittest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+MIGRATIONS_DIR = REPO_ROOT / "db" / "migrations"
+
+
+# ---------------------------------------------------------------------------
+# 1. Unicode normalization & homoglyph folding (BEFORE and AFTER NFKD)
+# ---------------------------------------------------------------------------
+
+_HOMOGLYPH_PAIRS = (
+    # Cyrillic lower/upper
+    "\u0430a \u0410a \u0432b \u0412b \u0441c \u0421c \u0435e \u0415e "
+    "\u043dh \u041dh \u0456i \u0406i \u0458j \u0408j \u043ak \u041ak "
+    "\u043cm \u041cm \u043eo \u041eo \u0440p \u0420p \u0455s \u0405s "
+    "\u0442t \u0422t \u0443y \u0423y \u0445x \u0425x \u0433r \u043fn "
+    "\u0451e \u0401e \u0457i \u0407i \u04cfl \u04c0l \u0501d \u051bq "
+    "\u051dw \u0475v \u0474v "
+    # Greek including lunate sigma (\u03f2, \u03f9)
+    "\u03b1a \u0391a \u03b2b \u0392b \u03b5e \u0395e \u03b6z \u0396z "
+    "\u03b7n \u0397h \u03b9i \u0399i \u03bak \u039ak \u03bcu \u039cm "
+    "\u03bdv \u039dn \u03bfo \u039fo \u03c1p \u03a1p \u03c4t \u03a4t "
+    "\u03c5u \u03a5y \u03c7x \u03a7x \u03f2c \u03f9c \u03c2s \u03c3s "
+    # Armenian (\u0570, \u0578, \u057d, \u0581 & peers)
+    "\u0561a \u0565e \u056cl \u0570h \u0576n \u0578n \u057cn \u057du "
+    "\u0581g \u0584q \u0585o \u0540h \u054du \u054fs \u0555o "
+    # Latin extended / IPA / small-caps
+    "\u0131i \u017fs \u0261g \u026ai \u028fy \u0280r \u2113l \u1d00a "
+    "\u1d04c \u1d05d \u1d07e \u029ch \u1d0aj \u1d0bk \u1d0dm \u0274n "
+    "\u1d0fo \u1d18p \u1d1bt \u1d1cu \u1d20v \u1d21w \u1d22z"
+)
+_HOMOGLYPHS = str.maketrans({p[0]: p[1] for p in _HOMOGLYPH_PAIRS.split()})
+
+
+def normalize_text(text: str) -> str:
+    """Fold homoglyphs BEFORE and AFTER NFKD and strip Mn/Cf marks."""
+    decomposed = unicodedata.normalize("NFKD", text.translate(_HOMOGLYPHS))
+    stripped = "".join(c for c in decomposed if unicodedata.category(c) not in ("Mn", "Cf"))
+    return stripped.translate(_HOMOGLYPHS).lower()
+
+
+# ---------------------------------------------------------------------------
+# 2. PG18 Lexical Tokenizer (~200 lines)
+# ---------------------------------------------------------------------------
+
+class MigrationLexError(ValueError):
+    """Raised on malformed/unterminated SQL lexical constructs (fail-closed)."""
+
+
+@dataclasses.dataclass(frozen=True)
+class Token:
+    kind: str  # IDENT, STRING, COMMENT, OP, PUNCT, NUM
+    raw: str
+    value: str
+    line: int
+    quoted: bool = False
+
+
+_DOLLAR_TAG_RE = re.compile(r"\$(?:[A-Za-z_\x80-\uffff][A-Za-z0-9_\x80-\uffff]*)?\$")
+_IDENT_RE = re.compile(r"[A-Za-z_\x80-\uffff][A-Za-z0-9_$\x80-\uffff]*")
+_NUM_RE = re.compile(
+    r"(?:0[xX][0-9a-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|"
+    r"(?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?)"
+)
+_HEX_SET = frozenset("0123456789abcdefABCDEF")
+_OCT_SET = frozenset("01234567")
+_OP_CHARS = frozenset("+-*/<>=~!@#%^&|`?:$")
+_MULTI_OPS = ("::", ":=", "<>", "!=", "<=", ">=", "->>", "->", "#>>", "#>", "||", "@>", "<@", "?&", "?|")
+_SIMPLE_ESC = {"b": b"\b", "f": b"\f", "n": b"\n", "r": b"\r", "t": b"\t"}
+
+
+def _scan_block_comment(sql: str, pos: int, line: int) -> tuple[int, int, bool]:
+    n, start_line, depth, pos, saw_nl = len(sql), line, 1, pos + 2, False
+    while pos < n and depth > 0:
+        if sql[pos : pos + 2] == "/*":
+            depth, pos = depth + 1, pos + 2
+        elif sql[pos : pos + 2] == "*/":
+            depth, pos = depth - 1, pos + 2
+        else:
+            if sql[pos] == "\n":
+                saw_nl, line = True, line + 1
+            pos += 1
+    if depth:
+        raise MigrationLexError(f"unterminated block comment at line {start_line}")
+    return pos, line, saw_nl
+
+
+def _skip_ws_comments(sql: str, pos: int, line: int) -> tuple[int, int, bool]:
+    n, saw_nl = len(sql), False
+    while pos < n:
+        ch = sql[pos]
+        if ch in " \t\r\f\v":
+            pos += 1
+        elif ch == "\n":
+            saw_nl, line, pos = True, line + 1, pos + 1
+        elif ch == "-" and sql[pos : pos + 2] == "--":
+            nl = sql.find("\n", pos + 2)
+            if nl == -1:
+                return n, line, saw_nl
+            saw_nl, line, pos = True, line + 1, nl + 1
+        elif ch == "/" and sql[pos : pos + 2] == "/*":
+            pos, line, nl_in = _scan_block_comment(sql, pos, line)
+            saw_nl = saw_nl or nl_in
+        else:
+            break
+    return pos, line, saw_nl
+
+
+def _decode_uescape(body: str, esc: str, line: int) -> str:
+    out, i, n = [], 0, len(body)
+    while i < n:
+        if body[i] != esc:
+            out.append(body[i])
+            i += 1
+            continue
+        if i + 1 >= n:
+            raise MigrationLexError(f"dangling U& escape at line {line}")
+        if body[i + 1] == esc:
+            out.append(esc)
+            i += 2
+        else:
+            wide = body[i + 1] == "+"
+            start, w = (i + 2, 6) if wide else (i + 1, 4)
+            hx = body[start : start + w]
+            if len(hx) != w or not all(c in _HEX_SET for c in hx):
+                raise MigrationLexError(f"invalid U& escape at line {line}")
+            cp = int(hx, 16)
+            if cp == 0 or cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
+                raise MigrationLexError(f"invalid U& codepoint at line {line}")
+            out.append(chr(cp))
+            i = start + w
+    return "".join(out)
+
+
+def _read_uescape(sql: str, pos: int, line: int) -> tuple[str, int, int]:
+    p2, l2, _ = _skip_ws_comments(sql, pos, line)
+    if sql[p2 : p2 + 7].lower() == "uescape" and (
+        p2 + 7 >= len(sql) or not (sql[p2 + 7].isalnum() or sql[p2 + 7] == "_")
+    ):
+        p3, l3, _ = _skip_ws_comments(sql, p2 + 7, l2)
+        if p3 + 2 >= len(sql) or sql[p3] != "'" or sql[p3 + 2] != "'":
+            raise MigrationLexError(f"invalid UESCAPE clause at line {l3}")
+        esc = sql[p3 + 1]
+        if esc in _HEX_SET or esc in "+'\" \t\r\n\f\v":
+            raise MigrationLexError(f"illegal UESCAPE char {esc!r} at line {l3}")
+        return esc, p3 + 3, l3
+    return "\\", pos, line
+
+
+def _read_quoted(sql: str, pos: int, line: int, quote: str, esc_c: bool) -> tuple[bytes, int, int]:
+    n, pos, buf = len(sql), pos + 1, bytearray()
+    while pos < n:
+        ch = sql[pos]
+        if ch == quote:
+            if pos + 1 < n and sql[pos + 1] == quote:
+                buf.extend(quote.encode("utf-8"))
+                pos += 2
+                continue
+            return bytes(buf), pos + 1, line
+        if esc_c and ch == "\\":
+            if pos + 1 >= n:
+                raise MigrationLexError(f"unterminated E'' escape at line {line}")
+            nxt = sql[pos + 1]
+            if nxt in "xX":
+                j = pos + 2
+                while j < n and j - (pos + 2) < 2 and sql[j] in _HEX_SET:
+                    j += 1
+                if j == pos + 2:
+                    raise MigrationLexError(f"invalid \\x escape at line {line}")
+                buf.append(int(sql[pos + 2 : j], 16))
+                pos = j
+            elif nxt in _OCT_SET:
+                j = pos + 1
+                while j < n and j - (pos + 1) < 3 and sql[j] in _OCT_SET:
+                    j += 1
+                buf.append(int(sql[pos + 1 : j], 8) & 0xFF)
+                pos = j
+            elif nxt in "uU":
+                w = 4 if nxt == "u" else 8
+                hx = sql[pos + 2 : pos + 2 + w]
+                if len(hx) != w or not all(c in _HEX_SET for c in hx):
+                    raise MigrationLexError(f"invalid \\{nxt} escape at line {line}")
+                cp = int(hx, 16)
+                if cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF:
+                    raise MigrationLexError(f"invalid \\{nxt} codepoint at line {line}")
+                buf.extend(chr(cp).encode("utf-8"))
+                pos += 2 + w
+            else:
+                if nxt == "\n":
+                    line += 1
+                buf.extend(_SIMPLE_ESC.get(nxt, nxt.encode("utf-8")))
+                pos += 2
+            continue
+        if ch == "\n":
+            line += 1
+        buf.extend(ch.encode("utf-8"))
+        pos += 1
+    raise MigrationLexError(f"unterminated quoted literal at line {line}")
+
+
+def tokenize_pg18(sql: str) -> list[Token]:
+    """Tokenize PostgreSQL 18 SQL with full comment, string, and escape fidelity."""
+    tokens, pos, n, line = [], 0, len(sql), 1
+    while pos < n:
+        ch = sql[pos]
+        if ch in " \t\r\f\v":
+            pos += 1
+            continue
+        if ch == "\n":
+            line, pos = line + 1, pos + 1
+            continue
+        if ch == "-" and sql[pos : pos + 2] == "--":
+            nl = sql.find("\n", pos + 2)
+            end = n if nl == -1 else nl
+            tokens.append(Token("COMMENT", sql[pos:end], sql[pos + 2 : end], line))
+            pos = end
+            continue
+        if ch == "/" and sql[pos : pos + 2] == "/*":
+            start, start_line = pos, line
+            pos, line, _ = _scan_block_comment(sql, pos, line)
+            tokens.append(Token("COMMENT", sql[start:pos], sql[start + 2 : pos - 2], start_line))
+            continue
+        if ch == "$":
+            m = _DOLLAR_TAG_RE.match(sql, pos)
+            if m:
+                tag, start, start_line = m.group(0), pos, line
+                end = sql.find(tag, m.end())
+                if end == -1:
+                    raise MigrationLexError(f"unterminated dollar-quoted string {tag!r} at line {start_line}")
+                body = sql[m.end() : end]
+                line, pos = line + body.count("\n"), end + len(tag)
+                tokens.append(Token("STRING", sql[start:pos], body, start_line))
+                continue
+        if ch in "uU" and sql[pos + 1 : pos + 3] == '&"':
+            start, start_line = pos, line
+            raw_b, pos, line = _read_quoted(sql, pos + 2, line, '"', False)
+            esc, pos, line = _read_uescape(sql, pos, line)
+            val = _decode_uescape(raw_b.decode("utf-8", errors="replace"), esc, start_line)
+            tokens.append(Token("IDENT", sql[start:pos], val, start_line, quoted=True))
+            continue
+        if ch == '"':
+            start, start_line = pos, line
+            raw_b, pos, line = _read_quoted(sql, pos, line, '"', False)
+            tokens.append(Token("IDENT", sql[start:pos], raw_b.decode("utf-8", errors="replace"), start_line, quoted=True))
+            continue
+        if ch in "xXbB" and pos + 1 < n and sql[pos + 1] == "'":
+            start, start_line = pos, line
+            raw_b, pos, line = _read_quoted(sql, pos + 1, line, "'", False)
+            val = raw_b.decode("utf-8", errors="replace")
+            if ch in "xX":
+                hx = re.sub(r"\s+", "", val)
+                if hx and len(hx) % 2 == 0 and all(c in _HEX_SET for c in hx):
+                    val = bytes.fromhex(hx).decode("utf-8", errors="replace")
+            tokens.append(Token("STRING", sql[start:pos], val, start_line))
+            continue
+        is_u = ch in "uU" and sql[pos + 1 : pos + 3] == "&'"
+        is_e = ch in "eE" and pos + 1 < n and sql[pos + 1] == "'"
+        is_n = ch in "nN" and pos + 1 < n and sql[pos + 1] == "'"
+        if ch == "'" or is_e or is_u or is_n:
+            start, start_line, buf = pos, line, bytearray()
+            piece_b, pos, line = _read_quoted(sql, pos + (2 if is_u else int(is_e or is_n)), line, "'", is_e)
+            buf.extend(piece_b)
+            while True:
+                p2, l2, saw_nl = _skip_ws_comments(sql, pos, line)
+                if not saw_nl or p2 >= n:
+                    break
+                c2 = sql[p2]
+                ne = c2 in "eE" and p2 + 1 < n and sql[p2 + 1] == "'"
+                nu = c2 in "uU" and sql[p2 + 1 : p2 + 3] == "&'"
+                if c2 == "'" or ne or nu:
+                    more_b, pos, line = _read_quoted(sql, p2 + (2 if nu else int(ne)), l2, "'", ne or is_e)
+                    buf.extend(more_b)
+                    is_u = is_u or nu
+                    continue
+                break
+            val = buf.decode("utf-8", errors="replace")
+            if is_u:
+                esc, pos, line = _read_uescape(sql, pos, line)
+                val = _decode_uescape(val, esc, start_line)
+            tokens.append(Token("STRING", sql[start:pos], val, start_line))
+            continue
+        if ch.isdigit() or (ch == "." and pos + 1 < n and sql[pos + 1].isdigit()):
+            m = _NUM_RE.match(sql, pos)
+            if m:
+                tokens.append(Token("NUM", m.group(0), m.group(0), line))
+                pos = m.end()
+                continue
+        m = _IDENT_RE.match(sql, pos)
+        if m:
+            tokens.append(Token("IDENT", m.group(0), m.group(0).lower(), line))
+            pos = m.end()
+            continue
+        if ch in "()[],;.":
+            tokens.append(Token("PUNCT", ch, ch, line))
+            pos += 1
+            continue
+        op = next((o for o in _MULTI_OPS if sql.startswith(o, pos)), None)
+        if op:
+            tokens.append(Token("OP", op, op, line))
+            pos += len(op)
+            continue
+        if ch in _OP_CHARS:
+            tokens.append(Token("OP", ch, ch, line))
+            pos += 1
+            continue
+        raise MigrationLexError(f"unexpected character {ch!r} at line {line}")
+    return tokens
+
+
+def _decode_bytea_escapes(text: str) -> str:
+    """Decode PostgreSQL bytea hex (\\x...) or octal (\\NNN) escapes if present."""
+    if text.startswith("\\x") and len(text) >= 4 and len(text) % 2 == 0 and all(c in _HEX_SET for c in text[2:]):
+        return bytes.fromhex(text[2:]).decode("utf-8", errors="replace")
+    if "\\" not in text:
+        return ""
+    out, i, n, changed = bytearray(), 0, len(text), False
+    while i < n:
+        if text[i] == "\\" and i + 1 < n and text[i + 1] in _OCT_SET:
+            j = i + 1
+            while j < n and j - (i + 1) < 3 and text[j] in _OCT_SET:
+                j += 1
+            out.append(int(text[i + 1 : j], 8) & 0xFF)
+            changed, i = True, j
+        else:
+            out.extend(text[i].encode("utf-8"))
+            i += 1
+    return out.decode("utf-8", errors="replace") if changed else ""
+
+
+# ---------------------------------------------------------------------------
+# 3. Exact Pinned Landed Migrations & Forbidden Vocabularies
+# ---------------------------------------------------------------------------
+
+# Pin flags: D=DDL(VIEW/SCHEMA/EXTENSION/EVENT TRIGGER/ALTER FUNCTION),
+#            E=dynamic EXECUTE, J=JSONB col/return, C=policy comment citation,
+#            F=legacy `family` col (0005), B=legacy `box` var (0127/0146).
+PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
+    "0001_tenants_and_rls.sql": ("f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df", "D"),
+    "0002_sealed_store.sql": ("784601f174778ec302a3201839f4693f4edd100686395b3fcf0684fff2b23476", "J"),
+    "0004_intake_and_cures.sql": ("ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04", "DJ"),
+    "0005_releases.sql": ("af116937959cdf5b7e2ecb6c93602f959b33caedcb6eead288047d40292f3a80", "JF"),
+    "0006_approvals_and_projections.sql": ("cd65ffbe716555752233d11970f69cfe13b6693a7e26cb0db136cea2f3ab32bd", "J"),
+    "0007_retention_and_residue.sql": ("3cf852bc440ea536972ea7842d81624c50473fa2755d742f747d579b10bfbf92", "J"),
+    "0009_anchor_resolution.sql": ("a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096", "D"),
+    "0011_content_keys.sql": ("abae4d1765b3be034af017958c94a7671b49dac2d988fe7aab7a2476d24fec0f", "C"),
+    "0015_console_read_path.sql": ("2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2", "D"),
+    "0016_queue_is_cards.sql": ("2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153", "D"),
+    "0017_console_definer_view.sql": ("39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072", "D"),
+    "0018_one_triage_order.sql": ("d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93", "D"),
+    "0019_queue_honesty.sql": ("9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360", "D"),
+    "0020_overflow_is_visible.sql": ("404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356", "D"),
+    "0021_shred_from_the_record.sql": ("d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7", "D"),
+    "0022_no_phantom_cards.sql": ("425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3", "D"),
+    "0023_backlog_says_deferred.sql": ("93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c", "D"),
+    "0024_the_queue_filters_early.sql": ("8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d", "D"),
+    "0025_raw_is_not_understood.sql": ("4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b", "D"),
+    "0026_declined_is_not_understood.sql": ("41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e", "D"),
+    "0027_the_comment_says_four_states.sql": ("2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd", "D"),
+    "0028_the_evidence_and_its_read_time_shield.sql": ("df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb", "D"),
+    "0029_the_shield_learns_about_shredding.sql": ("b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff", "D"),
+    "0030_the_shred_follows_the_ancestry.sql": ("aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368", "D"),
+    "0031_the_graph_release.sql": ("3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732", "DJ"),
+    "0033_the_quarantine_follows_the_edges.sql": ("c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f", "D"),
+    "0034_the_type_gate_survives_replica_mode.sql": ("9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166", "E"),
+    "0035_the_ri_hardening_becomes_a_law.sql": ("ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5", "DE"),
+    "0038_the_queue_owes_the_implicated_chain_its_silence.sql": ("3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8", "D"),
+    "0039_in_force_means_most_recently_ratified.sql": ("fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840", "D"),
+    "0046_the_hardening_stops_naming_its_tables.sql": ("277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa", "E"),
+    "0047_the_hardening_stops_naming_its_schema.sql": ("669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6", "E"),
+    "0048_the_assignment_and_the_restraint.sql": ("34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73", "DC"),
+    "0049_the_incumbent_and_the_person_i_left_out.sql": ("d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c", "D"),
+    "0050_the_memberships_mirror.sql": ("63956b3a676d04ed626661e506f597773389c764b91c918f390b801d2225529b", "C"),
+    "0051_the_map_assembled_across_relations.sql": ("e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287", "DC"),
+    "0052_the_expansion_law_reaches_its_reader.sql": ("ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3", "D"),
+    "0053_the_replace_erased_what_0033_warned_about.sql": ("dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c", "D"),
+    "0066_the_breaker_holds_state.sql": ("47d8b6669489c9bca22de3e2e9ca8d94acb1141fd566e0b1d1bef8601550363b", "J"),
+    "0067_the_kill_switch_and_the_cap_are_stored.sql": ("35e702c03caf47ab03729411749ed3eda07453f2f21204330c69a9c3c56a9da3", "J"),
+    "0092_the_seat_gets_a_witnessed_name.sql": ("e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d", "D"),
+    "0103_the_words_a_person_reads_have_a_release.sql": ("8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe", "J"),
+    "0109_a_stated_line_may_not_reverse_itself.sql": ("844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25", "E"),
+    "0113_card_deadline_floors_the_queue.sql": ("0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718", "D"),
+    "0124_a_shreddable_home_for_ai_prose.sql": ("05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb", "DJ"),
+    "0127_governed_emergency_handoff.sql": ("1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828", "JB"),
+    "0129_the_hardener_names_its_catalogs.sql": ("919e8642d1ff0b4975118f34d6642bd0267f140d05c845f0d6810fde3733613d", "E"),
+    "0133_native_refusal_reaches_triage.sql": ("2c073d89dec9578b4665e60911e0f852f6c3df789998deb9ffaba1fee587ff8b", "D"),
+    "0135_the_hardener_rechecks_each_pending_trigger.sql": ("8ce5ae87d6fb91592fd434aa3af41a58a9c258c6889423dff0aaca4834968c61", "E"),
+    "0146_a_callback_ahead_of_the_clock_is_handed_to_a_human.sql": ("83a5c92a8543853ee5072089f89900dc42c335f73386a76d15e7a3971ece0a51", "B"),
+}
+
+PINNED_SAFE_SET_CONFIG_SETTINGS: frozenset[str] = frozenset()
+ALLOWED_PG_CATALOG_REFS = frozenset(
+    "- bool clock_timestamp current_setting format isfinite jsonb_typeof lower "
+    "pg_attribute pg_class pg_current_xact_id pg_namespace pg_roles pg_trigger "
+    "row_security_active text to_jsonb unnest uuid xid8".split()
+)
+
+_BASE_SPATIAL_NET = frozenset(
+    "point line lseg box path polygon circle inet cidr macaddr macaddr8 "
+    "geometry geography raster topogeometry cube earth".split()
+)
+FORBIDDEN_BASE_TYPES = _BASE_SPATIAL_NET | frozenset(f"_{t}" for t in _BASE_SPATIAL_NET)
+FORBIDDEN_SPATIAL_NET_FUNCS = frozenset(
+    "width height area center diameter radius npoints host hostmask masklen "
+    "netmask network set_masklen broadcast abbrev family point_distance "
+    "box_contain_pt network_subeq network_sub network_sup network_supeq "
+    "network_overlap inetnot inetand inetor inetpl inetmi inetmi_int8 "
+    "inet_same_family inet_merge on_pb on_pl on_ps on_ppath on_sb on_sl "
+    "pclose popen isclosed isopen bound_box diagonal ll_to_earth earth_distance "
+    "pg_stat_get_activity pg_stat_get_ssl pg_stat_get_gssapi pg_stat_activity "
+    "pg_stat_ssl pg_stat_gssapi pg_stat_replication pg_hba_file_rules pg_file_settings".split()
+)
+FORBIDDEN_SPATIAL_NET_PREFIXES = (
+    "inet_client_", "inet_server_", "pg_stat_get_backend_client_", "st_", "postgis",
+    "point_", "line_", "lseg_", "box_", "path_", "poly_", "polygon_", "circle_",
+    "inet_", "cidr_", "macaddr", "network_", "earth_", "cube_", "geo_",
+    "close_p", "close_l", "close_s", "dist_p", "dist_c", "dist_s",
+    "inter_lb", "inter_sb", "inter_sl", "gist_box_", "gist_circle_",
+    "gist_point_", "gist_poly_", "spgist_box_", "spgist_poly_",
+)
+FORBIDDEN_ESCAPE_EXACT = frozenset(
+    "xmltable xmlparse xmlserialize xmlpi xmlroot xmlforest xmlconcat xmlelement "
+    "xmlattributes xmlagg xmlexists xpath xpath_exists pg_input_is_valid "
+    "pg_input_error_info loread lowrite postgres_fdw file_fdw earthdistance cube "
+    "pg_read_all_data pg_read_server_files pg_write_server_files "
+    "pg_execute_server_program pg_logdir_ls regtype regproc regprocedure regoper "
+    "regoperator regnamespace regrole regcollation regconfig regdictionary".split()
+)
+FORBIDDEN_ESCAPE_PREFIXES = (
+    "pg_read_file", "pg_read_binary_file", "pg_ls_", "pg_stat_file",
+    "pg_file_write", "to_reg", "lo_", "dblink", "postgis",
+)
+_REG_IO_RE = re.compile(
+    r"^reg(?:type|proc|procedure|oper|operator|class|namespace|role|"
+    r"collation|config|dictionary)(?:in|out|recv|send)$"
+)
+_PERSON_LOC_RE = re.compile(
+    r"(?<![a-z0-9])(?:"
+    r"latitude|longitude|lat[\s_-]*lo?ng?|lo?ng?[\s_-]*lat|latlng|latlon|"
+    r"gps|gnss|geohash|geojson|geolocation|geopoint|geocoords?|geofenc(?:e|ing)|"
+    r"geometry|geography|coords|coordinates|coordinate|"
+    r"bssid|ssid|imei|imsi|iccid|macaddr8?|triangulat(?:e|ion)|trilateration|"
+    r"waypoints?|breadcrumbs?|"
+    r"(?:user|person|member|reporter|device|actor|operator|caller|subject|human|"
+    r"student|staff|employee|resident|patient|visitor|client|individual|account|"
+    r"session|phone|mobile|handset)[\s_-]*(?:location|loc|position|coords?|"
+    r"coordinates?|lat|lng|lon|geo|ip|mac|track|tracking|trace|trail|whereabouts|"
+    r"movement|trajectory)|"
+    r"(?:home|street|residential|physical|mailing|billing|postal|live|current|"
+    r"last|recent|precise|exact|gps|geo|device|mobile|cell|wifi|ip)[\s_-]*"
+    r"(?:address|location|coords?|coordinates?)|"
+    r"(?:ip|ipv4|ipv6|mac|wifi|wlan|bluetooth|ble|nfc|rfid|uwb)[\s_-]*"
+    r"(?:addr|address|mac|beacon|fingerprint|scan)|"
+    r"(?:client|remote|source|src|origin|visitor|caller|peer|forwarded|real|"
+    r"request|session|user|member|reporter|device)[\s_-]*"
+    r"(?:ip|ipv4|ipv6|ip_addr|ip_address)|"
+    r"(?:cell|cellular|mobile|radio)[\s_-]*(?:tower|cid|lac|tac|mcc|mnc|site)|"
+    r"(?:wifi|wlan|bluetooth|ble|ibeacon|eddystone)[\s_-]*(?:mac|bssid|ssid|beacon|rssi)|"
+    r"beacon[\s_-]*(?:id|uuid|mac|rssi|ping|location|track)|"
+    r"location[\s_-]*(?:history|trace|trail|log|logs|track|tracking|ping|pings|"
+    r"event|events|sample|samples|stream|update|updates|stamp|timestamp|data|"
+    r"payload|meta|metadata|snapshot|fix|accuracy|precision|radius)|"
+    r"(?:tracking|tracker|telemetry)[\s_-]*(?:id|token|pixel|cookie|beacon|location)|"
+    r"geo[\s_-]*(?:point|coords?|coordinates?|location|loc|lat|lng|lon|hash|json|"
+    r"fence|spatial|data|ip)|"
+    r"x[\s_-]*forwarded[\s_-]*for|true[\s_-]*client[\s_-]*ip|cf[\s_-]*connecting[\s_-]*ip"
+    r")(?![a-z0-9])"
+)
+
+_CREATE_MODS = frozenset(
+    "or replace temp temporary recursive materialized unlogged global local "
+    "trusted procedural unique concurrently if not exists constraint".split()
+)
+_PINNABLE_CREATE = frozenset({"view", "schema", "extension", "event"})
+_FORBIDDEN_CREATE = frozenset(
+    "type domain operator cast transform collation rule foreign server user "
+    "language access publication subscription tablespace database".split()
+)
+_PINNABLE_ALTER = frozenset({"view", "materialized", "function"})
+_FORBIDDEN_ALTER = frozenset(
+    "procedure aggregate routine type domain operator collation schema extension "
+    "database system foreign server user event rule language publication "
+    "subscription tablespace".split()
+)
+_DDL_DML_HEADS = frozenset("create alter drop truncate insert update delete grant revoke comment".split())
+_DDL_TARGET_PREVS = frozenset(
+    "table function procedure view index trigger type domain operator into on "
+    "update exists replace only truncate".split()
+)
+_JSON_TYPES = frozenset({"json", "jsonb", "_json", "_jsonb"})
+_ALLOWED_LANGS = frozenset({"sql", "plpgsql"})
+_PLPGSQL_SPLIT_KWS = frozenset({"begin", "atomic", "then", "else", "loop"})
+
+
+# ---------------------------------------------------------------------------
+# 4. Statement Splitting, Recursive Body Extraction & Invariant Enforcement
+# ---------------------------------------------------------------------------
+
+def _norm(tok: Token) -> str:
+    return normalize_text(tok.value) if tok.kind == "IDENT" else ""
+
+
+def _split_statements(code_tokens: list[Token]) -> list[list[Token]]:
+    stmts, cur, depth = [], [], 0
+    for tok in code_tokens:
+        if tok.kind == "PUNCT" and tok.value == "(":
+            depth += 1
+        elif tok.kind == "PUNCT" and tok.value == ")":
+            depth = max(0, depth - 1)
+        elif tok.kind == "PUNCT" and tok.value == ";" and depth == 0:
+            if cur:
+                stmts.append(cur)
+                cur = []
+            continue
+        cur.append(tok)
+    if cur:
+        stmts.append(cur)
+    return stmts
+
+
+def _substatements(stmt: list[Token]) -> list[list[Token]]:
+    out, depth = [stmt], 0
+    for i, tok in enumerate(stmt):
+        if tok.kind == "PUNCT" and tok.value == "(":
+            depth += 1
+        elif tok.kind == "PUNCT" and tok.value == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0 and _norm(tok) in _PLPGSQL_SPLIT_KWS and i + 1 < len(stmt):
+            out.append(stmt[i + 1 :])
+    return out
+
+
+def _extract_body_strings(stmt: list[Token]) -> list[Token]:
+    bodies, seen = [], set()
+    for sub in _substatements(stmt):
+        head = _norm(sub[0]) if sub else ""
+        if head == "do":
+            for tok in sub[1:]:
+                if tok.kind == "STRING" and id(tok) not in seen:
+                    seen.add(id(tok))
+                    bodies.append(tok)
+        elif head == "create":
+            idx = 1
+            while idx < len(sub) and _norm(sub[idx]) in ("or", "replace"):
+                idx += 1
+            if idx < len(sub) and _norm(sub[idx]) in ("function", "procedure"):
+                depth = 0
+                for i in range(idx + 1, len(sub)):
+                    t = sub[i]
+                    if t.kind == "PUNCT" and t.value == "(":
+                        depth += 1
+                    elif t.kind == "PUNCT" and t.value == ")":
+                        depth = max(0, depth - 1)
+                    elif depth == 0 and _norm(t) == "as" and i + 1 < len(sub) and sub[i + 1].kind == "STRING":
+                        if id(sub[i + 1]) not in seen:
+                            seen.add(id(sub[i + 1]))
+                            bodies.append(sub[i + 1])
+    return bodies
+
+
+def _check_invariant_1(tokens: list[Token], allow_comment_policy: bool, violations: list[str]) -> None:
+    for tok in tokens:
+        if tok.kind == "COMMENT":
+            if not allow_comment_policy and (m := _PERSON_LOC_RE.search(normalize_text(tok.value))):
+                violations.append(f"L{tok.line} [Inv1]: forbidden person-location term {m.group(0)!r} in comment")
+        elif tok.kind == "IDENT":
+            if _PERSON_LOC_RE.search(normalize_text(tok.value)):
+                violations.append(f"L{tok.line} [Inv1]: forbidden person-location identifier {tok.value!r}")
+        elif tok.kind == "STRING":
+            for variant in (tok.value, _decode_bytea_escapes(tok.value)):
+                if variant and (m := _PERSON_LOC_RE.search(normalize_text(variant))):
+                    violations.append(f"L{tok.line} [Inv1]: forbidden person-location term {m.group(0)!r} in string")
+                    break
+
+
+def _check_invariant_2(code_tokens: list[Token], legacy_idents: frozenset[str], violations: list[str]) -> None:
+    for tok in code_tokens:
+        if tok.kind != "IDENT":
+            continue
+        name = normalize_text(tok.value)
+        if name in legacy_idents:
+            continue
+        if name in FORBIDDEN_BASE_TYPES:
+            violations.append(f"L{tok.line} [Inv2]: forbidden spatial/network type {name!r}")
+        elif name in FORBIDDEN_SPATIAL_NET_FUNCS or any(name.startswith(p) for p in FORBIDDEN_SPATIAL_NET_PREFIXES):
+            violations.append(f"L{tok.line} [Inv2]: forbidden spatial/network function {name!r}")
+
+
+def _is_allowed_execute(stmt: list[Token], i: int, is_top_level: bool) -> bool:
+    head = _norm(stmt[0]) if stmt else ""
+    if is_top_level and head == "create":
+        idx = 1
+        while idx < len(stmt) and _norm(stmt[idx]) in ("or", "replace", "constraint"):
+            idx += 1
+        if idx < len(stmt) and _norm(stmt[idx]) == "trigger":
+            return i + 1 < len(stmt) and _norm(stmt[i + 1]) in ("function", "procedure")
+    is_priv = head in ("grant", "revoke") or (
+        head == "alter" and len(stmt) >= 3 and _norm(stmt[1]) == "default" and _norm(stmt[2]) == "privileges"
+    )
+    return is_priv and (
+        (i + 1 < len(stmt) and _norm(stmt[i + 1]) in ("on", ","))
+        or (i > 0 and _norm(stmt[i - 1]) in ("grant", "revoke", ","))
+    )
+
+
+def _check_invariant_3_stmt(
+    stmt: list[Token], body_ids: set[int], is_top_level: bool, allow_pinned_exec: bool, violations: list[str]
+) -> None:
+    for sub in _substatements(stmt):
+        if sub and _norm(sub[0]) in ("copy", "prepare", "load", "import"):
+            violations.append(f"L{sub[0].line} [Inv3]: forbidden statement {_norm(sub[0]).upper()}")
+    head = _norm(stmt[0]) if stmt else ""
+    for i, tok in enumerate(stmt):
+        if tok.kind == "IDENT":
+            name = normalize_text(tok.value)
+            prev_dot = i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."
+            if (
+                name in FORBIDDEN_ESCAPE_EXACT
+                or any(name.startswith(p) for p in FORBIDDEN_ESCAPE_PREFIXES)
+                or "_to_xml" in name
+                or _REG_IO_RE.fullmatch(name)
+            ):
+                violations.append(f"L{tok.line} [Inv3]: forbidden escape-hatch symbol {name!r}")
+            elif name == "set_config":
+                ok = (
+                    bool(PINNED_SAFE_SET_CONFIG_SETTINGS) and i + 2 < len(stmt)
+                    and stmt[i + 1].value == "(" and stmt[i + 2].kind == "STRING"
+                    and normalize_text(stmt[i + 2].value) in PINNED_SAFE_SET_CONFIG_SETTINGS
+                )
+                if not ok:
+                    violations.append(f"L{tok.line} [Inv3]: forbidden set_config outside pinned app.* allowlist")
+            elif name == "session_replication_role":
+                violations.append(f"L{tok.line} [Inv3]: forbidden session_replication_role reference")
+            elif name == "execute" and not prev_dot and not allow_pinned_exec and not _is_allowed_execute(stmt, i, is_top_level):
+                violations.append(f"L{tok.line} [Inv3]: forbidden dynamic EXECUTE")
+            elif name == "language" and not prev_dot and i + 1 < len(stmt) and stmt[i + 1].kind == "IDENT":
+                if _norm(stmt[i + 1]) not in _ALLOWED_LANGS:
+                    violations.append(f"L{tok.line} [Inv3]: forbidden procedural language {_norm(stmt[i + 1])!r}")
+        elif tok.kind == "STRING" and id(tok) not in body_ids and "session_replication_role" in normalize_text(tok.value):
+            in_cs = i >= 2 and stmt[i - 1].value == "(" and _norm(stmt[i - 2]) == "current_setting"
+            if not in_cs and not (head == "comment" and allow_pinned_exec):
+                violations.append(f"L{tok.line} [Inv3]: forbidden session_replication_role string literal")
+
+
+def _extract_table_name(sub: list[Token]) -> tuple[str, str]:
+    idx = 1
+    while idx < len(sub) and _norm(sub[idx]) in _CREATE_MODS | {"table"}:
+        idx += 1
+    if idx + 2 < len(sub) and sub[idx + 1].kind == "PUNCT" and sub[idx + 1].value == ".":
+        return _norm(sub[idx]), _norm(sub[idx + 2])
+    return ("", _norm(sub[idx])) if (idx < len(sub) and sub[idx].kind == "IDENT") else ("", "")
+
+
+def _check_invariant_4_stmt(
+    stmt: list[Token], is_top_level: bool, allow_pinned_ddl: bool, allow_pinned_jsonb: bool, violations: list[str]
+) -> None:
+    if not stmt:
+        return
+    # 4a. Pinned-DDL ratchet across every CREATE / ALTER / DROP token
+    for i, tok in enumerate(stmt):
+        if tok.kind != "IDENT" or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."):
+            continue
+        kw = normalize_text(tok.value)
+        if kw == "create":
+            j = i + 1
+            while j < len(stmt) and _norm(stmt[j]) in _CREATE_MODS:
+                j += 1
+            target = _norm(stmt[j]) if j < len(stmt) else ""
+            if target in _FORBIDDEN_CREATE:
+                violations.append(f"L{tok.line} [Inv4]: forbidden CREATE {target.upper()}")
+            elif target in _PINNABLE_CREATE and not allow_pinned_ddl:
+                violations.append(f"L{tok.line} [Inv4]: unpinned CREATE {target.upper()}")
+        elif kw == "alter" and i + 1 < len(stmt):
+            target = _norm(stmt[i + 1])
+            if target in _FORBIDDEN_ALTER:
+                violations.append(f"L{tok.line} [Inv4]: forbidden ALTER {target.upper()}")
+            elif target in _PINNABLE_ALTER and not allow_pinned_ddl:
+                violations.append(f"L{tok.line} [Inv4]: unpinned ALTER {target.upper()}")
+        elif kw == "drop":
+            j = i + 1
+            while j < len(stmt) and _norm(stmt[j]) in ("materialized", "if", "exists"):
+                j += 1
+            if j < len(stmt) and _norm(stmt[j]) == "view" and not allow_pinned_ddl:
+                violations.append(f"L{tok.line} [Inv4]: unpinned DROP VIEW")
+
+    # 4b. CREATE/ALTER TABLE evasions & JSON/JSONB pinning (top-level & inside DO/BEGIN)
+    for sub in _substatements(stmt):
+        shead = _norm(sub[0]) if sub else ""
+        if shead == "create":
+            j = 1
+            while j < len(sub) and _norm(sub[j]) in _CREATE_MODS:
+                j += 1
+            target = _norm(sub[j]) if j < len(sub) else ""
+            if target == "table":
+                depth, tbl = 0, _extract_table_name(sub)
+                for k in range(j + 1, len(sub)):
+                    tk = sub[k]
+                    if tk.kind == "PUNCT" and tk.value in "()":
+                        depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                    elif tk.kind == "IDENT":
+                        w, prev = normalize_text(tk.value), sub[k - 1]
+                        if not (prev.kind == "PUNCT" and prev.value == ".") and depth == 0 and w in ("as", "inherits", "of"):
+                            violations.append(f"L{tk.line} [Inv4]: forbidden CREATE TABLE ... {w.upper()}")
+                        elif depth == 1 and w == "like" and prev.kind == "PUNCT" and prev.value in ("(", ","):
+                            violations.append(f"L{tk.line} [Inv4]: forbidden CREATE TABLE (LIKE ...)")
+                        elif not allow_pinned_jsonb and w in _JSON_TYPES and not (prev.kind == "OP" and prev.value == "::"):
+                            if not (tbl == ("spine", "dual_control_requests") and w == "jsonb" and _norm(prev) == "action_payload"):
+                                violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} column in CREATE TABLE")
+            elif not allow_pinned_jsonb and target in ("function", "procedure"):
+                depth, in_ret, in_out = 0, False, False
+                for k in range(j + 1, len(sub)):
+                    tk = sub[k]
+                    if tk.kind == "PUNCT" and tk.value == "(":
+                        depth += 1
+                    elif tk.kind == "PUNCT" and tk.value == ")":
+                        depth = max(0, depth - 1)
+                        in_out = False if depth == 0 else in_out
+                    elif tk.kind == "PUNCT" and tk.value == "," and depth == 1:
+                        in_out = False
+                    elif tk.kind == "IDENT":
+                        w = normalize_text(tk.value)
+                        if depth == 0 and w in ("as", "begin", "return"):
+                            break
+                        if depth == 0 and w == "returns":
+                            in_ret = True
+                        elif depth == 1 and w in ("out", "inout"):
+                            in_out = True
+                        elif w in _JSON_TYPES and (in_ret or in_out):
+                            violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} return/OUT type in CREATE {target.upper()}")
+        elif not allow_pinned_jsonb and shead == "alter":
+            j = 1
+            while j < len(sub) and _norm(sub[j]) in _CREATE_MODS:
+                j += 1
+            if j < len(sub) and _norm(sub[j]) == "table":
+                for k in range(j + 1, len(sub)):
+                    tk = sub[k]
+                    if tk.kind == "IDENT" and normalize_text(tk.value) in _JSON_TYPES and sub[k - 1].value != "::":
+                        violations.append(f"L{tk.line} [Inv4]: unpinned {tk.value!r} column in ALTER TABLE")
+
+    # 4c. Top-level SELECT ... INTO creates a table outside CREATE TABLE
+    head = _norm(stmt[0])
+    if is_top_level and head in ("select", "with"):
+        depth = 0
+        for k, tk in enumerate(stmt):
+            if tk.kind == "PUNCT" and tk.value in "()":
+                depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+            elif depth == 0 and _norm(tk) == "into" and not (k > 0 and _norm(stmt[k - 1]) == "insert"):
+                violations.append(f"L{tk.line} [Inv4]: forbidden top-level SELECT ... INTO")
+
+    # 4d. System schemas (pg_catalog / pg_toast / pg_temp / information_schema)
+    in_sp, sp_saw_catalog = False, False
+    for i, tok in enumerate(stmt):
+        if tok.kind != "IDENT":
+            if tok.kind == "PUNCT" and tok.value in (";", ")"):
+                in_sp, sp_saw_catalog = False, False
+            continue
+        name = normalize_text(tok.value)
+        if name == "search_path" and i > 0 and _norm(stmt[i - 1]) in ("set", "local", "session"):
+            in_sp, sp_saw_catalog = True, False
+        elif name in ("pg_toast", "information_schema"):
+            violations.append(f"L{tok.line} [Inv4]: forbidden system schema identifier {name!r}")
+        elif name == "pg_temp":
+            if i + 1 < len(stmt) and stmt[i + 1].value == ".":
+                violations.append(f"L{tok.line} [Inv4]: forbidden pg_temp object reference")
+            elif not (in_sp and sp_saw_catalog):
+                violations.append(f"L{tok.line} [Inv4]: pg_temp allowed only after pg_catalog in SET search_path")
+        elif name == "pg_catalog":
+            if i + 1 < len(stmt) and stmt[i + 1].value == ".":
+                prev_w = _norm(stmt[i - 1]) if i > 0 else ""
+                if head in _DDL_DML_HEADS and (prev_w in _DDL_TARGET_PREVS or (head == "delete" and prev_w == "from")):
+                    violations.append(f"L{tok.line} [Inv4]: forbidden DDL/DML target in pg_catalog")
+                elif i + 2 >= len(stmt):
+                    violations.append(f"L{tok.line} [Inv4]: dangling pg_catalog reference")
+                else:
+                    rt = stmt[i + 2]
+                    ref = normalize_text(rt.value) if rt.kind == "IDENT" else rt.value
+                    if ref not in ALLOWED_PG_CATALOG_REFS:
+                        violations.append(f"L{tok.line} [Inv4]: unallowlisted pg_catalog.{ref} reference")
+            elif in_sp:
+                sp_saw_catalog = True
+            else:
+                violations.append(f"L{tok.line} [Inv4]: pg_catalog allowed only in SET search_path or allowlisted ref")
+
+
+def _walk_scope(tokens: list[Token], *, is_top_level: bool, depth: int, flags: str, violations: list[str]) -> None:
+    if depth > 4:
+        violations.append("L1 [Lex]: excessive nested SQL body depth (fail-closed)")
+        return
+    legacy = frozenset(({"family"} if "F" in flags else set()) | ({"box"} if "B" in flags else set()))
+    _check_invariant_1(tokens, ("C" in flags) and is_top_level, violations)
+    code_tokens = [t for t in tokens if t.kind != "COMMENT"]
+    _check_invariant_2(code_tokens, legacy, violations)
+    for stmt in _split_statements(code_tokens):
+        bodies = _extract_body_strings(stmt)
+        _check_invariant_3_stmt(stmt, {id(b) for b in bodies}, is_top_level, "E" in flags, violations)
+        _check_invariant_4_stmt(stmt, is_top_level, "D" in flags, "J" in flags, violations)
+        for body_tok in bodies:
+            try:
+                inner = tokenize_pg18(body_tok.value)
+            except MigrationLexError as exc:
+                violations.append(f"L{body_tok.line} [Lex]: nested body lex error: {exc}")
+                continue
+            _walk_scope(inner, is_top_level=False, depth=depth + 1, flags=flags, violations=violations)
+
+
+def check_migration_sql(filename: str, sql: str) -> list[str]:
+    """Run all four fail-closed invariants over a single SQL migration."""
+    digest = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+    pin = PINNED_MIGRATIONS.get(filename)
+    flags = pin[1] if (pin is not None and pin[0] == digest) else ""
+    try:
+        tokens = tokenize_pg18(sql)
+    except MigrationLexError as exc:
+        return [f"L1 [Lex]: {exc}"]
+    violations: list[str] = []
+    _walk_scope(tokens, is_top_level=True, depth=0, flags=flags, violations=violations)
+    return violations
+
+
+# ---------------------------------------------------------------------------
+# 5. Unit & Adversarial Tests (Landed Migrations + All Side-Kick R3 Witnesses)
+# ---------------------------------------------------------------------------
+
+class NoPersonLocationSchemaGuardTests(unittest.TestCase):
+    def _assert_rejected(self, sql: str, needle: str = "", filename: str = "9999_attack.sql") -> None:
+        vs = check_migration_sql(filename, sql)
+        self.assertTrue(vs, f"Expected rejection for SQL:\n{sql}")
+        if needle:
+            self.assertIn(needle, "\n".join(vs), f"Expected {needle!r} in:\n" + "\n".join(vs))
+
+    def _assert_allowed(self, sql: str, filename: str = "9999_safe.sql") -> None:
+        vs = check_migration_sql(filename, sql)
+        self.assertEqual(vs, [], f"Unexpected violations for SQL:\n{sql}\nGot: {vs}")
+
+    def test_all_landed_migrations_pass_within_budget(self) -> None:
+        sql_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+        self.assertGreaterEqual(len(sql_files), 156)
+        t0 = time.monotonic()
+        failures = [
+            f"{p.name}: {vs[:3]}"
+            for p in sql_files
+            if (vs := check_migration_sql(p.name, p.read_text(encoding="utf-8")))
+        ]
+        elapsed = time.monotonic() - t0
+        self.assertEqual(failures, [], "Landed migration false positives:\n" + "\n".join(failures))
+        self.assertLess(elapsed, 2.0, f"Guard took {elapsed:.3f}s (must be < 2.0s)")
+
+    def test_all_pinned_migrations_exist_and_match_sha256(self) -> None:
+        for fn, (expected, _) in PINNED_MIGRATIONS.items():
+            path = MIGRATIONS_DIR / fn
+            self.assertTrue(path.is_file(), f"Missing pinned migration {fn}")
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, f"SHA-256 drift on {fn}")
+
+    def test_tampered_pinned_migration_fails_closed(self) -> None:
+        orig = (MIGRATIONS_DIR / "0015_console_read_path.sql").read_text(encoding="utf-8")
+        self._assert_allowed(orig, filename="0015_console_read_path.sql")
+        self._assert_rejected(orig + "\n", "[Inv4]", filename="0015_console_read_path.sql")
+
+    def test_cohort2_dual_control_and_monotonic_trigger_shapes_pass(self) -> None:
+        self._assert_allowed(
+            """
+            BEGIN;
+            CREATE TABLE spine.dual_control_requests (
+                request_id uuid PRIMARY KEY, action_payload jsonb NOT NULL, zone text
+            );
+            CREATE FUNCTION spine.check_dc() RETURNS trigger LANGUAGE plpgsql
+            SET search_path = pg_catalog, pg_temp AS $$
+            BEGIN
+                IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN
+                    RETURN NEW;
+                END IF;
+                IF (pg_catalog.to_jsonb(OLD) OPERATOR(pg_catalog.-) 'zone'::pg_catalog.text)::pg_catalog.text
+                   IS DISTINCT FROM
+                   (pg_catalog.to_jsonb(NEW) OPERATOR(pg_catalog.-) 'zone'::pg_catalog.text)::pg_catalog.text THEN
+                    RAISE EXCEPTION 'changed';
+                END IF;
+                RETURN NEW;
+            END $$;
+            CREATE TRIGGER dc_guard BEFORE UPDATE ON spine.dual_control_requests
+                FOR EACH ROW EXECUTE FUNCTION spine.check_dc();
+            COMMIT;
+            """,
+            filename="0157_two_human_dual_control.sql",
+        )
+
+    def test_invariant1_person_location_terms_and_campus_preservation(self) -> None:
+        for col in (
+            "latitude", "longitude", "lat_lng", "gps_fix", "geohash", "geojson", "coords",
+            "coordinate", "user_location", "person_location", "member_location",
+            "reporter_location", "device_location", "home_address", "street_address",
+            "ip_address", "client_ip", "remote_ip", "source_ip", "visitor_ip",
+            "mac_address", "bssid", "ssid", "cell_tower", "imei", "imsi",
+            "wifi_mac", "bluetooth_mac", "beacon_id", "location_history",
+            "location_trace", "tracking_id",
+        ):
+            self._assert_rejected(f"CREATE TABLE spine.t (id uuid, {col} text);", "[Inv1]")
+        self._assert_rejected("COMMENT ON TABLE spine.cards IS 'Stores reporter_location';", "[Inv1]")
+        self._assert_rejected("-- store user_location here\nCREATE TABLE spine.t (id uuid);", "[Inv1]")
+        self._assert_rejected("/* outer /* inner gps_fix */ end */\nCREATE TABLE spine.t (id uuid);", "[Inv1]")
+        self._assert_allowed(
+            "-- Campus building, zone, room, floor, wing, hall, and place metadata.\n"
+            "CREATE TABLE spine.campus_places (place_id uuid PRIMARY KEY, campus_code text, "
+            "building_name text, zone_ref text, room_number text, search_path_note text, "
+            "single_line_summary text, timeline_label text, coordinator_relay_note text, outbox_ref text);"
+        )
+
+    def test_homoglyphs_nfkd_escapes_and_bytea_obfuscation(self) -> None:
+        for sql in (
+            'CREATE TABLE spine.t (id uuid, "l\u043engitude" text);',
+            'CREATE TABLE spine.t (id uuid, p "p\u043eint");',
+            'CREATE TABLE spine.t (id uuid, "\u03f2oords" text);',
+            'CREATE TABLE spine.t (id uuid, x "\u03f9idr");',
+            'CREATE TABLE spine.t (id uuid, "lo\u03f2ation_trace" text);',
+            'CREATE TABLE spine.t (id uuid, "\u0570ome_address" text);',
+            'CREATE TABLE spine.t (id uuid, x "i\u0578et");',
+            'CREATE TABLE spine.t (id uuid, "\u057dser_location" text);',
+            'CREATE TABLE spine.t (id uuid, "\u0581ps" text);',
+            'CREATE TABLE spine.t (id uuid, x "p\u0585int");',
+            'CREATE TABLE spine.t (id uuid, "\uff4c\uff41\uff54\uff49\uff54\uff55\uff44\uff45" text);',
+            'CREATE TABLE spine.t (id uuid, "\U0001d429\U0001d428\U0001d422\U0001d427\U0001d42d" text);',
+            'CREATE TABLE spine.t (id uuid, "lat\u200bitude" text);',
+            'CREATE TABLE spine.t (id uuid, x "po\u0301int");',
+            'CREATE TABLE spine.t (id uuid, U&"\\0067ps" text);',
+            'CREATE TABLE spine.t (id uuid, U&"!0070oint" UESCAPE \'!\' text);',
+            'CREATE TABLE spine.t (id uuid, U&"\\+000067eohash" text);',
+            "SELECT E'\\xcf'\n-- comment\n'\\xb2oords';",
+            "CREATE FUNCTION spine.f() RETURNS text LANGUAGE sql AS E'SELECT \\160'\n'oint(0,0)::text';",
+            "SELECT '\\147\\160\\163'::bytea;",
+            "SELECT E'\\7' || E'\\\\154\\\\141\\\\164\\\\151\\\\164\\\\165\\\\144\\\\145'::bytea;",
+            "SELECT E'\\\\x677073'::bytea;",
+            "SELECT X'677073';",
+            "/* outer /* inner */ unterminated",
+            "SELECT 'unterminated",
+        ):
+            self._assert_rejected(sql)
+
+    def test_invariant2_spatial_network_types_arrays_and_functions(self) -> None:
+        for typ in (
+            "point", "line", "lseg", "box", "path", "polygon", "circle", "inet", "cidr",
+            "macaddr", "macaddr8", "geometry", "geography", "raster", "topogeometry",
+            "cube", "earth", "_point", "_box", "_inet",
+        ):
+            self._assert_rejected(f"CREATE TABLE spine.t (x {typ});", "[Inv2]")
+        for fn in (
+            "width(x)", "height(x)", "area(x)", "center(x)", "diameter(x)", "radius(x)",
+            "npoints(x)", "inet_client_addr()", "inet_client_port()", "inet_server_addr()",
+            "host(x)", "hostmask(x)", "masklen(x)", "netmask(x)", "network(x)",
+            "set_masklen(x, 24)", "broadcast(x)", "abbrev(x)", "family(x)",
+            "point_distance(a, b)", "box_contain_pt(a, b)", "network_subeq(a, b)",
+            "inetnot(a)", "on_pb(a, b)", "pg_stat_get_backend_client_addr(1)",
+            "pg_stat_get_activity(1)", "pg_stat_get_ssl(1)", "pg_stat_get_gssapi(1)",
+            "st_makepoint(1, 2)", "postgis_version()", "ll_to_earth(1, 2)", "earth_distance(a, b)",
+        ):
+            self._assert_rejected(f"SELECT {fn} FROM spine.t;", "[Inv2]")
+
+    def test_invariant3_escape_hatches_and_trigger_execute(self) -> None:
+        bad = [
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN EXECUTE 'SELECT 1'; END $$;",
+            "DO $$ BEGIN EXECUTE format('CREATE TABLE spine.%I (id int)', 'x'); END $$;",
+            "PREPARE p AS SELECT 1; EXECUTE p;", "DO $$ BEGIN PREPARE p AS SELECT 1; END $$;",
+            "SELECT query_to_xml('SELECT 1', true, false, '');",
+            "SELECT table_to_xml('spine.cards', true, false, '');",
+            "SELECT * FROM XMLTABLE('/a' PASSING '<a/>' COLUMNS x text PATH '.');",
+            "SELECT pg_read_file('/etc/passwd');", "SELECT pg_read_binary_file('/etc/passwd');",
+            "SELECT pg_ls_dir('.');", "SELECT pg_stat_file('PG_VERSION');",
+            "SELECT to_regtype('point');", "SELECT regtypein('point');",
+            "SELECT pg_input_is_valid('(1,2)', 'text');", "SELECT pg_input_error_info('(1,2)', 'text');",
+            "SELECT lo_import('/etc/passwd');", "SELECT loread(0, 10);", "SELECT lowrite(0, ''::bytea);",
+            "SELECT dblink('dbname=x', 'SELECT 1');",
+            *(f"CREATE EXTENSION {ext};" for ext in ("postgres_fdw", "file_fdw", "postgis", "earthdistance", "cube")),
+            "COPY spine.cards TO PROGRAM 'cat';", "DO $$ BEGIN COPY spine.cards TO PROGRAM 'cat'; END $$;",
+            "CREATE LANGUAGE plpython3u;", "CREATE FUNCTION spine.f() RETURNS int LANGUAGE c AS 'lib', 'sym';",
+            "ALTER SYSTEM SET log_statement = 'all';",
+            "SET session_replication_role = replica;", "SET LOCAL session_replication_role TO replica;",
+            "DO $$ BEGIN SET session_replication_role = replica; END $$;",
+            "SELECT set_config('search_path', 'public', true);",
+            "SELECT set_config('app.tenant_id', 'x', true);",
+            "LOAD 'postgis';", "IMPORT FOREIGN SCHEMA s FROM SERVER srv INTO spine;",
+        ]
+        for sql in bad:
+            self._assert_rejected(sql)
+        self._assert_allowed(
+            "BEGIN; CREATE FUNCTION spine.g() RETURNS trigger LANGUAGE plpgsql "
+            "SET search_path = pg_catalog, pg_temp AS $$ BEGIN RETURN NEW; END $$; "
+            "CREATE TRIGGER g BEFORE UPDATE ON spine.cards FOR EACH ROW EXECUTE FUNCTION spine.g(); "
+            "GRANT EXECUTE ON FUNCTION spine.g() TO spine_app; COMMIT;"
+        )
+
+    def test_sidekick_r3_grammar_and_pinned_ddl_witnesses(self) -> None:
+        for sql in (
+            "ALTER FUNCTION to_jsonb(anyelement) RENAME TO safe_encode;",
+            "ALTER FUNCTION to_jsonb RENAME TO safe_encode;",
+            "ALTER ROUTINE spine.current_tenant() RENAME TO x;",
+            "ALTER TYPE spine.t RENAME TO t2;", "ALTER DOMAIN spine.d RENAME TO d2;",
+            "ALTER SCHEMA spine RENAME TO s2;", "ALTER DATABASE postgres SET search_path = public;",
+            "CREATE VIEW spine.v AS SELECT 1;", "CREATE OR REPLACE TEMP RECURSIVE VIEW s.from AS SELECT 1;",
+            "CREATE MATERIALIZED VIEW spine.mv AS SELECT 1;",
+            "CREATE VIEW s.create AS SELECT a IS NOT DISTINCT FROM b FROM spine.cards;",
+            "ALTER VIEW console.queue RENAME TO q2;", "DROP VIEW console.queue;",
+            "SELECT a IS NOT DISTINCT FROM width(box '((0,0),(1,1))') FROM s.from;",
+            "SELECT percentile_disc(0.5) WITHIN GROUP (ORDER BY height(box '((0,0),(1,1))')) FROM s.from;",
+            "SELECT * FROM s.from WHERE x BETWEEN 1 AND 2; CREATE VIEW spine.v AS SELECT 1;",
+            "WITH w AS (SELECT 1) SELECT * FROM (INSERT INTO spine.cards DEFAULT VALUES RETURNING width(x)) q;",
+            "WITH w AS (INSERT INTO spine.t VALUES (1) RETURNING 1) SELECT * FROM XMLTABLE('/r' PASSING '<r/>' COLUMNS a text PATH '.');",
+            "CREATE TABLE spine.sneaky AS SELECT to_jsonb(r) AS j FROM spine.reports r;",
+            "CREATE TABLE spine.sneaky AS WITH w AS (SELECT 1) SELECT * FROM w;",
+            "CREATE TABLE spine.sneaky (LIKE spine.events);", "CREATE TABLE spine.sneaky () INHERITS (spine.events);",
+            "CREATE TABLE spine.sneaky OF spine.cards;", "SELECT to_jsonb(r) INTO spine.sneaky FROM spine.reports r;",
+            "DO $$ BEGIN CREATE TABLE spine.sneaky AS SELECT 1; END $$;",
+            "CREATE SCHEMA rogue;", "CREATE EXTENSION pgcrypto;",
+            "CREATE TYPE spine.pair AS (a double precision, b double precision);",
+            "CREATE DOMAIN spine.pair_dom AS text;",
+            "CREATE OPERATOR spine.@@# (PROCEDURE = texteq, LEFTARG = text, RIGHTARG = text);",
+            "CREATE CAST (text AS int) WITHOUT FUNCTION;",
+            "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f, TO SQL WITH FUNCTION g);",
+            "CREATE COLLATION spine.c (LOCALE = 'C');",
+            "CREATE EVENT TRIGGER et ON ddl_command_end EXECUTE FUNCTION spine.f();",
+            "CREATE RULE r AS ON SELECT TO spine.cards DO INSTEAD NOTHING;",
+            "CREATE FOREIGN TABLE spine.ft (id int) SERVER srv;",
+            "CREATE SERVER srv FOREIGN DATA WRAPPER fdw;", "CREATE USER MAPPING FOR CURRENT_USER SERVER srv;",
+            "SELECT pg_catalog.point(1, 2);", "SELECT pg_catalog.set_config('search_path', 'public', true);",
+            "SELECT pg_catalog.version();", "CREATE TABLE pg_catalog.rogue (id int);",
+            "DELETE FROM pg_catalog.pg_roles;",
+            "CREATE FUNCTION pg_temp.evil() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql SET search_path = pg_temp, pg_catalog AS $$ SELECT 1 $$;",
+            "SELECT * FROM pg_toast.pg_toast_1234;", "SELECT * FROM information_schema.tables;",
+            "CREATE TABLE spine.sneaky (id uuid, blob jsonb NOT NULL);",
+            "CREATE TABLE spine.dual_control_requests (id uuid, extra jsonb);",
+            "DO $$ BEGIN CREATE TABLE spine.sneaky (id uuid, blob jsonb); END $$;",
+            "ALTER TABLE spine.cards ADD COLUMN extra jsonb;", "ALTER TABLE spine.cards ALTER COLUMN base TYPE json;",
+            "CREATE FUNCTION spine.leak() RETURNS jsonb LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;",
+            "CREATE FUNCTION spine.leak() RETURNS TABLE(j jsonb) LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;",
+            "CREATE FUNCTION spine.leak(OUT j jsonb) LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;",
+            "DO $$ BEGIN CREATE FUNCTION spine.leak() RETURNS jsonb LANGUAGE sql AS $i$ SELECT '{}'::jsonb $i$; END $$;",
+            "DO $$ BEGIN CREATE VIEW spine.hidden AS SELECT 1; END $$;",
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $b$ BEGIN ALTER FUNCTION to_jsonb RENAME TO x; END $b$;",
+        ):
+            self._assert_rejected(sql)
+        self._assert_allowed(
+            "SELECT a IS NOT DISTINCT FROM b FROM s.from AS f "
+            "JOIN s.create view ON view.id = f.id WHERE f.score BETWEEN 1 AND 10;"
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
