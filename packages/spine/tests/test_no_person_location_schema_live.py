@@ -356,7 +356,7 @@ REQUIRED_STOCK_MIXED_NONSPATIAL_BLOCKERS: dict[
     "text": (
         ("f", "internal", "booltext", ("bool",)),
         ("f", "internal", "rtrim1", ("bpchar",)),
-        ("f", "internal", "chartext", ("char",)),
+        ("f", "internal", "char_text", ("char",)),
         ("f", "internal", "name_text", ("name",)),
     ),
     "trunc": (
@@ -1415,8 +1415,6 @@ def _is_static_layer2_banned_name(proname: str) -> bool:
     """True when ``proname`` is ALREADY unconditionally blocked by static
     Layer 2 Invariant A or Invariant C rules."""
     stripped = normalize_ident(proname).lstrip("_")
-    if stripped == "family":
-        return True
     if stripped in INVARIANT_A_FORBIDDEN_EXACT or stripped in INVARIANT_C_FORBIDDEN_KEYWORDS:
         return True
     if any(stripped.startswith(pfx) for pfx in INVARIANT_A_FORBIDDEN_PREFIXES):
@@ -2509,7 +2507,9 @@ def audit_sql_definition(
         hit: str | None = None
         if stripped == "family" and idx + 1 < n_tok and tokens[idx + 1] == Token("OP", "("):
             hit = "family()"
-        elif stripped in INVARIANT_A_FORBIDDEN_EXACT or stripped in extra_forbidden_a:
+        elif norm in extra_forbidden_a:
+            hit = norm
+        elif stripped in INVARIANT_A_FORBIDDEN_EXACT or (stripped and stripped in extra_forbidden_a):
             hit = stripped
         elif any(stripped.startswith(pfx) for pfx in INVARIANT_A_FORBIDDEN_PREFIXES):
             hit = stripped
@@ -4319,6 +4319,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 and not touches
                 and prosrc in dynamic_spatial_prosrcs
                 and not _is_static_layer2_banned_name(proname)
+                and normalize_ident(proname) not in dynamic_forbidden_a
                 and normalize_ident(proname).lstrip("_") not in dynamic_forbidden_a
             ):
                 violations.append(
@@ -5696,7 +5697,7 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
                     # Stock PG18 overloaded text(...) + text(inet) -> 0 FPs!
                     (112, "text", "f", "internal", "booltext", None, 25, [16], None, None),
                     (401, "text", "f", "internal", "rtrim1", None, 25, [1042], None, None),
-                    (946, "text", "f", "internal", "chartext", None, 25, [18], None, None),
+                    (946, "text", "f", "internal", "char_text", None, 25, [18], None, None),
                     (406, "text", "f", "internal", "name_text", None, 25, [19], None, None),
                     (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
                     # Adversarial renames & C-symbol aliases -> MUST ALL FAIL!
@@ -5819,7 +5820,7 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
                     (3565, "min", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
                     (112, "text", "f", "internal", "booltext", None, 25, [16], None, None),
                     (401, "text", "f", "internal", "rtrim1", None, 25, [1042], None, None),
-                    (946, "text", "f", "internal", "chartext", None, 25, [18], None, None),
+                    (946, "text", "f", "internal", "char_text", None, 25, [18], None, None),
                     (406, "text", "f", "internal", "name_text", None, 25, [19], None, None),
                     (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
                     (228, "trunc", "f", "internal", "dtrunc", None, 701, [701], None, None),
@@ -6119,7 +6120,7 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             (3565, "min", "a", "internal", "aggregate_dummy", None, 869, [869], None, "inet"),
             (112, "text", "f", "internal", "booltext", None, 25, [16], None, None),
             (401, "text", "f", "internal", "rtrim1", None, 25, [1042], None, None),
-            (946, "text", "f", "internal", "chartext", None, 25, [18], None, None),
+            (946, "text", "f", "internal", "char_text", None, 25, [18], None, None),
             (406, "text", "f", "internal", "name_text", None, 25, [19], None, None),
             (730, "text", "f", "internal", "network_show", None, 25, [869], None, None),
             (228, "trunc", "f", "internal", "dtrunc", None, 701, [701], None, None),
@@ -6307,6 +6308,129 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             self.assertTrue(
                 any(expected in v for v in violations),
                 f"[P2-1] Missed renamed builtin {expected!r}: {violations!r}",
+            )
+
+    def test_round3_local_attacker_leading_underscore_dynamic_forbidden_a_and_family_unit(self):
+        """[P0-1 / P2-1] Zero-DB unit proof that:
+        1. Leading-underscore renames (`_pt`, `_d`, `_bx`, `_bc`, `_text`,
+           `_length`, `_trunc`, `___`) in `dynamic_forbidden_a` are caught by
+           BOTH `audit_sql_definition` AND `audit_live_catalog`.
+        2. Renaming forbidden internal builtins (`pg_read_file`, `query_to_xml`,
+           `inet_client_port`) onto `_family` is caught by Section 20b #1b
+           (no `_is_static_layer2_banned_name` exemption for `family` / `_family`),
+           while stock `family(inet)` produces 0 FPs."""
+        renamed_targets = ("_pt", "_d", "_bx", "_bc", "_text", "_length", "_trunc", "___")
+
+        # 1. Direct audit_sql_definition proof with leading-underscore extra_forbidden_a
+        for name in renamed_targets:
+            v = audit_sql_definition(
+                f"SELECT pg_catalog.{name}('(0,0)', '(1,1)')",
+                context="local-atk-underscore",
+                extra_forbidden_a=frozenset({name}),
+            )
+            self.assertTrue(
+                any(f"forbidden spatial/network/location token {name!r}" in m for m in v),
+                f"[P0-1] audit_sql_definition missed leading-underscore {name!r}: {v!r}",
+            )
+
+        # 2. Full audit_live_catalog proof (leading-underscore dynamic_forbidden_a + _family rename)
+        class _FakeCursor:
+            def __init__(self, responses):
+                self._responses = responses
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, query):
+                for pred, rows in self._responses:
+                    if pred(query):
+                        self._rows = rows
+                        return
+                self._rows = []
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, responses):
+                self._responses = responses
+
+            def cursor(self):
+                return _FakeCursor(self._responses)
+
+        pg_proc_rows = [
+            # Stock PG18 family(inet) -> 0 FPs!
+            (711, "family", "f", "internal", "network_family", None, 23, [869], None, None),
+            # Leading-underscore spatial/network renames -> MUST ALL enter dynamic_forbidden_a!
+            (991, "_pt", "f", "internal", "point_in", None, 600, [25], None, None),
+            (992, "_d", "f", "internal", "point_distance", None, 701, [600, 600], None, None),
+            (993, "_bx", "f", "internal", "box_in", None, 603, [25], None, None),
+            (994, "_bc", "f", "internal", "box_contain_pt", None, 16, [603, 600], None, None),
+            (995, "_text", "f", "internal", "network_show", None, 25, [869], None, None),
+            (996, "_length", "f", "internal", "path_length", None, 701, [602], None, None),
+            (997, "_trunc", "f", "internal", "macaddr_trunc", None, 829, [829], None, None),
+            (998, "___", "f", "internal", "network_subeq", None, 16, [869, 869], None, None),
+            # [P2-1] Forbidden internal builtins renamed to `_family` -> MUST ALL fail Section 20b #1b!
+            (2624, "_family", "f", "internal", "pg_read_file_all", None, 25, [25], None, None),
+            (2925, "_family", "f", "internal", "query_to_xml", None, 25, [25], None, None),
+            (2197, "_family", "f", "internal", "inet_client_port", None, 23, [], None, None),
+        ]
+        user_views = [
+            (
+                "spine",
+                f"adv_u_{idx}",
+                f"SELECT pg_catalog.{name}('(0,0)')",
+            )
+            for idx, name in enumerate(renamed_targets)
+        ]
+        responses = [
+            (
+                lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
+                [
+                    (16, "pg_catalog", "bool", "b", 0, 0, 0, "B"),
+                    (23, "pg_catalog", "int4", "b", 0, 0, 0, "N"),
+                    (25, "pg_catalog", "text", "b", 0, 0, 0, "S"),
+                    (600, "pg_catalog", "point", "b", 701, 0, 0, "G"),
+                    (602, "pg_catalog", "path", "b", 0, 0, 0, "G"),
+                    (603, "pg_catalog", "box", "b", 600, 0, 0, "G"),
+                    (701, "pg_catalog", "float8", "b", 0, 0, 0, "N"),
+                    (829, "pg_catalog", "macaddr", "b", 0, 0, 0, "U"),
+                    (869, "pg_catalog", "inet", "b", 0, 0, 0, "I"),
+                ],
+            ),
+            (
+                lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
+                pg_proc_rows,
+            ),
+            (
+                lambda q: "pg_catalog.pg_get_viewdef(c.oid, true)" in q and "NOT IN ('pg_catalog'" in q,
+                user_views,
+            ),
+        ]
+        violations, _ = audit_live_catalog(_FakeConn(responses))
+        self.assertFalse(
+            any("pg_catalog.family (oid=711)" in v for v in violations),
+            f"Stock pg_catalog.family(inet) must not be flagged: {violations!r}",
+        )
+        for idx, name in enumerate(renamed_targets):
+            expected = f"[Invariant A] view spine.adv_u_{idx}: forbidden spatial/network/location token {name!r}"
+            self.assertTrue(
+                any(expected in v for v in violations),
+                f"[P0-1] audit_live_catalog missed leading-underscore {name!r}: {violations!r}",
+            )
+        for poid, sym in (
+            (2624, "pg_read_file_all"),
+            (2925, "query_to_xml"),
+            (2197, "inet_client_port"),
+        ):
+            expected = f"pg_catalog._family (oid={poid}) aliases forbidden internal symbol {sym!r}"
+            self.assertTrue(
+                any(expected in v for v in violations),
+                f"[P2-1] Section 20b #1b missed `_family` alias {expected!r}: {violations!r}",
             )
 
 
