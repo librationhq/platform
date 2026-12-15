@@ -1392,10 +1392,10 @@ def _route_ratified(conn, *, tenant_id: str, window_at, now) -> dict:
             # otherwise sit in the window unrouted, the starvation above.
             "SELECT c.card_id FROM spine.cards c WHERE c.tenant_id = %s "
             "AND c.base = 'triaged' AND " + _LIVE_RATIFICATION
-            # OLDEST FIRST, by the card's own clock. `card_id` is a random
-            # uuid, so ordering by it is arbitrary rather than fair —
-            # and fairness here is a person waiting longest.
-            + " ORDER BY c.created_at LIMIT %s",
+            # OLDEST FIRST, by the card's own clock, with `card_id` as the
+            # deterministic tiebreaker when two cards share `created_at`
+            # (matching sibling card-queue queries, #3151).
+            + " ORDER BY c.created_at, c.card_id LIMIT %s",
             (tenant_id, *_LIVE_PARAMS, RATIFIED_PER_BEAT))
         cards = [str(r[0]) for r in cur.fetchall()]
         # COUNTED, NEVER WORKED: a `triaged` card with no ratification is

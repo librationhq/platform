@@ -27,7 +27,8 @@ injection), with a timeout, and its scratch files live in a
 from __future__ import annotations
 
 import base64
-from collections.abc import Iterable, Mapping, Set as AbstractSet
+from collections import OrderedDict
+from collections.abc import Iterable, Mapping, MappingView, Set as AbstractSet
 import contextlib
 import hashlib
 import logging
@@ -288,6 +289,8 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
         raise ValueError("pinned CA contains no PEM X.509 certificates")
 
     canonical_pem = b"".join(canonical_blocks)
+    if len(canonical_pem) > _MAX_CA_PEM_BYTES:
+        raise ValueError(f"pinned CA exceeds {_MAX_CA_PEM_BYTES} bytes")
     # Confirm OpenSSL loads every canonicalized certificate as a multi-cert CAfile.
     with tempfile.TemporaryDirectory() as d:
         bpath = os.path.join(d, "bundle.crt")
@@ -591,6 +594,27 @@ def checkpoint_card(
 TENANT_LEAF, TENANT_NODE = b"\x02", b"\x03"
 
 
+#: Built-in iterators over sets and mappings (forward and reverse) whose
+#: iteration order is hash-seed dependent or mapping-derived rather than an
+#: explicit ordered sequence (#3152).
+_UNORDERED_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
+    type(iter(set())),
+    type(iter(frozenset())),
+    type(iter({})),
+    type(iter({}.keys())),
+    type(iter({}.values())),
+    type(iter({}.items())),
+    type(reversed({})),
+    type(reversed({}.keys())),
+    type(reversed({}.values())),
+    type(reversed({}.items())),
+    type(iter(OrderedDict())),
+    type(reversed(OrderedDict())),
+    type(iter(OrderedDict().values())),
+    type(reversed(OrderedDict().values())),
+)))
+
+
 def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     """The tenant checkpoint's root: RFC 6962's tree shape (split at the
     largest power of two strictly below n) over the tenant chain's
@@ -602,11 +626,20 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     event's place by an inclusion path (export format v2's residual)."""
     if isinstance(
         row_hashes,
-        (bytes, bytearray, memoryview, str, AbstractSet, Mapping),
+        (
+            bytes,
+            bytearray,
+            memoryview,
+            str,
+            AbstractSet,
+            Mapping,
+            MappingView,
+            *_UNORDERED_ITERATOR_TYPES,
+        ),
     ):
         raise ValueError(
             "row_hashes must be an ordered iterable of 32-byte bytes hashes, "
-            "not a bare bytes/str, set, or mapping"
+            "not a bare bytes/str, set, mapping, mapping view, or set/mapping iterator"
         )
     try:
         hashes = list(row_hashes)
