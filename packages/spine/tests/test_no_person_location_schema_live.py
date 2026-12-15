@@ -135,6 +135,14 @@ ALLOWED_INFORMATION_SCHEMA_TABLES: dict[str, frozenset[str]] = {
     }),
 }
 
+# Built-in PG18 ISO SQL information_schema views whose standard view definitions
+# legitimately contain the string literal 'EXECUTE' (privilege name / trigger syntax).
+INFORMATION_SCHEMA_EXECUTE_LITERAL_VIEWS = frozenset({
+    "routine_privileges",
+    "role_routine_grants",
+    "triggers",
+})
+
 # Exact single exclusion for live dynamic pg_catalog.pg_proc derivation:
 # `family(inet)` is the sole overload of `family` in PG18 pg_catalog, while
 # `spine.taxonomy_leaves` (0005_releases.sql) has a benign `family` text column
@@ -1432,8 +1440,48 @@ def lex_pg_sql(sql: str) -> list[Token]:
 _SAFE_CAST_TYPES = frozenset({
     "text", "varchar", "char", "bpchar", "name", "cstring", "bytea",
     "character", "varying", "int", "int4", "int8", "integer", "bigint",
-    "smallint", "int2",
+    "smallint", "int2", "numeric",
 })
+
+_SQL_NULL = object()
+
+
+def _match_safe_cast_at(toks: list[Token], start: int) -> int | None:
+    """If ``toks[start:]`` begins with ``:: [pg_catalog.] <safe_type> [(typmod...)]``,
+    return the index immediately after the cast; otherwise return ``None``."""
+    n = len(toks)
+    if start + 1 >= n or toks[start] != Token("OP", "::"):
+        return None
+    j = start + 1
+    if (
+        j + 2 < n
+        and toks[j].kind == "IDENT"
+        and normalize_ident(toks[j].value) == "pg_catalog"
+        and toks[j + 1] == Token("OP", ".")
+    ):
+        j += 2
+    if j >= n or toks[j].kind != "IDENT" or normalize_ident(toks[j].value) not in _SAFE_CAST_TYPES:
+        return None
+    j += 1
+    # Multi-word SQL type like `character varying`
+    if j < n and toks[j].kind == "IDENT" and normalize_ident(toks[j].value) in _SAFE_CAST_TYPES:
+        j += 1
+    # Optional typmod `(<num>[, <num>...])` e.g. `varchar(10)` or `numeric(10, 2)`
+    if j < n and toks[j] == Token("OP", "("):
+        k = j + 1
+        ok = False
+        while k < n and toks[k] != Token("OP", ")"):
+            if toks[k].kind == "NUM":
+                ok = True
+                k += 1
+                if k < n and toks[k] == Token("OP", ","):
+                    k += 1
+                continue
+            ok = False
+            break
+        if ok and k < n and toks[k] == Token("OP", ")"):
+            j = k + 1
+    return j
 
 
 def _parse_pg_int(raw: str) -> int | None:
@@ -1520,13 +1568,52 @@ def _eval_int_expr(toks: list[Token]) -> int | None:
             if val is None or pos >= n or cleaned[pos] != Token("OP", ")"):
                 return None
             pos += 1
+            while pos < n:
+                nxt_pos = _match_safe_cast_at(cleaned, pos)
+                if nxt_pos is None:
+                    break
+                pos = nxt_pos
             return val
         if tk.kind == "NUM":
             pos += 1
-            return _parse_pg_int(tk.value)
+            val = _parse_pg_int(tk.value)
+            while pos < n:
+                nxt_pos = _match_safe_cast_at(cleaned, pos)
+                if nxt_pos is None:
+                    break
+                pos = nxt_pos
+            return val
         if tk.kind == "IDENT":
             fn = normalize_ident(tk.value)
             start = pos
+            if fn == "cast" and pos + 1 < n and cleaned[pos + 1] == Token("OP", "("):
+                depth = 1
+                j = pos + 2
+                as_idx = -1
+                while j < n and depth > 0:
+                    if cleaned[j] == Token("OP", "("):
+                        depth += 1
+                    elif cleaned[j] == Token("OP", ")"):
+                        depth -= 1
+                    elif depth == 1 and cleaned[j].kind == "IDENT" and normalize_ident(cleaned[j].value) == "as":
+                        as_idx = j
+                    j += 1
+                if depth == 0 and as_idx != -1:
+                    rhs_idents = [
+                        normalize_ident(t.value)
+                        for t in cleaned[as_idx + 1 : j - 1]
+                        if t.kind == "IDENT" and normalize_ident(t.value) != "pg_catalog"
+                    ]
+                    if rhs_idents and all(t in _SAFE_CAST_TYPES for t in rhs_idents):
+                        val = _eval_int_expr(cleaned[pos + 2 : as_idx])
+                        if val is not None:
+                            pos = j
+                            while pos < n:
+                                nxt_pos = _match_safe_cast_at(cleaned, pos)
+                                if nxt_pos is None:
+                                    break
+                                pos = nxt_pos
+                            return val
             if fn == "pg_catalog" and pos + 2 < n and cleaned[pos + 1] == Token("OP", ".") and cleaned[pos + 2].kind == "IDENT":
                 fn = normalize_ident(cleaned[pos + 2].value)
                 pos += 2
@@ -1543,6 +1630,11 @@ def _eval_int_expr(toks: list[Token]) -> int | None:
                     arg = _single_str(cleaned[pos + 2 : j - 1])
                     if arg is not None:
                         pos = j
+                        while pos < n:
+                            nxt_pos = _match_safe_cast_at(cleaned, pos)
+                            if nxt_pos is None:
+                                break
+                            pos = nxt_pos
                         if fn == "ascii":
                             return ord(arg[0]) if arg else 0
                         return len(arg)
@@ -1623,24 +1715,36 @@ def _split_call_args(toks: list[Token]) -> list[list[Token]]:
 
 
 def _strip_benign_casts(toks: list[Token]) -> list[Token]:
-    """Strip trailing benign casts like `::text`, `::pg_catalog.text`, `::bytea`."""
+    """Strip trailing benign casts like ``::text``, ``::pg_catalog.varchar(10)``, ``::bytea``."""
     out = list(toks)
-    while len(out) >= 3 and out[-2] == Token("OP", "::") and out[-1].kind == "IDENT":
-        if normalize_ident(out[-1].value) in _SAFE_CAST_TYPES:
-            out = out[:-2]
-            continue
-        break
-    while (
-        len(out) >= 5
-        and out[-4] == Token("OP", "::")
-        and out[-3].kind == "IDENT"
-        and normalize_ident(out[-3].value) == "pg_catalog"
-        and out[-2] == Token("OP", ".")
-        and out[-1].kind == "IDENT"
-        and normalize_ident(out[-1].value) in _SAFE_CAST_TYPES
-    ):
-        out = out[:-4]
+    changed = True
+    while changed and len(out) >= 3:
+        changed = False
+        # Scan backwards for the last `::` whose cast runs cleanly to the end of `out`
+        for idx in range(len(out) - 2, 0, -1):
+            if out[idx] == Token("OP", "::"):
+                end_pos = _match_safe_cast_at(out, idx)
+                if end_pos == len(out):
+                    out = out[:idx]
+                    changed = True
+                break
     return out
+
+
+def _is_sql_null(toks: list[Token]) -> bool:
+    cleaned = _strip_benign_casts(toks)
+    if (
+        len(cleaned) >= 3
+        and cleaned[0] == Token("OP", "(")
+        and cleaned[-1] == Token("OP", ")")
+    ):
+        return _is_sql_null(cleaned[1:-1])
+    return (
+        len(cleaned) == 1
+        and cleaned[0].kind == "IDENT"
+        and not cleaned[0].quoted
+        and normalize_ident(cleaned[0].value) == "null"
+    )
 
 
 def _single_str(toks: list[Token]) -> str | None:
@@ -1812,7 +1916,7 @@ def _eval_pg_array_elements(toks: list[Token]) -> list[str | None] | None:
     return None
 
 
-def _eval_string_func(fn_name: str, inner: list[Token]) -> str | None:
+def _eval_string_func(fn_name: str, inner: list[Token]) -> str | object | None:
     if fn_name == "trim":
         sql_trim = _eval_sql_trim(inner)
         if sql_trim is not None:
@@ -1825,6 +1929,37 @@ def _eval_string_func(fn_name: str, inner: list[Token]) -> str | None:
             return sql_sub
 
     raw_args = _split_call_args(inner)
+    if fn_name == "coalesce" and raw_args:
+        for a in raw_args:
+            if _is_sql_null(a):
+                continue
+            return _single_str(a)
+        return _SQL_NULL
+    if fn_name == "nullif" and len(raw_args) == 2:
+        if _is_sql_null(raw_args[0]):
+            return _SQL_NULL
+        s0 = _single_str(raw_args[0])
+        if s0 is None:
+            return None
+        if _is_sql_null(raw_args[1]):
+            return s0
+        s1 = _single_str(raw_args[1])
+        if s1 is None:
+            return None
+        return _SQL_NULL if s0 == s1 else s0
+    if fn_name == "split_part" and len(raw_args) == 3:
+        s0 = _single_str(raw_args[0])
+        delim = _single_str(raw_args[1])
+        field = _eval_int_expr(raw_args[2])
+        if s0 is None or delim is None or field is None or field == 0:
+            return None
+        if delim == "":
+            return s0 if field in (1, -1) else ""
+        parts = s0.split(delim)
+        if field > 0:
+            return parts[field - 1] if field <= len(parts) else ""
+        idx = len(parts) + field
+        return parts[idx] if idx >= 0 else ""
     if fn_name == "chr" and len(raw_args) == 1:
         cp = _eval_int_expr(_strip_benign_casts(raw_args[0]))
         if cp is not None and 0 < cp <= 0x10FFFF:
@@ -2003,6 +2138,7 @@ _FOLDABLE_FUNCS = frozenset({
     "chr", "concat", "concat_ws", "format", "reverse", "replace",
     "translate", "overlay", "substr", "substring", "left", "right",
     "lpad", "rpad", "repeat", "array_to_string", "regexp_replace",
+    "coalesce", "nullif", "split_part",
     "lower", "upper", "btrim", "ltrim", "rtrim", "trim", "decode",
     "convert_from",
 })
@@ -2057,32 +2193,14 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
         nxt: list[Token] = []
         i, n = 0, len(work)
         while i < n:
-            # 1. Strip benign casts immediately after STR: `'foo'::text` -> `'foo'`
-            if (
-                work[i].kind == "STR"
-                and i + 2 < n
-                and work[i + 1] == Token("OP", "::")
-                and work[i + 2].kind == "IDENT"
-                and normalize_ident(work[i + 2].value) in _SAFE_CAST_TYPES
-            ):
-                nxt.append(work[i])
-                i += 3
-                changed = True
-                continue
-            if (
-                work[i].kind == "STR"
-                and i + 4 < n
-                and work[i + 1] == Token("OP", "::")
-                and work[i + 2].kind == "IDENT"
-                and normalize_ident(work[i + 2].value) == "pg_catalog"
-                and work[i + 3] == Token("OP", ".")
-                and work[i + 4].kind == "IDENT"
-                and normalize_ident(work[i + 4].value) in _SAFE_CAST_TYPES
-            ):
-                nxt.append(work[i])
-                i += 5
-                changed = True
-                continue
+            # 1. Strip benign casts immediately after STR (including typmods like `::varchar(10)`)
+            if work[i].kind == "STR" and i + 1 < n and work[i + 1] == Token("OP", "::"):
+                end_cast = _match_safe_cast_at(work, i + 1)
+                if end_cast is not None:
+                    nxt.append(work[i])
+                    i = end_cast
+                    changed = True
+                    continue
 
             # 1b. Unwrap benign `CAST(<expr> AS <safe_type>)`
             if (
@@ -2188,7 +2306,12 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                 if depth == 0:
                     inner = work[lparen_idx + 1 : j - 1]
                     folded = _eval_string_func(fn_name, inner)
-                    if folded is not None:
+                    if folded is _SQL_NULL:
+                        nxt.append(Token("IDENT", "null", quoted=False))
+                        i = j
+                        changed = True
+                        continue
+                    if isinstance(folded, str):
                         _add(folded)
                         nxt.append(Token("STR", folded, quoted=True))
                         i = j
@@ -2254,6 +2377,7 @@ def audit_sql_definition(
     kind: str = "sql",
     pin_key: tuple[str, str, str, str] | None = None,
     extra_forbidden_a: frozenset[str] = frozenset(),
+    extra_pin_b: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Run the THREE unconditional Layer 2 invariants (A, B, C) on ``sql``.
 
@@ -2284,7 +2408,10 @@ def audit_sql_definition(
             violations.append(f"[Lexer Fail-Closed] {context}: {tok.value}")
 
     pin_a = LEGACY_INVARIANT_A_PINS.get(pin_key, frozenset()) if pin_key else frozenset()
-    pin_b = LEGACY_INVARIANT_B_PINS.get(pin_key, frozenset()) if pin_key else frozenset()
+    pin_b = (
+        (LEGACY_INVARIANT_B_PINS.get(pin_key, frozenset()) if pin_key else frozenset())
+        | extra_pin_b
+    )
     pin_c = LEGACY_INVARIANT_C_PINS.get(pin_key, frozenset()) if pin_key else frozenset()
 
     trigger_exec_idx = _find_trigger_execute_index(tokens) if kind == "trigger" else None
@@ -2664,6 +2791,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
             context: str,
             kind: str = "sql",
             pin_key: tuple[str, str, str, str] | None = None,
+            extra_pin_b: frozenset[str] = frozenset(),
         ) -> list[str]:
             return audit_sql_definition(
                 sql,
@@ -2671,6 +2799,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                 kind=kind,
                 pin_key=pin_key,
                 extra_forbidden_a=dynamic_forbidden_a,
+                extra_pin_b=extra_pin_b,
             )
 
         # ── 6. User & pg_temp Schemas ──────────────────────────────────────
@@ -3326,6 +3455,102 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
                         f"[Layer 1 System Pollution] information_schema.{relname}.{attname} matches {col_hits}"
                     )
 
+        # ── 20b. In-Place information_schema Mutation Guards (ALL OIDs) ────
+        # Superusers can run CREATE OR REPLACE FUNCTION/VIEW and ALTER DOMAIN
+        # SET DEFAULT in information_schema while preserving oid < 16384.
+        # Audit EVERY information_schema function, domain, and view regardless of OID!
+        cur.execute(
+            "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc, "
+            "       p.prosqlbody IS NOT NULL AS has_sqlbody, "
+            "       p.prorettype, p.proargtypes::oid[], p.proallargtypes, "
+            "       p.proconfig, p.proargdefaults IS NOT NULL AS has_defaults, "
+            "       CASE WHEN p.prokind IN ('f', 'p') AND p.prosqlbody IS NOT NULL "
+            "            THEN pg_catalog.pg_get_functiondef(p.oid) END "
+            "FROM pg_catalog.pg_proc p "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+            "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
+            "WHERE n.nspname = 'information_schema' "
+            "ORDER BY p.proname, p.oid"
+        )
+        for (
+            _poid,
+            proname,
+            prokind,
+            lanname,
+            prosrc,
+            has_sqlbody,
+            prorettype,
+            proargtypes,
+            proallargtypes,
+            proconfig,
+            has_defaults,
+            funcdef_sqlbody,
+        ) in cur.fetchall():
+            ictx = f"information_schema.{proname}"
+            if prokind != "f" or lanname != "sql" or not proname.startswith("_pg_"):
+                violations.append(
+                    f"[Layer 1 System Pollution] invalid information_schema function {ictx} "
+                    f"(kind={prokind!r}, lang={lanname!r})"
+                )
+            if proconfig is not None:
+                violations.append(
+                    f"[Layer 1 System Pollution] {ictx} has unexpected proconfig {proconfig!r}"
+                )
+            if has_defaults:
+                violations.append(
+                    f"[Layer 1 System Pollution] {ictx} has unexpected parameter defaults"
+                )
+            check_type_oid(prorettype, f"{ictx} return type")
+            for tid in (proargtypes or ()):
+                check_type_oid(tid, f"{ictx} arg type")
+            for tid in (proallargtypes or ()):
+                check_type_oid(tid, f"{ictx} all-arg type")
+            if prosrc:
+                violations.extend(audit_sql(prosrc, context=f"{ictx} prosrc"))
+            if has_sqlbody and funcdef_sqlbody:
+                violations.extend(audit_sql(funcdef_sqlbody, context=f"{ictx} prosqlbody"))
+
+        cur.execute(
+            "SELECT t.typname, "
+            "       CASE WHEN t.typdefaultbin IS NOT NULL "
+            "            THEN pg_catalog.pg_get_expr(t.typdefaultbin, 0) END, "
+            "       t.typdefault "
+            "FROM pg_catalog.pg_type t "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = t.typnamespace "
+            "WHERE n.nspname = 'information_schema' AND t.typtype = 'd' "
+            "ORDER BY t.typname"
+        )
+        for typname, typdef_expr, typdef_raw in cur.fetchall():
+            if typdef_expr is not None or typdef_raw is not None:
+                violations.append(
+                    f"[Layer 1 System Pollution] information_schema domain {typname} has forbidden DEFAULT"
+                )
+                if typdef_expr:
+                    violations.extend(
+                        audit_sql(typdef_expr, context=f"information_schema domain {typname}")
+                    )
+
+        cur.execute(
+            "SELECT c.relname, pg_catalog.pg_get_viewdef(c.oid, true) "
+            "FROM pg_catalog.pg_class c "
+            "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+            "WHERE n.nspname = 'information_schema' AND c.relkind = 'v' "
+            "ORDER BY c.relname"
+        )
+        for relname, viewdef in cur.fetchall():
+            v_pin_b = (
+                frozenset({"execute"})
+                if relname in INFORMATION_SCHEMA_EXECUTE_LITERAL_VIEWS
+                else frozenset()
+            )
+            violations.extend(
+                audit_sql(
+                    viewdef or "",
+                    context=f"information_schema view {relname}",
+                    extra_pin_b=v_pin_b,
+                )
+            )
+
     return violations, matched_pins
 
 
@@ -3542,6 +3767,16 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             "SELECT 'clientIp'",
             "SELECT 'postalCode'",
             "SELECT 'macAddress'",
+            # [P1] Delta folding: typmod casts, inner int operand casts, coalesce, nullif, split_part
+            "SELECT 'po'::varchar(10) || 'int'",
+            "SELECT 'po'::pg_catalog.character varying(10) || 'int'::char(3)",
+            "SELECT chr(100::int + 12) || 'oint'",
+            "SELECT chr(100::pg_catalog.int4 + 12::smallint) || 'oint'",
+            "SELECT chr(CAST(100 AS integer) + 12) || 'oint'",
+            "SELECT coalesce(NULL, 'po') || coalesce(NULL::text, 'int')",
+            "SELECT nullif('po', 'xx') || coalesce(nullif('x', 'x'), 'int')",
+            "SELECT split_part('a:po:b', ':', 2) || split_part('x:int:y', ':', -2)",
+            "SELECT split_part('foo.point.bar', '.', -2)",
         ]
         for sql in attacks:
             violations = audit_sql_definition(sql, context="attack-b")
@@ -3935,6 +4170,31 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 ],
                 "[Layer 1 System Pollution]",
             ),
+            # In-place information_schema mutations preserving oid < 16384 ([P0] delta)
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION information_schema._pg_truetypid(pg_attribute, pg_type) "
+                    "RETURNS oid LANGUAGE sql IMMUTABLE PARALLEL SAFE AS $$ "
+                    "SELECT CASE WHEN pg_catalog.inet_client_addr() IS NOT NULL "
+                    "THEN $2.typbasetype ELSE $1.atttypid END $$"
+                ],
+                "[Invariant A]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE VIEW information_schema.information_schema_catalog_name AS "
+                    "SELECT pg_catalog.inet_client_addr()::text::information_schema.sql_identifier "
+                    "AS catalog_name"
+                ],
+                "[Invariant A]",
+            ),
+            (
+                [
+                    "ALTER DOMAIN information_schema.character_data "
+                    "SET DEFAULT pg_catalog.inet_client_addr()::text"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
         ]
         for ddl, expected in cases:
             with self.subTest(ddl=ddl[0]):
@@ -4112,6 +4372,29 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 [
                     "CREATE FUNCTION spine.adv_camel() RETURNS text LANGUAGE sql AS $$ "
                     "SELECT 'homeAddress' $$"
+                ],
+                "[Invariant B]",
+            ),
+            # [P1] Delta folding live probes
+            (
+                [
+                    "CREATE FUNCTION spine.adv_typmod() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT 'po'::varchar(10) || 'int' $$"
+                ],
+                "[Invariant B]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_intcast() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT chr(100::int + 12) || 'oint' $$"
+                ],
+                "[Invariant B]",
+            ),
+            (
+                [
+                    "CREATE FUNCTION spine.adv_split() RETURNS text LANGUAGE sql AS $$ "
+                    "SELECT coalesce(nullif('x', 'x'), split_part('a:po:b', ':', 2)) || "
+                    "split_part('x:int:y', ':', -2) $$"
                 ],
                 "[Invariant B]",
             ),
