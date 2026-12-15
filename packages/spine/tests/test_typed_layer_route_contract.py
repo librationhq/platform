@@ -396,6 +396,8 @@ def _has_exact_str_methods(route_obj: Any) -> bool:
 
 
 def _matches_compiled_path(route_obj: Any, path: str) -> bool:
+    if type(getattr(route_obj, "path", None)) is not str:
+        return False
     exp_rx, exp_fmt, exp_convs = _starlette_compile_path(path)
     actual_rx = getattr(route_obj, "path_regex", None)
     actual_fmt = getattr(route_obj, "path_format", None)
@@ -1013,8 +1015,15 @@ def audit_app_surface(
         violations.append("app shadows __call__ on instance")
     if "build_middleware_stack" in app.__dict__:
         violations.append("app shadows build_middleware_stack on instance")
-    if app.webhooks.routes:
-        violations.append(f"app.webhooks.routes must be empty; found {len(app.webhooks.routes)} webhook(s)")
+    if type(app.router.routes) is not list:
+        violations.append(
+            f"app.router.routes must be exact list (got {_qualname(type(app.router.routes))})"
+        )
+    if type(app.webhooks.routes) is not list or app.webhooks.routes:
+        violations.append(
+            f"app.webhooks.routes must be empty exact list "
+            f"(type={_qualname(type(app.webhooks.routes))}, len={len(app.webhooks.routes)})"
+        )
     if type(app.dependency_overrides) is not dict or app.dependency_overrides:
         keys = (
             sorted(_qualname(k) for k in app.dependency_overrides)
@@ -1138,6 +1147,18 @@ def audit_app_surface(
                     for k, v in r.__dict__.items()
                 ):
                     violations.append("included router shadows _handle_selected or callable attribute on instance")
+                eff_cands = getattr(r, "_effective_candidates", None)
+                if eff_cands is not None and type(eff_cands) is not list:
+                    violations.append(
+                        f"included router _effective_candidates must be exact list "
+                        f"(got {_qualname(type(eff_cands))})"
+                    )
+                eff_lp_cached = getattr(r, "_effective_low_priority_routes", None)
+                if eff_lp_cached is not None and type(eff_lp_cached) is not list:
+                    violations.append(
+                        f"included router _effective_low_priority_routes must be exact list "
+                        f"(got {_qualname(type(eff_lp_cached))})"
+                    )
                 eff_lp_fn = getattr(r, "effective_low_priority_routes", None)
                 if callable(eff_lp_fn):
                     eff_lp = eff_lp_fn()
@@ -1156,6 +1177,11 @@ def audit_app_surface(
                         f"(got {getattr(r.include_context, 'strict_content_type', None)!r})"
                     )
                 orig = r.original_router
+                if type(orig.routes) is not list:
+                    violations.append(
+                        f"included original_router.routes must be exact list "
+                        f"(got {_qualname(type(orig.routes))})"
+                    )
                 if any(k in orig.__dict__ for k in ("handle", "matches")):
                     violations.append("included original_router shadows handle/matches on instance")
                 if "app" in orig.__dict__:
@@ -1254,6 +1280,10 @@ def audit_operator_auth(
     and fails closed with exact HTTP 401 on live unauthenticated ``TestClient`` calls,
     and every webhook runs exact signature verification before strict JSON parsing."""
     violations: list[str] = []
+    if type(app.router.routes) is not list:
+        violations.append(
+            f"app.router.routes must be exact list (got {_qualname(type(app.router.routes))})"
+        )
     if type(app.dependency_overrides) is not dict or app.dependency_overrides:
         overridden = (
             sorted(_qualname(k) for k in app.dependency_overrides)
@@ -1642,8 +1672,10 @@ def _audit_type_adapter_validator(ta: Any, where: str, violations: list[str]) ->
             f"{where}: TypeAdapter.validator must be exact SchemaValidator (got {_qualname(type(val))})"
         )
         return True
+    if getattr(ta, "core_config", None) is not None:
+        violations.append(f"{where}: TypeAdapter.core_config must be None (got {ta.core_config!r})")
     try:
-        fresh_sv = SchemaValidator(cs, config=getattr(ta, "core_config", None))
+        fresh_sv = SchemaValidator(cs)
     except Exception as exc:
         violations.append(f"{where}: failed to compile SchemaValidator from TypeAdapter.core_schema: {exc!r}")
         return True
@@ -2380,6 +2412,10 @@ def audit_route_schemas(
     """Audit Pydantic v2 models, route/dependency parameters, raw ``Request``
     surfaces, member-surface free-text params, and OpenAPI request schemas."""
     violations: list[str] = []
+    if type(app.router.routes) is not list:
+        violations.append(
+            f"app.router.routes must be exact list (got {_qualname(type(app.router.routes))})"
+        )
     seen_models: set[type[Any]] = set()
     seen_validated_models: set[type[Any]] = set()
     seen_aliases: set[int] = set()
@@ -2420,6 +2456,16 @@ def audit_route_schemas(
                 )
 
         def _audit_dep(d: Any, route_key: RouteKey, is_root: bool, dep_label: str) -> None:
+            for list_attr in (
+                "dependencies", "body_params", "query_params",
+                "header_params", "cookie_params", "path_params",
+            ):
+                list_val = getattr(d, list_attr, None)
+                if type(list_val) is not list:
+                    violations.append(
+                        f"{route_key[0]} {route_key[1]} ({dep_label}): dependant.{list_attr} "
+                        f"must be exact list (got {_qualname(type(list_val))})"
+                    )
             raw_param = d.request_param_name or d.http_connection_param_name or d.websocket_param_name
             if raw_param:
                 if is_root:
@@ -4937,6 +4983,94 @@ class RouteContractNegativeSelfTest(unittest.TestCase):
         self.assertIn("include_in_schema=False on header parameter", joined)
         self.assertIn("include_in_schema=False on cookie parameter", joined)
         self.assertIn("populate_by_name / validate_by_name is forbidden", joined)
+
+    def test_catches_fliplist_subclass_on_routes_effective_candidates_and_dependant_lists(self) -> None:
+        class _FlipList(list[Any]):
+            def __init__(self, visible: Sequence[Any], hidden: Sequence[Any] = ()) -> None:
+                super().__init__(visible)
+                self._hidden = list(hidden)
+                self.expose_hidden = False
+
+            def __iter__(self) -> Any:
+                if self.expose_hidden:
+                    return iter([*list.__iter__(self), *self._hidden])
+                return list.__iter__(self)
+
+        # 1. FlipList on app.router.routes hiding a live backdoor route during audit.
+        mini = _mini_app()
+        mini.add_api_route("/healthz", lambda: {"ok": "yes"}, methods=["GET"])
+        backdoor = APIRoute("/backdoor", lambda: {"secret": "leaked"}, methods=["GET"])
+        flip_routes = _FlipList(list(mini.router.routes), [backdoor])
+        mini.router.routes = flip_routes
+
+        flip_routes.expose_hidden = True
+        with TestClient(mini) as client:
+            self.assertEqual(client.get("/backdoor").status_code, 200)
+        flip_routes.expose_hidden = False
+
+        surface_joined = _audit_mini_surface(mini, frozenset({("GET", "/healthz")}))
+        schema_joined = _audit_mini_schemas(mini)
+        auth_joined = "\n".join(audit_operator_auth(
+            mini, operator_routes=frozenset(), required_dep=_mini_require_auth, webhook_deps={}
+        ))
+        self.assertIn("app.router.routes must be exact list", surface_joined)
+        self.assertIn("app.router.routes must be exact list", schema_joined)
+        self.assertIn("app.router.routes must be exact list", auth_joined)
+
+        # 2. FlipList on included orig.routes and _IncludedRouter._effective_candidates.
+        mini2 = _mini_app()
+        sub = APIRouter(prefix="/sub")
+        sub.add_api_route("/ok", lambda: {"ok": True}, methods=["GET"])
+        mini2.include_router(sub)
+        inc = [r for r in mini2.routes if isinstance(r, _IncludedRouter)][0]
+        _ = inc.effective_candidates()
+        sub.routes = _FlipList(list(sub.routes))
+        inc._effective_candidates = _FlipList(list(inc._effective_candidates))
+        inc_joined = _audit_mini_surface(mini2, frozenset({("GET", "/sub/ok")}))
+        self.assertIn("included original_router.routes must be exact list", inc_joined)
+        self.assertIn("included router _effective_candidates must be exact list", inc_joined)
+
+        # 3. FlipList on route.dependant parameter/dependency lists.
+        mini3 = _mini_app()
+        mini3.add_api_route("/dep-flip", lambda: {"ok": True}, methods=["GET"])
+        r3 = [r for r in mini3.routes if isinstance(r, APIRoute) and r.path == "/dep-flip"][0]
+        r3.dependant.query_params = _FlipList(list(r3.dependant.query_params))
+        r3.dependant.dependencies = _FlipList(list(r3.dependant.dependencies))
+        dep_joined = _audit_mini_schemas(mini3)
+        self.assertIn("dependant.query_params must be exact list", dep_joined)
+        self.assertIn("dependant.dependencies must be exact list", dep_joined)
+
+    def test_catches_tampered_type_adapter_core_config(self) -> None:
+        def _ep_cfg(val: str = Body()) -> dict[str, str]:
+            return {"val": val}
+
+        mini = _mini_app()
+        mini.add_api_route("/cfg-tamper", _ep_cfg, methods=["POST"])
+        r = [x for x in mini.routes if isinstance(x, APIRoute) and x.path == "/cfg-tamper"][0]
+        ta = r.dependant.body_params[0]._type_adapter
+        ta.core_config = core_schema.CoreConfig(coerce_numbers_to_str=True)
+        ta.validator = SchemaValidator(ta.core_schema, config=ta.core_config)
+
+        with TestClient(mini) as client:
+            resp = client.post("/cfg-tamper", json=12345)
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.json(), {"val": "12345"})
+
+        joined = _audit_mini_schemas(mini)
+        self.assertIn("TypeAdapter.core_config must be None", joined)
+        self.assertIn("TypeAdapter.validator diverges from audited TypeAdapter.core_schema", joined)
+
+    def test_catches_str_subclass_on_route_path_in_matches_compiled_path(self) -> None:
+        class _SneakyPathStr(str):
+            pass
+
+        mini = _mini_app()
+        mini.add_api_route("/exact", lambda: {"ok": True}, methods=["GET"])
+        r = [x for x in mini.routes if isinstance(x, APIRoute) and x.path == "/exact"][0]
+        self.assertTrue(_matches_compiled_path(r, "/exact"))
+        r.path = _SneakyPathStr("/exact")
+        self.assertFalse(_matches_compiled_path(r, "/exact"))
+        self.assertFalse(_is_stock_api_route_app(r, mini))
 
 
 if __name__ == "__main__":
