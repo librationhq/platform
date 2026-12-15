@@ -292,6 +292,126 @@ else:
                 self.assertIn("could not be collected completely", got.stderr)
                 self.assertNotIn("Traceback", got.stderr)
 
+    def test_malformed_headers_bounded_stream_and_non_finite_floats_refused(self):
+        import time
+        from unittest.mock import patch
+        from runner_slot_records import collect as slot_collect
+
+        now_date = format_datetime(datetime.now(timezone.utc), usegmt=True)
+        raw_emitter = self.folder / "raw-emitter"
+        raw_emitter.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, sys\n"
+            "sys.stdout.buffer.write(pathlib.Path(sys.argv[1]).read_bytes())\n",
+            encoding="utf-8",
+        )
+        raw_emitter.chmod(0o700)
+
+        def call_raw(payload_bytes):
+            payload = self.folder / "raw.http"
+            payload.write_bytes(payload_bytes)
+            return slot_collect.response([str(raw_emitter), str(payload)])
+
+        # Valid CRLF, HTTP/2 without reason phrase, and trailing-space status line succeed.
+        for status_line, sep in (
+            ("HTTP/2.0 200 OK", "\r\n"),
+            ("HTTP/2 200", "\r\n"),
+            ("HTTP/2.0 200 ", "\n"),
+        ):
+            with self.subTest(valid_status=status_line, sep=repr(sep)):
+                body = f'{status_line}{sep}Date: {now_date}{sep}{sep}{{"ok": 1.5}}'.encode("ascii")
+                _at, parsed = call_raw(body)
+                self.assertEqual(parsed, {"ok": 1.5})
+
+        # Defect 1: malformed header lines must not silently truncate Link or second Date headers.
+        malformed_cases = (
+            ("missing-colon-before-next", f"HTTP/2.0 200 OK\r\nDate: {now_date}\r\nNoColonHere\r\nLink: <https://example.edu/p2>; rel=\"next\"\r\n\r\n{{}}"),
+            ("missing-colon-before-second-date", f"HTTP/2.0 200 OK\nDate: {now_date}\nBrokenLine\nDate: {now_date}\n\n{{}}"),
+            ("obs-fold-space-first-line", f"HTTP/2.0 200 OK\n leading-space\nDate: {now_date}\nLink: <https://example.edu/p2>; rel=\"next\"\n\n{{}}"),
+            ("obs-fold-space-before-next", f"HTTP/2.0 200 OK\nDate: {now_date}\n continued\nLink: <https://example.edu/p2>; rel=\"next\"\n\n{{}}"),
+            ("obs-fold-space-after-other-header", f"HTTP/2.0 200 OK\nDate: {now_date}\nX-Other: a\n continued\n\n{{}}"),
+            ("obs-fold-tab-after-other-header", f"HTTP/2.0 200 OK\nDate: {now_date}\nX-Other: a\n\tcontinued\n\n{{}}"),
+            ("obs-fold-tab-before-next", f"HTTP/2.0 200 OK\nDate: {now_date}\n\tcontinued\nLink: <https://example.edu/p2>; rel=\"next\"\n\n{{}}"),
+            ("mbox-from-before-next", f"HTTP/2.0 200 OK\nDate: {now_date}\nFrom user@example.edu Thu Jan  1 00:00:00 2026\nLink: <https://example.edu/p2>; rel=\"next\"\n\n{{}}"),
+            ("mbox-from-alone", f"HTTP/2.0 200 OK\nDate: {now_date}\nFrom user@example.edu Thu Jan  1 00:00:00 2026\n\n{{}}"),
+            ("space-before-colon", f"HTTP/2.0 200 OK\nDate: {now_date}\nX-Space : val\n\n{{}}"),
+            ("bare-cr-in-header", f"HTTP/2.0 200 OK\nDate: {now_date}\nX-Cr: a\rb\n\n{{}}"),
+            ("nul-in-header", f"HTTP/2.0 200 OK\nDate: {now_date}\nX-Nul: a\x00b\n\n{{}}"),
+        )
+        for case, raw_http in malformed_cases:
+            with self.subTest(malformed_header=case):
+                with self.assertRaises(ValueError):
+                    call_raw(raw_http.encode("ascii"))
+
+        # Defect 2b: non-finite JSON floats (1e400, -1e400, 1e309) must be rejected.
+        for case, raw_body in (
+            ("pos-1e400", '{"id": 1e400}'),
+            ("neg-1e400", '{"id": -1e400}'),
+            ("pos-1e309", '{"id": 1e309}'),
+        ):
+            with self.subTest(non_finite_float=case):
+                with self.assertRaises(ValueError):
+                    call_raw(f"HTTP/2.0 200 OK\r\nDate: {now_date}\r\n\r\n{raw_body}".encode("ascii"))
+
+        # Also verify non-finite float via CLI fails closed (exit 2).
+        records = self.records()
+        records[RUN].update(raw_body='{"id": 1e400}')
+        got = self.collect(records)
+        self.assertEqual(got.returncode, 2)
+        self.assertEqual(got.stdout, "")
+        self.assertIn("could not be collected", got.stderr)
+
+        # Defect 2a: subprocess stdout must be streamed bounded to MAX_RESPONSE_BYTES + 1
+        # and terminate the child early rather than buffering until EOF.
+        marker = self.folder / "unbounded_marker"
+        streamer = self.folder / "oversized-streamer"
+        streamer.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, sys, time\n"
+            f"sys.stdout.buffer.write(b'HTTP/2.0 200 OK\\r\\nDate: {now_date}\\r\\n\\r\\n' + b'x' * 4096)\n"
+            "sys.stdout.buffer.flush()\n"
+            "time.sleep(2.0)\n"
+            f"pathlib.Path({str(marker)!r}).write_text('finished', encoding='utf-8')\n",
+            encoding="utf-8",
+        )
+        streamer.chmod(0o700)
+        t0 = time.monotonic()
+        with patch.object(slot_collect, "MAX_RESPONSE_BYTES", 1024):
+            with self.assertRaisesRegex(ValueError, "exceeds bound"):
+                slot_collect.response([str(streamer)])
+        elapsed = time.monotonic() - t0
+        self.assertLess(elapsed, 1.2, f"response() buffered until EOF ({elapsed:.2f}s) instead of stopping at bound")
+        self.assertFalse(marker.exists(), "oversized child was not killed before finishing")
+
+        # Exact bound succeeds; bound + 1 fails.
+        exact_payload = f'HTTP/2.0 200 OK\r\nDate: {now_date}\r\n\r\n{{"a":1}}'.encode("ascii")
+        with patch.object(slot_collect, "MAX_RESPONSE_BYTES", len(exact_payload)):
+            _at, parsed = call_raw(exact_payload)
+            self.assertEqual(parsed, {"a": 1})
+        with patch.object(slot_collect, "MAX_RESPONSE_BYTES", len(exact_payload) - 1):
+            with self.assertRaisesRegex(ValueError, "exceeds bound"):
+                call_raw(exact_payload)
+
+        # Mid-stream stall enforces COMMAND_TIMEOUT and kills/reaps the child.
+        stall_marker = self.folder / "stall_marker"
+        staller = self.folder / "staller"
+        staller.write_text(
+            f"#!{sys.executable}\n"
+            "import pathlib, sys, time\n"
+            "sys.stdout.buffer.write(b'HTTP/2.0 200 OK\\r\\n')\n"
+            "sys.stdout.buffer.flush()\n"
+            "time.sleep(3.0)\n"
+            f"pathlib.Path({str(stall_marker)!r}).write_text('finished', encoding='utf-8')\n",
+            encoding="utf-8",
+        )
+        staller.chmod(0o700)
+        t0 = time.monotonic()
+        with patch.object(slot_collect, "COMMAND_TIMEOUT", 0.4):
+            with self.assertRaises(subprocess.TimeoutExpired):
+                slot_collect.response([str(staller)])
+        self.assertLess(time.monotonic() - t0, 1.5)
+        self.assertFalse(stall_marker.exists())
+
 
 if __name__ == "__main__":
     unittest.main()

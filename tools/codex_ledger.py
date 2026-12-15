@@ -144,7 +144,9 @@ class GhTransport:
             if b"HTTP 404" in done.stderr:
                 raise NotFound(path)
             raise RuntimeError(f"gh api GET {path.split('?')[0]}: exit {done.returncode}")
-        return json.loads(done.stdout or b"null")
+        if not done.stdout or not done.stdout.strip():
+            raise RuntimeError(f"gh api GET {path.split('?')[0]}: empty response")
+        return json.loads(done.stdout)
 
 
 class Reader:
@@ -673,15 +675,28 @@ class Ledger:
             if _codex(s):
                 said.append(f"named by #{k}, itself a retired Codex pull request: no successor")
                 continue
-            s = self.once(f"the second reading of #{k}", self.reader.pull, k) or s
-            if _get(s, "state") != "open" or (
-                    where == "body" and n not in carried(self.reader.repo, str(_get(s, "body") or ""))):
+            what = f"the second reading of #{k}"
+            s = self.once(what, self.reader.pull, k)
+            if not isinstance(s, dict) or not isinstance(_get(s, "state"), str):
+                self.not_read.add(what)
+                continue
+            if s["state"] != "open":
+                continue
+            ref = _get(s, "head", "ref")
+            if _codex(s) or not ref:
+                if isinstance(ref, str) and ref.startswith(PREFIX):
+                    if where != "body" or n in carried(self.reader.repo, str(_get(s, "body") or "")):
+                        said.append(f"named by #{k}, itself a retired Codex pull request: no successor")
+                else:
+                    self.not_read.add(what)
+                continue
+            if where == "body" and n not in carried(self.reader.repo, str(_get(s, "body") or "")):
                 continue
             sha = _get(s, "head", "sha")
             ci, attack = self.once(f"the checks of #{k}", lambda: ci_state(
                 self.walls, sha, self.reader.check_runs(sha), self.reader.statuses(sha))) or ("unknown", "unknown")
             found.append(dict(number=k, state="open", draft=bool(_get(s, "draft")), ci=ci, attack=attack,
-                              named_in=where, head_ref=str(_get(s, "head", "ref") or "")))
+                              named_in=where, head_ref=ref))
         return found, said
 
     def retire(self, n, title, body, gone, paths):
@@ -708,7 +723,7 @@ class Ledger:
         docket = Counter(why for why in (self.walls.judge(path)[1] for path in proof["paths"]) if why)
         if proof["walled"]:
             docket["the founder's own paths (not named)"] = proof["walled"]
-        found, said = self.successors(n)
+        found, said = ([], []) if proof["walled"] else self.successors(n)
         retire = [] if proof["walled"] else self.retire(n, title, body, proof["gone"], proof["paths"])
         journey = any("journey" in text.lower() for text in (title, p["head"]["ref"], *proof["paths"]))
         if retire and journey and not proof["proven"] and not found:

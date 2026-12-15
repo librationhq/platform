@@ -3,13 +3,17 @@
 
 import argparse
 from datetime import timezone
-from email.parser import Parser
+from email.parser import HeaderParser
 from email.utils import parsedate_to_datetime
 import json
+import math
+import os
 from pathlib import Path
 import re
+import selectors
 import subprocess
 import sys
+import time
 
 REPO = "librationhq/platform"
 RUN = ('{id,workflow_id,path,repository:{full_name:.repository.full_name},run_attempt,status,conclusion,'
@@ -20,6 +24,9 @@ PAGE = "?per_page=100&page=1"
 
 
 MAX_RESPONSE_BYTES = 4 * 1024 * 1024
+COMMAND_TIMEOUT = 45
+STATUS_LINE_RE = re.compile(r"HTTP/[!#$%&'*+\-.^_`|~0-9A-Za-z]+[ \t]+200(?:[ \t]+[\t\x20-\x7e]*)?")
+HEADER_LINE_RE = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+:[\t\x20-\x7e]*")
 REL_PARAM_RE = re.compile(r'(?i)(?:^|[;\s,])rel\s*=\s*(?:"([^"]*)"|([^\s;,]+))')
 
 
@@ -34,11 +41,69 @@ def _reject_json_constant(token):
     raise ValueError(f"non-finite JSON number: {token}")
 
 
+def _parse_finite_float(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"non-finite JSON number: {token}")
+    return value
+
+
 def _unique_fields(pairs):
     fields = dict(pairs)
     if len(fields) != len(pairs):
         raise ValueError("duplicate JSON field")
     return fields
+
+
+def _run_bounded(command, *, max_bytes, timeout):
+    deadline = time.monotonic() + timeout
+    proc = subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    chunks = []
+    total = 0
+    limit = max_bytes + 1
+    try:
+        assert proc.stdout is not None
+        fd = proc.stdout.fileno()
+        os.set_blocking(fd, False)
+        with selectors.DefaultSelector() as sel:
+            sel.register(fd, selectors.EVENT_READ)
+            while total < limit:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise subprocess.TimeoutExpired(command, timeout)
+                if not sel.select(remaining):
+                    raise subprocess.TimeoutExpired(command, timeout)
+                try:
+                    data = os.read(fd, min(65536, limit - total))
+                except BlockingIOError:
+                    continue
+                if not data:
+                    break
+                chunks.append(data)
+                total += len(data)
+        if total > max_bytes:
+            raise ValueError("response exceeds bound")
+        remaining = max(0.0, deadline - time.monotonic())
+        returncode = proc.wait(timeout=remaining)
+    except BaseException:
+        if proc.poll() is None:
+            try:
+                proc.kill()
+            except ProcessLookupError:
+                pass
+        proc.wait()
+        raise
+    finally:
+        if proc.stdout is not None:
+            proc.stdout.close()
+    if returncode != 0:
+        raise subprocess.CalledProcessError(returncode, command)
+    return b"".join(chunks)
 
 
 def get(app, path, query):
@@ -49,23 +114,34 @@ def get(app, path, query):
 
 def response(command):
     """Require one fresh HTTP 200 and a complete JSON response from the scoped command."""
-    result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=45, check=True)
-    if len(result.stdout) > MAX_RESPONSE_BYTES:
-        raise ValueError("response exceeds bound")
-    parts = re.split(rb"\r?\n\r?\n", result.stdout, maxsplit=1)
+    raw = _run_bounded(command, max_bytes=MAX_RESPONSE_BYTES, timeout=COMMAND_TIMEOUT)
+    parts = re.split(rb"\r?\n\r?\n", raw, maxsplit=1)
     if len(parts) != 2:
         raise ValueError("malformed HTTP response")
     head, body = parts
-    status, headers = head.decode("ascii").split("\n", maxsplit=1)
-    if not re.fullmatch(r"HTTP/\S+\s+200(?:\s+[^\r\n]+)?\s*", status):
+    lines = re.split(r"\r?\n", head.decode("ascii"))
+    if len(lines) < 2:
+        raise ValueError("malformed HTTP response")
+    status, header_lines = lines[0], lines[1:]
+    if not STATUS_LINE_RE.fullmatch(status):
         raise ValueError("expected fresh 200")
-    fields = Parser().parsestr(headers)
+    for line in header_lines:
+        if not HEADER_LINE_RE.fullmatch(line):
+            raise ValueError("malformed HTTP header")
+    fields = HeaderParser().parsestr("\n".join(header_lines))
+    if fields.defects or fields.get_payload() or len(fields) != len(header_lines):
+        raise ValueError("malformed HTTP headers")
     if _has_next_link(fields.get_all("link", [])):
         raise ValueError("cohort exceeds one returned page")
     dates = fields.get_all("date", [])
     if len(dates) != 1 or (observed := parsedate_to_datetime(dates[0])).tzinfo is None:
         raise ValueError("expected one timezone-aware response Date")
-    parsed = json.loads(body, object_pairs_hook=_unique_fields, parse_constant=_reject_json_constant)
+    parsed = json.loads(
+        body,
+        object_pairs_hook=_unique_fields,
+        parse_constant=_reject_json_constant,
+        parse_float=_parse_finite_float,
+    )
     if not isinstance(parsed, dict):
         raise ValueError("expected JSON object response")
     return observed.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), parsed
