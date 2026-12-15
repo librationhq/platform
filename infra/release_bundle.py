@@ -37,10 +37,17 @@ def build(source: Path, migrations: Path | None, version: str, out: Path) -> tup
         raise ValueError('--out already exists and is not empty')
     files = {}
     for rel in migrate.BUNDLE_FILES:
-        if not (source / rel).is_file():
-            raise ValueError(f'required source file {rel} is missing')
-        files[rel] = (source / rel).read_bytes()  # The bytes read once are the bytes hashed and written.
-    corpus = migrate.capture(migrations if migrations is not None else source / 'db/migrations')
+        try:
+            files[rel] = migrate._read(source, rel)  # One non-blocking, nofollow regular-file read.
+        except ValueError as exc:
+            if str(exc) == f'bundle file {migrate.shown(rel)} is missing':
+                raise ValueError(f'required source file {migrate.shown(rel)} is missing') from None
+            raise
+    corpus = (
+        migrate.capture(migrations)
+        if migrations is not None
+        else migrate.capture_subpath(source, 'db/migrations')
+    )
     data = migrate.manifest_bytes(version, [[rel, hashlib.sha256(files[rel]).hexdigest()] for rel in files],
                                   [[m.version, m.name, m.sha] for m in corpus])
     staging = Path(tempfile.mkdtemp(prefix='.release-bundle-', dir=out.parent))
@@ -71,8 +78,11 @@ def main(argv=None) -> int:
     try:
         sha, count = build(args.source, args.migrations, args.version, args.out)
         print(f'release-bundle: built {migrate.shown(args.version)} manifest {sha} ({count} migrations)')
-    except (ValueError, OSError, UnicodeError) as exc:
+    except (ValueError, UnicodeError) as exc:
         print(f'release-bundle: REFUSED: {migrate.shown(str(exc))}', file=sys.stderr)
+        return 1
+    except OSError as exc:
+        print(f'release-bundle: REFUSED: {migrate.shown(exc.strerror or "I/O error")}', file=sys.stderr)
         return 1
     return 0
 

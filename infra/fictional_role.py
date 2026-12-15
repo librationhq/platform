@@ -2,10 +2,26 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import os
+from pathlib import Path
 import sys
 
 import psycopg
+
+
+def _load_migrate():
+    spec = importlib.util.spec_from_file_location(
+        "_libration_infra_migrate", Path(__file__).resolve().with_name("migrate.py")
+    )
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+_migrate = _load_migrate()
 
 
 FICTIONAL_TENANT = "00000000-0000-4000-8000-000000000001"
@@ -45,15 +61,19 @@ def enable_fictional_role(conn, *, database):
         # spine_app can CONNECT to any other connectable database (including
         # postgres or template1 via PostgreSQL's default PUBLIC CONNECT grant).
         reachable_other_dbs = conn.execute("""
-            SELECT COALESCE(string_agg(datname, ', ' ORDER BY datname), '')
+            SELECT COALESCE(array_agg(datname::text ORDER BY datname), ARRAY[]::text[])
               FROM pg_database
              WHERE datallowconn
                AND datname <> current_database()
                AND has_database_privilege('spine_app', oid, 'CONNECT')
         """).fetchone()[0]
         if reachable_other_dbs:
+            if isinstance(reachable_other_dbs, str):
+                formatted_dbs = _migrate.shown(reachable_other_dbs)
+            else:
+                formatted_dbs = ", ".join(_migrate.shown(name) for name in reachable_other_dbs)
             raise Refused(
-                f"spine_app must not hold CONNECT on other databases ({reachable_other_dbs}); "
+                f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
                 "revoke CONNECT from PUBLIC and spine_app on those databases first"
             )
         conn.execute("LOCK TABLE spine.tenants IN ACCESS EXCLUSIVE MODE")
@@ -94,6 +114,11 @@ def enable_fictional_role(conn, *, database):
                         WHERE member = app.oid
                           AND roleid <> 'spine_console_reader'::regrole
                    )
+                   AND NOT EXISTS (
+                       SELECT FROM pg_auth_members
+                        WHERE roleid = 'spine_app'::regrole
+                          AND member <> current_user::regrole
+                   )
             )
         """).fetchone()[0]:
             raise Refused("spine_app must keep its non-owner RLS-bound role attributes")
@@ -133,14 +158,35 @@ def main(argv=None):
         print("fictional role refused: SPINE_MIGRATE_DATABASE_URL is unset", file=sys.stderr)
         return 2
     try:
-        with psycopg.connect(owner_dsn, connect_timeout=10) as conn:
+        scrubbed_pg = _migrate.prepare_pg_env(owner_dsn, os.environ)
+    except ValueError as exc:
+        print(f"fictional role refused: {_migrate.shown(str(exc))}", file=sys.stderr)
+        return 2
+    saved_env = {
+        key: value
+        for key, value in os.environ.items()
+        if key.startswith("PG") or key == "SPINE_MIGRATE_DATABASE_URL"
+    }
+    try:
+        for key in list(os.environ):
+            if key.startswith("PG"):
+                os.environ.pop(key, None)
+        os.environ.pop("SPINE_MIGRATE_DATABASE_URL", None)
+        os.environ.update(scrubbed_pg)
+        connect_kwargs = {} if "PGCONNECT_TIMEOUT" in scrubbed_pg else {"connect_timeout": 10}
+        with psycopg.connect("", **connect_kwargs) as conn:
             enable_fictional_role(conn, database=args.database)
     except Refused as exc:
-        print(f"fictional role refused: {exc}", file=sys.stderr)
+        print(f"fictional role refused: {_migrate.shown(str(exc))}", file=sys.stderr)
         return 2
     except (psycopg.Error, ValueError):
         print("fictional role refused: the owner connection or database verification failed", file=sys.stderr)
         return 2
+    finally:
+        for key in list(os.environ):
+            if key.startswith("PG"):
+                os.environ.pop(key, None)
+        os.environ.update(saved_env)
     print("The fictional spine_app login and reader grant are enabled.")
     return 0
 
