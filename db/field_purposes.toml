@@ -2089,6 +2089,11 @@ purpose = "Earliest timestamp when a burst-throttled overflow item becomes eligi
 data_class = "structural"
 retention_basis = "ephemeral_operational"
 
+[spine.intake_overflow.contested_report_id]
+purpose = "Generated column extracting the contested report UUID from a queued appeal payload so alarm checks use an index under FORCE-RLS; cleared to NULL when done."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
 # ── spine.last_inch_holders ─────────────────────────────────────────
 [spine.last_inch_holders.tenant_id]
 purpose = "Campus tenant boundary enforcing FORCE-RLS on last-inch follow-up holdings."
@@ -3456,6 +3461,52 @@ purpose = "Timestamp when the pause lifted and the retention clock resumed count
 data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
+# ── spine.retention_policies ─────────────────────────────────────────
+[spine.retention_policies.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on institutional retention schedules."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.policy_id]
+purpose = "Primary key identifying one immutable institutional retention policy schedule."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.data_class]
+purpose = "Shreddable content class (initially report_content) governed by this retention schedule."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.policy_ref]
+purpose = "Campus-unique institutional policy reference pinned into retention clocks governed by this schedule."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.retention_seconds]
+purpose = "Ratified retention duration in whole seconds (60 seconds to 10 years) used to compute content clock expiry."
+data_class = "structural"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.established_by]
+purpose = "Named campus seat (approver or shield_officer) that established this institutional retention schedule."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.established_at]
+purpose = "Timestamp when this institutional retention schedule was established."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.superseded_at]
+purpose = "Timestamp when this retention schedule was superseded by a newer campus policy (NULL while active)."
+data_class = "audit_proof"
+retention_basis = "campus_configuration"
+
+[spine.retention_policies.superseded_by]
+purpose = "Named campus seat that superseded this retention schedule (NULL while active)."
+data_class = "campus_staff"
+retention_basis = "campus_configuration"
+
 # ── spine.ride_back_asks ─────────────────────────────────────────
 [spine.ride_back_asks.ask_id]
 purpose = "Primary key identifying one post-fix confirmation question sent to the reporter."
@@ -3711,6 +3762,72 @@ retention_basis = "campus_configuration"
 purpose = "Timestamp when this policy row was last updated."
 data_class = "structural"
 retention_basis = "campus_configuration"
+
+# ── spine.serious_event_modes ─────────────────────────────────────────
+[spine.serious_event_modes.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS on notify-channel serious-event mode episodes."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.mode_id]
+purpose = "Primary key identifying one immutable notify-channel serious-event mode episode."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.activated_by]
+purpose = "Named active campus approver seat (excluding shield seats) that activated serious-event mode."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.reason]
+purpose = "Visible human-written operational reason justifying why serious-event mode was activated."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.scope_zone]
+purpose = "Optional campus zone scoping this serious-event mode episode (NULL means campus-wide)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.activated_at]
+purpose = "Causal timestamp when the serious-event mode episode was activated."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.ttl_minutes]
+purpose = "Strictly bounded duration in minutes (5..240) governing automatic expiry of this episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.expires_at]
+purpose = "Exact deadline (activated_at + ttl_minutes) when this serious-event mode episode automatically expires."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.supersedes_mode_id]
+purpose = "Optional foreign key chaining an explicit renewal episode to the prior renewed mode_id in the same scope."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.ended_at]
+purpose = "Timestamp when this serious-event mode episode ended via stand-down, expiry, or renewal (NULL while live)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.ended_reason]
+purpose = "Closed ending classification ('stood_down', 'expired', or 'renewed') recorded once when the episode ends."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.ended_by]
+purpose = "Named active campus approver seat that stood down or renewed the episode (NULL on automatic expiry)."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.serious_event_modes.end_reason_text]
+purpose = "Visible human-written operational reason required when an approver stands down or renews the episode."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
 
 # ── spine.staging_quarantine ─────────────────────────────────────────
 [spine.staging_quarantine.quarantine_id]
