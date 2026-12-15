@@ -667,11 +667,16 @@ class Contested(_Campus):
         # joined `HUMAN_ACT_LITERALS`), all 4 card-scoped substantive acts on her
         # card, so the contested act kinds staged on her card move 29 -> 33
         # (37 + 6 - 5 - 3 - 2).
+        # RE-MEASURED 2026-12-15 (Phase 3 P0 two-human dual control, 0157):
+        # 38 refusing (`access.holder_registered` seated in `HUMAN_ACT_LITERALS`
+        # so omitted or blank human `_actor` quarantines while explicit
+        # `system_job` worker seals still fold per P-5) and 6 mixed, so the
+        # contested act kinds staged on her card move 33 -> 34 (38 + 6 - 5 - 3 - 2).
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (37, 6, 5, 3, 2, 33, 2), "the census moved: count it again")
+            (38, 6, 5, 3, 2, 34, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)

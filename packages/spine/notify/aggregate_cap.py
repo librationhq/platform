@@ -1034,6 +1034,7 @@ def check_windowed_aggregate_cap(
     window_clock: datetime | None = None,
     include_live_claims: bool = False,
     thaw_only: bool = False,
+    dual_control_authorized: bool = False,
 ) -> tuple[AggregateCapDecision, datetime]:
     """Evaluate Gate 6's rolling-window aggregate cap against live PG state.
 
@@ -1054,6 +1055,9 @@ def check_windowed_aggregate_cap(
         include_live_claims, label="include_live_claims"
     )
     thaw_only = _require_exact_bool(thaw_only, label="thaw_only")
+    dual_control_authorized = _require_exact_bool(
+        dual_control_authorized, label="dual_control_authorized"
+    )
     assert_session_tenant(cur, tenant_id)
     enforce_upper_bound = window_clock is not None
     now_utc = effective_window_clock(cur, window_clock)
@@ -1120,7 +1124,10 @@ def check_windowed_aggregate_cap(
     _cand_approval_id, cand_approver_ref, cand_artifact, cand_count, cand_traces = crow[:5]
     cand_harm_correction = len(crow) >= 6 and crow[5] is True
 
-    cand_two_human = is_two_human_approval(cand_approver_ref, cand_artifact)
+    cand_two_human = (
+        is_two_human_approval(cand_approver_ref, cand_artifact)
+        or dual_control_authorized
+    )
 
     vetted_queued_ids: frozenset[str] | None = None
     if thaw_only:

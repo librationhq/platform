@@ -143,6 +143,7 @@ from typing import Iterable
 
 import psycopg
 
+from packages.spine import dual_control as _dual_control
 from packages.spine.notify.aggregate_cap import (
     AggregateCapExceeded,
     EpochStale,
@@ -323,8 +324,17 @@ def _require_fictional(cur, *, tenant_id: str, lock: bool = False) -> None:
 # which is why a MISSING policy row raises rather than defaulting.
 
 
+def _db_now(conn) -> datetime:
+    with conn.cursor() as cur:
+        cur.execute("SELECT now()")
+        return cur.fetchone()[0]
+
+
 def current_epoch(conn, *, tenant_id: str, notice_id: str,
-                  window_clock: datetime | None = None) -> dict:
+                  window_clock: datetime | None = None,
+                  dual_control_request_id: str | None = None,
+                  dual_control_now: datetime | None = None,
+                  dual_control_zone: str | None = None) -> dict:
     """What can be observed of §5.7's epoch, right now.
 
     **THE APPROVAL LEG IS THE ROW *AND* ITS LIVE TOKENS**, because
@@ -333,6 +343,10 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
     is INSERT-only, so the row alone could never move.
     """
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     try:
         notice_id = canonical_notice_id(notice_id)
     except ValueError as exc:
@@ -462,7 +476,8 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
         # and it is §5.6.3's FIRST check, the one this module claims to
         # have built. **My release witness used a DIFFERENT release, so
         # it stopped at exactly the boundary of its own demonstration.**
-        cur.execute("SELECT artifact->>'snapshot_id', approver_ref, artifact "
+        cur.execute("SELECT artifact->>'snapshot_id', approver_ref, artifact, "
+                    "rendering_hash "
                     "FROM spine.approvals "
                     "WHERE tenant_id = %s AND approval_id = %s",
                     (tenant_id, approval_id))
@@ -512,6 +527,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
             raise EpochStale(
                 f"the {which} send FREEZE is live (§5.6.3's kill switch): "
                 "no wire proceeds while it holds")
+        over_cap_dc: dict | None = None
         if signed and signed[0] and not cand_two_human:
             # census R2: the E9.2 cap gate — the one gate binding the
             # machine's power to reach many people — read the count across
@@ -528,11 +544,44 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                         (tenant_id, canon_snap_id))
             srow = cur.fetchone()
             if srow and srow[0] is not None and srow[0] > cap:
-                raise EpochStale(
-                    f"the signed audience is {srow[0]} people and E9.2's "
-                    f"cap is {cap}: one named human's approval reaches at "
-                    f"most {cap} — a DISTINCT SECOND approval is required, "
-                    "and that ceremony is unbuilt (named, not simulated)")
+                if dual_control_request_id is None:
+                    raise EpochStale(
+                        f"the signed audience is {srow[0]} people and E9.2's "
+                        f"cap is {cap}: one named human's approval reaches at "
+                        f"most {cap} — a DISTINCT SECOND approval is required "
+                        "(pass dual_control_request_id)")
+                rendering_hash = signed[3] if len(signed) > 3 else None
+                if rendering_hash is None:
+                    raise EpochStale(
+                        f"notice {notice_id!r} lacks approval rendering_hash "
+                        "for over-cap dual-control verification")
+                dc_now = (
+                    dual_control_now
+                    if dual_control_now is not None
+                    else _db_now(conn)
+                )
+                try:
+                    dc_req = _dual_control.authorize_over_cap_send(
+                        conn,
+                        tenant_id=tenant_id,
+                        request_id=dual_control_request_id,
+                        notice_id=notice_id,
+                        recipient_count=int(srow[0]),
+                        artifact_hash=bytes(rendering_hash),
+                        executed_by_ref="dispatch-fence",
+                        now=dc_now,
+                        zone=None,
+                        consume=False,
+                    )
+                except (ValueError, PermissionError) as exc:
+                    raise EpochStale(
+                        f"over-cap send dual-control authorization refused "
+                        f"(audience {srow[0]} > cap {cap}): {exc}"
+                    ) from exc
+                over_cap_dc = {
+                    "dual_control_request_id": dc_req.request_id,
+                    "dual_control_commitment": dc_req.action_commitment_hex,
+                }
         # Gate-6 rolling-window aggregate cap (#655): single-signature
         # notices cannot split an audience across smaller sends inside the
         # rolling window to bypass E9.2's cap.
@@ -544,12 +593,18 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
             window_seconds=window_seconds,
             window_clock=window_clock,
             include_live_claims=False,
+            **({"dual_control_authorized": True}
+               if over_cap_dc is not None else {}),
         )
         if not agg_decision.allowed:
             raise AggregateCapExceeded(
                 agg_decision.reason or "rolling-window aggregate cap exceeded",
                 decision=agg_decision,
             )
+    policy_cap_leg: dict = {"stored": True, "cap": cap, "version": capver,
+                            "window_seconds": window_seconds}
+    if over_cap_dc is not None:
+        policy_cap_leg.update(over_cap_dc)
     return {
         "approval": {"approval_id": str(approval_id), "live_tokens": live,
                      "signed_snapshot_id": signed[0] if signed else None},
@@ -558,8 +613,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                                     "version": gver},
                          "tenant": {"frozen": bool(tfrozen),
                                     "version": tver}},
-        "policy_cap": {"stored": True, "cap": cap, "version": capver,
-                       "window_seconds": window_seconds},
+        "policy_cap": policy_cap_leg,
         "graph_release": graph_release,
     }
 
@@ -640,7 +694,10 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                       return_vetted: bool = False,
                       routable_channels: Iterable[str] | None = None,
                       due_clock: datetime | None = None,
-                      budget_available: bool = True) -> str | None | ThawGrant:
+                      budget_available: bool = True,
+                      dual_control_request_id: str | None = None,
+                      dual_control_now: datetime | None = None,
+                      dual_control_zone: str | None = None) -> str | None | ThawGrant:
     """Q-33 — §5.7 ACROSS THE HOLD. Raises `EpochStale` if the
     authorization that dispatched this notice no longer stands.
 
@@ -718,6 +775,10 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
             _collect_members(routable_channels, label="routable_channels")
         )
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     try:
         notice_id = canonical_notice_id(notice_id)
     except ValueError as exc:
@@ -831,6 +892,21 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
             cap, window_seconds = parse_cap_policy(prow[0])
         except ValueError as exc:
             raise EpochStale(str(exc)) from None
+        cur.execute("SELECT value FROM spine.send_policy WHERE "
+                    "policy_key = 'global_send_freeze'")
+        grow = cur.fetchone()
+        if (grow is None or not isinstance(grow[0], dict)
+                or not isinstance(grow[0].get("frozen"), bool)):
+            raise EpochStale(
+                "the global_send_freeze row is missing or malformed — "
+                "refusing to read a kill switch whose shape cannot be "
+                "trusted")
+        cur.execute("SELECT frozen FROM spine.tenant_send_freeze WHERE "
+                    "tenant_id = %s", (tenant_id,))
+        trow = cur.fetchone()
+        freeze_live = bool(grow[0]["frozen"] or (trow and trow[0]))
+        freeze_which = "GLOBAL" if grow[0]["frozen"] else "tenant"
+        over_cap_dc_verified = False
         if snapshot_id and not cand_two_human:
             # census R3: the same cap gate on the hold-release path.
             try:
@@ -844,27 +920,96 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         (tenant_id, canon_snap_id))
             srow = cur.fetchone()
             if srow and srow[0] is not None and srow[0] > cap:
-                raise EpochStale(
-                    f"notice {notice_id!r}: the cap moved under the hold "
-                    f"— the signed audience is {srow[0]} people and "
-                    f"E9.2's cap is now {cap}; the operator's stop order "
-                    "stops held sends too")
-        cur.execute("SELECT value FROM spine.send_policy WHERE "
-                    "policy_key = 'global_send_freeze'")
-        grow = cur.fetchone()
-        if (grow is None or not isinstance(grow[0], dict)
-                or not isinstance(grow[0].get("frozen"), bool)):
+                eff_dc_id = dual_control_request_id
+                if eff_dc_id is None:
+                    cur.execute(
+                        "SELECT o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
+                        "FROM spine.outbox o "
+                        "WHERE o.tenant_id = %s "
+                        "  AND o.payload_ref->>'notice_id' = %s "
+                        "  AND o.state IN ('executed', 'acknowledged') "
+                        "  AND (o.claimed_epoch->'policy_cap' ? 'dual_control_request_id') "
+                        "ORDER BY o.claimed_at DESC NULLS LAST, o.outbox_id DESC LIMIT 1",
+                        (tenant_id, str(notice_id)),
+                    )
+                    pinned_row = cur.fetchone()
+                    eff_dc_id = pinned_row[0] if pinned_row and pinned_row[0] else None
+                if eff_dc_id is None:
+                    raise EpochStale(
+                        f"notice {notice_id!r}: the cap moved under the hold "
+                        f"— the signed audience is {srow[0]} people and "
+                        f"E9.2's cap is now {cap}; the operator's stop order "
+                        "stops held sends too")
+                if rendering_hash is None:
+                    raise EpochStale(
+                        f"notice {notice_id!r} lacks approval rendering_hash "
+                        "for over-cap dual-control verification")
+                # Never burn a fresh dual-control grant if a send freeze is
+                # already live; refuse with the freeze EpochStale first.
+                if freeze_live:
+                    raise EpochStale(
+                        f"the {freeze_which} send FREEZE is live: a held send "
+                        "does not outlive the kill switch")
+                if dual_control_now is not None:
+                    dc_now = dual_control_now
+                else:
+                    cur.execute("SELECT now()")
+                    dc_now = cur.fetchone()[0]
+                try:
+                    validated_dc_id = _dual_control.validate_request_id(eff_dc_id)
+                    cur.execute(
+                        "SELECT state FROM spine.dual_control_requests "
+                        "WHERE tenant_id = %s AND request_id = %s",
+                        (tenant_id, validated_dc_id),
+                    )
+                    dc_state_row = cur.fetchone()
+                    dc_state = dc_state_row[0] if dc_state_row else None
+                    if dc_state == "consumed":
+                        # Same-notice re-verification after initial single-use
+                        # consumption: still re-checks notice binding, TTL, and
+                        # live campus-wide authority of BOTH distinct signers.
+                        _dual_control._verify_consumed_over_cap_send_in_tx(
+                            conn,
+                            tenant_id=tenant_id,
+                            request_id=validated_dc_id,
+                            notice_id=notice_id,
+                            recipient_count=int(srow[0]),
+                            artifact_hash=bytes(rendering_hash),
+                            now=dc_now,
+                        )
+                    else:
+                        # Fresh countersigned hold-release grant: consume once
+                        # inside this transaction so it can never be replayed
+                        # indefinitely across holds, and rolls back if any
+                        # later guard refuses.
+                        dc_target, dc_payload = (
+                            _dual_control.build_over_cap_send_payload(
+                                notice_id=notice_id,
+                                recipient_count=int(srow[0]),
+                                artifact_hash=bytes(rendering_hash),
+                                zone=None,
+                            )
+                        )
+                        _dual_control._consume_dual_control_in_tx(
+                            conn,
+                            tenant_id=tenant_id,
+                            request_id=validated_dc_id,
+                            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                            target_ref=dc_target,
+                            action_payload=dc_payload,
+                            executed_by_ref="dispatch-hold",
+                            now=dc_now,
+                            zone=None,
+                        )
+                except (ValueError, PermissionError) as exc:
+                    raise EpochStale(
+                        f"notice {notice_id!r}: over-cap dual-control hold "
+                        f"verification refused: {exc}"
+                    ) from exc
+                over_cap_dc_verified = True
+        if freeze_live:
             raise EpochStale(
-                "the global_send_freeze row is missing or malformed — "
-                "refusing to read a kill switch whose shape cannot be "
-                "trusted")
-        cur.execute("SELECT frozen FROM spine.tenant_send_freeze WHERE "
-                    "tenant_id = %s", (tenant_id,))
-        trow = cur.fetchone()
-        if grow[0]["frozen"] or (trow and trow[0]):
-            which = "GLOBAL" if grow[0]["frozen"] else "tenant"
-            raise EpochStale(
-                f"the {which} send FREEZE is live: a held send does not "
+                f"the {freeze_which} send FREEZE is live: a held send does not "
                 "outlive the kill switch")
         agg_decision, effective_now = check_windowed_aggregate_cap(
             cur,
@@ -875,6 +1020,8 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
             window_clock=window_clock,
             include_live_claims=True,
             thaw_only=True,
+            **({"dual_control_authorized": True}
+               if over_cap_dc_verified else {}),
         )
         if not agg_decision.allowed:
             if should_stamp_aggregate_cap_hold(agg_decision):
@@ -894,9 +1041,10 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 decision=agg_decision,
             )
         else:
+            effective_two_human = cand_two_human or over_cap_dc_verified
             vetted_delivery_ids = (
                 None
-                if (cand_two_human or cand_harm_correction)
+                if (effective_two_human or cand_harm_correction)
                 else agg_decision.vetted_delivery_ids
             )
             should_stamp = stamp_thaw and budget_available
@@ -919,7 +1067,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     )
                     drow = cur.fetchone()
                     should_stamp = bool(drow and drow[0])
-            if (should_stamp and not cand_two_human and not cand_harm_correction
+            if (should_stamp and not effective_two_human and not cand_harm_correction
                     and _is_notice_sendable_for_thaw(
                         cur,
                         tenant_id=tenant_id,
@@ -1080,7 +1228,10 @@ def _notice_of(payload, outbox_id: str) -> str:
 
 def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                    lease_seconds: int, fictional_only: bool = False,
-                   window_clock: datetime | None = None) -> dict:
+                   window_clock: datetime | None = None,
+                   dual_control_request_id: str | None = None,
+                   dual_control_now: datetime | None = None,
+                   dual_control_zone: str | None = None) -> dict:
     """Take a single-claimant lease and PIN the epoch inside the claim.
 
     `0002`'s `lease_shape` CHECK already requires a claimed row to carry
@@ -1088,6 +1239,10 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     — the database refuses a claim without one.
     """
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
@@ -1097,14 +1252,16 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     if row is None:
         raise EpochStale(f"no outbox item {outbox_id!r} in this tenant")
     notice_id = _notice_of(row[0], outbox_id)
+    epoch_kwargs: dict = {}
+    if window_clock is not None:
+        epoch_kwargs["window_clock"] = window_clock
+    if dual_control_request_id is not None:
+        epoch_kwargs["dual_control_request_id"] = dual_control_request_id
+        epoch_kwargs["dual_control_now"] = dual_control_now
+        epoch_kwargs["dual_control_zone"] = None
     try:
-        if window_clock is None:
-            epoch = current_epoch(conn, tenant_id=tenant_id,
-                                  notice_id=notice_id)
-        else:
-            epoch = current_epoch(conn, tenant_id=tenant_id,
-                                  notice_id=notice_id,
-                                  window_clock=window_clock)
+        epoch = current_epoch(conn, tenant_id=tenant_id,
+                              notice_id=notice_id, **epoch_kwargs)
     except AggregateCapExceeded:
         # #2618: NEVER stamp a sticky aggregate_cap_hold from the stale
         # unlocked `current_epoch()` decision. Re-verify `notices.state =
@@ -1168,17 +1325,9 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         if fresh_refusal is not None:
             raise fresh_refusal
         if recheck_allowed:
-            if window_clock is None:
-                epoch = current_epoch(
-                    conn, tenant_id=tenant_id, notice_id=notice_id
-                )
-            else:
-                epoch = current_epoch(
-                    conn,
-                    tenant_id=tenant_id,
-                    notice_id=notice_id,
-                    window_clock=window_clock,
-                )
+            epoch = current_epoch(
+                conn, tenant_id=tenant_id, notice_id=notice_id, **epoch_kwargs
+            )
 
     cap_refusal: EpochStale | None = None
     claimed = False
@@ -1186,6 +1335,11 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         epoch.get("approval", {}).get("approval_id")
         if isinstance(epoch, dict) and isinstance(epoch.get("approval"), dict)
         else None
+    )
+    claim_dc_authorized = bool(
+        isinstance(epoch, dict)
+        and isinstance(epoch.get("policy_cap"), dict)
+        and epoch["policy_cap"].get("dual_control_request_id")
     )
     # #655 + #2299: wrap the per-tenant aggregate-cap serialization,
     # `pending -> claimed` UPDATE, and (when `fictional_only`) `SELECT
@@ -1229,6 +1383,8 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     window_seconds=window_seconds,
                     window_clock=window_clock,
                     include_live_claims=True,
+                    **({"dual_control_authorized": True}
+                       if claim_dc_authorized else {}),
                 )
                 if not decision.allowed:
                     if should_stamp_aggregate_cap_hold(decision):
@@ -1272,13 +1428,20 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
 def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                             claimant: str,
                             window_clock: datetime | None = None,
-                            fictional_only: bool = False) -> tuple[str, dict]:
+                            fictional_only: bool = False,
+                            dual_control_request_id: str | None = None,
+                            dual_control_now: datetime | None = None,
+                            dual_control_zone: str | None = None) -> tuple[str, dict]:
     """Pre-transaction epoch validation for `proceed_to_wire` and `run_send`'s
     atomic fictional-enclosure mint (#2299). Verifies connection contract,
     live claim ownership, and epoch equality (recording any durable Gate-6
     aggregate-cap hold and releasing on `EpochStale`), and returns
     `(notice_id, now_epoch)`."""
     _assert_connection_contract(conn)
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT payload_ref, claimed_epoch, state, claimant "
@@ -1308,17 +1471,36 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
         if isinstance(pinned, dict) and isinstance(pinned.get("approval"), dict)
         else None
     )
+    pinned_dc_id = (
+        pinned.get("policy_cap", {}).get("dual_control_request_id")
+        if isinstance(pinned, dict) and isinstance(pinned.get("policy_cap"), dict)
+        else None
+    )
+    if (
+        dual_control_request_id is not None
+        and pinned_dc_id is not None
+        and dual_control_request_id != pinned_dc_id
+    ):
+        _release(conn, tenant_id, outbox_id, claimant)
+        raise EpochStale(
+            "dual_control_request_id does not match the claimed epoch's pinned grant"
+        )
 
+    # R2-F1: Only use/consume dual control when the claimed epoch actually
+    # pinned an over-cap dual-control grant. Never burn a caller-supplied
+    # dual_control_request_id on an under-cap send (`pinned_dc_id is None`).
     # Recompute. `current_epoch` itself refuses a notice that is no
     # longer approved, which is the independent re-read.
+    epoch_kwargs: dict = {}
+    if window_clock is not None:
+        epoch_kwargs["window_clock"] = window_clock
+    if pinned_dc_id is not None:
+        epoch_kwargs["dual_control_request_id"] = pinned_dc_id
+        epoch_kwargs["dual_control_now"] = dual_control_now
+        epoch_kwargs["dual_control_zone"] = None
     try:
-        if window_clock is None:
-            now_epoch = current_epoch(conn, tenant_id=tenant_id,
-                                      notice_id=notice_id)
-        else:
-            now_epoch = current_epoch(conn, tenant_id=tenant_id,
-                                      notice_id=notice_id,
-                                      window_clock=window_clock)
+        now_epoch = current_epoch(conn, tenant_id=tenant_id,
+                                  notice_id=notice_id, **epoch_kwargs)
     except AggregateCapExceeded:
         # #2618: re-verify notice state, policy cap, and aggregate cap under
         # `lock_tenant_aggregate_cap()` before stamping any sticky hold.
@@ -1393,17 +1575,10 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
             raise fresh_refusal
         if recheck_allowed:
             try:
-                if window_clock is None:
-                    now_epoch = current_epoch(
-                        conn, tenant_id=tenant_id, notice_id=notice_id
-                    )
-                else:
-                    now_epoch = current_epoch(
-                        conn,
-                        tenant_id=tenant_id,
-                        notice_id=notice_id,
-                        window_clock=window_clock,
-                    )
+                now_epoch = current_epoch(
+                    conn, tenant_id=tenant_id, notice_id=notice_id,
+                    **epoch_kwargs
+                )
             except EpochStale:
                 _release(conn, tenant_id, outbox_id, claimant)
                 raise
@@ -1423,7 +1598,9 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
                           claimant: str, notice_id: str,
                           pinned_approval_id: str | None = None,
                           window_clock: datetime | None = None,
-                          fictional_only: bool = False) -> AggregateCapExceeded | None:
+                          fictional_only: bool = False,
+                          pinned_dc_id: str | None = None,
+                          dual_control_now: datetime | None = None) -> AggregateCapExceeded | None:
     """Execute Gate 6's serialized rolling-window aggregate-cap check (#655)
     and the compare-and-proceed `claimed -> executed` fence on `cur` inside
     the caller's open transaction (#2299).
@@ -1471,6 +1648,8 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
         window_seconds=window_seconds,
         window_clock=window_clock,
         include_live_claims=False,
+        **({"dual_control_authorized": True}
+           if pinned_dc_id is not None else {}),
     )
     if not decision.allowed:
         if should_stamp_aggregate_cap_hold(decision):
@@ -1489,6 +1668,58 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
             decision.reason or "rolling-window aggregate cap exceeded",
             decision=decision,
         )
+
+    dc_by = claimant
+    if pinned_dc_id is not None:
+        # R2-F1: Atomically consume the pinned over-cap dual-control grant AND
+        # transition spine.outbox to `executed` inside the caller's open
+        # transaction. If the outbox fence fails (e.g. expired lease), raising
+        # EpochStale rolls back BOTH `state='consumed'` and `spine.event_staging`.
+        cur.execute(
+            "SELECT s.recipient_count, a.rendering_hash "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "JOIN spine.impact_snapshots s "
+            "  ON s.tenant_id = n.tenant_id "
+            " AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
+            "WHERE n.tenant_id = %s AND n.notice_id = %s",
+            (tenant_id, notice_id),
+        )
+        dc_meta = cur.fetchone()
+        if dc_meta is None or dc_meta[0] is None or dc_meta[1] is None:
+            raise EpochStale(
+                "cannot resolve signed audience or rendering_hash for over-cap "
+                "dual-control consumption"
+            )
+        if dual_control_now is not None:
+            dc_now = dual_control_now
+        else:
+            cur.execute("SELECT now()")
+            dc_now = cur.fetchone()[0]
+        try:
+            dc_target, dc_payload = _dual_control.build_over_cap_send_payload(
+                notice_id=notice_id,
+                recipient_count=int(dc_meta[0]),
+                artifact_hash=bytes(dc_meta[1]),
+                zone=None,
+            )
+            consumed_dc = _dual_control._consume_dual_control_in_tx(
+                cur.connection,
+                tenant_id=tenant_id,
+                request_id=pinned_dc_id,
+                power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                target_ref=dc_target,
+                action_payload=dc_payload,
+                executed_by_ref=claimant,
+                now=dc_now,
+                zone=None,
+            )
+        except (ValueError, PermissionError) as exc:
+            raise EpochStale(
+                f"over-cap dual-control consumption refused before wire: {exc}"
+            ) from exc
+        dc_by = consumed_dc.consumed_by_ref
 
     # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
     # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
@@ -1721,9 +1952,16 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
         # "single-claimant leases WITH EXPIRY", and nothing read
         # `lease_expires_at` — a door claimed with a negative lease,
         # confirmed it had expired, and reached the wire.
-        "  AND o.lease_expires_at > clock_timestamp()",
+        "  AND o.lease_expires_at > clock_timestamp() "
+        "  AND (NOT (o.claimed_epoch->'policy_cap' ? 'dual_control_request_id') "
+        "       OR EXISTS (SELECT 1 FROM spine.dual_control_requests d "
+        "                  WHERE d.tenant_id = o.tenant_id "
+        "                    AND d.request_id::text = "
+        "                        o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
+        "                    AND d.state = 'consumed' "
+        "                    AND d.consumed_by_ref = %(dc_by)s))",
         {"t": tenant_id, "o": outbox_id, "c": claimant,
-         "n": notice_id,
+         "dc_by": dc_by, "n": notice_id,
          "dispatched_at": effective_now.isoformat()})
     if cur.rowcount != 1:
         raise EpochStale(
@@ -1737,7 +1975,10 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
 
 def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                     claimant: str, fictional_only: bool = False,
-                    window_clock: datetime | None = None) -> dict:
+                    window_clock: datetime | None = None,
+                    dual_control_request_id: str | None = None,
+                    dual_control_now: datetime | None = None,
+                    dual_control_zone: str | None = None) -> dict:
     """Authorize the provider call — **compare-and-proceed INSIDE the
     claim**, which is the whole of FX-4's cure.
 
@@ -1753,11 +1994,20 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     """
     notice_id, now_epoch = prepare_proceed_to_wire(
         conn, tenant_id=tenant_id, outbox_id=outbox_id, claimant=claimant,
-        window_clock=window_clock, fictional_only=fictional_only)
+        window_clock=window_clock, fictional_only=fictional_only,
+        dual_control_request_id=dual_control_request_id,
+        dual_control_now=dual_control_now,
+        dual_control_zone=dual_control_zone)
     pinned_approval_id = (
         now_epoch.get("approval", {}).get("approval_id")
         if isinstance(now_epoch, dict)
         and isinstance(now_epoch.get("approval"), dict)
+        else None
+    )
+    pinned_dc_id = (
+        now_epoch.get("policy_cap", {}).get("dual_control_request_id")
+        if isinstance(now_epoch, dict)
+        and isinstance(now_epoch.get("policy_cap"), dict)
         else None
     )
     # #655 + #2299: wrap Gate-6 per-tenant serialization, `claimed -> executed`,
@@ -1774,7 +2024,10 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                 claimant=claimant, notice_id=notice_id,
                 pinned_approval_id=pinned_approval_id,
                 window_clock=window_clock,
-                fictional_only=fictional_only)
+                fictional_only=fictional_only,
+                **({"pinned_dc_id": pinned_dc_id,
+                    "dual_control_now": dual_control_now}
+                   if pinned_dc_id is not None else {}))
             if cap_refusal is None and fictional_only:
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
     except (EpochStale, NotFictional):

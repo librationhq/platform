@@ -63,8 +63,10 @@ now carries its `checkpoint_id`, so a verdict can NAME one that fails.
 from __future__ import annotations
 
 import base64
+from datetime import datetime
 import json
 
+from packages.spine import dual_control as _dual_control
 from packages.spine.proof.verify import FORMAT_VERSION, MAX_DEPTH
 from packages.spine.tenancy import assert_session_tenant
 
@@ -82,12 +84,13 @@ def _dec(s: str | None) -> bytes | None:
     return None if s is None else base64.b64decode(s, validate=True)
 
 
-def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
-    """Read the sealed proof for `card_id`'s tenant and return a
-    JSON-serializable export (the FULL genesis-rooted chain + every card's
-    Merkle leaves + every checkpoint). Raises ValueError if the card has no
-    events, or the tenant has no checkpoint at all — we refuse to mint a proof
-    that must fail rather than hand a skeptic a doomed bundle."""
+def _export_card_inner(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    enforce_bulk_gate: bool,
+) -> tuple[dict, int]:
     with conn.cursor() as cur:
         # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
         # GUC unset RLS empties every read below, and an empty chain would be
@@ -104,6 +107,39 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         # is a full and valid-looking proof of the WRONG campus's chain.
         # (The same call `checkpoint_card` makes before it reads.)
         assert_session_tenant(cur, tenant_id)
+        # Because `export_card` exports the ENTIRE tenant's genesis-rooted chain,
+        # `card_merkle`, and `checkpoints`, the bulk-audience check MUST be
+        # tenant-wide: a small sibling card in a tenant holding any >cap
+        # snapshot cannot bypass two-human dual control to exfiltrate the same
+        # tenant bundle (nor under-declare `subject_count`).
+        cur.execute(
+            "SELECT COALESCE(MAX(recipient_count), 0) "
+            "FROM spine.impact_snapshots "
+            "WHERE tenant_id = %s",
+            (tenant_id,),
+        )
+        max_row = cur.fetchone()
+        max_recipients = int(max_row[0]) if max_row and max_row[0] is not None else 0
+        if enforce_bulk_gate and max_recipients > 0:
+            cur.execute(
+                "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
+            )
+            prow = cur.fetchone()
+            if (
+                prow is None
+                or not isinstance(prow[0], dict)
+                or not isinstance(prow[0].get("cap"), int)
+                or isinstance(prow[0].get("cap"), bool)
+            ):
+                raise PermissionError(
+                    "blast_radius_cap is missing or malformed — refusing unguarded bulk export"
+                )
+            cap = int(prow[0]["cap"])
+            if max_recipients > cap:
+                raise PermissionError(
+                    f"tenant {tenant_id} carries a bulk audience ({max_recipients} > cap {cap}) — "
+                    "export requires two-human dual control via export_bulk_with_dual_control"
+                )
         cur.execute(
             "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
             "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
@@ -148,8 +184,93 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
             "nothing; refusing to mint a proof that proves nothing")
-    return {"format_version": FORMAT_VERSION, "events": events,
-            "card_merkle": card_merkle, "checkpoints": checkpoints}
+    return (
+        {"format_version": FORMAT_VERSION, "events": events,
+         "card_merkle": card_merkle, "checkpoints": checkpoints},
+        max_recipients,
+    )
+
+
+def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
+    """Read the sealed proof for `card_id`'s tenant and return a
+    JSON-serializable export (the FULL genesis-rooted chain + every card's
+    Merkle leaves + every checkpoint). Raises ValueError if the card has no
+    events, or the tenant has no checkpoint at all — we refuse to mint a proof
+    that must fail rather than hand a skeptic a doomed bundle.
+
+    Refuses with PermissionError when `card_id` carries a bulk audience
+    exceeding `blast_radius_cap`: bulk exports must go through
+    `export_bulk_with_dual_control`."""
+    bundle, _max_recipients = _export_card_inner(
+        conn, tenant_id=tenant_id, card_id=card_id, enforce_bulk_gate=True
+    )
+    return bundle
+
+
+def export_bulk_with_dual_control(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    request_id: str,
+    export_scope: str,
+    subject_count: int,
+    query_hash: bytes | bytearray | memoryview | str,
+    executed_by_ref: str,
+    now: datetime,
+) -> dict:
+    """Export a tenant's sealed proof bundle only after verifying and atomically
+    consuming a countersigned `bulk_person_export` two-human dual-control grant.
+
+    Enforces:
+      - `export_scope == f"card:{canonical_card_id}"` so a grant signed for
+        card A can never export card B;
+      - `subject_count >= max(len(bundle["events"]), max_snapshot_recipients)`
+        inside the same PostgreSQL transaction so an under-declared
+        `subject_count` fails closed and rolls back BOTH `state='consumed'`
+        and `spine.event_staging`;
+      - `_dual_control._assert_connection_contract(conn)` before any SQL, with
+        consumption + export in ONE atomic transaction.
+    """
+    canonical_card_id = _dual_control.validate_request_id(card_id)
+    target_ref, payload = _dual_control.build_bulk_person_export_payload(
+        export_scope=export_scope,
+        subject_count=subject_count,
+        query_hash=query_hash,
+    )
+    expected_scope = f"card:{canonical_card_id}"
+    if target_ref != expected_scope:
+        raise ValueError(
+            f"bulk_person_export export_scope must bind this exact card_id as {expected_scope!r}"
+        )
+    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
+    _dual_control._assert_connection_contract(conn)
+
+    with conn.transaction():
+        _dual_control._consume_dual_control_in_tx(
+            conn,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            power_kind=_dual_control.POWER_BULK_PERSON_EXPORT,
+            target_ref=target_ref,
+            action_payload=payload,
+            executed_by_ref=validated_executor,
+            now=now,
+            zone=None,
+        )
+        bundle, max_recipients = _export_card_inner(
+            conn,
+            tenant_id=tenant_id,
+            card_id=canonical_card_id,
+            enforce_bulk_gate=False,
+        )
+        actual_bound = max(len(bundle["events"]), max_recipients)
+        if subject_count < actual_bound:
+            raise ValueError(
+                f"authorized subject_count ({subject_count}) is less than "
+                f"actual export bound ({actual_bound})"
+            )
+        return bundle
 
 
 def _tenant_path(row_hashes: list[bytes], m: int) -> list[list[str]]:

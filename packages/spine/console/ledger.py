@@ -191,6 +191,11 @@ SEAT_ACT_LITERALS = frozenset({
     # pause/resume seals declare `system_job` and read as `machine` by type.
     "retention.hold_placed", "retention.hold_lifted",
     "retention.clock_paused", "retention.clock_resumed",
+    # Phase 3 [P0] dual_control.py (0157): two-human dual-control
+    # authorization lifecycle acts (`initiated`, `countersigned`, `refused`,
+    # `revoked`, `consumed`), card-less under 0136's card_scope. Seat's own
+    # acts (or machine worker on consume); carries no member PII.
+    "access.holder_registered",
 })
 
 #: 0002's CHECK vocabulary for `spine.events.actor_type`, less the person:

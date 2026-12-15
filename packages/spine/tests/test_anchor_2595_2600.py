@@ -317,6 +317,12 @@ class _StubCursor:
                 and card["protect"] == "protect_complete"
             ]
             return
+        if q.startswith("SELECT COALESCE(MAX(recipient_count), 0) FROM spine.impact_snapshots"):
+            self._rows = [(0,)]
+            return
+        if q.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+            self._rows = [({"cap": 150},)]
+            return
         raise AssertionError(f"unexpected SQL in stub cursor: {q}")
 
     def fetchone(self):

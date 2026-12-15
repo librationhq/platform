@@ -122,6 +122,7 @@ human are the founder's.
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping
 import hashlib
 import hmac
 import json
@@ -781,7 +782,9 @@ def _planning_timezone_for_notice(
 
 def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
              adapter, email_adapter=None,
-             send_clock: datetime | None = None, budget=None) -> dict:
+             send_clock: datetime | None = None, budget=None,
+             dual_control_request_id: str | None = None,
+             dual_control_now: datetime | None = None) -> dict:
     """Drive one authorized outbox item to per-person, PER-CHANNEL
     outcomes. Returns `{notice_id, accepted, failed, ambiguous, deferred,
     unroutable, suppressed, withdrawn, withheld}`.
@@ -812,9 +815,16 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     # minted and nothing sealed.
     _declared_wires(adapters)
     _enclosure(conn, tenant_id=tenant_id, adapters=adapters)
-    claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                   claimant=claimant, lease_seconds=60,
-                   fictional_only=fictional_only)
+    if dual_control_request_id is not None:
+        claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                       claimant=claimant, lease_seconds=60,
+                       fictional_only=fictional_only,
+                       dual_control_request_id=dual_control_request_id,
+                       dual_control_now=dual_control_now)
+    else:
+        claim_for_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                       claimant=claimant, lease_seconds=60,
+                       fictional_only=fictional_only)
 
     def _mint() -> tuple[str, str, list, list, list]:
         # #2299 + #2685: validate the authorization epoch at the top of
@@ -824,12 +834,25 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # at `'claimed'` until `proceed_to_wire_in_tx()` commits atomically
         # with `notices -> dispatching` and delivery mints below.
         pinned_approval_id = None
-        _, pinned_epoch = prepare_proceed_to_wire(
-            conn, tenant_id=tenant_id, outbox_id=outbox_id,
-            claimant=claimant, fictional_only=fictional_only)
+        pinned_dc_id = None
+        if dual_control_request_id is not None:
+            _, pinned_epoch = prepare_proceed_to_wire(
+                conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                claimant=claimant, fictional_only=fictional_only,
+                dual_control_request_id=dual_control_request_id,
+                dual_control_now=dual_control_now)
+        else:
+            _, pinned_epoch = prepare_proceed_to_wire(
+                conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                claimant=claimant, fictional_only=fictional_only)
         if (isinstance(pinned_epoch, dict)
                 and isinstance(pinned_epoch.get("approval"), dict)):
             pinned_approval_id = pinned_epoch["approval"].get("approval_id")
+        if (isinstance(pinned_epoch, dict)
+                and isinstance(pinned_epoch.get("policy_cap"), dict)):
+            pinned_dc_id = pinned_epoch["policy_cap"].get(
+                "dual_control_request_id"
+            )
 
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -1014,7 +1037,10 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     cur, tenant_id=tenant_id, outbox_id=outbox_id,
                     claimant=claimant, notice_id=notice_id,
                     pinned_approval_id=pinned_approval_id,
-                    fictional_only=fictional_only)
+                    fictional_only=fictional_only,
+                    **({"pinned_dc_id": pinned_dc_id,
+                        "dual_control_now": dual_control_now}
+                       if pinned_dc_id is not None else {}))
                 if cap_refusal is None and fictional_only:
                     _require_fictional(cur, tenant_id=tenant_id, lock=True)
                 if cap_refusal is None:
@@ -1867,7 +1893,9 @@ def _activate(conn, *, tenant_id, notice_id,
 
 def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
                 email_adapter=None,
-                send_clock: datetime | None = None, budget=None) -> dict:
+                send_clock: datetime | None = None, budget=None,
+                dual_control_request_id: str | None = None,
+                dual_control_now: datetime | None = None) -> dict:
     """Crash schedule (i)/(ii)'s recovery: a `dispatching` notice's queued
     rows are driven to outcomes and activation completes. Refuses any
     other state loudly — an `approved` notice goes through the FENCE (a
@@ -1911,7 +1939,10 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
         due_clock=send_clock,
         budget_available=budget_ok,
         return_vetted=True,
-        **({"fictional_only": True} if fictional_only else {}))
+        **({"fictional_only": True} if fictional_only else {}),
+        **({"dual_control_request_id": dual_control_request_id,
+            "dual_control_now": dual_control_now}
+           if dual_control_request_id is not None else {}))
     if isinstance(raw_grant, ThawGrant):
         thaw_lease_id = raw_grant.lease_id
         vetted_delivery_ids = raw_grant.vetted_delivery_ids
@@ -1953,7 +1984,10 @@ def resume_send(conn, *, tenant_id: str, notice_id: str, adapter,
 def release_deferred(conn, *, tenant_id: str, adapter,
                      email_adapter=None,
                      send_clock: datetime | None = None,
-                     budget=None) -> list[dict]:
+                     budget=None,
+                     dual_control_request_id: str | None = None,
+                     dual_control_request_ids: Mapping[str, str] | None = None,
+                     dual_control_now: datetime | None = None) -> list[dict]:
     """Drive every delivery whose HOLD HAS ELAPSED — the other half of the
     quiet-hours law, and the reason the first half is not a trap.
 
@@ -2033,6 +2067,11 @@ def release_deferred(conn, *, tenant_id: str, adapter,
         # and continue: one notice's stop order must not silence another
         # notice's morning release, and the rows stay queued because an
         # epoch refusal is recoverable, never an ending.
+        dc_req_id = (
+            dual_control_request_ids.get(str(notice_id))
+            if dual_control_request_ids is not None
+            else None
+        ) or dual_control_request_id
         thaw_lease_id = None
         try:
             # #2619: `verify_hold_epoch` checks `routable_channels`,
@@ -2048,7 +2087,10 @@ def release_deferred(conn, *, tenant_id: str, adapter,
                 due_clock=send_clock,
                 budget_available=budget_ok,
                 return_vetted=True,
-                **({"fictional_only": True} if fictional_only else {}))
+                **({"fictional_only": True} if fictional_only else {}),
+                **({"dual_control_request_id": dc_req_id,
+                    "dual_control_now": dual_control_now}
+                   if dc_req_id is not None else {}))
             if isinstance(raw_grant, ThawGrant):
                 thaw_lease_id = raw_grant.lease_id
                 vetted_delivery_ids = raw_grant.vetted_delivery_ids
