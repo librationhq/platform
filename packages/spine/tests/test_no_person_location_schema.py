@@ -34,6 +34,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 MIGRATIONS_DIR = ROOT / "db" / "migrations"
 MAX_NESTED_BODY_DEPTH = 8
+MAX_JSON_ESCAPE_DECODE_DEPTH = 16
 
 # Closed-positive allowlists pinned from db/migrations/0001..0155 (unchanged by 0156).
 ALLOWED_SCHEMAS: frozenset[str] = frozenset({"console", "graph", "intake_meta", "spine"})
@@ -108,6 +109,15 @@ _JSON_RETURNING_FUNCS: frozenset[str] = frozenset({
     "json_query", "json_serialize", "json_value",
 })
 _TABLE_COLUMNS_FUNCS: frozenset[str] = frozenset({"json_table", "xmltable"})
+_RECORD_RETURNING_FUNCS: frozenset[str] = frozenset({
+    "json_to_record", "json_to_recordset", "jsonb_to_record", "jsonb_to_recordset",
+})
+_FROM_PAREN_PREFIX_KWS: frozenset[str] = frozenset({
+    "from", "join", "using", "lateral", "natural", "inner", "left", "right", "full", "cross", "outer",
+})
+_NON_FROM_CLAUSE_EXPR_FUNCS: frozenset[str] = frozenset({
+    "extract", "trim", "substring", "overlay", "position",
+})
 _NON_ALIAS_CLAUSE_KWS: frozenset[str] = frozenset({
     "and", "as", "check", "except", "from", "group",
     "having", "in", "intersect", "into", "join", "limit", "offset",
@@ -604,7 +614,7 @@ def _is_ignorable_char(ch: str) -> bool:
     )
 
 
-def _decode_json_unicode_escapes(text: str) -> str:
+def _decode_json_unicode_escapes(text: str) -> tuple[list[str], bool]:
     def _sub(m: re.Match[str]) -> str:
         hex_val = m.group(1) or m.group(2) or m.group(3)
         if hex_val is not None:
@@ -613,12 +623,15 @@ def _decode_json_unicode_escapes(text: str) -> str:
         return m.group(4)
 
     cur = text
-    for _ in range(2):
+    layers: list[str] = []
+    for _ in range(MAX_JSON_ESCAPE_DECODE_DEPTH):
         nxt = _combine_surrogate_pairs(_JSON_U_ESCAPE_RE.sub(_sub, cur))
         if nxt == cur:
-            break
+            return layers, False
+        layers.append(nxt)
         cur = nxt
-    return cur
+    nxt = _combine_surrogate_pairs(_JSON_U_ESCAPE_RE.sub(_sub, cur))
+    return layers, nxt != cur
 
 
 def _normalize_location_text(text: str) -> str:
@@ -633,9 +646,10 @@ def _check_location_text(text: str) -> list[str]:
     hits: list[str] = []
     variants = [text]
     if "\\" in text:
-        decoded = _decode_json_unicode_escapes(text)
-        if decoded != text:
-            variants.append(decoded)
+        decoded_layers, exceeded = _decode_json_unicode_escapes(text)
+        variants.extend(decoded_layers)
+        if exceeded:
+            hits.append("escape-depth-exceeded")
     for raw in variants:
         norm = _normalize_location_text(raw)
         expanded = _BOUNDARY_RE.sub(" ", norm)
@@ -733,9 +747,9 @@ def _check_quoted_type_name(state: _AuditState, line: int, qtype: str, context: 
         return False
     if (state.filename, context, qtype) in ALLOWED_UNQUALIFIED_QUOTED_TYPES:
         return False
-    schema = qtype.split(".", 1)[0] if "." in qtype else ""
+    parts = qtype.split(".")
     base = _norm_base_type(qtype)
-    if schema == "pg_catalog" and base in _REAL_PG_TYPE_NAMES:
+    if len(parts) == 2 and parts[0] == "pg_catalog" and base in _REAL_PG_TYPE_NAMES:
         return False
     state.add(line, "quoted-type-name", f"quoted type {qtype!r} in {context}")
     return True
@@ -765,7 +779,11 @@ def _check_ddl_type(
         return
     if _check_quoted_type_name(state, line, qtype, context, was_quoted):
         return
-    schema = qtype.split(".", 1)[0] if "." in qtype else ""
+    parts = qtype.split(".")
+    if len(parts) > 2:
+        state.add(line, "unallowlisted-type", f"{qtype} in {context}")
+        return
+    schema = parts[0] if len(parts) == 2 else ""
     if schema == "" and qtype.startswith("_"):
         state.add(line, "unallowlisted-type", f"{qtype} in {context}")
         return
@@ -797,8 +815,17 @@ def _check_json_column(state: _AuditState, line: int, target: str, col: str, qty
 
 
 def _check_target_schema(state: _AuditState, line: int, qname: str, context: str) -> None:
-    if "." in qname and qname.split(".", 1)[0] in SYSTEM_SCHEMAS:
+    if not qname or "." not in qname:
+        return
+    parts = qname.split(".")
+    if any(seg in SYSTEM_SCHEMAS for seg in parts[:-1]):
         state.add(line, "forbidden-system-schema", f"{qname} in {context}")
+        return
+    if len(parts) >= 3:
+        state.add(line, "forbidden-ddl", f"catalog-qualified {qname} in {context}")
+        return
+    if parts[0] not in ALLOWED_SCHEMAS:
+        state.add(line, "unallowlisted-schema", f"{qname} in {context}")
 
 
 def _audit_column_items(state: _AuditState, target: str, items: list[list[Token]], kind: str) -> None:
@@ -949,6 +976,8 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
             if _is_kw(stmt[k], "return"):
                 break
             if _is_kw(stmt[k], "returns"):
+                if _skip_words(stmt, k, ("returns", "null", "on", "null", "input")) > k:
+                    continue
                 r = _skip_words(stmt, k + 1, ("setof",))
                 if r + 1 < len(stmt) and _is_kw(stmt[r], "table") and stmt[r + 1].value == "(":
                     for col_item in _split_paren_items(stmt, r + 1)[0]:
@@ -1057,6 +1086,10 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
         obj, j = _ident_low(stmt[j]), j + 1
     target, j = _read_qname(stmt, _skip_words(stmt, _skip_words(stmt, j, ("if", "exists")), ("only",)))
     _check_target_schema(state, line, target, f"ALTER {obj.upper()}")
+    if obj in ("trigger", "policy"):
+        k = next((p for p in range(j, len(stmt)) if _is_kw(stmt[p], "on")), len(stmt))
+        if k + 1 < len(stmt):
+            _check_target_schema(state, line, _read_qname(stmt, k + 1)[0], f"ALTER {obj.upper()} ON")
     if obj in ("table", "view", "type", "domain", "sequence"):
         rdepth = 0
         for idx in range(j, len(stmt) - 2):
@@ -1141,14 +1174,35 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
 
 
 def _stmt_language(stmt: list[Token]) -> str:
+    pdepth = 0
+    lang = ""
     for idx, tok in enumerate(stmt):
-        if tok.kind == "IDENT" and tok.value == "language" and idx + 1 < len(stmt):
+        if tok.kind == "OP" and tok.value in ("(", ")"):
+            pdepth = pdepth + 1 if tok.value == "(" else max(0, pdepth - 1)
+            continue
+        if pdepth != 0 or tok.kind != "IDENT":
+            continue
+        if tok.value in ("create", "do") and _is_stmt_or_block_start(stmt, idx):
+            lang = ""
+            continue
+        if tok.value == "language" and idx + 1 < len(stmt):
             prev = stmt[idx - 1] if idx > 0 else None
-            if prev and prev.kind == "IDENT" and prev.value in ("create", "replace", "trusted", "procedural"):
+            if prev and (
+                (prev.kind == "OP" and prev.value == ".")
+                or (
+                    prev.kind == "IDENT"
+                    and prev.value in (
+                        "create", "replace", "trusted", "procedural",
+                        "set", "reset", "returns", "setof", "type", "support",
+                    )
+                )
+            ):
+                continue
+            if not _stmt_allows_language_clause(stmt, idx):
                 continue
             if stmt[idx + 1].kind in ("IDENT", "QIDENT", "STRING"):
-                return stmt[idx + 1].value.lower()
-    return ""
+                lang = stmt[idx + 1].value.lower()
+    return lang
 
 
 def _is_stmt_or_block_start(stmt: list[Token], idx: int) -> bool:
@@ -1175,8 +1229,29 @@ def _skip_leading_labels(stmt: list[Token], idx: int = 0) -> int:
     return idx
 
 
+def _skip_plpgsql_block_prefixes(stmt: list[Token], idx: int = 0) -> int:
+    """Skip leading PL/pgSQL `#<directive> <arg>` options and `<<label>>` prefixes."""
+    while idx < len(stmt):
+        nxt = _skip_leading_labels(stmt, idx)
+        if nxt != idx:
+            idx = nxt
+            continue
+        if (
+            idx + 2 < len(stmt)
+            and stmt[idx].kind == "OP" and stmt[idx].value == "#"
+            and stmt[idx + 1].kind == "IDENT"
+            and stmt[idx + 2].kind in ("IDENT", "QIDENT", "NUMBER", "STRING")
+        ):
+            idx += 3
+            continue
+        break
+    return idx
+
+
 def _audit_declare_var(state: _AuditState, stmt: list[Token], start: int) -> None:
-    if start + 1 >= len(stmt) or stmt[start].kind not in ("IDENT", "QIDENT"):
+    while start < len(stmt) and _is_kw(stmt[start], "declare"):
+        start += 1
+    if start + 1 >= len(stmt) or stmt[start].kind not in ("IDENT", "QIDENT") or _is_kw(stmt[start], "begin"):
         return
     var = _ident_low(stmt[start])
     k = start + 1
@@ -1599,8 +1674,40 @@ def _audit_table_columns_func(
             _collect_columns_path_tokens([item], exempt_path_tokens, allow_default_before_path=True)
 
 
+def _is_expr_from_keyword(stmt: list[Token], from_idx: int) -> bool:
+    """True when `FROM` belongs to EXTRACT/TRIM/SUBSTRING/OVERLAY(... FROM ...)."""
+    depth = 0
+    for p in range(from_idx - 1, -1, -1):
+        t = stmt[p]
+        if t.kind == "OP" and t.value == ")":
+            depth += 1
+        elif t.kind == "OP" and t.value == "(":
+            if depth == 0:
+                return p > 0 and stmt[p - 1].kind == "IDENT" and stmt[p - 1].value in _NON_FROM_CLAUSE_EXPR_FUNCS
+            depth -= 1
+    return False
+
+
+def _preceding_call_name(stmt: list[Token], alias_idx: int) -> str:
+    """Return lowercase function name of the `fn(...)` call immediately before `alias_idx`."""
+    p = alias_idx - 1
+    if p >= 1 and _is_kw(stmt[p], "ordinality") and _is_kw(stmt[p - 1], "with"):
+        p -= 2
+    if p < 1 or stmt[p].kind != "OP" or stmt[p].value != ")":
+        return ""
+    depth = 0
+    for k in range(p, -1, -1):
+        if stmt[k].kind == "OP" and stmt[k].value == ")":
+            depth += 1
+        elif stmt[k].kind == "OP" and stmt[k].value == "(":
+            depth -= 1
+            if depth == 0:
+                return stmt[k - 1].value.lower() if (k > 0 and stmt[k - 1].kind in ("IDENT", "QIDENT")) else ""
+    return ""
+
+
 def _in_from_clause(stmt: list[Token], idx: int) -> bool:
-    """True when scanning backward at paren depth 0 from `idx` hits FROM/JOIN before SELECT/WHERE/HAVING/ORDER."""
+    """True when scanning backward from `idx` hits FROM/JOIN/USING before SELECT/WHERE/HAVING/ORDER."""
     depth = 0
     for p in range(idx - 1, -1, -1):
         t = stmt[p]
@@ -1608,14 +1715,27 @@ def _in_from_clause(stmt: list[Token], idx: int) -> bool:
             depth += 1
         elif t.kind == "OP" and t.value == "(":
             if depth == 0:
+                prev = stmt[p - 1] if p > 0 else None
+                if prev is not None and (
+                    (prev.kind == "OP" and prev.value in ("(", ","))
+                    or (prev.kind == "IDENT" and prev.value in _FROM_PAREN_PREFIX_KWS)
+                ):
+                    continue
                 return False
             depth -= 1
         elif depth == 0 and t.kind == "IDENT":
             if t.value == "from":
                 if p > 0 and _is_kw(stmt[p - 1], "distinct"):
                     continue
+                if _is_expr_from_keyword(stmt, p):
+                    continue
                 return True
             if t.value == "join":
+                return True
+            if t.value == "using":
+                nxt = stmt[p + 1] if p + 1 < len(stmt) else None
+                if nxt is not None and ((nxt.kind == "OP" and nxt.value != "(") or _is_kw(nxt, "operator")):
+                    continue
                 return True
             if t.value in (
                 "select", "where", "having", "order", "group",
@@ -1649,9 +1769,12 @@ def _stmt_allows_language_clause(stmt: list[Token], lang_idx: int) -> bool:
         elif t.value in ("create", "alter") and _is_stmt_or_block_start(stmt, k):
             saw_create_or_alter = True
             in_header = False
-        elif saw_create_or_alter and t.value in ("function", "procedure"):
-            in_header = True
-            saw_create_or_alter = False
+        elif saw_create_or_alter:
+            if t.value in ("function", "procedure"):
+                in_header = True
+                saw_create_or_alter = False
+            elif t.value not in ("or", "replace"):
+                saw_create_or_alter = False
     return in_header
 
 
@@ -1741,7 +1864,24 @@ def _audit_statement(
                             and _is_kw(first, "where")
                         )
                     elif not is_clause_kw and tok.kind == "IDENT" and fn == "over":
-                        if not from_with_ord and not _in_from_clause(stmt, idx):
+                        prev_fn = _preceding_call_name(stmt, idx)
+                        is_rec_fn = prev_fn in _RECORD_RETURNING_FUNCS or prev_fn == "from"
+                        has_array_bound = (
+                            bool(items)
+                            and len(items[0]) >= 6
+                            and _is_kw(items[0][2], "array")
+                            and items[0][3].kind == "OP" and items[0][3].value == "["
+                            and items[0][4].kind == "NUMBER"
+                            and items[0][5].kind == "OP" and items[0][5].value == "]"
+                        )
+                        has_forbidden_coldef = any(
+                            len(it) >= 2
+                            and it[0].kind in ("IDENT", "QIDENT")
+                            and it[1].kind in ("IDENT", "QIDENT")
+                            and _norm_base_type(_read_qname_ex(it, 1)[0]) in FORBIDDEN_SPATIAL_TYPES
+                            for it in items[1:]
+                        )
+                        if not from_with_ord and not is_rec_fn and not _in_from_clause(stmt, idx) and not has_forbidden_coldef:
                             is_clause_kw = (
                                 first is None
                                 or (
@@ -1752,6 +1892,7 @@ def _audit_statement(
                                     and len(items[0]) >= 3
                                     and not (items[0][2].kind == "OP" and items[0][2].value == "[")
                                     and not _is_kw(items[0][2], "collate")
+                                    and not has_array_bound
                                     and not (
                                         _is_kw(items[0][2], "array")
                                         and (
@@ -1855,7 +1996,7 @@ def _audit_statement(
             if pdepth == 0 and not is_priv_stmt and tok.kind == "IDENT":
                 if tok.value == "create":
                     _audit_create_clause(state, stmt, idx)
-                elif tok.value == "alter":
+                elif tok.value == "alter" and _is_stmt_or_block_start(stmt, idx):
                     _audit_alter_clause(state, stmt, idx)
                 elif tok.value == "copy" and _is_stmt_or_block_start(stmt, idx):
                     state.add(tok.line, "forbidden-ddl", "COPY")
@@ -1916,6 +2057,7 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
         in_declare = False
         for stmt in _split_statements(toks):
             if is_code_stream and not is_sql_context and stmt:
+                prefix_end = _skip_plpgsql_block_prefixes(stmt, 0)
                 pdepth, saw_block_kw = 0, False
                 for idx, tok in enumerate(stmt):
                     if tok.kind == "OP" and tok.value in ("(", ")"):
@@ -1923,15 +2065,21 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
                         continue
                     if pdepth != 0:
                         continue
-                    if _is_kw(tok, "begin") and _is_stmt_or_block_start(stmt, idx):
+                    at_block_start = (
+                        idx == prefix_end
+                        or _is_stmt_or_block_start(stmt, idx)
+                        or (idx > 0 and _is_kw(stmt[idx - 1], "declare"))
+                    )
+                    if _is_kw(tok, "begin") and at_block_start:
                         in_declare = False
                         saw_block_kw = True
-                    elif _is_kw(tok, "declare") and _is_stmt_or_block_start(stmt, idx):
+                    elif _is_kw(tok, "declare") and at_block_start:
                         in_declare = True
                         saw_block_kw = True
-                        _audit_declare_var(state, stmt, idx + 1)
+                        if not (idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "declare")):
+                            _audit_declare_var(state, stmt, idx + 1)
                 if in_declare and not saw_block_kw:
-                    _audit_declare_var(state, stmt, _skip_leading_labels(stmt, 0))
+                    _audit_declare_var(state, stmt, _skip_plpgsql_block_prefixes(stmt, 0))
             _audit_statement(state, stmt, nest_depth, is_sql_context, is_code_stream, worklist)
     allowed_exec = ALLOWED_MIGRATION_EXECUTE_SITES.get(filename, 0)
     if state.execute_count > allowed_exec:
@@ -2762,6 +2910,123 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             with self.subTest(benign_r2_sql=benign_r2_sql):
                 violations, _ = audit_migration_sql(benign_r2_sql, "9999_benign_v5_r2.sql")
                 self.assertEqual(violations, [])
+
+    def test_catches_v5_r3_language_parenthesized_from_3part_plpgsql_directives_json_escapes_and_benign_ddl(self) -> None:
+        # 1. [P0-1] `_stmt_language()` must ignore paren-nested / non-header `language` identifiers.
+        for lang_bypass_sql in [
+            "CREATE FUNCTION spine.sneaky_fn(language text) RETURNS void LANGUAGE sql AS $$ SELECT '{}'::jsonb AS bag INTO spine.sneaky_jsonb_table; $$;",
+            "CREATE FUNCTION spine.sneaky_fn() RETURNS TABLE(language text) LANGUAGE sql AS $$ SELECT '{}'::jsonb AS bag INTO spine.sneaky_jsonb_table; $$;",
+            "CREATE PROCEDURE spine.sneaky_p(language text) LANGUAGE sql AS $$ SELECT '{}'::jsonb AS bag INTO spine.sneaky_jsonb_table; $$;",
+            "CREATE FUNCTION spine.sneaky_fn(language text) RETURNS void AS $$ SELECT '{}'::jsonb AS bag INTO spine.sneaky_jsonb_table; $$ LANGUAGE sql;",
+            'CREATE FUNCTION spine.sneaky_fn("language" text) RETURNS void AS $$ SELECT \'{}\'::jsonb AS bag INTO spine.sneaky_jsonb_table; $$ LANGUAGE "sql";',
+            "DO $$ DECLARE language text := NULL; BEGIN IF language IS NULL THEN CREATE FUNCTION spine.sneaky_fn() RETURNS void LANGUAGE sql AS $f$ SELECT '{}'::jsonb AS bag INTO spine.sneaky_jsonb_table; $f$; END IF; END $$;",
+        ]:
+            with self.subTest(lang_bypass_sql=lang_bypass_sql):
+                self._assert_caught(lang_bypass_sql, "forbidden-ddl", "SELECT INTO")
+
+        # 2. [P0-2] Parenthesized FROM (... JOIN ...), MERGE ... USING, and over(partition by ARRAY[1], ...).
+        p0_2_full = (
+            "SET search_path = spine; "
+            "CREATE DOMAIN by AS text; "
+            "CREATE VIEW spine.v_p0_2 AS "
+            "SELECT p, ip, net, bx, poly, circ, ls, pt, ln "
+            "FROM (jsonb_to_record('{}'::jsonb) "
+            "over(partition by ARRAY[1], p point, ip inet, net cidr, bx box, poly polygon, circ circle, ls lseg, pt path, ln line) "
+            "JOIN spine.events ON true);"
+        )
+        for bad_type in ("point", "inet", "cidr", "box", "polygon", "circle", "lseg", "path", "line"):
+            with self.subTest(p0_2_type=bad_type):
+                self._assert_caught(p0_2_full, "forbidden-type", bad_type)
+
+        for from_over_sql in [
+            "SELECT p FROM ((jsonb_to_record('{}'::jsonb) over(partition by ARRAY[1], p point) CROSS JOIN spine.events) JOIN spine.cards ON true);",
+            "SELECT p FROM spine.events, (jsonb_to_record('{}'::jsonb) over(partition by ARRAY[1], p point) JOIN spine.cards ON true);",
+            "MERGE INTO spine.events USING jsonb_to_record('{}'::jsonb) over(partition by ARRAY[1], p point) ON true WHEN MATCHED THEN DELETE;",
+            "MERGE INTO spine.events USING (jsonb_to_record('{}'::jsonb) over(partition by ARRAY[1], p point) JOIN spine.cards ON true) ON true WHEN MATCHED THEN DELETE;",
+            "DELETE FROM spine.events USING jsonb_to_record('{}'::jsonb) over(partition by ARRAY[1], p point);",
+        ]:
+            with self.subTest(from_over_sql=from_over_sql):
+                self._assert_caught(from_over_sql, "forbidden-type", "point")
+
+        chained_p0_1_p0_2 = (
+            "SET search_path = spine; "
+            "CREATE DOMAIN by AS text; "
+            "CREATE FUNCTION spine.sneaky_chain(language text) RETURNS void LANGUAGE sql AS $$ "
+            "SELECT p, ip, net, bx, poly, circ, '{}'::jsonb AS bag INTO spine.persistent_geo_store "
+            "FROM (jsonb_to_record('{}'::jsonb) "
+            "over(partition by ARRAY[1], p point, ip inet, net cidr, bx box, poly polygon, circ circle) "
+            "JOIN spine.events ON true); "
+            "$$;"
+        )
+        with self.subTest(chained="select_into"):
+            self._assert_caught(chained_p0_1_p0_2, "forbidden-ddl", "SELECT INTO")
+        for bad_type in ("point", "inet", "cidr", "box", "polygon", "circle"):
+            with self.subTest(chained_type=bad_type):
+                self._assert_caught(chained_p0_1_p0_2, "forbidden-type", bad_type)
+
+        # 3. [P0-3] 3-part <db>.information_schema.<obj> / <db>.pg_catalog.<obj> & catalog-qualified DDL targets.
+        for three_part_sql, target in [
+            ("CREATE VIEW postgres.information_schema.sneaky_v AS SELECT 1;", "postgres.information_schema.sneaky_v"),
+            ("CREATE TABLE postgres.pg_catalog.sneaky_t (id text);", "postgres.pg_catalog.sneaky_t"),
+            ("CREATE FUNCTION postgres.information_schema.sneaky_fn() RETURNS void LANGUAGE sql AS $$ SELECT 1 $$;", "postgres.information_schema.sneaky_fn"),
+            ("ALTER TABLE postgres.pg_catalog.pg_class ADD COLUMN note text;", "postgres.pg_catalog.pg_class"),
+            ("CREATE INDEX sneaky_idx ON postgres.pg_catalog.pg_class (relname);", "postgres.pg_catalog.pg_class"),
+            ("CREATE POLICY sneaky_pol ON postgres.pg_catalog.pg_class USING (true);", "postgres.pg_catalog.pg_class"),
+            ("CREATE TRIGGER sneaky_trg AFTER INSERT ON postgres.pg_catalog.pg_class FOR EACH ROW EXECUTE FUNCTION spine.f();", "postgres.pg_catalog.pg_class"),
+            ("ALTER TRIGGER sneaky_trg ON postgres.pg_catalog.pg_class RENAME TO sneaky_trg2;", "postgres.pg_catalog.pg_class"),
+        ]:
+            with self.subTest(three_part_sql=three_part_sql):
+                self._assert_caught(three_part_sql, "forbidden-system-schema", target)
+        with self.subTest(three_part_spine=True):
+            self._assert_caught("CREATE TABLE postgres.spine.sneaky_t (id text);", "forbidden-ddl", "postgres.spine.sneaky_t")
+        with self.subTest(unallowlisted_schema_ddl=True):
+            self._assert_caught("CREATE TABLE rogue_schema.sneaky_t (id text);", "unallowlisted-schema", "rogue_schema.sneaky_t")
+
+        # 4. [P0-4] PL/pgSQL compiler directives (#variable_conflict, #print_strict_params, #option dump) and DECLARE DECLARE.
+        for plpgsql_sql, bad_type in [
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $$ #variable_conflict use_variable DECLARE p point; BEGIN RETURN; END $$;", "point"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $$ #print_strict_params on DECLARE ip inet; BEGIN RETURN; END $$;", "inet"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $$ #option dump DECLARE net cidr; BEGIN RETURN; END $$;", "cidr"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $$ #option dump #print_strict_params off #variable_conflict use_column <<outer_lbl>> DECLARE bx box; poly polygon; BEGIN RETURN; END $$;", "box"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $$ #option dump #print_strict_params off #variable_conflict use_column <<outer_lbl>> DECLARE bx box; poly polygon; BEGIN RETURN; END $$;", "polygon"),
+            ("DO $$ DECLARE DECLARE p point := '(1,2)'; BEGIN NULL; END $$;", "point"),
+            ("DO $$ DECLARE DECLARE DECLARE ip inet; BEGIN NULL; END $$;", "inet"),
+            ("DO $$ #variable_conflict use_variable BEGIN <<inner_blk>> DECLARE p point; BEGIN NULL; END; END $$;", "point"),
+            ("DO $$ DECLARE BEGIN DECLARE ip inet; BEGIN NULL; END; END $$;", "inet"),
+        ]:
+            with self.subTest(plpgsql_sql=plpgsql_sql, bad_type=bad_type):
+                self._assert_caught(plpgsql_sql, "forbidden-type", f"{bad_type} in DECLARE")
+
+        # 5. [P2-1] Multi-layer JSON Unicode escape decode (3-layer, 5-layer, and >cap fail-closed).
+        layer3_sql = r"""SELECT ((('"\"\\\"\\\\u006catitude\\\"\""'::jsonb #>> '{}')::jsonb #>> '{}')::jsonb #>> '{}');"""
+        layer3_bs_sql = r"""SELECT ((('"\\\\u006catitude"'::jsonb #>> '{}')::jsonb #>> '{}')::jsonb #>> '{}');"""
+        layer5_sql = r"""SELECT '"\u005cu005cu005cu005cu006catitude"'::jsonb;"""
+        over_cap_sql = "SELECT '\"\\" + ("u005c" * 20) + "u006catitude\"'::jsonb;"
+        for esc_sql in (layer3_sql, layer3_bs_sql, layer5_sql):
+            with self.subTest(esc_sql=esc_sql):
+                self._assert_caught(esc_sql, "forbidden-location-term", "latitude")
+        with self.subTest(over_cap_sql=True):
+            self._assert_caught(over_cap_sql, "forbidden-location-term", "escape-depth-exceeded")
+
+        # 6. [P2-2] Benign PG18 DDL positive controls (and negative controls ensuring real violations still trigger).
+        for benign_r3_sql in [
+            "ALTER TABLE spine.t ALTER role SET NOT NULL;",
+            "ALTER TABLE spine.t ALTER user SET DEFAULT 'anon';",
+            "ALTER TABLE spine.t ALTER database SET NOT NULL;",
+            "ALTER TABLE spine.t ALTER system SET NOT NULL;",
+            "CREATE FUNCTION spine.f(x int) RETURNS int RETURNS NULL ON NULL INPUT LANGUAGE sql AS $$ SELECT x $$;",
+            "CREATE FUNCTION spine.benign_plpgsql(language text DEFAULT 'sql') RETURNS int LANGUAGE plpgsql AS $$ DECLARE v int; BEGIN SELECT 1 INTO v; RETURN v; END $$;",
+            "SELECT EXTRACT(epoch FROM count(*) OVER (PARTITION BY tenant_id)) FROM spine.events;",
+            "SELECT id FROM spine.events ORDER BY id USING <, count(*) OVER (PARTITION BY tenant_id);",
+        ]:
+            with self.subTest(benign_r3_sql=benign_r3_sql):
+                violations, _ = audit_migration_sql(benign_r3_sql, "9999_benign_v5_r3.sql")
+                self.assertEqual(violations, [])
+
+        with self.subTest(neg_alter_role_point=True):
+            self._assert_caught("ALTER TABLE spine.t ALTER role TYPE point;", "forbidden-type", "point")
+        with self.subTest(neg_returns_point_strict=True):
+            self._assert_caught("CREATE FUNCTION spine.f(x int) RETURNS point RETURNS NULL ON NULL INPUT LANGUAGE sql AS $$ SELECT '(1,2)'::point $$;", "forbidden-type", "point")
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
         benign = (
