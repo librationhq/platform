@@ -171,7 +171,10 @@ class Breaks(ReadsTheResult):
     #: (#640 with #651: ~~"4b": "NOT BUILT #651"~~: with #651 built, 4b
     #: walks, and 4b.2 after it.)
     SOUND = {
-        "1.3": "NOT BUILT #464", "R4": "NOT BUILT #486",
+        # (#464: ~~"1.3": "NOT BUILT #464"~~: 0158 grants spine_app SET-only
+        # membership in spine_console_reader, so a sound walk walks 1.3, which
+        # is no longer marked)
+        "R4": "NOT BUILT #486",
         "R5": "NOT BUILT #619", "R3": "NOT BUILT #493",
         "1.5b": "NOT BUILT #636",
         # (#635: ~~"4c": "NOT BUILT #635"~~: a contested handling has its own
