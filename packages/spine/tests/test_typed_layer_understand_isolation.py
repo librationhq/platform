@@ -152,6 +152,10 @@ ALLOWED_BARE_SUBMODULE_ATTRS: frozenset[tuple[str, str, str]] = frozenset({
 })
 ALLOWED_PRIVATE_SIBLING_IMPORTS: frozenset[tuple[str, str, str]] = frozenset({
     ("prompts.py", "packages.spine.understand.runs", "_withhold_prose"),
+    ("provider.py", "packages.spine.understand.client", "_StrictJSONError"),
+    ("provider.py", "packages.spine.understand.client", "_loads_strict"),
+    ("provider.py", "packages.spine.understand.client", "_require_bool"),
+    ("provider.py", "packages.spine.understand.client", "_require_port"),
     ("provider.py", "packages.spine.understand.client", "_require_positive_int"),
     ("provider.py", "packages.spine.understand.client", "_require_positive_timeout"),
     ("router.py", "packages.spine.understand.client", "_require_positive_int"),
