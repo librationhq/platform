@@ -863,6 +863,8 @@ def _check_invariant_4_stmt(
 
     # 4a. Propagate RENAME TO on tables/types/views/domains before checking columns/attributes
     for old_name, new_name in _collect_renames_from_stmt(stmt):
+        if old_name in type_hosts:
+            type_hosts.setdefault(new_name, set()).update(type_hosts[old_name])
         type_hosts.setdefault(old_name, set()).add(new_name)
         if old_name in table_coloc:
             _propagate_coloc(
@@ -1818,6 +1820,9 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             # CREATE TYPE ... AS RANGE (subtype = ...) propagation (forward & reverse)
             "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = spine.pl_wrap); ALTER TABLE spine.events ADD COLUMN pr spine.pl_rng;",
             "CREATE TYPE spine.w AS (x text); CREATE TYPE spine.w_rng AS RANGE (subtype = spine.w); ALTER TABLE spine.events ADD COLUMN pr spine.w_rng; ALTER TYPE spine.w ADD ATTRIBUTE room_id text;",
+            # Reverse-order ALTER TYPE RENAME TO carries existing type_hosts dependents forward
+            "CREATE TYPE spine.w AS (x text); ALTER TABLE spine.events ADD COLUMN ew spine.w; ALTER TYPE spine.w RENAME TO w2; ALTER TYPE spine.w2 RENAME ATTRIBUTE x TO room_id;",
+            "CREATE TYPE spine.w AS (x text); CREATE DOMAIN spine.d AS spine.w; ALTER TABLE spine.events ADD COLUMN ed spine.d; ALTER TYPE spine.w RENAME TO w2; ALTER TYPE spine.w2 RENAME ATTRIBUTE x TO room_id;",
         ):
             self._assert_rejected(sql, "[Inv4]")
 
