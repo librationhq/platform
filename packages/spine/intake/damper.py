@@ -998,8 +998,7 @@ def window_counts(conn, *, tenant_id: str,
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            if type(source_channel) is not str:
-                raise ValueError("source_channel must be an exact str")
+            _require_storable_text(source_channel, field="source_channel")
             cur.execute(_ADMISSION_COUNT_SQL, (tenant_id, source_channel, secs))
             landed = cur.fetchone()[0]
             if source_channel == "member_web":
@@ -1088,6 +1087,12 @@ def content_key(text: str) -> bytes:
     # output untouched and `İstanbul` never matched `istanbul`.
     if type(text) is not str:
         raise ValueError("content_text must be an exact str")
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(
+            "content_text must be valid UTF-8 (no lone surrogates)"
+        ) from None
     t = unicodedata.normalize("NFKC", text).casefold()
     # DROP ONLY WHAT CARRIES NO MEANING. The first version dropped every
     # `Mn` (nonspacing mark), and a door showed what that costs: NFKC
@@ -1152,8 +1157,7 @@ def record_content_key(conn, *, tenant_id: str, source_channel: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            if type(source_channel) is not str:
-                raise ValueError("source_channel must be an exact str")
+            _require_storable_text(source_channel, field="source_channel")
             if type(key) is not bytes:
                 raise ValueError("key must be exact bytes")
             cur.execute(
@@ -1636,8 +1640,7 @@ def drain_overflow(conn, *, tenant_id: str, source_channel: str,
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-    if type(source_channel) is not str:
-        raise ValueError("source_channel must be an exact str")
+    _require_storable_text(source_channel, field="source_channel")
     if type(limit) is not int or limit < 0:
         raise ValueError("limit must be a non-negative integer")
     return _drain_locked(conn, tenant_id=tenant_id,

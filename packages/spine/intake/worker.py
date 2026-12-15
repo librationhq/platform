@@ -127,8 +127,7 @@ def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
     with damper._read_snapshot(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            if type(channel) is not str:
-                raise ValueError("channel must be an exact str")
+            damper._require_storable_text(channel, field="channel")
             cur.execute(
                 # `not_before` matters here too: without it a channel
                 # holding only DEFERRED rows looked "still queued", so the

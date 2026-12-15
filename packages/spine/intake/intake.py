@@ -18,6 +18,10 @@ from packages.spine.tenancy import assert_session_tenant
 
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 _MAX_JSON_DEPTH = 32
+_MAX_JSON_NODES = 10_000
+_MAX_INT_DIGITS = 4300
+_MAX_INT_ABS = 10**_MAX_INT_DIGITS - 1
+_MAX_INT_BITS = _MAX_INT_ABS.bit_length()
 _STRICT_ISO_TS = re.compile(
     r"^[0-9]{4}-[0-9]{2}-[0-9]{2}[T ][0-9]{2}:[0-9]{2}:[0-9]{2}"
     r"(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})\Z"
@@ -45,15 +49,36 @@ def _require_storable_text(
     return value
 
 
-def _materialize_json_value(value: object, *, field: str, _depth: int = 0) -> Any:
+def _materialize_json_value(
+    value: object,
+    *,
+    field: str,
+    _depth: int = 0,
+    _budget: list[int] | None = None,
+) -> Any:
     """Recursively validate and materialize a JSON-compatible value using exact
     built-in types only (no `str`/`dict`/`list`/`int`/`bool`/`float`
-    subclasses), rejecting NUL bytes, lone surrogates, and non-finite floats
-    (#3262)."""
+    subclasses), rejecting NUL bytes, lone surrogates, non-finite floats,
+    oversized integers (>4300 digits), excessive depth, and exponential
+    shared-DAG node amplification (#3262)."""
+    if _budget is None:
+        _budget = [_MAX_JSON_NODES]
+    _budget[0] -= 1
+    if _budget[0] < 0:
+        raise ValueError(
+            f"{field} exceeds maximum materialized node count ({_MAX_JSON_NODES})"
+        )
     if _depth > _MAX_JSON_DEPTH:
         raise ValueError(f"{field} nesting depth exceeds maximum ({_MAX_JSON_DEPTH})")
     t = type(value)
-    if value is None or t is bool or t is int:
+    if value is None or t is bool:
+        return value
+    if t is int:
+        if value.bit_length() > _MAX_INT_BITS or abs(value) > _MAX_INT_ABS:
+            raise ValueError(
+                f"{field} integer exceeds maximum allowed magnitude "
+                f"({_MAX_INT_DIGITS} digits)"
+            )
         return value
     if t is float:
         if not math.isfinite(value):
@@ -63,16 +88,25 @@ def _materialize_json_value(value: object, *, field: str, _depth: int = 0) -> An
         return _require_storable_text(value, field=field)
     if t is list:
         return [
-            _materialize_json_value(item, field=field, _depth=_depth + 1)
+            _materialize_json_value(
+                item, field=field, _depth=_depth + 1, _budget=_budget
+            )
             for item in value
         ]
     if t is dict:
         out: dict[str, Any] = {}
         for k, v in value.items():
+            _budget[0] -= 1
+            if _budget[0] < 0:
+                raise ValueError(
+                    f"{field} exceeds maximum materialized node count ({_MAX_JSON_NODES})"
+                )
             if type(k) is not str:
                 raise ValueError(f"{field} keys must be exact str")
             _require_storable_text(k, field=f"{field} key")
-            out[k] = _materialize_json_value(v, field=field, _depth=_depth + 1)
+            out[k] = _materialize_json_value(
+                v, field=field, _depth=_depth + 1, _budget=_budget
+            )
         return out
     raise ValueError(f"{field} contains unsupported type {t.__name__}")
 
@@ -83,7 +117,9 @@ def _materialize_provenance(provenance: object) -> dict[str, Any]:
     `chain` past validation into `json.dumps` (#3262)."""
     if type(provenance) is not dict:
         raise ValueError("provenance must be an object (§5.0)")
-    clean = _materialize_json_value(provenance, field="provenance", _depth=0)
+    clean = _materialize_json_value(
+        provenance, field="provenance", _depth=0, _budget=[_MAX_JSON_NODES]
+    )
     for leg in ("source", "chain"):
         if leg not in clean:
             raise ValueError(

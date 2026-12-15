@@ -475,6 +475,115 @@ class Batch54AIssue3262SubclassAndThrottleTest(unittest.TestCase):
                     )
                 self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
+    def test_3262_p1_oversized_int_and_shared_dag_refused_in_provenance(self):
+        conn = _TrackingConn(session_tenant=TENANT_A, autocommit=False)
+        # P1-1: oversized integers (>4300 decimal digits) refused before SQL/lock.
+        for label, big_int in (
+            ("pos_5000_digits", 10**5000),
+            ("neg_5000_digits", -(10**5000)),
+            ("pos_4301_digits", 10**4300),
+            ("neg_4301_digits", -(10**4300)),
+        ):
+            prov = {"source": "member_web", "chain": "direct", "big": big_int}
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    damper._validate(
+                        source_channel="member_web",
+                        verification_tier="unverified",
+                        content_text="Routine fictional report.",
+                        provenance=prov,
+                    )
+                with self.assertRaises(ValueError):
+                    damper.submit_report(
+                        conn,
+                        tenant_id=TENANT_A,
+                        source_channel="member_web",
+                        reporter_ref="member-a@example.edu",
+                        verification_tier="unverified",
+                        content_text="Routine fictional report.",
+                        provenance=prov,
+                    )
+                self.assertFalse(conn.lock_acquired)
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+                with self.assertRaises(ValueError):
+                    intake.intake_report(
+                        conn,
+                        tenant_id=TENANT_A,
+                        source_channel="member_web",
+                        reporter_ref="member-a@example.edu",
+                        verification_tier="unverified",
+                        content_text="Routine fictional report.",
+                        provenance=prov,
+                        intake_priority="normal",
+                    )
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Boundary: exact 4300-digit int (10**4300 - 1) is permitted.
+        max_ok = 10**4300 - 1
+        damper._validate(
+            source_channel="member_web",
+            verification_tier="unverified",
+            content_text="Routine fictional report.",
+            provenance={"source": "member_web", "chain": "direct", "ok": max_ok, "neg_ok": -max_ok},
+        )
+
+        # P1-2: 20-deep shared binary DAG (2**20 = 1,048,576 nodes at depth 20 <= 32)
+        # must fail fast with ValueError via the materialized node budget.
+        dag: list = ["leaf"]
+        for _ in range(20):
+            dag = [dag, dag]
+        dag_prov = {"source": "member_web", "chain": dag}
+        t0 = time.perf_counter()
+        with self.assertRaises(ValueError):
+            damper._validate(
+                source_channel="member_web",
+                verification_tier="unverified",
+                content_text="Routine fictional report.",
+                provenance=dag_prov,
+            )
+        elapsed = time.perf_counter() - t0
+        self.assertLess(elapsed, 0.5, f"shared DAG validation took {elapsed:.3f}s")
+        with self.assertRaises(ValueError):
+            intake.intake_report(
+                conn,
+                tenant_id=TENANT_A,
+                source_channel="member_web",
+                reporter_ref="member-a@example.edu",
+                verification_tier="unverified",
+                content_text="Routine fictional report.",
+                provenance=dag_prov,
+                intake_priority="normal",
+            )
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_3262_p2_nul_and_surrogates_refused_in_channels_and_content_key(self):
+        conn = _TrackingConn(session_tenant=TENANT_A, autocommit=False)
+        for bad_ch in ("member_web\x00", "member_web\ud800", "\udfff"):
+            with self.subTest(bad_channel=repr(bad_ch)):
+                for fn_name, call in (
+                    ("window_counts", lambda: damper.window_counts(
+                        conn, tenant_id=TENANT_A, source_channel=bad_ch)),
+                    ("headroom", lambda: damper.headroom(
+                        conn, tenant_id=TENANT_A, source_channel=bad_ch)),
+                    ("record_content_key", lambda: damper.record_content_key(
+                        conn, tenant_id=TENANT_A, source_channel=bad_ch, key=b"\x01" * 32)),
+                    ("drain_overflow", lambda: damper.drain_overflow(
+                        conn, tenant_id=TENANT_A, source_channel=bad_ch, limit=1)),
+                    ("worker._still_queued", lambda: worker._still_queued(
+                        conn, tenant_id=TENANT_A, channel=bad_ch)),
+                ):
+                    with self.subTest(fn=fn_name):
+                        with self.assertRaises(ValueError):
+                            call()
+                        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # content_key() must raise typed ValueError (never raw UnicodeEncodeError) on surrogates.
+        for bad_surr in ("hello\ud800world", "\udfff", "a\udc00b"):
+            with self.subTest(surrogate=repr(bad_surr)):
+                with self.assertRaises(ValueError) as caught:
+                    damper.content_key(bad_surr)
+                self.assertNotIsInstance(caught.exception, UnicodeEncodeError)
+
     def test_3262_throttle_payload_iso_timestamp_offsets_subclasses_and_urn_uuid(self):
         # PG-fatal TZ offsets +-16:00..23:59 must be rejected for both str & datetime.
         bad_ts = (
