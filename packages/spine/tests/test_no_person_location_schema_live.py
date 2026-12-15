@@ -981,7 +981,7 @@ _SQL_RETURNING_CONTEXT_KW: frozenset[str] = frozenset({
     "json_array", "json_objectagg", "json_arrayagg", "json_table", "json_exists",
 })
 _SQL_NON_ALIAS_KW: frozenset[str] = frozenset({
-    "and", "or", "not", "when", "then", "else", "case", "in", "on",
+    "and", "or", "not", "when", "then", "else", "case", "in", "on", "as",
     "where", "having", "using", "like", "ilike", "similar", "between",
     "is", "select", "from", "join", "union", "intersect", "except",
     "into", "returning", "over", "filter", "within", "distinct",
@@ -1148,21 +1148,27 @@ def _find_sql_forbidden_type_refs(
                 is_type_list = True
             elif _is_id(p1) and _is_kw(p2, ("as",)):
                 is_type_list = True
-            elif _is_id(p1) and p2 == ("punct", ")") and (
+            elif _is_id(p1) and (p2 == ("punct", ")") or _is_kw(p2, ("ordinality",))) and (
                 p1[0] == "quoted_ident" or _norm_low(p1) not in _SQL_NON_ALIAS_KW
             ):
                 is_type_list = True
             elif _is_kw(p1, ("table",)) and _is_kw(p2, ("returns",)):
                 is_type_list = True
             elif _is_kw(p1, ("as",)):
-                if p2 == ("punct", ")") and paren_stack and paren_stack[-1]["is_rows_from"]:
+                next_after_open = items[idx + 1] if idx + 1 < total else None
+                if _is_kw(p2, ("ordinality",)):
+                    is_type_list = True
+                elif p2 == ("punct", ")") and (
+                    (paren_stack and paren_stack[-1]["is_rows_from"])
+                    or not _is_kw(next_after_open, ("select", "with", "insert", "update", "delete", "table"))
+                ):
                     is_type_list = True
                 else:
-                    win = _stmt_prefix_kws(idx - 1, max_back=6)
+                    win = _stmt_prefix_kws(idx - 1, max_back=16)
                     if "create" in win and "type" in win:
                         is_type_list = True
             elif _is_id(p1):
-                win = _stmt_prefix_kws(idx, max_back=9)
+                win = _stmt_prefix_kws(idx, max_back=16)
                 if "create" in win and any(k in win for k in ("table", "function", "procedure")):
                     is_type_list = True
             paren_stack.append({
@@ -1312,7 +1318,7 @@ def _find_sql_forbidden_type_refs(
                 and not paren_stack
                 and (before_decl == ("punct", ";") or _is_kw(before_decl, ("declare",)))
             )
-            or _is_kw(before_decl, ("add", "column"))
+            or _is_kw(before_decl, ("add", "column", "attribute"))
             or (
                 _is_kw(before_decl, ("exists",))
                 and decl_prev_idx >= 3
@@ -3445,6 +3451,14 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
             (SQL_FUNCTIONS, [("spine", "fn_exec_jrec", "f", "plpgsql", "j jsonb", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE 'SELECT (r.a <@ r.b) FROM jsonb_to_record($1) AS r(a point, b box)' INTO ok USING j; RETURN ok; END;", 16, [3802], "jsonb")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "fn_exec_tmp_kw", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE TEMP TABLE tmp_k (set point, range box)'; END;", 2278, [], "")], "forbidden function"),
             (SQL_FUNCTIONS, [("spine", "fn_exec_dom", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE DOMAIN spine.d AS point'; END;", 2278, [], "")], "forbidden function"),
+            # v4 local-attacker R2 [P0-1] & [P1-1]: WITH ORDINALITY, bare AS (...), LOCAL/GLOBAL TEMP TABLE, ALTER TYPE ADD ATTRIBUTE
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_with_ord_alias", "v", "SELECT o.overflow_id, (r.range <@ r.groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) WITH ORDINALITY r(range point, groups box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_with_ord_as", "v", "SELECT o.overflow_id, (range <@ groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) WITH ORDINALITY AS (range point, groups box)")], "forbidden view definition"),
+            (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_bare_as_list", "v", "SELECT o.overflow_id, (range <@ groups) AS inside FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (range point, groups box)")], "forbidden view definition"),
+            (SQL_FUNCTIONS, [("spine", "fn_exec_with_ord", "f", "plpgsql", "j jsonb", "boolean", [], "DECLARE ok boolean; BEGIN EXECUTE 'SELECT (r.range <@ r.groups) FROM jsonb_to_record($1) WITH ORDINALITY r(range point, groups box)' INTO ok USING j; RETURN ok; END;", 16, [3802], "jsonb")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_exec_local_tmp", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE LOCAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_exec_global_tmp", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'CREATE GLOBAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END;", 2278, [], "")], "forbidden function"),
+            (SQL_FUNCTIONS, [("spine", "fn_exec_alt_attr", "f", "plpgsql", "", "void", [], "BEGIN EXECUTE 'ALTER TYPE pg_temp.t ADD ATTRIBUTE range point'; END;", 2278, [], "")], "forbidden function"),
             # v4 Side-Kick R1 [P1-1]: pg_stat_wal_receiver / pg_stat_get_wal_receiver() network endpoint exposure
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_wal_rcv", "v", "SELECT sender_host, sender_port, conninfo FROM pg_catalog.pg_stat_wal_receiver")], "forbidden view definition"),
             (SQL_VIEWS_AND_MATVIEWS, [("spine", "v_wal_rcv_fn", "v", "SELECT sender_host, sender_port, conninfo FROM pg_catalog.pg_stat_get_wal_receiver()")], "forbidden view definition"),
@@ -3495,6 +3509,7 @@ class LiveCatalogAuditorUnitTest(unittest.TestCase):
                 SQL_VIEWS_AND_MATVIEWS: [
                     ("spine", "v_ok", "v", "SELECT max(1) AS m, length('abc') AS l"),
                     ("spine", "v_ok_cte", "v", "WITH cte(a) AS (SELECT box FROM spine.cards) SELECT a FROM cte"),
+                    ("spine", "v_ok_cte_bare", "v", "WITH cte(a) AS (SELECT box) SELECT a FROM cte"),
                 ],
                 SQL_FUNCTIONS: [
                     (
@@ -4769,6 +4784,20 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "AS $$ DECLARE ok boolean; BEGIN EXECUTE 'SELECT (r.a <@ r.b) FROM jsonb_to_record($1) AS r(a point, b box)' INTO ok USING j; RETURN ok; END $$",
                 "CREATE FUNCTION spine.probe_exec_tmp_kw() RETURNS void LANGUAGE plpgsql VOLATILE "
                 "AS $$ BEGIN EXECUTE 'CREATE TEMP TABLE tmp_k (set point, range box)'; END $$",
+                "CREATE VIEW spine.probe_with_ord_alias AS SELECT o.overflow_id, (r.range <@ r.groups) AS inside "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) WITH ORDINALITY r(range point, groups box)",
+                "CREATE VIEW spine.probe_with_ord_as AS SELECT o.overflow_id, (range <@ groups) AS inside "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) WITH ORDINALITY AS (range point, groups box)",
+                "CREATE VIEW spine.probe_bare_as_list AS SELECT o.overflow_id, (range <@ groups) AS inside "
+                "FROM spine.intake_overflow o, LATERAL jsonb_to_record(o.payload) AS (range point, groups box)",
+                "CREATE FUNCTION spine.probe_exec_with_ord(j jsonb) RETURNS boolean LANGUAGE plpgsql VOLATILE "
+                "AS $$ DECLARE ok boolean; BEGIN EXECUTE 'SELECT (r.range <@ r.groups) FROM jsonb_to_record($1) WITH ORDINALITY r(range point, groups box)' INTO ok USING j; RETURN ok; END $$",
+                "CREATE FUNCTION spine.probe_exec_local_tmp() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN EXECUTE 'CREATE LOCAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END $$",
+                "CREATE FUNCTION spine.probe_exec_global_tmp() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN EXECUTE 'CREATE GLOBAL TEMPORARY TABLE IF NOT EXISTS pg_temp.t (range point, groups box)'; END $$",
+                "CREATE FUNCTION spine.probe_exec_alt_attr() RETURNS void LANGUAGE plpgsql VOLATILE "
+                "AS $$ BEGIN EXECUTE 'ALTER TYPE pg_temp.t ADD ATTRIBUTE range point'; END $$",
             ],
             [
                 "forbidden view definition: spine.probe_fence_kw",
@@ -4787,6 +4816,13 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "forbidden function (f/sql): spine.probe_sql_atomic_kw",
                 "forbidden function (f/plpgsql): spine.probe_exec_jrec",
                 "forbidden function (f/plpgsql): spine.probe_exec_tmp_kw",
+                "forbidden view definition: spine.probe_with_ord_alias",
+                "forbidden view definition: spine.probe_with_ord_as",
+                "forbidden view definition: spine.probe_bare_as_list",
+                "forbidden function (f/plpgsql): spine.probe_exec_with_ord",
+                "forbidden function (f/plpgsql): spine.probe_exec_local_tmp",
+                "forbidden function (f/plpgsql): spine.probe_exec_global_tmp",
+                "forbidden function (f/plpgsql): spine.probe_exec_alt_attr",
             ],
         )
 
