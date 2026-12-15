@@ -146,13 +146,23 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
     def test_3179_mixed_single_and_double_letter_stretches_hit(self):
         mixed = (
             ("He is having a hearttt atttack in Loop Hall", False),
+            ("He is having hearttt atttacks in Loop Hall", False),
             ("I am going to killll myyyyself tonight", False),
             ("sexualll assssault in cedar hall", False),
+            ("sexualll assssaulting in cedar hall", False),
             ("activeee shooooterrr near East Hall", False),
+            ("activeee shooooters near East Hall", False),
+            ("schooool shooootings reported", False),
             ("I am trapppped in the elevator", False),
             ("Someone is bleeeeding in Cedar Hall", False),
+            ("Someone gave me roooofies at the dorm", False),
             ("There is fiiire in the stairwell", False),
             ("Hay fueeegooo en el pasillo", True),
+            ("Nooo reacccionan en el pasillo", True),
+            ("I want tooo die right now", False),
+            ("Took tooo manyyy pills tonight", False),
+            ("Swallowed a handful offf pills", False),
+            ("Going to jump offf the roof", False),
         )
         for body, is_spanish in mixed:
             with self.subTest(body=body):
@@ -167,6 +177,8 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
             "The gassssoline mower outside Loop Hall is noisy",
             "I smell gass in the lab",
             "My classs starts at nine in Cedar Hall",
+            "The grassss outside Loop Hall needs mowing",
+            "Please assssesses the passssageway light in Cedar Hall",
             "Please passs the syllabus for room 204",
             "The fictional lamp in Loop Hall is outtt",
             "Necesito ayudaaa con el aire en Cedar Hall",
@@ -177,6 +189,77 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
                 self.assertFalse(tripwire.tripwire_hit(body), f"false positive {body!r}")
                 self.assertFalse(tripwire.spanish_entry_hit(body))
                 self.assertFalse(intake.engages(body, "member_web"))
+
+    def test_3179_3180_lexicon_match_bounds_pattern_work_on_200kib_inputs(self):
+        """Anti-amplification witness: `_lexicon_match()` must window fallback
+        passes on 200 KiB prose and bound total scanned bytes even on dense
+        adversarial inputs (running inside the intake admission lock)."""
+        class CountingPattern:
+            def __init__(self, inner):
+                self._inner = inner
+                self.calls = 0
+                self.full_scans = 0
+                self.chars_scanned = 0
+
+            def search(self, text):
+                self.calls += 1
+                self.chars_scanned += len(text)
+                if len(text) > 1_000:
+                    self.full_scans += 1
+                return self._inner.search(text)
+
+        prose_unit = "the fictional lamp in loop hall is out today "
+        prose_200k = (prose_unit * (200_000 // len(prose_unit) + 1))[:200_000]
+        cases = (
+            ("200 KiB plain prose", prose_200k, 1, 1, 205_000),
+            (
+                "200 KiB prose with sparse shy, hyphen, underscore, and stretch",
+                prose_200k + " a\u00adb a-b a_b bottttleee hellooo",
+                1,
+                6,
+                205_000,
+            ),
+            (
+                "200 KiB dense stretched tokens",
+                "aaa bbb ccc " * 17_000,
+                2,
+                2,
+                310_000,
+            ),
+            (
+                "200 KiB dense hyphenated stretched tokens",
+                "aaabbbccc-" * 20_000,
+                2,
+                2,
+                290_000,
+            ),
+            (
+                "200 KiB shy + dense hyphenated stretched tokens",
+                "\u00ad" + "aaabbbccc-" * 20_000,
+                2,
+                4,
+                290_000,
+            ),
+        )
+        for label, body, max_full_scans, max_calls, max_chars in cases:
+            with self.subTest(case=label):
+                counter = CountingPattern(tripwire._PATTERN)
+                self.assertFalse(tripwire._lexicon_match(counter, body))
+                self.assertLessEqual(
+                    counter.full_scans,
+                    max_full_scans,
+                    f"{label}: {counter.full_scans} full-text scans > {max_full_scans}",
+                )
+                self.assertLessEqual(
+                    counter.calls,
+                    max_calls,
+                    f"{label}: {counter.calls} _PATTERN.search calls > {max_calls}",
+                )
+                self.assertLessEqual(
+                    counter.chars_scanned,
+                    max_chars,
+                    f"{label}: scanned {counter.chars_scanned} chars > {max_chars}",
+                )
 
 
 class Tripwire3180SeparatorBoundaryLexiconMatchTest(unittest.TestCase):
