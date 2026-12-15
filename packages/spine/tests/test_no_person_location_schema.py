@@ -418,7 +418,7 @@ def _collect_renames_from_stmt(stmt: list[Token]) -> list[tuple[str, str]]:
         while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
             j += 1
         target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
-        if target not in ("table", "type", "view"):
+        if target not in ("table", "type", "view", "domain"):
             continue
         tpos = j + 1
         while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "exists", "only"):
@@ -495,7 +495,31 @@ def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]
                     continue
                 if tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) == "as":
                     tpos += 1
-                    if tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
+                    if tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) == "range":
+                        tpos += 1
+                        if tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
+                            depth = 0
+                            for k in range(tpos, n):
+                                tk = stmt[k]
+                                if tk.kind == "PUNCT" and tk.value == "(":
+                                    depth += 1
+                                elif tk.kind == "PUNCT" and tk.value == ")":
+                                    depth = max(0, depth - 1)
+                                    if depth == 0:
+                                        break
+                                elif (
+                                    depth == 1
+                                    and tk.kind == "IDENT"
+                                    and not tk.quoted
+                                    and norm_ident(tk) == "subtype"
+                                    and k + 2 < n
+                                    and stmt[k + 1].kind == "OP"
+                                    and stmt[k + 1].value == "="
+                                ):
+                                    _, ref_type, _ = parse_dotted_target(stmt, k + 2)
+                                    if ref_type:
+                                        out.append((host_obj, ref_type, stmt[k + 2].line))
+                    elif tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
                         depth, expect_attr = 0, False
                         k = tpos
                         while k < n:
@@ -775,24 +799,54 @@ def _is_fk_ref_target(tokens: list[Token], k: int) -> bool:
     )
 
 
+def _propagate_coloc(
+    table_coloc: dict[str, set[str]],
+    type_hosts: dict[str, set[str]],
+    start_obj: str,
+    added_tags: set[str],
+    line: int,
+    reason: str,
+    violations: list[str],
+) -> None:
+    if not start_obj or not added_tags:
+        return
+    worklist = [start_obj]
+    seen_objs: set[str] = set()
+    while worklist:
+        cur = worklist.pop()
+        if cur in seen_objs:
+            continue
+        seen_objs.add(cur)
+        tags = table_coloc.setdefault(cur, set())
+        before = len(tags)
+        tags.update(added_tags)
+        if "person" in tags and "place" in tags and (cur == start_obj or len(tags) > before):
+            violations.append(
+                f"L{line} [Inv4]: forbidden person-place co-location on {cur!r} {reason}"
+            )
+        if len(tags) > before or cur == start_obj:
+            for dep in type_hosts.get(cur, ()):
+                worklist.append(dep)
+
+
 def _record_table_col(
-    table_coloc: dict[str, set[str]], tbl: str, col_raw: str, line: int, violations: list[str]
+    table_coloc: dict[str, set[str]],
+    type_hosts: dict[str, set[str]],
+    tbl: str,
+    col_raw: str,
+    line: int,
+    violations: list[str],
 ) -> None:
     if not tbl:
         return
-    is_p = is_person_column(col_raw)
-    is_pl = is_place_column(col_raw)
-    if not (is_p or is_pl):
+    added: set[str] = set()
+    if is_person_column(col_raw):
+        added.add("person")
+    if is_place_column(col_raw):
+        added.add("place")
+    if not added:
         return
-    tags = table_coloc.setdefault(tbl, set())
-    if is_p:
-        tags.add("person")
-    if is_pl:
-        tags.add("place")
-    if "person" in tags and "place" in tags:
-        violations.append(
-            f"L{line} [Inv4]: forbidden person-place co-location on table {tbl!r} via column {col_raw!r}"
-        )
+    _propagate_coloc(table_coloc, type_hosts, tbl, added, line, f"via column {col_raw!r}", violations)
 
 
 def _check_invariant_4_stmt(
@@ -800,40 +854,50 @@ def _check_invariant_4_stmt(
     in_plpgsql_body: bool,
     allow_pinned_jsonb: bool,
     table_coloc: dict[str, set[str]],
+    type_hosts: dict[str, set[str]],
     dynamic_j_row_types: set[str],
     violations: list[str],
 ) -> None:
     if not stmt:
         return
 
-    # 4a. Propagate RENAME TO on tables/types before checking columns/attributes
+    # 4a. Propagate RENAME TO on tables/types/views/domains before checking columns/attributes
     for old_name, new_name in _collect_renames_from_stmt(stmt):
+        type_hosts.setdefault(old_name, set()).add(new_name)
         if old_name in table_coloc:
-            merged = table_coloc.setdefault(new_name, set())
-            merged.update(table_coloc[old_name])
-            if "person" in merged and "place" in merged:
-                violations.append(
-                    f"L{stmt[0].line} [Inv4]: forbidden person-place co-location after RENAME TO {new_name!r}"
-                )
+            _propagate_coloc(
+                table_coloc,
+                type_hosts,
+                new_name,
+                set(table_coloc[old_name]),
+                stmt[0].line,
+                f"after RENAME TO {new_name!r}",
+                violations,
+            )
         if old_name in _J_ROW_TYPES or old_name in dynamic_j_row_types:
             dynamic_j_row_types.add(new_name)
             dynamic_j_row_types.add(f"_{new_name}")
 
     # 4a'. Person-place column/attribute co-location across CREATE/ALTER TABLE and TYPE
     for tbl, col_raw, col_line in _collect_table_columns_from_stmt(stmt):
-        _record_table_col(table_coloc, tbl, col_raw, col_line, violations)
+        _record_table_col(table_coloc, type_hosts, tbl, col_raw, col_line, violations)
 
-    # 4a''. Propagate person/place tags through composite/domain type references
+    # 4a''. Propagate person/place tags through composite/domain/range type references (forward & reverse)
     for host_obj, ref_type, ref_line in _collect_type_refs_from_stmt(stmt):
         base_type = ref_type.lstrip("_") if ref_type.startswith("_") else ref_type
+        type_hosts.setdefault(ref_type, set()).add(host_obj)
+        type_hosts.setdefault(base_type, set()).add(host_obj)
         src_tags = table_coloc.get(ref_type) or table_coloc.get(base_type)
         if src_tags:
-            merged = table_coloc.setdefault(host_obj, set())
-            merged.update(src_tags)
-            if "person" in merged and "place" in merged:
-                violations.append(
-                    f"L{ref_line} [Inv4]: forbidden person-place co-location on {host_obj!r} via composite type {ref_type!r}"
-                )
+            _propagate_coloc(
+                table_coloc,
+                type_hosts,
+                host_obj,
+                set(src_tags),
+                ref_line,
+                f"via composite type {ref_type!r}",
+                violations,
+            )
 
     # 4b. Unpinned %TYPE / %ROWTYPE indirection forbidden (can smuggle JSONB/J-row types)
     for i in range(1, len(stmt)):
@@ -1053,6 +1117,7 @@ def _walk_scope(
     depth: int,
     flags: str,
     table_coloc: dict[str, set[str]],
+    type_hosts: dict[str, set[str]],
     dynamic_j_row_types: set[str],
     violations: list[str],
 ) -> None:
@@ -1077,6 +1142,7 @@ def _walk_scope(
             in_plpgsql_body=in_plpgsql_body and atomic_depth == 0,
             allow_pinned_jsonb="J" in flags,
             table_coloc=table_coloc,
+            type_hosts=type_hosts,
             dynamic_j_row_types=dynamic_j_row_types,
             violations=violations,
         )
@@ -1101,6 +1167,7 @@ def _walk_scope(
                 depth=depth + 1,
                 flags=flags,
                 table_coloc=table_coloc,
+                type_hosts=type_hosts,
                 dynamic_j_row_types=dynamic_j_row_types,
                 violations=violations,
             )
@@ -1125,6 +1192,7 @@ def audit_sql(
     )
     violations: list[str] = []
     table_coloc: dict[str, set[str]] = {tbl: {"person"} for tbl in resolved_person_tables}
+    type_hosts: dict[str, set[str]] = {}
     dynamic_j_row_types: set[str] = set()
     _walk_scope(
         tokens,
@@ -1133,6 +1201,7 @@ def audit_sql(
         depth=0,
         flags=flags,
         table_coloc=table_coloc,
+        type_hosts=type_hosts,
         dynamic_j_row_types=dynamic_j_row_types,
         violations=violations,
     )
@@ -1734,6 +1803,21 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             'ALTER TABLE spine.events ADD COLUMN "room[id]" text;',
             'ALTER TABLE spine.events ADD COLUMN "room(id)" text;',
             'CREATE TABLE spine.t (id uuid, "member[id]" uuid, "room{id}" text);',
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+    def test_delta_p1_1_reverse_composite_domain_range_propagation(self) -> None:
+        for sql in (
+            # Reverse-order ALTER TYPE RENAME/ADD ATTRIBUTE after ALTER TABLE ADD COLUMN
+            "CREATE TYPE spine.w AS (x text); ALTER TABLE spine.events ADD COLUMN ew spine.w; ALTER TYPE spine.w RENAME ATTRIBUTE x TO room_id;",
+            "CREATE TYPE spine.w AS (x text); ALTER TABLE spine.events ADD COLUMN ew spine.w; ALTER TYPE spine.w ADD ATTRIBUTE building_id text;",
+            "CREATE TYPE spine.w1 AS (x text); CREATE TYPE spine.w2 AS (a spine.w1); ALTER TABLE spine.events ADD COLUMN b spine.w2; ALTER TYPE spine.w1 ADD ATTRIBUTE room_id text;",
+            # ALTER DOMAIN RENAME TO propagation (forward & reverse)
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE DOMAIN spine.pl_d1 AS spine.pl_wrap; ALTER DOMAIN spine.pl_d1 RENAME TO pl_d2; ALTER TABLE spine.events ADD COLUMN pd spine.pl_d2;",
+            "CREATE TYPE spine.w AS (x text); CREATE DOMAIN spine.d1 AS spine.w; ALTER DOMAIN spine.d1 RENAME TO d2; ALTER TABLE spine.events ADD COLUMN pd spine.d2; ALTER TYPE spine.w RENAME ATTRIBUTE x TO room_id;",
+            # CREATE TYPE ... AS RANGE (subtype = ...) propagation (forward & reverse)
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = spine.pl_wrap); ALTER TABLE spine.events ADD COLUMN pr spine.pl_rng;",
+            "CREATE TYPE spine.w AS (x text); CREATE TYPE spine.w_rng AS RANGE (subtype = spine.w); ALTER TABLE spine.events ADD COLUMN pr spine.w_rng; ALTER TYPE spine.w ADD ATTRIBUTE room_id text;",
         ):
             self._assert_rejected(sql, "[Inv4]")
 
