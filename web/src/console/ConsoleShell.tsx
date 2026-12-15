@@ -539,6 +539,22 @@ function since(iso: string | null): string {
  *  motion removes decoration; it may not remove ceremony."* */
 export const FREEZE_HOLD_MS = 3000
 
+async function throwSwitchRefusal(r: Response): Promise<never> {
+  const body = await r.json().catch(() => null)
+  const detail = typeof body?.detail === 'string'
+    ? body.detail
+    : body?.detail !== null
+      && typeof body?.detail === 'object'
+      && !Array.isArray(body.detail)
+      && typeof (body.detail as { message?: unknown }).message === 'string'
+      ? (body.detail as { message: string }).message
+      : null
+  // The server's own sentence, never narrowed (§7.3: mark + reason) — a
+  // 409 telling this operator that a colleague already stopped the
+  // campus, and why, is the most useful thing this surface can say.
+  throw new Error(detail || `the switch was refused (${r.status})`)
+}
+
 /** **THE FREEZE SWITCH — the gravest control in the product** (founder ruling
  *  R2, 2026-08-12: *"A7 BLESSED — §5.8's READING IS THE DRAWING"*).
  *
@@ -645,19 +661,7 @@ function FreezeSwitch(
       ))
       res = r
       if (!r.ok) {
-        const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string'
-          ? body.detail
-          : body?.detail !== null
-            && typeof body?.detail === 'object'
-            && !Array.isArray(body.detail)
-            && typeof (body.detail as { message?: unknown }).message === 'string'
-            ? (body.detail as { message: string }).message
-            : null
-        // The server's own sentence, never narrowed (§7.3: mark + reason) — a
-        // 409 telling this operator that a colleague already stopped the
-        // campus, and why, is the most useful thing this surface can say.
-        throw new Error(detail || `the switch was refused (${r.status})`)
+        await throwSwitchRefusal(r)
       }
       // **THE ACT'S ANSWER IS THE RAIL'S OWN READ** (the route returns
       // `read_send_posture`), so the standing row above updates from the
@@ -807,37 +811,57 @@ function ThisSeat(
 ) {
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
+  const [readRefused, setReadRefused] = useState<string | null>(null)
   const read = useConsoleRead()
   const [acted, markActed] = useActed('send-posture')
 
   useEffect(() => {
     // The card is PAINTED while the seat resolves (§7.2) and READ only once
     // a seat stands: the send posture is gated (ruling 213, issue 534).
-    if (!reading) return
+    if (!reading) {
+      setPosture(null)
+      setUnread(false)
+      setReadRefused(null)
+      return
+    }
     let live = true
     read('/api/console/send-posture')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
-      // A 200 WHOSE BODY *PARSES TO A FALSY VALUE* IS A READ THAT DID NOT
-      // ANSWER, and it takes the same admission as a read that failed.
-      //
-      // **THE SENTENCE HERE USED TO SAY "carrying no payload", AND THAT
-      // NAMED THE WRONG MECHANISM** (F6). A truly EMPTY 200 never reaches
-      // this branch at all — `r.json()` rejects on zero bytes and the
-      // `.catch` below already admits it. What this guard is actually for
-      // is a body that parses fine and is falsy: `null`, `0`, `false`, `""`.
-      // Those arrive as a resolved value, and both branches below are gated
-      // on truthiness — so without this the card would sit painted and
-      // permanently blank, a silent nothing (DON'T 6) wearing the one
-      // appearance this rail reserves for a read still in flight. The cure
-      // was always right; the comment described a different bug, and a
-      // comment that mis-names the mechanism is how the next hand deletes
-      // the guard for being redundant.
-      .then((p) => {
-        if (!live) return
-        if (p) { setPosture(p as SendPosture); setUnread(false) }
-        else setUnread(true)
+      .then(async (r) => {
+        if (r.ok) return { kind: 'ok' as const, data: await r.json() }
+        if (r.status === 403) {
+          try {
+            await throwSwitchRefusal(r)
+          } catch (err) {
+            const msg = (err as Error).message
+            if (msg !== `the switch was refused (${r.status})` && msg.trim().length > 0) {
+              return { kind: 'refused' as const, message: msg }
+            }
+          }
+        }
+        throw new Error(r.statusText)
       })
-      .catch(() => { if (live) setUnread(true) })
+      .then((res) => {
+        if (!live) return
+        if (res.kind === 'refused') {
+          setPosture(null)
+          setUnread(false)
+          setReadRefused(res.message)
+        } else if (res.data) {
+          setPosture(res.data as SendPosture)
+          setUnread(false)
+          setReadRefused(null)
+        } else {
+          setPosture(null)
+          setReadRefused(null)
+          setUnread(true)
+        }
+      })
+      .catch(() => {
+        if (!live) return
+        setPosture(null)
+        setReadRefused(null)
+        setUnread(true)
+      })
     return () => { live = false }
   }, [reading, read, acted])
 
@@ -878,6 +902,10 @@ function ThisSeat(
             materialized (§7.2, §11-A5b). No spinner exists in the product
             (DON'T 10), and a skeleton row would mimic content that may not
             arrive at all. */}
+
+        {readRefused && (
+          <p className="refused" role="status">{readRefused}</p>
+        )}
 
         {unread && (
           <div className="kv">

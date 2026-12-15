@@ -316,9 +316,18 @@ function createDraftStore(
         backing.onSessionEnd()
       } else if (backing.liveState === 'error' && backing.onPendingError) {
         // Mount #2 already entered `seat.at === 'error'` before this 401
-        // settled: promote immediately to sign-in (RT-D3-3).
-        backing.pendingSessionCheck = null
-        backing.onPendingError()
+        // settled: promote immediately to sign-in (RT-D3-3) while holding
+        // `closingGen`/`closingSeq` and clearing in-flight recheck state
+        // identically to `finishRecheckEnded` (issue 3094).
+        if (backing.closingGen !== gen) {
+          const seq = ++backing.sessionCheckSeq
+          backing.closingGen = gen
+          backing.closingSeq = seq
+          backing.pendingSessionCheck = null
+          backing.recheckInFlight = null
+          backing.deferredRefreshConfirmSeq = 0
+          backing.onPendingError()
+        }
       } else {
         // Shell is unmounted (/emergency-help) or still in loading: latch so
         // Mount #2 flushes it once /whoami settles (ADV-4A, ADV-4B).
@@ -610,7 +619,13 @@ export function useSeatSession<W = unknown>(
         backing.recheckInFlight = null
         backing.deferredRefreshConfirmSeq = 0
         if (state === 'out') backing.endedFromGen = null
-        if (matches) onPendingError()
+        if (matches) {
+          if (state === 'error') {
+            backing.closingGen = backing.sessionGen
+            backing.closingSeq = pending.seq
+          }
+          onPendingError()
+        }
       }
     }
     return () => {
