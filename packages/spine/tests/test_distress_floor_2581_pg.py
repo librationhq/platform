@@ -170,14 +170,16 @@ class DistressFloor2581LivePg(unittest.TestCase):
             cur.execute(sql, params)
             return cur.fetchall() if cur.description else []
 
-    def _admin_q(self, sql: str, *params):
+    def _admin_q(self, tenant_id: str, sql: str, *params):
         # Fixture setup only: 0160's cards_monotonic_state_guard forbids
         # non-superuser shortcut jumps on spine.cards; all runtime calls
         # remain on spine_app.
         with psycopg.connect(db_util.DSN, autocommit=True) as admin:
-            with admin.cursor() as cur:
-                cur.execute(sql, params)
-                return cur.fetchall() if cur.description else []
+            with admin.transaction():
+                with admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, true)", (str(tenant_id),))
+                    cur.execute(sql, params)
+                    return cur.fetchall() if cur.description else []
 
     def _deadlocks(self) -> int:
         with psycopg.connect(db_util.DSN, autocommit=True) as admin:
@@ -376,6 +378,7 @@ class DistressFloor2581LivePg(unittest.TestCase):
         c1, r1 = g1["card_id"], g1["report_id"]
         self._seed_membership("ratified-overflow-01@example.edu")
         self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'triage_review' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c1,
@@ -416,6 +419,7 @@ class DistressFloor2581LivePg(unittest.TestCase):
         g2 = self._normal_report("Aspen Hall west door hinge loose.")
         c2 = g2["card_id"]
         self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'triaged' WHERE tenant_id = %s AND card_id = %s",
             T1,
             c2,
@@ -467,6 +471,7 @@ class DistressFloor2581LivePg(unittest.TestCase):
         c1, r1 = g1["card_id"], g1["report_id"]
         self._seed_membership("toctou-assess-01@example.edu")
         self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'active', resolve = 'owner_assigned', "
             "protect = 'impact_assessing' WHERE tenant_id = %s AND card_id = %s",
             T1,
@@ -516,6 +521,7 @@ class DistressFloor2581LivePg(unittest.TestCase):
         g2 = self._normal_report("Aspen Hall west entrance sign loose.")
         c2 = g2["card_id"]
         self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'active', resolve = 'owner_assigned', "
             "protect = 'guiding' WHERE tenant_id = %s AND card_id = %s",
             T1,
@@ -590,6 +596,7 @@ class DistressFloor2581LivePg(unittest.TestCase):
         g3 = self._normal_report("Aspen Hall west entrance mat shifted.")
         c3 = g3["card_id"]
         self._admin_q(
+            T1,
             "UPDATE spine.cards SET base = 'active', resolve = 'owner_assigned', "
             "protect = 'guiding' WHERE tenant_id = %s AND card_id = %s",
             T1,
@@ -793,6 +800,7 @@ class DistressFloor2581LivePg(unittest.TestCase):
             )
             cid = got["card_id"]
             self._admin_q(
+                T_HEX,
                 "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
                 "WHERE tenant_id = %s AND card_id = %s",
                 base,

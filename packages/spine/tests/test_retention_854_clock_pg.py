@@ -1611,12 +1611,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             )[0][0]
         )
         # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
-        with self.admin.cursor() as acur:
-            acur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t6, r_hc["card_id"]),
-            )
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t6,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t6, r_hc["card_id"]),
+                )
         is_harm = correction.issue_correction(
             app6,
             tenant_id=t6,
@@ -1655,12 +1657,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             arrived_at=T0,
         )
         # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
-        with self.admin.cursor() as acur:
-            acur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t6, r_notice["card_id"]),
-            )
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t6,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t6, r_notice["card_id"]),
+                )
         with app6.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
@@ -1941,12 +1945,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             arrived_at=T0,
         )
         # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
-        with self.admin.cursor() as acur:
-            acur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t10, rep["card_id"]),
-            )
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t10,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t10, rep["card_id"]),
+                )
         with app10.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
@@ -2255,12 +2261,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             )[0][0]
         )
         # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
-        with self.admin.cursor() as acur:
-            acur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t12, r_ic["card_id"]),
-            )
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t12,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t12, r_ic["card_id"]),
+                )
         with conn_actor.transaction():
             is_harm = correction.issue_correction(
                 conn_actor,
@@ -2295,12 +2303,14 @@ class Retention854LivePgWitness(unittest.TestCase):
             self._q(self.admin, "SELECT release_id FROM spine.releases LIMIT 1")[0][0]
         )
         # Fixture setup only: 0160 forbids non-superuser received -> active shortcut jumps.
-        with self.admin.cursor() as acur:
-            acur.execute(
-                "UPDATE spine.cards SET base = 'active' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                (t12, r_cn["card_id"]),
-            )
+        with self.admin.transaction():
+            with self.admin.cursor() as acur:
+                acur.execute("SELECT set_config('app.tenant_id', %s, true)", (t12,))
+                acur.execute(
+                    "UPDATE spine.cards SET base = 'active' "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (t12, r_cn["card_id"]),
+                )
         with conn_actor.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
