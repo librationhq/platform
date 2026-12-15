@@ -601,6 +601,7 @@ _ALLOWED_ALTER = frozenset({"table", "index", "trigger", "policy"})
 _PINNABLE_ALTER = frozenset({"view", "materialized", "function", "role"})
 _ALLOWED_DROP = frozenset({"table", "index", "trigger", "policy"})
 _ALTER_TBL_DROP_SUBS = frozenset({"column", "constraint", "default", "not", "expression", "identity"})
+_ALTER_TBL_COL_ACTIONS = frozenset({"set", "drop", "add", "restart", "type"})
 _DDL_DML_HEADS = frozenset(
     "create alter drop truncate insert update delete merge grant revoke "
     "comment lock vacuum analyze reindex cluster security".split()
@@ -637,6 +638,7 @@ _KNOWN_VIEWS = frozenset({
 _KNOWN_VIEW_NAMES = frozenset(v for _, v in _KNOWN_VIEWS)
 _ALLOWED_LANGS = frozenset({"sql", "plpgsql"})
 _PLPGSQL_SPLIT_KWS = frozenset({"begin", "atomic", "then", "else", "loop"})
+_FN_RETURN_PREV_KWS = frozenset({"returns", "setof", "type", "support", "to", "language", "reset"})
 _SP_END_KWS = frozenset(
     "as language volatile stable immutable security returns begin set reset "
     "strict called cost rows parallel leakproof not window support transform external".split()
@@ -669,15 +671,207 @@ def _split_statements(code_tokens: list[Token]) -> list[list[Token]]:
     return stmts
 
 
+def _strip_leading_plpgsql_labels(toks: list[Token]) -> list[Token]:
+    """Strip one or more leading PL/pgSQL <<label>> prefixes from a statement."""
+    i, n = 0, len(toks)
+    while i < n:
+        if toks[i].kind == "OP" and toks[i].value == "<<":
+            j = i + 1
+        elif (
+            i + 1 < n
+            and toks[i].kind == "OP" and toks[i].value == "<"
+            and toks[i + 1].kind == "OP" and toks[i + 1].value == "<"
+        ):
+            j = i + 2
+        else:
+            break
+        if j >= n or toks[j].kind != "IDENT":
+            break
+        j += 1
+        if j < n and toks[j].kind == "OP" and toks[j].value == ">>":
+            i = j + 1
+        elif (
+            j + 1 < n
+            and toks[j].kind == "OP" and toks[j].value == ">"
+            and toks[j + 1].kind == "OP" and toks[j + 1].value == ">"
+        ):
+            i = j + 2
+        else:
+            break
+    return toks[i:] if i else toks
+
+
+def _is_label_ident(toks: list[Token], k: int) -> bool:
+    """True iff toks[k] is the identifier inside a <<label>> construct."""
+    before_ll = (
+        (k >= 1 and toks[k - 1].kind == "OP" and toks[k - 1].value == "<<")
+        or (
+            k >= 2
+            and toks[k - 1].kind == "OP" and toks[k - 1].value == "<"
+            and toks[k - 2].kind == "OP" and toks[k - 2].value == "<"
+        )
+    )
+    if not before_ll:
+        return False
+    return (
+        (k + 1 < len(toks) and toks[k + 1].kind == "OP" and toks[k + 1].value == ">>")
+        or (
+            k + 2 < len(toks)
+            and toks[k + 1].kind == "OP" and toks[k + 1].value == ">"
+            and toks[k + 2].kind == "OP" and toks[k + 2].value == ">"
+        )
+    )
+
+
+def _skip_fn_set_clause(toks: list[Token], i: int) -> int:
+    """Given unquoted SET at toks[i] in a CREATE FUNCTION/PROCEDURE header, return index after the clause."""
+    n = len(toks)
+    j = i + 1
+    if (
+        j + 1 < n
+        and toks[j].kind == "IDENT" and not toks[j].quoted and _norm(toks[j]) == "time"
+        and toks[j + 1].kind == "IDENT" and not toks[j + 1].quoted and _norm(toks[j + 1]) == "zone"
+    ):
+        j += 2
+        if j < n and toks[j].kind in ("IDENT", "STRING", "NUM"):
+            return j + 1
+        if j + 1 < n and toks[j].kind == "OP" and toks[j].value in ("+", "-") and toks[j + 1].kind == "NUM":
+            return j + 2
+        return j
+    if j >= n or toks[j].kind != "IDENT":
+        return j
+    j += 1
+    while j + 1 < n and toks[j].kind == "PUNCT" and toks[j].value == "." and toks[j + 1].kind == "IDENT":
+        j += 2
+    if (
+        j + 1 < n
+        and toks[j].kind == "IDENT" and not toks[j].quoted and _norm(toks[j]) == "from"
+        and toks[j + 1].kind == "IDENT" and not toks[j + 1].quoted and _norm(toks[j + 1]) == "current"
+    ):
+        return j + 2
+    if j < n and (
+        (toks[j].kind == "OP" and toks[j].value == "=")
+        or (toks[j].kind == "IDENT" and not toks[j].quoted and _norm(toks[j]) == "to")
+    ):
+        j += 1
+        while j < n:
+            if toks[j].kind in ("IDENT", "STRING", "NUM"):
+                j += 1
+            elif (
+                toks[j].kind == "OP" and toks[j].value in ("+", "-")
+                and j + 1 < n and toks[j + 1].kind == "NUM"
+            ):
+                j += 2
+            else:
+                break
+            if j < n and toks[j].kind == "PUNCT" and toks[j].value == ",":
+                j += 1
+                continue
+            break
+    return j
+
+
+def _skip_fn_reset_clause(toks: list[Token], i: int) -> int:
+    """Given unquoted RESET at toks[i] in a CREATE FUNCTION/PROCEDURE header, return index after the clause."""
+    n = len(toks)
+    j = i + 1
+    if j < n and toks[j].kind == "IDENT":
+        j += 1
+        while j + 1 < n and toks[j].kind == "PUNCT" and toks[j].value == "." and toks[j + 1].kind == "IDENT":
+            j += 2
+    return j
+
+
+def _is_fn_body_start(toks: list[Token], i: int, saw_params: bool, just_skipped: bool = False) -> bool:
+    """True iff unquoted IDENT toks[i] at depth 0 starts a SQL-standard function body (BEGIN ATOMIC or RETURN)."""
+    if not saw_params:
+        return False
+    w = _norm(toks[i])
+    if w == "begin":
+        return (
+            i + 1 < len(toks)
+            and toks[i + 1].kind == "IDENT"
+            and not toks[i + 1].quoted
+            and _norm(toks[i + 1]) == "atomic"
+        )
+    if w == "return":
+        if just_skipped:
+            return True
+        prev = toks[i - 1]
+        if prev.kind == "OP" and prev.value == "=":
+            return False
+        if prev.kind == "PUNCT" and prev.value in (",", "."):
+            return False
+        if prev.kind == "IDENT" and not prev.quoted and _norm(prev) in _FN_RETURN_PREV_KWS:
+            return False
+        return True
+    return False
+
+
+def _scan_create_fn_header(sub: list[Token], fn_kw_idx: int) -> tuple[str, list[int], list[Token]]:
+    """Scan a CREATE FUNCTION/PROCEDURE header for LANGUAGE clauses and AS body strings."""
+    lang, depth, saw_params, just_skipped = "", 0, False, False
+    lang_indices: list[int] = []
+    found: list[Token] = []
+    i = fn_kw_idx + 1
+    while i < len(sub):
+        t = sub[i]
+        if t.kind == "PUNCT" and t.value == "(":
+            depth += 1
+            just_skipped = False
+        elif t.kind == "PUNCT" and t.value == ")":
+            if depth == 1:
+                saw_params = True
+            depth = max(0, depth - 1)
+            just_skipped = False
+        elif depth == 0 and t.kind == "IDENT" and not t.quoted:
+            w = _norm(t)
+            prev_dot = sub[i - 1].kind == "PUNCT" and sub[i - 1].value == "."
+            if saw_params and not prev_dot and w == "set":
+                i = _skip_fn_set_clause(sub, i)
+                just_skipped = True
+                continue
+            if saw_params and not prev_dot and w == "reset":
+                i = _skip_fn_reset_clause(sub, i)
+                just_skipped = True
+                continue
+            if not prev_dot and _is_fn_body_start(sub, i, saw_params, just_skipped):
+                break
+            just_skipped = False
+            if not prev_dot and w == "language":
+                lang_indices.append(i)
+                if i + 1 < len(sub):
+                    nxt = sub[i + 1]
+                    lang = _norm(nxt) if (nxt.kind == "IDENT" and not nxt.quoted) else ""
+                else:
+                    lang = ""
+            elif not prev_dot and w == "as" and i + 1 < len(sub) and sub[i + 1].kind == "STRING":
+                found.append(sub[i + 1])
+        else:
+            just_skipped = False
+        i += 1
+    return lang, lang_indices, found
+
+
 def _substatements(stmt: list[Token]) -> list[list[Token]]:
-    out, depth = [stmt], 0
+    stripped = _strip_leading_plpgsql_labels(stmt)
+    out, depth = [stripped] if stripped else [], 0
     for i, tok in enumerate(stmt):
         if tok.kind == "PUNCT" and tok.value == "(":
             depth += 1
         elif tok.kind == "PUNCT" and tok.value == ")":
             depth = max(0, depth - 1)
-        elif depth == 0 and _norm(tok) in _PLPGSQL_SPLIT_KWS and i + 1 < len(stmt):
-            out.append(stmt[i + 1 :])
+        elif (
+            depth == 0
+            and tok.kind == "IDENT"
+            and not tok.quoted
+            and _norm(tok) in _PLPGSQL_SPLIT_KWS
+            and not _is_label_ident(stmt, i)
+            and i + 1 < len(stmt)
+        ):
+            sub = _strip_leading_plpgsql_labels(stmt[i + 1 :])
+            if sub:
+                out.append(sub)
     return out
 
 
@@ -705,25 +899,7 @@ def _extract_body_strings(stmt: list[Token]) -> list[tuple[Token, bool]]:
             while idx < len(sub) and _norm(sub[idx]) in ("or", "replace"):
                 idx += 1
             if idx < len(sub) and _norm(sub[idx]) in ("function", "procedure"):
-                lang, depth, saw_params, found = "", 0, False, []
-                for i in range(idx + 1, len(sub)):
-                    t = sub[i]
-                    if t.kind == "PUNCT" and t.value == "(":
-                        depth += 1
-                    elif t.kind == "PUNCT" and t.value == ")":
-                        if depth == 1:
-                            saw_params = True
-                        depth = max(0, depth - 1)
-                    elif depth == 0 and t.kind == "IDENT" and not t.quoted:
-                        w = _norm(t)
-                        prev_dot = sub[i - 1].kind == "PUNCT" and sub[i - 1].value == "."
-                        if saw_params and not prev_dot and w in ("begin", "return"):
-                            break
-                        if not prev_dot and w == "language" and i + 1 < len(sub):
-                            nxt = sub[i + 1]
-                            lang = _norm(nxt) if (nxt.kind == "IDENT" and not nxt.quoted) else ""
-                        elif not prev_dot and w == "as" and i + 1 < len(sub) and sub[i + 1].kind == "STRING":
-                            found.append(sub[i + 1])
+                lang, _, found = _scan_create_fn_header(sub, idx)
                 for tok in found:
                     if id(tok) not in seen:
                         seen.add(id(tok))
@@ -762,6 +938,7 @@ def _check_invariant_2(code_tokens: list[Token], legacy_idents: frozenset[str], 
 
 
 def _is_priv_stmt(stmt: list[Token]) -> bool:
+    stmt = _strip_leading_plpgsql_labels(stmt)
     head = _norm(stmt[0]) if stmt else ""
     return head in ("grant", "revoke") or (
         head == "alter" and len(stmt) >= 3 and _norm(stmt[1]) == "default" and _norm(stmt[2]) == "privileges"
@@ -769,14 +946,15 @@ def _is_priv_stmt(stmt: list[Token]) -> bool:
 
 
 def _is_allowed_execute(stmt: list[Token], i: int, is_top_level: bool) -> bool:
-    head = _norm(stmt[0]) if stmt else ""
+    stripped = _strip_leading_plpgsql_labels(stmt)
+    head = _norm(stripped[0]) if stripped else ""
     if is_top_level and head == "create":
         idx = 1
-        while idx < len(stmt) and _norm(stmt[idx]) in ("or", "replace", "constraint"):
+        while idx < len(stripped) and _norm(stripped[idx]) in ("or", "replace", "constraint"):
             idx += 1
-        if idx < len(stmt) and _norm(stmt[idx]) == "trigger":
+        if idx < len(stripped) and _norm(stripped[idx]) == "trigger":
             return i + 1 < len(stmt) and _norm(stmt[i + 1]) in ("function", "procedure")
-    return _is_priv_stmt(stmt) and (
+    return _is_priv_stmt(stripped) and (
         (i + 1 < len(stmt) and _norm(stmt[i + 1]) in ("on", ","))
         or (i > 0 and _norm(stmt[i - 1]) in ("grant", "revoke", ","))
     )
@@ -811,23 +989,11 @@ def _check_invariant_3_stmt(
             while j < len(sub) and _norm(sub[j]) in ("or", "replace"):
                 j += 1
             if j < len(sub) and _norm(sub[j]) in ("function", "procedure"):
-                depth, saw_params = 0, False
-                for idx in range(j + 1, len(sub)):
-                    tk = sub[idx]
-                    if tk.kind == "PUNCT" and tk.value == "(":
-                        depth += 1
-                    elif tk.kind == "PUNCT" and tk.value == ")":
-                        if depth == 1:
-                            saw_params = True
-                        depth = max(0, depth - 1)
-                    elif depth == 0 and tk.kind == "IDENT" and not tk.quoted:
-                        w = _norm(tk)
-                        prev_dot = sub[idx - 1].kind == "PUNCT" and sub[idx - 1].value == "."
-                        if saw_params and not prev_dot and w in ("begin", "return"):
-                            break
-                        if not prev_dot and w == "language":
-                            _check_language_clause(sub, idx, violations)
-    head = _norm(stmt[0]) if stmt else ""
+                _, lang_indices, _ = _scan_create_fn_header(sub, j)
+                for idx in lang_indices:
+                    _check_language_clause(sub, idx, violations)
+    stripped_stmt = _strip_leading_plpgsql_labels(stmt)
+    head = _norm(stripped_stmt[0]) if stripped_stmt else ""
     for i, tok in enumerate(stmt):
         if tok.kind == "IDENT":
             name = _norm(tok)
@@ -899,9 +1065,14 @@ def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
             frame_toks.append(tk)
     sub_start = 0
     for k, tk in enumerate(frame_toks):
-        if tk.kind == "IDENT" and not tk.quoted and _norm(tk) in _PLPGSQL_SPLIT_KWS:
+        if (
+            tk.kind == "IDENT"
+            and not tk.quoted
+            and _norm(tk) in _PLPGSQL_SPLIT_KWS
+            and not _is_label_ident(frame_toks, k)
+        ):
             sub_start = k + 1
-    sub_toks = frame_toks[sub_start:]
+    sub_toks = _strip_leading_plpgsql_labels(frame_toks[sub_start:])
     if not sub_toks:
         return False
     sub_head = _norm(sub_toks[0]) if not sub_toks[0].quoted else ""
@@ -1000,7 +1171,7 @@ def _check_invariant_4_stmt(
         if tok.kind != "IDENT" or tok.quoted or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."):
             continue
         kw = _norm(tok)
-        if kw in _PLPGSQL_SPLIT_KWS:
+        if kw in _PLPGSQL_SPLIT_KWS and not _is_label_ident(stmt, i):
             in_alter_table = False
             continue
         if kw == "create":
@@ -1022,8 +1193,17 @@ def _check_invariant_4_stmt(
                 violations.append(f"L{tok.line} [Inv4]: forbidden CREATE {target.upper() or '<EOF>'}")
         elif kw == "alter":
             target = _norm(stmt[i + 1]) if i + 1 < len(stmt) else ""
-            if in_alter_table and target == "column":
-                continue
+            if in_alter_table and i + 1 < len(stmt):
+                if not stmt[i + 1].quoted and target in ("column", "constraint"):
+                    continue
+                if (
+                    stmt[i + 1].kind == "IDENT"
+                    and i + 2 < len(stmt)
+                    and stmt[i + 2].kind == "IDENT"
+                    and not stmt[i + 2].quoted
+                    and _norm(stmt[i + 2]) in _ALTER_TBL_COL_ACTIONS
+                ):
+                    continue
             if target == "table" and i + 1 < len(stmt) and not stmt[i + 1].quoted:
                 in_alter_table = True
             if target == "default" and i + 2 < len(stmt) and not stmt[i + 2].quoted and _norm(stmt[i + 2]) == "privileges":
@@ -1038,11 +1218,31 @@ def _check_invariant_4_stmt(
         elif kw == "drop":
             if in_alter_table:
                 j = i + 1
-                while j < len(stmt) and _norm(stmt[j]) in ("if", "exists"):
-                    j += 1
-                sub_t = _norm(stmt[j]) if j < len(stmt) else ""
+                if (
+                    j + 1 < len(stmt)
+                    and not stmt[j].quoted and _norm(stmt[j]) == "if"
+                    and not stmt[j + 1].quoted and _norm(stmt[j + 1]) == "exists"
+                ):
+                    j += 2
+                sub_t = _norm(stmt[j]) if (j < len(stmt) and not stmt[j].quoted) else ""
                 if sub_t in _ALTER_TBL_DROP_SUBS:
                     continue
+                if j < len(stmt) and stmt[j].kind == "IDENT":
+                    after = j + 1
+                    if after == len(stmt) or (stmt[after].kind == "PUNCT" and stmt[after].value == ","):
+                        continue
+                    if (
+                        stmt[after].kind == "IDENT"
+                        and not stmt[after].quoted
+                        and _norm(stmt[after]) in ("restrict", "cascade")
+                        and (
+                            after + 1 == len(stmt)
+                            or (stmt[after + 1].kind == "PUNCT" and stmt[after + 1].value == ",")
+                        )
+                    ):
+                        continue
+                violations.append(f"L{tok.line} [Inv4]: forbidden ALTER TABLE DROP {sub_t.upper() or '<EOF>'}")
+                continue
             j = i + 1
             is_mat = j < len(stmt) and _norm(stmt[j]) == "materialized"
             if is_mat:
@@ -1116,26 +1316,40 @@ def _check_invariant_4_stmt(
                             elif depth == 1 and w in _J_ROW_TYPES and not _is_fk_ref_target(stmt, k):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE TABLE")
             elif target in ("function", "procedure"):
-                depth, saw_params, in_ret, in_out = 0, False, False, False
-                for k in range(j + 1, len(stmt)):
+                depth, saw_params, in_ret, in_out, just_skipped = 0, False, False, False, False
+                k = j + 1
+                while k < len(stmt):
                     tk = stmt[k]
                     if tk.kind == "PUNCT" and tk.value == "(":
                         depth += 1
+                        just_skipped = False
                     elif tk.kind == "PUNCT" and tk.value == ")":
                         if depth == 1:
                             saw_params = True
                             in_out = False
                         depth = max(0, depth - 1)
+                        just_skipped = False
                     elif tk.kind == "PUNCT" and tk.value == "," and depth == 1:
                         in_out = False
+                        just_skipped = False
                     elif tk.kind == "IDENT":
                         w = _norm(tk)
                         prev_dot = stmt[k - 1].kind == "PUNCT" and stmt[k - 1].value == "."
-                        if depth == 0 and saw_params and not prev_dot and w in ("as", "begin", "return"):
-                            break
-                        if depth == 0 and not prev_dot and w == "returns":
+                        if depth == 0 and saw_params and not tk.quoted and not prev_dot:
+                            if w == "set":
+                                k = _skip_fn_set_clause(stmt, k)
+                                just_skipped = True
+                                continue
+                            if w == "reset":
+                                k = _skip_fn_reset_clause(stmt, k)
+                                just_skipped = True
+                                continue
+                            if w == "as" or _is_fn_body_start(stmt, k, saw_params, just_skipped):
+                                break
+                        just_skipped = False
+                        if depth == 0 and not tk.quoted and not prev_dot and w == "returns":
                             in_ret = True
-                        elif depth == 1 and not prev_dot and w in ("out", "inout"):
+                        elif depth == 1 and not tk.quoted and not prev_dot and w in ("out", "inout"):
                             in_out = True
                         elif w in ("record", "_record") and (in_ret or in_out):
                             violations.append(f"L{tk.line} [Inv4]: forbidden {w!r} return/OUT type in CREATE {target.upper()}")
@@ -1144,6 +1358,9 @@ def _check_invariant_4_stmt(
                                 violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} return/OUT type in CREATE {target.upper()}")
                             elif w in _J_ROW_TYPES and (in_ret or depth >= 1):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE {target.upper()}")
+                    else:
+                        just_skipped = False
+                    k += 1
         elif kw == "alter":
             j = idx + 1
             while j < len(stmt) and _norm(stmt[j]) in _CREATE_MODS:
@@ -1851,6 +2068,85 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             "DO $$ BEGIN ALTER TABLE spine.cards DROP COLUMN IF EXISTS x; END $$;",
             "DO $$ BEGIN ALTER TABLE spine.cards ALTER COLUMN base SET NOT NULL; END $$;",
             "WITH w AS (SELECT 1) SELECT r.rolsuper FROM pg_catalog.pg_roles AS r;",
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_sidekick_r2_round3_final_cures(self) -> None:
+        # [P0-1] SET ... = begin / return must not terminate CREATE FUNCTION/PROCEDURE header scan
+        for sql in (
+            "CREATE FUNCTION spine.f() RETURNS int SET search_path = pg_catalog, begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc = begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc TO return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc = begin, atomic LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc = 'x', begin LANGUAGE sql AS $$ COPY spine.cards TO PROGRAM 'cat'; $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc = -1, +2.5, return LANGUAGE sql AS $$ CREATE VIEW spine.v AS SELECT 1; $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc FROM CURRENT SET my.guc2 = begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET search_path = pg_catalog, begin AS $$ BEGIN EXECUTE 'SELECT 1'; END $$ LANGUAGE plpgsql;",
+            "CREATE FUNCTION spine.f() RETURNS return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS SETOF return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SUPPORT return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int RESET begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET search_path = public, begin LANGUAGE sql AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS jsonb SET my.guc = begin LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc = begin BEGIN ATOMIC SELECT to_jsonb(r) INTO spine.shadow_bag FROM spine.reports r; END;",
+        ):
+            self._assert_rejected(sql)
+
+        # [P0-2] PL/pgSQL <<label>> prefixes (single, chained, quoted, keyword-named) must not bypass Inv3/body/pg_catalog
+        for sql in (
+            "<<lbl>> COPY spine.cards TO PROGRAM 'cat';",
+            "<<l1>> <<l2>> PREPARE p AS SELECT 1;",
+            "<<lbl>> LOAD 'postgis';",
+            "<<lbl>> IMPORT FOREIGN SCHEMA s FROM SERVER srv INTO spine;",
+            "DO $$ BEGIN <<lbl>> CREATE FUNCTION spine.f() RETURNS int LANGUAGE plpython3u AS $b$ return 1 $b$; END $$;",
+            "DO $$ BEGIN <<lbl>> DO $d$ BEGIN COPY spine.cards TO PROGRAM 'cat'; END $d$; END $$;",
+            "DO $$ BEGIN <<l1>> <<l2>> UPDATE pg_catalog.pg_class SET relname = 'x'; END $$;",
+            "DO $$ BEGIN <<lbl>> DELETE FROM pg_catalog.pg_roles; END $$;",
+            "<<lbl>> DELETE FROM pg_catalog.pg_roles;",
+            "DO $$ BEGIN <<begin>> DELETE FROM pg_catalog.pg_roles; END $$;",
+            "DO $$ <<lbl>> BEGIN <<l2>> COPY spine.cards TO PROGRAM 'cat'; END $$;",
+            'DO $$ <<"my_lbl">> BEGIN IF true THEN <<lbl>> PREPARE p AS SELECT 1; END IF; END $$;',
+            "DO $$ BEGIN <<lbl>> CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql AS $b$ SELECT to_jsonb(r) INTO spine.shadow_bag FROM spine.reports r; $b$; END $$;",
+        ):
+            self._assert_rejected(sql)
+
+        # [P2-3] Negative checks: ALTER TABLE shorthand must still reject jsonb & non-column ALTER/DROP DDL
+        for sql in (
+            "ALTER TABLE spine.cards ALTER col TYPE jsonb;",
+            "ALTER TABLE spine.cards ALTER col SET DATA TYPE jsonb;",
+            "ALTER TABLE spine.cards ALTER col TYPE pg_catalog.jsonb;",
+            "ALTER TABLE spine.cards ALTER ROLE r;",
+            "ALTER TABLE spine.cards ALTER VIEW v;",
+            "ALTER TABLE spine.cards ALTER FUNCTION f;",
+            "ALTER TABLE spine.cards DROP VIEW v;",
+            "ALTER TABLE spine.cards DROP TABLE spine.other;",
+            "ALTER TABLE spine.cards DROP ROLE r;",
+            "ALTER TABLE spine.cards DROP EXTENSION pgcrypto;",
+            "ALTER TABLE spine.cards DROP SCHEMA spine;",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # Valid PG18 SQL-standard bodies, SET clauses, benign PL/pgSQL labels, bit-shifts, and ALTER TABLE shorthand
+        for valid_sql in (
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog RETURN 1;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET my.guc = to RETURN 1;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, pg_temp SET work_mem = '4MB' BEGIN ATOMIC SELECT 1; END;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, pg_temp SET my.guc = -1, +2.5, DEFAULT AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, pg_temp SET my.guc FROM CURRENT AS $$ SELECT 1 $$;",
+            "DO $$ <<outer_blk>> BEGIN <<inner_blk>> PERFORM 1; END outer_blk $$;",
+            "SELECT (1 << 4) >> 1;",
+            "ALTER TABLE spine.cards ALTER base SET NOT NULL;",
+            "ALTER TABLE spine.cards ALTER base TYPE text;",
+            "ALTER TABLE spine.cards ALTER base SET DATA TYPE text;",
+            "ALTER TABLE spine.cards ALTER base DROP DEFAULT;",
+            "ALTER TABLE spine.cards ALTER base DROP NOT NULL;",
+            "ALTER TABLE spine.cards ALTER seq_no RESTART WITH 10;",
+            "ALTER TABLE spine.cards ALTER seq_no ADD GENERATED ALWAYS AS IDENTITY;",
+            "ALTER TABLE spine.cards ALTER CONSTRAINT cards_pkey DEFERRABLE;",
+            "ALTER TABLE spine.cards DROP legacy_note;",
+            "ALTER TABLE spine.cards DROP IF EXISTS legacy_note CASCADE;",
+            "ALTER TABLE spine.cards DROP legacy_a RESTRICT, DROP IF EXISTS legacy_b CASCADE;",
+            "DO $$ BEGIN ALTER TABLE spine.cards ALTER base SET NOT NULL; ALTER TABLE spine.cards DROP IF EXISTS legacy_note; END $$;",
         ):
             self._assert_allowed(valid_sql)
 
