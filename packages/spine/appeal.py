@@ -1867,10 +1867,18 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                 "was checked against, or an empty list to say the campus "
                 "has none for that place and time")
         if policy is not None:
+            # Issue #3114: check both established institutional retention
+            # schedules (`spine.retention_policies`, active or superseded,
+            # 0156) and per-subject clocks (`spine.retention_clocks`).
             cur.execute(
-                "SELECT 1 FROM spine.retention_clocks WHERE tenant_id = %s "
-                "AND policy_ref = %s AND spine.is_visible_text(policy_ref) "
-                "LIMIT 1", (tenant_id, policy))
+                "SELECT 1 FROM spine.retention_policies "
+                "WHERE tenant_id = %s AND policy_ref = %s "
+                "AND spine.is_visible_text(policy_ref) "
+                "UNION ALL "
+                "SELECT 1 FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND policy_ref = %s "
+                "AND spine.is_visible_text(policy_ref) "
+                "LIMIT 1", (tenant_id, policy, tenant_id, policy))
             if cur.fetchone() is None:
                 raise ValueError("this campus runs no retention policy by "
                                  "that name, so no record expired under it")
