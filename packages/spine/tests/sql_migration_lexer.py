@@ -70,7 +70,7 @@ _HOMOGLYPH_PAIRS_CASE = (
 )
 _HOMOGLYPHS = str.maketrans({p[0]: p[1] for p in _HOMOGLYPH_PAIRS_CASE.split()})
 _INVISIBLE_FILLERS = frozenset(
-    "\u1680\u2028\u2029\u2800\u3164\u115f\u1160\uffa0\u17b4\u17b5\u180b\u180c"
+    "\u1680\u2028\u2029\u2800\u3164\u115f\u1160\uffa0\ufffc\u17b4\u17b5\u180b\u180c"
     "\u180d\u180e\u180f\u034f\U00013441\U00013442\U00016fe4\U0001bc9d\U0001d159"
 )
 _CAMEL_BOUNDARY_1 = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")

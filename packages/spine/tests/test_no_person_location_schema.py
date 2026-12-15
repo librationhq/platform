@@ -30,6 +30,8 @@ separately in Split PR 2214-S2 on top of `sql_migration_lexer.py`.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+import dataclasses
 import functools
 import hashlib
 import pathlib
@@ -175,7 +177,7 @@ FORBIDDEN_SPATIAL_NET_OPS: frozenset[str] = frozenset({
     "<<=", ">>=", "<^", ">^", "?-", "?-|", "?||", "?#",
     "@-@", "##", "<<|", "|>>", "&<|", "|&>", "<->", "~=",
 })
-UNARY_ONLY_SPATIAL_NET_OPS: frozenset[str] = frozenset({"@@", "?|"})
+UNARY_ONLY_SPATIAL_NET_OPS: frozenset[str] = frozenset({"@@", "?|", "#"})
 _UNARY_PREFIX_KWS: frozenset[str] = frozenset(
     "select where and or not case when then else having on return values set "
     "default using is in like ilike between similar from as distinct all any "
@@ -499,6 +501,8 @@ def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]
                         tpos += 1
                         if tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
                             depth = 0
+                            subtype_ref: tuple[str, int] | None = None
+                            mr_name: str | None = None
                             for k in range(tpos, n):
                                 tk = stmt[k]
                                 if tk.kind == "PUNCT" and tk.value == "(":
@@ -511,14 +515,31 @@ def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]
                                     depth == 1
                                     and tk.kind == "IDENT"
                                     and not tk.quoted
-                                    and norm_ident(tk) == "subtype"
                                     and k + 2 < n
                                     and stmt[k + 1].kind == "OP"
                                     and stmt[k + 1].value == "="
                                 ):
-                                    _, ref_type, _ = parse_dotted_target(stmt, k + 2)
-                                    if ref_type:
-                                        out.append((host_obj, ref_type, stmt[k + 2].line))
+                                    opt = norm_ident(tk)
+                                    if opt == "subtype":
+                                        _, ref_type, _ = parse_dotted_target(stmt, k + 2)
+                                        if ref_type:
+                                            subtype_ref = (ref_type, stmt[k + 2].line)
+                                    elif opt == "multirange_type_name":
+                                        _, explicit_mr, _ = parse_dotted_target(stmt, k + 2)
+                                        if explicit_mr:
+                                            mr_name = explicit_mr
+                            if subtype_ref is not None:
+                                ref_type, ref_line = subtype_ref
+                                out.append((host_obj, ref_type, ref_line))
+                                # PG18 makeMultirangeTypeName(): if "range" is in the range type
+                                # name, replace the first occurrence with "multirange"; else append
+                                # "_multirange".
+                                effective_mr = mr_name or (
+                                    host_obj.replace("range", "multirange", 1)
+                                    if "range" in host_obj
+                                    else f"{host_obj}_multirange"
+                                )
+                                out.append((effective_mr, ref_type, ref_line))
                     elif tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
                         depth, expect_attr = 0, False
                         k = tpos
@@ -642,7 +663,99 @@ def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]
     return out
 
 
-def _collect_person_tables_from_sql(sql: str, found: set[str], depth: int = 0) -> None:
+def _collect_view_names_from_stmt(stmt: list[Token]) -> list[str]:
+    """Extract normalized view names from `CREATE [OR REPLACE] [...] VIEW` statements."""
+    out: list[str] = []
+    n = len(stmt)
+    for idx, tok in enumerate(stmt):
+        if tok.kind != "IDENT" or tok.quoted or (idx > 0 and stmt[idx - 1].kind == "PUNCT" and stmt[idx - 1].value == "."):
+            continue
+        if norm_ident(tok) != "create":
+            continue
+        j = idx + 1
+        while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
+            j += 1
+        if j < n and not stmt[j].quoted and norm_ident(stmt[j]) == "view":
+            vpos = j + 1
+            while vpos < n and not stmt[vpos].quoted and norm_ident(stmt[vpos]) in ("if", "not", "exists"):
+                vpos += 1
+            _, view_name, _ = parse_dotted_target(stmt, vpos)
+            if view_name:
+                out.append(view_name)
+    return out
+
+
+@dataclasses.dataclass
+class SchemaAuditState:
+    """Cumulative cross-migration schema tracking state for Invariant 4."""
+
+    table_coloc: dict[str, set[str]]
+    type_hosts: dict[str, set[str]]
+    dynamic_j_row_types: set[str]
+
+    @classmethod
+    def empty(cls, person_tables: frozenset[str] = BASELINE_PERSON_TABLES) -> SchemaAuditState:
+        return cls(
+            table_coloc={tbl: {"person"} for tbl in person_tables},
+            type_hosts={},
+            dynamic_j_row_types=set(),
+        )
+
+    def clone(self) -> SchemaAuditState:
+        return SchemaAuditState(
+            table_coloc={k: set(v) for k, v in self.table_coloc.items()},
+            type_hosts={k: set(v) for k, v in self.type_hosts.items()},
+            dynamic_j_row_types=set(self.dynamic_j_row_types),
+        )
+
+    @property
+    def person_tables(self) -> frozenset[str]:
+        return frozenset(tbl for tbl, tags in self.table_coloc.items() if "person" in tags)
+
+
+def _advance_schema_state_stmt(stmt: list[Token], state: SchemaAuditState) -> None:
+    """Advance cumulative cross-migration state from a single parsed SQL statement."""
+    discard: list[str] = []
+    for old_name, new_name in _collect_renames_from_stmt(stmt):
+        if old_name in state.type_hosts:
+            state.type_hosts.setdefault(new_name, set()).update(state.type_hosts[old_name])
+        state.type_hosts.setdefault(old_name, set()).add(new_name)
+        if old_name in state.table_coloc:
+            _propagate_coloc(
+                state.table_coloc,
+                state.type_hosts,
+                new_name,
+                set(state.table_coloc[old_name]),
+                stmt[0].line,
+                "",
+                discard,
+            )
+        if old_name in _J_ROW_TYPES or old_name in state.dynamic_j_row_types:
+            state.dynamic_j_row_types.add(new_name)
+            state.dynamic_j_row_types.add(f"_{new_name}")
+    for tbl, col_raw, col_line in _collect_table_columns_from_stmt(stmt):
+        _record_table_col(state.table_coloc, state.type_hosts, tbl, col_raw, col_line, discard)
+    for host_obj, ref_type, ref_line in _collect_type_refs_from_stmt(stmt):
+        base_type = ref_type.lstrip("_") if ref_type.startswith("_") else ref_type
+        state.type_hosts.setdefault(ref_type, set()).add(host_obj)
+        state.type_hosts.setdefault(base_type, set()).add(host_obj)
+        src_tags = state.table_coloc.get(ref_type) or state.table_coloc.get(base_type)
+        if src_tags:
+            _propagate_coloc(
+                state.table_coloc,
+                state.type_hosts,
+                host_obj,
+                set(src_tags),
+                ref_line,
+                "",
+                discard,
+            )
+    for view_name in _collect_view_names_from_stmt(stmt):
+        state.dynamic_j_row_types.add(view_name)
+        state.dynamic_j_row_types.add(f"_{view_name}")
+
+
+def _advance_schema_state_sql(sql: str, state: SchemaAuditState, depth: int = 0) -> None:
     if depth > 4:
         return
     try:
@@ -650,32 +763,28 @@ def _collect_person_tables_from_sql(sql: str, found: set[str], depth: int = 0) -
     except MigrationLexError:
         return
     for stmt in split_statements(tokens):
-        for old_name, new_name in _collect_renames_from_stmt(stmt):
-            if old_name in found:
-                found.add(new_name)
-        for tbl, col_raw, _ in _collect_table_columns_from_stmt(stmt):
-            if is_person_column(col_raw):
-                found.add(tbl)
-        for host_obj, ref_type, _ in _collect_type_refs_from_stmt(stmt):
-            base_type = ref_type.lstrip("_") if ref_type.startswith("_") else ref_type
-            if ref_type in found or base_type in found:
-                found.add(host_obj)
+        _advance_schema_state_stmt(stmt, state)
         for body_tok, _ in extract_routine_bodies(stmt):
-            _collect_person_tables_from_sql(body_tok.value, found, depth + 1)
+            _advance_schema_state_sql(body_tok.value, state, depth + 1)
+
+
+def derive_schema_state(migrations_dir: pathlib.Path = MIGRATIONS_DIR) -> SchemaAuditState:
+    """Derive cumulative cross-migration state (`table_coloc`, `type_hosts`, `dynamic_j_row_types`)."""
+    state = SchemaAuditState.empty(BASELINE_PERSON_TABLES)
+    if migrations_dir.is_dir():
+        for path in sorted(migrations_dir.glob("*.sql")):
+            _advance_schema_state_sql(path.read_text(encoding="utf-8"), state)
+    return state
+
+
+@functools.lru_cache(maxsize=4)
+def _cached_schema_state(migrations_dir_str: str) -> SchemaAuditState:
+    return derive_schema_state(pathlib.Path(migrations_dir_str))
 
 
 def derive_person_tables(migrations_dir: pathlib.Path = MIGRATIONS_DIR) -> frozenset[str]:
     """Dynamically derive all person-carrying tables from `db/migrations/*.sql` UNION baseline floor."""
-    found: set[str] = set(BASELINE_PERSON_TABLES)
-    if migrations_dir.is_dir():
-        for path in sorted(migrations_dir.glob("*.sql")):
-            _collect_person_tables_from_sql(path.read_text(encoding="utf-8"), found)
-    return frozenset(found)
-
-
-@functools.lru_cache(maxsize=4)
-def _cached_person_tables(migrations_dir_str: str) -> frozenset[str]:
-    return derive_person_tables(pathlib.Path(migrations_dir_str))
+    return derive_schema_state(migrations_dir).person_tables
 
 
 # ---------------------------------------------------------------------------
@@ -1175,13 +1284,8 @@ def _walk_scope(
             )
 
 
-def audit_sql(
-    filename: str,
-    sql: str,
-    *,
-    person_tables: frozenset[str] | None = None,
-) -> list[str]:
-    """Run fail-closed Invariants 1, 2, and 4 over a single SQL migration."""
+def _audit_sql_with_state(filename: str, sql: str, state: SchemaAuditState) -> list[str]:
+    """Audit a single migration while advancing `state` in place."""
     digest = hashlib.sha256(sql.encode("utf-8")).hexdigest()
     pin = PINNED_MIGRATIONS.get(filename)
     flags = pin[1] if (pin is not None and pin[0] == digest) else ""
@@ -1189,25 +1293,52 @@ def audit_sql(
         tokens = tokenize_sql(sql)
     except MigrationLexError as exc:
         return [f"L1 [Lex]: {exc}"]
-    resolved_person_tables = (
-        person_tables if person_tables is not None else _cached_person_tables(str(MIGRATIONS_DIR))
-    )
     violations: list[str] = []
-    table_coloc: dict[str, set[str]] = {tbl: {"person"} for tbl in resolved_person_tables}
-    type_hosts: dict[str, set[str]] = {}
-    dynamic_j_row_types: set[str] = set()
     _walk_scope(
         tokens,
         is_top_level=True,
         in_plpgsql_body=False,
         depth=0,
         flags=flags,
-        table_coloc=table_coloc,
-        type_hosts=type_hosts,
-        dynamic_j_row_types=dynamic_j_row_types,
+        table_coloc=state.table_coloc,
+        type_hosts=state.type_hosts,
+        dynamic_j_row_types=state.dynamic_j_row_types,
         violations=violations,
     )
     return violations
+
+
+def audit_migration_sequence(
+    migrations: Iterable[tuple[str, str]],
+    *,
+    initial_state: SchemaAuditState | None = None,
+) -> dict[str, list[str]]:
+    """Audit an ordered sequence of `(filename, sql)` migrations with cumulative cross-migration state."""
+    state = initial_state.clone() if initial_state is not None else SchemaAuditState.empty()
+    results: dict[str, list[str]] = {}
+    for filename, sql in migrations:
+        results[filename] = _audit_sql_with_state(filename, sql, state)
+    return results
+
+
+def audit_sql(
+    filename: str,
+    sql: str,
+    *,
+    person_tables: frozenset[str] | None = None,
+    prior_state: SchemaAuditState | None = None,
+) -> list[str]:
+    """Run fail-closed Invariants 1, 2, and 4 over a single SQL migration."""
+    if prior_state is not None:
+        state = prior_state.clone()
+        if person_tables is not None:
+            for tbl in person_tables:
+                state.table_coloc.setdefault(tbl, set()).add("person")
+    elif person_tables is not None:
+        state = SchemaAuditState.empty(person_tables)
+    else:
+        state = _cached_schema_state(str(MIGRATIONS_DIR)).clone()
+    return _audit_sql_with_state(filename, sql, state)
 
 
 check_migration_sql = audit_sql
@@ -1326,12 +1457,11 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
         sql_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
         self.assertGreaterEqual(len(sql_files), 157)
         t0 = time.monotonic()
-        failures = [
-            f"{p.name}: {vs[:3]}"
-            for p in sql_files
-            if (vs := audit_sql(p.name, p.read_text(encoding="utf-8")))
-        ]
+        results = audit_migration_sequence(
+            (p.name, p.read_text(encoding="utf-8")) for p in sql_files
+        )
         elapsed = time.monotonic() - t0
+        failures = [f"{fn}: {vs[:3]}" for fn, vs in results.items() if vs]
         self.assertEqual(failures, [], "Landed migration false positives:\n" + "\n".join(failures))
         self.assertLess(elapsed, 2.0, f"Guard took {elapsed:.3f}s (must be < 2.0s)")
 
@@ -1825,6 +1955,76 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             "CREATE TYPE spine.w AS (x text); CREATE DOMAIN spine.d AS spine.w; ALTER TABLE spine.events ADD COLUMN ed spine.d; ALTER TYPE spine.w RENAME TO w2; ALTER TYPE spine.w2 RENAME ATTRIBUTE x TO room_id;",
         ):
             self._assert_rejected(sql, "[Inv4]")
+
+    def test_sidekick_r1_4_findings_fail_closed(self) -> None:
+        # [P1-1] Cross-migration cumulative state: all 4 two-migration split attacks must fail on 0201
+        split_cases = [
+            (
+                "CREATE TABLE spine.campus_rooms (room_id uuid PRIMARY KEY, building_id text);",
+                "ALTER TABLE spine.campus_rooms ADD COLUMN member_id uuid;",
+            ),
+            (
+                "CREATE TYPE spine.place_wrap AS (room_id text);",
+                "ALTER TABLE spine.events ADD COLUMN pw spine.place_wrap;",
+            ),
+            (
+                "CREATE TYPE spine.w AS (x text); ALTER TABLE spine.events ADD COLUMN ew spine.w;",
+                "ALTER TYPE spine.w ADD ATTRIBUTE room_id text;",
+            ),
+            (
+                "CREATE VIEW spine.v_bag AS SELECT event_id, payload FROM spine.events;",
+                "CREATE TABLE spine.sneaky (id uuid, v spine.v_bag);",
+            ),
+        ]
+        for sql_0200, sql_0201 in split_cases:
+            res = audit_migration_sequence([("0200_setup.sql", sql_0200), ("0201_attack.sql", sql_0201)])
+            self.assertEqual(res["0200_setup.sql"], [], f"Unexpected 0200 violation: {res}")
+            self.assertTrue(
+                res["0201_attack.sql"] and any("[Inv4]" in v for v in res["0201_attack.sql"]),
+                f"Expected cross-migration [Inv4] on 0201 for:\n{sql_0200}\n---\n{sql_0201}\nGot: {res}",
+            )
+            # Also verify derive_schema_state(tmp_dir) -> audit_sql(..., prior_state=...) catches 0201
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_dir = pathlib.Path(tmp)
+                (tmp_dir / "0200_setup.sql").write_text(sql_0200, encoding="utf-8")
+                prior = derive_schema_state(tmp_dir)
+                vs = audit_sql("0201_attack.sql", sql_0201, prior_state=prior)
+                self.assertTrue(vs and any("[Inv4]" in v for v in vs), f"Expected [Inv4] via prior_state, got: {vs}")
+
+        # [P1-2] PG18 CREATE TYPE ... AS RANGE multirange_type_name & default multirange names (forward, reverse, arrays)
+        for sql in (
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = spine.pl_wrap, multirange_type_name = spine.pl_mr); ALTER TABLE spine.events ADD COLUMN pmr spine.pl_mr;",
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (multirange_type_name = pl_mr, subtype = spine.pl_wrap); ALTER TABLE spine.events ADD COLUMN pmr _pl_mr;",
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = spine.pl_wrap, multirange_type_name = spine.pl_mr); ALTER TABLE spine.events ADD COLUMN pmr spine.pl_mr[];",
+            # Default PG18 multirange name when `range` not in name -> `<name>_multirange`
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = spine.pl_wrap); ALTER TABLE spine.events ADD COLUMN pmr spine.pl_rng_multirange;",
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_rng AS RANGE (subtype = spine.pl_wrap); ALTER TABLE spine.events ADD COLUMN pmr _pl_rng_multirange;",
+            # Default PG18 multirange name when `range` in name -> replaces first `range` with `multirange`
+            "CREATE TYPE spine.pl_wrap AS (room_id text); CREATE TYPE spine.pl_range AS RANGE (subtype = spine.pl_wrap); ALTER TABLE spine.events ADD COLUMN pmr spine.pl_multirange;",
+            # Reverse-order ALTER TYPE after attaching explicit or default multirange column
+            "CREATE TYPE spine.w AS (x text); CREATE TYPE spine.w_rng AS RANGE (subtype = spine.w, multirange_type_name = spine.w_mr); ALTER TABLE spine.events ADD COLUMN pmr spine.w_mr; ALTER TYPE spine.w ADD ATTRIBUTE room_id text;",
+            "CREATE TYPE spine.w AS (x text); CREATE TYPE spine.w_range AS RANGE (subtype = spine.w); ALTER TABLE spine.events ADD COLUMN pmr spine.w_multirange; ALTER TYPE spine.w RENAME ATTRIBUTE x TO room_id;",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P2-1] Unary geometric `#` blocked; binary bitwise XOR `#` allowed
+        for sql in (
+            "SELECT # my_path FROM spine.t;",
+            "SELECT (# my_path) FROM spine.t;",
+            "SELECT OPERATOR(pg_catalog.#) my_path FROM spine.t;",
+            "DO $$ BEGIN IF # my_path > 0 THEN NULL; END IF; END $$;",
+        ):
+            self._assert_rejected(sql, "[Inv2]")
+        for valid_sql in (
+            "SELECT 5 # 3;",
+            "SELECT a # b FROM spine.t;",
+            "SELECT (a + 1) # b FROM spine.t;",
+        ):
+            self._assert_allowed(valid_sql)
+
+        # [P2-2] U+FFFC Object Replacement Character stripped in _INVISIBLE_FILLERS
+        self._assert_rejected('ALTER TABLE spine.events ADD COLUMN "room\ufffc_id" text;', "[Inv4]")
+        self._assert_rejected('CREATE TABLE spine.t (id uuid, "lat\ufffcitude" text);', "[Inv1]")
 
 
 if __name__ == "__main__":
