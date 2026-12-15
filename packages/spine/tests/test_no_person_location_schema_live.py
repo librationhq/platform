@@ -207,6 +207,107 @@ ALLOWED_PLPGSQL_PG_CATALOG_FUNCTIONS: frozenset[tuple[str, str]] = frozenset({
     ("plpgsql_validator", "plpgsql_validator"),
 })
 
+# Exact PG18 initdb-installed Snowball stemmer C handlers in pg_catalog
+# (oid < 16384, probin = '$libdir/dict_snowball').
+ALLOWED_SNOWBALL_PG_CATALOG_FUNCTIONS: frozenset[tuple[str, str]] = frozenset({
+    ("dsnowball_init", "dsnowball_init"),
+    ("dsnowball_lexize", "dsnowball_lexize"),
+})
+
+# Exact 24 PG18 built-in encoding conversion shared libraries in pg_catalog
+# (oid < 16384, referenced by pg_catalog.pg_conversion.conproc).
+ALLOWED_PG_CONVERSION_LIBS: frozenset[str] = frozenset({
+    "$libdir/cyrillic_and_mic",
+    "$libdir/euc2004_sjis2004",
+    "$libdir/euc_cn_and_mic",
+    "$libdir/euc_jp_and_sjis",
+    "$libdir/euc_kr_and_mic",
+    "$libdir/euc_tw_and_big5",
+    "$libdir/latin2_and_win1250",
+    "$libdir/latin_and_mic",
+    "$libdir/utf8_and_big5",
+    "$libdir/utf8_and_cyrillic",
+    "$libdir/utf8_and_euc2004",
+    "$libdir/utf8_and_euc_cn",
+    "$libdir/utf8_and_euc_jp",
+    "$libdir/utf8_and_euc_kr",
+    "$libdir/utf8_and_euc_tw",
+    "$libdir/utf8_and_gb18030",
+    "$libdir/utf8_and_gbk",
+    "$libdir/utf8_and_iso8859",
+    "$libdir/utf8_and_iso8859_1",
+    "$libdir/utf8_and_johab",
+    "$libdir/utf8_and_sjis",
+    "$libdir/utf8_and_sjis2004",
+    "$libdir/utf8_and_uhc",
+    "$libdir/utf8_and_win",
+})
+
+# Exact closed set of 50 PG18 initdb-installed LANGUAGE sql functions in pg_catalog
+# (oid < 16384), keyed by (proname, pg_get_function_arguments(oid)).
+ALLOWED_PG_CATALOG_SQL_FUNCTIONS: frozenset[tuple[str, str]] = frozenset({
+    ("age", "timestamp with time zone"),
+    ("age", "timestamp without time zone"),
+    ("anytextcat", "anynonarray, text"),
+    ("bit_length", "bytea"),
+    ("bit_length", "text"),
+    ("bit_length", "bit"),
+    ("col_description", "oid, integer"),
+    ("date_part", "text, date"),
+    ("int8pl_inet", "bigint, inet"),
+    ("integer_pl_date", "integer, date"),
+    ("interval_pl_date", "interval, date"),
+    ("interval_pl_time", "interval, time without time zone"),
+    ("interval_pl_timestamp", "interval, timestamp without time zone"),
+    ("interval_pl_timestamptz", "interval, timestamp with time zone"),
+    ("interval_pl_timetz", "interval, time with time zone"),
+    ("log", "numeric"),
+    ("log10", "numeric"),
+    ("lpad", "text, integer"),
+    ("numeric_pl_pg_lsn", "numeric, pg_lsn"),
+    ("obj_description", "oid, name"),
+    ("obj_description", "oid"),
+    ("overlaps", "timestamp with time zone, interval, timestamp with time zone, interval"),
+    ("overlaps", "timestamp with time zone, timestamp with time zone, timestamp with time zone, interval"),
+    ("overlaps", "timestamp with time zone, interval, timestamp with time zone, timestamp with time zone"),
+    ("overlaps", "time without time zone, interval, time without time zone, interval"),
+    ("overlaps", "time without time zone, time without time zone, time without time zone, interval"),
+    ("overlaps", "time without time zone, interval, time without time zone, time without time zone"),
+    ("overlaps", "timestamp without time zone, interval, timestamp without time zone, interval"),
+    ("overlaps", "timestamp without time zone, timestamp without time zone, timestamp without time zone, interval"),
+    ("overlaps", "timestamp without time zone, interval, timestamp without time zone, timestamp without time zone"),
+    ("path_contain_pt", "path, point"),
+    ("pg_relation_size", "regclass"),
+    ("pg_sleep_for", "interval"),
+    ("pg_sleep_until", "timestamp with time zone"),
+    ("polygon", "circle"),
+    ("quote_literal", "anyelement"),
+    ("quote_nullable", "anyelement"),
+    ("round", "numeric"),
+    ("rpad", "text, integer"),
+    ("shobj_description", "oid, name"),
+    ("substring", "text, text, text"),
+    ("textanycat", "text, anynonarray"),
+    ("timedate_pl", "time without time zone, date"),
+    ("timestamptz", "date, time without time zone"),
+    ("timetzdate_pl", "time with time zone, date"),
+    ("trunc", "numeric"),
+    ("ts_debug", "config regconfig, document text, OUT alias text, OUT description text, OUT token text, OUT dictionaries regdictionary[], OUT dictionary regdictionary, OUT lexemes text[]"),
+    ("ts_debug", "document text, OUT alias text, OUT description text, OUT token text, OUT dictionaries regdictionary[], OUT dictionary regdictionary, OUT lexemes text[]"),
+    ("xpath", "text, xml"),
+    ("xpath_exists", "text, xml"),
+})
+
+# Exact 3 stock PG18 pg_catalog LANGUAGE sql prosqlbody wrappers whose signatures
+# legitimately name geometric/network base types. Only these exact Invariant A
+# tokens are permitted when prosrc == '' and prosqlbody IS NOT NULL; any tamper
+# (inet_client_addr, query_to_xml, set_config, AS $$...$$, etc.) fails closed!
+PG_CATALOG_STOCK_SPATIAL_SQL_WRAPPERS: dict[tuple[str, str], frozenset[str]] = {
+    ("int8pl_inet", "bigint, inet"): frozenset({"int8pl_inet", "inet"}),
+    ("path_contain_pt", "path, point"): frozenset({"path_contain_pt", "path", "point", "on_ppath"}),
+    ("polygon", "circle"): frozenset({"polygon", "circle"}),
+}
+
 # Built-in PG18 ISO SQL information_schema views whose standard view definitions
 # legitimately contain exact privilege/trigger string literals (`EXECUTE`,
 # `EXECUTE FUNCTION`, `EXECUTE PROCEDURE`). Any other string literal containing
@@ -2064,6 +2165,7 @@ def audit_sql_definition(
     kind: str = "sql",
     pin_key: tuple[str, str, str, bool, str] | None = None,
     extra_forbidden_a: frozenset[str] = frozenset(),
+    allowed_a_tokens: frozenset[str] = frozenset(),
     allowed_execute_literals: frozenset[str] = frozenset(),
 ) -> list[str]:
     """Run the THREE unconditional Layer 2 invariants (A, B, C) on ``sql``.
@@ -2071,7 +2173,7 @@ def audit_sql_definition(
     Zero ``gram.y`` context-guessing:
     - Invariant A bans forbidden spatial/network/location identifier tokens
       (plus live dynamically-derived ``pg_catalog.pg_proc`` spatial/network/stat
-      function names via ``extra_forbidden_a``), all 18 PG18 spatial/network-only
+      function names via ``extra_forbidden_a``), all 20 PG18 spatial/network-only
       operators, and ``family(...)`` function calls everywhere in ``sql``.
     - Invariant B bans forbidden spatial/network/location/dynamic-SQL words in
       all lexically decoded string/hex/bit literals in ``sql`` (with PG18
@@ -2098,7 +2200,9 @@ def audit_sql_definition(
         if tok.kind == "ERROR":
             violations.append(f"[Lexer Fail-Closed] {context}: {tok.value}")
 
-    pin_a = LEGACY_INVARIANT_A_PINS.get(pin_key, frozenset()) if pin_key else frozenset()
+    pin_a = (
+        LEGACY_INVARIANT_A_PINS.get(pin_key, frozenset()) if pin_key else frozenset()
+    ) | allowed_a_tokens
     pin_b = LEGACY_INVARIANT_B_PINS.get(pin_key, frozenset()) if pin_key else frozenset()
     pin_c = LEGACY_INVARIANT_C_PINS.get(pin_key, frozenset()) if pin_key else frozenset()
 
@@ -2137,7 +2241,7 @@ def audit_sql_definition(
                 f"[Invariant A] {context}: forbidden spatial/network/location token {hit!r}"
             )
 
-    # ── Invariant B: Unconditional String-Literal Ban (with Folding + camelCase)
+    # ── Invariant B: Unconditional String-Literal Ban (Lexical Literal Decoding + camelCase)
     reported_b: set[str] = set()
     for s in extract_all_strings(tokens):
         # Preserve original case briefly to split camelCase (e.g. `homeAddress` -> `home_address`)
@@ -2538,6 +2642,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             context: str,
             kind: str = "sql",
             pin_key: tuple[str, str, str, bool, str] | None = None,
+            allowed_a_tokens: frozenset[str] = frozenset(),
             allowed_execute_literals: frozenset[str] = frozenset(),
         ) -> list[str]:
             return audit_sql_definition(
@@ -2546,6 +2651,7 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 kind=kind,
                 pin_key=pin_key,
                 extra_forbidden_a=dynamic_forbidden_a,
+                allowed_a_tokens=allowed_a_tokens,
                 allowed_execute_literals=allowed_execute_literals,
             )
 
@@ -3503,13 +3609,27 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
         # Superusers can mutate pg_catalog / information_schema functions, views,
         # and domains in-place (ALTER FUNCTION / CREATE OR REPLACE / ALTER DOMAIN)
         # while preserving oid < 16384.
-        # 1. pg_catalog oid < 16384 function posture ([P1-5]): built-in PG18
-        #    pg_catalog routines MUST use lanname IN ('internal', 'sql') (except
-        #    the 3 verified initdb plpgsql C handlers), prosecdef = false, and
-        #    proconfig IS NULL.
+        # 1. pg_catalog oid < 16384 function posture & body/default audit ([P0-1]):
+        #    - LANGUAGE c: ONLY the 89 stock PG18 handlers (3 plpgsql + 2 snowball
+        #      + 84 pg_conversion in ALLOWED_PG_CONVERSION_LIBS), all with
+        #      prokind='f', prosecdef=false, proconfig IS NULL, proargdefaults IS NULL,
+        #      prosqlbody IS NULL.
+        #    - LANGUAGE sql: ONLY the closed 50-entry ALLOWED_PG_CATALOG_SQL_FUNCTIONS
+        #      allowlist, all with prokind='f', prosecdef=false, proconfig IS NULL,
+        #      proargdefaults IS NULL, AND full Layer 2 body audit (with exact
+        #      token bounds for the 3 stock geometric/network prosqlbody wrappers).
+        #    - LANGUAGE internal: prosecdef=false, proconfig IS NULL, prosqlbody IS NULL,
+        #      AND audit pg_get_expr(proargdefaults, 0) whenever proargdefaults IS NOT NULL.
+        #    - Any other language (plpgsql, etc.) is unconditionally forbidden.
         cur.execute(
             "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosecdef, p.probin, "
             "       p.prosrc, p.proconfig, "
+            "       p.prosqlbody IS NOT NULL AS has_sqlbody, "
+            "       pg_catalog.pg_get_function_arguments(p.oid) AS func_args, "
+            "       CASE WHEN p.proargdefaults IS NOT NULL "
+            "            THEN pg_catalog.pg_get_expr(p.proargdefaults, 0) END AS arg_defaults, "
+            "       CASE WHEN l.lanname = 'sql' AND p.prokind IN ('f', 'p') AND p.prosqlbody IS NOT NULL "
+            "            THEN pg_catalog.pg_get_functiondef(p.oid) END AS funcdef_sqlbody, "
             "       EXISTS ("
             "           SELECT 1 FROM pg_catalog.pg_depend dep "
             "           JOIN pg_catalog.pg_extension ext ON ext.oid = dep.refobjid "
@@ -3518,16 +3638,22 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             "             AND dep.refclassid = 'pg_catalog.pg_extension'::regclass "
             "             AND dep.deptype = 'e' "
             "             AND ext.extname = 'plpgsql'"
-            "       ) AS owned_by_plpgsql "
+            "       ) AS owned_by_plpgsql, "
+            "       EXISTS ("
+            "           SELECT 1 FROM pg_catalog.pg_conversion conv "
+            "           WHERE conv.conproc = p.oid AND conv.oid < 16384"
+            "       ) AS is_pg_conversion "
             "FROM pg_catalog.pg_proc p "
             "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
             "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
             "WHERE n.nspname = 'pg_catalog' "
             "  AND p.oid < 16384 "
             "  AND ("
-            "      l.lanname NOT IN ('internal', 'sql') "
+            "      l.lanname <> 'internal' "
             "      OR p.prosecdef "
-            "      OR p.proconfig IS NOT NULL"
+            "      OR p.proconfig IS NOT NULL "
+            "      OR p.proargdefaults IS NOT NULL "
+            "      OR p.prosqlbody IS NOT NULL"
             "  ) "
             "ORDER BY p.proname, p.oid"
         )
@@ -3540,24 +3666,14 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             probin,
             prosrc,
             proconfig,
+            has_sqlbody,
+            func_args,
+            arg_defaults,
+            funcdef_sqlbody,
             owned_by_plpgsql,
+            is_pg_conversion,
         ) in cur.fetchall():
-            is_verified_plpgsql = (
-                bool(owned_by_plpgsql)
-                and prokind == "f"
-                and lanname == "c"
-                and probin == "$libdir/plpgsql"
-                and (proname, prosrc or "") in ALLOWED_PLPGSQL_PG_CATALOG_FUNCTIONS
-                and not prosecdef
-                and proconfig is None
-            )
-            if is_verified_plpgsql:
-                continue
-            pctx = f"pg_catalog.{proname} (oid={poid})"
-            if lanname not in ("internal", "sql"):
-                violations.append(
-                    f"[Layer 1 System Pollution] {pctx} has forbidden language {lanname!r}"
-                )
+            pctx = f"pg_catalog.{proname}({func_args or ''}) (oid={poid})"
             if prosecdef:
                 violations.append(
                     f"[Layer 1 System Pollution] {pctx} must not be SECURITY DEFINER"
@@ -3566,6 +3682,91 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 violations.append(
                     f"[Layer 1 System Pollution] {pctx} has unexpected proconfig {proconfig!r}"
                 )
+            if arg_defaults is not None:
+                violations.extend(
+                    audit_sql(arg_defaults, context=f"{pctx} argdefaults")
+                )
+
+            if lanname == "internal":
+                if has_sqlbody:
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} has unexpected prosqlbody"
+                    )
+            elif lanname == "c":
+                is_verified_c = (
+                    (
+                        bool(owned_by_plpgsql)
+                        and probin == "$libdir/plpgsql"
+                        and (proname, prosrc or "") in ALLOWED_PLPGSQL_PG_CATALOG_FUNCTIONS
+                    )
+                    or (
+                        probin == "$libdir/dict_snowball"
+                        and (proname, prosrc or "") in ALLOWED_SNOWBALL_PG_CATALOG_FUNCTIONS
+                    )
+                    or (
+                        bool(is_pg_conversion)
+                        and probin in ALLOWED_PG_CONVERSION_LIBS
+                    )
+                )
+                if not is_verified_c:
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} has unapproved C handler "
+                        f"(probin={probin!r}, prosrc={prosrc!r})"
+                    )
+                if prokind != "f":
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} C handler has invalid prokind {prokind!r}"
+                    )
+                if arg_defaults is not None:
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} C handler must not have argdefaults"
+                    )
+                if has_sqlbody:
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} C handler must not have prosqlbody"
+                    )
+            elif lanname == "sql":
+                sig = (proname, func_args or "")
+                if prokind != "f":
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} SQL builtin has invalid prokind {prokind!r}"
+                    )
+                if arg_defaults is not None:
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} SQL builtin must not have argdefaults"
+                    )
+                if sig not in ALLOWED_PG_CATALOG_SQL_FUNCTIONS:
+                    violations.append(
+                        f"[Layer 1 System Pollution] {pctx} is not an allowed PG18 pg_catalog SQL function"
+                    )
+                if sig in PG_CATALOG_STOCK_SPATIAL_SQL_WRAPPERS:
+                    if prosrc or not has_sqlbody:
+                        violations.append(
+                            f"[Layer 1 System Pollution] {pctx} stock wrapper must keep empty prosrc and prosqlbody"
+                        )
+                    if prosrc:
+                        violations.extend(audit_sql(prosrc, context=f"{pctx} prosrc"))
+                    if has_sqlbody and funcdef_sqlbody:
+                        violations.extend(
+                            audit_sql(
+                                funcdef_sqlbody,
+                                context=f"{pctx} prosqlbody",
+                                allowed_a_tokens=PG_CATALOG_STOCK_SPATIAL_SQL_WRAPPERS[sig],
+                            )
+                        )
+                else:
+                    if prosrc:
+                        violations.extend(audit_sql(prosrc, context=f"{pctx} prosrc"))
+                    if has_sqlbody and funcdef_sqlbody:
+                        violations.extend(
+                            audit_sql(funcdef_sqlbody, context=f"{pctx} prosqlbody")
+                        )
+            else:
+                violations.append(
+                    f"[Layer 1 System Pollution] {pctx} has forbidden language {lanname!r}"
+                )
+                if prosrc:
+                    violations.extend(audit_sql(prosrc, context=f"{pctx} prosrc"))
 
         # 2. Audit EVERY information_schema function, domain, and view regardless of OID!
         cur.execute(
@@ -3599,6 +3800,11 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             funcdef_sqlbody,
         ) in cur.fetchall():
             ictx = f"information_schema.{proname}"
+            fn_hits = find_forbidden_location_identifier(proname)
+            if fn_hits:
+                violations.append(
+                    f"[Layer 1 System Pollution] {ictx} name matches {fn_hits}"
+                )
             if prokind != "f" or lanname != "sql" or not proname.startswith("_pg_"):
                 violations.append(
                     f"[Layer 1 System Pollution] invalid information_schema function {ictx} "
@@ -3644,6 +3850,11 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
             "ORDER BY t.typname"
         )
         for typname, typdef_expr, typdef_raw in cur.fetchall():
+            dom_hits = find_forbidden_location_identifier(typname)
+            if dom_hits:
+                violations.append(
+                    f"[Layer 1 System Pollution] information_schema domain {typname} matches {dom_hits}"
+                )
             if typdef_expr is not None or typdef_raw is not None:
                 norm_expr = " ".join((typdef_expr or "").split())
                 norm_raw = " ".join((typdef_raw or "").split())
@@ -4402,7 +4613,7 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             ("FROM pg_catalog.pg_am", [(20002, "evil_am", "i")]),
             ("FROM pg_catalog.pg_opclass", [("spine", "evil_opc", 25, 20003)]),
             ("FROM pg_catalog.pg_opfamily", [("spine", "evil_opf", 20004)]),
-            ("FROM pg_catalog.pg_conversion", [("spine", "evil_conv", 20005)]),
+            ("FROM pg_catalog.pg_conversion c ", [("spine", "evil_conv", 20005)]),
             ("FROM pg_catalog.pg_ts_parser", [("spine", "evil_prs", 20006)]),
             ("FROM pg_catalog.pg_ts_dict", [("spine", "evil_dict", 20007)]),
             ("FROM pg_catalog.pg_ts_template", [("spine", "evil_tmpl", 20008)]),
@@ -4774,36 +4985,78 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             (
                 lambda q: "WHERE n.nspname = 'pg_catalog'" in q and "p.oid < 16384" in q,
                 [
-                    # Verified initdb plpgsql C handler -> MUST pass with 0 FPs!
-                    (13445, "plpgsql_call_handler", "f", "c", False, "$libdir/plpgsql", "plpgsql_call_handler", None, True),
-                    # Tampered pg_catalog built-ins -> MUST all fail!
-                    (89, "version", "f", "plpgsql", False, None, "BEGIN RETURN 'x'; END;", None, False),
-                    (90, "now", "f", "internal", True, None, "now", None, False),
-                    (91, "current_user", "f", "internal", False, None, "current_user", ["search_path=public"], False),
-                    # Tampered plpgsql handler (SECURITY DEFINER) -> MUST fail!
-                    (13446, "plpgsql_validator", "f", "c", True, "$libdir/plpgsql", "plpgsql_validator", None, True),
+                    # Verified stock PG18 LANGUAGE c handlers (plpgsql, snowball, pg_conversion) -> 0 FPs!
+                    (13445, "plpgsql_call_handler", "f", "c", False, "$libdir/plpgsql", "plpgsql_call_handler", None, False, "", None, None, True, False),
+                    (13168, "dsnowball_init", "f", "c", False, "$libdir/dict_snowball", "dsnowball_init", None, False, "internal", None, None, False, False),
+                    (4330, "utf8_to_iso8859_1", "f", "c", False, "$libdir/utf8_and_iso8859_1", "utf8_to_iso8859_1", None, False, "integer, integer, cstring, internal, integer, boolean", None, None, False, True),
+                    # Verified stock PG18 LANGUAGE sql functions (ordinary + 3 stock spatial wrappers) -> 0 FPs!
+                    (2004, "anytextcat", "f", "sql", False, None, "select $1::pg_catalog.text operator(pg_catalog.||) $2", None, False, "anynonarray, text", None, None, False, False),
+                    (1386, "age", "f", "sql", False, None, "", None, True, "timestamp with time zone", None, "CREATE OR REPLACE FUNCTION pg_catalog.age(timestamp with time zone) RETURNS interval LANGUAGE sql STABLE RETURN pg_catalog.age(CAST(CURRENT_DATE AS timestamp with time zone), $1);", False, False),
+                    (2631, "int8pl_inet", "f", "sql", False, None, "", None, True, "bigint, inet", None, "CREATE OR REPLACE FUNCTION pg_catalog.int8pl_inet(bigint, inet) RETURNS inet LANGUAGE sql IMMUTABLE RETURN ($2 + $1);", False, False),
+                    (1426, "path_contain_pt", "f", "sql", False, None, "", None, True, "path, point", None, "CREATE OR REPLACE FUNCTION pg_catalog.path_contain_pt(path, point) RETURNS boolean LANGUAGE sql IMMUTABLE RETURN pg_catalog.on_ppath($2, $1);", False, False),
+                    (1544, "polygon", "f", "sql", False, None, "", None, True, "circle", None, "CREATE OR REPLACE FUNCTION pg_catalog.polygon(circle) RETURNS polygon LANGUAGE sql IMMUTABLE RETURN pg_catalog.polygon(12, $1);", False, False),
+                    # Verified stock PG18 LANGUAGE internal with benign proargdefaults -> 0 FPs!
+                    (4005, "jsonb_path_exists", "f", "internal", False, None, "jsonb_path_exists", None, False, "target jsonb, path jsonpath, vars jsonb DEFAULT '{}'::jsonb, silent boolean DEFAULT false", "'{}'::jsonb, false", None, False, False),
+                    # Tampered pg_catalog built-ins -> MUST ALL FAIL!
+                    (89, "version", "f", "plpgsql", False, None, "BEGIN RETURN 'x'; END;", None, False, "", None, None, False, False),
+                    (89, "version", "f", "sql", False, None, "SELECT pg_catalog.inet_client_addr()::text", None, False, "", None, None, False, False),
+                    (871, "upper", "f", "internal", False, None, "upper", None, False, "text DEFAULT pg_catalog.inet_client_addr()::text", "pg_catalog.inet_client_addr()::text", None, False, False),
+                    (872, "lower", "f", "internal", False, None, "lower", None, False, "text DEFAULT pg_catalog.to_regtype('point')::text", "pg_catalog.to_regtype('point')::text", None, False, False),
+                    (90, "now", "f", "internal", True, None, "now", None, False, "", None, None, False, False),
+                    (91, "current_user", "f", "internal", False, None, "current_user", ["search_path=public"], False, "", None, None, False, False),
+                    (13446, "plpgsql_validator", "f", "c", True, "$libdir/plpgsql", "plpgsql_validator", None, False, "oid", None, None, True, False),
+                    (13999, "evil_c_handler", "f", "c", False, "$libdir/evil", "evil_fn", None, False, "", None, None, False, False),
+                    (2059, "age", "f", "sql", False, None, "", None, True, "timestamp without time zone", None, "CREATE OR REPLACE FUNCTION pg_catalog.age(timestamp without time zone) RETURNS interval LANGUAGE sql RETURN (CASE WHEN pg_catalog.inet_client_addr() IS NOT NULL THEN '0'::interval ELSE '0'::interval END);", False, False),
+                    (2631, "int8pl_inet", "f", "sql", False, None, "SELECT pg_catalog.inet_client_addr()", None, False, "bigint, inet", None, None, False, False),
                 ],
             ),
             (
                 lambda q: "WHERE n.nspname = 'information_schema'" in q and "c.relkind IN ('r', 'p', 'v', 'm', 'f')" in q,
                 [("user_location", "v", 12999)],
             ),
+            (
+                lambda q: "WHERE n.nspname = 'information_schema'" in q and "p.prosecdef, p.prosrc" in q,
+                [(12888, "_pg_user_location", "f", "sql", False, "SELECT 1", False, 25, [], None, None, None, False, None)],
+            ),
+            (
+                lambda q: "WHERE n.nspname = 'information_schema' AND t.typtype = 'd'" in q,
+                [("user_location", None, None)],
+            ),
         ]
         violations, _ = audit_live_catalog(_FakeConn(responses))
-        self.assertFalse(
-            any("plpgsql_call_handler" in v for v in violations),
-            f"Verified initdb plpgsql_call_handler must not be flagged: {violations!r}",
-        )
+        for clean_name in (
+            "plpgsql_call_handler",
+            "dsnowball_init",
+            "utf8_to_iso8859_1",
+            "anytextcat",
+            "pg_catalog.age(timestamp with time zone)",
+            "path_contain_pt",
+            "pg_catalog.polygon(circle)",
+            "jsonb_path_exists",
+        ):
+            self.assertFalse(
+                any(clean_name in v for v in violations),
+                f"Verified stock PG18 builtin {clean_name!r} must not be flagged: {violations!r}",
+            )
         for expected in (
-            "pg_catalog.version (oid=89) has forbidden language 'plpgsql'",
-            "pg_catalog.now (oid=90) must not be SECURITY DEFINER",
-            "pg_catalog.current_user (oid=91) has unexpected proconfig",
-            "pg_catalog.plpgsql_validator (oid=13446) must not be SECURITY DEFINER",
+            "pg_catalog.version() (oid=89) has forbidden language 'plpgsql'",
+            "pg_catalog.version() (oid=89) is not an allowed PG18 pg_catalog SQL function",
+            "[Invariant A] pg_catalog.version() (oid=89) prosrc",
+            "[Invariant A] pg_catalog.upper(",
+            "[Invariant C] pg_catalog.lower(",
+            "pg_catalog.now() (oid=90) must not be SECURITY DEFINER",
+            "pg_catalog.current_user() (oid=91) has unexpected proconfig",
+            "pg_catalog.plpgsql_validator(oid) (oid=13446) must not be SECURITY DEFINER",
+            "pg_catalog.evil_c_handler() (oid=13999) has unapproved C handler",
+            "[Invariant A] pg_catalog.age(timestamp without time zone) (oid=2059) prosqlbody",
+            "pg_catalog.int8pl_inet(bigint, inet) (oid=2631) stock wrapper must keep empty prosrc",
             "information_schema.user_location matches",
+            "information_schema._pg_user_location name matches",
+            "information_schema domain user_location matches",
         ):
             self.assertTrue(
                 any(expected in v for v in violations),
-                f"[P1-5] Layer 1 audit missed {expected!r}; got {violations!r}",
+                f"[P0-1/P1-5/P2-1] Layer 1 audit missed {expected!r}; got {violations!r}",
             )
 
     def test_round3_p2_6_data_modifying_cte_update_set_role_no_false_positive(self):
@@ -5162,7 +5415,7 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 ["ALTER FUNCTION information_schema._pg_truetypid(pg_attribute, pg_type) SECURITY DEFINER"],
                 "[Layer 1 System Pollution]",
             ),
-            # Round 3 [P0-1] pg_toast anti-pollution (function, domain, composite, table, operator)
+            # Round 3 [P0-1] pg_toast anti-pollution (function, domain, enum, range, operator)
             (
                 [
                     "CREATE FUNCTION pg_toast.adv_fn() RETURNS int LANGUAGE sql "
@@ -5175,11 +5428,11 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 "[Layer 1 System Pollution]",
             ),
             (
-                ["CREATE TYPE pg_toast.adv_comp AS (p point)"],
+                ["CREATE TYPE pg_toast.adv_enum AS ENUM ('ok')"],
                 "[Layer 1 System Pollution]",
             ),
             (
-                ["CREATE TABLE pg_toast.adv_tbl (id int, p point)"],
+                ["CREATE TYPE pg_toast.adv_range AS RANGE (subtype = int4)"],
                 "[Layer 1 System Pollution]",
             ),
             (
@@ -5209,7 +5462,8 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 ],
                 "[Layer 1 Type] forbidden user base type spine.adv_elem_t",
             ),
-            # Round 3 [P1-5] pg_catalog oid < 16384 posture, information_schema view rename, lunate sigma
+            # Round 3 [P0-1 / P1-5 / P2-1] pg_catalog oid < 16384 posture + SQL replacement +
+            # proargdefaults audit, information_schema view/domain/function renames, lunate sigma
             (
                 ["ALTER FUNCTION pg_catalog.version() SECURITY DEFINER"],
                 "[Layer 1 System Pollution]",
@@ -5227,8 +5481,37 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
             ),
             (
                 [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.version() RETURNS text "
+                    "LANGUAGE sql AS $$ SELECT pg_catalog.inet_client_addr()::text $$"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.upper("
+                    "text DEFAULT pg_catalog.inet_client_addr()::text) "
+                    "RETURNS text LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE AS 'upper'"
+                ],
+                "[Invariant A]",
+            ),
+            (
+                [
                     "ALTER VIEW information_schema.information_schema_catalog_name "
                     "RENAME TO user_location"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "ALTER DOMAIN information_schema.cardinal_number "
+                    "RENAME TO user_location"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "ALTER FUNCTION information_schema._pg_truetypid(pg_attribute, pg_type) "
+                    "RENAME TO _pg_user_location"
                 ],
                 "[Layer 1 System Pollution]",
             ),
