@@ -1079,7 +1079,9 @@ class ExportRebuildDrill(unittest.TestCase):
             if len(stripped_stmt) > 0:
                 statements.append(stripped_stmt)
 
-        replay_stmts: list[str] = []
+        replay_creates: list[str] = []
+        replay_alters: list[str] = []
+        replay_grants: list[str] = []
         for role in _EXPECTED_SPINE_ROLES:
             create_matches = [
                 s for s in statements if s == f"CREATE ROLE {role}"
@@ -1134,9 +1136,10 @@ class ExportRebuildDrill(unittest.TestCase):
                     1,
                     f"globals dump missing GRANT {role} TO postgres",
                 )
-            replay_stmts.extend(create_matches)
-            replay_stmts.extend(alter_matches)
-            replay_stmts.extend(grant_matches)
+            replay_creates.extend(create_matches)
+            replay_alters.extend(alter_matches)
+            replay_grants.extend(grant_matches)
+        replay_stmts = replay_creates + replay_alters + replay_grants
 
         # Transactional replay of the dumped globals DDL under ephemeral role
         # names proves exact `pg_roles` + `pg_auth_members` restoration parity
@@ -1175,7 +1178,8 @@ class ExportRebuildDrill(unittest.TestCase):
 
                 cur.execute(
                     "SELECT replace(r.rolname, 'spine_drill_probe_', 'spine_'), "
-                    "       m.rolname, a.admin_option, a.inherit_option, "
+                    "       replace(m.rolname, 'spine_drill_probe_', 'spine_'), "
+                    "       a.admin_option, a.inherit_option, "
                     "       a.set_option "
                     "FROM pg_catalog.pg_auth_members a "
                     "JOIN pg_catalog.pg_roles r ON r.oid = a.roleid "
