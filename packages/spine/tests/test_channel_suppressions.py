@@ -649,6 +649,7 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
             self.admin.execute(f"REVOKE spine_app FROM {owner_role} CASCADE")
             self.admin.execute(f"REVOKE USAGE ON SCHEMA spine FROM {owner_role}")
             self.admin.execute("GRANT spine_console_reader TO postgres")
+            self.admin.execute("GRANT spine_app TO postgres")
             self.admin.execute(f"DROP ROLE IF EXISTS {owner_role}")
 
         self.addCleanup(cleanup)
@@ -665,6 +666,7 @@ class FictionalRoleNonSuperuserOwner(_ClockHeld, unittest.TestCase):
         # Mirror PG 16-18 CREATEROLE bootstrap ADMIN-only ownership of roles
         # created by spine_master in 0015 and 0116.
         self.admin.execute("REVOKE spine_console_reader FROM postgres")
+        self.admin.execute("REVOKE spine_app FROM postgres")
         self.admin.execute(
             f"GRANT spine_console_reader TO {owner_role} "
             "WITH ADMIN TRUE, INHERIT FALSE, SET FALSE"

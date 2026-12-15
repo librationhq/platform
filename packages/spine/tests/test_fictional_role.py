@@ -16,14 +16,30 @@ def connection(*answers):
 
 class FictionalRole(unittest.TestCase):
     def test_the_cli_uses_the_owner_connection_and_moves_only_the_reader_membership(self):
-        owner = connection(True, True, "", True, True, True, True, True)
-        with (patch.dict(os.environ, {"SPINE_MIGRATE_DATABASE_URL": "fictional owner connection",
-                                     "SPINE_DATABASE_URL": "fictional app connection"}, clear=True),
-              patch.object(fictional_role.psycopg, "connect", return_value=owner) as connect,
+        owner = connection(True, True, [], True, True, True, True, True)
+        owner_dsn = "postgresql://owner:fiction_owner_pw@rds.example.edu:5432/fictional?sslmode=verify-full"
+        app_dsn = "postgresql://spine_app:fiction_app_pw@rds.example.edu:5432/fictional?sslmode=verify-full"
+        seen_env = {}
+
+        def fake_connect(*args, **kwargs):
+            seen_env.update(os.environ)
+            return owner
+
+        with (patch.dict(os.environ, {"SPINE_MIGRATE_DATABASE_URL": owner_dsn,
+                                     "SPINE_DATABASE_URL": app_dsn}, clear=True),
+              patch.object(fictional_role.psycopg, "connect", side_effect=fake_connect) as connect,
               contextlib.redirect_stdout(io.StringIO()) as output):
             owner.__enter__.return_value = owner
             self.assertEqual(fictional_role.main(["--database", "fictional"]), 0)
-        connect.assert_called_once_with("fictional owner connection", connect_timeout=10)
+        connect.assert_called_once_with("", connect_timeout=10)
+        self.assertEqual(seen_env.get("PGHOST"), "rds.example.edu")
+        self.assertEqual(seen_env.get("PGPORT"), "5432")
+        self.assertEqual(seen_env.get("PGDATABASE"), "fictional")
+        self.assertEqual(seen_env.get("PGUSER"), "owner")
+        self.assertEqual(seen_env.get("PGPASSWORD"), "fiction_owner_pw")
+        self.assertEqual(seen_env.get("PGSSLMODE"), "verify-full")
+        self.assertEqual(seen_env.get("PGCLIENTENCODING"), "UTF8")
+        self.assertNotIn("SPINE_MIGRATE_DATABASE_URL", seen_env)
         sql = [call.args[0] for call in owner.execute.call_args_list]
         self.assertTrue(any(
             "WHERE datallowconn" in statement
@@ -47,6 +63,7 @@ class FictionalRole(unittest.TestCase):
         )
         self.assertTrue(any("count(*) = 1 AND bool_and(tenant_id = %s AND synthetic)" in statement for statement in sql))
         self.assertTrue(any("member = app.oid" in statement and "roleid <> 'spine_console_reader'::regrole" in statement for statement in sql))
+        self.assertTrue(any("roleid = 'spine_app'::regrole" in statement and "member <> current_user::regrole" in statement for statement in sql))
         self.assertTrue(any(
             "count(*) FILTER (WHERE set_option OR inherit_option) = 1" in statement
             and "member = current_user::regrole" in statement
@@ -56,8 +73,8 @@ class FictionalRole(unittest.TestCase):
         self.assertIn("GRANT spine_console_reader TO spine_app WITH SET TRUE, INHERIT FALSE", sql)
         self.assertIn("REVOKE spine_console_reader FROM CURRENT_USER", sql)
         self.assertNotIn("PASSWORD", "\n".join(sql))
-        self.assertNotIn("fictional owner connection", output.getvalue())
-        self.assertNotIn("fictional app connection", output.getvalue())
+        self.assertNotIn("fiction_owner_pw", output.getvalue())
+        self.assertNotIn("fiction_app_pw", output.getvalue())
 
     def test_wrong_target_shared_cluster_or_nonsynthetic_data_refuses_before_writes(self):
         scenarios = (
