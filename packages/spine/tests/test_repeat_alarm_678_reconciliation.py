@@ -56,6 +56,7 @@ class _FakeCursor:
         self._can_engage = can_engage
         self._held_now = held_now
         self._last = None
+        self._all = []
         self.card_updates = []
         self.appeals_inserted = []
         self.staged = []
@@ -68,12 +69,20 @@ class _FakeCursor:
 
     def execute(self, sql, params=None):
         self._last = None
+        self._all = []
         if "spine.current_tenant()" in sql:
             self._last = (TENANT,)
         elif "FROM spine.reports r" in sql and "r.verification_tier" in sql:
             self._last = (ORIG_CARD, "unverified")
         elif "FROM spine.cards" in sql and "FOR NO KEY UPDATE" in sql:
             self._last = (self._can_engage, self._held_now)
+        elif "FROM spine.cards" in sql and "FOR KEY SHARE" in sql:
+            self._last = (1,)
+        elif "FROM spine.reports" in sql and "FOR SHARE" in sql:
+            self._last = (1,)
+            self._all = [(1,)]
+        elif "shield_level <> 'default'" in sql and "implicated_refs" in sql:
+            self._last = (False, None)
         elif sql.startswith("UPDATE spine.cards SET overlay = 'engaged'"):
             self.card_updates.append((sql, params))
         elif sql.startswith("WITH contested AS"):
@@ -99,6 +108,9 @@ class _FakeCursor:
 
     def fetchone(self):
         return self._last
+
+    def fetchall(self):
+        return list(self._all)
 
 
 class _FakeConn:
