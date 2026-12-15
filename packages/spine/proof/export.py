@@ -63,10 +63,18 @@ now carries its `checkpoint_id`, so a verdict can NAME one that fails.
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
+import os
+import tempfile
+from typing import Any
+from uuid import UUID
+
+import psycopg
 
 from packages.spine.proof.verify import (
-    FORMAT_VERSION, MAX_DEPTH, _find_string_defect)
+    FORMAT_VERSION, MAX_DEPTH, VerifyResult, _find_string_defect, verify_export)
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
@@ -83,6 +91,182 @@ def _dec(s: str | None) -> bytes | None:
     return None if s is None else base64.b64decode(s, validate=True)
 
 
+def _canonicalize_exact_uuid(value: Any, *, field: str) -> str:
+    """Validate and canonicalize a UUID input, accepting ONLY exact `str` or
+    exact `uuid.UUID` (never a subclass such as `EvilCardId(str)` or
+    `EvilUUID(UUID)`), returning canonical lowercase RFC-4122 exact `str`."""
+    if type(value) is not str and type(value) is not UUID:
+        raise ValueError(
+            f"{field} must be an exact str or UUID, got {type(value).__name__}"
+        )
+    return require_canonical_uuid(value, field=field)
+
+
+def _can_open_readonly_snapshot(conn) -> bool:
+    """True when `conn` is an autocommit IDLE connection supporting
+    `conn.transaction()`, so all export reads execute inside ONE consistent
+    `REPEATABLE READ READ ONLY` snapshot without disturbing caller transactions."""
+    if not callable(getattr(conn, "transaction", None)):
+        return False
+    autocommit = getattr(conn, "autocommit", False)
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None)
+    return bool(autocommit) and status == psycopg.pq.TransactionStatus.IDLE
+
+
+def _read_chain_rows(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str,
+) -> tuple[list[dict], list[dict], list[dict]]:
+    """Read `(events, card_merkle, checkpoints)` on an open cursor after
+    enforcing `assert_session_tenant(cur, tenant_id)` and verifying both that
+    `card_id` has events and that the tenant has at least one checkpoint."""
+    # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
+    # GUC unset RLS empties every read below, and an empty chain would be
+    # minted as a 'proof' of nothing"~~ — RETIRED 2026-08-21 (the
+    # re-door's quarantine F-2): `conn` is caller-supplied, and every
+    # caller in the tree today — `console_api.py`'s export route plus
+    # `test_proof_export.py`, `test_walk_join.py`, `test_console_
+    # ledger.py` — hands it a `postgres` connection
+    # (rolsuper/rolbypassrls), so RLS does not bind and an unset GUC
+    # empties nothing. WHAT THE SILENT-ZERO LAW REALLY BUYS HERE: the
+    # `WHERE tenant_id = %s` below scopes the chain, but nothing in it
+    # asks whether this SESSION may see that tenant at all — so without
+    # this guard what gets minted is not an empty proof of nothing, it
+    # is a full and valid-looking proof of the WRONG campus's chain.
+    # (The same call `checkpoint_card` makes before it reads.)
+    assert_session_tenant(cur, tenant_id)
+    cur.execute(
+        "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
+        "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
+        "FROM spine.events WHERE tenant_id = %s ORDER BY seq",
+        (tenant_id,),
+    )
+    events = []
+    for (eid, tid, seq, cid, lit, at, ar, payload, canon,
+         prev, rh) in cur.fetchall():
+        events.append({
+            "event_id": str(eid), "tenant_id": str(tid), "seq": seq,
+            "card_id": str(cid) if cid is not None else None,
+            "literal": lit, "actor_type": at, "actor_ref": ar,
+            "payload": payload,
+            "canonical_bytes": _enc(bytes(canon)),
+            "prev_hash": _enc(bytes(prev)) if prev is not None else None,
+            "row_hash": _enc(bytes(rh)),
+        })
+    if not any(e["card_id"] == card_id for e in events):
+        raise ValueError(
+            f"card {card_id} has no events in tenant {tenant_id} — "
+            "there is nothing to export")
+    cur.execute(
+        "SELECT card_id, event_id, leaf_hash FROM "
+        "spine.card_merkle WHERE tenant_id = %s "
+        "ORDER BY card_id, event_id",
+        (tenant_id,),
+    )
+    card_merkle = [{"card_id": str(c), "event_id": str(e),
+                    "leaf_hash": _enc(bytes(le))}
+                   for c, e, le in cur.fetchall()]
+    cur.execute(
+        "SELECT checkpoint_id, root_hash, tsa1_ref, seq_from, "
+        "seq_to FROM spine.checkpoints WHERE tenant_id = %s "
+        "ORDER BY issued_at, checkpoint_id",
+        (tenant_id,),
+    )
+    # seq_from/seq_to travel so the verifier can recompute the signed
+    # checkpoint digest (D-141): the token binds the root TO its range,
+    # so a fabricated bundle cannot relabel the range without the token
+    # refusing. They are plain integers, not bytea — no base64 transit.
+    # `checkpoint_id` travels as a NAME only (no digest covers it, like
+    # `event_id`); `issued_at` orders the list and stays home — it is
+    # our clock, and the time a reader believes is the token's genTime.
+    checkpoints = [{"checkpoint_id": str(k), "root_hash": _enc(bytes(r)),
+                    "tsa1_ref": t, "seq_from": sf, "seq_to": st}
+                   for k, r, t, sf, st in cur.fetchall()]
+    if not checkpoints:
+        raise ValueError(
+            f"tenant {tenant_id} has no checkpoint — the export would anchor "
+            "nothing; refusing to mint a proof that proves nothing")
+    return events, card_merkle, checkpoints
+
+
+def _read_chain_snapshot(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+) -> tuple[list[dict], list[dict], list[dict]]:
+    """Read `(events, card_merkle, checkpoints)` inside one consistent
+    `REPEATABLE READ READ ONLY` transaction when `conn` is autocommit `IDLE`."""
+    if _can_open_readonly_snapshot(conn):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+                return _read_chain_rows(cur, tenant_id=tenant_id, card_id=card_id)
+    with conn.cursor() as cur:
+        return _read_chain_rows(cur, tenant_id=tenant_id, card_id=card_id)
+
+
+def verify_export_for_terminal_seal(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    trusted_ca_pem: bytes | None = None,
+) -> tuple[VerifyResult, str, set[tuple[str, str]]]:
+    """Internal non-exporting chain self-verification for the worker's terminal
+    organ (`worker._terminal`).
+
+    Reads the tenant's sealed chain inside a consistent snapshot (enforcing
+    canonical UUIDs and `assert_session_tenant`), serializes to an ephemeral
+    `tempfile.TemporaryDirectory()`, computes `export_sha256`, verifies the
+    round-tripped bundle against `trusted_ca_pem`, extracts ONLY the proved
+    `verification.class_selected` `(card_id, event_id)` pairs, discards the
+    ephemeral bundle and temp directory, and returns ONLY
+    `(verdict, export_sha256, proved_selections)` — never raw bundle bytes,
+    event payloads, or person data, and accepting zero caller-supplied
+    bundle-receiving callbacks.
+
+    Because nothing is exported out of process, this internal self-check stays
+    strictly internal to terminal sealing without returning any export bundle.
+    """
+    canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    canon_card = _canonicalize_exact_uuid(card_id, field="card_id")
+    events, card_merkle, checkpoints = _read_chain_snapshot(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+    )
+    raw_bundle = {
+        "format_version": FORMAT_VERSION,
+        "events": events,
+        "card_merkle": card_merkle,
+        "checkpoints": checkpoints,
+    }
+    proved_selections: set[tuple[str, str]] = set()
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "export.json")
+        write_export(path, raw_bundle)
+        with open(path, "rb") as f:
+            export_sha256 = hashlib.sha256(f.read()).hexdigest()
+        bundle = read_export(path)
+        verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
+        if verdict.ok:
+            proved_selections = {
+                (e["card_id"], e["event_id"])
+                for e in bundle["events"]
+                if e["literal"] == "verification.class_selected"
+                and isinstance(e["payload"], dict)
+                and type(e["payload"].get("leaf_proof_version")) is int
+                and e["payload"].get("leaf_proof_version") == 1
+            }
+    return verdict, export_sha256, proved_selections
+
+
 def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
     """Read the sealed proof for `card_id`'s tenant and return a
     JSON-serializable export (the FULL genesis-rooted chain + every card's
@@ -90,65 +274,9 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
     events, or the tenant has no checkpoint at all — we refuse to mint a proof
     that must fail rather than hand a skeptic a doomed bundle."""
     with conn.cursor() as cur:
-        # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
-        # GUC unset RLS empties every read below, and an empty chain would be
-        # minted as a 'proof' of nothing"~~ — RETIRED 2026-08-21 (the
-        # re-door's quarantine F-2): `conn` is caller-supplied, and every
-        # caller in the tree today — `console_api.py`'s export route plus
-        # `test_proof_export.py`, `test_walk_join.py`, `test_console_
-        # ledger.py` — hands it a `postgres` connection
-        # (rolsuper/rolbypassrls), so RLS does not bind and an unset GUC
-        # empties nothing. WHAT THE SILENT-ZERO LAW REALLY BUYS HERE: the
-        # `WHERE tenant_id = %s` below scopes the chain, but nothing in it
-        # asks whether this SESSION may see that tenant at all — so without
-        # this guard what gets minted is not an empty proof of nothing, it
-        # is a full and valid-looking proof of the WRONG campus's chain.
-        # (The same call `checkpoint_card` makes before it reads.)
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
-            "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
-            "FROM spine.events WHERE tenant_id = %s ORDER BY seq",
-            (tenant_id,))
-        events = []
-        for (eid, tid, seq, cid, lit, at, ar, payload, canon,
-             prev, rh) in cur.fetchall():
-            events.append({
-                "event_id": str(eid), "tenant_id": str(tid), "seq": seq,
-                "card_id": str(cid) if cid is not None else None,
-                "literal": lit, "actor_type": at, "actor_ref": ar,
-                "payload": payload,
-                "canonical_bytes": _enc(bytes(canon)),
-                "prev_hash": _enc(bytes(prev)) if prev is not None else None,
-                "row_hash": _enc(bytes(rh)),
-            })
-        if not any(e["card_id"] == str(card_id) for e in events):
-            raise ValueError(
-                f"card {card_id} has no events in tenant {tenant_id} — "
-                "there is nothing to export")
-        cur.execute("SELECT card_id, event_id, leaf_hash FROM "
-                    "spine.card_merkle WHERE tenant_id = %s "
-                    "ORDER BY card_id, event_id", (tenant_id,))
-        card_merkle = [{"card_id": str(c), "event_id": str(e),
-                        "leaf_hash": _enc(bytes(le))}
-                       for c, e, le in cur.fetchall()]
-        cur.execute("SELECT checkpoint_id, root_hash, tsa1_ref, seq_from, "
-                    "seq_to FROM spine.checkpoints WHERE tenant_id = %s "
-                    "ORDER BY issued_at, checkpoint_id", (tenant_id,))
-        # seq_from/seq_to travel so the verifier can recompute the signed
-        # checkpoint digest (D-141): the token binds the root TO its range,
-        # so a fabricated bundle cannot relabel the range without the token
-        # refusing. They are plain integers, not bytea — no base64 transit.
-        # `checkpoint_id` travels as a NAME only (no digest covers it, like
-        # `event_id`); `issued_at` orders the list and stays home — it is
-        # our clock, and the time a reader believes is the token's genTime.
-        checkpoints = [{"checkpoint_id": str(k), "root_hash": _enc(bytes(r)),
-                        "tsa1_ref": t, "seq_from": sf, "seq_to": st}
-                       for k, r, t, sf, st in cur.fetchall()]
-    if not checkpoints:
-        raise ValueError(
-            f"tenant {tenant_id} has no checkpoint — the export would anchor "
-            "nothing; refusing to mint a proof that proves nothing")
+        events, card_merkle, checkpoints = _read_chain_rows(
+            cur, tenant_id=tenant_id, card_id=str(card_id)
+        )
     return {"format_version": FORMAT_VERSION, "events": events,
             "card_merkle": card_merkle, "checkpoints": checkpoints}
 

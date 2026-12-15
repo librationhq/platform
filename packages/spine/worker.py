@@ -301,8 +301,8 @@ from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
                                         reconcile_ambiguous,
                                         record_unsendable, release_deferred,
                                         resume_send, run_send, wall_clock)
-from packages.spine.proof.export import export_card, read_export, write_export
-from packages.spine.proof.verify import VerifyResult, verify_export
+from packages.spine.proof.export import verify_export_for_terminal_seal
+from packages.spine.proof.verify import VerifyResult
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import (ActionRefused, _actor,
                                         _card_is_elevated,
@@ -2126,24 +2126,18 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 **({"recalled": recalled} if recalled else {})}
     proved_selections = set()
     try:
-        with tempfile.TemporaryDirectory() as d:
-            path = os.path.join(d, "export.json")
-            # the bytes a skeptic is handed, hashed as written, read back
-            write_export(path, export_card(
-                conn, tenant_id=tenant_id,
+        # Internal non-exporting self-verification (never returns bundle bytes
+        # or person data) so campus-wide terminal sealing never deadlocks once
+        # cumulative subjects exceed `blast_radius_cap`.
+        verdict, export_sha256, proved_selections = (
+            verify_export_for_terminal_seal(
+                conn,
+                tenant_id=tenant_id,
                 card_id=(pending or list(returning) or reentering
-                         or list(closing))[0]))
-            with open(path, "rb") as f:
-                export_sha256 = hashlib.sha256(f.read()).hexdigest()
-            bundle = read_export(path)
-            verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
-            if verdict.ok:
-                proved_selections = {
-                    (e["card_id"], e["event_id"]) for e in bundle["events"]
-                    if e["literal"] == "verification.class_selected"
-                    and isinstance(e["payload"], dict)
-                    and e["payload"].get("leaf_proof_version") == 1
-                }
+                         or list(closing))[0],
+                trusted_ca_pem=trusted_ca_pem,
+            )
+        )
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
         verdict = VerifyResult(False, "export", f"{type(exc).__name__}: {exc}")
     moves = ([(card_id, "seal_proof", lambda _card: {},
