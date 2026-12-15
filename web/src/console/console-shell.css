@@ -494,6 +494,7 @@ main.console {
 .console .theact .refused,
 .console .escact .refused,
 .console .freezebox .refused,
+.console .railcard .refused,
 .console .sebox .refused {
   color: var(--warn-text);
   font-size: var(--fs-caption);

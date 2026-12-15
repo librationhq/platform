@@ -19,6 +19,7 @@ export const MAX_TTL_MINUTES = 240
 export const DEFAULT_TTL_MINUTES = 60
 
 const MAX_REASON_LENGTH = 512
+const COUNTDOWN_TICK_MS = 15_000
 
 export type Seat = {
   handle: string
@@ -189,6 +190,22 @@ function signerName(seat: Seat): string {
   return seat.display_name || seat.handle
 }
 
+function extractDetailMessage(body: unknown): string | null {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return null
+  const detail = (body as { detail?: unknown }).detail
+  if (typeof detail === 'string' && detail.trim().length > 0) return detail
+  if (
+    detail !== null
+    && typeof detail === 'object'
+    && !Array.isArray(detail)
+    && typeof (detail as { message?: unknown }).message === 'string'
+    && (detail as { message: string }).message.trim().length > 0
+  ) {
+    return (detail as { message: string }).message
+  }
+  return null
+}
+
 async function postSeriousEvent(
   url: string,
   payload: Record<string, unknown>,
@@ -204,14 +221,7 @@ async function postSeriousEvent(
   onResponse?.(r)
   if (!r.ok) {
     const body = await r.json().catch(() => null)
-    const detail = typeof body?.detail === 'string'
-      ? body.detail
-      : body?.detail !== null
-        && typeof body?.detail === 'object'
-        && !Array.isArray(body.detail)
-        && typeof (body.detail as { message?: unknown }).message === 'string'
-        ? (body.detail as { message: string }).message
-        : null
+    const detail = extractDetailMessage(body)
     throw new Error(detail || `${fallback} (${r.status})`)
   }
   const next: unknown = await r.json().catch(() => null)
@@ -224,11 +234,18 @@ async function postSeriousEvent(
 const CONFIRM = (label: string) => `Confirm: ${label.replace(/^Hold to /, '')}`
 
 type HoldNamed = { act: string; name: string }
+type StaleEpisodeRefusal = {
+  modeId: string
+  kind: 'renew' | 'stand-down'
+  message: string
+}
 
 function HoldToSign(
-  { ready, label, small, weight, named, onCommit }:
+  { ready, sending = false, draftKey, label, small, weight, named, onCommit }:
   {
     ready: boolean
+    sending?: boolean
+    draftKey?: string
     label: string
     small: string
     weight: string
@@ -239,14 +256,20 @@ function HoldToSign(
   const weightId = useId()
   const [holding, setHolding] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [sending, setSending] = useState(false)
+  const [localSending, setLocalSending] = useState(false)
+  const busy = sending || localSending
   const confirmingRef = useRef(false)
   const inFlight = useRef(false)
+  const sendingRef = useRef(busy)
+  sendingRef.current = busy
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const holdSource = useRef<'pointer' | 'key' | null>(null)
   const held = useRef(false)
   const readyRef = useRef(ready)
   readyRef.current = ready
+  const onCommitRef = useRef(onCommit)
+  onCommitRef.current = onCommit
+  const lastDraft = useRef(draftKey)
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
   const returnFocus = useRef(false)
@@ -257,50 +280,76 @@ function HoldToSign(
     holdSource.current = null
     setHolding(false)
   }, [])
-  useEffect(() => stop, [stop])
-  useEffect(() => { if (!ready) stop() }, [ready, stop])
+  const cancelHold = useCallback(() => {
+    held.current = false
+    stop()
+  }, [stop])
+
+  useEffect(() => cancelHold, [cancelHold])
+  useEffect(() => {
+    if (!ready) {
+      cancelHold()
+      if (!inFlight.current && !sendingRef.current) {
+        confirmingRef.current = false
+        setConfirming(false)
+      }
+    }
+  }, [ready, cancelHold])
+  useEffect(() => { if (busy) stop() }, [busy, stop])
+  useEffect(() => {
+    if (lastDraft.current !== draftKey) {
+      lastDraft.current = draftKey
+      cancelHold()
+      if (!inFlight.current && !sendingRef.current) {
+        confirmingRef.current = false
+        setConfirming(false)
+      }
+    }
+  }, [draftKey, cancelHold])
   useEffect(() => { if (confirming) stepRef.current?.focus() }, [confirming])
   useEffect(() => {
-    if (!sending && !ready) returnFocus.current = false
-  }, [sending, ready])
+    if (!busy && !ready) returnFocus.current = false
+  }, [busy, ready])
   useEffect(() => {
-    if (!returnFocus.current || confirming || !ready) return
+    if (!returnFocus.current || confirming || busy || !ready) return
     returnFocus.current = false
     const at = document.activeElement
     if (at && at !== document.body && at !== control.current) return
     control.current?.focus()
-  }, [ready, confirming])
+  }, [ready, confirming, busy])
 
   async function send(): Promise<boolean> {
-    if (inFlight.current) return false
+    if (inFlight.current || sendingRef.current) return false
     inFlight.current = true
-    setSending(true)
+    setLocalSending(true)
     try {
-      return await onCommit()
+      return await onCommitRef.current()
     } finally {
       inFlight.current = false
-      setSending(false)
+      setLocalSending(false)
     }
   }
 
   const commit = () => {
     const source = holdSource.current
     stop()
-    if (!readyRef.current) return
+    if (!readyRef.current || inFlight.current || sendingRef.current) return
     if (source === 'pointer') held.current = true
     void send()
   }
 
   function start(source: 'pointer' | 'key') {
-    if (!ready || inFlight.current || timer.current !== null) return
-    if (source === 'pointer') held.current = false
+    if (!readyRef.current || inFlight.current || sendingRef.current || timer.current !== null) {
+      return
+    }
+    held.current = false
     holdSource.current = source
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
 
   function openStep() {
-    if (!ready || confirming || inFlight.current) return
+    if (!ready || confirming || inFlight.current || busy) return
     confirmingRef.current = true
     setConfirming(true)
   }
@@ -321,7 +370,7 @@ function HoldToSign(
   }
 
   async function confirm() {
-    if (!ready || inFlight.current) return
+    if (!readyRef.current || inFlight.current || sendingRef.current) return
     let accepted = false
     try {
       accepted = await send()
@@ -339,6 +388,7 @@ function HoldToSign(
   }
 
   const confirmId = named ? `${named.act}-confirm` : undefined
+  const cancelId = named ? `${named.act}-cancel` : undefined
 
   return (
     <div className="actrow">
@@ -347,26 +397,40 @@ function HoldToSign(
         ref={control}
         id={named?.act}
         className={`fill signhold${holding ? ' holding' : ''}`}
-        disabled={!ready}
+        disabled={!ready || busy}
         aria-labelledby={named ? `${named.name} ${named.act}` : undefined}
         aria-describedby={weightId}
-        onPointerDown={() => start('pointer')}
+        onPointerDown={(ev) => {
+          if (ev.button !== 0) return
+          start('pointer')
+        }}
         onPointerUp={stop}
-        onPointerLeave={stop}
-        onPointerCancel={stop}
+        onPointerLeave={cancelHold}
+        onPointerCancel={cancelHold}
+        onContextMenu={cancelHold}
         onClick={() => {
           if (held.current) { held.current = false; return }
           openStep()
         }}
         onKeyDown={(ev) => {
-          if (ev.key === 'Enter') {
+          if (
+            ev.key === 'Enter'
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
             ev.preventDefault()
             if (!ev.repeat) openStep()
           }
-          if (ev.key === ' ' && !ev.repeat) { ev.preventDefault(); start('key') }
+          if (
+            ev.key === ' '
+            && !ev.repeat
+            && !ev.ctrlKey && !ev.altKey && !ev.metaKey && !ev.shiftKey
+          ) {
+            ev.preventDefault()
+            start('key')
+          }
         }}
         onKeyUp={(ev) => { if (ev.key === ' ') stop() }}
-        onBlur={stop}
+        onBlur={cancelHold}
       >
         {label}
         <small>{small}</small>
@@ -378,35 +442,50 @@ function HoldToSign(
           role="group"
           aria-label={named ? undefined : CONFIRM(label)}
           aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
+          aria-describedby={weightId}
           tabIndex={-1}
           ref={stepRef}
           className="confirmstep"
           onKeyDown={(ev) => {
-            if (ev.key === 'Escape') { ev.preventDefault(); close(true) }
+            if (ev.key === 'Escape') {
+              ev.preventDefault()
+              if (!inFlight.current && !sendingRef.current) close(true)
+            }
           }}
           onBlur={(ev) => {
             const next = ev.relatedTarget as Node | null
             if (!next) {
-              if (inFlight.current && ev.target instanceof HTMLButtonElement && ev.target.disabled) {
-                return
-              }
+              if (inFlight.current || sendingRef.current) return
               close(false)
               return
             }
-            if (!stepRef.current?.contains(next)) close(false)
+            if (!stepRef.current?.contains(next) && !inFlight.current && !sendingRef.current) {
+              close(false)
+            }
           }}
         >
           <small>{small}</small>{' '}
           <button
             type="button"
+            className="fill"
             id={confirmId}
             aria-labelledby={named && confirmId ? `${named.name} ${confirmId}` : undefined}
-            disabled={sending}
+            aria-describedby={weightId}
+            disabled={!ready || busy}
             onClick={() => { void confirm() }}
           >
             {CONFIRM(label)}
           </button>{' '}
-          <button type="button" onClick={() => { close(true) }}>Cancel</button>
+          <button
+            type="button"
+            className="quiet"
+            id={cancelId}
+            aria-labelledby={named && cancelId ? `${named.name} ${cancelId}` : undefined}
+            disabled={busy}
+            onClick={() => { if (!inFlight.current && !sendingRef.current) close(true) }}
+          >
+            Cancel
+          </button>
         </div>
       )}
     </div>
@@ -414,15 +493,20 @@ function HoldToSign(
 }
 
 function ActivateForm(
-  { seat, route, sending, once, setRefused, onUpdated, onSettled, onClose }:
+  { seat, route, sending, once, setRefused, onUpdated, onSettled, onClearNotice, onClose }:
   {
     seat: Seat
     route: string
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
     setRefused: (message: string | null, authAtEpoch?: number) => void
-    onUpdated: (next: SeriousEventPosture | null) => void
+    onUpdated: (
+      next: SeriousEventPosture | null,
+      confirmation: string,
+      focusTarget: 'activate' | 'status',
+    ) => void
     onSettled: () => void
+    onClearNotice: () => void
     onClose: () => void
   },
 ) {
@@ -451,31 +535,38 @@ function ActivateForm(
   const ttl = parseTtlMinutes(ttlRaw)
   const zone = parseScopeZone(zoneRaw)
   const ready = hasVisibleCharacter(reason) && rProblem === null
-    && ttl !== null && zone.ok && !sending
+    && ttl !== null && zone.ok
 
   async function submit(): Promise<boolean> {
     if (ttl === null || !zone.ok) return false
     let accepted = false
     await once(async () => {
       setRefused(null)
+      onClearNotice()
       let res: Response | null = null
+      let status = 0
       try {
         const next = await postSeriousEvent(
           route,
           { reason, ttl_minutes: ttl, scope_zone: zone.value },
           'serious-event activation was refused',
           answer,
-          (r) => { res = r },
+          (r) => { res = r; status = r.status },
         )
         accepted = true
+        const msg = zone.value
+          ? `Serious-event mode activated for ${zone.value}.`
+          : 'Serious-event mode activated campus-wide.'
         if (mounted.current) {
-          onClose()
-          onUpdated(next)
+          onUpdated(next, msg, 'activate')
         } else {
           onSettled()
         }
       } catch (err) {
         setRefused((err as Error).message, authEpochOf(res))
+        if (status === 404 || status === 409) {
+          onSettled()
+        }
       }
     })
     return accepted
@@ -497,6 +588,7 @@ function ActivateForm(
         onChange={(e) => {
           setReasonTouched(true)
           setRefused(null)
+          onClearNotice()
           setReason(e.target.value)
         }}
         onBlur={() => setReasonTouched(true)}
@@ -519,6 +611,7 @@ function ActivateForm(
         aria-describedby={ttl === null ? ttlErrId : undefined}
         onChange={(e) => {
           setRefused(null)
+          onClearNotice()
           setTtlDraft(encodeTtlDraft(e.target.value))
         }}
       />
@@ -538,7 +631,7 @@ function ActivateForm(
         disabled={sending}
         aria-invalid={!zone.ok ? true : undefined}
         aria-describedby={!zone.ok ? zoneErrId : undefined}
-        onChange={(e) => { setRefused(null); setZoneRaw(e.target.value) }}
+        onChange={(e) => { setRefused(null); onClearNotice(); setZoneRaw(e.target.value) }}
       />
       {!zone.ok && (
         <p className="sehint" id={zoneErrId}>
@@ -548,6 +641,8 @@ function ActivateForm(
 
       <HoldToSign
         ready={ready}
+        sending={sending}
+        draftKey={`${zoneRaw}\u0000${reason}\u0000${ttlRaw}`}
         label="Hold to activate serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded window`}
         weight="Opens a bounded serious-event window; ordinary notices stay bounded."
@@ -566,7 +661,10 @@ function ActivateForm(
 }
 
 function RenewForm(
-  { episode, episodeNameIds, seat, route, sending, once, setRefused, onUpdated, onSettled, onClose }:
+  {
+    episode, episodeNameIds, seat, route, sending, once, setRefused,
+    onUpdated, onSettled, onStaleRefusal, onClearNotice, onClose,
+  }:
   {
     episode: SeriousEventEpisode
     episodeNameIds: string
@@ -575,8 +673,14 @@ function RenewForm(
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
     setRefused: (message: string | null, authAtEpoch?: number) => void
-    onUpdated: (next: SeriousEventPosture | null) => void
+    onUpdated: (
+      next: SeriousEventPosture | null,
+      confirmation: string,
+      focusTarget: 'activate' | 'status',
+    ) => void
     onSettled: () => void
+    onStaleRefusal: (modeId: string, kind: 'renew' | 'stand-down', message: string) => void
+    onClearNotice: () => void
     onClose: () => void
   },
 ) {
@@ -604,31 +708,37 @@ function RenewForm(
   const rProblem = reasonProblem(reason)
   const ttl = parseTtlMinutes(ttlRaw)
   const ready = hasVisibleCharacter(reason) && rProblem === null
-    && ttl !== null && !sending
+    && ttl !== null
 
   async function submit(): Promise<boolean> {
     if (ttl === null) return false
     let accepted = false
     await once(async () => {
       setRefused(null)
+      onClearNotice()
       let res: Response | null = null
+      let status = 0
       try {
         const next = await postSeriousEvent(
           route,
           { reason, ttl_minutes: ttl },
           'serious-event renewal was refused',
           answer,
-          (r) => { res = r },
+          (r) => { res = r; status = r.status },
         )
         accepted = true
         if (mounted.current) {
           onClose()
-          onUpdated(next)
+          onUpdated(next, 'Serious-event window renewed.', 'status')
         } else {
           onSettled()
         }
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(res))
+        const msg = (err as Error).message
+        setRefused(msg, authEpochOf(res))
+        if (status === 404 || status === 409) {
+          onStaleRefusal(episode.mode_id, 'renew', msg)
+        }
       }
     })
     return accepted
@@ -651,6 +761,7 @@ function RenewForm(
         onChange={(e) => {
           setReasonTouched(true)
           setRefused(null)
+          onClearNotice()
           setReason(e.target.value)
         }}
         onBlur={() => setReasonTouched(true)}
@@ -674,6 +785,7 @@ function RenewForm(
         aria-describedby={ttl === null ? ttlErrId : undefined}
         onChange={(e) => {
           setRefused(null)
+          onClearNotice()
           setTtlDraft(encodeTtlDraft(e.target.value))
         }}
       />
@@ -685,6 +797,8 @@ function RenewForm(
 
       <HoldToSign
         ready={ready}
+        sending={sending}
+        draftKey={`${episode.mode_id}\u0000${reason}\u0000${ttlRaw}`}
         label="Hold to renew serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded renewal`}
         weight="Extends this serious-event window within the renewal and 480-minute caps."
@@ -705,7 +819,10 @@ function RenewForm(
 }
 
 function StandDownForm(
-  { episode, episodeNameIds, seat, route, sending, once, setRefused, onUpdated, onSettled, onClose }:
+  {
+    episode, episodeNameIds, seat, route, sending, once, setRefused,
+    onUpdated, onSettled, onStaleRefusal, onClearNotice, onClose,
+  }:
   {
     episode: SeriousEventEpisode
     episodeNameIds: string
@@ -714,8 +831,14 @@ function StandDownForm(
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
     setRefused: (message: string | null, authAtEpoch?: number) => void
-    onUpdated: (next: SeriousEventPosture | null) => void
+    onUpdated: (
+      next: SeriousEventPosture | null,
+      confirmation: string,
+      focusTarget: 'activate' | 'status',
+    ) => void
     onSettled: () => void
+    onStaleRefusal: (modeId: string, kind: 'renew' | 'stand-down', message: string) => void
+    onClearNotice: () => void
     onClose: () => void
   },
 ) {
@@ -736,30 +859,36 @@ function StandDownForm(
   }, [])
 
   const rProblem = reasonProblem(reason)
-  const ready = hasVisibleCharacter(reason) && rProblem === null && !sending
+  const ready = hasVisibleCharacter(reason) && rProblem === null
 
   async function submit(): Promise<boolean> {
     let accepted = false
     await once(async () => {
       setRefused(null)
+      onClearNotice()
       let res: Response | null = null
+      let status = 0
       try {
         const next = await postSeriousEvent(
           route,
           { reason },
           'serious-event stand-down was refused',
           answer,
-          (r) => { res = r },
+          (r) => { res = r; status = r.status },
         )
         accepted = true
         if (mounted.current) {
           onClose()
-          onUpdated(next)
+          onUpdated(next, 'Serious-event window stood down.', 'status')
         } else {
           onSettled()
         }
       } catch (err) {
-        setRefused((err as Error).message, authEpochOf(res))
+        const msg = (err as Error).message
+        setRefused(msg, authEpochOf(res))
+        if (status === 404 || status === 409) {
+          onStaleRefusal(episode.mode_id, 'stand-down', msg)
+        }
       }
     })
     return accepted
@@ -782,6 +911,7 @@ function StandDownForm(
         onChange={(e) => {
           setReasonTouched(true)
           setRefused(null)
+          onClearNotice()
           setReason(e.target.value)
         }}
         onBlur={() => setReasonTouched(true)}
@@ -792,6 +922,8 @@ function StandDownForm(
 
       <HoldToSign
         ready={ready}
+        sending={sending}
+        draftKey={`${episode.mode_id}\u0000${reason}`}
         label="Hold to stand down serious-event mode"
         small={`signs ${signerName(seat)} · reason required · ends window`}
         weight="Ends this serious-event window immediately and records the stand-down."
@@ -812,18 +944,31 @@ function StandDownForm(
 }
 
 function EpisodeItem(
-  { episode, seat, canAct, now, onUpdated, onSettled }:
+  {
+    episode, seat, canAct, now, fallbackRefusal,
+    onUpdated, onSettled, onStaleRefusal, onClearNotice,
+  }:
   {
     episode: SeriousEventEpisode
     seat: Seat | null
     canAct: boolean
     now: () => Date
-    onUpdated: (next: SeriousEventPosture | null) => void
+    fallbackRefusal: StaleEpisodeRefusal | null
+    onUpdated: (
+      next: SeriousEventPosture | null,
+      confirmation: string,
+      focusTarget: 'activate' | 'status',
+    ) => void
     onSettled: () => void
+    onStaleRefusal: (modeId: string, kind: 'renew' | 'stand-down', message: string) => void
+    onClearNotice: () => void
   },
 ) {
   const [panel, setPanel] = useState<'none' | 'renew' | 'stand-down'>('none')
   const left = remainingMinutes(episode.expires_at, now)
+  const renewToggleRef = useRef<HTMLButtonElement | null>(null)
+  const standDownToggleRef = useRef<HTMLButtonElement | null>(null)
+  const pendingFocus = useRef<'renew' | 'stand-down' | null>(null)
 
   const scopeId = `se-scope-${episode.mode_id}`
   const idRef = `se-id-${episode.mode_id}`
@@ -838,6 +983,57 @@ function EpisodeItem(
   const [renewRefused, setRenewRefused] = useRefusal(renewRoute)
   const [standDownRefused, setStandDownRefused] = useRefusal(standDownRoute)
   const episodeBusy = renewSending || standDownSending
+
+  useEffect(() => {
+    if (panel !== 'none' || pendingFocus.current === null) return
+    const target = pendingFocus.current
+    pendingFocus.current = null
+    if (target === 'renew') renewToggleRef.current?.focus()
+    else standDownToggleRef.current?.focus()
+  }, [panel])
+
+  const shownRenewRefused = renewRefused
+    ?? (fallbackRefusal?.kind === 'renew' ? fallbackRefusal.message : null)
+  const shownStandDownRefused = standDownRefused
+    ?? (fallbackRefusal?.kind === 'stand-down' ? fallbackRefusal.message : null)
+
+  function toggleRenew() {
+    onClearNotice()
+    setStandDownRefused(null)
+    if (panel === 'renew') {
+      setRenewRefused(null)
+      setPanel('none')
+    } else {
+      setPanel('renew')
+    }
+  }
+
+  function toggleStandDown() {
+    onClearNotice()
+    setRenewRefused(null)
+    if (panel === 'stand-down') {
+      setStandDownRefused(null)
+      setPanel('none')
+    } else {
+      setPanel('stand-down')
+    }
+  }
+
+  function closeRenew() {
+    pendingFocus.current = 'renew'
+    onClearNotice()
+    setRenewRefused(null)
+    setStandDownRefused(null)
+    setPanel('none')
+  }
+
+  function closeStandDown() {
+    pendingFocus.current = 'stand-down'
+    onClearNotice()
+    setStandDownRefused(null)
+    setRenewRefused(null)
+    setPanel('none')
+  }
 
   return (
     <div className="seep">
@@ -875,21 +1071,23 @@ function EpisodeItem(
         <div className="seacts">
           <button
             type="button"
+            ref={renewToggleRef}
             id={renewToggleId}
             className="ghost freezecover"
             disabled={episodeBusy}
             aria-labelledby={`${episodeNameIds} ${renewToggleId}`}
-            onClick={() => setPanel((p) => (p === 'renew' ? 'none' : 'renew'))}
+            onClick={toggleRenew}
           >
             Renew
           </button>
           <button
             type="button"
+            ref={standDownToggleRef}
             id={standDownToggleId}
             className="ghost freezecover"
             disabled={episodeBusy}
             aria-labelledby={`${episodeNameIds} ${standDownToggleId}`}
-            onClick={() => setPanel((p) => (p === 'stand-down' ? 'none' : 'stand-down'))}
+            onClick={toggleStandDown}
           >
             Stand down
           </button>
@@ -906,7 +1104,9 @@ function EpisodeItem(
           setRefused={setRenewRefused}
           onUpdated={onUpdated}
           onSettled={onSettled}
-          onClose={() => setPanel('none')}
+          onStaleRefusal={onStaleRefusal}
+          onClearNotice={onClearNotice}
+          onClose={closeRenew}
         />
       )}
       {canAct && seat && panel === 'stand-down' && (
@@ -920,11 +1120,13 @@ function EpisodeItem(
           setRefused={setStandDownRefused}
           onUpdated={onUpdated}
           onSettled={onSettled}
-          onClose={() => setPanel('none')}
+          onStaleRefusal={onStaleRefusal}
+          onClearNotice={onClearNotice}
+          onClose={closeStandDown}
         />
       )}
-      {renewRefused && <p className="refused" role="status">{renewRefused}</p>}
-      {standDownRefused && <p className="refused" role="status">{standDownRefused}</p>}
+      {shownRenewRefused && <p className="refused" role="status">{shownRenewRefused}</p>}
+      {shownStandDownRefused && <p className="refused" role="status">{shownStandDownRefused}</p>}
     </div>
   )
 }
@@ -939,57 +1141,209 @@ export function SeriousEvent(
 ) {
   const [posture, setPosture] = useState<SeriousEventPosture | null>(null)
   const [unread, setUnread] = useState(false)
+  const [readRefused, setReadRefused] = useState<string | null>(null)
   const [activating, setActivating] = useState(false)
+  const [statusNotice, setStatusNotice] = useState<string | null>(null)
+  const [staleRefusal, setStaleRefusal] = useState<StaleEpisodeRefusal | null>(null)
+  const [, setTick] = useState(0)
+
   const read = useConsoleRead()
   const [acted, markActed] = useActed('serious-event')
   const activateRoute = '/api/console/send-posture/serious-event/activate'
   const [activateSending, onceActivate] = useInFlight(activateRoute)
   const [activateRefused, setActivateRefused] = useRefusal(activateRoute)
 
-  const handleUpdated = useCallback((next: SeriousEventPosture | null) => {
+  const nowRef = useRef(now)
+  nowRef.current = now
+  const prevReadingRef = useRef(reading)
+  const expiredRefreshedKeyRef = useRef<string | null>(null)
+  const activateToggleRef = useRef<HTMLButtonElement | null>(null)
+  const statusRef = useRef<HTMLParagraphElement | null>(null)
+  const pendingFocusRef = useRef<'activate' | 'status' | null>(null)
+
+  const clearNotice = useCallback(() => {
+    setStatusNotice(null)
+    setStaleRefusal(null)
+  }, [])
+
+  const handleUpdated = useCallback((
+    next: SeriousEventPosture | null,
+    confirmation: string,
+    focusTarget: 'activate' | 'status',
+  ) => {
     setActivateRefused(null)
+    setStaleRefusal(null)
+    setActivating(false)
+    setStatusNotice(confirmation)
+    expiredRefreshedKeyRef.current = null
+    pendingFocusRef.current = next !== null ? focusTarget : 'status'
     if (next !== null) {
       setPosture(next)
       setUnread(false)
+      setReadRefused(null)
     } else {
       setPosture(null)
       setUnread(false)
+      setReadRefused(null)
       markActed()
     }
   }, [markActed, setActivateRefused])
 
+  const handleStaleRefusal = useCallback((
+    modeId: string,
+    kind: 'renew' | 'stand-down',
+    message: string,
+  ) => {
+    setStatusNotice(null)
+    setStaleRefusal({ modeId, kind, message })
+    markActed()
+  }, [markActed])
+
+  const handleRefresh = useCallback(() => {
+    setActivateRefused(null)
+    setStaleRefusal(null)
+    setStatusNotice(null)
+    expiredRefreshedKeyRef.current = null
+    markActed()
+  }, [markActed, setActivateRefused])
+
+  const handleCloseActivate = useCallback(() => {
+    pendingFocusRef.current = 'activate'
+    setActivateRefused(null)
+    setStatusNotice(null)
+    setActivating(false)
+  }, [setActivateRefused])
+
   useEffect(() => {
-    if (!reading) return
+    const wasReading = prevReadingRef.current
+    prevReadingRef.current = reading
+    if (!reading) {
+      setPosture(null)
+      setUnread(false)
+      setReadRefused(null)
+      setActivating(false)
+      setStatusNotice(null)
+      setStaleRefusal(null)
+      expiredRefreshedKeyRef.current = null
+      if (wasReading) setActivateRefused(null)
+      return
+    }
     let live = true
+    setPosture(null)
+    setUnread(false)
+    setReadRefused(null)
     read('/api/console/send-posture/serious-event')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
-      .then((data: unknown) => {
+      .then(async (r) => {
+        if (r.ok) return { kind: 'ok' as const, data: await r.json() }
+        if (r.status === 403) {
+          const msg = extractDetailMessage(await r.json().catch(() => null))
+          if (msg) return { kind: 'refused' as const, message: msg }
+        }
+        throw new Error(r.statusText)
+      })
+      .then((res) => {
         if (!live) return
-        if (isValidPosture(data)) {
-          setPosture(data)
+        if (res.kind === 'refused') {
+          setPosture(null)
           setUnread(false)
+          setReadRefused(res.message)
+          setStatusNotice(null)
+        } else if (isValidPosture(res.data)) {
+          setPosture(res.data)
+          setUnread(false)
+          setReadRefused(null)
         } else {
           setPosture(null)
           setUnread(true)
+          setReadRefused(null)
+          setStatusNotice(null)
         }
       })
       .catch(() => {
         if (!live) return
         setPosture(null)
         setUnread(true)
+        setReadRefused(null)
+        setStatusNotice(null)
       })
     return () => { live = false }
-  }, [reading, read, acted])
+  }, [reading, read, acted, setActivateRefused])
+
+  useEffect(() => {
+    if (!reading || posture === null || !posture.active || posture.episodes.length === 0) {
+      return
+    }
+    const earliestExpiryMs = Math.min(
+      ...posture.episodes.map((ep) => Date.parse(ep.expires_at)),
+    )
+    const episodeKey = posture.episodes.map((ep) => ep.mode_id).sort().join(',')
+    const id = setInterval(() => {
+      if (nowRef.current().getTime() >= earliestExpiryMs) {
+        if (expiredRefreshedKeyRef.current !== episodeKey) {
+          expiredRefreshedKeyRef.current = episodeKey
+          clearInterval(id)
+          markActed()
+          return
+        }
+      }
+      setTick((n) => n + 1)
+    }, COUNTDOWN_TICK_MS)
+    return () => { clearInterval(id) }
+  }, [reading, posture, markActed])
+
+  useEffect(() => {
+    const target = pendingFocusRef.current
+    if (target === null) return
+    if (target === 'activate' && !activating && activateToggleRef.current) {
+      pendingFocusRef.current = null
+      activateToggleRef.current.focus()
+    } else if (target === 'status' && statusRef.current) {
+      pendingFocusRef.current = null
+      statusRef.current.focus()
+    }
+  }, [activating, posture, statusNotice, unread, readRefused])
 
   if (!reading) return null
 
+  const unmatchedStaleRefusal = posture && staleRefusal
+    && !posture.episodes.some((ep) => ep.mode_id === staleRefusal.modeId)
+    ? staleRefusal.message
+    : null
+
   return (
     <div className="sebox">
+      {readRefused && (
+        <p className="refused" role="status">{readRefused}</p>
+      )}
+
       {unread && (
-        <div className="kv">
-          <span className="k">Serious-event mode</span>
-          <span className="v warn">could not read</span>
-        </div>
+        <>
+          <div className="kv">
+            <span className="k">Serious-event mode</span>
+            <span className="v warn">could not read</span>
+          </div>
+          <div className="seacts">
+            <button
+              type="button"
+              className="quiet"
+              onClick={handleRefresh}
+            >
+              Refresh
+            </button>
+          </div>
+        </>
+      )}
+
+      {statusNotice && !unread && !readRefused && (
+        <p
+          className="wnote"
+          role="status"
+          aria-live="polite"
+          tabIndex={-1}
+          ref={statusRef}
+        >
+          {statusNotice}
+        </p>
       )}
 
       {posture && (
@@ -1019,8 +1373,11 @@ export function SeriousEvent(
               seat={seat}
               canAct={seat !== null}
               now={now}
+              fallbackRefusal={staleRefusal?.modeId === ep.mode_id ? staleRefusal : null}
               onUpdated={handleUpdated}
               onSettled={markActed}
+              onStaleRefusal={handleStaleRefusal}
+              onClearNotice={clearNotice}
             />
           ))}
 
@@ -1030,16 +1387,26 @@ export function SeriousEvent(
               serious-event mode.
             </p>
           )}
-          {seat !== null && !activating && (
+          <div className="seacts">
+            {seat !== null && !activating && (
+              <button
+                type="button"
+                ref={activateToggleRef}
+                className="ghost freezecover"
+                disabled={activateSending}
+                onClick={() => { setStatusNotice(null); setActivating(true) }}
+              >
+                Activate serious-event mode
+              </button>
+            )}
             <button
               type="button"
-              className="ghost freezecover"
-              disabled={activateSending}
-              onClick={() => setActivating(true)}
+              className="quiet"
+              onClick={handleRefresh}
             >
-              Activate serious-event mode
+              Refresh
             </button>
-          )}
+          </div>
           {seat !== null && activating && (
             <ActivateForm
               seat={seat}
@@ -1049,12 +1416,14 @@ export function SeriousEvent(
               setRefused={setActivateRefused}
               onUpdated={handleUpdated}
               onSettled={markActed}
-              onClose={() => setActivating(false)}
+              onClearNotice={clearNotice}
+              onClose={handleCloseActivate}
             />
           )}
+          {activateRefused && <p className="refused" role="status">{activateRefused}</p>}
+          {unmatchedStaleRefusal && <p className="refused" role="status">{unmatchedStaleRefusal}</p>}
         </>
       )}
-      {activateRefused && <p className="refused" role="status">{activateRefused}</p>}
     </div>
   )
 }

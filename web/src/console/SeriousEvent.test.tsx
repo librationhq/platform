@@ -451,29 +451,40 @@ describe('SeriousEvent — Activate, Renew, Stand-down ceremonies & wire payload
 
 describe('SeriousEvent — 403/409/422 refusals & seat gating', () => {
   it('displays server 403/409 detail verbatim and handles 422 array detail without [object Object]', async () => {
-    const replies: Response[] = [
-      jsonResponse(INACTIVE_POSTURE),
+    const postReplies: Response[] = [
       jsonResponse({ detail: 'shield seats cannot activate serious-event mode (Ruling 140)' }, 403),
       jsonResponse({ detail: 'serious-event mode renewal chain reached its cap of 3 renewals' }, 409),
       jsonResponse({ detail: [{ loc: ['body', 'reason'], msg: 'too short' }] }, 422),
     ]
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
-      const next = replies.shift()
-      if (!next) throw new Error('no more mock replies')
-      return next
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (!init?.method && url === '/api/console/send-posture/serious-event') {
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      if (init?.method === 'POST') {
+        const next = postReplies.shift()
+        if (!next) throw new Error('no more mock replies')
+        return next
+      }
+      throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
     })
 
     render(
-      <main className="console">
-        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
-      </main>,
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
     )
     fireEvent.click(await screen.findByRole('button', { name: /activate serious-event mode/i }))
-    const reasonInput = screen.getByLabelText(/why serious-event mode is needed/i) as HTMLInputElement
-    fireEvent.change(reasonInput, { target: { value: 'Emergency water main break' } })
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Emergency water main break' },
+    })
 
     const triggerConfirm = async () => {
-      const holdBtn = screen.getByRole('button', { name: /hold to activate serious-event mode/i })
+      const holdBtn = await screen.findByRole('button', { name: /hold to activate serious-event mode/i })
       fireEvent.click(holdBtn)
       const confirmBtn = within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i })
       fireEvent.click(confirmBtn)
@@ -482,10 +493,14 @@ describe('SeriousEvent — 403/409/422 refusals & seat gating', () => {
     await triggerConfirm()
     expect(await screen.findByText('shield seats cannot activate serious-event mode (Ruling 140)')).toBeTruthy()
     // Draft preserved on refusal
-    expect(reasonInput.value).toBe('Emergency water main break')
+    expect((screen.getByLabelText(/why serious-event mode is needed/i) as HTMLTextAreaElement).value)
+      .toBe('Emergency water main break')
 
     await triggerConfirm()
     expect(await screen.findByText('serious-event mode renewal chain reached its cap of 3 renewals')).toBeTruthy()
+    // Draft preserved across 409 posture refresh
+    expect((screen.getByLabelText(/why serious-event mode is needed/i) as HTMLTextAreaElement).value)
+      .toBe('Emergency water main break')
 
     await triggerConfirm()
     await waitFor(() => {
@@ -1024,7 +1039,7 @@ describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false 
         return jsonResponse(INACTIVE_POSTURE)
       }
       if (url === '/api/console/send-posture/serious-event/activate' && init?.method === 'POST') {
-        return jsonResponse({ detail: 'campus already has an active episode for this zone' }, 409)
+        return jsonResponse({ detail: 'shield seats cannot activate serious-event mode (Ruling 140)' }, 403)
       }
       throw new Error(`unexpected fetch: ${init?.method || 'GET'} ${url}`)
     })
@@ -1049,7 +1064,7 @@ describe('SeriousEvent — Finding 5: HoldToSign Space-hold click & ready=false 
     fireEvent.keyUp(holdBtn, { key: ' ' })
     vi.useRealTimers()
 
-    expect(await screen.findByText('campus already has an active episode for this zone')).toBeTruthy()
+    expect(await screen.findByText('shield seats cannot activate serious-event mode (Ruling 140)')).toBeTruthy()
 
     // First click immediately opens the Confirm step instead of being swallowed
     fireEvent.click(holdBtn)
