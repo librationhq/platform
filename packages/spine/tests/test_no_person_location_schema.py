@@ -104,6 +104,20 @@ _EXACT_MULTIWORD_TYPES: frozenset[tuple[str, ...]] = frozenset({
     ("timestamp", "without", "time", "zone"),
 })
 _PARAM_MODES: frozenset[str] = frozenset({"in", "out", "inout", "variadic"})
+_TYPE_SUFFIX_KWS: frozenset[str] = frozenset({
+    "precision", "varying", "with", "without", "time", "zone",
+    "year", "month", "day", "hour", "minute", "second", "to",
+})
+_NON_EXPR_END_KWS: frozenset[str] = frozenset({
+    "and", "or", "not", "is", "in", "like", "ilike", "similar", "to",
+    "from", "for", "collate", "then", "else", "when", "case", "distinct",
+    "as", "using", "on", "where", "having", "select", "union", "intersect",
+    "except", "into",
+})
+_NON_OP_NAME_OPS: frozenset[str] = frozenset({"(", ")", ",", ";", ".", "[", "]"})
+_POST_PATH_OPTION_KWS: frozenset[str] = frozenset({
+    "null", "not", "default", "format", "on", "with", "without", "keep", "omit", "wrapper",
+})
 _JSON_RETURNING_FUNCS: frozenset[str] = frozenset({
     "json", "json_array", "json_arrayagg", "json_object", "json_objectagg",
     "json_query", "json_serialize", "json_value",
@@ -202,7 +216,12 @@ FORBIDDEN_SPATIAL_TYPES: frozenset[str] = frozenset({
     "line", "lseg", "macaddr", "macaddr8", "path", "point", "polygon", "postgis",
 })
 RESERVED_SQL_TYPE_NAMES: frozenset[str] = (
-    ALLOWED_DDL_COLUMN_TYPES | ALLOWED_FUNCTION_EXTRA_TYPES | FORBIDDEN_SPATIAL_TYPES | frozenset({"xml"})
+    ALLOWED_DDL_COLUMN_TYPES | ALLOWED_FUNCTION_EXTRA_TYPES | FORBIDDEN_SPATIAL_TYPES | frozenset({
+        "cstring", "datemultirange", "int4multirange", "int8multirange", "internal",
+        "jsonpath", "money", "nummultirange", "pg_lsn", "pg_snapshot", "refcursor",
+        "regconfig", "regdictionary", "regnamespace", "regoper", "regoperator", "regrole",
+        "tsmultirange", "tsquery", "tstzmultirange", "tsvector", "txid_snapshot", "xml",
+    })
 )
 FORBIDDEN_SPATIAL_FUNCTIONS: frozenset[str] = frozenset({
     "abbrev", "area", "bound_box", "broadcast", "center", "diameter",
@@ -515,18 +534,68 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[Token]:
 
 
 # Statement splitting, recursive body lexing, and DDL/location auditing.
+def _find_matching_atomic_end(stmt: list[Token], begin_idx: int) -> int:
+    """Return index of the `END` matching `BEGIN ATOMIC` at `begin_idx`, or `len(stmt)`."""
+    pdepth = 0
+    stack: list[str] = ["atomic"]
+    k = begin_idx + 2
+    while k < len(stmt):
+        t = stmt[k]
+        if t.kind == "OP" and t.value == "(":
+            pdepth += 1
+        elif t.kind == "OP" and t.value == ")":
+            pdepth = max(0, pdepth - 1)
+        elif pdepth == 0 and t.kind == "IDENT":
+            prev_is_dot = k > 0 and stmt[k - 1].kind == "OP" and stmt[k - 1].value == "."
+            if not prev_is_dot:
+                if t.value == "begin" and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
+                    stack.append("atomic")
+                    k += 2
+                    continue
+                if t.value == "case":
+                    stack.append("case")
+                elif t.value == "end":
+                    stack.pop()
+                    if not stack:
+                        return k
+        k += 1
+    return len(stmt)
+
+
 def _split_statements(tokens: list[Token]) -> list[list[Token]]:
-    stmts, cur, depth = [], [], 0
-    for tok in tokens:
+    stmts: list[list[Token]] = []
+    cur: list[Token] = []
+    depth = 0
+    atomic_stack: list[str] = []
+    i = 0
+    while i < len(tokens):
+        tok = tokens[i]
         if tok.kind == "OP" and tok.value in ("(", ")"):
             depth = depth + 1 if tok.value == "(" else max(0, depth - 1)
             cur.append(tok)
-        elif tok.kind == "OP" and tok.value == ";" and depth == 0:
+            i += 1
+            continue
+        if depth == 0 and tok.kind == "IDENT":
+            prev_is_dot = i > 0 and tokens[i - 1].kind == "OP" and tokens[i - 1].value == "."
+            if not prev_is_dot:
+                if tok.value == "begin" and i + 1 < len(tokens) and _is_kw(tokens[i + 1], "atomic"):
+                    atomic_stack.append("atomic")
+                    cur.append(tok)
+                    cur.append(tokens[i + 1])
+                    i += 2
+                    continue
+                if atomic_stack:
+                    if tok.value == "case":
+                        atomic_stack.append("case")
+                    elif tok.value == "end":
+                        atomic_stack.pop()
+        if tok.kind == "OP" and tok.value == ";" and depth == 0 and not atomic_stack:
             if cur:
                 stmts.append(cur)
                 cur = []
         else:
             cur.append(tok)
+        i += 1
     if cur:
         stmts.append(cur)
     return stmts
@@ -572,6 +641,47 @@ def _read_qname_ex(stmt: list[Token], i: int) -> tuple[str, int, bool]:
 def _read_qname(stmt: list[Token], i: int) -> tuple[str, int]:
     qname, nxt, _ = _read_qname_ex(stmt, i)
     return qname, nxt
+
+
+def _read_operator_qname(stmt: list[Token], i: int) -> tuple[str, int]:
+    """Read a schema/catalog-qualified operator name like `pg_catalog.+` or `postgres.pg_catalog.<@`."""
+    parts: list[str] = []
+    while i < len(stmt) and stmt[i].kind in ("IDENT", "QIDENT"):
+        parts.append(stmt[i].value.lower())
+        i += 1
+        if i < len(stmt) and stmt[i].kind == "OP" and stmt[i].value == ".":
+            i += 1
+        else:
+            return ".".join(parts), i
+    op_sym: list[str] = []
+    while i < len(stmt) and stmt[i].kind == "OP" and stmt[i].value not in _NON_OP_NAME_OPS:
+        op_sym.append(stmt[i].value)
+        i += 1
+    if op_sym:
+        parts.append("".join(op_sym))
+    return ".".join(parts), i
+
+
+def _parse_defelem_qname(item: list[Token], start: int) -> tuple[str, bool, bool]:
+    """Parse a DefElem qualified name from either IDENT/QIDENT tokens or a PG `Sconst` string."""
+    if start >= len(item):
+        return "", False, False
+    tok = item[start]
+    if tok.kind == "STRING":
+        if start + 1 != len(item):
+            return "", False, False
+        try:
+            sub_toks = tokenize_sql(tok.value, strict=True)
+        except SqlLexError:
+            return "", False, False
+        if not sub_toks:
+            return "", False, False
+        qname, after, was_q = _read_qname_ex(sub_toks, 0)
+        return qname, was_q, bool(qname) and after == len(sub_toks)
+    if tok.kind in ("IDENT", "QIDENT"):
+        qname, _, was_q = _read_qname_ex(item, start)
+        return qname, was_q, bool(qname)
+    return "", False, False
 
 
 def _split_paren_items(stmt: list[Token], open_idx: int) -> tuple[list[list[Token]], int]:
@@ -869,6 +979,9 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
     if obj in _BANNED_SINGLE_CREATE_OBJECTS:
         suffix = f" {nxt.upper()}" if (obj == "operator" and nxt in ("class", "family")) else ""
         state.add(line, "forbidden-ddl", f"CREATE {obj.upper()}{suffix}")
+        if obj == "operator" and nxt not in ("class", "family"):
+            op_target, _ = _read_operator_qname(stmt, i + 1)
+            _check_target_schema(state, line, op_target, "CREATE OPERATOR")
         return
     if obj == "event" and nxt == "trigger":
         trig_name = _read_qname(stmt, i + 2)[0]
@@ -956,11 +1069,55 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
             if j < len(stmt) and stmt[j].kind == "OP" and stmt[j].value == "(":
                 _audit_column_items(state, target, _split_paren_items(stmt, j)[0], "TYPE")
             elif j + 1 < len(stmt) and _ident_low(stmt[j]) == "range" and stmt[j + 1].value == "(":
+                saw_subtype = False
                 for item in _split_paren_items(stmt, j + 1)[0]:
-                    if len(item) >= 3 and _ident_low(item[0]) == "subtype" and item[1].value == "=":
-                        qtype, _, was_q = _read_qname_ex(item, 2)
-                        _check_ddl_type(state, item[0].line, qtype, f"CREATE TYPE RANGE {target}", was_quoted=was_q)
-                        _check_json_column(state, item[0].line, target, "<range>", qtype)
+                    if not item:
+                        continue
+                    opt = _ident_low(item[0])
+                    has_eq = len(item) >= 3 and item[1].kind == "OP" and item[1].value == "="
+                    if opt == "subtype":
+                        saw_subtype = True
+                        qtype, was_q, ok = _parse_defelem_qname(item, 2) if has_eq else ("", False, False)
+                        if qtype:
+                            _check_ddl_type(state, item[0].line, qtype, f"CREATE TYPE RANGE {target}", was_quoted=was_q)
+                            _check_json_column(state, item[0].line, target, "<range>", qtype)
+                        if not ok:
+                            state.add(item[0].line, "unallowlisted-type", f"invalid SUBTYPE in CREATE TYPE RANGE {target}")
+                    elif opt == "multirange_type_name":
+                        mr_name, _, ok = _parse_defelem_qname(item, 2) if has_eq else ("", False, False)
+                        if mr_name:
+                            _check_target_schema(state, item[0].line, mr_name, f"CREATE TYPE RANGE {target} MULTIRANGE_TYPE_NAME")
+                            _check_reserved_type_shadow(state, item[0].line, mr_name, f"CREATE TYPE RANGE {target} MULTIRANGE_TYPE_NAME")
+                            if not all(0x20 <= ord(ch) <= 0x7E for ch in mr_name):
+                                state.add(item[0].line, "non-ascii-identifier", f"MULTIRANGE_TYPE_NAME {mr_name!r} contains non-ASCII")
+                        if not ok:
+                            state.add(item[0].line, "forbidden-ddl", f"CREATE TYPE RANGE {target} invalid MULTIRANGE_TYPE_NAME")
+                    elif opt in ("canonical", "subtype_diff"):
+                        fn_name, _, ok = _parse_defelem_qname(item, 2) if has_eq else ("", False, False)
+                        if fn_name:
+                            fn_base = fn_name.split(".")[-1].removeprefix("_")
+                            if fn_base in FORBIDDEN_SPATIAL_TYPES or fn_base in FORBIDDEN_SPATIAL_FUNCTIONS or fn_base.startswith("st_"):
+                                state.add(item[0].line, "forbidden-spatial-function", f"{fn_name} in CREATE TYPE RANGE {target} {opt.upper()}")
+                            if fn_base in FORBIDDEN_DYNAMIC_SQL_FUNCTIONS or fn_base.startswith(("dblink", "pg_read_", "pg_ls_")):
+                                state.add(item[0].line, "forbidden-dynamic-sql", f"{fn_name} in CREATE TYPE RANGE {target} {opt.upper()}")
+                            if fn_base in FORBIDDEN_STAT_IDENTIFIERS or fn_base.startswith("pg_stat_"):
+                                state.add(item[0].line, "forbidden-stat-ref", f"{fn_name} in CREATE TYPE RANGE {target} {opt.upper()}")
+                        if not ok:
+                            state.add(item[0].line, "forbidden-ddl", f"CREATE TYPE RANGE {target} invalid {opt.upper()}")
+                    elif opt in ("subtype_opclass", "collation"):
+                        op_qname, _, ok = _parse_defelem_qname(item, 2) if has_eq else ("", False, False)
+                        if op_qname and "." in op_qname:
+                            op_parts = op_qname.split(".")
+                            if any(seg == "information_schema" for seg in op_parts[:-1]):
+                                state.add(item[0].line, "forbidden-system-schema", f"{op_qname} in CREATE TYPE RANGE {target} {opt.upper()}")
+                            elif len(op_parts) >= 3:
+                                state.add(item[0].line, "forbidden-ddl", f"catalog-qualified {op_qname} in CREATE TYPE RANGE {target} {opt.upper()}")
+                            elif op_parts[0] not in ALLOWED_SCHEMAS and op_parts[0] != "pg_catalog":
+                                state.add(item[0].line, "unallowlisted-schema", f"{op_qname} in CREATE TYPE RANGE {target} {opt.upper()}")
+                        if not ok:
+                            state.add(item[0].line, "forbidden-ddl", f"CREATE TYPE RANGE {target} invalid {opt.upper()}")
+                if not saw_subtype:
+                    state.add(line, "unallowlisted-type", f"missing SUBTYPE in CREATE TYPE RANGE {target}")
         else:
             state.add(line, "forbidden-ddl", f"CREATE TYPE {target} (base/shell type without AS)")
     elif obj == "domain":
@@ -974,19 +1131,44 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
             saw_param_list = True
             for param in params:
                 _audit_function_param(state, target, param)
-        pdepth = 0
-        for k in range(j, len(stmt)):
-            if stmt[k].kind == "OP" and stmt[k].value in ("(", ")"):
-                pdepth = pdepth + 1 if stmt[k].value == "(" else max(0, pdepth - 1)
+        pdepth, bdepth, case_depth, return_idx = 0, 0, 0, -1
+        k = j
+        while k < len(stmt):
+            t = stmt[k]
+            if t.kind == "OP" and t.value in ("(", ")"):
+                pdepth = pdepth + 1 if t.value == "(" else max(0, pdepth - 1)
+                k += 1
                 continue
-            if pdepth != 0:
+            if t.kind == "OP" and t.value in ("[", "]"):
+                bdepth = bdepth + 1 if t.value == "[" else max(0, bdepth - 1)
+                k += 1
                 continue
-            if _is_kw(stmt[k], "begin") and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
-                break
-            if saw_param_list and _is_sql_body_return_kw(stmt, k):
-                break
-            if _is_kw(stmt[k], "returns"):
+            if pdepth != 0 or bdepth != 0:
+                k += 1
+                continue
+            prev_is_dot = k > 0 and stmt[k - 1].kind == "OP" and stmt[k - 1].value == "."
+            if _is_kw(t, "begin") and not prev_is_dot and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
+                k = _find_matching_atomic_end(stmt, k) + 1
+                continue
+            if return_idx < 0 and saw_param_list and _is_sql_body_return_kw(stmt, k):
+                return_idx = k
+                k += 1
+                continue
+            if return_idx >= 0:
+                if _is_kw(t, "case") and not prev_is_dot:
+                    case_depth += 1
+                    k += 1
+                    continue
+                if _is_kw(t, "end") and not prev_is_dot and case_depth > 0:
+                    case_depth -= 1
+                    k += 1
+                    continue
+                if case_depth != 0 or not _is_trailing_fn_opt_kw(stmt, k, return_idx):
+                    k += 1
+                    continue
+            if _is_kw(t, "returns"):
                 if _skip_words(stmt, k, ("returns", "null", "on", "null", "input")) > k:
+                    k += 1
                     continue
                 r = _skip_words(stmt, k + 1, ("setof",))
                 if r + 1 < len(stmt) and _is_kw(stmt[r], "table") and stmt[r + 1].value == "(":
@@ -996,11 +1178,12 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
                             _check_ddl_type(state, col_item[0].line, qtype, f"RETURNS TABLE {target}", allow_fn_types=True, was_quoted=was_q)
                 else:
                     qtype, _, was_q = _read_qname_ex(stmt, r)
-                    _check_ddl_type(state, stmt[k].line, qtype, f"RETURNS {target}", allow_fn_types=True, was_quoted=was_q)
-            elif _is_kw(stmt[k], "set"):
+                    _check_ddl_type(state, t.line, qtype, f"RETURNS {target}", allow_fn_types=True, was_quoted=was_q)
+            elif _is_kw(t, "set"):
                 _audit_guc_set(state, stmt, k, scope="function", fn_target=target)
-            elif _is_kw(stmt[k], "reset"):
-                state.add(stmt[k].line, "forbidden-guc", f"{target} RESET")
+            elif _is_kw(t, "reset"):
+                state.add(t.line, "forbidden-guc", f"{target} RESET")
+            k += 1
 
 
 def _starts_exact_multiword_type(tokens: list[Token], idx: int) -> bool:
@@ -1009,6 +1192,16 @@ def _starts_exact_multiword_type(tokens: list[Token], idx: int) -> bool:
         if end <= len(tokens) and all(_is_kw(tokens[idx + k], seq[k]) for k in range(len(seq))):
             return True
     return False
+
+
+def _consume_param_mode(tokens: list[Token], idx: int) -> int:
+    """Consume PG18 `arg_class`: 2-token `IN OUT` or single-token `IN`/`OUT`/`INOUT`/`VARIADIC`."""
+    if idx < len(tokens) and tokens[idx].kind == "IDENT":
+        if tokens[idx].value == "in" and idx + 1 < len(tokens) and _is_kw(tokens[idx + 1], "out"):
+            return idx + 2
+        if tokens[idx].value in _PARAM_MODES:
+            return idx + 1
+    return idx
 
 
 def _audit_function_param(state: _AuditState, fn_name: str, param: list[Token]) -> None:
@@ -1020,18 +1213,18 @@ def _audit_function_param(state: _AuditState, fn_name: str, param: list[Token]) 
     head = param[:end]
     if not head:
         return
-    idx, has_mode = 0, False
-    if head[0].kind == "IDENT" and head[0].value in _PARAM_MODES:
-        has_mode, idx = True, 1
+    idx = _consume_param_mode(head, 0)
+    has_mode = idx > 0
     if idx >= len(head):
         return
     q1, after1, q1_quoted = _read_qname_ex(head, idx)
-    if not has_mode and after1 < len(head) and head[after1].kind == "IDENT" and head[after1].value in _PARAM_MODES:
-        idx = after1 + 1
-        if idx < len(head):
-            qtype, _, was_q = _read_qname_ex(head, idx)
-            _check_ddl_type(state, head[idx].line, qtype, f"FUNCTION {fn_name} param", allow_fn_types=True, was_quoted=was_q)
-        return
+    if not has_mode:
+        after_post_mode = _consume_param_mode(head, after1)
+        if after_post_mode != after1:
+            if after_post_mode < len(head):
+                qtype, _, was_q = _read_qname_ex(head, after_post_mode)
+                _check_ddl_type(state, head[after_post_mode].line, qtype, f"FUNCTION {fn_name} param", allow_fn_types=True, was_quoted=was_q)
+            return
     if after1 < len(head) and head[after1].kind in ("IDENT", "QIDENT") and not _starts_exact_multiword_type(head, idx):
         qtype, _, was_q = _read_qname_ex(head, after1)
         _check_ddl_type(state, head[after1].line, qtype, f"FUNCTION {fn_name} param", allow_fn_types=True, was_quoted=was_q)
@@ -1105,6 +1298,11 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
         and _ident_low(stmt[j + 1]) in ("configuration", "dictionary", "parser", "template")
     ):
         obj, j = f"text search {_ident_low(stmt[j + 1])}", j + 2
+    if obj == "operator":
+        target, j = _read_operator_qname(stmt, _skip_words(stmt, j, ("if", "exists")))
+        _check_target_schema(state, line, target, "ALTER OPERATOR")
+        state.add(line, "forbidden-ddl", f"ALTER OPERATOR {target}")
+        return
     target, j = _read_qname(stmt, _skip_words(stmt, _skip_words(stmt, j, ("if", "exists")), ("only",)))
     _check_target_schema(state, line, target, f"ALTER {obj.upper()}")
     if obj in ("trigger", "policy", "rule"):
@@ -1194,6 +1392,91 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
                     _check_json_column(state, stmt[k].line, target, col, qtype)
 
 
+def _audit_drop_clause(state: _AuditState, stmt: list[Token], start: int) -> None:
+    line = stmt[start].line
+    if start + 1 >= len(stmt) or stmt[start + 1].kind != "IDENT":
+        return
+    obj, j = stmt[start + 1].value, start + 2
+    if obj in ("materialized", "foreign") and j < len(stmt) and _ident_low(stmt[j]) in ("view", "table"):
+        obj, j = _ident_low(stmt[j]), j + 1
+    elif obj == "operator" and j < len(stmt) and _ident_low(stmt[j]) in ("family", "class"):
+        obj, j = f"operator {_ident_low(stmt[j])}", j + 1
+        target, _ = _read_qname(stmt, _skip_words(stmt, j, ("if", "exists")))
+        _check_target_schema(state, line, target, f"DROP {obj.upper()}")
+        state.add(line, "forbidden-ddl", f"DROP {obj.upper()} {target}")
+        return
+    elif obj == "operator":
+        j = _skip_words(stmt, j, ("if", "exists"))
+        k = j
+        while k < len(stmt):
+            if _is_kw(stmt[k], "cascade") or _is_kw(stmt[k], "restrict"):
+                break
+            op_target, k = _read_operator_qname(stmt, k)
+            _check_target_schema(state, line, op_target, "DROP OPERATOR")
+            state.add(line, "forbidden-ddl", f"DROP OPERATOR {op_target}")
+            if k < len(stmt) and stmt[k].kind == "OP" and stmt[k].value == "(":
+                _, k = _split_paren_items(stmt, k)
+            if k < len(stmt) and stmt[k].kind == "OP" and stmt[k].value == ",":
+                k += 1
+            else:
+                break
+        return
+    if obj == "schema":
+        schema_name = _read_qname(stmt, _skip_words(stmt, j, ("if", "exists")))[0]
+        if schema_name in SYSTEM_SCHEMAS:
+            state.add(line, "forbidden-system-schema", f"DROP SCHEMA {schema_name}")
+        return
+    if obj in ("trigger", "policy", "rule"):
+        j = _skip_words(stmt, j, ("if", "exists"))
+        _, j = _read_qname(stmt, j)
+        k = next((p for p in range(j, len(stmt)) if _is_kw(stmt[p], "on")), len(stmt))
+        if k + 1 < len(stmt):
+            _check_target_schema(state, line, _read_qname(stmt, k + 1)[0], f"DROP {obj.upper()} ON")
+        return
+    if obj in ("index",):
+        j = _skip_words(stmt, j, ("concurrently",))
+    if obj in ("table", "view", "function", "procedure", "routine", "type", "domain", "sequence", "index"):
+        target, _ = _read_qname(stmt, _skip_words(stmt, j, ("if", "exists")))
+        _check_target_schema(state, line, target, f"DROP {obj.upper()}")
+
+
+def _audit_prepare_clause(state: _AuditState, stmt: list[Token], start: int) -> None:
+    k = start + 1
+    if k >= len(stmt) or stmt[k].kind not in ("IDENT", "QIDENT"):
+        return
+    if _is_kw(stmt[k], "transaction") and (k + 1 >= len(stmt) or not (stmt[k + 1].kind == "OP" and stmt[k + 1].value == "(")):
+        return
+    plan_name = stmt[k].value.lower()
+    k += 1
+    if k < len(stmt) and stmt[k].kind == "OP" and stmt[k].value == "(":
+        for item in _split_paren_items(stmt, k)[0]:
+            if item:
+                qtype, _, was_q = _read_qname_ex(item, 0)
+                _check_ddl_type(state, item[0].line, qtype, f"PREPARE {plan_name} param", was_quoted=was_q)
+
+
+def _is_trailing_fn_opt_kw(stmt: list[Token], k: int, return_idx: int) -> bool:
+    """True when token `k` starts a trailing function option (`SET`/`RESET`/`LANGUAGE`/`RETURNS`) after `RETURN <expr>`."""
+    if k <= return_idx + 1 or k + 1 >= len(stmt):
+        return False
+    prev = stmt[k - 1]
+    prev_is_expr_end = (
+        prev.kind in ("QIDENT", "STRING", "NUMBER")
+        or (prev.kind == "OP" and (prev.value in (")", "]") or prev.value.startswith("$")))
+        or (prev.kind == "IDENT" and prev.value not in _NON_EXPR_END_KWS)
+    )
+    if not prev_is_expr_end:
+        return False
+    tok, nxt = stmt[k], stmt[k + 1]
+    if _is_kw(tok, "set") or _is_kw(tok, "reset"):
+        return nxt.kind in ("IDENT", "QIDENT")
+    if _is_kw(tok, "language"):
+        return nxt.kind in ("IDENT", "QIDENT", "STRING") and not _is_non_language_clause_prev(stmt, k)
+    if _is_kw(tok, "returns"):
+        return nxt.kind in ("IDENT", "QIDENT")
+    return False
+
+
 def _is_sql_body_return_kw(stmt: list[Token], idx: int) -> bool:
     """True when `RETURN` at `idx` starts a SQL-body `RETURN <expr>` clause, not an identifier."""
     if not _is_kw(stmt[idx], "return"):
@@ -1219,22 +1502,29 @@ def _is_non_language_clause_prev(stmt: list[Token], idx: int) -> bool:
 def _stmt_language(stmt: list[Token]) -> str:
     pdepth = 0
     lang = ""
-    for idx, tok in enumerate(stmt):
+    idx = 0
+    while idx < len(stmt):
+        tok = stmt[idx]
         if tok.kind == "OP" and tok.value in ("(", ")"):
             pdepth = pdepth + 1 if tok.value == "(" else max(0, pdepth - 1)
+            idx += 1
             continue
         if pdepth != 0 or tok.kind != "IDENT":
+            idx += 1
+            continue
+        prev_is_dot = idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == "."
+        if tok.value == "begin" and not prev_is_dot and idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "atomic"):
+            idx = _find_matching_atomic_end(stmt, idx) + 1
             continue
         if tok.value in ("create", "do") and _is_stmt_or_block_start(stmt, idx):
             lang = ""
+            idx += 1
             continue
         if tok.value == "language" and idx + 1 < len(stmt):
-            if _is_non_language_clause_prev(stmt, idx):
-                continue
-            if not _stmt_allows_language_clause(stmt, idx):
-                continue
-            if stmt[idx + 1].kind in ("IDENT", "QIDENT", "STRING"):
-                lang = stmt[idx + 1].value.lower()
+            if not _is_non_language_clause_prev(stmt, idx) and _stmt_allows_language_clause(stmt, idx):
+                if stmt[idx + 1].kind in ("IDENT", "QIDENT", "STRING"):
+                    lang = stmt[idx + 1].value.lower()
+        idx += 1
     return lang
 
 
@@ -1319,7 +1609,7 @@ def _audit_guc_set(
     if k >= len(stmt):
         return
     if _is_kw(stmt[k], "schema"):
-        if scope != "stmt":
+        if scope != "stmt" and not (k + 1 < len(stmt) and stmt[k + 1].kind == "STRING"):
             return
         guc, k = "search_path", k + 1
     else:
@@ -1410,7 +1700,7 @@ def _is_cte_or_view_as_query(stmt: list[Token], as_idx: int) -> bool:
         v_idx = name_idx - 2
         return v_idx >= 1 and stmt[v_idx].kind in ("IDENT", "QIDENT") and _is_kw(stmt[v_idx - 1], "view")
     prev = stmt[name_idx - 1]
-    if _is_kw(prev, "view") or _is_cte_with_kw(stmt, name_idx - 1):
+    if _is_kw(prev, "view") or _is_kw(prev, "prepare") or _is_cte_with_kw(stmt, name_idx - 1):
         return True
     if _is_kw(prev, "recursive") and name_idx >= 2 and _is_cte_with_kw(stmt, name_idx - 2):
         return True
@@ -1433,6 +1723,113 @@ def _is_cte_or_view_as_query(stmt: list[Token], as_idx: int) -> bool:
                     "returning", "values", "insert", "update", "delete", "merge",
                 ):
                     return False
+    return False
+
+
+def _is_cte_as_materialized(stmt: list[Token], as_idx: int) -> bool:
+    """True only when `AS MATERIALIZED (` belongs to a `WITH` CTE definition."""
+    if (
+        as_idx < 2
+        or as_idx + 2 >= len(stmt)
+        or not _is_kw(stmt[as_idx + 1], "materialized")
+        or stmt[as_idx + 2].kind != "OP"
+        or stmt[as_idx + 2].value != "("
+    ):
+        return False
+    if stmt[as_idx - 1].kind == "OP" and stmt[as_idx - 1].value == ")":
+        return _is_cte_or_view_as_query(stmt, as_idx)
+    name_idx = as_idx - 1
+    if stmt[name_idx].kind not in ("IDENT", "QIDENT"):
+        return False
+    prev = stmt[name_idx - 1]
+    if _is_cte_with_kw(stmt, name_idx - 1):
+        return True
+    if _is_kw(prev, "recursive") and name_idx >= 2 and _is_cte_with_kw(stmt, name_idx - 2):
+        return True
+    if prev.kind == "OP" and prev.value == ",":
+        d = 0
+        for p in range(name_idx - 2, -1, -1):
+            t = stmt[p]
+            if t.kind == "OP" and t.value == ")":
+                d += 1
+            elif t.kind == "OP" and t.value == "(":
+                if d == 0:
+                    return False
+                d -= 1
+            elif d == 0:
+                if _is_cte_with_kw(stmt, p):
+                    return True
+                if t.kind == "IDENT" and t.value in (
+                    "from", "join", "select", "where", "group", "having", "order",
+                    "returning", "values", "insert", "update", "delete", "merge",
+                ):
+                    return False
+    return False
+
+
+def _is_view_or_prepare_as_values(stmt: list[Token], as_idx: int) -> bool:
+    """True only for `CREATE VIEW ... AS VALUES (...)` or `PREPARE ... AS VALUES (...)`."""
+    if (
+        as_idx + 2 >= len(stmt)
+        or not _is_kw(stmt[as_idx + 1], "values")
+        or stmt[as_idx + 2].kind != "OP"
+        or stmt[as_idx + 2].value != "("
+    ):
+        return False
+    if _in_from_clause(stmt, as_idx):
+        return False
+    d = 0
+    for p in range(as_idx - 1, -1, -1):
+        t = stmt[p]
+        if t.kind == "OP" and t.value == ")":
+            d += 1
+        elif t.kind == "OP" and t.value == "(":
+            if d == 0:
+                return False
+            d -= 1
+        elif d == 0 and t.kind == "IDENT":
+            if t.value == "view":
+                c = p - 1
+                while c >= 0 and stmt[c].kind == "IDENT" and stmt[c].value in _DDL_CREATE_MODIFIERS:
+                    c -= 1
+                return c >= 0 and _is_kw(stmt[c], "create") and _is_stmt_or_block_start(stmt, c)
+            if t.value == "prepare" and _is_stmt_or_block_start(stmt, p):
+                return True
+            if t.value in (
+                "from", "join", "select", "where", "group", "having", "order",
+                "returning", "values", "insert", "update", "delete", "merge",
+                "union", "intersect", "except",
+            ):
+                return False
+    return False
+
+
+def _after_cte_search_or_cycle(stmt: list[Token], idx: int) -> bool:
+    """True when `idx` immediately follows a CTE `SEARCH ... SET col` or `CYCLE ... USING col` clause."""
+    if idx < 5 or stmt[idx - 1].kind not in ("IDENT", "QIDENT"):
+        return False
+    if not (_is_kw(stmt[idx - 2], "set") or _is_kw(stmt[idx - 2], "using")):
+        return False
+    want_kw = "search" if _is_kw(stmt[idx - 2], "set") else "cycle"
+    depth = 0
+    for p in range(idx - 3, -1, -1):
+        t = stmt[p]
+        if t.kind == "OP" and t.value == ")":
+            depth += 1
+        elif t.kind == "OP" and t.value == "(":
+            if depth == 0:
+                return False
+            depth -= 1
+        elif depth == 0 and t.kind == "IDENT":
+            if t.value == want_kw and p > 0:
+                prev = stmt[p - 1]
+                if prev.kind == "OP" and prev.value == ")":
+                    return True
+                if want_kw == "cycle" and _after_cte_search_or_cycle(stmt, p):
+                    return True
+                return False
+            if t.value in ("select", "from", "where", "insert", "update", "delete", "merge", "with"):
+                return False
     return False
 
 
@@ -1498,6 +1895,25 @@ def _audit_record_coldefs(
         _check_ddl_type(state, item[1].line, qtype, f"{context} {item[0].value}", was_quoted=was_q)
 
 
+def _skip_type_suffix(tokens: list[Token], p: int) -> int:
+    """Advance past typmods `(n)`, multi-word type suffixes (`with time zone`), and array `[]`."""
+    while p < len(tokens):
+        if tokens[p].kind == "IDENT" and tokens[p].value in _TYPE_SUFFIX_KWS:
+            p += 1
+        elif tokens[p].kind == "OP" and tokens[p].value == "(":
+            _, p = _split_paren_items(tokens, p)
+        elif tokens[p].kind == "OP" and tokens[p].value == "[":
+            if p + 1 < len(tokens) and tokens[p + 1].kind == "OP" and tokens[p + 1].value == "]":
+                p += 2
+            elif p + 2 < len(tokens) and tokens[p + 1].kind == "NUMBER" and tokens[p + 2].kind == "OP" and tokens[p + 2].value == "]":
+                p += 3
+            else:
+                break
+        else:
+            break
+    return p
+
+
 def _collect_columns_path_tokens(
     items: list[list[Token]],
     exempt_path_tokens: set[int],
@@ -1517,15 +1933,7 @@ def _collect_columns_path_tokens(
         ):
             continue
         _, p, _ = _read_qname_ex(item, 1)
-        while p < len(item) and item[p].kind == "IDENT" and item[p].value in (
-            "precision", "varying", "with", "without", "time", "zone",
-            "year", "month", "day", "hour", "minute", "second",
-        ):
-            p += 1
-        if p < len(item) and item[p].kind == "OP" and item[p].value == "(":
-            _, p = _split_paren_items(item, p)
-        while p + 1 < len(item) and item[p].kind == "OP" and item[p].value == "[" and item[p + 1].kind == "OP" and item[p + 1].value == "]":
-            p += 2
+        p = _skip_type_suffix(item, p)
         while p < len(item):
             if _is_kw(item[p], "exists") or _is_kw(item[p], "null"):
                 p += 1
@@ -1538,41 +1946,54 @@ def _collect_columns_path_tokens(
             elif _is_kw(item[p], "collate") and p + 1 < len(item):
                 p += 2
             elif allow_default_before_path and _is_kw(item[p], "default") and p + 1 < len(item):
-                nxt = item[p + 1]
-                if nxt.kind == "IDENT" and nxt.value in ("path", "operator", "not", "case", "exists", "cast", "array", "row"):
-                    break
-                if nxt.kind == "OP" and nxt.value == "(":
-                    _, p = _split_paren_items(item, p + 1)
-                elif nxt.kind == "OP" and nxt.value in ("+", "-") and p + 2 < len(item) and item[p + 2].kind == "NUMBER":
-                    p += 3
-                elif nxt.kind in ("STRING", "NUMBER"):
-                    p += 2
-                elif nxt.kind in ("IDENT", "QIDENT"):
-                    _, p, _ = _read_qname_ex(item, p + 1)
-                    if p < len(item) and item[p].kind == "OP" and item[p].value == "(":
-                        _, p = _split_paren_items(item, p)
-                else:
-                    break
-                cast_ok = True
-                while p + 1 < len(item) and item[p].kind == "OP" and item[p].value == "::":
-                    cast_type, next_p, _ = _read_qname_ex(item, p + 1)
-                    if not cast_type or _norm_base_type(cast_type) in FORBIDDEN_SPATIAL_TYPES:
-                        cast_ok = False
-                        break
-                    p = next_p
-                    while p < len(item) and item[p].kind == "IDENT" and item[p].value in (
-                        "precision", "varying", "with", "without", "time", "zone",
-                        "year", "month", "day", "hour", "minute", "second",
-                    ):
-                        p += 1
-                    if p < len(item) and item[p].kind == "OP" and item[p].value == "(":
-                        _, p = _split_paren_items(item, p)
-                    while p + 1 < len(item) and item[p].kind == "OP" and item[p].value == "[" and item[p + 1].kind == "OP" and item[p + 1].value == "]":
-                        p += 2
-                if not cast_ok:
-                    break
+                p += 1
+                pdepth, bdepth, case_depth = 0, 0, 0
+                prev_expr_end = False
+                while p < len(item):
+                    t = item[p]
+                    if t.kind == "OP" and t.value == "(":
+                        pdepth += 1
+                        prev_expr_end = False
+                    elif t.kind == "OP" and t.value == ")":
+                        pdepth = max(0, pdepth - 1)
+                        prev_expr_end = True
+                    elif t.kind == "OP" and t.value == "[":
+                        bdepth += 1
+                        prev_expr_end = False
+                    elif t.kind == "OP" and t.value == "]":
+                        bdepth = max(0, bdepth - 1)
+                        prev_expr_end = True
+                    elif pdepth == 0 and bdepth == 0:
+                        prev_is_dot = p > 0 and item[p - 1].kind == "OP" and item[p - 1].value == "."
+                        if _is_kw(t, "case") and not prev_is_dot:
+                            case_depth += 1
+                            prev_expr_end = False
+                        elif _is_kw(t, "end") and not prev_is_dot and case_depth > 0:
+                            case_depth -= 1
+                            prev_expr_end = True
+                        elif case_depth == 0 and prev_expr_end and (
+                            _is_kw(t, "path")
+                            or _is_kw(t, "null")
+                            or (_is_kw(t, "not") and p + 1 < len(item) and _is_kw(item[p + 1], "null"))
+                        ):
+                            break
+                        elif _is_kw(t, "operator") and p + 1 < len(item) and item[p + 1].kind == "OP" and item[p + 1].value == "(":
+                            _, p = _split_paren_items(item, p + 1)
+                            prev_expr_end = False
+                            continue
+                        elif t.kind == "OP":
+                            prev_expr_end = t.value.startswith("$")
+                        elif t.kind in ("STRING", "NUMBER", "QIDENT"):
+                            prev_expr_end = True
+                        elif t.kind == "IDENT":
+                            if t.value == "zone" and p >= 2 and _is_kw(item[p - 1], "time") and _is_kw(item[p - 2], "at"):
+                                prev_expr_end = False
+                            else:
+                                prev_expr_end = t.value not in _NON_EXPR_END_KWS
+                    p += 1
             elif _is_kw(item[p], "path") and p + 1 < len(item) and item[p + 1].kind == "STRING":
-                exempt_path_tokens.add(id(item[p + 1]))
+                if p + 2 == len(item) or (item[p + 2].kind == "IDENT" and item[p + 2].value in _POST_PATH_OPTION_KWS):
+                    exempt_path_tokens.add(id(item[p + 1]))
                 break
             else:
                 break
@@ -1667,13 +2088,7 @@ def _audit_table_columns_func(
                 elif pdepth == 0 and bdepth == 0:
                     prev_is_dot = p > 0 and item[p - 1].kind == "OP" and item[p - 1].value == "."
                     if _is_kw(tok, "case") and not prev_is_dot:
-                        next_is_lparen = p + 1 < len(item) and item[p + 1].kind == "OP" and item[p + 1].value == "("
-                        if not next_is_lparen:
-                            case_depth += 1
-                        else:
-                            _, after_p = _split_paren_items(item, p + 1)
-                            if after_p < len(item) and _is_kw(item[after_p], "when"):
-                                case_depth += 1
+                        case_depth += 1
                     elif _is_kw(tok, "end") and not prev_is_dot:
                         case_depth = max(0, case_depth - 1)
                     elif case_depth == 0:
@@ -1835,49 +2250,71 @@ def _is_window_spec_tokens(spec: list[Token], num_items: int) -> bool:
 
 def _stmt_allows_language_clause(stmt: list[Token], lang_idx: int) -> bool:
     """True when depth-0 `LANGUAGE` belongs to DO or CREATE/ALTER FUNCTION/PROCEDURE header."""
-    depth = 0
+    depth, bdepth, case_depth = 0, 0, 0
     saw_create_or_alter = False
     in_header = False
     is_routine_header = False
     saw_param_list = False
-    for k in range(lang_idx):
+    return_idx = -1
+    k = 0
+    while k < lang_idx:
         t = stmt[k]
         if t.kind == "OP" and t.value in ("(", ")"):
             prev_depth = depth
             depth = depth + 1 if t.value == "(" else max(0, depth - 1)
             if prev_depth == 1 and depth == 0 and is_routine_header:
                 saw_param_list = True
+            k += 1
             continue
-        if depth != 0 or t.kind != "IDENT":
+        if t.kind == "OP" and t.value in ("[", "]"):
+            bdepth = bdepth + 1 if t.value == "[" else max(0, bdepth - 1)
+            k += 1
             continue
+        if depth != 0 or bdepth != 0 or t.kind != "IDENT":
+            k += 1
+            continue
+        prev_is_dot = k > 0 and stmt[k - 1].kind == "OP" and stmt[k - 1].value == "."
         if t.value == "do" and _is_stmt_or_block_start(stmt, k):
             in_header = True
             is_routine_header = False
             saw_param_list = False
             saw_create_or_alter = False
-        elif t.value == "begin" and k + 1 < lang_idx and _is_kw(stmt[k + 1], "atomic"):
-            in_header = False
-            is_routine_header = False
-            saw_param_list = False
-            saw_create_or_alter = False
-        elif is_routine_header and saw_param_list and _is_sql_body_return_kw(stmt, k):
-            in_header = False
-            is_routine_header = False
-            saw_param_list = False
-            saw_create_or_alter = False
+            return_idx = -1
+            case_depth = 0
+        elif t.value == "begin" and not prev_is_dot and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
+            end_idx = _find_matching_atomic_end(stmt, k)
+            if lang_idx <= end_idx:
+                return False
+            k = end_idx + 1
+            continue
+        elif return_idx < 0 and is_routine_header and saw_param_list and _is_sql_body_return_kw(stmt, k):
+            return_idx = k
+            case_depth = 0
+        elif return_idx >= 0:
+            if t.value == "case" and not prev_is_dot:
+                case_depth += 1
+            elif t.value == "end" and not prev_is_dot and case_depth > 0:
+                case_depth -= 1
         elif t.value in ("create", "alter") and _is_stmt_or_block_start(stmt, k):
             saw_create_or_alter = True
             in_header = False
             is_routine_header = False
             saw_param_list = False
+            return_idx = -1
+            case_depth = 0
         elif saw_create_or_alter:
             if t.value in ("function", "procedure"):
                 in_header = True
                 is_routine_header = True
                 saw_param_list = False
                 saw_create_or_alter = False
+                return_idx = -1
+                case_depth = 0
             elif t.value not in ("or", "replace"):
                 saw_create_or_alter = False
+        k += 1
+    if return_idx >= 0:
+        return in_header and depth == 0 and bdepth == 0 and case_depth == 0 and _is_trailing_fn_opt_kw(stmt, lang_idx, return_idx)
     return in_header
 
 
@@ -1900,15 +2337,33 @@ def _audit_statement(
     active_dml: list[str] = [""]
     exempt_path_tokens: set[int] = set()
 
-    for idx, tok in enumerate(stmt):
+    idx = 0
+    while idx < len(stmt):
+        tok = stmt[idx]
         if tok.kind == "OP" and tok.value == "(":
             pdepth += 1
             active_dml.append("")
+            idx += 1
             continue
         if tok.kind == "OP" and tok.value == ")":
             pdepth = max(0, pdepth - 1)
             if len(active_dml) > 1:
                 active_dml.pop()
+            idx += 1
+            continue
+
+        if (
+            is_code_stream
+            and pdepth == 0
+            and _is_kw(tok, "begin")
+            and idx + 1 < len(stmt)
+            and _is_kw(stmt[idx + 1], "atomic")
+            and not (idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ".")
+        ):
+            end_idx = _find_matching_atomic_end(stmt, idx)
+            for sub_stmt in _split_statements(stmt[idx + 2 : end_idx]):
+                _audit_statement(state, sub_stmt, nest_depth, True, is_code_stream, next_bodies)
+            idx = end_idx + 1
             continue
 
         if is_code_stream:
@@ -1924,7 +2379,13 @@ def _audit_statement(
                     if _is_kw(flat[k], "as"):
                         qtype, _, was_q = _read_qname_ex(flat, k + 1)
                         _check_type_ref(state, flat[k].line, qtype, "CAST(... AS ...)", was_quoted=was_q)
-            elif tok.kind == "STRING" and idx > 0 and stmt[idx - 1].kind in ("IDENT", "QIDENT") and id(tok) not in exempt_path_tokens:
+            elif (
+                tok.kind == "STRING"
+                and idx > 0
+                and stmt[idx - 1].kind in ("IDENT", "QIDENT")
+                and id(tok) not in exempt_path_tokens
+                and not _is_code_body_string(stmt, idx)
+            ):
                 was_q = stmt[idx - 1].kind == "QIDENT"
                 qtype = (
                     f"{_ident_low(stmt[idx - 3])}.{_ident_low(stmt[idx - 1])}"
@@ -2001,7 +2462,12 @@ def _audit_statement(
 
             if _is_kw(tok, "as"):
                 if idx + 2 < len(stmt) and stmt[idx + 1].kind in ("IDENT", "QIDENT") and stmt[idx + 2].kind == "OP" and stmt[idx + 2].value == "(":
-                    _audit_record_coldefs(state, _split_paren_items(stmt, idx + 2)[0], f"record alias {stmt[idx + 1].value}")
+                    as_items = _split_paren_items(stmt, idx + 2)[0]
+                    if not (
+                        (_is_cte_as_materialized(stmt, idx) and _is_cte_query_body(as_items))
+                        or _is_view_or_prepare_as_values(stmt, idx)
+                    ):
+                        _audit_record_coldefs(state, as_items, f"record alias {stmt[idx + 1].value}")
                 elif (
                     idx > 0
                     and (
@@ -2044,6 +2510,7 @@ def _audit_statement(
                         idx == 0
                         or _is_stmt_or_block_start(stmt, idx)
                         or (stmt[idx - 1].kind == "OP" and stmt[idx - 1].value in ("(", ")"))
+                        or _after_cte_search_or_cycle(stmt, idx)
                     )
                 ):
                     active_dml[-1] = tok.value
@@ -2065,6 +2532,10 @@ def _audit_statement(
                     _audit_create_clause(state, stmt, idx)
                 elif tok.value == "alter" and _is_stmt_or_block_start(stmt, idx):
                     _audit_alter_clause(state, stmt, idx)
+                elif tok.value == "drop" and _is_stmt_or_block_start(stmt, idx):
+                    _audit_drop_clause(state, stmt, idx)
+                elif tok.value == "prepare" and _is_stmt_or_block_start(stmt, idx):
+                    _audit_prepare_clause(state, stmt, idx)
                 elif tok.value == "copy" and _is_stmt_or_block_start(stmt, idx):
                     state.add(tok.line, "forbidden-ddl", "COPY")
                 elif tok.value == "load" and _is_stmt_or_block_start(stmt, idx):
@@ -2108,6 +2579,7 @@ def _audit_statement(
                 hits = _check_location_text(tok.value)
                 if hits:
                     state.add(tok.line, "forbidden-location-term", f"STRING({tok.style}) ({', '.join(hits)})")
+        idx += 1
 
 
 def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple[list[str], _AuditState]:
@@ -2126,12 +2598,21 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
             if is_code_stream and not is_sql_context and stmt:
                 prefix_end = _skip_plpgsql_block_prefixes(stmt, 0)
                 pdepth, saw_block_kw, at_empty_declare = 0, False, False
-                for idx, tok in enumerate(stmt):
+                idx = 0
+                while idx < len(stmt):
+                    tok = stmt[idx]
                     if tok.kind == "OP" and tok.value in ("(", ")"):
                         pdepth = pdepth + 1 if tok.value == "(" else max(0, pdepth - 1)
                         at_empty_declare = False
+                        idx += 1
                         continue
                     if pdepth != 0:
+                        idx += 1
+                        continue
+                    prev_is_dot = idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == "."
+                    if _is_kw(tok, "begin") and not prev_is_dot and idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "atomic"):
+                        idx = _find_matching_atomic_end(stmt, idx) + 1
+                        at_empty_declare = False
                         continue
                     if _is_kw(tok, "begin"):
                         can_begin = (
@@ -2143,6 +2624,7 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
                             in_declare = False
                             saw_block_kw = True
                             at_empty_declare = False
+                            idx += 1
                             continue
                     elif _is_kw(tok, "declare"):
                         can_declare = (
@@ -2156,9 +2638,11 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
                             at_empty_declare = True
                             if not (idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "declare")):
                                 _audit_declare_var(state, stmt, idx + 1)
+                            idx += 1
                             continue
                     if in_declare:
                         at_empty_declare = False
+                    idx += 1
                 if in_declare and not saw_block_kw:
                     _audit_declare_var(state, stmt, _skip_plpgsql_block_prefixes(stmt, 0))
             _audit_statement(state, stmt, nest_depth, is_sql_context, is_code_stream, worklist)
@@ -3193,6 +3677,199 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
                 "forbidden-language",
                 "c",
             )
+
+    def test_catches_v5_r5_in_out_range_str_xml_case_trailing_guc_atomic_prepare_operator_and_benign_pg18(self) -> None:
+        # 1. [P0-1] 2-token `IN OUT` parameter mode before and after parameter name + anonymous IN OUT.
+        all_nine = ("point", "inet", "cidr", "box", "polygon", "circle", "lseg", "path", "line")
+        for typ in all_nine:
+            for sql in [
+                f"CREATE FUNCTION spine.mk(IN OUT text {typ}) LANGUAGE sql AS $$ SELECT text $$;",
+                f"CREATE FUNCTION spine.mk(IN OUT {typ}) LANGUAGE sql AS $$ SELECT $1 $$;",
+                f"CREATE FUNCTION spine.mk(x IN OUT {typ}) LANGUAGE sql AS $$ SELECT x $$;",
+                f"CREATE PROCEDURE spine.pr(IN OUT text {typ}) LANGUAGE sql AS $$ SELECT 1 $$;",
+                f"CREATE PROCEDURE spine.pr(x IN OUT {typ}) LANGUAGE sql AS $$ SELECT 1 $$;",
+            ]:
+                with self.subTest(in_out_sql=sql):
+                    self._assert_caught(sql, "forbidden-type", typ)
+        for sql in [
+            "CREATE FUNCTION spine.mk(IN OUT text spine.intake_overflow) LANGUAGE sql AS $$ SELECT text $$;",
+            "CREATE FUNCTION spine.mk(IN OUT spine.intake_overflow) LANGUAGE sql AS $$ SELECT $1 $$;",
+            "CREATE FUNCTION spine.mk(x IN OUT spine.intake_overflow) LANGUAGE sql AS $$ SELECT x $$;",
+            "CREATE PROCEDURE spine.pr(IN OUT text spine.intake_overflow) LANGUAGE sql AS $$ SELECT 1 $$;",
+        ]:
+            with self.subTest(in_out_rowtype=sql):
+                self._assert_caught(sql, "unallowlisted-type", "spine.intake_overflow")
+
+        # 2. [P0-2] `CREATE TYPE ... AS RANGE (SUBTYPE = '<Sconst>')` string-literal subtypes + fail-closed.
+        for sql, tag, substr in [
+            ("CREATE TYPE spine.r1 AS RANGE (SUBTYPE = 'inet');", "forbidden-type", "inet"),
+            ("CREATE TYPE spine.r2 AS RANGE (SUBTYPE = 'cidr');", "forbidden-type", "cidr"),
+            ("CREATE TYPE spine.r3 AS RANGE (SUBTYPE = 'pg_catalog._inet');", "forbidden-type", "inet"),
+            ("CREATE TYPE spine.r4 AS RANGE (SUBTYPE = $$inet$$);", "forbidden-type", "inet"),
+            (r"CREATE TYPE spine.r5 AS RANGE (SUBTYPE = E'in\x65t');", "forbidden-type", "inet"),
+            (r"CREATE TYPE spine.r6 AS RANGE (SUBTYPE = U&'in\0065t');", "forbidden-type", "inet"),
+            ("CREATE TYPE spine.r7 AS RANGE (SUBTYPE = 'jsonb');", "unallowlisted-json-column", "spine.r7.<range>"),
+            ("CREATE TYPE spine.r8 AS RANGE (SUBTYPE = 'spine.intake_overflow');", "unallowlisted-type", "spine.intake_overflow"),
+            ("CREATE TYPE spine.r9 AS RANGE (SUBTYPE = '');", "unallowlisted-type", "CREATE TYPE RANGE"),
+            ("CREATE TYPE spine.r10 AS RANGE (SUBTYPE = 123);", "unallowlisted-type", "CREATE TYPE RANGE"),
+            ("CREATE TYPE spine.r11 AS RANGE (SUBTYPE = 'int4; bad');", "unallowlisted-type", "CREATE TYPE RANGE"),
+            ("CREATE TYPE spine.r12 AS RANGE (SUBTYPE = int4, CANONICAL = 'point_in');", "forbidden-spatial-function", "point_in"),
+            ("CREATE TYPE spine.r13 AS RANGE (SUBTYPE = int4, SUBTYPE_DIFF = 'query_to_xml');", "forbidden-dynamic-sql", "query_to_xml"),
+        ]:
+            with self.subTest(range_sql=sql):
+                self._assert_caught(sql, tag, substr)
+
+        # 3. [P0-3] `XMLTABLE` `CASE (<expr>) + ... WHEN columns ...` must increment `case_depth`.
+        for sql, bad_type in [
+            (
+                "CREATE VIEW spine.v_xc1 AS SELECT p FROM (SELECT 1 AS columns) t, "
+                "XMLTABLE('/r' PASSING CASE (1) + 0 WHEN columns + 0 THEN '<r/>'::xml END COLUMNS p point);",
+                "point",
+            ),
+            (
+                "CREATE VIEW spine.v_xc2 AS SELECT ip FROM (SELECT 1 AS columns) t, "
+                "XMLTABLE('/r' PASSING CASE (1) WHEN 1 THEN CASE (2) + 0 WHEN columns THEN '<r/>'::xml END END COLUMNS ip inet);",
+                "inet",
+            ),
+            (
+                "CREATE VIEW spine.v_xc3 AS SELECT p FROM (SELECT 1 AS passing) t, "
+                "XMLTABLE(CASE (1) + 0 WHEN passing + 0 THEN '/r' END PASSING '<r/>'::xml COLUMNS p point);",
+                "point",
+            ),
+        ]:
+            with self.subTest(xml_case_sql=sql):
+                self._assert_caught(sql, "forbidden-type", bad_type)
+
+        # 4. [P0-4] Trailing `SET`/`RESET`/`LANGUAGE` clauses after `RETURN <expr>` or `BEGIN ATOMIC ... END`.
+        for sql, tag, substr in [
+            ("CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN 1 SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN 1 + 2 SET standard_conforming_strings = off;", "forbidden-guc", "standard_conforming_strings"),
+            ("CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN (SELECT 1) SET session_replication_role = replica;", "forbidden-guc", "session_replication_role"),
+            ("CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN CASE WHEN true THEN 1 END RESET ALL;", "forbidden-guc", "RESET"),
+            ("CREATE FUNCTION spine.f() RETURNS int RETURN 1 COST 100 SECURITY DEFINER SET search_path = pg_catalog;", "forbidden-system-schema", "pg_catalog"),
+            ("CREATE FUNCTION spine.f(x timestamptz) RETURNS timestamptz LANGUAGE sql RETURN x::timestamp with time zone SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f(set int) RETURNS int LANGUAGE sql RETURN set SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f(return int) RETURNS int LANGUAGE sql RETURN return SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS int RETURN 1 LANGUAGE plpython3u;", "forbidden-language", "plpython3u"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN 1 END; END SET standard_conforming_strings = off;", "forbidden-guc", "standard_conforming_strings"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET session_replication_role = replica;", "forbidden-guc", "session_replication_role"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1; END RESET ALL;", "forbidden-guc", "RESET"),
+            ("CREATE FUNCTION spine.f() RETURNS void BEGIN ATOMIC SELECT 1; END LANGUAGE plpython3u;", "forbidden-language", "plpython3u"),
+            ("CREATE PROCEDURE spine.p() LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE PROCEDURE spine.p() LANGUAGE sql BEGIN ATOMIC SELECT 1; END RESET search_path;", "forbidden-guc", "RESET"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET SCHEMA 'information_schema';", "forbidden-system-schema", "information_schema"),
+            ("DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET search_path = information_schema; END $$;", "forbidden-system-schema", "information_schema"),
+        ]:
+            with self.subTest(trailing_opt_sql=sql):
+                self._assert_caught(sql, tag, substr)
+
+        # 5. [P0-5] `SELECT INTO` inside `BEGIN ATOMIC` (and nested `LANGUAGE sql`) inside `DO` / `plpgsql`.
+        for sql in [
+            "DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT '{}'::jsonb INTO spine.t; END; END $$;",
+            "DO $$ BEGIN CREATE PROCEDURE spine.p() LANGUAGE sql BEGIN ATOMIC SELECT '{}'::jsonb INTO spine.t; END; END $$;",
+            "DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS void BEGIN ATOMIC SELECT '{}'::jsonb INTO spine.t; END; END $$;",
+            "CREATE FUNCTION spine.outer_f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN CREATE FUNCTION spine.inner_f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT '{}'::jsonb INTO spine.t; END; END $$;",
+            "CREATE FUNCTION spine.outer_f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN CREATE FUNCTION spine.inner_f() RETURNS void LANGUAGE sql AS $inner$ SELECT '{}'::jsonb INTO spine.t; $inner$; END $$;",
+        ]:
+            with self.subTest(nested_atomic_into=sql):
+                self._assert_caught(sql, "forbidden-ddl", "SELECT INTO")
+
+        # 6. [P1] Unchecked DDL / prepared-statement type & catalog slots:
+        # (1) MULTIRANGE_TYPE_NAME shadowing / system schema (ident & string forms).
+        for sql, tag, substr in [
+            ('CREATE TYPE spine.r_mr AS RANGE (SUBTYPE = int4, MULTIRANGE_TYPE_NAME = spine."integer");', "reserved-type-shadow", "integer"),
+            ("CREATE TYPE spine.r_mr AS RANGE (SUBTYPE = int4, MULTIRANGE_TYPE_NAME = 'spine.\"integer\"');", "reserved-type-shadow", "integer"),
+            ("CREATE TYPE spine.r_mr AS RANGE (SUBTYPE = int4, MULTIRANGE_TYPE_NAME = spine._int4);", "reserved-type-shadow", "_int4"),
+            ("CREATE TYPE spine.r_mr AS RANGE (SUBTYPE = int4, MULTIRANGE_TYPE_NAME = pg_catalog.sneaky_mr);", "forbidden-system-schema", "pg_catalog.sneaky_mr"),
+            ("CREATE TYPE spine.r_mr AS RANGE (SUBTYPE = int4, MULTIRANGE_TYPE_NAME = 'pg_catalog.sneaky_mr');", "forbidden-system-schema", "pg_catalog.sneaky_mr"),
+            ("CREATE TYPE spine.r_mr AS RANGE (SUBTYPE = int4, MULTIRANGE_TYPE_NAME = postgres.pg_catalog.sneaky_mr);", "forbidden-system-schema", "postgres.pg_catalog.sneaky_mr"),
+        ]:
+            with self.subTest(multirange_sql=sql):
+                self._assert_caught(sql, tag, substr)
+
+        # (2) PREPARE <name> (<types>) top-level, inside DO, CREATE FUNCTION, and EXECUTE.
+        prep_all9 = "PREPARE sneaky_plan (point, inet, cidr, box, polygon, circle, lseg, path, line) AS SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9;"
+        for typ in all_nine:
+            with self.subTest(prepare_type=typ):
+                self._assert_caught(prep_all9, "forbidden-type", typ)
+        for prep_sql, tag, substr in [
+            ("PREPARE sneaky_row (spine.intake_overflow) AS SELECT $1;", "unallowlisted-type", "spine.intake_overflow"),
+            ("DO $$ BEGIN PREPARE sneaky_do (point) AS SELECT $1; END $$;", "forbidden-type", "point"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC PREPARE sneaky_fn (inet) AS SELECT $1; END;", "forbidden-type", "inet"),
+            ("DO $$ BEGIN EXECUTE 'PREPARE sneaky_ex (cidr) AS SELECT $1'; END $$;", "forbidden-type", "cidr"),
+        ]:
+            with self.subTest(prep_sql=prep_sql):
+                self._assert_caught(prep_sql, tag, substr)
+
+        # (3) ALTER OPERATOR / CREATE OPERATOR / DROP OPERATOR on pg_catalog / 3-part catalog.
+        for op_sql, tag, substr in [
+            ("ALTER OPERATOR pg_catalog.+ (int4, int4) SET (RESTRICT = eqsel);", "forbidden-system-schema", "pg_catalog.+"),
+            ("ALTER OPERATOR postgres.pg_catalog.+ (int4, int4) SET (RESTRICT = eqsel);", "forbidden-system-schema", "postgres.pg_catalog.+"),
+            ("ALTER OPERATOR pg_catalog.<@ (int4range, int4range) SET (RESTRICT = eqsel);", "forbidden-system-schema", "pg_catalog.<@"),
+            ("ALTER OPERATOR + (int4, int4) SET (RESTRICT = eqsel);", "forbidden-ddl", "ALTER OPERATOR"),
+            ("CREATE OPERATOR pg_catalog.@@ (LEFTARG = text, RIGHTARG = text, FUNCTION = texteq);", "forbidden-system-schema", "pg_catalog.@@"),
+            ("DROP OPERATOR pg_catalog.+ (int4, int4);", "forbidden-system-schema", "pg_catalog.+"),
+            ("DROP OPERATOR IF EXISTS postgres.pg_catalog.<@ (int4range, int4range);", "forbidden-system-schema", "postgres.pg_catalog.<@"),
+            ("DROP OPERATOR + (int4, int4);", "forbidden-ddl", "DROP OPERATOR"),
+        ]:
+            with self.subTest(op_sql=op_sql):
+                self._assert_caught(op_sql, tag, substr)
+
+        # Negative controls ensuring [P2] fixes open ZERO bypasses.
+        for neg_sql, tag, substr in [
+            ("SELECT * FROM jsonb_to_record('{}'::jsonb) AS materialized(p point);", "forbidden-type", "point"),
+            ("SELECT * FROM jsonb_to_record('{}'::jsonb) AS values(p point);", "forbidden-type", "point"),
+            ("SELECT * FROM XMLTABLE('/r' PASSING '<r/>'::xml COLUMNS id text DEFAULT 'a' || path '((0,0),(1,1))' PATH 'id');", "forbidden-type", "path"),
+            ("WITH RECURSIVE t(n) AS (VALUES (1)) SEARCH DEPTH FIRST BY n SET ordercol SELECT 1 INTO spine.sneaky FROM t;", "forbidden-ddl", "SELECT INTO"),
+            ('DO LANGUAGE "plpython3u" $$ pass $$;', "forbidden-language", "plpython3u"),
+        ]:
+            with self.subTest(neg_sql=neg_sql):
+                self._assert_caught(neg_sql, tag, substr)
+
+        # 7. [P2] All 8 benign PG18 positive controls MUST return 0 violations.
+        for benign_r5_sql in [
+            # 1. WITH cte AS MATERIALIZED / AS NOT MATERIALIZED
+            "WITH cte AS MATERIALIZED (SELECT id FROM spine.events) SELECT id FROM cte;",
+            "WITH cte AS NOT MATERIALIZED (SELECT id FROM spine.events) SELECT id FROM cte;",
+            "WITH cte(id) AS MATERIALIZED (SELECT id FROM spine.events) SELECT id FROM cte;",
+            # 2 & 3. IN OUT before and after parameter name
+            "CREATE FUNCTION spine.f_ok(IN OUT x text) LANGUAGE sql AS $$ SELECT x $$;",
+            "CREATE FUNCTION spine.f_ok2(x IN OUT text) LANGUAGE sql AS $$ SELECT x $$;",
+            "CREATE FUNCTION spine.f_ok3(IN OUT x timestamp(3) with time zone) LANGUAGE sql AS $$ SELECT x $$;",
+            # 4. JSON_TABLE / XMLTABLE multi-word typmod + PATH
+            "SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (ts timestamp(3) with time zone PATH '$.ts', t2 time(6) without time zone PATH '$.t2', d double precision PATH '$.d', v character varying(64) PATH '$.v'));",
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r><ts>2026-01-01</ts></r>'::xml COLUMNS ts timestamp(3) with time zone PATH 'ts');",
+            # 5. XMLTABLE expression defaults before PATH
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r><id>1</id></r>'::xml COLUMNS id text DEFAULT 'a' || 'b' PATH 'id');",
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r><id>1</id></r>'::xml COLUMNS id text DEFAULT CASE WHEN true THEN 'a' ELSE 'b' END NOT NULL PATH 'id');",
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r><ts>2026-01-01</ts></r>'::xml COLUMNS ts timestamptz DEFAULT '2026-01-01'::timestamp with time zone PATH 'ts');",
+            # 6. CREATE VIEW ... AS VALUES (...)
+            "CREATE VIEW spine.v_vals AS VALUES (CASE WHEN true THEN 1 END);",
+            "CREATE VIEW spine.v_vals2 (n) WITH (security_barrier = true) AS VALUES (CASE WHEN true THEN 1 END);",
+            # 7. WITH RECURSIVE ... SEARCH / CYCLE before INSERT / UPDATE / DELETE / SELECT / MERGE
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 3) SEARCH DEPTH FIRST BY n SET ordercol INSERT INTO spine.t SELECT n FROM t;",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 3) CYCLE n SET is_cycle TO true DEFAULT false USING pathcol INSERT INTO spine.t SELECT n FROM t;",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 3) SEARCH BREADTH FIRST BY n SET ordercol CYCLE n SET is_cycle USING pathcol MERGE INTO spine.t USING t ON spine.t.n = t.n WHEN MATCHED THEN DELETE;",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 3) SEARCH DEPTH FIRST BY n SET ordercol SELECT n, ordercol FROM t;",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 3) SEARCH DEPTH FIRST BY n SET ordercol UPDATE spine.t SET n = t.n FROM t;",
+            "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 3) SEARCH DEPTH FIRST BY n SET ordercol DELETE FROM spine.t USING t WHERE spine.t.n = t.n;",
+            # 8. Quoted LANGUAGE "plpgsql" / "sql"
+            'DO LANGUAGE "plpgsql" $$ BEGIN PERFORM 1; END $$;',
+            'CREATE FUNCTION spine.f_q() RETURNS int LANGUAGE "sql" AS $$ SELECT 1 $$;',
+            # Benign PREPARE, benign RANGE with MULTIRANGE_TYPE_NAME, benign RETURN param named set/reset/language
+            "PREPARE benign_plan (text, int4, timestamp(3) with time zone) AS SELECT $1, $2, $3;",
+            "PREPARE benign_vals (int) AS VALUES (CASE WHEN true THEN $1 END);",
+            "PREPARE TRANSACTION 'gid_001';",
+            "CREATE TYPE spine.r_ok AS RANGE (SUBTYPE = 'int4', MULTIRANGE_TYPE_NAME = spine.r_ok_mr);",
+            "CREATE FUNCTION spine.f_set(set int) RETURNS int LANGUAGE sql RETURN set;",
+            "CREATE FUNCTION spine.f_reset(reset int) RETURNS int LANGUAGE sql RETURN reset;",
+            "CREATE FUNCTION spine.f_lang(language text) RETURNS text LANGUAGE sql RETURN language;",
+            "CREATE FUNCTION spine.f_atomic_ok() RETURNS void LANGUAGE sql BEGIN ATOMIC INSERT INTO spine.t VALUES (1); UPDATE spine.t SET status = 'ok'; END SET search_path = pg_catalog, spine;",
+        ]:
+            with self.subTest(benign_r5_sql=benign_r5_sql):
+                violations, _ = audit_migration_sql(benign_r5_sql, "9999_benign_v5_r5.sql")
+                self.assertEqual(violations, [])
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
         benign = (
