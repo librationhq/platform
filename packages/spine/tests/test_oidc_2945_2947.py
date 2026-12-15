@@ -551,7 +551,7 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
                         )
                     self.assertEqual(resp.status_code, 503, resp.text)
                     self.assertEqual(
-                        resp.json(), {"detail": session._IDP_UNREACHABLE.detail}
+                        resp.json(), {"detail": session._idp_unreachable().detail}
                     )
                     self.assertNotIn(session.OIDC_FLOW_COOKIE, resp.cookies)
                     self.assertNotIn("s3cr3tpass", resp.text)
@@ -596,7 +596,7 @@ class OidcReachabilityAndSsrfTest(_EnvIsolatedTestCase):
                         )
                     self.assertEqual(resp.status_code, 503, resp.text)
                     self.assertEqual(
-                        resp.json(), {"detail": session._IDP_UNREACHABLE.detail}
+                        resp.json(), {"detail": session._idp_unreachable().detail}
                     )
                     self.assertNotIn(session.OIDC_FLOW_COOKIE, resp.cookies)
                     for rec in logs.records:
@@ -826,7 +826,7 @@ class OidcIdTokenClaimAndNonceHardeningTest(_EnvIsolatedTestCase):
                         )
                     self.assertEqual(resp.status_code, 401, resp.text)
                     self.assertEqual(
-                        resp.json(), {"detail": session._OIDC_REFUSED.detail}
+                        resp.json(), {"detail": session._oidc_refused().detail}
                     )
                     self.assertNotIn(session.SESSION_COOKIE, resp.cookies)
             conn_mock.assert_not_called()

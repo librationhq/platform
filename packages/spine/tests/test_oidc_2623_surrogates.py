@@ -590,7 +590,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                         "/api/console/session/oidc/start", follow_redirects=False
                     )
                     self.assertEqual(resp.status_code, 503)
-                self.assertEqual(resp.json(), {"detail": session._IDP_UNREACHABLE.detail})
+                self.assertEqual(resp.json(), {"detail": session._idp_unreachable().detail})
                 self.assertNotIn(session.OIDC_FLOW_COOKIE, resp.cookies)
 
             with self.subTest(where="discovery_nested_key", surrogate=label):
@@ -606,7 +606,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                         "/api/console/session/oidc/start", follow_redirects=False
                     )
                     self.assertEqual(resp.status_code, 503)
-                self.assertEqual(resp.json(), {"detail": session._IDP_UNREACHABLE.detail})
+                self.assertEqual(resp.json(), {"detail": session._idp_unreachable().detail})
                 self.assertNotIn(session.OIDC_FLOW_COOKIE, resp.cookies)
 
         self._assert_all_answers_closed()
@@ -633,7 +633,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                         "/api/console/session/oidc/start", follow_redirects=False
                     )
                     self.assertEqual(resp.status_code, 503)
-                self.assertEqual(resp.json(), {"detail": session._IDP_UNREACHABLE.detail})
+                self.assertEqual(resp.json(), {"detail": session._idp_unreachable().detail})
                 self.assertNotIn(session.OIDC_FLOW_COOKIE, resp.cookies)
 
     def test_oidc_start_accepts_valid_utf8_and_surrogate_pair_endpoint_control(
@@ -692,7 +692,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                         follow_redirects=False,
                     )
                     self.assertEqual(resp.status_code, 401)
-                self.assertEqual(resp.json(), {"detail": session._OIDC_REFUSED.detail})
+                self.assertEqual(resp.json(), {"detail": session._oidc_refused().detail})
                 self.assertNotIn(marker, resp.text)
                 self.assertNotIn(session.SESSION_COOKIE, resp.cookies)
                 for rec in logs.records:
@@ -718,7 +718,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                     "/api/console/session/oidc/start", follow_redirects=False
                 )
                 self.assertEqual(resp.status_code, 503)
-            self.assertEqual(resp.json(), {"detail": session._IDP_UNREACHABLE.detail})
+            self.assertEqual(resp.json(), {"detail": session._idp_unreachable().detail})
 
         # Raw CESU-8 surrogate bytes (0xED 0xA0 0x80) in discovery JSON -> 503.
         self.transport.raw_overrides["/.well-known/openid-configuration"] = (
@@ -733,7 +733,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                 "/api/console/session/oidc/start", follow_redirects=False
             )
             self.assertEqual(resp.status_code, 503)
-        self.assertEqual(resp.json(), {"detail": session._IDP_UNREACHABLE.detail})
+        self.assertEqual(resp.json(), {"detail": session._idp_unreachable().detail})
         self.transport.raw_overrides.pop("/.well-known/openid-configuration", None)
 
         # Lone surrogate in /token response JSON -> 401 _OIDC_REFUSED before DB.
@@ -754,7 +754,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                 follow_redirects=False,
             )
             self.assertEqual(resp.status_code, 401)
-        self.assertEqual(resp.json(), {"detail": session._OIDC_REFUSED.detail})
+        self.assertEqual(resp.json(), {"detail": session._oidc_refused().detail})
         self.transport.raw_overrides.pop("/token", None)
 
         # Lone surrogate in /jwks response JSON -> 401 _OIDC_REFUSED before DB.
@@ -776,7 +776,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                 follow_redirects=False,
             )
             self.assertEqual(resp.status_code, 401)
-        self.assertEqual(resp.json(), {"detail": session._OIDC_REFUSED.detail})
+        self.assertEqual(resp.json(), {"detail": session._oidc_refused().detail})
         self.transport.raw_overrides.pop("/jwks", None)
 
         self._assert_all_answers_closed()
@@ -819,7 +819,7 @@ class OidcRoutesSurrogatesHttpTest(unittest.TestCase):
                         follow_redirects=False,
                     )
                     self.assertEqual(resp.status_code, 401)
-                self.assertEqual(resp.json(), {"detail": session._OIDC_REFUSED.detail})
+                self.assertEqual(resp.json(), {"detail": session._oidc_refused().detail})
                 self.assertNotIn("fictional-leak-marker", resp.text)
                 self.assertNotIn(session.SESSION_COOKIE, resp.cookies)
                 for rec in logs.records:

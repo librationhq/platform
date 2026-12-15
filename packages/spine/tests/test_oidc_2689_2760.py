@@ -339,7 +339,7 @@ class OidcRequiredFailClosedTest(_EnvIsolatedTestCase):
                     self.assertEqual(login_resp.status_code, 503, login_resp.text)
                     self.assertEqual(
                         login_resp.json(),
-                        {"detail": session._OIDC_MISCONFIGURED.detail},
+                        {"detail": session._oidc_misconfigured().detail},
                     )
                     self.assertNotIn(session.SESSION_COOKIE, login_resp.cookies)
 
@@ -349,7 +349,7 @@ class OidcRequiredFailClosedTest(_EnvIsolatedTestCase):
                     self.assertEqual(start_resp.status_code, 503, start_resp.text)
                     self.assertEqual(
                         start_resp.json(),
-                        {"detail": session._OIDC_MISCONFIGURED.detail},
+                        {"detail": session._oidc_misconfigured().detail},
                     )
 
                     cb_resp = self.client.get(
@@ -359,7 +359,7 @@ class OidcRequiredFailClosedTest(_EnvIsolatedTestCase):
                     self.assertEqual(cb_resp.status_code, 503, cb_resp.text)
                     self.assertEqual(
                         cb_resp.json(),
-                        {"detail": session._OIDC_MISCONFIGURED.detail},
+                        {"detail": session._oidc_misconfigured().detail},
                     )
 
             # Positive control: explicit canonical falsy values keep latch OFF
@@ -373,7 +373,7 @@ class OidcRequiredFailClosedTest(_EnvIsolatedTestCase):
                     self.assertEqual(start_resp.status_code, 503, start_resp.text)
                     self.assertEqual(
                         start_resp.json(),
-                        {"detail": session._NO_IDP.detail},
+                        {"detail": session._no_idp().detail},
                     )
 
             # Configured IdP + unrecognized latch still retires password with 410.
@@ -386,7 +386,7 @@ class OidcRequiredFailClosedTest(_EnvIsolatedTestCase):
             self.assertEqual(retired_resp.status_code, 410, retired_resp.text)
             self.assertEqual(
                 retired_resp.json(),
-                {"detail": session._PASSWORD_RETIRED.detail},
+                {"detail": session._password_retired().detail},
             )
 
             conn_mock.assert_not_called()
@@ -704,7 +704,7 @@ class OidcDiscoverQueryFragmentAndRouteTest(_EnvIsolatedTestCase):
                         )
                     self.assertEqual(resp.status_code, 503, resp.text)
                     self.assertEqual(
-                        resp.json(), {"detail": session._IDP_UNREACHABLE.detail}
+                        resp.json(), {"detail": session._idp_unreachable().detail}
                     )
                     self.assertNotIn(session.OIDC_FLOW_COOKIE, resp.cookies)
             open_mock.assert_not_called()
@@ -750,7 +750,7 @@ class OidcDiscoverQueryFragmentAndRouteTest(_EnvIsolatedTestCase):
                         )
                     self.assertEqual(resp.status_code, 401, resp.text)
                     self.assertEqual(
-                        resp.json(), {"detail": session._OIDC_REFUSED.detail}
+                        resp.json(), {"detail": session._oidc_refused().detail}
                     )
                     self.assertNotIn(session.SESSION_COOKIE, resp.cookies)
             conn_mock.assert_not_called()

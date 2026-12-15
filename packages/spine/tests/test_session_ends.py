@@ -56,7 +56,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 import psycopg  # noqa: E402
 
 from packages.spine.api.session import (  # noqa: E402
-    SESSION_COOKIE, _UNWITNESSED, _b64d, _b64e, _sign, mint_token,
+    SESSION_COOKIE, _unwitnessed, _b64d, _b64e, _sign, mint_token,
     router as _session_router)
 from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.test_console_route_guard import (  # noqa: E402
@@ -71,7 +71,7 @@ SOME_ID = "00000000-0000-4000-8000-0000000006ff"
 THROWN_FOR = "drill: a fictional campus holds every send after re-entry"
 
 #: The seam's one refusal, as the wire carries it.
-REFUSED = {"detail": _UNWITNESSED.detail}
+REFUSED = {"detail": _unwitnessed().detail}
 WHOAMI = "/api/console/session/whoami"
 QUEUE = "/api/console/queue"
 LOGOUT = "/api/console/session/logout"

@@ -474,7 +474,7 @@ class DispatchAttemptsAttack1011(unittest.TestCase):
         self._clean(self._beat(Wire()))
         page = self._page_of(card)
         self.assertEqual(self._listed(page), [("primary", 1, "accepted", SEAT_A)])
-        flat = session._UNWITNESSED.detail
+        flat = session._unwitnessed().detail
         op = str(self.conn.execute("SELECT operator_id FROM spine.operators WHERE tenant_id = %s AND handle = %s",
                                    (self.t, SEAT)).fetchone()[0])
         rival = str(uuid.uuid4())
