@@ -64,13 +64,16 @@ above it moves.
 from __future__ import annotations
 
 import base64
+import errno
 import hashlib
 import hmac
+import http.client
 import ipaddress
 import json
 import math
 import os
 import socket
+import sys
 import time
 import urllib.error
 import urllib.parse
@@ -114,11 +117,6 @@ _SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 #: parse raises `ValueError` there with the answer still open.
 #: (`redirect_request` stays refused too, in case a status ever reaches it.)
 _REDIRECT_STATUSES = (301, 302, 303, 307, 308)
-_OPENER = urllib.request.build_opener(type(
-    "_NoRedirect", (urllib.request.HTTPRedirectHandler,),
-    {"redirect_request": lambda *_a, **_kw: None,
-     **{f"http_error_{status}": lambda *_a, **_kw: None
-        for status in _REDIRECT_STATUSES}})())
 
 
 class IssuerMismatch(ValueError):
@@ -290,15 +288,26 @@ _BLOCKED_HOST_SUFFIXES = (
     ".home.arpa",
 )
 _MAX_UNQUOTE_ROUNDS = 8
-_CGNAT_NET = ipaddress.IPv4Network("100.64.0.0/10")
-_NAT64_WELL_KNOWN_NET = ipaddress.IPv6Network("64:ff9b::/96")
-_NAT64_LOCAL_NET = ipaddress.IPv6Network("64:ff9b:1::/48")
+_BLOCKED_IPV4_NETS = (
+    ipaddress.IPv4Network("100.64.0.0/10"),   # RFC 6598 Shared Address Space (CGNAT)
+    ipaddress.IPv4Network("192.0.0.0/24"),    # RFC 6890 IETF Protocol Assignments (incl. 192.0.0.9 PCP & 192.0.0.10 TURN anycast)
+    ipaddress.IPv4Network("192.88.99.0/24"),  # RFC 7526 Deprecated 6to4 Relay Anycast
+)
+_BLOCKED_IPV6_NETS = (
+    ipaddress.IPv6Network("::ffff:0:0/96"),    # RFC 4291 IPv4-mapped IPv6 (non-globally-routable)
+    ipaddress.IPv6Network("::ffff:0:0:0/96"),  # RFC 2765 IPv4-translated IPv6
+    ipaddress.IPv6Network("64:ff9b::/96"),     # RFC 6052 NAT64 Well-Known Prefix
+    ipaddress.IPv6Network("64:ff9b:1::/48"),   # RFC 8215 NAT64 Local-Use
+    ipaddress.IPv6Network("100::/64"),         # RFC 6666 Discard-Only
+    ipaddress.IPv6Network("2001::/23"),        # RFC 6890 IETF Protocol Assignments (Teredo 2001::/32, anycast, ORCHIDv2 2001:20::/28, DRIP 2001:30::/28)
+    ipaddress.IPv6Network("2002::/16"),        # RFC 3056 6to4
+)
 
 
 def _is_public_unicast_ip(
     addr: ipaddress.IPv4Address | ipaddress.IPv6Address,
 ) -> bool:
-    """True only for globally routable public unicast IP literals (no SSRF targets)."""
+    """True only for globally routable public unicast IP addresses (no SSRF/anycast/special-purpose targets)."""
     if (
         not addr.is_global
         or addr.is_loopback
@@ -311,7 +320,9 @@ def _is_public_unicast_ip(
     ):
         return False
     if isinstance(addr, ipaddress.IPv4Address):
-        return addr not in _CGNAT_NET
+        return not any(addr in net for net in _BLOCKED_IPV4_NETS)
+    if any(addr in net for net in _BLOCKED_IPV6_NETS):
+        return False
     if addr.ipv4_mapped is not None and not _is_public_unicast_ip(addr.ipv4_mapped):
         return False
     if addr.sixtofour is not None and not _is_public_unicast_ip(addr.sixtofour):
@@ -320,11 +331,16 @@ def _is_public_unicast_ip(
         server, client = addr.teredo
         if not (_is_public_unicast_ip(server) and _is_public_unicast_ip(client)):
             return False
-    if addr in _NAT64_WELL_KNOWN_NET or addr in _NAT64_LOCAL_NET:
-        embedded = ipaddress.IPv4Address(int(addr) & 0xFFFFFFFF)
-        if not _is_public_unicast_ip(embedded):
-            return False
     return True
+
+
+def _is_loopback_ip(
+    addr: ipaddress.IPv4Address | ipaddress.IPv6Address,
+) -> bool:
+    """True only for native IPv4/IPv6 loopback addresses (`127.0.0.0/8`, `::1`)."""
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        return False
+    return addr.is_loopback
 
 
 def _is_numeric_label(label: str) -> bool:
@@ -340,39 +356,47 @@ def _is_numeric_label(label: str) -> bool:
     return False
 
 
-def _assert_public_host(host: str) -> None:
-    """Refuse loopback, private, link-local, metadata, non-canonical numeric, and local hosts."""
-    if not host or "%" in host:
+def _assert_public_host(host: str) -> str:
+    """Refuse non-ASCII, non-canonical, loopback, private, link-local, metadata,
+    non-canonical numeric, and local hosts; return the canonical lowercase ASCII host."""
+    if (
+        not isinstance(host, str)
+        or not host
+        or not host.isascii()
+        or "%" in host
+        or any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch.isspace() for ch in host)
+    ):
         raise ValueError("identity provider host is invalid")
     raw_lower = host.lower()
-    if raw_lower.isascii():
-        ascii_host = raw_lower
-    else:
-        try:
-            ascii_host = raw_lower.encode("idna").decode("ascii").lower()
-        except UnicodeError:
-            raise ValueError("identity provider host is invalid") from None
 
     try:
-        addr = ipaddress.ip_address(ascii_host)
+        addr = ipaddress.ip_address(raw_lower)
     except ValueError:
         addr = None
     if addr is not None:
-        if not raw_lower.isascii():
-            raise ValueError(
-                "identity provider host must not be a non-canonical IP address"
-            )
         if not _is_public_unicast_ip(addr):
             raise ValueError("identity provider host must be a public address")
-        return
+        return str(addr)
 
-    if ":" in ascii_host:
+    if ":" in raw_lower:
         raise ValueError("identity provider host is invalid")
 
-    if ascii_host.startswith(".") or ascii_host.endswith(".") or ".." in ascii_host:
+    if (
+        raw_lower.startswith(".")
+        or raw_lower.endswith(".")
+        or ".." in raw_lower
+        or len(raw_lower) > 253
+    ):
         raise ValueError(
-            "identity provider host must not contain empty labels or a trailing dot"
+            "identity provider host must not contain empty labels, a trailing dot, or excessive length"
         )
+
+    try:
+        ascii_host = raw_lower.encode("idna").decode("ascii").lower()
+    except UnicodeError:
+        raise ValueError("identity provider host is invalid") from None
+    if ascii_host != raw_lower:
+        raise ValueError("identity provider host must be canonical ASCII")
 
     if (
         ascii_host in _BLOCKED_HOSTNAMES
@@ -405,6 +429,7 @@ def _assert_public_host(host: str) -> None:
             or not all("a" <= ch <= "z" or "0" <= ch <= "9" or ch == "-" for ch in label)
         ):
             raise ValueError("identity provider host is invalid")
+    return ascii_host
 
 
 def _assert_clean_issuer_path(path: str) -> None:
@@ -514,6 +539,8 @@ def _assert_reachable(url: str) -> None:
         raise ValueError("identity provider URL must not contain userinfo")
     if any(ch.isspace() for ch in parts.netloc):
         raise ValueError("identity provider URL host contains whitespace")
+    if not parts.netloc.isascii():
+        raise ValueError("identity provider URL host must be canonical ASCII")
     try:
         parsed_port = parts.port
     except ValueError:
@@ -541,6 +568,249 @@ def _assert_reachable(url: str) -> None:
             f"{parts.scheme}://{host}"
         )
     _assert_public_host(host)
+
+
+def _format_host_header(
+    ascii_host: str,
+    port: int | None,
+    *,
+    default_port: int,
+) -> str:
+    """Format canonical HTTP `Host` header value without leaking raw pinned IPs."""
+    host_part = f"[{ascii_host}]" if ":" in ascii_host else ascii_host
+    if port is None or port == default_port:
+        return host_part
+    return f"{host_part}:{port}"
+
+
+def _resolve_pinned_endpoints(
+    host: str,
+    port: int,
+    *,
+    allow_ip,
+) -> list[tuple[int, int, int, tuple]]:
+    """Resolve `(host, port)` ONCE and verify `allow_ip` on EVERY returned address."""
+    if not isinstance(port, int) or isinstance(port, bool) or port < 1 or port > 65535:
+        raise ValueError("identity provider port is invalid")
+    infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+    if not infos:
+        raise ValueError("identity provider host did not resolve to any address")
+    endpoints: list[tuple[int, int, int, tuple]] = []
+    seen: set[tuple[int, tuple]] = set()
+    for family, socktype, proto, _canonname, sockaddr in infos:
+        if family not in (socket.AF_INET, socket.AF_INET6):
+            raise ValueError(
+                "identity provider host resolved to an unsupported address family"
+            )
+        if not isinstance(sockaddr, tuple) or len(sockaddr) < 2:
+            raise ValueError("identity provider host resolved to an invalid address")
+        raw_ip = sockaddr[0]
+        resolved_port = sockaddr[1]
+        if (
+            not isinstance(raw_ip, str)
+            or not raw_ip
+            or not raw_ip.isascii()
+            or "%" in raw_ip
+            or resolved_port != port
+        ):
+            raise ValueError("identity provider host resolved to an invalid address")
+        if family == socket.AF_INET6 and len(sockaddr) >= 4 and sockaddr[3] != 0:
+            raise ValueError("identity provider host resolved to a scoped IPv6 address")
+        try:
+            addr = ipaddress.ip_address(raw_ip)
+        except ValueError:
+            raise ValueError(
+                "identity provider host resolved to an invalid address"
+            ) from None
+        if not allow_ip(addr):
+            raise ValueError("identity provider host resolves to a non-public address")
+        key = (family, sockaddr)
+        if key not in seen:
+            seen.add(key)
+            endpoints.append((family, socktype, proto, sockaddr))
+    if not endpoints:
+        raise ValueError("identity provider host did not resolve to any valid address")
+    return endpoints
+
+
+def _connect_pinned_endpoints(
+    endpoints: list[tuple[int, int, int, tuple]],
+    *,
+    timeout,
+    source_address,
+) -> socket.socket:
+    """Connect directly to validated pinned IP endpoints without re-resolving DNS."""
+    last_err: OSError | None = None
+    for family, socktype, proto, sockaddr in endpoints:
+        sock: socket.socket | None = None
+        try:
+            sock = socket.socket(family, socktype, proto)
+            if timeout is not socket._GLOBAL_DEFAULT_TIMEOUT:
+                sock.settimeout(timeout)
+            if source_address:
+                sock.bind(source_address)
+            sock.connect(sockaddr)
+            return sock
+        except OSError as exc:
+            last_err = exc
+            if sock is not None:
+                sock.close()
+        except BaseException:
+            if sock is not None:
+                sock.close()
+            raise
+    if last_err is not None:
+        raise last_err
+    raise OSError("no validated identity provider endpoints available")
+
+
+def _set_tcp_nodelay(sock: socket.socket) -> None:
+    try:
+        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+    except OSError as exc:
+        if exc.errno != errno.ENOPROTOOPT:
+            raise
+
+
+class _PinnedHTTPSConnection(http.client.HTTPSConnection):
+    """HTTPSConnection that resolves DNS once, checks every IP, and pins the socket."""
+
+    def connect(self) -> None:
+        if self._tunnel_host:
+            raise ValueError(
+                "HTTP proxy tunneling is not supported for identity provider connections"
+            )
+        ascii_host = _assert_public_host(self.host)
+        sys.audit("http.client.connect", self, ascii_host, self.port)
+        endpoints = _resolve_pinned_endpoints(
+            ascii_host, self.port, allow_ip=_is_public_unicast_ip
+        )
+        sock = _connect_pinned_endpoints(
+            endpoints,
+            timeout=self.timeout,
+            source_address=self.source_address,
+        )
+        try:
+            _set_tcp_nodelay(sock)
+            self.sock = sock
+            self.sock = self._context.wrap_socket(
+                sock, server_hostname=ascii_host
+            )
+        except BaseException:
+            if self.sock is not None:
+                self.close()
+            else:
+                sock.close()
+            raise
+
+
+class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
+    """HTTPSHandler enforcing single-shot DNS validation and IP-pinned sockets."""
+
+    def __init__(
+        self,
+        debuglevel=None,
+        context=None,
+        check_hostname=None,
+        source_address=None,
+    ):
+        super().__init__(
+            debuglevel=debuglevel,
+            context=context,
+            check_hostname=check_hostname,
+        )
+        self._source_address = source_address
+
+    def https_request(self, req):
+        _assert_reachable(req.full_url)
+        parts = urllib.parse.urlsplit(req.full_url)
+        ascii_host = _assert_public_host(parts.hostname or "")
+        port = _extract_canonical_port(parts.netloc, parts.port)
+        req = super().https_request(req)
+        req.add_unredirected_header(
+            "Host", _format_host_header(ascii_host, port, default_port=443)
+        )
+        return req
+
+    def https_open(self, req):
+        _assert_reachable(req.full_url)
+        conn_kwargs = {"context": self._context}
+        if self._source_address is not None:
+            conn_kwargs["source_address"] = self._source_address
+        return self.do_open(_PinnedHTTPSConnection, req, **conn_kwargs)
+
+
+class _LoopbackHTTPConnection(http.client.HTTPConnection):
+    """HTTPConnection restricted to gated loopback (`SPINE_OIDC_ALLOW_HTTP_LOOPBACK`)."""
+
+    def connect(self) -> None:
+        if self._tunnel_host:
+            raise ValueError(
+                "HTTP proxy tunneling is not supported for identity provider connections"
+            )
+        if (
+            not os.environ.get("SPINE_OIDC_ALLOW_HTTP_LOOPBACK")
+            or self.host not in ("127.0.0.1", "::1", "localhost")
+        ):
+            raise ValueError("an identity provider must be reached over https")
+        sys.audit("http.client.connect", self, self.host, self.port)
+        endpoints = _resolve_pinned_endpoints(
+            self.host, self.port, allow_ip=_is_loopback_ip
+        )
+        sock = _connect_pinned_endpoints(
+            endpoints,
+            timeout=self.timeout,
+            source_address=self.source_address,
+        )
+        try:
+            _set_tcp_nodelay(sock)
+            self.sock = sock
+        except BaseException:
+            sock.close()
+            raise
+
+
+class _LoopbackHTTPHandler(urllib.request.HTTPHandler):
+    """HTTPHandler restricted strictly to loopback when `SPINE_OIDC_ALLOW_HTTP_LOOPBACK` is set."""
+
+    def http_request(self, req):
+        _assert_reachable(req.full_url)
+        return super().http_request(req)
+
+    def http_open(self, req):
+        _assert_reachable(req.full_url)
+        return self.do_open(_LoopbackHTTPConnection, req)
+
+
+_NoRedirect = type(
+    "_NoRedirect",
+    (urllib.request.HTTPRedirectHandler,),
+    {
+        "redirect_request": lambda *_a, **_kw: None,
+        **{
+            f"http_error_{status}": lambda *_a, **_kw: None
+            for status in _REDIRECT_STATUSES
+        },
+    },
+)
+
+
+def _build_opener() -> urllib.request.OpenerDirector:
+    """Dedicated opener: DNS-pinned HTTPS, gated loopback HTTP, no proxies, no redirects."""
+    opener = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.UnknownHandler(),
+        _LoopbackHTTPHandler(),
+        _PinnedHTTPSHandler(),
+        urllib.request.HTTPDefaultErrorHandler(),
+        _NoRedirect(),
+        urllib.request.HTTPErrorProcessor(),
+    ):
+        opener.add_handler(handler)
+    return opener
+
+
+_OPENER = _build_opener()
 
 
 def _reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
