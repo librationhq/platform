@@ -258,13 +258,6 @@ class ExportSubjectsPGTest(unittest.TestCase):
                 member_ref=f"retouch-stu-{i:03d}@example.edu",
                 valid_from=NOW - timedelta(days=30),
             )
-        self._add_member(
-            admin,
-            tenant_id=T_RETOUCH,
-            space="space-b1a-retouch",
-            member_ref="retouch-stu-080@example.edu",
-            valid_from=NOW + timedelta(hours=1),
-        )
 
         # 1. Real assess_and_draft (80 recipients, S1, N1) + record_approval (A1) + fold
         drafted = assess_and_draft(
@@ -287,6 +280,15 @@ class ExportSubjectsPGTest(unittest.TestCase):
         )
         res1 = fold_staging(admin, tenant_id=T_RETOUCH)
         self.assertEqual(res1["quarantined"], 0, res1)
+
+        # Add replacement member 80 before reassessment so audience stays 80 while member 0 expires -> retouch
+        self._add_member(
+            admin,
+            tenant_id=T_RETOUCH,
+            space="space-b1a-retouch",
+            member_ref="retouch-stu-080@example.edu",
+            valid_from=NOW + timedelta(hours=1),
+        )
 
         # 2. Real reassess_notice -> retouch (clears notices.approval_id = NULL, seals S2=80)
         reassessed = reassess_notice(
