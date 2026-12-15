@@ -83,6 +83,7 @@ PERMANENT_MEMBER_DATA_COLUMNS = frozenset({
     ("spine", "delivery_projections", "endpoint"),
     ("spine", "delivery_projections", "page_token"),
     ("spine", "delivery_projections", "recipient_ref"),
+    ("spine", "legal_holds", "scope"),
     ("spine", "member_contacts", "channel"),
     ("spine", "member_contacts", "endpoint"),
     ("spine", "member_contacts", "member_ref"),
@@ -188,6 +189,73 @@ _WORD_RE = re.compile(r"[a-z]+/[a-z]+|[a-z]+", re.IGNORECASE)
 _ALPHA_WORD_RE = re.compile(r"[^\W\d_]+")
 _REPEAT_CHAR_RE = re.compile(r"(.)\1{3,}")
 
+# Cyrillic, Greek, and Latin-extended visual homoglyphs folded to ASCII Latin
+# before checking filler tokens, distinct letters, and repeated-char runs.
+_CONFUSABLE_TO_LATIN = str.maketrans({
+    # Cyrillic uppercase & lowercase
+    "\u0410": "A", "\u0430": "a",  # А / а
+    "\u0412": "B", "\u0432": "b",  # В / в
+    "\u0421": "C", "\u0441": "c",  # С / с
+    "\u0500": "D", "\u0501": "d",  # Ԁ / ԁ
+    "\u0415": "E", "\u0435": "e",  # Е / е
+    "\u0401": "E", "\u0451": "e",  # Ё / ё
+    "\u0404": "E", "\u0454": "e",  # Є / є
+    "\u050c": "G", "\u050d": "g",  # Ԍ / ԍ
+    "\u041d": "H", "\u043d": "h",  # Н / н
+    "\u04ba": "H", "\u04bb": "h",  # Һ / һ
+    "\u0406": "I", "\u0456": "i",  # І / і
+    "\u0407": "I", "\u0457": "i",  # Ї / ї
+    "\u04c0": "I", "\u04cf": "l",  # Ӏ / ӏ
+    "\u0408": "J", "\u0458": "j",  # Ј / ј
+    "\u041a": "K", "\u043a": "k",  # К / к
+    "\u041c": "M", "\u043c": "m",  # М / м
+    "\u041e": "O", "\u043e": "o",  # О / о
+    "\u04e8": "O", "\u04e9": "o",  # Ө / ө
+    "\u0420": "P", "\u0440": "p",  # Р / р
+    "\u051a": "Q", "\u051b": "q",  # Ԛ / ԛ
+    "\u0405": "S", "\u0455": "s",  # Ѕ / ѕ
+    "\u0422": "T", "\u0442": "t",  # Т / т
+    "\u0423": "Y", "\u0443": "y",  # У / у
+    "\u04ae": "Y", "\u04af": "y",  # Ү / ү
+    "\u0474": "V", "\u0475": "v",  # Ѵ / ѵ
+    "\u051c": "W", "\u051d": "w",  # Ԝ / ԝ
+    "\u0425": "X", "\u0445": "x",  # Х / х
+    # Greek uppercase & lowercase
+    "\u0391": "A", "\u03b1": "a",  # Α / α
+    "\u0392": "B", "\u03b2": "b",  # Β / β
+    "\u0395": "E", "\u03b5": "e",  # Ε / ε
+    "\u0396": "Z", "\u03b6": "z",  # Ζ / ζ
+    "\u0397": "H", "\u03b7": "n",  # Η / η
+    "\u0399": "I", "\u03b9": "i",  # Ι / ι
+    "\u039a": "K", "\u03ba": "k",  # Κ / κ
+    "\u039c": "M", "\u03bc": "m",  # Μ / μ
+    "\u039d": "N", "\u03bd": "v",  # Ν / ν
+    "\u039f": "O", "\u03bf": "o",  # Ο / ο
+    "\u03a1": "P", "\u03c1": "p",  # Ρ / ρ
+    "\u03f9": "C", "\u03f2": "c",  # Ϲ / ϲ
+    "\u03a4": "T", "\u03c4": "t",  # Τ / τ
+    "\u03a5": "Y", "\u03c5": "u",  # Υ / υ
+    "\u03a7": "X", "\u03c7": "x",  # Χ / χ
+    # Latin lookalikes
+    "\u0131": "i",  # dotless i
+    "\u017f": "s",  # long s
+})
+
+
+def _letter_script(ch: str) -> str:
+    """Coarse Unicode script tag (`LATIN`, `CYRILLIC`, `GREEK`, etc.)."""
+    name = unicodedata.name(ch, "")
+    return name.split(" ", 1)[0] if name else "UNKNOWN"
+
+
+def _has_mixed_script_word(text: str) -> bool:
+    """True if any alphabetic word mixes Latin with another script (e.g. Cyrillic/Greek)."""
+    for word in _ALPHA_WORD_RE.findall(text):
+        scripts = {_letter_script(ch) for ch in word if ch.isalpha()}
+        if len(scripts) > 1 and "LATIN" in scripts:
+            return True
+    return False
+
 _UNCONDITIONAL_TABLE_CONSTRAINT_STARTERS = frozenset({
     "constraint",
     "check",
@@ -218,52 +286,481 @@ def is_system_schema(schema: str) -> bool:
     )
 
 
-def _strip_sql_comments(sql: str) -> str:
-    """Strip `--` line comments and nested `/* ... */` block comments."""
-    out: list[str] = []
-    i = 0
-    n = len(sql)
-    while i < n:
-        if sql[i] == "-" and i + 1 < n and sql[i + 1] == "-":
-            i += 2
-            while i < n and sql[i] not in ("\n", "\r"):
-                i += 1
-        elif sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
-            depth = 1
-            i += 2
-            while i < n and depth > 0:
-                if sql[i] == "/" and i + 1 < n and sql[i + 1] == "*":
-                    depth += 1
-                    i += 2
-                elif sql[i] == "*" and i + 1 < n and sql[i + 1] == "/":
-                    depth -= 1
-                    i += 2
-                else:
-                    i += 1
-            out.append(" ")
+_NON_ABORTING_RAISE_LEVELS = frozenset({
+    "debug",
+    "log",
+    "info",
+    "notice",
+    "warning",
+})
+
+
+def _is_aborting_raise(tokens: list[tuple[str, str]], idx: int) -> bool:
+    """True when `tokens[idx]` starts an aborting PL/pgSQL `RAISE` statement.
+
+    In PostgreSQL, omitted level defaults to `EXCEPTION` (`RAISE '...'`,
+    `RAISE USING ...`, `RAISE condition_name`, `RAISE SQLSTATE '...'`, bare
+    `RAISE;`). Only `DEBUG`/`LOG`/`INFO`/`NOTICE`/`WARNING` do not abort.
+    """
+    if not _is_word(tokens[idx], "raise"):
+        return False
+    if idx > 0 and tokens[idx - 1] == ("SYM", "."):
+        return False
+    if idx + 1 >= len(tokens):
+        return True
+    nxt = tokens[idx + 1]
+    if nxt in (("SYM", ":"), ("SYM", "=")):
+        return False
+    if nxt[0] == "WORD" and nxt[1] in _NON_ABORTING_RAISE_LEVELS:
+        return False
+    return True
+
+
+def _is_eh_refuse_perform(tokens: list[tuple[str, str]], idx: int) -> bool:
+    """True when `tokens[idx]` starts `PERFORM spine.eh_refuse(...)`."""
+    return (
+        idx + 3 < len(tokens)
+        and _is_word(tokens[idx], "perform")
+        and _is_ident(tokens[idx + 1]) and tokens[idx + 1][1] == "spine"
+        and tokens[idx + 2] == ("SYM", ".")
+        and _is_ident(tokens[idx + 3]) and tokens[idx + 3][1] == "eh_refuse"
+    )
+
+
+def _strip_outer_parens(tokens: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    while len(tokens) >= 2 and tokens[0] == ("SYM", "(") and tokens[-1] == ("SYM", ")"):
+        if _skip_parens(tokens, 0) == len(tokens):
+            tokens = tokens[1:-1]
         else:
-            out.append(sql[i])
-            i += 1
-    return "".join(out)
+            break
+    return tokens
 
 
-def forbids_delete_unconditionally(prosrc: str) -> bool:
-    """True when a `BEFORE DELETE` trigger function (with no `WHEN` clause)
-    unconditionally raises instead of returning `OLD`."""
-    cleaned = _strip_sql_comments(prosrc)
-    collapsed = " ".join(cleaned.split())
-    if re.search(r"(?i)\bBEGIN\s+RAISE\s+EXCEPTION\b", collapsed):
-        return True
-    if re.search(
-        r"(?i)\bIF\s+TG_OP\s*(?:=\s*'DELETE'|IN\s*\([^)]*'DELETE'[^)]*\))"
-        r"\s+THEN\s+(?:RAISE\s+EXCEPTION|PERFORM\s+spine\.eh_refuse)\b",
-        collapsed,
+def _split_top_level_keyword(
+    tokens: list[tuple[str, str]], keyword: str,
+) -> list[list[tuple[str, str]]]:
+    parts: list[list[tuple[str, str]]] = []
+    cur: list[tuple[str, str]] = []
+    depth = 0
+    for tok in tokens:
+        if tok == ("SYM", "("):
+            depth += 1
+            cur.append(tok)
+        elif tok == ("SYM", ")"):
+            depth = max(0, depth - 1)
+            cur.append(tok)
+        elif depth == 0 and _is_word(tok, keyword):
+            parts.append(cur)
+            cur = []
+        else:
+            cur.append(tok)
+    if parts:
+        parts.append(cur)
+    return parts
+
+
+def _eval_tg_op_for_delete(cond: list[tuple[str, str]]) -> bool | None:
+    """Evaluate a PL/pgSQL boolean condition under `TG_OP = 'DELETE'`.
+
+    Returns `True` if definitely true on DELETE, `False` if definitely false on
+    DELETE, or `None` if it depends on runtime row/table state.
+    """
+    cond = _strip_outer_parens(cond)
+    if not cond:
+        return None
+    or_parts = _split_top_level_keyword(cond, "or")
+    if or_parts:
+        vals = [_eval_tg_op_for_delete(p) for p in or_parts]
+        if any(v is True for v in vals):
+            return True
+        if all(v is False for v in vals):
+            return False
+        return None
+    and_parts = _split_top_level_keyword(cond, "and")
+    if and_parts:
+        vals = [_eval_tg_op_for_delete(p) for p in and_parts]
+        if any(v is False for v in vals):
+            return False
+        if all(v is True for v in vals):
+            return True
+        return None
+    if _is_word(cond[0], "not"):
+        inner = _eval_tg_op_for_delete(cond[1:])
+        return None if inner is None else (not inner)
+
+    # TG_OP = 'X' | 'X' = TG_OP
+    if len(cond) == 3 and cond[1] == ("SYM", "="):
+        if _is_word(cond[0], "tg_op") and cond[2][0] == "STRING":
+            return cond[2][1].upper() == "DELETE"
+        if cond[0][0] == "STRING" and _is_word(cond[2], "tg_op"):
+            return cond[0][1].upper() == "DELETE"
+    # TG_OP <> 'X' | TG_OP != 'X' (and reversed)
+    if len(cond) == 4 and cond[1:3] in (
+        [("SYM", "<"), ("SYM", ">")],
+        [("SYM", "!"), ("SYM", "=")],
     ):
-        return True
-    if not re.search(r"(?i)\bRETURN\s+OLD\b", collapsed) and re.search(
-        r"(?i)\bRAISE\s+EXCEPTION\b", collapsed
+        if _is_word(cond[0], "tg_op") and cond[3][0] == "STRING":
+            return cond[3][1].upper() != "DELETE"
+        if cond[0][0] == "STRING" and _is_word(cond[3], "tg_op"):
+            return cond[0][1].upper() != "DELETE"
+    # TG_OP IS [NOT] DISTINCT FROM 'X'
+    if (
+        len(cond) == 5
+        and _is_word(cond[0], "tg_op")
+        and _is_word(cond[1], "is")
+        and _is_word(cond[2], "distinct")
+        and _is_word(cond[3], "from")
+        and cond[4][0] == "STRING"
     ):
+        return cond[4][1].upper() != "DELETE"
+    if (
+        len(cond) == 6
+        and _is_word(cond[0], "tg_op")
+        and _is_word(cond[1], "is")
+        and _is_word(cond[2], "not")
+        and _is_word(cond[3], "distinct")
+        and _is_word(cond[4], "from")
+        and cond[5][0] == "STRING"
+    ):
+        return cond[5][1].upper() == "DELETE"
+    # TG_OP [NOT] IN ('A', 'B', ...)
+    if _is_word(cond[0], "tg_op"):
+        k = 1
+        is_not = False
+        if k < len(cond) and _is_word(cond[k], "not"):
+            is_not = True
+            k += 1
+        if (
+            k + 1 < len(cond)
+            and _is_word(cond[k], "in")
+            and cond[k + 1] == ("SYM", "(")
+            and _skip_parens(cond, k + 1) == len(cond)
+        ):
+            items = _split_top_level_commas(cond[k + 2:-1])
+            if items and all(len(it) == 1 and it[0][0] == "STRING" for it in items):
+                in_set = any(it[0][1].upper() == "DELETE" for it in items)
+                return (not in_set) if is_not else in_set
+            if not is_not and any(
+                len(it) == 1 and it[0][0] == "STRING" and it[0][1].upper() == "DELETE"
+                for it in items
+            ):
+                return True
+    return None
+
+
+def _resolve_branch_arms(
+    arms: list[tuple[bool | None, bool | None]],
+    else_outcome: bool | None,
+    has_else: bool,
+) -> bool | None:
+    """Resolve `IF`/`ELSIF`/`CASE` arm outcomes under `TG_OP = 'DELETE'`."""
+    possible: list[bool | None] = []
+    for cv, arm_out in arms:
+        if cv is False:
+            continue
+        if cv is True:
+            if not possible:
+                return arm_out
+            possible.append(arm_out)
+            # Definite arm reached; no later arms or ELSE can execute
+            if all(p is True for p in possible):
+                return True
+            if all(p is False for p in possible):
+                return False
+            return None
+        # cv is None: arm may or may not execute
+        possible.append(arm_out)
+    # Fell past all conditional arms
+    if not possible:
+        return else_outcome if has_else else None
+    possible.append(else_outcome if has_else else None)
+    if all(p is True for p in possible):
         return True
+    if all(p is False for p in possible):
+        return False
+    return None
+
+
+def _scan_to_top_level_word(
+    tokens: list[tuple[str, str]], pos: int, target: str,
+) -> tuple[list[tuple[str, str]], int]:
+    """Read tokens starting at `pos` until top-level `WORD(target)`."""
+    start = pos
+    depth = 0
+    n = len(tokens)
+    while pos < n:
+        if tokens[pos] == ("SYM", "("):
+            depth += 1
+        elif tokens[pos] == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and _is_word(tokens[pos], target):
+            return tokens[start:pos], pos + 1
+        pos += 1
+    return tokens[start:pos], pos
+
+
+def _skip_plpgsql_simple_stmt(tokens: list[tuple[str, str]], pos: int) -> int:
+    """Advance past the terminating `;` of a simple PL/pgSQL statement."""
+    n = len(tokens)
+    while pos < n and tokens[pos] != ("SYM", ";"):
+        pos += 1
+    return pos + 1 if pos < n else n
+
+
+def _eval_plpgsql_block(
+    tokens: list[tuple[str, str]],
+    pos: int,
+    stop_words: frozenset[str],
+    *,
+    is_before_row: bool,
+) -> tuple[bool | None, int]:
+    """Evaluate a sequence of PL/pgSQL statements under `TG_OP = 'DELETE'`.
+
+    Returns `(outcome, new_pos)` where `outcome` is:
+      - `True`: unconditionally forbids DELETE (aborting `RAISE`, `eh_refuse`,
+        or `RETURN NULL` when `is_before_row=True`)
+      - `False`: explicitly allows DELETE (`RETURN OLD` / non-null return, or
+        any `RETURN` when `is_before_row=False`)
+      - `None`: falls through to subsequent statements
+    """
+    n = len(tokens)
+    outcome: bool | None = None
+    while pos < n:
+        if tokens[pos] == ("SYM", ";"):
+            pos += 1
+            continue
+        # Optional PL/pgSQL block label `<<label>>`
+        if (
+            pos + 4 < n
+            and tokens[pos] == ("SYM", "<")
+            and tokens[pos + 1] == ("SYM", "<")
+            and _is_ident(tokens[pos + 2])
+            and tokens[pos + 3] == ("SYM", ">")
+            and tokens[pos + 4] == ("SYM", ">")
+        ):
+            pos += 5
+            continue
+        if tokens[pos][0] == "WORD" and tokens[pos][1] in stop_words:
+            break
+
+        tok = tokens[pos]
+        if _is_word(tok, "if"):
+            cond, pos = _scan_to_top_level_word(tokens, pos + 1, "then")
+            arm_out, pos = _eval_plpgsql_block(
+                tokens, pos, frozenset({"elsif", "elseif", "else", "end"}),
+                is_before_row=is_before_row,
+            )
+            arms: list[tuple[bool | None, bool | None]] = [
+                (_eval_tg_op_for_delete(cond), arm_out)
+            ]
+            while pos < n and tokens[pos][0] == "WORD" and tokens[pos][1] in ("elsif", "elseif"):
+                cond, pos = _scan_to_top_level_word(tokens, pos + 1, "then")
+                arm_out, pos = _eval_plpgsql_block(
+                    tokens, pos, frozenset({"elsif", "elseif", "else", "end"}),
+                    is_before_row=is_before_row,
+                )
+                arms.append((_eval_tg_op_for_delete(cond), arm_out))
+            has_else = False
+            else_out: bool | None = None
+            if pos < n and _is_word(tokens[pos], "else"):
+                has_else = True
+                else_out, pos = _eval_plpgsql_block(
+                    tokens, pos + 1, frozenset({"end"}),
+                    is_before_row=is_before_row,
+                )
+            if pos < n and _is_word(tokens[pos], "end"):
+                pos += 1
+                if pos < n and _is_word(tokens[pos], "if"):
+                    pos += 1
+                if pos < n and tokens[pos] == ("SYM", ";"):
+                    pos += 1
+            if outcome is None:
+                resolved = _resolve_branch_arms(arms, else_out, has_else)
+                if resolved is not None:
+                    outcome = resolved
+            continue
+
+        if _is_word(tok, "case"):
+            pos += 1
+            is_searched = pos < n and _is_word(tokens[pos], "when")
+            selector_is_tg_op = False
+            if not is_searched:
+                sel_tokens, pos_after_when = _scan_to_top_level_word(tokens, pos, "when")
+                sel_clean = _strip_outer_parens(sel_tokens)
+                selector_is_tg_op = len(sel_clean) == 1 and _is_word(sel_clean[0], "tg_op")
+                # Back up onto the `WHEN` keyword so the loop below reads it uniformly
+                pos = pos_after_when - 1 if pos_after_when > pos else pos
+            arms = []
+            while pos < n and _is_word(tokens[pos], "when"):
+                when_tokens, pos = _scan_to_top_level_word(tokens, pos + 1, "then")
+                arm_out, pos = _eval_plpgsql_block(
+                    tokens, pos, frozenset({"when", "else", "end"}),
+                    is_before_row=is_before_row,
+                )
+                if is_searched:
+                    cv = _eval_tg_op_for_delete(when_tokens)
+                elif selector_is_tg_op:
+                    items = _split_top_level_commas(when_tokens)
+                    if items and all(len(it) == 1 and it[0][0] == "STRING" for it in items):
+                        cv = any(it[0][1].upper() == "DELETE" for it in items)
+                    elif any(
+                        len(it) == 1 and it[0][0] == "STRING" and it[0][1].upper() == "DELETE"
+                        for it in items
+                    ):
+                        cv = True
+                    else:
+                        cv = None
+                else:
+                    cv = None
+                arms.append((cv, arm_out))
+            has_else = False
+            else_out = None
+            if pos < n and _is_word(tokens[pos], "else"):
+                has_else = True
+                else_out, pos = _eval_plpgsql_block(
+                    tokens, pos + 1, frozenset({"end"}),
+                    is_before_row=is_before_row,
+                )
+            if pos < n and _is_word(tokens[pos], "end"):
+                pos += 1
+                if pos < n and _is_word(tokens[pos], "case"):
+                    pos += 1
+                if pos < n and tokens[pos] == ("SYM", ";"):
+                    pos += 1
+            if outcome is None:
+                resolved = _resolve_branch_arms(arms, else_out, has_else)
+                if resolved is not None:
+                    outcome = resolved
+            continue
+
+        if _is_word(tok, "declare") or _is_word(tok, "begin"):
+            if _is_word(tok, "declare"):
+                _, pos = _scan_to_top_level_word(tokens, pos + 1, "begin")
+            else:
+                pos += 1
+            sub_out, pos = _eval_plpgsql_block(
+                tokens, pos, frozenset({"exception", "end"}),
+                is_before_row=is_before_row,
+            )
+            if pos < n and _is_word(tokens[pos], "exception"):
+                pos += 1
+                while pos < n and _is_word(tokens[pos], "when"):
+                    _, pos = _scan_to_top_level_word(tokens, pos + 1, "then")
+                    _, pos = _eval_plpgsql_block(
+                        tokens, pos, frozenset({"when", "end"}),
+                        is_before_row=is_before_row,
+                    )
+            if pos < n and _is_word(tokens[pos], "end"):
+                pos += 1
+                if pos < n and _is_ident(tokens[pos]):
+                    pos += 1
+                if pos < n and tokens[pos] == ("SYM", ";"):
+                    pos += 1
+            if outcome is None and sub_out is not None:
+                outcome = sub_out
+            continue
+
+        if tok[0] == "WORD" and tok[1] in ("loop", "while", "for", "foreach"):
+            if _is_word(tok, "loop"):
+                pos += 1
+            else:
+                _, pos = _scan_to_top_level_word(tokens, pos + 1, "loop")
+            _, pos = _eval_plpgsql_block(
+                tokens, pos, frozenset({"end"}),
+                is_before_row=is_before_row,
+            )
+            if pos < n and _is_word(tokens[pos], "end"):
+                pos += 1
+                if pos < n and _is_word(tokens[pos], "loop"):
+                    pos += 1
+                if pos < n and _is_ident(tokens[pos]):
+                    pos += 1
+                if pos < n and tokens[pos] == ("SYM", ";"):
+                    pos += 1
+            continue
+
+        if _is_word(tok, "raise"):
+            if _is_aborting_raise(tokens, pos) and outcome is None:
+                outcome = True
+            pos = _skip_plpgsql_simple_stmt(tokens, pos + 1)
+            continue
+
+        if _is_word(tok, "perform"):
+            if _is_eh_refuse_perform(tokens, pos) and outcome is None:
+                outcome = True
+            pos = _skip_plpgsql_simple_stmt(tokens, pos + 1)
+            continue
+
+        if _is_word(tok, "return"):
+            end_stmt = pos + 1
+            while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                end_stmt += 1
+            ret_expr = _strip_outer_parens(tokens[pos + 1:end_stmt])
+            is_ret_null = len(ret_expr) == 1 and _is_word(ret_expr[0], "null")
+            if outcome is None:
+                outcome = True if (is_ret_null and is_before_row) else False
+            pos = end_stmt + 1 if end_stmt < n else n
+            continue
+
+        # Any other simple statement (assignment, SQL DML, GET DIAGNOSTICS, etc.)
+        pos = _skip_plpgsql_simple_stmt(tokens, pos + 1)
+    return outcome, pos
+
+
+def forbids_delete_unconditionally(
+    prosrc: str, *, is_before_row: bool = True,
+) -> bool:
+    """True when an active DELETE trigger function (with no `WHEN` clause)
+    unconditionally prevents deletion.
+
+    Tokenizes `prosrc` cleanly (never misinterpreting `--` or `/*` inside SQL
+    strings) and recognizes:
+    - Aborting `RAISE` statements including default-level `RAISE '...'` and
+      `RAISE USING ...` (both `BEFORE` and `AFTER` triggers),
+    - `PERFORM spine.eh_refuse(...)`,
+    - `RETURN NULL` on `BEFORE DELETE FOR EACH ROW` triggers (`is_before_row=True`,
+      never on `AFTER` or `FOR EACH STATEMENT` triggers where the return value
+      is ignored by PostgreSQL),
+    - Unconditional DELETE branches across `IF` / `ELSIF` / `ELSEIF` / `ELSE`
+      and simple or searched `CASE` statements.
+    """
+    tokens = tokenize_sql(prosrc, strict=False)
+    # Locate the main PL/pgSQL block `BEGIN`
+    begin_idx = next(
+        (i for i, tok in enumerate(tokens) if _is_word(tok, "begin")),
+        None,
+    )
+    if begin_idx is None:
+        return False
+    outcome, _ = _eval_plpgsql_block(
+        tokens,
+        begin_idx + 1,
+        frozenset({"exception", "end"}),
+        is_before_row=is_before_row,
+    )
+    return outcome is True
+
+
+def rule_forbids_delete_unconditionally(ruledef: str) -> bool:
+    """True when a `pg_get_ruledef()` SQL string defines an unconditional
+    `ON DELETE DO INSTEAD` rule that suppresses deletion (e.g. `DO INSTEAD NOTHING`)."""
+    tokens = tokenize_sql(ruledef, strict=False)
+    n = len(tokens)
+    for i in range(n - 3):
+        if _is_word(tokens[i], "on") and _is_word(tokens[i + 1], "delete") and _is_word(tokens[i + 2], "to"):
+            try:
+                _schema, _table, k = _read_qname(tokens, i + 3)
+            except ValueError:
+                return False
+            # Any `WHERE` clause before `DO` makes the rule conditional
+            if k + 1 >= n or not _is_word(tokens[k], "do") or not _is_word(tokens[k + 1], "instead"):
+                return False
+            action_tokens = tokens[k + 2:]
+            if action_tokens and _is_word(action_tokens[0], "nothing"):
+                return True
+            # An unconditional `DO INSTEAD` whose replacement actions contain no
+            # `DELETE` also suppresses row deletion.
+            return not any(_is_word(t, "delete") for t in action_tokens)
     return False
 
 
@@ -415,6 +912,16 @@ def _read_optional_uescape(sql: str, idx: int, *, strict: bool) -> tuple[str, in
     return "\\", idx
 
 
+def _is_pg_dolq_start(ch: str) -> bool:
+    """PG18 `scan.l` `dolq_start`: `[A-Za-z\\200-\\377_]`."""
+    return (ch.isascii() and (ch.isalpha() or ch == "_")) or ord(ch) >= 0x80
+
+
+def _is_pg_dolq_cont(ch: str) -> bool:
+    """PG18 `scan.l` `dolq_cont`: `[A-Za-z\\200-\\377_0-9]`."""
+    return (ch.isascii() and (ch.isalnum() or ch == "_")) or ord(ch) >= 0x80
+
+
 def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
     """Lex PostgreSQL SQL into typed tokens: WORD, QIDENT, STRING, NUM, SYM.
 
@@ -465,14 +972,15 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             if depth != 0 and strict:
                 raise ValueError("unterminated block comment in SQL")
             continue
-        # Dollar-quoted string $tag$...$tag$ (never positional $1, $2, ...)
+        # Dollar-quoted string $tag$...$tag$ (PG18 scan.l allows any byte >= 0x80
+        # in dolq_start/dolq_cont; never positional $1, $2, ...)
         if ch == "$":
             j = i + 1
             tag: str | None = None
             if j < n and sql[j] == "$":
                 tag = "$$"
-            elif j < n and (sql[j].isalpha() or sql[j] == "_"):
-                while j < n and (sql[j].isalnum() or sql[j] == "_"):
+            elif j < n and _is_pg_dolq_start(sql[j]):
+                while j < n and _is_pg_dolq_cont(sql[j]):
                     j += 1
                 if j < n and sql[j] == "$":
                     tag = sql[i:j + 1]
@@ -704,15 +1212,47 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
 
 
 def _split_statements(tokens: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
+    """Split tokens on top-level `;`, keeping multi-statement `BEGIN ATOMIC ... END`
+    function/procedure bodies intact across inner semicolons (and tracking inner
+    `CASE ... END` expressions so they never prematurely close `BEGIN ATOMIC`)."""
     stmts: list[list[tuple[str, str]]] = []
     cur: list[tuple[str, str]] = []
-    for tok in tokens:
-        if tok == ("SYM", ";"):
+    atomic_depth = 0
+    case_depth = 0
+    i = 0
+    n = len(tokens)
+    while i < n:
+        tok = tokens[i]
+        if (
+            tok == ("WORD", "begin")
+            and i + 1 < n
+            and tokens[i + 1] == ("WORD", "atomic")
+        ):
+            atomic_depth += 1
+            cur.append(tok)
+            cur.append(tokens[i + 1])
+            i += 2
+            continue
+        if atomic_depth > 0 and tok == ("WORD", "case"):
+            case_depth += 1
+            cur.append(tok)
+            i += 1
+            continue
+        if atomic_depth > 0 and tok == ("WORD", "end"):
+            if case_depth > 0:
+                case_depth -= 1
+            else:
+                atomic_depth -= 1
+            cur.append(tok)
+            i += 1
+            continue
+        if tok == ("SYM", ";") and atomic_depth == 0:
             if cur:
                 stmts.append(cur)
                 cur = []
         else:
             cur.append(tok)
+        i += 1
     if cur:
         stmts.append(cur)
     return stmts
@@ -841,6 +1381,56 @@ def _has_select_into(stmt: list[tuple[str, str]]) -> bool:
                 i = _skip_parens(stmt, i)
             else:
                 break
+            # Optional PG14+ SEARCH {BREADTH|DEPTH} FIRST BY <col>[, ...] SET <col>
+            if i < n and _is_word(stmt[i], "search"):
+                i += 1
+                if i < n and stmt[i][0] == "WORD" and stmt[i][1] in ("breadth", "depth"):
+                    i += 1
+                if i < n and _is_word(stmt[i], "first"):
+                    i += 1
+                if i < n and _is_word(stmt[i], "by"):
+                    i += 1
+                    while i < n and _is_ident(stmt[i]):
+                        i += 1
+                        if i < n and stmt[i] == ("SYM", ","):
+                            i += 1
+                            continue
+                        break
+                if i < n and _is_word(stmt[i], "set"):
+                    i += 1
+                    if i < n and _is_ident(stmt[i]):
+                        i += 1
+            # Optional PG14+ CYCLE <col>[, ...] SET <col> [TO <const> DEFAULT <const>] USING <col>
+            if i < n and _is_word(stmt[i], "cycle"):
+                i += 1
+                while i < n and _is_ident(stmt[i]):
+                    i += 1
+                    if i < n and stmt[i] == ("SYM", ","):
+                        i += 1
+                        continue
+                    break
+                if i < n and _is_word(stmt[i], "set"):
+                    i += 1
+                    if i < n and _is_ident(stmt[i]):
+                        i += 1
+                if i < n and _is_word(stmt[i], "to"):
+                    i += 1
+                    while i < n and not _is_word(stmt[i], "default"):
+                        if stmt[i] == ("SYM", "("):
+                            i = _skip_parens(stmt, i)
+                        else:
+                            i += 1
+                    if i < n and _is_word(stmt[i], "default"):
+                        i += 1
+                        while i < n and not _is_word(stmt[i], "using"):
+                            if stmt[i] == ("SYM", "("):
+                                i = _skip_parens(stmt, i)
+                            else:
+                                i += 1
+                if i < n and _is_word(stmt[i], "using"):
+                    i += 1
+                    if i < n and _is_ident(stmt[i]):
+                        i += 1
             if i < n and stmt[i] == ("SYM", ","):
                 i += 1
                 continue
@@ -1285,6 +1875,28 @@ def _find_ddl_in_block_tokens(
                     end_stmt += 1
                 if _has_select_into(tokens[i:end_stmt]):
                     return "SELECT ... INTO inside block"
+        # EXPLAIN inside block (EXPLAIN ANALYZE executes CREATE TABLE AS / SELECT INTO / MATVIEW)
+        elif _is_word(tok, "explain"):
+            prev = tokens[i - 1] if i > 0 else None
+            at_stmt_start = (
+                prev is None
+                or prev == ("SYM", ";")
+                or prev == ("SYM", "(")
+                or (
+                    prev[0] == "WORD"
+                    and prev[1] in ("begin", "then", "else", "loop", "atomic")
+                )
+            )
+            if at_stmt_start:
+                return "EXPLAIN inside block"
+        # IMPORT FOREIGN SCHEMA inside block
+        elif (
+            _is_word(tok, "import")
+            and i + 2 < n
+            and _is_word(tokens[i + 1], "foreign")
+            and _is_word(tokens[i + 2], "schema")
+        ):
+            return "IMPORT FOREIGN SCHEMA inside block"
         # EXECUTE <expr> inside PL/pgSQL block (no exemption for `function`/`procedure`
         # because CREATE TRIGGER is already refused inside blocks, and unreserved
         # keywords `function`/`procedure` are legal PL/pgSQL variable names).
@@ -1353,6 +1965,27 @@ def derive_tables_from_sql(
                     )
                 continue
 
+            # Top-level EXPLAIN [...] -> fail closed (EXPLAIN ANALYZE executes
+            # CREATE TABLE AS, SELECT ... INTO, CREATE MATERIALIZED VIEW, etc.)
+            if _is_word(stmt[0], "explain"):
+                raise ValueError(
+                    f"{source_name}: EXPLAIN is refused statically because "
+                    "EXPLAIN ANALYZE can execute DDL and create relations"
+                )
+
+            # Top-level IMPORT FOREIGN SCHEMA -> fail closed (creates persisted
+            # relkind='f' foreign tables outside explicit CREATE TABLE DDL)
+            if (
+                _is_word(stmt[0], "import")
+                and len(stmt) >= 3
+                and _is_word(stmt[1], "foreign")
+                and _is_word(stmt[2], "schema")
+            ):
+                raise ValueError(
+                    f"{source_name}: IMPORT FOREIGN SCHEMA is refused statically; "
+                    "persisted foreign tables require explicit manifest coverage"
+                )
+
             # Top-level SELECT ... INTO / WITH ... SELECT ... INTO -> fail closed
             if _has_select_into(stmt):
                 raise ValueError(
@@ -1360,24 +1993,27 @@ def derive_tables_from_sql(
                     "creates a relation outside explicit CREATE TABLE DDL"
                 )
 
-            # Top-level DO [LANGUAGE ...] <body> -> fail closed if DDL / opaque EXECUTE
+            # Top-level DO [LANGUAGE ...] <body> -> fail closed if stringless or DDL / opaque EXECUTE
             if _is_word(stmt[0], "do"):
-                for tok in stmt[1:]:
-                    if tok[0] == "STRING":
-                        body = tok[1]
-                        body_sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
-                        if (
-                            source_name == _LANDED_0109_SCAN_SOURCE
-                            and body_sha == _LANDED_0109_SCAN_SHA256
-                        ):
-                            continue
-                        hit = _find_ddl_in_block_tokens(
-                            tokenize_sql(body, strict=False)
+                str_bodies = [tok[1] for tok in stmt[1:] if tok[0] == "STRING"]
+                if not str_bodies:
+                    raise ValueError(
+                        f"{source_name}: stringless or opaque DO statement is refused statically"
+                    )
+                for body in str_bodies:
+                    body_sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
+                    if (
+                        source_name == _LANDED_0109_SCAN_SOURCE
+                        and body_sha == _LANDED_0109_SCAN_SHA256
+                    ):
+                        continue
+                    hit = _find_ddl_in_block_tokens(
+                        tokenize_sql(body, strict=False)
+                    )
+                    if hit is not None:
+                        raise ValueError(
+                            f"{source_name}: refused opaque DDL ({hit})"
                         )
-                        if hit is not None:
-                            raise ValueError(
-                                f"{source_name}: refused opaque DDL ({hit})"
-                            )
                 continue
 
             # Top-level ALTER SCHEMA / ALTER TYPE -> fail closed
@@ -1424,9 +2060,23 @@ def derive_tables_from_sql(
                 if j_fn < len(stmt) and stmt[j_fn][0] == "WORD" and stmt[j_fn][1] in (
                     "function", "procedure",
                 ):
-                    # Check both `AS '<body_string>'` and SQL-standard `BEGIN ATOMIC ... END`
+                    fn_kind = stmt[j_fn][1].upper()
+                    # Fail closed on SQL-standard `BEGIN ATOMIC ... END` bodies
+                    for k in range(j_fn + 1, len(stmt) - 1):
+                        if _is_word(stmt[k], "begin") and _is_word(stmt[k + 1], "atomic"):
+                            raise ValueError(
+                                f"{source_name}: BEGIN ATOMIC {fn_kind} body is refused statically"
+                            )
+                    # Require explicit `AS '<body_string>'` (refuse stringless `RETURN` or C-lib `AS 'obj', 'sym'`)
+                    found_as_body = False
                     for k in range(j_fn + 1, len(stmt)):
                         if _is_word(stmt[k], "as") and k + 1 < len(stmt) and stmt[k + 1][0] == "STRING":
+                            if k + 2 < len(stmt) and stmt[k + 2] == ("SYM", ","):
+                                raise ValueError(
+                                    f"{source_name}: external C-library AS clause in "
+                                    f"CREATE {fn_kind} is refused statically"
+                                )
+                            found_as_body = True
                             body = stmt[k + 1][1]
                             body_sha = hashlib.sha256(body.encode("utf-8")).hexdigest()
                             if (
@@ -1440,20 +2090,13 @@ def derive_tables_from_sql(
                             if hit is not None:
                                 raise ValueError(
                                     f"{source_name}: refused DDL/EXECUTE in "
-                                    f"CREATE {stmt[j_fn][1].upper()} ({hit})"
+                                    f"CREATE {fn_kind} ({hit})"
                                 )
-                        if (
-                            _is_word(stmt[k], "begin")
-                            and k + 1 < len(stmt)
-                            and _is_word(stmt[k + 1], "atomic")
-                        ):
-                            hit = _find_ddl_in_block_tokens(stmt[k + 2:])
-                            if hit is not None:
-                                raise ValueError(
-                                    f"{source_name}: refused DDL in BEGIN ATOMIC "
-                                    f"{stmt[j_fn][1].upper()} ({hit})"
-                                )
-                            break
+                    if not found_as_body:
+                        raise ValueError(
+                            f"{source_name}: CREATE {fn_kind} without an explicit "
+                            "AS <string> body is refused statically"
+                        )
                     continue
 
                 # CREATE SCHEMA [IF NOT EXISTS] [name] [AUTHORIZATION role] -> refuse inline DDL
@@ -1896,30 +2539,35 @@ def _validate_purpose(fq: str, purpose: object) -> list[str]:
         if unicodedata.category(ch) not in ("Mn", "Me", "Mc")
     )
     collapsed = " ".join(normalized.split())
+    folded = collapsed.translate(_CONFUSABLE_TO_LATIN)
     errs: list[str] = []
+    if _has_mixed_script_word(collapsed):
+        errs.append(
+            f"{fq}: purpose contains mixed-script confusable word(s): {purpose!r}"
+        )
     if len(collapsed) < MIN_PURPOSE_LEN:
         errs.append(
             f"{fq}: purpose too short (< {MIN_PURPOSE_LEN} collapsed base chars): "
             f"{purpose!r}"
         )
-    distinct_alpha = {ch.lower() for ch in collapsed if ch.isalpha()}
+    distinct_alpha = {ch.lower() for ch in folded if ch.isalpha()}
     if len(distinct_alpha) < 3:
         errs.append(
             f"{fq}: purpose must contain at least 3 distinct alphabetic "
             f"letters: {purpose!r}"
         )
-    alpha_words = _ALPHA_WORD_RE.findall(collapsed)
+    alpha_words = _ALPHA_WORD_RE.findall(folded)
     if len(alpha_words) < 2:
         errs.append(
             f"{fq}: purpose must contain at least 2 alphabetic words: "
             f"{purpose!r}"
         )
-    if _REPEAT_CHAR_RE.search(collapsed):
+    if _REPEAT_CHAR_RE.search(folded):
         errs.append(
             f"{fq}: purpose contains a repeated-character run (>= 4): "
             f"{purpose!r}"
         )
-    norm_tokens = [w.lower() for w in _WORD_RE.findall(collapsed)]
+    norm_tokens = [w.lower() for w in _WORD_RE.findall(folded)]
     banned_hits = sorted({w for w in norm_tokens if w in _BANNED_FILLER_TOKENS})
     if banned_hits:
         errs.append(
@@ -2121,6 +2769,55 @@ class FieldPurposeManifestStatic(unittest.TestCase):
             [],
             "permanent member-data ratchet mismatch:\n" + "\n".join(errors),
         )
+
+    def test_legal_holds_scope_classified_as_member_contact_and_pinned(self):
+        """Round 2 P1-3: `spine.legal_holds.scope` stores raw `person_ref`
+        for `kind == 'person'` and must be classified as `member_contact` and
+        pinned in `PERMANENT_MEMBER_DATA_COLUMNS`."""
+        manifest = load_manifest(MANIFEST_PATH)
+        entry = manifest["spine"]["legal_holds"]["scope"]
+        self.assertEqual(entry["data_class"], "member_contact")
+        self.assertEqual(entry["retention_basis"], "permanent_proof")
+        self.assertIn("person_ref", entry["purpose"])
+        self.assertIn(("spine", "legal_holds", "scope"), PERMANENT_MEMBER_DATA_COLUMNS)
+
+    def test_manifest_purposes_match_schema_constraints_and_envelope_mode(self):
+        """Round 2 P2-4: verify the 7 factual manifest purposes match actual
+        migrations' CHECK constraints and `envelope.py` wrap mode."""
+        manifest = load_manifest(MANIFEST_PATH)
+        pause_cause = manifest["spine"]["retention_pauses"]["cause"]["purpose"]
+        for tok in ("hold", "discovery", "restore", "exit"):
+            self.assertIn(tok, pause_cause)
+        self.assertNotIn("legal_hold", pause_cause)
+        self.assertNotIn("open_appeal", pause_cause)
+
+        clock_state = manifest["spine"]["retention_clocks"]["state"]["purpose"]
+        for tok in ("running", "paused"):
+            self.assertIn(tok, clock_state)
+        self.assertNotIn("shredded", clock_state)
+
+        supp_reason = manifest["spine"]["endpoint_suppressions"]["reason"]["purpose"]
+        for tok in ("reassigned", "closed", "confirmed_departed", "channel_opt_out"):
+            self.assertIn(tok, supp_reason)
+
+        outbox_state = manifest["spine"]["outbox"]["state"]["purpose"]
+        for tok in ("pending", "claimed", "executed", "acknowledged", "dead_letter"):
+            self.assertIn(tok, outbox_state)
+        self.assertNotIn("dead_lettered", outbox_state)
+
+        attempt_state = manifest["spine"]["page_delivery_attempts"]["state"]["purpose"]
+        for tok in ("submitting", "unknown", "accepted", "refused"):
+            self.assertIn(tok, attempt_state)
+
+        delta_dir = manifest["spine"]["impact_deltas"]["direction"]["purpose"]
+        for tok in ("addition", "removal"):
+            self.assertIn(tok, delta_dir)
+        self.assertNotIn("expand", delta_dir)
+        self.assertNotIn("shrink", delta_dir)
+
+        wrapped_dek = manifest["spine"]["dek_registry"]["wrapped_dek"]["purpose"]
+        self.assertIn("unwrapped", wrapped_dek.lower())
+        self.assertNotIn("KMS-wrapped", wrapped_dek)
 
 
 class FieldPurposeManifestSelfTest(unittest.TestCase):
@@ -2682,6 +3379,13 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             "unknown misc stuff",
             "Tracks something....",
             "xxxx marks a condition",
+            # Round 2 P2-4: Cyrillic / Greek confusable homoglyph placeholder & mixed-script spoofs
+            "\u0422BD \u0440l\u0430\u0441\u0435h\u043eld\u0435r",
+            "\u0422\u041eD\u041e fill this purpose later",
+            "\u039d/\u0391 for this record",
+            "This is a \u0440l\u0430\u0441\u0435h\u043eld\u0435r field",
+            "F\u0399\u03a7\u039c\u0395 document this column",
+            "\u0430a\u0430a marks a condition",
             12345,
         ]
         for bad in bad_purposes:
@@ -2872,6 +3576,215 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
         self.assertTrue(
             any("undocumented column spine.reports.content_text" in e for e in errors),
             f"expected undocumented column error on real manifest copy, got: {errors}",
+        )
+
+    def test_fails_closed_on_round2_13_static_sql_bypasses(self):
+        """Round 2 P1-1: all 13 Layer A static SQL parser bypasses fail closed."""
+        refused_cases = [
+            # (a) Non-ASCII non-alpha bytes (ord >= 0x80) in PG18 scan.l dollar-quote tags
+            (
+                "r2_p1_1a_do_non_ascii_dolq_start",
+                "DO $\u00a7$ BEGIN CREATE TABLE spine.dolq_do_1 (secret_phone text); END $\u00a7$;",
+            ),
+            (
+                "r2_p1_1a_do_non_ascii_dolq_cont",
+                "DO $a\u00a7$ BEGIN ALTER TABLE spine.reports ADD COLUMN dolq_do_2 text; END $a\u00a7$;",
+            ),
+            (
+                "r2_p1_1a_fn_non_ascii_dolq_start",
+                "CREATE FUNCTION spine.dolq_fn_1() RETURNS void LANGUAGE plpgsql AS "
+                "$\u00a7$ BEGIN CREATE TABLE spine.dolq_fn_t1 (secret_phone text); END $\u00a7$;",
+            ),
+            (
+                "r2_p1_1a_fn_non_ascii_dolq_cont",
+                "CREATE FUNCTION spine.dolq_fn_2() RETURNS void LANGUAGE plpgsql AS "
+                "$a\u00a7$ BEGIN ALTER TABLE spine.reports ADD COLUMN dolq_fn_c2 text; END $a\u00a7$;",
+            ),
+            # (b) EXPLAIN ANALYZE / EXPLAIN (ANALYZE, FORMAT JSON) top-level & inside SQL bodies
+            (
+                "r2_p1_1b_explain_analyze_ctas",
+                "EXPLAIN ANALYZE CREATE TABLE spine.exp_ctas AS SELECT 1 AS secret;",
+            ),
+            (
+                "r2_p1_1b_explain_opts_select_into",
+                "EXPLAIN (ANALYZE, FORMAT JSON) SELECT 1 AS secret INTO spine.exp_into;",
+            ),
+            (
+                "r2_p1_1b_explain_analyze_matview",
+                "EXPLAIN ANALYZE CREATE MATERIALIZED VIEW spine.exp_mv AS SELECT 1 AS secret;",
+            ),
+            (
+                "r2_p1_1b_explain_inside_language_sql_fn",
+                "CREATE FUNCTION spine.exp_sql_fn() RETURNS void LANGUAGE sql AS "
+                "$$ EXPLAIN ANALYZE CREATE TABLE spine.exp_fn_t AS SELECT 1 AS secret; $$;",
+            ),
+            (
+                "r2_p1_1b_explain_inside_do_execute",
+                "DO $$ BEGIN EXECUTE 'EXPLAIN (ANALYZE, FORMAT JSON) "
+                "CREATE TABLE spine.exp_do_t AS SELECT 1 AS secret'; END $$;",
+            ),
+            # (c) PG14+ WITH RECURSIVE ... SEARCH / CYCLE before SELECT ... INTO
+            (
+                "r2_p1_1c_with_recursive_search_breadth_into",
+                "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 2) "
+                "SEARCH BREADTH FIRST BY n SET ord SELECT n INTO spine.search_into FROM t;",
+            ),
+            (
+                "r2_p1_1c_with_recursive_search_depth_into",
+                "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 2) "
+                "SEARCH DEPTH FIRST BY n SET ord SELECT n INTO spine.search_depth_into FROM t;",
+            ),
+            (
+                "r2_p1_1c_with_recursive_cycle_to_default_into",
+                "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 2) "
+                "CYCLE n SET is_cycle TO 'Y' DEFAULT 'N' USING path "
+                "SELECT n INTO spine.cycle_into FROM t;",
+            ),
+            (
+                "r2_p1_1c_with_recursive_cycle_short_into",
+                "WITH RECURSIVE t(n) AS (VALUES (1) UNION ALL SELECT n + 1 FROM t WHERE n < 2) "
+                "CYCLE n SET is_cycle USING path SELECT n INTO spine.cycle_short_into FROM t;",
+            ),
+            (
+                "r2_p1_1c_with_recursive_search_into_in_do",
+                "DO $$ BEGIN WITH RECURSIVE t(n) AS (VALUES (1)) "
+                "SEARCH BREADTH FIRST BY n SET ord SELECT n INTO spine.do_search_into FROM t; END $$;",
+            ),
+            # (d) Multi-statement BEGIN ATOMIC ... END + stringless DO / function bodies
+            (
+                "r2_p1_1d_begin_atomic_multi_stmt_masks_drop",
+                "CREATE TABLE spine.ba_tbl (id uuid PRIMARY KEY); "
+                "ALTER TABLE spine.ba_tbl ADD COLUMN secret_phone text; "
+                "CREATE FUNCTION spine.ba_mask() RETURNS void LANGUAGE sql BEGIN ATOMIC "
+                "SELECT 1; ALTER TABLE spine.ba_tbl DROP COLUMN secret_phone; END;",
+            ),
+            (
+                "r2_p1_1d_begin_atomic_case_end_masks_drop",
+                "CREATE TABLE spine.ba_case (id uuid PRIMARY KEY); "
+                "ALTER TABLE spine.ba_case ADD COLUMN secret_phone text; "
+                "CREATE FUNCTION spine.ba_case_mask() RETURNS void LANGUAGE sql BEGIN ATOMIC "
+                "SELECT CASE WHEN true THEN 1 ELSE 2 END; "
+                "ALTER TABLE spine.ba_case DROP COLUMN secret_phone; END;",
+            ),
+            (
+                "r2_p1_1d_begin_atomic_benign_refused",
+                "CREATE FUNCTION spine.ba_benign() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END;",
+            ),
+            (
+                "r2_p1_1d_function_return_expr_refused",
+                "CREATE FUNCTION spine.ret_fn() RETURNS int LANGUAGE sql RETURN 1;",
+            ),
+            (
+                "r2_p1_1d_stringless_do_refused",
+                "DO LANGUAGE plpgsql;",
+            ),
+            # (e) IMPORT FOREIGN SCHEMA
+            (
+                "r2_p1_1e_import_foreign_schema_top_level",
+                "IMPORT FOREIGN SCHEMA remote_pub FROM SERVER remote_srv INTO spine;",
+            ),
+            (
+                "r2_p1_1e_import_foreign_schema_in_do",
+                "DO $$ BEGIN IMPORT FOREIGN SCHEMA remote_pub FROM SERVER remote_srv INTO spine; END $$;",
+            ),
+        ]
+        for label, sql in refused_cases:
+            with self.subTest(bypass=label):
+                with self.assertRaises(ValueError, msg=f"bypass {label} was not refused"):
+                    derive_tables_from_sql([("9999_r2_p1_1.sql", sql)])
+
+        # (a) Plain CREATE TABLE with non-ASCII dollar-quote default containing ')'
+        dolq_tbl_sql = (
+            "CREATE TABLE spine.dolq_hidden "
+            "(id text DEFAULT $\u00a7$)$\u00a7$, secret_phone text NOT NULL);"
+        )
+        self.assertEqual(
+            derive_tables_from_sql([("9999_dolq_tbl.sql", dolq_tbl_sql)]),
+            {("spine", "dolq_hidden"): ["id", "secret_phone"]},
+        )
+
+    def test_forbids_delete_unconditionally_round2_triggers_and_rules(self):
+        """Round 2 P1-2: default-level RAISE, RAISE USING, BEFORE ROW RETURN NULL,
+        ELSIF/CASE DELETE branches, string-literal comment false-positive cure,
+        AFTER DELETE distinction, and ON DELETE DO INSTEAD NOTHING rules."""
+        # Default-level RAISE '...' and RAISE USING ... abort on BOTH BEFORE and AFTER
+        for body in (
+            "BEGIN RAISE 'no delete allowed'; END",
+            "BEGIN RAISE USING ERRCODE = '23514', MESSAGE = 'no delete allowed'; END",
+            "BEGIN IF TG_OP = 'INSERT' THEN RETURN NEW; "
+            "ELSIF TG_OP = 'DELETE' THEN RAISE 'no delete'; END IF; RETURN NEW; END",
+            "BEGIN CASE TG_OP WHEN 'INSERT' THEN RETURN NEW; "
+            "WHEN 'DELETE' THEN RAISE USING MESSAGE = 'immutable'; END CASE; END",
+            "BEGIN CASE WHEN TG_OP = 'UPDATE' THEN RETURN NEW; "
+            "WHEN TG_OP = 'DELETE' THEN RAISE 'immutable'; END CASE; END",
+        ):
+            with self.subTest(raise_body=body):
+                self.assertTrue(forbids_delete_unconditionally(body))
+                self.assertTrue(forbids_delete_unconditionally(body, is_before_row=False))
+
+        # BEFORE DELETE FOR EACH ROW RETURN NULL suppresses delete, AFTER/STATEMENT does not
+        for body in (
+            "BEGIN RETURN NULL; END",
+            "BEGIN IF TG_OP = 'UPDATE' THEN RETURN NEW; "
+            "ELSIF TG_OP = 'DELETE' THEN RETURN NULL; END IF; RETURN NEW; END",
+            "BEGIN CASE TG_OP WHEN 'INSERT' THEN RETURN NEW; "
+            "WHEN 'DELETE' THEN RETURN NULL; END CASE; END",
+        ):
+            with self.subTest(return_null_body=body):
+                self.assertTrue(forbids_delete_unconditionally(body, is_before_row=True))
+                self.assertFalse(forbids_delete_unconditionally(body, is_before_row=False))
+
+        # False-positive cures: '--' / '/*' inside string literals, RAISE NOTICE,
+        # AFTER DELETE trigger that only raises on UPDATE and returns NULL, and
+        # real 0126 AFTER constraint trigger spine.card_holds_at_constraint().
+        for body, is_before_row in (
+            (
+                "BEGIN IF TG_OP = 'UPDATE' THEN RAISE EXCEPTION 'no update -- see docs'; "
+                "END IF; RETURN OLD; END",
+                True,
+            ),
+            (
+                "BEGIN IF TG_OP = 'UPDATE' THEN RAISE EXCEPTION 'no update /* see docs */'; "
+                "END IF; RETURN OLD; END",
+                True,
+            ),
+            (
+                "BEGIN IF TG_OP = 'UPDATE' THEN RAISE EXCEPTION $m$no update -- docs$m$; "
+                "END IF; RETURN OLD; END",
+                True,
+            ),
+            ("BEGIN RAISE NOTICE 'deleting row'; RETURN OLD; END", True),
+            (
+                "BEGIN IF TG_OP = 'UPDATE' THEN RAISE EXCEPTION 'no update'; "
+                "END IF; RETURN NULL; END",
+                False,
+            ),
+            (
+                "BEGIN IF TG_OP = 'DELETE' THEN PERFORM spine.validate_card_holds(OLD.tenant_id, OLD.card_id); "
+                "ELSE PERFORM spine.validate_card_holds(NEW.tenant_id, NEW.card_id); END IF; RETURN NULL; END",
+                False,
+            ),
+        ):
+            with self.subTest(allowed_body=body, is_before_row=is_before_row):
+                self.assertFalse(
+                    forbids_delete_unconditionally(body, is_before_row=is_before_row)
+                )
+
+        # pg_rewrite ON DELETE DO INSTEAD NOTHING rules
+        self.assertTrue(
+            rule_forbids_delete_unconditionally(
+                "CREATE RULE no_del AS\n    ON DELETE TO spine.kept DO INSTEAD  NOTHING;"
+            )
+        )
+        self.assertFalse(
+            rule_forbids_delete_unconditionally(
+                "CREATE RULE cond_del AS\n    ON DELETE TO spine.kept WHERE (old.locked = true) DO INSTEAD  NOTHING;"
+            )
+        )
+        self.assertFalse(
+            rule_forbids_delete_unconditionally(
+                "CREATE RULE also_del AS\n    ON DELETE TO spine.kept DO ALSO NOTHING;"
+            )
         )
 
 

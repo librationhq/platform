@@ -904,7 +904,7 @@ data_class = "structural"
 retention_basis = "member_record_redacted_on_deletion"
 
 [spine.dek_registry.wrapped_dek]
-purpose = "KMS-wrapped data encryption key material destroyed on retention expiry to shred content."
+purpose = "Per-slice key/salt material (currently stored unwrapped in pre-ceremony dev-identity mode until KMS KEK wrapping lands) erased to empty bytes on retention shred."
 data_class = "audit_proof"
 retention_basis = "member_record_redacted_on_deletion"
 
@@ -1605,7 +1605,7 @@ data_class = "member_contact"
 retention_basis = "member_record_redacted_on_deletion"
 
 [spine.endpoint_suppressions.reason]
-purpose = "Reason code (hard bounce, opt-out, invalid) explaining why this handle is suppressed."
+purpose = "Closed suppression reason ('reassigned', 'closed', 'confirmed_departed', or 'channel_opt_out') explaining why this handle is suppressed."
 data_class = "audit_proof"
 retention_basis = "member_record_redacted_on_deletion"
 
@@ -1963,7 +1963,7 @@ data_class = "condition"
 retention_basis = "case_lifecycle"
 
 [spine.impact_deltas.direction]
-purpose = "Direction (expand or shrink) indicating whether people were added to or removed from impact."
+purpose = "Audience delta direction ('addition' or 'removal') indicating whether people were added to or removed from impact."
 data_class = "condition"
 retention_basis = "case_lifecycle"
 
@@ -2182,8 +2182,8 @@ data_class = "structural"
 retention_basis = "permanent_proof"
 
 [spine.legal_holds.scope]
-purpose = "Structured scope defining which cards, people, or data classes are preserved under the hold."
-data_class = "audit_proof"
+purpose = "Structured legal-hold scope JSON targeting a tenant, card_id, report_id, or raw person_ref (redacted before spine.events) so retention sweep preserves covered records."
+data_class = "member_contact"
 retention_basis = "permanent_proof"
 
 [spine.legal_holds.placed_by]
@@ -2764,7 +2764,7 @@ data_class = "structural"
 retention_basis = "ephemeral_operational"
 
 [spine.outbox.state]
-purpose = "Outbox item state (pending, claimed, completed, dead_lettered)."
+purpose = "Outbox item state ('pending', 'claimed', 'executed', 'acknowledged', or 'dead_letter') tracking side-effect execution."
 data_class = "structural"
 retention_basis = "ephemeral_operational"
 
@@ -2896,7 +2896,7 @@ data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
 [spine.page_delivery_attempts.state]
-purpose = "Attempt state tracking prepared, leased, accepted, refused, or ambiguous outcomes."
+purpose = "Page delivery attempt state ('submitting', 'unknown', 'accepted', or 'refused') recording wire outcome."
 data_class = "audit_proof"
 retention_basis = "permanent_proof"
 
@@ -3426,7 +3426,7 @@ data_class = "structural"
 retention_basis = "case_lifecycle"
 
 [spine.retention_clocks.state]
-purpose = "Clock state tracking active, paused, or shredded execution status."
+purpose = "Retention clock state ('running' or 'paused') governing whether the clock advances toward expiry."
 data_class = "structural"
 retention_basis = "case_lifecycle"
 
@@ -3447,7 +3447,7 @@ data_class = "structural"
 retention_basis = "permanent_proof"
 
 [spine.retention_pauses.cause]
-purpose = "Closed cause code (legal_hold, open_appeal) justifying why deletion was paused."
+purpose = "Closed pause cause code ('hold', 'discovery', 'restore', or 'exit') justifying why retention deletion was paused."
 data_class = "audit_proof"
 retention_basis = "permanent_proof"
 

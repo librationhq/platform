@@ -7,8 +7,9 @@ against live PostgreSQL to verify:
   1. `pg_catalog` column bijection over ALL non-system schemas (using POSIX
      regex `n.nspname !~ '^pg_(toast|temp)'`, never unescaped `LIKE '_'`) and
      ALL persisted relation kinds (`r`, `p`, `f`, `m`).
-  2. Live `pg_catalog.pg_trigger` immutability guards (`ENABLE ALWAYS`
-     unconditional `BEFORE DELETE` triggers) against `retention_basis` in
+  2. Live `pg_catalog.pg_trigger` immutability guards (`BEFORE` and `AFTER`
+     unconditional DELETE triggers) and `pg_catalog.pg_rewrite` unconditional
+     `ON DELETE DO INSTEAD` rules against `retention_basis` in
      `db/field_purposes.toml`.
 """
 import copy
@@ -26,6 +27,7 @@ from packages.spine.tests.test_field_purpose_manifest import (  # noqa: E402
     derive_columns_from_migrations,
     forbids_delete_unconditionally,
     load_manifest,
+    rule_forbids_delete_unconditionally,
     validate_immutable_table_retentions,
     validate_manifest,
 )
@@ -75,11 +77,13 @@ class FieldPurposeLiveSchema(unittest.TestCase):
 
     @staticmethod
     def _live_no_delete_tables(cur) -> set[tuple[str, str]]:
-        """Every non-system relation carrying an unconditional active (`ALWAYS`
-        or `ORIGIN`) `BEFORE DELETE` trigger whose function forbids deletion."""
+        """Every non-system persisted relation carrying an unconditional active
+        (`ALWAYS` or `ORIGIN`) `BEFORE` or `AFTER` `DELETE` trigger whose
+        function forbids deletion, OR an unconditional active `ON DELETE DO
+        INSTEAD` rule (e.g. `DO INSTEAD NOTHING`) in `pg_catalog.pg_rewrite`."""
         cur.execute(
             """
-            SELECT n.nspname, c.relname, t.tgname, p.prosrc
+            SELECT n.nspname, c.relname, t.tgname, t.tgtype, p.prosrc
             FROM pg_catalog.pg_trigger t
             JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -87,16 +91,40 @@ class FieldPurposeLiveSchema(unittest.TestCase):
             WHERE NOT t.tgisinternal
               AND t.tgenabled IN ('A', 'O')
               AND t.tgqual IS NULL
-              AND (t.tgtype & 2) <> 0
               AND (t.tgtype & 8) <> 0
+              AND (t.tgtype & 64) = 0
+              AND c.relkind IN ('r', 'p', 'f', 'm')
               AND n.nspname NOT IN ('pg_catalog', 'information_schema')
               AND n.nspname !~ '^pg_(toast|temp)'
             ORDER BY n.nspname, c.relname, t.tgname
             """
         )
         found: set[tuple[str, str]] = set()
-        for schema, table, _tgname, prosrc in cur.fetchall():
-            if forbids_delete_unconditionally(prosrc):
+        for schema, table, _tgname, tgtype, prosrc in cur.fetchall():
+            # RETURN NULL suppresses DELETE only on BEFORE ... FOR EACH ROW
+            # triggers ((tgtype & 2) <> 0 AND (tgtype & 1) <> 0); RAISE aborts
+            # on both BEFORE and AFTER (row or statement) triggers.
+            is_before_row = bool((tgtype & 2) and (tgtype & 1))
+            if forbids_delete_unconditionally(prosrc, is_before_row=is_before_row):
+                found.add((schema, table))
+
+        cur.execute(
+            """
+            SELECT n.nspname, c.relname, r.rulename, pg_catalog.pg_get_ruledef(r.oid)
+            FROM pg_catalog.pg_rewrite r
+            JOIN pg_catalog.pg_class c ON c.oid = r.ev_class
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE r.ev_type = '4'
+              AND r.is_instead
+              AND r.ev_enabled IN ('A', 'O')
+              AND c.relkind IN ('r', 'p', 'f', 'm')
+              AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+              AND n.nspname !~ '^pg_(toast|temp)'
+            ORDER BY n.nspname, c.relname, r.rulename
+            """
+        )
+        for schema, table, _rulename, ruledef in cur.fetchall():
+            if rule_forbids_delete_unconditionally(ruledef):
                 found.add((schema, table))
         return found
 
@@ -270,6 +298,94 @@ class FieldPurposeLiveSchema(unittest.TestCase):
             any("probe_imm.kept_secret.secret_note" in e and "no-DELETE" in e for e in errors),
             f"expected live pg_trigger check to catch retention lie, got: {errors}",
         )
+
+    def test_live_no_delete_detects_after_trigger_before_return_null_and_rewrite_rule(self):
+        """Round 2 P1-2 negative controls: AFTER DELETE default-level RAISE,
+        BEFORE DELETE FOR EACH ROW RETURN NULL, ON DELETE DO INSTEAD NOTHING
+        rule, plus positive control for '--' inside a string literal."""
+        manifest = copy.deepcopy(load_manifest(MANIFEST_PATH))
+        for tbl in ("after_raise", "before_ret_null", "rule_instead_nothing"):
+            manifest.setdefault("probe_r2", {})[tbl] = {
+                "id": {
+                    "purpose": "Primary key for rolled-back Round 2 no-delete probe.",
+                    "data_class": "structural",
+                    "retention_basis": "permanent_proof",
+                },
+                "secret_note": {
+                    "purpose": "Probe column falsely claiming deletable retention.",
+                    "data_class": "member_content",
+                    "retention_basis": "member_record_redacted_on_deletion",
+                },
+            }
+        try:
+            with self.conn.cursor() as cur:
+                cur.execute("CREATE SCHEMA probe_r2")
+                # 1. AFTER DELETE trigger using default-level RAISE '...'
+                cur.execute(
+                    "CREATE TABLE probe_r2.after_raise "
+                    "(id uuid PRIMARY KEY, secret_note text)"
+                )
+                cur.execute(
+                    "CREATE FUNCTION probe_r2.forbid_after() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN RAISE 'after no delete'; END $$"
+                )
+                cur.execute(
+                    "CREATE TRIGGER trg_after_raise "
+                    "AFTER DELETE ON probe_r2.after_raise "
+                    "FOR EACH ROW EXECUTE FUNCTION probe_r2.forbid_after()"
+                )
+                # 2. BEFORE DELETE FOR EACH ROW trigger returning NULL
+                cur.execute(
+                    "CREATE TABLE probe_r2.before_ret_null "
+                    "(id uuid PRIMARY KEY, secret_note text)"
+                )
+                cur.execute(
+                    "CREATE FUNCTION probe_r2.swallow_del() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN RETURN NULL; END $$"
+                )
+                cur.execute(
+                    "CREATE TRIGGER trg_before_ret_null "
+                    "BEFORE DELETE ON probe_r2.before_ret_null "
+                    "FOR EACH ROW EXECUTE FUNCTION probe_r2.swallow_del()"
+                )
+                # 3. ON DELETE DO INSTEAD NOTHING rewrite rule
+                cur.execute(
+                    "CREATE TABLE probe_r2.rule_instead_nothing "
+                    "(id uuid PRIMARY KEY, secret_note text)"
+                )
+                cur.execute(
+                    "CREATE RULE no_del_rule AS ON DELETE TO "
+                    "probe_r2.rule_instead_nothing DO INSTEAD NOTHING"
+                )
+                # 4. Positive control: allows DELETE despite '--' in UPDATE error literal
+                cur.execute(
+                    "CREATE TABLE probe_r2.allows_del "
+                    "(id uuid PRIMARY KEY, secret_note text)"
+                )
+                cur.execute(
+                    "CREATE FUNCTION probe_r2.no_update_only() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN "
+                    "IF TG_OP = 'UPDATE' THEN RAISE EXCEPTION 'no update -- see docs'; "
+                    "END IF; RETURN OLD; END $$"
+                )
+                cur.execute(
+                    "CREATE TRIGGER trg_no_update_only "
+                    "BEFORE UPDATE OR DELETE ON probe_r2.allows_del "
+                    "FOR EACH ROW EXECUTE FUNCTION probe_r2.no_update_only()"
+                )
+                no_del_tables = self._live_no_delete_tables(cur)
+        finally:
+            self.conn.rollback()
+
+        for tbl in ("after_raise", "before_ret_null", "rule_instead_nothing"):
+            self.assertIn(("probe_r2", tbl), no_del_tables)
+        self.assertNotIn(("probe_r2", "allows_del"), no_del_tables)
+        errors = validate_immutable_table_retentions(manifest, no_del_tables)
+        for tbl in ("after_raise", "before_ret_null", "rule_instead_nothing"):
+            self.assertTrue(
+                any(f"probe_r2.{tbl}.secret_note" in e and "no-DELETE" in e for e in errors),
+                f"expected no-DELETE contradiction for {tbl}, got: {errors}",
+            )
 
 
 if __name__ == "__main__":
