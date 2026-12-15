@@ -490,11 +490,110 @@ def _strip_bool_cast(tokens: list[tuple[str, str]]) -> list[tuple[str, str]]:
     return tokens
 
 
+def _is_valid_type_tail(tokens: list[tuple[str, str]]) -> bool:
+    """True if `tokens` looks like a PostgreSQL type specification (`text`,
+    `pg_catalog.text`, `character varying`, `numeric(10, 2)`, `text[]`, etc.)."""
+    return bool(tokens) and _is_ident(tokens[0])
+
+
+def _is_bool_type_tail(tokens: list[tuple[str, str]]) -> bool:
+    if len(tokens) == 1 and tokens[0][0] == "WORD" and tokens[0][1] in ("bool", "boolean"):
+        return True
+    if (
+        len(tokens) == 3
+        and _is_ident(tokens[0]) and tokens[0][1] == "pg_catalog"
+        and tokens[1] == ("SYM", ".")
+        and tokens[2][0] == "WORD" and tokens[2][1] in ("bool", "boolean")
+    ):
+        return True
+    return False
+
+
+def _is_sql_null_literal(tokens: list[tuple[str, str]]) -> bool:
+    """True when `tokens` is literal `NULL`, `NULL::<type>`, or `CAST(NULL AS <type>)`."""
+    tokens = _strip_outer_parens(tokens)
+    if not tokens:
+        return False
+    if len(tokens) == 1 and _is_word(tokens[0], "null"):
+        return True
+    # Trailing `::<type>` at top-level paren depth
+    depth = 0
+    last_cast = -1
+    for idx in range(len(tokens) - 1):
+        if tokens[idx] == ("SYM", "("):
+            depth += 1
+        elif tokens[idx] == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and tokens[idx] == ("SYM", ":") and tokens[idx + 1] == ("SYM", ":"):
+            last_cast = idx
+    if last_cast > 0 and _is_valid_type_tail(tokens[last_cast + 2:]):
+        return _is_sql_null_literal(tokens[:last_cast])
+    if (
+        len(tokens) >= 5
+        and _is_word(tokens[0], "cast")
+        and tokens[1] == ("SYM", "(")
+        and _skip_parens(tokens, 1) == len(tokens)
+    ):
+        inner = tokens[2:-1]
+        depth = 0
+        for idx, tok in enumerate(inner):
+            if tok == ("SYM", "("):
+                depth += 1
+            elif tok == ("SYM", ")"):
+                depth = max(0, depth - 1)
+            elif depth == 0 and _is_word(tok, "as"):
+                return _is_sql_null_literal(inner[:idx])
+    return False
+
+
 def _parse_sql_const_literal(tokens: list[tuple[str, str]]) -> tuple[str, object] | None:
-    """Parse a constant SQL literal (`int`, `float`, `str`, `bool`), or None."""
+    """Parse a constant SQL literal (`int`, `float`, `str`, `bool`), stripping
+    PG18 deparsed `::<type>` and `CAST(<lit> AS <type>)` casts, or return None."""
     tokens = _strip_outer_parens(tokens)
     if not tokens:
         return None
+    # Strip trailing `::<type>` cast at top-level paren depth
+    depth = 0
+    last_cast = -1
+    for idx in range(len(tokens) - 1):
+        if tokens[idx] == ("SYM", "("):
+            depth += 1
+        elif tokens[idx] == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and tokens[idx] == ("SYM", ":") and tokens[idx + 1] == ("SYM", ":"):
+            last_cast = idx
+    if last_cast > 0 and _is_valid_type_tail(tokens[last_cast + 2:]):
+        inner_lit = _parse_sql_const_literal(tokens[:last_cast])
+        if inner_lit is not None and _is_bool_type_tail(tokens[last_cast + 2:]) and inner_lit[0] == "str":
+            s = str(inner_lit[1]).strip().lower()
+            if s in ("true", "t", "yes", "y", "1", "on"):
+                return ("bool", True)
+            if s in ("false", "f", "no", "n", "0", "off"):
+                return ("bool", False)
+        return inner_lit
+    # Handle `CAST(<lit> AS <type>)`
+    if (
+        len(tokens) >= 5
+        and _is_word(tokens[0], "cast")
+        and tokens[1] == ("SYM", "(")
+        and _skip_parens(tokens, 1) == len(tokens)
+    ):
+        inner = tokens[2:-1]
+        depth = 0
+        for idx, tok in enumerate(inner):
+            if tok == ("SYM", "("):
+                depth += 1
+            elif tok == ("SYM", ")"):
+                depth = max(0, depth - 1)
+            elif depth == 0 and _is_word(tok, "as") and _is_valid_type_tail(inner[idx + 1:]):
+                inner_lit = _parse_sql_const_literal(inner[:idx])
+                if inner_lit is not None and _is_bool_type_tail(inner[idx + 1:]) and inner_lit[0] == "str":
+                    s = str(inner_lit[1]).strip().lower()
+                    if s in ("true", "t", "yes", "y", "1", "on"):
+                        return ("bool", True)
+                    if s in ("false", "f", "no", "n", "0", "off"):
+                        return ("bool", False)
+                return inner_lit
     if len(tokens) == 1:
         kind, val = tokens[0]
         if kind == "WORD" and val in ("true", "false"):
@@ -558,6 +657,24 @@ def _eval_bool_const_for_delete(
             return True
         if expr[0][1] == "false":
             return False
+    # `<X> IS [NOT] NULL` for literal NULL and non-null constant literals
+    if len(expr) >= 3 and _is_word(expr[-2], "is") and _is_word(expr[-1], "null"):
+        lhs = expr[:-2]
+        if _is_sql_null_literal(lhs):
+            return True
+        if _parse_sql_const_literal(lhs) is not None:
+            return False
+    if (
+        len(expr) >= 4
+        and _is_word(expr[-3], "is")
+        and _is_word(expr[-2], "not")
+        and _is_word(expr[-1], "null")
+    ):
+        lhs = expr[:-3]
+        if _is_sql_null_literal(lhs):
+            return False
+        if _parse_sql_const_literal(lhs) is not None:
+            return True
     # `<X> IS [NOT] TRUE | FALSE`
     if len(expr) >= 3 and _is_word(expr[-2], "is") and expr[-1][0] == "WORD" and expr[-1][1] in ("true", "false"):
         lhs = _eval_bool_const_for_delete(expr[:-2], allow_tg_op=allow_tg_op)
@@ -694,6 +811,12 @@ def _combine_outcomes(outcomes: list[str | None]) -> str | None:
         return "raise" if any(o == "raise" for o in outcomes) else "return_null"
     if all(o == "allow" for o in outcomes):
         return "allow"
+    if all(o == "break" for o in outcomes):
+        return "break"
+    if any(o in ("allow", "maybe_allow") for o in outcomes):
+        return "maybe_allow"
+    if any(o in ("break", "maybe_break") for o in outcomes):
+        return "maybe_break"
     return None
 
 
@@ -826,15 +949,15 @@ def _eval_plpgsql_begin_block(
         if pos < n and tokens[pos] == ("SYM", ";"):
             pos += 1
 
-    if not has_exception or body_out in ("return_null", "allow"):
+    if not has_exception or body_out in ("return_null", "allow", "maybe_allow"):
         return body_out, pos
     if body_out == "raise":
         if handler_outs and all(h in ("raise", "return_null") for h in handler_outs):
             if has_when_others and all(h == "return_null" for h in handler_outs):
                 return "return_null", pos
             return "raise", pos
-        if any(h == "allow" for h in handler_outs):
-            return "allow", pos
+        if any(h in ("allow", "maybe_allow") for h in handler_outs):
+            return "maybe_allow", pos
         return None, pos
     return None, pos
 
@@ -885,7 +1008,7 @@ def _eval_plpgsql_block(
                 is_before_row=is_before_row,
             )
             arms: list[tuple[bool | None, str | None]] = [
-                (_eval_tg_op_for_delete(cond), arm_out)
+                (_eval_bool_const_for_delete(cond, allow_tg_op=True), arm_out)
             ]
             while pos < n and tokens[pos][0] == "WORD" and tokens[pos][1] in ("elsif", "elseif"):
                 cond, pos = _scan_to_top_level_word(tokens, pos + 1, "then")
@@ -893,7 +1016,7 @@ def _eval_plpgsql_block(
                     tokens, pos, frozenset({"elsif", "elseif", "else", "end"}),
                     is_before_row=is_before_row,
                 )
-                arms.append((_eval_tg_op_for_delete(cond), arm_out))
+                arms.append((_eval_bool_const_for_delete(cond, allow_tg_op=True), arm_out))
             has_else = False
             else_out: str | None = None
             if pos < n and _is_word(tokens[pos], "else"):
@@ -932,7 +1055,7 @@ def _eval_plpgsql_block(
                     is_before_row=is_before_row,
                 )
                 if is_searched:
-                    cv = _eval_tg_op_for_delete(when_tokens)
+                    cv = _eval_bool_const_for_delete(when_tokens, allow_tg_op=True)
                 elif selector_is_tg_op:
                     items = _split_top_level_commas(when_tokens)
                     if items and all(len(it) == 1 and it[0][0] == "STRING" for it in items):
@@ -1135,7 +1258,13 @@ def trigger_when_is_unconditional(trigdef: str) -> bool:
             depth += 1
         elif tok == ("SYM", ")"):
             depth = max(0, depth - 1)
-        elif depth == 0 and _is_word(tok, "execute"):
+        elif (
+            depth == 0
+            and _is_word(tok, "execute")
+            and i + 1 < n
+            and tokens[i + 1][0] == "WORD"
+            and tokens[i + 1][1] in ("function", "procedure")
+        ):
             return True
         elif depth == 0 and _is_word(tok, "when") and i + 1 < n and tokens[i + 1] == ("SYM", "("):
             end = _skip_parens(tokens, i + 1)
@@ -2246,7 +2375,7 @@ def _find_ddl_in_block_tokens(
     i = 0
     while i < n:
         tok = tokens[i]
-        # SET [LOCAL|SESSION] search_path / SCHEMA inside block
+        # SET [LOCAL|SESSION] search_path / SCHEMA / ROLE / SESSION AUTHORIZATION inside block
         if _is_word(tok, "set"):
             # Guard against `UPDATE t SET ...` (only statement-start SET)
             prev = tokens[i - 1] if i > 0 else None
@@ -2260,13 +2389,25 @@ def _find_ddl_in_block_tokens(
             )
             if at_stmt_start:
                 k = i + 1
+                if (
+                    k + 1 < n
+                    and _is_word(tokens[k], "session")
+                    and _is_word(tokens[k + 1], "authorization")
+                ):
+                    return "SET SESSION AUTHORIZATION inside block"
                 if k < n and tokens[k][0] == "WORD" and tokens[k][1] in ("local", "session"):
                     k += 1
+                if (
+                    k + 1 < n
+                    and _is_word(tokens[k], "session")
+                    and _is_word(tokens[k + 1], "authorization")
+                ):
+                    return "SET SESSION AUTHORIZATION inside block"
                 if k < n and _is_ident(tokens[k]) and tokens[k][1].lower() in (
-                    "search_path", "schema",
+                    "search_path", "schema", "role",
                 ):
                     return f"SET {tokens[k][1]} inside block"
-        # RESET search_path / RESET ALL inside block
+        # RESET search_path / ALL / ROLE / SESSION AUTHORIZATION inside block
         if _is_word(tok, "reset"):
             prev = tokens[i - 1] if i > 0 else None
             at_stmt_start = (
@@ -2277,13 +2418,30 @@ def _find_ddl_in_block_tokens(
                     and prev[1] in ("begin", "then", "else", "loop", "do", "atomic")
                 )
             )
-            if (
-                at_stmt_start
-                and i + 1 < n
-                and _is_ident(tokens[i + 1])
-                and tokens[i + 1][1].lower() in ("search_path", "all")
-            ):
-                return f"RESET {tokens[i + 1][1]} inside block"
+            if at_stmt_start and i + 1 < n:
+                if (
+                    i + 2 < n
+                    and _is_word(tokens[i + 1], "session")
+                    and _is_word(tokens[i + 2], "authorization")
+                ):
+                    return "RESET SESSION AUTHORIZATION inside block"
+                if _is_ident(tokens[i + 1]) and tokens[i + 1][1].lower() in (
+                    "search_path", "all", "role",
+                ):
+                    return f"RESET {tokens[i + 1][1]} inside block"
+        # DISCARD ALL inside block
+        if _is_word(tok, "discard"):
+            prev = tokens[i - 1] if i > 0 else None
+            at_stmt_start = (
+                prev is None
+                or prev == ("SYM", ";")
+                or (
+                    prev[0] == "WORD"
+                    and prev[1] in ("begin", "then", "else", "loop", "do", "atomic")
+                )
+            )
+            if at_stmt_start and i + 1 < n and _is_word(tokens[i + 1], "all"):
+                return "DISCARD ALL inside block"
         # Nested DO block inside DO / EXECUTE / CREATE FUNCTION
         if _is_word(tok, "do"):
             prev = tokens[i - 1] if i > 0 else None
@@ -2514,13 +2672,29 @@ def derive_tables_from_sql(
                     f"{source_name}: {hit_sc} is refused; qualify every schema explicitly"
                 )
 
-            # Top-level SET [LOCAL|SESSION] search_path / SCHEMA -> fail closed
+            # Top-level SET [LOCAL|SESSION] search_path / SCHEMA / ROLE / SESSION AUTHORIZATION -> fail closed
             if _is_word(stmt[0], "set"):
                 k = 1
+                if (
+                    k + 1 < len(stmt)
+                    and _is_word(stmt[k], "session")
+                    and _is_word(stmt[k + 1], "authorization")
+                ):
+                    raise ValueError(
+                        f"{source_name}: top-level SET SESSION AUTHORIZATION is refused"
+                    )
                 if k < len(stmt) and stmt[k][0] == "WORD" and stmt[k][1] in ("local", "session"):
                     k += 1
+                if (
+                    k + 1 < len(stmt)
+                    and _is_word(stmt[k], "session")
+                    and _is_word(stmt[k + 1], "authorization")
+                ):
+                    raise ValueError(
+                        f"{source_name}: top-level SET SESSION AUTHORIZATION is refused"
+                    )
                 if k < len(stmt) and _is_ident(stmt[k]) and stmt[k][1].lower() in (
-                    "search_path", "schema",
+                    "search_path", "schema", "role",
                 ):
                     raise ValueError(
                         f"{source_name}: top-level SET {stmt[k][1]} is refused; "
@@ -2528,14 +2702,31 @@ def derive_tables_from_sql(
                     )
                 continue
 
-            # Top-level RESET search_path / RESET ALL -> fail closed
+            # Top-level RESET search_path / ALL / ROLE / SESSION AUTHORIZATION -> fail closed
             if _is_word(stmt[0], "reset") and len(stmt) >= 2:
-                if _is_ident(stmt[1]) and stmt[1][1].lower() in ("search_path", "all"):
+                if (
+                    len(stmt) >= 3
+                    and _is_word(stmt[1], "session")
+                    and _is_word(stmt[2], "authorization")
+                ):
+                    raise ValueError(
+                        f"{source_name}: top-level RESET SESSION AUTHORIZATION is refused"
+                    )
+                if _is_ident(stmt[1]) and stmt[1][1].lower() in (
+                    "search_path", "all", "role",
+                ):
                     raise ValueError(
                         f"{source_name}: top-level RESET {stmt[1][1]} is refused; "
                         "qualify every schema explicitly"
                     )
                 continue
+
+            # Top-level DISCARD ALL -> fail closed (resets session search_path / temp state)
+            if _is_word(stmt[0], "discard") and len(stmt) >= 2 and _is_word(stmt[1], "all"):
+                raise ValueError(
+                    f"{source_name}: top-level DISCARD ALL is refused; "
+                    "qualify every schema explicitly"
+                )
 
             # Top-level EXPLAIN [...] -> fail closed (EXPLAIN ANALYZE executes
             # CREATE TABLE AS, SELECT ... INTO, CREATE MATERIALIZED VIEW, etc.)
@@ -4819,6 +5010,72 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
         ):
             with self.subTest(finding="p2_1_case_insensitive_explicit_true", body=body):
                 self.assertTrue(forbids_delete_unconditionally(body, is_before_row=True))
+
+    def test_cures_round3b_local_attacker_3_p1_defects(self):
+        """Local Attacker f65ae361 on 6580388d:
+        P1-1: IF/ELSIF/CASE WHEN constant bools + maybe_allow / maybe_break propagation
+        P1-2: PG18 deparsed ::<type>/CAST casts, IS [NOT] NULL tautologies, EXECUTE FUNCTION|PROCEDURE
+        P1-3: SET ROLE / SET SESSION AUTHORIZATION / RESET ROLE|SESSION AUTHORIZATION / DISCARD ALL."""
+        # P1-1: 7 FN cases (tautological IF / ELSIF / CASE WHEN)
+        for body in (
+            "BEGIN IF true THEN RAISE EXCEPTION 'no del'; END IF; RETURN OLD; END",
+            "BEGIN IF NOT false THEN RAISE EXCEPTION 'no del'; END IF; RETURN OLD; END",
+            "BEGIN IF 1 = 1 THEN RAISE EXCEPTION 'no del'; END IF; RETURN OLD; END",
+            "BEGIN IF false THEN RETURN OLD; ELSE RAISE EXCEPTION 'no del'; END IF; END",
+            "BEGIN IF false THEN RETURN OLD; ELSIF true THEN RAISE EXCEPTION 'no del'; END IF; RETURN OLD; END",
+            "BEGIN CASE WHEN true THEN RAISE EXCEPTION 'no del'; END CASE; RETURN OLD; END",
+            "BEGIN CASE WHEN 1 = 1 THEN RETURN NULL; END CASE; END",
+        ):
+            with self.subTest(p1_1_fn=body):
+                self.assertTrue(forbids_delete_unconditionally(body, is_before_row=True))
+
+        # P1-1: 4 FP cases (conditional early RETURN OLD or EXIT before trailing RAISE)
+        for body in (
+            "BEGIN IF OLD.allow_del THEN RETURN OLD; END IF; RAISE EXCEPTION 'blocked'; END",
+            "BEGIN IF OLD.allow_del THEN RAISE EXCEPTION 'a'; ELSE RETURN OLD; END IF; RAISE EXCEPTION 'b'; END",
+            "BEGIN LOOP IF OLD.allow_del THEN EXIT; END IF; RAISE EXCEPTION 'blocked'; END LOOP; RETURN OLD; END",
+            "BEGIN CASE WHEN OLD.allow_del THEN RETURN OLD; END CASE; RAISE EXCEPTION 'blocked'; END",
+        ):
+            with self.subTest(p1_1_fp=body):
+                self.assertFalse(forbids_delete_unconditionally(body, is_before_row=True))
+
+        # P1-2: 4 FN cases (PG18 deparsed ::<type>/CAST casts & IS [NOT] NULL tautologies)
+        for trigdef in (
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (('a'::text = 'a'::text)) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN ((1::int4 = 1::bigint)) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN ((CAST('x' AS character varying) = 'x'::pg_catalog.text)) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN ((NULL IS NULL)) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (('a'::text IS NOT NULL)) EXECUTE FUNCTION spine.f()",
+        ):
+            with self.subTest(p1_2_fn=trigdef):
+                self.assertTrue(trigger_when_is_unconditional(trigdef))
+
+        # P1-2: 2 FP cases (trigger or table named `execute` with conditional WHEN)
+        for trigdef in (
+            "CREATE TRIGGER execute BEFORE DELETE ON spine.kept FOR EACH ROW WHEN ((old.locked = true)) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.execute FOR EACH ROW WHEN ((old.id IS NOT NULL)) EXECUTE FUNCTION spine.f()",
+        ):
+            with self.subTest(p1_2_fp=trigdef):
+                self.assertFalse(trigger_when_is_unconditional(trigdef))
+
+        # P1-3: SET ROLE, SET SESSION AUTHORIZATION, RESET ROLE, RESET SESSION AUTHORIZATION, DISCARD ALL
+        p1_3_cases = [
+            ("set_role", "SET ROLE other_role;"),
+            ("set_local_role", "SET LOCAL ROLE other_role;"),
+            ("set_session_auth", "SET SESSION AUTHORIZATION 'postgres';"),
+            ("reset_role", "RESET ROLE;"),
+            ("reset_session_auth", "RESET SESSION AUTHORIZATION;"),
+            ("discard_all", "DISCARD ALL;"),
+            ("do_set_role", "DO $$ BEGIN SET ROLE other_role; END $$;"),
+            ("do_set_session_auth", "DO $$ BEGIN SET SESSION AUTHORIZATION 'postgres'; END $$;"),
+            ("do_reset_role", "DO $$ BEGIN RESET ROLE; END $$;"),
+            ("do_reset_session_auth", "DO $$ BEGIN RESET SESSION AUTHORIZATION; END $$;"),
+            ("do_discard_all", "DO $$ BEGIN DISCARD ALL; END $$;"),
+        ]
+        for label, sql in p1_3_cases:
+            with self.subTest(p1_3=label):
+                with self.assertRaises(ValueError, msg=f"P1-3 vector {label} was not refused"):
+                    derive_tables_from_sql([("9999_p1_3_role.sql", sql)])
 
 
 if __name__ == "__main__":
