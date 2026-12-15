@@ -1742,8 +1742,8 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 )
         self.assertEqual(conn_unused.executed, [])
 
-        # (c) Backfill aligns clock start with valid aware provenance.time (arrived_at),
-        #     falling back safely to received_at on missing/naive/malformed/out-of-range values.
+        # (c) Backfill anchors strictly to server-recorded received_at (#3143),
+        #     never trusting caller/channel-supplied provenance.time.
         arrived = FIXED_T0
         wall_received = FIXED_T0 + timedelta(days=30)
         inserted_expires: list[datetime] = []
@@ -1769,7 +1769,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
         )
         attached = retention._backfill_missing_clocks(conn_bf, tenant_id=T1)
         self.assertEqual(attached, 2)
-        self.assertEqual(inserted_expires[0], arrived + timedelta(days=7))
+        self.assertEqual(inserted_expires[0], wall_received + timedelta(days=7))
         self.assertEqual(inserted_expires[1], wall_received + timedelta(days=7))
 
     def test_f1_waiting_alarm_in_intake_overflow_and_member_web_lock(self):

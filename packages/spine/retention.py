@@ -50,6 +50,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import re
 from typing import Any, Sequence
+import unicodedata
 import uuid
 
 from packages.spine.console.ledger import _canonical_seat_ref
@@ -87,8 +88,9 @@ HOLD_OPERATOR_ROLES = ("shield_officer", "shield_backup", "approver")
 WORKER_ACTOR_REF = "worker.retention"
 
 _POLICY_REF_RE = re.compile(r"\A[!-~]{1,128}\Z")
-_INSTANT_MIN = datetime(2000, 1, 1, tzinfo=timezone.utc)
-_INSTANT_MAX = datetime(2100, 1, 1, tzinfo=timezone.utc)
+_EXACT_DASHED_UUID_RE = re.compile(
+    r"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z"
+)
 
 
 def _assert_read_committed_attr(conn, *, action: str) -> None:
@@ -166,23 +168,19 @@ def _protective_hold_id(tenant_id: str, source_hold_id: str, card_id: str) -> st
 
 
 def _backfill_clock_start(
-    received_at: datetime, provenance_time: Any
+    received_at: datetime, provenance_time: Any = None
 ) -> datetime:
-    """Align backfilled clock start with intake's `arrived_at` / `provenance.time`.
+    """Anchor backfilled clock start strictly to server-recorded `received_at` (#3143).
 
-    Uses `provenance.time` (server-stamped with `arrived_at` for queued reports
-    and injected-clock calls) when it is a valid timezone-aware instant in
-    `[2000-01-01Z, 2100-01-01Z]`, and falls back safely to `received_at`.
+    Matches `intake.py`'s clock anchor invariant: caller/channel-supplied
+    `provenance->>'time'` is untrusted (preserved verbatim via
+    `provenance.setdefault("time", ...)`) and is strictly ignored here so a
+    forged past/future `provenance.time` can neither trigger immediate early
+    evidence spoliation nor freeze deletion for decades across a shared slice.
+    The optional `provenance_time` parameter is kept solely for signature
+    compatibility with existing callers and tests.
     """
-    if isinstance(provenance_time, str):
-        try:
-            parsed = datetime.fromisoformat(provenance_time)
-            if parsed.utcoffset() is not None:
-                parsed_utc = parsed.astimezone(timezone.utc)
-                if _INSTANT_MIN <= parsed_utc < _INSTANT_MAX:
-                    return parsed_utc
-        except (TypeError, ValueError, OverflowError):
-            pass
+    del provenance_time
     return _require_aware_utc(received_at, "received_at")
 
 
@@ -491,6 +489,88 @@ def _read_w63_session_gucs(cur) -> tuple[Any, ...]:
     return cur.fetchone() or ()
 
 
+def _is_exact_self_lift_str(value: str) -> bool:
+    """Return True iff `value` is a non-empty string with zero whitespace,
+    control, separator, or invisible/ignorable code points (#3144)."""
+    if not value:
+        return False
+    for ch in value:
+        if ch.isspace() or unicodedata.category(ch)[0] in ("C", "Z"):
+            return False
+        cp = ord(ch)
+        if (
+            cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0)
+            or 0x180B <= cp <= 0x180F
+            or 0xFE00 <= cp <= 0xFE0F
+            or 0xE0100 <= cp <= 0xE01EF
+        ):
+            return False
+    return True
+
+
+def _exact_canonical_uuid(value: Any) -> str | None:
+    """Return canonical lowercase dashed UUID ONLY for `uuid.UUID` or an exact
+    36-char dashed hex string (rejecting whitespace, wrappers, and 32-hex)."""
+    if isinstance(value, uuid.UUID):
+        return str(value).lower()
+    if isinstance(value, str) and _EXACT_DASHED_UUID_RE.fullmatch(value):
+        return str(uuid.UUID(value))
+    return None
+
+
+def _matches_exact_placer(
+    claim: Any,
+    *,
+    allowed_handle: str | None,
+    allowed_uuid: str | None,
+    uuid_only: bool = False,
+) -> bool:
+    """Match a single authority-granting identity claim against a single resolved
+    operator's exact case-sensitive `handle` or exact canonical lowercase UUID."""
+    if isinstance(claim, uuid.UUID):
+        return allowed_uuid is not None and str(claim).lower() == allowed_uuid
+    if not isinstance(claim, str) or not _is_exact_self_lift_str(claim):
+        return False
+    if not uuid_only and allowed_handle is not None and claim == allowed_handle:
+        return True
+    if allowed_uuid is not None:
+        claim_uuid = _exact_canonical_uuid(claim)
+        if claim_uuid is not None and claim_uuid == allowed_uuid:
+            return True
+    return False
+
+
+def _query_matching_operators(
+    cur,
+    *,
+    tenant_id: str,
+    exact_handles: list[str],
+    lower_uuids: list[str],
+    uuids: list[str],
+) -> list[tuple[Any, Any]]:
+    """Query `spine.operators` rows in `tenant_id` matching any exact handle,
+    any lowercase UUID handle collision, or any operator UUID."""
+    clauses: list[str] = []
+    params: list[Any] = [tenant_id]
+    if exact_handles:
+        clauses.append("handle = ANY(%s::text[])")
+        params.append(exact_handles)
+    if lower_uuids:
+        clauses.append("lower(handle) = ANY(%s::text[])")
+        params.append(lower_uuids)
+    if uuids:
+        clauses.append("operator_id = ANY(%s::uuid[])")
+        params.append(uuids)
+    if not clauses:
+        return []
+    cur.execute(
+        "SELECT operator_id, handle FROM spine.operators "
+        f"WHERE tenant_id = %s AND ({' OR '.join(clauses)})",
+        tuple(params),
+    )
+    return list(cur.fetchall())
+
+
 def _is_genuine_self_lift(
     cur,
     *,
@@ -502,49 +582,174 @@ def _is_genuine_self_lift(
     session_gucs: tuple[Any, ...],
 ) -> bool:
     """Return True ONLY when the hold placer and EVERY active caller/session
-    identity claim resolve to the exact same tenant operator.
+    identity claim resolve to the exact same single tenant operator (#3144).
 
-    Anti-spoofing invariant: both explicit caller claims (`raw_handle`, `actor`,
-    `operator_id`) AND every non-empty W6-3 session GUC (`app.reader_seat`,
-    `app.operator_ref`, `app.reader_operator_id`, `app.operator_id`) must be a
-    subset of the placer's canonical `spine.operators(operator_id, handle)`
-    alias set. A session carrying an implicated GUC while spoofing another
-    operator's `lifted_by` handle fails closed (`False`).
+    Authority-granting invariant (strictly exact, NEVER `.casefold()`):
+    `spine.operators` enforces case-sensitive `UNIQUE (tenant_id, handle)` and
+    `_require_campus_role()` authenticates exact `o.handle = %s`. Therefore:
+      1. `placed_by` is resolved against `spine.operators` using exact
+         case-sensitive `handle` OR exact canonical UUID `operator_id` to at
+         most ONE operator row (failing closed if ambiguous).
+      2. ALL non-empty claims (`placed_by`, `actor`, `raw_handle`,
+         `operator_id`, all non-empty `session_gucs`, plus `allowed_uuid`
+         itself) are checked against `spine.operators` (`handle = ANY(...)`,
+         `lower(handle) = ANY(...)`, `operator_id = ANY(...)`): if ANY second
+         operator (`operator_id != allowed_uuid`) matches ANY claim's exact
+         handle, `lower(handle) == uuid`, or UUID, fail closed (`False`).
+      3. Every explicit caller claim (`raw_handle`, `actor`, `operator_id`)
+         AND every non-empty W6-3 session GUC (`app.reader_seat`,
+         `app.operator_ref`, `app.reader_operator_id`, `app.operator_id`) must
+         match ONLY that single operator's exact handle or canonical lowercase
+         UUID, with `uuid_only=True` enforced on `operator_id` and the UUID-only
+         GUC slots `session_gucs[2]` (`app.reader_operator_id`) and
+         `session_gucs[3]` (`app.operator_id`).
     """
-    placer_canon = _canonical_seat_ref(placed_by)
-    if placer_canon is None:
+    if isinstance(placed_by, uuid.UUID):
+        placer_handle: str | None = None
+        placer_uuid: str | None = str(placed_by).lower()
+    elif isinstance(placed_by, str) and _is_exact_self_lift_str(placed_by):
+        placer_handle = placed_by
+        placer_uuid = _exact_canonical_uuid(placed_by)
+    else:
         return False
-    explicit_claims = {
-        canon
-        for raw in (raw_handle, actor, operator_id)
-        if (canon := _canonical_seat_ref(raw)) is not None
-    }
-    if not explicit_claims:
-        return False
-    guc_claims = {
-        canon
-        for raw in session_gucs
-        if (canon := _canonical_seat_ref(raw)) is not None
-    }
-    all_caller_claims = explicit_claims | guc_claims
 
-    cur.execute(
-        "SELECT operator_id, handle FROM spine.operators "
-        "WHERE tenant_id = %s",
-        (tenant_id,),
-    )
-    placer_aliases = {placer_canon}
-    for op_row in cur.fetchall():
-        if len(op_row) < 2:
+    if not (
+        isinstance(actor, uuid.UUID)
+        or (isinstance(actor, str) and _is_exact_self_lift_str(actor))
+    ):
+        return False
+    if raw_handle is not None and not (
+        isinstance(raw_handle, uuid.UUID)
+        or (isinstance(raw_handle, str) and _is_exact_self_lift_str(raw_handle))
+    ):
+        return False
+    if operator_id is not None and _exact_canonical_uuid(operator_id) is None:
+        return False
+
+    non_empty_gucs: list[tuple[int, Any]] = []
+    for idx, raw_guc in enumerate(session_gucs):
+        if raw_guc is None or raw_guc == "":
             continue
-        aliases = {
-            canon
-            for raw in (op_row[0], op_row[1])
-            if (canon := _canonical_seat_ref(raw)) is not None
-        }
-        if placer_canon in aliases:
-            placer_aliases.update(aliases)
-    return all_caller_claims.issubset(placer_aliases)
+        if idx in (2, 3):
+            if _exact_canonical_uuid(raw_guc) is None:
+                return False
+        elif not (
+            isinstance(raw_guc, uuid.UUID)
+            or (isinstance(raw_guc, str) and _is_exact_self_lift_str(raw_guc))
+        ):
+            return False
+        non_empty_gucs.append((idx, raw_guc))
+
+    claim_handles: set[str] = set()
+    claim_uuids: set[str] = set()
+
+    def _collect_claim(val: Any) -> None:
+        if val is None:
+            return
+        if isinstance(val, str):
+            claim_handles.add(val)
+        cu = _exact_canonical_uuid(val)
+        if cu is not None:
+            claim_uuids.add(cu)
+
+    _collect_claim(placed_by)
+    _collect_claim(actor)
+    _collect_claim(raw_handle)
+    _collect_claim(operator_id)
+    for _idx, raw_guc in non_empty_gucs:
+        _collect_claim(raw_guc)
+
+    def _valid_op_rows(raw_rows: Sequence[Any]) -> list[tuple[str, str]]:
+        out: list[tuple[str, str]] = []
+        for op_row in raw_rows:
+            if len(op_row) < 2:
+                continue
+            row_uuid = _exact_canonical_uuid(op_row[0])
+            row_handle = (
+                op_row[1]
+                if isinstance(op_row[1], str) and _is_exact_self_lift_str(op_row[1])
+                else None
+            )
+            if row_uuid is not None and row_handle is not None:
+                out.append((row_uuid, row_handle))
+        return out
+
+    op_rows = _valid_op_rows(
+        _query_matching_operators(
+            cur,
+            tenant_id=tenant_id,
+            exact_handles=sorted(claim_handles),
+            lower_uuids=sorted(claim_uuids),
+            uuids=sorted(claim_uuids),
+        )
+    )
+
+    placer_matched: dict[str, tuple[str, str]] = {}
+    for row_uuid, row_handle in op_rows:
+        if (
+            (placer_handle is not None and row_handle == placer_handle)
+            or (placer_uuid is not None and row_uuid == placer_uuid)
+        ):
+            placer_matched[row_uuid] = (row_uuid, row_handle)
+
+    if len(placer_matched) > 1:
+        return False
+    if len(placer_matched) == 1:
+        allowed_uuid, allowed_handle = next(iter(placer_matched.values()))
+    else:
+        allowed_handle = placer_handle
+        allowed_uuid = placer_uuid
+
+    uuid_targets = set(claim_uuids)
+    if allowed_uuid is not None and allowed_uuid not in uuid_targets:
+        uuid_targets.add(allowed_uuid)
+        op_rows.extend(
+            _valid_op_rows(
+                _query_matching_operators(
+                    cur,
+                    tenant_id=tenant_id,
+                    exact_handles=[],
+                    lower_uuids=[allowed_uuid],
+                    uuids=[],
+                )
+            )
+        )
+
+    for row_uuid, row_handle in op_rows:
+        if row_uuid == allowed_uuid:
+            continue
+        if (
+            row_handle in claim_handles
+            or row_uuid in uuid_targets
+            or row_handle.lower() in uuid_targets
+        ):
+            return False
+
+    if not _matches_exact_placer(
+        actor, allowed_handle=allowed_handle, allowed_uuid=allowed_uuid
+    ):
+        return False
+    if raw_handle is not None and not _matches_exact_placer(
+        raw_handle, allowed_handle=allowed_handle, allowed_uuid=allowed_uuid
+    ):
+        return False
+    if operator_id is not None and not _matches_exact_placer(
+        operator_id,
+        allowed_handle=allowed_handle,
+        allowed_uuid=allowed_uuid,
+        uuid_only=True,
+    ):
+        return False
+
+    for idx, raw_guc in non_empty_gucs:
+        if not _matches_exact_placer(
+            raw_guc,
+            allowed_handle=allowed_handle,
+            allowed_uuid=allowed_uuid,
+            uuid_only=(idx in (2, 3)),
+        ):
+            return False
+    return True
 
 
 def _elevated_implicated_card_ids(

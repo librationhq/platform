@@ -299,7 +299,15 @@ class Retention854LivePgWitness(unittest.TestCase):
         self.assertEqual(clk_exp, rep1_received_at + timedelta(days=7))
         self.assertEqual(clk_state, "running")
 
-        # 5. Worker beat learns active policy & backfills pre-policy report idempotently.
+        # 5. Worker beat learns active policy & backfills pre-policy report idempotently
+        #    anchored strictly to server-recorded received_at (#3143).
+        pre_received_at = self._q(
+            app,
+            "SELECT received_at FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s::uuid",
+            T1,
+            pre_out["report_id"],
+        )[0][0]
         beat1 = worker.beat(app, tenant_id=T1, sign=self.sign, now=T0 + timedelta(hours=1))
         self.assertEqual(beat1["errors"], {}, beat1)
         self.assertEqual(beat1["retention"].get("attached"), 1)
@@ -312,7 +320,7 @@ class Retention854LivePgWitness(unittest.TestCase):
         )
         self.assertEqual(
             pre_clk,
-            [("meridian-content-7d", "running", T0 + timedelta(days=7))],
+            [("meridian-content-7d", "running", pre_received_at + timedelta(days=7))],
         )
 
         # Second beat attaches nothing more (idempotent).
@@ -1757,7 +1765,7 @@ class Retention854LivePgWitness(unittest.TestCase):
                 now=T0,
             )
 
-        # (b) Pre-policy report with explicit arrived_at=T0 -> backfilled clock aligns with T0
+        # (b) Pre-policy report -> backfilled clock anchors strictly to server received_at (#3143)
         pre_r = intake_report(
             app8,
             tenant_id=t8,
@@ -1769,6 +1777,13 @@ class Retention854LivePgWitness(unittest.TestCase):
             provenance={"source": "member_web", "chain": "direct"},
             arrived_at=T0,
         )
+        pre_r_recv = self._q(
+            app8,
+            "SELECT received_at FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s::uuid",
+            t8,
+            pre_r["report_id"],
+        )[0][0]
         retention.establish_retention_policy(
             app8,
             tenant_id=t8,
@@ -1785,14 +1800,14 @@ class Retention854LivePgWitness(unittest.TestCase):
                 (t8, json.dumps({"kind": "attacker-pii@example.edu"}), T0),
             )
         b_w5 = worker.beat(
-            app8, tenant_id=t8, sign=self.sign, now=T0 + timedelta(days=8)
+            app8, tenant_id=t8, sign=self.sign, now=pre_r_recv + timedelta(days=8)
         )
         self.assertEqual(b_w5["errors"], {}, b_w5)
         self.assertEqual(b_w5["retention"].get("attached"), 1)
         self.assertEqual(b_w5["retention"].get("shredded", 0), 0)
         self.assertEqual(b_w5["retention"].get("held"), 1)
 
-        # Backfilled clock aligned with arrived_at (T0 + 7d), not wall-clock received_at
+        # Backfilled clock anchored strictly to server received_at + 7d (#3143)
         exp = self._q(
             app8,
             "SELECT expires_at FROM spine.retention_clocks "
@@ -1800,7 +1815,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             t8,
             retention.report_subject_ref(pre_r["report_id"]),
         )[0][0]
-        self.assertEqual(exp, T0 + timedelta(days=7))
+        self.assertEqual(exp, pre_r_recv + timedelta(days=7))
 
         # Sealed retention.clock_paused uses constant reason and NEVER leaks untrusted kind
         paused_payload = self._q(
@@ -2038,8 +2053,23 @@ class Retention854LivePgWitness(unittest.TestCase):
             established_by="f3-shield",
             now=T0,
         )
+        r_part_recv = self._q(
+            conn_worker,
+            "SELECT received_at FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s::uuid",
+            t11,
+            r_partial["report_id"],
+        )[0][0]
+        r_ext_recv = self._q(
+            conn_worker,
+            "SELECT received_at FROM spine.reports "
+            "WHERE tenant_id = %s AND report_id = %s::uuid",
+            t11,
+            r_extreme["report_id"],
+        )[0][0]
         due = T0 + timedelta(minutes=10)
-        res_bf = retention.sweep_retention(conn_worker, tenant_id=t11, now=due)
+        bf_due = max(T0, r_part_recv, r_ext_recv) + timedelta(minutes=10)
+        res_bf = retention.sweep_retention(conn_worker, tenant_id=t11, now=bf_due)
         self.assertEqual(res_bf.get("attached"), 2)
         self.assertGreaterEqual(res_bf.get("shredded", 0), 1)
         # Surviving pre-policy ai_prose DEK is now shredded!
@@ -2053,14 +2083,7 @@ class Retention854LivePgWitness(unittest.TestCase):
             )[0][0],
             0,
         )
-        # Extreme provenance.time report fell back cleanly to received_at + 60s without OverflowError
-        r_ext_recv = self._q(
-            conn_worker,
-            "SELECT received_at FROM spine.reports "
-            "WHERE tenant_id = %s AND report_id = %s::uuid",
-            t11,
-            r_extreme["report_id"],
-        )[0][0]
+        # Extreme provenance.time report anchored cleanly to received_at + 60s without OverflowError
         self.assertEqual(
             self._q(
                 conn_worker,
