@@ -69,6 +69,10 @@ class _FakeDB:
         self.fake_card_events: dict[str, list[tuple]] = {}
         self.fake_card_recipients: dict[tuple[str, str], int] = {}
         self.blast_radius_cap: int = 150
+        self.blast_radius_cap_missing: bool = False
+        self.blast_radius_cap_override: tuple | None = None
+        self.fake_checkpoints_empty: set[str] = set()
+        self.executed_sql: list[str] = []
         self._seed_default()
 
     def _seed_default(self) -> None:
@@ -133,7 +137,9 @@ class _FakeDB:
         tenant_id: str | None = T1,
         *,
         autocommit: bool = True,
-        isolation_level: str = "read committed",
+        isolation_level: object = "read committed",
+        server_isolation_level: str | None = None,
+        tx_isolation_level: str | None = None,
         db_user: str = "postgres",
         is_super: bool = True,
     ) -> "_FakeConn":
@@ -142,6 +148,8 @@ class _FakeDB:
             tenant_id,
             autocommit=autocommit,
             isolation_level=isolation_level,
+            server_isolation_level=server_isolation_level,
+            tx_isolation_level=tx_isolation_level,
             db_user=db_user,
             is_super=is_super,
         )
@@ -205,7 +213,9 @@ class _FakeConn:
         session_tenant: str | None,
         *,
         autocommit: bool = True,
-        isolation_level: str = "read committed",
+        isolation_level: object = "read committed",
+        server_isolation_level: str | None = None,
+        tx_isolation_level: str | None = None,
         db_user: str = "postgres",
         is_super: bool = True,
     ) -> None:
@@ -213,6 +223,12 @@ class _FakeConn:
         self.session_tenant = session_tenant
         self.autocommit = autocommit
         self.isolation_level = isolation_level
+        self.server_isolation_level = (
+            server_isolation_level
+            if server_isolation_level is not None
+            else (isolation_level if isinstance(isolation_level, str) else "read committed")
+        )
+        self.tx_isolation_level = tx_isolation_level
         self.db_user = db_user
         self.is_super = is_super
         self._tx_depth = 0
@@ -290,6 +306,7 @@ class _FakeCursor:
 
     def execute(self, sql: str, params=None) -> None:
         norm = " ".join(sql.split())
+        self.conn.db.executed_sql.append(norm)
         self._rows = []
         self._idx = 0
         self.rowcount = 0
@@ -297,10 +314,18 @@ class _FakeCursor:
             self.conn._in_implicit_tx = True
 
         if norm == "SHOW transaction_isolation":
-            self._rows = [(self.conn.isolation_level,)]
+            if self.conn._tx_depth > 0 and self.conn.tx_isolation_level is not None:
+                self._rows = [(self.conn.tx_isolation_level,)]
+            else:
+                self._rows = [(self.conn.server_isolation_level,)]
             return
 
-        if norm == "SELECT now()":
+        if norm == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            if self.conn._tx_depth <= 0:
+                raise RuntimeError("LOCK TABLE can only be used in transaction blocks")
+            return
+
+        if norm in ("SELECT now()", "SELECT clock_timestamp()"):
             self._rows = [(BASE_NOW,)]
             return
 
@@ -322,7 +347,12 @@ class _FakeCursor:
             return
 
         if "FROM spine.send_policy" in norm and "blast_radius_cap" in norm and norm.startswith("SELECT"):
-            self._rows = [({"cap": self.conn.db.blast_radius_cap},)]
+            if self.conn.db.blast_radius_cap_missing:
+                self._rows = []
+            elif self.conn.db.blast_radius_cap_override is not None:
+                self._rows = [self.conn.db.blast_radius_cap_override]
+            else:
+                self._rows = [({"cap": self.conn.db.blast_radius_cap},)]
             return
 
         if "FROM spine.tenant_send_freeze" in norm and norm.startswith("SELECT"):
@@ -383,7 +413,7 @@ class _FakeCursor:
 
         if "FROM spine.checkpoints WHERE tenant_id = %s" in norm:
             t_id = params[0]
-            if self.conn.db.fake_card_events.get(t_id):
+            if self.conn.db.fake_card_events.get(t_id) and t_id not in self.conn.db.fake_checkpoints_empty:
                 self._rows = [("00000000-0000-4000-8000-00000000c001", b"\x01" * 32, "tsa", 1, len(self.conn.db.fake_card_events[t_id]))]
             else:
                 self._rows = []
@@ -402,6 +432,41 @@ class _FakeCursor:
                     "payload": payload_obj,
                 })
             self.rowcount = 1
+            return
+
+        if "shield_officer" in norm and "shield_backup" in norm and "SELECT EXISTS" in norm:
+            t = params["t"]
+            h = params["h"]
+            if self.conn.session_tenant != t:
+                self._rows = [(False,)]
+                return
+            with self.conn.db._lock:
+                ok = any(
+                    row["tenant_id"] == t
+                    and row["handle"] == h
+                    and row["role"] in ("shield_officer", "shield_backup")
+                    for row in self.conn.db.roles
+                )
+            self._rows = [(ok,)]
+            return
+
+        if norm.startswith("SELECT 1 FROM spine.operators WHERE tenant_id = %s"):
+            tenant_id = params[0]
+            if self.conn.session_tenant != tenant_id:
+                return
+            with self.conn.db._lock:
+                for (t, _h), op in self.conn.db.operators.items():
+                    if t != tenant_id:
+                        continue
+                    if len(params) == 3:
+                        if op["handle"].lower() == params[1] or op["operator_id"].lower() == params[2].lower():
+                            self._rows.append((1,))
+                    elif "operator_id = %s::uuid" in norm:
+                        if op["operator_id"].lower() == params[1].lower():
+                            self._rows.append((1,))
+                    else:
+                        if op["handle"].lower() == params[1]:
+                            self._rows.append((1,))
             return
 
         if "FROM spine.operator_roles r JOIN spine.operators o" in norm:
@@ -3298,8 +3363,10 @@ class DualControlUnitTest(unittest.TestCase):
             )
         self.assertTrue(self.db.global_frozen)
 
-        # (b) Under spine_app, tenant freeze throw is single-actor (safety brake),
-        #     but tenant freeze LIFT without dual control is refused!
+        # (b) Per Founder Ruling R2 (0083), single-named-human campus freeze
+        #     throw & lift behave uniformly across DB roles (`spine_app` and
+        #     platform role), while opt-in two-human dual-control freeze lifts
+        #     (`lift_tenant_freeze` / `dual_control_request_id`) remain strict!
         freeze_mod.set_freeze(
             app_conn,
             actor_ref="dean-rivera",
@@ -3308,17 +3375,24 @@ class DualControlUnitTest(unittest.TestCase):
             tenant_id=T1,
         )
         self.assertTrue(self.db.tenant_frozen[T1])
-        with self.assertRaises(PermissionError):
-            freeze_mod.set_freeze(
-                app_conn,
-                actor_ref="single-bypasser",
-                reason="Single-actor tenant lift bypass",
-                frozen=False,
-                tenant_id=T1,
-            )
+        freeze_mod.set_freeze(
+            app_conn,
+            actor_ref="dean-rivera",
+            reason="Campus safety brake lifted (Ruling R2)",
+            frozen=False,
+            tenant_id=T1,
+        )
+        self.assertFalse(self.db.tenant_frozen[T1])
+        freeze_mod.set_freeze(
+            app_conn,
+            actor_ref="dean-rivera",
+            reason="Campus safety brake re-thrown for dual-control lift",
+            frozen=True,
+            tenant_id=T1,
+        )
         self.assertTrue(self.db.tenant_frozen[T1])
 
-        # Lawful tenant freeze lift under spine_app WITH two-human dual control succeeds!
+        # Opt-in tenant freeze lift under spine_app WITH two-human dual control succeeds!
         t_req = freeze_mod.initiate_tenant_freeze_change(
             app_conn,
             tenant_id=T1,
@@ -3891,6 +3965,718 @@ class DualControlUnitTest(unittest.TestCase):
             staged_before,
             "fictional_only verify_hold_epoch leaked a consumed event into event_staging!",
         )
+
+    # ── Round 2 Side-Kick BLOCK Cures (P0-1..P2-8c) ────────────────────────
+
+    def test_r2_p0_1_worker_terminal_uses_export_card_for_verification_and_console_returns_403(self):
+        """[P0-1]: worker._terminal uses internal export_card_for_verification (skipping
+        impact_snapshots/send_policy bulk gate), preventing campus-wide resolved_pending_proof
+        deadlock; console_api translates PermissionError -> HTTP 403 without calling access.seal."""
+        import inspect
+        from unittest import mock
+        from fastapi import HTTPException
+        from packages.spine import worker as worker_mod
+        from packages.spine.api import console_api
+
+        # 1. export_card_for_verification exists and skips bulk-gate queries on bulk tenant
+        self.assertTrue(
+            hasattr(proof_export, "export_card_for_verification"),
+            "proof_export.export_card_for_verification must exist for internal verification",
+        )
+        card_bulk = NOTICE_2
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                card_bulk,
+                "notice.drafted",
+                "system_job",
+                "worker",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 205)
+        ]
+        self.db.fake_card_recipients[(T1, card_bulk)] = 500
+        self.db.blast_radius_cap_missing = True
+        self.db.executed_sql.clear()
+        bundle = proof_export.export_card_for_verification(
+            self.conn, tenant_id=T1, card_id=card_bulk
+        )
+        self.assertEqual(len(bundle["events"]), 204)
+        self.assertFalse(
+            any("impact_snapshots" in s or "send_policy" in s for s in self.db.executed_sql),
+            f"export_card_for_verification must not query bulk gate: {self.db.executed_sql}",
+        )
+
+        # 2. worker._terminal calls export_card_for_verification, NOT export_card
+        term_src = inspect.getsource(worker_mod._terminal)
+        self.assertIn("export_card_for_verification(", term_src)
+        self.assertNotIn("export_card(", term_src)
+
+        # 3. console_export_card translates PermissionError -> HTTP 403 without calling access.seal
+        class _DummyCur:
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+            def execute(self, *a, **kw):
+                pass
+
+        class _DummyConn:
+            def __enter__(self):
+                return self
+            def __exit__(self, *a):
+                return False
+            def cursor(self):
+                return _DummyCur()
+
+        with mock.patch.dict("os.environ", {"SPINE_TENANT_ID": T1}), \
+             mock.patch.object(console_api, "_conn", return_value=_DummyConn()), \
+             mock.patch.object(
+                 console_api,
+                 "export_card",
+                 side_effect=PermissionError("bulk export blocked"),
+             ), \
+             mock.patch.object(console_api.access, "seal") as mock_seal:
+            with self.assertRaises(HTTPException) as ctx:
+                console_api.console_card_export(
+                    uuid.UUID(card_bulk),
+                    operator=mock.Mock(handle="dean-rivera"),
+                )
+            self.assertEqual(ctx.exception.status_code, 403)
+            self.assertIn("export_bulk_with_dual_control", str(ctx.exception.detail))
+            mock_seal.assert_not_called()
+
+    def test_r2_p1_5_export_card_blocks_event_count_over_cap_fail_closed_and_404_before_gate(self):
+        """[P1-5]: export_card checks card/checkpoint existence FIRST (preserving flat 404
+        oracle), ALWAYS reads blast_radius_cap (failing closed if missing/malformed/bool/<=0),
+        and refuses when max(len(events), max_recipients) > cap (even if max_recipients == 0)."""
+        card_a = NOTICE_1
+        missing_card = "99999999-9999-4999-8999-999999999999"
+
+        # 1. 500 events with MAX(recipient_count) == 0 MUST be blocked by export_card!
+        self.db.fake_card_events[T1] = [
+            (
+                f"00000000-0000-4000-8000-{i:012d}",
+                T1,
+                i,
+                card_a,
+                "notice.drafted",
+                "system_job",
+                "worker",
+                {},
+                b"{}",
+                None if i == 1 else b"\x00" * 32,
+                b"\x01" * 32,
+            )
+            for i in range(1, 501)
+        ]
+        self.db.fake_card_recipients.clear()
+        with self.assertRaises(PermissionError) as ctx:
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=card_a)
+        self.assertIn("500", str(ctx.exception))
+
+        # 2. Nonexistent card in bulk tenant MUST raise ValueError (flat 404), NOT PermissionError
+        self.db.fake_card_recipients[(T1, card_a)] = 300
+        with self.assertRaises(ValueError):
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=missing_card)
+
+        # 3. Unanchored tenant (no checkpoints) in bulk tenant MUST raise ValueError (flat 404)
+        self.db.fake_checkpoints_empty.add(T1)
+        with self.assertRaises(ValueError):
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=card_a)
+        self.db.fake_checkpoints_empty.discard(T1)
+
+        # 4. Missing, malformed, bool, or <= 0 blast_radius_cap MUST fail closed EVEN when max_recipients == 0!
+        self.db.fake_card_events[T1] = self.db.fake_card_events[T1][:3]
+        self.db.fake_card_recipients.clear()
+        self.db.blast_radius_cap_missing = True
+        with self.assertRaises(PermissionError):
+            proof_export.export_card(self.conn, tenant_id=T1, card_id=card_a)
+        self.db.blast_radius_cap_missing = False
+
+        for bad_val in (None, "not-a-dict", {}, {"cap": True}, {"cap": False}, {"cap": 0}, {"cap": -10}):
+            with self.subTest(bad_cap_value=bad_val):
+                self.db.blast_radius_cap_override = (bad_val,)
+                with self.assertRaises(PermissionError):
+                    proof_export.export_card(self.conn, tenant_id=T1, card_id=card_a)
+        self.db.blast_radius_cap_override = None
+
+        # Valid under-cap (3 events, 0 recipients, cap=150) succeeds cleanly
+        ok_bundle = proof_export.export_card(self.conn, tenant_id=T1, card_id=card_a)
+        self.assertEqual(len(ok_bundle["events"]), 3)
+
+    def test_r2_p0_2_and_p2_8c_freeze_ruling_r2_uniform_and_shield_seat_barred(self):
+        """[P0-2] + [P2-8c]: set_freeze without dual_control_request_id behaves uniformly
+        across DB roles for tenant freeze per Founder Ruling R2 (while spine_app stays
+        barred from global_send_freeze); shield seats (shield_officer, shield_backup),
+        EVEN when dual-roled with approver, are barred from initiating, countersigning,
+        authorizing, or executing operational freeze ceremonies (Ruling 140)."""
+        from packages.spine import roles as roles_mod
+
+        app_conn = self.db.open_session(T1, db_user="spine_app", is_super=False)
+
+        # 1. Ruling R2: single-named-human tenant freeze throw & lift behave uniformly under spine_app
+        freeze_mod.set_freeze(
+            app_conn,
+            actor_ref="dean-rivera",
+            reason="Campus safety brake (R2)",
+            frozen=True,
+            tenant_id=T1,
+        )
+        self.assertTrue(self.db.tenant_frozen[T1])
+        freeze_mod.set_freeze(
+            app_conn,
+            actor_ref="dean-rivera",
+            reason="Hazard cleared (R2)",
+            frozen=False,
+            tenant_id=T1,
+        )
+        self.assertFalse(self.db.tenant_frozen[T1])
+
+        # spine_app STILL cannot touch platform-wide global_send_freeze
+        with self.assertRaises(PermissionError):
+            freeze_mod.set_freeze(
+                app_conn,
+                actor_ref="dean-rivera",
+                reason="Global throw attempt under spine_app",
+                frozen=True,
+                tenant_id=None,
+            )
+
+        # 2. [P2-8c] Ruling 140: dual-roled shield_officer and shield_backup barred across freeze ceremony
+        self.db.add_operator(T1, "dual-shield-off", active=True)
+        self.db.add_role(T1, "dual-shield-off", "approver", None)
+        self.db.add_role(T1, "dual-shield-off", "shield_officer", None)
+        self.db.add_operator(T1, "dual-shield-bak", active=True)
+        self.db.add_role(T1, "dual-shield-bak", "approver", None)
+        self.db.add_role(T1, "dual-shield-bak", "shield_backup", None)
+
+        for shield_actor in ("dual-shield-off", "dual-shield-bak"):
+            with self.subTest(shield_actor=shield_actor):
+                # Cannot initiate global or tenant freeze change
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    freeze_mod.initiate_global_freeze_change(
+                        self.conn,
+                        tenant_id=T1,
+                        frozen=False,
+                        first_actor_ref=shield_actor,
+                        reason="Shield seat global freeze initiate attempt",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                    )
+                with self.assertRaises(roles_mod.ShieldSeatRefused):
+                    freeze_mod.initiate_tenant_freeze_change(
+                        app_conn,
+                        tenant_id=T1,
+                        frozen=False,
+                        first_actor_ref=shield_actor,
+                        reason="Shield seat tenant freeze initiate attempt",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                    )
+
+        # Lawful initiation by dean-rivera, then shield seats CANNOT countersign
+        g_req = freeze_mod.initiate_global_freeze_change(
+            self.conn,
+            tenant_id=T1,
+            frozen=False,
+            first_actor_ref="dean-rivera",
+            reason="Lift global freeze after audit",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        for shield_actor in ("dual-shield-off", "dual-shield-bak"):
+            with self.assertRaises(roles_mod.ShieldSeatRefused):
+                dc.countersign_dual_control(
+                    self.conn,
+                    tenant_id=T1,
+                    request_id=g_req.request_id,
+                    expected_commitment=g_req.action_commitment,
+                    second_actor_ref=shield_actor,
+                    reason="Shield seat countersign attempt",
+                    now=BASE_NOW + timedelta(seconds=5),
+                )
+
+        # Countersigned by provost-chen, then shield seats CANNOT authorize or execute lift
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=g_req.request_id,
+            expected_commitment=g_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Confirmed safe to lift global freeze",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        self.db.global_frozen = True
+        for shield_actor in ("dual-shield-off", "dual-shield-bak"):
+            with self.assertRaises(roles_mod.ShieldSeatRefused):
+                freeze_mod.authorize_global_freeze_change(
+                    self.conn,
+                    tenant_id=T1,
+                    request_id=g_req.request_id,
+                    frozen=False,
+                    executed_by_ref=shield_actor,
+                    now=BASE_NOW + timedelta(seconds=12),
+                    consume=False,
+                )
+            with self.assertRaises(roles_mod.ShieldSeatRefused):
+                freeze_mod.lift_global_freeze(
+                    self.conn,
+                    tenant_id=T1,
+                    request_id=g_req.request_id,
+                    actor_ref=shield_actor,
+                    reason="Shield seat execution attempt",
+                    now=BASE_NOW + timedelta(seconds=15),
+                )
+        self.assertTrue(self.db.global_frozen)
+        self.assertEqual(self.db.requests[g_req.request_id]["state"], "countersigned")
+
+        # Tenant freeze lift execution also bars shield seats (and rolls back)
+        t_req = freeze_mod.initiate_tenant_freeze_change(
+            app_conn,
+            tenant_id=T1,
+            frozen=False,
+            first_actor_ref="dean-rivera",
+            reason="Lift tenant freeze under dual control",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        dc.countersign_dual_control(
+            app_conn,
+            tenant_id=T1,
+            request_id=t_req.request_id,
+            expected_commitment=t_req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Confirmed safe to lift tenant freeze",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        self.db.tenant_frozen[T1] = True
+        with self.assertRaises(roles_mod.ShieldSeatRefused):
+            freeze_mod.lift_tenant_freeze(
+                app_conn,
+                tenant_id=T1,
+                request_id=t_req.request_id,
+                actor_ref="dual-shield-off",
+                reason="Shield seat tenant lift attempt",
+                now=BASE_NOW + timedelta(seconds=15),
+            )
+        self.assertTrue(self.db.tenant_frozen[T1])
+        self.assertEqual(self.db.requests[t_req.request_id]["state"], "countersigned")
+
+    def test_r2_p0_3_rolling_window_aggregate_cap_honors_dual_control_in_current_epoch_and_hold(self):
+        """[P0-3]: Rolling-window aggregate-cap breach (80 prior + 100 candidate = 180 > 150)
+        with single_over_cap=False (100 <= 150) MUST honor a valid over_cap_send dual-control
+        grant in BOTH current_epoch() and verify_hold_epoch(), while still refusing without
+        one and never burning a grant when under-cap or frozen."""
+        from unittest import mock
+        from packages.spine.notify.aggregate_cap import AggregateCapDecision
+
+        req = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=100,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Rolling window 80+100=180 > 150 two-human override",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Confirmed 100-person notice after 80-person prior",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        snap_id = "00000000-0000-4000-8000-000000000901"
+        approval_id = "00000000-0000-4000-8000-000000000801"
+        orig_execute = _FakeCursor.execute
+
+        def epoch_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry"):
+                cur_self._rows = [("approved", approval_id, "rel-1", None, False)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT token_id FROM spine.approval_tokens"):
+                cur_self._rows = [("tok-1",)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT artifact->>'snapshot_id', approver_ref, artifact, rendering_hash FROM spine.approvals"):
+                cur_self._rows = [(snap_id, "dean-rivera", {"snapshot_id": snap_id}, HASH_A)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT policy_key, value, version FROM spine.send_policy"):
+                cur_self._rows = [
+                    ("global_send_freeze", {"frozen": False}, 1),
+                    ("blast_radius_cap", {"cap": 150, "window_seconds": 86400}, 1),
+                ]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT frozen, version FROM spine.tenant_send_freeze"):
+                cur_self._rows = [(False, 0)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT recipient_count FROM spine.impact_snapshots"):
+                cur_self._rows = [(100,)]
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        def fake_agg(_cur, **kw):
+            if kw.get("dual_control_authorized"):
+                return (
+                    AggregateCapDecision(
+                        allowed=True, held_prior=False, cap=150, window_seconds=86400,
+                        prior_distinct=80, candidate_distinct=100, combined_distinct=180,
+                        in_flight_distinct=180,
+                    ),
+                    BASE_NOW + timedelta(seconds=20),
+                )
+            return (
+                AggregateCapDecision(
+                    allowed=False, held_prior=False, cap=150, window_seconds=86400,
+                    prior_distinct=80, candidate_distinct=100, combined_distinct=180,
+                    in_flight_distinct=180, reason="80 + 100 = 180 > 150",
+                ),
+                BASE_NOW + timedelta(seconds=20),
+            )
+
+        with mock.patch.object(_FakeCursor, "execute", epoch_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=fake_agg):
+            # Without dual_control_request_id -> AggregateCapExceeded
+            with self.assertRaises(dispatch_mod.AggregateCapExceeded):
+                dispatch_mod.current_epoch(self.conn, tenant_id=T1, notice_id=NOTICE_1)
+            # With valid countersigned grant -> succeeds and pins dual_control_request_id!
+            ep = dispatch_mod.current_epoch(
+                self.conn,
+                tenant_id=T1,
+                notice_id=NOTICE_1,
+                dual_control_request_id=req.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+            self.assertEqual(ep["policy_cap"]["dual_control_request_id"], req.request_id)
+            self.assertEqual(ep["policy_cap"]["dual_control_commitment"], req.action_commitment_hex)
+
+        # verify_hold_epoch for rolling-window breach (100 <= 150, 80+100=180 > 150)
+        def hold_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT pg_advisory_xact_lock("):
+                cur_self._rows = [(None,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
+                cur_self._rows = [(
+                    "dispatching", approval_id, snap_id, None, False,
+                    "dean-rivera", {"snapshot_id": snap_id}, HASH_A,
+                    "rel-1", "tpl-1", {}, "stay clear", False,
+                )]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT EXISTS(SELECT 1 FROM spine.approval_tokens"):
+                cur_self._rows = [(False, True)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+                cur_self._rows = [({"cap": 150, "window_seconds": 86400},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'global_send_freeze'"):
+                cur_self._rows = [({"frozen": self.db.global_frozen},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT frozen FROM spine.tenant_send_freeze"):
+                cur_self._rows = [(False,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT recipient_count FROM spine.impact_snapshots"):
+                cur_self._rows = [(100,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT state FROM spine.dual_control_requests WHERE tenant_id = %s AND request_id = %s"):
+                rec = self.db.requests.get(params[1])
+                cur_self._rows = [(rec["state"],)] if rec and rec["tenant_id"] == params[0] else []
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        # Under live freeze: MUST NOT burn the fresh grant
+        self.db.global_frozen = True
+        with mock.patch.object(_FakeCursor, "execute", hold_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=fake_agg):
+            with self.assertRaises(dispatch_mod.EpochStale):
+                dispatch_mod.verify_hold_epoch(
+                    self.conn,
+                    tenant_id=T1,
+                    notice_id=NOTICE_1,
+                    dual_control_request_id=req.request_id,
+                    dual_control_now=BASE_NOW + timedelta(seconds=20),
+                )
+        self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
+        self.db.global_frozen = False
+
+        # Unfrozen rolling-window hold release WITH dual_control_request_id -> consumes & succeeds!
+        with mock.patch.object(_FakeCursor, "execute", hold_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=fake_agg):
+            dispatch_mod.verify_hold_epoch(
+                self.conn,
+                tenant_id=T1,
+                notice_id=NOTICE_1,
+                dual_control_request_id=req.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+        self.assertEqual(self.db.requests[req.request_id]["state"], "consumed")
+
+    def test_r2_p1_4_aggregate_cap_exempts_verified_dual_control_priors_across_all_three_sources(self):
+        """[P1-4]: A prior 200-person dispatch authorized via spine.dual_control_requests
+        (over_cap_send) MUST NOT poison the 24h single-signature rolling window across
+        Source 1 (outbox), Source 2 (delivery_projections), and Source 3 (live claims)."""
+        from packages.spine.notify.aggregate_cap import check_windowed_aggregate_cap
+
+        nid_cand = NOTICE_1
+        nid_dc_s1 = NOTICE_2
+        nid_dc_s2 = "33333333-3333-4333-8333-333333333333"
+        nid_dc_s3 = "44444444-4444-4444-8444-444444444444"
+        seen_sqls: list[str] = []
+
+        class _DCExemptCursor:
+            def __init__(self):
+                self.sql = ""
+            def execute(self, sql, params=None):
+                self.sql = " ".join(sql.split())
+                seen_sqls.append(self.sql)
+            def fetchone(self):
+                if "current_tenant" in self.sql or "app.tenant_id" in self.sql:
+                    return (T1,)
+                if "aggregate_cap_hold" in self.sql:
+                    return None
+                if "FROM spine.notices n" in self.sql:
+                    return ("00000000-0000-4000-8000-00000000a001", "dean-rivera", {}, 50, [])
+                return (T1,)
+            def fetchall(self):
+                if "FROM spine.outbox o" in self.sql and "o.state IN ('executed', 'acknowledged')" in self.sql:
+                    return [(nid_dc_s1, BASE_NOW - timedelta(minutes=5),
+                             "dean-rivera", {}, 200, [], True, False, True)]
+                if "FROM spine.delivery_projections d" in self.sql and "GROUP BY d.notice_id" in self.sql:
+                    return [(nid_dc_s2, BASE_NOW - timedelta(minutes=4),
+                             "dean-rivera", {}, [f"p-{i:03d}" for i in range(200)], True)]
+                if "FROM spine.outbox o" in self.sql and "o.state = 'claimed'" in self.sql:
+                    return [(nid_dc_s3, "dean-rivera", {}, 200, [], True)]
+                if "AS counted" in self.sql:
+                    return [(f"cand-{i:03d}", True) for i in range(50)]
+                return []
+
+        decision, _ = check_windowed_aggregate_cap(
+            _DCExemptCursor(),
+            tenant_id=T1,
+            notice_id=nid_cand,
+            cap=150,
+            window_seconds=86400,
+            window_clock=BASE_NOW,
+            include_live_claims=True,
+        )
+        self.assertTrue(decision.allowed, decision.reason)
+        self.assertEqual(decision.prior_distinct, 0)
+        self.assertEqual(decision.candidate_distinct, 50)
+        self.assertEqual(decision.in_flight_distinct, 50)
+
+        # Verify ALL 3 source SQL queries explicitly verify spine.dual_control_requests
+        src1 = [s for s in seen_sqls if "FROM spine.outbox o" in s and "o.state IN ('executed', 'acknowledged')" in s]
+        src2 = [s for s in seen_sqls if "FROM spine.delivery_projections d" in s and "GROUP BY d.notice_id" in s]
+        src3 = [s for s in seen_sqls if "FROM spine.outbox o" in s and "o.state = 'claimed'" in s]
+        self.assertEqual(len(src1), 1)
+        self.assertEqual(len(src2), 1)
+        self.assertEqual(len(src3), 1)
+        for label, sql in (("Source 1", src1[0]), ("Source 2", src2[0]), ("Source 3", src3[0])):
+            self.assertIn("spine.dual_control_requests", sql, f"{label} missing dual_control_requests check")
+            self.assertIn("over_cap_send", sql, f"{label} missing over_cap_send power_kind filter")
+            self.assertIn("dual_control_request_id", sql, f"{label} missing claimed_epoch pin check")
+            self.assertIn("second_actor_ref", sql, f"{label} missing distinct second actor check")
+        self.assertIn("'consumed'", src1[0])
+        self.assertIn("'consumed'", src2[0])
+        self.assertIn("'countersigned'", src3[0])
+
+    def test_r2_p1_6_isolation_level_rejected_and_locking_enforced_across_mutators(self):
+        """[P1-6]: conn.isolation_level=REPEATABLE_READ/SERIALIZABLE rejected BEFORE opening
+        conn.transaction(); _assert_tx_read_committed runs inside every mutator; every mutator
+        acquires FOR SHARE on spine.operators and LOCK TABLE spine.operator_roles IN SHARE MODE."""
+        # 1. conn.isolation_level = REPEATABLE_READ rejected even when server default outside tx is read committed
+        for bad_iso in (
+            psycopg.IsolationLevel.REPEATABLE_READ,
+            psycopg.IsolationLevel.SERIALIZABLE,
+            psycopg.IsolationLevel.READ_UNCOMMITTED,
+        ):
+            with self.subTest(isolation_level=bad_iso):
+                bad_conn = self.db.open_session(
+                    T1,
+                    isolation_level=bad_iso,
+                    server_isolation_level="read committed",
+                )
+                with self.assertRaises(ValueError):
+                    dc.initiate_structural_graph_edit(
+                        bad_conn,
+                        tenant_id=T1,
+                        graph_id="graph-iso-probe",
+                        release_hash=HASH_A,
+                        first_actor_ref="dean-rivera",
+                        reason="Repeatable read connection probe",
+                        ttl_seconds=600,
+                        now=BASE_NOW,
+                    )
+
+        # 2. Inside-tx isolation override caught by _assert_tx_read_committed in mutators
+        tx_bad_conn = self.db.open_session(
+            T1,
+            isolation_level=psycopg.IsolationLevel.READ_COMMITTED,
+            server_isolation_level="read committed",
+            tx_isolation_level="repeatable read",
+        )
+        with self.assertRaises(ValueError):
+            dc.initiate_structural_graph_edit(
+                tx_bad_conn,
+                tenant_id=T1,
+                graph_id="graph-tx-iso-probe",
+                release_hash=HASH_A,
+                first_actor_ref="dean-rivera",
+                reason="In-tx repeatable read probe",
+                ttl_seconds=600,
+                now=BASE_NOW,
+            )
+
+        # 3. Every mutator acquires FOR SHARE on spine.operators and LOCK TABLE spine.operator_roles IN SHARE MODE
+        self.db.executed_sql.clear()
+        req = dc.initiate_structural_graph_edit(
+            self.conn,
+            tenant_id=T1,
+            graph_id="graph-lock-check",
+            release_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Verify lock ordering on initiate",
+            ttl_seconds=600,
+            now=BASE_NOW,
+        )
+        self.assertTrue(
+            any("FROM spine.operators" in s and "FOR SHARE" in s for s in self.db.executed_sql),
+            f"initiate missing FOR SHARE on spine.operators: {self.db.executed_sql}",
+        )
+        self.assertIn("LOCK TABLE spine.operator_roles IN SHARE MODE", self.db.executed_sql)
+
+        self.db.executed_sql.clear()
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            expected_commitment=req.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Verify lock ordering on countersign",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        idx_dcr = next(i for i, s in enumerate(self.db.executed_sql) if "FROM spine.dual_control_requests" in s and "FOR UPDATE" in s)
+        idx_op = next(i for i, s in enumerate(self.db.executed_sql) if "FROM spine.operators" in s and "FOR SHARE" in s)
+        idx_roles = next(i for i, s in enumerate(self.db.executed_sql) if s == "LOCK TABLE spine.operator_roles IN SHARE MODE")
+        self.assertLess(idx_dcr, idx_op)
+        self.assertLess(idx_op, idx_roles)
+
+        self.db.executed_sql.clear()
+        dc.consume_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=req.request_id,
+            power_kind=dc.POWER_STRUCTURAL_GRAPH_EDIT,
+            target_ref="graph-lock-check",
+            action_payload={"graph_id": "graph-lock-check", "release_hash": HASH_A.hex()},
+            executed_by_ref="dean-rivera",
+            now=BASE_NOW + timedelta(seconds=10),
+        )
+        idx_dcr = next(i for i, s in enumerate(self.db.executed_sql) if "FROM spine.dual_control_requests" in s and "FOR UPDATE" in s)
+        idx_roles = next(i for i, s in enumerate(self.db.executed_sql) if s == "LOCK TABLE spine.operator_roles IN SHARE MODE")
+        last_op_lock = max(i for i, s in enumerate(self.db.executed_sql) if "FROM spine.operators" in s and "FOR SHARE" in s)
+        self.assertLess(idx_dcr, last_op_lock)
+        self.assertLess(last_op_lock, idx_roles)
+
+    def test_r2_p1_7_migration_0157_replica_restore_guard(self):
+        """[P1-7]: 0157 trigger allows pg_restore INSERTs under session_replication_role='replica'
+        while keeping DELETE/TRUNCATE/UPDATE unconditionally guarded."""
+        sql = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db" / "migrations" / "0157_two_human_dual_control.sql"
+        ).read_text(encoding="utf-8")
+        idx_del = sql.index("IF TG_OP IN ('DELETE', 'TRUNCATE')")
+        idx_ins = sql.index("IF TG_OP = 'INSERT'")
+        idx_rep = sql.index("session_replication_role")
+        idx_pend = sql.index("IF NEW.state <> 'pending'")
+        self.assertLess(idx_del, idx_ins)
+        self.assertLess(idx_ins, idx_rep)
+        self.assertLess(idx_rep, idx_pend)
+
+    def test_r2_p2_8a_8b_8c_uppercase_uuid_five_invisible_fillers_and_clock_timestamp(self):
+        """[P2-8a/8b/8c]: uppercase dual_control_request_id canonicalized in prepare_proceed_to_wire;
+        5 Unicode blank fillers rejected in Python & 0157 CHECK; clock_timestamp() used in dispatch."""
+        import inspect
+        from unittest import mock
+
+        # [P2-8a]: prepare_proceed_to_wire canonicalizes uppercase dual_control_request_id
+        req_uuid = "12345678-1234-4123-8123-123456789abc"
+        pinned_epoch = {
+            "approval": {"approval_id": "a1", "live_tokens": ["tok-1"], "signed_snapshot_id": "s1"},
+            "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 0}},
+            "policy_cap": {"stored": True, "cap": 150, "version": 1, "window_seconds": 86400, "dual_control_request_id": req_uuid},
+            "graph_release": "rel-1",
+        }
+        orig_execute = _FakeCursor.execute
+
+        def outbox_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT payload_ref, claimed_epoch, state, claimant FROM spine.outbox"):
+                cur_self._rows = [({"notice_id": NOTICE_1}, pinned_epoch, "claimed", "worker-1")]
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        with mock.patch.object(_FakeCursor, "execute", outbox_execute), \
+             mock.patch.object(dispatch_mod, "current_epoch", return_value=pinned_epoch):
+            nid, ep = dispatch_mod.prepare_proceed_to_wire(
+                self.conn,
+                tenant_id=T1,
+                outbox_id="00000000-0000-4000-8000-000000000555",
+                claimant="worker-1",
+                dual_control_request_id=req_uuid.upper(),
+            )
+            self.assertEqual(nid, NOTICE_1)
+            self.assertEqual(ep, pinned_epoch)
+
+        # [P2-8b]: 5 supplementary invisible blank fillers rejected in Python AND 0157 SQL CHECK
+        fillers = ("\U00013441", "\U00013442", "\U00016FE4", "\U0001BC9D", "\U0001D159")
+        for ch in fillers:
+            with self.subTest(codepoint=f"U+{ord(ch):04X}"):
+                with self.assertRaises(ValueError):
+                    dc.validate_visible_reason(f"reason {ch} text")
+                with self.assertRaises(ValueError):
+                    dc.canonicalize_actor_ref(f"actor{ch}ref")
+                with self.assertRaises(ValueError):
+                    dc.validate_target_ref(f"target{ch}ref")
+        sql_0157 = (
+            pathlib.Path(__file__).resolve().parents[3]
+            / "db" / "migrations" / "0157_two_human_dual_control.sql"
+        ).read_text(encoding="utf-8")
+        for tok in ("\\U00013441", "\\U00013442", "\\U00016FE4", "\\U0001BC9D", "\\U0001D159"):
+            self.assertIn(tok, sql_0157)
+
+        # [P2-8c]: dispatch.py and freeze.py use SELECT clock_timestamp() instead of SELECT now()
+        self.assertNotIn('execute("SELECT now()")', inspect.getsource(dispatch_mod))
+        self.assertNotIn('execute("SELECT now()")', inspect.getsource(freeze_mod))
+        self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod._db_now))
+        self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod.verify_hold_epoch))
+        self.assertIn("SELECT clock_timestamp()", inspect.getsource(dispatch_mod.proceed_to_wire_in_tx))
 
 
 if __name__ == "__main__":

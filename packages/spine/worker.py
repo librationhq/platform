@@ -300,7 +300,11 @@ from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
                                         reconcile_ambiguous,
                                         record_unsendable, release_deferred,
                                         resume_send, run_send, wall_clock)
-from packages.spine.proof.export import export_card, read_export, write_export
+from packages.spine.proof.export import (
+    export_card_for_verification,
+    read_export,
+    write_export,
+)
 from packages.spine.proof.verify import VerifyResult, verify_export
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import (ActionRefused, _actor,
@@ -2088,7 +2092,8 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "export.json")
             # the bytes a skeptic is handed, hashed as written, read back
-            write_export(path, export_card(
+            # (internal proof verification only — never releases bytes externally)
+            write_export(path, export_card_for_verification(
                 conn, tenant_id=tenant_id,
                 card_id=(pending or list(returning) or reentering
                          or list(closing))[0]))

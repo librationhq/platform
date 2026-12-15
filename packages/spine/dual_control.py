@@ -10,8 +10,9 @@ Key security invariants:
      - Live Phase 3A doors wired in this release: `over_cap_send`
        (`packages/spine/notify/dispatch.py` and `packages/spine/notify/send.py`,
        campus-wide `zone=None`), `bulk_person_export`
-       (`packages/spine/proof/export.py`), and global/tenant freeze lifts
-       (`packages/spine/notify/freeze.py`).
+       (`packages/spine/proof/export.py`), and opt-in two-human dual-control
+       freeze ceremonies (`packages/spine/notify/freeze.py`, alongside Founder
+       Ruling R2's single-named-human campus freeze ceremony).
      - Hardened foundation primitives whose console UI and route wiring land
        in Phase 3B: `structural_graph_edit` and `privileged_capability_grant`.
   2. Deterministic SHA-256 `action_commitment` over domain tag +
@@ -126,6 +127,11 @@ _FORBIDDEN_CODEPOINTS: frozenset[int] = frozenset({
     0x2800,  # BRAILLE PATTERN BLANK (So)
     0x3164,  # HANGUL FILLER (Lo)
     0xFFA0,  # HALFWIDTH HANGUL FILLER (Lo)
+    0x13441,  # EGYPTIAN HIEROGLYPH FULL BLANK (Lo)
+    0x13442,  # EGYPTIAN HIEROGLYPH HALF BLANK (Lo)
+    0x16FE4,  # KHITAN SMALL SCRIPT FILLER (Lm)
+    0x1BC9D,  # DUPLOYAN THICK LETTER SELECTOR (Mn)
+    0x1D159,  # MUSICAL SYMBOL NULL NOTEHEAD (So)
     *range(0x200B, 0x2010),  # ZWSP, ZWNJ, ZWJ, LRM, RLM
     *range(0x202A, 0x202F),  # Bidi embedding / override
     *range(0x2060, 0x2070),  # Word joiner, invisible operators, bidi isolates
@@ -420,6 +426,51 @@ def _parse_optional_uuid(text: str) -> str | None:
         return None
 
 
+def _assert_conn_isolation_attr(conn) -> None:
+    """Reject a connection configured with non-READ-COMMITTED `isolation_level`
+    BEFORE entering `conn.transaction()` (psycopg3 delays applying
+    `conn.isolation_level` until `BEGIN`, so `SHOW transaction_isolation`
+    outside a transaction alone would miss `IsolationLevel.REPEATABLE_READ`)."""
+    conn_iso = getattr(conn, "isolation_level", None)
+    if conn_iso is not None:
+        is_rc_enum = (
+            isinstance(conn_iso, psycopg.IsolationLevel)
+            and conn_iso == psycopg.IsolationLevel.READ_COMMITTED
+        )
+        is_rc_str = (
+            isinstance(conn_iso, str)
+            and conn_iso.strip().lower() == "read committed"
+        )
+        if not (is_rc_enum or is_rc_str):
+            raise ValueError(
+                f"dual-control requires READ COMMITTED and this connection has "
+                f"isolation_level={conn_iso!r}: snapshot isolation would read "
+                "stale operator/role rows after deactivation or revocation"
+            )
+
+
+def _assert_tx_read_committed(cur) -> None:
+    """Verify INSIDE an open transaction that `SHOW transaction_isolation` is
+    strictly `'read committed'`."""
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    level = row[0] if row else None
+    if level != "read committed":
+        raise ValueError(
+            f"dual-control requires READ COMMITTED and this transaction is "
+            f"{level!r}: snapshot isolation would read stale operator/role "
+            "rows after deactivation or revocation"
+        )
+
+
+def _lock_operator_roles_share(conn, *, tenant_id: str) -> None:
+    """Acquire `SHARE` lock on `spine.operator_roles` inside an active
+    transaction to serialize role reads against concurrent role grants/revokes."""
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+
+
 def _assert_connection_contract(conn) -> None:
     """Enforce `dispatch.py`'s connection contract (`autocommit=True`, `IDLE`,
     and `READ COMMITTED`) across dual-control live-reverification and mutation
@@ -442,16 +493,9 @@ def _assert_connection_contract(conn) -> None:
             "an enclosing transaction could roll back single-use consumption "
             "or permanent refusal/revocation"
         )
+    _assert_conn_isolation_attr(conn)
     with conn.cursor() as cur:
-        cur.execute("SHOW transaction_isolation")
-        row = cur.fetchone()
-    level = row[0] if row else None
-    if level != "read committed":
-        raise ValueError(
-            f"dual-control requires READ COMMITTED and this connection is "
-            f"{level!r}: snapshot isolation would read stale operator/role "
-            "rows after deactivation or revocation"
-        )
+        _assert_tx_read_committed(cur)
 
 
 def _stage_dual_control_event(
@@ -493,16 +537,29 @@ def _stage_dual_control_event(
     )
 
 
-def _resolve_executor_actor(conn, *, tenant_id: str, executor: str) -> tuple[str, str]:
+def _resolve_executor_actor(
+    conn,
+    *,
+    tenant_id: str,
+    executor: str,
+    power_kind: str | None = None,
+    require_human: bool = False,
+    lock_roles: bool = True,
+) -> tuple[str, str]:
     """Return `(actor_type, actor_ref)` for a dual-control consumer.
 
+    - Locks any matching `spine.operators` row `FOR SHARE` so concurrent
+      deactivation serializes cleanly.
     - If `executor` matches an active operator seat in `spine.operators`,
-      attributes the seal and `consumed_by_ref` to that seat's canonical handle.
+      attributes the seal and `consumed_by_ref` to that seat's canonical handle
+      (and for `POWER_OVER_CAP_SEND`, enforces Ruling 140 shield-seat exclusion).
     - If `executor` matches an INACTIVE operator seat or is AMBIGUOUS across
       multiple seats, fails closed with `PermissionError` (never silently
       downgrades a deactivated operator to `system_job`).
-    - If `executor` matches no operator seat, records it honestly as a
-      `system_job` (e.g. `dispatch-fence`, `dispatch-hold`, `export-worker`).
+    - If `executor` matches no operator seat: raises `PermissionError` when
+      `require_human=True` (e.g. freeze ceremonies), otherwise records it
+      honestly as a `system_job` (e.g. `dispatch-fence`, `dispatch-hold`,
+      `export-worker`).
     """
     canonical_ref = canonicalize_actor_ref(executor, field_name="executed_by_ref")
     as_uuid = _parse_optional_uuid(canonical_ref)
@@ -511,13 +568,15 @@ def _resolve_executor_actor(conn, *, tenant_id: str, executor: str) -> tuple[str
         if as_uuid is not None:
             cur.execute(
                 "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid)",
+                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid) "
+                "FOR SHARE",
                 (tenant_id, canonical_ref, as_uuid),
             )
         else:
             cur.execute(
                 "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND lower(handle) = %s",
+                "WHERE tenant_id = %s AND lower(handle) = %s "
+                "FOR SHARE",
                 (tenant_id, canonical_ref),
             )
         rows = cur.fetchall()
@@ -528,7 +587,16 @@ def _resolve_executor_actor(conn, *, tenant_id: str, executor: str) -> tuple[str
             raise PermissionError(
                 "executed_by_ref seat is inactive and cannot execute a dual-control authorization"
             )
-        return (_HUMAN_ACTOR_TYPE, str(rows[0][1]))
+        handle = str(rows[0][1])
+        if power_kind == POWER_OVER_CAP_SEND:
+            if lock_roles:
+                _lock_operator_roles_share(conn, tenant_id=tenant_id)
+            with conn.cursor() as cur:
+                if roles.is_shield_seat(cur, tenant_id, handle):
+                    raise roles.ShieldSeatRefused()
+        return (_HUMAN_ACTOR_TYPE, handle)
+    if require_human:
+        raise PermissionError("actor_ref seat is not registered in this tenant")
     return (_SYSTEM_ACTOR_TYPE, executor)
 
 
@@ -608,7 +676,8 @@ def _resolve_active_operator(
     actor_ref: str,
     field_name: str = "actor_ref",
 ) -> tuple[str, str]:
-    """Resolve an active operator in `spine.operators` without checking roles.
+    """Resolve an active operator in `spine.operators` (locking `FOR SHARE`)
+    without checking roles.
 
     Matches by canonical handle OR operator UUID so handle-vs-UUID tricks map
     to the exact same underlying `(operator_id, handle)` identity.
@@ -622,13 +691,15 @@ def _resolve_active_operator(
         if as_uuid is not None:
             cur.execute(
                 "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid)",
+                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid) "
+                "FOR SHARE",
                 (tenant_id, canonical_ref, as_uuid),
             )
         else:
             cur.execute(
                 "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND lower(handle) = %s",
+                "WHERE tenant_id = %s AND lower(handle) = %s "
+                "FOR SHARE",
                 (tenant_id, canonical_ref),
             )
         rows = cur.fetchall()
@@ -645,23 +716,21 @@ def _resolve_active_operator(
     return (str(operator_id), str(handle))
 
 
-def _resolve_authorized_operator(
+def _assert_operator_role_authorized(
     conn,
     *,
     tenant_id: str,
-    actor_ref: str,
+    handle: str,
     power_kind: str,
     zone: str | None,
-    field_name: str = "actor_ref",
-) -> tuple[str, str]:
-    """Resolve an active operator in `spine.operators` and verify role authority."""
-    operator_id, handle = _resolve_active_operator(
-        conn,
-        tenant_id=tenant_id,
-        actor_ref=actor_ref,
-        field_name=field_name,
-    )
-
+) -> None:
+    """Verify `handle` satisfies `power_kind`'s role and shield-seat rules
+    (caller must already hold `LOCK TABLE spine.operator_roles IN SHARE MODE`
+    in the active transaction)."""
+    if power_kind == POWER_OVER_CAP_SEND:
+        with conn.cursor() as cur:
+            if roles.is_shield_seat(cur, tenant_id, handle):
+                raise roles.ShieldSeatRefused()
     required_roles, allow_zone_scope = _POWER_AUTHORITY[power_kind]
     effective_zone = zone if allow_zone_scope else None
     authorized = any(
@@ -678,6 +747,35 @@ def _resolve_authorized_operator(
         raise PermissionError(
             f"operator seat lacks required authority for {power_kind}"
         )
+
+
+def _resolve_authorized_operator(
+    conn,
+    *,
+    tenant_id: str,
+    actor_ref: str,
+    power_kind: str,
+    zone: str | None,
+    field_name: str = "actor_ref",
+    lock_roles: bool = True,
+) -> tuple[str, str]:
+    """Resolve an active operator in `spine.operators` (`FOR SHARE`) and verify
+    role authority under `LOCK TABLE spine.operator_roles IN SHARE MODE`."""
+    operator_id, handle = _resolve_active_operator(
+        conn,
+        tenant_id=tenant_id,
+        actor_ref=actor_ref,
+        field_name=field_name,
+    )
+    if lock_roles:
+        _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    _assert_operator_role_authorized(
+        conn,
+        tenant_id=tenant_id,
+        handle=handle,
+        power_kind=power_kind,
+        zone=zone,
+    )
     return (operator_id, handle)
 
 
@@ -759,6 +857,7 @@ def _verify_countersigned_record(
     expected_commitment: bytes,
     zone: str | None,
     now_utc: datetime,
+    lock_roles: bool = True,
 ) -> None:
     # D1: Re-validate persisted text fields against invisible / bidi smuggling
     # so pre-existing or forged rows can never be consumed.
@@ -820,20 +919,19 @@ def _verify_countersigned_record(
     )
 
     # Re-verify BOTH signers remain active and authorized right now.
-    first_op_id, first_handle = _resolve_authorized_operator(
+    # Strict acyclic lock order: acquire ALL `spine.operators FOR SHARE` row
+    # locks (first, second, grantee, and optional executor) BEFORE acquiring
+    # `LOCK TABLE spine.operator_roles IN SHARE MODE`.
+    first_op_id, first_handle = _resolve_active_operator(
         conn,
         tenant_id=tenant_id,
         actor_ref=record.first_actor_ref,
-        power_kind=power_kind,
-        zone=zone,
         field_name="first_actor_ref",
     )
-    second_op_id, second_handle = _resolve_authorized_operator(
+    second_op_id, second_handle = _resolve_active_operator(
         conn,
         tenant_id=tenant_id,
         actor_ref=record.second_actor_ref,
-        power_kind=power_kind,
-        zone=zone,
         field_name="second_actor_ref",
     )
     if (
@@ -856,6 +954,22 @@ def _verify_countersigned_record(
             zone=record.zone,
             signer_operator_ids=(first_op_id, second_op_id),
         )
+    if lock_roles:
+        _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    _assert_operator_role_authorized(
+        conn,
+        tenant_id=tenant_id,
+        handle=first_handle,
+        power_kind=power_kind,
+        zone=zone,
+    )
+    _assert_operator_role_authorized(
+        conn,
+        tenant_id=tenant_id,
+        handle=second_handle,
+        power_kind=power_kind,
+        zone=zone,
+    )
 
 
 # ── Public Dual-Control State Machine API ──────────────────────────────
@@ -897,12 +1011,12 @@ def initiate_dual_control(
     _assert_connection_contract(conn)
 
     with conn.transaction():
-        first_operator_id, first_handle = _resolve_authorized_operator(
+        with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
+        first_operator_id, first_handle = _resolve_active_operator(
             conn,
             tenant_id=tenant_id,
             actor_ref=first_actor_ref,
-            power_kind=power_kind,
-            zone=zone,
             field_name="first_actor_ref",
         )
         if power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
@@ -913,6 +1027,14 @@ def initiate_dual_control(
                 zone=zone,
                 signer_operator_ids=(first_operator_id,),
             )
+        _lock_operator_roles_share(conn, tenant_id=tenant_id)
+        _assert_operator_role_authorized(
+            conn,
+            tenant_id=tenant_id,
+            handle=first_handle,
+            power_kind=power_kind,
+            zone=zone,
+        )
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
@@ -983,6 +1105,7 @@ def countersign_dual_control(
 
     with conn.transaction():
         with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
@@ -996,13 +1119,52 @@ def countersign_dual_control(
 
         # D8(1): Authorize and verify distinctness BEFORE comparing the
         # commitment so unauthorized callers cannot use this as a digest oracle.
-        second_operator_id, second_handle = _resolve_authorized_operator(
+        # Strict acyclic lock order: lock `second`, `first` (without leaking
+        # `first` status yet), and optional `grantee` in `spine.operators FOR SHARE`
+        # BEFORE taking `LOCK TABLE spine.operator_roles IN SHARE MODE`.
+        second_operator_id, second_handle = _resolve_active_operator(
             conn,
             tenant_id=tenant_id,
             actor_ref=second_actor_ref,
+            field_name="second_actor_ref",
+        )
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT 1 FROM spine.operators "
+                "WHERE tenant_id = %s AND operator_id = %s::uuid FOR SHARE",
+                (tenant_id, record.first_operator_id),
+            )
+            cur.fetchall()
+            if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+                g_ref = record.action_payload.get("grantee_ref")
+                if isinstance(g_ref, str):
+                    try:
+                        canon_g = canonicalize_actor_ref(g_ref, field_name="grantee_ref")
+                    except ValueError:
+                        canon_g = None
+                    if canon_g is not None:
+                        g_uuid = _parse_optional_uuid(canon_g)
+                        if g_uuid is not None:
+                            cur.execute(
+                                "SELECT 1 FROM spine.operators "
+                                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid) FOR SHARE",
+                                (tenant_id, canon_g, g_uuid),
+                            )
+                        else:
+                            cur.execute(
+                                "SELECT 1 FROM spine.operators "
+                                "WHERE tenant_id = %s AND lower(handle) = %s FOR SHARE",
+                                (tenant_id, canon_g),
+                            )
+                        cur.fetchall()
+        _lock_operator_roles_share(conn, tenant_id=tenant_id)
+        _assert_operator_role_authorized(
+            conn,
+            tenant_id=tenant_id,
+            handle=second_handle,
             power_kind=record.power_kind,
             zone=record.zone,
-            field_name="second_actor_ref",
         )
         _assert_distinct_actors(
             first_actor_ref=record.first_actor_ref,
@@ -1066,6 +1228,7 @@ def countersign_dual_control(
                     power_kind=record.power_kind,
                     zone=record.zone,
                     field_name="first_actor_ref",
+                    lock_roles=False,
                 )
                 if validate_request_id(first_op_id) != validate_request_id(
                     record.first_operator_id
@@ -1099,6 +1262,7 @@ def countersign_dual_control(
             power_kind=record.power_kind,
             zone=record.zone,
             field_name="first_actor_ref",
+            lock_roles=False,
         )
         if validate_request_id(first_op_id) != validate_request_id(
             record.first_operator_id
@@ -1172,6 +1336,7 @@ def refuse_dual_control(
 
     with conn.transaction():
         with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
@@ -1284,6 +1449,7 @@ def revoke_dual_control(
 
     with conn.transaction():
         with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
@@ -1399,27 +1565,30 @@ def require_dual_control(
     )
     _assert_connection_contract(conn)
 
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
-            "WHERE tenant_id = %s AND request_id = %s",
-            (tenant_id, request_id),
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s",
+                (tenant_id, request_id),
+            )
+            row = cur.fetchone()
+        if row is None:
+            raise ValueError("dual-control request not found in this tenant")
+        record = _row_to_request(row)
+        _verify_countersigned_record(
+            conn,
+            record=record,
+            tenant_id=tenant_id,
+            power_kind=power_kind,
+            target_ref=target_ref,
+            expected_commitment=expected_commitment,
+            zone=zone,
+            now_utc=now_utc,
+            lock_roles=True,
         )
-        row = cur.fetchone()
-    if row is None:
-        raise ValueError("dual-control request not found in this tenant")
-    record = _row_to_request(row)
-    _verify_countersigned_record(
-        conn,
-        record=record,
-        tenant_id=tenant_id,
-        power_kind=power_kind,
-        target_ref=target_ref,
-        expected_commitment=expected_commitment,
-        zone=zone,
-        now_utc=now_utc,
-    )
     return record
 
 
@@ -1442,16 +1611,9 @@ def _assert_in_transaction_contract(conn) -> None:
             f"conn.transaction() on an autocommit connection "
             f"(autocommit={autocommit}, status={status!r})"
         )
+    _assert_conn_isolation_attr(conn)
     with conn.cursor() as cur:
-        cur.execute("SHOW transaction_isolation")
-        row = cur.fetchone()
-    level = row[0] if row else None
-    if level != "read committed":
-        raise ValueError(
-            f"dual-control requires READ COMMITTED and this connection is "
-            f"{level!r}: snapshot isolation would read stale operator/role "
-            "rows after deactivation or revocation"
-        )
+        _assert_tx_read_committed(cur)
 
 
 def _consume_dual_control_in_tx(
@@ -1465,6 +1627,7 @@ def _consume_dual_control_in_tx(
     executed_by_ref: str,
     now: datetime,
     zone: str | None = None,
+    require_human_executor: bool = False,
 ) -> DualControlRequest:
     """Verify and consume a countersigned dual-control grant INSIDE a caller-owned
     `with conn.transaction():` block so consumption, `spine.event_staging`, and
@@ -1500,6 +1663,18 @@ def _consume_dual_control_in_tx(
     if row is None:
         raise ValueError("dual-control request not found in this tenant")
     record = _row_to_request(row)
+    # Lock executor row in `spine.operators FOR SHARE` BEFORE taking
+    # `LOCK TABLE spine.operator_roles IN SHARE MODE` inside
+    # `_verify_countersigned_record` so every mutator follows one strict
+    # acyclic lock order: `dual_control_requests -> operators -> operator_roles`.
+    actor_type, actor_ref = _resolve_executor_actor(
+        conn,
+        tenant_id=tenant_id,
+        executor=executor,
+        power_kind=None,
+        require_human=require_human_executor,
+        lock_roles=False,
+    )
     _verify_countersigned_record(
         conn,
         record=record,
@@ -1509,10 +1684,12 @@ def _consume_dual_control_in_tx(
         expected_commitment=expected_commitment,
         zone=zone,
         now_utc=now_utc,
+        lock_roles=True,
     )
-    actor_type, actor_ref = _resolve_executor_actor(
-        conn, tenant_id=tenant_id, executor=executor
-    )
+    if actor_type == _HUMAN_ACTOR_TYPE and power_kind == POWER_OVER_CAP_SEND:
+        with conn.cursor() as cur:
+            if roles.is_shield_seat(cur, tenant_id, actor_ref):
+                raise roles.ShieldSeatRefused()
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1678,20 +1855,16 @@ def _verify_consumed_over_cap_send_body(
         second_operator_id=record.second_operator_id,
         act_name="authorize",
     )
-    first_op_id, first_handle = _resolve_authorized_operator(
+    first_op_id, first_handle = _resolve_active_operator(
         conn,
         tenant_id=tenant_id,
         actor_ref=record.first_actor_ref,
-        power_kind=POWER_OVER_CAP_SEND,
-        zone=None,
         field_name="first_actor_ref",
     )
-    second_op_id, second_handle = _resolve_authorized_operator(
+    second_op_id, second_handle = _resolve_active_operator(
         conn,
         tenant_id=tenant_id,
         actor_ref=record.second_actor_ref,
-        power_kind=POWER_OVER_CAP_SEND,
-        zone=None,
         field_name="second_actor_ref",
     )
     if (
@@ -1705,6 +1878,21 @@ def _verify_consumed_over_cap_send_body(
         second_actor_ref=second_handle,
         second_operator_id=second_op_id,
         act_name="authorize",
+    )
+    _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    _assert_operator_role_authorized(
+        conn,
+        tenant_id=tenant_id,
+        handle=first_handle,
+        power_kind=POWER_OVER_CAP_SEND,
+        zone=None,
+    )
+    _assert_operator_role_authorized(
+        conn,
+        tenant_id=tenant_id,
+        handle=second_handle,
+        power_kind=POWER_OVER_CAP_SEND,
+        zone=None,
     )
     return record
 
@@ -1785,14 +1973,17 @@ def verify_consumed_over_cap_send(
         zone=None,
     )
     _assert_connection_contract(conn)
-    return _verify_consumed_over_cap_send_body(
-        conn,
-        tenant_id=tenant_id,
-        request_id=request_id,
-        target_ref=target_ref,
-        expected_commitment=expected_commitment,
-        now_utc=now_utc,
-    )
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
+        return _verify_consumed_over_cap_send_body(
+            conn,
+            tenant_id=tenant_id,
+            request_id=request_id,
+            target_ref=target_ref,
+            expected_commitment=expected_commitment,
+            now_utc=now_utc,
+        )
 
 
 def initiate_over_cap_send(

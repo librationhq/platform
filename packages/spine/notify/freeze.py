@@ -137,7 +137,7 @@ def authorize_global_freeze_change(
             now=now,
             zone=None,
         )
-    return _dual_control.require_dual_control(
+    record = _dual_control.require_dual_control(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
@@ -147,6 +147,20 @@ def authorize_global_freeze_change(
         now=now,
         zone=None,
     )
+    # Ruling 140: bar any shield seat from authorizing operational freeze acts
+    # even on the read-only (`consume=False`) path.
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _dual_control._assert_tx_read_committed(cur)
+        _dual_control._resolve_executor_actor(
+            conn,
+            tenant_id=tenant_id,
+            executor=validated_executor,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            require_human=False,
+            lock_roles=True,
+        )
+    return record
 
 
 def initiate_tenant_freeze_change(
@@ -204,7 +218,7 @@ def authorize_tenant_freeze_change(
             now=now,
             zone=None,
         )
-    return _dual_control.require_dual_control(
+    record = _dual_control.require_dual_control(
         conn,
         tenant_id=tenant_id,
         request_id=request_id,
@@ -214,6 +228,20 @@ def authorize_tenant_freeze_change(
         now=now,
         zone=None,
     )
+    # Ruling 140: bar any shield seat from authorizing operational freeze acts
+    # even on the read-only (`consume=False`) path.
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _dual_control._assert_tx_read_committed(cur)
+        _dual_control._resolve_executor_actor(
+            conn,
+            tenant_id=tenant_id,
+            executor=validated_executor,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            require_human=False,
+            lock_roles=True,
+        )
+    return record
 
 
 def _apply_global_freeze_with_dual_control(
@@ -245,36 +273,32 @@ def _apply_global_freeze_with_dual_control(
     _dual_control._assert_connection_contract(conn)
     _require_platform_role(conn, action="lift_global_freeze")
 
-    dc_now = now
-    if dc_now is None:
-        with conn.cursor() as cur:
-            cur.execute("SELECT now()")
-            dc_now = cur.fetchone()[0]
-
     with conn.transaction():
-        _op_id, canonical_handle = _dual_control._resolve_active_operator(
-            conn,
-            tenant_id=tenant_id,
-            actor_ref=validated_executor,
-            field_name="actor_ref",
-        )
         with conn.cursor() as cur:
+            _dual_control._assert_tx_read_committed(cur)
             cur.execute(
                 "SELECT (p.value->>'frozen')::boolean "
                 "FROM spine.send_policy p "
                 "WHERE p.policy_key = 'global_send_freeze' FOR UPDATE"
             )
             prow = cur.fetchone()
-        if prow is None:
-            raise RuntimeError(
-                "the global_send_freeze row is missing — the switch was NOT thrown"
-            )
-        currently_frozen = bool(prow[0])
-        if currently_frozen is bool(frozen):
-            raise ValueError(
-                "this switch is already where you are putting it — refusing "
-                "to consume a dual-control grant on a no-op"
-            )
+            if prow is None:
+                raise RuntimeError(
+                    "the global_send_freeze row is missing — the switch was NOT thrown"
+                )
+            currently_frozen = bool(prow[0])
+            if currently_frozen is bool(frozen):
+                raise ValueError(
+                    "this switch is already where you are putting it — refusing "
+                    "to consume a dual-control grant on a no-op"
+                )
+            dc_now = now
+            if dc_now is None:
+                cur.execute("SELECT clock_timestamp()")
+                dc_now = cur.fetchone()[0]
+        # Strict acyclic lock order: send_policy -> dual_control_requests ->
+        # operators (FOR SHARE) -> operator_roles (SHARE). `require_human_executor=True`
+        # enforces active operator seat AND Ruling 140 shield-seat exclusion.
         consumed = _dual_control._consume_dual_control_in_tx(
             conn,
             tenant_id=tenant_id,
@@ -282,10 +306,12 @@ def _apply_global_freeze_with_dual_control(
             power_kind=_dual_control.POWER_OVER_CAP_SEND,
             target_ref=target_ref,
             action_payload=payload,
-            executed_by_ref=canonical_handle,
+            executed_by_ref=validated_executor,
             now=dc_now,
             zone=None,
+            require_human_executor=True,
         )
+        canonical_handle = consumed.consumed_by_ref
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT set_config('app.freeze_actor', %s, true),"
@@ -326,20 +352,9 @@ def _apply_tenant_freeze_with_dual_control(
     validated_executor = _dual_control.validate_target_ref(actor_ref)
     _dual_control._assert_connection_contract(conn)
 
-    dc_now = now
-    if dc_now is None:
-        with conn.cursor() as cur:
-            cur.execute("SELECT now()")
-            dc_now = cur.fetchone()[0]
-
     with conn.transaction():
-        _op_id, canonical_handle = _dual_control._resolve_active_operator(
-            conn,
-            tenant_id=tenant_id,
-            actor_ref=validated_executor,
-            field_name="actor_ref",
-        )
         with conn.cursor() as cur:
+            _dual_control._assert_tx_read_committed(cur)
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT f.frozen FROM spine.tenant_send_freeze f "
@@ -347,12 +362,16 @@ def _apply_tenant_freeze_with_dual_control(
                 (tenant_id,),
             )
             trow = cur.fetchone()
-        currently_frozen = bool(trow[0]) if trow is not None else False
-        if currently_frozen is bool(frozen):
-            raise ValueError(
-                "this switch is already where you are putting it — refusing "
-                "to consume a dual-control grant on a no-op"
-            )
+            currently_frozen = bool(trow[0]) if trow is not None else False
+            if currently_frozen is bool(frozen):
+                raise ValueError(
+                    "this switch is already where you are putting it — refusing "
+                    "to consume a dual-control grant on a no-op"
+                )
+            dc_now = now
+            if dc_now is None:
+                cur.execute("SELECT clock_timestamp()")
+                dc_now = cur.fetchone()[0]
         consumed = _dual_control._consume_dual_control_in_tx(
             conn,
             tenant_id=tenant_id,
@@ -360,10 +379,12 @@ def _apply_tenant_freeze_with_dual_control(
             power_kind=_dual_control.POWER_OVER_CAP_SEND,
             target_ref=target_ref,
             action_payload=payload,
-            executed_by_ref=canonical_handle,
+            executed_by_ref=validated_executor,
             now=dc_now,
             zone=None,
+            require_human_executor=True,
         )
+        canonical_handle = consumed.consumed_by_ref
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
@@ -496,19 +517,13 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
         return
     with conn.transaction(), conn.cursor() as cur:
         if tenant_id is None:
-            # R2-P0-3: Tenant-scoped role `spine_app` cannot throw or lift
-            # platform-wide `global_send_freeze`.
+            # Tenant-scoped role `spine_app` cannot throw or lift platform-wide
+            # `global_send_freeze`. For campus-scoped freezes (`tenant_id is not
+            # None`), single-named-human throw/lift with typed reason behaves
+            # uniformly across DB roles per Founder Ruling R2 (0083); callers
+            # wanting two-human dual control opt in via `lift_tenant_freeze` or
+            # `dual_control_request_id`.
             _require_platform_role(conn, action="set_freeze(tenant_id=None)")
-        elif not frozen and not _is_platform_role(conn):
-            # R2-P0-3: Under tenant-scoped `spine_app`, lifting a campus send
-            # freeze requires a countersigned two-human dual-control grant
-            # (`lift_tenant_freeze` or `dual_control_request_id`). Throwing a
-            # freeze (`frozen=True`) remains single-actor as an emergency brake.
-            raise PermissionError(
-                "lifting a tenant send freeze under spine_app requires a "
-                "countersigned two-human dual-control grant (use lift_tenant_freeze "
-                "or pass dual_control_request_id)"
-            )
         # LOCAL: the name governs this flip and dies with the
         # transaction, so the next statement on this connection cannot
         # ride a name it never gave.

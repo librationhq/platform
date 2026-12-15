@@ -149,7 +149,7 @@ class FictionalTerminalEligibility(unittest.TestCase):
             self.enterContext(patch.object(worker, name, return_value=result))
         self.enterContext(patch.object(page_delivery, "beat", return_value={}))
         self.export = self.enterContext(patch.object(
-            worker, "export_card",
+            worker, "export_card_for_verification",
             return_value={"events": [], "card_merkle": [], "checkpoints": []},
         ))
         self.verify = self.enterContext(

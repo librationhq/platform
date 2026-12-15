@@ -118,12 +118,12 @@ CREATE TABLE spine.dual_control_requests (
     CONSTRAINT dual_control_reason_present CHECK (
         spine.is_visible_text(reason) AND length(reason) <= 1024),
     CONSTRAINT dual_control_no_invisible_fillers CHECK (
-        target_ref !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]'
-        AND reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]'
-        AND (second_reason IS NULL OR second_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
-        AND (refusal_reason IS NULL OR refusal_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
-        AND (revoked_reason IS NULL OR revoked_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
-        AND (consumed_by_ref IS NULL OR consumed_by_ref !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U000E0100-\U000E01EF]')
+        target_ref !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\U000E0100-\U000E01EF]'
+        AND reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\U000E0100-\U000E01EF]'
+        AND (second_reason IS NULL OR second_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\U000E0100-\U000E01EF]')
+        AND (refusal_reason IS NULL OR refusal_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\U000E0100-\U000E01EF]')
+        AND (revoked_reason IS NULL OR revoked_reason !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\U000E0100-\U000E01EF]')
+        AND (consumed_by_ref IS NULL OR consumed_by_ref !~ '[\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0F\uFFA0\U00013441\U00013442\U00016FE4\U0001BC9D\U0001D159\U000E0100-\U000E01EF]')
     ),
     -- two comparisons, never BETWEEN (test_hardener_names_its_catalogs)
     CONSTRAINT dual_control_ttl_in_bounds CHECK (
@@ -238,6 +238,9 @@ BEGIN
                       'erase who authorized or refused a gravest power';
     END IF;
     IF TG_OP = 'INSERT' THEN
+        IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN
+            RETURN NEW;
+        END IF;
         IF NEW.state <> 'pending' THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation',
                 MESSAGE = 'a dual-control request must be initiated in pending state';
