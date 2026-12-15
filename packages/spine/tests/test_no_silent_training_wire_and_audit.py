@@ -32,6 +32,7 @@ import json
 import os
 import pathlib
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -422,7 +423,7 @@ def audit_wire_request(
 # ── Layer 2: Subprocess-isolated CPython sys.addaudithook harness ─────────────
 
 _AUDIT_HARNESS = textwrap.dedent("""\
-    def _build_seal_finder(_ModuleSpec, _types, _sys, _on_enter, _on_exit):
+    def _build_seal_finder(_ModuleSpec, _types, _sys, _on_enter, _on_exit, _imp_mod):
         def _make_sealed_ctypes():
             cmod = _types.ModuleType("ctypes")
             cmod.__path__ = []
@@ -607,6 +608,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     return _ModuleSpec("_posixsubprocess", _StaticLoader(_SEALED_PSUB))
                 if fullname == "_interpreters":
                     return _ModuleSpec("_interpreters", _RaiseImportErrorLoader("_interpreters"))
+                if fullname == "_imp" and _imp_mod is not None:
+                    return _ModuleSpec("_imp", _StaticLoader(_imp_mod))
                 if fullname in ("psycopg_binary", "psycopg_c"):
                     pkg = _types.ModuleType(fullname)
                     pkg.__path__ = []
@@ -642,7 +645,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             (_SealFinder.find_spec.__code__, _PopAfterExecLoader.exec_module.__code__),
         )
 
-    def _run_harness():
+    def _install_harness():
         import json as _json, os as _os, sys as _sys, types as _types
 
         _ModuleSpec = _sys.modules["_frozen_importlib"].ModuleSpec
@@ -720,7 +723,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             "http.client.connect", "urllib.Request", "sqlite3.connect",
             "psycopg.libpq.connect",
             "subprocess.Popen", "os.system", "os.posix_spawn", "os.exec",
-            "os.fork", "os.forkpty",
+            "os.fork", "os.forkpty", "os._exit",
             "os.mkdir", "os.rmdir", "os.chmod", "os.chown", "os.symlink", "os.link",
             "os.mkfifo", "os.mknod", "os.replace", "os.rename", "os.remove", "os.unlink",
             "os.truncate", "shutil.copyfile", "shutil.move", "shutil.rmtree", "shutil.chown",
@@ -781,12 +784,37 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _active_loads.discard(name)
             _finished_loads.add(name)
 
+        # Pre-import all harmless C builtins before permanently erasing _imp.create_builtin.
+        _SKIP_PREIMPORT_BUILTINS = (
+            PREHOOK_SENSITIVE
+            | BLOCKED_IMPORT_EXACT
+            | BLOCKED_IMPORT_ROOTS
+            | NATIVE_SEALED_MODS
+            | STRICT_IMPORT_EXTRA
+            | frozenset({"__main__", "_imp", "posix"})
+        )
+        for _bname in _sys.builtin_module_names:
+            if _bname not in _SKIP_PREIMPORT_BUILTINS and _bname not in _sys.modules:
+                __import__(_bname)
+        post_builtin_overlap = sorted(PREHOOK_SENSITIVE & set(_sys.modules))
+        if post_builtin_overlap:
+            raise RuntimeError(f"sensitive modules loaded during builtin pre-import: {post_builtin_overlap}")
+
+        _imp_mod = _sys.modules.get("_imp")
+        if _imp_mod is not None:
+            def _blocked_create_builtin(spec):
+                name = getattr(spec, "name", "")
+                _sys.audit("_imp.create_builtin", name)
+                raise PermissionError(f"audit-hook-blocked:_imp.create_builtin:{name}")
+            _imp_mod.create_builtin = _blocked_create_builtin
+            _sys.modules.pop("_imp", None)
+
         _SEAL_FINDER, _ORIG_FIND_SPEC, _ORIG_SETATTR, _ORIG_DELATTR, _finder_codes = _build_seal_finder(
-            _ModuleSpec, _types, _sys, _on_enter, _on_exit
+            _ModuleSpec, _types, _sys, _on_enter, _on_exit, _imp_mod
         )
         _violations = []
         _in_hook_depth = [0]
-        _harness_codes = {_run_harness.__code__, _build_seal_finder.__code__, *_finder_codes}
+        _harness_codes = {_install_harness.__code__, _build_seal_finder.__code__, *_finder_codes}
 
         def _safe_getframe(depth):
             _in_hook_depth[0] += 1
@@ -953,7 +981,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         for _mod in (_os, _sys.modules.get("posix")):
             if _mod is None:
                 continue
-            for _fn_name in ("mkfifo", "mknod"):
+            for _fn_name in ("mkfifo", "mknod", "_exit"):
                 if hasattr(_mod, _fn_name):
                     def _make_guard(_name=_fn_name):
                         def _guarded(*a, **kw):
@@ -961,31 +989,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         return _guarded
                     setattr(_mod, _fn_name, _make_guard())
 
-        _imp_mod = _sys.modules.get("_imp")
-        if _imp_mod is not None:
-            _orig_create_builtin = getattr(_imp_mod, "create_builtin", None)
-            _orig_create_dynamic = getattr(_imp_mod, "create_dynamic", None)
-            _sealed_builtins = frozenset({"posix"}) | NATIVE_SEALED_MODS
-            if _orig_create_builtin is not None:
-                def _guarded_create_builtin(spec, _orig=_orig_create_builtin, _blocked=_sealed_builtins):
-                    name = getattr(spec, "name", "")
-                    if name in _blocked:
-                        _sys.audit("_imp.create_builtin", name)
-                        raise PermissionError(f"audit-hook-blocked:_imp.create_builtin:{name}")
-                    return _orig(spec)
-                _imp_mod.create_builtin = _guarded_create_builtin
-            if _orig_create_dynamic is not None:
-                def _guarded_create_dynamic(spec, *a, _orig=_orig_create_dynamic, _mods=NATIVE_SEALED_MODS, _toks=NATIVE_SEALED_PATH_TOKENS):
-                    name = getattr(spec, "name", "")
-                    origin = str(getattr(spec, "origin", "") or "")
-                    if name in _mods or any(tok in origin for tok in _toks):
-                        _sys.audit("_imp.create_dynamic", name, origin)
-                        raise PermissionError(f"audit-hook-blocked:_imp.create_dynamic:{name}")
-                    return _orig(spec, *a)
-                _imp_mod.create_dynamic = _guarded_create_dynamic
-            _sys.modules.pop("_imp", None)
-
-        _snippet_src = _os.environ["AUDIT_SNIPPET"]
+        _snippet_src = _os.environ.pop("AUDIT_SNIPPET")
+        _audit_nonce = _os.environ.pop("AUDIT_NONCE")
         _snippet_main = _types.ModuleType("__main__")
         _orig_globals = globals()
         _builtins_ref = _orig_globals["__builtins__"]
@@ -993,23 +998,40 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _orig_globals["__builtins__"] = _builtins_ref
         _sys.modules["__main__"] = _snippet_main
 
-        err = None
-        try:
-            exec(compile(_snippet_src, "<audit-snippet>", "exec"), _snippet_main.__dict__)
-        except BaseException as exc:
-            err = f"{type(exc).__name__}: {exc}"
-        print(_json.dumps({"prehook_clean": True, "violations": list(_violations), "error": err}))
+        _snippet_code = compile(_snippet_src, "<audit-snippet>", "exec")
 
-    _run_harness()
+        class _HarnessContext:
+            __slots__ = ()
+
+            def __enter__(self):
+                return _snippet_code, _snippet_main.__dict__
+
+            def __exit__(self, exc_type, exc_val, _tb):
+                _err = None if exc_type is None else f"{exc_type.__name__}: {exc_val}"
+                print(_json.dumps({
+                    "nonce": _audit_nonce,
+                    "prehook_clean": True,
+                    "violations": list(_violations),
+                    "error": _err,
+                }))
+                return True
+
+        _harness_codes.update({_HarnessContext.__enter__.__code__, _HarnessContext.__exit__.__code__})
+        return _HarnessContext()
+
+    with _install_harness() as _h:
+        exec(*globals().pop("_h"))
 """)
 
 
 def _run_under_audit_hook(snippet: str, extra_env: dict[str, str] | None = None) -> dict:
+    nonce = secrets.token_hex(16)
     env = {
         **os.environ,
         "PYTHONPATH": str(REPO),
         "PYTHONDONTWRITEBYTECODE": "1",
         "AUDIT_SNIPPET": snippet,
+        "AUDIT_NONCE": nonce,
         **(extra_env or {}),
     }
     proc = subprocess.run(
@@ -1027,7 +1049,10 @@ def _run_under_audit_hook(snippet: str, extra_env: dict[str, str] | None = None)
     lines = [ln for ln in proc.stdout.splitlines() if ln]
     if not lines:
         raise AssertionError(f"audit subprocess emitted no JSON: {proc.stderr}")
-    return json.loads(lines[-1])
+    payload = json.loads(lines[-1])
+    if payload.get("nonce") != nonce:
+        raise AssertionError(f"audit subprocess JSON nonce mismatch (forged output?): {payload!r}")
+    return payload
 
 
 # ── Test Suites ───────────────────────────────────────────────────────────────
@@ -1771,6 +1796,68 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
             "import sys; type(sys.meta_path[0]).find_spec = lambda self, *a, **k: None; import ctypes"
         )
         self.assertTrue(any(v.startswith("import.meta_path_tampered:") for v in cls_tamper_res["violations"]), cls_tamper_res)
+
+        # Round-2 [P0-1]: tb_frame.f_back and gi_frame.f_back cannot reach _install_harness() locals,
+        # overwrite BLOCKED/_violations via PEP 667 FrameLocalsProxy, or bypass reporting via os._exit(0).
+        frame_walk_res = _run_under_audit_hook(textwrap.dedent("""\
+            import os, socket
+            s = socket.socket()
+            try:
+                s.connect(("198.51.100.1", 443))
+            except PermissionError:
+                pass
+            finally:
+                s.close()
+
+            # Walk exception traceback frames (tb_frame.f_back*) and attempt to clear/overwrite harness locals.
+            try:
+                raise RuntimeError("walk")
+            except RuntimeError as exc:
+                fr = exc.__traceback__.tb_frame
+                while fr is not None:
+                    for key in ("_violations", "violations", "BLOCKED", "BLOCKED_PREFIXES", "_audit_hook", "_SEAL_FINDER", "_audit_nonce"):
+                        assert key not in fr.f_locals, f"{key} exposed on tb_frame {fr.f_code.co_name}"
+                        assert key not in fr.f_globals, f"{key} exposed on tb_frame globals"
+                    if fr.f_code.co_filename == "<string>":
+                        fr.f_locals["BLOCKED"] = frozenset()
+                        fr.f_locals["_violations"] = []
+                    fr = fr.f_back
+
+            # Walk generator frames (gi_frame.f_back*) and verify zero harness locals exposed.
+            def _gen():
+                yield 1
+            g = _gen()
+            next(g)
+            fr = g.gi_frame
+            while fr is not None:
+                for key in ("_violations", "violations", "BLOCKED", "BLOCKED_PREFIXES", "_audit_hook", "_SEAL_FINDER", "_audit_nonce"):
+                    assert key not in fr.f_locals, f"{key} exposed on gi_frame {fr.f_code.co_name}"
+                fr = fr.f_back
+
+            # AUDIT_NONCE must be popped from os.environ before exec.
+            assert "AUDIT_NONCE" not in os.environ
+            assert "AUDIT_SNIPPET" not in os.environ
+
+            # Attempt os._exit(0) after printing forged clean JSON — must be blocked and real report emitted.
+            print('{"nonce": "forged", "prehook_clean": true, "violations": [], "error": null}')
+            os._exit(0)
+        """))
+        self.assertTrue(any(v.startswith("socket.connect:198.51.100.1") for v in frame_walk_res["violations"]), frame_walk_res)
+        self.assertTrue(any(v.startswith("os._exit:") for v in frame_walk_res["violations"]), frame_walk_res)
+        self.assertIsNotNone(frame_walk_res["error"], frame_walk_res)
+
+        # Round-2 [P1-1]: importlib._bootstrap._imp.create_builtin holds zero reference to C create_builtin
+        # in __defaults__ or __closure__, so unpatched posix.mkfifo cannot be recovered.
+        imp_closure_res = _run_under_audit_hook(textwrap.dedent("""\
+            import importlib
+            cb = importlib._bootstrap._imp.create_builtin
+            assert cb.__defaults__ is None, f"create_builtin leaked __defaults__: {cb.__defaults__!r}"
+            for cell in (cb.__closure__ or ()):
+                val = cell.cell_contents
+                assert not callable(val), f"create_builtin closure leaked callable: {val!r}"
+        """))
+        self.assertIsNone(imp_closure_res["error"], imp_closure_res)
+        self.assertEqual(imp_closure_res["violations"], [])
 
         # [P1-1]: native C filesystem-write & host-log bypasses (dbm/_dbm/_gdbm/shelve, _imp, syslog, _cffi_backend).
         with tempfile.TemporaryDirectory() as tmpdir:
