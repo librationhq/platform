@@ -50,14 +50,30 @@ Kill table — failure modes refused by this drill:
      once retention elapses, or breaks the tenant-anchored proof export.
      -> Refused by `DeletionDrillLivePg`
         (`test_record_request_retention_scrub_destroys_words_and_salt_while_proof_stays_green`).
+  8. Institutional retention lifecycle (`packages.spine.retention`: policy
+     establishment, legal-hold gating, legal-hold release, `sweep_retention()`
+     shredding, and `retention.shredded` chain continuation) fails to preserve
+     held content while a legal hold is active, fails to shred after release,
+     or breaks standalone CLI verification of the extended hash chain.
+     -> Refused by `DeletionDrillLivePg`
+        (`test_live_retention_policy_legal_hold_and_sweep_shred_chain_continuation`).
+  9. Erasure, reads, or proof export silently rely on superuser `rolbypassrls`
+     instead of working under `SET LOCAL ROLE spine_app` (`NOSUPERUSER
+     NOBYPASSRLS`, FORCE RLS), or plaintext canaries leak into any dynamically
+     discovered tenant-scoped table/column (including `spine.intake_overflow`,
+     `spine.pipeline_claims`, `spine.record_requests`, `spine.appeals`,
+     `spine.reports.provenance`, `spine.events.actor_ref`).
+     -> Refused by `DeletionDrillLivePg`
+        (`test_full_deletion_drill_destroys_content_and_preserves_verified_proof`,
+        `test_same_card_sibling_isolation_and_post_shred_re_shred_idempotency`,
+        `test_live_retention_policy_legal_hold_and_sweep_shred_chain_continuation`).
 
-Honest scope note (production coverage as of base commit):
-  - `spine.legal_holds` exists in migration `0007` with FORCE RLS, and
-    `retention.shredded` exists in `spine.event_literals`, but production
-    `envelope.shred_envelope` is documented as the destruction primitive only
-    (effective-clock retention checks, legal-hold gating, and sealing
-    `retention.shredded` belong to the unbuilt retention slice; see
-    `packages/spine/store/envelope.py` and `3_Engineering.md` section 7).
+Honest scope note (production coverage):
+  - `packages/spine/retention.py` (`#854`/`#2958`, migration
+    `0156_institutional_retention_schedule.sql`) is live and exercised end to
+    end here: `establish_retention_policy`, automatic intake clock attachment,
+    `place_legal_hold`, `lift_legal_hold`, `sweep_retention`, and sealing
+    `retention.shredded` onto the verifiable hash chain.
   - `envelope.ensure_envelope` currently stores salt bytes in `wrapped_dek`
     under DEV-IDENTITY wrap mode (pre-KMS ceremony).
 
@@ -80,8 +96,9 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402 — D-081.4: a missing dep fails loudly, never skips
+from psycopg import sql  # noqa: E402
 
-from packages.spine import record_requests  # noqa: E402
+from packages.spine import record_requests, retention  # noqa: E402
 from packages.spine.console.queue import (  # noqa: E402
     read_evidence, read_queue,
 )
@@ -99,7 +116,7 @@ from packages.spine.store.anchor import (  # noqa: E402
     local_tsa_signer, make_query, tenant_root,
 )
 from packages.spine.store.envelope import (  # noqa: E402
-    content_commitment, ensure_envelope, shred_envelope,
+    content_commitment, shred_envelope,
 )
 from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.store.merkle import leaf_hash, merkle_root  # noqa: E402
@@ -115,6 +132,7 @@ VERIFIER_CLI = str(REPO_ROOT / "verifier" / "verify_libration_export.py")
 DRILL_TENANT = "00000000-0000-4000-8000-00000000dd05"
 SIBLING_TENANT = "00000000-0000-4000-8000-00000000dd06"
 REQUEST_TENANT = "00000000-0000-4000-8000-00000000dd07"
+RETENTION_TENANT = "00000000-0000-4000-8000-00000000dd08"
 
 DRILL_RELEASE = "deletion-drill-graph/v1"
 DRILL_SPACE_NODE = "space-dd-west-wing"
@@ -132,6 +150,36 @@ SHIELD_SEAT = "shield-officer"
 CANARY_A = "fictional-canary-west-wing-boiler-leak-9371"
 CANARY_B = "fictional-sibling-east-quad-elevator-4829"
 CANARY_ASK = "fictional-ask-canary-north-hall-keycard-7412"
+CANARY_RET = "fictional-retention-west-annex-steam-6194"
+
+_REQUIRED_CANARY_TABLES = frozenset(
+    {
+        "spine.reports",
+        "spine.ai_prose",
+        "spine.ai_runs",
+        "spine.events",
+        "spine.event_staging",
+        "spine.staging_quarantine",
+        "spine.notices",
+        "spine.dek_registry",
+        "spine.intake_overflow",
+        "spine.pipeline_claims",
+        "spine.record_requests",
+        "spine.appeals",
+    }
+)
+_REQUIRED_CANARY_COLUMNS = frozenset(
+    {
+        ("spine.reports", "content_text"),
+        ("spine.reports", "provenance"),
+        ("spine.events", "payload"),
+        ("spine.events", "actor_ref"),
+        ("spine.events", "canonical_bytes"),
+        ("spine.intake_overflow", "payload"),
+        ("spine.record_requests", "words"),
+        ("spine.appeals", "concerns"),
+    }
+)
 
 
 def _head_pin_from_export(export_obj: dict) -> tuple[str, dict]:
@@ -334,6 +382,11 @@ class DeletionDrillLivePg(unittest.TestCase):
                 (DRILL_TENANT, "deletion-drill", "Deletion Drill College"),
                 (SIBLING_TENANT, "deletion-drill-sib", "Sibling Drill College"),
                 (REQUEST_TENANT, "deletion-drill-ask", "Record Ask Drill College"),
+                (
+                    RETENTION_TENANT,
+                    "deletion-drill-ret",
+                    "Retention Drill College",
+                ),
             ):
                 cur.execute(
                     "INSERT INTO spine.tenants (tenant_id, slug, display_name, "
@@ -341,6 +394,28 @@ class DeletionDrillLivePg(unittest.TestCase):
                     "ON CONFLICT DO NOTHING",
                     (tid, slug, name),
                 )
+            cur.execute(
+                "SELECT set_config('app.tenant_id', %s, false)",
+                (RETENTION_TENANT,),
+            )
+            cur.execute(
+                "INSERT INTO spine.operators "
+                "(tenant_id, handle, display_name, password_hash) VALUES "
+                "(%s, %s, 'Dean Rivera (fictional)', "
+                " crypt('deletion-drill-sandbox', gen_salt('bf'))), "
+                "(%s, %s, 'Shield Officer (fictional)', "
+                " crypt('deletion-drill-sandbox', gen_salt('bf'))) "
+                "ON CONFLICT DO NOTHING",
+                (RETENTION_TENANT, APPROVER_REF, RETENTION_TENANT, SHIELD_SEAT),
+            )
+            cur.execute(
+                "INSERT INTO spine.operator_roles "
+                "(tenant_id, handle, role, zone, granted_by) VALUES "
+                "(%s, %s, 'approver', NULL, 'deletion-drill'), "
+                "(%s, %s, 'shield_officer', NULL, 'deletion-drill') "
+                "ON CONFLICT DO NOTHING",
+                (RETENTION_TENANT, APPROVER_REF, RETENTION_TENANT, SHIELD_SEAT),
+            )
             cur.execute(
                 "SELECT set_config('app.tenant_id', %s, false)",
                 (DRILL_TENANT,),
@@ -388,10 +463,16 @@ class DeletionDrillLivePg(unittest.TestCase):
             return cur.fetchall()
 
     def _record_u1_prose(
-        self, *, tenant_id: str, card_id: str, report_id: str, rationale: str
+        self,
+        *,
+        tenant_id: str,
+        card_id: str,
+        report_id: str,
+        rationale: str,
+        conn=None,
     ) -> str:
         run_id, _out = record_step(
-            self.conn,
+            conn or self.conn,
             tenant_id=tenant_id,
             card_id=card_id,
             step="u1",
@@ -411,6 +492,29 @@ class DeletionDrillLivePg(unittest.TestCase):
         )
         return run_id
 
+    def _assert_spine_app_role(self, cur) -> None:
+        cur.execute(
+            "SELECT current_user, rolsuper, rolbypassrls "
+            "FROM pg_catalog.pg_roles WHERE rolname = current_user"
+        )
+        role_name, is_super, bypass_rls = cur.fetchone()
+        self.assertEqual(role_name, "spine_app")
+        self.assertFalse(is_super, "spine_app must be NOSUPERUSER")
+        self.assertFalse(bypass_rls, "spine_app must be NOBYPASSRLS")
+
+    def _open_spine_app_session(self, tenant_id: str):
+        """Open a dedicated autocommit session with `SET ROLE spine_app`
+        (`NOSUPERUSER NOBYPASSRLS`) without modifying `pg_authid`."""
+        app_conn = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(app_conn.close)
+        with app_conn.cursor() as cur:
+            cur.execute("SET ROLE spine_app")
+            cur.execute(
+                "SELECT set_config('app.tenant_id', %s, false)", (tenant_id,)
+            )
+            self._assert_spine_app_role(cur)
+        return app_conn
+
     def _slice_envelopes(
         self, tenant_id: str, person_ref: str, card_id: str
     ) -> dict[str, tuple[str, bytes, object, bytes]]:
@@ -427,67 +531,98 @@ class DeletionDrillLivePg(unittest.TestCase):
             for dc, did, wdek, shredded_at, scom in rows
         }
 
+    def _discover_tenant_text_columns(
+        self,
+    ) -> dict[str, list[tuple[str, str, str, str, str]]]:
+        """Dynamically discover all tenant-scoped text/varchar/jsonb/array/bytea
+        columns across every non-system schema via `information_schema.columns`."""
+        rows = self._q(
+            "SELECT c.table_schema, c.table_name, c.column_name, "
+            "       c.data_type, c.udt_name "
+            "FROM information_schema.columns c "
+            "JOIN information_schema.tables t "
+            "  ON t.table_schema = c.table_schema "
+            " AND t.table_name = c.table_name "
+            "WHERE t.table_type = 'BASE TABLE' "
+            "  AND c.table_schema NOT IN ('pg_catalog', 'information_schema') "
+            "  AND c.table_schema NOT LIKE %s "
+            "  AND EXISTS ("
+            "      SELECT 1 FROM information_schema.columns tc "
+            "      WHERE tc.table_schema = c.table_schema "
+            "        AND tc.table_name = c.table_name "
+            "        AND tc.column_name = 'tenant_id'"
+            "  ) "
+            "  AND ("
+            "      c.data_type IN ('text', 'character varying', 'character', "
+            "                      'json', 'jsonb', 'bytea') "
+            "      OR c.udt_name IN ('_text', '_varchar', '_bpchar', "
+            "                        '_jsonb', '_json')"
+            "  ) "
+            "ORDER BY c.table_schema, c.table_name, c.ordinal_position",
+            "pg\\_%",
+        )
+        grouped: dict[str, list[tuple[str, str, str, str, str]]] = {}
+        discovered_cols: set[tuple[str, str]] = set()
+        for sch, tbl, col, dtype, udt in rows:
+            fq = f"{sch}.{tbl}"
+            grouped.setdefault(fq, []).append((sch, tbl, col, dtype, udt))
+            discovered_cols.add((fq, col))
+        missing_tables = _REQUIRED_CANARY_TABLES - set(grouped)
+        self.assertEqual(
+            missing_tables,
+            set(),
+            f"dynamic canary scan missed required tenant tables: {missing_tables}",
+        )
+        missing_cols = _REQUIRED_CANARY_COLUMNS - discovered_cols
+        self.assertEqual(
+            missing_cols,
+            set(),
+            f"dynamic canary scan missed required columns: {missing_cols}",
+        )
+        return grouped
+
     def _count_canary_matches(self, tenant_id: str, needle: str) -> dict[str, int]:
-        """Scan every relevant tenant-scoped table for plaintext canary leakage."""
-        like = f"%{needle}%"
-        return {
-            "spine.reports": self._q(
-                "SELECT count(*) FROM spine.reports "
-                "WHERE tenant_id = %s AND content_text LIKE %s",
-                tenant_id,
-                like,
-            )[0][0],
-            "spine.ai_prose": self._q(
-                "SELECT count(*) FROM spine.ai_prose "
-                "WHERE tenant_id = %s AND prose::text LIKE %s",
-                tenant_id,
-                like,
-            )[0][0],
-            "spine.ai_runs": self._q(
-                "SELECT count(*) FROM spine.ai_runs "
-                "WHERE tenant_id = %s AND output::text LIKE %s",
-                tenant_id,
-                like,
-            )[0][0],
-            "spine.events": self._q(
-                "SELECT count(*) FROM spine.events "
-                "WHERE tenant_id = %s "
-                "AND (payload::text LIKE %s "
-                "     OR convert_from(canonical_bytes, 'UTF8') LIKE %s)",
-                tenant_id,
-                like,
-                like,
-            )[0][0],
-            "spine.event_staging": self._q(
-                "SELECT count(*) FROM spine.event_staging "
-                "WHERE tenant_id = %s AND payload::text LIKE %s",
-                tenant_id,
-                like,
-            )[0][0],
-            "spine.staging_quarantine": self._q(
-                "SELECT count(*) FROM spine.staging_quarantine "
-                "WHERE tenant_id = %s AND staging_row::text LIKE %s",
-                tenant_id,
-                like,
-            )[0][0],
-            "spine.notices": self._q(
-                "SELECT count(*) FROM spine.notices "
-                "WHERE tenant_id = %s "
-                "AND (COALESCE(instruction, '') LIKE %s "
-                "     OR COALESCE(template_slots::text, '') LIKE %s)",
-                tenant_id,
-                like,
-                like,
-            )[0][0],
-            "spine.dek_registry": self._q(
-                "SELECT count(*) FROM spine.dek_registry "
-                "WHERE tenant_id = %s "
-                "AND (person_ref LIKE %s OR encode(wrapped_dek, 'escape') LIKE %s)",
-                tenant_id,
-                like,
-                like,
-            )[0][0],
-        }
+        """Dynamically scan every tenant-scoped text/jsonb/varchar/array/bytea
+        column across all application schemas for plaintext canary leakage."""
+        grouped = self._discover_tenant_text_columns()
+        counts: dict[str, int] = {}
+        with self.conn.cursor() as cur:
+            for fq, cols in grouped.items():
+                sch, tbl = cols[0][0], cols[0][1]
+                predicates = []
+                params: list[object] = [tenant_id]
+                for _sch, _tbl, col, dtype, _udt in cols:
+                    ident = sql.Identifier(col)
+                    if dtype == "bytea":
+                        predicates.append(
+                            sql.SQL(
+                                "position(convert_to(%s, 'UTF8') in "
+                                "COALESCE({}, ''::bytea)) > 0"
+                            ).format(ident)
+                        )
+                    elif dtype in ("text", "character varying", "character"):
+                        predicates.append(
+                            sql.SQL("strpos(COALESCE({}, ''), %s) > 0").format(
+                                ident
+                            )
+                        )
+                    else:
+                        predicates.append(
+                            sql.SQL(
+                                "strpos(COALESCE({}::text, ''), %s) > 0"
+                            ).format(ident)
+                        )
+                    params.append(needle)
+                query = sql.SQL(
+                    "SELECT count(*) FROM {}.{} WHERE tenant_id = %s AND ({})"
+                ).format(
+                    sql.Identifier(sch),
+                    sql.Identifier(tbl),
+                    sql.SQL(" OR ").join(predicates),
+                )
+                cur.execute(query, params)
+                counts[fq] = cur.fetchone()[0]
+        return counts
 
     def test_full_deletion_drill_destroys_content_and_preserves_verified_proof(
         self,
@@ -660,15 +795,21 @@ class DeletionDrillLivePg(unittest.TestCase):
         pre_counts_a = self._count_canary_matches(DRILL_TENANT, CANARY_A)
         self.assertEqual(pre_counts_a["spine.reports"], 1)
         self.assertEqual(pre_counts_a["spine.ai_prose"], 1)
-        # Canary A MUST NEVER appear in proof-spine events, event staging,
-        # staging quarantine, immutable ai_runs, notices, dek_registry, or the
-        # sealed proof export file.
-        self.assertEqual(pre_counts_a["spine.events"], 0)
-        self.assertEqual(pre_counts_a["spine.event_staging"], 0)
-        self.assertEqual(pre_counts_a["spine.staging_quarantine"], 0)
-        self.assertEqual(pre_counts_a["spine.ai_runs"], 0)
-        self.assertEqual(pre_counts_a["spine.notices"], 0)
-        self.assertEqual(pre_counts_a["spine.dek_registry"], 0)
+        # Canary A MUST NEVER appear in any other tenant-scoped table across
+        # the database (events, event_staging, staging_quarantine, ai_runs,
+        # notices, dek_registry, intake_overflow, pipeline_claims,
+        # record_requests, appeals, etc.) or in the sealed proof export file.
+        non_content_pre_a = {
+            k: v
+            for k, v in pre_counts_a.items()
+            if k not in ("spine.reports", "spine.ai_prose")
+        }
+        self.assertEqual(
+            non_content_pre_a,
+            {k: 0 for k in non_content_pre_a},
+            f"Canary A leaked outside shreddable tables pre-erasure: "
+            f"{non_content_pre_a}",
+        )
         self.assertNotIn(CANARY_A.encode("utf-8"), pre_bytes)
         self.assertNotIn(CANARY_B.encode("utf-8"), pre_bytes)
 
@@ -721,8 +862,9 @@ class DeletionDrillLivePg(unittest.TestCase):
         self.assertFalse(pre_ev_a[0].evidence_withheld)
         self.assertIn(CANARY_A, pre_ev_a[0].claim["_prose"]["rationale"])
 
-        # Confirm spine.legal_holds schema exists and is tenant-scoped (honest
-        # baseline: legal-hold gating on shred_envelope is not yet built).
+        # Confirm DRILL_TENANT has zero active legal holds before direct
+        # slice erasure (full live retention.py policy + legal hold gating +
+        # sweep_retention() chain continuation is proved on RETENTION_TENANT).
         self.assertEqual(
             self._q(
                 "SELECT count(*) FROM spine.legal_holds WHERE tenant_id = %s",
@@ -731,14 +873,53 @@ class DeletionDrillLivePg(unittest.TestCase):
             0,
         )
 
-        # ── LEG 2: Execute real cryptographic slice erasure ──────────────────
-        # One act on A's report_content dek_id destroys the whole
-        # (tenant x person_a x card_a) slice (report_content + ai_prose).
-        shred_envelope(self.conn, tenant_id=DRILL_TENANT, dek_id=dek_a_report)
+        # ── LEG 2: Execute real cryptographic slice erasure under spine_app ──
+        # Prove pre-shred reads, single-act slice erasure, re-shred
+        # idempotency, post-shred reads, and cross-tenant FORCE RLS isolation
+        # ALL hold under `SET LOCAL ROLE spine_app` (NOSUPERUSER NOBYPASSRLS).
+        with psycopg.connect(db_util.DSN, autocommit=False) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                self._assert_spine_app_role(cur)
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (DRILL_TENANT,),
+                )
+                cur.execute(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE report_id = %s::uuid",
+                    (report_a,),
+                )
+                self.assertEqual(cur.fetchone(), (report_text_a,))
+                cur.execute(
+                    "SELECT prose->>'rationale' FROM spine.ai_prose "
+                    "WHERE run_id = %s::uuid",
+                    (run_a,),
+                )
+                self.assertEqual(cur.fetchone(), (prose_text_a,))
 
-        # Re-shred idempotency: calling shred_envelope again succeeds cleanly
-        # without error and preserves scrubbed state.
-        shred_envelope(self.conn, tenant_id=DRILL_TENANT, dek_id=dek_a_report)
+            # One act on A's report_content dek_id destroys the whole
+            # (tenant x person_a x card_a) slice (report_content + ai_prose).
+            shred_envelope(app_conn, tenant_id=DRILL_TENANT, dek_id=dek_a_report)
+
+            # Re-shred idempotency: calling shred_envelope again succeeds
+            # cleanly without error and preserves scrubbed state.
+            shred_envelope(app_conn, tenant_id=DRILL_TENANT, dek_id=dek_a_report)
+
+            with app_conn.cursor() as cur:
+                cur.execute(
+                    "SELECT content_text FROM spine.reports "
+                    "WHERE report_id = %s::uuid",
+                    (report_a,),
+                )
+                self.assertEqual(cur.fetchone(), ("",))
+                cur.execute(
+                    "SELECT prose FROM spine.ai_prose "
+                    "WHERE run_id = %s::uuid",
+                    (run_a,),
+                )
+                self.assertEqual(cur.fetchone(), ({},))
+            app_conn.commit()
 
         # ── LEG 3: Prove content & key material are truly destroyed ──────────
         post_envs_a = self._slice_envelopes(DRILL_TENANT, PERSON_A, card_a)
@@ -822,9 +1003,57 @@ class DeletionDrillLivePg(unittest.TestCase):
         )
 
         # ── LEG 4: Prove proof stays 100% intact after destruction ───────────
-        post_export = export_card(
-            self.conn, tenant_id=DRILL_TENANT, card_id=card_a
-        )
+        # Run post-erasure export AND cross-tenant FORCE RLS isolation probes
+        # under `SET LOCAL ROLE spine_app` (NOSUPERUSER NOBYPASSRLS).
+        with psycopg.connect(db_util.DSN, autocommit=False) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                self._assert_spine_app_role(cur)
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (DRILL_TENANT,),
+                )
+            post_export = export_card(
+                app_conn, tenant_id=DRILL_TENANT, card_id=card_a
+            )
+            with app_conn.cursor() as cur:
+                # Cross-tenant FORCE RLS isolation: switching app.tenant_id to
+                # SIBLING_TENANT or empty string must see zero DRILL_TENANT rows.
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (SIBLING_TENANT,),
+                )
+                for tbl in (
+                    "reports",
+                    "ai_prose",
+                    "dek_registry",
+                    "events",
+                    "cards",
+                ):
+                    cur.execute(
+                        sql.SQL(
+                            "SELECT count(*) FROM spine.{} "
+                            "WHERE tenant_id = %s"
+                        ).format(sql.Identifier(tbl)),
+                        (DRILL_TENANT,),
+                    )
+                    self.assertEqual(
+                        cur.fetchone()[0],
+                        0,
+                        f"spine_app under SIBLING_TENANT leaked spine.{tbl} "
+                        "rows from DRILL_TENANT",
+                    )
+            with self.assertRaises(ValueError):
+                export_card(app_conn, tenant_id=DRILL_TENANT, card_id=card_a)
+            with app_conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', '', true)")
+                cur.execute("SELECT count(*) FROM spine.reports")
+                self.assertEqual(cur.fetchone()[0], 0)
+                cur.execute("SELECT count(*) FROM spine.events")
+                self.assertEqual(cur.fetchone()[0], 0)
+                cur.execute("SELECT count(*) FROM spine.dek_registry")
+                self.assertEqual(cur.fetchone()[0], 0)
+            app_conn.rollback()
         post_path = os.path.join(workdir, "post_deletion_proof.json")
         write_export(post_path, post_export)
         post_bytes = pathlib.Path(post_path).read_bytes()
@@ -1021,37 +1250,40 @@ class DeletionDrillLivePg(unittest.TestCase):
             rationale=prose_a,
         )
 
-        # Attach Person B's report + report_content envelope onto shared_card.
+        # Drive Person B through real `intake_report()` (never raw INSERT INTO
+        # spine.reports), then consolidate Person B's report + report_content
+        # DEK envelope onto `shared_card` to test two distinct people on ONE
+        # shared card.
+        out_b = intake_report(
+            self.conn,
+            tenant_id=SIBLING_TENANT,
+            source_channel="member_web",
+            reporter_ref=PERSON_B,
+            verification_tier="authenticated_member",
+            content_text=text_b,
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=ARRIVED_AT,
+        )
+        card_b_orig, rep_b = out_b["card_id"], out_b["report_id"]
         with self.conn.transaction():
             with self.conn.cursor() as cur:
                 cur.execute(
-                    "INSERT INTO spine.reports (tenant_id, card_id, "
-                    "source_channel, reporter_ref, verification_tier, "
-                    "content_text, provenance, intake_priority) VALUES "
-                    "(%s, %s::uuid, 'member_web', %s, 'authenticated_member', "
-                    "%s, %s, 'normal') RETURNING report_id",
-                    (
-                        SIBLING_TENANT,
-                        shared_card,
-                        PERSON_B,
-                        text_b,
-                        json.dumps(
-                            {
-                                "source": "member_web",
-                                "chain": "direct",
-                                "time": ARRIVED_AT.isoformat(),
-                            }
-                        ),
-                    ),
+                    "UPDATE spine.reports SET card_id = %s::uuid "
+                    "WHERE tenant_id = %s AND report_id = %s::uuid",
+                    (shared_card, SIBLING_TENANT, rep_b),
                 )
-                rep_b = str(cur.fetchone()[0])
-            dek_b_rep, salt_b_rep = ensure_envelope(
-                self.conn,
-                tenant_id=SIBLING_TENANT,
-                person_ref=PERSON_B,
-                data_class="report_content",
-                card_id=shared_card,
-            )
+                self.assertEqual(cur.rowcount, 1)
+                cur.execute(
+                    "UPDATE spine.dek_registry SET card_id = %s::uuid "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid "
+                    "AND person_ref = %s AND data_class = 'report_content' "
+                    "RETURNING dek_id, wrapped_dek",
+                    (shared_card, SIBLING_TENANT, card_b_orig, PERSON_B),
+                )
+                dek_row_b = cur.fetchone()
+                self.assertIsNotNone(dek_row_b)
+                dek_b_rep, salt_b_rep = str(dek_row_b[0]), bytes(dek_row_b[1])
         run_b = self._record_u1_prose(
             tenant_id=SIBLING_TENANT,
             card_id=shared_card,
@@ -1064,6 +1296,10 @@ class DeletionDrillLivePg(unittest.TestCase):
         checkpoint_card(
             self.conn, tenant_id=SIBLING_TENANT, card_id=shared_card, sign=sign
         )
+        checkpoint_card(
+            self.conn, tenant_id=SIBLING_TENANT, card_id=card_b_orig, sign=sign
+        )
+        checkpoint_tenant(self.conn, tenant_id=SIBLING_TENANT, sign=sign)
         pre_export = export_card(
             self.conn, tenant_id=SIBLING_TENANT, card_id=shared_card
         )
@@ -1114,9 +1350,23 @@ class DeletionDrillLivePg(unittest.TestCase):
             [(prose_b,)],
         )
 
-        # Shred Person A via ai_prose dek_id (reverse direction) and re-shred.
-        shred_envelope(self.conn, tenant_id=SIBLING_TENANT, dek_id=dek_a_prose)
-        shred_envelope(self.conn, tenant_id=SIBLING_TENANT, dek_id=dek_a_prose)
+        # Shred Person A via ai_prose dek_id (reverse direction) and re-shred
+        # under `SET LOCAL ROLE spine_app` (NOSUPERUSER NOBYPASSRLS).
+        with psycopg.connect(db_util.DSN, autocommit=False) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                self._assert_spine_app_role(cur)
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (SIBLING_TENANT,),
+                )
+            shred_envelope(
+                app_conn, tenant_id=SIBLING_TENANT, dek_id=dek_a_prose
+            )
+            shred_envelope(
+                app_conn, tenant_id=SIBLING_TENANT, dek_id=dek_a_prose
+            )
+            app_conn.commit()
 
         # Person A is destroyed; Person B on the SAME card is untouched.
         envs_a_post = self._slice_envelopes(SIBLING_TENANT, PERSON_A, shared_card)
@@ -1194,9 +1444,18 @@ class DeletionDrillLivePg(unittest.TestCase):
             f"Canary A survived in SIBLING_TENANT: {sibling_counts_a}",
         )
 
-        post_export = export_card(
-            self.conn, tenant_id=SIBLING_TENANT, card_id=shared_card
-        )
+        with psycopg.connect(db_util.DSN, autocommit=False) as app_conn:
+            with app_conn.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                self._assert_spine_app_role(cur)
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (SIBLING_TENANT,),
+                )
+            post_export = export_card(
+                app_conn, tenant_id=SIBLING_TENANT, card_id=shared_card
+            )
+            app_conn.rollback()
         post_path = os.path.join(workdir, "shared_post.json")
         write_export(post_path, post_export)
         post_bytes = pathlib.Path(post_path).read_bytes()
@@ -1297,9 +1556,21 @@ class DeletionDrillLivePg(unittest.TestCase):
 
         pre_ask_counts = self._count_canary_matches(REQUEST_TENANT, CANARY_ASK)
         self.assertEqual(
-            pre_ask_counts,
-            {k: 0 for k in pre_ask_counts},
-            f"CANARY_ASK leaked into spine tables pre-scrub: {pre_ask_counts}",
+            pre_ask_counts["spine.record_requests"],
+            1,
+            f"expected CANARY_ASK in spine.record_requests pre-scrub: "
+            f"{pre_ask_counts}",
+        )
+        other_pre_ask = {
+            k: v
+            for k, v in pre_ask_counts.items()
+            if k != "spine.record_requests"
+        }
+        self.assertEqual(
+            other_pre_ask,
+            {k: 0 for k in other_pre_ask},
+            f"CANARY_ASK leaked outside spine.record_requests pre-scrub: "
+            f"{other_pre_ask}",
         )
 
         door_event = next(
@@ -1402,6 +1673,344 @@ class DeletionDrillLivePg(unittest.TestCase):
         self.assertIn("GREEN:", post_cli.stdout)
         self.assertIn("head pinned and reached", post_cli.stdout)
         self.assertIn("anchored: tenant chain", post_cli.stdout)
+
+    def test_live_retention_policy_legal_hold_and_sweep_shred_chain_continuation(
+        self,
+    ):
+        """Full live `packages.spine.retention` leg under `spine_app`
+        (`NOSUPERUSER NOBYPASSRLS`, FORCE RLS):
+        establish_retention_policy -> intake_report (clock auto-attached) ->
+        place_legal_hold -> sweep_retention() preserves content while held ->
+        lift_legal_hold -> sweep_retention() shreds slice & stages
+        `retention.shredded` -> fold_staging() -> checkpoint_card() +
+        checkpoint_tenant() -> export_card() + standalone CLI verification
+        proving extended chain continuation (`post_bytes != pre_bytes`)."""
+        app_conn = self._open_spine_app_session(RETENTION_TENANT)
+        workdir = tempfile.mkdtemp(prefix="libration-dd-retention-")
+        self.addCleanup(shutil.rmtree, workdir, True)
+        sign = local_tsa_signer(self.tsa_dir)
+
+        # 1. Establish institutional retention schedule (7 days) as campus-wide
+        #    approver under `spine_app` + FORCE RLS.
+        policy = retention.establish_retention_policy(
+            app_conn,
+            tenant_id=RETENTION_TENANT,
+            policy_ref="drill-campus-7d",
+            retention_seconds=7 * 86400,
+            established_by=APPROVER_REF,
+            now=NOW,
+        )
+        self.assertEqual(policy["policy_ref"], "drill-campus-7d")
+        active_pol = retention.active_retention_policy(
+            app_conn, tenant_id=RETENTION_TENANT
+        )
+        self.assertIsNotNone(active_pol)
+        self.assertEqual(active_pol["policy_ref"], "drill-campus-7d")
+
+        # 2. Drive ordinary intake + U1 AI prose under `spine_app`; confirm
+        #    a `report_content` retention clock was attached automatically.
+        ret_text = f"West Annex steam pipe condensation alarm: {CANARY_RET}"
+        ret_prose = (
+            f"Reporter describes West Annex steam condensation ({CANARY_RET})."
+        )
+        out_ret = intake_report(
+            app_conn,
+            tenant_id=RETENTION_TENANT,
+            source_channel="member_web",
+            reporter_ref=PERSON_A,
+            verification_tier="authenticated_member",
+            content_text=ret_text,
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=ARRIVED_AT,
+        )
+        ret_card, ret_report = out_ret["card_id"], out_ret["report_id"]
+        ret_run = self._record_u1_prose(
+            tenant_id=RETENTION_TENANT,
+            card_id=ret_card,
+            report_id=ret_report,
+            rationale=ret_prose,
+            conn=app_conn,
+        )
+
+        with app_conn.cursor() as cur:
+            cur.execute(
+                "SELECT policy_ref, state, expires_at "
+                "FROM spine.retention_clocks "
+                "WHERE subject_ref = %s AND data_class = 'report_content'",
+                (retention.report_subject_ref(ret_report),),
+            )
+            clk_row = cur.fetchone()
+        self.assertIsNotNone(clk_row, "intake_report did not attach clock")
+        self.assertEqual(clk_row[0], "drill-campus-7d")
+        self.assertEqual(clk_row[1], "running")
+        self.assertEqual(clk_row[2], ARRIVED_AT + timedelta(days=7))
+
+        # 3. Fold, anchor, export, and verify the pre-hold/pre-shred chain.
+        folded_pre = fold_staging(app_conn, tenant_id=RETENTION_TENANT)
+        self.assertEqual(folded_pre["quarantined"], 0, folded_pre)
+        self.assertGreaterEqual(folded_pre["sealed"], 1, folded_pre)
+        checkpoint_card(
+            app_conn, tenant_id=RETENTION_TENANT, card_id=ret_card, sign=sign
+        )
+        checkpoint_tenant(app_conn, tenant_id=RETENTION_TENANT, sign=sign)
+
+        pre_export = export_card(
+            app_conn, tenant_id=RETENTION_TENANT, card_id=ret_card
+        )
+        pre_path = os.path.join(workdir, "retention_pre.json")
+        write_export(pre_path, pre_export)
+        pre_bytes = pathlib.Path(pre_path).read_bytes()
+        pre_head_arg, pre_expected_head = _head_pin_from_export(pre_export)
+        pre_tip = max(pre_export["events"], key=lambda e: e["seq"])
+        self.assertNotIn(CANARY_RET.encode("utf-8"), pre_bytes)
+
+        pre_cli = _run_standalone_verifier(pre_path, self.ca_path, pre_head_arg)
+        self.assertEqual(
+            pre_cli.returncode,
+            0,
+            f"retention pre-shred CLI verify failed: "
+            f"{pre_cli.stdout}{pre_cli.stderr}",
+        )
+        self.assertIn("GREEN:", pre_cli.stdout)
+        self.assertIn("head pinned and reached", pre_cli.stdout)
+
+        pre_envs = self._slice_envelopes(RETENTION_TENANT, PERSON_A, ret_card)
+        dek_ret_report, salt_ret_report, sh_rep, _ = pre_envs["report_content"]
+        _, salt_ret_prose, sh_prose, _ = pre_envs["ai_prose"]
+        self.assertEqual(len(salt_ret_report), 32)
+        self.assertEqual(len(salt_ret_prose), 32)
+        self.assertIsNone(sh_rep)
+        self.assertIsNone(sh_prose)
+
+        # 4. Place a card-scoped legal hold and advance past nominal expiry:
+        #    `sweep_retention()` MUST hold and preserve ALL content & DEKs!
+        hold = retention.place_legal_hold(
+            app_conn,
+            tenant_id=RETENTION_TENANT,
+            scope={"kind": "card", "card_id": ret_card},
+            placed_by=SHIELD_SEAT,
+            reason="fictional legal hold blocking scheduled erasure",
+            now=NOW + timedelta(hours=1),
+        )
+        due_now = ARRIVED_AT + timedelta(days=8)
+        held_pass = retention.sweep_retention(
+            app_conn, tenant_id=RETENTION_TENANT, now=due_now
+        )
+        self.assertEqual(held_pass.get("shredded", 0), 0, held_pass)
+        self.assertEqual(held_pass.get("held", 0), 1, held_pass)
+        self.assertEqual(held_pass.get("failed_slices", 0), 0, held_pass)
+        self.assertIn(
+            "legal_hold:card",
+            held_pass["held_details"][0]["reasons"],
+            held_pass,
+        )
+
+        # Verify content, DEKs, and console surfaces are 100% preserved while held.
+        held_envs = self._slice_envelopes(RETENTION_TENANT, PERSON_A, ret_card)
+        self.assertEqual(held_envs["report_content"][1], salt_ret_report)
+        self.assertIsNone(held_envs["report_content"][2])
+        self.assertEqual(held_envs["ai_prose"][1], salt_ret_prose)
+        self.assertIsNone(held_envs["ai_prose"][2])
+        with app_conn.cursor() as cur:
+            cur.execute(
+                "SELECT content_text FROM spine.reports "
+                "WHERE report_id = %s::uuid",
+                (ret_report,),
+            )
+            self.assertEqual(cur.fetchone(), (ret_text,))
+            cur.execute(
+                "SELECT prose->>'rationale' FROM spine.ai_prose "
+                "WHERE run_id = %s::uuid",
+                (ret_run,),
+            )
+            self.assertEqual(cur.fetchone(), (ret_prose,))
+        held_q = {
+            r.card_id: r
+            for r in read_queue(self.conn, tenant_id=RETENTION_TENANT).rows
+        }
+        self.assertFalse(held_q[ret_card].content_shredded)
+        self.assertIn(CANARY_RET, held_q[ret_card].content_text or "")
+        held_ev = read_evidence(
+            self.conn, tenant_id=RETENTION_TENANT, card_id=ret_card
+        )
+        self.assertEqual(len(held_ev), 1)
+        self.assertFalse(held_ev[0].evidence_withheld)
+        self.assertIn(CANARY_RET, held_ev[0].claim["_prose"]["rationale"])
+
+        # 5. Lift the legal hold and sweep again: worker resumes the paused
+        #    clock, shreds the slice atomically, and stages `retention.shredded`.
+        retention.lift_legal_hold(
+            app_conn,
+            tenant_id=RETENTION_TENANT,
+            hold_id=hold["hold_id"],
+            lifted_by=SHIELD_SEAT,
+            reason="fictional legal hold lifted after review",
+            now=due_now + timedelta(hours=1),
+        )
+        shred_pass = retention.sweep_retention(
+            app_conn,
+            tenant_id=RETENTION_TENANT,
+            now=due_now + timedelta(hours=2),
+        )
+        self.assertEqual(shred_pass.get("shredded", 0), 1, shred_pass)
+        self.assertEqual(shred_pass.get("resumed", 0), 1, shred_pass)
+        self.assertEqual(shred_pass.get("failed_slices", 0), 0, shred_pass)
+
+        post_envs = self._slice_envelopes(RETENTION_TENANT, PERSON_A, ret_card)
+        for cls_name in ("report_content", "ai_prose"):
+            self.assertEqual(post_envs[cls_name][1], b"")
+            self.assertIsNotNone(post_envs[cls_name][2])
+
+        post_q = {
+            r.card_id: r
+            for r in read_queue(self.conn, tenant_id=RETENTION_TENANT).rows
+        }
+        self.assertTrue(post_q[ret_card].content_shredded)
+        self.assertEqual(post_q[ret_card].content_text, "")
+        post_ev = read_evidence(
+            self.conn, tenant_id=RETENTION_TENANT, card_id=ret_card
+        )
+        self.assertEqual(len(post_ev), 1)
+        self.assertTrue(post_ev[0].evidence_withheld)
+        self.assertIsNone(post_ev[0].claim)
+
+        self._set_tenant(RETENTION_TENANT)
+        post_ret_counts = self._count_canary_matches(
+            RETENTION_TENANT, CANARY_RET
+        )
+        self.assertEqual(
+            post_ret_counts,
+            {k: 0 for k in post_ret_counts},
+            f"CANARY_RET survived retention sweep: {post_ret_counts}",
+        )
+
+        # 6. Fold the staged retention events (including `retention.shredded`),
+        #    re-anchor, export under `SET LOCAL ROLE spine_app`, and prove the
+        #    extended chain continues cleanly and verifies via standalone CLI.
+        folded_post = fold_staging(app_conn, tenant_id=RETENTION_TENANT)
+        self.assertEqual(folded_post["quarantined"], 0, folded_post)
+        self.assertGreaterEqual(folded_post["sealed"], 5, folded_post)
+        checkpoint_card(
+            app_conn, tenant_id=RETENTION_TENANT, card_id=ret_card, sign=sign
+        )
+        checkpoint_tenant(app_conn, tenant_id=RETENTION_TENANT, sign=sign)
+
+        with psycopg.connect(db_util.DSN, autocommit=False) as local_app:
+            with local_app.cursor() as cur:
+                cur.execute("SET LOCAL ROLE spine_app")
+                self._assert_spine_app_role(cur)
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (RETENTION_TENANT,),
+                )
+            post_export = export_card(
+                local_app, tenant_id=RETENTION_TENANT, card_id=ret_card
+            )
+            with local_app.cursor() as cur:
+                # Cross-tenant FORCE RLS check on retention tables too.
+                cur.execute(
+                    "SELECT set_config('app.tenant_id', %s, true)",
+                    (DRILL_TENANT,),
+                )
+                for rtbl in (
+                    "retention_policies",
+                    "retention_clocks",
+                    "legal_holds",
+                    "events",
+                ):
+                    cur.execute(
+                        sql.SQL(
+                            "SELECT count(*) FROM spine.{} "
+                            "WHERE tenant_id = %s"
+                        ).format(sql.Identifier(rtbl)),
+                        (RETENTION_TENANT,),
+                    )
+                    self.assertEqual(
+                        cur.fetchone()[0],
+                        0,
+                        f"spine_app under DRILL_TENANT leaked spine.{rtbl} "
+                        "from RETENTION_TENANT",
+                    )
+            local_app.rollback()
+
+        post_path = os.path.join(workdir, "retention_post.json")
+        write_export(post_path, post_export)
+        post_bytes = pathlib.Path(post_path).read_bytes()
+        post_head_arg, post_expected_head = _head_pin_from_export(post_export)
+
+        # Chain extended: post_bytes != pre_bytes, prefix byte-identical,
+        # next seq links directly to pre_tip's row_hash, and `retention.shredded`
+        # is sealed into the chain with zero plaintext canary leakage.
+        self.assertNotEqual(
+            post_bytes,
+            pre_bytes,
+            "retention sweep + fold did not extend the exported proof chain",
+        )
+        self.assertNotIn(CANARY_RET.encode("utf-8"), post_bytes)
+        self.assertEqual(
+            post_export["events"][: len(pre_export["events"])],
+            pre_export["events"],
+            "extending chain with retention events mutated pre-shred prefix",
+        )
+        tail_events = post_export["events"][len(pre_export["events"]) :]
+        self.assertEqual(tail_events[0]["seq"], pre_tip["seq"] + 1)
+        self.assertEqual(tail_events[0]["prev_hash"], pre_tip["row_hash"])
+        tail_literals = [e["literal"] for e in tail_events]
+        for expected_lit in (
+            "retention.hold_placed",
+            "retention.clock_paused",
+            "retention.hold_lifted",
+            "retention.clock_resumed",
+            "retention.shredded",
+        ):
+            self.assertIn(expected_lit, tail_literals, tail_literals)
+        shred_ev = next(
+            e for e in tail_events if e["literal"] == "retention.shredded"
+        )
+        self.assertEqual(shred_ev["payload"]["policy"], "drill-campus-7d")
+        self.assertEqual(shred_ev["payload"]["dek_ref"], dek_ret_report)
+
+        post_inproc = verify_export(
+            read_export(post_path),
+            trusted_ca_pem=self.ca_pem,
+            expected_head=post_expected_head,
+        )
+        self.assertTrue(
+            post_inproc.ok,
+            f"retention post-shred in-process verify failed: {post_inproc}",
+        )
+        post_cli = _run_standalone_verifier(
+            post_path, self.ca_path, post_head_arg
+        )
+        self.assertEqual(
+            post_cli.returncode,
+            0,
+            f"retention post-shred CLI verify failed: "
+            f"{post_cli.stdout}{post_cli.stderr}",
+        )
+        self.assertIn("GREEN:", post_cli.stdout)
+        self.assertIn("head pinned and reached", post_cli.stdout)
+        self.assertIn(f"anchored: card {ret_card}", post_cli.stdout)
+        self.assertIn("anchored: tenant chain", post_cli.stdout)
+
+        # Pre-shred bundle ALSO continues to verify cleanly at its own head pin.
+        pre_recheck = _run_standalone_verifier(
+            pre_path, self.ca_path, pre_head_arg
+        )
+        self.assertEqual(
+            pre_recheck.returncode,
+            0,
+            f"retention pre-shred CLI re-verify failed: "
+            f"{pre_recheck.stdout}{pre_recheck.stderr}",
+        )
+        self.assertTrue(
+            verify_export(
+                read_export(pre_path),
+                trusted_ca_pem=self.ca_pem,
+                expected_head=pre_expected_head,
+            ).ok
+        )
 
 
 if __name__ == "__main__":
