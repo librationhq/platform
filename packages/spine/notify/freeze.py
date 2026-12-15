@@ -31,11 +31,20 @@ from datetime import datetime
 import json
 
 from packages.spine import dual_control as _dual_control
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    require_visible_single_line,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 #: Canonical `target_ref` for platform-wide `global_send_freeze` dual-control requests.
 GLOBAL_FREEZE_TARGET_REF = "policy:global_send_freeze"
+#: Matches 0083/0106 `tenant_send_freeze.reason` / `send_freeze_episodes.reason` ceiling.
+MAX_FREEZE_REASON_LENGTH = 512
+_ANONYMOUS_FREEZE_MSG = (
+    "a freeze needs a named human and a reason — "
+    "the gravest switch is never anonymous"
+)
 
 
 def _is_platform_role(conn) -> bool:
@@ -469,10 +478,17 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
         dual_control_now = _dual_control.validate_clock(dual_control_now)
     if not isinstance(frozen, bool):
         raise ValueError("frozen must be a boolean")
+    # Enforce exact str + 0107/0109 single-line visible text (rejecting
+    # \n/\r/\t/C0/C1/DEL/U+2028/U+2029, bidi controls U+202A-202E/U+2066-2069,
+    # lone surrogates, and str subclasses) BEFORE opening conn.transaction() (#3135).
+    require_visible_single_line(
+        actor_ref, empty_message=_ANONYMOUS_FREEZE_MSG, field="actor_ref",
+    )
+    require_visible_single_line(
+        reason, empty_message=_ANONYMOUS_FREEZE_MSG, field="reason",
+    )
     if not (
-        isinstance(actor_ref, str)
-        and isinstance(reason, str)
-        and any(
+        any(
             ch.isprintable()
             and not ch.isspace()
             and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
@@ -485,15 +501,16 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
             for ch in reason
         )
     ):
-        # The reason half was `not reason`, which passed a SINGLE SPACE —
-        # weaker even than the `.strip()` its siblings used, on the gravest
-        # switch in the product. Requiring a SINGLE character to satisfy
+        # Requiring a SINGLE character to satisfy
         # `isprintable() and not isspace() and ord(ch) not in _FORBIDDEN_CODEPOINTS`
         # closes spaces, zero-width controls, invisible blank fillers, and
         # split-witness pairs (`\u00ad\U00013441`, `\ue000\u2800`) simultaneously
         # while still accepting visible-plus-invisible strings byte-for-byte.
-        raise ValueError("a freeze needs a named human and a reason — "
-                         "the gravest switch is never anonymous")
+        raise ValueError(_ANONYMOUS_FREEZE_MSG)
+    if len(reason) > MAX_FREEZE_REASON_LENGTH:
+        raise ValueError(
+            f"reason exceeds maximum length ({MAX_FREEZE_REASON_LENGTH})"
+        )
     if dual_control_request_id is not None:
         if tenant_id is not None:
             canon_tenant = _dual_control.validate_tenant_id(tenant_id)

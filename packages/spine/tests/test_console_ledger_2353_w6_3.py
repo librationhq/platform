@@ -443,9 +443,12 @@ class ConsoleLedgerW63ContractTest(unittest.TestCase):
         ):
             with self.subTest(handle=handle):
                 self.assertEqual(ledger._canonical_seat_ref(handle), expected)
-        # Deeply nested wrapper terminates cleanly without RecursionError.
+        # Deeply nested wrappers unwrap cleanly to UUID in O(N) time without
+        # RecursionError (#3167), while deeply nested non-UUID handles stay intact.
         deep = ("{" * 40) + OP_DEAN_ID + ("}" * 40)
-        self.assertEqual(ledger._canonical_seat_ref(deep), deep)
+        self.assertEqual(ledger._canonical_seat_ref(deep), OP_DEAN_ID)
+        deep_handle = ("{" * 40) + "dean-rivera" + ("}" * 40)
+        self.assertEqual(ledger._canonical_seat_ref(deep_handle), deep_handle)
         self.assertIsNone(ledger._canonical_seat_ref(None))
         self.assertIsNone(ledger._canonical_seat_ref(""))
 

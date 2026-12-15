@@ -582,6 +582,7 @@ JOIN spine.audiences aud
       AND aud.audience_idx = n.audience_idx
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+      AND a.card_id = n.card_id
 LEFT JOIN spine.impact_snapshots s
        ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id
       AND s.snapshot_id = {_SNAPSHOT_UUID}
