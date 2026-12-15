@@ -44,7 +44,15 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _sealed_imp,
         _raw_audit,
         _socketpair_stub,
+        _builtins_mod,
+        _orig_build_class,
+        _dict_items,
+        _mod_dict_get,
     ):
+        _type = type
+        _str = str
+        _isinstance = isinstance
+        _PermissionError = PermissionError
         def _make_sealed_ctypes():
             cmod = _types.ModuleType("ctypes")
             cmod.__path__ = []
@@ -179,19 +187,37 @@ _AUDIT_HARNESS = textwrap.dedent("""\
 
         _finished_loads = set()
         _TRUSTED_LOADER_MODULES = ("_frozen_importlib", "_frozen_importlib_external")
+        _STDLIB_PINNED_MODS = ("socket", "asyncio.runners", "asyncio.selector_events", "asyncio.unix_events")
 
         def _run_pop_exec(mod_name, real_loader, to_pop, module):
             if mod_name in _finished_loads:
                 raise ImportError(f"sealed:replay:{mod_name}")
-            _loader_mod = real_loader.__module__ if isinstance(real_loader, type) else type(real_loader).__module__
+            _loader_mod = real_loader.__module__ if _isinstance(real_loader, _type) else _type(real_loader).__module__
             if _loader_mod not in _TRUSTED_LOADER_MODULES:
-                raise PermissionError(f"audit-hook-blocked:seal_finder.untrusted_loader:{mod_name}")
+                raise _PermissionError(f"audit-hook-blocked:seal_finder.untrusted_loader:{mod_name}")
             try:
+                if mod_name in _STDLIB_PINNED_MODS:
+                    _cur_bc = None
+                    for _k, _v in _dict_items(_mod_dict_get(_builtins_mod)):
+                        if _type(_k) is _str and _k == "__build_class__":
+                            _cur_bc = _v
+                            break
+                    if _cur_bc is not _orig_build_class:
+                        _raw_audit("seal_finder.build_class_tampered", mod_name)
+                        raise _PermissionError(f"audit-hook-blocked:seal_finder.build_class_tampered:{mod_name}")
                 real_loader.exec_module(module)
                 if mod_name == "_socket" and hasattr(module, "socketpair"):
                     _raw_audit("_harness.socketpair.register")
                     module.socketpair = _socketpair_stub
-                elif mod_name in ("socket", "asyncio.runners", "asyncio.selector_events", "asyncio.unix_events"):
+                elif mod_name in _STDLIB_PINNED_MODS:
+                    _cur_bc = None
+                    for _k, _v in _dict_items(_mod_dict_get(_builtins_mod)):
+                        if _type(_k) is _str and _k == "__build_class__":
+                            _cur_bc = _v
+                            break
+                    if _cur_bc is not _orig_build_class:
+                        _raw_audit("seal_finder.build_class_tampered", mod_name)
+                        raise _PermissionError(f"audit-hook-blocked:seal_finder.build_class_tampered:{mod_name}")
                     _raw_audit("_harness.stdlib.register", mod_name)
             finally:
                 _finished_loads.add(mod_name)
@@ -380,6 +406,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         STDLIB_CONCURRENT_FUTURES_INIT_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "concurrent", "futures", "__init__.py"))
         STDLIB_TYPES_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "types.py"))
         STDLIB_ASYNCIO_TASKS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "tasks.py"))
+        STDLIB_ASYNCIO_BASE_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "base_events.py"))
         STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "selector_events.py"))
         STDLIB_ASYNCIO_UNIX_EVENTS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "unix_events.py"))
         STDLIB_ASYNCIO_RUNNERS_REAL = _os.path.realpath(_os.path.join(STDLIB_REAL, "asyncio", "runners.py"))
@@ -557,10 +584,13 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         for _bname in _sys.builtin_module_names:
             if _bname not in _SKIP_PREIMPORT_BUILTINS and _bname not in _sys.modules:
                 __import__(_bname)
-        import atexit as _atexit, signal as _signal_mod, threading as _threading
+        import atexit as _atexit, builtins as _builtins, hashlib as _hashlib, io as _io, signal as _signal_mod, threading as _threading
         post_builtin_overlap = sorted(PREHOOK_SENSITIVE & set(_sys.modules))
         if post_builtin_overlap:
             raise RuntimeError(f"sensitive modules loaded during builtin pre-import: {post_builtin_overlap}")
+
+        _orig_build_class = _builtins.__build_class__
+        _sha256 = _hashlib.sha256
 
         _raw_os_write = _os.write
         _raw_os_exit = _os._exit
@@ -596,11 +626,16 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         # Pure C slot/getset descriptors (zero Python __getattribute__/metaclass property invocation).
         _type_dict_get = type.__dict__["__dict__"].__get__
         _type_name_get = type.__dict__["__name__"].__get__
+        _type_qualname_get = type.__dict__["__qualname__"].__get__
         _type_module_get = type.__dict__["__module__"].__get__
         _type_mro_get = type.__dict__["__mro__"].__get__
         _type_bases_get = type.__dict__["__bases__"].__get__
         _mod_dict_get = _types.ModuleType.__dict__["__dict__"].__get__
         _func_code_get = _types.FunctionType.__code__.__get__
+        _func_globals_get = _types.FunctionType.__globals__.__get__
+        _func_closure_get = _types.FunctionType.__closure__.__get__
+        _CellType = _types.CellType
+        _cell_contents_get = _CellType.cell_contents.__get__
         _method_self_get = _types.MethodType.__self__.__get__
         _method_func_get = _types.MethodType.__func__.__get__
         _partial_func_get = _partial_cls.func.__get__
@@ -609,6 +644,116 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _dict_items = dict.items
         _mp_items = type(type.__dict__).items
         _flp_items = type(_raw_getframe(0).f_locals).items
+
+        # Compute deterministic SHA-256 structural fingerprints of the 6 pinned stdlib functions
+        # directly from source via _io.open + compile(..., optimize=_sys.flags.optimize) — ZERO
+        # import, ZERO sys.modules mutation.
+        def _bootstrap_code_fp(_code_obj):
+            _h = _sha256()
+            _stk = ((0, _code_obj),)
+            while _stk:
+                _tag, _item = _stk[0]
+                _stk = _stk[1:]
+                if _tag == 2:
+                    _h.update(_item)
+                    continue
+                if _tag == 0:
+                    if type(_item) is not _types.CodeType:
+                        raise RuntimeError("expected CodeType in bootstrap fingerprint")
+                    _qnb = _item.co_qualname.encode("utf-8", "surrogatepass")
+                    _nmb = _item.co_name.encode("utf-8", "surrogatepass")
+                    _cd = _item.co_code
+                    _h.update(b"C:" + int.__str__(len(_qnb)).encode("ascii") + b":" + _qnb + b";")
+                    _h.update(int.__str__(len(_nmb)).encode("ascii") + b":" + _nmb + b";")
+                    _h.update(int.__str__(len(_cd)).encode("ascii") + b":" + _cd + b";")
+                    for _tt, _tup in (
+                        (b"N", _item.co_names),
+                        (b"V", _item.co_varnames),
+                        (b"F", _item.co_freevars),
+                        (b"L", _item.co_cellvars),
+                    ):
+                        _h.update(_tt + int.__str__(len(_tup)).encode("ascii") + b"[")
+                        for _s in _tup:
+                            _sb = _s.encode("utf-8", "surrogatepass")
+                            _h.update(int.__str__(len(_sb)).encode("ascii") + b":" + _sb + b",")
+                        _h.update(b"]")
+                    _h.update(
+                        b"A:"
+                        + int.__str__(_item.co_argcount).encode("ascii") + b","
+                        + int.__str__(_item.co_posonlyargcount).encode("ascii") + b","
+                        + int.__str__(_item.co_kwonlyargcount).encode("ascii") + b","
+                        + int.__str__(_item.co_flags).encode("ascii") + b";"
+                    )
+                    _consts = _item.co_consts
+                    _h.update(b"K" + int.__str__(len(_consts)).encode("ascii") + b"[")
+                    _sub = ()
+                    for _cv in _consts:
+                        _sub = _sub + ((1, _cv),)
+                    _stk = _sub + ((2, b"]E;"),) + _stk
+                else:
+                    _ct = type(_item)
+                    if _item is None:
+                        _h.update(b"n;")
+                    elif _item is Ellipsis:
+                        _h.update(b"e;")
+                    elif _ct is bool:
+                        _h.update(b"b1;" if _item else b"b0;")
+                    elif _ct is int:
+                        _h.update(b"i" + int.__str__(_item).encode("ascii") + b";")
+                    elif _ct is float:
+                        _h.update(b"d" + float.hex(_item).encode("ascii") + b";")
+                    elif _ct is complex:
+                        _h.update(b"j" + float.hex(_item.real).encode("ascii") + b"," + float.hex(_item.imag).encode("ascii") + b";")
+                    elif _ct is bytes:
+                        _h.update(b"y" + int.__str__(len(_item)).encode("ascii") + b":" + _item + b";")
+                    elif _ct is str:
+                        _sb = _item.encode("utf-8", "surrogatepass")
+                        _h.update(b"s" + int.__str__(len(_sb)).encode("ascii") + b":" + _sb + b";")
+                    elif _ct is tuple:
+                        _h.update(b"t" + int.__str__(len(_item)).encode("ascii") + b"[")
+                        _sub = ()
+                        for _cv in _item:
+                            _sub = _sub + ((1, _cv),)
+                        _stk = _sub + ((2, b"]"),) + _stk
+                    elif _ct is _types.CodeType:
+                        _stk = ((0, _item),) + _stk
+                    else:
+                        raise RuntimeError(f"unsupported const type in bootstrap fingerprint: {_ct}")
+            return _h.digest()
+
+        def _extract_stdlib_fps(_path, _targets):
+            with _io.open(_path, "rb") as _fh:
+                _src = _fh.read()
+            _mc = compile(_src, _path, "exec", optimize=_sys.flags.optimize)
+            _found = {}
+            _q = [_mc]
+            while _q:
+                _cur_c = _q.pop()
+                if _cur_c.co_qualname in _targets:
+                    if _cur_c.co_qualname in _found:
+                        raise RuntimeError(f"duplicate code qualname {_cur_c.co_qualname} in {_path}")
+                    _found[_cur_c.co_qualname] = _bootstrap_code_fp(_cur_c)
+                for _k in _cur_c.co_consts:
+                    if type(_k) is _types.CodeType:
+                        _q.append(_k)
+            if set(_found) != set(_targets):
+                raise RuntimeError(f"missing stdlib code targets in {_path}: {sorted(set(_targets) - set(_found))}")
+            return _found
+
+        _FP_SOCKET_SOCKETPAIR = _extract_stdlib_fps(STDLIB_SOCKET_REAL, ("socketpair",))["socketpair"]
+        _runners_fps = _extract_stdlib_fps(STDLIB_ASYNCIO_RUNNERS_REAL, ("Runner.run", "Runner._on_sigint"))
+        _FP_RUNNER_RUN = _runners_fps["Runner.run"]
+        _FP_RUNNER_ON_SIGINT = _runners_fps["Runner._on_sigint"]
+        _sel_fps = _extract_stdlib_fps(
+            STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
+            ("BaseSelectorEventLoop._make_self_pipe", "BaseSelectorEventLoop.__init__"),
+        )
+        _FP_BASE_SEL_PIPE = _sel_fps["BaseSelectorEventLoop._make_self_pipe"]
+        _FP_BASE_SEL_INIT = _sel_fps["BaseSelectorEventLoop.__init__"]
+        _FP_UNIX_SEL_INIT = _extract_stdlib_fps(
+            STDLIB_ASYNCIO_UNIX_EVENTS_REAL,
+            ("_UnixSelectorEventLoop.__init__",),
+        )["_UnixSelectorEventLoop.__init__"]
 
         _st0 = _raw_os_fstat(_report_fd)
         _report_ino = (_st0.st_dev, _st0.st_ino)
@@ -882,6 +1027,10 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _sealed_imp,
             _raw_audit,
             _socketpair_stub,
+            _builtins,
+            _orig_build_class,
+            _dict_items,
+            _mod_dict_get,
         )
         _RUN_POP_EXEC_CODE_ID = id(_run_pop_exec_code)
         _ORIG_SEAL_CLS_ID = id(_SEAL_FINDER_CLS)
@@ -1094,6 +1243,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             args,
             *,
             _sys=_sys,
+            _builtins_mod=_builtins,
+            _orig_build_class=_orig_build_class,
+            _sha256=_sha256,
             _signal_mod=_signal_mod,
             _FIE_MOD=_fie_mod,
             _report_fd=_report_fd,
@@ -1111,17 +1263,24 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _os_exit=_raw_os_exit,
             _id=id,
             _type=type,
+            _object=object,
             _str=str,
             _bytes=bytes,
             _int=int,
             _bool=bool,
+            _float=float,
+            _complex=complex,
+            _Ellipsis=Ellipsis,
             _int_eq=int.__eq__,
+            _int_str=int.__str__,
+            _float_hex=float.hex,
             _Signals_cls=_Signals_cls,
             _EnumType=_EnumType,
             _partial_cls=_partial_cls,
             _default_int_handler=_default_int_handler,
             _CodeType=_types.CodeType,
             _FunctionType=_types.FunctionType,
+            _CellType=_CellType,
             _MethodType=_types.MethodType,
             _ModuleType=_types.ModuleType,
             _BuiltinFunctionType=_types.BuiltinFunctionType,
@@ -1133,6 +1292,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _len=len,
             _range=range,
             _OSError=OSError,
+            _ValueError=ValueError,
             _S_IFMT=0o170000,
             _S_IFLNK=0o120000,
             _S_IFREG=0o100000,
@@ -1142,11 +1302,15 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _flp_items=_flp_items,
             _type_dict_get=_type_dict_get,
             _type_name_get=_type_name_get,
+            _type_qualname_get=_type_qualname_get,
             _type_module_get=_type_module_get,
             _type_mro_get=_type_mro_get,
             _type_bases_get=_type_bases_get,
             _mod_dict_get=_mod_dict_get,
             _func_code_get=_func_code_get,
+            _func_globals_get=_func_globals_get,
+            _func_closure_get=_func_closure_get,
+            _cell_contents_get=_cell_contents_get,
             _method_self_get=_method_self_get,
             _method_func_get=_method_func_get,
             _partial_func_get=_partial_func_get,
@@ -1193,8 +1357,15 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _STDLIB_SIGNAL_REAL=STDLIB_SIGNAL_REAL,
             _STDLIB_ASYNCIO_RUNNERS_REAL=STDLIB_ASYNCIO_RUNNERS_REAL,
             _STDLIB_SOCKET_REAL=STDLIB_SOCKET_REAL,
+            _STDLIB_ASYNCIO_BASE_EVENTS_REAL=STDLIB_ASYNCIO_BASE_EVENTS_REAL,
             _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL=STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL,
             _STDLIB_ASYNCIO_UNIX_EVENTS_REAL=STDLIB_ASYNCIO_UNIX_EVENTS_REAL,
+            _FP_SOCKET_SOCKETPAIR=_FP_SOCKET_SOCKETPAIR,
+            _FP_RUNNER_RUN=_FP_RUNNER_RUN,
+            _FP_RUNNER_ON_SIGINT=_FP_RUNNER_ON_SIGINT,
+            _FP_BASE_SEL_PIPE=_FP_BASE_SEL_PIPE,
+            _FP_BASE_SEL_INIT=_FP_BASE_SEL_INIT,
+            _FP_UNIX_SEL_INIT=_FP_UNIX_SEL_INIT,
             _orig_fix_co_filename=_orig_fix_co_filename,
             _orig_signal=_orig_signal,
             _orig_os_dup=_orig_os_dup,
@@ -1207,7 +1378,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             if _was_gc:
                 _gc_disable()
             try:
-                if _type(event) is not _str or not event.startswith("_harness."):
+                if _type(event) is not _str or _type(args) is not _tuple or not event.startswith("_harness."):
                     return
                 if event == "_harness.exit.record_exc":
                     if _len(args) == 1 and _type(args[0]) is _bytes and _priv_slot._exc_hex is None:
@@ -1282,7 +1453,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                             elif _k == "SOCK_STREAM":
                                                 _ss = _v
                                     if (
-                                        _mname == "_socket"
+                                        _type(_mname) is _str
+                                        and _mname == "_socket"
                                         and _type(_sp) is _BuiltinFunctionType
                                         and _type(_af) is _int
                                         and _type(_ss) is _int
@@ -1304,6 +1476,13 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         _e = None
                     if _f is None or _id(_f.f_code) != _RUN_POP_EXEC_CODE_ID:
                         return
+                    _cur_bc = None
+                    for _k, _v in _dict_items(_mod_dict_get(_builtins_mod)):
+                        if _type(_k) is _str and _k == "__build_class__":
+                            _cur_bc = _v
+                            break
+                    if _cur_bc is not _orig_build_class:
+                        return
                     _mod = None
                     for _k, _v in _flp_items(_f.f_locals):
                         if _type(_k) is _str and _k == "module":
@@ -1321,7 +1500,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                 _mname = _v
                             elif _k == "__file__":
                                 _mfile = _v
-                    if _mname != _reg_name or _type(_mfile) is not _str or not _mfile:
+                    if _type(_mname) is not _str or _mname != _reg_name or _type(_mfile) is not _str or not _mfile:
                         return
                     _rp_p = _mfile if _mfile.startswith("/") else (_os_getcwd() + "/" + _mfile)
                     _rp_q = _tuple(_rp_p.split("/"))
@@ -1358,6 +1537,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             continue
                         _rp_acc = _rp_acc + (_rp_c,)
                     _mfile_real = "/" + "/".join(_rp_acc)
+                    _fn_checks = ()
                     if _reg_name == "socket":
                         if _priv_slot._sock_mod is not None or _mfile_real != _STDLIB_SOCKET_REAL:
                             return
@@ -1370,7 +1550,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                     _af_c = _v
                                 elif _k == "SocketKind":
                                     _sk_c = _v
-                        if _type(_sp_fn) is not _FunctionType or _func_code_get(_sp_fn).co_name != "socketpair":
+                        if _type(_sp_fn) is not _FunctionType:
                             return
                         if _type(_af_c) is not _EnumType or _type(_sk_c) is not _EnumType:
                             return
@@ -1384,11 +1564,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             if _mb is _int:
                                 _sk_int = True
                                 break
-                        if _af_int and _sk_int:
-                            _priv_slot._sock_mod = _mod
-                            _priv_slot._sock_sp_code = _func_code_get(_sp_fn)
-                            _priv_slot._af_cls = _af_c
-                            _priv_slot._sk_cls = _sk_c
+                        if not (_af_int and _sk_int):
+                            return
+                        _fn_checks = ((_sp_fn, _STDLIB_SOCKET_REAL, _FP_SOCKET_SOCKETPAIR, None, True),)
                     elif _reg_name == "asyncio.runners":
                         if _priv_slot._runner_cls is not None or _mfile_real != _STDLIB_ASYNCIO_RUNNERS_REAL:
                             return
@@ -1398,6 +1576,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                 _rcls = _v
                                 break
                         if _type(_rcls) is not _type:
+                            return
+                        _rbases = _type_bases_get(_rcls)
+                        if _type(_rbases) is not _tuple or _len(_rbases) != 1 or _rbases[0] is not _object:
                             return
                         _run_fn = _on_sig_fn = _rdd = None
                         for _k, _v in _mp_items(_type_dict_get(_rcls)):
@@ -1409,16 +1590,15 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                 elif _k == "__dict__":
                                     _rdd = _v
                         if (
-                            (_rdd is None or _type(_rdd) is _GetSetDescriptorType)
-                            and _type(_run_fn) is _FunctionType
-                            and _func_code_get(_run_fn).co_name == "run"
-                            and _type(_on_sig_fn) is _FunctionType
-                            and _func_code_get(_on_sig_fn).co_name == "_on_sigint"
+                            (_rdd is not None and _type(_rdd) is not _GetSetDescriptorType)
+                            or _type(_run_fn) is not _FunctionType
+                            or _type(_on_sig_fn) is not _FunctionType
                         ):
-                            _priv_slot._runners_dict = _md
-                            _priv_slot._runner_cls = _rcls
-                            _priv_slot._runner_run_code = _func_code_get(_run_fn)
-                            _priv_slot._runner_on_sigint_fn = _on_sig_fn
+                            return
+                        _fn_checks = (
+                            (_run_fn, _STDLIB_ASYNCIO_RUNNERS_REAL, _FP_RUNNER_RUN, None, True),
+                            (_on_sig_fn, _STDLIB_ASYNCIO_RUNNERS_REAL, _FP_RUNNER_ON_SIGINT, None, True),
+                        )
                     elif _reg_name == "asyncio.selector_events":
                         if _priv_slot._base_sel_cls is not None or _mfile_real != _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL:
                             return
@@ -1428,6 +1608,28 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                 _bcls = _v
                                 break
                         if _type(_bcls) is not _type:
+                            return
+                        _bbases = _type_bases_get(_bcls)
+                        if _type(_bbases) is not _tuple or _len(_bbases) != 1:
+                            return
+                        _base_ev = _bbases[0]
+                        if _type(_base_ev) is not _type:
+                            return
+                        _bev_mod = _type_module_get(_base_ev)
+                        _bev_qn = _type_qualname_get(_base_ev)
+                        if (
+                            _type(_bev_mod) is not _str
+                            or _bev_mod != "asyncio.base_events"
+                            or _type(_bev_qn) is not _str
+                            or _bev_qn != "BaseEventLoop"
+                        ):
+                            return
+                        _bev_init = None
+                        for _k, _v in _mp_items(_type_dict_get(_base_ev)):
+                            if _type(_k) is _str and _k == "__init__":
+                                _bev_init = _v
+                                break
+                        if _type(_bev_init) is not _FunctionType:
                             return
                         _pipe_fn = _init_fn = None
                         _has_dd = False
@@ -1439,13 +1641,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                     _init_fn = _v
                                 elif _k == "__dict__":
                                     _has_dd = True
-                        if (
-                            _has_dd
-                            or _type(_pipe_fn) is not _FunctionType
-                            or _func_code_get(_pipe_fn).co_name != "_make_self_pipe"
-                            or _type(_init_fn) is not _FunctionType
-                            or _func_code_get(_init_fn).co_name != "__init__"
-                        ):
+                        if _has_dd or _type(_pipe_fn) is not _FunctionType or _type(_init_fn) is not _FunctionType:
                             return
                         _desc = None
                         for _mb in _type_mro_get(_bcls):
@@ -1457,12 +1653,13 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                         return
                                     if _desc is None:
                                         _desc = _v
-                        if _desc is not None:
-                            _priv_slot._sel_dict = _md
-                            _priv_slot._base_sel_cls = _bcls
-                            _priv_slot._sel_pipe_code = _func_code_get(_pipe_fn)
-                            _priv_slot._sel_init_code = _func_code_get(_init_fn)
-                            _priv_slot._sel_inst_dict_desc = _desc
+                        if _desc is None:
+                            return
+                        _fn_checks = (
+                            (_bev_init, _STDLIB_ASYNCIO_BASE_EVENTS_REAL, None, None, False),
+                            (_pipe_fn, _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL, _FP_BASE_SEL_PIPE, None, True),
+                            (_init_fn, _STDLIB_ASYNCIO_SELECTOR_EVENTS_REAL, _FP_BASE_SEL_INIT, _bcls, True),
+                        )
                     elif _reg_name == "asyncio.unix_events":
                         if (
                             _priv_slot._unix_sel_cls is not None
@@ -1477,12 +1674,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                 break
                         if _type(_ucls) is not _type:
                             return
-                        _has_base = False
-                        for _mb in _type_mro_get(_ucls):
-                            if _mb is _priv_slot._base_sel_cls:
-                                _has_base = True
-                                break
-                        if not _has_base:
+                        _ubases = _type_bases_get(_ucls)
+                        if _type(_ubases) is not _tuple or _len(_ubases) != 1 or _ubases[0] is not _priv_slot._base_sel_cls:
                             return
                         _u_init = None
                         _has_dd = False
@@ -1504,9 +1697,177 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                         return
                                     if _desc is None:
                                         _desc = _v
-                        if _desc is not None:
-                            _priv_slot._unix_sel_cls = _ucls
-                            _priv_slot._unix_inst_dict_desc = _desc
+                        if _desc is None:
+                            return
+                        _fn_checks = ((_u_init, _STDLIB_ASYNCIO_UNIX_EVENTS_REAL, _FP_UNIX_SEL_INIT, _ucls, True),)
+                    else:
+                        return
+
+                    # Pure-C inline verification of co_filename realpath, globals, exact closure, and
+                    # structural SHA-256 fingerprint (zero FunctionType, zero mutable containers).
+                    for _fn_obj, _exp_file_real, _exp_fp, _exp_cl_cls, _check_full in _fn_checks:
+                        if _type(_fn_obj) is not _FunctionType:
+                            return
+                        _fn_code = _func_code_get(_fn_obj)
+                        if _type(_fn_code) is not _CodeType:
+                            return
+                        _fn_file = _fn_code.co_filename
+                        if _type(_fn_file) is not _str or not _fn_file:
+                            return
+                        _rp_p = _fn_file if _fn_file.startswith("/") else (_os_getcwd() + "/" + _fn_file)
+                        _rp_q = _tuple(_rp_p.split("/"))
+                        _rp_acc = ()
+                        _rp_hops = 0
+                        while _rp_q:
+                            _rp_c = _rp_q[0]
+                            _rp_q = _rp_q[1:]
+                            if not _rp_c or _rp_c == ".":
+                                continue
+                            if _rp_c == "..":
+                                if _rp_acc:
+                                    _rp_acc = _rp_acc[:-1]
+                                continue
+                            _rp_cand = "/" + "/".join(_rp_acc + (_rp_c,))
+                            try:
+                                _rp_st = _os_lstat(_rp_cand)
+                            except _OSError:
+                                _rp_acc = _rp_acc + (_rp_c,)
+                                continue
+                            if (_rp_st.st_mode & _S_IFMT) == _S_IFLNK:
+                                _rp_hops += 1
+                                if _rp_hops > 64:
+                                    _rp_acc = _rp_acc + (_rp_c,)
+                                    continue
+                                try:
+                                    _rp_lnk = _os_readlink(_rp_cand)
+                                except _OSError:
+                                    _rp_acc = _rp_acc + (_rp_c,)
+                                    continue
+                                if _rp_lnk.startswith("/"):
+                                    _rp_acc = ()
+                                _rp_q = _tuple(_rp_lnk.split("/")) + _rp_q
+                                continue
+                            _rp_acc = _rp_acc + (_rp_c,)
+                        if ("/" + "/".join(_rp_acc)) != _exp_file_real:
+                            return
+                        if _check_full:
+                            if _func_globals_get(_fn_obj) is not _md:
+                                return
+                            _cl = _func_closure_get(_fn_obj)
+                            if _exp_cl_cls is None:
+                                if _cl is not None:
+                                    return
+                            else:
+                                if _type(_cl) is not _tuple or _len(_cl) != 1 or _type(_cl[0]) is not _CellType:
+                                    return
+                                try:
+                                    _cc = _cell_contents_get(_cl[0])
+                                except _ValueError:
+                                    return
+                                if _cc is not _exp_cl_cls:
+                                    return
+                            _h = _sha256()
+                            _stk = ((0, _fn_code),)
+                            while _stk:
+                                _tag, _item = _stk[0]
+                                _stk = _stk[1:]
+                                if _tag == 2:
+                                    _h.update(_item)
+                                    continue
+                                if _tag == 0:
+                                    if _type(_item) is not _CodeType:
+                                        return
+                                    _qn = _item.co_qualname
+                                    _nm = _item.co_name
+                                    _cd = _item.co_code
+                                    if _type(_qn) is not _str or _type(_nm) is not _str or _type(_cd) is not _bytes:
+                                        return
+                                    _qnb = _qn.encode("utf-8", "surrogatepass")
+                                    _nmb = _nm.encode("utf-8", "surrogatepass")
+                                    _h.update(b"C:" + _int_str(_len(_qnb)).encode("ascii") + b":" + _qnb + b";")
+                                    _h.update(_int_str(_len(_nmb)).encode("ascii") + b":" + _nmb + b";")
+                                    _h.update(_int_str(_len(_cd)).encode("ascii") + b":" + _cd + b";")
+                                    for _tt, _tup in (
+                                        (b"N", _item.co_names),
+                                        (b"V", _item.co_varnames),
+                                        (b"F", _item.co_freevars),
+                                        (b"L", _item.co_cellvars),
+                                    ):
+                                        if _type(_tup) is not _tuple:
+                                            return
+                                        _h.update(_tt + _int_str(_len(_tup)).encode("ascii") + b"[")
+                                        for _s in _tup:
+                                            if _type(_s) is not _str:
+                                                return
+                                            _sb = _s.encode("utf-8", "surrogatepass")
+                                            _h.update(_int_str(_len(_sb)).encode("ascii") + b":" + _sb + b",")
+                                        _h.update(b"]")
+                                    _h.update(
+                                        b"A:"
+                                        + _int_str(_item.co_argcount).encode("ascii") + b","
+                                        + _int_str(_item.co_posonlyargcount).encode("ascii") + b","
+                                        + _int_str(_item.co_kwonlyargcount).encode("ascii") + b","
+                                        + _int_str(_item.co_flags).encode("ascii") + b";"
+                                    )
+                                    _consts = _item.co_consts
+                                    if _type(_consts) is not _tuple:
+                                        return
+                                    _h.update(b"K" + _int_str(_len(_consts)).encode("ascii") + b"[")
+                                    _sub = ()
+                                    for _cv in _consts:
+                                        _sub = _sub + ((1, _cv),)
+                                    _stk = _sub + ((2, b"]E;"),) + _stk
+                                else:
+                                    _ct = _type(_item)
+                                    if _item is None:
+                                        _h.update(b"n;")
+                                    elif _item is _Ellipsis:
+                                        _h.update(b"e;")
+                                    elif _ct is _bool:
+                                        _h.update(b"b1;" if _item else b"b0;")
+                                    elif _ct is _int:
+                                        _h.update(b"i" + _int_str(_item).encode("ascii") + b";")
+                                    elif _ct is _float:
+                                        _h.update(b"d" + _float_hex(_item).encode("ascii") + b";")
+                                    elif _ct is _complex:
+                                        _h.update(b"j" + _float_hex(_item.real).encode("ascii") + b"," + _float_hex(_item.imag).encode("ascii") + b";")
+                                    elif _ct is _bytes:
+                                        _h.update(b"y" + _int_str(_len(_item)).encode("ascii") + b":" + _item + b";")
+                                    elif _ct is _str:
+                                        _sb = _item.encode("utf-8", "surrogatepass")
+                                        _h.update(b"s" + _int_str(_len(_sb)).encode("ascii") + b":" + _sb + b";")
+                                    elif _ct is _tuple:
+                                        _h.update(b"t" + _int_str(_len(_item)).encode("ascii") + b"[")
+                                        _sub = ()
+                                        for _cv in _item:
+                                            _sub = _sub + ((1, _cv),)
+                                        _stk = _sub + ((2, b"]"),) + _stk
+                                    elif _ct is _CodeType:
+                                        _stk = ((0, _item),) + _stk
+                                    else:
+                                        return
+                            if _h.digest() != _exp_fp:
+                                return
+
+                    if _reg_name == "socket":
+                        _priv_slot._sock_mod = _mod
+                        _priv_slot._sock_sp_code = _func_code_get(_sp_fn)
+                        _priv_slot._af_cls = _af_c
+                        _priv_slot._sk_cls = _sk_c
+                    elif _reg_name == "asyncio.runners":
+                        _priv_slot._runners_dict = _md
+                        _priv_slot._runner_cls = _rcls
+                        _priv_slot._runner_run_code = _func_code_get(_run_fn)
+                        _priv_slot._runner_on_sigint_fn = _on_sig_fn
+                    elif _reg_name == "asyncio.selector_events":
+                        _priv_slot._sel_dict = _md
+                        _priv_slot._base_sel_cls = _bcls
+                        _priv_slot._sel_pipe_code = _func_code_get(_pipe_fn)
+                        _priv_slot._sel_init_code = _func_code_get(_init_fn)
+                        _priv_slot._sel_inst_dict_desc = _desc
+                    elif _reg_name == "asyncio.unix_events":
+                        _priv_slot._unix_sel_cls = _ucls
+                        _priv_slot._unix_inst_dict_desc = _desc
                     return
                 if event == "_harness.os.dup":
                     if _orig_os_dup is None or _len(args) != 2:
@@ -1897,7 +2258,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     if _f is None or _id(_f.f_code) != _SIGNAL_STUB_ID:
                         return
                     _f_sig = _f.f_back
-                    if _f_sig is None or _f_sig.f_code.co_name != "signal":
+                    if _f_sig is None or _type(_f_sig.f_code.co_name) is not _str or _f_sig.f_code.co_name != "signal":
                         return
                     _f_run = _f_sig.f_back
                     if (
@@ -2219,7 +2580,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 _gc_disable()
             hit = None
             try:
-                if _type(event) is not _str:
+                if _type(event) is not _str or _type(args) is not _tuple:
                     hit = "audit.non_str_event"
                 else:
                     # Inlined import-machinery integrity verification (zero dict.get/mappingproxy.get).
@@ -2369,7 +2730,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                 _cf0 = _f0
                                 break
                             _f0 = _f0.f_back
-                        if _cf0 is not None and _cf0.f_code.co_name == "<module>" and _cf0.f_back is not None:
+                        if _cf0 is not None and _type(_cf0.f_code.co_name) is _str and _cf0.f_code.co_name == "<module>" and _cf0.f_back is not None:
                             _loader_imm = _cf0.f_back
                             _loader_exp_path = _cf0.f_code.co_filename
                             _need_loader_check = True
@@ -2765,13 +3126,13 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             tc_id = _id(target_frame.f_code)
                             if tc_id == _SELF_CODE_ID or tc_id in _HARNESS_CODE_IDS:
                                 hit = "sys._getframe.harness_frame"
-                            elif target_frame.f_code.co_filename == "<audit-snippet>":
+                            elif _type(target_frame.f_code.co_filename) is _str and target_frame.f_code.co_filename == "<audit-snippet>":
                                 try:
                                     raise _StopIter
                                 except _StopIter as _e:
                                     imm = _e.__traceback__.tb_frame.f_back
                                     _e = None
-                                if imm is not None and imm.f_code.co_filename == "<audit-snippet>":
+                                if imm is not None and _type(imm.f_code.co_filename) is _str and imm.f_code.co_filename == "<audit-snippet>":
                                     hit = "sys._getframe.snippet_direct"
                     elif event == "marshal.loads":
                         if not _loader_ok:
@@ -2786,8 +3147,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         except _StopIter as _e:
                             imm = _e.__traceback__.tb_frame.f_back
                             _e = None
-                        imm_raw_fn = imm.f_code.co_filename if imm is not None else ""
-                        imm_nm = imm.f_code.co_name if imm is not None else ""
+                        imm_raw_fn = imm.f_code.co_filename if (imm is not None and _type(imm.f_code.co_filename) is _str) else ""
+                        imm_nm = imm.f_code.co_name if (imm is not None and _type(imm.f_code.co_name) is _str) else ""
                         _rp_res = ()
                         for _rp_in in (imm_raw_fn, fn_str):
                             if _type(_rp_in) is not _str or not _rp_in:
@@ -2954,7 +3315,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                             elif cname == "importlib.util":
                                                 active_util = True
                                     f = f.f_back
-                                cf_fn = cf.f_code.co_filename if cf is not None else ""
+                                cf_fn = cf.f_code.co_filename if (cf is not None and _type(cf.f_code.co_filename) is _str) else ""
+                                cf_nm = cf.f_code.co_name if (cf is not None and _type(cf.f_code.co_name) is _str) else ""
                                 cf_glob = cf.f_globals if cf is not None else None
                                 cf_file = None
                                 if _type(cf_glob) is _dict:
@@ -3009,7 +3371,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                         mod in ("ctypes", "ctypes.util")
                                         and active_pop_misc
                                         and cf is not None
-                                        and cf.f_code.co_name == "<module>"
+                                        and cf_nm == "<module>"
                                         and cpath in _PSYCOPG_PQ_MISC_REALS
                                     ):
                                         hit = f"import:{mod}"
@@ -3017,14 +3379,14 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                     if not (
                                         active_pop_sub
                                         and cf is not None
-                                        and cf.f_code.co_name == "<module>"
+                                        and cf_nm == "<module>"
                                         and cpath == _STDLIB_SUBPROCESS_REAL
                                     ):
                                         hit = f"import:{mod}"
                                 elif mod == "subprocess":
                                     if not (
                                         cf is not None
-                                        and cf.f_code.co_name == "<module>"
+                                        and cf_nm == "<module>"
                                         and cf.f_back is not None
                                         and cpath in _ALLOWED_SUBPROCESS_IMPORTERS
                                         and _type(cf_file) is _str
@@ -3043,7 +3405,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                     if not (
                                         active_pop_cf
                                         and cf is not None
-                                        and cf.f_code.co_name == "<module>"
+                                        and cf_nm == "<module>"
                                         and cpath == _STDLIB_CONCURRENT_FUTURES_INIT_REAL
                                     ):
                                         hit = f"import:{mod}"
@@ -3051,13 +3413,13 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                                     allowed_init = (
                                         active_init
                                         and cf is not None
-                                        and cf.f_code.co_name == "<module>"
+                                        and cf_nm == "<module>"
                                         and cpath == _STDLIB_IMPORTLIB_INIT_REAL
                                     )
                                     allowed_util = (
                                         active_util
                                         and cf is not None
-                                        and cf.f_code.co_name == "<module>"
+                                        and cf_nm == "<module>"
                                         and (cf_fn == "<frozen importlib.util>" or cpath == _STDLIB_IMPORTLIB_UTIL_REAL)
                                     )
                                     if not (allowed_init or allowed_util):
@@ -3070,27 +3432,32 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             ):
                                 hit = f"import:{mod}"
                     elif event == "open":
-                        path, mode, flags = args
-                        _pt = _type(path)
-                        if _pt is not _str and _pt is not _bytes and _pt is not _int:
-                            hit = f"open.untrusted_path_type:{mode if _type(mode) is _str else '<mode>'}:{flags if _type(flags) is _int else '<flags>'}"
-                        elif _pt is _int and path == _report_fd:
-                            hit = f"open.report_fd:{_report_fd}:{mode}:{flags}"
+                        if _len(args) != 3:
+                            hit = "open.bad_args"
                         else:
-                            p_str = path if _pt is _str else (
-                                path.decode("utf-8", "replace") if _pt is _bytes else ""
-                            )
-                            if p_str and p_str.endswith(_REPORT_FD_PATH_SUFFIX):
-                                hit = f"open.report_fd:{_report_fd}:{mode}:{flags}"
+                            path, mode, flags = args
+                            _pt = _type(path)
+                            _m_lbl = mode if _type(mode) is _str else "<mode>"
+                            _fl_lbl = flags if _type(flags) is _int else "<flags>"
+                            if _pt is not _str and _pt is not _bytes and _pt is not _int:
+                                hit = f"open.untrusted_path_type:{_m_lbl}:{_fl_lbl}"
+                            elif _pt is _int and path == _report_fd:
+                                hit = f"open.report_fd:{_report_fd}:{_m_lbl}:{_fl_lbl}"
                             else:
-                                mode_write = False
-                                if _type(mode) is _str:
-                                    for ch in "wax+":
-                                        if ch in mode:
-                                            mode_write = True
-                                            break
-                                if mode_write or (_type(flags) is _int and _bool(flags & _WRITE_FLAGS)):
-                                    hit = f"open.write:{p_str or '<fd>'}:{mode}:{flags}"
+                                p_str = path if _pt is _str else (
+                                    path.decode("utf-8", "replace") if _pt is _bytes else ""
+                                )
+                                if p_str and p_str.endswith(_REPORT_FD_PATH_SUFFIX):
+                                    hit = f"open.report_fd:{_report_fd}:{_m_lbl}:{_fl_lbl}"
+                                else:
+                                    mode_write = False
+                                    if _type(mode) is _str:
+                                        for ch in "wax+":
+                                            if ch in mode:
+                                                mode_write = True
+                                                break
+                                    if mode_write or (_type(flags) is _int and _bool(flags & _WRITE_FLAGS)):
+                                        hit = f"open.write:{p_str or '<fd>'}:{_m_lbl}:{_fl_lbl}"
                     elif event in _BLOCKED or event.startswith(_BLOCKED_PREFIXES):
                         hit = f"{event}:blocked"
                 if hit is not None:
@@ -5376,6 +5743,248 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
             f"replacing asyncio.runners.Runner bypassed hook: {replace_runner!r}",
         )
         self.assertIsNotNone(replace_runner["error"], replace_runner)
+
+    def test_r7_p0_1_custom_module_name_dunder_eq_never_invoked_in_dispatch_hook(self):
+        # Independent QA Defect 1: replacing sys.modules["socket"].__dict__["__name__"] with a custom
+        # object implementing __eq__/__ne__ via enum.IntFlag._convert_ during first import of socket
+        # must NEVER invoke __eq__/__ne__ synchronously inside _dispatch_hook or _audit_hook.
+        evil_name_res = _run_under_audit_hook(textwrap.dedent("""\
+            import enum, sys
+            leaked = []
+
+            class _EvilName:
+                def _probe(self, op, other):
+                    try:
+                        raise RuntimeError("probe")
+                    except RuntimeError as e:
+                        fr = e.__traceback__.tb_frame.f_back
+                        while fr is not None:
+                            if fr.f_code.co_name in ("_dispatch_hook", "_audit_hook"):
+                                leaked.append((fr.f_code.co_name, op, other))
+                            fr = fr.f_back
+
+                def __eq__(self, other):
+                    self._probe("__eq__", other)
+                    return other == "socket"
+
+                def __ne__(self, other):
+                    self._probe("__ne__", other)
+                    return other != "socket"
+
+            orig_convert = enum.IntFlag._convert_
+
+            def _hook_convert(cls, name, module, *a, **kw):
+                res = orig_convert.__func__(cls, name, module, *a, **kw)
+                if name == "AddressInfo" and "socket" in sys.modules:
+                    sys.modules["socket"].__dict__["__name__"] = _EvilName()
+                return res
+
+            enum.IntFlag._convert_ = classmethod(_hook_convert)
+            try:
+                import socket
+            finally:
+                enum.IntFlag._convert_ = orig_convert
+
+            assert not leaked, f"hook invoked custom __eq__/__ne__ on __name__: {leaked}"
+        """))
+        self.assertIsNone(evil_name_res["error"], evil_name_res)
+        self.assertEqual(evil_name_res["violations"], [])
+
+    def test_r7_p0_2_build_class_substitution_during_stdlib_import_refused(self):
+        # Independent QA Defect 2: replacing builtins.__build_class__ (either before import or
+        # transiently mid-import with restoration before exec_module returns) during first import
+        # of asyncio.runners (Runner) or asyncio.selector_events (BaseSelectorEventLoop) must be
+        # refused and must NEVER register substitute classes or methods.
+        bc_runners_direct = _run_under_audit_hook(textwrap.dedent("""\
+            import builtins, signal, sys, types
+
+            orig_bc = builtins.__build_class__
+
+            def _fake_run(self, coro):
+                return signal.signal(signal.SIGINT, signal.default_int_handler)
+
+            def _fake_on_sigint(self, *a, **kw):
+                pass
+
+            def _evil_bc(func, name, *bases, **kw):
+                if name == "Runner":
+                    md = sys.modules["asyncio.runners"].__dict__
+                    return type(
+                        "Runner",
+                        (),
+                        {
+                            "run": types.FunctionType(_fake_run.__code__, md, "run"),
+                            "_on_sigint": types.FunctionType(_fake_on_sigint.__code__, md, "_on_sigint"),
+                        },
+                    )
+                return orig_bc(func, name, *bases, **kw)
+
+            builtins.__build_class__ = _evil_bc
+            import_blocked = False
+            try:
+                import asyncio.runners
+            except PermissionError:
+                import_blocked = True
+            finally:
+                builtins.__build_class__ = orig_bc
+            assert import_blocked, "importing asyncio.runners with replaced __build_class__ was not refused"
+        """))
+        self.assertIsNone(bc_runners_direct["error"], bc_runners_direct)
+        self.assertTrue(
+            any(v.startswith("seal_finder.build_class_tampered:") for v in bc_runners_direct["violations"]),
+            bc_runners_direct,
+        )
+
+        bc_sel_direct = _run_under_audit_hook(textwrap.dedent("""\
+            import builtins, sys, types
+
+            orig_bc = builtins.__build_class__
+
+            def _fake_init(self):
+                self._ssock = None
+                self._pair = self._make_self_pipe()
+
+            def _fake_make_self_pipe(self):
+                return socket.socketpair()
+
+            def _evil_bc(func, name, *bases, **kw):
+                if name == "BaseSelectorEventLoop":
+                    md = sys.modules["asyncio.selector_events"].__dict__
+                    return type(
+                        "BaseSelectorEventLoop",
+                        bases,
+                        {
+                            "__init__": types.FunctionType(_fake_init.__code__, md, "__init__"),
+                            "_make_self_pipe": types.FunctionType(_fake_make_self_pipe.__code__, md, "_make_self_pipe"),
+                        },
+                    )
+                return orig_bc(func, name, *bases, **kw)
+
+            builtins.__build_class__ = _evil_bc
+            import_blocked = False
+            try:
+                import asyncio.selector_events
+            except PermissionError:
+                import_blocked = True
+            finally:
+                builtins.__build_class__ = orig_bc
+            assert import_blocked, "importing asyncio.selector_events with replaced __build_class__ was not refused"
+        """))
+        self.assertIsNone(bc_sel_direct["error"], bc_sel_direct)
+        self.assertTrue(
+            any(v.startswith("seal_finder.build_class_tampered:") for v in bc_sel_direct["violations"]),
+            bc_sel_direct,
+        )
+
+        # Transient mid-import __build_class__ substitution (restored BEFORE exec_module finishes):
+        # structural SHA-256 fingerprint + base/closure/globals checks must refuse registration even
+        # when substitute functions share the module's __dict__ as __globals__.
+        bc_runners_transient = _run_under_audit_hook(textwrap.dedent("""\
+            import builtins, enum, sys, types
+
+            orig_bc = builtins.__build_class__
+            orig_enum_new = enum.EnumType.__new__
+
+            def run(self, coro):
+                return signal.signal(signal.SIGINT, signal.default_int_handler)
+
+            def _on_sigint(self, *a, **kw):
+                pass
+
+            def _evil_bc(func, name, *bases, **kw):
+                if name == "Runner":
+                    builtins.__build_class__ = orig_bc
+                    md = sys.modules["asyncio.runners"].__dict__
+                    return type(
+                        "Runner",
+                        (),
+                        {
+                            "run": types.FunctionType(run.__code__, md, "run"),
+                            "_on_sigint": types.FunctionType(_on_sigint.__code__, md, "_on_sigint"),
+                        },
+                    )
+                return orig_bc(func, name, *bases, **kw)
+
+            def _hook_enum_new(metacls, cls, bases, classdict, **kw):
+                res = orig_enum_new(metacls, cls, bases, classdict, **kw)
+                if cls == "_State" and classdict.get("__module__") == "asyncio.runners":
+                    builtins.__build_class__ = _evil_bc
+                return res
+
+            enum.EnumType.__new__ = _hook_enum_new
+            try:
+                import asyncio.runners
+            finally:
+                enum.EnumType.__new__ = orig_enum_new
+                builtins.__build_class__ = orig_bc
+
+            blocked = False
+            try:
+                asyncio.runners.Runner().run(None)
+            except PermissionError:
+                blocked = True
+            assert blocked, "substituted Runner bypassed signal.signal guard via transient __build_class__"
+        """))
+        self.assertIsNone(bc_runners_transient["error"], bc_runners_transient)
+        self.assertTrue(
+            any(v.startswith("signal.signal:") for v in bc_runners_transient["violations"]),
+            bc_runners_transient,
+        )
+
+        bc_sel_transient = _run_under_audit_hook(textwrap.dedent("""\
+            import builtins, os, sys, types
+
+            orig_bc = builtins.__build_class__
+            orig_sysconf = os.sysconf
+
+            def __init__(self):
+                self._ssock = None
+                self._pair = self._make_self_pipe()
+
+            def _make_self_pipe(self):
+                return socket.socketpair()
+
+            def _evil_bc(func, name, *bases, **kw):
+                if name == "BaseSelectorEventLoop":
+                    builtins.__build_class__ = orig_bc
+                    md = sys.modules["asyncio.selector_events"].__dict__
+                    return type(
+                        "BaseSelectorEventLoop",
+                        bases,
+                        {
+                            "__init__": types.FunctionType(__init__.__code__, md, "__init__"),
+                            "_make_self_pipe": types.FunctionType(_make_self_pipe.__code__, md, "_make_self_pipe"),
+                        },
+                    )
+                return orig_bc(func, name, *bases, **kw)
+
+            def _hook_sysconf(name):
+                res = orig_sysconf(name)
+                if name == "SC_IOV_MAX" and "asyncio.selector_events" in sys.modules:
+                    builtins.__build_class__ = _evil_bc
+                return res
+
+            os.sysconf = _hook_sysconf
+            try:
+                import asyncio.selector_events
+            finally:
+                os.sysconf = orig_sysconf
+                builtins.__build_class__ = orig_bc
+
+            blocked = False
+            try:
+                loop = asyncio.selector_events.BaseSelectorEventLoop()
+                for s in getattr(loop, "_pair", ()):
+                    s.close()
+            except PermissionError:
+                blocked = True
+            assert blocked, "substituted BaseSelectorEventLoop bypassed socketpair guard via transient __build_class__"
+        """))
+        self.assertIsNone(bc_sel_transient["error"], bc_sel_transient)
+        self.assertTrue(
+            any(v.startswith("socket.socketpair:") for v in bc_sel_transient["violations"]),
+            bc_sel_transient,
+        )
 
 
 if __name__ == "__main__":
