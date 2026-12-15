@@ -4395,6 +4395,103 @@ class DualControlPGTest(unittest.TestCase):
                     window_clock=datetime.now(timezone.utc) + timedelta(hours=30),
                 )
 
+            # Local Attacker delta [P1-1]: active send freeze or expired notice + VALID
+            # over_cap_send grant on rolling-window breach MUST raise plain EpochStale and
+            # leave outbox.payload_ref->'aggregate_cap_hold' IS NULL (never permanently bricked!).
+            n_r3_frz, o_r3_frz, h_r3_frz = _make_t7_notice("space-r3-100a", "SK-R3 delta freeze 100")
+            dc_frz = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_r3_frz, recipient_count=100,
+                artifact_hash=h_r3_frz, first_actor_ref="r3-dean",
+                reason="PG18 SK-R3 delta valid grant during temp freeze", ttl_seconds=600,
+                now=db_now - timedelta(seconds=10), zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_frz.request_id,
+                expected_commitment=dc_frz.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 SK-R3 delta co-sign",
+                now=db_now - timedelta(seconds=5),
+            )
+            freeze_mod.set_freeze(
+                app_t7, actor_ref="r3-dean", reason="PG18 SK-R3 delta temporary freeze",
+                frozen=True, tenant_id=T7,
+            )
+            try:
+                with self.assertRaises(EpochStale) as frz_ctx:
+                    claim_for_send(
+                        self.admin, tenant_id=T7, outbox_id=o_r3_frz,
+                        claimant="w-sk-r3-frz", lease_seconds=60,
+                        dual_control_request_id=dc_frz.request_id,
+                        dual_control_now=db_now + timedelta(seconds=10),
+                    )
+                self.assertNotIsInstance(frz_ctx.exception, AggregateCapExceeded)
+                self.assertNotIsInstance(frz_ctx.exception, _dispatch_mod._DualControlEpochStale)
+                with self.admin.cursor() as cur:
+                    cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                    cur.execute(
+                        "SELECT payload_ref->'aggregate_cap_hold' FROM spine.outbox "
+                        "WHERE tenant_id = %s AND outbox_id = %s",
+                        (T7, o_r3_frz),
+                    )
+                    self.assertIsNone(
+                        cur.fetchone()[0],
+                        "Temporary freeze stamped permanent sticky aggregate_cap_hold!",
+                    )
+            finally:
+                freeze_mod.set_freeze(
+                    app_t7, actor_ref="r3-dean", reason="PG18 SK-R3 delta lift temporary freeze",
+                    frozen=False, tenant_id=T7,
+                )
+            # Once freeze lifts, the notice claims cleanly with dc_frz pinned!
+            ep_after_frz = claim_for_send(
+                self.admin, tenant_id=T7, outbox_id=o_r3_frz,
+                claimant="w-sk-r3-frz-ok", lease_seconds=60,
+                dual_control_request_id=dc_frz.request_id,
+                dual_control_now=db_now + timedelta(seconds=15),
+            )
+            self.assertEqual(ep_after_frz["policy_cap"]["dual_control_request_id"], dc_frz.request_id)
+
+            # Expired notice + valid over_cap_send grant on rolling-window breach MUST NOT stamp hold
+            n_r3_exp, o_r3_exp, h_r3_exp = _make_t7_notice("space-r3-100a", "SK-R3 delta expired 100")
+            dc_exp = dc.initiate_over_cap_send(
+                app_t7, tenant_id=T7, notice_id=n_r3_exp, recipient_count=100,
+                artifact_hash=h_r3_exp, first_actor_ref="r3-dean",
+                reason="PG18 SK-R3 delta valid grant on expired notice", ttl_seconds=600,
+                now=db_now - timedelta(seconds=10), zone=None,
+            )
+            dc.countersign_dual_control(
+                app_t7, tenant_id=T7, request_id=dc_exp.request_id,
+                expected_commitment=dc_exp.action_commitment,
+                second_actor_ref="r3-provost", reason="PG18 SK-R3 delta expired co-sign",
+                now=db_now - timedelta(seconds=5),
+            )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "UPDATE spine.notices SET expiry = now() - interval '1 minute' "
+                    "WHERE tenant_id = %s AND notice_id = %s",
+                    (T7, n_r3_exp),
+                )
+            with self.assertRaises(EpochStale) as exp_ctx:
+                claim_for_send(
+                    self.admin, tenant_id=T7, outbox_id=o_r3_exp,
+                    claimant="w-sk-r3-exp", lease_seconds=60,
+                    dual_control_request_id=dc_exp.request_id,
+                    dual_control_now=db_now + timedelta(seconds=10),
+                )
+            self.assertNotIsInstance(exp_ctx.exception, AggregateCapExceeded)
+            self.assertNotIsInstance(exp_ctx.exception, _dispatch_mod._DualControlEpochStale)
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T7,))
+                cur.execute(
+                    "SELECT payload_ref->'aggregate_cap_hold' FROM spine.outbox "
+                    "WHERE tenant_id = %s AND outbox_id = %s",
+                    (T7, o_r3_exp),
+                )
+                self.assertIsNone(
+                    cur.fetchone()[0],
+                    "Expired notice stamped sticky aggregate_cap_hold!",
+                )
+
             # ── Side-Kick R2 / R3 FINAL [P1-2]: release_deferred len(due)==1 isolation + invalid UUID ──
             # Clear any pre-existing queued rows in T7 (queued -> endpoint_suppressed is lawful in 0144)
             # so len(due) == 1 strictly holds n_len1_b alone.

@@ -171,6 +171,15 @@ from packages.spine.notify.compose import artifact_hash
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
+
+class _DualControlEpochStale(EpochStale):
+    """Internal `EpochStale` subtype raised ONLY when over-cap dual-control
+    authorization fails inside `current_epoch._verify_epoch_dc()`, so
+    `claim_for_send()` stamps `#655` sticky `aggregate_cap_hold` on a
+    rolling-window breach without stamping on non-dual-control refusals
+    (send freeze, notice expiry, revocation, or approval state drift)."""
+
+
 #: §5.7's OWN list, quoted rather than summarised: *"approval row +
 #: version, kill-switch/send-freeze state version, policy-cap version,
 #: graph release"*. A literal list is lawful here because it is a
@@ -551,12 +560,12 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
 
         def _verify_epoch_dc() -> dict:
             if not srow or srow[0] is None:
-                raise EpochStale(
+                raise _DualControlEpochStale(
                     f"notice {notice_id!r} lacks signed audience snapshot "
                     "for over-cap dual-control verification")
             rendering_hash = signed[3] if (signed and len(signed) > 3) else None
             if rendering_hash is None:
-                raise EpochStale(
+                raise _DualControlEpochStale(
                     f"notice {notice_id!r} lacks approval rendering_hash "
                     "for over-cap dual-control verification")
             dc_now = (
@@ -578,7 +587,7 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                     consume=False,
                 )
             except (ValueError, PermissionError) as exc:
-                raise EpochStale(
+                raise _DualControlEpochStale(
                     f"over-cap send dual-control authorization refused "
                     f"(audience {srow[0]}, cap {cap}): {exc}"
                 ) from exc
@@ -1430,25 +1439,53 @@ def _stamp_aggregate_cap_hold_on_epoch_stale(
     window_clock: datetime | None,
     fictional_only: bool,
 ) -> None:
-    """When `claim_for_send()` fails with `EpochStale` while a caller-supplied
-    `dual_control_request_id` was provided (e.g. bogus/mismatched/expired grant
-    on a rolling-window breach), re-verify under `lock_tenant_aggregate_cap`
-    whether the rolling-window aggregate cap is currently breached and stamp the
-    sticky `#655` `aggregate_cap_hold` before the original `EpochStale` escapes.
+    """When `claim_for_send()` fails with `_DualControlEpochStale` while a
+    caller-supplied `dual_control_request_id` was provided (e.g. bogus,
+    mismatched, or expired grant on a rolling-window breach), re-verify under
+    `lock_tenant_aggregate_cap` that the notice is still approved/unexpired,
+    no send freeze is live, and the rolling-window aggregate cap is currently
+    breached, then stamp the sticky `#655` `aggregate_cap_hold` before the
+    original `_DualControlEpochStale` escapes.
 
-    Never masks the original `EpochStale` (except `NotFictional` when
+    Never masks the original exception (except `NotFictional` when
     `fictional_only=True` races a live cutover, which rolls back the stamp).
     """
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         cur.execute(
-            "SELECT state, approval_id FROM spine.notices "
-            "WHERE tenant_id = %s AND notice_id = %s",
+            "SELECT state, approval_id, "
+            "(expiry IS NOT NULL AND expiry <= clock_timestamp()) AS expired "
+            "FROM spine.notices WHERE tenant_id = %s AND notice_id = %s",
             (tenant_id, notice_id),
         )
         arow = cur.fetchone()
-        if arow is None or arow[0] != "approved" or arow[1] is None:
+        if (
+            arow is None
+            or arow[0] != "approved"
+            or arow[1] is None
+            or (len(arow) >= 3 and bool(arow[2]))
+        ):
+            return
+        cur.execute(
+            "SELECT policy_key, value, version FROM spine.send_policy "
+            "WHERE policy_key IN ('global_send_freeze','blast_radius_cap')"
+        )
+        prows = {k: v for k, v, _ in cur.fetchall()}
+        gfreeze = prows.get("global_send_freeze")
+        if (
+            not isinstance(gfreeze, dict)
+            or not isinstance(gfreeze.get("frozen"), bool)
+            or gfreeze["frozen"]
+        ):
+            return
+        cur.execute(
+            "SELECT frozen, version FROM spine.tenant_send_freeze "
+            "WHERE tenant_id = %s",
+            (tenant_id,),
+        )
+        trow = cur.fetchone()
+        if trow and bool(trow[0]):
             return
         try:
             cap, window_seconds, _ = read_cap_policy(cur)
@@ -1582,7 +1619,7 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 epoch = current_epoch(
                     conn, tenant_id=tenant_id, notice_id=notice_id, **epoch_kwargs
                 )
-            except EpochStale:
+            except _DualControlEpochStale:
                 if dual_control_request_id is not None:
                     _stamp_aggregate_cap_hold_on_epoch_stale(
                         conn,
@@ -1593,7 +1630,7 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                         fictional_only=fictional_only,
                     )
                 raise
-    except EpochStale:
+    except _DualControlEpochStale:
         if dual_control_request_id is not None:
             _stamp_aggregate_cap_hold_on_epoch_stale(
                 conn,
@@ -1718,7 +1755,7 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                     _pin_dual_control=True,
                     **epoch_kwargs,
                 )
-            except EpochStale:
+            except _DualControlEpochStale:
                 if dual_control_request_id is not None:
                     _stamp_aggregate_cap_hold_on_epoch_stale(
                         conn,

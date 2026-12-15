@@ -6690,8 +6690,8 @@ class DualControlUnitTest(unittest.TestCase):
                 cur_self._rows = [("approved", approval_id, "rel-1", None, False)]
                 cur_self._idx = 0
                 return
-            if norm.startswith("SELECT state, approval_id FROM spine.notices"):
-                cur_self._rows = [("approved", approval_id)]
+            if norm.startswith("SELECT state, approval_id"):
+                cur_self._rows = [("approved", approval_id, False)]
                 cur_self._idx = 0
                 return
             if norm.startswith("SELECT token_id FROM spine.approval_tokens"):
@@ -7059,6 +7059,225 @@ class DualControlUnitTest(unittest.TestCase):
                 dual_control_request_id=None,
                 dual_control_now=naive_now,
             )
+
+    def test_sk_r3_delta_p1_1_claim_for_send_never_stamps_sticky_hold_on_freeze_or_expiry(self):
+        """Local Attacker delta [P1-1]: When current_epoch() raises plain EpochStale
+        for a non-dual-control reason (global/tenant send freeze or notice expiry),
+        claim_for_send() MUST NOT stamp a permanent sticky #655 aggregate_cap_hold
+        on either Path A (initial current_epoch) or Path B (_pin_dual_control retry),
+        even when the caller supplied a valid over_cap_send dual_control_request_id
+        on a rolling-window-breaching notice. Only _DualControlEpochStale from
+        _verify_epoch_dc() triggers _stamp_aggregate_cap_hold_on_epoch_stale()."""
+        from unittest import mock
+        from packages.spine.notify.aggregate_cap import AggregateCapDecision
+
+        valid_dc = dc.initiate_over_cap_send(
+            self.conn,
+            tenant_id=T1,
+            notice_id=NOTICE_1,
+            recipient_count=100,
+            artifact_hash=HASH_A,
+            first_actor_ref="dean-rivera",
+            reason="Valid grant during temporary freeze/expiry",
+            ttl_seconds=600,
+            now=BASE_NOW,
+            zone=None,
+        )
+        dc.countersign_dual_control(
+            self.conn,
+            tenant_id=T1,
+            request_id=valid_dc.request_id,
+            expected_commitment=valid_dc.action_commitment,
+            second_actor_ref="provost-chen",
+            reason="Co-sign valid grant",
+            now=BASE_NOW + timedelta(seconds=5),
+        )
+        bogus_dc_id = "00000000-0000-4000-8000-00000000dead"
+        snap_id = "00000000-0000-4000-8000-000000000972"
+        approval_id = "00000000-0000-4000-8000-000000000872"
+        outbox_id = "00000000-0000-4000-8000-000000000772"
+        orig_execute = _FakeCursor.execute
+        world = {"global_frozen": False, "tenant_frozen": False, "expired": False}
+
+        def dispatch_execute(cur_self, sql, params=None):
+            norm = " ".join(sql.split())
+            if norm.startswith("SELECT pg_advisory_xact_lock("):
+                cur_self._rows = [(None,)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT payload_ref FROM spine.outbox"):
+                cur_self._rows = [({"notice_id": NOTICE_1},)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT n.state, n.approval_id, s.graph_release_ref, n.expiry"):
+                exp_ts = BASE_NOW - timedelta(seconds=1) if world["expired"] else None
+                cur_self._rows = [("approved", approval_id, "rel-1", exp_ts, world["expired"])]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT state, approval_id"):
+                cur_self._rows = [("approved", approval_id, world["expired"])]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT token_id FROM spine.approval_tokens"):
+                cur_self._rows = [("tok-1",)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT artifact->>'snapshot_id', approver_ref, artifact, rendering_hash FROM spine.approvals"):
+                cur_self._rows = [(snap_id, "dean-rivera", {"snapshot_id": snap_id}, HASH_A)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT policy_key, value, version FROM spine.send_policy"):
+                cur_self._rows = [
+                    ("global_send_freeze", {"frozen": world["global_frozen"]}, 1),
+                    ("blast_radius_cap", {"cap": 150, "window_seconds": 86400}, 1),
+                ]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT value, version FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+                cur_self._rows = [({"cap": 150, "window_seconds": 86400}, 1)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT frozen, version FROM spine.tenant_send_freeze"):
+                cur_self._rows = [(world["tenant_frozen"], 1 if world["tenant_frozen"] else 0)]
+                cur_self._idx = 0
+                return
+            if norm.startswith("SELECT recipient_count FROM spine.impact_snapshots"):
+                cur_self._rows = [(100,)]
+                cur_self._idx = 0
+                return
+            return orig_execute(cur_self, sql, params)
+
+        breach_dec = AggregateCapDecision(
+            allowed=False, held_prior=False, cap=150, window_seconds=86400,
+            prior_distinct=80, candidate_distinct=100, combined_distinct=180,
+            in_flight_distinct=0, reason="rolling window 80 + 100 = 180 > 150",
+        )
+        allow_dec = AggregateCapDecision(
+            allowed=True, held_prior=False, cap=150, window_seconds=86400,
+            prior_distinct=0, candidate_distinct=100, combined_distinct=100,
+            in_flight_distinct=0,
+        )
+        dc_now = BASE_NOW + timedelta(seconds=10)
+
+        # (1) Path A: global freeze, tenant freeze, and notice expiry MUST NOT stamp sticky hold!
+        for label, key in (
+            ("global_freeze", "global_frozen"),
+            ("tenant_freeze", "tenant_frozen"),
+            ("notice_expired", "expired"),
+        ):
+            with self.subTest(path="A", reason=label):
+                world.update({"global_frozen": False, "tenant_frozen": False, "expired": False})
+                world[key] = True
+                with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+                     mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(breach_dec, dc_now)), \
+                     mock.patch.object(
+                         dispatch_mod,
+                         "_stamp_aggregate_cap_hold_on_epoch_stale",
+                         wraps=dispatch_mod._stamp_aggregate_cap_hold_on_epoch_stale,
+                     ) as spy_helper, \
+                     mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+                    with self.assertRaises(dispatch_mod.EpochStale) as ctx:
+                        dispatch_mod.claim_for_send(
+                            self.conn,
+                            tenant_id=T1,
+                            outbox_id=outbox_id,
+                            claimant="worker-a",
+                            lease_seconds=60,
+                            dual_control_request_id=valid_dc.request_id,
+                            dual_control_now=dc_now,
+                        )
+                    self.assertNotIsInstance(ctx.exception, dispatch_mod.AggregateCapExceeded)
+                    spy_helper.assert_not_called()
+                    mock_stamp.assert_not_called()
+
+        # (2) Path B: unlocked current_epoch allows, locked tx hits rolling breach -> need_dc_pin=True ->
+        # freeze activates before _pin_dual_control retry -> MUST NOT stamp sticky hold!
+        for label, key in (
+            ("global_freeze", "global_frozen"),
+            ("tenant_freeze", "tenant_frozen"),
+            ("notice_expired", "expired"),
+        ):
+            with self.subTest(path="B", reason=label):
+                world.update({"global_frozen": False, "tenant_frozen": False, "expired": False})
+                phase = {"calls": 0}
+
+                def path_b_agg(_cur, **kw):
+                    phase["calls"] += 1
+                    if phase["calls"] == 1:
+                        return (allow_dec, dc_now)
+                    # Freeze/expiry lands right as locked tx exits to re-pin DC!
+                    world[key] = True
+                    return (breach_dec, dc_now)
+
+                with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+                     mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=path_b_agg), \
+                     mock.patch.object(
+                         dispatch_mod,
+                         "_stamp_aggregate_cap_hold_on_epoch_stale",
+                         wraps=dispatch_mod._stamp_aggregate_cap_hold_on_epoch_stale,
+                     ) as spy_helper, \
+                     mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+                    with self.assertRaises(dispatch_mod.EpochStale) as ctx:
+                        dispatch_mod.claim_for_send(
+                            self.conn,
+                            tenant_id=T1,
+                            outbox_id=outbox_id,
+                            claimant="worker-b",
+                            lease_seconds=60,
+                            dual_control_request_id=valid_dc.request_id,
+                            dual_control_now=dc_now,
+                        )
+                    self.assertNotIsInstance(ctx.exception, dispatch_mod.AggregateCapExceeded)
+                    spy_helper.assert_not_called()
+                    mock_stamp.assert_not_called()
+
+        # (3) Positive control: genuine DC refusal (_DualControlEpochStale) STILL calls helper & stamps once!
+        world.update({"global_frozen": False, "tenant_frozen": False, "expired": False})
+        with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(breach_dec, dc_now)), \
+             mock.patch.object(
+                 dispatch_mod,
+                 "_stamp_aggregate_cap_hold_on_epoch_stale",
+                 wraps=dispatch_mod._stamp_aggregate_cap_hold_on_epoch_stale,
+             ) as spy_helper, \
+             mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+            with self.assertRaises(dispatch_mod.EpochStale) as ctx:
+                dispatch_mod.claim_for_send(
+                    self.conn,
+                    tenant_id=T1,
+                    outbox_id=outbox_id,
+                    claimant="worker-c",
+                    lease_seconds=60,
+                    dual_control_request_id=bogus_dc_id,
+                    dual_control_now=dc_now,
+                )
+            self.assertIsInstance(ctx.exception, dispatch_mod._DualControlEpochStale)
+            spy_helper.assert_called_once()
+            mock_stamp.assert_called_once()
+
+        # (4) Direct race guard inside _stamp_aggregate_cap_hold_on_epoch_stale:
+        #     even if freeze/expiry lands right before helper acquires lock, ZERO stamps!
+        for label, key in (
+            ("global_freeze", "global_frozen"),
+            ("tenant_freeze", "tenant_frozen"),
+            ("notice_expired", "expired"),
+        ):
+            with self.subTest(direct_helper_race=label):
+                world.update({"global_frozen": False, "tenant_frozen": False, "expired": False})
+                world[key] = True
+                with mock.patch.object(_FakeCursor, "execute", dispatch_execute), \
+                     mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(breach_dec, dc_now)), \
+                     mock.patch.object(dispatch_mod, "stamp_aggregate_cap_hold") as mock_stamp:
+                    dispatch_mod._stamp_aggregate_cap_hold_on_epoch_stale(
+                        self.conn,
+                        tenant_id=T1,
+                        notice_id=NOTICE_1,
+                        outbox_id=outbox_id,
+                        window_clock=None,
+                        fictional_only=False,
+                    )
+                    mock_stamp.assert_not_called()
+
 
 
 if __name__ == "__main__":
