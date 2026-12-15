@@ -228,7 +228,7 @@ class Batch53uDualControlFreezeLivePgTest(unittest.TestCase):
 
         # Fold into spine.events and assert strict causal order!
         su = self._su_conn(T_SYN)
-        fold_staging(su, T_SYN)
+        fold_staging(su, tenant_id=T_SYN)
         with su.cursor() as cur:
             cur.execute(
                 "SELECT payload->>'act' FROM spine.events "
