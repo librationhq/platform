@@ -35,6 +35,7 @@ import unittest
 import uuid
 
 from pydantic import BaseModel, ValidationError
+import psycopg
 from psycopg import pq
 
 from packages.spine.understand import (
@@ -178,8 +179,12 @@ BANNED_REEXPORT_NAMES: frozenset[str] = frozenset({
 BANNED_NAMES: frozenset[str] = frozenset({
     "eval", "exec", "compile", "__import__", "globals", "locals", "vars",
     "breakpoint", "setattr", "delattr", "import_module", "open", "builtins",
-    "__builtins__", "__loader__", "__spec__", "__annotations__",
-    "__class_getitem__", "__mro_entries__", "__init_subclass__", "__prepare__", "sys",
+    "__builtins__", "__loader__", "__spec__", "__annotations__", "__annotate__",
+    "__annotate_func__", "__class_getitem__", "__mro_entries__", "__init_subclass__",
+    "__prepare__", "__dataclass_fields__", "__pydantic_fields__", "__fields__",
+    "__pydantic_init_subclass__", "__pydantic_on_complete__",
+    "__pydantic_core_schema__", "__pydantic_complete__",
+    "model_parametrized_name", "update_forward_refs", "create_model", "sys",
 })
 BANNED_ATTRS: frozenset[str] = frozenset({
     "__builtins__", "__subclasses__", "__base__", "__bases__", "__mro__", "mro",
@@ -187,8 +192,13 @@ BANNED_ATTRS: frozenset[str] = frozenset({
     "__import__", "__class__", "__class_getitem__", "__mro_entries__",
     "__init_subclass__", "__prepare__", "__getattribute__", "__delattr__", "__closure__",
     "__func__", "__self__", "__module__", "__qualname__", "__traceback__",
-    "__origin__", "__args__", "__parameters__", "__annotations__",
-    "model_rebuild",
+    "__origin__", "__args__", "__parameters__", "__annotations__", "__annotate__",
+    "__annotate_func__", "annotation", "__dataclass_fields__", "__pydantic_fields__",
+    "__fields__", "__pydantic_init_subclass__", "__pydantic_on_complete__",
+    "__pydantic_core_schema__", "__pydantic_complete__", "__pydantic_decorators__",
+    "__pydantic_generic_metadata__", "__pydantic_parent_namespace__",
+    "__pydantic_validator__", "__pydantic_serializer__",
+    "model_rebuild", "update_forward_refs", "model_parametrized_name", "create_model",
     "tb_frame", "f_builtins", "f_globals", "f_locals", "gi_frame", "cr_frame",
     "ag_frame", "eval", "exec", "compile", "import_module", "modules", "open",
     "setattr", "delattr", "write_text", "write_bytes", "unlink", "rmdir",
@@ -198,6 +208,8 @@ BANNED_ATTRS: frozenset[str] = frozenset({
 })
 BANNED_DUNDER_DEFS: frozenset[str] = frozenset({
     "__class_getitem__", "__mro_entries__", "__init_subclass__", "__prepare__",
+    "__annotate__", "__annotate_func__", "__pydantic_init_subclass__",
+    "__pydantic_on_complete__", "model_parametrized_name",
 })
 ALLOWED_PATHLIB_FILE_ATTRS: dict[str, frozenset[str]] = {
     "replay.py": frozenset({"Path", "get", "hex", "items", "loads", "read_text"}),
@@ -231,6 +243,7 @@ ALLOWED_GETATTR_CALLS: dict[str, dict[str, int]] = {
     "runs.py": {"confidence": 1},
 }
 ALLOWED_OBJECT_SETATTR_COUNTS: dict[str, int] = {"contracts.py": 2}
+ALLOWED_MODEL_FIELDS_KEYS_COUNTS: dict[str, int] = {"pipeline.py": 1}
 
 # ── 4. Closed-positive DB-access & SQL write-table allowlists ─────────────────
 DB_READ_ONLY_FILES: frozenset[str] = frozenset({"prompts.py", "router.py", "spend.py", "taxonomy.py"})
@@ -333,8 +346,37 @@ _BANNED_DB_ESCAPE_ATTRS = frozenset({
     "exec_", "exec_params", "exec_prepared", "_exec_command",
     "_execute_gen", "_execute_send",
     "send_query_params", "send_prepare", "send_query_prepared",
+    "_fetch_pipeline", "_deallocate", "_make_declare_statement", "_get_prepared",
+    "_check_copy_result", "_described", "_last_query",
+    "_enqueue_sync", "_process_results", "_convert_query", "_query", "_query_cls",
+    "_set_autocommit", "_set_deferrable", "_set_isolation_level", "_set_read_only",
+    "_get_tx_start_command", "_check_tpc", "_iter_rows", "_scroll",
+    "tpc_begin", "tpc_prepare", "tpc_commit", "tpc_rollback", "tpc_recover",
+    "enter_pipeline_mode", "exit_pipeline_mode", "pipeline_sync",
+    "put_copy_data", "put_copy_end", "get_copy_data",
+    "send_describe_prepared", "send_describe_portal",
 })
+_BANNED_DB_ESCAPE_PREFIXES: tuple[str, ...] = (
+    "_execute", "_executemany", "_stream_", "_start_", "_send_",
+    "_pipeline", "_declare_", "_describe_", "_maybe_prepare",
+    "_tpc_", "_connect_", "_exec_", "_execmany",
+)
 _EXEC_ATTRS = frozenset({"execute", "executemany"})
+_ALLOWED_INSERT_TAIL_RE = re.compile(
+    r"^(?:"
+    r"(?:ON\s+CONFLICT(?:\s*\(\s*" + _IDENT_PART + r"(?:\s*,\s*" + _IDENT_PART + r")*\s*\)|\s+ON\s+CONSTRAINT\s+" + _IDENT_PART + r")?\s+DO\s+NOTHING)?"
+    r"(?:\s*RETURNING\s+(?:\*|" + _IDENT_PART + r"(?:\s*,\s*" + _IDENT_PART + r")*))?"
+    r")$",
+    re.IGNORECASE,
+)
+
+
+def _is_banned_db_escape_attr(attr: str) -> bool:
+    return (
+        attr in _BANNED_DB_ESCAPE_ATTRS
+        or attr.endswith("_gen")
+        or attr.startswith(_BANNED_DB_ESCAPE_PREFIXES)
+    )
 
 
 def _resolve_import_from(relpath: str, node: ast.ImportFrom) -> str:
@@ -515,32 +557,12 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
     tree = ast.parse(source, filename=relpath)
     getattr_counts: Counter[str] = Counter()
     obj_setattr_count = 0
+    model_fields_count = 0
     called_getattrs = {
         n.func for n in ast.walk(tree)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr"
     }
     parents = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
-    ann_roots_all: list[ast.AST] = []
-    for n in ast.walk(tree):
-        if isinstance(n, (ast.AnnAssign, ast.arg)) and n.annotation is not None:
-            ann_roots_all.append(n.annotation)
-        elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.returns is not None:
-            ann_roots_all.append(n.returns)
-    ann_nodes: set[ast.AST] = {sub for root in ann_roots_all for sub in ast.walk(root)}
-    valid_type_refs: set[ast.AST] = set()
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "type":
-            if len(n.args) == 1 and not isinstance(n.args[0], ast.Starred) and not n.keywords:
-                gp = parents.get(n)
-                if isinstance(gp, ast.Compare) or (
-                    isinstance(gp, ast.Attribute) and gp.value is n and gp.attr in {"__name__", "model_fields"}
-                ):
-                    valid_type_refs.add(n.func)
-        elif isinstance(n, ast.Subscript) and n in ann_nodes and isinstance(n.value, ast.Name) and n.value.id == "type":
-            valid_type_refs.add(n.value)
-
-    has_pathlib = "pathlib" in ALLOWED_IMPORTS_BY_FILE.get(relpath, frozenset())
-    allowed_pathlib_attrs = ALLOWED_PATHLIB_FILE_ATTRS.get(relpath)
 
     # Closed-positive set of names permitted inside type annotations:
     # safe builtins, un-rebound top-level ClassDefs (undecorated or bare @dataclass)
@@ -563,6 +585,54 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
             assigned_name_counts[n.name] += 1
         elif isinstance(n, ast.MatchMapping) and n.rest:
             assigned_name_counts[n.rest] += 1
+
+    has_future_annotations = any(
+        isinstance(stmt, ast.ImportFrom) and stmt.module == "__future__"
+        and any(a.name == "annotations" for a in stmt.names)
+        for stmt in tree.body
+    )
+    module_ann_nodes: set[ast.AST] = {
+        sub
+        for stmt in tree.body
+        if isinstance(stmt, ast.AnnAssign) and stmt.annotation is not None
+        for sub in ast.walk(stmt.annotation)
+    } if has_future_annotations else set()
+    safe_compare_types = {
+        name for name in (SAFE_BUILTIN_ANNOTATION_NAMES - {"type"})
+        if assigned_name_counts[name] == 0
+    }
+    valid_type_refs: set[ast.AST] = set()
+    valid_model_fields_nodes: set[ast.AST] = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "type":
+            if len(n.args) == 1 and not isinstance(n.args[0], ast.Starred) and not n.keywords:
+                gp = parents.get(n)
+                if isinstance(gp, ast.Compare) and len(gp.ops) == 1 and len(gp.comparators) == 1:
+                    if isinstance(gp.ops[0], (ast.Is, ast.IsNot)):
+                        other = gp.comparators[0] if gp.left is n else (gp.left if gp.comparators[0] is n else None)
+                        if (
+                            (isinstance(other, ast.Name) and other.id in safe_compare_types)
+                            or (isinstance(other, ast.Constant) and other.value is None)
+                        ):
+                            valid_type_refs.add(n.func)
+                elif isinstance(gp, ast.Attribute) and gp.value is n:
+                    if gp.attr == "__name__":
+                        valid_type_refs.add(n.func)
+                    elif gp.attr == "model_fields" and relpath == "pipeline.py":
+                        ggp = parents.get(gp)
+                        gggp = parents.get(ggp) if ggp is not None else None
+                        if (
+                            isinstance(ggp, ast.Attribute) and ggp.value is gp and ggp.attr == "keys"
+                            and isinstance(gggp, ast.Call) and gggp.func is ggp
+                            and not gggp.args and not gggp.keywords
+                        ):
+                            valid_type_refs.add(n.func)
+                            valid_model_fields_nodes.add(gp)
+        elif isinstance(n, ast.Subscript) and n in module_ann_nodes and isinstance(n.value, ast.Name) and n.value.id == "type":
+            valid_type_refs.add(n.value)
+
+    has_pathlib = "pathlib" in ALLOWED_IMPORTS_BY_FILE.get(relpath, frozenset())
+    allowed_pathlib_attrs = ALLOWED_PATHLIB_FILE_ATTRS.get(relpath)
 
     imported_type_names: set[str] = set()
     imported_base_types: set[str] = set()
@@ -713,6 +783,11 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
                     obj_setattr_count += 1
                 else:
                     violations.append(f"{relpath}:{node.lineno}: disallowed .__setattr__")
+            elif node.attr == "model_fields":
+                if node in valid_model_fields_nodes:
+                    model_fields_count += 1
+                else:
+                    violations.append(f"{relpath}:{node.lineno}: disallowed .model_fields access")
         elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "getattr":
             if (
                 not any(isinstance(a, ast.Starred) for a in node.args) and not node.keywords
@@ -729,6 +804,8 @@ def audit_dynamic_escapes(relpath: str, source: str) -> list[str]:
             violations.append(f"{relpath}: getattr(..., {attr!r}) count {count} > pinned {allowed_getattrs.get(attr, 0)}")
     if obj_setattr_count > ALLOWED_OBJECT_SETATTR_COUNTS.get(relpath, 0):
         violations.append(f"{relpath}: object.__setattr__ count {obj_setattr_count} exceeds pinned limit")
+    if model_fields_count > ALLOWED_MODEL_FIELDS_KEYS_COUNTS.get(relpath, 0):
+        violations.append(f"{relpath}: type(...).model_fields.keys() count {model_fields_count} exceeds pinned limit")
     return violations
 
 
@@ -964,6 +1041,28 @@ def _split_top_level_sql(text: str, base_offset: int) -> list[tuple[str, int]]:
     return items
 
 
+def _extract_stmt_tail(text: str, start: int) -> str:
+    """Return text from start to the next top-level ';' or unmatched ')' (quote-aware)."""
+    depth = 0
+    i = start
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if ch in ("'", '"'):
+            i = _skip_quoted(text, i) + 1
+            continue
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            if depth == 0:
+                break
+            depth -= 1
+        elif ch == ";" and depth == 0:
+            break
+        i += 1
+    return _trim_ws(text[start:i])
+
+
 def _parse_event_staging_inserts(sql_text: str) -> tuple[list[tuple[str, object]], list[str]]:
     """Parse every INSERT INTO spine.event_staging and locate each row's `literal` value."""
     _norm, _deq, no_comments, lex_errors = _lex_sql(sql_text)
@@ -995,12 +1094,16 @@ def _parse_event_staging_inserts(sql_text: str) -> tuple[list[tuple[str, object]
             continue
         cur = col_close + 1 + vals_match.end()
         found_row = False
+        expect_row = True
+        last_row_close = -1
         while cur < len(no_comments):
             row_close = _read_balanced_parens(no_comments, cur)
             if row_close < 0:
                 errors.append("INSERT INTO spine.event_staging has unparseable VALUES tuple")
                 break
             found_row = True
+            expect_row = False
+            last_row_close = row_close
             val_items = _split_top_level_sql(no_comments[cur + 1 : row_close], cur + 1)
             if len(val_items) != len(cols):
                 errors.append("INSERT INTO spine.event_staging VALUES length does not match column list")
@@ -1028,13 +1131,18 @@ def _parse_event_staging_inserts(sql_text: str) -> tuple[list[tuple[str, object]
             while nxt < len(no_comments) and no_comments[nxt].isspace():
                 nxt += 1
             if nxt < len(no_comments) and no_comments[nxt] == ",":
+                expect_row = True
                 cur = nxt + 1
                 while cur < len(no_comments) and no_comments[cur].isspace():
                     cur += 1
                 continue
             break
-        if not found_row and not errors:
+        if (not found_row or expect_row) and not errors:
             errors.append("INSERT INTO spine.event_staging missing VALUES row")
+        elif found_row and last_row_close >= 0:
+            tail = _extract_stmt_tail(no_comments, last_row_close + 1)
+            if not _ALLOWED_INSERT_TAIL_RE.fullmatch(tail):
+                errors.append(f"INSERT INTO spine.event_staging has disallowed trailing clause {tail!r}")
     return entries, errors
 
 
@@ -1195,6 +1303,7 @@ def _scope_bindings(
             s_set = _extract_str_set(node.value) if node.value is not None else None
             d_vals = _extract_const_dict_vals(node.value) if node.value is not None else None
             _mark(node.target.id, s_val, s_set, d_vals)
+            _walk(node.annotation)
             if node.value is not None:
                 _walk(node.value)
             return
@@ -1213,12 +1322,30 @@ def _scope_bindings(
         for child in ast.iter_child_nodes(node):
             _walk(child)
 
-    _walk(scope_node)
+    param_names: set[str] = set()
+    if isinstance(scope_node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+        for a in (
+            *scope_node.args.posonlyargs, *scope_node.args.args, *scope_node.args.kwonlyargs,
+            scope_node.args.vararg, scope_node.args.kwarg,
+        ):
+            if a is not None:
+                param_names.add(a.arg)
+                _mark(a.arg)
+    if isinstance(scope_node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+        for stmt in scope_node.body:
+            _walk(stmt)
+    elif isinstance(scope_node, ast.Lambda):
+        _walk(scope_node.body)
+    else:
+        _walk(scope_node)
+    # Exclude pure (un-reassigned) parameters from `bound` so caller-proven helper
+    # parameter sets stay intact while any body-assigned parameter is flagged in `bound`.
+    body_bound = {k for k in bound if k not in param_names or len(str_assigns.get(k, ())) > 1}
     excluded_dicts = excluded | (non_readonly_dicts or set())
     consts = {k: v[0] for k, v in str_assigns.items() if k not in excluded and len(v) == 1 and v[0] is not None}
     str_sets = {k: v[0] for k, v in set_assigns.items() if k not in excluded and len(v) == 1 and v[0] is not None}
     str_dicts = {k: v[0] for k, v in dict_assigns.items() if k not in excluded_dicts and len(v) == 1 and v[0] is not None}
-    return bound, consts, str_sets, str_dicts
+    return body_bound, consts, str_sets, str_dicts
 
 
 def _resolve_static_sql(expr: ast.AST, consts: dict[str, str]) -> str | None:
@@ -1367,7 +1494,7 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
     }
     for node in ast.walk(tree):
         if isinstance(node, ast.Attribute):
-            if node.attr in _BANNED_DB_ESCAPE_ATTRS or node.attr.startswith(("_start_", "_send_")):
+            if _is_banned_db_escape_attr(node.attr):
                 violations.append(f"{relpath}:{node.lineno}: disallowed DB method .{node.attr}")
             if node.attr == "wait":
                 chain = _attr_chain(node)
@@ -1472,10 +1599,10 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
             b, _c, i_sets, i_dicts = _scope_bindings(node, mutated_cross, non_readonly_dicts)
             loc_sets = {k: v for k, v in enc_sets.items() if k not in b}
             loc_dicts = {k: v for k, v in enc_dicts.items() if k not in b}
-            for mapping in (loc_sets, loc_dicts):
-                _pop_args(mapping, node.args)
             loc_sets.update(i_sets)
             loc_dicts.update(i_dicts)
+            for mapping in (loc_sets, loc_dicts):
+                _pop_args(mapping, node.args)
             for stmt in node.body:
                 _record_helper_calls(stmt, loc_sets, loc_dicts, loc_sets, loc_dicts)
             return
@@ -1578,11 +1705,11 @@ def audit_db_and_sql(relpath: str, source: str) -> list[str]:
             local_consts = {k: v for k, v in enclosing_consts.items() if k not in bound}
             local_sets = {k: v for k, v in enclosing_str_sets.items() if k not in bound}
             local_dicts = {k: v for k, v in enclosing_str_dicts.items() if k not in bound}
-            for mapping in (local_consts, local_sets, local_dicts):
-                _pop_args(mapping, node.args)
             local_consts.update(inner_consts)
             local_sets.update(inner_sets)
             local_dicts.update(inner_dicts)
+            for mapping in (local_consts, local_sets, local_dicts):
+                _pop_args(mapping, node.args)
             p_sets: dict[str, set[str]] = {}
             if (
                 node.name in unaliased_helpers
@@ -1729,11 +1856,15 @@ def _check_recorded_dek_registry_insert(where: str, sql_text: str, params) -> li
             return [f"{where}: INSERT INTO spine.dek_registry must use VALUES (...)"]
         cur = col_close + 1 + vals_match.end()
         found_row = False
+        expect_row = True
+        last_row_close = -1
         while cur < len(no_comments):
             row_close = _read_balanced_parens(no_comments, cur)
             if row_close < 0:
                 return [f"{where}: unparseable VALUES in INSERT INTO spine.dek_registry"]
             found_row = True
+            expect_row = False
+            last_row_close = row_close
             val_items = _split_top_level_sql(no_comments[cur + 1 : row_close], cur + 1)
             if len(val_items) != len(cols):
                 return [f"{where}: VALUES length mismatch in INSERT INTO spine.dek_registry"]
@@ -1757,13 +1888,17 @@ def _check_recorded_dek_registry_insert(where: str, sql_text: str, params) -> li
             while nxt < len(no_comments) and no_comments[nxt].isspace():
                 nxt += 1
             if nxt < len(no_comments) and no_comments[nxt] == ",":
+                expect_row = True
                 cur = nxt + 1
                 while cur < len(no_comments) and no_comments[cur].isspace():
                     cur += 1
                 continue
             break
-        if not found_row:
+        if not found_row or expect_row:
             return [f"{where}: INSERT INTO spine.dek_registry missing VALUES row"]
+        tail = _extract_stmt_tail(no_comments, last_row_close + 1)
+        if not _ALLOWED_INSERT_TAIL_RE.fullmatch(tail):
+            return [f"{where}: INSERT INTO spine.dek_registry has disallowed trailing clause {tail!r}"]
     return []
 
 
@@ -1953,6 +2088,23 @@ class TestUnderstandDbAndSqlIsolation(unittest.TestCase):
             v for rel in sorted(EXPECTED_UNDERSTAND_FILES)
             for v in audit_db_and_sql(rel, (UNDERSTAND_DIR / rel).read_text(encoding="utf-8"))
         ], [])
+
+    def test_psycopg_internal_execution_helpers_are_all_banned(self):
+        """Dynamically verify dir() of psycopg Cursor/Connection/ServerCursor/Pipeline."""
+        risky_tokens = ("exec", "query", "send", "copy", "stream", "pipe", "prep", "declare", "describe", "tpc", "gen")
+        for cls in (
+            psycopg.Cursor, psycopg.AsyncCursor, psycopg.ServerCursor, psycopg.AsyncServerCursor,
+            psycopg.ClientCursor, psycopg.RawCursor, psycopg.Connection, psycopg.AsyncConnection,
+            psycopg.Pipeline,
+        ):
+            for attr in dir(cls):
+                if attr.startswith("__") or attr in _EXEC_ATTRS:
+                    continue
+                if attr.startswith("_") and (attr.endswith("_gen") or any(tok in attr for tok in risky_tokens)):
+                    self.assertTrue(
+                        _is_banned_db_escape_attr(attr),
+                        f"unbanned psycopg internal execution helper: {cls.__name__}.{attr}",
+                    )
 
     def test_runtime_recording_cursor_health_store(self):
         state = {"outcomes": []}
@@ -2279,6 +2431,20 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("contracts.py", "class M(BaseModel):\n    __annotations__ = {'x': \"__import__('os')\"}\n"),
             ("contracts.py", "def f(m):\n    m.__annotations__['x'] = 'int'\n"),
             ("contracts.py", "def f(m):\n    m.model_rebuild(force=True)\n"),
+            ("contracts.py", "def f():\n    return type(object) == _Trap()\n"),
+            ("contracts.py", "def f():\n    return type(object) != _Trap()\n"),
+            ("contracts.py", "def f():\n    return type(object) in _Trap()\n"),
+            ("contracts.py", "def f():\n    return type(object) is _Trap()\n"),
+            ("contracts.py", "def f(a):\n    return a == type(object) is int\n"),
+            ("contracts.py", "from __future__ import annotations\nfrom pydantic import BaseModel\nclass _Holder(BaseModel):\n    t: type[int]\ndef f():\n    return _Holder.model_fields['t'].annotation\n"),
+            ("contracts.py", "from __future__ import annotations\nfrom pydantic import BaseModel\nclass _Holder(BaseModel):\n    t: type[int]\n"),
+            ("pipeline.py", "from __future__ import annotations\nfrom dataclasses import dataclass\n@dataclass\nclass _Holder:\n    t: type[int]\ndef f():\n    return _Holder.__dataclass_fields__['t'].type\n"),
+            ("contracts.py", "from __future__ import annotations\nfrom pydantic import BaseModel\nclass M(BaseModel):\n    x: int = 1\ndef f():\n    M.model_fields['x'].annotation = \"__import__('os')\"\n    M.update_forward_refs()\n"),
+            ("contracts.py", "from __future__ import annotations\nfrom pydantic import BaseModel\nclass M(BaseModel):\n    x: int = 1\ndef f():\n    return M.model_fields\n"),
+            ("pipeline.py", "def f(c):\n    return type(c).model_fields['x']\n"),
+            ("contracts.py", "def f(m):\n    return m.__pydantic_fields__\n"),
+            ("contracts.py", "def f(m):\n    return m.__annotate__\n"),
+            ("contracts.py", "class _H:\n    def __pydantic_init_subclass__(cls, **kw):\n        pass\n"),
             ("contracts.py", "def f(x: \"eval('1')\"):\n    return x\n"),
             ("contracts.py", "def f():\n    T = type(object)\n    return T\n"),
             ("contracts.py", "def f():\n    t = type\n    return t\n"),
@@ -2320,6 +2486,19 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
             ("runs.py", "def f(pq_mod):\n    pq_mod.PGconn.connectdb(b'')\n"),
             ("runs.py", "def f(pg):\n    pg.exec_params(b'DELETE FROM spine.reports', [])\n"),
             ("runs.py", "def f(pg):\n    pg.send_query_params(b'DELETE FROM spine.reports', [])\n"),
+            ("runs.py", "def f(cur):\n    return list(cur._executemany_gen_no_pipeline('DELETE FROM spine.reports', [()]))\n"),
+            ("runs.py", "def f(cur):\n    return list(cur._executemany_gen_pipeline('DELETE FROM spine.reports', [()]))\n"),
+            ("runs.py", "def f(cur):\n    return cur._stream_send_gen()\n"),
+            ("runs.py", "def f(cur):\n    return cur._declare_gen('DELETE FROM spine.reports')\n"),
+            ("runs.py", "def f(cur):\n    return cur._maybe_prepare_gen('DELETE FROM spine.reports')\n"),
+            ("runs.py", "def f(conn):\n    return conn._pipeline_nolock()\n"),
+            ("runs.py", "def attack_ro(cur, SQL):\n    if False:\n        SQL = 'SELECT 1'\n    cur.execute(SQL)\n"),
+            ("runs.py", "def attack_kw(cur, *, SQL):\n    if False:\n        SQL = 'SELECT 1'\n    cur.execute(SQL)\n"),
+            ("runs.py", "def attack_es(cur, t, c, lit, p):\n    if False:\n        lit = 'understand.step_completed'\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\n"),
+            ("runs.py", "def attack_d(cur, t, c, d, p):\n    if False:\n        d = {0: 'understand.step_completed'}\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, d[0], p))\n"),
+            ("pipeline.py", "def _h(cur, t, c, lit, p):\n    cur.execute('INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, %s, %s)', (t, c, lit, p))\ndef caller(cur, t, c, lit, p):\n    if False:\n        lit = 'understand.step_completed'\n    _h(cur, t, c, lit, p)\n"),
+            ("runs.py", "def f(cur, t, c, p):\n    cur.execute(\"INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, 'understand.card_landed', %s) UNION ALL VALUES (%s, %s, 'notify.send_approved', %s)\", (t, c, p, t, c, p))\n"),
+            ("runs.py", "def f(cur, t, c, p):\n    cur.execute(\"INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) VALUES (%s, %s, 'understand.card_landed', %s) UNION ALL SELECT %s, %s, 'notify.send_approved', %s\", (t, c, p, t, c, p))\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef f(cur, q):\n    SQL = q\n    cur.execute(SQL)\n"),
             ("runs.py", "SQL = 'SELECT 1'\ndef g(q):\n    global SQL\n    SQL = q\ndef f(cur):\n    cur.execute(SQL)\n"),
             ("runs.py", "SQL = 'SELECT 1'\nf = lambda cur, SQL: cur.execute(SQL)\n"),
@@ -2494,6 +2673,28 @@ class TestUnderstandIsolationGuardSelfTests(unittest.TestCase):
                 "VALUES (%s, %s, 'understand.card_landed', %s) "
                 "ON CONFLICT (staging_id) DO UPDATE SET literal = 'notify.send_approved'",
                 ("t1", "c1", "{}"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'understand.card_landed', %s) "
+                "UNION ALL VALUES (%s, %s, 'notify.send_approved', %s)",
+                ("t1", "c1", "{}", "t1", "c1", "{}"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'understand.card_landed', %s) "
+                "INTERSECT VALUES (%s, %s, 'notify.send_approved', %s)",
+                ("t1", "c1", "{}", "t1", "c1", "{}"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.dek_registry (tenant_id, data_class) "
+                "VALUES (%s, 'ai_prose') UNION ALL VALUES (%s, 'report_content')",
+                ("t1", "t1"),
+            )]),
+            ("runs.py", [(
+                "INSERT INTO spine.dek_registry (tenant_id, data_class) "
+                "VALUES (%s, 'ai_prose') UNION ALL SELECT %s, 'report_content'",
+                ("t1", "t1"),
             )]),
         ):
             with self.subTest(relpath=relpath, sql=stmts[0][0]):
