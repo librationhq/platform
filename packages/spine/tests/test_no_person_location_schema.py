@@ -993,7 +993,7 @@ def _check_invariant_3_stmt(
         if not sub:
             continue
         sh = _norm(sub[0])
-        if sh in ("copy", "prepare", "load", "import"):
+        if sh in ("copy", "prepare", "load", "import", "discard"):
             violations.append(f"L{sub[0].line} [Inv3]: forbidden statement {sh.upper()}")
         elif sh == "do":
             depth = 0
@@ -1126,6 +1126,14 @@ def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
                 not t.quoted and _norm(t) in ("join", "select") for t in sub_toks[:k]
             ):
                 return True
+            return False
+        if (
+            w == "type"
+            and sub_head == "alter"
+            and len(sub_toks) >= 2
+            and not sub_toks[1].quoted
+            and _norm(sub_toks[1]) == "table"
+        ):
             return False
         if w in _PGCAT_CLAUSE_STOPS:
             if sub_head in ("comment", "security") and w in ("column", "constraint"):
@@ -1286,8 +1294,6 @@ def _check_invariant_4_stmt(
             or (not stmt[i + 1].quoted and _norm(stmt[i + 1]) == "all")
         ):
             violations.append(f"L{tok.line} [Inv4]: forbidden RESET {_norm(stmt[i + 1]).upper()}")
-        elif kw == "discard":
-            violations.append(f"L{tok.line} [Inv4]: forbidden DISCARD")
 
     # 4a'. Unpinned %TYPE / %ROWTYPE type indirection forbidden everywhere
     for i in range(1, len(stmt)):
@@ -2234,23 +2240,29 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             "DISCARD ALL;",
             "DISCARD TEMP;",
             "DO $$ BEGIN DISCARD ALL; END $$;",
+            "DO $$ BEGIN <<lbl>> DISCARD TEMP; END $$;",
         ):
-            self._assert_rejected(sql, "[Inv4]")
+            self._assert_rejected(sql, "[Inv3]")
 
-        # Negative guards kept intact for [P2-5], [P2-6], [P2-7]
+        # Negative guards kept intact for [P2-5], [P2-6], [P2-7], and ON TYPE pg_catalog.*
         for sql in (
             "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, return, 'pg_temp' AS $$ SELECT 1 $$;",
             "ALTER TABLE spine.cards ALTER ROLE r RESET ALL;",
             "CREATE FUNCTION language() RETURNS int LANGUAGE plpython3u AS $$ return 1 $$;",
+            "COMMENT ON TYPE pg_catalog.text IS 'x';",
+            "GRANT USAGE ON TYPE pg_catalog.text TO spine_app;",
         ):
             self._assert_rejected(sql)
 
-        # [P2-5], [P2-6], [P2-7] Valid PG18 SQL false positives fixed
+        # [P2-5], [P2-6], [P2-7] & Delta [P2-1]/[P2-2] valid PG18 SQL false positives fixed
         for valid_sql in (
             "CREATE FUNCTION spine.f() RETURNS text LANGUAGE sql SET search_path = pg_catalog RETURN 'hello';",
             "ALTER TABLE spine.cards ALTER base RESET (n_distinct);",
             "CREATE FUNCTION language() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;",
             'CREATE FUNCTION "as"() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
+            "CREATE TABLE spine.t (id uuid, discard bool);",
+            "SELECT discard FROM spine.t;",
+            "ALTER TABLE spine.cards ALTER base TYPE pg_catalog.text;",
         ):
             self._assert_allowed(valid_sql)
 
