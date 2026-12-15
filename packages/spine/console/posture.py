@@ -543,15 +543,15 @@ def authorized_serious_event_scopes(
     Fail-closed: non-canonical handles, inactive seats, non-approvers, and
     shield seats all return `(False, frozenset())`.
     """
-    tid = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(conn):
         with conn.cursor() as cur:
-            assert_session_tenant(cur, tid)
+            assert_session_tenant(cur, tenant_id)
             if not roles.is_canonical_operator_handle(actor_ref):
                 return (False, frozenset())
             cur.execute(
                 _AUTHORIZED_SERIOUS_EVENT_SCOPES,
-                {"t": tid, "h": actor_ref},
+                {"t": tenant_id, "h": actor_ref},
             )
             rows = cur.fetchall()
     if not rows:
