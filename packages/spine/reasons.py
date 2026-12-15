@@ -209,17 +209,17 @@ def require_visible_single_line(
 
 
 def require_canonical_uuid(value: object, *, field: str = "id") -> str:
-    """Validate a caller-supplied PostgreSQL UUID input (UUID object,
-    hyphenated, 32-hex, or braced) and return canonical lowercase hyphenated
-    RFC-4122 text.
+    """Validate a caller-supplied PostgreSQL UUID input (exact `uuid.UUID`,
+    or exact `str` in hyphenated, 32-hex, or braced form) and return canonical
+    lowercase hyphenated RFC-4122 text.
 
     Raises `ValueError` before any SQL when `value` is malformed, uses a
-    non-PostgreSQL `urn:uuid:` prefix, carries whitespace/newlines, or is not
-    a UUID/str.
+    non-PostgreSQL `urn:uuid:` prefix, carries whitespace/newlines, is a
+    `str`/`uuid.UUID` subclass, or is not a UUID/str.
     """
-    if isinstance(value, uuid.UUID):
+    if type(value) is uuid.UUID:
         return str(value)
-    if not isinstance(value, str) or _PG_UUID_RE.fullmatch(value) is None:
+    if type(value) is not str or _PG_UUID_RE.fullmatch(value) is None:
         raise ValueError(
             f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
             f"got {value!r}")

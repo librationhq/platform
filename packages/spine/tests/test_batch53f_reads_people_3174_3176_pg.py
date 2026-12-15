@@ -182,15 +182,28 @@ class Batch53fReadsPeople3174To3176PgTest(unittest.TestCase):
         finally:
             bare.close()
 
-        # 2. Permissive uuid.UUID aliasing rejected without raw card_id reflection.
+        # 2. Permissive uuid.UUID aliasing & raw PII reflection rejected on
+        #    both notice_read and disposition_read.
         hex32 = card_id.replace("-", "")
         misplaced = f"{hex32[:4]}-{hex32[4:12]}-{hex32[12:16]}-{hex32[16:20]}-{hex32[20:]}"
-        for bad_card in (f"urn:uuid:{card_id}", misplaced, f" {card_id} ", f"\u00a0{card_id}"):
-            with self.subTest(bad_card=repr(bad_card)):
-                with self.assertRaises(LookupError) as caught:
-                    notice_read.read_notices(self.app_conn, tenant_id=T1, card_id=bad_card)
-                self.assertEqual(caught.exception.args, ("card_not_found",))
-                self.assertNotIn(bad_card, str(caught.exception))
+        absent_card = "00000000-0000-4000-8000-00000000dead"
+        for bad_card in (
+            f"urn:uuid:{card_id}",
+            misplaced,
+            f" {card_id} ",
+            f"\u00a0{card_id}",
+            "alice@example.edu\x1b[31m",
+            absent_card,
+        ):
+            for reader_name, reader_fn in (
+                ("notice_read", notice_read.read_notices),
+                ("disposition_read", disposition_read.read_disposition_facts),
+            ):
+                with self.subTest(reader=reader_name, bad_card=repr(bad_card)):
+                    with self.assertRaises(LookupError) as caught:
+                        reader_fn(self.app_conn, tenant_id=T1, card_id=bad_card)
+                    self.assertEqual(caught.exception.args, ("card_not_found",))
+                    self.assertNotIn(bad_card, str(caught.exception))
 
         # 3. Valid PG UUID forms resolve canonically.
         for good_card in (card_id.upper(), hex32, f"{{{card_id.upper()}}}"):

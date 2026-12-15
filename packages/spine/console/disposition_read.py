@@ -113,7 +113,14 @@ def read_disposition_facts(conn, *, tenant_id: str,
                     "tenant_id must be a valid UUID "
                     "(hyphenated, 32-hex, or braced)"
                 ) from None
-        holds = read_holds(conn, tenant_id=tenant_id, card_id=card_id)
+            try:
+                wanted = require_canonical_uuid(card_id, field="card_id")
+            except ValueError:
+                raise LookupError("card_not_found") from None
+        try:
+            holds = read_holds(conn, tenant_id=tenant_id, card_id=wanted)
+        except LookupError:
+            raise LookupError("card_not_found") from None
         wanted = holds.card_id
         with conn.cursor() as cur:
             cur.execute("SELECT base FROM spine.cards WHERE tenant_id=%s AND card_id=%s",

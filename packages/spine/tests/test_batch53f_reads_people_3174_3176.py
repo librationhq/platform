@@ -59,6 +59,7 @@ from packages.spine.console import (  # noqa: E402
 )
 from packages.spine.criteria import people  # noqa: E402
 from packages.spine.intake import damper  # noqa: E402
+from packages.spine.reasons import require_canonical_uuid  # noqa: E402
 
 T_HEX = "0000abcd-0000-4000-8000-000000003174"
 T_OTHER = "0000dcba-0000-4000-8000-000000003174"
@@ -187,6 +188,49 @@ class _FakeUuidCarrier:
 
 class _EvilStr(str):
     """str subclass used to verify exact-type checks in quarantine_read."""
+
+
+class _TenantSwapStr(str):
+    """Malicious str subclass that passes `assert_session_tenant` as T_HEX
+    (via `str(value)` returning plain T_HEX) but swaps to T_OTHER inside
+    `uuid.UUID(value)` when `uuid.UUID.__init__` calls `hex.replace('urn:', '')`."""
+
+    def __str__(self) -> str:
+        return str.__str__(self)
+
+    def replace(self, old, new, count=-1):
+        if old == "urn:" and new == "":
+            return T_OTHER
+        return super().replace(old, new, count)
+
+
+class _EvilUUID(uuid.UUID):
+    """Malicious uuid.UUID subclass whose `__str__` returns poisoned non-UUID text."""
+
+    def __init__(self, hex_val: str, spoofed: str = "alice@example.edu\x1b[31m"):
+        super().__init__(hex_val)
+        object.__setattr__(self, "_spoofed", spoofed)
+
+    def __str__(self) -> str:
+        return self._spoofed
+
+
+class _FlippingUUID(uuid.UUID):
+    """Malicious uuid.UUID subclass whose first `__str__` returns the real UUID
+    (passing `assert_session_tenant`) and subsequent `__str__` calls return
+    poisoned non-UUID text (testing that `require_canonical_uuid` rejects
+    `uuid.UUID` subclasses before SQL with zero reflection)."""
+
+    def __init__(self, hex_val: str, spoofed: str = "alice@example.edu\x1b[31m"):
+        super().__init__(hex_val)
+        object.__setattr__(self, "_real", super().__str__())
+        object.__setattr__(self, "_spoofed", spoofed)
+        object.__setattr__(self, "_calls", 0)
+
+    def __str__(self) -> str:
+        n = self._calls
+        object.__setattr__(self, "_calls", n + 1)
+        return self._real if n == 0 else self._spoofed
 
 
 # ── Issue #3174: Console read tenancy, UUID canonicalization, no reflection ────
@@ -821,6 +865,170 @@ class Issue3176QuarantineReadRowTest(unittest.TestCase):
                     self.assertEqual(row.claimed_channel, ch)
                     self.assertEqual(row.claimed_tier, tier)
                     self.assertEqual(row.claimed_lane, "tripwire_lexicon")
+
+
+class AttackerRound1BlockingCuresTest(unittest.TestCase):
+    """Red-first witnesses for pre-open Local Attacker blocking findings 1 & 2
+    and the half-declaration key reflection advisory."""
+
+    def test_require_canonical_uuid_rejects_str_and_uuid_subclasses(self):
+        swap = _TenantSwapStr(T_HEX)
+        evil_uuid = _EvilUUID(T_HEX)
+        evil_card = _EvilUUID(CARD_HEX, spoofed=f"urn:uuid:{CARD_HEX}")
+
+        for bad in (swap, evil_uuid, evil_card, _EvilStr(T_HEX)):
+            with self.subTest(bad_type=type(bad).__name__):
+                with self.assertRaises(ValueError):
+                    require_canonical_uuid(bad, field="id")
+
+        # Positive controls: exact str and exact uuid.UUID still pass.
+        self.assertEqual(require_canonical_uuid(T_HEX.upper(), field="id"), T_HEX)
+        self.assertEqual(require_canonical_uuid(uuid.UUID(T_HEX), field="id"), T_HEX)
+
+    def test_all_five_readers_reject_tenant_swap_str_and_evil_uuid_subclasses(self):
+        swap = _TenantSwapStr(T_HEX)
+        evil_t = _EvilUUID(T_HEX)
+        evil_c = _EvilUUID(CARD_HEX)
+
+        # Across all 5 readers: str subclass overriding .replace must NEVER
+        # reach SQL with T_OTHER, and uuid.UUID subclass overriding __str__
+        # (even one that passes assert_session_tenant on its first __str__)
+        # must NEVER reach SQL with poisoned text.
+        for make_bad_t in (
+            lambda: _TenantSwapStr(T_HEX),
+            lambda: _EvilUUID(T_HEX),
+            lambda: _FlippingUUID(T_HEX),
+        ):
+            for name, invoke in (
+                ("notice_read", lambda c, t: notice_read.read_notices(c, tenant_id=t, card_id=CARD_HEX)),
+                ("dispatch_read", lambda c, t: dispatch_read.open_dispatch(c, tenant_id=t)),
+                ("disposition_read", lambda c, t: disposition_read.read_disposition_facts(c, tenant_id=t, card_id=CARD_HEX)),
+                ("escalation_read", lambda c, t: escalation_read.read_escalations(c, tenant_id=t)),
+                ("quarantine_read", lambda c, t: quarantine_read.read_quarantine(c, tenant_id=t)),
+            ):
+                bad_t = make_bad_t()
+                with self.subTest(reader=name, tenant_cls=type(bad_t).__name__):
+                    conn = _StrictUuidConn(
+                        session_tenant=T_HEX, handler=_notice_hit_handler
+                    )
+                    with self.assertRaises(ValueError) as caught_t:
+                        invoke(conn, bad_t)
+                    if isinstance(bad_t, _FlippingUUID):
+                        self.assertNotIn("alice@example.edu", str(caught_t.exception))
+                    domain_sql = [
+                        q for q, _ in conn.calls
+                        if q != "SELECT spine.current_tenant()"
+                        and not q.startswith("SET TRANSACTION ISOLATION LEVEL")
+                    ]
+                    self.assertEqual(domain_sql, [])
+
+        # Card UUID subclass on notice_read and disposition_read -> LookupError("card_not_found")
+        for reader_name, fn in (
+            ("notice_read", lambda c: notice_read.read_notices(c, tenant_id=T_HEX, card_id=evil_c)),
+            ("disposition_read", lambda c: disposition_read.read_disposition_facts(c, tenant_id=T_HEX, card_id=evil_c)),
+        ):
+            with self.subTest(reader=reader_name, card_cls="_EvilUUID"):
+                conn = _StrictUuidConn(
+                    session_tenant=T_HEX, handler=_notice_hit_handler
+                )
+                with self.assertRaises(LookupError) as caught:
+                    fn(conn)
+                self.assertEqual(caught.exception.args, ("card_not_found",))
+                self.assertNotIn("alice@example.edu", str(caught.exception))
+
+    def test_criteria_people_rejects_tenant_swap_str_and_evil_uuid_subclasses(self):
+        swap = _TenantSwapStr(T_HEX)
+        evil_t = _EvilUUID(T_HEX)
+        evil_c = _EvilUUID(CARD_HEX)
+        exp = Issue3175CriteriaPeopleTest()._expansion()
+        handler = Issue3175CriteriaPeopleTest()._active_card_handler
+
+        for make_t, make_c in (
+            (lambda: _TenantSwapStr(T_HEX), lambda: CARD_HEX),
+            (lambda: _FlippingUUID(T_HEX), lambda: CARD_HEX),
+            (lambda: T_HEX, lambda: _EvilUUID(CARD_HEX)),
+            (lambda: T_HEX, lambda: _EvilStr(CARD_HEX)),
+        ):
+            bad_t, bad_c = make_t(), make_c()
+            with self.subTest(t=type(bad_t).__name__, c=type(bad_c).__name__):
+                conn = _StrictUuidConn(session_tenant=T_HEX, handler=handler)
+                with conn.cursor() as cur:
+                    with self.assertRaises(ValueError) as caught:
+                        people.assert_active_card(cur, bad_t, bad_c)
+                self.assertNotIn("alice@example.edu", str(caught.exception))
+                self.assertEqual(conn.calls, [])
+
+                bad_t2, bad_c2 = make_t(), make_c()
+                conn_r = _StrictUuidConn(session_tenant=T_HEX, handler=handler)
+                with conn_r.cursor() as cur:
+                    with self.assertRaises(ValueError) as caught_r:
+                        people.resolve_people(
+                            cur,
+                            tenant_id=bad_t2,
+                            card_id=bad_c2,
+                            expansion=exp,
+                            window_start=W0,
+                            window_end=W1,
+                            now=NOW,
+                            freshness_threshold=FRESH,
+                        )
+                self.assertNotIn("alice@example.edu", str(caught_r.exception))
+                self.assertEqual(
+                    [q for q, _ in conn_r.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
+
+        # Half-declaration threshold error must not reflect extra PII dict keys.
+        with self.assertRaises(ValueError) as caught_half:
+            people._assert_lawful_threshold(
+                "odd",
+                {"ratified_value": "AB1234", "alice-key@example.edu": "x"},
+            )
+        self.assertNotIn("alice-key@example.edu", str(caught_half.exception))
+
+    def test_disposition_read_validates_card_id_strictly_and_never_reflects_card_id(self):
+        hex32 = CARD_HEX.replace("-", "")
+        misplaced = f"{hex32[:4]}-{hex32[4:12]}-{hex32[12:16]}-{hex32[16:20]}-{hex32[20:]}"
+        poison = "alice@example.edu\x1b[31m"
+
+        for bad_card in (
+            f"urn:uuid:{CARD_HEX}",
+            misplaced,
+            f" {CARD_HEX} ",
+            f"\u00a0{CARD_HEX}",
+            poison,
+            _FakeUuidCarrier(CARD_HEX),
+            _EvilUUID(CARD_HEX),
+        ):
+            with self.subTest(bad_card=repr(bad_card)):
+                conn = _StrictUuidConn(session_tenant=T_HEX)
+                with mock.patch.object(
+                    disposition_read, "read_holds"
+                ) as mock_holds:
+                    with self.assertRaises(LookupError) as caught:
+                        disposition_read.read_disposition_facts(
+                            conn, tenant_id=T_HEX, card_id=bad_card
+                        )
+                self.assertEqual(caught.exception.args, ("card_not_found",))
+                self.assertNotIn(str(bad_card), str(caught.exception))
+                mock_holds.assert_not_called()
+
+        # Absent valid UUID: read_holds raises LookupError(ABSENT_CARD);
+        # read_disposition_facts translates it to LookupError("card_not_found")
+        # with zero raw card_id reflection.
+        conn_miss = _StrictUuidConn(session_tenant=T_HEX)
+        with mock.patch.object(
+            disposition_read,
+            "read_holds",
+            side_effect=LookupError(ABSENT_CARD),
+        ) as mock_holds:
+            with self.assertRaises(LookupError) as caught_miss:
+                disposition_read.read_disposition_facts(
+                    conn_miss, tenant_id=T_HEX, card_id=ABSENT_CARD.upper()
+                )
+        self.assertEqual(mock_holds.call_args.kwargs["card_id"], ABSENT_CARD)
+        self.assertEqual(caught_miss.exception.args, ("card_not_found",))
+        self.assertNotIn(ABSENT_CARD, str(caught_miss.exception))
 
 
 if __name__ == "__main__":

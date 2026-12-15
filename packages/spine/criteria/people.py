@@ -910,8 +910,8 @@ def _assert_lawful_threshold(name: str, value) -> None:
             and set(value) != {"consumed", "ratified_value", "why"}):
         raise ValueError(
             f"threshold {name!r} carries some of a `not_consumed()` "
-            f"declaration's fields and not all of them "
-            f"({sorted(value)}); a half-declaration cannot be read as "
+            f"declaration's fields and not all of them; "
+            f"a half-declaration cannot be read as "
             f"either a value or an absence, and this row is immutable")
     if (isinstance(value, dict)
             and set(value) == {"consumed", "ratified_value", "why"}):
