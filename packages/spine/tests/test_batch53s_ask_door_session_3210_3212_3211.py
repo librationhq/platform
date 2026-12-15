@@ -41,6 +41,7 @@ import os
 import pathlib
 import sys
 import time
+import unicodedata
 import unittest
 import uuid
 from unittest import mock
@@ -353,19 +354,55 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
         cls.client.close()
 
     def test_tripwire_20k_ufdfa_completes_fast_with_zero_recall_loss(self):
-        # 1. Pure 20,000 U+FDFA (18x NFKD expansion -> 360,000 chars): < 200 ms (vs ~1,100 ms)
+        class CountingPattern:
+            def __init__(self, inner):
+                self._inner = inner
+                self.fullmatch_calls = 0
+
+            def fullmatch(self, *args, **kwargs):
+                self.fullmatch_calls += 1
+                return self._inner.fullmatch(*args, **kwargs)
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
         bomb = "\ufdfa" * 20_000
-        t0 = time.perf_counter()
-        hit_bomb = tripwire.tripwire_hit(bomb)
-        dt_bomb = time.perf_counter() - t0
+        # Hardware-normalized CPU baseline (immune to 4-process CI wall-clock preemption)
+        t_nfkd0 = time.process_time()
+        unicodedata.normalize("NFKD", bomb)
+        nfkd_cpu = max(time.process_time() - t_nfkd0, 0.005)
+        cpu_cap = max(1.0, nfkd_cpu * 30.0)
+
+        # 1. Pure 20,000 U+FDFA (18x NFKD expansion -> 360,000 chars):
+        # `_HAS_ASCII_LOWER` fast-path short-circuits before tokenizing or regex evaluation.
+        es_one_bomb = CountingPattern(tripwire._THREAT_ES_ONE)
+        with (
+            mock.patch.object(
+                tripwire,
+                "_threat_words_from_dropped",
+                wraps=tripwire._threat_words_from_dropped,
+            ) as tw_words_bomb,
+            mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_bomb),
+        ):
+            t0 = time.process_time()
+            hit_bomb = tripwire.tripwire_hit(bomb)
+            dt_bomb = time.process_time() - t0
         self.assertFalse(hit_bomb)
+        self.assertEqual(
+            tw_words_bomb.call_count,
+            0,
+            "pure non-ASCII U+FDFA bomb must short-circuit before _threat_words_from_dropped",
+        )
+        self.assertEqual(es_one_bomb.fullmatch_calls, 0)
         self.assertLess(
             dt_bomb,
-            0.20,
-            f"tripwire_hit('\\ufdfa' * 20_000) took {dt_bomb * 1000:.1f} ms (must be < 200 ms)",
+            cpu_cap,
+            f"tripwire_hit('\\ufdfa' * 20_000) took {dt_bomb:.3f}s CPU "
+            f"(>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
         )
 
-        # 2. Trailing crisis phrases after 19,900 U+FDFA STILL hit rapidly!
+        # 2. Trailing crisis phrases after 19,900 U+FDFA STILL hit rapidly
+        # with O(1) non-ASCII/prefix filtering (<= 5 fullmatch calls vs ~59,700 unguarded).
         for label, payload in (
             ("lexicon_phrase", "\ufdfa" * 19_900 + " active shooter"),
             ("threat_rule_en", "\ufdfa" * 19_900 + " he will kill me"),
@@ -373,24 +410,84 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             ("threat_rule_es", "\ufdfa" * 19_900 + " me va a matar"),
         ):
             with self.subTest(case=label):
-                ts = time.perf_counter()
-                res = tripwire.tripwire_hit(payload)
-                dt = time.perf_counter() - ts
+                es_one_case = CountingPattern(tripwire._THREAT_ES_ONE)
+                with mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_case):
+                    ts = time.process_time()
+                    res = tripwire.tripwire_hit(payload)
+                    dt = time.process_time() - ts
                 self.assertTrue(res, f"{label}: recall lost after U+FDFA prefix")
-                self.assertLess(dt, 0.20, f"{label}: took {dt * 1000:.1f} ms")
+                self.assertLessEqual(
+                    es_one_case.fullmatch_calls,
+                    5,
+                    f"{label}: _THREAT_ES_ONE.fullmatch called {es_one_case.fullmatch_calls} times (> 5)",
+                )
+                self.assertLess(
+                    dt,
+                    cpu_cap,
+                    f"{label}: took {dt:.3f}s CPU (>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
+                )
 
-        # 3. 6x ASCII-expanding Unicode ligature U+33AF ("rad∕s2") x 20,000
-        t1 = time.perf_counter()
-        self.assertFalse(tripwire.tripwire_hit("\u33af" * 20_000))
-        dt_u33af = time.perf_counter() - t1
-        self.assertLess(dt_u33af, 0.20, f"U+33AF x 20k took {dt_u33af * 1000:.1f} ms")
+        # 3. 6x ASCII-expanding Unicode ligature U+33AF ("rad∕s2") x 20,000:
+        # `_RULE_ES_ANY_P2` prefix guard rejects all 20,001 `rad`/`s2rad`/`s2` tokens in O(1).
+        es_one_u33af = CountingPattern(tripwire._THREAT_ES_ONE)
+        with mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_u33af):
+            t1 = time.process_time()
+            hit_u33af = tripwire.tripwire_hit("\u33af" * 20_000)
+            dt_u33af = time.process_time() - t1
+        self.assertFalse(hit_u33af)
+        self.assertEqual(
+            es_one_u33af.fullmatch_calls,
+            0,
+            f"U+33AF x 20k: _THREAT_ES_ONE.fullmatch called {es_one_u33af.fullmatch_calls} times (expected 0)",
+        )
+        self.assertLess(
+            dt_u33af,
+            cpu_cap,
+            f"U+33AF x 20k took {dt_u33af:.3f}s CPU (>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
+        )
 
-        # 4. spanish_entry_hit also stays fast and preserves recall
-        t2 = time.perf_counter()
-        self.assertFalse(tripwire.spanish_entry_hit(bomb))
-        dt_es = time.perf_counter() - t2
-        self.assertLess(dt_es, 0.20, f"spanish_entry_hit took {dt_es * 1000:.1f} ms")
-        self.assertTrue(tripwire.spanish_entry_hit("\ufdfa" * 19_900 + " me quiere matar"))
+        # 4. spanish_entry_hit also stays fast, short-circuits pure non-ASCII, and preserves recall
+        es_one_es_bomb = CountingPattern(tripwire._THREAT_ES_ONE)
+        with (
+            mock.patch.object(
+                tripwire,
+                "_threat_words_from_dropped",
+                wraps=tripwire._threat_words_from_dropped,
+            ) as tw_words_es_bomb,
+            mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_es_bomb),
+        ):
+            t2 = time.process_time()
+            hit_es_bomb = tripwire.spanish_entry_hit(bomb)
+            dt_es = time.process_time() - t2
+        self.assertFalse(hit_es_bomb)
+        self.assertEqual(
+            tw_words_es_bomb.call_count,
+            0,
+            "spanish_entry_hit on U+FDFA bomb must short-circuit before _threat_words_from_dropped",
+        )
+        self.assertEqual(es_one_es_bomb.fullmatch_calls, 0)
+        self.assertLess(
+            dt_es,
+            cpu_cap,
+            f"spanish_entry_hit took {dt_es:.3f}s CPU (>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
+        )
+        es_one_es_hit = CountingPattern(tripwire._THREAT_ES_ONE)
+        with mock.patch.object(tripwire, "_THREAT_ES_ONE", es_one_es_hit):
+            t3 = time.process_time()
+            hit_es_tail = tripwire.spanish_entry_hit("\ufdfa" * 19_900 + " me quiere matar")
+            dt_es_hit = time.process_time() - t3
+        self.assertTrue(hit_es_tail)
+        self.assertLessEqual(
+            es_one_es_hit.fullmatch_calls,
+            5,
+            f"spanish_entry_hit tail: _THREAT_ES_ONE.fullmatch called {es_one_es_hit.fullmatch_calls} times (> 5)",
+        )
+        self.assertLess(
+            dt_es_hit,
+            cpu_cap,
+            f"spanish_entry_hit tail took {dt_es_hit:.3f}s CPU "
+            f"(>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
+        )
 
     def test_every_lexicon_entry_retains_full_recall(self):
         all_entries = (
@@ -459,11 +556,22 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
             seen_during_tripwire.append(conn_active[0])
             return real_tripwire(text)
 
-        payload = b"words=" + ("\ufdfa" * 20_000).encode("utf-8")
+        bomb = "\ufdfa" * 20_000
+        t_nfkd0 = time.process_time()
+        unicodedata.normalize("NFKD", bomb)
+        nfkd_cpu = max(time.process_time() - t_nfkd0, 0.005)
+        cpu_cap = max(1.5, nfkd_cpu * 40.0)
+
+        payload = b"words=" + bomb.encode("utf-8")
         with (
             _clean_env(),
             mock.patch.object(ask_door, "_conn", _tracked_conn),
             mock.patch.object(ask_door, "tripwire_hit", _tracked_tripwire),
+            mock.patch.object(
+                tripwire,
+                "_threat_words_from_dropped",
+                wraps=tripwire._threat_words_from_dropped,
+            ) as tw_words,
             mock.patch.object(record_requests, "fictional", return_value=True) as fic,
             mock.patch.object(
                 api,
@@ -475,17 +583,27 @@ class TripwireAndAskDoorCpuBound3212Tests(unittest.TestCase):
                 },
             ),
         ):
-            t0 = time.perf_counter()
+            t0 = time.process_time()
             resp = self.client.post(
                 "/ask/report",
                 content=payload,
                 headers={"content-type": "application/x-www-form-urlencoded"},
             )
-            elapsed = time.perf_counter() - t0
+            elapsed = time.process_time() - t0
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(fic.call_count, 2)
         self.assertEqual(seen_during_tripwire, [0])
-        self.assertLess(elapsed, 0.35, f"POST /ask/report 20k U+FDFA took {elapsed:.3f}s")
+        self.assertEqual(
+            tw_words.call_count,
+            0,
+            "POST /ask/report 20k U+FDFA must short-circuit before _threat_words_from_dropped",
+        )
+        self.assertLess(
+            elapsed,
+            cpu_cap,
+            f"POST /ask/report 20k U+FDFA took {elapsed:.3f}s CPU "
+            f"(>= cap {cpu_cap:.3f}s; nfkd baseline {nfkd_cpu:.3f}s)",
+        )
 
     def test_phase2_fictional_toctou_flip_to_false_blocks_write_and_draft_render(self):
         """[P1] If the campus flips `synthetic=True -> False` while `tripwire_hit`
