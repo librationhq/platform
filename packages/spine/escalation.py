@@ -463,6 +463,12 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
     The caller owns the transaction. When `opened_at` is supplied (e.g. a
     post-lock `clock_timestamp()`, #3192), `opened_at` is stamped explicitly
     rather than falling back to transaction-start `DEFAULT now()`."""
+    if opened_at is not None and (
+        type(opened_at) is not datetime
+        or opened_at.tzinfo is None
+        or opened_at.utcoffset() is None
+    ):
+        raise ValueError("opened_at must be a timezone-aware exact datetime")
     if opened_at is None:
         cur.execute(
             "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "

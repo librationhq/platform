@@ -714,15 +714,42 @@ def _contests(cur, tenant_id, card_id, since, seat,
     return cur.fetchone()[0]
 
 
+def _strict_canonical_seat_ref(raw: object) -> str | None:
+    """Strict canonicalizer for W6-3 implicated-ref checks (#3193):
+    accepts ONLY exact `str` or exact `uuid.UUID` (rejecting subclasses) and
+    strips Braille Pattern Blank (`U+2800`) both before and after NFKC."""
+    if type(raw) is uuid.UUID:
+        return str(raw).lower()
+    if type(raw) is not str:
+        return None
+    cleaned = raw.replace("\u2800", "")
+    if not cleaned:
+        return None
+    canon = _canonical_seat_ref(cleaned)
+    if canon is None:
+        return None
+    canon = canon.replace("\u2800", "")
+    return canon or None
+
+
 def _canonical_implicated_set(implicated_refs) -> set[str]:
-    """Canonical non-empty set of implicated claims on an elevated card."""
+    """Canonical non-empty set of implicated claims on an elevated card.
+    Fails closed (`ValueError`) if passed a bare string/bytes or any element
+    that is a subclass / non-exact `str` or `uuid.UUID`."""
     if not implicated_refs:
         return set()
-    return {
-        canon
-        for ref in implicated_refs
-        if (canon := _canonical_seat_ref(ref)) is not None
-    }
+    if isinstance(implicated_refs, (str, bytes, bytearray)):
+        raise ValueError("implicated_refs must be a collection of exact str or uuid.UUID")
+    out: set[str] = set()
+    for ref in implicated_refs:
+        if ref is None:
+            continue
+        if type(ref) not in (str, uuid.UUID):
+            raise ValueError("implicated_refs elements must be exact str or uuid.UUID")
+        canon = _strict_canonical_seat_ref(ref)
+        if canon is not None:
+            out.add(canon)
+    return out
 
 
 def _operator_alias_sets(operators_rows) -> list[set[str]]:
@@ -735,7 +762,7 @@ def _operator_alias_sets(operators_rows) -> list[set[str]]:
         aliases = {
             canon
             for raw in (row[0], row[1])
-            if (canon := _canonical_seat_ref(raw)) is not None
+            if (canon := _strict_canonical_seat_ref(raw)) is not None
         }
         if aliases:
             alias_sets.append(aliases)
@@ -748,10 +775,17 @@ def _seat_matches_implicated(
     alias_sets: list[set[str]],
 ) -> bool:
     """True when `seat` matches any claim in `implicated_claims` directly or
-    through tenant-scoped `spine.operators` handle <-> operator_id aliases."""
-    if seat is None or not implicated_claims:
+    through tenant-scoped `spine.operators` handle <-> operator_id aliases.
+    Fails closed (`True`) on any non-exact-`str` subclass."""
+    if seat is None:
         return False
-    canon_seat = _canonical_seat_ref(seat)
+    if type(seat) is not str:
+        return True
+    if not implicated_claims:
+        return False
+    if any(type(claim) is not str for claim in implicated_claims):
+        return True
+    canon_seat = _strict_canonical_seat_ref(seat)
     if canon_seat is None:
         return False
     expanded_seat = {canon_seat}
@@ -778,6 +812,8 @@ def _active_shield(cur, tenant_id, seat) -> bool:
     `shield_backup`) in this campus's directory (#3193)."""
     if seat is None:
         return False
+    if seat is not None and type(seat) is not str:
+        raise ValueError("seat must be an exact str or None")
     from packages.spine.roles import SHIELD_SEATS
     cur.execute(
         "SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS + ") s "
@@ -808,6 +844,8 @@ def _appeal_hidden_from_seat(
       claim (directly or via `spine.operators` handle <-> UUID alias), even if
       that seat holds a shield role.
     """
+    if seat is not None and type(seat) is not str:
+        raise ValueError("seat must be an exact str or None")
     if not elevated:
         return False
     implicated_claims = _canonical_implicated_set(implicated_refs)
@@ -826,15 +864,25 @@ def _appeal_hidden_from_seat(
 
 def _redact_elevated_concerns(concerns) -> dict:
     """W4-P2a allowlist redaction of elevated appeal `concerns` (#3193):
-    omits narrative prose (`description`, `uncovered_claim` prose fields) so
+    omits narrative prose (`description`, `uncovered_claim` prose fields) and
+    key-allowlists nested `emergency` to exact-`str` `{card_id, report_id}` so
     no re-identifying words leak while keeping `Appeals.tsx::isConcerns` valid."""
     if not isinstance(concerns, dict):
         return {}
     redacted: dict = {}
-    if "report_id" in concerns:
+    if "report_id" in concerns and type(concerns["report_id"]) is str:
         redacted["report_id"] = concerns["report_id"]
     if "emergency" in concerns:
-        redacted["emergency"] = concerns["emergency"]
+        em = concerns["emergency"]
+        if (
+            isinstance(em, dict)
+            and type(em.get("card_id")) is str
+            and type(em.get("report_id")) is str
+        ):
+            redacted["emergency"] = {
+                "card_id": em["card_id"],
+                "report_id": em["report_id"],
+            }
     if "uncovered_claim" in concerns:
         redacted["uncovered_claim"] = {}
     return redacted
@@ -1211,7 +1259,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     (`submit_appeal`) and the drain (a row the door wrote after that read);
     a caller holding a bare id is outside the door, and nothing here
     re-reads a receipt."""
-    if report_id is None and not has_visible_character(by):
+    if report_id is None and (type(by) is not str
+                              or not has_visible_character(by)):
         raise ValueError("an appeal carries the identity that asks it")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -1348,11 +1397,17 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     (tenant_id, card_id))
         # #3193: lock `cards -> reports FOR SHARE` before `_route` evaluates
         # `shield_level` so concurrent retro-elevation serializes cleanly.
+        # On a calm anchored appeal (`not hit`), take `FOR KEY SHARE` on
+        # `spine.cards` (the same lock strength the `appeals` FK takes,
+        # compatible with concurrent `FOR NO KEY UPDATE` card writers such as
+        # `route/apply.py` / `test_K10b` / `test_K10d`), then `FOR SHARE` on
+        # `spine.reports` (which directly serializes concurrent
+        # `UPDATE spine.reports SET shield_level = 'elevated'`).
         if report_id is not None:
             if not hit:
                 cur.execute(
                     "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s FOR SHARE",
+                    "AND card_id = %s FOR KEY SHARE",
                     (tenant_id, card_id),
                 )
                 cur.fetchone()
@@ -1450,7 +1505,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     _validate_storable_text(by, field="by")
     _validate_storable_text(where, field="where")
     _validate_storable_text(when, field="when")
-    if receipt is None and (not isinstance(by, str)
+    if receipt is None and (type(by) is not str
                             or not has_visible_character(by)):
         raise ValueError("an appeal carries the identity that asks it")
     report_id = None
@@ -1801,6 +1856,8 @@ def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
     transaction (read, not measured: an autovacuum worker on this database
     too), until slice F of #482 runs this read with `pg_read_all_stats`.)
     """
+    if by is not None and type(by) is not str:
+        raise ValueError("seat handle must be an exact str")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1887,6 +1944,8 @@ def _shield(cur, tenant_id, seat) -> bool:
     """Whether `seat` is one of the campus's shield seats (`roles.
     SHIELD_SEATS`; round two's D3, the check's F3): never routed an appeal,
     and so never its taker or its answerer."""
+    if seat is not None and type(seat) is not str:
+        raise ValueError("seat must be an exact str or None")
     from packages.spine.roles import SHIELD_SEATS
     cur.execute("SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
                 + ") s WHERE s.handle = %(seat)s)",
@@ -1894,18 +1953,48 @@ def _shield(cur, tenant_id, seat) -> bool:
     return cur.fetchone()[0]
 
 
+#: Active-holder eligibility predicate over `spine.appeals a` (#651 + #3193):
+#: on a non-elevated appeal, any active operator in `spine.operators`; on an
+#: elevated appeal (including retro-elevation), ONLY an active designated
+#: shield seat (`shield_officer` / `shield_backup`) not named in
+#: `spine.cards.implicated_refs` (by handle or `operator_id`).
+_ELIGIBLE_ACTIVE_HOLDER_SQL = (
+    "EXISTS (SELECT 1 FROM spine.operators h "
+    "  WHERE h.tenant_id = a.tenant_id "
+    "  AND h.handle = a.routed_to AND h.active "
+    "  AND (NOT EXISTS (SELECT 1 FROM spine.reports _er "
+    "        WHERE _er.tenant_id = a.tenant_id "
+    "        AND _er.card_id = a.card_id "
+    "        AND _er.shield_level <> 'default') "
+    "    OR (EXISTS (SELECT 1 FROM spine.operator_roles _esr "
+    "          WHERE _esr.tenant_id = a.tenant_id "
+    "          AND _esr.handle = h.handle "
+    "          AND _esr.role IN ('shield_officer', 'shield_backup')) "
+    "        AND NOT EXISTS (SELECT 1 FROM spine.cards _ec "
+    "          WHERE _ec.tenant_id = a.tenant_id "
+    "          AND _ec.card_id = a.card_id "
+    "          AND _ec.implicated_refs IS NOT NULL "
+    "          AND EXISTS (SELECT 1 FROM unnest(_ec.implicated_refs) AS _ir(ref) "
+    "            WHERE regexp_replace("
+    "              translate(lower(_ir.ref), "
+    "                E' \\t\\r\\n{}' || chr(8203) || chr(8204) || chr(8205) "
+    "                || chr(65279) || chr(10240), ''), "
+    "              '^(urn:uuid:|uuid:|urn:)+', '') "
+    "              IN (lower(h.handle), lower(h.operator_id::text), "
+    "                  replace(lower(h.operator_id::text), '-', '')))))))"
+)
+
 #: WHO HOLDS AN APPEAL, as every reader of it says so (round three's D3; the
-#: reviewer's K7), as SQL over an appeals row `a`: the seat it is routed to
-#: while that seat is an active seat of this campus's directory, otherwise
-#: nobody, as #634's read of open clocks already says
+#: reviewer's K7; #3193), as SQL over an appeals row `a`: the seat it is routed
+#: to while that seat is an eligible active seat of this campus's directory,
+#: otherwise nobody, as #634's read of open clocks already says
 #: (`escalation.read_stale_tasks`). An answered appeal keeps the seat it was
 #: routed to: a named human answered it. Her page, the seats' list and the
 #: refusals read this; the row keeps `routed_to` as written, and a
 #: take-over's record names the seat that held it.
 _HOLDER_SQL = (
-    "CASE WHEN a.state = 'answered' OR EXISTS (SELECT 1 FROM "
-    "spine.operators h WHERE h.tenant_id = a.tenant_id "
-    "AND h.handle = a.routed_to AND h.active) THEN a.routed_to END")
+    "CASE WHEN a.state = 'answered' OR " + _ELIGIBLE_ACTIVE_HOLDER_SQL
+    + " THEN a.routed_to END")
 
 
 def _locked(cur, tenant_id, appeal_id):
@@ -1966,6 +2055,8 @@ def _named_cards(cur, tenant_id, cards, since, by, appeal_id):
     may be an elevated card hidden from `by` (#3193), and none may carry an
     act of the answering seat from before she asked (`_contested_sql`, one
     statement for every named card)."""
+    if type(by) is not str:
+        raise ValueError("an answer is a named human's act")
     if len(set(cards)) != len(cards):
         raise ValueError("an answer names each card it was checked against "
                          "once")
@@ -2070,17 +2161,18 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     handling answer is refused on a question with no object, "was wrong" on
     a report still closed, and "was right" on one reopened for correction or
     found a verdict error (`_handling_answerable`).)"""
-    if outcome not in OUTCOMES:
+    if type(outcome) is not str or outcome not in OUTCOMES:
         raise ValueError(f"an appeal is answered in one of {OUTCOMES}")
-    if not has_visible_character(by):
+    if type(by) is not str or not has_visible_character(by):
         raise ValueError("an answer is a named human's act")
-    if not has_visible_character(reason):
+    if type(reason) is not str or not has_visible_character(reason):
         raise ValueError("an answer carries its reason")
     if (outcome == "record_expired") != (policy is not None):
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
             "expired under, and no other answer cites one")
-    if policy is not None and not has_visible_character(policy):
+    if policy is not None and (type(policy) is not str
+                               or not has_visible_character(policy)):
         raise ValueError(
             "record-expired cites a visible retention policy name")
     appeal_id = _canonical_appeal_id(appeal_id)
@@ -2209,9 +2301,9 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
     seat that holds it already, in that order, the listing's
     (`NotThisSeat`). Her clock (#634) is not touched: only an answer ends
     it."""
-    if not has_visible_character(by):
+    if type(by) is not str or not has_visible_character(by):
         raise ValueError("a take-over is a named human's act")
-    if not has_visible_character(reason):
+    if type(reason) is not str or not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
     appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id, by=by)
@@ -2281,9 +2373,7 @@ _RECEIPT_HOLDER_SQL = (
     "AND EXISTS (SELECT 1 FROM spine.operators _ans_op "
     "  WHERE _ans_op.tenant_id = a.tenant_id "
     "  AND _ans_op.handle = a.answered_by)) "
-    "OR EXISTS (SELECT 1 FROM spine.operators h "
-    "  WHERE h.tenant_id = a.tenant_id "
-    "  AND h.handle = a.routed_to AND h.active) THEN a.routed_to END")
+    "OR " + _ELIGIBLE_ACTIVE_HOLDER_SQL + " THEN a.routed_to END")
 
 
 def receipt(cur, *, tenant_id: str, appeal_id: str) -> str | None:
@@ -2406,6 +2496,8 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
     are known only when its answer names its cards, so here it reads as
     answerable by its holder. Round two's D3: a shield seat is told it
     neither answers nor takes over, in the same statement.)"""
+    if seat is not None and type(seat) is not str:
+        raise ValueError("seat must be an exact str or None")
     from packages.spine.roles import SHIELD_SEATS
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)

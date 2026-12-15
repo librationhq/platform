@@ -52,7 +52,7 @@ SECURITY (`db_util.start_db()`) covering:
          to commit, then refuses / withdraws `"elevated"` with zero SMS dispatched,
          zero approval inserted, zero answer sealed, and zero deadlocks!
 
-Fictional data only (`example.edu`, `+120155501xx`, synthetic UUIDs/handles).
+Fictional data only (`example.edu`, `555-01xx`, synthetic UUIDs/handles).
 """
 from __future__ import annotations
 
@@ -497,13 +497,29 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
         self.assertEqual(len(ans_outcome), 1)
         self.assertIsInstance(ans_outcome[0], LookupError)
 
-        # Verify appeal remained unanswered and zero appeal.answered was staged
-        with _su_conn(T1) as conn, conn.cursor() as cur:
-            cur.execute(
-                "SELECT state FROM spine.appeals WHERE tenant_id = %s AND appeal_id = %s",
-                (T1, aid),
+        # Verify appeal remained unanswered, zero appeal.answered was staged,
+        # and [P2-2] retro-elevated non-shield routed_to reads as UNHELD/None
+        # in both `contests()` (_RECEIPT_HOLDER_SQL) and `open_appeal` collapse
+        # (_HOLDER_SQL).
+        with _su_conn(T1) as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT state FROM spine.appeals WHERE tenant_id = %s AND appeal_id = %s",
+                    (T1, aid),
+                )
+                self.assertEqual(cur.fetchone()[0], "routed")
+                self.assertEqual(
+                    appeal.contests(cur, tenant_id=T1, report_id=rep_id),
+                    (appeal.UNHELD,),
+                )
+            collapsed = appeal.open_appeal(
+                conn, tenant_id=T1, by=None,
+                words="Fictional calm repeat after retro-elevation.",
+                report_id=rep_id,
             )
-            self.assertEqual(cur.fetchone()[0], "routed")
+            self.assertTrue(collapsed["collapsed"])
+            self.assertEqual(collapsed["appeal_id"], aid)
+            self.assertIsNone(collapsed["held_by"])
 
     # ═════════════════════════════════════════════════════════════════════
     # [P1] #3192 — Post-lock clock_timestamp() & staged_at under lock wait
@@ -599,16 +615,37 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
     def test_3192_window_expiring_during_lock_wait_refuses_answer_and_lapses(self):
         with _app_conn(T1) as conn:
             card_id, _rep_id = self._seed_ride_back_card(conn, phone=PHONE_2)
-            ask_id, tok = self._approve_and_send(conn, card_id)
+            # Approve the ask (window_ends_at IS NULL), then move approved ->
+            # sending -> sent setting window_ends_at ONCE on the sending -> sent
+            # transition so spine.ride_back_ask_moves() allows the short window.
+            approved = ride_back.approve(
+                conn,
+                tenant_id=T1,
+                card_id=card_id,
+                approver_ref="dean-rivera",
+                reason="Fictional: confirm fix held.",
+            )
+            ask_id = approved["ask_id"]
             with conn.cursor() as cur:
                 cur.execute(
                     "UPDATE spine.ride_back_asks "
-                    "SET window_ends_at = clock_timestamp() + interval '200 milliseconds' "
+                    "SET state = 'sending', claimant = 'fictional-worker', "
+                    "sending_at = clock_timestamp() "
                     "WHERE tenant_id = %s AND ask_id = %s",
                     (T1, ask_id),
                 )
+                cur.execute(
+                    "UPDATE spine.ride_back_asks "
+                    "SET state = 'sent', wire = 'fictional_sms_53n', "
+                    "provider_ref = 'SM-53n-short-window', "
+                    "window_ends_at = clock_timestamp() + interval '0.50 seconds' "
+                    "WHERE tenant_id = %s AND ask_id = %s "
+                    "RETURNING page_token::text, window_ends_at",
+                    (T1, ask_id),
+                )
+                tok, window_ends_at = cur.fetchone()
 
-        # Hold card lock across the 200ms expiry boundary while answer() starts before expiry
+        # Hold card lock across the 500ms expiry boundary while answer() starts before expiry
         card_locked = threading.Event()
         release_card = threading.Event()
 
@@ -637,7 +674,18 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
 
         t_ans = threading.Thread(target=run_yes)
         t_ans.start()
-        time.sleep(0.35)  # window expires while answer() waits on _lock()
+        # Wait until the database clock has definitively passed window_ends_at
+        # while answer() is blocked inside _lock().
+        with _app_conn(T1) as c_wait, c_wait.cursor() as cur:
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                cur.execute(
+                    "SELECT clock_timestamp() > %s + interval '0.05 seconds'",
+                    (window_ends_at,),
+                )
+                if cur.fetchone()[0]:
+                    break
+                time.sleep(0.05)
         release_card.set()
         t_hold.join(timeout=5.0)
         t_ans.join(timeout=5.0)

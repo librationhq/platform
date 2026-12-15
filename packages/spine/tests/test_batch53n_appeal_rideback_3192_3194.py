@@ -53,7 +53,7 @@ Failure modes proved without a database:
     2. `approve()` locks `spine.reports ORDER BY report_id FOR SHARE` right
        after `spine.cards FOR UPDATE` and strictly BEFORE `askable()`.
 
-Fictional data only (`example.edu`, `+1-555-01xx`, synthetic UUIDs/handles).
+Fictional data only (`example.edu`, `555-01xx`, synthetic UUIDs/handles).
 """
 from __future__ import annotations
 
@@ -543,11 +543,19 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                     )
 
     def test_redact_elevated_concerns_strips_both_anchored_and_uncovered_prose(self):
+        class _StrSub(str):
+            pass
+
         redacted_anchored = appeal._redact_elevated_concerns(
             {
                 "report_id": REPORT_ID,
                 "description": SECRET_WORDS,
-                "emergency": {"card_id": CARD_ID, "report_id": REPORT_ID},
+                "emergency": {
+                    "card_id": CARD_ID,
+                    "report_id": REPORT_ID,
+                    "description": SECRET_WORDS,
+                    "extra_secret": "must not survive",
+                },
                 "unexpected_free_text": "must not survive",
             }
         )
@@ -558,6 +566,20 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                 "emergency": {"card_id": CARD_ID, "report_id": REPORT_ID},
             },
         )
+        # Non-dict, missing key, or str-subclass values in emergency/report_id are omitted
+        for bad_em in (
+            "not-a-dict",
+            {"card_id": CARD_ID},
+            {"report_id": REPORT_ID},
+            {"card_id": _StrSub(CARD_ID), "report_id": REPORT_ID},
+            {"card_id": CARD_ID, "report_id": _StrSub(REPORT_ID)},
+        ):
+            with self.subTest(emergency=bad_em):
+                got = appeal._redact_elevated_concerns(
+                    {"report_id": _StrSub(REPORT_ID), "emergency": bad_em}
+                )
+                self.assertEqual(got, {})
+
         redacted_uncovered = appeal._redact_elevated_concerns(
             {
                 "uncovered_claim": {
@@ -568,6 +590,150 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
             }
         )
         self.assertEqual(redacted_uncovered, {"uncovered_claim": {}})
+
+    def test_str_subclass_seat_and_by_rejected_everywhere_and_fail_closed(self):
+        import uuid as _uuid
+
+        class ImplicatedHijackSeat(str):
+            def __iter__(self):
+                return iter(())
+
+            def __eq__(self, other):
+                return False
+
+            def __ne__(self, other):
+                return True
+
+            def __hash__(self):
+                return super().__hash__()
+
+        class UuidSub(_uuid.UUID):
+            pass
+
+        hijack = ImplicatedHijackSeat("ops-lead")
+        dummy_conn = _SeqConn(lambda sql, _p: (_ for _ in ()).throw(
+            AssertionError(f"SQL must not execute for str-subclass input: {sql}")
+        ))
+
+        with self.assertRaises(ValueError):
+            appeal.answer_appeal(
+                dummy_conn, tenant_id=TENANT, appeal_id=APPEAL_ID,
+                by=hijack, outcome="covered", reason="Fictional reason.",
+            )
+        with self.assertRaises(ValueError):
+            appeal.take_over_appeal(
+                dummy_conn, tenant_id=TENANT, appeal_id=APPEAL_ID,
+                by=hijack, reason="Fictional reason.",
+            )
+        with self.assertRaises(ValueError):
+            appeal.open_appeals(dummy_conn, tenant_id=TENANT, seat=hijack)
+        with self.assertRaises(ValueError):
+            appeal._settle(dummy_conn, TENANT, APPEAL_ID, by=hijack)
+        with self.assertRaises(ValueError):
+            appeal._named_cards(
+                dummy_conn.cur, TENANT, [CARD_ID], OPENED_AT, hijack, APPEAL_ID
+            )
+        with self.assertRaises(ValueError):
+            appeal._active_shield(dummy_conn.cur, TENANT, hijack)
+        with self.assertRaises(ValueError):
+            appeal._shield(dummy_conn.cur, TENANT, hijack)
+        with self.assertRaises(ValueError):
+            appeal._appeal_hidden_from_seat(
+                dummy_conn.cur, TENANT, hijack, elevated=True,
+                implicated_refs=["dean-rivera"], is_active_shield=True,
+            )
+        with self.assertRaises(ValueError):
+            appeal._canonical_implicated_set([hijack])
+        with self.assertRaises(ValueError):
+            appeal._canonical_implicated_set(["dean-rivera", hijack])
+        with self.assertRaises(ValueError):
+            appeal._canonical_implicated_set([UuidSub(OP_OPS_ID)])
+        with self.assertRaises(ValueError):
+            appeal._canonical_implicated_set(hijack)
+
+        # Defensive fail-closed in _seat_matches_implicated (True = implicated)
+        self.assertTrue(appeal._seat_matches_implicated(hijack, {"dean-rivera"}, []))
+        self.assertTrue(appeal._seat_matches_implicated(hijack, set(), []))
+        self.assertTrue(
+            appeal._seat_matches_implicated("dean-rivera", {hijack}, [])
+        )
+
+    def test_braille_pattern_blank_implicated_refs_evaluates_empty_and_fails_closed(self):
+        for blank_refs in (["\u2800"], ["\u2800\u2800"], [" \u2800\u200b "]):
+            with self.subTest(refs=blank_refs):
+                self.assertEqual(appeal._canonical_implicated_set(blank_refs), set())
+                conn = self._open_appeals_conn(
+                    elevated=True,
+                    implicated_refs=blank_refs,
+                    held_by="shield-officer",
+                    holder_is_shield=True,
+                    caller_is_shield=False,
+                    caller_active_shield=False,
+                )
+                self.assertEqual(
+                    appeal.open_appeals(conn, tenant_id=TENANT, seat="dean-rivera"),
+                    [],
+                )
+        self.assertEqual(appeal._strict_canonical_seat_ref("ops-\u2800lead"), "ops-lead")
+
+    def test_holder_sql_and_receipt_holder_sql_enforce_retro_elevated_shield_eligibility(self):
+        for name, fragment in (
+            ("_HOLDER_SQL", appeal._HOLDER_SQL),
+            ("_RECEIPT_HOLDER_SQL", appeal._RECEIPT_HOLDER_SQL),
+        ):
+            with self.subTest(sql=name):
+                self.assertIn(appeal._ELIGIBLE_ACTIVE_HOLDER_SQL, fragment)
+                self.assertIn("shield_level <> 'default'", fragment)
+                self.assertIn("shield_officer", fragment)
+                self.assertIn("shield_backup", fragment)
+                self.assertIn("implicated_refs", fragment)
+
+    def test_open_appeal_calm_anchored_uses_cards_for_key_share_then_reports_for_share(self):
+        executed: list[str] = []
+
+        def handler(sql, _p):
+            executed.append(sql)
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT,)
+            if "FROM spine.reports r JOIN spine.tenants" in sql:
+                return (CARD_ID, "unverified")
+            if "pg_advisory_xact_lock" in sql:
+                return None
+            if "FROM spine.appeals a WHERE" in sql:
+                return None
+            if "FROM spine.cards WHERE tenant_id" in sql:
+                return (1,)
+            if "FROM spine.reports WHERE tenant_id" in sql:
+                return ("__rows__", [(1,)])
+            if "INSERT INTO spine.appeals" in sql:
+                return (APPEAL_ID,)
+            return None
+
+        conn = _SeqConn(handler)
+        with (
+            mock.patch.object(appeal, "_same_words", return_value=None),
+            mock.patch.object(appeal, "_route", return_value="ops-lead"),
+            mock.patch.object(appeal, "start_appeal_clock"),
+            mock.patch.object(appeal, "_stage"),
+        ):
+            res = appeal.open_appeal(
+                conn, tenant_id=TENANT, by=None, words="Fictional calm contest.",
+                report_id=REPORT_ID,
+            )
+        self.assertEqual(res["appeal_id"], APPEAL_ID)
+        card_idx = next(
+            i for i, q in enumerate(executed)
+            if "FROM spine.cards" in q and "FOR KEY SHARE" in q
+        )
+        rep_idx = next(
+            i for i, q in enumerate(executed)
+            if "FROM spine.reports" in q and "ORDER BY report_id FOR SHARE" in q
+        )
+        self.assertLess(card_idx, rep_idx)
+        # Must NOT take FOR SHARE on spine.cards for a calm anchored appeal
+        self.assertFalse(
+            any("FROM spine.cards" in q and "FOR SHARE" in q for q in executed)
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -743,6 +909,35 @@ class Issue3192RideBackPostLockClockOfflineTest(unittest.TestCase):
         )
         self.assertNotIn("now()", ans_sql)
         self.assertIn(POST_LOCK, ans_params)
+
+    def test_open_task_rejects_naive_subclass_infinity_and_bool_opened_at_before_sql(self):
+        class _DatetimeSub(datetime):
+            pass
+
+        bad_values = (
+            datetime(2026, 12, 15, 16, 0, 0),  # naive datetime
+            _DatetimeSub(2026, 12, 15, 16, 0, 0, tzinfo=timezone.utc),  # subclass
+            "infinity",
+            True,
+        )
+        for bad in bad_values:
+            with self.subTest(opened_at=bad):
+                conn = _SeqConn(
+                    lambda sql, _p: (_ for _ in ()).throw(
+                        AssertionError(f"SQL must not execute for invalid opened_at: {sql}")
+                    )
+                )
+                with self.assertRaisesRegex(
+                    ValueError, "opened_at must be a timezone-aware exact datetime"
+                ):
+                    escalation.open_task(
+                        conn.cur,
+                        tenant_id=TENANT,
+                        card_id=CARD_ID,
+                        kind=ride_back.ESCALATION_KIND,
+                        opened_at=bad,
+                    )
+                self.assertEqual(conn.cur.calls, [])
 
 
 # ═══════════════════════════════════════════════════════════════════════════

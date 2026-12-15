@@ -536,6 +536,21 @@ class _FakeCursor:
             self._rows = found[:limit]
             return
 
+        if (
+            ql.startswith("select 1 from spine.cards ")
+            and ("for key share" in ql or "for share" in ql)
+        ):
+            self._rows = [(1,)]
+            return
+
+        if ql.startswith("select 1 from spine.reports ") and "for share" in ql:
+            self._rows = [(1,)]
+            return
+
+        if "shield_level <> 'default'" in ql and "implicated_refs" in ql and "from spine.cards c" in ql:
+            self._rows = [(False, None)]
+            return
+
         if "spine.oncall_contacts" in ql or "spine.operators" in ql or "spine.assignment_states" in ql:
             self._rows = []
             return
