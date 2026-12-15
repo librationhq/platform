@@ -262,6 +262,48 @@ def _second_seat(conn, tenant_id: str, seat: str) -> bool:
     return any(h != seat for h in _seats(conn, tenant_id)[1])
 
 
+def _assert_read_committed(cur, *, action: str) -> None:
+    """Verify server-side `SHOW transaction_isolation == 'read committed'` so a
+    stale REPEATABLE READ / SERIALIZABLE snapshot cannot hide a concurrent
+    `shield_backup` departure or role revocation (#3222)."""
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    level = row[0] if row is not None else None
+    if level != "read committed":
+        raise ValueError(
+            f"{action} requires READ COMMITTED isolation "
+            f"(got transaction_isolation={level!r})"
+        )
+
+
+def _locked_backup_seats(cur, tenant_id: str) -> list[str]:
+    """Read active `shield_backup` handles serialized against concurrent
+    operator deactivation and role revocation (#3222).
+
+    Canonical lock order matching `roles.py` / `retention.py` / `dual_control.py`
+    (zero AB-BA deadlocks):
+      1. `spine.operators` (`ORDER BY operator_id ASC FOR SHARE`)
+      2. `LOCK TABLE spine.operator_roles IN SHARE MODE`
+      3. Caller then locks `spine.record_requests` (`FOR UPDATE` / `UPDATE`).
+    """
+    cur.execute(
+        "SELECT o.operator_id FROM spine.operators o "
+        "WHERE o.tenant_id = %s ORDER BY o.operator_id ASC FOR SHARE",
+        (tenant_id,),
+    )
+    cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
+    cur.execute(
+        "SELECT DISTINCT r.handle FROM spine.operator_roles r "
+        "JOIN spine.operators o "
+        "  ON o.tenant_id = r.tenant_id AND o.handle = r.handle "
+        "WHERE r.tenant_id = %s AND o.tenant_id = %s "
+        "  AND r.role = 'shield_backup' AND o.active AND r.zone IS NULL "
+        "ORDER BY r.handle",
+        (tenant_id, tenant_id),
+    )
+    return [handle for (handle,) in cur.fetchall()]
+
+
 # ── her side ────────────────────────────────────────────────────────────────
 def file_request(conn, *, tenant_id: str, words: str,
                  tripwire: bool) -> tuple[str, str]:
@@ -504,6 +546,8 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
         raise ValueError("an answer is one of the four classes")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _assert_read_committed(cur, action="record_requests.answer")
+        backups = _locked_backup_seats(cur, tenant_id)
         cur.execute(
             "SELECT passed_by, interim_class, final_class, seal_salt "
             "FROM spine.record_requests WHERE tenant_id = %s "
@@ -514,7 +558,7 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
         passed_by, interim, final, salt = row
         # a pass never returns to its officer while an active backup holds
         # it; if every backup has left, the request is hers to answer again
-        if passed_by == seat and _second_seat(conn, tenant_id, seat):
+        if passed_by == seat and any(h != seat for h in backups):
             raise Refused("passed")
         if final is not None:
             raise Refused("answered")
@@ -547,6 +591,8 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
         raise ValueError("a pass names one of its closed reasons")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _assert_read_committed(cur, action="record_requests.pass_to_backup")
+        backups = _locked_backup_seats(cur, tenant_id)
         cur.execute(
             "SELECT passed_at, final_class, seal_salt "
             "FROM spine.record_requests "
@@ -559,7 +605,7 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
             raise Refused("passed")
         if row[1] is not None:
             raise Refused("answered")
-        if not _second_seat(conn, tenant_id, seat):
+        if not any(h != seat for h in backups):
             # nobody could receive it: the request stays hers (decision A)
             raise Refused("no_backup")
         cur.execute(
@@ -665,9 +711,11 @@ def sweep(conn, *, tenant_id: str) -> dict:
             "ORDER BY created_at, request_id", (tenant_id, minutes))
         due = [r for (r,) in cur.fetchall()]
     escalated = 0
-    backup = bool(_seats(conn, tenant_id)[1]) if due else False
     for request_id in due:
         with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _assert_read_committed(cur, action="record_requests.sweep")
+            backup = bool(_locked_backup_seats(cur, tenant_id))
             cur.execute(
                 "UPDATE spine.record_requests SET escalated_at = now(), "
                 "clock_minutes = %s::numeric, clock_version = %s, "

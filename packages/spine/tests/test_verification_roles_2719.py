@@ -327,7 +327,11 @@ class VerificationRoles2719OfflineTest(unittest.TestCase):
                     reason_code=VALID_CODE,
                     evidence=EVIDENCE,
                 )
-        self.assertEqual(conn.state["queries"], [])
+        self.assertEqual(
+            [q for q, _, _ in conn.state["queries"]],
+            ["SELECT spine.current_tenant()"],
+        )
+        self.assertEqual(conn.state["writes"], [])
         m_commit.assert_not_called()
 
         conn2 = _make_conn()
