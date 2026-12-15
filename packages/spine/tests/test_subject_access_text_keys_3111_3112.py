@@ -355,6 +355,50 @@ class MailtoQuoteDesync3111Tests(unittest.TestCase):
         self.assertIn(("email", "alice,smith@example.org"), qs)
         self.assertNotIn(("email", "smith@example.org"), ql)
 
+    def test_sk_r2_embedded_quote_subpieces_post_split_and_query_pieces(self) -> None:
+        pocs = [
+            ('mailto:"a"b,victim@example.org"@example.org', ("victim@example.org",)),
+            ('mailto:a"b,c"d,victim@example.org"@example.org', ("victim@example.org",)),
+            (
+                'mailto:alice@example.org,victim@example.org"@example.org',
+                ("alice@example.org", "victim@example.org"),
+            ),
+            ('mailto:"a?b","x"victim@example.org"@example.org', ("victim@example.org",)),
+            ('mailto:a"b?victim@example.org"c@example.org', ("victim@example.org",)),
+            (
+                'mailto:alice@example.org?to=a"victim@example.org"b@example.org',
+                ("alice@example.org", "victim@example.org"),
+            ),
+            ('mailto:a"b?cc=x"victim@example.org"y@example.org', ("victim@example.org",)),
+        ]
+        for raw_uri, expected_emails in pocs:
+            with self.subTest(raw_uri=repr(raw_uri)):
+                strict, loose = tk.extract_uri_keys(raw_uri)
+                self.assertEqual(strict, frozenset())
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+                for em in expected_emails:
+                    self.assertIn(("email", em), loose)
+                    self.assertIn(("uri", f"mailto:{em}"), loose)
+                    self.assertFalse(_w63_is_allowed([em], [raw_uri], em))
+
+        # Strict invariance across all 5 legitimate single quoted local-parts with zero spurious tail.
+        for raw_u, expected_em in (
+            ('mailto:"alice,smith"@example.org', "alice,smith@example.org"),
+            ('mailto:"alice;smith"@example.org', "alice;smith@example.org"),
+            ('mailto:"alice?smith"@example.org', "alice?smith@example.org"),
+            ('mailto:"alice#smith"@example.org', "alice#smith@example.org"),
+            ('mailto:"alice?bob,smith"@example.org', "alice?bob,smith@example.org"),
+        ):
+            with self.subTest(strict_control=raw_u):
+                qs, ql = tk.extract_uri_keys(raw_u)
+                self.assertEqual(
+                    qs,
+                    frozenset({("email", expected_em), ("uri", f"mailto:{expected_em}")}),
+                )
+                self.assertLessEqual(qs, ql)
+                self.assertNotIn(("email", "smith@example.org"), ql)
+                self.assertNotIn(("uri", "mailto:smith@example.org"), ql)
+
 
 class HomoglyphU04AFAndSmallCapIPA3112Tests(unittest.TestCase):
     """Witnesses for [P1] #3112 U+04AF and Latin small-capital / IPA homoglyphs."""

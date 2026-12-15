@@ -2247,23 +2247,51 @@ def _split_mailto_parts(text: str) -> tuple[str, str, bool, bool]:
     return (text, "", False, False)
 
 
+def _extract_mailto_quote_subpieces_loose(
+    loose: set[tuple[str, str]],
+    piece: str,
+) -> None:
+    """Scan `"`-delimited sub-pieces of a non-`_QUOTED_EMAIL_RE` `mailto:` piece in O(N)."""
+    if '"' not in piece or _QUOTED_EMAIL_RE.fullmatch(piece) is not None:
+        return
+    for raw_sub in piece.split('"'):
+        sub = raw_sub.strip()
+        if not has_visible_character(sub) or sub.startswith("@"):
+            continue
+        if not (sub.isascii() and "@" not in sub and "at" not in sub.lower()):
+            _, sub_l = extract_email_keys(sub)
+            for _, email in sub_l:
+                loose.update((("email", email), ("uri", f"mailto:{email}")))
+        if "#" in sub:
+            head = sub.split("#", 1)[0].strip()
+            if has_visible_character(head) and not head.startswith("@"):
+                if not (head.isascii() and "@" not in head and "at" not in head.lower()):
+                    _, head_l = extract_email_keys(head)
+                    for _, email in head_l:
+                        loose.update((("email", email), ("uri", f"mailto:{email}")))
+
+
 def _extract_mailto_raw_delims_loose(
     loose: set[tuple[str, str]],
     token: str,
 ) -> None:
-    """Loose-only raw `,`/`;` split for quote-containing `mailto:` tokens.
+    """Loose-only raw `,`/`;` and embedded-`"` split for quote-containing `mailto:` tokens.
 
     Recovers recipients swallowed by quote-pairing desync (even or odd `"` counts)
     while skipping the trailing `tail\"@domain` fragment of a well-formed
     `\"local\"@domain` address so legitimate quoted commas/semicolons never emit
     spurious tail addresses.
     """
-    if '"' not in token or ("," not in token and ";" not in token):
+    if '"' not in token:
+        return
+    is_quoted_email = _QUOTED_EMAIL_RE.fullmatch(token) is not None
+    if not is_quoted_email:
+        _extract_mailto_quote_subpieces_loose(loose, token)
+    if "," not in token and ";" not in token:
         return
     raw_pieces = [p.strip() for p in _MAILTO_RAW_DELIM_RE.split(token) if has_visible_character(p)]
     if len(raw_pieces) <= 1:
         return
-    is_quoted_email = _QUOTED_EMAIL_RE.fullmatch(token) is not None
     if is_quoted_email:
         raw_pieces = raw_pieces[:-1]
     for piece in raw_pieces:
@@ -2271,16 +2299,8 @@ def _extract_mailto_raw_delims_loose(
             _, e_l = extract_email_keys(piece)
             for _, email in e_l:
                 loose.update((("email", email), ("uri", f"mailto:{email}")))
-        if not is_quoted_email and '"' in piece:
-            for raw_sub in piece.split('"'):
-                sub = raw_sub.strip()
-                if not has_visible_character(sub) or sub.startswith("@"):
-                    continue
-                if sub.isascii() and "@" not in sub and "at" not in sub.lower():
-                    continue
-                _, sub_l = extract_email_keys(sub)
-                for _, email in sub_l:
-                    loose.update((("email", email), ("uri", f"mailto:{email}")))
+        if not is_quoted_email:
+            _extract_mailto_quote_subpieces_loose(loose, piece)
 
 
 def _extract_mailto_raw_query_loose(
@@ -2297,23 +2317,15 @@ def _extract_mailto_raw_query_loose(
             return
         # Skip broken `tail"@domain` fragment of a well-formed quoted local-part
         # (e.g. `"alice?smith"@example.org`), while still scanning `"`-delimited
-        # sub-pieces so embedded `victim@example.org"@example.org` is recovered.
+        # sub-pieces for every non-`_QUOTED_EMAIL_RE` piece carrying `"`.
         if not piece.startswith('"') and '"@' in piece:
-            for raw_sub in piece.split('"'):
-                sub = raw_sub.strip()
-                if not has_visible_character(sub) or sub.startswith("@"):
-                    continue
-                if sub.isascii() and "@" not in sub and "at" not in sub.lower():
-                    continue
-                _, sub_l = extract_email_keys(sub)
-                for _, email in sub_l:
-                    loose.update((("email", email), ("uri", f"mailto:{email}")))
+            _extract_mailto_quote_subpieces_loose(loose, piece)
             return
-        if piece.isascii() and "@" not in piece and "at" not in piece.lower():
-            return
-        _, e_l = extract_email_keys(piece)
-        for _, email in e_l:
-            loose.update((("email", email), ("uri", f"mailto:{email}")))
+        if not (piece.isascii() and "@" not in piece and "at" not in piece.lower()):
+            _, e_l = extract_email_keys(piece)
+            for _, email in e_l:
+                loose.update((("email", email), ("uri", f"mailto:{email}")))
+        _extract_mailto_quote_subpieces_loose(loose, piece)
 
     def _scan_raw_pieces(text_q: str) -> None:
         for raw_piece in _MAILTO_RAW_DELIM_RE.split(text_q):
