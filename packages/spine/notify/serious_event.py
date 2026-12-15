@@ -298,8 +298,10 @@ class SeriousEventEpisode:
         )
 
     def _validate(self, *, persisted: bool) -> None:
-        _validate_uuid(self.tenant_id, name="tenant_id")
+        tid = _validate_uuid(self.tenant_id, name="tenant_id")
         mid = _validate_uuid(self.mode_id, name="mode_id")
+        object.__setattr__(self, "tenant_id", tid)
+        object.__setattr__(self, "mode_id", mid)
         _validate_actor_ref(self.activated_by)
         validate_serious_event_reason(self.reason, allow_legacy_fillers=persisted)
         validate_scope_zone(self.scope_zone, allow_legacy_reserved=persisted)
@@ -316,6 +318,7 @@ class SeriousEventEpisode:
             sup_id = _validate_uuid(self.supersedes_mode_id, name="supersedes_mode_id")
             if sup_id == mid:
                 raise SeriousEventError("supersedes_mode_id must not equal mode_id")
+            object.__setattr__(self, "supersedes_mode_id", sup_id)
         if (self.ended_at is None) != (self.ended_reason is None):
             raise SeriousEventError(
                 "ended_at and ended_reason must both be None or both be set"
@@ -613,30 +616,76 @@ def _validate_channels(channels: object) -> tuple[str, ...]:
     return tuple(result)
 
 
-def _validate_opted_out_channels(
-    opted_out_channels: object,
+def _validate_channel_set(
+    channel_set: object,
+    *,
+    name: str,
 ) -> frozenset[str]:
-    """Validate optional per-channel STOP suppression set."""
-    if opted_out_channels is None:
+    """Validate an optional set/iterable of valid notify channel identifiers."""
+    if channel_set is None:
         return frozenset()
-    if isinstance(opted_out_channels, (str, bytes, bytearray)):
+    if isinstance(channel_set, (str, bytes, bytearray)):
         raise SeriousEventError(
-            "opted_out_channels must be a non-string iterable of valid channel names, "
-            f"not {type(opted_out_channels).__name__}"
+            f"{name} must be a non-string iterable of valid channel names, "
+            f"not {type(channel_set).__name__}"
         )
-    if not isinstance(opted_out_channels, Iterable):
+    if not isinstance(channel_set, Iterable):
         raise SeriousEventError(
-            "opted_out_channels must be an iterable of valid channel names or None"
+            f"{name} must be an iterable of valid channel names or None"
         )
     out: set[str] = set()
-    for ch in opted_out_channels:
+    for ch in channel_set:
         if not isinstance(ch, str) or ch not in VALID_CHANNELS:
             raise SeriousEventError(
-                f"invalid channel {ch!r} in opted_out_channels; expected one of "
+                f"invalid channel {ch!r} in {name}; expected one of "
                 f"{sorted(VALID_CHANNELS)}"
             )
         out.add(ch)
     return frozenset(out)
+
+
+def _validate_opted_out_channels(
+    opted_out_channels: object,
+) -> frozenset[str]:
+    """Validate optional per-channel STOP suppression set."""
+    return _validate_channel_set(opted_out_channels, name="opted_out_channels")
+
+
+def _validate_member_ref(member_ref: object) -> str | None:
+    """Validate an optional single-member reference, rejecting leading/trailing
+    whitespace or invisible padding, control/bidi/surrogate characters, and
+    invisible-only strings."""
+    if member_ref is None:
+        return None
+    if (
+        not isinstance(member_ref, str)
+        or not member_ref
+        or member_ref[0].isspace()
+        or member_ref[-1].isspace()
+        or not _has_genuinely_visible_glyph(member_ref[0])
+        or not _has_genuinely_visible_glyph(member_ref[-1])
+        or _CONTROL_OR_BREAK_RE.search(member_ref) is not None
+        or _BIDI_RE.search(member_ref) is not None
+        or _SURROGATE_RE.search(member_ref) is not None
+        or not has_visible_character(member_ref)
+        or not _has_genuinely_visible_glyph(member_ref)
+    ):
+        raise SeriousEventError(
+            "member_ref must be None or a non-empty string with visible "
+            "characters and no leading or trailing whitespace"
+        )
+    return member_ref
+
+
+def _is_blank_endpoint(endpoint: object) -> bool:
+    """True iff `endpoint` is missing, non-string, empty, or contains no
+    genuinely visible glyph (treated as `no_endpoint`)."""
+    return (
+        not isinstance(endpoint, str)
+        or not endpoint
+        or not has_visible_character(endpoint)
+        or not _has_genuinely_visible_glyph(endpoint)
+    )
 
 
 def _validate_quiet_hours(quiet_hours: object) -> dict[str, str]:
@@ -721,6 +770,20 @@ def validate_renewal_chain(
     root_utc = require_aware_utc(root_activated_at, name="root_activated_at")
     ttl = validate_ttl_minutes(ttl_minutes)
 
+    if prior_count == 1:
+        if root_utc != existing_utc:
+            raise SeriousEventError(
+                f"root_activated_at ({root_utc.isoformat()}) must equal "
+                f"existing_activated_at ({existing_utc.isoformat()}) when "
+                "prior_episode_count == 1"
+            )
+    else:
+        if root_utc >= existing_utc:
+            raise SeriousEventError(
+                f"root_activated_at ({root_utc.isoformat()}) must be strictly "
+                f"earlier than existing_activated_at ({existing_utc.isoformat()}) "
+                f"when prior_episode_count={prior_count} > 1"
+            )
     if now_utc <= existing_utc:
         raise SeriousEventError(
             f"renewal clock {now_utc.isoformat()} must be strictly later than "
@@ -831,23 +894,36 @@ def _live_modes_ordered(
         )
     else:
         candidates = tuple(mode)
-    live: list[SeriousEventEpisode] = []
+    live_raw: list[SeriousEventEpisode] = []
     for ep in candidates:
         if not isinstance(ep, SeriousEventEpisode):
             raise SeriousEventError(
                 f"mode entry must be a SeriousEventEpisode, got {type(ep).__name__}"
             )
+        if (
+            ep.scope_zone is not None
+            and ep.scope_zone.casefold() in RESERVED_SCOPE_ZONES
+        ):
+            continue
         if _canonical(ep.tenant_id) == _canonical(tenant_id) and ep.is_live_at(now_utc):
-            live.append(ep)
-    live.sort(
+            live_raw.append(ep)
+    live_raw.sort(
         key=lambda ep: (
             ep.scope_zone is not None,
             "" if ep.scope_zone is None else ep.scope_zone,
             -ep.activated_at.astimezone(timezone.utc).timestamp(),
-            ep.mode_id,
+            _canonical(ep.mode_id),
         )
     )
-    return tuple(live)
+    deduped: list[SeriousEventEpisode] = []
+    seen_mode_ids: set[str] = set()
+    for ep in live_raw:
+        canon_mid = _canonical(ep.mode_id)
+        if canon_mid in seen_mode_ids:
+            continue
+        seen_mode_ids.add(canon_mid)
+        deduped.append(ep)
+    return tuple(deduped)
 
 
 def _matching_mode_for_zone(
@@ -889,6 +965,7 @@ def plan_channels_under_mode(
     ordinary_cap: int = DEFAULT_ORDINARY_CAP,
     recipient_opted_out: bool = False,
     opted_out_channels: Iterable[str] | None = None,
+    no_endpoint_channels: Iterable[str] | None = None,
     two_human_approval: bool = False,
     declaration_revoked: bool = False,
 ) -> SeriousEventDispatchPlan:
@@ -927,6 +1004,9 @@ def plan_channels_under_mode(
     now_utc = require_aware_utc(now)
     checked_channels = _validate_channels(channels)
     checked_stopped_set = _validate_opted_out_channels(opted_out_channels)
+    checked_no_endpoint_set = _validate_channel_set(
+        no_endpoint_channels, name="no_endpoint_channels"
+    )
     if tenant_timezone is not None and not isinstance(tenant_timezone, str):
         raise SeriousEventError(
             "tenant_timezone must be None or a timezone string"
@@ -1051,11 +1131,12 @@ def plan_channels_under_mode(
     # - harm_correction ALWAYS honors STOP per channel (R1 veto)
     # - ordinary notices ALWAYS honor STOP per channel even under active serious-event mode
     # - urgent / critical / safety_adjacent (not harm_correction) override STOP (Q-38)
+    unreachable_channels = checked_no_endpoint_set & frozenset(checked_channels)
     stopped_channels = (
         frozenset(checked_channels)
         if is_opted_out
         else (checked_stopped_set & frozenset(checked_channels))
-    )
+    ) - unreachable_channels
     emergency_stop_override = (
         not is_harm and (is_safety or urgency in SERIOUS_EVENT_URGENCIES)
     )
@@ -1075,11 +1156,26 @@ def plan_channels_under_mode(
         "never overrides STOP for ordinary notices)"
     )
 
-    deliverable_channels = [c for c in ordered_all if c not in suppressed_by_stop]
+    no_endpoint_reason_msg = (
+        "unreachable: no_endpoint (no active contact endpoint on this channel)"
+    )
+    deliverable_channels = [
+        c
+        for c in ordered_all
+        if c not in suppressed_by_stop and c not in unreachable_channels
+    ]
 
     if not deliverable_channels:
-        suppressed_plans = tuple(
-            ChannelPlan(ch, reason=stop_reason_msg, refused=True)
+        refused_plans = tuple(
+            ChannelPlan(
+                ch,
+                reason=(
+                    stop_reason_msg
+                    if ch in suppressed_by_stop
+                    else no_endpoint_reason_msg
+                ),
+                refused=True,
+            )
             for ch in ordered_all
         )
         return SeriousEventDispatchPlan(
@@ -1087,8 +1183,8 @@ def plan_channels_under_mode(
             mode_applied=False,
             serious_event_mode_id=None,
             priority_rank=0 if lane == LANE_SERIOUS_EVENT else 1,
-            channels=suppressed_plans,
-            consent_suppressed=True,
+            channels=refused_plans,
+            consent_suppressed=bool(suppressed_by_stop),
             stop_override_granted=False,
             audit_metadata={},
         )
@@ -1096,8 +1192,9 @@ def plan_channels_under_mode(
     matched_mode = in_scope_mode if lane == LANE_SERIOUS_EVENT else None
 
     # Reuse the ONE ratified quiet-hours and cascade planner (`cascade.plan_channels`)
-    # over ONLY the channels not suppressed by member STOP (#905: first deliverable
-    # channel fires without waiting for a suppressed primary channel).
+    # over ONLY the channels that are reachable and not suppressed by member STOP
+    # (#905: first deliverable channel fires without waiting for a suppressed or
+    # unreachable primary channel).
     try:
         planned_deliverable = {
             pl.channel: pl
@@ -1120,7 +1217,11 @@ def plan_channels_under_mode(
     planned = tuple(
         ChannelPlan(ch, reason=stop_reason_msg, refused=True)
         if ch in suppressed_by_stop
-        else planned_deliverable[ch]
+        else (
+            ChannelPlan(ch, reason=no_endpoint_reason_msg, refused=True)
+            if ch in unreachable_channels
+            else planned_deliverable[ch]
+        )
         for ch in ordered_all
     )
     partial_stop = bool(suppressed_by_stop)
@@ -1134,6 +1235,7 @@ def plan_channels_under_mode(
             "expires_at": matched_mode.expires_at.isoformat(),
             **({"stop_override_granted": True} if stop_override_granted else {}),
             **({"suppressed_channels": sorted(suppressed_by_stop)} if partial_stop else {}),
+            **({"no_endpoint_channels": sorted(unreachable_channels)} if unreachable_channels else {}),
         }
         return SeriousEventDispatchPlan(
             lane=LANE_SERIOUS_EVENT,
@@ -1151,6 +1253,8 @@ def plan_channels_under_mode(
         extra_audit["stop_override_granted"] = True
     if partial_stop:
         extra_audit["suppressed_channels"] = sorted(suppressed_by_stop)
+    if unreachable_channels:
+        extra_audit["no_endpoint_channels"] = sorted(unreachable_channels)
 
     return SeriousEventDispatchPlan(
         lane=lane,
@@ -1402,13 +1506,13 @@ def _require_idle_autocommit_connection(conn, *, caller: str) -> None:
         )
 
 
-def _is_idle_autocommit_connection(conn) -> bool:
-    """True iff `conn` is an open, idle autocommit connection (so `LOCK TABLE`
-    inside `roles.require_active_non_shield_operator` needs an explicit
-    `conn.transaction()` block)."""
+def _is_idle_connection(conn) -> bool:
+    """True iff `conn` is an open connection whose transaction status is IDLE
+    (regardless of `autocommit`), so `_check()` wraps its lock-acquiring
+    queries in `with conn.transaction():` and commits/rolls back cleanly
+    without leaking `INTRANS` + `LOCK TABLE spine.operator_roles IN SHARE MODE`
+    (#3133)."""
     if getattr(conn, "closed", False) is True:
-        return False
-    if getattr(conn, "autocommit", None) is not True:
         return False
     info = getattr(conn, "info", None)
     status = getattr(info, "transaction_status", None) if info is not None else None
@@ -1448,7 +1552,7 @@ def _require_serious_event_authority(
             f"for {scope_desc}"
         )
 
-    if _is_idle_autocommit_connection(conn):
+    if _is_idle_connection(conn):
         with conn.transaction():
             return _check()
     return _check()
@@ -1467,9 +1571,10 @@ def require_serious_event_authority(
     SHARE MODE`, and Ruling-140 shield-seat exclusion) followed by
     `packages.spine.roles.holds`.
 
-    Opens a short transaction automatically when called directly on an idle
-    `autocommit=True` connection so `LOCK TABLE` never raises `25P01`.
-    Returns the matched role name (`"approver"`), or raises
+    Opens a short transaction automatically whenever the connection is `IDLE`
+    (regardless of `autocommit`) so `LOCK TABLE` never raises `25P01` and
+    `autocommit=False, IDLE` never leaks `INTRANS` or table locks on success or
+    refusal. Returns the matched role name (`"approver"`), or raises
     `SeriousEventUnauthorized` (or `ValueError` on isolation/tenancy violation).
     """
     return _require_serious_event_authority(
@@ -1769,24 +1874,28 @@ def renew_serious_event_mode(
                     f"serious-event mode {mid!r} already expired at "
                     f"{existing.expires_at.isoformat()} — activate a new episode instead"
                 )
-            cur.execute(
-                "WITH RECURSIVE chain AS ("
-                "  SELECT tenant_id, mode_id, supersedes_mode_id, activated_at, 1 AS depth "
-                "  FROM spine.serious_event_modes "
-                "  WHERE tenant_id = %s AND mode_id = %s "
-                "  UNION ALL "
-                "  SELECT m.tenant_id, m.mode_id, m.supersedes_mode_id, m.activated_at, "
-                "         c.depth + 1 "
-                "  FROM spine.serious_event_modes m "
-                "  JOIN chain c "
-                "    ON m.tenant_id = c.tenant_id "
-                "   AND m.mode_id = c.supersedes_mode_id "
-                "  WHERE m.tenant_id = %s AND c.depth < %s"
-                ") "
-                "SELECT count(*), min(activated_at) FROM chain",
-                (tid, mid, tid, MAX_RENEWALS_PER_CHAIN + 2),
-            )
-            chain_count, root_activated_at = cur.fetchone()
+            if existing.supersedes_mode_id is None:
+                chain_count = 1
+                root_activated_at = existing.activated_at
+            else:
+                cur.execute(
+                    "WITH RECURSIVE chain AS ("
+                    "  SELECT tenant_id, mode_id, supersedes_mode_id, activated_at, 1 AS depth "
+                    "  FROM spine.serious_event_modes "
+                    "  WHERE tenant_id = %s AND mode_id = %s "
+                    "  UNION ALL "
+                    "  SELECT m.tenant_id, m.mode_id, m.supersedes_mode_id, m.activated_at, "
+                    "         c.depth + 1 "
+                    "  FROM spine.serious_event_modes m "
+                    "  JOIN chain c "
+                    "    ON m.tenant_id = c.tenant_id "
+                    "   AND m.mode_id = c.supersedes_mode_id "
+                    "  WHERE m.tenant_id = %s AND c.depth < %s"
+                    ") "
+                    "SELECT count(*), min(activated_at) FROM chain",
+                    (tid, mid, tid, MAX_RENEWALS_PER_CHAIN + 2),
+                )
+                chain_count, root_activated_at = cur.fetchone()
             validate_renewal_chain(
                 prior_episode_count=int(chain_count),
                 root_activated_at=root_activated_at,
@@ -1995,46 +2104,60 @@ def expire_serious_event_modes(
     tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
 
-    with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, tid)
-        cur.execute(
-            "UPDATE spine.serious_event_modes "
-            "SET ended_at = expires_at, ended_reason = 'expired', "
-            "    ended_by = NULL, end_reason_text = NULL "
-            "WHERE tenant_id = %s AND ended_at IS NULL AND expires_at <= %s "
-            f"RETURNING {_EPISODE_COLS}",
-            (tid, now_utc),
-        )
-        expired = [_row_to_episode(row) for row in cur.fetchall()]
-        expired.sort(
-            key=lambda ep: (
-                ep.expires_at.astimezone(timezone.utc),
-                ep.activated_at.astimezone(timezone.utc),
-                ep.mode_id,
+    try:
+        with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tid)
+            cur.execute("SHOW transaction_isolation")
+            fetch_one = getattr(cur, "fetchone", None)
+            if callable(fetch_one):
+                iso_row = fetch_one()
+                isolation = iso_row[0] if iso_row else None
+                if isolation != "read committed":
+                    raise ValueError(
+                        "expire_serious_event_modes requires READ COMMITTED "
+                        f"isolation (got {isolation!r}) so concurrent renewals "
+                        "or stand-downs cannot hide behind a stale snapshot"
+                    )
+            cur.execute(
+                "UPDATE spine.serious_event_modes "
+                "SET ended_at = expires_at, ended_reason = 'expired', "
+                "    ended_by = NULL, end_reason_text = NULL "
+                "WHERE tenant_id = %s AND ended_at IS NULL AND expires_at <= %s "
+                f"RETURNING {_EPISODE_COLS}",
+                (tid, now_utc),
             )
-        )
-        for ep in expired:
-            _stage_serious_event_proof(
-                cur,
-                tenant_id=tid,
-                literal="degrade.exited",
-                actor=_SYSTEM_ACTOR,
-                payload={
-                    "mode": "serious_event",
-                    "action": "expired",
-                    "mode_id": ep.mode_id,
-                    "scope": ep.scope_zone or "campus",
-                    "scope_zone": ep.scope_zone,
-                    "ended_reason": "expired",
-                    "window": {
-                        "activated_at": ep.activated_at.astimezone(timezone.utc).isoformat(),
-                        "expires_at": ep.expires_at.astimezone(timezone.utc).isoformat(),
-                        "ended_at": ep.expires_at.astimezone(timezone.utc).isoformat(),
-                        "ttl_minutes": ep.ttl_minutes,
+            expired = [_row_to_episode(row) for row in cur.fetchall()]
+            expired.sort(
+                key=lambda ep: (
+                    ep.expires_at.astimezone(timezone.utc),
+                    ep.activated_at.astimezone(timezone.utc),
+                    ep.mode_id,
+                )
+            )
+            for ep in expired:
+                _stage_serious_event_proof(
+                    cur,
+                    tenant_id=tid,
+                    literal="degrade.exited",
+                    actor=_SYSTEM_ACTOR,
+                    payload={
+                        "mode": "serious_event",
+                        "action": "expired",
+                        "mode_id": ep.mode_id,
+                        "scope": ep.scope_zone or "campus",
+                        "scope_zone": ep.scope_zone,
+                        "ended_reason": "expired",
+                        "window": {
+                            "activated_at": ep.activated_at.astimezone(timezone.utc).isoformat(),
+                            "expires_at": ep.expires_at.astimezone(timezone.utc).isoformat(),
+                            "ended_at": ep.expires_at.astimezone(timezone.utc).isoformat(),
+                            "ttl_minutes": ep.ttl_minutes,
+                        },
                     },
-                },
-            )
-        return expired
+                )
+            return expired
+    except CheckViolation as exc:
+        raise _translate_check_violation(exc) from exc
 
 
 def _active_modes_on_cursor(
@@ -2103,90 +2226,178 @@ def _active_mode_for_notice_on_cursor(
     tenant_id: str,
     notice_id: str,
     now_utc: datetime,
+    notice_zone: str | None = None,
+    graph_release: str | None = None,
 ) -> SeriousEventEpisode | None:
     """Resolve the highest-precedence live serious-event mode covering
-    `notice_id` in ONE single query (one `fetchone()` after tenant assertion).
+    `notice_id` (or explicit `notice_zone`) in ONE single query (one
+    `fetchone()` after tenant assertion).
 
     Campus-wide (`scope_zone IS NULL`) takes strict precedence; otherwise the
-    notice's signed `impact_snapshots.seeds` are walked up spatial containment
-    edges (`contains` reverse, `part_of`, `located_in`, cycle-safe, bounded
-    depth 8) to match the nearest live zoned episode.
+    explicit `notice_zone` (when provided) or the notice's signed
+    `impact_snapshots.seeds` are walked up spatial containment edges
+    (`contains` reverse, `part_of`, `located_in`, cycle-safe, bounded depth 8)
+    through the quarantined `graph.edges` view to match the nearest live zoned
+    episode.
     """
     assert_session_tenant(cur, tenant_id)
-    cur.execute(
-        "WITH RECURSIVE seed_snap AS ("
-        "  SELECT s.graph_release_ref AS release_id, s.seeds "
-        "  FROM spine.notices n "
-        "  JOIN spine.approvals a "
-        "    ON a.tenant_id = n.tenant_id "
-        "   AND a.approval_id = n.approval_id "
-        "   AND a.card_id = n.card_id "
-        "  JOIN spine.impact_snapshots s "
-        "    ON s.tenant_id = n.tenant_id "
-        "   AND s.card_id = n.card_id "
-        "   AND s.harm_correction = n.harm_correction "
-        "   AND CASE "
-        f"        WHEN (a.artifact->>'snapshot_id') ~* '{_PG_UUID_RE}' "
-        "         THEN s.snapshot_id = CAST(a.artifact->>'snapshot_id' AS uuid) "
-        "         ELSE false "
-        "       END "
-        "  WHERE n.tenant_id = %(t)s AND n.notice_id = %(nid)s"
-        "), "
-        "anc AS ("
-        "  SELECT ss.release_id, seed_node AS node_id, 0 AS depth, "
-        "         ARRAY[seed_node] AS path "
-        "  FROM seed_snap ss "
-        "  CROSS JOIN LATERAL unnest(COALESCE(ss.seeds, ARRAY[]::text[])) AS seed_node "
-        "  UNION ALL "
-        "  SELECT anc.release_id, "
-        "         CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END, "
-        "         anc.depth + 1, "
-        "         anc.path || CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END "
-        "  FROM anc "
-        "  JOIN graph.edges e "
-        "    ON e.tenant_id = %(t)s "
-        "   AND e.release_id = anc.release_id "
-        "   AND ("
-        "         (e.edge_type = 'contains' AND e.dst_node = anc.node_id) "
-        "      OR (e.edge_type IN ('part_of', 'located_in') AND e.src_node = anc.node_id)"
-        "   ) "
-        "  WHERE anc.depth < 8 "
-        "    AND NOT ("
-        "      (CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END) = ANY(anc.path)"
-        "    )"
-        "), "
-        "matched_zones AS ("
-        "  SELECT node_id, min(depth) AS depth FROM anc GROUP BY node_id"
-        ") "
-        f"SELECT m.tenant_id, m.mode_id, m.activated_by, m.reason, m.scope_zone, "
-        "       m.activated_at, m.ttl_minutes, m.expires_at, m.ended_at, "
-        "       m.ended_reason, m.ended_by, m.end_reason_text, m.supersedes_mode_id "
-        "FROM spine.serious_event_modes m "
-        "LEFT JOIN matched_zones mz ON mz.node_id = m.scope_zone "
-        "WHERE m.tenant_id = %(t)s "
-        "  AND m.ended_at IS NULL "
-        "  AND m.activated_at <= %(now)s "
-        "  AND m.expires_at > %(now)s "
-        "  AND ("
-        "    m.scope_zone IS NULL "
-        "    OR ("
-        "      mz.node_id IS NOT NULL "
-        "      AND lower(btrim(m.scope_zone)) <> ALL(%(reserved)s::text[])"
-        "    )"
-        "  ) "
-        "ORDER BY (m.scope_zone IS NOT NULL) ASC, "
-        "         COALESCE(mz.depth, 0) ASC, "
-        "         m.scope_zone ASC NULLS FIRST, "
-        "         m.activated_at DESC, "
-        "         m.mode_id DESC "
-        "LIMIT 1",
-        {
-            "t": tenant_id,
-            "nid": notice_id,
-            "now": now_utc,
-            "reserved": sorted(RESERVED_SCOPE_ZONES),
-        },
-    )
+    if notice_zone is not None:
+        checked_zone = validate_scope_zone(notice_zone)
+        cur.execute(
+            "WITH RECURSIVE seed_snap AS ("
+            "  SELECT s.graph_release_ref AS release_id "
+            "  FROM spine.notices n "
+            "  JOIN spine.approvals a "
+            "    ON a.tenant_id = n.tenant_id "
+            "   AND a.approval_id = n.approval_id "
+            "   AND a.card_id = n.card_id "
+            "  JOIN spine.impact_snapshots s "
+            "    ON s.tenant_id = n.tenant_id "
+            "   AND s.card_id = n.card_id "
+            "   AND s.harm_correction = n.harm_correction "
+            "   AND CASE "
+            f"        WHEN (a.artifact->>'snapshot_id') ~* '{_PG_UUID_RE}' "
+            "         THEN s.snapshot_id = CAST(a.artifact->>'snapshot_id' AS uuid) "
+            "         ELSE false "
+            "       END "
+            "  WHERE n.tenant_id = %(t)s AND n.notice_id = %(nid)s "
+            "  LIMIT 1"
+            "), "
+            "anc AS ("
+            "  SELECT COALESCE("
+            "           (SELECT ss.release_id FROM seed_snap ss LIMIT 1), "
+            "           %(release_id)s::text"
+            "         ) AS release_id, "
+            "         %(zone)s::text AS node_id, "
+            "         0 AS depth, "
+            "         ARRAY[%(zone)s::text] AS path "
+            "  UNION ALL "
+            "  SELECT anc.release_id, "
+            "         CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END, "
+            "         anc.depth + 1, "
+            "         anc.path || CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END "
+            "  FROM anc "
+            "  JOIN graph.edges e "
+            "    ON e.tenant_id = %(t)s "
+            "   AND e.release_id = anc.release_id "
+            "   AND ("
+            "         (e.edge_type = 'contains' AND e.dst_node = anc.node_id) "
+            "      OR (e.edge_type IN ('part_of', 'located_in') AND e.src_node = anc.node_id)"
+            "   ) "
+            "  WHERE anc.depth < 8 "
+            "    AND NOT ("
+            "      (CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END) = ANY(anc.path)"
+            "    )"
+            "), "
+            "matched_zones AS ("
+            "  SELECT node_id, min(depth) AS depth FROM anc GROUP BY node_id"
+            ") "
+            f"SELECT m.tenant_id, m.mode_id, m.activated_by, m.reason, m.scope_zone, "
+            "       m.activated_at, m.ttl_minutes, m.expires_at, m.ended_at, "
+            "       m.ended_reason, m.ended_by, m.end_reason_text, m.supersedes_mode_id "
+            "FROM spine.serious_event_modes m "
+            "LEFT JOIN matched_zones mz ON mz.node_id = m.scope_zone "
+            "WHERE m.tenant_id = %(t)s "
+            "  AND m.ended_at IS NULL "
+            "  AND m.activated_at <= %(now)s "
+            "  AND m.expires_at > %(now)s "
+            "  AND ("
+            "    m.scope_zone IS NULL "
+            "    OR ("
+            "      mz.node_id IS NOT NULL "
+            "      AND lower(btrim(m.scope_zone)) <> ALL(%(reserved)s::text[])"
+            "    )"
+            "  ) "
+            "ORDER BY (m.scope_zone IS NOT NULL) ASC, "
+            "         COALESCE(mz.depth, 0) ASC, "
+            "         m.scope_zone ASC NULLS FIRST, "
+            "         m.activated_at DESC, "
+            "         m.mode_id DESC "
+            "LIMIT 1",
+            {
+                "t": tenant_id,
+                "nid": notice_id,
+                "zone": checked_zone,
+                "release_id": graph_release,
+                "now": now_utc,
+                "reserved": sorted(RESERVED_SCOPE_ZONES),
+            },
+        )
+    else:
+        cur.execute(
+            "WITH RECURSIVE seed_snap AS ("
+            "  SELECT s.graph_release_ref AS release_id, s.seeds "
+            "  FROM spine.notices n "
+            "  JOIN spine.approvals a "
+            "    ON a.tenant_id = n.tenant_id "
+            "   AND a.approval_id = n.approval_id "
+            "   AND a.card_id = n.card_id "
+            "  JOIN spine.impact_snapshots s "
+            "    ON s.tenant_id = n.tenant_id "
+            "   AND s.card_id = n.card_id "
+            "   AND s.harm_correction = n.harm_correction "
+            "   AND CASE "
+            f"        WHEN (a.artifact->>'snapshot_id') ~* '{_PG_UUID_RE}' "
+            "         THEN s.snapshot_id = CAST(a.artifact->>'snapshot_id' AS uuid) "
+            "         ELSE false "
+            "       END "
+            "  WHERE n.tenant_id = %(t)s AND n.notice_id = %(nid)s"
+            "), "
+            "anc AS ("
+            "  SELECT ss.release_id, seed_node AS node_id, 0 AS depth, "
+            "         ARRAY[seed_node] AS path "
+            "  FROM seed_snap ss "
+            "  CROSS JOIN LATERAL unnest(COALESCE(ss.seeds, ARRAY[]::text[])) AS seed_node "
+            "  UNION ALL "
+            "  SELECT anc.release_id, "
+            "         CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END, "
+            "         anc.depth + 1, "
+            "         anc.path || CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END "
+            "  FROM anc "
+            "  JOIN graph.edges e "
+            "    ON e.tenant_id = %(t)s "
+            "   AND e.release_id = anc.release_id "
+            "   AND ("
+            "         (e.edge_type = 'contains' AND e.dst_node = anc.node_id) "
+            "      OR (e.edge_type IN ('part_of', 'located_in') AND e.src_node = anc.node_id)"
+            "   ) "
+            "  WHERE anc.depth < 8 "
+            "    AND NOT ("
+            "      (CASE WHEN e.edge_type = 'contains' THEN e.src_node ELSE e.dst_node END) = ANY(anc.path)"
+            "    )"
+            "), "
+            "matched_zones AS ("
+            "  SELECT node_id, min(depth) AS depth FROM anc GROUP BY node_id"
+            ") "
+            f"SELECT m.tenant_id, m.mode_id, m.activated_by, m.reason, m.scope_zone, "
+            "       m.activated_at, m.ttl_minutes, m.expires_at, m.ended_at, "
+            "       m.ended_reason, m.ended_by, m.end_reason_text, m.supersedes_mode_id "
+            "FROM spine.serious_event_modes m "
+            "LEFT JOIN matched_zones mz ON mz.node_id = m.scope_zone "
+            "WHERE m.tenant_id = %(t)s "
+            "  AND m.ended_at IS NULL "
+            "  AND m.activated_at <= %(now)s "
+            "  AND m.expires_at > %(now)s "
+            "  AND ("
+            "    m.scope_zone IS NULL "
+            "    OR ("
+            "      mz.node_id IS NOT NULL "
+            "      AND lower(btrim(m.scope_zone)) <> ALL(%(reserved)s::text[])"
+            "    )"
+            "  ) "
+            "ORDER BY (m.scope_zone IS NOT NULL) ASC, "
+            "         COALESCE(mz.depth, 0) ASC, "
+            "         m.scope_zone ASC NULLS FIRST, "
+            "         m.activated_at DESC, "
+            "         m.mode_id DESC "
+            "LIMIT 1",
+            {
+                "t": tenant_id,
+                "nid": notice_id,
+                "now": now_utc,
+                "reserved": sorted(RESERVED_SCOPE_ZONES),
+            },
+        )
     row = cur.fetchone()
     return _row_to_episode(row) if row is not None else None
 
@@ -2368,28 +2579,32 @@ def _extract_trace_reason_refs(traces: object) -> list[str]:
     return sorted(refs)
 
 
-def _read_consent_posture_on_cursor(
+def _read_consent_and_reachability_on_cursor(
     cur,
     *,
     tenant_id: str,
     traces: object,
     channels: tuple[str, ...],
     member_ref: str | None = None,
-) -> tuple[frozenset[str], bool]:
-    """Read live per-channel member consent (`spine.member_contacts` +
-    `spine.channel_suppressions` + E10.6 `spine.declared_dependencies`
-    revocations, matching `notify/send.py::_signed_audience` & `_consent_why`)
-    on the current snapshot cursor (#2687).
+) -> tuple[frozenset[str], bool, frozenset[str]]:
+    """Read live per-channel member consent and reachability
+    (`spine.member_contacts` + `spine.channel_suppressions` + E10.6
+    `spine.declared_dependencies` revocations, matching
+    `notify/send.py::_signed_audience` & `_consent_why`) on the current
+    snapshot cursor (#2687, #3134).
 
-    Returns `(suppressed_channels, declaration_revoked)`:
+    Returns `(suppressed_channels, declaration_revoked, no_endpoint_channels)`:
       - When `declaration_revoked` is `True` (single-member `member_ref`
         withdrew their declaration, or 100% of signed `reason_refs` are
         revoked declarations), `suppressed_channels == frozenset(channels)`
         and MUST NEVER be overridden by emergency STOP override.
       - Otherwise `suppressed_channels` is the exact set of requested channels
         for which EVERY reachable evaluated member has an explicit opt-out
-        (`opted_out=True`) or active endpoint suppression.
+        (`opted_out=True`) or active endpoint suppression, and
+        `no_endpoint_channels` is the set of requested channels with ZERO
+        reachable non-blank endpoints when contact rows exist.
     """
+    checked_member = _validate_member_ref(member_ref)
     reason_refs = _extract_trace_reason_refs(traces)
     signed_people: list[str] = []
     live_members: list[str] = []
@@ -2417,20 +2632,18 @@ def _read_consent_posture_on_cursor(
             else:
                 withdrawn.add(m)
 
-    if member_ref is not None:
-        if not isinstance(member_ref, str) or not has_visible_character(member_ref):
-            raise SeriousEventError("member_ref must be a non-empty string or None")
-        if member_ref in withdrawn:
-            return frozenset(channels), True
-        members = [member_ref]
+    if checked_member is not None:
+        if checked_member in withdrawn or (signed_people and not live_members):
+            return frozenset(channels), True, frozenset()
+        members = [checked_member]
     else:
         if not reason_refs:
-            return frozenset(), False
+            return frozenset(), False, frozenset()
         if signed_people and not live_members:
-            return frozenset(channels), True
+            return frozenset(channels), True, frozenset()
         members = live_members
         if not members:
-            return frozenset(), False
+            return frozenset(), False, frozenset()
 
     channel_list = list(channels)
     cur.execute(
@@ -2442,9 +2655,9 @@ def _read_consent_posture_on_cursor(
     )
     contacts = {(m, c): (e, bool(o)) for m, c, e, o in cur.fetchall()}
     if not contacts:
-        return frozenset(), False
+        return frozenset(), False, frozenset()
 
-    endpoints = sorted({e for e, _ in contacts.values() if e})
+    endpoints = sorted({e for e, _ in contacts.values() if e is not None})
     suppressed_endpoints: set[tuple[str, str]] = set()
     if endpoints:
         cur.execute(
@@ -2456,10 +2669,12 @@ def _read_consent_posture_on_cursor(
         suppressed_endpoints = {(c, e) for c, e in cur.fetchall()}
 
     suppressed_channels: set[str] = set()
+    no_endpoint_channels: set[str] = set()
     for ch in channels:
-        # Exclude `no_endpoint` members (entry is None or endpoint is None) from
-        # channel `ch`'s reachable set so a member with no address on `ch` never
-        # masks another member's explicit STOP on `ch` (mirrors `send._consent_why`).
+        # Exclude `no_endpoint` members (missing row, None, empty, or blank
+        # endpoint) from channel `ch`'s reachable set so a member with no
+        # address on `ch` never masks another member's explicit STOP on `ch`,
+        # and mark channels with zero reachable endpoints as non-deliverable.
         reachable_stopped = True
         any_reachable_on_ch = False
         for m in members:
@@ -2467,15 +2682,39 @@ def _read_consent_posture_on_cursor(
             if entry is None:
                 continue
             endpoint, opted_out = entry
-            if endpoint is None:
+            if _is_blank_endpoint(endpoint):
                 continue
             any_reachable_on_ch = True
             if not (opted_out or (ch, endpoint) in suppressed_endpoints):
                 reachable_stopped = False
                 break
-        if reachable_stopped and any_reachable_on_ch:
+        if not any_reachable_on_ch:
+            no_endpoint_channels.add(ch)
+        elif reachable_stopped:
             suppressed_channels.add(ch)
-    return frozenset(suppressed_channels), False
+    return frozenset(suppressed_channels), False, frozenset(no_endpoint_channels)
+
+
+def _read_consent_posture_on_cursor(
+    cur,
+    *,
+    tenant_id: str,
+    traces: object,
+    channels: tuple[str, ...],
+    member_ref: str | None = None,
+) -> tuple[frozenset[str], bool]:
+    """Read live per-channel `(suppressed_channels, declaration_revoked)` on
+    the current snapshot cursor (#2687, #3134)."""
+    suppressed, declaration_revoked, _no_endpoint = (
+        _read_consent_and_reachability_on_cursor(
+            cur,
+            tenant_id=tenant_id,
+            traces=traces,
+            channels=channels,
+            member_ref=member_ref,
+        )
+    )
+    return suppressed, declaration_revoked
 
 
 def _read_suppressed_channels_on_cursor(
@@ -2526,16 +2765,7 @@ def evaluate_notice_dispatch_posture(
     checked_ord_cap = _require_int_in_range(
         ordinary_cap, name="ordinary_cap", minimum=0
     )
-    if member_ref is not None:
-        if (
-            not isinstance(member_ref, str)
-            or not has_visible_character(member_ref)
-            or not _has_genuinely_visible_glyph(member_ref)
-        ):
-            raise SeriousEventError(
-                "member_ref must be a non-empty string with at least one "
-                "visible character or None"
-            )
+    checked_member = _validate_member_ref(member_ref)
     _require_idle_autocommit_connection(
         conn, caller="evaluate_notice_dispatch_posture"
     )
@@ -2554,23 +2784,24 @@ def evaluate_notice_dispatch_posture(
             )
             trow = cur.fetchone()
             tenant_tz = trow[0] if trow is not None else None
-            suppressed_channels, declaration_revoked = _read_consent_posture_on_cursor(
+            suppressed_channels, declaration_revoked, no_endpoint_channels = (
+                _read_consent_and_reachability_on_cursor(
+                    cur,
+                    tenant_id=tid,
+                    traces=epoch["inclusion_traces"],
+                    channels=checked_channels,
+                    member_ref=checked_member,
+                )
+            )
+            mode = _active_mode_for_notice_on_cursor(
                 cur,
                 tenant_id=tid,
-                traces=epoch["inclusion_traces"],
-                channels=checked_channels,
-                member_ref=member_ref,
+                notice_id=nid,
+                now_utc=now_utc,
+                notice_zone=zone,
+                graph_release=epoch.get("graph_release"),
             )
-            if zone is not None:
-                mode = _active_mode_on_cursor(
-                    cur, tenant_id=tid, now_utc=now_utc, scope_zone=zone
-                )
-                effective_zone = zone
-            else:
-                mode = _active_mode_for_notice_on_cursor(
-                    cur, tenant_id=tid, notice_id=nid, now_utc=now_utc
-                )
-                effective_zone = mode.scope_zone if mode is not None else None
+            effective_zone = mode.scope_zone if mode is not None else zone
     except EpochStale as exc:
         raise SeriousEventRefused(str(exc)) from exc
 
@@ -2593,6 +2824,7 @@ def evaluate_notice_dispatch_posture(
         blast_radius_cap=epoch["blast_radius_cap"],
         ordinary_cap=checked_ord_cap,
         opted_out_channels=suppressed_channels,
+        no_endpoint_channels=no_endpoint_channels,
         two_human_approval=epoch["two_human_approval"],
         declaration_revoked=declaration_revoked,
     )
@@ -2620,6 +2852,9 @@ def order_pending_outbox_items(
 
     tid = _validate_uuid(tenant_id, name="tenant_id")
     now_utc = require_aware_utc(now)
+    checked_ord_max = _require_int_in_range(
+        ordinary_max_per_beat, name="ordinary_max_per_beat", minimum=0
+    )
     zones = _normalize_notice_zones(notice_zones)
     _require_idle_autocommit_connection(
         conn, caller="order_pending_outbox_items"
@@ -2730,5 +2965,5 @@ def order_pending_outbox_items(
         mode=modes,
         tenant_id=tid,
         now=now_utc,
-        ordinary_max_per_beat=ordinary_max_per_beat,
+        ordinary_max_per_beat=checked_ord_max,
     )
