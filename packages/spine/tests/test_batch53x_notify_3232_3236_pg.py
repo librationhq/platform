@@ -529,6 +529,186 @@ class Batch53XNotifyPgTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fn()
 
+    def test_round1_p1_autocommit_false_idle_and_stretch2_reopen_and_nul_surrogate_pg(self):
+        from psycopg.pq import TransactionStatus
+
+        tenant = "00000000-0000-4000-8000-000000005306"
+        other_tenant = "00000000-0000-4000-8000-000000005307"
+        owner, app, _authorizer, app_dsn = self._campus(tenant, "b53x-r1-pg")
+        expiry = datetime.now(timezone.utc) + timedelta(days=2)
+
+        def _idle_conn():
+            c = psycopg.connect(app_dsn, autocommit=False)
+            self.addCleanup(c.close)
+            with c.cursor() as cur:
+                cur.execute("SET ROLE spine_app")
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+            c.commit()
+            self.assertEqual(c.info.transaction_status, TransactionStatus.IDLE)
+            return c
+
+        # [P1-1] All 9 entry points on default autocommit=False, IDLE leave conn IDLE
+        # on BOTH tenancy refusal AND lawful execution.
+        idle = _idle_conn()
+        card_id, orig_ev = self._seed_card_and_event(
+            owner, tenant, base="active", protect_state="protect_complete"
+        )
+        snap_id = self._seed_confession_snapshot(owner, tenant, card_id, harm_correction=True)
+        with owner.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+                "reason, rendering_hash, artifact, snapshot_digest) "
+                "VALUES (%s, %s, %s, 'r1', %s, %s::jsonb, %s) RETURNING approval_id::text",
+                (tenant, card_id, APPROVER, b"\xaa" * 32, json.dumps({"snapshot_id": snap_id}), b"\x55" * 32),
+            )
+            appr_id = cur.fetchone()[0]
+
+        for label, fn in (
+            ("issue_token_refuse", lambda: token_mod.issue_token(idle, tenant_id=other_tenant, approval_id=appr_id, kind="case")),
+            ("load_token_refuse", lambda: token_mod.load_token(idle, tenant_id=other_tenant, token_id=appr_id)),
+            ("snapshot_commitment_refuse", lambda: token_mod.snapshot_commitment(idle, tenant_id=other_tenant, snapshot_id=snap_id)),
+            ("active_correction_holds_refuse", lambda: correction_mod.active_correction_holds(idle, tenant_id=other_tenant, card_id=card_id)),
+            ("correction_holds_refuse", lambda: correction_mod.correction_holds(idle, tenant_id=other_tenant, card_id=card_id)),
+            ("confession_reach_refuse", lambda: confession_mod.confession_reach(idle, tenant_id=other_tenant, notice_id=appr_id)),
+            ("confession_told_first_refuse", lambda: confession_mod.confession_told_first(idle, tenant_id=other_tenant, notice_id=appr_id)),
+            ("expire_due_notices_refuse", lambda: lifecycle_mod.expire_due_notices(idle, tenant_id=other_tenant)),
+            ("complete_recalls_refuse", lambda: lifecycle_mod.complete_recalls(idle, tenant_id=other_tenant)),
+        ):
+            with self.subTest(p1_1_refuse=label):
+                with self.assertRaises(ValueError):
+                    fn()
+                self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+
+        # Lawful runs on autocommit=False, IDLE also return IDLE
+        tok_id = token_mod.issue_token(idle, tenant_id=tenant, approval_id=appr_id, kind="case")
+        self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+        token_mod.load_token(idle, tenant_id=tenant, token_id=tok_id)
+        self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+        token_mod.snapshot_commitment(idle, tenant_id=tenant, snapshot_id=snap_id)
+        self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+        correction_mod.active_correction_holds(idle, tenant_id=tenant, card_id=card_id)
+        self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+        correction_mod.correction_holds(idle, tenant_id=tenant, card_id=card_id)
+        self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+        lifecycle_mod.expire_due_notices(idle, tenant_id=tenant)
+        self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+        lifecycle_mod.complete_recalls(idle, tenant_id=tenant)
+        self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+
+        # [P1-2] Stretch-2 staged `card.reopened` MUST NOT be satisfied by Stretch-1's ended confession!
+        card_s2, _ = self._seed_card_and_event(
+            owner,
+            tenant,
+            base="reopened_for_correction",
+            resolve="verified_resolved",
+            protect_state="protect_complete",
+            prior_terminal="resolved",
+        )
+        snap_s2 = self._seed_confession_snapshot(owner, tenant, card_s2, harm_correction=True)
+        with owner.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s, 0, 'served')",
+                (tenant, card_s2),
+            )
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+                "reason, rendering_hash, artifact, snapshot_digest) "
+                "VALUES (%s, %s, %s, 'stretch1', %s, %s::jsonb, %s) RETURNING approval_id",
+                (tenant, card_s2, APPROVER, b"\xab" * 32, json.dumps({"snapshot_id": f"\t{snap_s2}\n"}), b"\x11" * 32),
+            )
+            appr_s2 = cur.fetchone()[0]
+            # Stretch 1: card.reopened + correction.issued + confession notice + notice.resolved folded
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'card.reopened', %s::jsonb), "
+                "       (%s, %s, 'correction.issued', %s::jsonb)",
+                (
+                    tenant, card_s2,
+                    json.dumps({"prior_terminal": "resolved", "reason": "stretch 1", "_actor": {"type": "human", "ref": APPROVER}}),
+                    tenant, card_s2,
+                    json.dumps({"corrects_event_id": orig_ev, "reason": "s1", "harmed_recipients": ["student-53x@example.edu"], "_actor": {"type": "human", "ref": APPROVER}}),
+                ),
+            )
+        fold_staging(owner, tenant_id=tenant)
+        with owner.cursor() as cur:
+            cur.execute(
+                "SELECT event_id::text FROM spine.events "
+                "WHERE tenant_id = %s AND card_id = %s AND literal = 'correction.issued' "
+                "ORDER BY seq DESC LIMIT 1",
+                (tenant, card_s2),
+            )
+            corr_s1 = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.notices (tenant_id, card_id, audience_idx, state, "
+                "owner_ref, approval_id, expiry, harm_correction, correction_event_id) "
+                "VALUES (%s, %s, 0, 'notice_resolved', 'ops-lead', %s, %s, true, %s) "
+                "RETURNING notice_id::text",
+                (tenant, card_s2, appr_s2, expiry, corr_s1),
+            )
+            n_s1 = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.delivery_projections (tenant_id, notice_id, recipient_ref, channel, state) "
+                "VALUES (%s, %s, 'student-53x@example.edu', 'sms', 'gateway_accepted')",
+                (tenant, n_s1),
+            )
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'notice.resolved', %s::jsonb)",
+                (tenant, card_s2, json.dumps({"notice_id": n_s1, "reason": "s1 done", "_actor": {"type": "human", "ref": APPROVER}})),
+            )
+        fold_staging(owner, tenant_id=tenant)
+
+        # Stretch-1 alone is satisfied (empty holds, since=[corr_s1]).
+        since_s1, holds_s1 = correction_mod.correction_holds(app, tenant_id=tenant, card_id=card_s2)
+        self.assertEqual(since_s1, [corr_s1])
+        self.assertEqual(holds_s1, [])
+
+        # Now stage Stretch-2 `card.reopened` (NOT YET FOLDED): MUST hold `reopen_not_sealed`!
+        with owner.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'card.reopened', %s::jsonb)",
+                (tenant, card_s2, json.dumps({"prior_terminal": "resolved", "reason": "stretch 2", "_actor": {"type": "human", "ref": APPROVER}})),
+            )
+        since_s2, holds_s2 = correction_mod.correction_holds(app, tenant_id=tenant, card_id=card_s2)
+        self.assertEqual(since_s2, [])
+        self.assertEqual([h["reason"] for h in holds_s2], ["reopen_not_sealed"])
+
+        # [P1-3] & [P2-1] NUL, lone surrogate, and oversized int rejected with ValueError on PG18!
+        for bad_pol in (
+            {
+                "criteria_version": "criteria/v1",
+                "tolerance_bands": {"members": 10},
+                "template": "tpl\x00/v1",
+                "expiry": "2099-03-01T00:00:00+00:00",
+                "revocation": "rev-1",
+                "approver_ref": APPROVER,
+            },
+            {
+                "criteria_version": "criteria/v1",
+                "tolerance_bands": {"members": 10},
+                "template": "tpl\ud800/v1",
+                "expiry": "2099-03-01T00:00:00+00:00",
+                "revocation": "rev-1",
+                "approver_ref": APPROVER,
+            },
+            {
+                "criteria_version": "criteria/v1",
+                "tolerance_bands": {"members": 10**4300},
+                "template": "tpl/v1",
+                "expiry": "2099-03-01T00:00:00+00:00",
+                "revocation": "rev-1",
+                "approver_ref": APPROVER,
+            },
+        ):
+            with self.assertRaises(ValueError):
+                token_mod.issue_token(
+                    idle, tenant_id=tenant, approval_id=appr_id,
+                    kind="addition_policy", policy=bad_pol,
+                )
+            self.assertEqual(idle.info.transaction_status, TransactionStatus.IDLE)
+
 
 if __name__ == "__main__":
     unittest.main()

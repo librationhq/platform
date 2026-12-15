@@ -981,10 +981,11 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     self._rows = []
                 elif q.startswith("SELECT max(seq) FROM spine.events"):
                     self._rows = [(5,)]
-                elif q.startswith("WITH sealed_unconfessed AS ("):
+                elif q.startswith("WITH back_to_triage AS ("):
                     # Exact PG JSONB text equality against canonical lowercase hyphenated card_id.
                     self._rows = [
-                        ("quarantined", None, 1 if params["card_id_text"] == self._cid else 0, None, 0)
+                        ("reopen_meta", "reopened", 5, None, 0),
+                        ("quarantined", None, 1 if params["card_id_text"] == self._cid else 0, None, 0),
                     ]
                 else:
                     raise AssertionError(f"unexpected SQL in correction_holds stub: {q}")

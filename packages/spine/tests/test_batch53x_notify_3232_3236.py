@@ -294,14 +294,11 @@ class Issue3232SingleSnapshotAndApprovalBindingTests(unittest.TestCase):
                 self._rows = []
                 if q == "SELECT spine.current_tenant()":
                     self._rows = [(TENANT_A,)]
-                elif q.startswith("SELECT 1 FROM spine.cards c"):
-                    self._rows = []
-                elif q.startswith("SELECT max(seq) FROM spine.events"):
-                    self._rows = [(5,)]
                 else:
                     captured_sql.append(q)
                     if q.startswith("WITH ") and "spine.notices" in q and "spine.impact_snapshots" in q:
                         self._rows = [
+                            ("reopen_meta", "reopened", 5, None, 0),
                             ("quarantined", None, 0, None, 0),
                             ("ended", None, 0, NOTICE_ID, 9),
                         ]
@@ -1004,6 +1001,376 @@ class Issue3236PreTenancyOrderAndUuidCanonicalizationTests(unittest.TestCase):
                     ["SELECT spine.current_tenant()"],
                     f"{label} ran domain SQL despite urn:uuid secondary arg",
                 )
+
+
+class _AutocommitFalseIdleSpyConn:
+    """Faithful psycopg3 `autocommit=False, TransactionStatus.IDLE` spy.
+
+    Any `cur.execute()` while `IDLE` outside `conn.transaction()` implicitly
+    starts a transaction (`INTRANS`) and stays dirty across return/exception.
+    """
+
+    def __init__(self, handler, *, initial_status=pq.TransactionStatus.IDLE):
+        self._handler = handler
+        self.autocommit = False
+        self.info = mock.Mock(transaction_status=initial_status)
+        self.leaked_bare_queries = 0
+        self.commits = 0
+        self.rollbacks = 0
+        self.savepoints = 0
+        self.queries: list[str] = []
+        self._rows: list[tuple] = []
+        self.rowcount = 0
+
+    def cursor(self):
+        return _AutocommitFalseIdleSpyCursor(self)
+
+    @contextlib.contextmanager
+    def transaction(self):
+        if self.info.transaction_status == pq.TransactionStatus.INTRANS:
+            self.savepoints += 1
+            yield
+            return
+        self.info.transaction_status = pq.TransactionStatus.INTRANS
+        try:
+            yield
+        except BaseException:
+            self.rollbacks += 1
+            self.info.transaction_status = pq.TransactionStatus.IDLE
+            raise
+        else:
+            self.commits += 1
+            self.info.transaction_status = pq.TransactionStatus.IDLE
+
+
+class _AutocommitFalseIdleSpyCursor:
+    def __init__(self, conn: _AutocommitFalseIdleSpyConn):
+        self._conn = conn
+        self._rows: list[tuple] = []
+        self.rowcount = 0
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False
+
+    @property
+    def connection(self):
+        return self._conn
+
+    def execute(self, sql: str, params=None):
+        q = " ".join(sql.split())
+        if self._conn.info.transaction_status == pq.TransactionStatus.IDLE and not self._conn.autocommit:
+            self._conn.leaked_bare_queries += 1
+            self._conn.info.transaction_status = pq.TransactionStatus.INTRANS
+        self._conn.queries.append(q)
+        if q == "SET TRANSACTION READ ONLY":
+            self._rows = []
+            self.rowcount = 0
+            return
+        rows, rc = self._conn._handler(q, params)
+        self._rows = list(rows)
+        self.rowcount = rc
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def fetchall(self):
+        return list(self._rows)
+
+
+class SideKickR1P1AutocommitFalseIdleTests(unittest.TestCase):
+    """[P1-1]: No bare-cursor `autocommit=False, IDLE -> INTRANS` leaks across
+    all 9 token, correction, confession, and lifecycle entry points."""
+
+    def test_refusals_on_autocommit_false_idle_leave_connection_idle_with_zero_bare_queries(self):
+        def _mismatch_handler(q: str, _params):
+            if q == "SELECT spine.current_tenant()":
+                return [(TENANT_B,)], 1
+            raise AssertionError(f"unexpected domain SQL after tenant mismatch: {q}")
+
+        cases = [
+            ("token.issue_token", False, lambda c: token_mod.issue_token(c, tenant_id=TENANT_A, approval_id=APPROVAL_ID, kind="case")),
+            ("token.load_token", True, lambda c: token_mod.load_token(c, tenant_id=TENANT_A, token_id=TOKEN_ID)),
+            ("token.snapshot_commitment", True, lambda c: token_mod.snapshot_commitment(c, tenant_id=TENANT_A, snapshot_id=SNAP_ID)),
+            ("correction.active_correction_holds", True, lambda c: correction_mod.active_correction_holds(c, tenant_id=TENANT_A, card_id=CARD_ID)),
+            ("correction.correction_holds", True, lambda c: correction_mod.correction_holds(c, tenant_id=TENANT_A, card_id=CARD_ID)),
+            ("confession.confession_reach", True, lambda c: confession_mod.confession_reach(c, tenant_id=TENANT_A, notice_id=NOTICE_ID)),
+            ("confession.confession_told_first", True, lambda c: confession_mod.confession_told_first(c, tenant_id=TENANT_A, notice_id=NOTICE_ID)),
+            ("lifecycle.expire_due_notices", True, lambda c: lifecycle_mod.expire_due_notices(c, tenant_id=TENANT_A)),
+            ("lifecycle.complete_recalls", False, lambda c: lifecycle_mod.complete_recalls(c, tenant_id=TENANT_A)),
+        ]
+        for label, expect_ro, fn in cases:
+            with self.subTest(entrypoint=label):
+                conn = _AutocommitFalseIdleSpyConn(_mismatch_handler)
+                with self.assertRaisesRegex(ValueError, "session's tenant"):
+                    fn(conn)
+                self.assertEqual(conn.leaked_bare_queries, 0, f"{label} ran bare query outside transaction")
+                self.assertEqual(conn.rollbacks, 1, f"{label} must roll back cleanly on refusal")
+                self.assertEqual(
+                    conn.info.transaction_status,
+                    pq.TransactionStatus.IDLE,
+                    f"{label} leaked INTRANS on refusal",
+                )
+                if expect_ro:
+                    self.assertEqual(conn.queries[0], "SET TRANSACTION READ ONLY")
+
+    def test_success_paths_on_autocommit_false_idle_return_idle_and_set_read_only_for_readers(self):
+        def _ok_handler(q: str, _params):
+            if q == "SELECT spine.current_tenant()":
+                return [(TENANT_A,)], 1
+            if q.startswith("SELECT snapshot_digest, approver_ref FROM spine.approvals"):
+                return [(DIGEST, APPROVER)], 1
+            if q.startswith("SELECT token_id FROM spine.approval_tokens"):
+                return [], 0
+            if q.startswith("INSERT INTO spine.approval_tokens"):
+                return [(TOKEN_ID,)], 1
+            if q.startswith("SELECT t.tenant_id, t.approval_id, t.token_id"):
+                return [(TENANT_A, APPROVAL_ID, TOKEN_ID, "case", DIGEST, None, None, DIGEST)], 1
+            if q.startswith("SELECT criteria_version, graph_release_ref"):
+                return [("criteria/v1", "graph/v1", DIGEST, "{}")], 1
+            if q.startswith("WITH ") and "reopen_meta" in q:
+                return [
+                    ("reopen_meta", "back_to_triage", -1, None, 0),
+                    ("quarantined", None, 0, None, 0),
+                ], 2
+            if q.startswith("WITH "):
+                return [("quarantined", None, 0, None, 0)], 1
+            if q.startswith("SELECT harm_correction, correction_event_id FROM spine.notices"):
+                return [(True, CORR_EVENT_ID)], 1
+            if q.startswith("SELECT a.artifact->>'snapshot_id'"):
+                return [(SNAP_ID,)], 1
+            if q.startswith("SELECT inclusion_traces FROM spine.impact_snapshots"):
+                return [([{"reason_refs": [OP_ID]}],)], 1
+            if q.startswith("SELECT DISTINCT member_ref FROM spine.memberships"):
+                return [("student-a@example.edu",)], 1
+            if q.startswith("SELECT recipient_ref, channel, state FROM spine.delivery_projections"):
+                return [("student-a@example.edu", "sms", "gateway_accepted")], 1
+            if q.startswith("SELECT notice_id, state, expiry FROM spine.notices"):
+                return [], 0
+            if q.startswith("UPDATE spine.outbox o SET state = 'dead_letter'"):
+                return [], 1
+            raise AssertionError(f"unexpected SQL: {q}")
+
+        cases = [
+            ("token.issue_token", False, lambda c: token_mod.issue_token(c, tenant_id=TENANT_A, approval_id=APPROVAL_ID, kind="case")),
+            ("token.load_token", True, lambda c: token_mod.load_token(c, tenant_id=TENANT_A, token_id=TOKEN_ID)),
+            ("token.snapshot_commitment", True, lambda c: token_mod.snapshot_commitment(c, tenant_id=TENANT_A, snapshot_id=SNAP_ID)),
+            ("correction.active_correction_holds", True, lambda c: correction_mod.active_correction_holds(c, tenant_id=TENANT_A, card_id=CARD_ID)),
+            ("correction.correction_holds", True, lambda c: correction_mod.correction_holds(c, tenant_id=TENANT_A, card_id=CARD_ID)),
+            ("confession.confession_reach", True, lambda c: confession_mod.confession_reach(c, tenant_id=TENANT_A, notice_id=NOTICE_ID)),
+            ("confession.confession_told_first", True, lambda c: confession_mod.confession_told_first(c, tenant_id=TENANT_A, notice_id=NOTICE_ID)),
+            ("lifecycle.expire_due_notices", True, lambda c: lifecycle_mod.expire_due_notices(c, tenant_id=TENANT_A)),
+            ("lifecycle.complete_recalls", False, lambda c: lifecycle_mod.complete_recalls(c, tenant_id=TENANT_A)),
+        ]
+        for label, expect_ro, fn in cases:
+            with self.subTest(entrypoint=label):
+                conn = _AutocommitFalseIdleSpyConn(_ok_handler)
+                with mock.patch.object(confession_mod, "reached_only_after_end", return_value=set()):
+                    fn(conn)
+                self.assertEqual(conn.leaked_bare_queries, 0)
+                self.assertEqual(conn.commits, 1)
+                self.assertEqual(conn.rollbacks, 0)
+                self.assertEqual(conn.info.transaction_status, pq.TransactionStatus.IDLE)
+                if expect_ro:
+                    self.assertEqual(conn.queries[0], "SET TRANSACTION READ ONLY")
+                else:
+                    self.assertNotIn("SET TRANSACTION READ ONLY", conn.queries)
+
+        # Already-INTRANS caller connection must NOT run SET TRANSACTION READ ONLY.
+        conn_in = _AutocommitFalseIdleSpyConn(_ok_handler, initial_status=pq.TransactionStatus.INTRANS)
+        token_mod.load_token(conn_in, tenant_id=TENANT_A, token_id=TOKEN_ID)
+        self.assertNotIn("SET TRANSACTION READ ONLY", conn_in.queries)
+        self.assertEqual(conn_in.info.transaction_status, pq.TransactionStatus.INTRANS)
+
+
+class SideKickR1P2Stretch2ReopenTests(unittest.TestCase):
+    """[P1-2]: `correction_holds()` folds BACK_TO_TRIAGE, sealed max(seq), and
+    staged/quarantined `card.reopened` into ONE single-snapshot CTE so Stretch-2
+    unfolded/quarantined reopens cannot be satisfied by Stretch-1's confession."""
+
+    def test_correction_holds_executes_single_cte_covering_back_to_triage_and_stretch2_reopen(self):
+        captured: list[str] = []
+
+        class _Cur:
+            def __init__(self, meta_status: str, max_seq: int, ended_rows: list[tuple]):
+                self._meta = meta_status
+                self._max_seq = max_seq
+                self._ended = ended_rows
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, _params=None):
+                q = " ".join(sql.split())
+                self._rows = []
+                if q == "SELECT spine.current_tenant()":
+                    self._rows = [(TENANT_A,)]
+                    return
+                captured.append(q)
+                if q.startswith("WITH "):
+                    self._rows = [
+                        ("reopen_meta", self._meta, self._max_seq, None, 1 if self._meta == "reopen_not_sealed" else 0),
+                        ("quarantined", None, 0, None, 0),
+                        *self._ended,
+                    ]
+                    return
+                raise AssertionError(f"correction_holds must run ONE single CTE SQL, got extra query: {q}")
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _Conn:
+            def __init__(self, meta_status: str, max_seq: int, ended_rows: list[tuple]):
+                self._args = (meta_status, max_seq, ended_rows)
+
+            def cursor(self):
+                return _Cur(*self._args)
+
+        # Stretch-2 staged/quarantined reopen: Stretch-1 ended confession (seq=20 > 10)
+        # exists in the same snapshot, yet reopen_meta == 'reopen_not_sealed' MUST hold!
+        captured.clear()
+        since, holds = correction_mod.correction_holds(
+            _Conn("reopen_not_sealed", 10, [("ended", CORR_EVENT_ID, 0, NOTICE_ID, 20)]),
+            tenant_id=TENANT_A,
+            card_id=CARD_ID,
+        )
+        self.assertEqual(len(captured), 1, f"expected 1 CTE SQL in correction_holds, got {len(captured)}")
+        sql = captured[0]
+        self.assertIn("spine.cards", sql)
+        self.assertIn("literal = 'card.reopened'", sql)
+        self.assertIn("NOT s.folded", sql)
+        self.assertIn("staging_row->>'literal' = 'card.reopened'", sql)
+        self.assertEqual(since, [])
+        self.assertEqual(holds, [{"correction_event_id": None, "notice_id": None, "reason": "reopen_not_sealed", "people": 0}])
+
+        # BACK_TO_TRIAGE handled inside the exact same single CTE SQL!
+        captured.clear()
+        since_bt, holds_bt = correction_mod.correction_holds(
+            _Conn("back_to_triage", -1, []),
+            tenant_id=TENANT_A,
+            card_id=CARD_ID,
+        )
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(since_bt, [])
+        self.assertEqual(holds_bt, [{"correction_event_id": None, "notice_id": None, "reason": "returns_to_triage", "people": 0}])
+
+
+class SideKickR1P3AndP21Tests(unittest.TestCase):
+    """[P1-3] NUL / lone-surrogate rejection in token policy + [P2-1] 2-arg
+    btrim in correction.py and _MAX_INT_BITS bound in token.py."""
+
+    def test_token_policy_rejects_nul_and_lone_surrogates_in_keys_and_values(self):
+        bad_policies = [
+            ("nul_in_value", _valid_policy(template="tpl\x00/v1")),
+            ("nul_in_nested_value", _valid_policy(tolerance_bands={"note": "a\x00b"})),
+            ("nul_in_key", _valid_policy(tolerance_bands={"bad\x00key": 10})),
+            ("surrogate_high_value", _valid_policy(template="tpl\ud800v1")),
+            ("surrogate_low_nested", _valid_policy(tolerance_bands={"note": "x\udfffy"})),
+            ("surrogate_in_key", _valid_policy(tolerance_bands={"k\ud83d": 10})),
+        ]
+        for label, bad in bad_policies:
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    token_mod.issue_token(
+                        _TenantStubConn(TENANT_A),
+                        tenant_id=TENANT_A,
+                        approval_id=APPROVAL_ID,
+                        kind="addition_policy",
+                        policy=bad,
+                    )
+                with self.assertRaises(ValueError):
+                    token_mod.commit_policy(bad)
+                with self.assertRaises(ValueError):
+                    token_mod.ApprovalToken(
+                        token_mod._ISSUED,
+                        tenant_id=TENANT_A,
+                        approval_id=APPROVAL_ID,
+                        token_id=TOKEN_ID,
+                        kind="addition_policy",
+                        digest=DIGEST,
+                        policy=bad,
+                    )
+
+    def test_token_policy_enforces_max_int_bits_fast(self):
+        too_big = 10**4300
+        huge_shift = 1 << 20_000
+        too_small = -(10**4300)
+        lawful_max = 10**4300 - 1
+
+        for label, bad_int in (("10**4300", too_big), ("1<<20000", huge_shift), ("-10**4300", too_small)):
+            bad = _valid_policy(tolerance_bands={"members": bad_int})
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    token_mod.issue_token(
+                        _TenantStubConn(TENANT_A),
+                        tenant_id=TENANT_A,
+                        approval_id=APPROVAL_ID,
+                        kind="addition_policy",
+                        policy=bad,
+                    )
+                with self.assertRaises(ValueError):
+                    token_mod.commit_policy(bad)
+                with self.assertRaises(ValueError):
+                    token_mod.ApprovalToken(
+                        token_mod._ISSUED,
+                        tenant_id=TENANT_A,
+                        approval_id=APPROVAL_ID,
+                        token_id=TOKEN_ID,
+                        kind="addition_policy",
+                        digest=DIGEST,
+                        policy=bad,
+                    )
+
+        # Positive control: lawful max 4300-digit int passes.
+        ok = _valid_policy(tolerance_bands={"members": lawful_max})
+        self.assertEqual(len(token_mod.commit_policy(ok)), 32)
+
+    def test_correction_snapshot_join_uses_two_arg_btrim(self):
+        captured: list[str] = []
+
+        class _Cur:
+            def __init__(self):
+                self._rows: list[tuple] = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, _params=None):
+                q = " ".join(sql.split())
+                if q == "SELECT spine.current_tenant()":
+                    self._rows = [(TENANT_A,)]
+                else:
+                    captured.append(q)
+                    self._rows = [("reopen_meta", "back_to_triage", -1, None, 0)] if "reopen_meta" in q else [("quarantined", None, 0, None, 0)]
+
+            def fetchone(self):
+                return self._rows[0] if self._rows else None
+
+            def fetchall(self):
+                return list(self._rows)
+
+        class _Conn:
+            def cursor(self):
+                return _Cur()
+
+        correction_mod.active_correction_holds(_Conn(), tenant_id=TENANT_A, card_id=CARD_ID)
+        correction_mod.correction_holds(_Conn(), tenant_id=TENANT_A, card_id=CARD_ID)
+        self.assertEqual(len(captured), 2)
+        for sql in captured:
+            self.assertIn("btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n')", sql)
+            self.assertNotIn("btrim(ap.artifact->>'snapshot_id')", sql)
 
 
 if __name__ == "__main__":

@@ -42,16 +42,79 @@ import hashlib
 import json
 import math
 from collections.abc import Mapping
+from contextlib import contextmanager
 from dataclasses import InitVar, dataclass, field
 from types import MappingProxyType
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _TX_IDLE = None
 
 from packages.spine.reasons import normalize_db_uuid, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 #: Structural bounds on signed policy trees so cyclic or pathologically deep /
-#: wide payloads fail closed with `ValueError` rather than `RecursionError`.
+#: wide / huge-integer payloads fail closed with `ValueError` rather than
+#: `RecursionError` or unbounded integer string conversion.
 _MAX_POLICY_DEPTH = 64
 _MAX_POLICY_NODES = 10_000
+_MAX_INT_DIGITS = 4300
+_MAX_INT_ABS = 10**_MAX_INT_DIGITS - 1
+_MAX_INT_BITS = _MAX_INT_ABS.bit_length()
+
+
+@contextmanager
+def _read_only_tx_if_idle(conn):
+    """On a default psycopg3 `autocommit=False, IDLE` connection, wrap reads
+    in `conn.transaction()` + `SET TRANSACTION READ ONLY` so neither success
+    nor `ValueError` leaks an uncommitted `INTRANS` transaction."""
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if (
+        _TX_IDLE is not None
+        and tx_status == _TX_IDLE
+        and getattr(conn, "autocommit", True) is False
+    ):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            yield
+        return
+    yield
+
+
+def _check_json_string(value: str, *, path: str = "") -> str:
+    """Validate an exact `str` against PostgreSQL JSONB / UTF-8 rules:
+    no NUL bytes (`\\x00`) and no lone UTF-16 surrogates (matches
+    `route/apply.py::_check_json_string`)."""
+    if type(value) is not str:
+        raise ValueError(
+            f"addition policy field {path!r} must be an exact str, got "
+            f"{type(value).__name__!r}")
+    if "\x00" in value:
+        raise ValueError(
+            f"addition policy field {path!r} must not contain NUL characters")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(
+            f"addition policy field {path!r} must be valid UTF-8 "
+            "(lone surrogates are refused)") from exc
+    return value
+
+
+def _check_json_int(value: int, *, path: str = "") -> int:
+    """Reject oversized integers fast via `bit_length()` before any
+    decimal/JSON conversion."""
+    bits = value.bit_length()
+    if bits > _MAX_INT_BITS or (
+            bits == _MAX_INT_BITS and abs(value) > _MAX_INT_ABS):
+        raise ValueError(
+            f"addition policy field {path!r} integer exceeds "
+            f"{_MAX_INT_DIGITS} decimal digits")
+    return value
 
 #: The capability `ApprovalToken.__init__` demands. Module-private, held
 #: only by `load_token`. Its identity is the whole mechanism.
@@ -172,8 +235,12 @@ def _materialize_json_policy(policy, *, allow_frozen: bool = False) -> dict:
                 f"addition policy field {path!r} exceeds maximum nesting "
                 f"depth ({_MAX_POLICY_DEPTH})")
         t = type(value)
-        if value is None or t is bool or t is int or t is str:
+        if value is None or t is bool:
             return value
+        if t is int:
+            return _check_json_int(value, path=path)
+        if t is str:
+            return _check_json_string(value, path=path)
         if t is float:
             if not math.isfinite(value):
                 raise ValueError(
@@ -194,6 +261,7 @@ def _materialize_json_policy(policy, *, allow_frozen: bool = False) -> dict:
                         raise ValueError(
                             f"addition policy field {path!r} carries a "
                             f"non-string key ({type(k).__name__})")
+                    _check_json_string(k, path=path or "<root>")
                     child_path = f"{path}.{k}" if path else k
                     out[k] = _walk(v, child_path, depth + 1)
                 return out
@@ -242,8 +310,12 @@ def _deep_freeze(value):
                 f"addition policy field {path!r} exceeds maximum nesting "
                 f"depth ({_MAX_POLICY_DEPTH})")
         t = type(node)
-        if node is None or t is bool or t is int or t is str or t is bytes:
+        if node is None or t is bool or t is bytes:
             return node
+        if t is int:
+            return _check_json_int(node, path=path)
+        if t is str:
+            return _check_json_string(node, path=path)
         if t is float:
             if not math.isfinite(node):
                 raise ValueError(
@@ -266,6 +338,7 @@ def _deep_freeze(value):
                         raise ValueError(
                             f"addition policy field {path!r} carries a "
                             f"non-string key ({type(k).__name__})")
+                    _check_json_string(k, path=path or "<root>")
                     child_path = f"{path}.{k}" if path else k
                     frozen[k] = _walk(v, child_path, depth + 1)
                 return MappingProxyType(frozen)
@@ -443,7 +516,7 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
     law's sentence rather than a constraint-violation traceback.
     """
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
+    with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, canonical_tenant_id)
         canonical_approval_id = require_canonical_uuid(
             approval_id, field="approval_id")
@@ -543,7 +616,7 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
 def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
     """**THE ONLY LAWFUL PRODUCER OF AN `ApprovalToken`.**"""
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, canonical_tenant_id)
         canonical_token_id = require_canonical_uuid(token_id, field="token_id")
         cur.execute(
@@ -642,7 +715,7 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
     `("a","bc")` collide, and a commitment that can collide is not one.
     """
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, canonical_tenant_id)
         canonical_snapshot_id = require_canonical_uuid(
             snapshot_id, field="snapshot_id")

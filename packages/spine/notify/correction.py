@@ -40,6 +40,7 @@ from collections.abc import Iterable, Mapping
 
 from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.confession import confession_told_first
+from packages.spine.notify.token import _read_only_tx_if_idle
 from packages.spine.reasons import (
     is_visible_single_line,
     normalize_db_uuid,
@@ -308,6 +309,8 @@ BACK_TO_TRIAGE = (
     "c.prior_terminal = 'closed_not_campus' AND NOT EXISTS "
     "(SELECT 1 FROM spine.notices n WHERE n.tenant_id = c.tenant_id "
     "AND n.card_id = c.card_id AND n.state = ANY(%s))")
+_BACK_TO_TRIAGE_NAMED = BACK_TO_TRIAGE.replace(
+    "ANY(%s)", "ANY(%(dispatched)s::text[])")
 
 
 def correction_holds(conn, *, tenant_id: str,
@@ -406,52 +409,60 @@ def correction_holds(conn, *, tenant_id: str,
     card, per reopened card, per beat — a handful of rows at T0; a
     per-notice reach column lands if a campus ever carries many."""
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
-        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-        # G-4's other branch first: such a card is not waiting on anything
-        # this read counts, and saying `awaiting_confession` of it would be
-        # untrue (door 4611 A10)
-        cur.execute("SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
-                    "AND c.card_id = %s "
-                    "AND c.base = 'reopened_for_correction' AND "
-                    + BACK_TO_TRIAGE, (canonical_tenant_id, canonical_card_id, DISPATCHED))
-        if cur.fetchone() is not None:
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, canonical_tenant_id)
+            canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+            # G-4's `BACK_TO_TRIAGE`, the latest sealed `card.reopened` seq,
+            # any staged/unreconciled-quarantined Stretch-2 `card.reopened`,
+            # every confession whose honest end is sealed (verified across
+            # mutable `n.harm_correction`, `n.correction_event_id`, and
+            # immutable `approvals -> impact_snapshots` lineage), AND every
+            # unconfessed sealed/staged/quarantined harm correction — ALL
+            # evaluated under ONE PostgreSQL MVCC snapshot (#3232).
+            (
+                named,
+                staged,
+                quarantined,
+                ended,
+                reopen_status,
+                reopened,
+            ) = _read_correction_snapshot(
+                cur, canonical_tenant_id, canonical_card_id,
+                ended_mode="reopened")
+        if reopen_status == "back_to_triage":
             return [], [_hold(None, None, "returns_to_triage", 0)]
-        cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
-                    "AND card_id = %s AND literal = 'card.reopened'",
-                    (canonical_tenant_id, canonical_card_id))
-        reopened = cur.fetchone()[0]
-        if reopened is None:
+        if reopen_status != "reopened" or reopened is None:
             return [], [_hold(None, None, "reopen_not_sealed", 0)]
-        # Every confession on the card whose honest end is sealed — ANY
-        # stretch (B4), tied to a sealed correction OR NOT (§11.1 E-d),
-        # verified across mutable `n.harm_correction`, `n.correction_event_id`,
-        # and immutable `approvals -> impact_snapshots` lineage (#3232) — PLUS
-        # every unconfessed sealed (B3), staged (A6), and quarantined (A11)
-        # harm correction, evaluated under ONE PostgreSQL MVCC snapshot.
-        named, staged, quarantined, ended = _read_correction_snapshot(
-            cur, canonical_tenant_id, canonical_card_id, ended_mode="reopened")
-    holds = _unconfessed_holds(named, staged, quarantined)
-    since = [(notice, correction) for notice, correction, seq in ended
-             if seq > reopened and correction is not None]
-    if not since and not holds:
-        holds.append(_hold(None, None, "awaiting_confession", 0))
-    holds += _reach_holds(
-        conn, canonical_tenant_id,
-        [(notice, correction) for notice, correction, _seq in ended])
-    return list(dict.fromkeys(c for _n, c in since)), holds
+        holds = _unconfessed_holds(named, staged, quarantined)
+        since = [(notice, correction) for notice, correction, seq in ended
+                 if seq > reopened and correction is not None]
+        if not since and not holds:
+            holds.append(_hold(None, None, "awaiting_confession", 0))
+        holds += _reach_holds(
+            conn, canonical_tenant_id,
+            [(notice, correction) for notice, correction, _seq in ended])
+        return list(dict.fromkeys(c for _n, c in since)), holds
 
 
 def _read_correction_snapshot(
     cur, tenant_id: str, canonical_card_id: str, *, ended_mode: str,
-) -> tuple[list[tuple[str, int, str | None]], list[int], int, list[tuple]]:
+) -> tuple[
+    list[tuple[str, int, str | None]],
+    list[int],
+    int,
+    list[tuple],
+    str | None,
+    int | None,
+]:
     """Read unconfessed sealed, staged, and unreconciled quarantined
     `correction.issued` rows — PLUS ended confession notices when `ended_mode`
-    is `'active'` or `'reopened'` — in ONE single CTE SQL statement so
-    PostgreSQL evaluates `spine.events`, `spine.event_staging`,
-    `spine.staging_quarantine`, and `spine.notices` against ONE consistent
-    MVCC snapshot even under `READ COMMITTED` (#3232)."""
+    is `'active'` or `'reopened'`, AND `BACK_TO_TRIAGE` + sealed/staged/
+    quarantined `card.reopened` state when `ended_mode == 'reopened'` — in ONE
+    single CTE SQL statement so PostgreSQL evaluates `spine.cards`,
+    `spine.events`, `spine.event_staging`, `spine.staging_quarantine`, and
+    `spine.notices` against ONE consistent MVCC snapshot even under
+    `READ COMMITTED` (#3232)."""
     approval_lineage_join = (
         "LEFT JOIN spine.approvals ap "
         "  ON ap.tenant_id = n.tenant_id "
@@ -461,10 +472,61 @@ def _read_correction_snapshot(
         "LEFT JOIN spine.impact_snapshots s "
         "  ON s.tenant_id = n.tenant_id "
         " AND s.card_id = n.card_id "
-        " AND s.snapshot_id = (CASE WHEN btrim(ap.artifact->>'snapshot_id') "
-        f"~* '{_UUID_REGEX}' THEN btrim(ap.artifact->>'snapshot_id')::uuid END) "
+        " AND s.snapshot_id = (CASE WHEN btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n') "
+        f"~* '{_UUID_REGEX}' THEN btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END) "
     )
-    ctes = [
+    ctes: list[str] = []
+    unions: list[str] = []
+    params: dict[str, object] = {
+        "tenant_id": tenant_id,
+        "card_id": canonical_card_id,
+        "card_id_text": canonical_card_id,
+    }
+    if ended_mode == "reopened":
+        params["dispatched"] = DISPATCHED
+        ctes.append(
+            "back_to_triage AS ("
+            "  SELECT EXISTS ("
+            "    SELECT 1 FROM spine.cards c "
+            "    WHERE c.tenant_id = %(tenant_id)s::uuid "
+            "      AND c.card_id = %(card_id)s::uuid "
+            "      AND c.base = 'reopened_for_correction' "
+            "      AND " + _BACK_TO_TRIAGE_NAMED +
+            "  ) AS is_back_to_triage"
+            ")"
+        )
+        ctes.append(
+            "reopen_state AS ("
+            "  SELECT "
+            "    (SELECT max(e.seq) FROM spine.events e "
+            "      WHERE e.tenant_id = %(tenant_id)s::uuid "
+            "        AND e.card_id = %(card_id)s::uuid "
+            "        AND e.literal = 'card.reopened') AS max_reopened_seq, "
+            "    EXISTS (SELECT 1 FROM spine.event_staging s "
+            "      WHERE s.tenant_id = %(tenant_id)s::uuid "
+            "        AND s.card_id = %(card_id)s::uuid "
+            "        AND s.literal = 'card.reopened' "
+            "        AND NOT s.folded) AS staged_reopen, "
+            "    EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+            "      WHERE q.tenant_id = %(tenant_id)s::uuid "
+            "        AND q.staging_row->>'card_id' = %(card_id_text)s::text "
+            "        AND q.staging_row->>'literal' = 'card.reopened' "
+            "        AND q.reconciled_at IS NULL) AS quarantined_reopen"
+            ")"
+        )
+        unions.append(
+            "SELECT 'reopen_meta'::text AS kind, "
+            "  CASE WHEN bt.is_back_to_triage THEN 'back_to_triage' "
+            "       WHEN rs.staged_reopen OR rs.quarantined_reopen THEN 'reopen_not_sealed' "
+            "       WHEN rs.max_reopened_seq IS NULL THEN 'reopen_not_sealed' "
+            "       ELSE 'reopened' END AS event_id, "
+            "  COALESCE(rs.max_reopened_seq, -1)::bigint AS people, "
+            "  NULL::text AS notice_id, "
+            "  CASE WHEN rs.staged_reopen OR rs.quarantined_reopen THEN 1 ELSE 0 END::bigint AS ord_int, "
+            "  NULL::timestamptz AS ord_ts, NULL::uuid AS ord_uuid, 0 AS section_ord "
+            "FROM back_to_triage bt CROSS JOIN reopen_state rs"
+        )
+    ctes.extend([
         # every harm correction on the card with no confession whose honest
         # end is sealed — in ANY stretch (B3). The harmed list's length is
         # TOTAL (-1 where it is not a list): `jsonb_array_length` RAISES on a
@@ -476,22 +538,22 @@ def _read_correction_snapshot(
         "      THEN jsonb_array_length(e.payload->'harmed_recipients') "
         "      ELSE -1 END AS people, "
         "    (SELECT n.notice_id::text FROM spine.notices n "
-        "      WHERE n.tenant_id = %(tenant_id)s AND n.card_id = e.card_id "
+        "      WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = e.card_id "
         "      AND n.correction_event_id = e.event_id "
         "      ORDER BY n.created_at DESC LIMIT 1) AS notice_id, "
         "    e.seq AS ord_seq "
         "  FROM spine.events e "
-        "  WHERE e.tenant_id = %(tenant_id)s AND e.card_id = %(card_id)s "
+        "  WHERE e.tenant_id = %(tenant_id)s::uuid AND e.card_id = %(card_id)s::uuid "
         "    AND e.literal = 'correction.issued' "
         "    AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
         "      THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
         "      ELSE true END "
         "    AND NOT EXISTS (SELECT 1 FROM spine.notices n "
-        "      JOIN spine.events x ON x.tenant_id = %(tenant_id)s "
+        "      JOIN spine.events x ON x.tenant_id = %(tenant_id)s::uuid "
         "      AND x.card_id = n.card_id "
         "      AND x.literal IN ('notice.resolved', 'notice.expired') "
         "      AND x.payload->>'notice_id' = n.notice_id::text "
-        "      WHERE n.tenant_id = %(tenant_id)s AND n.card_id = e.card_id "
+        "      WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = e.card_id "
         "      AND n.harm_correction AND n.correction_event_id = e.event_id)"
         ")",
         # …every one STAGED here and not yet in the chain (A6)…
@@ -501,7 +563,7 @@ def _read_correction_snapshot(
         "      ELSE -1 END AS people, "
         "    created_at, staging_seq "
         "  FROM spine.event_staging "
-        "  WHERE tenant_id = %(tenant_id)s AND card_id = %(card_id)s "
+        "  WHERE tenant_id = %(tenant_id)s::uuid AND card_id = %(card_id)s::uuid "
         "    AND literal = 'correction.issued' AND NOT folded "
         "    AND CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
         "      THEN jsonb_array_length(payload->'harmed_recipients') > 0 "
@@ -519,8 +581,8 @@ def _read_correction_snapshot(
         "      ELSE true END "
         "    AND reconciled_at IS NULL"
         ")",
-    ]
-    unions = [
+    ])
+    unions.extend([
         "SELECT 'sealed'::text AS kind, event_id, people::bigint AS people, "
         "  notice_id, ord_seq::bigint AS ord_int, "
         "  NULL::timestamptz AS ord_ts, NULL::uuid AS ord_uuid, 1 AS section_ord "
@@ -533,7 +595,7 @@ def _read_correction_snapshot(
         "  NULL::text AS notice_id, 0::bigint AS ord_int, "
         "  NULL::timestamptz AS ord_ts, NULL::uuid AS ord_uuid, 3 AS section_ord "
         "FROM quarantined_unconfessed",
-    ]
+    ])
     if ended_mode == "active":
         ctes.append(
             "ended_confessions AS ("
@@ -542,7 +604,7 @@ def _read_correction_snapshot(
             "    n.created_at, n.notice_id AS ord_notice_id "
             "  FROM spine.notices n "
             + approval_lineage_join
-            + "  WHERE n.tenant_id = %(tenant_id)s AND n.card_id = %(card_id)s "
+            + "  WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = %(card_id)s::uuid "
             "    AND (n.harm_correction "
             "         OR n.correction_event_id IS NOT NULL "
             "         OR COALESCE(s.harm_correction, FALSE)) "
@@ -571,7 +633,7 @@ def _read_correction_snapshot(
             "   AND e.literal IN ('notice.resolved', 'notice.expired') "
             "   AND e.payload->>'notice_id' = n.notice_id::text "
             + approval_lineage_join
-            + "  WHERE n.tenant_id = %(tenant_id)s AND n.card_id = %(card_id)s "
+            + "  WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = %(card_id)s::uuid "
             "    AND (n.harm_correction "
             "         OR n.correction_event_id IS NOT NULL "
             "         OR COALESCE(s.harm_correction, FALSE))"
@@ -592,20 +654,18 @@ def _read_correction_snapshot(
         "FROM (" + " UNION ALL ".join(unions) + ") combined "
         "ORDER BY section_ord, ord_ts NULLS LAST, ord_int, ord_uuid NULLS LAST"
     )
-    cur.execute(
-        sql,
-        {
-            "tenant_id": tenant_id,
-            "card_id": canonical_card_id,
-            "card_id_text": canonical_card_id,
-        },
-    )
+    cur.execute(sql, params)
     named: list[tuple[str, int, str | None]] = []
     staged: list[int] = []
     quarantined = 0
     ended: list[tuple] = []
+    reopen_status: str | None = None
+    reopened_seq: int | None = None
     for kind, event_id, people, notice_id, ord_int in cur.fetchall():
-        if kind == "sealed":
+        if kind == "reopen_meta":
+            reopen_status = event_id
+            reopened_seq = int(people) if int(people) >= 0 else None
+        elif kind == "sealed":
             named.append((event_id, int(people), notice_id))
         elif kind == "staged":
             staged.append(int(people))
@@ -616,7 +676,7 @@ def _read_correction_snapshot(
                 ended.append((notice_id, event_id, int(ord_int)))
             else:
                 ended.append((notice_id, event_id))
-    return named, staged, quarantined, ended
+    return named, staged, quarantined, ended, reopen_status, reopened_seq
 
 
 def _read_unconfessed_corrections(
@@ -625,7 +685,7 @@ def _read_unconfessed_corrections(
     """Read unconfessed sealed, staged, and unreconciled quarantined
     `correction.issued` rows with non-empty (or unreadable non-array)
     `harmed_recipients` on one card under ONE PostgreSQL MVCC snapshot."""
-    named, staged, quarantined, _ended = _read_correction_snapshot(
+    named, staged, quarantined, _ended, _rs, _rseq = _read_correction_snapshot(
         cur, tenant_id, canonical_card_id, ended_mode="none")
     return named, staged, quarantined
 
@@ -679,14 +739,15 @@ def active_correction_holds(conn, *, tenant_id: str,
     and `console/holds.py::read_holds` surfaces it on `CardHolds.correction_holds`.
     """
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
-        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-        named, staged, quarantined, ended = _read_correction_snapshot(
-            cur, canonical_tenant_id, canonical_card_id, ended_mode="active")
-    holds = _unconfessed_holds(named, staged, quarantined)
-    holds += _reach_holds(conn, canonical_tenant_id, ended)
-    return holds
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, canonical_tenant_id)
+            canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+            named, staged, quarantined, ended, _rs, _rseq = _read_correction_snapshot(
+                cur, canonical_tenant_id, canonical_card_id, ended_mode="active")
+        holds = _unconfessed_holds(named, staged, quarantined)
+        holds += _reach_holds(conn, canonical_tenant_id, ended)
+        return holds
 
 
 def _hold(correction, notice, reason, people) -> dict:

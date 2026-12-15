@@ -92,6 +92,7 @@ from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
                                                  _OBLIGATION_ENDED,
                                                  reached_only_after_end)
+from packages.spine.notify.token import _read_only_tx_if_idle
 from packages.spine.reasons import (
     has_visible_character,
     is_visible_single_line,
@@ -1729,7 +1730,7 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
     all nine are mapped) and exists for the day a migration adds a tenth.
     """
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, canonical_tenant_id)
         canonical_notice_id = require_canonical_uuid(
             notice_id, field="notice_id")
@@ -1844,67 +1845,68 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
     (`correction.py::correction_holds`) is its production caller, and
     through it the terminal organ and the console's holds read."""
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
-    canonical_notice_id = require_canonical_uuid(notice_id, field="notice_id")
-    try:
-        harmed = confession_reach(conn, tenant_id=canonical_tenant_id,
-                                  notice_id=canonical_notice_id)["harmed"]
-    except ValueError:  # no notice, no approval, no snapshot: nothing signed
-        harmed = {}
-    if not harmed:
-        return {"told_first": False, "holding": {"reach_unreadable": 0}}
-    # #483: on a confession whose dispatch expired, reach recorded only
-    # after its end is a fact and tells nobody first (`restore_reach.py`,
-    # `_REACH_PROVEN`): that person stays held until reached or walked.
-    late = reached_only_after_end(conn, tenant_id=canonical_tenant_id,
-                                  notice_id=canonical_notice_id)
-    unreached = sorted(m for m, v in harmed.items()
-                       if v["outcome"] != "reached" or m in late)
-    if not unreached:
-        return {"told_first": True, "holding": {}}
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
-            "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
-            "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
-            (canonical_tenant_id, canonical_notice_id, unreached))
-        walked = dict(cur.fetchall())
-        # per person: withdrawn unsent at the end (`never_sent`), or every
-        # row withdrawn by their own revoked declaration (`no_last_inch`) —
-        # ~~the two shapes `derive_unreached` never tasks~~ (corrected
-        # 2026-11-04: it tasks the first when a resend seal or another closed
-        # leg stands beside the withdrawal, and then `walked` answers above)
-        cur.execute(
-            "SELECT recipient_ref, "
-            "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
-            "  bool_and(state = 'endpoint_suppressed' AND detail = ANY(%s)) "
-            "FROM spine.delivery_projections WHERE tenant_id = %s "
-            "AND notice_id = %s AND recipient_ref = ANY(%s) "
-            "GROUP BY recipient_ref",
-            ([f"%{mark}%" for mark in _ENDING_MARKS],
-             list(_OBLIGATION_ENDED), canonical_tenant_id, canonical_notice_id,
-             unreached))
-        rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
-    counts: dict[str, int] = {}
-    for member in unreached:
-        if walked.get(member):
-            continue  # a named human resolved their last inch: the terminal
-        if member in walked:
-            reason = "last_inch_open"
-        elif member not in rows:
-            reason = "no_last_inch"  # no delivery row: nothing will task them
-        elif rows[member][0]:
-            reason = "never_sent"
-        elif rows[member][1]:
-            reason = "no_last_inch"  # their own revoked declaration
-        else:
-            # ~~a channel still live: the clock is running~~ corrected
-            # 2026-11-04: a leg in motion, a window running, or a closed
-            # channel the next sweep tasks
-            reason = "unreached"
-        counts[reason] = counts.get(reason, 0) + 1
-    return {"told_first": not counts, "holding": dict(sorted(counts.items()))}
+    with _read_only_tx_if_idle(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, canonical_tenant_id)
+        canonical_notice_id = require_canonical_uuid(notice_id, field="notice_id")
+        try:
+            harmed = confession_reach(conn, tenant_id=canonical_tenant_id,
+                                      notice_id=canonical_notice_id)["harmed"]
+        except ValueError:  # no notice, no approval, no snapshot: nothing signed
+            harmed = {}
+        if not harmed:
+            return {"told_first": False, "holding": {"reach_unreadable": 0}}
+        # #483: on a confession whose dispatch expired, reach recorded only
+        # after its end is a fact and tells nobody first (`restore_reach.py`,
+        # `_REACH_PROVEN`): that person stays held until reached or walked.
+        late = reached_only_after_end(conn, tenant_id=canonical_tenant_id,
+                                      notice_id=canonical_notice_id)
+        unreached = sorted(m for m, v in harmed.items()
+                           if v["outcome"] != "reached" or m in late)
+        if not unreached:
+            return {"told_first": True, "holding": {}}
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
+                "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
+                "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
+                (canonical_tenant_id, canonical_notice_id, unreached))
+            walked = dict(cur.fetchall())
+            # per person: withdrawn unsent at the end (`never_sent`), or every
+            # row withdrawn by their own revoked declaration (`no_last_inch`) —
+            # ~~the two shapes `derive_unreached` never tasks~~ (corrected
+            # 2026-11-04: it tasks the first when a resend seal or another closed
+            # leg stands beside the withdrawal, and then `walked` answers above)
+            cur.execute(
+                "SELECT recipient_ref, "
+                "  bool_or(state = 'endpoint_suppressed' AND detail LIKE ANY(%s)), "
+                "  bool_and(state = 'endpoint_suppressed' AND detail = ANY(%s)) "
+                "FROM spine.delivery_projections WHERE tenant_id = %s "
+                "AND notice_id = %s AND recipient_ref = ANY(%s) "
+                "GROUP BY recipient_ref",
+                ([f"%{mark}%" for mark in _ENDING_MARKS],
+                 list(_OBLIGATION_ENDED), canonical_tenant_id, canonical_notice_id,
+                 unreached))
+            rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
+        counts: dict[str, int] = {}
+        for member in unreached:
+            if walked.get(member):
+                continue  # a named human resolved their last inch: the terminal
+            if member in walked:
+                reason = "last_inch_open"
+            elif member not in rows:
+                reason = "no_last_inch"  # no delivery row: nothing will task them
+            elif rows[member][0]:
+                reason = "never_sent"
+            elif rows[member][1]:
+                reason = "no_last_inch"  # their own revoked declaration
+            else:
+                # ~~a channel still live: the clock is running~~ corrected
+                # 2026-11-04: a leg in motion, a window running, or a closed
+                # channel the next sweep tasks
+                reason = "unreached"
+            counts[reason] = counts.get(reason, 0) + 1
+        return {"told_first": not counts, "holding": dict(sorted(counts.items()))}
 
 
 def _outcome_of(per_channel: dict[str, str]) -> dict:

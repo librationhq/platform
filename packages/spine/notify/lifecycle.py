@@ -138,6 +138,7 @@ import json
 import logging
 
 from packages.spine.notify.locking import lock_notice_parent
+from packages.spine.notify.token import _read_only_tx_if_idle
 from packages.spine.reasons import (
     normalize_db_uuid,
     require_canonical_uuid,
@@ -622,7 +623,7 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     error. Every other refusal is still an error.
     """
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, canonical_tenant_id)
         cur.execute(
             "SELECT notice_id, state, expiry FROM spine.notices "
@@ -653,7 +654,7 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
             # losing CAS sees a terminal. That is an idempotent race, not a
             # malformed notice or an operator refusal.
             if isinstance(exc, ValueError):
-                with conn.cursor() as cur:
+                with _read_only_tx_if_idle(conn), conn.cursor() as cur:
                     cur.execute("SELECT state FROM spine.notices WHERE "
                                 "tenant_id = %s AND notice_id = %s",
                                 (canonical_tenant_id, canonical_notice_id))
@@ -758,7 +759,7 @@ def complete_recalls(conn, *, tenant_id: str) -> int:
     dispatcher died is never released (dispatch.py's named no-reaper gap),
     so its recall stays in flight and says so."""
     canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
+    with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, canonical_tenant_id)
         cur.execute(
             "UPDATE spine.outbox o SET state = 'dead_letter', "
