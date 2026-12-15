@@ -78,6 +78,7 @@ from packages.spine.notify.living_candidate import (CandidateUnavailable,
                                                     acquire_candidate)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.send import _signed_audience
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 PARK_KIND = "living_audience_parked"
@@ -147,6 +148,7 @@ def observe_standing_notices(conn, *, tenant_id: str, now) -> dict:
     fictional, where nothing further is read."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
                     (tenant_id,))
         row = cur.fetchone()
@@ -185,6 +187,8 @@ def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
     `unchanged`, `within_guard` or `parked`; raises `_Unobservable`."""
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        notice_id = require_canonical_uuid(notice_id, field="notice_id")
         cur.execute(
             "SELECT n.card_id, n.approval_id, s.snapshot_id, s.seeds, "
             "s.criteria_version FROM spine.notices n "

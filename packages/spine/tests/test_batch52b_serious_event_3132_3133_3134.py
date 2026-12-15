@@ -212,6 +212,23 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
             closed = False
             info = SimpleNamespace(transaction_status=_tx_idle())
 
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        if " ".join(str(sql).split()) != "SELECT spine.current_tenant()":
+                            raise AssertionError(f"unexpected SQL before member_ref validation: {sql}")
+
+                    def fetchone(self_c):
+                        return (T_A,)
+
+                return _Cur()
+
             def transaction(self):
                 nonlocal tx_opened
                 tx_opened = True
@@ -897,7 +914,23 @@ class Issue3132CausalRenewalCanonicalUuidsLiveModesAndPreTxBoundTest(unittest.Te
                 raise AssertionError("DB transaction must not open for invalid ordinary_max_per_beat")
 
             def cursor(self):
-                raise AssertionError("cursor must not open for invalid ordinary_max_per_beat")
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        if " ".join(str(sql).split()) != "SELECT spine.current_tenant()":
+                            raise AssertionError(
+                                f"unexpected SQL before ordinary_max_per_beat validation: {sql}"
+                            )
+
+                    def fetchone(self_c):
+                        return (T_A,)
+
+                return _Cur()
 
         for bad_max in (-1, True, False, "2", 1.5, None):
             with self.subTest(ordinary_max_per_beat=repr(bad_max)):

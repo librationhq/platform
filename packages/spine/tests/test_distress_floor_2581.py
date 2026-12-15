@@ -119,6 +119,10 @@ class _FakeCursor:
         self._rows = []
         self.rowcount = 0
 
+        if low == "show transaction_isolation":
+            self._rows = [("read committed",)]
+            return
+
         if low.startswith("select spine.current_tenant()") or low.startswith(
             "select current_setting('app.tenant_id'"
         ):
@@ -255,6 +259,15 @@ class _FakeCursor:
             tenant_id, card_id = _canon_uuid(params[0]), params[1]
             card = self._conn.cards.get((tenant_id, card_id))
             self._rows = [(card["overlay"],)] if card is not None else []
+            return
+
+        if low.startswith("select intake_priority from spine.reports") and "for share" in low:
+            tenant_id, card_id = _canon_uuid(params[0]), params[1]
+            self._rows = [
+                (r["intake_priority"],)
+                for r in sorted(self._conn.reports, key=lambda x: x["report_id"])
+                if _canon_uuid(r["tenant_id"]) == tenant_id and r["card_id"] == card_id
+            ]
             return
 
         if "from spine.reports" in low and "intake_priority = 'tripwire_lexicon'" in low:
@@ -975,19 +988,36 @@ class DistressFloor2581Contract(unittest.TestCase):
                     session_tenant=TENANT_HEX,
                 )
                 with patch.object(notify_compose, "select_and_fill", side_effect=_fake_select_and_fill):
-                    notify_compose.compose_notice(
-                        conn,
-                        tenant_id=spelling,
-                        card_id=CARD_1,
-                        audience_idx=0,
-                        owner_ref="seat-aspen-ops",
-                        entities=["bldg-aspen"],
-                        urgency="routine",
-                        safety_adjacent=False,
-                    )
-                self.assertEqual(conn.notices[0]["urgency"], "critical")
-                self.assertIs(conn.notices[0]["safety_adjacent"], True)
-                self.assertEqual(conn.notices[0]["template_id"], "ordinary.critical")
+                    if label == "urn_uuid":
+                        # #3231: compose_notice canonicalizes tenant_id via
+                        # require_canonical_uuid and refuses non-PostgreSQL
+                        # urn:uuid: spellings cleanly with ValueError.
+                        with self.assertRaises(ValueError):
+                            notify_compose.compose_notice(
+                                conn,
+                                tenant_id=spelling,
+                                card_id=CARD_1,
+                                audience_idx=0,
+                                owner_ref="seat-aspen-ops",
+                                entities=["bldg-aspen"],
+                                urgency="routine",
+                                safety_adjacent=False,
+                            )
+                        self.assertEqual(conn.notices, [])
+                    else:
+                        notify_compose.compose_notice(
+                            conn,
+                            tenant_id=spelling,
+                            card_id=CARD_1,
+                            audience_idx=0,
+                            owner_ref="seat-aspen-ops",
+                            entities=["bldg-aspen"],
+                            urgency="routine",
+                            safety_adjacent=False,
+                        )
+                        self.assertEqual(conn.notices[0]["urgency"], "critical")
+                        self.assertIs(conn.notices[0]["safety_adjacent"], True)
+                        self.assertEqual(conn.notices[0]["template_id"], "ordinary.critical")
 
             # (b) assess_and_draft
             with self.subTest(entry="assess_and_draft", spelling=label):
