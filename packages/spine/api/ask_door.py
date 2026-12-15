@@ -396,9 +396,40 @@ def _why(words: str) -> str:
     return WHY_TOO_LONG
 
 
+#: Upper bound (UTF-8 bytes) on the HTML-escaped `words` value echoed into the
+#: `/ask` 422 textarea (`_keepable`), preventing 6x HTML-entity reflection
+#: amplification (`"` -> `&quot;`, 260 KiB -> 1.56 MiB) while keeping normal
+#: over-limit edits intact (#3129).
+_KEEPABLE_MAX_ESCAPED_BYTES = 24_576
+
+
 def _keepable(words: str) -> str:
-    """Her words, re-shown: what the page cannot keep taken out."""
-    return words.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    """Her words, re-shown: what the page cannot keep taken out, capped so
+    HTML-entity escaping cannot amplify an oversized submission."""
+    cleaned = words.replace("\x00", "").encode("utf-8", "ignore").decode("utf-8")
+    if len(cleaned) * 6 <= _KEEPABLE_MAX_ESCAPED_BYTES:
+        return cleaned
+    prefix = cleaned[:_KEEPABLE_MAX_ESCAPED_BYTES]
+    if len(html.escape(prefix).encode("utf-8")) <= _KEEPABLE_MAX_ESCAPED_BYTES:
+        return prefix
+    lo, hi = 0, len(prefix)
+    while lo < hi:
+        mid = (lo + hi + 1) // 2
+        if len(html.escape(prefix[:mid]).encode("utf-8")) <= _KEEPABLE_MAX_ESCAPED_BYTES:
+            lo = mid
+        else:
+            hi = mid - 1
+    return prefix[:lo]
+
+
+def _tripwire_bounded(words: str, *, max_chars: int) -> bool:
+    """Evaluate `tripwire_hit` on at most `max_chars` characters outside any
+    DB connection so oversized NFKD-expanding inputs cannot stall a worker
+    thread or hold a DB connection open (#3129)."""
+    window = words[:max_chars]
+    if not has_visible_character(window):
+        return False
+    return tripwire_hit(window)
 
 
 def _valid(words: str) -> bool:
@@ -413,7 +444,10 @@ def _valid(words: str) -> bool:
 def _file(words: str, base: str) -> HTMLResponse:
     tenant_id = _tenant()
     is_synthetic = False
-    hit = False
+    valid = _valid(words)
+    # Run the CPU/NFKD tripwire BEFORE opening a DB connection so pool slots
+    # are never held during scanning, bounded to WORDS_MAX chars (#3129).
+    hit = _tripwire_bounded(words, max_chars=record_requests.WORDS_MAX)
     guidance: tuple[str, ...] = ()
     filed: tuple[str, str] | None = None
     try:
@@ -423,13 +457,10 @@ def _file(words: str, base: str) -> HTMLResponse:
             is_synthetic = True
             # THE GUIDANCE FIRST on a proven fictional campus, before any
             # write: a write that fails never costs her the §5.8 deflection.
-            hit = tripwire_hit(words)
             guidance = _guidance() if hit else ()
-            if not _valid(words):
-                return _composed(guidance, _p(_why(words)), _d("N-6"),
-                                 _form(_keepable(words)), status=422)
-            filed = record_requests.file_request(
-                conn, tenant_id=tenant_id, words=words, tripwire=hit)
+            if valid:
+                filed = record_requests.file_request(
+                    conn, tenant_id=tenant_id, words=words, tripwire=hit)
     except psycopg.Error as exc:
         if filed is None:
             # by class only: never her words, never a token
@@ -437,9 +468,12 @@ def _file(words: str, base: str) -> HTMLResponse:
                         type(exc).__name__)
             if not is_synthetic:
                 return _unavailable_seated()
-            return _unavailable(guidance, words if _valid(words) else None)
+            return _unavailable(guidance, words if valid else None)
         log.warning("ask door: connection cleanup failed after commit (%s)",
                     type(exc).__name__)
+    if not valid:
+        return _composed(guidance, _p(_why(words)), _d("N-6"),
+                         _form(_keepable(words)), status=422)
     token, request_id = filed
     link = f"/ask/{token}"
     parts = [_reference(record_requests.ref(request_id)),
@@ -515,58 +549,58 @@ def _report(words: str) -> HTMLResponse:
         # (issue 1113) the rule `submit_report` refuses by, asked here first:
         # words with nothing visible are refused, never filed into a 500
         body = None
+    # Run tripwire BEFORE opening a DB connection; bound already-invalid
+    # submissions to WORDS_MAX chars so oversized NFKD payloads cannot stall
+    # the worker thread while preserving §5.8 deflection (#3129).
+    hit = (
+        tripwire_hit(body.content_text)
+        if body is not None
+        else _tripwire_bounded(words, max_chars=record_requests.WORDS_MAX)
+    )
     try:
         with _conn(tenant_id) as conn:
             if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
             is_synthetic = True
-            hit = tripwire_hit(words)
             guidance = _guidance() if hit else ()
-            if body is None:
-                # nothing filed, and no form here: a form on this page would
-                # post to the report door under the question's label (E4)
-                return _composed(guidance, _p(REPORT_REFUSED),
-                                 f"<p><a href=\"/ask\">"
-                                 f"{html.escape(ASK_DRAFTS['N-5'])}</a> "
-                                 f"<small>{receipt_door.NOT_SEATED}</small>"
-                                 "</p>", status=422)
-            out = door.submit_report(
-                conn, tenant_id=tenant_id,
-                source_channel=door.MEMBER_WEB_CHANNEL, reporter_ref=None,
-                verification_tier=door._witnessed_tier(),
-                content_text=body.content_text, occurred_at=None,
-                provenance=door._server_provenance())
-            if out["disposition"] != "overflowed":
-                try:
-                    with conn.cursor() as cur:
-                        try:
-                            assert_session_tenant(cur, tenant_id)
-                        except ValueError as exc:
-                            if (
-                                isinstance(exc.__cause__, psycopg.Error)
-                                and not isinstance(
-                                    exc.__cause__,
-                                    psycopg.errors.InvalidTextRepresentation,
-                                )
-                            ):
-                                raise exc.__cause__ from None
-                            raise
-                        cur.execute(
-                            "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
-                            "AND card_id = %s", (tenant_id, out["card_id"]))
-                        row = cur.fetchone()
-                        engaged = row is not None and row[0] == "engaged"
-                except psycopg.Error as exc:
-                    # The report already committed; a transient post-commit
-                    # read fault must never discard the one-time /r/{receipt}
-                    # link or skip §5.8 deflection sealing when the words
-                    # tripped the wire (`_seal_deflection` verifies live
-                    # overlay on its own connection and refuses cleanly with
-                    # 409 if not engaged).
-                    log.warning(
-                        "ask door: post-commit overlay read failed (%s) on card %s",
-                        type(exc).__name__, out["card_id"])
-                    engaged = hit
+            if body is not None:
+                out = door.submit_report(
+                    conn, tenant_id=tenant_id,
+                    source_channel=door.MEMBER_WEB_CHANNEL, reporter_ref=None,
+                    verification_tier=door._witnessed_tier(),
+                    content_text=body.content_text, occurred_at=None,
+                    provenance=door._server_provenance())
+                if out["disposition"] != "overflowed":
+                    try:
+                        with conn.cursor() as cur:
+                            try:
+                                assert_session_tenant(cur, tenant_id)
+                            except ValueError as exc:
+                                if (
+                                    isinstance(exc.__cause__, psycopg.Error)
+                                    and not isinstance(
+                                        exc.__cause__,
+                                        psycopg.errors.InvalidTextRepresentation,
+                                    )
+                                ):
+                                    raise exc.__cause__ from None
+                                raise
+                            cur.execute(
+                                "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
+                                "AND card_id = %s", (tenant_id, out["card_id"]))
+                            row = cur.fetchone()
+                            engaged = row is not None and row[0] == "engaged"
+                    except psycopg.Error as exc:
+                        # The report already committed; a transient post-commit
+                        # read fault must never discard the one-time /r/{receipt}
+                        # link or skip §5.8 deflection sealing when the words
+                        # tripped the wire (`_seal_deflection` verifies live
+                        # overlay on its own connection and refuses cleanly with
+                        # 409 if not engaged).
+                        log.warning(
+                            "ask door: post-commit overlay read failed (%s) on card %s",
+                            type(exc).__name__, out["card_id"])
+                        engaged = hit
     except psycopg.Error as exc:
         if out is None:
             log.warning("ask door: the report could not be filed (%s)",
@@ -577,6 +611,14 @@ def _report(words: str) -> HTMLResponse:
         log.warning(
             "ask door: connection cleanup failed after report commit (%s)",
             type(exc).__name__)
+    if body is None:
+        # nothing filed, and no form here: a form on this page would
+        # post to the report door under the question's label (E4)
+        return _composed(guidance, _p(REPORT_REFUSED),
+                         f"<p><a href=\"/ask\">"
+                         f"{html.escape(ASK_DRAFTS['N-5'])}</a> "
+                         f"<small>{receipt_door.NOT_SEATED}</small>"
+                         "</p>", status=422)
     if out["disposition"] == "overflowed":
         return _composed(guidance, receipt_door._drafted(REPORT_QUEUED))
     if engaged:

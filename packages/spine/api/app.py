@@ -811,8 +811,9 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
                 if not already:
                     cur.execute(
                         "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.deflection_sealed', %s)",
+                        "card_id, literal, payload, created_at) VALUES "
+                        "(%s, %s, 'redirect.deflection_sealed', %s, "
+                        "clock_timestamp())",
                         (tenant_id, card_id, json.dumps({
                             "surface": "member_web",
                             "report_ref": str(report_id),
@@ -854,8 +855,9 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
                 if cur.rowcount == 1:
                     cur.execute(
                         "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s, %s, 'redirect.contact_attempted', %s)",
+                        "card_id, literal, payload, created_at) VALUES "
+                        "(%s, %s, 'redirect.contact_attempted', %s, "
+                        "clock_timestamp())",
                         (tenant_id, card_id, json.dumps({
                             "surface": "member_web",
                             "report_ref": str(report_id),
@@ -2252,10 +2254,22 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
             if db_err is not None:
                 raise db_err from None
             raise
+        # Acquire the row lock BEFORE reading `clock_timestamp()` so both
+        # Q-28 prefetch suppression and `first_fetched_at` observe a single
+        # post-lock instant rather than frozen pre-lock `now()` (#3128).
         cur.execute(
+            "SELECT 1 FROM spine.delivery_projections d "
+            "WHERE d.tenant_id = %s AND d.delivery_id = %s "
+            "FOR UPDATE",
+            (tenant_id, delivery_id))
+        if cur.fetchone() is None:
+            return False
+        cur.execute(
+            "WITH ts AS MATERIALIZED (SELECT clock_timestamp() AS now_ts) "
             "UPDATE spine.delivery_projections d SET "
-            "first_fetched_at = COALESCE(d.first_fetched_at, now()), "
+            "first_fetched_at = COALESCE(d.first_fetched_at, ts.now_ts), "
             "fetch_count = d.fetch_count + 1 "
+            "FROM ts "
             "WHERE d.tenant_id = %s AND d.delivery_id = %s "
             # THE ANCHOR, NULL-SAFE AND STATELESS (0089). Written as
             # `IS NULL OR <=` rather than `NOT (> ...)` because a NULL
@@ -2264,7 +2278,7 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
             # dropped by three-valued logic. The absence of an accept
             # counts the fetch, like the absence of the policy row does.
             "AND (d.accepted_at IS NULL OR d.accepted_at <= "
-            "  now() - make_interval(secs => COALESCE((SELECT "
+            "  ts.now_ts - make_interval(secs => COALESCE((SELECT "
             "    (p.value->>'seconds')::numeric FROM spine.send_policy p "
             "    WHERE p.policy_key = 'page_fetch_suppression'), 0))) "
             "RETURNING d.fetch_count, d.first_fetched_at",
@@ -2276,8 +2290,8 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
         if fetch_count == 1:
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
-                "literal, payload) VALUES (%s, %s, "
-                "'delivery.page_fetched', %s)",
+                "literal, payload, created_at) VALUES (%s, %s, "
+                "'delivery.page_fetched', %s, clock_timestamp())",
                 (tenant_id, card_id, json.dumps({
                     "delivery_id": str(delivery_id),
                     "fetch_count": fetch_count,
