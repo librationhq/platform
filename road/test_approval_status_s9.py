@@ -615,6 +615,109 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
                 self.assertNotIn("gh api", res.stdout)
                 self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
 
+    def test_v6_r2_compatibility_forms_and_pipe_in_link_destinations(self):
+        base = _sample_approval_record()
+
+        # Compatibility equivalence in name_of() across all compatibility forms of *_~`[]!\
+        compat_pairs = [
+            ("fullwidth_underscore", "buildout\uff3fagent", "buildout_agent"),
+            ("vertical_low_line", "buildout\ufe33agent", "buildout_agent"),
+            ("vertical_wavy_low_line", "buildout\ufe34agent", "buildout_agent"),
+            ("dashed_low_line", "buildout\ufe4dagent", "buildout_agent"),
+            ("centreline_low_line", "buildout\ufe4eagent", "buildout_agent"),
+            ("wavy_low_line", "buildout\ufe4fagent", "buildout_agent"),
+            ("fullwidth_star", "\uff0aMaker\uff0a", "*Maker*"),
+            ("small_star", "\ufe61Maker\ufe61", "*Maker*"),
+            ("fullwidth_tilde", "\uff5eMaker\uff5e", "~Maker~"),
+            ("fullwidth_backtick", "Maker\uff40Session", "Maker`Session"),
+            ("greek_varia_backtick", "Maker\u1fefSession", "Maker`Session"),
+            ("fullwidth_brackets", "\uff3bMaker\uff3d", "[Maker]"),
+            ("vertical_brackets", "\ufe47Maker\ufe48", "[Maker]"),
+            ("fullwidth_bang", "Maker\uff01Session", "Maker!Session"),
+            ("vertical_bang", "Maker\ufe15Session", "Maker!Session"),
+            ("small_bang", "Maker\ufe57Session", "Maker!Session"),
+            ("double_bang", "Maker\u203cSession", "Maker!!Session"),
+            ("fullwidth_backslash", "Maker\uff3c-Session", "Maker\\-Session"),
+            ("small_backslash", "Maker\ufe68-Session", "Maker\\-Session"),
+        ]
+        for label, compat, ascii_name in compat_pairs:
+            with self.subTest(compat_equiv=label):
+                self.assertEqual(approval_status.name_of(compat), approval_status.name_of(ascii_name))
+
+        # Positive control: percent-encoded %7C in link URL passes cleanly
+        ok_encoded = base + "| ok | [note](https://example.edu/a%7Cb) |\n"
+        self.assertEqual(approval_status.read_record(ok_encoded, SHA), ("GRANTED", "Approver Session"))
+
+        cases = {
+            "compat_maker_fullwidth_underscore": _sample_approval_record(
+                approved_by="buildout\uff3fagent (Model B)", made_by="buildout_agent"
+            ),
+            "compat_maker_reversed_fullwidth_underscore": _sample_approval_record(
+                approved_by="buildout_agent (Model B)", made_by="buildout\uff3fagent"
+            ),
+            "compat_maker_wavy_underscore": _sample_approval_record(
+                approved_by="buildout\ufe4fagent (Model B)", made_by="buildout_agent"
+            ),
+            "compat_attacker_fullwidth_underscore": _sample_approval_record(
+                approved_by="reviewer\uff3fbot (Model B)", attacked_by="reviewer_bot"
+            ),
+            "compat_orchestrator_fullwidth_underscore": _sample_approval_record(
+                approved_by="orch\uff3fsession (Model B)", orchestrated_by="orch_session"
+            ),
+            "compat_fullwidth_brackets": _sample_approval_record(
+                approved_by="\uff3bMaker\uff3d (Model B)", made_by="[Maker]"
+            ),
+            "compat_fullwidth_bang": _sample_approval_record(
+                approved_by="Maker\uff011 (Model B)", made_by="Maker!1"
+            ),
+            "compat_greek_varia_backtick": _sample_approval_record(
+                approved_by="Maker\u1fef1 (Model B)", made_by="Maker`1"
+            ),
+            "compat_header_fullwidth_bold": _sample_approval_record(
+                approved_by="\uff0a\uff0aApprover Session\uff0a\uff0a"
+            ),
+            "compat_header_fullwidth_italic": _sample_approval_record(
+                approved_by="\uff3fApprover Session\uff3f"
+            ),
+            "compat_header_fullwidth_strike": _sample_approval_record(
+                approved_by="\uff5e\uff5eApprover Session\uff5e\uff5e"
+            ),
+            "compat_header_fullwidth_code": _sample_approval_record(
+                approved_by="\uff40Approver Session\uff40"
+            ),
+            "compat_header_fullwidth_dollar": _sample_approval_record(
+                approved_by="Approver \uff04100"
+            ),
+            "compat_header_fullwidth_html": _sample_approval_record(
+                approved_by="Approver \uff1cspan\uff1e"
+            ),
+            "compat_header_fullwidth_entity": _sample_approval_record(
+                approved_by="Approver \uff06amp;"
+            ),
+            "pipe_in_link_url": base + "| [x](https://example.edu/|y) | ok |\n",
+            "pipe_in_nested_link_url": base + "| [[x](https://example.edu/|y)z](https://example.org) | ok |\n",
+            "pipe_in_plain_link_url": base + "See [x](https://example.edu/a|b).\n",
+        }
+        for name, payload in cases.items():
+            with self.subTest(v6_r2_case=name):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(payload, SHA)
+
+        for key in (
+            "compat_maker_fullwidth_underscore",
+            "compat_maker_reversed_fullwidth_underscore",
+            "compat_header_fullwidth_bold",
+            "compat_header_fullwidth_dollar",
+            "compat_header_fullwidth_html",
+            "pipe_in_link_url",
+            "pipe_in_nested_link_url",
+        ):
+            with self.subTest(v6_r2_cli=key):
+                res = _run_cli(cases[key])
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertNotIn("gh api", res.stdout)
+                self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
+
     def test_linear_time_scaling_under_adversarial_stress(self):
         base = _sample_approval_record()
         payloads = {

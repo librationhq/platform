@@ -88,7 +88,7 @@ _BODY_ANYWHERE_HEADER_RE = re.compile(
 _BODY_ANYWHERE_COMPACT_HEADER_RE = re.compile(
     r"(?:^|[^a-z0-9])(?:commitapproved|approvedby|madeby|attackedby|orchestratedby)\s*:"
 )
-_FORBIDDEN_LINK_CHARS = frozenset("<>[]\"'`\\")
+_FORBIDDEN_LINK_CHARS = frozenset("<>[]\"'`\\|")
 _INLINE_STRIP_TRANS = str.maketrans("", "", "*_~`[]!\\")
 _MAX_LINK_PAREN_DEPTH = 32
 
@@ -346,10 +346,11 @@ def _validate_and_collect_link_tails(text_lf):
 def name_of(words, *, fillers_as_space=True, collapse_spaces=False):
     """The name a line gives, as it is compared: closed SGR ANSI escapes, inline Markdown and HTML entities unwrapped,
     compatibility-normalized with format/ignorable/control characters stripped before splitting on a first
-    parenthesis, with letter case read away and blanks folded to one."""
+    parenthesis, post-NFKD inline Markdown markers stripped so compatibility forms fold identically to ASCII, with
+    letter case read away and blanks folded to one."""
     unwrapped = _unwrap_inline_markdown(_ANSI_SGR_RE.sub("", words))
     text = _strip_invisibles(unwrapped, strip_cc=True, fillers_as_space=fillers_as_space).split("(", 1)[0]
-    folded = _fold_d146(text)
+    folded = _fold_d146(text.translate(_INLINE_STRIP_TRANS))
     if not any(c.isalnum() for c in folded):
         return ""
     return "".join(folded.split()) if collapse_spaces else " ".join(folded.split())
@@ -381,7 +382,9 @@ def read_record(text, commit):
         raise ValueError("`Commit approved:` is not the commit named by --commit")
     ansi_stripped = _ANSI_SGR_RE.sub("", text_lf)
     ansi_lines = ansi_stripped.split("\n")
-    for candidate_lines in (lines, ansi_lines):
+    nfkc_ansi_lines = unicodedata.normalize("NFKC", ansi_stripped).split("\n")
+    nfkd_ansi_lines = unicodedata.normalize("NFKD", ansi_stripped).split("\n")
+    for candidate_lines in (lines, ansi_lines, nfkc_ansi_lines, nfkd_ansi_lines):
         for idx, line in enumerate(candidate_lines[:1 + len(LINES)], 1):
             if any(c in _BLANK_FILLERS for c in line):
                 raise ValueError(f"header line {idx} contains a blank-filler character")
@@ -391,6 +394,9 @@ def read_record(text, commit):
                 raise ValueError(f"header line {idx} may not contain Markdown links, formatting, or escapes")
         if "\n".join(candidate_lines[:1 + len(LINES)]).count("`") >= 2:
             raise ValueError("header block may not contain paired backtick code spans")
+    nfkc_header = "\n".join(nfkc_ansi_lines[:1 + len(LINES)])
+    if "$" in nfkc_header or _RAW_HTML_RE.search(nfkc_header) or _EMAIL_AUTOLINK_RE.search(nfkc_header):
+        raise ValueError("header block may not contain compatibility-encoded HTML, autolink, or `$` delimiters")
     if len(lines) > 1 + len(LINES) and lines[1 + len(LINES)].strip(" \t") != "":
         raise ValueError("header block must be followed by a blank line or end of record")
 
