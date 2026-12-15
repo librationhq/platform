@@ -601,7 +601,7 @@ _ALLOWED_ALTER = frozenset({"table", "index", "trigger", "policy"})
 _PINNABLE_ALTER = frozenset({"view", "materialized", "function", "role"})
 _ALLOWED_DROP = frozenset({"table", "index", "trigger", "policy"})
 _ALTER_TBL_DROP_SUBS = frozenset({"column", "constraint", "default", "not", "expression", "identity"})
-_ALTER_TBL_COL_ACTIONS = frozenset({"set", "drop", "add", "restart", "type"})
+_ALTER_TBL_COL_ACTIONS = frozenset({"set", "drop", "add", "restart", "type", "reset"})
 _DDL_DML_HEADS = frozenset(
     "create alter drop truncate insert update delete merge grant revoke "
     "comment lock vacuum analyze reindex cluster security".split()
@@ -640,7 +640,7 @@ _ALLOWED_LANGS = frozenset({"sql", "plpgsql"})
 _PLPGSQL_SPLIT_KWS = frozenset({"begin", "atomic", "then", "else", "loop"})
 _FN_RETURN_PREV_KWS = frozenset({"returns", "setof", "type", "support", "to", "language", "reset"})
 _SP_END_KWS = frozenset(
-    "as language volatile stable immutable security returns begin set reset "
+    "as language volatile stable immutable security returns return begin set reset "
     "strict called cost rows parallel leakproof not window support transform external".split()
 )
 
@@ -727,19 +727,27 @@ def _skip_fn_set_clause(toks: list[Token], i: int) -> int:
     """Given unquoted SET at toks[i] in a CREATE FUNCTION/PROCEDURE header, return index after the clause."""
     n = len(toks)
     j = i + 1
-    if (
-        j + 1 < n
-        and toks[j].kind == "IDENT" and not toks[j].quoted and _norm(toks[j]) == "time"
-        and toks[j + 1].kind == "IDENT" and not toks[j + 1].quoted and _norm(toks[j + 1]) == "zone"
-    ):
-        j += 2
-        if j < n and toks[j].kind in ("IDENT", "STRING", "NUM"):
-            return j + 1
-        if j + 1 < n and toks[j].kind == "OP" and toks[j].value in ("+", "-") and toks[j + 1].kind == "NUM":
-            return j + 2
-        return j
     if j >= n or toks[j].kind != "IDENT":
         return j
+    w1 = _norm(toks[j]) if not toks[j].quoted else ""
+    if j + 1 < n and toks[j + 1].kind == "IDENT" and not toks[j + 1].quoted:
+        w2 = _norm(toks[j + 1])
+        if w1 == "time" and w2 == "zone":
+            j += 2
+            if j < n and toks[j].kind in ("IDENT", "STRING", "NUM"):
+                return j + 1
+            if j + 1 < n and toks[j].kind == "OP" and toks[j].value in ("+", "-") and toks[j + 1].kind == "NUM":
+                return j + 2
+            return j
+        if w1 == "session" and w2 == "authorization":
+            j += 2
+            return j + 1 if j < n and toks[j].kind in ("IDENT", "STRING") else j
+        if w1 == "transaction" and w2 == "snapshot":
+            j += 2
+            return j + 1 if j < n and toks[j].kind in ("STRING", "IDENT") else j
+        if w1 == "xml" and w2 == "option":
+            j += 2
+            return j + 1 if j < n and toks[j].kind == "IDENT" else j
     j += 1
     while j + 1 < n and toks[j].kind == "PUNCT" and toks[j].value == "." and toks[j + 1].kind == "IDENT":
         j += 2
@@ -768,6 +776,17 @@ def _skip_fn_set_clause(toks: list[Token], i: int) -> int:
                 j += 1
                 continue
             break
+        return j
+    if j == i + 2 and j < n:
+        if w1 == "role" and toks[j].kind in ("IDENT", "STRING"):
+            return j + 1
+        if w1 in ("schema", "catalog") and toks[j].kind in ("STRING", "IDENT"):
+            return j + 1
+        if w1 == "names" and (
+            toks[j].kind == "STRING"
+            or (toks[j].kind == "IDENT" and not toks[j].quoted and _norm(toks[j]) == "default")
+        ):
+            return j + 1
     return j
 
 
@@ -838,14 +857,14 @@ def _scan_create_fn_header(sub: list[Token], fn_kw_idx: int) -> tuple[str, list[
             if not prev_dot and _is_fn_body_start(sub, i, saw_params, just_skipped):
                 break
             just_skipped = False
-            if not prev_dot and w == "language":
+            if saw_params and not prev_dot and w == "language":
                 lang_indices.append(i)
                 if i + 1 < len(sub):
                     nxt = sub[i + 1]
                     lang = _norm(nxt) if (nxt.kind == "IDENT" and not nxt.quoted) else ""
                 else:
                     lang = ""
-            elif not prev_dot and w == "as" and i + 1 < len(sub) and sub[i + 1].kind == "STRING":
+            elif saw_params and not prev_dot and w == "as" and i + 1 < len(sub) and sub[i + 1].kind == "STRING":
                 found.append(sub[i + 1])
         else:
             just_skipped = False
@@ -1088,6 +1107,11 @@ def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
             return False
         if tk.quoted:
             continue
+        if (
+            (k >= 1 and sub_toks[k - 1].kind == "PUNCT" and sub_toks[k - 1].value == ".")
+            or (k + 1 < len(sub_toks) and sub_toks[k + 1].kind == "PUNCT" and sub_toks[k + 1].value == ",")
+        ):
+            continue
         w = _norm(tk)
         if w in ("create", "alter", "drop", "truncate", "update", "lock", "vacuum", "analyze", "reindex", "cluster"):
             return True
@@ -1262,6 +1286,8 @@ def _check_invariant_4_stmt(
             or (not stmt[i + 1].quoted and _norm(stmt[i + 1]) == "all")
         ):
             violations.append(f"L{tok.line} [Inv4]: forbidden RESET {_norm(stmt[i + 1]).upper()}")
+        elif kw == "discard":
+            violations.append(f"L{tok.line} [Inv4]: forbidden DISCARD")
 
     # 4a'. Unpinned %TYPE / %ROWTYPE type indirection forbidden everywhere
     for i in range(1, len(stmt)):
@@ -1464,6 +1490,22 @@ def _check_invariant_4_stmt(
             )
             if not after_sp_sep:
                 in_sp, sp_saw_catalog, sp_expect_first = False, False, False
+        if (
+            name == "schema"
+            and not tok.quoted
+            and not prev_dot
+            and i > 0
+            and not stmt[i - 1].quoted
+            and _norm(stmt[i - 1]) in ("set", "local", "session")
+            and i + 1 < len(stmt)
+            and (
+                stmt[i + 1].kind == "STRING"
+                or (stmt[i + 1].kind == "OP" and stmt[i + 1].value == "=")
+                or (stmt[i + 1].kind == "IDENT" and not stmt[i + 1].quoted and _norm(stmt[i + 1]) == "to")
+            )
+        ):
+            violations.append(f"L{tok.line} [Inv4]: forbidden SET SCHEMA (alias for SET search_path)")
+            continue
         if name == "search_path" and not prev_dot and i > 0 and not stmt[i - 1].quoted and _norm(stmt[i - 1]) in ("set", "local", "session"):
             in_sp, sp_saw_catalog, sp_expect_first = True, False, True
             continue
@@ -2147,6 +2189,68 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             "ALTER TABLE spine.cards DROP IF EXISTS legacy_note CASCADE;",
             "ALTER TABLE spine.cards DROP legacy_a RESTRICT, DROP IF EXISTS legacy_b CASCADE;",
             "DO $$ BEGIN ALTER TABLE spine.cards ALTER base SET NOT NULL; ALTER TABLE spine.cards DROP IF EXISTS legacy_note; END $$;",
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_brutal_local_attacker_7_findings_and_fp_fixes(self) -> None:
+        # [P0-1] PG18 set_rest_more special forms without '=' / 'TO' in CREATE FUNCTION headers
+        for sql in (
+            "CREATE FUNCTION spine.f() RETURNS int SET ROLE return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET ROLE begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET SESSION AUTHORIZATION return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET SESSION AUTHORIZATION DEFAULT SET ROLE return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET NAMES LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET NAMES 'UTF8' LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET CATALOG 'postgres' LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET TRANSACTION SNAPSHOT '00000003-0000001A-1' LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET XML OPTION DOCUMENT LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET ROLE return LANGUAGE sql AS $$ COPY spine.cards TO PROGRAM 'cat'; $$;",
+        ):
+            self._assert_rejected(sql)
+
+        # [P0-2] SET [LOCAL|SESSION] SCHEMA '...' alias for SET search_path
+        for sql in (
+            "SET SCHEMA 'public';",
+            "SET LOCAL SCHEMA 'pg_temp, pg_catalog';",
+            "SET SESSION SCHEMA 'public';",
+            "DO $$ BEGIN SET LOCAL SCHEMA 'public'; END $$;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET SCHEMA 'public' AS $$ SELECT 1 $$;",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P1-3] Comma-list pg_catalog DDL/DML targets after _PGCAT_CLAUSE_STOPS table names
+        for sql in (
+            "TRUNCATE spine.set, pg_catalog.pg_roles;",
+            "TRUNCATE set, pg_catalog.pg_roles;",
+            "DROP TABLE spine.set, pg_catalog.pg_class;",
+            "GRANT ALL ON spine.set, pg_catalog.pg_class TO spine_app;",
+            "REVOKE ALL ON spine.values, pg_catalog.pg_roles FROM PUBLIC;",
+            "LOCK TABLE spine.add, pg_catalog.pg_class;",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P1-4] DISCARD ALL / PLANS / TEMP bypass of RESET search_path / RESET ALL
+        for sql in (
+            "DISCARD ALL;",
+            "DISCARD TEMP;",
+            "DO $$ BEGIN DISCARD ALL; END $$;",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # Negative guards kept intact for [P2-5], [P2-6], [P2-7]
+        for sql in (
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, return, 'pg_temp' AS $$ SELECT 1 $$;",
+            "ALTER TABLE spine.cards ALTER ROLE r RESET ALL;",
+            "CREATE FUNCTION language() RETURNS int LANGUAGE plpython3u AS $$ return 1 $$;",
+        ):
+            self._assert_rejected(sql)
+
+        # [P2-5], [P2-6], [P2-7] Valid PG18 SQL false positives fixed
+        for valid_sql in (
+            "CREATE FUNCTION spine.f() RETURNS text LANGUAGE sql SET search_path = pg_catalog RETURN 'hello';",
+            "ALTER TABLE spine.cards ALTER base RESET (n_distinct);",
+            "CREATE FUNCTION language() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;",
+            'CREATE FUNCTION "as"() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
         ):
             self._assert_allowed(valid_sql)
 
