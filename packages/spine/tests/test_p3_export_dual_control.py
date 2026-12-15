@@ -1480,14 +1480,16 @@ class ExportDualControlUnitTests(unittest.TestCase):
         # Even if blast_radius_cap is missing, internal terminal verification
         # does not query send_policy or return raw bundle/PII.
         self.db.blast_radius_cap_missing = True
-        verdict, sha_hex, proved = export_mod.verify_export_for_terminal_seal(
-            self.conn,
-            tenant_id=T1,
-            card_id=CARD_1,
-            verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
-                True, None, "GREEN"
-            ),
-        )
+        with patch.object(
+            export_mod,
+            "verify_export",
+            return_value=VerifyResult(True, None, "GREEN"),
+        ):
+            verdict, sha_hex, proved = export_mod.verify_export_for_terminal_seal(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+            )
         self.assertIsInstance(verdict, VerifyResult)
         self.assertTrue(verdict.ok)
         self.assertEqual(len(sha_hex), 64)
@@ -1495,36 +1497,37 @@ class ExportDualControlUnitTests(unittest.TestCase):
         self.assertEqual(proved, {(CARD_1, sel_evt)})
 
         # When verification fails, proved_selections is strictly empty
-        verdict_bad, _sha2, proved_bad = export_mod.verify_export_for_terminal_seal(
-            self.conn,
-            tenant_id=T1,
-            card_id=CARD_1,
-            verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
-                False, "timestamp", "RED"
-            ),
-        )
+        with patch.object(
+            export_mod,
+            "verify_export",
+            return_value=VerifyResult(False, "timestamp", "RED"),
+        ):
+            verdict_bad, _sha2, proved_bad = export_mod.verify_export_for_terminal_seal(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+            )
         self.assertFalse(verdict_bad.ok)
         self.assertEqual(proved_bad, set())
 
         # Tenant binding & exact UUID enforcement still hold on internal helper
-        with self.assertRaises(ValueError):
-            export_mod.verify_export_for_terminal_seal(
-                self.conn,
-                tenant_id=T2,
-                card_id=CARD_1,
-                verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
-                    True, None, "GREEN"
-                ),
-            )
-        with self.assertRaises(ValueError):
-            export_mod.verify_export_for_terminal_seal(
-                self.conn,
-                tenant_id=T1,
-                card_id=_SpoofStr(CARD_1),
-                verify_fn=lambda bundle, *, trusted_ca_pem=None: VerifyResult(
-                    True, None, "GREEN"
-                ),
-            )
+        with patch.object(
+            export_mod,
+            "verify_export",
+            return_value=VerifyResult(True, None, "GREEN"),
+        ):
+            with self.assertRaises(ValueError):
+                export_mod.verify_export_for_terminal_seal(
+                    self.conn,
+                    tenant_id=T2,
+                    card_id=CARD_1,
+                )
+            with self.assertRaises(ValueError):
+                export_mod.verify_export_for_terminal_seal(
+                    self.conn,
+                    tenant_id=T1,
+                    card_id=_SpoofStr(CARD_1),
+                )
 
     def test_r2_p0_1_worker_terminal_seals_over_cap_campus_while_export_card_refuses(
         self,
@@ -1569,7 +1572,7 @@ class ExportDualControlUnitTests(unittest.TestCase):
             patch.object(worker_mod, "_current_machine_selection", return_value=None),
             patch.object(worker_mod, "_checkpoint_over", return_value="cp-over-cap"),
             patch.object(
-                worker_mod,
+                export_mod,
                 "verify_export",
                 return_value=VerifyResult(True, None, "GREEN"),
             ),
@@ -1962,6 +1965,463 @@ class ExportDualControlUnitTests(unittest.TestCase):
                 self.assertEqual(r_404.status_code, 404, r_404.text)
                 self.assertEqual(r_404.json()["detail"], console_api_mod._FLAT_MISS)
                 self.assertEqual(self.db.staged_events, [])
+
+    def test_r3_p0_1_terminal_seal_has_zero_callback_exfiltration_hooks(self):
+        sig = inspect.signature(export_mod.verify_export_for_terminal_seal)
+        self.assertEqual(
+            tuple(sig.parameters.keys()),
+            ("conn", "tenant_id", "card_id", "trusted_ca_pem"),
+        )
+        for forbidden_kw in ("write_fn", "read_fn", "verify_fn"):
+            self.assertNotIn(forbidden_kw, sig.parameters)
+            with self.assertRaises(TypeError):
+                export_mod.verify_export_for_terminal_seal(
+                    self.conn,
+                    tenant_id=T1,
+                    card_id=CARD_1,
+                    **{forbidden_kw: lambda *a, **kw: None},
+                )
+
+    def test_r3_p0_2_remaining_production_person_refs_collections_and_scoped_keys(self):
+        # 1. New scalar _PERSON_REF_KEYS
+        for key in (
+            "routed_to",
+            "contact_ref",
+            "owner_operator_id",
+            "handle",
+            "operator_id",
+        ):
+            with self.subTest(new_scalar_key=key):
+                rows = [
+                    _event_row(
+                        i + 1,
+                        card_id=CARD_1,
+                        actor_type="system_job",
+                        actor_ref="spine.worker",
+                        payload={key: f"staff-{key}-{i:04d}@example.edu"},
+                    )
+                    for i in range(200)
+                ]
+                self.db.seed_events(T1, rows)
+                self.assertEqual(
+                    export_mod.plan_bulk_export(
+                        self.conn, tenant_id=T1, card_id=CARD_1
+                    )["subject_count"],
+                    200,
+                )
+                with self.assertRaises(PermissionError) as ctx:
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+                self.assertNotIn("@example.edu", str(ctx.exception))
+
+        # 2. Nested authorized_by {"operator_id", "handle"} on notice.approved
+        rows_auth = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="notice.approved",
+                actor_type="system_job",
+                actor_ref="notify.compose",
+                payload={
+                    "authorized_by": {
+                        "operator_id": f"00000000-0000-4000-8000-{i + 1:012d}",
+                        "handle": f"approver-{i:04d}",
+                    }
+                },
+            )
+            for i in range(160)
+        ]
+        self.db.seed_events(T1, rows_auth)
+        self.assertGreaterEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            160,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # 3. Collection key "contacts" with nested {"contact_ref", "endpoint_sha256"}
+        rows_contacts = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="emergency_handoff.artifact_ratified",
+                actor_type="system_job",
+                actor_ref="triage.handoff",
+                payload={
+                    "contacts": [
+                        {
+                            "contact_ref": f"oncall-lead-{i:04d}",
+                            "endpoint_sha256": "a" * 64,
+                        }
+                    ]
+                },
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows_contacts)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            200,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # 4. Event-scoped "to" and "from" on appeal.routed and assign.reassigned
+        for lit in ("appeal.routed", "assign.reassigned"):
+            for key in ("to", "from"):
+                with self.subTest(event_scoped=(lit, key)):
+                    rows = [
+                        _event_row(
+                            i + 1,
+                            card_id=CARD_1,
+                            literal=lit,
+                            actor_type="system_job",
+                            actor_ref="spine.worker",
+                            payload={key: f"seat-{key}-{i:04d}@example.edu"},
+                        )
+                        for i in range(200)
+                    ]
+                    self.db.seed_events(T1, rows)
+                    self.assertEqual(
+                        export_mod.plan_bulk_export(
+                            self.conn, tenant_id=T1, card_id=CARD_1
+                        )["subject_count"],
+                        200,
+                    )
+                    with self.assertRaises(PermissionError):
+                        export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Non-regression: delivery.state_changed "from"/"to" are state names, NOT people
+        rows_delivery = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="delivery.state_changed",
+                actor_type="system_job",
+                actor_ref="notify.send",
+                payload={"from": f"state-a-{i}", "to": f"state-b-{i}"},
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows_delivery)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            0,
+        )
+
+        # 5. Event-scoped "for" on assign.acknowledged_on_behalf
+        rows_behalf = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="assign.acknowledged_on_behalf",
+                actor_type="system_job",
+                actor_ref="assign.store",
+                payload={"for": f"absent-seat-{i:04d}@example.edu"},
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows_behalf)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            200,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # 6. Event-scoped "count" on access.door_answered ONLY when scope == "record_request"
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="access.door_answered",
+                    actor_type="system_job",
+                    actor_ref="record_requests",
+                    payload={
+                        "scope": "record_request",
+                        "flood_ref": "fictional-flood-ref",
+                        "answer_class": "not_a_record_request",
+                        "count": 200,
+                    },
+                )
+            ],
+        )
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            200,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Malformed bool/negative count on record_request door_answered fails closed
+        for bad_count in (True, -1, "200"):
+            with self.subTest(bad_door_count=bad_count):
+                self.db.seed_events(
+                    T1,
+                    [
+                        _event_row(
+                            1,
+                            card_id=CARD_1,
+                            literal="access.door_answered",
+                            actor_type="system_job",
+                            actor_ref="record_requests",
+                            payload={"scope": "record_request", "count": bad_count},
+                        )
+                    ],
+                )
+                with self.assertRaises(PermissionError):
+                    export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Non-regression: access.member_view internal-ID count is NOT a person count
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="access.member_view",
+                    actor_type="system_job",
+                    actor_ref="access.seal",
+                    payload={
+                        "scope": "card_view",
+                        "subjects": {"card": [CARD_1]},
+                        "count": 200,
+                    },
+                )
+            ],
+        )
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            0,
+        )
+
+        # Non-regression: access.door_answered with non-record_request scope ignores count
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="access.door_answered",
+                    actor_type="system_job",
+                    actor_ref="access.seal",
+                    payload={"scope": "card_view", "count": 200},
+                )
+            ],
+        )
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            0,
+        )
+
+    def test_r3_p1_1_reassessed_dedup_requires_strict_canonical_uuids(self):
+        valid_notice = "00000000-0000-4000-8000-00000000a001"
+        bad_notice_cases = [
+            ("non_uuid_unknown", "unknown"),
+            ("zwsp_tainted_uuid", f"{valid_notice}\u200b"),
+            ("leading_zwsp_uuid", f"\u200b{valid_notice}"),
+            ("whitespace_padded_uuid", f" {valid_notice} "),
+            ("uuid_object_not_str", UUID(valid_notice)),
+            ("urn_prefix_uuid", f"urn:uuid:{valid_notice}"),
+        ]
+        for label, bad_notice in bad_notice_cases:
+            with self.subTest(bad_notice=label):
+                rows = [
+                    _event_row(
+                        i + 1,
+                        card_id=CARD_1,
+                        literal="impact.reassessed",
+                        payload={"notice_id": bad_notice, "recipient_count": 10},
+                    )
+                    for i in range(16)
+                ]
+                self.db.seed_events(T1, rows)
+                self.assertEqual(
+                    export_mod.plan_bulk_export(
+                        self.conn, tenant_id=T1, card_id=CARD_1
+                    )["subject_count"],
+                    160,
+                )
+                with self.assertRaises(PermissionError):
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Malformed or invisible-Unicode-tainted card_id also fails closed to additive
+        for label, bad_card in (
+            ("non_uuid_card", "unknown"),
+            ("zwsp_tainted_card", f"{CARD_1}\u200b"),
+            ("uuid_object_card", UUID(CARD_1)),
+        ):
+            with self.subTest(bad_card=label):
+                events = [
+                    {
+                        "card_id": bad_card,
+                        "literal": "impact.reassessed",
+                        "actor_type": "system_job",
+                        "actor_ref": "reassess",
+                        "payload": {"notice_id": valid_notice, "recipient_count": 10},
+                    }
+                    for _ in range(16)
+                ]
+                self.assertIsNone(export_mod._reassessed_dedup_key(events[0]))
+                self.assertEqual(export_mod.estimate_exported_subjects(events), 160)
+
+    def test_r3_p2_1_notice_dispatched_first_channel_she_has_people_folds_into_max(self):
+        # 1. Real notice.dispatched: recipient_count=100 + first_channel_she_has.email.people=80 -> 100 (ALLOWED!)
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={
+                        "signed_count": 100,
+                        "recipient_count": 100,
+                        "withdrawn_count": 0,
+                        "first_channel_she_has": {
+                            "email": {
+                                "deferred_until": None,
+                                "reason": "no_sms",
+                                "people": 80,
+                            }
+                        },
+                    },
+                )
+            ],
+        )
+        plan_real = export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(plan_real["subject_count"], 100)
+        self.assertFalse(plan_real["requires_dual_control"])
+        bundle = export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(len(bundle["events"]), 1)
+
+        # 2. Crafted notice.dispatched with NO top-level count, ONLY first_channel_she_has -> 180 (REFUSED!)
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={
+                        "first_channel_she_has": {
+                            "email": {"people": 100},
+                            "sms": {"people": 80},
+                        }
+                    },
+                )
+            ],
+        )
+        plan_crafted = export_mod.plan_bulk_export(
+            self.conn, tenant_id=T1, card_id=CARD_1
+        )
+        self.assertEqual(plan_crafted["subject_count"], 180)
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # 3. Crafted notice.dispatched with smaller top-level count (50) and larger rebased sum (180) -> 180
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={
+                        "recipient_count": 50,
+                        "first_channel_she_has": {
+                            "email": {"people": 100},
+                            "sms": {"people": 80},
+                        },
+                    },
+                )
+            ],
+        )
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            180,
+        )
+
+        # 4. Malformed people inside first_channel_she_has fails closed
+        for bad_people in (True, -1):
+            with self.subTest(bad_people=bad_people):
+                self.db.seed_events(
+                    T1,
+                    [
+                        _event_row(
+                            1,
+                            card_id=CARD_1,
+                            literal="notice.dispatched",
+                            payload={
+                                "recipient_count": 10,
+                                "first_channel_she_has": {
+                                    "email": {"people": bad_people}
+                                },
+                            },
+                        )
+                    ],
+                )
+                with self.assertRaises(PermissionError):
+                    export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+
+    def test_r3_p2_2_terminal_seal_rejects_bool_true_for_leaf_proof_version(self):
+        evt_bool = "00000000-0000-4000-8000-000000000001"
+        evt_int = "00000000-0000-4000-8000-000000000002"
+        evt_float = "00000000-0000-4000-8000-000000000003"
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="verification.class_selected",
+                    payload={"leaf_proof_version": True},
+                ),
+                _event_row(
+                    2,
+                    card_id=CARD_1,
+                    literal="verification.class_selected",
+                    payload={"leaf_proof_version": 1},
+                ),
+                _event_row(
+                    3,
+                    card_id=CARD_1,
+                    literal="verification.class_selected",
+                    payload={"leaf_proof_version": 1.0},
+                ),
+            ],
+        )
+        with patch.object(
+            export_mod,
+            "verify_export",
+            return_value=VerifyResult(True, None, "GREEN"),
+        ):
+            verdict, _sha, proved = export_mod.verify_export_for_terminal_seal(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+            )
+        self.assertTrue(verdict.ok)
+        self.assertEqual(proved, {(CARD_1, evt_int)})
+        self.assertNotIn((CARD_1, evt_bool), proved)
+        self.assertNotIn((CARD_1, evt_float), proved)
 
 
 if __name__ == "__main__":

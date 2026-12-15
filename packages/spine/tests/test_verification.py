@@ -101,6 +101,7 @@ from packages.spine.understand.taxonomy import load_release  # noqa: E402
 from packages.spine.workorder.contract import Created, PollResult  # noqa: E402
 from packages.spine.workorder.store import (  # noqa: E402
     OwnStore, draft_work_order, record_poll)
+from packages.spine.proof import export as proof_export  # noqa: E402
 from packages.spine.worker import _ratified_claims  # noqa: E402
 
 T = db_util.TENANT
@@ -3883,7 +3884,7 @@ class RideBackWindowsEnd(RideBack):
                          (before_asks, before_staging))
 
         self._synthetic(True)
-        verify = worker.verify_export
+        verify = proof_export.verify_export
 
         def verify_then_withdraw(*args, **kwargs):
             result = verify(*args, **kwargs)
@@ -3893,7 +3894,7 @@ class RideBackWindowsEnd(RideBack):
 
         # The real export still verifies. A fixture setting change during
         # that read must reach the later committing transaction.
-        with patch.object(worker, "verify_export", side_effect=verify_then_withdraw):
+        with patch.object(proof_export, "verify_export", side_effect=verify_then_withdraw):
             changed = self._beat(proof=True)
         self.assertEqual(changed["errors"], {})
         self.assertIn({"card_id": card, "layer": "enclosure", "detail": "not_fictional"},

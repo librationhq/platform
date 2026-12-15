@@ -170,7 +170,21 @@ _PERSON_REF_KEYS: frozenset[str] = frozenset({
     "readmitted_by",
     "placed_by",
     "lifted_by",
+    "routed_to",
+    "contact_ref",
+    "owner_operator_id",
+    "handle",
+    "operator_id",
 })
+
+#: Event-type-scoped scalar payload keys carrying a person reference only on
+#: specific literals (avoiding non-person state names such as
+#: `delivery.state_changed`'s `from`/`to`).
+_EVENT_SCOPED_PERSON_REF_KEYS: dict[str, frozenset[str]] = {
+    "appeal.routed": frozenset({"to", "from"}),
+    "assign.reassigned": frozenset({"to", "from"}),
+    "assign.acknowledged_on_behalf": frozenset({"for"}),
+}
 
 #: Collection payload keys whose list items or mapping keys identify people.
 _PERSON_COLLECTION_KEYS: frozenset[str] = frozenset({
@@ -186,6 +200,7 @@ _PERSON_COLLECTION_KEYS: frozenset[str] = frozenset({
     "cascade",
     "backups",
     "people",
+    "contacts",
 })
 
 #: Sub-keys of `subjects` mappings that denote person identifiers (excluding
@@ -304,11 +319,12 @@ def _enqueue_person_collection(
     node_idx: int,
     key: str,
     distinct_subjects: set[str],
-    stack: list[tuple[Any, int, str | None]],
+    stack: list[tuple[Any, int, str | None, int]],
     depth: int,
 ) -> int:
     """Handle or enqueue a person-collection payload value (`members`,
-    `recipients`, `harmed`, `people`, `subjects`, or `subjects.<person_bucket>`).
+    `recipients`, `harmed`, `people`, `contacts`, `subjects`, or
+    `subjects.<person_bucket>`).
 
     Lists/tuples and mappings are pushed onto `_scan_event_payload`'s main
     iterative stack so nested lists/tuples, cycles, depth bounds, and node
@@ -332,7 +348,7 @@ def _enqueue_person_collection(
         )
         return 0
     if isinstance(value, (list, tuple, Mapping)):
-        stack.append((value, depth + 1, key))
+        stack.append((value, depth + 1, key, 0))
         return 0
     if key == "people" and type(value) is int and value >= 0:
         return value
@@ -347,6 +363,7 @@ def _scan_event_payload(
     *,
     event_idx: int,
     distinct_subjects: set[str],
+    event_literal: Any = None,
 ) -> int:
     """Iteratively extract distinct person references and additive declared
     subject counts from one event payload. Fails closed with `PermissionError`
@@ -355,13 +372,40 @@ def _scan_event_payload(
     if payload is None or not isinstance(payload, (Mapping, list, tuple)):
         return 0
 
+    literal_key = str(event_literal) if isinstance(event_literal, str) else None
+    scoped_person_ref_keys = (
+        _EVENT_SCOPED_PERSON_REF_KEYS.get(literal_key, frozenset())
+        if literal_key is not None
+        else frozenset()
+    )
+    is_record_request_door = (
+        literal_key == "access.door_answered"
+        and isinstance(payload, Mapping)
+        and any(
+            type(pk) is str
+            and pk.casefold() == "scope"
+            and isinstance(pv, str)
+            and pv.casefold() == "record_request"
+            for pk, pv in payload.items()
+        )
+    )
+    # Count-reducing folding requires exact `str` literal (fail-closed on subclasses).
+    is_notice_dispatched = (
+        type(event_literal) is str and event_literal == "notice.dispatched"
+    )
+
     declared_sum = 0
+    top_level_max = 0
+    rebased_people_sum = 0
     visited_nodes = 0
     ancestors: set[int] = set()
-    stack: list[tuple[Any, int, str | None]] = [(payload, 0, None)]
+    # Stack entries: (node, depth, person_key, rebased_stage) where
+    # rebased_stage is 1 for `notice.dispatched.first_channel_she_has`,
+    # 2 for each channel sub-mapping under it, and 0 everywhere else.
+    stack: list[tuple[Any, int, str | None, int]] = [(payload, 0, None, 0)]
 
     while stack:
-        node, depth, person_key = stack.pop()
+        node, depth, person_key, rebased_stage = stack.pop()
         if node is _EXIT_MARKER:
             ancestors.discard(depth)
             continue
@@ -384,7 +428,7 @@ def _scan_event_payload(
             )
         node_idx = visited_nodes
         ancestors.add(node_id)
-        stack.append((_EXIT_MARKER, node_id, None))
+        stack.append((_EXIT_MARKER, node_id, None, 0))
 
         if isinstance(node, (list, tuple)):
             if person_key is not None:
@@ -404,9 +448,9 @@ def _scan_event_payload(
                             ),
                         )
                     elif isinstance(item, (list, tuple)):
-                        stack.append((item, depth + 1, person_key))
+                        stack.append((item, depth + 1, person_key, 0))
                     elif isinstance(item, Mapping):
-                        stack.append((item, depth + 1, None))
+                        stack.append((item, depth + 1, None, 0))
                         contributes_subject = False
                         for sub_k, sub_v in item.items():
                             if type(sub_k) is not str:
@@ -415,9 +459,14 @@ def _scan_event_payload(
                                     "refusing bulk export fail-closed"
                                 )
                             sub_k_cf = sub_k.casefold()
-                            if sub_k_cf in _PERSON_REF_KEYS and sub_v is not None:
+                            if (
+                                sub_k_cf in _PERSON_REF_KEYS
+                                or sub_k_cf in scoped_person_ref_keys
+                            ) and sub_v is not None:
                                 contributes_subject = True
-                            elif sub_k_cf in _SUBJECT_COUNT_KEYS:
+                            elif sub_k_cf in _SUBJECT_COUNT_KEYS or (
+                                is_record_request_door and sub_k_cf == "count"
+                            ):
                                 if type(sub_v) is not int or sub_v < 0:
                                     raise PermissionError(
                                         f"malformed {sub_k_cf} in exported event payload; "
@@ -438,7 +487,7 @@ def _scan_event_payload(
             else:
                 for item in node:
                     if isinstance(item, (Mapping, list, tuple)):
-                        stack.append((item, depth + 1, None))
+                        stack.append((item, depth + 1, None, 0))
             continue
 
         # `node` is a Mapping
@@ -458,7 +507,7 @@ def _scan_event_payload(
                     ),
                 )
                 if isinstance(sub_v, (Mapping, list, tuple)):
-                    stack.append((sub_v, depth + 1, None))
+                    stack.append((sub_v, depth + 1, None, 0))
             continue
 
         dict_max_count = 0
@@ -469,7 +518,9 @@ def _scan_event_payload(
                     "refusing bulk export fail-closed"
                 )
             k_cf = k.casefold()
-            if k_cf in _SUBJECT_COUNT_KEYS:
+            if k_cf in _SUBJECT_COUNT_KEYS or (
+                is_record_request_door and k_cf == "count"
+            ):
                 if type(v) is not int or v < 0:
                     raise PermissionError(
                         f"malformed {k_cf} in exported event payload; "
@@ -479,7 +530,7 @@ def _scan_event_payload(
                     dict_max_count = v
                 continue
 
-            if k_cf in _PERSON_REF_KEYS:
+            if k_cf in _PERSON_REF_KEYS or k_cf in scoped_person_ref_keys:
                 if v is None:
                     continue
                 if isinstance(v, str):
@@ -498,7 +549,11 @@ def _scan_event_payload(
                         f"__malformed_ref__:{event_idx}:{node_idx}:{k_cf}"
                     )
                     if isinstance(v, (Mapping, list, tuple)):
-                        stack.append((v, depth + 1, None))
+                        stack.append((v, depth + 1, None, 0))
+                continue
+
+            if rebased_stage == 2 and k_cf == "people" and type(v) is int and v >= 0:
+                rebased_people_sum += v
                 continue
 
             if k_cf in _PERSON_COLLECTION_KEYS:
@@ -535,7 +590,7 @@ def _scan_event_payload(
                                 depth=depth,
                             )
                         elif isinstance(bucket_val, (Mapping, list, tuple)):
-                            stack.append((bucket_val, depth + 1, None))
+                            stack.append((bucket_val, depth + 1, None, 0))
                 else:
                     declared_sum += _enqueue_person_collection(
                         v,
@@ -548,36 +603,54 @@ def _scan_event_payload(
                     )
                 continue
 
+            if (
+                is_notice_dispatched
+                and depth == 0
+                and k_cf == "first_channel_she_has"
+                and isinstance(v, Mapping)
+            ):
+                stack.append((v, depth + 1, None, 1))
+                continue
+
+            if rebased_stage == 1 and isinstance(v, Mapping):
+                stack.append((v, depth + 1, None, 2))
+                continue
+
             if isinstance(v, (Mapping, list, tuple)):
-                stack.append((v, depth + 1, None))
+                stack.append((v, depth + 1, None, 0))
 
-        declared_sum += dict_max_count
+        if depth == 0:
+            top_level_max = dict_max_count
+        else:
+            declared_sum += dict_max_count
 
-    return declared_sum
+    return declared_sum + max(top_level_max, rebased_people_sum)
 
 
 def _reassessed_dedup_key(event: Mapping[str, Any]) -> tuple[str, str] | None:
-    """Return normalized `(card_id, notice_id)` when `event` is an
-    `impact.reassessed` event naming both a valid `card_id` and a valid
-    `notice_id`. Fails closed (returns `None`, keeping the event strictly
-    additive) if `literal` is not exact `'impact.reassessed'`, `payload` is
-    not a mapping, or either identifier is missing, non-exact-`str`, blank,
-    or invisible-Unicode-only."""
+    """Return canonical `(card_id, notice_id)` when `event` is an
+    `impact.reassessed` event naming both a valid exact-`str` canonical UUID
+    `card_id` and a valid exact-`str` canonical UUID `notice_id`. Fails closed
+    (returns `None`, keeping the event strictly additive) if `literal` is not
+    exact `'impact.reassessed'`, `payload` is not a mapping, or either
+    identifier is missing, non-exact-`str`, malformed, or tainted with
+    whitespace/invisible/forbidden Unicode."""
     literal = event.get("literal")
     if type(literal) is not str or literal != "impact.reassessed":
         return None
     card_id = event.get("card_id")
-    if type(card_id) is not str or not _has_visible_non_forbidden_char(card_id):
+    if type(card_id) is not str:
         return None
     payload = event.get("payload")
     if not isinstance(payload, Mapping):
         return None
     notice_id = payload.get("notice_id")
-    if type(notice_id) is not str or not _has_visible_non_forbidden_char(notice_id):
+    if type(notice_id) is not str:
         return None
-    clean_card = card_id.strip().casefold()
-    clean_notice = notice_id.strip().casefold()
-    if not clean_card or not clean_notice:
+    try:
+        clean_card = _canonicalize_exact_uuid(card_id, field="card_id")
+        clean_notice = _canonicalize_exact_uuid(notice_id, field="notice_id")
+    except ValueError:
         return None
     return (clean_card, clean_notice)
 
@@ -623,6 +696,7 @@ def estimate_exported_subjects(
             event.get("payload"),
             event_idx=idx,
             distinct_subjects=distinct_subjects,
+            event_literal=event.get("literal"),
         )
         dedup_key = _reassessed_dedup_key(event)
         if dedup_key is not None:
@@ -911,9 +985,6 @@ def verify_export_for_terminal_seal(
     tenant_id: str,
     card_id: str,
     trusted_ca_pem: bytes | None = None,
-    write_fn=None,
-    read_fn=None,
-    verify_fn=None,
 ) -> tuple[VerifyResult, str, set[tuple[str, str]]]:
     """Internal non-exporting chain self-verification for the worker's terminal
     organ (`worker._terminal`).
@@ -925,7 +996,8 @@ def verify_export_for_terminal_seal(
     `verification.class_selected` `(card_id, event_id)` pairs, discards the
     ephemeral bundle and temp directory, and returns ONLY
     `(verdict, export_sha256, proved_selections)` — never raw bundle bytes,
-    event payloads, or person data.
+    event payloads, or person data, and accepting zero caller-supplied
+    bundle-receiving callbacks.
 
     Because nothing is exported out of process, this internal self-check does
     not invoke bulk-export dual control, preventing campus-wide terminal-organ
@@ -946,23 +1018,21 @@ def verify_export_for_terminal_seal(
         "card_merkle": card_merkle,
         "checkpoints": checkpoints,
     }
-    writer = write_export if write_fn is None else write_fn
-    reader = read_export if read_fn is None else read_fn
-    verifier = verify_export if verify_fn is None else verify_fn
     proved_selections: set[tuple[str, str]] = set()
     with tempfile.TemporaryDirectory() as d:
         path = os.path.join(d, "export.json")
-        writer(path, raw_bundle)
+        write_export(path, raw_bundle)
         with open(path, "rb") as f:
             export_sha256 = hashlib.sha256(f.read()).hexdigest()
-        bundle = reader(path)
-        verdict = verifier(bundle, trusted_ca_pem=trusted_ca_pem)
+        bundle = read_export(path)
+        verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
         if verdict.ok:
             proved_selections = {
                 (e["card_id"], e["event_id"])
                 for e in bundle["events"]
                 if e["literal"] == "verification.class_selected"
                 and isinstance(e["payload"], dict)
+                and type(e["payload"].get("leaf_proof_version")) is int
                 and e["payload"].get("leaf_proof_version") == 1
             }
     return verdict, export_sha256, proved_selections

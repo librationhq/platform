@@ -301,12 +301,8 @@ from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
                                         reconcile_ambiguous,
                                         record_unsendable, release_deferred,
                                         resume_send, run_send, wall_clock)
-from packages.spine.proof.export import (
-    read_export,
-    verify_export_for_terminal_seal,
-    write_export,
-)
-from packages.spine.proof.verify import VerifyResult, verify_export
+from packages.spine.proof.export import verify_export_for_terminal_seal
+from packages.spine.proof.verify import VerifyResult
 from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import (ActionRefused, _actor,
                                         _card_is_elevated,
@@ -2140,9 +2136,6 @@ def _terminal(conn, *, tenant_id: str, sign, trusted_ca_pem: bytes) -> dict:
                 card_id=(pending or list(returning) or reentering
                          or list(closing))[0],
                 trusted_ca_pem=trusted_ca_pem,
-                write_fn=write_export,
-                read_fn=read_export,
-                verify_fn=verify_export,
             )
         )
     except Exception as exc:  # noqa: BLE001 — no proof is a hold, named
