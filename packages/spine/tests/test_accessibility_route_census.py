@@ -1818,6 +1818,26 @@ def _endpoint_annotation_declares_html(
 
 
 _MISSING = object()
+_MISSING_ATTR = object()
+_BOUND_C_METHOD_TYPES: tuple[type, ...] = (
+    types.BuiltinMethodType,
+    type(re.compile("").match),
+    types.MethodWrapperType,
+)
+
+
+def _same_target_obj(a: object, b: object) -> bool:
+    """Identity equality with canonical bound-method equivalence across fresh allocations."""
+    if a is b:
+        return True
+    ta = type(a)
+    if ta is not type(b):
+        return False
+    if ta is types.MethodType:
+        return a.__func__ is b.__func__ and a.__self__ is b.__self__
+    if ta in _BOUND_C_METHOD_TYPES:
+        return a.__name__ == b.__name__ and a.__self__ is b.__self__
+    return False
 
 
 def _resolve_ast_target(
@@ -1825,6 +1845,7 @@ def _resolve_ast_target(
     env: dict,
     *,
     attr_log: list[tuple[object, str, object]] | None = None,
+    attr_cache: dict[tuple[int, int], tuple[object, object]] | None = None,
 ):
     node_type = type(node)
     if node_type is ast.Name:
@@ -1841,15 +1862,23 @@ def _resolve_ast_target(
             elif base is _LOCAL_SHADOW_SENTINEL:
                 base = None
         else:
-            base = _resolve_ast_target(nv, env, attr_log=attr_log)
+            base = _resolve_ast_target(nv, env, attr_log=attr_log, attr_cache=attr_cache)
         if base is not None:
+            if attr_cache is not None:
+                cache_key = (id(node), id(base))
+                cached_entry = attr_cache.get(cache_key)
+                if cached_entry is not None:
+                    cached_val = cached_entry[1]
+                    return None if cached_val is _MISSING_ATTR else cached_val
             val = getattr(base, node.attr, _MISSING)
             if attr_log is not None:
                 attr_log.append((base, node.attr, val))
+            if attr_cache is not None:
+                attr_cache[(id(node), id(base))] = (base, _MISSING_ATTR if val is _MISSING else val)
             return None if val is _MISSING else val
         return None
     if node_type is ast.Call:
-        callee = _resolve_ast_target(node.func, env, attr_log=attr_log)
+        callee = _resolve_ast_target(node.func, env, attr_log=attr_log, attr_cache=attr_cache)
         if callee is importlib.import_module and node.args:
             ok_m, m_str = _resolve_const_str(node.args[0], env, {})
             if ok_m and isinstance(m_str, str) and m_str:
@@ -3196,11 +3225,29 @@ def _iter_target_nodes(node: ast.AST) -> Iterator[ast.AST]:
         yield node
 
 
-def _extract_possible_targets(expr: ast.AST, env: dict[str, object]) -> list[object]:
+def _extract_possible_targets(
+    expr: ast.AST,
+    env: dict[str, object],
+    possible_values: dict[str, list[object]] | None = None,
+    *,
+    attr_log: list[tuple[object, str, object]] | None = None,
+    attr_cache: dict[tuple[int, int], tuple[object, object]] | None = None,
+) -> list[object]:
     if isinstance(expr, ast.IfExp):
-        return _extract_possible_targets(expr.body, env) + _extract_possible_targets(expr.orelse, env)
-    resolved = _resolve_ast_target(expr, env)
-    return [resolved] if resolved is not None else []
+        return _extract_possible_targets(
+            expr.body, env, possible_values, attr_log=attr_log, attr_cache=attr_cache
+        ) + _extract_possible_targets(
+            expr.orelse, env, possible_values, attr_log=attr_log, attr_cache=attr_cache
+        )
+    out: list[object] = []
+    resolved = _resolve_ast_target(expr, env, attr_log=attr_log, attr_cache=attr_cache)
+    if resolved is not None:
+        out.append(resolved)
+    if possible_values and isinstance(expr, ast.Name) and expr.id in possible_values:
+        for pv in possible_values[expr.id]:
+            if not any(_same_target_obj(pv, existing) for existing in out):
+                out.append(pv)
+    return out
 
 
 def _extract_assignment_pairs(lhs: ast.AST, rhs: ast.AST) -> Iterator[tuple[str, ast.AST]]:
@@ -3368,20 +3415,27 @@ def _collect_symbol_env(
             alias_env[local_name] = _LOCAL_SHADOW_SENTINEL
     else:
         alias_env = env
+    fp_attr_cache: dict[tuple[int, int], tuple[object, object]] = {}
     if syntax.raw_assignments:
         fp_changed = True
         while fp_changed:
             fp_changed = False
             for name, val_expr in syntax.raw_assignments:
-                for cand in _extract_possible_targets(val_expr, alias_env):
+                for cand in _extract_possible_targets(
+                    val_expr, alias_env, possible_values, attr_log=attr_log, attr_cache=fp_attr_cache
+                ):
                     bucket = possible_values.setdefault(name, [])
-                    if all(cand is not existing for existing in bucket):
+                    if not any(_same_target_obj(cand, existing) for existing in bucket):
                         bucket.append(cand)
                         fp_changed = True
-                if name in syntax.global_or_nonlocal_names:
+                if name in invalidated or name in syntax.global_or_nonlocal_names:
                     continue
-                resolved_rhs = _resolve_ast_target(val_expr, alias_env, attr_log=attr_log)
-                if resolved_rhs is not None and (name not in alias_env or alias_env[name] is not resolved_rhs):
+                resolved_rhs = _resolve_ast_target(
+                    val_expr, alias_env, attr_log=attr_log, attr_cache=fp_attr_cache
+                )
+                if resolved_rhs is not None and (
+                    name not in alias_env or not _same_target_obj(alias_env[name], resolved_rhs)
+                ):
                     alias_env[name] = resolved_rhs
                     fp_changed = True
                 elif isinstance(val_expr, ast.Constant) and (
@@ -3396,16 +3450,18 @@ def _collect_symbol_env(
             env[name] = alias_env.get(name, _LOCAL_SHADOW_SENTINEL)
     if syntax.nested_assignments:
         for name, val_expr in syntax.nested_assignments:
-            for cand in _extract_possible_targets(val_expr, alias_env):
+            for cand in _extract_possible_targets(
+                val_expr, alias_env, possible_values, attr_log=attr_log, attr_cache=fp_attr_cache
+            ):
                 bucket = possible_values.setdefault(name, [])
-                if all(cand is not existing for existing in bucket):
+                if not any(_same_target_obj(cand, existing) for existing in bucket):
                     bucket.append(cand)
     for name in invalidated:
         outer_val = _get_initial(name)
         if name in syntax.global_or_nonlocal_names:
             if outer_val is not _MISSING and outer_val is not None and outer_val is not _LOCAL_SHADOW_SENTINEL:
                 bucket = possible_values.setdefault(name, [])
-                if all(outer_val is not existing for existing in bucket):
+                if not any(_same_target_obj(outer_val, existing) for existing in bucket):
                     bucket.append(outer_val)
             continue
         if (
@@ -3415,7 +3471,7 @@ def _collect_symbol_env(
             and outer_val is not None
         ):
             bucket = possible_values.setdefault(name, [])
-            if all(outer_val is not existing for existing in bucket):
+            if not any(_same_target_obj(outer_val, existing) for existing in bucket):
                 bucket.append(outer_val)
         local_ast_bindings.pop(name, None)
         env[name] = _LOCAL_SHADOW_SENTINEL
@@ -3431,7 +3487,7 @@ def _collect_symbol_env(
                 and outer_val is not None
             ):
                 bucket = possible_values.setdefault(local_name, [])
-                if all(outer_val is not existing for existing in bucket):
+                if not any(_same_target_obj(outer_val, existing) for existing in bucket):
                     bucket.append(outer_val)
             env[local_name] = _LOCAL_SHADOW_SENTINEL
 
@@ -3450,7 +3506,7 @@ def _collect_symbol_env(
                         base.id if isinstance(base, ast.Name) else None
                     )
                     base_canon = local_import_names.get(base_raw, base_raw) if base_raw else None
-                    base_obj = _resolve_ast_target(base, alias_env, attr_log=attr_log)
+                    base_obj = _resolve_ast_target(base, alias_env, attr_log=attr_log, attr_cache=fp_attr_cache)
                     if (
                         (isinstance(base_obj, type) and issubclass(base_obj, (Response, StarletteHTTPException)))
                         or base_canon in _RESPONSE_CLASS_NAMES_ALL
@@ -17483,6 +17539,457 @@ class LiveCheckoutRouteCensus(unittest.TestCase):
                     )
         finally:
             sys.modules.pop(ext_mod_name, None)
+
+    def test_multiply_assigned_local_callables_fixed_point_terminates_and_fails_closed(self):
+        """Regression test: multiply-assigned local callables must not infinite-loop in `_collect_symbol_env`
+        while preserving fail-closed census enforcement on HTML, chained, reflective, and ambiguous locals.
+        """
+        import signal
+        import threading
+        import time
+
+        def _fp_safe_refusal_a():
+            return {"ok": False, "code": "refusal_a"}
+
+        def _fp_safe_refusal_b():
+            return {"ok": False, "code": "refusal_b"}
+
+        def _fp_html_refusal():
+            return HTMLResponse("<main><h1>fictional-refusal</h1></main>")
+
+        def ep_two_safe_callables(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_safe_refusal_b
+            return refusal()
+
+        def ep_mixed_safe_then_html(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_html_refusal
+            return refusal()
+
+        def ep_mixed_html_then_safe(flag: bool = False):
+            if flag:
+                refusal = _fp_html_refusal
+            else:
+                refusal = _fp_safe_refusal_a
+            return refusal()
+
+        def ep_chained_mixed_callable(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_html_refusal
+            chosen = refusal
+            return chosen()
+
+        def ep_chained_safe_callable(flag: bool = False):
+            if flag:
+                refusal = _fp_safe_refusal_a
+            else:
+                refusal = _fp_safe_refusal_b
+            chosen = refusal
+            return chosen()
+
+        def ep_ambiguous_media_type(flag: bool = False):
+            if flag:
+                mt = "application/json"
+            else:
+                mt = "text/html"
+            alias_mt = mt
+            return Response("<p>fictional</p>", media_type=alias_mt)
+
+        def ep_mixed_reflective_callable(flag: bool = False):
+            if flag:
+                fn = _fp_safe_refusal_a
+            else:
+                fn = getattr
+            return fn(api, "app")
+
+        def ep_mixed_response_ctor(flag: bool = False):
+            if flag:
+                ctor = JSONResponse
+            else:
+                ctor = Response
+            return ctor("<h1>fictional</h1>", media_type="text/html")
+
+        def ep_single_assigned_chain():
+            a = _fp_safe_refusal_a
+            b = a
+            return b()
+
+        @contextmanager
+        def _bounded_alarm(seconds: float):
+            if not (hasattr(signal, "SIGALRM") and threading.current_thread() is threading.main_thread()):
+                yield
+                return
+
+            def _on_alarm(_signum, _frame):
+                raise TimeoutError(f"fixed-point loop did not terminate within {seconds}s")
+
+            prev_handler = signal.signal(signal.SIGALRM, _on_alarm)
+            signal.setitimer(signal.ITIMER_REAL, seconds)
+            try:
+                yield
+            finally:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, prev_handler)
+
+        # 1. Direct `_collect_symbol_env` verification: terminates promptly without ping-ponging `alias_env`,
+        #    keeps invalidated locals shadowed in `env`/`local_ast`, and preserves all candidate targets in `possible_values`.
+        t0 = time.monotonic()
+        with _bounded_alarm(2.0):
+            syntax_safe, err_safe = _parse_callable_syntax(ep_two_safe_callables)
+            self.assertIsNone(err_safe)
+            assert syntax_safe is not None
+            env_s, _, local_ast_s, pv_s, _, _ = _collect_symbol_env(
+                ep_two_safe_callables, syntax_safe.tree, syntax=syntax_safe
+            )
+
+            syntax_chain, err_chain = _parse_callable_syntax(ep_chained_mixed_callable)
+            self.assertIsNone(err_chain)
+            assert syntax_chain is not None
+            env_c, _, local_ast_c, pv_c, _, _ = _collect_symbol_env(
+                ep_chained_mixed_callable, syntax_chain.tree, syntax=syntax_chain
+            )
+
+            syntax_mt, err_mt = _parse_callable_syntax(ep_ambiguous_media_type)
+            self.assertIsNone(err_mt)
+            assert syntax_mt is not None
+            env_mt, _, _, _, _, _ = _collect_symbol_env(
+                ep_ambiguous_media_type, syntax_mt.tree, syntax=syntax_mt
+            )
+
+            syntax_single, err_single = _parse_callable_syntax(ep_single_assigned_chain)
+            self.assertIsNone(err_single)
+            assert syntax_single is not None
+            env_one, _, _, _, _, _ = _collect_symbol_env(
+                ep_single_assigned_chain, syntax_single.tree, syntax=syntax_single
+            )
+        elapsed_direct = time.monotonic() - t0
+        self.assertLess(elapsed_direct, 1.0, f"_collect_symbol_env took unexpectedly long: {elapsed_direct:.3f}s")
+
+        self.assertIs(env_s.get("refusal"), _LOCAL_SHADOW_SENTINEL)
+        self.assertNotIn("refusal", local_ast_s)
+        self.assertIn(_fp_safe_refusal_a, pv_s.get("refusal", ()))
+        self.assertIn(_fp_safe_refusal_b, pv_s.get("refusal", ()))
+
+        self.assertIs(env_c.get("refusal"), _LOCAL_SHADOW_SENTINEL)
+        self.assertIs(env_c.get("chosen"), _LOCAL_SHADOW_SENTINEL)
+        self.assertNotIn("refusal", local_ast_c)
+        self.assertIn(_fp_safe_refusal_a, pv_c.get("chosen", ()))
+        self.assertIn(_fp_html_refusal, pv_c.get("chosen", ()))
+
+        # Invalidated `mt` must never poison downstream single-assigned `alias_mt` with one branch's literal.
+        self.assertIs(env_mt.get("mt"), _LOCAL_SHADOW_SENTINEL)
+        self.assertIs(env_mt.get("alias_mt"), _LOCAL_SHADOW_SENTINEL)
+
+        # Single-assigned chained aliases must still resolve cleanly through the fixed-point loop.
+        self.assertIs(env_one.get("a"), _fp_safe_refusal_a)
+        self.assertIs(env_one.get("b"), _fp_safe_refusal_a)
+
+        # 2. Public-entry verification via `html_route_inventory` and live HTTP (`TestClient`).
+        safe_routes = [
+            APIRoute("/api/_fp_two_safe", ep_two_safe_callables, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_chained_safe", ep_chained_safe_callable, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_single_chain", ep_single_assigned_chain, methods=["GET"], response_model=None),
+        ]
+        bad_routes = [
+            ("mixed_safe_then_html", APIRoute("/api/_fp_mixed_a", ep_mixed_safe_then_html, methods=["GET"], response_model=None)),
+            ("mixed_html_then_safe", APIRoute("/api/_fp_mixed_b", ep_mixed_html_then_safe, methods=["GET"], response_model=None)),
+            ("chained_mixed_html", APIRoute("/api/_fp_chained_bad", ep_chained_mixed_callable, methods=["GET"], response_model=None)),
+            ("ambiguous_media_type", APIRoute("/api/_fp_ambiguous_mt", ep_ambiguous_media_type, methods=["GET"], response_model=None)),
+            ("mixed_reflective", APIRoute("/api/_fp_mixed_refl", ep_mixed_reflective_callable, methods=["GET"], response_model=None)),
+            ("mixed_response_ctor", APIRoute("/api/_fp_mixed_ctor", ep_mixed_response_ctor, methods=["GET"], response_model=None)),
+        ]
+
+        live_app = FastAPI(openapi_url=None)
+        for r in safe_routes:
+            live_app.router.routes.append(r)
+        for _lbl, r in bad_routes:
+            live_app.router.routes.append(r)
+        with TestClient(live_app, base_url="http://example.edu") as client:
+            r_safe = client.get("/api/_fp_two_safe?flag=true")
+            self.assertEqual(r_safe.status_code, 200)
+            self.assertIn("application/json", r_safe.headers.get("content-type", ""))
+            r_html = client.get("/api/_fp_mixed_a?flag=false")
+            self.assertEqual(r_html.status_code, 200)
+            self.assertIn("text/html", r_html.headers.get("content-type", ""))
+
+        census_app = FastAPI(openapi_url=None)
+        census_app.router.routes.extend(campus_routes())
+        for r in safe_routes:
+            _insert_before_catchall(census_app, r)
+        for _lbl, r in bad_routes:
+            _insert_before_catchall(census_app, r)
+
+        with _bounded_alarm(5.0):
+            obs_fp, viol_fp = html_route_inventory(census_app)
+
+        for r in safe_routes:
+            self.assertNotIn(("GET", r.path), obs_fp)
+            self.assertFalse(
+                any(r.path in v for v in viol_fp),
+                f"safe multiply-assigned route false-positived: {r.path} in {viol_fp}",
+            )
+        for label, r in bad_routes:
+            with self.subTest(fp_bad_route=label):
+                self.assertTrue(
+                    ("GET", r.path) in obs_fp or any(r.path in v for v in viol_fp),
+                    f"unsafe multiply-assigned route ({label}) escaped html_route_inventory: obs={obs_fp} viol={viol_fp}",
+                )
+
+    def test_bound_method_and_property_fixed_point_terminates_and_fails_closed(self):
+        """Regression test: bound instance/logger/classmethod/C-builtin methods and fresh-allocating
+        `@property` descriptors must terminate in `_collect_symbol_env` with bounded `possible_values`
+        and `attr_log`, while preserving fail-closed HTML detection on mixed bound-method branches.
+        """
+        import signal
+        import threading
+        import time
+
+        def ep_multi_logger(flag: bool = False):
+            if flag:
+                log = _FP_LOG.warning
+            else:
+                log = _FP_LOG.error
+            log("fictional-event")
+            return {"ok": True}
+
+        def ep_single_logger():
+            log = _FP_LOG.warning
+            log("fictional-single")
+            return {"ok": True}
+
+        def ep_single_instance_method():
+            fn = _FP_SAFE_SVC.ok_a
+            return fn()
+
+        def ep_single_classmethod():
+            fn = _FpBoundSafeSvc.cm_a
+            return fn()
+
+        def ep_single_c_builtin_method():
+            m = _FP_PAT.match
+            return {"matched": bool(m("fictional"))}
+
+        def ep_multi_instance_method(flag: bool = False):
+            if flag:
+                fn = _FP_SAFE_SVC.ok_a
+            else:
+                fn = _FP_SAFE_SVC.ok_b
+            return fn()
+
+        def ep_multi_classmethod(flag: bool = False):
+            if flag:
+                fn = _FpBoundSafeSvc.cm_a
+            else:
+                fn = _FpBoundSafeSvc.cm_b
+            return fn()
+
+        def ep_ternary_bound_method(flag: bool = False):
+            fn = _FP_SAFE_SVC.ok_a if flag else _FP_SAFE_SVC.ok_b
+            return fn()
+
+        def ep_duplicate_bound_method_exprs(flag: bool = False):
+            if flag:
+                fn = _FP_SAFE_SVC.ok_a
+            else:
+                fn = _FP_SAFE_SVC.ok_a
+            return fn()
+
+        def ep_fresh_property():
+            t = _FP_SAFE_SVC.tags
+            return {"count": len(t)}
+
+        def ep_mixed_bound_html(flag: bool = False):
+            if flag:
+                fn = _FP_HTML_SVC.ok_a
+            else:
+                fn = _FP_HTML_SVC.render_html
+            return fn()
+
+        @contextmanager
+        def _bounded_alarm(seconds: float):
+            if not (hasattr(signal, "SIGALRM") and threading.current_thread() is threading.main_thread()):
+                yield
+                return
+
+            def _on_alarm(_signum, _frame):
+                raise TimeoutError(f"fixed-point loop did not terminate within {seconds}s")
+
+            prev_handler = signal.signal(signal.SIGALRM, _on_alarm)
+            signal.setitimer(signal.ITIMER_REAL, seconds)
+            try:
+                yield
+            finally:
+                signal.setitimer(signal.ITIMER_REAL, 0)
+                signal.signal(signal.SIGALRM, prev_handler)
+
+        # 1. Direct `_collect_symbol_env` verification for every fresh-allocating attribute family.
+        direct_cases: list[tuple[str, object, object | None, str, int]] = [
+            ("multi_logger", ep_multi_logger, None, "log", 2),
+            ("single_logger", ep_single_logger, None, "log", 1),
+            ("single_instance_method", ep_single_instance_method, None, "fn", 1),
+            ("single_classmethod", ep_single_classmethod, None, "fn", 1),
+            ("single_c_builtin_method", ep_single_c_builtin_method, None, "m", 1),
+            ("multi_instance_method", ep_multi_instance_method, None, "fn", 2),
+            ("multi_self_method", _FpBoundSafeSvc.handle_self_safe, _FP_SAFE_SVC, "fn", 2),
+            ("multi_classmethod", ep_multi_classmethod, None, "fn", 2),
+            ("ternary_bound_method", ep_ternary_bound_method, None, "fn", 2),
+            ("duplicate_bound_method_exprs", ep_duplicate_bound_method_exprs, None, "fn", 1),
+            ("fresh_property", ep_fresh_property, None, "t", 1),
+            ("mixed_bound_html", ep_mixed_bound_html, None, "fn", 2),
+            ("mixed_self_html", _FpBoundHtmlSvc.handle_self_html, _FP_HTML_SVC, "fn", 2),
+        ]
+
+        _FP_SAFE_SVC.tags_reads = 0
+        t0 = time.monotonic()
+        for label, fn_obj, b_self, var_name, expected_pv_len in direct_cases:
+            with self.subTest(direct_fp=label):
+                syn, err = _parse_callable_syntax(fn_obj)
+                self.assertIsNone(err)
+                assert syn is not None
+                attr_log_case: list[tuple[object, str, object]] = []
+                with _bounded_alarm(1.0):
+                    env_c, _, _, pv_c, _, _ = _collect_symbol_env(
+                        fn_obj, syn.tree, bound_self=b_self, syntax=syn, attr_log=attr_log_case
+                    )
+                self.assertEqual(
+                    len(pv_c.get(var_name, ())),
+                    expected_pv_len,
+                    f"{label}: expected {expected_pv_len} possible_values for {var_name!r}, got {pv_c.get(var_name)!r}",
+                )
+                self.assertLessEqual(
+                    len(attr_log_case),
+                    2,
+                    f"{label}: attr_log grew unexpectedly across fixed-point passes: {len(attr_log_case)}",
+                )
+                if label == "single_logger":
+                    self.assertTrue(_same_target_obj(env_c.get("log"), _FP_LOG.warning))
+                elif label == "single_c_builtin_method":
+                    self.assertTrue(_same_target_obj(env_c.get("m"), _FP_PAT.match))
+                elif label == "fresh_property":
+                    self.assertEqual(
+                        _FP_SAFE_SVC.tags_reads,
+                        1,
+                        f"fresh @property getter was evaluated {_FP_SAFE_SVC.tags_reads} times instead of once",
+                    )
+        elapsed_direct = time.monotonic() - t0
+        self.assertLess(elapsed_direct, 1.0, f"direct bound-method fixed-point checks took {elapsed_direct:.3f}s")
+
+        # 2. Public-entry `html_route_inventory` verification: all safe bound-method/property routes pass,
+        #    while mixed safe/HTML bound-method and `self`-method routes still fail closed.
+        safe_routes = [
+            APIRoute("/api/_fp_bm_multi_log", ep_multi_logger, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_single_log", ep_single_logger, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_single_inst", ep_single_instance_method, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_single_cm", ep_single_classmethod, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_single_re", ep_single_c_builtin_method, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_multi_inst", ep_multi_instance_method, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_multi_self", _FP_SAFE_SVC.handle_self_safe, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_multi_cm", ep_multi_classmethod, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_ternary", ep_ternary_bound_method, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_dup_expr", ep_duplicate_bound_method_exprs, methods=["GET"], response_model=None),
+            APIRoute("/api/_fp_bm_prop", ep_fresh_property, methods=["GET"], response_model=None),
+        ]
+        bad_routes = [
+            ("mixed_bound_html", APIRoute("/api/_fp_bm_mixed_html", ep_mixed_bound_html, methods=["GET"], response_model=None)),
+            ("mixed_self_html", APIRoute("/api/_fp_bm_mixed_self_html", _FP_HTML_SVC.handle_self_html, methods=["GET"], response_model=None)),
+        ]
+
+        census_app = FastAPI(openapi_url=None)
+        census_app.router.routes.extend(campus_routes())
+        for r in safe_routes:
+            _insert_before_catchall(census_app, r)
+        for _lbl, r in bad_routes:
+            _insert_before_catchall(census_app, r)
+
+        with _bounded_alarm(5.0):
+            obs_bm, viol_bm = html_route_inventory(census_app)
+
+        for r in safe_routes:
+            with self.subTest(bm_safe_route=r.path):
+                self.assertNotIn(("GET", r.path), obs_bm)
+                self.assertFalse(
+                    any(r.path in v for v in viol_bm),
+                    f"safe bound-method route false-positived: {r.path} in {viol_bm}",
+                )
+        for label, r in bad_routes:
+            with self.subTest(bm_bad_route=label):
+                self.assertTrue(
+                    ("GET", r.path) in obs_bm or any(r.path in v for v in viol_bm),
+                    f"unsafe bound-method route ({label}) escaped html_route_inventory: obs={obs_bm} viol={viol_bm}",
+                )
+
+
+_FP_LOG = logging.getLogger("fictional.route_census.fp")
+_FP_PAT = re.compile(r"^[a-z]+$")
+
+
+class _FpBoundSafeSvc:
+    def __init__(self) -> None:
+        self.tags_reads = 0
+
+    def ok_a(self) -> dict[str, object]:
+        return {"ok": True, "branch": "a"}
+
+    def ok_b(self) -> dict[str, object]:
+        return {"ok": True, "branch": "b"}
+
+    def _ok_a(self) -> dict[str, object]:
+        return {"ok": True, "self_branch": "a"}
+
+    def _ok_b(self) -> dict[str, object]:
+        return {"ok": True, "self_branch": "b"}
+
+    @classmethod
+    def cm_a(cls) -> dict[str, object]:
+        return {"ok": True, "cm": "a"}
+
+    @classmethod
+    def cm_b(cls) -> dict[str, object]:
+        return {"ok": True, "cm": "b"}
+
+    @property
+    def tags(self) -> list[str]:
+        self.tags_reads += 1
+        return ["fictional-tag-a", "fictional-tag-b"]
+
+    def handle_self_safe(self, flag: bool = False) -> dict[str, object]:
+        if flag:
+            fn = self._ok_a
+        else:
+            fn = self._ok_b
+        return fn()
+
+
+class _FpBoundHtmlSvc:
+    def ok_a(self) -> dict[str, object]:
+        return {"ok": True, "branch": "a"}
+
+    def _ok_a(self) -> dict[str, object]:
+        return {"ok": True, "self_branch": "a"}
+
+    def render_html(self) -> HTMLResponse:
+        return HTMLResponse("<main><h1>fictional-bound-method</h1></main>")
+
+    def _render_html(self) -> HTMLResponse:
+        return HTMLResponse("<main><h1>fictional-self-method</h1></main>")
+
+    def handle_self_html(self, flag: bool = False):
+        if flag:
+            fn = self._ok_a
+        else:
+            fn = self._render_html
+        return fn()
+
+
+_FP_SAFE_SVC = _FpBoundSafeSvc()
+_FP_HTML_SVC = _FpBoundHtmlSvc()
 
 
 def _r25_emit_html(*args: typing.Any, **kwargs: typing.Any) -> typing.Any:
