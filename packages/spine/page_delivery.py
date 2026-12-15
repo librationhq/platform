@@ -1018,7 +1018,7 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
     except SendRefused as exc:
         provider_ref, outcome = None, "refused"
         answered = _a_no(refusal if refusal is not None else exc)
-    except SendAmbiguous:
+    except (SendAmbiguous, SendNotAttempted):
         provider_ref, outcome, answered = None, "unknown", False
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None

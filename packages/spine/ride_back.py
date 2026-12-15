@@ -763,6 +763,13 @@ def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
                         "WHERE tenant_id = %s AND ask_id = %s "
                         "AND state = 'sending'", (wire, tenant_id, ask_id))
         return "failed"
+    except SendNotAttempted:
+        with conn.transaction(), conn.cursor() as cur:
+            cur.execute("UPDATE spine.ride_back_asks SET state = 'failed', "
+                        "why = 'not_attempted', wire = %s "
+                        "WHERE tenant_id = %s AND ask_id = %s "
+                        "AND state = 'sending'", (wire, tenant_id, ask_id))
+        return "failed"
     except SendAmbiguous:
         state, outcome, ref = "outcome_ambiguous", "outcome_ambiguous", None
     else:

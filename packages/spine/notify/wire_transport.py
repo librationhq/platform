@@ -319,7 +319,12 @@ def _trailers(r: _Reader, pos: int, body: bytearray) -> bytes:
 def _reply(r: _Reader) -> Reply:
     pos = 0
     while True:
-        r.tick()
+        # #3121: do not tick before the initial `r.find(..., 0)` so a complete
+        # reply already sitting in the kernel receive buffer when the clock
+        # crosses `deadline` right after `sendall()` is still drained once
+        # (`r.more()` -> `r._drain()`), matching the time-spent contract above.
+        if pos > 0:
+            r.tick()
         end = r.find(b"\r\n\r\n", pos)
         status, fields = _head(r, bytes(r.buf[pos:end]))
         pos = end + 4

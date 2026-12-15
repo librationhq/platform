@@ -340,7 +340,7 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
             wire_open.send()
         except SendRefused:
             outcome = "refused"
-        except SendAmbiguous:
+        except (SendAmbiguous, SendNotAttempted):
             outcome = "ambiguous"
         else:
             outcome = "sent"

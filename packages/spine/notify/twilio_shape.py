@@ -305,6 +305,11 @@ class OpenSend:
         self._connection.close()
 
 
+#: Deterministic ceiling on JSON container nesting depth (`{`/`[`) enforced
+#: before `json.loads` allocates any objects (#3120, matching `api/oidc.py`).
+_MAX_JSON_DEPTH = 64
+
+
 def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     """Reject duplicate JSON object keys (fail closed so later keys cannot silently shadow earlier ones)."""
     out: dict[str, object] = {}
@@ -320,16 +325,76 @@ def _reject_constant(_constant: str) -> None:
     raise ValueError("non-standard JSON constant")
 
 
+def _parse_finite_float(token: str) -> float:
+    """Reject floating-point overflow to non-finite values (`1e309`, `-1e309`)."""
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError("non-finite JSON number")
+    return value
+
+
+def _check_json_depth(text: str, max_depth: int = _MAX_JSON_DEPTH) -> None:
+    """Reject JSON nested deeper than `max_depth` in one string-aware O(N) pass."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for ch in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == "{" or ch == "[":
+            depth += 1
+            if depth > max_depth:
+                raise ValueError("JSON nesting depth exceeded")
+        elif ch == "}" or ch == "]":
+            if depth > 0:
+                depth -= 1
+
+
+def _reject_surrogates(value: object) -> None:
+    """Iteratively refuse lone UTF-16 surrogates across all keys and strings in parsed JSON."""
+    stack: list[object] = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, str):
+            try:
+                item.encode("utf-8")
+            except UnicodeEncodeError:
+                raise ValueError("unpaired UTF-16 surrogate") from None
+        elif isinstance(item, dict):
+            for key, val in item.items():
+                if isinstance(key, str):
+                    try:
+                        key.encode("utf-8")
+                    except UnicodeEncodeError:
+                        raise ValueError("unpaired UTF-16 surrogate") from None
+                stack.append(val)
+        elif isinstance(item, list):
+            stack.extend(item)
+
+
 def _json(body: bytes):
     try:
+        text = body.decode("utf-8")
+        _check_json_depth(text)
         value = json.loads(
-            body.decode("utf-8"),
+            text,
             object_pairs_hook=_no_duplicate_keys,
             parse_constant=_reject_constant,
+            parse_float=_parse_finite_float,
         )
+        if type(value) is not dict:
+            return None
+        _reject_surrogates(value)
     except (UnicodeDecodeError, ValueError, RecursionError):
         return None
-    return value if type(value) is dict else None
+    return value
 
 
 def _message_id(body: bytes) -> str | None:
