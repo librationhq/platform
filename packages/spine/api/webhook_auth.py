@@ -47,7 +47,7 @@ import hashlib
 import hmac
 import os
 import re
-from urllib.parse import parse_qsl, urlsplit, urlunsplit
+from urllib.parse import SplitResult, parse_qsl, urlsplit, urlunsplit
 
 from fastapi import HTTPException, Request
 
@@ -205,26 +205,51 @@ def verify_twilio_signature(
     return bool(body_ok and sig_ok)
 
 
-def _sms_signed_url(request: Request) -> str:
-    if SMS_URL_ENV in os.environ:
-        configured = os.environ.get(SMS_URL_ENV)
-        if configured is None or not has_visible_character(configured):
-            raise _misconfigured_signature()
-        stripped = configured.strip()
-        if any(ch.isspace() or ord(ch) < 0x20 for ch in stripped):
-            raise _misconfigured_signature()
+def _configured_sms_url_parts() -> SplitResult | None:
+    """Validate `SPINE_SMS_WEBHOOK_URL` syntax without touching `request.url`,
+    failing closed with HTTP 503 whenever the override is explicitly set to a
+    blank, invisible, or malformed URL (#3127)."""
+    if SMS_URL_ENV not in os.environ:
+        return None
+    configured = os.environ.get(SMS_URL_ENV)
+    if configured is None or not has_visible_character(configured):
+        raise _misconfigured_signature()
+    stripped = configured.strip()
+    if any(ch.isspace() or ord(ch) < 0x20 for ch in stripped):
+        raise _misconfigured_signature()
+    try:
+        parts = urlsplit(stripped)
+        host = parts.hostname
+        _ = parts.port
+    except ValueError:
+        raise _misconfigured_signature() from None
+    if parts.scheme not in ("http", "https") or not parts.netloc or not host:
+        raise _misconfigured_signature()
+    return parts
+
+
+def _sms_signed_url(
+    request: Request,
+    configured_parts: SplitResult | None = None,
+) -> str:
+    parts = (
+        configured_parts
+        if configured_parts is not None
+        else _configured_sms_url_parts()
+    )
+    if parts is not None:
         try:
-            parts = urlsplit(stripped)
-            host = parts.hostname
-            _ = parts.port
-        except ValueError:
-            raise _misconfigured_signature() from None
-        if parts.scheme not in ("http", "https") or not parts.netloc or not host:
-            raise _misconfigured_signature()
-        query = request.url.query or parts.query
+            query = request.url.query or parts.query
+        except (UnicodeDecodeError, ValueError):
+            raise _invalid_signature() from None
         return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
-    parts = urlsplit(str(request.url))
-    return urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+    try:
+        req_parts = urlsplit(str(request.url))
+    except (UnicodeDecodeError, ValueError):
+        raise _invalid_signature() from None
+    return urlunsplit(
+        (req_parts.scheme, req_parts.netloc, req_parts.path, req_parts.query, "")
+    )
 
 
 def _header_values(request: Request, name: bytes) -> list[str]:
@@ -249,7 +274,10 @@ async def verify_sms_webhook(request: Request) -> None:
     if secret is None:
         return
 
-    signed_url = _sms_signed_url(request)
+    # Validate SPINE_SMS_WEBHOOK_URL syntax fail-closed (503) without touching
+    # `request.url` so non-UTF-8 ASGI query_string bytes never crash unsigned
+    # or `X-Libration-Signature` requests with HTTP 500 (#3127).
+    configured_url = _configured_sms_url_parts()
 
     libration_sigs = _header_values(request, LIBRATION_SIGNATURE_HEADER)
     twilio_sigs = _header_values(request, TWILIO_SIGNATURE_HEADER)
@@ -265,6 +293,7 @@ async def verify_sms_webhook(request: Request) -> None:
         if not verify_hmac_sha256(secret, raw_body, libration_sigs[0]):
             raise _invalid_signature()
     if twilio_sigs:
+        signed_url = _sms_signed_url(request, configured_url)
         content_type = ct_values[0] if ct_values else None
         if not verify_twilio_signature(
             secret,

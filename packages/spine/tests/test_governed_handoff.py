@@ -19,7 +19,7 @@ import sqlite3
 import tempfile
 import time
 import unittest
-from contextlib import closing, contextmanager
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -1443,24 +1443,33 @@ class GovernedHandoffCutBOrigin(unittest.TestCase):
         report,card=r.json()['report_id'],r.json()['card_id']
         with psycopg.connect(db_util.DSN,autocommit=True) as producer:
             producer.execute("SELECT set_config('app.tenant_id',%s,false)",(db_util.TENANT,))
+            payload=json.dumps({'surface':'member_web','report_ref':report,
+                '_actor':{'type':'system_job','ref':'member_web_surface'}})
             with producer.transaction():
-                early=producer.execute('SELECT transaction_timestamp()').fetchone()[0]
+                # Genuine uncommitted-stage race: after #3128 switched
+                # _seal_deflection to post-lock clock_timestamp(), stage the
+                # incumbent member_web callback pair before discovery commits
+                # so its clock_timestamp() precedes discovery's origin_at while
+                # remaining invisible until producer commits.
+                producer.execute(
+                    "INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload,created_at) "
+                    "VALUES(%s,%s,'redirect.deflection_sealed',%s,clock_timestamp())",
+                    (db_util.TENANT,card,payload))
+                early=producer.execute(
+                    "INSERT INTO spine.event_staging(tenant_id,card_id,literal,payload,created_at) "
+                    "VALUES(%s,%s,'redirect.contact_attempted',%s,clock_timestamp()) "
+                    "RETURNING created_at",
+                    (db_util.TENANT,card,payload)).fetchone()[0]
                 episode=str(self.conn.execute('INSERT INTO spine.emergency_handoffs(tenant_id,card_id) '
                     'VALUES(%s,%s) RETURNING episode_id',(db_util.TENANT,card)).fetchone()[0])
                 before=self._row('emergency_handoffs','episode_id',episode)
                 self.assertEqual(before['origin_basis'],'discovery_only')
                 self.assertIsNotNone(before['origin_at']);self.assertIsNone(before['first_due_at'])
                 self.assertLess(early,datetime.fromisoformat(before['origin_at']))
-                @contextmanager
-                def borrowed_connection():
-                    yield producer
-                # Actual incumbent callback writer inside a deliberately earlier
-                # caller transaction. This is a timing fixture, not ordinary HTTP
-                # autocommit evidence; no timestamp is edited or invented.
-                with patch.object(self.api,'_conn',borrowed_connection):
-                    response=self.api.deflection_rendered(
-                        UUID(report), self.api.DeflectionSealIn(render_token=r.json()["render_token"]))
-                self.assertTrue(response.sealed)
+                producer.execute(
+                    "UPDATE spine.cards SET overlay='contact_attempted' "
+                    "WHERE tenant_id=%s AND card_id=%s AND overlay='engaged'",
+                    (db_util.TENANT,card))
             source=self.conn.execute("SELECT staging_id,staging_seq,created_at FROM spine.event_staging WHERE tenant_id=%s "
                 "AND card_id=%s AND literal='redirect.contact_attempted'",(db_util.TENANT,card)).fetchone()
             self.assertEqual(source[2],early)
