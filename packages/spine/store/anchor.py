@@ -28,7 +28,15 @@ from __future__ import annotations
 
 import base64
 from collections import OrderedDict
-from collections.abc import Iterable, Mapping, MappingView, Set as AbstractSet
+from collections.abc import (
+    ItemsView,
+    Iterable,
+    KeysView,
+    Mapping,
+    MappingView,
+    Set as AbstractSet,
+    ValuesView,
+)
 import contextlib
 import hashlib
 import logging
@@ -37,6 +45,7 @@ import re
 import stat
 import subprocess
 import tempfile
+from types import GeneratorType
 
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
@@ -615,6 +624,27 @@ _UNORDERED_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
 )))
 
 
+_UNORDERED_GENERATOR_CODES: tuple = (
+    KeysView.__iter__.__code__,
+    ValuesView.__iter__.__code__,
+    ItemsView.__iter__.__code__,
+)
+
+
+def _is_unordered_generator(obj: object) -> bool:
+    if not isinstance(obj, GeneratorType):
+        return False
+    code = obj.gi_code
+    if code in _UNORDERED_GENERATOR_CODES:
+        return True
+    frame = obj.gi_frame
+    if frame is not None and code.co_name in ("__iter__", "__reversed__"):
+        owner = frame.f_locals.get("self")
+        if isinstance(owner, (AbstractSet, Mapping, MappingView)):
+            return True
+    return False
+
+
 def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     """The tenant checkpoint's root: RFC 6962's tree shape (split at the
     largest power of two strictly below n) over the tenant chain's
@@ -636,7 +666,7 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
             MappingView,
             *_UNORDERED_ITERATOR_TYPES,
         ),
-    ):
+    ) or _is_unordered_generator(row_hashes):
         raise ValueError(
             "row_hashes must be an ordered iterable of 32-byte bytes hashes, "
             "not a bare bytes/str, set, mapping, mapping view, or set/mapping iterator"

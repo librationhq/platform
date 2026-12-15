@@ -37,7 +37,7 @@ Kill table (pure stdlib + live OpenSSL, zero-DB):
 from __future__ import annotations
 
 from collections import ChainMap, Counter, OrderedDict, UserDict, defaultdict, deque
-from collections.abc import MappingView, ValuesView
+from collections.abc import MappingView, Set as AbstractSet, ValuesView
 from datetime import datetime, timezone
 import hashlib
 import os
@@ -89,6 +89,21 @@ class _CustomMappingView(MappingView):
 
     def __iter__(self):
         return iter(self._mapping.values())
+
+
+class _CustomSet(AbstractSet):
+    def __init__(self, items):
+        self._items = tuple(items)
+
+    def __contains__(self, item):
+        return item in self._items
+
+    def __len__(self):
+        return len(self._items)
+
+    def __iter__(self):
+        for item in self._items:
+            yield item
 
 
 class _CustomValuesView(ValuesView):
@@ -198,7 +213,19 @@ class Anchor3152TenantRootUnorderedViewsAndIteratorsTests(unittest.TestCase):
             ("reversed_ordereddict", reversed(od)),
             ("iter_ordereddict_values", iter(odv.values())),
             ("reversed_ordereddict_values", reversed(odv.values())),
+            ("iter_chainmap_values", iter(ChainMap({"first": h1}, {"second": h2}).values())),
+            ("iter_chainmap_keys", iter(ChainMap({h1: 1}, {h2: 2}).keys())),
+            ("iter_userdict_values", iter(UserDict({"first": h1, "second": h2}).values())),
+            ("iter_userdict_keys", iter(UserDict({h1: 1, h2: 2}).keys())),
+            ("iter_custom_values_view", iter(_CustomValuesView({"first": h1, "second": h2}))),
+            ("iter_custom_set", iter(_CustomSet([h1, h2]))),
         ]
+        exhausted_cm = iter(ChainMap({"first": h1}).values())
+        list(exhausted_cm)
+        cases.append(("iter_chainmap_values_exhausted", exhausted_cm))
+        exhausted_ud = iter(UserDict({"first": h1}).keys())
+        list(exhausted_ud)
+        cases.append(("iter_userdict_keys_exhausted", exhausted_ud))
         for label, bad in cases:
             with self.subTest(case=label):
                 with self.assertRaises(ValueError) as ctx:
