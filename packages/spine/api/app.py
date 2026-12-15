@@ -1976,6 +1976,8 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
                 "LEFT JOIN spine.approvals a "
                 "  ON a.tenant_id = n.tenant_id "
                 "  AND a.approval_id = n.approval_id "
+                "  AND a.card_id = n.card_id "
+                "  AND NOT (a.artifact ? 'ride_back') "
                 "WHERE d.tenant_id = %s AND d.page_token = %s",
                 (tenant_id, canonical_token))
             row = cur.fetchone()
@@ -2103,6 +2105,8 @@ _NOTICE_WORDS = (
     "  AND n.notice_id = d.notice_id "
     "LEFT JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
     "  AND a.approval_id = n.approval_id "
+    "  AND a.card_id = n.card_id "
+    "  AND NOT (a.artifact ? 'ride_back') "
     "WHERE d.tenant_id = %s AND d.delivery_id = %s")
 
 #: The class each refusal is logged under, read from its type (never from
