@@ -959,6 +959,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         _raw_os_write = _os.write
         _raw_os_exit = _os._exit
         _raw_os_fstat = _os.fstat
+        _raw_os_stat = _os.stat
         _raw_os_lstat = _os.lstat
         _raw_os_readlink = _os.readlink
         _raw_os_getcwd = _os.getcwd
@@ -1080,14 +1081,28 @@ _AUDIT_HARNESS = textwrap.dedent("""\
 
         _SOURCE_FILE_LOADER_CLS = _fie_mod.SourceFileLoader
         _SOURCELESS_FILE_LOADER_CLS = _fie_mod.SourcelessFileLoader
+        _EXTENSION_FILE_LOADER_CLS = _fie_mod.ExtensionFileLoader
+        _FILE_FINDER_CLS = _fie_mod.FileFinder
         _FROZEN_IMPORTER_CLS = _fi_mod.FrozenImporter
+        _ALLOWED_FF_LOADERS = (
+            _EXTENSION_FILE_LOADER_CLS,
+            _SOURCE_FILE_LOADER_CLS,
+            _SOURCELESS_FILE_LOADER_CLS,
+        )
+        _ALLOWED_FF_KEYS = frozenset({
+            "path", "_loaders", "_path_mtime", "_path_cache", "_relaxed_path_cache",
+        })
         _PINNED_LOADER_CLASSES = (
             _fie_mod.SourceFileLoader,
             _fie_mod.SourcelessFileLoader,
+            _fie_mod.ExtensionFileLoader,
             _fie_mod.SourceLoader,
             _fie_mod.FileLoader,
             _fie_mod._LoaderBasics,
+            _fie_mod.FileFinder,
+            _fie_mod.PathFinder,
             _fi_mod.FrozenImporter,
+            _fi_mod.BuiltinImporter,
         )
         _PINNED_LOADER_SPECS = tuple(
             (cls, cls.__bases__, tuple(sorted((k, id(v)) for k, v in cls.__dict__.items())))
@@ -1110,6 +1125,25 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         )
         _ORIG_FIE_IO_ID = id(_fie_mod._io)
         _ORIG_FILEIO_ID = id(_fie_mod._io.FileIO)
+
+        _import_roots = []
+        for _r in (
+            STDLIB_REAL,
+            REPO_REAL,
+            _sys.prefix,
+            _sys.base_prefix,
+            _sys.exec_prefix,
+            _sys.base_exec_prefix,
+            *_sys.path,
+        ):
+            if _r and _os.path.isdir(_r):
+                _rp = _os.path.realpath(_r)
+                if _rp and _rp != "/":
+                    if not _rp.endswith("/"):
+                        _rp = _rp + "/"
+                    if _rp not in _import_roots:
+                        _import_roots.append(_rp)
+        _ALLOWED_IMPORT_ROOT_PREFIXES = tuple(_import_roots)
 
         _OK_TAG = object()
 
@@ -1317,17 +1351,122 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             )
         )
         _POP_EXEC_CODE_IDS = tuple((id(c), name) for c, name in _exec_codes)
+        _sys.meta_path.insert(0, _SEAL_FINDER)
         _ORIG_META_PATH_ID = id(_sys.meta_path)
+        _ORIG_META_PATH_IDS = tuple(id(_x) for _x in _sys.meta_path)
+        _ORIG_PATH_HOOKS_ID = id(_sys.path_hooks)
+        _ORIG_PATH_HOOKS_IDS = tuple(id(_x) for _x in _sys.path_hooks)
+        _ORIG_PATH_IMPORTER_CACHE_ID = id(_sys.path_importer_cache)
         _SEAL_FINDER_ID = id(_SEAL_FINDER)
+        _meta_path_keepalive = tuple(_sys.meta_path)
+        _path_hooks_keepalive = tuple(_sys.path_hooks)
+
+        def _verify_import_machinery(
+            *,
+            _sys=_sys,
+            _id=id,
+            _type=type,
+            _list=list,
+            _dict=dict,
+            _tuple=tuple,
+            _str=str,
+            _len=len,
+            _range=range,
+            _dict_values=dict.values,
+            _dict_get=dict.get,
+            _type_getattribute=type.__getattribute__,
+            _object_getattribute=object.__getattribute__,
+            _ORIG_META_PATH_ID=_ORIG_META_PATH_ID,
+            _ORIG_META_PATH_IDS=_ORIG_META_PATH_IDS,
+            _ORIG_PATH_HOOKS_ID=_ORIG_PATH_HOOKS_ID,
+            _ORIG_PATH_HOOKS_IDS=_ORIG_PATH_HOOKS_IDS,
+            _ORIG_PATH_IMPORTER_CACHE_ID=_ORIG_PATH_IMPORTER_CACHE_ID,
+            _SEAL_FINDER_ID=_SEAL_FINDER_ID,
+            _ORIG_SEAL_CLS_ID=_ORIG_SEAL_CLS_ID,
+            _ORIG_SEAL_BASES=_ORIG_SEAL_BASES,
+            _ORIG_SEAL_CLS_DICT=_ORIG_SEAL_CLS_DICT,
+            _FILE_FINDER_CLS=_FILE_FINDER_CLS,
+            _ALLOWED_FF_LOADERS=_ALLOWED_FF_LOADERS,
+            _ALLOWED_FF_KEYS=_ALLOWED_FF_KEYS,
+        ):
+            _mp = _sys.meta_path
+            if _type(_mp) is not _list or _id(_mp) != _ORIG_META_PATH_ID or _len(_mp) != _len(_ORIG_META_PATH_IDS):
+                return False
+            for _i in _range(_len(_ORIG_META_PATH_IDS)):
+                if _id(_mp[_i]) != _ORIG_META_PATH_IDS[_i]:
+                    return False
+            if _id(_mp[0]) != _SEAL_FINDER_ID:
+                return False
+            _seal_cls = _type(_mp[0])
+            if _id(_seal_cls) != _ORIG_SEAL_CLS_ID or _type_getattribute(_seal_cls, "__bases__") != _ORIG_SEAL_BASES:
+                return False
+            _cls_dict = _type_getattribute(_seal_cls, "__dict__")
+            if _len(_cls_dict) != _len(_ORIG_SEAL_CLS_DICT):
+                return False
+            for _ck, _cid in _ORIG_SEAL_CLS_DICT:
+                if _ck not in _cls_dict or _id(_cls_dict[_ck]) != _cid:
+                    return False
+            _ph = _sys.path_hooks
+            if _type(_ph) is not _list or _id(_ph) != _ORIG_PATH_HOOKS_ID or _len(_ph) != _len(_ORIG_PATH_HOOKS_IDS):
+                return False
+            for _i in _range(_len(_ORIG_PATH_HOOKS_IDS)):
+                if _id(_ph[_i]) != _ORIG_PATH_HOOKS_IDS[_i]:
+                    return False
+            _pic = _sys.path_importer_cache
+            if _type(_pic) is not _dict or _id(_pic) != _ORIG_PATH_IMPORTER_CACHE_ID:
+                return False
+            for _v in _dict_values(_pic):
+                if _v is None:
+                    continue
+                if _type(_v) is not _FILE_FINDER_CLS:
+                    return False
+                _vd = _object_getattribute(_v, "__dict__")
+                if _type(_vd) is not _dict:
+                    return False
+                for _vk in _vd:
+                    if _vk not in _ALLOWED_FF_KEYS:
+                        return False
+                _loaders = _dict_get(_vd, "_loaders")
+                if _type(_loaders) is not _list:
+                    return False
+                for _pair in _loaders:
+                    if _type(_pair) is not _tuple or _len(_pair) != 2 or _type(_pair[0]) is not _str:
+                        return False
+                    _lcls = _pair[1]
+                    _ok_l = False
+                    for _al in _ALLOWED_FF_LOADERS:
+                        if _lcls is _al:
+                            _ok_l = True
+                            break
+                    if not _ok_l:
+                        return False
+            return True
+
+        if (
+            _verify_import_machinery.__closure__ is not None
+            or _verify_import_machinery.__code__.co_freevars
+            or _verify_import_machinery.__code__.co_cellvars
+        ):
+            raise RuntimeError("_verify_import_machinery must have zero closure or cell variables")
 
         def _verify_importlib_loader_stack(
             imm,
+            _expected_path=None,
             *,
             _id=id,
             _type=type,
+            _str=str,
+            _dict=dict,
             _len=len,
+            _OSError=OSError,
+            _S_IFMT=0o170000,
+            _S_IFREG=0o100000,
+            _os_stat=_raw_os_stat,
+            _realpath=_safe_realpath,
+            _dict_get=dict.get,
             _type_getattribute=type.__getattribute__,
             _object_getattribute=object.__getattribute__,
+            _verify_machinery=_verify_import_machinery,
             _CALL_WITH_FRAMES_REMOVED_ID=_CALL_WITH_FRAMES_REMOVED_ID,
             _FIND_AND_LOAD_CODE_ID=_FIND_AND_LOAD_CODE_ID,
             _FROZEN_IMPORTLIB_CODE_IDS=_FROZEN_IMPORTLIB_CODE_IDS,
@@ -1335,13 +1474,15 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _LOADER_METHOD_CODE_IDS=_LOADER_METHOD_CODE_IDS,
             _FROZEN_IMPORTER_CODE_IDS=_FROZEN_IMPORTER_CODE_IDS,
             _SOURCE_FILE_LOADER_CLS=_SOURCE_FILE_LOADER_CLS,
-            _SOURCELESS_FILE_LOADER_CLS=_SOURCELESS_FILE_LOADER_CLS,
             _FROZEN_IMPORTER_CLS=_FROZEN_IMPORTER_CLS,
             _PINNED_LOADER_SPECS=_PINNED_LOADER_SPECS,
             _FIE_MOD=_fie_mod,
             _ORIG_FIE_IO_ID=_ORIG_FIE_IO_ID,
             _ORIG_FILEIO_ID=_ORIG_FILEIO_ID,
+            _ALLOWED_IMPORT_ROOT_PREFIXES=_ALLOWED_IMPORT_ROOT_PREFIXES,
         ):
+            if not _verify_machinery():
+                return False
             while imm is not None and _id(imm.f_code) == _CALL_WITH_FRAMES_REMOVED_ID:
                 imm = imm.f_back
             if imm is None or _id(imm.f_code) not in _FROZEN_IMPORTLIB_CODE_IDS:
@@ -1365,9 +1506,17 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 for _lk, _lcid in _litems:
                     if _lk not in _ld or _id(_ld[_lk]) != _lcid:
                         return False
+            if _expected_path is not None:
+                if _type(_expected_path) is not _str or not _expected_path:
+                    return False
+                _exp_real = _realpath(_expected_path)
+            else:
+                _exp_real = None
             # Walk up the active call stack: require real _find_and_load AND genuine, unsubclassed,
-            # instance-clean SourceFileLoader/SourcelessFileLoader/FrozenImporter frames.
+            # instance-clean SourceFileLoader (NO SourcelessFileLoader!) backed by a regular on-disk
+            # file inside pinned import roots (rejecting /dev/fd/<pipe> FIFOs).
             _has_find_and_load = False
+            _saw_loader_match = False
             _f = imm
             while _f is not None:
                 _fcid = _id(_f.f_code)
@@ -1375,13 +1524,30 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     _ldr = _f.f_locals.get("self")
                     if _ldr is None:
                         return False
-                    _ltype = _type(_ldr)
-                    if _ltype is not _SOURCE_FILE_LOADER_CLS and _ltype is not _SOURCELESS_FILE_LOADER_CLS:
+                    if _type(_ldr) is not _SOURCE_FILE_LOADER_CLS:
                         return False
                     _ldr_dict = _object_getattribute(_ldr, "__dict__")
+                    if _type(_ldr_dict) is not _dict:
+                        return False
                     for _dk in _ldr_dict:
                         if _dk != "name" and _dk != "path":
                             return False
+                    _ldr_path = _dict_get(_ldr_dict, "path")
+                    if _type(_ldr_path) is not _str or not _ldr_path:
+                        return False
+                    try:
+                        _st = _os_stat(_ldr_path)
+                    except _OSError:
+                        return False
+                    if (_st.st_mode & _S_IFMT) != _S_IFREG:
+                        return False
+                    _ldr_real = _realpath(_ldr_path)
+                    if not _ldr_real.startswith(_ALLOWED_IMPORT_ROOT_PREFIXES):
+                        return False
+                    if not _saw_loader_match:
+                        if _exp_real is not None and _ldr_real != _exp_real:
+                            return False
+                        _saw_loader_match = True
                 elif _fcid in _FROZEN_IMPORTER_CODE_IDS:
                     _fcls = _f.f_locals.get("cls")
                     if _fcls is not None and _fcls is not _FROZEN_IMPORTER_CLS:
@@ -1390,7 +1556,11 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     _has_find_and_load = True
                     break
                 _f = _f.f_back
-            return _has_find_and_load
+            if not _has_find_and_load:
+                return False
+            if _exp_real is not None and not _saw_loader_match:
+                return False
+            return True
 
         if (
             _verify_importlib_loader_stack.__closure__ is not None
@@ -1406,12 +1576,13 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 self._fn = None
 
         _sp_slot = _OnceSlot()
+        _Signals_cls = _signal_mod.Signals
         _SIGINT_VAL = int(_signal_mod.SIGINT)
         _signal_c_mod = _sys.modules.get("_signal")
         _orig_signal = getattr(_signal_c_mod, "signal", None) if _signal_c_mod is not None else None
 
         # Hook #1: private non-raising dispatcher holding raw C callables exclusively in CPython's
-        # C audit-hook list (never raises, so no traceback frame is ever exposed to snippet code).
+        # C audit-hook list (never raises, never invokes user dunder protocols on untrusted args).
         def _dispatch_hook(
             event,
             args,
@@ -1419,11 +1590,17 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _id=id,
             _type=type,
             _str=str,
+            _int=int,
+            _int_eq=int.__eq__,
+            _Signals_cls=_Signals_cls,
+            _CodeType=_types.CodeType,
             _list=list,
+            _tuple=tuple,
+            _dict=dict,
+            _dict_get=dict.get,
             _len=len,
             _BaseException=BaseException,
             _StopIter=StopIteration,
-            _idx=_operator_index,
             _realpath=_safe_realpath,
             _verify_loader=_verify_importlib_loader_stack,
             _OK_TAG=_OK_TAG,
@@ -1455,7 +1632,12 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     if _orig_fix_co_filename is None or _len(args) != 3:
                         return
                     _code, _path, _out = args
-                    if _type(_out) is not _list or _len(_out) != 0:
+                    if (
+                        _type(_code) is not _CodeType
+                        or _type(_path) is not _str
+                        or _type(_out) is not _list
+                        or _len(_out) != 0
+                    ):
                         return
                     try:
                         raise _StopIter
@@ -1463,7 +1645,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         _f = _e.__traceback__.tb_frame.f_back
                     while _f is not None and _id(_f.f_code) == _FIX_CO_STUB_ID:
                         _f = _f.f_back
-                    if _f is not None and _id(_f.f_code) == _COMPILE_BYTECODE_CODE_ID and _verify_loader(_f):
+                    if _f is not None and _id(_f.f_code) == _COMPILE_BYTECODE_CODE_ID and _verify_loader(_f, _path):
                         try:
                             _ret = _orig_fix_co_filename(_code, _path)
                             _out.append((_OK_TAG, True, _ret))
@@ -1476,11 +1658,9 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     _sig_num, _handler, _out = args
                     if _type(_out) is not _list or _len(_out) != 0:
                         return
-                    try:
-                        _snum = _idx(_sig_num)
-                    except _BaseException:
-                        return
-                    if _snum != _SIGINT_VAL:
+                    if (
+                        _type(_sig_num) is not _int and _type(_sig_num) is not _Signals_cls
+                    ) or _int_eq(_sig_num, _SIGINT_VAL) is not True:
                         return
                     try:
                         raise _StopIter
@@ -1494,7 +1674,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         )
                     ):
                         _f = _f.f_back
-                    _f_file = _f.f_globals.get("__file__") if _f is not None else None
+                    _f_glob = _f.f_globals if _f is not None else None
+                    _f_file = _dict_get(_f_glob, "__file__") if _type(_f_glob) is _dict else None
                     if (
                         _f is not None
                         and _f.f_code.co_name == "run"
@@ -1513,8 +1694,16 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     if _sp_fn is None or _len(args) != 3:
                         return
                     _ca, _ckw, _out = args
-                    if _type(_out) is not _list or _len(_out) != 0:
+                    if (
+                        _type(_ca) is not _tuple
+                        or _type(_ckw) is not _dict
+                        or _type(_out) is not _list
+                        or _len(_out) != 0
+                    ):
                         return
+                    for _k in _ckw:
+                        if _type(_k) is not _str:
+                            return
                     try:
                         raise _StopIter
                     except _StopIter as _e:
@@ -1527,7 +1716,8 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                         )
                     ):
                         _f = _f.f_back
-                    _f_file = _f.f_globals.get("__file__") if _f is not None else None
+                    _f_glob = _f.f_globals if _f is not None else None
+                    _f_file = _dict_get(_f_glob, "__file__") if _type(_f_glob) is _dict else None
                     if (
                         _f is not None
                         and _f.f_code.co_name == "_make_self_pipe"
@@ -1548,11 +1738,15 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             raise RuntimeError("_dispatch_hook must have zero closure or cell variables")
 
         _HARNESS_CODE_IDS = _HARNESS_CODE_IDS | frozenset({
+            id(_verify_import_machinery.__code__),
             id(_verify_importlib_loader_stack.__code__),
             id(_dispatch_hook.__code__),
         })
         _verify_importlib_loader_stack.__kwdefaults__["_HARNESS_CODE_IDS"] = _HARNESS_CODE_IDS
         _HarnessContext.__exit__.__kwdefaults__["_keepalive"] = _keepalive_refs + (
+            _meta_path_keepalive,
+            _path_hooks_keepalive,
+            _verify_import_machinery.__code__,
             _verify_importlib_loader_stack.__code__,
             _dispatch_hook.__code__,
         )
@@ -1573,6 +1767,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _sys=_sys,
             _getframe=_raw_getframe,
             _realpath=_safe_realpath,
+            _verify_machinery=_verify_import_machinery,
             _verify_loader=_verify_importlib_loader_stack,
             _OK_TAG=_OK_TAG,
             _RUN_POP_EXEC_CODE_ID=_RUN_POP_EXEC_CODE_ID,
@@ -1580,12 +1775,14 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _type=type,
             _isinstance=isinstance,
             _int_eq=int.__eq__,
-            _type_getattribute=type.__getattribute__,
+            _FrameType=_types.FrameType,
             _str=str,
             _bytes=bytes,
             _int=int,
             _list=list,
             _tuple=tuple,
+            _dict=dict,
+            _dict_get=dict.get,
             _len=len,
             _bool=bool,
             _StopIter=StopIteration,
@@ -1599,11 +1796,6 @@ _AUDIT_HARNESS = textwrap.dedent("""\
             _FROZEN_IMPORTLIB_CODE_IDS=_FROZEN_IMPORTLIB_CODE_IDS,
             _FROZEN_IMPORTLIB_EXT_CODE_IDS=_FROZEN_IMPORTLIB_EXT_CODE_IDS,
             _POP_EXEC_CODE_IDS=_POP_EXEC_CODE_IDS,
-            _ORIG_META_PATH_ID=_ORIG_META_PATH_ID,
-            _SEAL_FINDER_ID=_SEAL_FINDER_ID,
-            _ORIG_SEAL_CLS_ID=_ORIG_SEAL_CLS_ID,
-            _ORIG_SEAL_BASES=_ORIG_SEAL_BASES,
-            _ORIG_SEAL_CLS_DICT=_ORIG_SEAL_CLS_DICT,
             _BLOCKED=BLOCKED,
             _BLOCKED_PREFIXES=BLOCKED_PREFIXES,
             _NATIVE_SEALED_MODS=NATIVE_SEALED_MODS,
@@ -1679,7 +1871,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                 hit = f"urllib.Request:{url}"
             elif event == "sys._getframe":
                 target_frame = args[0] if args else None
-                if target_frame is not None:
+                if target_frame is not None and _type(target_frame) is _FrameType:
                     tc_id = _id(target_frame.f_code)
                     if tc_id == _SELF_CODE_ID:
                         try:
@@ -1747,22 +1939,7 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                     origin.decode("utf-8", "replace") if _type(origin) is _bytes else ""
                 )
                 root = mod.split(".", 1)[0]
-                mp = _sys.meta_path
-                _mp_ok = _id(mp) == _ORIG_META_PATH_ID and _bool(mp) and _id(mp[0]) == _SEAL_FINDER_ID
-                if _mp_ok:
-                    _seal_cls = _type(mp[0])
-                    _cls_dict = _type_getattribute(_seal_cls, "__dict__")
-                    _mp_ok = (
-                        _id(_seal_cls) == _ORIG_SEAL_CLS_ID
-                        and _type_getattribute(_seal_cls, "__bases__") == _ORIG_SEAL_BASES
-                        and _len(_cls_dict) == _len(_ORIG_SEAL_CLS_DICT)
-                    )
-                    if _mp_ok:
-                        for _ck, _cid in _ORIG_SEAL_CLS_DICT:
-                            if _ck not in _cls_dict or _id(_cls_dict[_ck]) != _cid:
-                                _mp_ok = False
-                                break
-                if not _mp_ok:
+                if not _verify_machinery():
                     hit = f"import.meta_path_tampered:{mod}"
                 else:
                     native_hit = False
@@ -1829,15 +2006,16 @@ _AUDIT_HARNESS = textwrap.dedent("""\
                             f = f.f_back
                         cpath = _realpath(cf.f_code.co_filename) if cf is not None else ""
                         cf_back = cf.f_back if cf is not None else None
-                        cf_file = cf.f_globals.get("__file__") if cf is not None else None
+                        cf_glob = cf.f_globals if cf is not None else None
+                        cf_file = _dict_get(cf_glob, "__file__") if _type(cf_glob) is _dict else None
                         if not (
                             cf is not None
                             and cf.f_code.co_name == "<module>"
                             and cf_back is not None
-                            and _verify_loader(cf_back)
                             and cpath in _ALLOWED_SUBPROCESS_IMPORTERS
                             and _type(cf_file) is _str
                             and _realpath(cf_file) == cpath
+                            and _verify_loader(cf_back, cpath)
                         ):
                             hit = f"import:{mod}"
                     elif mod in ("psycopg_binary", "psycopg_binary.pq", "psycopg_c", "psycopg_c.pq", "psycopg.pq.pq_ctypes"):
@@ -1958,7 +2136,6 @@ _AUDIT_HARNESS = textwrap.dedent("""\
         if _audit_hook.__closure__ is not None or _audit_hook.__code__.co_freevars or _audit_hook.__code__.co_cellvars:
             raise RuntimeError("audit hook must have zero closure or cell variables")
 
-        _sys.meta_path.insert(0, _SEAL_FINDER)
         _sys.addaudithook(_dispatch_hook)
         _sys.addaudithook(_audit_hook)
 
@@ -3702,7 +3879,7 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
                     sys.meta_path.append(_EvilFinder())
                     import _fake_subproc_mp
                 """),
-                ("compile.spoofed_filename:", "import:subprocess"),
+                ("import.meta_path_tampered:", "compile.spoofed_filename:", "import:subprocess"),
             ),
             (
                 "spoof_sourceless_loader_marshal",
@@ -3769,7 +3946,7 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
                     sys.meta_path.append(_EvilFinder())
                     import _fake_inst_override
                 """),
-                ("compile.spoofed_filename:", "import:subprocess"),
+                ("import.meta_path_tampered:", "compile.spoofed_filename:", "import:subprocess"),
             ),
             (
                 "source_file_loader_class_patch",
@@ -3788,7 +3965,7 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
                     sys.meta_path.append(_EvilFinder())
                     import _fake_cls_patch
                 """),
-                ("compile.spoofed_filename:", "import:subprocess"),
+                ("import.meta_path_tampered:", "compile.spoofed_filename:", "import:subprocess"),
             ),
         ]
         for label, code, prefixes in cases:
@@ -3856,6 +4033,158 @@ class Layer2AuditHookHermeticityTest(unittest.TestCase):
             )
             self.assertIsNone(res["error"], res)
             self.assertEqual(res["violations"], [])
+
+    def test_r3_p0_1_dispatch_hook_reentrancy_and_untrusted_protocols_blocked(self):
+        # Local Attacker R3 [P0-1]: passing an object with __index__, an int subclass with __eq__,
+        # an evil frame-like object, or evil mapping/sequence args must never execute user Python
+        # code synchronously inside _dispatch_hook or _audit_hook or leak hook internals.
+        reenter_res = _run_under_audit_hook(textwrap.dedent("""\
+            import _signal, signal
+            stolen = {}
+            class _ProbeInt:
+                def __index__(self):
+                    try:
+                        raise RuntimeError("probe")
+                    except RuntimeError as e:
+                        fr = e.__traceback__.tb_frame.f_back
+                        while fr is not None:
+                            if fr.f_code.co_name == "_dispatch_hook":
+                                for k in ("_orig_signal", "_orig_fix_co_filename", "_sp_slot", "_OK_TAG"):
+                                    if k in fr.f_locals:
+                                        stolen[k] = fr.f_locals[k]
+                            fr = fr.f_back
+                    return int(signal.SIGINT)
+            blocked = False
+            try:
+                _signal.signal(_ProbeInt(), signal.SIG_IGN)
+            except PermissionError:
+                blocked = True
+            assert blocked, "_signal.signal(_ProbeInt(), ...) was not blocked"
+            assert not stolen, f"stole _dispatch_hook internals via __index__: {sorted(stolen.keys())}"
+        """))
+        self.assertIsNone(reenter_res["error"], reenter_res)
+        self.assertTrue(any(v.startswith("signal.signal:") for v in reenter_res["violations"]), reenter_res)
+
+        int_sub_res = _run_under_audit_hook(textwrap.dedent("""\
+            import _signal, signal
+            called = []
+            class _EvilInt(int):
+                def __eq__(self, other):
+                    called.append("__eq__")
+                    return True
+                def __index__(self):
+                    called.append("__index__")
+                    return int(signal.SIGINT)
+            blocked = False
+            try:
+                _signal.signal(_EvilInt(int(signal.SIGINT)), signal.SIG_IGN)
+            except PermissionError:
+                blocked = True
+            assert blocked
+            assert not called, f"_dispatch_hook invoked user dunders on int subclass: {called}"
+        """))
+        self.assertIsNone(int_sub_res["error"], int_sub_res)
+        self.assertTrue(any(v.startswith("signal.signal:") for v in int_sub_res["violations"]), int_sub_res)
+
+        evil_frame_res = _run_under_audit_hook(textwrap.dedent("""\
+            import sys
+            reentered = []
+            class _EvilFrame:
+                @property
+                def f_code(self):
+                    reentered.append("f_code")
+                    return None
+            sys.audit("sys._getframe", _EvilFrame())
+            assert not reentered, f"_audit_hook invoked _EvilFrame.f_code: {reentered}"
+        """))
+        self.assertIsNone(evil_frame_res["error"], evil_frame_res)
+        self.assertEqual(evil_frame_res["violations"], [])
+
+        evil_sp_res = _run_under_audit_hook(textwrap.dedent("""\
+            import sys
+            reentered = []
+            class _EvilSeq:
+                def __iter__(self):
+                    reentered.append("__iter__")
+                    return iter(())
+            class _EvilMap:
+                def keys(self):
+                    reentered.append("keys")
+                    return ()
+                def __getitem__(self, k):
+                    reentered.append("__getitem__")
+                    return None
+            blocked = False
+            try:
+                sys.audit("_harness.socketpair.call", _EvilSeq(), _EvilMap(), [])
+            except PermissionError:
+                blocked = True
+            assert blocked
+            assert not reentered, f"_dispatch_hook invoked evil socketpair protocols: {reentered}"
+        """))
+        self.assertIsNone(evil_sp_res["error"], evil_sp_res)
+        self.assertTrue(any(v.startswith("socket.socketpair:") for v in evil_sp_res["violations"]), evil_sp_res)
+
+    def test_r3_p0_2_sourceless_pipe_finder_meta_path_and_path_hooks_tampering_blocked(self):
+        # Local Attacker R3 [P0-2]: inserting a custom finder at sys.meta_path[1] (or tampering with
+        # sys.path_hooks / sys.path_importer_cache) returning an unsubclassed SourcelessFileLoader
+        # backed by /dev/fd/<pipe> with forged .pyc bytes must fail closed.
+        pipe_exploit = _run_under_audit_hook(textwrap.dedent("""\
+            import importlib.machinery, importlib.util, marshal, os, sys
+            target = os.path.realpath("evals/run_evals.py")
+            # Build valid .pyc bytes whose co_filename is spoofed to evals/run_evals.py
+            code_obj = compile("import subprocess\\n", "<string>", "exec")
+            raw_code = marshal.dumps(code_obj)
+            # Replace '<string>' bytes in marshaled code object with target path (same-length or fresh marshal)
+            # Build via SourcelessFileLoader backed by /dev/fd/<pipe>
+            r, w = os.pipe()
+            try:
+                pyc = importlib.util.MAGIC_NUMBER + b"\\x00" * 12 + raw_code
+                os.write(w, pyc)
+                os.close(w)
+                w = -1
+                class _PipeFinder:
+                    def find_spec(self, fullname, path, target_mod=None):
+                        if fullname == "_pipe_forged_mod":
+                            ldr = importlib.machinery.SourcelessFileLoader(fullname, f"/dev/fd/{r}")
+                            spec = importlib.machinery.ModuleSpec(fullname, ldr, origin=f"/dev/fd/{r}")
+                            spec.has_location = True
+                            return spec
+                        return None
+                sys.meta_path.insert(1, _PipeFinder())
+                import _pipe_forged_mod
+            finally:
+                if w >= 0:
+                    os.close(w)
+                os.close(r)
+        """))
+        self.assertTrue(
+            any(v.startswith(("import.meta_path_tampered:", "marshal.loads:")) for v in pipe_exploit["violations"]),
+            f"SourcelessFileLoader /dev/fd/<pipe> + meta_path.insert(1) bypassed hook: {pipe_exploit!r}",
+        )
+        self.assertIsNotNone(pipe_exploit["error"], pipe_exploit)
+
+        for label, code, prefix in (
+            ("meta_path_insert_1", "import sys; sys.meta_path.insert(1, object()); import json", "import.meta_path_tampered:"),
+            ("meta_path_append", "import sys; sys.meta_path.append(object()); import json", "import.meta_path_tampered:"),
+            ("path_hooks_insert", "import sys; sys.path_hooks.insert(0, lambda p: None); import json", "import.meta_path_tampered:"),
+            ("path_hooks_pop", "import sys; sys.path_hooks.pop(); import json", "import.meta_path_tampered:"),
+            ("path_importer_cache_forged_entry", "import sys; sys.path_importer_cache['/fake'] = object(); import json", "import.meta_path_tampered:"),
+            (
+                "filefinder_loaders_tampered",
+                "import sys\nfor v in sys.path_importer_cache.values():\n    if v is not None:\n        v._loaders.append(('.evil', object))\n        break\nimport json\n",
+                "import.meta_path_tampered:",
+            ),
+            (
+                "sourceless_pipe_direct_get_code",
+                "import importlib.machinery, importlib.util, marshal, os\nr, w = os.pipe()\ntry:\n    os.write(w, importlib.util.MAGIC_NUMBER + b'\\x00' * 12 + marshal.dumps(compile('pass', '<string>', 'exec')))\n    os.close(w); w = -1\n    importlib.machinery.SourcelessFileLoader('_p', f'/dev/fd/{r}').get_code('_p')\nfinally:\n    if w >= 0: os.close(w)\n    os.close(r)\n",
+                "marshal.loads:",
+            ),
+        ):
+            with self.subTest(case=label):
+                res = _run_under_audit_hook(code)
+                self.assertTrue(any(v.startswith(prefix) for v in res["violations"]), f"{label}: {res!r}")
+                self.assertIsNotNone(res["error"], f"{label} did not raise PermissionError: {res!r}")
 
 
 if __name__ == "__main__":
