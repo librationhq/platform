@@ -281,13 +281,20 @@ class ExportSubjectsPGTest(unittest.TestCase):
         res1 = fold_staging(admin, tenant_id=T_RETOUCH)
         self.assertEqual(res1["quarantined"], 0, res1)
 
-        # Add replacement member 80 before reassessment so audience stays 80 while member 0 expires -> retouch
+        # Expire member 0 and add replacement member 80 before reassessment so
+        # audience stays 80 while member 0 is removed -> triggers real `retouch`
+        with admin.cursor() as cur:
+            cur.execute(
+                "UPDATE spine.memberships SET valid_to = now() - interval '1 minute' "
+                "WHERE tenant_id = %s AND member_ref = 'retouch-stu-000@example.edu'",
+                (T_RETOUCH,),
+            )
         self._add_member(
             admin,
             tenant_id=T_RETOUCH,
             space="space-b1a-retouch",
             member_ref="retouch-stu-080@example.edu",
-            valid_from=NOW + timedelta(hours=1),
+            valid_from=NOW - timedelta(days=1),
         )
 
         # 2. Real reassess_notice -> retouch (clears notices.approval_id = NULL, seals S2=80)
