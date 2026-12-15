@@ -786,7 +786,9 @@ INVARIANT_A_FORBIDDEN_EXACT = frozenset({
     "pg_stat_wal_receiver",
     "pg_stat_get_wal_receiver",
     "pg_stat_ssl",
+    "pg_stat_get_ssl",
     "pg_stat_gssapi",
+    "pg_stat_get_gssapi",
     "pg_hba_file_rules",
     "pg_ident_file_mappings",
     # Additional PG18 geometric & network builtins (0 hits in 0001..0156)
@@ -908,7 +910,9 @@ INVARIANT_B_FORBIDDEN_WORDS = frozenset({
     "pg_stat_wal_receiver",
     "pg_stat_get_wal_receiver",
     "pg_stat_ssl",
+    "pg_stat_get_ssl",
     "pg_stat_gssapi",
+    "pg_stat_get_gssapi",
     "pg_stat_get_activity",
     "pg_stat_get_wal_senders",
     "pg_stat_get_backend_client_addr",
@@ -1142,6 +1146,107 @@ FORBIDDEN_GUC_NAMES = frozenset({
     "role",
     "session_authorization",
 })
+
+# PG18 internal C symbols (`pg_proc.prosrc` for `LANGUAGE internal` in `pg_catalog`,
+# `oid < 16384`) backing Invariant A/C banned dynamic-SQL, filesystem, large-object,
+# GUC-mutation, dynamic-type/routine/operator, client-IP/stat, and geometric/network
+# I/O routines. Any `pg_catalog` `LANGUAGE internal` function exposing one of these
+# C symbols under a non-Layer-2-banned `proname` (via `ALTER FUNCTION ... RENAME TO`
+# or `CREATE OR REPLACE FUNCTION ... LANGUAGE internal AS '<symbol>'`) fails closed!
+FORBIDDEN_PG_CATALOG_INTERNAL_PROSRC_EXACT = frozenset({
+    "set_config_by_name",
+    "pg_input_is_valid",
+    "pg_input_error_info",
+    "to_regtype",
+    "to_regtypemod",
+    "regtypein",
+    "regtypeout",
+    "regtyperecv",
+    "regtypesend",
+    "to_regproc",
+    "regprocin",
+    "regprocout",
+    "regprocrecv",
+    "regprocsend",
+    "to_regprocedure",
+    "regprocedurein",
+    "regprocedureout",
+    "regprocedurerecv",
+    "regproceduresend",
+    "to_regoper",
+    "regoperin",
+    "regoperout",
+    "regoperrecv",
+    "regopersend",
+    "to_regoperator",
+    "regoperatorin",
+    "regoperatorout",
+    "regoperatorrecv",
+    "regoperatorsend",
+    "be_loread",
+    "be_lowrite",
+    "pg_stat_get_activity",
+    "pg_stat_get_wal_senders",
+    "pg_stat_get_wal_receiver",
+    "pg_hba_file_rules",
+    "pg_ident_file_mappings",
+    "pg_stat_get_ssl",
+    "pg_stat_get_gssapi",
+    # Geometric / network type I/O C symbols
+    "point_in", "point_out", "point_recv", "point_send",
+    "poly_in", "poly_out", "poly_recv", "poly_send",
+    "box_in", "box_out", "box_recv", "box_send",
+    "circle_in", "circle_out", "circle_recv", "circle_send",
+    "path_in", "path_out", "path_recv", "path_send",
+    "lseg_in", "lseg_out", "lseg_recv", "lseg_send",
+    "line_in", "line_out", "line_recv", "line_send",
+    "inet_in", "inet_out", "inet_recv", "inet_send",
+    "cidr_in", "cidr_out", "cidr_recv", "cidr_send",
+    "macaddr_in", "macaddr_out", "macaddr_recv", "macaddr_send",
+    "macaddr8_in", "macaddr8_out", "macaddr8_recv", "macaddr8_send",
+})
+
+FORBIDDEN_PG_CATALOG_INTERNAL_PROSRC_PREFIXES = (
+    "query_to_xml",
+    "table_to_xml",
+    "database_to_xml",
+    "schema_to_xml",
+    "cursor_to_xml",
+    "pg_read_file",
+    "pg_read_binary_file",
+    "pg_ls_dir",
+    "pg_stat_file",
+    "be_lo_",
+    "lo_",
+    "inet_client_",
+    "inet_server_",
+    "pg_stat_get_backend_client_",
+)
+
+
+def _is_forbidden_internal_prosrc(prosrc: str) -> bool:
+    """True when ``prosrc`` matches a forbidden PG18 internal C symbol."""
+    sym = prosrc.strip()
+    if not sym:
+        return False
+    return sym in FORBIDDEN_PG_CATALOG_INTERNAL_PROSRC_EXACT or any(
+        sym.startswith(pfx) for pfx in FORBIDDEN_PG_CATALOG_INTERNAL_PROSRC_PREFIXES
+    )
+
+
+def _is_static_layer2_banned_name(proname: str) -> bool:
+    """True when ``proname`` is ALREADY unconditionally blocked by static
+    Layer 2 Invariant A or Invariant C rules."""
+    stripped = normalize_ident(proname).lstrip("_")
+    if stripped == "family":
+        return True
+    if stripped in INVARIANT_A_FORBIDDEN_EXACT or stripped in INVARIANT_C_FORBIDDEN_KEYWORDS:
+        return True
+    if any(stripped.startswith(pfx) for pfx in INVARIANT_A_FORBIDDEN_PREFIXES):
+        return True
+    if any(stripped.startswith(pfx) for pfx in INVARIANT_C_FORBIDDEN_PREFIXES):
+        return True
+    return bool(find_forbidden_location_identifier(proname))
 
 # Exact SHA-256 legacy pins:
 # Key = (nspname, proname, pg_get_function_identity_arguments(oid), prosecdef, sha256(prosrc))
@@ -2606,19 +2711,34 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                     f"[Layer 1 Type] {context}: forbidden unwrapped base type(s) {bad}"
                 )
 
-        # ── 5b. Dynamic pg_catalog.pg_proc Ban ([P0-3]) ────────────────────
+        # ── 5b. Dynamic pg_catalog.pg_proc Ban ([P0-3]) & Internal C-Symbol Map
         # Derive EVERY built-in pg_catalog function whose overloads ALL touch
         # FORBIDDEN_BASE_TYPES (geometric/network I/O, distance, containment,
         # pg_stat_get_activity, pg_stat_get_wal_senders, etc.) with zero FPs on
-        # polymorphic/overloaded SQL built-ins (min, max, text, length, etc.).
+        # polymorphic/overloaded SQL built-ins (min, max, text, length, etc.),
+        # AND collect `pg_catalog` `oid < 16384` `LANGUAGE internal` rows so
+        # Section 20b #1b catches banned C-symbol renames & aliasing!
         cur.execute(
-            "SELECT p.proname, p.prorettype, p.proargtypes::oid[], p.proallargtypes "
+            "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc, "
+            "       p.prorettype, p.proargtypes::oid[], p.proallargtypes "
             "FROM pg_catalog.pg_proc p "
             "JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace "
+            "JOIN pg_catalog.pg_language l ON l.oid = p.prolang "
             "WHERE n.nspname = 'pg_catalog'"
         )
         pg_proc_touches: dict[str, list[bool]] = {}
-        for pname, rettype, argtypes, allargtypes in cur.fetchall():
+        pg_catalog_internal_rows: list[tuple[int, str, str, str, bool]] = []
+        dynamic_spatial_prosrcs: set[str] = set()
+        for (
+            poid,
+            pname,
+            prokind,
+            lanname,
+            prosrc,
+            rettype,
+            argtypes,
+            allargtypes,
+        ) in cur.fetchall():
             oids: list[int] = [rettype]
             if argtypes:
                 oids.extend(argtypes)
@@ -2630,6 +2750,11 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 for _, t in unwrap_base_types(oid)
             )
             pg_proc_touches.setdefault(normalize_ident(pname), []).append(touches)
+            if poid < 16384 and lanname == "internal":
+                sym = (prosrc or "").strip()
+                pg_catalog_internal_rows.append((poid, pname, prokind, sym, touches))
+                if prokind == "f" and touches and sym:
+                    dynamic_spatial_prosrcs.add(sym)
         dynamic_forbidden_a = frozenset(
             pname
             for pname, flags in pg_proc_touches.items()
@@ -3767,6 +3892,29 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, bool, 
                 )
                 if prosrc:
                     violations.extend(audit_sql(prosrc, context=f"{pctx} prosrc"))
+
+        # 1b. pg_catalog oid < 16384 LANGUAGE internal rename & C-symbol aliasing ([P0-1]):
+        #     Forbid exposing ANY banned dynamic-SQL, filesystem, large-object,
+        #     GUC-mutation, dynamic-type/routine/operator, client-IP/stat, or
+        #     spatial/network internal C symbol under a non-banned proname!
+        for poid, proname, prokind, prosrc, touches in pg_catalog_internal_rows:
+            if _is_forbidden_internal_prosrc(prosrc):
+                if not _is_static_layer2_banned_name(proname):
+                    violations.append(
+                        f"[Layer 1 System Pollution] pg_catalog.{proname} (oid={poid}) "
+                        f"aliases forbidden internal symbol {prosrc!r}"
+                    )
+            elif (
+                prokind == "f"
+                and not touches
+                and prosrc in dynamic_spatial_prosrcs
+                and not _is_static_layer2_banned_name(proname)
+                and normalize_ident(proname).lstrip("_") not in dynamic_forbidden_a
+            ):
+                violations.append(
+                    f"[Layer 1 System Pollution] pg_catalog.{proname} (oid={poid}) "
+                    f"aliases forbidden spatial/network internal symbol {prosrc!r}"
+                )
 
         # 2. Audit EVERY information_schema function, domain, and view regardless of OID!
         cur.execute(
@@ -5079,6 +5227,105 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             f"[P2-6] Trailing SET ROLE after CTE must still be rejected: {v!r}",
         )
 
+    def test_round3_p0_1_pg_catalog_internal_rename_and_c_symbol_aliasing_unit(self):
+        """[P0-1] Zero-DB unit proof that Section 20b #1b catches pg_catalog
+        oid<16384 LANGUAGE internal renames and C-symbol aliasing while keeping
+        0 FPs on stock PG18 builtins (including overloaded text(inet))."""
+        class _FakeCursor:
+            def __init__(self, responses):
+                self._responses = responses
+                self._rows = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, query):
+                for pred, rows in self._responses:
+                    if pred(query):
+                        self._rows = rows
+                        return
+                self._rows = []
+
+            def fetchall(self):
+                return self._rows
+
+        class _FakeConn:
+            def __init__(self, responses):
+                self._responses = responses
+
+            def cursor(self):
+                return _FakeCursor(self._responses)
+
+        responses = [
+            (
+                lambda q: "FROM pg_catalog.pg_type t" in q and "t.typcategory" in q and "WHERE" not in q,
+                [
+                    (25, "pg_catalog", "text", "b", 0, 0, 0, "S"),
+                    (869, "pg_catalog", "inet", "b", 0, 0, 0, "I"),
+                ],
+            ),
+            (
+                lambda q: "SELECT p.oid, p.proname, p.prokind, l.lanname, p.prosrc" in q,
+                [
+                    # Stock PG18 banned builtins under their banned pronames -> 0 FPs!
+                    (2925, "query_to_xml", "f", "internal", "query_to_xml", 25, [25], None),
+                    (2078, "set_config", "f", "internal", "set_config_by_name", 25, [25], None),
+                    (6248, "pg_input_is_valid", "f", "internal", "pg_input_is_valid", 25, [25], None),
+                    (3495, "to_regtype", "f", "internal", "to_regtype", 25, [25], None),
+                    (764, "lo_import", "f", "internal", "be_lo_import", 25, [25], None),
+                    (954, "loread", "f", "internal", "be_loread", 25, [25], None),
+                    (2197, "inet_client_port", "f", "internal", "inet_client_port", 25, [], None),
+                    (2624, "pg_read_file", "f", "internal", "pg_read_file_all", 25, [25], None),
+                    # Stock PG18 overloaded text(inet) -> touches=True -> 0 FPs!
+                    (730, "text", "f", "internal", "network_show", 25, [869], None),
+                    # Adversarial renames & C-symbol aliases -> MUST ALL FAIL!
+                    (2925, "pg_benign_xml", "f", "internal", "query_to_xml", 25, [25], None),
+                    (3790, "starts_with", "f", "internal", "pg_input_is_valid", 25, [25, 25], None),
+                    (2026, "pg_backend_pid", "f", "internal", "inet_client_port", 25, [], None),
+                    (3492, "to_regclass", "f", "internal", "to_regtype", 25, [25], None),
+                    (871, "upper", "f", "internal", "pg_read_file_all", 25, [25], None),
+                    (2425, "textsend", "f", "internal", "pg_read_binary_file_all", 25, [25], None),
+                    (2078, "pg_benign_cfg", "f", "internal", "set_config_by_name", 25, [25], None),
+                    (764, "pg_benign_lo", "f", "internal", "be_lo_import", 25, [25], None),
+                    (872, "pg_benign_helper", "f", "internal", "network_show", 25, [25], None),
+                ],
+            ),
+        ]
+        violations, _ = audit_live_catalog(_FakeConn(responses))
+        for stock_name in (
+            "pg_catalog.query_to_xml ",
+            "pg_catalog.set_config ",
+            "pg_catalog.pg_input_is_valid ",
+            "pg_catalog.to_regtype ",
+            "pg_catalog.lo_import ",
+            "pg_catalog.loread ",
+            "pg_catalog.inet_client_port ",
+            "pg_catalog.pg_read_file ",
+            "pg_catalog.text ",
+        ):
+            self.assertFalse(
+                any(stock_name in v for v in violations),
+                f"Stock PG18 builtin {stock_name!r} must not be flagged: {violations!r}",
+            )
+        for expected in (
+            "pg_catalog.pg_benign_xml (oid=2925) aliases forbidden internal symbol 'query_to_xml'",
+            "pg_catalog.starts_with (oid=3790) aliases forbidden internal symbol 'pg_input_is_valid'",
+            "pg_catalog.pg_backend_pid (oid=2026) aliases forbidden internal symbol 'inet_client_port'",
+            "pg_catalog.to_regclass (oid=3492) aliases forbidden internal symbol 'to_regtype'",
+            "pg_catalog.upper (oid=871) aliases forbidden internal symbol 'pg_read_file_all'",
+            "pg_catalog.textsend (oid=2425) aliases forbidden internal symbol 'pg_read_binary_file_all'",
+            "pg_catalog.pg_benign_cfg (oid=2078) aliases forbidden internal symbol 'set_config_by_name'",
+            "pg_catalog.pg_benign_lo (oid=764) aliases forbidden internal symbol 'be_lo_import'",
+            "pg_catalog.pg_benign_helper (oid=872) aliases forbidden spatial/network internal symbol 'network_show'",
+        ):
+            self.assertTrue(
+                any(expected in v for v in violations),
+                f"[P0-1] Section 20b #1b missed {expected!r}; got {violations!r}",
+            )
+
 
 # ── Live PostgreSQL 18 Integration Tests ─────────────────────────────────────
 
@@ -5512,6 +5759,51 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                 [
                     "ALTER FUNCTION information_schema._pg_truetypid(pg_attribute, pg_type) "
                     "RENAME TO _pg_user_location"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            # [P0-1] pg_catalog oid < 16384 LANGUAGE internal rename & C-symbol aliasing
+            (
+                [
+                    "ALTER FUNCTION pg_catalog.query_to_xml(text, boolean, boolean, text) "
+                    "RENAME TO pg_benign_xml"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.starts_with(text, text) "
+                    "RETURNS boolean LANGUAGE internal IMMUTABLE STRICT PARALLEL SAFE "
+                    "AS 'pg_input_is_valid'"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.pg_backend_pid() "
+                    "RETURNS integer LANGUAGE internal STABLE STRICT PARALLEL RESTRICTED "
+                    "AS 'inet_client_port'"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.to_regclass(text) "
+                    "RETURNS regclass LANGUAGE internal STABLE STRICT AS 'to_regtype'"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.upper(text) "
+                    "RETURNS text LANGUAGE internal IMMUTABLE STRICT AS 'pg_read_file_all'"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "CREATE OR REPLACE FUNCTION pg_catalog.textsend(text) "
+                    "RETURNS bytea LANGUAGE internal STABLE STRICT AS 'pg_read_binary_file_all'"
                 ],
                 "[Layer 1 System Pollution]",
             ),
