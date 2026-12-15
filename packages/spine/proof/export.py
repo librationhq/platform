@@ -218,6 +218,26 @@ _SUBJECT_MAP_PERSON_KEYS: frozenset[str] = frozenset({
     "subjects",
 })
 
+#: Event literals that may link a canonical `(card_id, snapshot_id)` to a
+#: canonical `(card_id, notice_id)` when BOTH exact-`str` UUIDs appear in the
+#: event payload.
+_NOTICE_LINEAGE_LITERALS: frozenset[str] = frozenset({
+    "notice.drafted",
+    "notice.composed",
+    "notice.approved",
+    "notice.dispatched",
+    "impact.reassessed",
+})
+
+#: Event literals whose top-level declared audience counts deduplicate per
+#: verified `(card_id, notice_id)` lineage (nested `declared_sum` stays
+#: strictly additive).
+_NOTICE_COUNT_DEDUP_LITERALS: frozenset[str] = frozenset({
+    "impact.assessed",
+    "notice.dispatched",
+    "impact.reassessed",
+})
+
 _MAX_SCAN_NODES = 1_000_000
 _EXIT_MARKER = object()
 
@@ -298,13 +318,27 @@ def _has_visible_non_forbidden_char(text: str) -> bool:
     )
 
 
+def _has_forbidden_char(text: str) -> bool:
+    """True iff `text` contains ANY character in `_dual_control._FORBIDDEN_CATEGORIES`
+    or `_dual_control._FORBIDDEN_CODEPOINTS`."""
+    return any(
+        unicodedata.category(ch) in _dual_control._FORBIDDEN_CATEGORIES
+        or ord(ch) in _dual_control._FORBIDDEN_CODEPOINTS
+        for ch in text
+    )
+
+
 def _add_person_ref(
     distinct_subjects: set[str],
     raw: Any,
     *,
     fallback_token: str,
 ) -> None:
-    if type(raw) is str and _has_visible_non_forbidden_char(raw):
+    if (
+        type(raw) is str
+        and not _has_forbidden_char(raw)
+        and _has_visible_non_forbidden_char(raw)
+    ):
         clean = raw.strip()
         if clean and clean.casefold() != "anonymous":
             distinct_subjects.add(clean.casefold())
@@ -319,7 +353,7 @@ def _enqueue_person_collection(
     node_idx: int,
     key: str,
     distinct_subjects: set[str],
-    stack: list[tuple[Any, int, str | None, int]],
+    stack: list[tuple[Any, int, str | None, str | None, bool, int]],
     depth: int,
 ) -> int:
     """Handle or enqueue a person-collection payload value (`members`,
@@ -348,7 +382,7 @@ def _enqueue_person_collection(
         )
         return 0
     if isinstance(value, (list, tuple, Mapping)):
-        stack.append((value, depth + 1, key, 0))
+        stack.append((value, depth + 1, key, None, False, 0))
         return 0
     if key == "people" and type(value) is int and value >= 0:
         return value
@@ -364,48 +398,72 @@ def _scan_event_payload(
     event_idx: int,
     distinct_subjects: set[str],
     event_literal: Any = None,
-) -> int:
-    """Iteratively extract distinct person references and additive declared
-    subject counts from one event payload. Fails closed with `PermissionError`
-    on malformed subject-count values, non-exact `str` keys, cycles, or
-    excessive nesting depth."""
-    if payload is None or not isinstance(payload, (Mapping, list, tuple)):
-        return 0
+) -> tuple[int, int]:
+    """Iteratively extract distinct person references and declared subject
+    counts from one event payload.
 
-    literal_key = str(event_literal) if isinstance(event_literal, str) else None
+    Returns `(top_level_count, nested_declared_sum)` so callers can keep
+    nested `declared_sum` strictly additive even when top-level notice-lifecycle
+    counts deduplicate across linked events. Fails closed with `PermissionError`
+    on malformed subject-count values, non-exact `str` literals/scopes/keys/refs,
+    cycles, or excessive nesting depth."""
+    if event_literal is not None and type(event_literal) is not str:
+        raise PermissionError(
+            "malformed event literal in exported event; "
+            "refusing bulk export fail-closed"
+        )
+    if payload is None or not isinstance(payload, (Mapping, list, tuple)):
+        return (0, 0)
+
     scoped_person_ref_keys = (
-        _EVENT_SCOPED_PERSON_REF_KEYS.get(literal_key, frozenset())
-        if literal_key is not None
+        _EVENT_SCOPED_PERSON_REF_KEYS.get(event_literal, frozenset())
+        if event_literal is not None
         else frozenset()
     )
-    is_record_request_door = (
-        literal_key == "access.door_answered"
-        and isinstance(payload, Mapping)
-        and any(
-            type(pk) is str
-            and pk.casefold() == "scope"
-            and isinstance(pv, str)
-            and pv.casefold() == "record_request"
-            for pk, pv in payload.items()
-        )
-    )
-    # Count-reducing folding requires exact `str` literal (fail-closed on subclasses).
-    is_notice_dispatched = (
-        type(event_literal) is str and event_literal == "notice.dispatched"
-    )
+    is_record_request_door = False
+    if event_literal == "access.door_answered" and isinstance(payload, Mapping):
+        for pk, pv in payload.items():
+            if type(pk) is not str:
+                raise PermissionError(
+                    "malformed key in exported event payload; "
+                    "refusing bulk export fail-closed"
+                )
+            if pk.casefold() == "scope":
+                if pv is not None and type(pv) is not str:
+                    raise PermissionError(
+                        "malformed scope in exported event payload; "
+                        "refusing bulk export fail-closed"
+                    )
+                if pv is not None and pv.casefold() == "record_request":
+                    is_record_request_door = True
+    is_notice_dispatched = event_literal == "notice.dispatched"
 
     declared_sum = 0
     top_level_max = 0
     rebased_people_sum = 0
     visited_nodes = 0
     ancestors: set[int] = set()
-    # Stack entries: (node, depth, person_key, rebased_stage) where
-    # rebased_stage is 1 for `notice.dispatched.first_channel_she_has`,
+    # Stack entries:
+    # (node, depth, person_key, child_container_person_key, in_subjects_map, rebased_stage)
+    # where `person_key` marks a container directly under a person collection,
+    # `child_container_person_key` propagates person-collection scanning into
+    # nested containers of a Mapping item inside a person-collection list
+    # without counting that item's own scalar metadata fields, and
+    # `rebased_stage` is 1 for `notice.dispatched.first_channel_she_has`,
     # 2 for each channel sub-mapping under it, and 0 everywhere else.
-    stack: list[tuple[Any, int, str | None, int]] = [(payload, 0, None, 0)]
+    stack: list[tuple[Any, int, str | None, str | None, bool, int]] = [
+        (payload, 0, None, None, False, 0)
+    ]
 
     while stack:
-        node, depth, person_key, rebased_stage = stack.pop()
+        (
+            node,
+            depth,
+            person_key,
+            child_container_person_key,
+            in_subjects_map,
+            rebased_stage,
+        ) = stack.pop()
         if node is _EXIT_MARKER:
             ancestors.discard(depth)
             continue
@@ -428,7 +486,7 @@ def _scan_event_payload(
             )
         node_idx = visited_nodes
         ancestors.add(node_id)
-        stack.append((_EXIT_MARKER, node_id, None, 0))
+        stack.append((_EXIT_MARKER, node_id, None, None, False, 0))
 
         if isinstance(node, (list, tuple)):
             if person_key is not None:
@@ -448,10 +506,10 @@ def _scan_event_payload(
                             ),
                         )
                     elif isinstance(item, (list, tuple)):
-                        stack.append((item, depth + 1, person_key, 0))
+                        stack.append((item, depth + 1, person_key, None, False, 0))
                     elif isinstance(item, Mapping):
-                        stack.append((item, depth + 1, None, 0))
-                        contributes_subject = False
+                        stack.append((item, depth + 1, None, person_key, False, 0))
+                        has_person_ref = False
                         for sub_k, sub_v in item.items():
                             if type(sub_k) is not str:
                                 raise PermissionError(
@@ -463,7 +521,12 @@ def _scan_event_payload(
                                 sub_k_cf in _PERSON_REF_KEYS
                                 or sub_k_cf in scoped_person_ref_keys
                             ) and sub_v is not None:
-                                contributes_subject = True
+                                if type(sub_v) is not str:
+                                    raise PermissionError(
+                                        f"malformed {sub_k_cf} in exported event payload; "
+                                        "refusing bulk export fail-closed"
+                                    )
+                                has_person_ref = True
                             elif sub_k_cf in _SUBJECT_COUNT_KEYS or (
                                 is_record_request_door and sub_k_cf == "count"
                             ):
@@ -472,9 +535,7 @@ def _scan_event_payload(
                                         f"malformed {sub_k_cf} in exported event payload; "
                                         "refusing bulk export fail-closed"
                                     )
-                                if sub_v > 0:
-                                    contributes_subject = True
-                        if not contributes_subject:
+                        if not has_person_ref:
                             distinct_subjects.add(
                                 f"__anon_item__:{event_idx}:{node_idx}:"
                                 f"{person_key}:{item_idx}"
@@ -487,31 +548,12 @@ def _scan_event_payload(
             else:
                 for item in node:
                     if isinstance(item, (Mapping, list, tuple)):
-                        stack.append((item, depth + 1, None, 0))
+                        stack.append((item, depth + 1, None, None, False, 0))
             continue
 
-        # `node` is a Mapping
-        if person_key is not None:
-            for sub_idx, (sub_k, sub_v) in enumerate(node.items()):
-                if type(sub_k) is not str:
-                    raise PermissionError(
-                        "malformed key in exported event payload; "
-                        "refusing bulk export fail-closed"
-                    )
-                _add_person_ref(
-                    distinct_subjects,
-                    sub_k,
-                    fallback_token=(
-                        f"__anon_map__:{event_idx}:{node_idx}:"
-                        f"{person_key}:{sub_idx}"
-                    ),
-                )
-                if isinstance(sub_v, (Mapping, list, tuple)):
-                    stack.append((sub_v, depth + 1, None, 0))
-            continue
-
+        # `node` is a Mapping (unified count/ref/collection/subjects scanner)
         dict_max_count = 0
-        for k, v in node.items():
+        for sub_idx, (k, v) in enumerate(node.items()):
             if type(k) is not str:
                 raise PermissionError(
                     "malformed key in exported event payload; "
@@ -533,23 +575,16 @@ def _scan_event_payload(
             if k_cf in _PERSON_REF_KEYS or k_cf in scoped_person_ref_keys:
                 if v is None:
                     continue
-                if isinstance(v, str):
-                    if type(v) is not str:
-                        raise PermissionError(
-                            f"malformed {k_cf} in exported event payload; "
-                            "refusing bulk export fail-closed"
-                        )
-                    _add_person_ref(
-                        distinct_subjects,
-                        v,
-                        fallback_token=f"__anon_ref__:{event_idx}:{node_idx}:{k_cf}",
+                if type(v) is not str:
+                    raise PermissionError(
+                        f"malformed {k_cf} in exported event payload; "
+                        "refusing bulk export fail-closed"
                     )
-                else:
-                    distinct_subjects.add(
-                        f"__malformed_ref__:{event_idx}:{node_idx}:{k_cf}"
-                    )
-                    if isinstance(v, (Mapping, list, tuple)):
-                        stack.append((v, depth + 1, None, 0))
+                _add_person_ref(
+                    distinct_subjects,
+                    v,
+                    fallback_token=f"__anon_ref__:{event_idx}:{node_idx}:{k_cf}",
+                )
                 continue
 
             if rebased_stage == 2 and k_cf == "people" and type(v) is int and v >= 0:
@@ -568,29 +603,23 @@ def _scan_event_payload(
                 )
                 continue
 
+            if in_subjects_map and k_cf in _SUBJECT_MAP_PERSON_KEYS:
+                declared_sum += _enqueue_person_collection(
+                    v,
+                    event_idx=event_idx,
+                    node_idx=node_idx,
+                    key=f"subjects.{k_cf}",
+                    distinct_subjects=distinct_subjects,
+                    stack=stack,
+                    depth=depth,
+                )
+                continue
+
             if k_cf == "subjects":
                 if v is None:
                     continue
                 if isinstance(v, Mapping):
-                    for bucket, bucket_val in v.items():
-                        if type(bucket) is not str:
-                            raise PermissionError(
-                                "malformed key in exported event payload; "
-                                "refusing bulk export fail-closed"
-                            )
-                        bucket_cf = bucket.casefold()
-                        if bucket_cf in _SUBJECT_MAP_PERSON_KEYS:
-                            declared_sum += _enqueue_person_collection(
-                                bucket_val,
-                                event_idx=event_idx,
-                                node_idx=node_idx,
-                                key=f"subjects.{bucket_cf}",
-                                distinct_subjects=distinct_subjects,
-                                stack=stack,
-                                depth=depth,
-                            )
-                        elif isinstance(bucket_val, (Mapping, list, tuple)):
-                            stack.append((bucket_val, depth + 1, None, 0))
+                    stack.append((v, depth + 1, None, None, True, 0))
                 else:
                     declared_sum += _enqueue_person_collection(
                         v,
@@ -609,22 +638,61 @@ def _scan_event_payload(
                 and k_cf == "first_channel_she_has"
                 and isinstance(v, Mapping)
             ):
-                stack.append((v, depth + 1, None, 1))
+                stack.append((v, depth + 1, None, None, False, 1))
                 continue
 
             if rebased_stage == 1 and isinstance(v, Mapping):
-                stack.append((v, depth + 1, None, 2))
+                stack.append((v, depth + 1, None, None, False, 2))
+                continue
+
+            if person_key is not None:
+                _add_person_ref(
+                    distinct_subjects,
+                    k,
+                    fallback_token=(
+                        f"__anon_map__:{event_idx}:{node_idx}:"
+                        f"{person_key}:{sub_idx}"
+                    ),
+                )
+                if isinstance(v, (Mapping, list, tuple)):
+                    stack.append((v, depth + 1, person_key, None, False, 0))
+                elif isinstance(v, str):
+                    if type(v) is not str:
+                        raise PermissionError(
+                            f"malformed {person_key} value in exported event payload; "
+                            "refusing bulk export fail-closed"
+                        )
+                    if v:
+                        _add_person_ref(
+                            distinct_subjects,
+                            v,
+                            fallback_token=(
+                                f"__anon_map_val__:{event_idx}:{node_idx}:"
+                                f"{person_key}:{sub_idx}"
+                            ),
+                        )
                 continue
 
             if isinstance(v, (Mapping, list, tuple)):
-                stack.append((v, depth + 1, None, 0))
+                stack.append(
+                    (v, depth + 1, child_container_person_key, None, False, 0)
+                )
 
         if depth == 0:
             top_level_max = dict_max_count
         else:
             declared_sum += dict_max_count
 
-    return declared_sum + max(top_level_max, rebased_people_sum)
+    return (max(top_level_max, rebased_people_sum), declared_sum)
+
+
+def _canonical_exact_str_uuid(value: Any, *, field: str) -> str | None:
+    if type(value) is not str:
+        return None
+    try:
+        return _canonicalize_exact_uuid(value, field=field)
+    except ValueError:
+        return None
 
 
 def _reassessed_dedup_key(event: Mapping[str, Any]) -> tuple[str, str] | None:
@@ -638,74 +706,198 @@ def _reassessed_dedup_key(event: Mapping[str, Any]) -> tuple[str, str] | None:
     literal = event.get("literal")
     if type(literal) is not str or literal != "impact.reassessed":
         return None
-    card_id = event.get("card_id")
-    if type(card_id) is not str:
+    clean_card = _canonical_exact_str_uuid(event.get("card_id"), field="card_id")
+    if clean_card is None:
         return None
     payload = event.get("payload")
     if not isinstance(payload, Mapping):
         return None
-    notice_id = payload.get("notice_id")
-    if type(notice_id) is not str:
-        return None
-    try:
-        clean_card = _canonicalize_exact_uuid(card_id, field="card_id")
-        clean_notice = _canonicalize_exact_uuid(notice_id, field="notice_id")
-    except ValueError:
+    clean_notice = _canonical_exact_str_uuid(payload.get("notice_id"), field="notice_id")
+    if clean_notice is None:
         return None
     return (clean_card, clean_notice)
+
+
+def _build_snapshot_notice_lineage(
+    events: Sequence[Mapping[str, Any]],
+) -> dict[tuple[str, str], str]:
+    """Map `(card_id, snapshot_id) -> notice_id` ONLY when verified exact-`str`
+    UUID lineage on the SAME `card_id` unambiguously links `snapshot_id` (or
+    `new_snapshot_id`) to a single canonical `notice_id` via an event in
+    `_NOTICE_LINEAGE_LITERALS`."""
+    snapshot_to_notices: dict[tuple[str, str], set[str]] = {}
+    for event in events:
+        if not isinstance(event, Mapping):
+            continue
+        literal = event.get("literal")
+        if type(literal) is not str or literal not in _NOTICE_LINEAGE_LITERALS:
+            continue
+        clean_card = _canonical_exact_str_uuid(event.get("card_id"), field="card_id")
+        if clean_card is None:
+            continue
+        payload = event.get("payload")
+        if not isinstance(payload, Mapping):
+            continue
+        clean_notice = _canonical_exact_str_uuid(
+            payload.get("notice_id"), field="notice_id"
+        )
+        if clean_notice is None:
+            continue
+        for snap_key in ("snapshot_id", "new_snapshot_id"):
+            clean_snap = _canonical_exact_str_uuid(
+                payload.get(snap_key), field=snap_key
+            )
+            if clean_snap is not None:
+                snapshot_to_notices.setdefault((clean_card, clean_snap), set()).add(
+                    clean_notice
+                )
+    return {
+        (cid, sid): next(iter(nids))
+        for (cid, sid), nids in snapshot_to_notices.items()
+        if len(nids) == 1
+    }
+
+
+def _notice_lifecycle_dedup_key(
+    event: Mapping[str, Any],
+    *,
+    linked_notice_for_snapshot: Mapping[tuple[str, str], str],
+) -> tuple[str, str] | None:
+    """Return canonical `(card_id, notice_id)` when `event` is one of
+    `{impact.assessed, notice.dispatched, impact.reassessed}` tied by verified
+    canonical UUID lineage on the same `card_id`. Unlinked `impact.assessed`,
+    non-lifecycle events, distinct cards/notices, and malformed IDs return
+    `None` (strictly additive)."""
+    literal = event.get("literal")
+    if type(literal) is not str or literal not in _NOTICE_COUNT_DEDUP_LITERALS:
+        return None
+    clean_card = _canonical_exact_str_uuid(event.get("card_id"), field="card_id")
+    if clean_card is None:
+        return None
+    payload = event.get("payload")
+    if not isinstance(payload, Mapping):
+        return None
+    if literal in ("notice.dispatched", "impact.reassessed"):
+        clean_notice = _canonical_exact_str_uuid(
+            payload.get("notice_id"), field="notice_id"
+        )
+        return (clean_card, clean_notice) if clean_notice is not None else None
+    clean_snap = _canonical_exact_str_uuid(
+        payload.get("snapshot_id"), field="snapshot_id"
+    )
+    if clean_snap is None:
+        return None
+    linked_notice = linked_notice_for_snapshot.get((clean_card, clean_snap))
+    return (clean_card, linked_notice) if linked_notice is not None else None
+
+
+def _is_active_bulk_export_ceremony_event(
+    event: Mapping[str, Any],
+    *,
+    request_id: str,
+) -> bool:
+    """True strictly for folded card-free `dual_control` ceremony rows belonging
+    to the exact active `bulk_person_export` `request_id` being executed now."""
+    if event.get("card_id") is not None:
+        return False
+    literal = event.get("literal")
+    if type(literal) is not str or literal != _dual_control.DUAL_CONTROL_EVENT_LITERAL:
+        return False
+    payload = event.get("payload")
+    if not isinstance(payload, Mapping):
+        return False
+    scope = payload.get("scope")
+    power_kind = payload.get("power_kind")
+    if (
+        type(scope) is not str
+        or scope != "dual_control"
+        or type(power_kind) is not str
+        or power_kind != _dual_control.POWER_BULK_PERSON_EXPORT
+    ):
+        return False
+    if "act" in payload:
+        act = payload.get("act")
+        if type(act) is not str or act not in ("initiated", "countersigned"):
+            return False
+    ev_req_id = _canonical_exact_str_uuid(payload.get("request_id"), field="request_id")
+    return ev_req_id == request_id
 
 
 def estimate_exported_subjects(
     events: Sequence[Mapping[str, Any]],
     *,
     snapshot_subject_sum: int = 0,
+    exclude_dual_control_request_id: str | None = None,
 ) -> int:
     """Compute the fail-closed affected-subject count for an exported event list.
 
     Takes the maximum of:
       - `snapshot_subject_sum` (from `spine.impact_snapshots`),
       - distinct person subjects observed across event actors (for every event
-        whose `actor_type` is not an exact `str` in `('ai_run', 'system_job')`)
-        and across all event payloads, and
+        whose `actor_type` is not an exact `str` in `('ai_run', 'system_job')`,
+        excluding only the active bulk-export ceremony's own folded rows when
+        `exclude_dual_control_request_id` is supplied) and across all event
+        payloads, and
       - `deduped_declared_sum`: the sum of declared subject counts across
-        exported events, deduplicating repeated `impact.reassessed` events for
-        the same valid `(card_id, notice_id)` via `max` while keeping distinct
-        `(card_id, notice_id)` pairs, reassessment events lacking a valid
-        `(card_id, notice_id)`, and all non-reassessment events strictly
-        additive so splitting subjects across rows or cards cannot evade the cap.
+        exported events, keeping all nested `declared_sum` strictly additive
+        while deduplicating ONLY top-level audience counts across verified
+        canonical UUID `(card_id, notice_id)` / `(card_id, snapshot_id)`
+        lineage on `{impact.assessed, notice.dispatched, impact.reassessed}`
+        for the same card.
     """
     if type(snapshot_subject_sum) is not int or snapshot_subject_sum < 0:
         raise PermissionError(
             "malformed snapshot subject sum; refusing bulk export fail-closed"
         )
+    canon_exclude_req = (
+        _canonicalize_exact_uuid(
+            exclude_dual_control_request_id,
+            field="exclude_dual_control_request_id",
+        )
+        if exclude_dual_control_request_id is not None
+        else None
+    )
+    linked_notice_for_snapshot = _build_snapshot_notice_lineage(events)
     distinct_subjects: set[str] = set()
     event_subject_sum = 0
-    reassessed_max_by_notice: dict[tuple[str, str], int] = {}
+    notice_max_by_key: dict[tuple[str, str], int] = {}
     for idx, event in enumerate(events):
         if not isinstance(event, Mapping):
             raise PermissionError(
                 "malformed exported event row; refusing bulk export fail-closed"
             )
-        if not _is_machine_actor_type(event.get("actor_type")):
+        is_active_ceremony = (
+            canon_exclude_req is not None
+            and _is_active_bulk_export_ceremony_event(
+                event, request_id=canon_exclude_req
+            )
+        )
+        if not is_active_ceremony and not _is_machine_actor_type(
+            event.get("actor_type")
+        ):
             _add_person_ref(
                 distinct_subjects,
                 event.get("actor_ref"),
                 fallback_token=f"__unidentified_actor__:{idx}",
             )
-        event_declared = _scan_event_payload(
+        top_level_declared, nested_declared = _scan_event_payload(
             event.get("payload"),
             event_idx=idx,
             distinct_subjects=distinct_subjects,
             event_literal=event.get("literal"),
         )
-        dedup_key = _reassessed_dedup_key(event)
+        event_subject_sum += nested_declared
+        dedup_key = _notice_lifecycle_dedup_key(
+            event,
+            linked_notice_for_snapshot=linked_notice_for_snapshot,
+        )
         if dedup_key is not None:
-            prev = reassessed_max_by_notice.get(dedup_key, 0)
-            if event_declared > prev:
-                reassessed_max_by_notice[dedup_key] = event_declared
+            prev = notice_max_by_key.get(dedup_key, 0)
+            if top_level_declared > prev:
+                notice_max_by_key[dedup_key] = top_level_declared
         else:
-            event_subject_sum += event_declared
-    deduped_declared_sum = event_subject_sum + sum(reassessed_max_by_notice.values())
+            event_subject_sum += top_level_declared
+    deduped_declared_sum = event_subject_sum + sum(notice_max_by_key.values())
     return max(snapshot_subject_sum, len(distinct_subjects), deduped_declared_sum)
 
 
@@ -721,10 +913,9 @@ def _can_open_readonly_snapshot(conn) -> bool:
     return bool(autocommit) and status == psycopg.pq.TransactionStatus.IDLE
 
 
-def _db_now(conn) -> datetime:
-    with conn.cursor() as cur:
-        cur.execute("SELECT clock_timestamp()")
-        row = cur.fetchone()
+def _db_now_in_cursor(cur) -> datetime:
+    cur.execute("SELECT clock_timestamp()")
+    row = cur.fetchone()
     if row is None or type(row[0]) is not datetime:
         raise PermissionError("unable to read database clock for dual-control check")
     return _dual_control.validate_clock(row[0])
@@ -1066,18 +1257,58 @@ def _enforce_bulk_export_dual_control(
         card_id=card_id,
         scoped=scoped,
     )
-    dc_now = dual_control_now if dual_control_now is not None else _db_now(conn)
-    _dual_control.authorize_bulk_person_export(
-        conn,
-        tenant_id=tenant_id,
-        request_id=dual_control_request_id,
+    if dual_control_now is not None:
+        _dual_control.authorize_bulk_person_export(
+            conn,
+            tenant_id=tenant_id,
+            request_id=dual_control_request_id,
+            export_scope=export_scope,
+            subject_count=subject_count,
+            query_hash=query_hash,
+            executed_by_ref=executed_by_ref,
+            now=dual_control_now,
+            consume=True,
+        )
+        return
+
+    # Evaluate `clock_timestamp()` STRICTLY inside the `READ COMMITTED`
+    # consumption transaction AFTER locking `spine.dual_control_requests FOR UPDATE`
+    # so a pre-lock clock read can never outlive expiry under lock contention.
+    target_ref, payload = _dual_control.build_bulk_person_export_payload(
         export_scope=export_scope,
         subject_count=subject_count,
         query_hash=query_hash,
-        executed_by_ref=executed_by_ref,
-        now=dc_now,
-        consume=True,
     )
+    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
+    _dual_control.compute_action_commitment(
+        tenant_id=tenant_id,
+        power_kind=_dual_control.POWER_BULK_PERSON_EXPORT,
+        target_ref=target_ref,
+        action_payload=payload,
+        zone=None,
+    )
+    _dual_control._assert_connection_contract(conn)
+    with conn.transaction():
+        with conn.cursor() as cur:
+            _dual_control._assert_tx_read_committed(cur)
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT 1 FROM spine.dual_control_requests "
+                "WHERE tenant_id = %s AND request_id = %s FOR UPDATE",
+                (tenant_id, dual_control_request_id),
+            )
+            dc_now = _db_now_in_cursor(cur)
+        _dual_control._consume_dual_control_in_tx(
+            conn,
+            tenant_id=tenant_id,
+            request_id=dual_control_request_id,
+            power_kind=_dual_control.POWER_BULK_PERSON_EXPORT,
+            target_ref=target_ref,
+            action_payload=payload,
+            executed_by_ref=validated_executor,
+            now=dc_now,
+            zone=None,
+        )
 
 
 def _select_scoped_anchor(
@@ -1210,10 +1441,21 @@ def export_card(
         card_id=canon_card,
         scoped=False,
     )
-    subject_count = estimate_exported_subjects(
+    raw_subject_count = estimate_exported_subjects(
         events,
         snapshot_subject_sum=snapshot_sum,
     )
+    if req_id is not None and raw_subject_count > threshold:
+        adjusted_count = estimate_exported_subjects(
+            events,
+            snapshot_subject_sum=snapshot_sum,
+            exclude_dual_control_request_id=req_id,
+        )
+        subject_count = (
+            adjusted_count if adjusted_count > threshold else raw_subject_count
+        )
+    else:
+        subject_count = raw_subject_count
     _enforce_bulk_export_dual_control(
         conn,
         tenant_id=canon_tenant,
