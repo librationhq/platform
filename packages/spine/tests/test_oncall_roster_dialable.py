@@ -75,6 +75,12 @@ class TheRosterDoorOnTheFictionalCampus(unittest.TestCase):
         from packages.spine.api.app import app
         cls.client = TestClient(app)
         cls.conn = _session(A)
+        with cls.conn.cursor() as cur:
+            for handle in ("nr-oncall", "nr-backup"):
+                cur.execute(
+                    "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+                    "VALUES (%s, %s, %s, crypt(%s, gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                    (A, handle, f"Seat {handle}", PW))
         r = cls.client.post("/api/console/session/login", json={"handle": SEAT, "password": PW})
         assert r.status_code == 200, r.text
 

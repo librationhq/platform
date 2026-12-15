@@ -372,6 +372,12 @@ class RoundBound(unittest.TestCase):
         with cls.owner.cursor() as cur:
             cur.execute("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
                         "VALUES (%s, 'round-946', 'round-946 campus', true)", (T2,))
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+                        "VALUES (%s, %s, 'Round Backup', crypt(%s, gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                        (T1, BACKUP_SEAT, wc.PW))
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+                        "VALUES (%s, %s, 'Round T2 On-Call', crypt(%s, gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                        (T2, T2_SEAT, wc.PW))
             cur.execute("INSERT INTO spine.oncall_roster (tenant_id, revision, slot, seat_ref, endpoint, set_by) "
                         "VALUES (%s, 1, 'primary', %s, %s, 'fixture')", (T2, T2_SEAT, EP_T2))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) VALUES (%s, %s)",

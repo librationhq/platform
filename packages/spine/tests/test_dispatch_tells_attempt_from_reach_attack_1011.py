@@ -166,9 +166,10 @@ class DispatchAttemptsAttack1011(unittest.TestCase):
             setup.execute("SELECT set_config('app.tenant_id',%s,false)", (tenant,))
             setup.execute("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
                           "VALUES (%s, %s, 'Fictional Attack Campus', true)", (tenant, slug + tenant[:8]))
-            setup.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
-                          "SELECT %s, handle, display_name, password_hash, true FROM spine.operators "
-                          "WHERE tenant_id = %s AND handle = %s", (tenant, db_util.TENANT, SEAT))
+            for handle in (SEAT, SEAT_A, SEAT_B, SEAT_C, SEAT_D, RIVAL_SEAT):
+                setup.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
+                              "SELECT %s, %s, display_name, password_hash, true FROM spine.operators "
+                              "WHERE tenant_id = %s AND handle = %s", (tenant, handle, db_util.TENANT, SEAT))
             setup.execute("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) VALUES (%s, %s)",
                           (tenant, ROW_SEAT))
         conn = psycopg.connect(db_util.DSN, autocommit=True)

@@ -148,7 +148,10 @@ from packages.spine.notify.freeze import send_frozen
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.notify.twilio_shape import DEADLINE_FLOOR
-from packages.spine.paging import _appeal_seat_eligible_sql
+from packages.spine.paging import (
+    _appeal_seat_eligible_sql,
+    _operational_seat_eligible_sql,
+)
 from packages.spine.reasons import (
     has_visible_character,
     require_visible_single_line,
@@ -459,10 +462,12 @@ def _escalate_one(cur, tenant_id, page_id):
             else:
                 cur.execute(
                     "SELECT r.revision FROM spine.oncall_roster r "
-                    "WHERE r.tenant_id = %s AND r.slot = 'backup' "
+                    "WHERE r.tenant_id = %(t)s AND r.slot = 'backup' "
                     "  AND r.revision = (SELECT max(m.revision) "
-                    "    FROM spine.oncall_roster m WHERE m.tenant_id = %s)",
-                    (tenant_id, tenant_id))
+                    "    FROM spine.oncall_roster m "
+                    "    WHERE m.tenant_id = %(t)s) "
+                    "  AND " + _operational_seat_eligible_sql("r.seat_ref"),
+                    {"t": tenant_id})
             backup = cur.fetchone()
     if backup is not None:
         minutes, version = _backup_clock(cur)
@@ -725,8 +730,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
             "  AND r.tenant_id = %(t)s AND a.try_no = 1 "
             "  AND a.state = 'unknown' AND p.acked_at IS NULL "
-            "  AND (p.subject_kind <> %(appeal_kind)s OR ("
-            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id") + ")) "
+            "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
+            + ") ELSE ("
+            + _operational_seat_eligible_sql("r.seat_ref")
+            + ") END "
             "  AND ((a.slot = 'primary' AND (NOT EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
             "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id) "
@@ -739,11 +747,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             # DRAFT (ruling 339): manual phase does not cancel the bound
             # backup's one eligible unknown retry.
             "    AND d.phase IN ('backup', 'manual_required')) "
-            # Issue #730: a direct-to-backup first try on an appeal page
-            # retries on backup before escalation as well.
-            "    OR (p.subject_kind = %(appeal_kind)s AND NOT EXISTS ("
+            # Issues #730 & #3159: a direct-to-backup first try (appeal or
+            # operational failover) retries on backup before escalation too.
+            "    OR NOT EXISTS ("
             "    SELECT 1 FROM spine.page_deliveries d WHERE "
-            "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id))))) "
+            "    d.tenant_id = a.tenant_id AND d.page_id = a.page_id)))) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts b "
             "    WHERE b.tenant_id = %(t)s AND b.page_id = a.page_id "
             "      AND b.slot = a.slot AND b.try_no = 2)",
@@ -775,8 +783,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  AND r.tenant_id = %(t)s "
             "  AND d.phase IN ('backup', 'manual_required') "
             "  AND p.acked_at IS NULL "
-            "  AND (p.subject_kind <> %(appeal_kind)s OR ("
-            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id") + ")) "
+            "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
+            + ") ELSE ("
+            + _operational_seat_eligible_sql("r.seat_ref")
+            + ") END "
             "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
             "    WHERE a.tenant_id = %(t)s AND a.page_id = d.page_id "
             "      AND a.slot = 'backup' AND a.try_no = 1) "
@@ -815,7 +826,9 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("%(backup_seat)s::text",
                                         "p.subject_id")
-            + ") ELSE FALSE END")
+            + ") ELSE ("
+            + _operational_seat_eligible_sql("%(backup_seat)s::text")
+            + ") END")
     else:
         backup_elig_sql = "FALSE"
     with conn.cursor() as cur:
@@ -824,7 +837,9 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "  CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
             + _appeal_seat_eligible_sql("%(primary_seat)s::text",
                                         "p.subject_id")
-            + ") ELSE TRUE END, "
+            + ") ELSE ("
+            + _operational_seat_eligible_sql("%(primary_seat)s::text")
+            + ") END, "
             + backup_elig_sql + " "
             "FROM spine.pages p "
             "WHERE p.tenant_id = %(t)s AND p.acked_at IS NULL "
@@ -836,6 +851,9 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "ORDER BY p.sent_at, p.page_id",
             due_params)
         due = cur.fetchall()
+    backup_has_endpoint = (
+        backup_endpoint is not None
+        and has_visible_character(backup_endpoint))
     for (page_id, subject_kind, contact_ref, primary_eligible,
          backup_eligible) in due:
         if page_id in touched:
@@ -848,9 +866,6 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             # deliver try 1 directly to an eligible backup, or suppress SMS
             # and move directly to manual_required when no roster slot is
             # eligible.
-            backup_has_endpoint = (
-                backup_endpoint is not None
-                and has_visible_character(backup_endpoint))
             if (primary_eligible
                     and not (backup_eligible and backup_has_endpoint
                              and contact_ref == backup_seat)):
@@ -863,7 +878,20 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                     out["manual"] += 1
                 continue
         else:
-            slot, target_endpoint = "primary", endpoint
+            # Issue #3159: a non-appeal page never texts a departed, unknown,
+            # or Ruling-140 shield roster seat. Deliver to an eligible primary;
+            # otherwise fall over directly to an eligible backup, or suppress
+            # SMS and move directly to manual_required when no roster slot is
+            # eligible.
+            if primary_eligible:
+                slot, target_endpoint = "primary", endpoint
+            elif backup_eligible and backup_has_endpoint:
+                slot, target_endpoint = "backup", backup_endpoint
+            else:
+                if _manual_unroutable_appeal(
+                        conn, tenant_id=tenant_id, page_id=page_id):
+                    out["manual"] += 1
+                continue
         attempt_id = uuid.uuid4()
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot=slot,
@@ -959,14 +987,17 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 "       now() + %(lease)s "
                 "FROM spine.pages p WHERE p.tenant_id = %(t)s "
                 "  AND p.page_id = %(page_id)s AND p.acked_at IS NULL "
-                # Issue #730: an appeal-page delivery intent never admits a
-                # contested, shield, or inactive roster seat on either slot.
-                "  AND (p.subject_kind <> %(appeal_kind)s "
-                "    OR EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE "
-                "      r.tenant_id = %(t)s AND r.revision = %(revision)s "
-                "      AND r.slot = %(slot)s AND ("
+                # Issues #730 & #3159: delivery intent never admits a
+                # departed, unknown, or shield roster seat on either slot
+                # (nor a contested seat on an appeal page).
+                "  AND EXISTS (SELECT 1 FROM spine.oncall_roster r WHERE "
+                "    r.tenant_id = %(t)s AND r.revision = %(revision)s "
+                "    AND r.slot = %(slot)s AND ("
+                "      CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
                 + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
-                + "))) "
+                + ") ELSE ("
+                + _operational_seat_eligible_sql("r.seat_ref")
+                + ") END)) "
                 "  AND ((%(slot)s = 'primary' AND (NOT EXISTS ("
                 "    SELECT 1 FROM spine.page_deliveries d WHERE "
                 "    d.tenant_id = p.tenant_id AND d.page_id = p.page_id) "
@@ -981,11 +1012,9 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
                 # intent; a recorded manual claim does not count as ACK.
                 "    AND d.phase IN ('backup', 'manual_required') "
                 "    AND d.roster_revision = %(revision)s) "
-                # Issue #730: direct-to-backup delivery for an appeal page
-                # whose primary is blocked while this revision's backup is
-                # eligible (even if contact_ref names a different holder).
-                "    OR (p.subject_kind = %(appeal_kind)s "
-                "    AND (%(try_no)s <> 1 OR NOT EXISTS (SELECT 1 "
+                # Issues #730 & #3159: direct-to-backup delivery when primary
+                # is ineligible while this revision's backup is eligible.
+                "    OR ((%(try_no)s <> 1 OR NOT EXISTS (SELECT 1 "
                 "      FROM spine.page_delivery_attempts a0 WHERE "
                 "      a0.tenant_id = p.tenant_id AND a0.page_id = p.page_id "
                 "      AND a0.try_no = 1)) "

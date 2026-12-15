@@ -93,7 +93,7 @@ class DispatchTellsAttemptFromReach(unittest.TestCase):
             setup.execute("SELECT set_config('app.tenant_id',%s,false)", (self.t,))
             setup.execute("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
                           "VALUES (%s, %s, 'Fictional Dispatch Campus', true)", (self.t, "disp-" + self.t[:8]))
-            for handle in (SEAT, SEAT_A):   # SEAT_A, the roster's primary, answers its page (#547)
+            for handle in (SEAT, SEAT_A, SEAT_B):   # roster seats are active operators (#547, #3159)
                 setup.execute("INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash, active) "
                               "SELECT %s, %s, display_name, password_hash, true FROM spine.operators "
                               "WHERE tenant_id = %s AND handle = %s", (self.t, handle, db_util.TENANT, SEAT))

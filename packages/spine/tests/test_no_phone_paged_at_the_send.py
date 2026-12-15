@@ -92,6 +92,11 @@ class NoPhonePagedAtTheSend(unittest.TestCase):
         """The on-call: the page lane's contact and the roster's primary
         seat, set by a signed-in seat through the console's route."""
         with self.conn.cursor() as cur:
+            cur.execute("INSERT INTO spine.operators (tenant_id, handle, "
+                        "display_name, password_hash) VALUES (%s,%s,"
+                        "'On-Call Fictional',crypt('meridian-sandbox',"
+                        "gen_salt('bf'))) ON CONFLICT DO NOTHING",
+                        (T1, ONCALL))
             cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, "
                         "contact_ref) VALUES (%s,%s) ON CONFLICT DO NOTHING",
                         (T1, ONCALL))

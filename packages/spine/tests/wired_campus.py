@@ -79,6 +79,11 @@ def open_release(conn) -> str:
             "INSERT INTO spine.graph_releases (tenant_id, release_id, ontology_release, compiled_from) "
             "VALUES (%s,%s,%s,%s)",
             (T1, RELEASE, ontology, '{"source":"synthetic fixture","ingestion_run":"wired"}'))
+        cur.execute(
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+            "password_hash) VALUES (%s, %s, 'Wired On-Call', "
+            "crypt(%s, gen_salt('bf'))) ON CONFLICT DO NOTHING",
+            (T1, ONCALL, PW))
     return ontology
 
 
