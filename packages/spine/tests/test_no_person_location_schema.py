@@ -534,6 +534,69 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[Token]:
 
 
 # Statement splitting, recursive body lexing, and DDL/location auditing.
+def _is_label_prev(tokens: list[Token], idx: int) -> bool:
+    """True when `tokens[idx]` is a `ColLabel` (`.name` or `AS name`), not a block/CASE keyword."""
+    return idx > 0 and (
+        (tokens[idx - 1].kind == "OP" and tokens[idx - 1].value == ".")
+        or _is_kw(tokens[idx - 1], "as")
+    )
+
+
+def _has_routine_header_before(tokens: list[Token], pos: int) -> bool:
+    """True only when `BEGIN ATOMIC` at `pos` follows a `CREATE [OR REPLACE] FUNCTION|PROCEDURE (...)` header."""
+    start = 0
+    depth = 0
+    for k in range(pos - 1, -1, -1):
+        t = tokens[k]
+        if t.kind == "OP" and t.value == ")":
+            depth += 1
+        elif t.kind == "OP" and t.value == "(":
+            depth = max(0, depth - 1)
+        elif depth == 0 and t.kind == "OP" and t.value == ";":
+            start = k + 1
+            break
+    pdepth = 0
+    saw_create = False
+    in_routine = False
+    saw_params = False
+    k = start
+    while k < pos:
+        t = tokens[k]
+        if t.kind == "OP" and t.value == "(":
+            pdepth += 1
+            k += 1
+            continue
+        if t.kind == "OP" and t.value == ")":
+            if pdepth == 1 and in_routine:
+                saw_params = True
+            pdepth = max(0, pdepth - 1)
+            k += 1
+            continue
+        if pdepth != 0 or t.kind != "IDENT":
+            k += 1
+            continue
+        if t.value == "begin" and not _is_label_prev(tokens, k) and k + 1 < pos and _is_kw(tokens[k + 1], "atomic"):
+            if in_routine and saw_params:
+                in_routine = False
+                saw_params = False
+                saw_create = False
+            k += 2
+            continue
+        if t.value == "create" and (k == start or _is_stmt_or_block_start(tokens, k)):
+            saw_create = True
+            in_routine = False
+            saw_params = False
+        elif saw_create:
+            if t.value in ("function", "procedure"):
+                in_routine = True
+                saw_params = False
+                saw_create = False
+            elif t.value not in ("or", "replace"):
+                saw_create = False
+        k += 1
+    return in_routine and saw_params
+
+
 def _find_matching_atomic_end(stmt: list[Token], begin_idx: int) -> int:
     """Return index of the `END` matching `BEGIN ATOMIC` at `begin_idx`, or `len(stmt)`."""
     pdepth = 0
@@ -546,9 +609,13 @@ def _find_matching_atomic_end(stmt: list[Token], begin_idx: int) -> int:
         elif t.kind == "OP" and t.value == ")":
             pdepth = max(0, pdepth - 1)
         elif pdepth == 0 and t.kind == "IDENT":
-            prev_is_dot = k > 0 and stmt[k - 1].kind == "OP" and stmt[k - 1].value == "."
-            if not prev_is_dot:
-                if t.value == "begin" and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
+            if not _is_label_prev(stmt, k):
+                if (
+                    t.value == "begin"
+                    and k + 1 < len(stmt)
+                    and _is_kw(stmt[k + 1], "atomic")
+                    and _has_routine_header_before(stmt, k)
+                ):
                     stack.append("atomic")
                     k += 2
                     continue
@@ -576,9 +643,13 @@ def _split_statements(tokens: list[Token]) -> list[list[Token]]:
             i += 1
             continue
         if depth == 0 and tok.kind == "IDENT":
-            prev_is_dot = i > 0 and tokens[i - 1].kind == "OP" and tokens[i - 1].value == "."
-            if not prev_is_dot:
-                if tok.value == "begin" and i + 1 < len(tokens) and _is_kw(tokens[i + 1], "atomic"):
+            if not _is_label_prev(tokens, i):
+                if (
+                    tok.value == "begin"
+                    and i + 1 < len(tokens)
+                    and _is_kw(tokens[i + 1], "atomic")
+                    and _has_routine_header_before(cur, len(cur))
+                ):
                     atomic_stack.append("atomic")
                     cur.append(tok)
                     cur.append(tokens[i + 1])
@@ -1146,8 +1217,8 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
             if pdepth != 0 or bdepth != 0:
                 k += 1
                 continue
-            prev_is_dot = k > 0 and stmt[k - 1].kind == "OP" and stmt[k - 1].value == "."
-            if _is_kw(t, "begin") and not prev_is_dot and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
+            prev_is_label = _is_label_prev(stmt, k)
+            if _is_kw(t, "begin") and not prev_is_label and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic") and saw_param_list and return_idx < 0:
                 k = _find_matching_atomic_end(stmt, k) + 1
                 continue
             if return_idx < 0 and saw_param_list and _is_sql_body_return_kw(stmt, k):
@@ -1155,11 +1226,11 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
                 k += 1
                 continue
             if return_idx >= 0:
-                if _is_kw(t, "case") and not prev_is_dot:
+                if _is_kw(t, "case") and not prev_is_label:
                     case_depth += 1
                     k += 1
                     continue
-                if _is_kw(t, "end") and not prev_is_dot and case_depth > 0:
+                if _is_kw(t, "end") and not prev_is_label and case_depth > 0:
                     case_depth -= 1
                     k += 1
                     continue
@@ -1406,12 +1477,14 @@ def _audit_drop_clause(state: _AuditState, stmt: list[Token], start: int) -> Non
         state.add(line, "forbidden-ddl", f"DROP {obj.upper()} {target}")
         return
     elif obj == "operator":
-        j = _skip_words(stmt, j, ("if", "exists"))
-        k = j
+        k = _skip_words(stmt, j, ("if", "exists"))
         while k < len(stmt):
             if _is_kw(stmt[k], "cascade") or _is_kw(stmt[k], "restrict"):
                 break
-            op_target, k = _read_operator_qname(stmt, k)
+            op_target, nxt_k = _read_operator_qname(stmt, k)
+            if nxt_k == k:
+                break
+            k = nxt_k
             _check_target_schema(state, line, op_target, "DROP OPERATOR")
             state.add(line, "forbidden-ddl", f"DROP OPERATOR {op_target}")
             if k < len(stmt) and stmt[k].kind == "OP" and stmt[k].value == "(":
@@ -1421,10 +1494,30 @@ def _audit_drop_clause(state: _AuditState, stmt: list[Token], start: int) -> Non
             else:
                 break
         return
+    elif (
+        obj == "text"
+        and j + 1 < len(stmt)
+        and _is_kw(stmt[j], "search")
+        and _ident_low(stmt[j + 1]) in ("configuration", "dictionary", "parser", "template")
+    ):
+        obj, j = f"text search {_ident_low(stmt[j + 1])}", j + 2
     if obj == "schema":
-        schema_name = _read_qname(stmt, _skip_words(stmt, j, ("if", "exists")))[0]
-        if schema_name in SYSTEM_SCHEMAS:
-            state.add(line, "forbidden-system-schema", f"DROP SCHEMA {schema_name}")
+        k = _skip_words(stmt, j, ("if", "exists"))
+        while k < len(stmt):
+            if _is_kw(stmt[k], "cascade") or _is_kw(stmt[k], "restrict"):
+                break
+            schema_name, nxt_k = _read_qname(stmt, k)
+            if nxt_k == k:
+                break
+            k = nxt_k
+            if schema_name in SYSTEM_SCHEMAS:
+                state.add(line, "forbidden-system-schema", f"DROP SCHEMA {schema_name}")
+            elif schema_name and schema_name not in ALLOWED_SCHEMAS:
+                state.add(line, "unallowlisted-schema", f"DROP SCHEMA {schema_name}")
+            if k < len(stmt) and stmt[k].kind == "OP" and stmt[k].value == ",":
+                k += 1
+            else:
+                break
         return
     if obj in ("trigger", "policy", "rule"):
         j = _skip_words(stmt, j, ("if", "exists"))
@@ -1433,11 +1526,30 @@ def _audit_drop_clause(state: _AuditState, stmt: list[Token], start: int) -> Non
         if k + 1 < len(stmt):
             _check_target_schema(state, line, _read_qname(stmt, k + 1)[0], f"DROP {obj.upper()} ON")
         return
-    if obj in ("index",):
+    if obj == "index":
         j = _skip_words(stmt, j, ("concurrently",))
-    if obj in ("table", "view", "function", "procedure", "routine", "type", "domain", "sequence", "index"):
-        target, _ = _read_qname(stmt, _skip_words(stmt, j, ("if", "exists")))
-        _check_target_schema(state, line, target, f"DROP {obj.upper()}")
+    if obj in (
+        "table", "view", "function", "procedure", "routine", "aggregate",
+        "type", "domain", "sequence", "index", "collation", "conversion",
+        "statistics", "publication", "subscription",
+        "text search configuration", "text search dictionary",
+        "text search parser", "text search template",
+    ):
+        k = _skip_words(stmt, j, ("if", "exists"))
+        while k < len(stmt):
+            if _is_kw(stmt[k], "cascade") or _is_kw(stmt[k], "restrict"):
+                break
+            target, nxt_k = _read_qname(stmt, k)
+            if nxt_k == k:
+                break
+            k = nxt_k
+            _check_target_schema(state, line, target, f"DROP {obj.upper()}")
+            if k < len(stmt) and stmt[k].kind == "OP" and stmt[k].value == "(":
+                _, k = _split_paren_items(stmt, k)
+            if k < len(stmt) and stmt[k].kind == "OP" and stmt[k].value == ",":
+                k += 1
+            else:
+                break
 
 
 def _audit_prepare_clause(state: _AuditState, stmt: list[Token], start: int) -> None:
@@ -1460,10 +1572,11 @@ def _is_trailing_fn_opt_kw(stmt: list[Token], k: int, return_idx: int) -> bool:
     if k <= return_idx + 1 or k + 1 >= len(stmt):
         return False
     prev = stmt[k - 1]
+    prev_is_dot_attr = k >= 2 and stmt[k - 2].kind == "OP" and stmt[k - 2].value == "."
     prev_is_expr_end = (
         prev.kind in ("QIDENT", "STRING", "NUMBER")
         or (prev.kind == "OP" and (prev.value in (")", "]") or prev.value.startswith("$")))
-        or (prev.kind == "IDENT" and prev.value not in _NON_EXPR_END_KWS)
+        or (prev.kind == "IDENT" and (prev_is_dot_attr or prev.value not in _NON_EXPR_END_KWS))
     )
     if not prev_is_expr_end:
         return False
@@ -1512,8 +1625,13 @@ def _stmt_language(stmt: list[Token]) -> str:
         if pdepth != 0 or tok.kind != "IDENT":
             idx += 1
             continue
-        prev_is_dot = idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == "."
-        if tok.value == "begin" and not prev_is_dot and idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "atomic"):
+        if (
+            tok.value == "begin"
+            and not _is_label_prev(stmt, idx)
+            and idx + 1 < len(stmt)
+            and _is_kw(stmt[idx + 1], "atomic")
+            and _has_routine_header_before(stmt, idx)
+        ):
             idx = _find_matching_atomic_end(stmt, idx) + 1
             continue
         if tok.value in ("create", "do") and _is_stmt_or_block_start(stmt, idx):
@@ -1965,10 +2083,11 @@ def _collect_columns_path_tokens(
                         prev_expr_end = True
                     elif pdepth == 0 and bdepth == 0:
                         prev_is_dot = p > 0 and item[p - 1].kind == "OP" and item[p - 1].value == "."
-                        if _is_kw(t, "case") and not prev_is_dot:
+                        prev_is_label = _is_label_prev(item, p)
+                        if _is_kw(t, "case") and not prev_is_label:
                             case_depth += 1
                             prev_expr_end = False
-                        elif _is_kw(t, "end") and not prev_is_dot and case_depth > 0:
+                        elif _is_kw(t, "end") and not prev_is_label and case_depth > 0:
                             case_depth -= 1
                             prev_expr_end = True
                         elif case_depth == 0 and prev_expr_end and (
@@ -1989,7 +2108,7 @@ def _collect_columns_path_tokens(
                             if t.value == "zone" and p >= 2 and _is_kw(item[p - 1], "time") and _is_kw(item[p - 2], "at"):
                                 prev_expr_end = False
                             else:
-                                prev_expr_end = t.value not in _NON_EXPR_END_KWS
+                                prev_expr_end = prev_is_dot or t.value not in _NON_EXPR_END_KWS
                     p += 1
             elif _is_kw(item[p], "path") and p + 1 < len(item) and item[p + 1].kind == "STRING":
                 if p + 2 == len(item) or (item[p + 2].kind == "IDENT" and item[p + 2].value in _POST_PATH_OPTION_KWS):
@@ -2086,10 +2205,10 @@ def _audit_table_columns_func(
                 elif tok.kind == "OP" and tok.value == "]":
                     bdepth = max(0, bdepth - 1)
                 elif pdepth == 0 and bdepth == 0:
-                    prev_is_dot = p > 0 and item[p - 1].kind == "OP" and item[p - 1].value == "."
-                    if _is_kw(tok, "case") and not prev_is_dot:
+                    prev_is_label = _is_label_prev(item, p)
+                    if _is_kw(tok, "case") and not prev_is_label:
                         case_depth += 1
-                    elif _is_kw(tok, "end") and not prev_is_dot:
+                    elif _is_kw(tok, "end") and not prev_is_label:
                         case_depth = max(0, case_depth - 1)
                     elif case_depth == 0:
                         prev_is_expr_end = p > 0 and (
@@ -2273,7 +2392,7 @@ def _stmt_allows_language_clause(stmt: list[Token], lang_idx: int) -> bool:
         if depth != 0 or bdepth != 0 or t.kind != "IDENT":
             k += 1
             continue
-        prev_is_dot = k > 0 and stmt[k - 1].kind == "OP" and stmt[k - 1].value == "."
+        prev_is_label = _is_label_prev(stmt, k)
         if t.value == "do" and _is_stmt_or_block_start(stmt, k):
             in_header = True
             is_routine_header = False
@@ -2281,7 +2400,15 @@ def _stmt_allows_language_clause(stmt: list[Token], lang_idx: int) -> bool:
             saw_create_or_alter = False
             return_idx = -1
             case_depth = 0
-        elif t.value == "begin" and not prev_is_dot and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
+        elif (
+            t.value == "begin"
+            and not prev_is_label
+            and k + 1 < len(stmt)
+            and _is_kw(stmt[k + 1], "atomic")
+            and is_routine_header
+            and saw_param_list
+            and return_idx < 0
+        ):
             end_idx = _find_matching_atomic_end(stmt, k)
             if lang_idx <= end_idx:
                 return False
@@ -2291,9 +2418,9 @@ def _stmt_allows_language_clause(stmt: list[Token], lang_idx: int) -> bool:
             return_idx = k
             case_depth = 0
         elif return_idx >= 0:
-            if t.value == "case" and not prev_is_dot:
+            if t.value == "case" and not prev_is_label:
                 case_depth += 1
-            elif t.value == "end" and not prev_is_dot and case_depth > 0:
+            elif t.value == "end" and not prev_is_label and case_depth > 0:
                 case_depth -= 1
         elif t.value in ("create", "alter") and _is_stmt_or_block_start(stmt, k):
             saw_create_or_alter = True
@@ -2358,7 +2485,8 @@ def _audit_statement(
             and _is_kw(tok, "begin")
             and idx + 1 < len(stmt)
             and _is_kw(stmt[idx + 1], "atomic")
-            and not (idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ".")
+            and not _is_label_prev(stmt, idx)
+            and _has_routine_header_before(stmt, idx)
         ):
             end_idx = _find_matching_atomic_end(stmt, idx)
             for sub_stmt in _split_statements(stmt[idx + 2 : end_idx]):
@@ -2609,8 +2737,13 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
                     if pdepth != 0:
                         idx += 1
                         continue
-                    prev_is_dot = idx > 0 and stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == "."
-                    if _is_kw(tok, "begin") and not prev_is_dot and idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "atomic"):
+                    if (
+                        _is_kw(tok, "begin")
+                        and not _is_label_prev(stmt, idx)
+                        and idx + 1 < len(stmt)
+                        and _is_kw(stmt[idx + 1], "atomic")
+                        and _has_routine_header_before(stmt, idx)
+                    ):
                         idx = _find_matching_atomic_end(stmt, idx) + 1
                         at_empty_declare = False
                         continue
@@ -3869,6 +4002,87 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         ]:
             with self.subTest(benign_r5_sql=benign_r5_sql):
                 violations, _ = audit_migration_sql(benign_r5_sql, "9999_benign_v5_r5.sql")
+                self.assertEqual(violations, [])
+
+    def test_catches_v5_r6_atomic_as_labels_dot_kw_return_trailing_guc_and_multi_drop_catalogs(self) -> None:
+        # 1. [P0-1] `AS end` / `AS case` / `AS begin` column labels inside `BEGIN ATOMIC ... END`.
+        for sql, tag, substr in [
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1 AS end; END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC INSERT INTO spine.t VALUES (1) RETURNING id AS end; END SET standard_conforming_strings = off;", "forbidden-guc", "standard_conforming_strings"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC UPDATE spine.t SET status = 'ok' RETURNING id AS case; END RESET ALL;", "forbidden-guc", "RESET"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1 AS end; END LANGUAGE plpython3u;", "forbidden-language", "plpython3u"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END LANGUAGE plpython3u;", "forbidden-language", "plpython3u"),
+            ("DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1 AS end; SELECT '{}'::jsonb INTO spine.t; END; END $$;", "forbidden-ddl", "SELECT INTO"),
+            ("DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; SELECT '{}'::jsonb INTO spine.t; END; END $$;", "forbidden-ddl", "SELECT INTO"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT CASE WHEN true THEN t.end ELSE t.case END AS end FROM spine.t AS case; END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT 1 AS begin; END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+        ]:
+            with self.subTest(atomic_label_sql=sql):
+                self._assert_caught(sql, tag, substr)
+
+        # 2. [P0-2] Dot-qualified keyword param/attr names & literal/CASE/ARRAY ends in `RETURN <expr>` before trailing options.
+        for sql, tag, substr in [
+            ("CREATE FUNCTION spine.f(like int) RETURNS int LANGUAGE sql RETURN f.like SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ('CREATE FUNCTION spine.f("select" int) RETURNS int LANGUAGE sql RETURN f.select SET search_path = information_schema;', "forbidden-system-schema", "information_schema"),
+            ('CREATE FUNCTION spine.f("case" int) RETURNS int LANGUAGE sql RETURN f.case SET standard_conforming_strings = off;', "forbidden-guc", "standard_conforming_strings"),
+            ('CREATE FUNCTION spine.f("from" int) RETURNS int LANGUAGE sql RETURN f.from RESET ALL;', "forbidden-guc", "RESET"),
+            ('CREATE FUNCTION spine.f("and" int) RETURNS int LANGUAGE sql RETURN f.and LANGUAGE plpython3u;', "forbidden-language", "plpython3u"),
+            ("CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN NULL SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS bool LANGUAGE sql RETURN true SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS bool LANGUAGE sql RETURN false RESET ALL;", "forbidden-guc", "RESET"),
+            ("CREATE FUNCTION spine.f() RETURNS int[] LANGUAGE sql RETURN ARRAY[1, 2] SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS text LANGUAGE sql RETURN 'x'::text SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN CASE WHEN true THEN 1 ELSE 2 END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+        ]:
+            with self.subTest(dot_return_sql=sql):
+                self._assert_caught(sql, tag, substr)
+
+        # 3. [P1-3] Comma-separated multi-target `DROP` lists & `DROP TEXT SEARCH ...` / `AGGREGATE` / `COLLATION` / `CONVERSION`.
+        for sql, target in [
+            ("DROP SCHEMA spine, pg_catalog;", "pg_catalog"),
+            ("DROP TABLE spine.t, pg_catalog.pg_class;", "pg_catalog.pg_class"),
+            ("DROP FUNCTION spine.f(), pg_catalog.int4in(cstring);", "pg_catalog.int4in"),
+            ("DROP VIEW spine.v, information_schema.tables;", "information_schema.tables"),
+            ("DROP TYPE spine.t1, pg_catalog.int4;", "pg_catalog.int4"),
+            ("DROP TEXT SEARCH CONFIGURATION pg_catalog.english;", "pg_catalog.english"),
+            ("DROP TEXT SEARCH DICTIONARY pg_catalog.simple;", "pg_catalog.simple"),
+            ("DROP TEXT SEARCH PARSER pg_catalog.default;", "pg_catalog.default"),
+            ("DROP TEXT SEARCH TEMPLATE pg_catalog.simple;", "pg_catalog.simple"),
+            ("DROP AGGREGATE pg_catalog.count(*);", "pg_catalog.count"),
+            ("DROP AGGREGATE spine.a(int), pg_catalog.sum(int4);", "pg_catalog.sum"),
+            ('DROP COLLATION pg_catalog."default";', "pg_catalog.default"),
+            ("DROP CONVERSION pg_catalog.utf8_to_ascii;", "pg_catalog.utf8_to_ascii"),
+            ("DROP STATISTICS pg_catalog.st;", "pg_catalog.st"),
+        ]:
+            with self.subTest(multi_drop_sql=sql):
+                self._assert_caught(sql, "forbidden-system-schema", target)
+
+        # 4. Non-routine `begin atomic` (column+alias or column+type) must NOT open `atomic_stack` and swallow `;`.
+        for sql, tag, substr in [
+            ("SELECT begin atomic FROM spine.t; COPY (SELECT 1) TO PROGRAM 'true';", "forbidden-ddl", "COPY"),
+            ("SELECT begin atomic FROM spine.t; SET standard_conforming_strings = off;", "forbidden-guc", "standard_conforming_strings"),
+            ("SELECT begin atomic FROM spine.t; CREATE TABLE spine.ghost (lat text);", "forbidden-location-term", "lat"),
+            ("ALTER TABLE spine.t ADD COLUMN begin atomic; SET standard_conforming_strings = off;", "forbidden-guc", "standard_conforming_strings"),
+            ("DO $$ BEGIN SELECT begin atomic FROM spine.t; SET standard_conforming_strings = off; END $$;", "forbidden-guc", "standard_conforming_strings"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT begin atomic FROM spine.t; END SET search_path = information_schema;", "forbidden-system-schema", "information_schema"),
+            ("CREATE FUNCTION spine.outer_a() RETURNS void LANGUAGE sql BEGIN ATOMIC CREATE FUNCTION spine.inner_a() RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT '{}'::jsonb INTO spine.t; END; END;", "forbidden-ddl", "SELECT INTO"),
+        ]:
+            with self.subTest(non_routine_atomic_sql=sql):
+                self._assert_caught(sql, tag, substr)
+
+        # Benign controls for the new fixes MUST return 0 violations.
+        for benign_r6_sql in [
+            "CREATE FUNCTION spine.f() RETURNS TABLE(end int) LANGUAGE sql BEGIN ATOMIC SELECT 1 AS end; END;",
+            "CREATE FUNCTION spine.f() RETURNS TABLE(c int) LANGUAGE sql BEGIN ATOMIC SELECT 1 AS case; END SET search_path = pg_catalog, spine;",
+            "DROP TABLE IF EXISTS spine.t1, spine.t2 CASCADE;",
+            "DROP FUNCTION IF EXISTS spine.f1(int), spine.f2(text);",
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r><id>1</id></r>'::xml COLUMNS id text DEFAULT t.from PATH 'id');",
+            "DO $$ DECLARE v int; BEGIN PERFORM begin atomic FROM spine.t; SELECT 1 INTO v; END $$;",
+            "SELECT begin atomic FROM spine.t; SELECT 1;",
+        ]:
+            with self.subTest(benign_r6_sql=benign_r6_sql):
+                violations, _ = audit_migration_sql(benign_r6_sql, "9999_benign_v5_r6.sql")
                 self.assertEqual(violations, [])
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
