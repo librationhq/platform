@@ -343,15 +343,19 @@ _STRICT_UUID_RE = re.compile(
 def _is_stripped_seat_char(ch: str) -> bool:
     """True for code points stripped before and after NFKC in W6-3 seat
     canonicalization: all Unicode C* (Cc, Cf, Cs, Co, Cn), all Z* (Zs, Zl,
-    Zp), all Python `str.isspace()` whitespace, and all non-Cf Unicode
-    `Default_Ignorable_Code_Point` ranges."""
+    Zp), all Python `str.isspace()` whitespace, all non-Cf Unicode
+    `Default_Ignorable_Code_Point` ranges, and invisible blank/filler code
+    points (`U+2800`, `U+13441`, `U+13442`, `U+16FE4`, `U+1BC9D`, `U+1D159`)."""
     if str.isspace(ch):
         return True
     if unicodedata.category(ch)[0] in ("C", "Z"):
         return True
     cp = ord(ch)
     return (
-        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0)
+        cp in (
+            0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0,
+            0x13441, 0x13442, 0x16FE4, 0x1BC9D, 0x1D159,
+        )
         or 0x180B <= cp <= 0x180F
         or 0xFE00 <= cp <= 0xFE0F
         or 0xE0100 <= cp <= 0xE01EF

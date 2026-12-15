@@ -57,7 +57,6 @@ from psycopg.conninfo import make_conninfo  # noqa: E402
 
 from packages.spine.console import holds, ledger, notice_read  # noqa: E402
 from packages.spine.notify import aggregate_cap, freeze  # noqa: E402
-from packages.spine.notify.compose import record_approval  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.proof.verify import _canonical  # noqa: E402
 from packages.spine.store.fold import fold_staging  # noqa: E402
@@ -80,6 +79,10 @@ def _app_conn(tenant_id: str | None = T1, *, autocommit: bool = True):
     if tenant_id is not None:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+        if not autocommit:
+            # Leave non-autocommit connections in IDLE so _read_snapshot
+            # exercises its IDLE -> REPEATABLE READ READ ONLY snapshot path.
+            conn.commit()
     return conn
 
 
@@ -171,9 +174,11 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
             )
             cls.elev_card = str(cur.fetchone()[0])
             cur.execute(
-                "INSERT INTO spine.reports (tenant_id, card_id, channel, raw_text, "
-                "reporter_ref, shield_level) VALUES "
-                "(%s, %s, 'web', 'elevated report fixture', 'rep-53e2@example.edu', 'elevated')",
+                "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                "reporter_ref, verification_tier, shield_level, content_text, "
+                "provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'rep-53e2@example.edu', 'unverified', "
+                "'elevated', 'elevated report fixture', '{}', 'normal')",
                 (T1, cls.elev_card),
             )
             cur.execute(
@@ -182,23 +187,46 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
                 (T1, cls.elev_card, json.dumps({"note": "elevated", "_actor": {"type": "human", "ref": "ops-lead"}})),
             )
 
-            # Seed an elevated card with empty-canonical implicated_refs (['\u200b', '   '])
+            # Seed an elevated card with empty-canonical implicated_refs (including U+2800 filler)
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base, implicated_refs) "
                 "VALUES (%s, 'triaged', %s) RETURNING card_id",
-                (T1, ["\u200b", "   "]),
+                (T1, ["\u200b", "   ", "\u2800"]),
             )
             cls.empty_impl_card = str(cur.fetchone()[0])
             cur.execute(
-                "INSERT INTO spine.reports (tenant_id, card_id, channel, raw_text, "
-                "reporter_ref, shield_level) VALUES "
-                "(%s, %s, 'web', 'empty-canonical impl fixture', 'rep-53e2-empty@example.edu', 'elevated')",
+                "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                "reporter_ref, verification_tier, shield_level, content_text, "
+                "provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'rep-53e2-empty@example.edu', 'unverified', "
+                "'elevated', 'empty-canonical impl fixture', '{}', 'normal')",
                 (T1, cls.empty_impl_card),
             )
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
                 "VALUES (%s, %s, 'claim.ratified', %s)",
                 (T1, cls.empty_impl_card, json.dumps({"note": "empty-impl", "_actor": {"type": "human", "ref": "ops-lead"}})),
+            )
+
+            # Seed an elevated card with Braille-blank-only implicated_refs (['\u2800'])
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, implicated_refs) "
+                "VALUES (%s, 'triaged', %s) RETURNING card_id",
+                (T1, ["\u2800"]),
+            )
+            cls.braille_impl_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                "reporter_ref, verification_tier, shield_level, content_text, "
+                "provenance, intake_priority) VALUES "
+                "(%s, %s, 'member_web', 'rep-53e2-braille@example.edu', 'unverified', "
+                "'elevated', 'braille blank impl fixture', '{}', 'normal')",
+                (T1, cls.braille_impl_card),
+            )
+            cur.execute(
+                "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
+                "VALUES (%s, %s, 'claim.ratified', %s)",
+                (T1, cls.braille_impl_card, json.dumps({"note": "braille-impl", "_actor": {"type": "human", "ref": "ops-lead"}})),
             )
         fold_staging(cls.su_conn, tenant_id=T1)
 
@@ -221,26 +249,39 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
                 )
                 self.assertEqual(led_both.card_id, self.elev_card)
 
-                # Guilty OP_B ('alice') denied directly, via asymmetric brace, and via depth-40 wrap.
-                for attack in (
-                    self.op_alice_lower,
-                    "{" + self.op_alice_lower,
-                    self.op_alice_lower + "}",
-                    "{" * 40 + self.op_alice_lower + "}" * 40,
+                # Guilty OP_B ('alice') denied directly, via asymmetric brace,
+                # via depth-40 wrap, and via invisible blank filler padding.
+                for attack_kwargs in (
+                    {"operator_id": self.op_alice_lower},
+                    {"operator_id": "{" + self.op_alice_lower},
+                    {"operator_id": self.op_alice_lower + "}"},
+                    {"operator_id": "{" * 40 + self.op_alice_lower + "}" * 40},
+                    {"operator_id": "\u2800" + self.op_alice_lower},
+                    {"reader_seat": "alice\u2800"},
                 ):
                     with self.assertRaises(LookupError) as ctx:
                         ledger.read_ledger(
-                            conn, tenant_id=T1, card_id=self.elev_card, operator_id=attack,
+                            conn, tenant_id=T1, card_id=self.elev_card, **attack_kwargs,
                         )
                     self.assertEqual(ctx.exception.args, ("card_not_found",))
+                    with self.assertRaises(LookupError) as ctx_ar:
+                        ledger.read_ledger_as_recorded(
+                            conn,
+                            tenant_id=T1,
+                            card_id=self.elev_card,
+                            recorded_before=datetime.now(timezone.utc) + timedelta(hours=1),
+                            **attack_kwargs,
+                        )
+                    self.assertEqual(ctx_ar.exception.args, ("card_not_found",))
 
-                # Empty-canonical implicated_refs fails CLOSED.
-                with self.assertRaises(LookupError) as ctx_empty:
-                    ledger.read_ledger(
-                        conn, tenant_id=T1, card_id=self.empty_impl_card,
-                        operator_id=self.op_alice_upper, reader_seat="Alice",
-                    )
-                self.assertEqual(ctx_empty.exception.args, ("card_not_found",))
+                # Empty-canonical implicated_refs (including U+2800-only) fail CLOSED.
+                for empty_card in (self.empty_impl_card, self.braille_impl_card):
+                    with self.assertRaises(LookupError) as ctx_empty:
+                        ledger.read_ledger(
+                            conn, tenant_id=T1, card_id=empty_card,
+                            operator_id=self.op_alice_upper, reader_seat="Alice",
+                        )
+                    self.assertEqual(ctx_empty.exception.args, ("card_not_found",))
                 if not autocommit:
                     conn.rollback()
 
@@ -297,7 +338,7 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
             )
             card_b = str(cur.fetchone()[0])
 
-        draft_a = assess_and_draft(
+        assess_and_draft(
             self.su_conn, tenant_id=T1, card_id=card_a,
             entities=["space-53e2-a"], owner_ref="ops-lead", now=NOW,
         )
@@ -316,7 +357,7 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
             snap_a = str(cur.fetchone()[0])
             two_human_artifact_a = {
                 "snapshot_id": snap_a,
-                "body": "Card A signed body that must NEVER appear on Card B",
+                "rendered_body": "Card A signed body that must NEVER appear on Card B",
                 "second_approval": {
                     "approver_ref": "provost-chen",
                     "reason": "card A two-human signoff",
@@ -339,18 +380,17 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
                 (app_a, T1, draft_b["notice_id"]),
             )
             cur.execute(
-                "INSERT INTO spine.outbox (tenant_id, side_effect_type, idempotency_key, "
-                "payload_ref, state) VALUES (%s, 'notice.dispatch', %s, %s::jsonb, 'pending')",
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
+                "payload_ref, state) VALUES (%s, 'notice.dispatch', %s::jsonb, 'pending')",
                 (
                     T1,
-                    f"dispatch:{draft_b['notice_id']}",
                     json.dumps({
                         "notice_id": draft_b["notice_id"],
                         "aggregate_cap_hold": {
                             "held": True,
                             "held_at": NOW.isoformat(),
                             "cap": 2,
-                            "combined_count": 5,
+                            "combined_distinct": 5,
                             "window_seconds": 3600,
                         },
                     }),
@@ -362,13 +402,15 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
             h_b = holds.read_holds(conn, tenant_id=T1, card_id=card_b)
             self.assertEqual(len(h_b.aggregate_cap_holds), 1)
             self.assertEqual(h_b.aggregate_cap_holds[0].notice_id, draft_b["notice_id"])
+            self.assertEqual(h_b.aggregate_cap_holds[0].combined_count, 5)
 
             # 2) read_notices MUST still surface Card B's aggregate_cap_hold AND
-            #    must NOT attach Card A's approver_ref or signed body!
+            #    must NOT attach Card A's approval or signed rendered_body!
             n_b = notice_read.read_notices(conn, tenant_id=T1, card_id=card_b)
             self.assertEqual(len(n_b.notices), 1)
             self.assertIsNotNone(n_b.notices[0].aggregate_cap_hold)
-            self.assertIsNone(n_b.notices[0].approved_by)
+            self.assertEqual(n_b.notices[0].aggregate_cap_hold.combined_count, 5)
+            self.assertIsNone(n_b.notices[0].approval)
             self.assertNotIn("Card A signed body", n_b.notices[0].words.body or "")
 
             # 3) check_windowed_aggregate_cap MUST NOT treat Card B as two-human approved!
@@ -382,7 +424,8 @@ class Batch53e2ConsoleFreezeLivePgTest(unittest.TestCase):
                     window_clock=NOW + timedelta(seconds=10),
                 )
             self.assertFalse(decision.allowed)
-            self.assertTrue(decision.requires_two_human)
+            self.assertTrue(decision.held_prior)
+            self.assertIn("DISTINCT SECOND", decision.reason or "")
             conn.rollback()
 
     def test_3171_live_genesis_empty_bytes_prev_hash_reported_as_break(self):

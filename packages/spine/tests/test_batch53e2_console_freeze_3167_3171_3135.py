@@ -536,8 +536,22 @@ class Issue3167W63CanonicalAndClaimsTest(unittest.TestCase):
             self.assertEqual(ctx_bad.exception.args, ("card_not_found",))
 
     def test_empty_canonical_implicated_refs_fails_closed(self):
+        blank_fillers = ("\u2800", "\U00013441", "\U00013442", "\U00016fe4", "\U0001bc9d", "\U0001d159")
+        for filler in blank_fillers:
+            with self.subTest(filler=f"U+{ord(filler):04X}"):
+                self.assertIsNone(ledger._canonical_seat_ref(filler))
+                self.assertEqual(ledger._canonical_seat_ref(filler + OP_DEAN), OP_DEAN)
+                self.assertEqual(ledger._canonical_seat_ref("dean-rivera" + filler), "dean-rivera")
+
         for tx_status in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
-            for poison_refs in (["\u200b", "   "], ["\x07", "\u3164"], [""]):
+            for poison_refs in (
+                ["\u200b", "   "],
+                ["\x07", "\u3164"],
+                [""],
+                ["\u2800"],
+                ["\u200b", "   ", "\u2800"],
+                list(blank_fillers),
+            ):
                 with self.subTest(tx_status=tx_status, poison_refs=poison_refs):
                     conn = _StrictConn(tx_status=tx_status, implicated_refs=poison_refs)
                     with self.assertRaises(LookupError) as ctx:
@@ -561,6 +575,31 @@ class Issue3167W63CanonicalAndClaimsTest(unittest.TestCase):
                             operator_id=OP_OPS,
                         )
                     self.assertEqual(ctx2.exception.args, ("card_not_found",))
+
+            # Padded caller & implicated UUIDs/handles using invisible blank fillers
+            # are stripped and blocked fail-closed in both read_ledger and as_recorded.
+            for label, impl_refs, kwargs in (
+                ("caller_uuid_braille", [OP_DEAN], {"operator_id": "\u2800" + OP_DEAN}),
+                ("caller_handle_braille", ["dean-rivera"], {"reader_seat": "dean-rivera\u2800"}),
+                ("impl_uuid_filler", ["\U00013441" + OP_DEAN], {"operator_id": OP_DEAN}),
+                ("impl_handle_filler", ["dean-rivera\U0001d159"], {"reader_seat": "dean-rivera"}),
+            ):
+                with self.subTest(tx_status=tx_status, label=label):
+                    conn_p = _StrictConn(tx_status=tx_status, implicated_refs=impl_refs)
+                    with self.assertRaises(LookupError) as ctx_p:
+                        ledger.read_ledger(conn_p, tenant_id=T1, card_id=CARD_ELEV, **kwargs)
+                    self.assertEqual(ctx_p.exception.args, ("card_not_found",))
+
+                    conn_pa = _StrictConn(tx_status=tx_status, implicated_refs=impl_refs)
+                    with self.assertRaises(LookupError) as ctx_pa:
+                        ledger.read_ledger_as_recorded(
+                            conn_pa,
+                            tenant_id=T1,
+                            card_id=CARD_ELEV,
+                            recorded_before=PRE_BIRTH,
+                            **kwargs,
+                        )
+                    self.assertEqual(ctx_pa.exception.args, ("card_not_found",))
 
     def test_case_sensitive_operators_do_not_fuse_unrelated_uuids(self):
         operators = [
