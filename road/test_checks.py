@@ -2612,9 +2612,191 @@ class Fast(Tmp):
                 self.assertEqual(checks["dependency locks"], "FAIL")
                 self.assertEqual(code, 1)
 
+    def test_the_fast_canary_watch_refuses_changed_bytes_names_symlinks_and_commit_messages_without_echoing_the_match(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        before = put(tree, "old.txt", canary)
+        git(tree, "add", "old.txt")
+        git(tree, "commit", "-qm", "fixture baseline")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "ok")
+            leaked = put(tree, "changed.txt")
+            with open(leaked, "wb") as fh:
+                fh.write(b"\xff" + canary.upper().encode() + b"\x00")
+            stdout = io.StringIO()
+            with contextlib.redirect_stdout(stdout):
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            output = stdout.getvalue()
+            self.assertIn("twin canary: configured canary found in a changed file", output)
+            for hidden in (canary, canary.upper(), fingerprint, "changed.txt"):
+                self.assertNotIn(hidden, output)
+            self.assertNotIn("road/test_road.py", output)
+            os.remove(leaked)
+            name = put(tree, canary + ".txt")
+            with contextlib.redirect_stdout(io.StringIO()) as named:
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            self.assertIn("found in a changed file name", named.getvalue())
+            for hidden in (canary, fingerprint):
+                self.assertNotIn(hidden, named.getvalue())
+            os.remove(name)
+            link = os.path.join(tree, "link")
+            os.symlink(canary, link)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "FAIL")
+            os.remove(link)
+            # Commit message carrying the held-out canary GUID must also fail without echo.
+            put(tree, "clean_note.txt", "ordinary note\n")
+            git(tree, "add", "clean_note.txt")
+            git(tree, "commit", "-qm", f"fictional note mentioning {canary.upper()}")
+            with contextlib.redirect_stdout(io.StringIO()) as committed:
+                self.assertEqual(fast.main(["--tree", tree]), 1)
+            commit_out = committed.getvalue()
+            self.assertIn("twin canary: configured canary found in a commit message", commit_out)
+            for hidden in (canary, canary.upper(), fingerprint, "clean_note.txt"):
+                self.assertNotIn(hidden, commit_out)
+            git(tree, "reset", "--hard", "-q", "origin/main")
+            # A removed copy does not leak new file bytes.
+            os.remove(before)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "ok")
+
+    def test_the_fast_canary_watch_names_missing_and_invalid_evidence_and_protects_wall_founder(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        with patch.dict(os.environ):
+            os.environ.pop("TWIN_CANARY_SHA256", None)
+            self.assertEqual(self.run_fast(tree)[1]["twin canary"], "note")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": "fictional-invalid-setting"}):
+            code, checks, _ = self.run_fast(tree)
+        self.assertEqual((code, checks), (1, {"twin canary": "FAIL"}))
+        # Direct WALL-FOUNDER path is skipped as note and never opened.
+        secret_path = put(tree, "sheets/fictional_secret.txt", canary + "\n")
+        alias_dir = os.path.join(tree, "public_alias")
+        os.symlink(os.path.join(tree, "sheets"), alias_dir)
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            self.assertEqual(
+                fast.check_twin_canary(tree, ("base", [("A", "sheets/fictional_secret.txt")], [])),
+                ("note", "no match in inspected changes; evidence unavailable for founder paths"),
+            )
+            # Symlinked parent directory -> sheets/ MUST fail closed without ever opening the founder file.
+            for label, hostile in (
+                ("symlink_parent", "public_alias/fictional_secret.txt"),
+                ("abs_path_inside_tree", secret_path),
+                ("embedded_nul", "bad\x00name.txt"),
+                ("dotdot_traversal", "../sheets/fictional_secret.txt"),
+            ):
+                with self.subTest(case=label):
+                    verdict, words = fast.check_twin_canary(tree, ("base", [("A", hostile)], []))
+                    self.assertEqual((verdict, words), ("FAIL", "changed file evidence unavailable"))
+                    for hidden in (canary, fingerprint, "sheets", "null", "fictional_secret"):
+                        self.assertNotIn(hidden, words)
+
+    def test_the_fast_canary_watch_preserves_metadata_first_and_non_portable_refusal(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        bad_name = f"bad\u0378/{canary}.txt"
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            verdict, words = fast.check_twin_canary(tree, ("base", [("A", bad_name)], []))
+            self.assertEqual((verdict, words), ("FAIL", "changed file evidence unavailable"))
+            self.assertNotIn(canary, words)
+            self.assertNotIn(bad_name, words)
+        # Metadata collision stops at inspect_names (positions only, zero candidate reads) before twin canary.
+        put(tree, canary.upper() + ".txt", "ok\n")
+        git(tree, "add", canary.upper() + ".txt")
+        git(tree, "commit", "-qm", "baseline upper")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            fake_found = ("HEAD", [("A", canary + ".txt")], [])
+            forbidden = AssertionError("candidate read after metadata refusal")
+            with patch.object(fast, "change", return_value=fake_found), \
+                    patch.object(fast.tier, "load_map", side_effect=forbidden) as load_map, \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                code = fast.main(["--tree", tree])
+            output = out.getvalue()
+            self.assertEqual(code, 1)
+            load_map.assert_not_called()
+            self.assertIn("two names in the tree that are one", output)
+            self.assertIn("changed path 1 of 1", output)
+            self.assertNotIn("twin canary:", output)
+            for hidden in (canary, canary.upper(), fingerprint):
+                self.assertNotIn(hidden, output)
+
+    def test_the_fast_canary_watch_purges_kernel_env_via_execve_and_strips_direct_tests_helper(self):
+        tree = self.made_tree()
+        canary = "01234567-4567-4000-8abc-0123456789ab"
+        fingerprint = hashlib.sha256(canary.encode()).hexdigest()
+        # 1. Unit check: _allow_execve=True re-execs with --canary-done and stripped env after twin canary passes.
+        class _ReexecCalled(BaseException):
+            pass
+        seen_exec = []
+        def fake_execve(exe, argv, env):
+            seen_exec.append((exe, list(argv), dict(env)))
+            raise _ReexecCalled()
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}), \
+                patch.object(fast.os, "execve", side_effect=fake_execve), \
+                contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(_ReexecCalled):
+                fast.main(["--tree", tree], _allow_execve=True)
+        self.assertEqual(len(seen_exec), 1)
+        _exe, exec_argv, exec_env = seen_exec[0]
+        self.assertIn("--canary-done", exec_argv)
+        self.assertNotIn("TWIN_CANARY_SHA256", exec_env)
+        self.assertNotIn(fingerprint, " ".join(exec_argv))
+        # Passing --canary-done while TWIN_CANARY_SHA256 IS set must never skip the canary watch.
+        leaked = put(tree, "leaked_bypass.txt", canary + "\n")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}), \
+                contextlib.redirect_stdout(io.StringIO()) as bypass_out:
+            self.assertEqual(fast.main(["--tree", tree, "--canary-done"]), 1)
+        self.assertIn("twin canary: configured canary found in a changed file", bypass_out.getvalue())
+        os.remove(leaked)
+        # 2. Direct fast.tests() helper strips TWIN_CANARY_SHA256 from child env and restores caller env.
+        put(tree, f"{suite.TESTS}/test_env_guard.py", textwrap.dedent(f"""\
+            import ctypes, os, sys, unittest
+            class EnvGuard(unittest.TestCase):
+                def test_no_canary_in_self_or_parent_kernel_env(self):
+                    self.assertNotIn("TWIN_CANARY_SHA256", os.environ)
+                    if os.environ.get("CHECK_PARENT_KERNEL_ENV") != "1":
+                        return
+                    ppid = os.getppid()
+                    proc_env = f"/proc/{{ppid}}/environ"
+                    if os.path.exists(proc_env):
+                        raw = open(proc_env, "rb").read()
+                        self.assertNotIn(b"TWIN_CANARY_SHA256", raw)
+                        self.assertNotIn({fingerprint.encode()!r}, raw)
+                    elif sys.platform == "darwin":
+                        libc = ctypes.CDLL(None)
+                        mib = (ctypes.c_int * 3)(1, 49, ppid)
+                        size = ctypes.c_size_t(0)
+                        if libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0) == 0 and size.value > 0:
+                            buf = ctypes.create_string_buffer(size.value)
+                            if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0) == 0:
+                                raw = buf.raw[:size.value]
+                                self.assertNotIn(b"TWIN_CANARY_SHA256", raw)
+                                self.assertNotIn({fingerprint.encode()!r}, raw)
+            """))
+        git(tree, "add", f"{suite.TESTS}/test_env_guard.py")
+        git(tree, "commit", "-qm", "add env guard test")
+        git(tree, "update-ref", "refs/remotes/origin/main", "HEAD")
+        with patch.dict(os.environ, {"TWIN_CANARY_SHA256": fingerprint}):
+            verdict, words = fast.tests(tree, ["test_env_guard"], 1)
+            self.assertEqual(verdict, "ok", words)
+            self.assertEqual(os.environ.get("TWIN_CANARY_SHA256"), fingerprint)
+        # 3. Live CLI subprocess: os.execve purges TWIN_CANARY_SHA256 from parent kernel env before test runs.
+        check_fast_script = os.path.join(HERE, "check-fast")
+        cli_env = dict(os.environ, TWIN_CANARY_SHA256=fingerprint, CHECK_PARENT_KERNEL_ENV="1")
+        done = subprocess.run(
+            [sys.executable, check_fast_script, "--tree", tree],
+            capture_output=True, text=True, env=cli_env,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertIn("twin canary: no match in inspected changed names, bytes, and commit messages", done.stdout)
+        self.assertNotIn(fingerprint, done.stdout + done.stderr)
+
     def test_check_fast_itself_exits_1_when_a_line_fails_or_a_check_cannot_run(self):
         tree = self.made_tree()
-        every = ["tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
+        every = ["twin canary", "tier", "scan", "expected failures", "road/test_checks.py", "road/test_road.py", "card", "pins", "pii-lint", "entry files",
                  "size caps", "code owners", "dependency locks", "tests"]
         code, checks, last = self.run_fast(tree)
         self.assertEqual((code, list(checks)), (0, every))        # every line is run, the scan among them
@@ -2970,7 +3152,7 @@ class Sample(unittest.TestCase):
                          [("road/test_barrier_a.py", "ok"), ("road/test_barrier_b.py", "ok")], ran)
 
     def test_non_road_product_or_test_change_skips_road_tests_and_runs_all_other_checks(self):
-        expected = ["tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
+        expected = ["twin canary", "tier", "scan", "expected failures", "road tests", "card", "pins", "pii-lint",
                     "entry files", "size caps", "code owners", "dependency locks", "tests"]
         note_line = "note    0.0s  road tests: skipped (no road/workflow/law paths changed; still run on push, merge_group, or --force-road-tests)"
         for label, rel, body in (
