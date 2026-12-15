@@ -113,8 +113,9 @@ _CANONICAL_HANDLE_RE = re.compile(r"^[!-~]{1,64}$")
 
 def is_canonical_operator_handle(handle: str | None) -> bool:
     """True when `handle` satisfies 0092's `operators_handle_is_a_name`
-    constraint (`^[!-~]{1,64}$`): bounded printable non-whitespace ASCII."""
-    return isinstance(handle, str) and _CANONICAL_HANDLE_RE.fullmatch(handle) is not None
+    constraint (`^[!-~]{1,64}$`): bounded printable non-whitespace ASCII
+    exact ``str``."""
+    return type(handle) is str and _CANONICAL_HANDLE_RE.fullmatch(handle) is not None
 
 
 def is_shield_seat(cur, tenant_id: str, handle: str) -> bool:
@@ -137,9 +138,10 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
     """Enforce under the caller's open transaction that `handle` is:
     1. A canonical handle (no leading/trailing/embedded whitespace or
        invisible/control characters).
-    2. Running under `READ COMMITTED` isolation when `lock_roles=True`, so an
-       outer `REPEATABLE READ` / `SERIALIZABLE` snapshot cannot hide a
-       concurrently committed shield-role grant behind a stale snapshot.
+    2. Running under `READ COMMITTED` isolation when `lock_row=True` or
+       `lock_roles=True`, so an outer `REPEATABLE READ` / `SERIALIZABLE`
+       snapshot cannot hide a concurrently committed deactivation or
+       shield-role grant behind a stale snapshot.
     3. An existing, active row in `spine.operators` (locked `FOR SHARE` when
        `lock_row=True` so concurrent deactivation serializes; unknown handles
        fail before taking any table lock on `spine.operator_roles`).
@@ -157,14 +159,14 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
             "with no leading, trailing, whitespace, invisible, or control "
             "characters")
     assert_session_tenant(cur, tenant_id)
-    if lock_roles:
+    if lock_row or lock_roles:
         cur.execute("SHOW transaction_isolation")
         isolation = cur.fetchone()[0]
         if isolation != "read committed":
             raise ValueError(
                 "operator and shield-role enforcement requires READ COMMITTED "
-                f"isolation (got {isolation!r}) so concurrent role grants "
-                "cannot hide behind a stale snapshot")
+                f"isolation (got {isolation!r}) so concurrent deactivations "
+                "or role grants cannot hide behind a stale snapshot")
     lock_sql = " FOR SHARE" if lock_row else ""
     cur.execute(
         "SELECT o.active FROM spine.operators o "
