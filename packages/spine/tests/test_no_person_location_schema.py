@@ -168,10 +168,20 @@ FORBIDDEN_SPATIAL_NET_PREFIXES: tuple[str, ...] = (
 )
 
 # PG18 built-in spatial/network-only SQL operators (0 occurrences in 0001..0157 + Cohort 2).
+# Shared non-spatial operators (`&<`/`&>` for ranges, binary `@@` for tsvector/jsonb,
+# binary `?|` for jsonb) are excluded here; `@@` and `?|` are checked strictly in unary
+# geometric prefix positions via `UNARY_ONLY_SPATIAL_NET_OPS`.
 FORBIDDEN_SPATIAL_NET_OPS: frozenset[str] = frozenset({
-    "<<=", ">>=", "<^", ">^", "?-", "?|", "?-|", "?||", "?#",
-    "@-@", "@@", "##", "<<|", "|>>", "&<", "&>", "&<|", "|&>", "<->", "~=",
+    "<<=", ">>=", "<^", ">^", "?-", "?-|", "?||", "?#",
+    "@-@", "##", "<<|", "|>>", "&<|", "|&>", "<->", "~=",
 })
+UNARY_ONLY_SPATIAL_NET_OPS: frozenset[str] = frozenset({"@@", "?|"})
+_UNARY_PREFIX_KWS: frozenset[str] = frozenset(
+    "select where and or not case when then else having on return values set "
+    "default using is in like ilike between similar from as distinct all any "
+    "some returning order by group perform if elsif while check filter over "
+    "partition collate raise assert exit continue into".split()
+)
 
 # Broadened person-identifying column pattern used for both dynamic `_PERSON_TABLES`
 # derivation across `db/migrations/*.sql` and same-table / ALTER TABLE co-location.
@@ -193,7 +203,7 @@ _PLACE_COL_RE = re.compile(
     r"^(?:(?:room|building|bldg|floor|wing|hall|dorm|suite|apt|apartment|unit|"
     r"campus_zone|physical_zone|place|site|venue|facility|loc|location|sector|"
     r"quad|lot|gate|door|checkpoint|kiosk|terminal|desk|office|classroom|lab)_"
-    r"(?:id|ref|code|name|number|num|no|label)|"
+    r"(?:id|ids|ref|refs|uuid|key|code|name|number|num|no|label)|"
     r"room|building|bldg|floor|wing|hall|dorm|campus_zone|physical_zone|location|"
     r"(?:last_seen|current)_(?:room|building|floor|hall|wing|place|campus_zone))$"
 )
@@ -201,6 +211,7 @@ _PLACE_COL_RE = re.compile(
 # Explicit baseline floor unioned with dynamic `db/migrations/*.sql` discovery.
 BASELINE_PERSON_TABLES: frozenset[str] = frozenset(
     "events operators send_freeze_episodes page_manual_fallbacks "
+    "report_meta channel_suppressions operator_session_ends "
     "ai_prose declared_dependencies dek_registry deliveries "
     "endpoint_suppressions member_contacts member_sign_ins memberships "
     "reports restore_reach_tasks retention_clocks notices approvals "
@@ -226,7 +237,7 @@ _J_ROW_TYPES: frozenset[str] = _J_ROW_BASE | frozenset(f"_{t}" for t in _J_ROW_B
 
 _CREATE_MODS: frozenset[str] = frozenset(
     "or replace temp temporary recursive materialized unlogged global local "
-    "trusted procedural unique concurrently if not exists constraint".split()
+    "foreign trusted procedural unique concurrently if not exists constraint".split()
 )
 _TABLE_CONSTRAINT_HEADS: frozenset[str] = frozenset(
     {"constraint", "primary", "unique", "check", "foreign", "exclude", "like"}
@@ -243,7 +254,7 @@ _ALTER_OBJ_PREVS: frozenset[str] = frozenset(
 def _col_variants(col_name: str) -> tuple[str, ...]:
     norm_id = normalize_ident(col_name)
     nodig_id = _TRAILING_DIGITS_RE.sub("", norm_id)
-    snake_id = normalize_text(col_name, strip_all_cc=True).replace(" ", "_")
+    snake_id = normalize_text(col_name, strip_all_cc=True).replace(" ", "_").strip("_")
     snake_nodig = _TRAILING_DIGITS_RE.sub("", snake_id)
     return (norm_id, nodig_id, snake_id, snake_nodig)
 
@@ -257,7 +268,7 @@ def is_place_column(col_name: str) -> bool:
 
 
 def _collect_table_columns_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]]:
-    """Extract `(table_name, col_raw_or_val, line)` pairs from CREATE/ALTER TABLE clauses."""
+    """Extract `(obj_name, col_or_attr_raw, line)` pairs from CREATE/ALTER TABLE and TYPE clauses."""
     out: list[tuple[str, str, int]] = []
     n = len(stmt)
     for idx, tok in enumerate(stmt):
@@ -268,7 +279,8 @@ def _collect_table_columns_from_stmt(stmt: list[Token]) -> list[tuple[str, str, 
             j = idx + 1
             while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
                 j += 1
-            if j < n and not stmt[j].quoted and norm_ident(stmt[j]) == "table":
+            target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+            if target == "table":
                 tpos = j + 1
                 while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "not", "exists"):
                     tpos += 1
@@ -291,11 +303,36 @@ def _collect_table_columns_from_stmt(stmt: list[Token]) -> list[tuple[str, str, 
                         if tk.quoted or norm_ident(tk) not in _TABLE_CONSTRAINT_HEADS:
                             out.append((tgt_tbl, tk.value if tk.quoted else tk.raw, tk.line))
                         expect_col = False
+            elif target == "type":
+                _, tgt_type, tpos = parse_dotted_target(stmt, j + 1)
+                if not tgt_type:
+                    continue
+                if tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) == "as":
+                    tpos += 1
+                    if tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
+                        depth, expect_attr = 0, False
+                        for k in range(tpos, n):
+                            tk = stmt[k]
+                            if tk.kind == "PUNCT" and tk.value == "(":
+                                depth += 1
+                                if depth == 1:
+                                    expect_attr = True
+                            elif tk.kind == "PUNCT" and tk.value == ")":
+                                depth = max(0, depth - 1)
+                                expect_attr = False
+                                if depth == 0:
+                                    break
+                            elif tk.kind == "PUNCT" and tk.value == "," and depth == 1:
+                                expect_attr = True
+                            elif tk.kind == "IDENT" and expect_attr and depth == 1:
+                                out.append((tgt_type, tk.value if tk.quoted else tk.raw, tk.line))
+                                expect_attr = False
         elif kw == "alter":
             j = idx + 1
             while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
                 j += 1
-            if j < n and not stmt[j].quoted and norm_ident(stmt[j]) == "table":
+            target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+            if target == "table":
                 tpos = j + 1
                 while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "exists", "only"):
                     tpos += 1
@@ -333,6 +370,80 @@ def _collect_table_columns_from_stmt(stmt: list[Token]) -> list[tuple[str, str, 
                             ):
                                 col_tok = stmt[cpos + 2]
                                 out.append((tgt_tbl, col_tok.value if col_tok.quoted else col_tok.raw, col_tok.line))
+            elif target == "type":
+                _, tgt_type, tpos = parse_dotted_target(stmt, j + 1)
+                if not tgt_type:
+                    continue
+                depth = 0
+                for k in range(tpos, n):
+                    tk = stmt[k]
+                    if tk.kind == "PUNCT" and tk.value in "()":
+                        depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                    elif depth == 0 and tk.kind == "IDENT" and not tk.quoted:
+                        w = norm_ident(tk)
+                        if (
+                            w == "add"
+                            and k + 2 < n
+                            and not stmt[k + 1].quoted
+                            and norm_ident(stmt[k + 1]) == "attribute"
+                            and stmt[k + 2].kind == "IDENT"
+                        ):
+                            attr_tok = stmt[k + 2]
+                            out.append((tgt_type, attr_tok.value if attr_tok.quoted else attr_tok.raw, attr_tok.line))
+                        elif (
+                            w == "rename"
+                            and k + 4 < n
+                            and not stmt[k + 1].quoted
+                            and norm_ident(stmt[k + 1]) == "attribute"
+                            and stmt[k + 2].kind == "IDENT"
+                            and not stmt[k + 3].quoted
+                            and norm_ident(stmt[k + 3]) == "to"
+                            and stmt[k + 4].kind == "IDENT"
+                        ):
+                            attr_tok = stmt[k + 4]
+                            out.append((tgt_type, attr_tok.value if attr_tok.quoted else attr_tok.raw, attr_tok.line))
+    return out
+
+
+def _collect_renames_from_stmt(stmt: list[Token]) -> list[tuple[str, str]]:
+    """Extract `(old_name, new_name)` pairs from `ALTER TABLE|TYPE <old> RENAME TO <new>`."""
+    out: list[tuple[str, str]] = []
+    n = len(stmt)
+    for idx, tok in enumerate(stmt):
+        if tok.kind != "IDENT" or tok.quoted or (idx > 0 and stmt[idx - 1].kind == "PUNCT" and stmt[idx - 1].value == "."):
+            continue
+        if norm_ident(tok) != "alter":
+            continue
+        j = idx + 1
+        while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
+            j += 1
+        target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+        if target not in ("table", "type", "view"):
+            continue
+        tpos = j + 1
+        while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "exists", "only"):
+            tpos += 1
+        _, old_name, tpos = parse_dotted_target(stmt, tpos)
+        if not old_name:
+            continue
+        depth = 0
+        for k in range(tpos, n):
+            tk = stmt[k]
+            if tk.kind == "PUNCT" and tk.value in "()":
+                depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+            elif (
+                depth == 0
+                and tk.kind == "IDENT"
+                and not tk.quoted
+                and norm_ident(tk) == "rename"
+                and k + 2 < n
+                and not stmt[k + 1].quoted
+                and norm_ident(stmt[k + 1]) == "to"
+                and stmt[k + 2].kind == "IDENT"
+            ):
+                new_name = norm_ident(stmt[k + 2])
+                if new_name:
+                    out.append((old_name, new_name))
     return out
 
 
@@ -344,6 +455,9 @@ def _collect_person_tables_from_sql(sql: str, found: set[str], depth: int = 0) -
     except MigrationLexError:
         return
     for stmt in split_statements(tokens):
+        for old_name, new_name in _collect_renames_from_stmt(stmt):
+            if old_name in found:
+                found.add(new_name)
         for tbl, col_raw, _ in _collect_table_columns_from_stmt(stmt):
             if is_person_column(col_raw):
                 found.add(tbl)
@@ -411,11 +525,42 @@ def _check_invariant_1(tokens: list[Token], allow_comment_policy: bool, violatio
                     break
 
 
+def _is_unary_op_position(code_tokens: list[Token], idx: int) -> bool:
+    """True iff `code_tokens[idx]` sits in a unary prefix position (not binary infix)."""
+    check_idx = idx - 1
+    # Unwrap `OPERATOR(schema.op)` so `SELECT OPERATOR(pg_catalog.@@) b` is recognized as unary
+    # while `a OPERATOR(pg_catalog.@@) b` is recognized as binary infix.
+    if (
+        idx >= 4
+        and code_tokens[idx - 1].kind == "PUNCT"
+        and code_tokens[idx - 1].value == "."
+        and code_tokens[idx - 2].kind == "IDENT"
+        and code_tokens[idx - 3].kind == "PUNCT"
+        and code_tokens[idx - 3].value == "("
+        and code_tokens[idx - 4].kind == "IDENT"
+        and not code_tokens[idx - 4].quoted
+        and norm_ident(code_tokens[idx - 4]) == "operator"
+    ):
+        check_idx = idx - 5
+    if check_idx < 0:
+        return True
+    prev = code_tokens[check_idx]
+    if prev.kind == "OP":
+        return True
+    if prev.kind == "PUNCT":
+        return prev.value in ("(", "[", ",", ";", ".")
+    if prev.kind == "IDENT" and not prev.quoted:
+        return norm_ident(prev) in _UNARY_PREFIX_KWS
+    return False
+
+
 def _check_invariant_2(code_tokens: list[Token], legacy_idents: frozenset[str], violations: list[str]) -> None:
-    for tok in code_tokens:
+    for idx, tok in enumerate(code_tokens):
         if tok.kind == "OP":
             if tok.value in FORBIDDEN_SPATIAL_NET_OPS:
                 violations.append(f"L{tok.line} [Inv2]: forbidden spatial/network operator {tok.value!r}")
+            elif tok.value in UNARY_ONLY_SPATIAL_NET_OPS and _is_unary_op_position(code_tokens, idx):
+                violations.append(f"L{tok.line} [Inv2]: forbidden unary geometric operator {tok.value!r}")
             continue
         if tok.kind != "IDENT":
             continue
@@ -426,6 +571,20 @@ def _check_invariant_2(code_tokens: list[Token], legacy_idents: frozenset[str], 
             violations.append(f"L{tok.line} [Inv2]: forbidden spatial/network type {name!r}")
         elif name in FORBIDDEN_SPATIAL_NET_FUNCS or any(name.startswith(p) for p in FORBIDDEN_SPATIAL_NET_PREFIXES):
             violations.append(f"L{tok.line} [Inv2]: forbidden spatial/network function {name!r}")
+
+
+def _is_type_cast_target(tokens: list[Token], k: int) -> bool:
+    """True iff `tokens[k]` is the type name of a `::type` or `::schema.type` cast."""
+    if k >= 1 and tokens[k - 1].kind == "OP" and tokens[k - 1].value == "::":
+        return True
+    return (
+        k >= 3
+        and tokens[k - 1].kind == "PUNCT"
+        and tokens[k - 1].value == "."
+        and tokens[k - 2].kind == "IDENT"
+        and tokens[k - 3].kind == "OP"
+        and tokens[k - 3].value == "::"
+    )
 
 
 def _is_fk_ref_target(tokens: list[Token], k: int) -> bool:
@@ -466,12 +625,26 @@ def _check_invariant_4_stmt(
     in_plpgsql_body: bool,
     allow_pinned_jsonb: bool,
     table_coloc: dict[str, set[str]],
+    dynamic_j_row_types: set[str],
     violations: list[str],
 ) -> None:
     if not stmt:
         return
 
-    # 4a. Person-place column co-location across CREATE TABLE & ALTER TABLE ADD/RENAME
+    # 4a. Propagate RENAME TO on tables/types before checking columns/attributes
+    for old_name, new_name in _collect_renames_from_stmt(stmt):
+        if old_name in table_coloc:
+            merged = table_coloc.setdefault(new_name, set())
+            merged.update(table_coloc[old_name])
+            if "person" in merged and "place" in merged:
+                violations.append(
+                    f"L{stmt[0].line} [Inv4]: forbidden person-place co-location after RENAME TO {new_name!r}"
+                )
+        if old_name in _J_ROW_TYPES or old_name in dynamic_j_row_types:
+            dynamic_j_row_types.add(new_name)
+            dynamic_j_row_types.add(f"_{new_name}")
+
+    # 4a'. Person-place column/attribute co-location across CREATE/ALTER TABLE and TYPE
     for tbl, col_raw, col_line in _collect_table_columns_from_stmt(stmt):
         _record_table_col(table_coloc, tbl, col_raw, col_line, violations)
 
@@ -486,7 +659,8 @@ def _check_invariant_4_stmt(
         ):
             violations.append(f"L{stmt[i].line} [Inv4]: forbidden %{norm_ident(stmt[i]).upper()} type indirection")
 
-    # 4c. JSON/JSONB/XML/jsonpath & J-row ratchet + CTAS/LIKE/INHERITS/OF guards
+    # 4c. JSON/JSONB/XML/jsonpath & J-row ratchet + FOREIGN TABLE / MATVIEW / VIEW / CTAS/LIKE/INHERITS/OF guards
+    effective_j_rows = _J_ROW_TYPES | dynamic_j_row_types
     n = len(stmt)
     for idx, tok in enumerate(stmt):
         if tok.kind != "IDENT" or tok.quoted or (idx > 0 and stmt[idx - 1].kind == "PUNCT" and stmt[idx - 1].value == "."):
@@ -494,10 +668,18 @@ def _check_invariant_4_stmt(
         kw = norm_ident(tok)
         if kw == "create":
             j = idx + 1
+            saw_foreign, saw_materialized = False, False
             while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
+                mw = norm_ident(stmt[j])
+                if mw == "foreign":
+                    saw_foreign = True
+                elif mw == "materialized":
+                    saw_materialized = True
                 j += 1
             target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
             if target == "table":
+                if saw_foreign:
+                    violations.append(f"L{tok.line} [Inv4]: forbidden CREATE FOREIGN TABLE")
                 tpos = j + 1
                 while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "not", "exists"):
                     tpos += 1
@@ -521,10 +703,21 @@ def _check_invariant_4_stmt(
                         elif not tk.quoted and depth == 1 and w == "like" and prev.kind == "PUNCT" and prev.value in ("(", ","):
                             violations.append(f"L{tk.line} [Inv4]: forbidden CREATE TABLE (LIKE ...)")
                         elif not allow_pinned_jsonb:
-                            if w in _JSON_TYPES and not (prev.kind == "OP" and prev.value == "::"):
+                            if w in _JSON_TYPES and not _is_type_cast_target(stmt, k):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} column in CREATE TABLE")
-                            elif depth == 1 and w in _J_ROW_TYPES and not _is_fk_ref_target(stmt, k):
+                            elif depth == 1 and w in effective_j_rows and not _is_fk_ref_target(stmt, k) and not _is_type_cast_target(stmt, k):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE TABLE")
+            elif target == "view":
+                if saw_materialized:
+                    violations.append(f"L{tok.line} [Inv4]: forbidden CREATE MATERIALIZED VIEW")
+                vpos = j + 1
+                while vpos < n and not stmt[vpos].quoted and norm_ident(stmt[vpos]) in ("if", "not", "exists"):
+                    vpos += 1
+                _, view_name, _ = parse_dotted_target(stmt, vpos)
+                if view_name:
+                    dynamic_j_row_types.add(view_name)
+                    dynamic_j_row_types.add(f"_{view_name}")
+                    effective_j_rows = _J_ROW_TYPES | dynamic_j_row_types
             elif target in ("function", "procedure"):
                 depth, saw_params, in_ret, in_out, just_skipped = 0, False, False, False, False
                 k = j + 1
@@ -566,27 +759,36 @@ def _check_invariant_4_stmt(
                         elif not allow_pinned_jsonb:
                             if w in _JSON_TYPES and (in_ret or in_out):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} return/OUT type in CREATE {target.upper()}")
-                            elif w in _J_ROW_TYPES and (in_ret or depth >= 1):
+                            elif w in effective_j_rows and (in_ret or depth >= 1):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE {target.upper()}")
                     else:
                         just_skipped = False
                     k += 1
             elif target in ("domain", "type") and not allow_pinned_jsonb:
-                for k in range(j + 1, n):
+                _, _, tpos = parse_dotted_target(stmt, j + 1)
+                for k in range(tpos, n):
                     tk = stmt[k]
                     if tk.kind != "IDENT":
                         continue
                     w = norm_ident(tk)
-                    prev = stmt[k - 1]
-                    if w in _JSON_TYPES and not (prev.kind == "OP" and prev.value == "::"):
+                    if w in _JSON_TYPES and not _is_type_cast_target(stmt, k):
                         violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} in CREATE {target.upper()}")
-                    elif w in _J_ROW_TYPES:
+                    elif w in effective_j_rows and not _is_type_cast_target(stmt, k):
                         violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE {target.upper()}")
         elif kw == "alter":
             j = idx + 1
+            saw_foreign, saw_materialized = False, False
             while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
+                mw = norm_ident(stmt[j])
+                if mw == "foreign":
+                    saw_foreign = True
+                elif mw == "materialized":
+                    saw_materialized = True
                 j += 1
-            if j < n and not stmt[j].quoted and norm_ident(stmt[j]) == "table":
+            target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+            if target == "table":
+                if saw_foreign:
+                    violations.append(f"L{tok.line} [Inv4]: forbidden ALTER FOREIGN TABLE")
                 tpos = j + 1
                 while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "exists", "only"):
                     tpos += 1
@@ -608,10 +810,36 @@ def _check_invariant_4_stmt(
                                 and not stmt[k - 2].quoted
                                 and norm_ident(stmt[k - 2]) in _ALTER_OBJ_PREVS
                             )
-                            if w in _JSON_TYPES and not (stmt[k - 1].kind == "OP" and stmt[k - 1].value == "::"):
+                            if w in _JSON_TYPES and not _is_type_cast_target(stmt, k):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} column in ALTER TABLE")
-                            elif depth == 0 and w in _J_ROW_TYPES and not _is_fk_ref_target(stmt, k) and not is_alter_obj_name:
+                            elif (
+                                depth == 0
+                                and w in effective_j_rows
+                                and not _is_fk_ref_target(stmt, k)
+                                and not is_alter_obj_name
+                                and not _is_type_cast_target(stmt, k)
+                            ):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in ALTER TABLE")
+            elif target == "view" and saw_materialized:
+                violations.append(f"L{tok.line} [Inv4]: forbidden ALTER MATERIALIZED VIEW")
+            elif target in ("type", "domain") and not allow_pinned_jsonb:
+                _, _, tpos = parse_dotted_target(stmt, j + 1)
+                for k in range(tpos, n):
+                    tk = stmt[k]
+                    if tk.kind != "IDENT":
+                        continue
+                    w = norm_ident(tk)
+                    is_obj_name = (
+                        not stmt[k - 1].quoted
+                        and norm_ident(stmt[k - 1]) in ("constraint", "attribute")
+                        and k >= 2
+                        and not stmt[k - 2].quoted
+                        and norm_ident(stmt[k - 2]) in _ALTER_OBJ_PREVS
+                    )
+                    if w in _JSON_TYPES and not _is_type_cast_target(stmt, k):
+                        violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} in ALTER {target.upper()}")
+                    elif w in effective_j_rows and not is_obj_name and not _is_type_cast_target(stmt, k):
+                        violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in ALTER {target.upper()}")
 
     # 4d. SELECT ... INTO outside PL/pgSQL creates a persistent table outside CREATE TABLE
     if not in_plpgsql_body:
@@ -638,6 +866,7 @@ def _walk_scope(
     depth: int,
     flags: str,
     table_coloc: dict[str, set[str]],
+    dynamic_j_row_types: set[str],
     violations: list[str],
 ) -> None:
     if depth > 4:
@@ -661,6 +890,7 @@ def _walk_scope(
             in_plpgsql_body=in_plpgsql_body and atomic_depth == 0,
             allow_pinned_jsonb="J" in flags,
             table_coloc=table_coloc,
+            dynamic_j_row_types=dynamic_j_row_types,
             violations=violations,
         )
         if (
@@ -684,6 +914,7 @@ def _walk_scope(
                 depth=depth + 1,
                 flags=flags,
                 table_coloc=table_coloc,
+                dynamic_j_row_types=dynamic_j_row_types,
                 violations=violations,
             )
 
@@ -707,6 +938,7 @@ def audit_sql(
     )
     violations: list[str] = []
     table_coloc: dict[str, set[str]] = {tbl: {"person"} for tbl in resolved_person_tables}
+    dynamic_j_row_types: set[str] = set()
     _walk_scope(
         tokens,
         is_top_level=True,
@@ -714,6 +946,7 @@ def audit_sql(
         depth=0,
         flags=flags,
         table_coloc=table_coloc,
+        dynamic_j_row_types=dynamic_j_row_types,
         violations=violations,
     )
     return violations
@@ -1014,6 +1247,9 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
         for op in sorted(FORBIDDEN_SPATIAL_NET_OPS):
             self._assert_rejected(f"SELECT a {op} b FROM spine.t;", "[Inv2]")
             self._assert_rejected(f"DO $$ BEGIN PERFORM a {op} b FROM spine.t; END $$;", "[Inv2]")
+        for op in sorted(UNARY_ONLY_SPATIAL_NET_OPS):
+            self._assert_rejected(f"SELECT {op} b FROM spine.t;", "[Inv2]")
+            self._assert_rejected(f"DO $$ BEGIN PERFORM {op} b FROM spine.t; END $$;", "[Inv2]")
 
         # Spatial type hidden inside DO / CREATE FUNCTION body
         self._assert_rejected(
@@ -1135,6 +1371,135 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             "CREATE TABLE spine.campus_rooms (room_id uuid PRIMARY KEY, building_id text, floor_number int);",
         ):
             self._assert_allowed(valid_sql)
+
+    def test_brutal_attacker_8_findings_fail_closed_and_fp_fixes(self) -> None:
+        # [P0-1] ALTER TYPE / ALTER DOMAIN against JSONB/J-row + composite CREATE/ALTER TYPE co-location
+        for sql in (
+            "CREATE TYPE spine.pp AS (member_id uuid, room_id text);",
+            "CREATE TYPE spine.pp AS (member_id uuid); ALTER TYPE spine.pp ADD ATTRIBUTE room_id text;",
+            "CREATE TYPE spine.pp AS (member_id uuid, note text); ALTER TYPE spine.pp RENAME ATTRIBUTE note TO room_id;",
+            "CREATE TYPE spine.pp AS (member_id uuid); ALTER TYPE spine.pp RENAME TO pp2; ALTER TYPE spine.pp2 ADD ATTRIBUTE room_id text;",
+            "ALTER TYPE spine.existing ADD ATTRIBUTE blob jsonb;",
+            "ALTER TYPE spine.existing ADD ATTRIBUTE doc xml;",
+            "ALTER TYPE spine.existing ADD ATTRIBUTE r spine.reports;",
+            "ALTER TYPE spine.existing ALTER ATTRIBUTE note TYPE jsonb;",
+            "ALTER TYPE spine.existing ALTER ATTRIBUTE note SET DATA TYPE pg_catalog.jsonb;",
+            "ALTER TYPE spine.existing ALTER ATTRIBUTE x TYPE jsonpath;",
+            "ALTER DOMAIN spine.d ADD CONSTRAINT c CHECK (CAST(VALUE AS jsonb) IS NOT NULL);",
+            "ALTER DOMAIN spine.d ADD CONSTRAINT c CHECK (CAST(VALUE AS spine.reports) IS NULL);",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P0-2] ALTER TABLE <old> RENAME TO <new> propagates person-table tracking
+        for sql in (
+            "ALTER TABLE spine.events RENAME TO ev_v2; ALTER TABLE spine.ev_v2 ADD COLUMN room_id text;",
+            "ALTER TABLE spine.operators RENAME TO ops_v2; ALTER TABLE spine.ops_v2 RENAME COLUMN x TO building_id;",
+            "CREATE TABLE spine.t1 (id uuid, member_id uuid); ALTER TABLE spine.t1 RENAME TO t2; ALTER TABLE spine.t2 ADD COLUMN room_id text;",
+            "ALTER TABLE spine.events RENAME TO ev_v2; CREATE TABLE spine.t (id uuid, e spine.ev_v2);",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P0-2] derive_person_tables propagates ALTER TABLE RENAME TO across migrations
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = pathlib.Path(tmp)
+            (tmp_dir / "0200_mk.sql").write_text(
+                "CREATE TABLE spine.shift_v1 (id uuid PRIMARY KEY, operator_id uuid);\n",
+                encoding="utf-8",
+            )
+            (tmp_dir / "0201_ren.sql").write_text(
+                "ALTER TABLE spine.shift_v1 RENAME TO shift_v2;\n",
+                encoding="utf-8",
+            )
+            dyn = derive_person_tables(tmp_dir)
+            self.assertIn("shift_v2", dyn)
+            vs = audit_sql("0202_bad.sql", "ALTER TABLE spine.shift_v2 ADD COLUMN room_id text;", person_tables=dyn)
+            self.assertTrue(vs and "[Inv4]" in vs[0], f"Expected Inv4 rejection, got: {vs}")
+
+        # [P0-3] CREATE/ALTER FOREIGN TABLE, CREATE MATERIALIZED VIEW, dynamic CREATE VIEW J-row tracking
+        for sql in (
+            "CREATE FOREIGN TABLE spine.ft (id uuid, payload jsonb) SERVER srv;",
+            "CREATE FOREIGN TABLE spine.ft (id uuid, member_id uuid, room_id text) SERVER srv;",
+            "ALTER FOREIGN TABLE spine.ft ADD COLUMN room_id text;",
+            "CREATE MATERIALIZED VIEW spine.mv AS SELECT card_id FROM spine.cards;",
+            "ALTER MATERIALIZED VIEW spine.mv RENAME TO mv2;",
+            "CREATE VIEW spine.v_bag AS SELECT event_id FROM spine.events; CREATE TABLE spine.t (id uuid, v spine.v_bag);",
+            "CREATE OR REPLACE VIEW spine.v_bag AS SELECT event_id FROM spine.events; CREATE TABLE spine.t (id uuid, v _v_bag);",
+            "CREATE VIEW spine.v_bag AS SELECT event_id FROM spine.events; ALTER TABLE spine.cards ADD COLUMN v spine.v_bag;",
+            "CREATE VIEW spine.v_bag AS SELECT event_id FROM spine.events; CREATE FUNCTION spine.f() RETURNS spine.v_bag LANGUAGE sql AS $$ SELECT NULL::spine.v_bag $$;",
+            "CREATE VIEW spine.v_bag AS SELECT event_id FROM spine.events; CREATE TYPE spine.w AS (v spine.v_bag);",
+            "CREATE VIEW spine.v_bag AS SELECT event_id FROM spine.events; CREATE DOMAIN spine.dv AS spine.v_bag;",
+            "CREATE VIEW spine.v_bag AS SELECT event_id FROM spine.events; ALTER VIEW spine.v_bag RENAME TO v_bag2; CREATE TABLE spine.t (id uuid, v spine.v_bag2);",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P1-1] Unary geometric @@ / ?| and <-> stay blocked; binary non-spatial @@, ?|, &<, &>, @> pass!
+        for sql in (
+            "SELECT @@ b FROM spine.t;",
+            "SELECT (@@ b) FROM spine.t;",
+            "SELECT foo(1, @@ b) FROM spine.t;",
+            "SELECT OPERATOR(pg_catalog.@@) b FROM spine.t;",
+            "SELECT ?| l FROM spine.t;",
+            "WHERE NOT ?| l;",
+            "SELECT a <-> b FROM spine.t;",
+        ):
+            self._assert_rejected(sql, "[Inv2]")
+        for valid_sql in (
+            "SELECT to_tsvector('english', content_text) @@ plainto_tsquery('english', 'fire') FROM spine.reports;",
+            "SELECT payload ?| ARRAY['a', 'b'] FROM spine.events;",
+            "SELECT payload->'k' ?| ARRAY['a', 'b'] FROM spine.events;",
+            "SELECT int4range(1, 5) &< int4range(3, 8);",
+            "SELECT int4range(1, 5) &> int4range(3, 8);",
+            "SELECT payload @> '{}'::jsonb FROM spine.events;",
+        ):
+            self._assert_allowed(valid_sql)
+
+        # [P1-2] PG18 unquoted `$` and quoted punctuation separators caught by Inv1 & Inv4
+        for sql in (
+            "CREATE TABLE spine.t (id uuid, user$location text);",
+            "CREATE TABLE spine.t (id uuid, client$ip text);",
+            "CREATE TABLE spine.t (id uuid, home$address text);",
+            'CREATE TABLE spine.t (id uuid, "user.location" text);',
+            'CREATE TABLE spine.t (id uuid, "client/ip" text);',
+            'CREATE TABLE spine.t (id uuid, "home:address" text);',
+        ):
+            self._assert_rejected(sql, "[Inv1]")
+        for sql in (
+            "ALTER TABLE spine.events ADD COLUMN room$id text;",
+            "CREATE TABLE spine.t (id uuid, member$id uuid, room$id text);",
+            'ALTER TABLE spine.events ADD COLUMN "room.id" text;',
+            'ALTER TABLE spine.events ADD COLUMN "room:id" text;',
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P1-3] Expanded _PLACE_COL_RE (uuid/ids/refs/key) & BASELINE_PERSON_TABLES additions
+        for sql in (
+            "ALTER TABLE spine.events ADD COLUMN room_uuid uuid;",
+            "ALTER TABLE spine.events ADD COLUMN building_uuid uuid;",
+            "ALTER TABLE spine.events ADD COLUMN room_ids text[];",
+            "ALTER TABLE spine.events ADD COLUMN place_key text;",
+            "ALTER TABLE spine.report_meta ADD COLUMN room_id text;",
+            "ALTER TABLE spine.channel_suppressions ADD COLUMN room_id text;",
+            "ALTER TABLE spine.operator_session_ends ADD COLUMN room_id text;",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P2-1] Quoted LANGUAGE "plpgsql" / 'plpgsql' & ::pg_catalog.jsonb casts pass
+        for valid_sql in (
+            'CREATE FUNCTION spine.f() RETURNS int LANGUAGE "plpgsql" AS $$ DECLARE x int; BEGIN SELECT 1 INTO x; RETURN x; END $$;',
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE 'plpgsql' AS $$ DECLARE x int; BEGIN SELECT 1 INTO x; RETURN x; END $$;",
+            "CREATE TABLE spine.t (id uuid, note text CHECK (note <> '{}'::pg_catalog.jsonb::text));",
+            "ALTER TABLE spine.cards ADD CONSTRAINT c_note CHECK (base <> '{}'::pg_catalog.jsonb::text);",
+        ):
+            self._assert_allowed(valid_sql)
+
+        # [P2-2] Latin stroke L (`ł` / `Ł`) and Latin stroke / Cherokee lookalikes caught
+        for sql in (
+            'CREATE TABLE spine.t (id uuid, "\u0142atitude" text);',
+            'CREATE TABLE spine.t (id uuid, "\u0141atitude" text);',
+            'CREATE TABLE spine.t (id uuid, "\u13deatitude" text);',
+            'CREATE TABLE spine.t (id uuid, "\u0127ome_address" text);',
+        ):
+            self._assert_rejected(sql, "[Inv1]")
 
 
 if __name__ == "__main__":

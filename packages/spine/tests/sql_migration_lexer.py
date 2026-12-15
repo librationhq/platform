@@ -48,13 +48,25 @@ _HOMOGLYPH_PAIRS_CASE = (
     # Armenian (\u0570, \u0578, \u057d, \u0581 & peers)
     "\u0561a \u0565e \u056cl \u0570h \u0576n \u0578n \u057cn \u057du "
     "\u0581g \u0584q \u0585o \u0540H \u054dU \u054fS \u0555O "
-    # Latin extended / IPA / small-caps alphabet
+    # Latin extended / IPA / small-caps / stroke-barred / hooked alphabet
     "\u0131i \u0237j \u017fs \u0251a \u0255c \u025be \u0259e \u0192f \u0261g "
     "\u0262g \u0266h \u0268i \u026ai \u028fy \u0280r \u027er \u0279r \u0299b "
     "\u029ch \u029fl \u0274n \u0272n \u0273n \u0275o \u00f8o \u00d8O \u0282s "
     "\u0288t \u0289u \u028au \u028bv \u026fw \u0290z \u2113l \u210eh \u212aK "
     "\u1d00a \u1d04c \u1d05d \u1d07e \ua730f \u1d0aj \u1d0bk \u1d0dm \u1d0fo "
-    "\u1d18p \ua7afq \ua731s \u1d1bt \u1d1cu \u1d20v \u1d21w \u1d22z"
+    "\u1d18p \ua7afq \ua731s \u1d1bt \u1d1cu \u1d20v \u1d21w \u1d22z "
+    "\u0142l \u0141L \u0111d \u0110D \u0127h \u0126H \u0167t \u0166T "
+    "\u0180b \u0243B \u023cc \u023bC \u0247e \u0246E \u01e5g \u01e4G "
+    "\u0249j \u0248J \u019al \u023dL \u024dr \u024cR \u024fy \u024eY "
+    "\u01b6z \u01b5Z \u1d7dp \u2c63P \u0260g \u0193G \u0199k \u0198K "
+    "\u01a5p \u01a4P \u01adt \u01acT \u01b4y \u01b3Y "
+    # Cherokee ASCII lookalikes (UTS #39 confusables, upper & small letters)
+    "\u13a0D \u13a1R \u13a2T \u13a9Y \u13aaA \u13abJ \u13acE \u13b1W "
+    "\u13b3W \u13b7M \u13bbH \u13bdG \u13beM \u13c0G \u13c2H \u13c3Z "
+    "\u13cfB \u13daS \u13deL \u13dfC \u13e2P \u13e6V \u13e7S \u13f4B "
+    "\uab70d \uab71r \uab72t \uab79y \uab7aa \uab7bj \uab7ce \uab81w "
+    "\uab87m \uab8bh \uab8dg \uab92h \uab93z \uab9fb \uabaas \uabael "
+    "\uabafc \uabb2p \uabb6v"
 )
 _HOMOGLYPHS = str.maketrans({p[0]: p[1] for p in _HOMOGLYPH_PAIRS_CASE.split()})
 _INVISIBLE_FILLERS = frozenset(
@@ -64,6 +76,7 @@ _INVISIBLE_FILLERS = frozenset(
 _CAMEL_BOUNDARY_1 = re.compile(r"(?<=[a-z0-9])(?=[A-Z])")
 _CAMEL_BOUNDARY_2 = re.compile(r"(?<=[A-Z])(?=[A-Z][a-z])")
 _WS_RUN_RE = re.compile(r"[ \t\r\n\f\v]+")
+_IDENT_SEP_PUNCT_RE = re.compile(r"[$./:+@#%&*|?,;~`^!=\\-]+")
 _UNDERSCORE_RUN_RE = re.compile(r"_+")
 
 
@@ -94,8 +107,8 @@ def normalize_text(text: str, *, strip_all_cc: bool = False) -> str:
     """Normalize SQL text for semantic scanning.
 
     Applies pre/post-NFKD homoglyph folding, zero-width and invisible-filler
-    stripping, camelCase splitting, case folding, and whitespace/underscore
-    normalization.
+    stripping, camelCase splitting, case folding, PG18 `$` / identifier
+    separator normalization, and whitespace/underscore normalization.
     """
     folded = _fold_and_strip(text, strip_all_cc=strip_all_cc)
     if folded.islower():
@@ -104,6 +117,11 @@ def normalize_text(text: str, *, strip_all_cc: bool = False) -> str:
         lowered = folded.lower()
     else:
         lowered = _CAMEL_BOUNDARY_2.sub(" ", _CAMEL_BOUNDARY_1.sub(" ", folded)).lower()
+    if strip_all_cc:
+        if any(c in lowered for c in "$./:+@#%&*|?,;~`^!=\\-"):
+            lowered = _IDENT_SEP_PUNCT_RE.sub("_", lowered)
+    elif "$" in lowered:
+        lowered = lowered.replace("$", "_")
     if any(c in lowered for c in " \t\r\n\f\v"):
         lowered = _WS_RUN_RE.sub(" ", lowered)
     if "__" in lowered:
@@ -694,7 +712,7 @@ def scan_create_fn_header(stmt: list[Token], fn_kw_idx: int) -> tuple[str, list[
                 lang_indices.append(i)
                 if i + 1 < len(stmt):
                     nxt = stmt[i + 1]
-                    lang = norm_ident(nxt) if (nxt.kind == "IDENT" and not nxt.quoted) else ""
+                    lang = normalize_ident(nxt.value) if nxt.kind in ("IDENT", "STRING") else ""
                 else:
                     lang = ""
             elif saw_params and not prev_dot and w == "as" and i + 1 < len(stmt) and stmt[i + 1].kind == "STRING":
