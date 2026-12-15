@@ -250,12 +250,12 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
     the lock is released at commit before ``port.create`` is called.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    if type(refuse_elevated) is not bool:
-        raise TypeError("refuse_elevated must be an exact bool")
     try:
         with conn.transaction():
             with conn.cursor() as cur:
                 assert_session_tenant(cur, tenant_id)
+                if type(refuse_elevated) is not bool:
+                    raise TypeError("refuse_elevated must be an exact bool")
                 card_id = require_canonical_uuid(card_id, field="card_id")
                 cur.execute(
                     "SELECT 1 FROM spine.cards WHERE tenant_id = %s "

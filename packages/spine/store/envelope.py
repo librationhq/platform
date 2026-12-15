@@ -500,20 +500,20 @@ def ensure_envelope(conn, *, tenant_id: str, person_ref: str,
     report that references it, or not at all.
     """
     tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
-    if person_ref is None:
-        person_ref = "anonymous"
-    else:
-        person_ref = _require_exact_text(
-            person_ref, field="person_ref", allow_empty=True
-        ) or "anonymous"
-    data_class = _require_exact_text(data_class, field="data_class")
-    card_id = (
-        None if card_id is None
-        else _require_canonical_uuid(card_id, field="card_id")
-    )
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if person_ref is None:
+                person_ref = "anonymous"
+            else:
+                person_ref = _require_exact_text(
+                    person_ref, field="person_ref", allow_empty=True
+                ) or "anonymous"
+            data_class = _require_exact_text(data_class, field="data_class")
+            card_id = (
+                None if card_id is None
+                else _require_canonical_uuid(card_id, field="card_id")
+            )
             _lock_slice(cur, tenant_id=tenant_id, person_ref=person_ref,
                         card_id=card_id)
             cur.execute(

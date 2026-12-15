@@ -63,7 +63,7 @@ import contextlib
 import json
 
 from dataclasses import dataclass, fields
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 
@@ -86,8 +86,14 @@ from packages.spine.tenancy import assert_session_tenant
 from packages.spine.statespec.model import TERMINALS
 
 _LOCK_SQL: dict[str, str] = {
-    "FOR SHARE": "FOR SHARE",
-    "FOR UPDATE": "FOR UPDATE",
+    "FOR SHARE": (
+        "SELECT base, resolve FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s FOR SHARE"
+    ),
+    "FOR UPDATE": (
+        "SELECT base, resolve FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s FOR UPDATE"
+    ),
 }
 
 
@@ -163,9 +169,7 @@ def _refuse_a_terminal_card(cur, tenant_id: str, card_id: str, act: str,
     UPGRADE, and a door drove that shape into a deadlock (2026-09-01)."""
     if type(lock) is not str or lock not in _LOCK_SQL:
         raise ValueError(f"unsupported card lock mode: {lock!r}")
-    lock_sql = _LOCK_SQL[lock]
-    cur.execute("SELECT base, resolve FROM spine.cards WHERE tenant_id = %s "
-                f"AND card_id = %s {lock_sql}", (tenant_id, card_id))
+    cur.execute(_LOCK_SQL[lock], (tenant_id, card_id))
     row = cur.fetchone()
     if row is None:
         raise ValueError(
@@ -239,13 +243,37 @@ def _require_an_instant(now, what: str) -> datetime:
             f"{what} must be a timezone-AWARE datetime: a naive one is "
             "read in whatever timezone the session happens to carry, "
             "and the comparison silently changes answer")
-    if datetime.utcoffset(now) is None:
+    try:
+        offset = datetime.utcoffset(now)
+    except TypeError as exc:
+        raise TypeError(
+            f"{what} must be a timezone-AWARE datetime with a valid UTC offset"
+        ) from exc
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(
+            f"{what} has an invalid or out-of-bounds UTC offset"
+        ) from exc
+    if type(offset) is not timedelta:
         raise TypeError(
             f"{what} must be a timezone-AWARE datetime: a naive one is "
             "read in whatever timezone the session happens to carry, "
             "and the comparison silently changes answer")
+    if not (-timedelta(days=1) < offset < timedelta(days=1)):
+        raise ValueError(f"{what} UTC offset must be strictly within (-24h, +24h)")
     try:
-        return datetime.astimezone(now, timezone.utc)
+        return (
+            datetime(
+                now.year,
+                now.month,
+                now.day,
+                now.hour,
+                now.minute,
+                now.second,
+                now.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
     except OverflowError as exc:
         raise ValueError(f"{what} exceeds UTC datetime bounds") from exc
 

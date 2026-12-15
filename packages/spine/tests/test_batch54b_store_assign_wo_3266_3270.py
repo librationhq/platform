@@ -1545,5 +1545,329 @@ class Batch54BHygieneAndRegressionWitnessTests(unittest.TestCase):
             )
 
 
+# ── Attacker Round-1 Cure Witnesses (4 [P1] + 1 [P2]) ──────────────────────
+
+
+class Batch54BAttackerRound1CureTests(unittest.TestCase):
+    """Fail-first witnesses for Brutal Local Attacker 6844deb0 findings."""
+
+    def test_p1_1_require_an_instant_single_utcoffset_and_exact_timedelta(self):
+        from datetime import tzinfo
+
+        class _FlipToNoneTz(tzinfo):
+            def __init__(self):
+                self.calls = 0
+
+            def utcoffset(self, dt):
+                self.calls += 1
+                return timedelta(hours=2) if self.calls == 1 else None
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "FLIPNONE"
+
+        class _FlipOn2Tz(tzinfo):
+            def __init__(self):
+                self.calls = 0
+
+            def utcoffset(self, dt):
+                self.calls += 1
+                return timedelta(hours=1) if self.calls == 1 else timedelta(hours=5)
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "FLIP2"
+
+        class _ExplodeSecondTz(tzinfo):
+            def __init__(self):
+                self.calls = 0
+
+            def utcoffset(self, dt):
+                self.calls += 1
+                if self.calls == 1:
+                    return timedelta(hours=-3)
+                raise RuntimeError("second utcoffset() call must never happen")
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "EXPLODE2"
+
+        class _EvilTimedelta(timedelta):
+            pass
+
+        class _SubTdTz(tzinfo):
+            def utcoffset(self, dt):
+                return _EvilTimedelta(hours=1)
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "SUBTD"
+
+        # 1. FlipToNoneTz: utcoffset called exactly once, UTC = 10:00Z
+        tz1 = _FlipToNoneTz()
+        got1 = assign_store._require_an_instant(datetime(2026, 12, 15, 12, 0, tzinfo=tz1), "flip1")
+        self.assertEqual(tz1.calls, 1)
+        self.assertEqual(got1, datetime(2026, 12, 15, 10, 0, tzinfo=timezone.utc))
+        self.assertIs(type(got1), datetime)
+
+        # 2. FlipOn2Tz: utcoffset called exactly once, UTC = 11:00Z (not shifted to 07:00Z!)
+        tz2 = _FlipOn2Tz()
+        got2 = assign_store._require_an_instant(datetime(2026, 12, 15, 12, 0, tzinfo=tz2), "flip2")
+        self.assertEqual(tz2.calls, 1)
+        self.assertEqual(got2, datetime(2026, 12, 15, 11, 0, tzinfo=timezone.utc))
+
+        # 3. ExplodeSecondTz: utcoffset called exactly once, never explodes, UTC = 15:00Z
+        tz3 = _ExplodeSecondTz()
+        got3 = assign_store._require_an_instant(datetime(2026, 12, 15, 12, 0, tzinfo=tz3), "explode2")
+        self.assertEqual(tz3.calls, 1)
+        self.assertEqual(got3, datetime(2026, 12, 15, 15, 0, tzinfo=timezone.utc))
+
+        # 4. SubTdTz: timedelta subclass rejected!
+        with self.assertRaises((TypeError, ValueError)):
+            assign_store._require_an_instant(datetime(2026, 12, 15, 12, 0, tzinfo=_SubTdTz()), "subtd")
+
+        # 5. Overflowing UTC conversion raises ValueError cleanly
+        with self.assertRaises(ValueError):
+            assign_store._require_an_instant(
+                datetime(9999, 12, 31, 23, 0, tzinfo=timezone(timedelta(hours=-5))),
+                "overflow",
+            )
+
+    def test_p1_2_row_syntax_check_rejects_non_32_byte_root_hash_without_dos(self):
+        work_dir = tempfile.mkdtemp(prefix="libration-b54b-p12-")
+        try:
+            tsa_dir = os.path.join(work_dir, "tsa")
+            os.makedirs(tsa_dir, exist_ok=True)
+            _generate_local_tsa(tsa_dir, name="Fictional B54B P12 TSA")
+            signer = anchor.local_tsa_signer(tsa_dir)
+            ca_pem = pathlib.Path(tsa_dir, "ca.crt").read_bytes()
+            h1 = hashlib.sha256(b"fictional-p12-ev").digest()
+            valid_b64 = base64.b64encode(signer(anchor.make_query(h1))).decode("ascii")
+
+            for bad_root in (b"", b"\x01\x02", b"\xaa" * 31, b"\xaa" * 33):
+                with self.subTest(bad_len=len(bad_root)):
+                    rb, td, err = anchor._row_syntax_check(1, 1, bad_root, valid_b64)
+                    self.assertIsNone(rb)
+                    self.assertIsNone(td)
+                    self.assertEqual(err, "[root_hash] not 32 bytes")
+
+            # Stray short root_hash row in spine.checkpoints must NOT crash checkpoint_tenant (#2306)
+            class _StrayShortRootConn:
+                def __init__(self):
+                    self.checkpoints = [
+                        (str(uuid.uuid4()), 1, 1, b"\x01\x02\x03", valid_b64),
+                    ]
+                    self.inserted = []
+
+                def transaction(self):
+                    class _Tx:
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *exc):
+                            return False
+
+                    return _Tx()
+
+                def cursor(self):
+                    conn = self
+
+                    class _Cur:
+                        def __enter__(self):
+                            return self
+
+                        def __exit__(self, *exc):
+                            return False
+
+                        def execute(self, sql, params=()):
+                            low = _norm(sql).lower()
+                            if "spine.current_tenant()" in low:
+                                self._rows = [(T_SESSION,)]
+                            elif "from spine.events" in low:
+                                self._rows = [(1, h1, CARD_1)]
+                            elif "from spine.checkpoints" in low and "root_hash = %s" in low:
+                                self._rows = []
+                            elif "from spine.checkpoints" in low:
+                                self._rows = list(conn.checkpoints)
+                            elif low.startswith("insert into spine.checkpoints"):
+                                new_id = str(uuid.uuid4())
+                                conn.inserted.append(new_id)
+                                self._rows = [(new_id,)]
+                            else:
+                                self._rows = []
+
+                        def fetchone(self):
+                            return self._rows[0] if self._rows else None
+
+                        def fetchall(self):
+                            return list(self._rows)
+
+                    return _Cur()
+
+            conn = _StrayShortRootConn()
+            cp_id = anchor.checkpoint_tenant(
+                conn, tenant_id=T_SESSION, sign=signer, trusted_ca_pem=ca_pem
+            )
+            self.assertIsNotNone(cp_id)
+            self.assertEqual(len(conn.inserted), 1)
+        finally:
+            shutil.rmtree(work_dir, ignore_errors=True)
+
+    def test_p1_3_pre_tenancy_inversions_in_ensure_envelope_and_draft_work_order(self):
+        # 1. ensure_envelope: wrong tenant MUST raise tenancy mismatch BEFORE bad card_id/person_ref/data_class
+        with self.assertRaises(ValueError) as ctx_env1:
+            envelope.ensure_envelope(
+                _SpyTenantConn(session_tenant=T_VICTIM),
+                tenant_id=T_SESSION,
+                person_ref="\x00bad",
+                data_class="",
+                card_id="not-a-uuid",
+            )
+        self.assertIn("different campus", str(ctx_env1.exception))
+
+        # 2. draft_work_order: wrong tenant MUST raise tenancy mismatch (ValueError) BEFORE non-bool refuse_elevated (TypeError)
+        with self.assertRaises(ValueError) as ctx_wo1:
+            wo_store.draft_work_order(
+                _SpyTenantConn(session_tenant=T_VICTIM),
+                tenant_id=T_SESSION,
+                card_id="not-a-uuid",
+                port=None,
+                refuse_elevated="yes",  # type: ignore[arg-type]
+            )
+        self.assertIn("different campus", str(ctx_wo1.exception))
+
+        # 3. Same-tenant invalid secondary args still refuse with exact expected errors & leave autocommit=False IDLE
+        import psycopg
+
+        class _TxInfo:
+            def __init__(self):
+                self.transaction_status = psycopg.pq.TransactionStatus.IDLE
+
+        class _IdleConn:
+            def __init__(self):
+                self.autocommit = False
+                self.info = _TxInfo()
+
+            def transaction(self):
+                conn = self
+
+                class _Tx:
+                    def __enter__(self):
+                        conn.info.transaction_status = psycopg.pq.TransactionStatus.INTRANS
+                        return self
+
+                    def __exit__(self, *exc):
+                        conn.info.transaction_status = psycopg.pq.TransactionStatus.IDLE
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        return False
+
+                    def execute(self, sql, params=()):
+                        if "spine.current_tenant()" in sql.lower():
+                            self._rows = [(T_SESSION,)]
+                        else:
+                            raise AssertionError(f"unexpected SQL: {sql}")
+
+                    def fetchone(self):
+                        return self._rows[0]
+
+                return _Cur()
+
+        c_env = _IdleConn()
+        with self.assertRaises(ValueError):
+            envelope.ensure_envelope(
+                c_env, tenant_id=T_SESSION, person_ref=PERSON_A, data_class="", card_id=CARD_1
+            )
+        self.assertEqual(c_env.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+
+        c_wo = _IdleConn()
+        with self.assertRaises(TypeError):
+            wo_store.draft_work_order(
+                c_wo, tenant_id=T_SESSION, card_id=CARD_1, port=None, refuse_elevated="yes"  # type: ignore[arg-type]
+            )
+        self.assertEqual(c_wo.info.transaction_status, psycopg.pq.TransactionStatus.IDLE)
+
+    def test_p1_4_assign_lock_sql_uses_complete_static_queries_with_zero_fstring(self):
+        import ast
+        import inspect
+
+        self.assertEqual(
+            assign_store._LOCK_SQL,
+            {
+                "FOR SHARE": (
+                    "SELECT base, resolve FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR SHARE"
+                ),
+                "FOR UPDATE": (
+                    "SELECT base, resolve FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s FOR UPDATE"
+                ),
+            },
+        )
+        src = inspect.getsource(assign_store._refuse_a_terminal_card)
+        tree = ast.parse(src)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "execute":
+                self.assertFalse(
+                    any(isinstance(sub, ast.JoinedStr) for sub in ast.walk(node.args[0])),
+                    "_refuse_a_terminal_card must execute static _LOCK_SQL[lock], never an f-string",
+                )
+            self.assertNotIsInstance(node, ast.Assert)
+
+    def test_p2_1_tenant_root_rejects_virtual_registered_abc_genexpr(self):
+        h1 = hashlib.sha256(b"fictional-p21-h1").digest()
+        h2 = hashlib.sha256(b"fictional-p21-h2").digest()
+
+        class _VirtSet:
+            def __init__(self, items):
+                self._items = tuple(items)
+
+            def __iter__(self):
+                return (x for x in self._items)
+
+        class _VirtMap:
+            def __init__(self, d):
+                self._d = dict(d)
+
+            def __iter__(self):
+                return (k for k in self._d)
+
+        AbstractSet.register(_VirtSet)
+        Mapping.register(_VirtMap)
+
+        # Fresh virtual ABC <genexpr>
+        with self.assertRaises(ValueError) as ctx1:
+            anchor.tenant_root(iter(_VirtSet([h1, h2])))
+        self.assertNotIn("no events", str(ctx1.exception))
+
+        # Exhausted virtual ABC <genexpr>
+        ex_v = iter(_VirtSet([h1, h2]))
+        list(ex_v)
+        with self.assertRaises(ValueError) as ctx2:
+            anchor.tenant_root(ex_v)
+        self.assertNotIn("no events", str(ctx2.exception))
+
+        # Virtual Mapping <genexpr>
+        with self.assertRaises(ValueError) as ctx3:
+            anchor.tenant_root(iter(_VirtMap({h1: 1, h2: 2})))
+        self.assertNotIn("no events", str(ctx3.exception))
+
+
 if __name__ == "__main__":
     unittest.main()

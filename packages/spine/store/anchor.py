@@ -26,6 +26,7 @@ injection), with a timeout, and its scratch files live in a
 """
 from __future__ import annotations
 
+import abc
 import base64
 from collections import OrderedDict
 from collections.abc import (
@@ -749,6 +750,12 @@ def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
             if isinstance(fn_code, CodeType) and _code_contains(fn_code, code):
                 return True
         stack.extend(cls.__subclasses__())
+        if isinstance(cls, abc.ABCMeta):
+            reg = abc._get_dump(cls)[0]
+            for ref in reg:
+                vsub = ref()
+                if isinstance(vsub, type) and vsub not in seen:
+                    stack.append(vsub)
     return False
 
 
@@ -902,6 +909,8 @@ def _row_syntax_check(seq_from, seq_to, root_hash, tsa1_ref):
         root_bytes = bytes(root_hash)
     else:
         return None, None, "[root_hash] not bytes"
+    if len(root_bytes) != 32:
+        return None, None, "[root_hash] not 32 bytes"
     token_der, refusal = _decode_token(tsa1_ref)
     if refusal is not None:
         return None, None, refusal
