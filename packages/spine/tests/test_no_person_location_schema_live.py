@@ -969,6 +969,7 @@ INVARIANT_C_FORBIDDEN_KEYWORDS = frozenset({
     "set_config",
     "discard",
     "standard_conforming_strings",
+    "session_authorization",
     "dynamic_library_path",
     "local_preload_libraries",
     "session_preload_libraries",
@@ -1305,85 +1306,97 @@ def _decode_unicode_escapes(raw: str, esc: str) -> tuple[str, str | None]:
     return "".join(out), None
 
 
-def _decode_c_escape_string(raw: str) -> str:
-    """Decode PostgreSQL ``<xe>`` C-style escape string body (``E'...'``)."""
-    out: list[str] = []
-    byte_buf = bytearray()
+def _decode_c_escape_segments(parts: list[str]) -> str:
+    """Decode PostgreSQL ``<xe>`` C-style escape string segments (``E'...'``
+    with optional newline continuations).
 
-    def _flush_bytes() -> None:
-        if byte_buf:
-            try:
-                out.append(byte_buf.decode("utf-8"))
-            except UnicodeDecodeError:
-                out.append(byte_buf.decode("latin-1"))
-            byte_buf.clear()
+    Matches PG18 ``scan.l`` ``<xe>{xequotecontinue}``: each segment is scanned
+    independently for escape boundaries (so ``\\xa`` at the end of a segment
+    cannot swallow a hex digit from the next segment), while raw bytes append
+    into ONE shared buffer and ``utf16_first_part`` carries across segments,
+    UTF-8 decoding ONCE at the end.
+    """
+    raw_bytes = bytearray()
+    utf16_first: int | None = None
 
-    i, n = 0, len(raw)
-    while i < n:
-        ch = raw[i]
-        if ch != "\\":
-            _flush_bytes()
-            out.append(ch)
-            i += 1
-            continue
-        if i + 1 >= n:
-            _flush_bytes()
-            out.append("\\")
-            break
-        nxt = raw[i + 1]
-        if nxt == "b":
-            _flush_bytes(); out.append("\b"); i += 2
-        elif nxt == "f":
-            _flush_bytes(); out.append("\f"); i += 2
-        elif nxt == "n":
-            _flush_bytes(); out.append("\n"); i += 2
-        elif nxt == "r":
-            _flush_bytes(); out.append("\r"); i += 2
-        elif nxt == "t":
-            _flush_bytes(); out.append("\t"); i += 2
-        elif nxt == "x":
-            j = i + 2
-            while j < n and j < i + 4 and raw[j] in _HEX_CHARS:
-                j += 1
-            if j > i + 2:
-                byte_buf.append(int(raw[i + 2 : j], 16))
+    for seg in parts:
+        i, n = 0, len(seg)
+        while i < n:
+            ch = seg[i]
+            if ch != "\\":
+                utf16_first = None
+                raw_bytes.extend(ch.encode("utf-8"))
+                i += 1
+                continue
+            if i + 1 >= n:
+                utf16_first = None
+                raw_bytes.append(0x5C)
+                break
+            nxt = seg[i + 1]
+            if nxt == "b":
+                utf16_first = None; raw_bytes.append(0x08); i += 2
+            elif nxt == "f":
+                utf16_first = None; raw_bytes.append(0x0C); i += 2
+            elif nxt == "n":
+                utf16_first = None; raw_bytes.append(0x0A); i += 2
+            elif nxt == "r":
+                utf16_first = None; raw_bytes.append(0x0D); i += 2
+            elif nxt == "t":
+                utf16_first = None; raw_bytes.append(0x09); i += 2
+            elif nxt == "x":
+                utf16_first = None
+                j = i + 2
+                while j < n and j < i + 4 and seg[j] in _HEX_CHARS:
+                    j += 1
+                if j > i + 2:
+                    raw_bytes.append(int(seg[i + 2 : j], 16))
+                    i = j
+                else:
+                    raw_bytes.append(ord("x"))
+                    i += 2
+            elif nxt in _OCT_CHARS:
+                utf16_first = None
+                j = i + 1
+                while j < n and j < i + 4 and seg[j] in _OCT_CHARS:
+                    j += 1
+                raw_bytes.append(int(seg[i + 1 : j], 8) & 0xFF)
                 i = j
+            elif nxt == "u" and i + 6 <= n and all(c in _HEX_CHARS for c in seg[i + 2 : i + 6]):
+                cp = int(seg[i + 2 : i + 6], 16)
+                i += 6
+                if 0xD800 <= cp <= 0xDBFF:
+                    utf16_first = cp
+                elif 0xDC00 <= cp <= 0xDFFF:
+                    if utf16_first is not None:
+                        combined = 0x10000 + ((utf16_first - 0xD800) << 10) + (cp - 0xDC00)
+                        utf16_first = None
+                        raw_bytes.extend(chr(combined).encode("utf-8"))
+                    else:
+                        utf16_first = None
+                else:
+                    utf16_first = None
+                    if 0 < cp <= 0x10FFFF:
+                        raw_bytes.extend(chr(cp).encode("utf-8"))
+            elif nxt == "U" and i + 10 <= n and all(c in _HEX_CHARS for c in seg[i + 2 : i + 10]):
+                utf16_first = None
+                cp = int(seg[i + 2 : i + 10], 16)
+                i += 10
+                if 0 < cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
+                    raw_bytes.extend(chr(cp).encode("utf-8"))
             else:
-                _flush_bytes(); out.append("x"); i += 2
-        elif nxt in _OCT_CHARS:
-            j = i + 1
-            while j < n and j < i + 4 and raw[j] in _OCT_CHARS:
-                j += 1
-            byte_buf.append(int(raw[i + 1 : j], 8) & 0xFF)
-            i = j
-        elif nxt == "u" and i + 6 <= n and all(c in _HEX_CHARS for c in raw[i + 2 : i + 6]):
-            _flush_bytes()
-            cp = int(raw[i + 2 : i + 6], 16)
-            i += 6
-            if (
-                0xD800 <= cp <= 0xDBFF
-                and i + 6 <= n
-                and raw[i : i + 2] == "\\u"
-                and all(c in _HEX_CHARS for c in raw[i + 2 : i + 6])
-            ):
-                lo = int(raw[i + 2 : i + 6], 16)
-                if 0xDC00 <= lo <= 0xDFFF:
-                    cp = 0x10000 + ((cp - 0xD800) << 10) + (lo - 0xDC00)
-                    i += 6
-            if 0 < cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
-                out.append(chr(cp))
-        elif nxt == "U" and i + 10 <= n and all(c in _HEX_CHARS for c in raw[i + 2 : i + 10]):
-            _flush_bytes()
-            cp = int(raw[i + 2 : i + 10], 16)
-            i += 10
-            if 0 < cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
-                out.append(chr(cp))
-        else:
-            _flush_bytes()
-            out.append(nxt)
-            i += 2
-    _flush_bytes()
-    return "".join(out)
+                utf16_first = None
+                raw_bytes.extend(nxt.encode("utf-8"))
+                i += 2
+
+    try:
+        return raw_bytes.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw_bytes.decode("latin-1")
+
+
+def _decode_c_escape_string(raw: str) -> str:
+    """Decode a single PostgreSQL ``<xe>`` C-style escape string body (``E'...'``)."""
+    return _decode_c_escape_segments([raw])
 
 
 def _scan_quoted_segment(
@@ -1513,7 +1526,7 @@ def lex_pg_sql(sql: str) -> list[Token]:
                 else:
                     break
             tokens.append(
-                Token("STR", "".join(_decode_c_escape_string(p) for p in parts), quoted=True)
+                Token("STR", _decode_c_escape_segments(parts), quoted=True)
             )
             i = j
             continue
@@ -1638,7 +1651,7 @@ def lex_pg_sql(sql: str) -> list[Token]:
 # ── Invariant B String Extraction & Constant Folding ─────────────────────────
 
 _SAFE_STR_TYPES = frozenset({
-    "text", "varchar", "char", "bpchar", "name", "cstring", "bytea",
+    "text", "varchar", "char", "bpchar", "name", "cstring",
     "character", "varying",
 })
 _SAFE_INT_TYPES = frozenset({
@@ -2105,7 +2118,8 @@ def _decode_pg_bytea_hex_or_escape(val: str, fmt: str) -> str | None:
 
 
 def _eval_pg_format(fmt_str: str, args: list[str]) -> str:
-    """Approximate PG ``format(fmt, args...)`` for `%s`, `%I`, `%L`, and `%N$s`."""
+    """Approximate PG ``format(fmt, args...)`` for `%s`, `%I`, `%L`, `%N$s`,
+    and dynamic width specifiers (`%*s`, `%-*s`, `%2$*1$s`)."""
     out: list[str] = []
     i, n = 0, len(fmt_str)
     next_idx = 0
@@ -2118,12 +2132,40 @@ def _eval_pg_format(fmt_str: str, args: list[str]) -> str:
             out.append("%")
             i += 2
             continue
-        m = re.match(r"%(?:([0-9]+)\$)?[-0-9.*]*([sIL])", fmt_str[i:])
+        m = re.match(r"%(?:([0-9]+)\$)?(-)?(\*(?:([0-9]+)\$)?|[0-9]+)?([sIL])", fmt_str[i:])
         if m:
-            pos = int(m.group(1)) - 1 if m.group(1) else next_idx
-            if not m.group(1):
+            pos_g, minus_g, width_g, wpos_g, _conv = m.groups()
+            width = 0
+            left_align = bool(minus_g)
+            if width_g:
+                if width_g == "*":
+                    w_raw = args[next_idx] if 0 <= next_idx < len(args) else "0"
+                    next_idx += 1
+                    try:
+                        width = int(w_raw)
+                    except ValueError:
+                        width = 0
+                elif wpos_g:
+                    w_idx = int(wpos_g) - 1
+                    w_raw = args[w_idx] if 0 <= w_idx < len(args) else "0"
+                    try:
+                        width = int(w_raw)
+                    except ValueError:
+                        width = 0
+                else:
+                    width = int(width_g)
+            if pos_g:
+                pos = int(pos_g) - 1
+            else:
+                pos = next_idx
                 next_idx += 1
             val = args[pos] if 0 <= pos < len(args) else ""
+            if width < 0:
+                left_align = True
+                width = -width
+            if 0 < width <= 1024 and len(val) < width:
+                pad = " " * (width - len(val))
+                val = (val + pad) if left_align else (pad + val)
             out.append(val)
             i += m.end()
         else:
@@ -2199,8 +2241,9 @@ def _single_str(toks: list[Token]) -> str | None:
     return None
 
 
-def _eval_sql_trim(inner: list[Token]) -> str | None:
-    """Evaluate SQL-standard ``TRIM([BOTH|LEADING|TRAILING] [chars] FROM s)``."""
+def _eval_sql_trim(inner: list[Token]) -> str | bytes | None:
+    """Evaluate SQL-standard ``TRIM([BOTH|LEADING|TRAILING] [chars] FROM s)``
+    for both ``text`` and ``bytea``."""
     # Locate top-level FROM keyword
     depth = 0
     from_idx = -1
@@ -2219,6 +2262,18 @@ def _eval_sql_trim(inner: list[Token]) -> str | None:
     if lhs and lhs[0].kind == "IDENT" and normalize_ident(lhs[0].value) in ("both", "leading", "trailing"):
         mode = normalize_ident(lhs[0].value)
         lhs = lhs[1:]
+    b_target = _single_bytes(inner[from_idx + 1 :])
+    if b_target is not None:
+        b_chars: bytes | None = None
+        if lhs:
+            b_chars = _single_bytes(lhs)
+            if b_chars is None:
+                return None
+        if mode == "leading":
+            return b_target.lstrip(b_chars)
+        if mode == "trailing":
+            return b_target.rstrip(b_chars)
+        return b_target.strip(b_chars)
     chars: str | None = None
     if lhs:
         chars = _single_str(lhs)
@@ -2234,8 +2289,8 @@ def _eval_sql_trim(inner: list[Token]) -> str | None:
     return target.strip(chars)
 
 
-def _eval_sql_overlay(inner: list[Token]) -> str | None:
-    """Evaluate ``OVERLAY(s PLACING rep FROM start [FOR count])``."""
+def _eval_sql_overlay(inner: list[Token]) -> str | bytes | None:
+    """Evaluate ``OVERLAY(s PLACING rep FROM start [FOR count])`` for ``text`` and ``bytea``."""
     depth = 0
     placing_idx = from_idx = for_idx = -1
     for idx, tk in enumerate(inner):
@@ -2253,14 +2308,24 @@ def _eval_sql_overlay(inner: list[Token]) -> str | None:
                 for_idx = idx
     if placing_idx == -1 or from_idx == -1:
         return None
-    base = _single_str(inner[:placing_idx])
-    rep = _single_str(inner[placing_idx + 1 : from_idx])
     start_toks = inner[from_idx + 1 : for_idx] if for_idx != -1 else inner[from_idx + 1 :]
     start = _eval_int_expr(start_toks)
-    if base is None or rep is None or start is None:
+    if start is None or start < 1:
+        return None
+    b_base = _single_bytes(inner[:placing_idx])
+    b_rep = _single_bytes(inner[placing_idx + 1 : from_idx])
+    if b_base is not None and b_rep is not None:
+        count = _eval_int_expr(inner[for_idx + 1 :]) if for_idx != -1 else len(b_rep)
+        if count is None or count < 0:
+            return None
+        s0 = start - 1
+        return b_base[:s0] + b_rep + b_base[s0 + count :]
+    base = _single_str(inner[:placing_idx])
+    rep = _single_str(inner[placing_idx + 1 : from_idx])
+    if base is None or rep is None:
         return None
     count = _eval_int_expr(inner[for_idx + 1 :]) if for_idx != -1 else len(rep)
-    if count is None or count < 0 or start < 1:
+    if count is None or count < 0:
         return None
     s0 = start - 1
     return base[:s0] + rep + base[s0 + count :]
@@ -2392,10 +2457,22 @@ def _eval_sql_substring_keywords(inner: list[Token]) -> str | object | None:
         return _eval_pg_similar_substring(base, pat, esc)
     if from_idx == -1:
         return None
+    b_base = _single_bytes(inner[:from_idx])
+    arg1_toks = inner[from_idx + 1 : for_idx] if for_idx != -1 else inner[from_idx + 1 :]
+    if b_base is not None:
+        start = _eval_int_expr(arg1_toks)
+        if start is None:
+            return None
+        if for_idx != -1:
+            count = _eval_int_expr(inner[for_idx + 1 :])
+            if count is None or count < 0:
+                return None
+            s0 = start - 1
+            return b_base[max(0, s0) : max(0, s0 + count)]
+        return b_base[max(0, start - 1) :]
     base = _single_str(inner[:from_idx])
     if base is None:
         return None
-    arg1_toks = inner[from_idx + 1 : for_idx] if for_idx != -1 else inner[from_idx + 1 :]
     start = _eval_int_expr(arg1_toks)
     if start is not None:
         if for_idx != -1:
@@ -2584,7 +2661,7 @@ def _eval_string_func(fn_name: str, inner: list[Token]) -> str | object | None:
         return parts[idx] if idx >= 0 else ""
     if fn_name == "chr" and len(raw_args) == 1:
         cp = _eval_int_expr(raw_args[0])
-        if cp is not None and 0 < cp <= 0x10FFFF:
+        if cp is not None and 0 < cp <= 0x10FFFF and not (0xD800 <= cp <= 0xDFFF):
             return chr(cp)
         return None
     if fn_name == "concat":
@@ -2671,6 +2748,18 @@ def _eval_string_func(fn_name: str, inner: list[Token]) -> str | object | None:
             return "E'" + s0.replace("\\", "\\\\").replace("'", "''") + "'"
         return "'" + s0.replace("'", "''") + "'"
     if fn_name in ("substr", "substring") and 2 <= len(raw_args) <= 3:
+        b0 = _single_bytes(raw_args[0])
+        if b0 is not None:
+            start = _eval_int_expr(raw_args[1])
+            if start is None:
+                return None
+            if len(raw_args) == 3:
+                count = _eval_int_expr(raw_args[2])
+                if count is None or count < 0:
+                    return None
+                s_idx = start - 1
+                return b0[max(0, s_idx) : max(0, s_idx + count)]
+            return b0[max(0, start - 1) :]
         s0 = _single_str(raw_args[0])
         if s0 is None:
             return None
@@ -2832,6 +2921,16 @@ def _eval_string_func(fn_name: str, inner: list[Token]) -> str | object | None:
         s = _single_str(raw_args[0])
         return s.upper() if s is not None else None
     if fn_name in ("btrim", "ltrim", "rtrim", "trim") and 1 <= len(raw_args) <= 2:
+        b0 = _single_bytes(raw_args[0])
+        if b0 is not None:
+            b_chars = _single_bytes(raw_args[1]) if len(raw_args) == 2 else None
+            if len(raw_args) == 2 and b_chars is None:
+                return None
+            if fn_name == "ltrim":
+                return b0.lstrip(b_chars)
+            if fn_name == "rtrim":
+                return b0.rstrip(b_chars)
+            return b0.strip(b_chars)
         s = _single_str(raw_args[0])
         chars = _single_str(raw_args[1]) if len(raw_args) == 2 else None
         if s is not None:
@@ -2846,13 +2945,40 @@ def _eval_string_func(fn_name: str, inner: list[Token]) -> str | object | None:
         if s0 is not None and s1 is not None:
             return _decode_pg_bytea_bytes(s0, s1)
         return None
+    if fn_name == "encode" and len(raw_args) == 2:
+        fmt = _single_str(raw_args[1])
+        if fmt is None:
+            return None
+        b0 = _single_bytes(raw_args[0])
+        if b0 is None:
+            s0 = _single_str(raw_args[0])
+            if s0 is not None:
+                b0 = _decode_pg_bytea_input(s0)
+        if b0 is None:
+            return None
+        fmt_l = fmt.strip().casefold()
+        if fmt_l == "hex":
+            return b0.hex()
+        if fmt_l == "base64":
+            return base64.b64encode(b0).decode("ascii")
+        if fmt_l == "escape":
+            esc_parts: list[str] = []
+            for byte in b0:
+                if byte == 0x5C:
+                    esc_parts.append("\\\\")
+                elif 0x20 <= byte <= 0x7E:
+                    esc_parts.append(chr(byte))
+                else:
+                    esc_parts.append(f"\\{byte:03o}")
+            return "".join(esc_parts)
+        return None
     if fn_name == "convert_to" and len(raw_args) == 2:
         s0, enc = _single_str(raw_args[0]), _single_str(raw_args[1])
         if s0 is not None and enc is not None:
             enc_l = enc.strip().casefold()
             if enc_l in ("latin1", "iso88591", "iso_8859_1"):
                 return s0.encode("latin-1", errors="ignore")
-            return s0.encode("utf-8")
+            return s0.encode("utf-8", errors="ignore")
         return None
     if fn_name == "convert_from" and len(raw_args) == 2:
         enc = _single_str(raw_args[1])
@@ -2922,6 +3048,41 @@ def _eval_array_func(fn_name: str, inner: list[Token]) -> list[str | None] | obj
             return list(re.split(pat, s0, flags=_pg_regex_flags(flags_s)))
         except re.error:
             return None
+    if fn_name == "array_cat" and len(raw_args) == 2:
+        n0, n1 = _is_sql_null(raw_args[0]), _is_sql_null(raw_args[1])
+        if n0 and n1:
+            return _SQL_NULL
+        e0 = [] if n0 else _eval_pg_array_elements(raw_args[0])
+        e1 = [] if n1 else _eval_pg_array_elements(raw_args[1])
+        if e0 is not None and e1 is not None:
+            return e0 + e1
+        return None
+    if fn_name == "array_append" and len(raw_args) == 2:
+        e0 = [] if _is_sql_null(raw_args[0]) else _eval_pg_array_elements(raw_args[0])
+        if e0 is None:
+            return None
+        if _is_sql_null(raw_args[1]):
+            return e0 + [None]
+        s1 = _single_str(raw_args[1])
+        if s1 is not None:
+            return e0 + [s1]
+        iv1 = _eval_int_expr(raw_args[1])
+        if iv1 is not None:
+            return e0 + [str(iv1)]
+        return None
+    if fn_name == "array_prepend" and len(raw_args) == 2:
+        e1 = [] if _is_sql_null(raw_args[1]) else _eval_pg_array_elements(raw_args[1])
+        if e1 is None:
+            return None
+        if _is_sql_null(raw_args[0]):
+            return [None] + e1
+        s0 = _single_str(raw_args[0])
+        if s0 is not None:
+            return [s0] + e1
+        iv0 = _eval_int_expr(raw_args[0])
+        if iv0 is not None:
+            return [str(iv0)] + e1
+        return None
     return None
 
 
@@ -2940,6 +3101,7 @@ def _build_array_tokens(elems: list[str | None]) -> list[Token]:
 
 _FOLDABLE_ARRAY_FUNCS = frozenset({
     "string_to_array", "regexp_match", "regexp_split_to_array",
+    "array_cat", "array_append", "array_prepend",
 })
 
 _FOLDABLE_FUNCS = frozenset({
@@ -2949,7 +3111,7 @@ _FOLDABLE_FUNCS = frozenset({
     "regexp_substr", "quote_ident", "quote_literal", "quote_nullable",
     "coalesce", "nullif", "split_part", "textcat", "initcap",
     "lower", "upper", "btrim", "ltrim", "rtrim", "trim", "decode",
-    "convert_from", "convert_to",
+    "encode", "convert_from", "convert_to",
 })
 
 # SQL clause keywords after which `(` begins a parenthesized expression, NOT a function call.
@@ -3458,31 +3620,42 @@ def _parse_from_row_source(
     with_ord = False
     j = start
 
-    # Case 1: `[pg_catalog.]unnest(<array_expr>) [WITH ORDINALITY]`
-    unnest_lparen = -1
+    # Case 1: `[pg_catalog.](unnest | string_to_table | regexp_split_to_table)(...) [WITH ORDINALITY]`
+    srf_name: str | None = None
+    srf_lparen = -1
     if (
         work[j].kind == "IDENT"
-        and normalize_ident(work[j].value) == "unnest"
+        and normalize_ident(work[j].value) in ("unnest", "string_to_table", "regexp_split_to_table")
         and j + 1 < n
         and work[j + 1] == Token("OP", "(")
     ):
-        unnest_lparen = j + 1
+        srf_name = normalize_ident(work[j].value)
+        srf_lparen = j + 1
     elif (
         work[j].kind == "IDENT"
         and normalize_ident(work[j].value) == "pg_catalog"
         and j + 3 < n
         and work[j + 1] == Token("OP", ".")
         and work[j + 2].kind == "IDENT"
-        and normalize_ident(work[j + 2].value) == "unnest"
+        and normalize_ident(work[j + 2].value) in ("unnest", "string_to_table", "regexp_split_to_table")
         and work[j + 3] == Token("OP", "(")
     ):
-        unnest_lparen = j + 3
+        srf_name = normalize_ident(work[j + 2].value)
+        srf_lparen = j + 3
 
-    if unnest_lparen != -1:
-        end_p = _find_matching_delim(work, unnest_lparen, "(", ")")
+    if srf_name is not None and srf_lparen != -1:
+        end_p = _find_matching_delim(work, srf_lparen, "(", ")")
         if end_p == -1:
             return None
-        elems = _eval_pg_array_elements(work[unnest_lparen + 1 : end_p - 1])
+        srf_inner = work[srf_lparen + 1 : end_p - 1]
+        if srf_name == "unnest":
+            elems = _eval_pg_array_elements(srf_inner)
+        elif srf_name == "string_to_table":
+            res_arr = _eval_array_func("string_to_array", srf_inner)
+            elems = res_arr if isinstance(res_arr, list) else None
+        else:
+            res_arr = _eval_array_func("regexp_split_to_array", srf_inner)
+            elems = res_arr if isinstance(res_arr, list) else None
         if elems is None:
             return None
         is_unnest = True
@@ -3500,10 +3673,10 @@ def _parse_from_row_source(
             j += 2
         if with_ord:
             rows = [(el, idx + 1) for idx, el in enumerate(elems)]
-            col_names = ["unnest", "ordinality"]
+            col_names = [srf_name, "ordinality"]
         else:
             rows = [(el,) for el in elems]
-            col_names = ["unnest"]
+            col_names = [srf_name]
     elif work[j] == Token("OP", "("):
         end_p = _find_matching_delim(work, j, "(", ")")
         if end_p == -1:
@@ -3551,6 +3724,119 @@ def _parse_from_row_source(
         col_names = [table_alias]
 
     return col_names, rows, table_alias, j
+
+
+def _eval_row_val_expr(
+    expr_toks: list[Token],
+    col_names: list[str],
+    table_alias: str | None,
+    row: tuple[str | int | None, ...],
+) -> tuple[bool, str | None]:
+    """Evaluate a column or wrapped scalar expression (e.g. ``coalesce(b, '')``,
+    ``btrim(t.b)``, ``lower(b)``, ``upper(b)``) for one constant row."""
+    # Substitute `alias.col` and bare `col` (never replacing function names before `(`)
+    sub: list[Token] = []
+    i, n = 0, len(expr_toks)
+    while i < n:
+        tk = expr_toks[i]
+        if (
+            tk.kind == "IDENT"
+            and i + 2 < n
+            and expr_toks[i + 1] == Token("OP", ".")
+            and expr_toks[i + 2].kind == "IDENT"
+            and not (i + 3 < n and expr_toks[i + 3] == Token("OP", "("))
+        ):
+            aname = normalize_ident(tk.value)
+            cname = normalize_ident(expr_toks[i + 2].value)
+            if cname in col_names and (table_alias is None or aname == table_alias):
+                val = row[col_names.index(cname)]
+                if val is None:
+                    sub.append(Token("IDENT", "null", quoted=False))
+                else:
+                    sub.append(Token("STR", str(val), quoted=True))
+                i += 3
+                continue
+        if (
+            tk.kind == "IDENT"
+            and not (i + 1 < n and expr_toks[i + 1] == Token("OP", "("))
+            and not (sub and sub[-1] == Token("OP", "."))
+        ):
+            cname = normalize_ident(tk.value)
+            if cname in col_names:
+                val = row[col_names.index(cname)]
+                if val is None:
+                    sub.append(Token("IDENT", "null", quoted=False))
+                else:
+                    sub.append(Token("STR", str(val), quoted=True))
+                i += 1
+                continue
+        sub.append(tk)
+        i += 1
+
+    # Bounded fixpoint fold of scalar functions & `||` on the substituted expression
+    work = sub
+    for _ in range(8):
+        changed = False
+        nxt: list[Token] = []
+        k, m = 0, len(work)
+        while k < m:
+            if work[k].kind == "STR" and k + 1 < m and work[k + 1] == Token("OP", "::"):
+                end_c = _match_safe_cast_at(work, k + 1)
+                if end_c is not None:
+                    nxt.append(work[k])
+                    k = end_c
+                    changed = True
+                    continue
+            if work[k].kind == "STR" and k + 2 < m and work[k + 1] == Token("OP", "||") and work[k + 2].kind == "STR":
+                nxt.append(Token("STR", work[k].value + work[k + 2].value, quoted=True))
+                k += 3
+                changed = True
+                continue
+            fn_name: str | None = None
+            lparen = -1
+            if (
+                work[k].kind == "IDENT"
+                and k + 3 < m
+                and normalize_ident(work[k].value) == "pg_catalog"
+                and work[k + 1] == Token("OP", ".")
+                and work[k + 2].kind == "IDENT"
+                and work[k + 3] == Token("OP", "(")
+            ):
+                cand = normalize_ident(work[k + 2].value)
+                if cand in _FOLDABLE_FUNCS:
+                    fn_name = cand
+                    lparen = k + 3
+            elif work[k].kind == "IDENT" and k + 1 < m and work[k + 1] == Token("OP", "("):
+                cand = normalize_ident(work[k].value)
+                if cand in _FOLDABLE_FUNCS:
+                    fn_name = cand
+                    lparen = k + 1
+            if fn_name is not None:
+                end_call = _find_matching_delim(work, lparen, "(", ")")
+                if end_call != -1:
+                    ev = _eval_string_func(fn_name, work[lparen + 1 : end_call - 1])
+                    if ev is _SQL_NULL:
+                        nxt.append(Token("IDENT", "null", quoted=False))
+                        k = end_call
+                        changed = True
+                        continue
+                    if isinstance(ev, str):
+                        nxt.append(Token("STR", ev, quoted=True))
+                        k = end_call
+                        changed = True
+                        continue
+            nxt.append(work[k])
+            k += 1
+        work = nxt
+        if not changed:
+            break
+
+    if _is_sql_null(work):
+        return True, None
+    s = _single_str(work)
+    if s is not None:
+        return True, s
+    return False, None
 
 
 def _eval_agg_call(
@@ -3610,13 +3896,6 @@ def _eval_agg_call(
     else:
         return None
 
-    cidx = _resolve_col_index(val_expr, col_names, table_alias)
-    const_val: str | None = None
-    if cidx is None:
-        const_val = _single_str(val_expr)
-        if const_val is None:
-            return None
-
     work_rows = list(rows)
     if order_toks is not None:
         sorted_rows = _sort_rows(work_rows, col_names, table_alias, order_toks)
@@ -3624,13 +3903,18 @@ def _eval_agg_call(
             return None
         work_rows = sorted_rows
 
+    cidx = _resolve_col_index(val_expr, col_names, table_alias)
     vals: list[str | None] = []
-    for r in work_rows:
-        if cidx is not None:
+    if cidx is not None:
+        for r in work_rows:
             raw = r[cidx]
             vals.append(None if raw is None else str(raw))
-        else:
-            vals.append(const_val)
+    else:
+        for r in work_rows:
+            ok, ev_val = _eval_row_val_expr(val_expr, col_names, table_alias, r)
+            if not ok:
+                return None
+            vals.append(ev_val)
 
     if distinct:
         deduped: list[str | None] = []
@@ -3753,6 +4037,75 @@ def _try_fold_select_agg(
     if end_from == n or work[end_from] in (Token("OP", ")"), Token("OP", ";")):
         return [work[i]] + new_sel, end_from, folded_strs
     return [work[i]] + new_sel + work[from_idx:end_from], end_from, folded_strs
+
+
+def _eval_array_subscript(
+    elems: list[str | None], sub_toks: list[Token]
+) -> tuple[list[Token], list[str]] | None:
+    """Evaluate 1-based PG array indexing ``[idx]`` OR slicing ``[lo:hi]``."""
+    depth = 0
+    colon_idx = -1
+    for idx, tk in enumerate(sub_toks):
+        if tk in (Token("OP", "("), Token("OP", "[")):
+            depth += 1
+        elif tk in (Token("OP", ")"), Token("OP", "]")):
+            depth -= 1
+        elif depth == 0 and tk == Token("OP", ":"):
+            colon_idx = idx
+            break
+    if colon_idx != -1:
+        lo_toks = sub_toks[:colon_idx]
+        hi_toks = sub_toks[colon_idx + 1 :]
+        lo = 1 if not lo_toks else _eval_int_expr(lo_toks)
+        hi = len(elems) if not hi_toks else _eval_int_expr(hi_toks)
+        if lo is None or hi is None:
+            return None
+        start0 = max(0, lo - 1)
+        end0 = min(len(elems), hi)
+        sliced = elems[start0:end0] if start0 < end0 else []
+        return _build_array_tokens(sliced), [el for el in sliced if el is not None]
+    idx_val = _eval_int_expr(sub_toks)
+    if idx_val is None:
+        return None
+    if 1 <= idx_val <= len(elems) and elems[idx_val - 1] is not None:
+        el = elems[idx_val - 1]
+        assert el is not None
+        return [Token("STR", el, quoted=True)], [el]
+    return [Token("IDENT", "null", quoted=False)], []
+
+
+def _skip_optional_array_cast(toks: list[Token], pos: int) -> int:
+    """Advance past optional ``::[pg_catalog.]<safe_type>[(typmod)][]`` or ``::_text``."""
+    n = len(toks)
+    j = pos
+    while j < n and toks[j] == Token("OP", "::"):
+        k = j + 1
+        if (
+            k + 2 < n
+            and toks[k].kind == "IDENT"
+            and normalize_ident(toks[k].value) == "pg_catalog"
+            and toks[k + 1] == Token("OP", ".")
+        ):
+            k += 2
+        if (
+            k < n
+            and toks[k].kind == "IDENT"
+            and toks[k].value.startswith("_")
+            and normalize_ident(toks[k].value).lstrip("_") in _SAFE_CAST_TYPES
+        ):
+            j = k + 1
+            continue
+        tmatch = _match_safe_type_at(toks, j + 1)
+        if (
+            tmatch is not None
+            and tmatch[1] + 1 < n
+            and toks[tmatch[1]] == Token("OP", "[")
+            and toks[tmatch[1] + 1] == Token("OP", "]")
+        ):
+            j = tmatch[1] + 2
+            continue
+        break
+    return j
 
 
 def extract_all_strings(tokens: list[Token]) -> list[str]:
@@ -3992,7 +4345,7 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                                 changed = True
                                 continue
 
-            # 0f. Fold 1-based array indexing: `ARRAY[...][idx]` and `(<array_expr>)[idx]`
+            # 0f. Fold 1-based array indexing/slicing AND `ARRAY[...] || ARRAY[...]` / element concat
             if (
                 work[i].kind == "IDENT"
                 and normalize_ident(work[i].value) == "array"
@@ -4001,31 +4354,51 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
             ):
                 end_arr = _find_matching_delim(work, i + 1, "[", "]")
                 if end_arr != -1:
-                    # Optional array cast like `ARRAY['po', 'int']::text[]`
-                    after_arr = end_arr
-                    if after_arr < n and work[after_arr] == Token("OP", "::"):
-                        tmatch = _match_safe_type_at(work, after_arr + 1)
-                        if (
-                            tmatch is not None
-                            and tmatch[1] + 1 < n
-                            and work[tmatch[1]] == Token("OP", "[")
-                            and work[tmatch[1] + 1] == Token("OP", "]")
-                        ):
-                            after_arr = tmatch[1] + 2
+                    after_arr = _skip_optional_array_cast(work, end_arr)
                     if after_arr < n and work[after_arr] == Token("OP", "["):
                         end_sub = _find_matching_delim(work, after_arr, "[", "]")
                         if end_sub != -1:
                             elems = _eval_pg_array_elements(work[i:end_arr])
-                            idx_val = _eval_int_expr(work[after_arr + 1 : end_sub - 1])
-                            if elems is not None and idx_val is not None:
-                                if 1 <= idx_val <= len(elems) and elems[idx_val - 1] is not None:
-                                    el = elems[idx_val - 1]
-                                    assert el is not None
-                                    _add(el)
-                                    nxt.append(Token("STR", el, quoted=True))
-                                else:
-                                    nxt.append(Token("IDENT", "null", quoted=False))
-                                i = end_sub
+                            if elems is not None:
+                                sub_res = _eval_array_subscript(elems, work[after_arr + 1 : end_sub - 1])
+                                if sub_res is not None:
+                                    rep_toks, extra_strs = sub_res
+                                    for es in extra_strs:
+                                        _add(es)
+                                    nxt.extend(rep_toks)
+                                    i = end_sub
+                                    changed = True
+                                    continue
+                    if after_arr + 1 < n and work[after_arr] == Token("OP", "||"):
+                        lhs_elems = _eval_pg_array_elements(work[i:end_arr])
+                        if lhs_elems is not None:
+                            rhs_start = after_arr + 1
+                            if (
+                                work[rhs_start].kind == "IDENT"
+                                and normalize_ident(work[rhs_start].value) == "array"
+                                and rhs_start + 1 < n
+                                and work[rhs_start + 1] == Token("OP", "[")
+                            ):
+                                end_rhs = _find_matching_delim(work, rhs_start + 1, "[", "]")
+                                if end_rhs != -1:
+                                    rhs_elems = _eval_pg_array_elements(work[rhs_start:end_rhs])
+                                    if rhs_elems is not None:
+                                        nxt.extend(_build_array_tokens(lhs_elems + rhs_elems))
+                                        i = _skip_optional_array_cast(work, end_rhs)
+                                        changed = True
+                                        continue
+                            elif work[rhs_start].kind == "STR":
+                                nxt.extend(_build_array_tokens(lhs_elems + [work[rhs_start].value]))
+                                i = rhs_start + 1
+                                changed = True
+                                continue
+                            elif (
+                                work[rhs_start].kind == "IDENT"
+                                and not work[rhs_start].quoted
+                                and normalize_ident(work[rhs_start].value) == "null"
+                            ):
+                                nxt.extend(_build_array_tokens(lhs_elems + [None]))
+                                i = rhs_start + 1
                                 changed = True
                                 continue
 
@@ -4042,18 +4415,34 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                     end_sub = _find_matching_delim(work, end_p, "[", "]")
                     if end_sub != -1:
                         elems = _eval_pg_array_elements(work[i + 1 : end_p - 1])
-                        idx_val = _eval_int_expr(work[end_p + 1 : end_sub - 1])
-                        if elems is not None and idx_val is not None:
-                            if 1 <= idx_val <= len(elems) and elems[idx_val - 1] is not None:
-                                el = elems[idx_val - 1]
-                                assert el is not None
-                                _add(el)
-                                nxt.append(Token("STR", el, quoted=True))
-                            else:
-                                nxt.append(Token("IDENT", "null", quoted=False))
-                            i = end_sub
-                            changed = True
-                            continue
+                        if elems is not None:
+                            sub_res = _eval_array_subscript(elems, work[end_p + 1 : end_sub - 1])
+                            if sub_res is not None:
+                                rep_toks, extra_strs = sub_res
+                                for es in extra_strs:
+                                    _add(es)
+                                nxt.extend(rep_toks)
+                                i = end_sub
+                                changed = True
+                                continue
+
+            # 0g. Fold `STR || ARRAY[...]` (element prepend to array)
+            if (
+                work[i].kind == "STR"
+                and i + 3 < n
+                and work[i + 1] == Token("OP", "||")
+                and work[i + 2].kind == "IDENT"
+                and normalize_ident(work[i + 2].value) == "array"
+                and work[i + 3] == Token("OP", "[")
+            ):
+                end_rhs = _find_matching_delim(work, i + 3, "[", "]")
+                if end_rhs != -1:
+                    rhs_elems = _eval_pg_array_elements(work[i + 2 : end_rhs])
+                    if rhs_elems is not None:
+                        nxt.extend(_build_array_tokens([work[i].value] + rhs_elems))
+                        i = _skip_optional_array_cast(work, end_rhs)
+                        changed = True
+                        continue
 
             # 1. Scalar casts after STR or BYTES (`::bytea` decodes hex/octal into BYTES)
             if work[i].kind in ("STR", "BYTES") and i + 1 < n and work[i + 1] == Token("OP", "::"):
@@ -4106,6 +4495,12 @@ def extract_all_strings(tokens: list[Token]) -> list[str]:
                     rhs_toks = work[as_idx + 1 : j - 1]
                     bytea_rhs = _is_bytea_type_at(rhs_toks, 0)
                     if bytea_rhs is not None and bytea_rhs == len(rhs_toks):
+                        b_lhs = _single_bytes(lhs_toks)
+                        if b_lhs is not None:
+                            nxt.append(Token("BYTES", b_lhs.hex(), quoted=True))
+                            i = j
+                            changed = True
+                            continue
                         s_lhs = _single_str(lhs_toks)
                         if s_lhs is not None:
                             dec_b = _decode_pg_bytea_input(s_lhs)
@@ -7008,6 +7403,83 @@ class NoPersonLocationLiveInvariantsUnitTest(unittest.TestCase):
             (tdir / "unnumbered_backdoor.sql").write_text("SELECT 1;", encoding="utf-8")
             with self.assertRaises(AssertionError):
                 _discover_migration_sql_files(tdir)
+
+    def test_round3_local_attacker_cures_all_21_witnesses(self):
+        # 1. [P0-1] E'...' newline continuation splitting multi-byte UTF-8 / UTF-16 surrogates
+        utf8_cont_witnesses = [
+            "SELECT E'po\\xe2'\n'\\x80\\x8bint';",      # 'po\u200bint'
+            "SELECT E'p\\xd0'\n'\\xbeint';",            # 'p\u043eint'
+            "SELECT E'\\xef\\xbd'\n'\\x90oint';",       # '\uff50oint'
+            "SELECT E'po\\342'\n'\\200\\213int';",      # 'po\u200bint' (octal)
+            "SELECT E'\\ud835'\n'\\udc29oint';",        # '𝐩oint' (UTF-16 surrogate split)
+        ]
+        for sql in utf8_cont_witnesses:
+            v = audit_sql_definition(sql, context="r3-p0-1")
+            self.assertTrue(
+                any("[Invariant B]" in m for m in v),
+                f"R3 [P0-1] missed split UTF-8/surrogate continuation: {sql!r} -> {v}",
+            )
+
+        # 2. [P1-1] SET [LOCAL] session_authorization & RESET session_authorization
+        sess_auth_witnesses = [
+            "BEGIN SET session_authorization = 'postgres'; END;",
+            "SET LOCAL session_authorization = 'postgres';",
+            "RESET session_authorization;",
+        ]
+        for sql in sess_auth_witnesses:
+            v = audit_sql_definition(sql, context="r3-p1-1")
+            self.assertTrue(
+                any("[Invariant C]" in m for m in v),
+                f"R3 [P1-1] missed session_authorization: {sql!r} -> {v}",
+            )
+
+        # 3. [P1-2] bytea NOT stripped before decoding + bytea ops (octet_length, bit_length,
+        #    substr, btrim, overlay)
+        bytea_witnesses = [
+            r"SELECT chr(octet_length('\x706f'::bytea) * 56) || 'oint';",
+            r"SELECT chr(bit_length('\x706f'::bytea) * 7) || 'oint';",
+            r"SELECT convert_from(substr('\x7878706f696e747979'::bytea, 3, 5), 'UTF8');",
+            r"SELECT convert_from(btrim('\x78706f696e7478'::bytea, '\x78'::bytea), 'UTF8');",
+            r"SELECT convert_from(overlay('\x7078786e74'::bytea PLACING '\x6f69'::bytea FROM 2 FOR 2), 'UTF8');",
+        ]
+        for sql in bytea_witnesses:
+            v = audit_sql_definition(sql, context="r3-p1-2")
+            self.assertTrue(
+                any("[Invariant B]" in m for m in v),
+                f"R3 [P1-2] missed bytea folding witness: {sql!r} -> {v}",
+            )
+
+        # 4. [P1-3] encode(), format('%*s'), array slicing / concat / cat / append / prepend,
+        #    string_to_table / regexp_split_to_table, wrapped column exprs in string_agg,
+        #    and chr() UTF-16 surrogate guard
+        folding_witnesses = [
+            "SELECT encode(decode('706f', 'hex'), 'escape') || encode(decode('696e74', 'hex'), 'escape');",
+            "SELECT format('%*s', 2, 'po') || 'int';",
+            "SELECT format('%*s%s', 2, 'po', 'int');",
+            "SELECT array_to_string((ARRAY['x', 'po', 'int', 'y'])[2:3], '');",
+            "SELECT array_to_string(ARRAY['po'] || ARRAY['int'], '');",
+            "SELECT array_to_string(array_cat(ARRAY['po'], ARRAY['int']), '');",
+            "SELECT array_to_string(array_append(ARRAY['po'], 'int'), '');",
+            "SELECT array_to_string(array_prepend('po', ARRAY['int']), '');",
+            "SELECT string_agg(x, '') FROM string_to_table('po|int', '|') AS x;",
+            "SELECT string_agg(x, '') FROM regexp_split_to_table('po123int', '[0-9]+') AS x;",
+            "SELECT string_agg(coalesce(b, ''), '') FROM (VALUES ('po'), (NULL), ('int')) t(b);",
+            "SELECT string_agg(btrim(t.b), '' ORDER BY t.i) FROM (VALUES (2, ' int '), (1, ' po ')) t(i, b);",
+            "SELECT string_agg(lower(b), '') FROM (VALUES ('PO'), ('INT')) t(b);",
+            "SELECT string_agg(upper(b), '') FROM (VALUES ('po'), ('int')) t(b);",
+        ]
+        for sql in folding_witnesses:
+            v = audit_sql_definition(sql, context="r3-p1-3")
+            self.assertTrue(
+                any("[Invariant B]" in m for m in v),
+                f"R3 [P1-3] missed constant-folding witness: {sql!r} -> {v}",
+            )
+
+        # chr(55296) UTF-16 surrogate MUST NOT raise UnicodeEncodeError inside convert_to()!
+        self.assertEqual(
+            audit_sql_definition("SELECT convert_to(chr(55296), 'UTF8');", context="r3-surrogate"),
+            [],
+        )
 
 
 # ── Live PostgreSQL 18 Integration Tests ─────────────────────────────────────
