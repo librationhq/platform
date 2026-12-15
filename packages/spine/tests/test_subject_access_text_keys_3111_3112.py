@@ -181,6 +181,107 @@ class MailtoQuoteDesync3111Tests(unittest.TestCase):
             )
         )
 
+    def test_r2_p1_1_multiple_question_and_hash_boundaries_in_quoted_mailto(self) -> None:
+        cases = [
+            (
+                'mailto:"a?b","alice@example.org?to=bob@example.org"',
+                ("alice@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:"a?b" <alice@example.org>,"c@example.org?cc=bob@example.org"',
+                ("alice@example.org", "c@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:"a?b"@example.org,"alice@example.org?subject="hi"&cc=bob@example.org',
+                ("a?b@example.org", "alice@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:"a#b"@example.org,"alice@example.org?to=bob@example.org#frag"',
+                ("a#b@example.org", "alice@example.org", "bob@example.org"),
+            ),
+            # Curly-quote and percent-encoded %22/%3F variants.
+            (
+                'mailto:\u201ca?b\u201d,\u201calice@example.org?to=bob@example.org\u201d',
+                ("alice@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:\u201ca?b\u201d <alice@example.org>,\u201cc@example.org?cc=bob@example.org\u201d',
+                ("alice@example.org", "c@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:%22a%3Fb%22,%22alice@example.org%3Fto=bob@example.org%22',
+                ("alice@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:"a?b","alice@example.org%3Fto=bob@example.org"',
+                ("alice@example.org", "bob@example.org"),
+            ),
+        ]
+        for raw_uri, expected_emails in cases:
+            with self.subTest(raw_uri=repr(raw_uri)):
+                strict, loose = tk.extract_uri_keys(raw_uri)
+                self.assertEqual(strict, frozenset())
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+                for em in expected_emails:
+                    self.assertIn(("email", em), loose)
+                    self.assertIn(("uri", f"mailto:{em}"), loose)
+
+        # Strict invariance: well-formed single quoted '?' local-part stays strict without bogus tail.
+        qs, ql = tk.extract_uri_keys('mailto:"alice?smith"@example.org')
+        self.assertEqual(
+            qs,
+            frozenset({
+                ("email", "alice?smith@example.org"),
+                ("uri", "mailto:alice?smith@example.org"),
+            }),
+        )
+        self.assertLessEqual(qs, ql)
+        self.assertNotIn(("email", "smith@example.org"), ql)
+
+    def test_r2_p1_2_malformed_quote_angle_addrs_with_comments_escapes_and_multi_spans(self) -> None:
+        email_cases = [
+            ('"Unclosed <alice@example.org> (comment)', ("alice@example.org",)),
+            ('"Unclosed <alice@example.org> (comment)"', ("alice@example.org",)),
+            ('"Unclosed <alice@example.org>\\"', ("alice@example.org",)),
+            ('Alice <alice@example.org> "extra', ("alice@example.org",)),
+            ('"Unclosed <alice@example.org> <bob@example.org>', ("alice@example.org", "bob@example.org")),
+            ('"Unclosed <alice@example.org>" <bob@example.org>', ("alice@example.org", "bob@example.org")),
+        ]
+        for raw_em, expected_emails in email_cases:
+            with self.subTest(raw_em=repr(raw_em)):
+                strict, loose = tk.extract_email_keys(raw_em)
+                self.assertEqual(strict, frozenset())
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+                for em in expected_emails:
+                    self.assertIn(("email", em), loose)
+
+        mailto_cases = [
+            (
+                'mailto:alice@example.org?to="Unclosed <bob@example.org> (comment)',
+                ("alice@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:alice@example.org?to="Unclosed <bob@example.org>\\"',
+                ("alice@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:alice@example.org?to=Bob <bob@example.org> "extra',
+                ("alice@example.org", "bob@example.org"),
+            ),
+            (
+                'mailto:alice@example.org?to="Unclosed <bob@example.org> <carol@example.org>',
+                ("alice@example.org", "bob@example.org", "carol@example.org"),
+            ),
+        ]
+        for raw_uri, expected_emails in mailto_cases:
+            with self.subTest(raw_uri=repr(raw_uri)):
+                strict, loose = tk.extract_uri_keys(raw_uri)
+                self.assertEqual(strict, frozenset())
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+                for em in expected_emails:
+                    self.assertIn(("email", em), loose)
+                    self.assertIn(("uri", f"mailto:{em}"), loose)
+
 
 class HomoglyphU04AFAndSmallCapIPA3112Tests(unittest.TestCase):
     """Witnesses for [P1] #3112 U+04AF and Latin small-capital / IPA homoglyphs."""
