@@ -126,6 +126,28 @@ def _next_window_end(local: datetime, quiet: dict) -> datetime:
     return release
 
 
+def _validate_exact_clock(now: object, *, label: str = "now") -> tuple[datetime, timezone | ZoneInfo]:
+    """Require an exact timezone-aware `datetime` (never a `datetime` subclass
+    whose `.astimezone()` can bypass quiet hours) and rebuild a plain UTC
+    `datetime` so even a custom `tzinfo` subclass cannot flip offsets across
+    reads (#3253)."""
+    if type(now) is not datetime:
+        raise ValueError(f"{label} must be an exact timezone-aware datetime")
+    if now.tzinfo is None or now.utcoffset() is None:
+        raise ValueError(f"{label} must carry a UTC offset")
+    try:
+        raw_utc = now.astimezone(timezone.utc)
+    except OverflowError as exc:
+        raise ValueError(f"{label} overflows UTC datetime range") from exc
+    now_utc = datetime(
+        raw_utc.year, raw_utc.month, raw_utc.day,
+        raw_utc.hour, raw_utc.minute, raw_utc.second,
+        raw_utc.microsecond, tzinfo=timezone.utc,
+    )
+    out_tz = now.tzinfo if type(now.tzinfo) in (timezone, ZoneInfo) else timezone.utc
+    return now_utc, out_tz
+
+
 def plan_channels(*, urgency: str | None, safety_adjacent: bool,
                   channels, tenant_timezone: str | None, quiet_hours: dict,
                   cascade_window_minutes: int,
@@ -149,6 +171,14 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
     clock is irrelevant to it. This is piece A — the enforcement; the
     `correction.issued` event that SETS this flag is piece B.
     """
+    if type(safety_adjacent) is not bool:
+        raise ValueError("safety_adjacent must be a bool")
+    if type(harm_correction) is not bool:
+        raise ValueError("harm_correction must be a bool")
+    if urgency is not None and type(urgency) is not str:
+        raise ValueError("urgency must be a plain string or None")
+    now_utc, out_tz = _validate_exact_clock(now, label="now")
+
     ordered = [c for c in CASCADE_ORDER if c in channels]
     ordered += [c for c in channels if c not in CASCADE_ORDER]
 
@@ -167,11 +197,10 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
 
     # Quiet hours follow the campus clock. The cascade delay is elapsed time,
     # so add it and compare deadlines on the UTC timeline across clock changes.
-    now_utc = now.astimezone(timezone.utc)
     base_utc = now_utc
     reason = unplaced_reason
     if held_class:
-        local = now.astimezone(ZoneInfo(tenant_timezone))
+        local = now_utc.astimezone(ZoneInfo(tenant_timezone))
         if _in_quiet_hours(local, quiet_hours):
             release_local = _next_window_end(local, quiet_hours)
             base_utc = release_local.astimezone(timezone.utc)
@@ -196,7 +225,7 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
             or urgency in PARALLEL
         offset = 0 if parallel else cascade_window_minutes * i
         at = base_utc + timedelta(minutes=offset)
-        deferred = at.astimezone(now.tzinfo) if at > now_utc else None
+        deferred = at.astimezone(out_tz) if at > now_utc else None
         # **THE PLAN'S REASON IS THE DECISION'S** — why this leg fires
         # when it does (an exemption, a hold, a stagger) — and the seal
         # records it per channel. The ROW's detail is the WAIT's alone;
