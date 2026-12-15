@@ -273,6 +273,8 @@ class SeriousEventEpisode:
                 f"expires_at ({exp_utc.isoformat()}) must equal activated_at + "
                 f"ttl_minutes ({expected_exp.isoformat()})"
             )
+        object.__setattr__(self, "activated_at", act_utc)
+        object.__setattr__(self, "expires_at", exp_utc)
         if self.supersedes_mode_id is not None:
             sup_id = _validate_uuid(self.supersedes_mode_id, name="supersedes_mode_id")
             if sup_id == mid:
@@ -284,6 +286,7 @@ class SeriousEventEpisode:
             )
         if self.ended_at is not None:
             end_utc = require_aware_utc(self.ended_at, name="ended_at")
+            object.__setattr__(self, "ended_at", end_utc)
             if type(self.ended_reason) is not str or self.ended_reason not in VALID_ENDED_REASONS:
                 raise SeriousEventError(
                     f"unknown ended_reason {self.ended_reason!r}; expected one of "
@@ -452,7 +455,7 @@ def require_aware_utc(ts: datetime, *, name: str = "now") -> datetime:
         )
     except OverflowError as exc:
         raise SeriousEventError(
-            f"{name} ({ts.isoformat()}) exceeds UTC datetime bounds"
+            f"{name} exceeds UTC datetime bounds"
         ) from exc
 
 
@@ -1352,7 +1355,7 @@ def schedule_pending_notices(
             f"got {type(notices).__name__}"
         )
     items = list(notices)
-    classified: list[tuple[NoticeScheduleItem, str]] = []
+    classified: list[tuple[NoticeScheduleItem, str, datetime]] = []
     seen_notice_ids: set[str] = set()
     for item in items:
         if type(item) is not NoticeScheduleItem:
@@ -1383,7 +1386,7 @@ def schedule_pending_notices(
                     "item.recipient_count must be a non-negative exact int or None, "
                     f"got {type(item.recipient_count).__name__}: {item.recipient_count!r}"
                 )
-        require_aware_utc(item.created_at, name="item.created_at")
+        created_utc = require_aware_utc(item.created_at, name="item.created_at")
         validate_scope_zone(item.notice_zone)
         lane = classify_notice_lane(
             urgency=item.urgency,
@@ -1391,14 +1394,14 @@ def schedule_pending_notices(
             harm_correction=item.harm_correction,
             claim_serious_event=item.claim_serious_event,
         )
-        classified.append((item, lane))
+        classified.append((item, lane, created_utc))
 
     live_modes = _live_modes_ordered(mode, tenant_id=tid, now_utc=now_utc)
     if not live_modes:
         ordered = tuple(
             item
-            for item, _lane in sorted(
-                classified, key=lambda pair: (pair[0].created_at, pair[0].notice_id)
+            for item, _lane, _created_utc in sorted(
+                classified, key=lambda entry: (entry[2], entry[0].notice_id)
             )
         )
         return ScheduledBatch(
@@ -1409,10 +1412,10 @@ def schedule_pending_notices(
             active_mode_ids=(),
         )
 
-    prioritized_serious: list[NoticeScheduleItem] = []
-    other_items: list[tuple[NoticeScheduleItem, str, SeriousEventEpisode | None]] = []
+    prioritized_serious: list[tuple[NoticeScheduleItem, datetime]] = []
+    other_items: list[tuple[NoticeScheduleItem, str, SeriousEventEpisode | None, datetime]] = []
     matched_mode_ids: set[str] = set()
-    for item, lane in classified:
+    for item, lane, created_utc in classified:
         matched_ep = _matching_mode_for_zone(
             live_modes,
             tenant_id=tid,
@@ -1422,17 +1425,17 @@ def schedule_pending_notices(
         if matched_ep is not None:
             matched_mode_ids.add(matched_ep.mode_id)
         if lane == LANE_SERIOUS_EVENT and matched_ep is not None:
-            prioritized_serious.append(item)
+            prioritized_serious.append((item, created_utc))
         else:
-            other_items.append((item, lane, matched_ep))
+            other_items.append((item, lane, matched_ep, created_utc))
 
     if not matched_mode_ids:
         # R2-5: Active zoned episode(s) matched zero pending items (or batch is
         # empty) — do not falsely report `mode_applied=True`.
         ordered = tuple(
             item
-            for item, _lane in sorted(
-                classified, key=lambda pair: (pair[0].created_at, pair[0].notice_id)
+            for item, _lane, _created_utc in sorted(
+                classified, key=lambda entry: (entry[2], entry[0].notice_id)
             )
         )
         return ScheduledBatch(
@@ -1443,15 +1446,15 @@ def schedule_pending_notices(
             active_mode_ids=tuple(ep.mode_id for ep in live_modes),
         )
 
-    prioritized_serious.sort(key=lambda it: (it.created_at, it.notice_id))
-    other_items.sort(key=lambda triple: (triple[0].created_at, triple[0].notice_id))
+    prioritized_serious.sort(key=lambda pair: (pair[1], pair[0].notice_id))
+    other_items.sort(key=lambda entry: (entry[3], entry[0].notice_id))
 
     scheduled_tail: list[NoticeScheduleItem] = []
     deferred_ordinary: list[NoticeScheduleItem] = []
     # D3: Each matched episode maintains its own independent ordinary quota so
     # ordinary traffic in one zoned episode never starves another zone's quota.
     per_mode_ordinary_count: dict[str, int] = {}
-    for item, lane, matched_ep in other_items:
+    for item, lane, matched_ep, _created_utc in other_items:
         if lane == LANE_ORDINARY and matched_ep is not None:
             count = per_mode_ordinary_count.get(matched_ep.mode_id, 0)
             if count < checked_ord_max:
@@ -1470,7 +1473,7 @@ def schedule_pending_notices(
     matched_ordered = [ep for ep in live_modes if ep.mode_id in matched_mode_ids]
     primary = matched_ordered[0]
     return ScheduledBatch(
-        scheduled=tuple(prioritized_serious + scheduled_tail),
+        scheduled=tuple([it for it, _ts in prioritized_serious] + scheduled_tail),
         deferred_ordinary=tuple(deferred_ordinary),
         mode_applied=True,
         serious_event_mode_id=primary.mode_id,
@@ -3003,7 +3006,7 @@ def evaluate_notice_dispatch_posture(
         tenant_timezone=tenant_tz,
         quiet_hours=epoch["quiet_hours"],
         cascade_window_minutes=epoch["fallback_cascade_window"],
-        now=now,
+        now=now_utc,
         mode=mode,
         tenant_id=tid,
         notice_zone=effective_zone,

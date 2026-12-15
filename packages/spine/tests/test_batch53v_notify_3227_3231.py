@@ -1655,5 +1655,305 @@ class Round1SideKickFindingsTest(unittest.TestCase):
         )
 
 
+class Batch53VDeltaRound15UtcNormalizationTest(unittest.TestCase):
+    """Delta Round 1.5 cures: persist/forward normalized UTC datetimes across
+    SeriousEventEpisode.__post_init__, schedule_pending_notices, and
+    evaluate_notice_dispatch_posture; never call ts.isoformat() in require_aware_utc
+    OverflowError handler."""
+
+    def test_delta_probe1_flipping_tz_cannot_bypass_ttl_in_is_live_at(self):
+        class _FlippingTz(tzinfo):
+            def __init__(self, first: timedelta, later: timedelta):
+                self._first = first
+                self._later = later
+                self._calls = 0
+
+            def utcoffset(self, dt):
+                self._calls += 1
+                return self._first if self._calls == 1 else self._later
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "FLIP"
+
+        act_tz = _FlippingTz(timedelta(0), timedelta(hours=-5))
+        exp_tz = _FlippingTz(timedelta(0), timedelta(hours=-5))
+        end_tz = _FlippingTz(timedelta(0), timedelta(hours=-5))
+
+        act = datetime(2026, 8, 7, 9, 0, tzinfo=act_tz)
+        exp = datetime(2026, 8, 7, 11, 0, tzinfo=exp_tz)
+        ep = se.SeriousEventEpisode(
+            tenant_id=T_A,
+            mode_id=MODE_1,
+            activated_by="dean-rivera",
+            reason="Active campus emergency",
+            scope_zone=None,
+            activated_at=act,
+            ttl_minutes=120,
+            expires_at=exp,
+        )
+        # Normalized plain UTC datetimes must be persisted on the frozen episode.
+        self.assertIs(ep.activated_at.tzinfo, timezone.utc)
+        self.assertIs(ep.expires_at.tzinfo, timezone.utc)
+        # At 12:00Z the episode (09:00Z..11:00Z) MUST be expired; a flipping tz
+        # shifting expires_at to 16:00Z on subsequent reads must NOT resurrect it.
+        self.assertFalse(ep.is_live_at(datetime(2026, 8, 7, 12, 0, tzinfo=timezone.utc)))
+        self.assertEqual(act_tz._calls, 1)
+        self.assertEqual(exp_tz._calls, 1)
+
+        # Ended episode must also persist normalized UTC ended_at.
+        ep_ended = se.SeriousEventEpisode(
+            tenant_id=T_A,
+            mode_id=MODE_1,
+            activated_by="dean-rivera",
+            reason="Active campus emergency",
+            scope_zone=None,
+            activated_at=datetime(2026, 8, 7, 9, 0, tzinfo=_FlippingTz(timedelta(0), timedelta(hours=-5))),
+            ttl_minutes=120,
+            expires_at=datetime(2026, 8, 7, 11, 0, tzinfo=_FlippingTz(timedelta(0), timedelta(hours=-5))),
+            ended_at=datetime(2026, 8, 7, 10, 0, tzinfo=end_tz),
+            ended_reason="stood_down",
+            ended_by="dean-rivera",
+            end_reason_text="All clear confirmed",
+        )
+        self.assertIs(ep_ended.ended_at.tzinfo, timezone.utc)
+        self.assertEqual(end_tz._calls, 1)
+
+    def test_delta_probe2_crashing_tz_never_reevaluated_in_live_modes_ordered(self):
+        class _CrashSecondTz(tzinfo):
+            def __init__(self):
+                self._calls = 0
+
+            def utcoffset(self, dt):
+                self._calls += 1
+                if self._calls > 1:
+                    raise RuntimeError("untrusted tzinfo utcoffset re-invoked")
+                return timedelta(0)
+
+            def fromutc(self, dt):
+                raise RuntimeError("untrusted tzinfo fromutc invoked")
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "CRASH"
+
+        ep = se.SeriousEventEpisode(
+            tenant_id=T_A,
+            mode_id=MODE_1,
+            activated_by="dean-rivera",
+            reason="Active campus emergency",
+            scope_zone=None,
+            activated_at=datetime(2026, 8, 7, 6, 0, tzinfo=_CrashSecondTz()),
+            ttl_minutes=120,
+            expires_at=datetime(2026, 8, 7, 8, 0, tzinfo=_CrashSecondTz()),
+        )
+        live = se._live_modes_ordered([ep], tenant_id=T_A, now_utc=QUIET_NOW)
+        self.assertEqual(live, (ep,))
+
+    def test_delta_probe3_flipping_or_crashing_tz_in_schedule_pending_notices(self):
+        class _FlippingTz(tzinfo):
+            def __init__(self, first: timedelta, later: timedelta):
+                self._first = first
+                self._later = later
+                self._calls = 0
+
+            def utcoffset(self, dt):
+                self._calls += 1
+                return self._first if self._calls == 1 else self._later
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "FLIP"
+
+        class _CrashSecondTz(tzinfo):
+            def __init__(self):
+                self._calls = 0
+
+            def utcoffset(self, dt):
+                self._calls += 1
+                if self._calls > 1:
+                    raise RuntimeError("item.created_at tzinfo re-evaluated during sort")
+                return timedelta(0)
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "CRASH"
+
+        # Path 1 (not live_modes): single-snapshot created_utc must govern order without re-invoking tzinfo.
+        it_early = se.NoticeScheduleItem(
+            notice_id=NOTICE_1,
+            # First read: 06:00Z (earlier than 06:10Z). Second read would flip to 11:00Z!
+            created_at=datetime(2026, 8, 7, 6, 0, tzinfo=_FlippingTz(timedelta(0), timedelta(hours=-5))),
+            urgency="routine",
+            notice_zone="bldg-aspen",
+        )
+        it_late = se.NoticeScheduleItem(
+            notice_id=NOTICE_2,
+            created_at=datetime(2026, 8, 7, 6, 10, tzinfo=_CrashSecondTz()),
+            urgency="routine",
+            notice_zone="bldg-aspen",
+        )
+        b_none = se.schedule_pending_notices(
+            [it_late, it_early], mode=None, tenant_id=T_A, now=QUIET_NOW
+        )
+        self.assertEqual([it.notice_id for it in b_none.scheduled], [NOTICE_1, NOTICE_2])
+
+        # Path 2 (live_modes present, not matched_mode_ids): zoned episode for other zone.
+        it_early2 = se.NoticeScheduleItem(
+            notice_id=NOTICE_1,
+            created_at=datetime(2026, 8, 7, 6, 0, tzinfo=_FlippingTz(timedelta(0), timedelta(hours=-5))),
+            urgency="routine",
+            notice_zone="bldg-aspen",
+        )
+        it_late2 = se.NoticeScheduleItem(
+            notice_id=NOTICE_2,
+            created_at=datetime(2026, 8, 7, 6, 10, tzinfo=_CrashSecondTz()),
+            urgency="routine",
+            notice_zone="bldg-aspen",
+        )
+        b_unmatched = se.schedule_pending_notices(
+            [it_late2, it_early2],
+            mode=_active_mode(scope_zone="zone-south"),
+            tenant_id=T_A,
+            now=QUIET_NOW,
+        )
+        self.assertFalse(b_unmatched.mode_applied)
+        self.assertEqual([it.notice_id for it in b_unmatched.scheduled], [NOTICE_1, NOTICE_2])
+
+        # Path 3 (matched_mode_ids non-empty): both prioritized_serious and other_items sort by created_utc.
+        s_early = se.NoticeScheduleItem(
+            notice_id=NOTICE_1,
+            created_at=datetime(2026, 8, 7, 6, 0, tzinfo=_FlippingTz(timedelta(0), timedelta(hours=-5))),
+            urgency="critical",
+            safety_adjacent=True,
+            notice_zone="bldg-aspen",
+        )
+        s_late = se.NoticeScheduleItem(
+            notice_id=NOTICE_2,
+            created_at=datetime(2026, 8, 7, 6, 10, tzinfo=_CrashSecondTz()),
+            urgency="critical",
+            safety_adjacent=True,
+            notice_zone="bldg-aspen",
+        )
+        o_early = se.NoticeScheduleItem(
+            notice_id=NOTICE_3,
+            created_at=datetime(2026, 8, 7, 6, 1, tzinfo=_FlippingTz(timedelta(0), timedelta(hours=-5))),
+            urgency="routine",
+            notice_zone="bldg-aspen",
+        )
+        o_late = se.NoticeScheduleItem(
+            notice_id="00000000-0000-4000-8000-000000005324",
+            created_at=datetime(2026, 8, 7, 6, 15, tzinfo=_CrashSecondTz()),
+            urgency="routine",
+            notice_zone="bldg-aspen",
+        )
+        b_matched = se.schedule_pending_notices(
+            [o_late, s_late, o_early, s_early],
+            mode=_active_mode(scope_zone=None),
+            tenant_id=T_A,
+            now=QUIET_NOW,
+            ordinary_max_per_beat=1,
+        )
+        self.assertTrue(b_matched.mode_applied)
+        self.assertEqual(
+            [it.notice_id for it in b_matched.scheduled],
+            [NOTICE_1, NOTICE_2, NOTICE_3],
+        )
+        self.assertEqual(
+            [it.notice_id for it in b_matched.deferred_ordinary],
+            ["00000000-0000-4000-8000-000000005324"],
+        )
+
+    def test_delta_probe4_flipping_tz_cannot_bypass_quiet_hours_in_evaluate_posture(self):
+        class _QuietBypassFlippingTz(tzinfo):
+            def __init__(self):
+                self._calls = 0
+
+            def utcoffset(self, dt):
+                self._calls += 1
+                # 1st read (evaluate_notice_dispatch_posture): 02:30-04:00 = 06:30Z (02:30 EDT, IN quiet hours!)
+                # 2nd read (if raw `now` forwarded to plan_channels_under_mode): 02:30+08:00 = 18:30Z prev day (14:30 EDT, OUTSIDE quiet hours!)
+                return timedelta(hours=-4) if self._calls == 1 else timedelta(hours=8)
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "QFLIP"
+
+        flip_tz = _QuietBypassFlippingTz()
+        hostile_now = datetime(2026, 8, 7, 2, 30, tzinfo=flip_tz)
+        epoch = {
+            "urgency": "routine",
+            "safety_adjacent": False,
+            "harm_correction": False,
+            "quiet_hours": QUIET_HOURS,
+            "fallback_cascade_window": 15,
+            "global_frozen": False,
+            "tenant_frozen": False,
+            "effective_recipient_count": 1,
+            "blast_radius_cap": 150,
+            "two_human_approval": False,
+            "graph_release": "rel/v1",
+            "inclusion_traces": [{"reason_refs": [REF_1]}],
+        }
+        conn, fake_dispatch, _ = _make_posture_stub(
+            epoch=epoch,
+            audience_rows=[("m-alice@example.edu", True)],
+            contact_rows=[("m-alice@example.edu", "sms", "+12015550101", False)],
+            mode_row=None,
+            tenant_tz=CAMPUS_TZ,
+        )
+        with mock.patch.dict(sys.modules, {"packages.spine.notify.dispatch": fake_dispatch}):
+            plan = se.evaluate_notice_dispatch_posture(
+                conn,
+                tenant_id=T_A,
+                notice_id=NOTICE_1,
+                channels=("sms",),
+                now=hostile_now,
+            )
+        # Must remain held by quiet hours (02:30 EDT) and NEVER re-evaluate flip_tz!
+        self.assertEqual(flip_tz._calls, 1)
+        self.assertFalse(plan.channels[0].refused)
+        self.assertEqual(
+            plan.channels[0].deferred_until,
+            datetime(2026, 8, 7, 12, 0, tzinfo=timezone.utc),
+        )
+        self.assertIn("held for quiet hours", plan.channels[0].reason or "")
+
+    def test_delta_probe5_explode_second_offset_tz_in_require_aware_utc(self):
+        class _ExplodeSecondOffsetTz(tzinfo):
+            def __init__(self):
+                self._calls = 0
+
+            def utcoffset(self, dt):
+                self._calls += 1
+                if self._calls == 1:
+                    # Subtracting -2h from 9999-12-31 23:30 overflows datetime.max
+                    return timedelta(hours=-2)
+                raise RuntimeError("ts.isoformat() re-invoked untrusted tzinfo.utcoffset()")
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "BOOM"
+
+        tz = _ExplodeSecondOffsetTz()
+        ts = datetime(9999, 12, 31, 23, 30, tzinfo=tz)
+        with self.assertRaises(se.SeriousEventError) as ctx:
+            se.require_aware_utc(ts, name="now")
+        self.assertEqual(tz._calls, 1)
+        self.assertIn("exceeds UTC datetime bounds", str(ctx.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
