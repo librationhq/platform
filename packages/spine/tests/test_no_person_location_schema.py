@@ -67,12 +67,19 @@ _HOMOGLYPH_PAIRS = (
     "\u1d0fo \u1d18p \u1d1bt \u1d1cu \u1d20v \u1d21w \u1d22z"
 )
 _HOMOGLYPHS = str.maketrans({p[0]: p[1] for p in _HOMOGLYPH_PAIRS.split()})
+_INVISIBLE_FILLERS = frozenset(
+    "\u2800\u3164\u115f\u1160\uffa0\u17b4\u17b5\u180b\u180c\u180d\u180e\u180f"
+    "\u034f\U00013441\U00013442\U00016fe4\U0001bc9d\U0001d159"
+)
 
 
 def normalize_text(text: str) -> str:
-    """Fold homoglyphs BEFORE and AFTER NFKD and strip Mn/Cf marks."""
+    """Fold homoglyphs BEFORE and AFTER NFKD and strip Mn/Cf/invisible fillers."""
     decomposed = unicodedata.normalize("NFKD", text.translate(_HOMOGLYPHS))
-    stripped = "".join(c for c in decomposed if unicodedata.category(c) not in ("Mn", "Cf"))
+    stripped = "".join(
+        c for c in decomposed
+        if unicodedata.category(c) not in ("Mn", "Cf") and c not in _INVISIBLE_FILLERS
+    )
     return stripped.translate(_HOMOGLYPHS).lower()
 
 
@@ -106,6 +113,13 @@ _MULTI_OPS = ("::", ":=", "<>", "!=", "<=", ">=", "->>", "->", "#>>", "#>", "||"
 _SIMPLE_ESC = {"b": b"\b", "f": b"\f", "n": b"\n", "r": b"\r", "t": b"\t"}
 
 
+def _find_eol(sql: str, pos: int) -> int:
+    n = len(sql)
+    while pos < n and sql[pos] not in "\n\r":
+        pos += 1
+    return pos
+
+
 def _scan_block_comment(sql: str, pos: int, line: int) -> tuple[int, int, bool]:
     n, start_line, depth, pos, saw_nl = len(sql), line, 1, pos + 2, False
     while pos < n and depth > 0:
@@ -113,34 +127,40 @@ def _scan_block_comment(sql: str, pos: int, line: int) -> tuple[int, int, bool]:
             depth, pos = depth + 1, pos + 2
         elif sql[pos : pos + 2] == "*/":
             depth, pos = depth - 1, pos + 2
+        elif sql[pos] in "\r\n":
+            saw_nl, line = True, line + 1
+            pos += 2 if sql[pos : pos + 2] == "\r\n" else 1
         else:
-            if sql[pos] == "\n":
-                saw_nl, line = True, line + 1
             pos += 1
     if depth:
         raise MigrationLexError(f"unterminated block comment at line {start_line}")
     return pos, line, saw_nl
 
 
-def _skip_ws_comments(sql: str, pos: int, line: int) -> tuple[int, int, bool]:
-    n, saw_nl = len(sql), False
+def _skip_ws_comments(sql: str, pos: int, line: int) -> tuple[int, int, bool, list[Token]]:
+    n, saw_nl, comments = len(sql), False, []
     while pos < n:
         ch = sql[pos]
-        if ch in " \t\r\f\v":
+        if ch in " \t\f\v":
             pos += 1
-        elif ch == "\n":
-            saw_nl, line, pos = True, line + 1, pos + 1
+        elif ch in "\r\n":
+            saw_nl, line = True, line + 1
+            pos += 2 if sql[pos : pos + 2] == "\r\n" else 1
         elif ch == "-" and sql[pos : pos + 2] == "--":
-            nl = sql.find("\n", pos + 2)
-            if nl == -1:
-                return n, line, saw_nl
-            saw_nl, line, pos = True, line + 1, nl + 1
+            end = _find_eol(sql, pos + 2)
+            comments.append(Token("COMMENT", sql[pos:end], sql[pos + 2 : end], line))
+            if end >= n:
+                return n, line, saw_nl, comments
+            saw_nl, line = True, line + 1
+            pos = end + (2 if sql[end : end + 2] == "\r\n" else 1)
         elif ch == "/" and sql[pos : pos + 2] == "/*":
+            start, start_line = pos, line
             pos, line, nl_in = _scan_block_comment(sql, pos, line)
+            comments.append(Token("COMMENT", sql[start:pos], sql[start + 2 : pos - 2], start_line))
             saw_nl = saw_nl or nl_in
         else:
             break
-    return pos, line, saw_nl
+    return pos, line, saw_nl, comments
 
 
 def _decode_uescape(body: str, esc: str, line: int) -> str:
@@ -169,17 +189,19 @@ def _decode_uescape(body: str, esc: str, line: int) -> str:
     return "".join(out)
 
 
-def _read_uescape(sql: str, pos: int, line: int) -> tuple[str, int, int]:
-    p2, l2, _ = _skip_ws_comments(sql, pos, line)
+def _read_uescape(sql: str, pos: int, line: int, out_tokens: list[Token]) -> tuple[str, int, int]:
+    p2, l2, _, cmts1 = _skip_ws_comments(sql, pos, line)
     if sql[p2 : p2 + 7].lower() == "uescape" and (
         p2 + 7 >= len(sql) or not (sql[p2 + 7].isalnum() or sql[p2 + 7] == "_")
     ):
-        p3, l3, _ = _skip_ws_comments(sql, p2 + 7, l2)
+        p3, l3, _, cmts2 = _skip_ws_comments(sql, p2 + 7, l2)
         if p3 + 2 >= len(sql) or sql[p3] != "'" or sql[p3 + 2] != "'":
             raise MigrationLexError(f"invalid UESCAPE clause at line {l3}")
         esc = sql[p3 + 1]
         if esc in _HEX_SET or esc in "+'\" \t\r\n\f\v":
             raise MigrationLexError(f"illegal UESCAPE char {esc!r} at line {l3}")
+        out_tokens.extend(cmts1)
+        out_tokens.extend(cmts2)
         return esc, p3 + 3, l3
     return "\\", pos, line
 
@@ -223,13 +245,17 @@ def _read_quoted(sql: str, pos: int, line: int, quote: str, esc_c: bool) -> tupl
                 buf.extend(chr(cp).encode("utf-8"))
                 pos += 2 + w
             else:
-                if nxt == "\n":
+                if nxt in "\r\n":
                     line += 1
                 buf.extend(_SIMPLE_ESC.get(nxt, nxt.encode("utf-8")))
                 pos += 2
             continue
-        if ch == "\n":
+        if ch in "\r\n":
             line += 1
+            if sql[pos : pos + 2] == "\r\n":
+                buf.extend(b"\r\n")
+                pos += 2
+                continue
         buf.extend(ch.encode("utf-8"))
         pos += 1
     raise MigrationLexError(f"unterminated quoted literal at line {line}")
@@ -240,15 +266,15 @@ def tokenize_pg18(sql: str) -> list[Token]:
     tokens, pos, n, line = [], 0, len(sql), 1
     while pos < n:
         ch = sql[pos]
-        if ch in " \t\r\f\v":
+        if ch in " \t\f\v":
             pos += 1
             continue
-        if ch == "\n":
-            line, pos = line + 1, pos + 1
+        if ch in "\r\n":
+            line += 1
+            pos += 2 if sql[pos : pos + 2] == "\r\n" else 1
             continue
         if ch == "-" and sql[pos : pos + 2] == "--":
-            nl = sql.find("\n", pos + 2)
-            end = n if nl == -1 else nl
+            end = _find_eol(sql, pos + 2)
             tokens.append(Token("COMMENT", sql[pos:end], sql[pos + 2 : end], line))
             pos = end
             continue
@@ -265,13 +291,14 @@ def tokenize_pg18(sql: str) -> list[Token]:
                 if end == -1:
                     raise MigrationLexError(f"unterminated dollar-quoted string {tag!r} at line {start_line}")
                 body = sql[m.end() : end]
-                line, pos = line + body.count("\n"), end + len(tag)
+                line += len(re.findall(r"\r\n|\r|\n", body))
+                pos = end + len(tag)
                 tokens.append(Token("STRING", sql[start:pos], body, start_line))
                 continue
         if ch in "uU" and sql[pos + 1 : pos + 3] == '&"':
             start, start_line = pos, line
             raw_b, pos, line = _read_quoted(sql, pos + 2, line, '"', False)
-            esc, pos, line = _read_uescape(sql, pos, line)
+            esc, pos, line = _read_uescape(sql, pos, line, tokens)
             val = _decode_uescape(raw_b.decode("utf-8", errors="replace"), esc, start_line)
             tokens.append(Token("IDENT", sql[start:pos], val, start_line, quoted=True))
             continue
@@ -281,9 +308,17 @@ def tokenize_pg18(sql: str) -> list[Token]:
             tokens.append(Token("IDENT", sql[start:pos], raw_b.decode("utf-8", errors="replace"), start_line, quoted=True))
             continue
         if ch in "xXbB" and pos + 1 < n and sql[pos + 1] == "'":
-            start, start_line = pos, line
+            start, start_line, buf = pos, line, bytearray()
             raw_b, pos, line = _read_quoted(sql, pos + 1, line, "'", False)
-            val = raw_b.decode("utf-8", errors="replace")
+            buf.extend(raw_b)
+            while True:
+                p2, l2, saw_nl, cmts = _skip_ws_comments(sql, pos, line)
+                if not saw_nl or p2 >= n or sql[p2] != "'":
+                    break
+                tokens.extend(cmts)
+                more_b, pos, line = _read_quoted(sql, p2, l2, "'", False)
+                buf.extend(more_b)
+            val = buf.decode("utf-8", errors="replace")
             if ch in "xX":
                 hx = re.sub(r"\s+", "", val)
                 if hx and len(hx) % 2 == 0 and all(c in _HEX_SET for c in hx):
@@ -298,13 +333,14 @@ def tokenize_pg18(sql: str) -> list[Token]:
             piece_b, pos, line = _read_quoted(sql, pos + (2 if is_u else int(is_e or is_n)), line, "'", is_e)
             buf.extend(piece_b)
             while True:
-                p2, l2, saw_nl = _skip_ws_comments(sql, pos, line)
+                p2, l2, saw_nl, cmts = _skip_ws_comments(sql, pos, line)
                 if not saw_nl or p2 >= n:
                     break
                 c2 = sql[p2]
                 ne = c2 in "eE" and p2 + 1 < n and sql[p2 + 1] == "'"
                 nu = c2 in "uU" and sql[p2 + 1 : p2 + 3] == "&'"
                 if c2 == "'" or ne or nu:
+                    tokens.extend(cmts)
                     more_b, pos, line = _read_quoted(sql, p2 + (2 if nu else int(ne)), l2, "'", ne or is_e)
                     buf.extend(more_b)
                     is_u = is_u or nu
@@ -312,7 +348,7 @@ def tokenize_pg18(sql: str) -> list[Token]:
                 break
             val = buf.decode("utf-8", errors="replace")
             if is_u:
-                esc, pos, line = _read_uescape(sql, pos, line)
+                esc, pos, line = _read_uescape(sql, pos, line, tokens)
                 val = _decode_uescape(val, esc, start_line)
             tokens.append(Token("STRING", sql[start:pos], val, start_line))
             continue
@@ -346,8 +382,10 @@ def tokenize_pg18(sql: str) -> list[Token]:
 
 def _decode_bytea_escapes(text: str) -> str:
     """Decode PostgreSQL bytea hex (\\x...) or octal (\\NNN) escapes if present."""
-    if text.startswith("\\x") and len(text) >= 4 and len(text) % 2 == 0 and all(c in _HEX_SET for c in text[2:]):
-        return bytes.fromhex(text[2:]).decode("utf-8", errors="replace")
+    if text.startswith("\\x"):
+        hx = re.sub(r"\s+", "", text[2:])
+        if hx and len(hx) % 2 == 0 and all(c in _HEX_SET for c in hx):
+            return bytes.fromhex(hx).decode("utf-8", errors="replace")
     if "\\" not in text:
         return ""
     out, i, n, changed = bytearray(), 0, len(text), False
@@ -416,12 +454,14 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0103_the_words_a_person_reads_have_a_release.sql": ("8a12db0ea898d8059aa13bab4df34a3153b18ddad151460e59d2424b80d14dbe", "J"),
     "0109_a_stated_line_may_not_reverse_itself.sql": ("844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25", "E"),
     "0113_card_deadline_floors_the_queue.sql": ("0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718", "D"),
+    "0116_the_role_that_rls_binds.sql": ("fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4", "D"),
     "0124_a_shreddable_home_for_ai_prose.sql": ("05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb", "DJ"),
     "0127_governed_emergency_handoff.sql": ("1820b88539a73468c0b3fdeed7ac69ce747dcb5d0b3426e3954d79db896a5828", "JB"),
     "0129_the_hardener_names_its_catalogs.sql": ("919e8642d1ff0b4975118f34d6642bd0267f140d05c845f0d6810fde3733613d", "E"),
     "0133_native_refusal_reaches_triage.sql": ("2c073d89dec9578b4665e60911e0f852f6c3df789998deb9ffaba1fee587ff8b", "D"),
     "0135_the_hardener_rechecks_each_pending_trigger.sql": ("8ce5ae87d6fb91592fd434aa3af41a58a9c258c6889423dff0aaca4834968c61", "E"),
     "0146_a_callback_ahead_of_the_clock_is_handed_to_a_human.sql": ("83a5c92a8543853ee5072089f89900dc42c335f73386a76d15e7a3971ece0a51", "B"),
+    "0157_two_human_dual_control.sql": ("5885794243283b53bd1a5a42a9306b3956286972b1d83feb40935c8af74a3b69", "J"),
 }
 
 PINNED_SAFE_SET_CONFIG_SETTINGS: frozenset[str] = frozenset()
@@ -455,17 +495,21 @@ FORBIDDEN_SPATIAL_NET_PREFIXES = (
     "gist_point_", "gist_poly_", "spgist_box_", "spgist_poly_",
 )
 FORBIDDEN_ESCAPE_EXACT = frozenset(
-    "xmltable xmlparse xmlserialize xmlpi xmlroot xmlforest xmlconcat xmlelement "
-    "xmlattributes xmlagg xmlexists xpath xpath_exists pg_input_is_valid "
+    "xml _xml xmltable xmlparse xmlserialize xmlpi xmlroot xmlforest xmlconcat "
+    "xmlelement xmlattributes xmlagg xmlexists xpath xpath_exists pg_input_is_valid "
     "pg_input_error_info loread lowrite postgres_fdw file_fdw earthdistance cube "
-    "pg_read_all_data pg_read_server_files pg_write_server_files "
-    "pg_execute_server_program pg_logdir_ls regtype regproc regprocedure regoper "
-    "regoperator regnamespace regrole regcollation regconfig regdictionary".split()
+    "pg_read_all_data pg_read_all_stats pg_monitor pg_read_server_files "
+    "pg_write_server_files pg_execute_server_program pg_logdir_ls regtype regproc "
+    "regprocedure regoper regoperator regnamespace regrole regcollation regconfig "
+    "regdictionary".split()
 )
 FORBIDDEN_ESCAPE_PREFIXES = (
     "pg_read_file", "pg_read_binary_file", "pg_ls_", "pg_stat_file",
-    "pg_file_write", "to_reg", "lo_", "dblink", "postgis",
+    "pg_file_write", "to_reg", "lo_", "dblink", "postgis", "xml",
 )
+_FORBIDDEN_GUCS = frozenset({
+    "session_replication_role", "standard_conforming_strings", "backslash_quote",
+})
 _REG_IO_RE = re.compile(
     r"^reg(?:type|proc|procedure|oper|operator|class|namespace|role|"
     r"collation|config|dictionary)(?:in|out|recv|send)$"
@@ -507,25 +551,38 @@ _CREATE_MODS = frozenset(
     "or replace temp temporary recursive materialized unlogged global local "
     "trusted procedural unique concurrently if not exists constraint".split()
 )
-_PINNABLE_CREATE = frozenset({"view", "schema", "extension", "event"})
+_PINNABLE_CREATE = frozenset({"view", "schema", "extension", "event", "role"})
 _FORBIDDEN_CREATE = frozenset(
     "type domain operator cast transform collation rule foreign server user "
-    "language access publication subscription tablespace database".split()
+    "group aggregate language access publication subscription tablespace database".split()
 )
-_PINNABLE_ALTER = frozenset({"view", "materialized", "function"})
+_PINNABLE_ALTER = frozenset({"view", "materialized", "function", "role"})
 _FORBIDDEN_ALTER = frozenset(
     "procedure aggregate routine type domain operator collation schema extension "
-    "database system foreign server user event rule language publication "
+    "database system foreign server user group event rule language publication "
     "subscription tablespace".split()
 )
-_DDL_DML_HEADS = frozenset("create alter drop truncate insert update delete grant revoke comment".split())
+_DDL_DML_HEADS = frozenset("create alter drop truncate insert update delete merge grant revoke comment".split())
 _DDL_TARGET_PREVS = frozenset(
     "table function procedure view index trigger type domain operator into on "
     "update exists replace only truncate".split()
 )
-_JSON_TYPES = frozenset({"json", "jsonb", "_json", "_jsonb"})
+_JSON_TYPES = frozenset({"json", "jsonb", "_json", "_jsonb", "xml", "_xml"})
+_J_ROW_BASE = frozenset(
+    "report_meta ai_prose ai_runs appeals approval_tokens approvals "
+    "assertion_ratifications coherence_tasks dual_control_requests "
+    "emergency_handoff_artifacts emergency_handoff_attempts "
+    "emergency_handoff_outbox emergency_handoff_permits "
+    "emergency_handoff_revocations emergency_handoff_settings "
+    "emergency_handoffs event_staging events graph_edges graph_nodes "
+    "graph_releases impact_deltas impact_snapshots intake_overflow legal_holds "
+    "notices ontology_types outbox pipeline_claims provider_health reports "
+    "routing_records send_policy staging_quarantine".split()
+)
+_J_ROW_TYPES = _J_ROW_BASE | frozenset(f"_{t}" for t in _J_ROW_BASE)
 _ALLOWED_LANGS = frozenset({"sql", "plpgsql"})
 _PLPGSQL_SPLIT_KWS = frozenset({"begin", "atomic", "then", "else", "loop"})
+_SP_END_KWS = frozenset({"as", "language", "volatile", "stable", "immutable", "security", "returns", "begin"})
 
 
 # ---------------------------------------------------------------------------
@@ -643,7 +700,7 @@ def _check_invariant_3_stmt(
     stmt: list[Token], body_ids: set[int], is_top_level: bool, allow_pinned_exec: bool, violations: list[str]
 ) -> None:
     for sub in _substatements(stmt):
-        if sub and _norm(sub[0]) in ("copy", "prepare", "load", "import"):
+        if sub and _norm(sub[0]) in ("copy", "prepare", "load", "import", "explain"):
             violations.append(f"L{sub[0].line} [Inv3]: forbidden statement {_norm(sub[0]).upper()}")
     head = _norm(stmt[0]) if stmt else ""
     for i, tok in enumerate(stmt):
@@ -665,26 +722,30 @@ def _check_invariant_3_stmt(
                 )
                 if not ok:
                     violations.append(f"L{tok.line} [Inv3]: forbidden set_config outside pinned app.* allowlist")
-            elif name == "session_replication_role":
-                violations.append(f"L{tok.line} [Inv3]: forbidden session_replication_role reference")
+            elif name in _FORBIDDEN_GUCS:
+                violations.append(f"L{tok.line} [Inv3]: forbidden GUC {name!r} reference")
             elif name == "execute" and not prev_dot and not allow_pinned_exec and not _is_allowed_execute(stmt, i, is_top_level):
                 violations.append(f"L{tok.line} [Inv3]: forbidden dynamic EXECUTE")
-            elif name == "language" and not prev_dot and i + 1 < len(stmt) and stmt[i + 1].kind == "IDENT":
-                if _norm(stmt[i + 1]) not in _ALLOWED_LANGS:
-                    violations.append(f"L{tok.line} [Inv3]: forbidden procedural language {_norm(stmt[i + 1])!r}")
-        elif tok.kind == "STRING" and id(tok) not in body_ids and "session_replication_role" in normalize_text(tok.value):
-            in_cs = i >= 2 and stmt[i - 1].value == "(" and _norm(stmt[i - 2]) == "current_setting"
-            if not in_cs and not (head == "comment" and allow_pinned_exec):
-                violations.append(f"L{tok.line} [Inv3]: forbidden session_replication_role string literal")
+            elif name == "language" and not prev_dot:
+                nxt = stmt[i + 1] if i + 1 < len(stmt) else None
+                if nxt is None or nxt.kind != "IDENT" or nxt.quoted or _norm(nxt) not in _ALLOWED_LANGS:
+                    bad_lang = nxt.raw if nxt is not None else "<eof>"
+                    violations.append(f"L{tok.line} [Inv3]: forbidden procedural language {bad_lang!r}")
+        elif tok.kind == "STRING" and id(tok) not in body_ids:
+            norm_s = normalize_text(tok.value)
+            for guc in _FORBIDDEN_GUCS:
+                if guc in norm_s:
+                    in_cs = i >= 2 and stmt[i - 1].value == "(" and _norm(stmt[i - 2]) == "current_setting"
+                    ok_comment = guc == "session_replication_role" and head == "comment" and allow_pinned_exec
+                    if not in_cs and not ok_comment:
+                        violations.append(f"L{tok.line} [Inv3]: forbidden {guc} string literal")
 
 
-def _extract_table_name(sub: list[Token]) -> tuple[str, str]:
-    idx = 1
-    while idx < len(sub) and _norm(sub[idx]) in _CREATE_MODS | {"table"}:
-        idx += 1
-    if idx + 2 < len(sub) and sub[idx + 1].kind == "PUNCT" and sub[idx + 1].value == ".":
-        return _norm(sub[idx]), _norm(sub[idx + 2])
-    return ("", _norm(sub[idx])) if (idx < len(sub) and sub[idx].kind == "IDENT") else ("", "")
+def _is_fk_ref_target(tokens: list[Token], k: int) -> bool:
+    """True iff tokens[k] is the referenced table of a REFERENCES [schema.]tbl clause."""
+    if k >= 1 and _norm(tokens[k - 1]) == "references":
+        return True
+    return k >= 3 and tokens[k - 1].kind == "PUNCT" and tokens[k - 1].value == "." and _norm(tokens[k - 3]) == "references"
 
 
 def _check_invariant_4_stmt(
@@ -719,82 +780,122 @@ def _check_invariant_4_stmt(
             if j < len(stmt) and _norm(stmt[j]) == "view" and not allow_pinned_ddl:
                 violations.append(f"L{tok.line} [Inv4]: unpinned DROP VIEW")
 
-    # 4b. CREATE/ALTER TABLE evasions & JSON/JSONB pinning (top-level & inside DO/BEGIN)
-    for sub in _substatements(stmt):
-        shead = _norm(sub[0]) if sub else ""
-        if shead == "create":
-            j = 1
-            while j < len(sub) and _norm(sub[j]) in _CREATE_MODS:
+    # 4b. CREATE/ALTER TABLE evasions, JSON/JSONB/XML & J-row-type pinning (every CREATE/ALTER index)
+    for idx, tok in enumerate(stmt):
+        if tok.kind != "IDENT" or (idx > 0 and stmt[idx - 1].kind == "PUNCT" and stmt[idx - 1].value == "."):
+            continue
+        kw = normalize_text(tok.value)
+        if kw == "create":
+            j = idx + 1
+            while j < len(stmt) and _norm(stmt[j]) in _CREATE_MODS:
                 j += 1
-            target = _norm(sub[j]) if j < len(sub) else ""
+            target = _norm(stmt[j]) if j < len(stmt) else ""
             if target == "table":
-                depth, tbl = 0, _extract_table_name(sub)
-                for k in range(j + 1, len(sub)):
-                    tk = sub[k]
+                depth = 0
+                for k in range(j + 1, len(stmt)):
+                    tk = stmt[k]
                     if tk.kind == "PUNCT" and tk.value in "()":
                         depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
                     elif tk.kind == "IDENT":
-                        w, prev = normalize_text(tk.value), sub[k - 1]
+                        w, prev = normalize_text(tk.value), stmt[k - 1]
                         if not (prev.kind == "PUNCT" and prev.value == ".") and depth == 0 and w in ("as", "inherits", "of"):
                             violations.append(f"L{tk.line} [Inv4]: forbidden CREATE TABLE ... {w.upper()}")
                         elif depth == 1 and w == "like" and prev.kind == "PUNCT" and prev.value in ("(", ","):
                             violations.append(f"L{tk.line} [Inv4]: forbidden CREATE TABLE (LIKE ...)")
-                        elif not allow_pinned_jsonb and w in _JSON_TYPES and not (prev.kind == "OP" and prev.value == "::"):
-                            if not (tbl == ("spine", "dual_control_requests") and w == "jsonb" and _norm(prev) == "action_payload"):
+                        elif not allow_pinned_jsonb:
+                            if w in _JSON_TYPES and not (prev.kind == "OP" and prev.value == "::"):
                                 violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} column in CREATE TABLE")
+                            elif depth == 1 and w in _J_ROW_TYPES and not _is_fk_ref_target(stmt, k):
+                                violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE TABLE")
             elif not allow_pinned_jsonb and target in ("function", "procedure"):
-                depth, in_ret, in_out = 0, False, False
-                for k in range(j + 1, len(sub)):
-                    tk = sub[k]
+                depth, saw_params, in_ret, in_out = 0, False, False, False
+                for k in range(j + 1, len(stmt)):
+                    tk = stmt[k]
                     if tk.kind == "PUNCT" and tk.value == "(":
                         depth += 1
                     elif tk.kind == "PUNCT" and tk.value == ")":
+                        if depth == 1:
+                            saw_params = True
+                            in_out = False
                         depth = max(0, depth - 1)
-                        in_out = False if depth == 0 else in_out
                     elif tk.kind == "PUNCT" and tk.value == "," and depth == 1:
                         in_out = False
                     elif tk.kind == "IDENT":
                         w = normalize_text(tk.value)
-                        if depth == 0 and w in ("as", "begin", "return"):
+                        prev_dot = stmt[k - 1].kind == "PUNCT" and stmt[k - 1].value == "."
+                        if depth == 0 and saw_params and not prev_dot and w in ("as", "begin", "return"):
                             break
-                        if depth == 0 and w == "returns":
+                        if depth == 0 and not prev_dot and w == "returns":
                             in_ret = True
-                        elif depth == 1 and w in ("out", "inout"):
+                        elif depth == 1 and not prev_dot and w in ("out", "inout"):
                             in_out = True
                         elif w in _JSON_TYPES and (in_ret or in_out):
                             violations.append(f"L{tk.line} [Inv4]: unpinned {w!r} return/OUT type in CREATE {target.upper()}")
-        elif not allow_pinned_jsonb and shead == "alter":
-            j = 1
-            while j < len(sub) and _norm(sub[j]) in _CREATE_MODS:
+                        elif w in _J_ROW_TYPES and (in_ret or depth >= 1):
+                            violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in CREATE {target.upper()}")
+        elif not allow_pinned_jsonb and kw == "alter":
+            j = idx + 1
+            while j < len(stmt) and _norm(stmt[j]) in _CREATE_MODS:
                 j += 1
-            if j < len(sub) and _norm(sub[j]) == "table":
-                for k in range(j + 1, len(sub)):
-                    tk = sub[k]
-                    if tk.kind == "IDENT" and normalize_text(tk.value) in _JSON_TYPES and sub[k - 1].value != "::":
-                        violations.append(f"L{tk.line} [Inv4]: unpinned {tk.value!r} column in ALTER TABLE")
+            if j < len(stmt) and _norm(stmt[j]) == "table":
+                # Skip altered target table: [IF EXISTS] [ONLY] [schema.]tbl
+                tpos = j + 1
+                while tpos < len(stmt) and _norm(stmt[tpos]) in ("if", "exists", "only"):
+                    tpos += 1
+                tpos += 3 if (tpos + 2 < len(stmt) and stmt[tpos + 1].value == ".") else 1
+                depth = 0
+                for k in range(tpos, len(stmt)):
+                    tk = stmt[k]
+                    if tk.kind == "PUNCT" and tk.value in "()":
+                        depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                    elif tk.kind == "IDENT":
+                        w = normalize_text(tk.value)
+                        if w in _JSON_TYPES and stmt[k - 1].value != "::":
+                            violations.append(f"L{tk.line} [Inv4]: unpinned {tk.value!r} column in ALTER TABLE")
+                        elif (
+                            depth == 0
+                            and w in _J_ROW_TYPES
+                            and not _is_fk_ref_target(stmt, k)
+                            and _norm(stmt[k - 1]) not in ("trigger", "constraint")
+                        ):
+                            violations.append(f"L{tk.line} [Inv4]: unpinned J-row type {w!r} in ALTER TABLE")
 
     # 4c. Top-level SELECT ... INTO creates a table outside CREATE TABLE
-    head = _norm(stmt[0])
-    if is_top_level and head in ("select", "with"):
-        depth = 0
+    if is_top_level:
+        depth, saw_select = 0, False
         for k, tk in enumerate(stmt):
             if tk.kind == "PUNCT" and tk.value in "()":
                 depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
-            elif depth == 0 and _norm(tk) == "into" and not (k > 0 and _norm(stmt[k - 1]) == "insert"):
-                violations.append(f"L{tk.line} [Inv4]: forbidden top-level SELECT ... INTO")
+            elif depth == 0 and tk.kind == "IDENT":
+                w = normalize_text(tk.value)
+                if w == "select" and not (k > 0 and stmt[k - 1].value == "."):
+                    saw_select = True
+                elif saw_select and w == "into" and not (k > 0 and _norm(stmt[k - 1]) in ("insert", "merge")):
+                    violations.append(f"L{tk.line} [Inv4]: forbidden top-level SELECT ... INTO")
 
-    # 4d. System schemas (pg_catalog / pg_toast / pg_temp / information_schema)
-    in_sp, sp_saw_catalog = False, False
+    # 4d. System schemas (pg_catalog / pg_toast* / pg_temp* / information_schema)
+    in_sp, sp_saw_catalog, saw_ddl_dml = False, False, False
     for i, tok in enumerate(stmt):
+        if tok.kind == "STRING":
+            if in_sp:
+                violations.append(f"L{tok.line} [Inv4]: quoted string literal forbidden in SET search_path")
+            continue
         if tok.kind != "IDENT":
             if tok.kind == "PUNCT" and tok.value in (";", ")"):
                 in_sp, sp_saw_catalog = False, False
             continue
         name = normalize_text(tok.value)
+        prev_dot = i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."
+        if not prev_dot and name in _DDL_DML_HEADS:
+            saw_ddl_dml = True
+        if in_sp and not prev_dot and name in _SP_END_KWS:
+            in_sp, sp_saw_catalog = False, False
         if name == "search_path" and i > 0 and _norm(stmt[i - 1]) in ("set", "local", "session"):
             in_sp, sp_saw_catalog = True, False
-        elif name in ("pg_toast", "information_schema"):
+        elif name == "information_schema" or name.startswith("pg_toast"):
             violations.append(f"L{tok.line} [Inv4]: forbidden system schema identifier {name!r}")
+        elif name.startswith("pg_temp_"):
+            violations.append(f"L{tok.line} [Inv4]: forbidden numbered temp schema {name!r}")
         elif name == "pg_temp":
             if i + 1 < len(stmt) and stmt[i + 1].value == ".":
                 violations.append(f"L{tok.line} [Inv4]: forbidden pg_temp object reference")
@@ -803,15 +904,31 @@ def _check_invariant_4_stmt(
         elif name == "pg_catalog":
             if i + 1 < len(stmt) and stmt[i + 1].value == ".":
                 prev_w = _norm(stmt[i - 1]) if i > 0 else ""
-                if head in _DDL_DML_HEADS and (prev_w in _DDL_TARGET_PREVS or (head == "delete" and prev_w == "from")):
+                is_del_from = (
+                    prev_w == "from"
+                    and i >= 2
+                    and (_norm(stmt[i - 2]) == "delete" or (i >= 3 and prev_w == "only" and _norm(stmt[i - 3]) == "delete"))
+                ) or (
+                    prev_w == "only" and i >= 2 and _norm(stmt[i - 2]) == "from" and i >= 3 and _norm(stmt[i - 3]) == "delete"
+                )
+                if saw_ddl_dml and (prev_w in _DDL_TARGET_PREVS or is_del_from):
                     violations.append(f"L{tok.line} [Inv4]: forbidden DDL/DML target in pg_catalog")
                 elif i + 2 >= len(stmt):
                     violations.append(f"L{tok.line} [Inv4]: dangling pg_catalog reference")
                 else:
                     rt = stmt[i + 2]
-                    ref = normalize_text(rt.value) if rt.kind == "IDENT" else rt.value
-                    if ref not in ALLOWED_PG_CATALOG_REFS:
-                        violations.append(f"L{tok.line} [Inv4]: unallowlisted pg_catalog.{ref} reference")
+                    if rt.kind == "OP":
+                        ok_op = (
+                            rt.value in ALLOWED_PG_CATALOG_REFS
+                            and i >= 2 and _norm(stmt[i - 2]) == "operator" and stmt[i - 1].value == "("
+                            and i + 3 < len(stmt) and stmt[i + 3].kind == "PUNCT" and stmt[i + 3].value == ")"
+                        )
+                        if not ok_op:
+                            violations.append(f"L{tok.line} [Inv4]: unallowlisted pg_catalog operator {rt.value!r}")
+                    else:
+                        ref = normalize_text(rt.value) if rt.kind == "IDENT" else rt.value
+                        if ref not in ALLOWED_PG_CATALOG_REFS:
+                            violations.append(f"L{tok.line} [Inv4]: unallowlisted pg_catalog.{ref} reference")
             elif in_sp:
                 sp_saw_catalog = True
             else:
@@ -870,7 +987,7 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
 
     def test_all_landed_migrations_pass_within_budget(self) -> None:
         sql_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
-        self.assertGreaterEqual(len(sql_files), 156)
+        self.assertGreaterEqual(len(sql_files), 157)
         t0 = time.monotonic()
         failures = [
             f"{p.name}: {vs[:3]}"
@@ -891,15 +1008,16 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
         orig = (MIGRATIONS_DIR / "0015_console_read_path.sql").read_text(encoding="utf-8")
         self._assert_allowed(orig, filename="0015_console_read_path.sql")
         self._assert_rejected(orig + "\n", "[Inv4]", filename="0015_console_read_path.sql")
+        # 0157 is pinned by exact sha256; tampering loses its J-pin and fails closed.
+        orig157 = (MIGRATIONS_DIR / "0157_two_human_dual_control.sql").read_text(encoding="utf-8")
+        self._assert_allowed(orig157, filename="0157_two_human_dual_control.sql")
+        self._assert_rejected(orig157 + "\n", "[Inv4]", filename="0157_two_human_dual_control.sql")
 
-    def test_cohort2_dual_control_and_monotonic_trigger_shapes_pass(self) -> None:
+    def test_cohort2_monotonic_trigger_shape_passes(self) -> None:
         self._assert_allowed(
             """
             BEGIN;
-            CREATE TABLE spine.dual_control_requests (
-                request_id uuid PRIMARY KEY, action_payload jsonb NOT NULL, zone text
-            );
-            CREATE FUNCTION spine.check_dc() RETURNS trigger LANGUAGE plpgsql
+            CREATE FUNCTION spine.check_monotonic() RETURNS trigger LANGUAGE plpgsql
             SET search_path = pg_catalog, pg_temp AS $$
             BEGIN
                 IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN
@@ -912,11 +1030,85 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
                 END IF;
                 RETURN NEW;
             END $$;
-            CREATE TRIGGER dc_guard BEFORE UPDATE ON spine.dual_control_requests
-                FOR EACH ROW EXECUTE FUNCTION spine.check_dc();
+            CREATE TRIGGER check_mono BEFORE UPDATE ON spine.cards
+                FOR EACH ROW EXECUTE FUNCTION spine.check_monotonic();
             COMMIT;
             """,
-            filename="0157_two_human_dual_control.sql",
+            filename="0160_cards_reports_monotonic_triggers.sql",
+        )
+
+    def test_attacker_12_findings_fail_closed(self) -> None:
+        for sql in (
+            # [P0-1] standard_conforming_strings & backslash_quote lexer desync
+            "SET standard_conforming_strings = off;",
+            "SET LOCAL backslash_quote TO on;",
+            "SELECT set_config('standard_conforming_strings', 'off', true);",
+            "DO $$ BEGIN RAISE NOTICE 'backslash_quote'; END $$;",
+            # [P0-2] Quoted LANGUAGE 'c' / 'internal' / 'plpython3u'
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE 'c' AS 'lib', 'sym';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE 'internal' AS 'int4in';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE 'plpython3u' AS $$ return 1 $$;",
+            "DO LANGUAGE 'plpython3u' $$ pass $$;",
+            'CREATE FUNCTION spine.f() RETURNS int LANGUAGE "sql" AS $$ SELECT 1 $$;',
+            # [P0-3] EXPLAIN ANALYZE CREATE TABLE ... AS / SELECT ... INTO
+            "EXPLAIN ANALYZE CREATE TABLE spine.t AS SELECT to_jsonb(r) FROM spine.reports r;",
+            "EXPLAIN SELECT to_jsonb(r) INTO spine.t FROM spine.reports r;",
+            "DO $$ BEGIN EXPLAIN SELECT 1; END $$;",
+            # [P0-4] Routine named begin / as / return before unpinned jsonb return/OUT
+            "CREATE FUNCTION spine.begin(OUT j jsonb) LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;",
+            'CREATE FUNCTION "as"() RETURNS jsonb LANGUAGE sql AS $$ SELECT \'{}\'::jsonb $$;',
+            "CREATE FUNCTION spine.return() RETURNS TABLE(j jsonb) LANGUAGE sql AS $$ SELECT '{}'::jsonb $$;",
+            # [P1-5] Quoted SET search_path & numbered pg_temp_N / pg_toast_temp_N
+            "SET search_path = 'pg_temp, pg_catalog';",
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql SET search_path = 'pg_temp' AS $$ SELECT 1 $$;",
+            "SET search_path = pg_catalog, pg_temp_3;",
+            "SELECT * FROM pg_temp_3.t;",
+            "SELECT * FROM pg_toast_temp_1.t;",
+            # [P1-6] Unpinned xml/_xml, CREATE AGGREGATE, CREATE/ALTER ROLE & GROUP
+            "CREATE TABLE spine.t (id uuid, doc xml);",
+            "CREATE TABLE spine.t (id uuid, docs _xml);",
+            "CREATE AGGREGATE spine.agg (text) (SFUNC = textcat, STYPE = text);",
+            "CREATE ROLE rogue_role;",
+            "ALTER ROLE spine_app SUPERUSER;",
+            "CREATE GROUP rogue_group;",
+            "ALTER GROUP spine_app ADD USER postgres;",
+            # [P1-7] Comments in _skip_ws_comments, multi-line X'...', bytea \x ws, bare \r
+            "SELECT 'a'\n-- user_location hidden in continuation\n'b';",
+            'CREATE TABLE spine.t (id uuid, U&"safe" /* gps_fix */ UESCAPE \'!\' text);',
+            "SELECT X'67'\n'7073';",
+            "SELECT '\\x 67 70 73'::bytea;",
+            "-- comment\rCREATE TABLE spine.t (p point);",
+            # [P1-8] pg_catalog DDL/DML inside DO, WITH ... DELETE/UPDATE/INSERT, MERGE
+            "DO $$ BEGIN DELETE FROM pg_catalog.pg_roles; END $$;",
+            "WITH w AS (DELETE FROM pg_catalog.pg_roles RETURNING 1) SELECT * FROM w;",
+            "WITH w AS (UPDATE pg_catalog.pg_roles SET rolsuper = true RETURNING 1) SELECT * FROM w;",
+            "DO $$ BEGIN INSERT INTO pg_catalog.pg_roles DEFAULT VALUES; END $$;",
+            "MERGE INTO pg_catalog.pg_roles r USING (SELECT 1) s ON false WHEN NOT MATCHED THEN DO NOTHING;",
+            "DO $$ BEGIN CREATE TABLE pg_catalog.text (id int); END $$;",
+            # [P1-9] Unpinned dual_control_requests carve-out removed + J-table row types
+            "CREATE TABLE spine.dual_control_requests (request_id uuid, action_payload jsonb NOT NULL);",
+            "CREATE TABLE spine.t (id uuid, r spine.reports);",
+            "CREATE TABLE spine.t (id uuid, r spine.dual_control_requests);",
+            "CREATE TABLE spine.t (id uuid, r _events);",
+            "ALTER TABLE spine.cards ADD COLUMN r spine.events;",
+            "CREATE FUNCTION spine.f(r spine.reports) RETURNS text LANGUAGE sql AS $$ SELECT '' $$;",
+            "CREATE FUNCTION spine.f() RETURNS spine.approvals LANGUAGE sql AS $$ SELECT NULL::spine.approvals $$;",
+            # [P2-10] Invisible Unicode fillers (\u2800, \u3164, \u115f, \u1160, \uffa0)
+            'CREATE TABLE spine.t (id uuid, "lat\u2800itude" text);',
+            'CREATE TABLE spine.t (id uuid, "p\u3164oint" text);',
+            'CREATE TABLE spine.t (id uuid, "g\u115fp\u1160s" text);',
+            'CREATE TABLE spine.t (id uuid, "i\uffa0net" text);',
+            # [P2-11] Multi-char pg_catalog operator prefix confusion
+            "SELECT 1 OPERATOR(pg_catalog.-@) 2;",
+            "SELECT 1 OPERATOR(pg_catalog.->>) 2;",
+            # [P2-12] pg_read_all_stats / pg_monitor
+            "GRANT pg_read_all_stats TO spine_app;",
+            "GRANT pg_monitor TO spine_app;",
+        ):
+            self._assert_rejected(sql)
+        # Foreign keys referencing J-tables remain valid (0 FPs)
+        self._assert_allowed(
+            "CREATE TABLE spine.t (id uuid PRIMARY KEY, ev_id uuid REFERENCES spine.events (event_id));"
         )
 
     def test_invariant1_person_location_terms_and_campus_preservation(self) -> None:
