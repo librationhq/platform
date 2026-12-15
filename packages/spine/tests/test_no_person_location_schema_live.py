@@ -136,11 +136,19 @@ ALLOWED_INFORMATION_SCHEMA_TABLES: dict[str, frozenset[str]] = {
 }
 
 # Built-in PG18 ISO SQL information_schema views whose standard view definitions
-# legitimately contain the string literal 'EXECUTE' (privilege name / trigger syntax).
+# legitimately contain the string literal 'EXECUTE' (privilege checks / trigger syntax).
 INFORMATION_SCHEMA_EXECUTE_LITERAL_VIEWS = frozenset({
-    "routine_privileges",
+    "parameters",
     "role_routine_grants",
+    "routine_privileges",
+    "routines",
     "triggers",
+})
+
+# Exact ISO SQL default for PostgreSQL 18's built-in `information_schema.time_stamp` domain.
+INFORMATION_SCHEMA_TIMESTAMP_DEFAULTS = frozenset({
+    "('now'::text)::timestamp(2) with time zone",
+    "(('now'::text)::timestamp(2) with time zone)",
 })
 
 # Exact single exclusion for live dynamic pg_catalog.pg_proc derivation:
@@ -3522,9 +3530,17 @@ def audit_live_catalog(conn) -> tuple[list[str], set[tuple[str, str, str, str]]]
         )
         for typname, typdef_expr, typdef_raw in cur.fetchall():
             if typdef_expr is not None or typdef_raw is not None:
-                violations.append(
-                    f"[Layer 1 System Pollution] information_schema domain {typname} has forbidden DEFAULT"
+                norm_expr = " ".join((typdef_expr or "").split())
+                norm_raw = " ".join((typdef_raw or "").split())
+                is_builtin_ts_default = (
+                    typname == "time_stamp"
+                    and (not norm_expr or norm_expr in INFORMATION_SCHEMA_TIMESTAMP_DEFAULTS)
+                    and (not norm_raw or norm_raw in INFORMATION_SCHEMA_TIMESTAMP_DEFAULTS)
                 )
+                if not is_builtin_ts_default:
+                    violations.append(
+                        f"[Layer 1 System Pollution] information_schema domain {typname} has forbidden DEFAULT"
+                    )
                 if typdef_expr:
                     violations.extend(
                         audit_sql(typdef_expr, context=f"information_schema domain {typname}")
@@ -4194,6 +4210,21 @@ class NoPersonLocationSchemaLiveTest(unittest.TestCase):
                     "SET DEFAULT pg_catalog.inet_client_addr()::text"
                 ],
                 "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "ALTER DOMAIN information_schema.time_stamp "
+                    "SET DEFAULT '2026-01-01 00:00:00+00'::timestamptz"
+                ],
+                "[Layer 1 System Pollution]",
+            ),
+            (
+                [
+                    "ALTER DOMAIN information_schema.time_stamp "
+                    "SET DEFAULT (CASE WHEN pg_catalog.inet_client_addr() IS NOT NULL "
+                    "THEN now() ELSE now() END)"
+                ],
+                "[Invariant A]",
             ),
         ]
         for ddl, expected in cases:
