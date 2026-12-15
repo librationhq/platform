@@ -197,6 +197,15 @@ def _state_dir() -> Path:
     return Path(tempfile.gettempdir()) / f"libration-spine-db-{os.getuid()}-{scope}"
 
 
+def _release_lease() -> None:
+    global _started_id, _started_pid, _frozen, _lease
+    lease = _lease
+    _lease = None
+    _started_id = _started_pid = _frozen = None
+    if lease is not None:
+        os.close(lease[1])
+
+
 def _acquire_lease() -> Path:
     """Keep a Docker CID receipt per checkout and worker, across SIGKILL."""
     global _lease, _atexit_registered
@@ -204,8 +213,7 @@ def _acquire_lease() -> Path:
     if _lease is not None and _lease[0] == pid:
         return _lease[2]
     if _lease is not None:  # Inherited from a fork, with ownership still in the parent.
-        os.close(_lease[1])
-        _lease = None
+        _release_lease()
     directory = _state_dir()
     directory.mkdir(mode=0o700, exist_ok=True)
     info = directory.lstat()
@@ -297,10 +305,11 @@ def _remove_owned(receipt: Path) -> None:
 
 
 def _remove_started() -> None:
+    cid = _started_id if _started_pid == os.getpid() else None
     try:
         remove_container()
     except Exception as error:
-        who = f"db_util: worker {WORKER}: container {_started_id or CONTAINER}"
+        who = f"db_util: worker {WORKER}: container {cid or CONTAINER}"
         print(f"{who} not removed: {error}", file=sys.stderr, flush=True)
 
 
@@ -310,7 +319,7 @@ def _shard_labels() -> tuple[str, ...]:
 
 
 def _create_container(*args: str) -> str:
-    global _started_id, _started_pid, _lease
+    global _started_id, _started_pid
     receipt = _acquire_lease()
     try:
         # If this checkout's previous process died, reclaim its exact recorded or
@@ -319,8 +328,7 @@ def _create_container(*args: str) -> str:
         _remove_owned(receipt)
     except BaseException:
         if _lease is not None and _lease[0] == os.getpid():
-            os.close(_lease[1])
-            _lease = None
+            _release_lease()
         raise
     try:
         # A cold test run can pull the image during create.
@@ -439,7 +447,8 @@ def _end_connections_on_postgres(conn) -> None:
 
 
 def _running_owned() -> bool:
-    if _started_id is None or _started_pid != os.getpid():
+    pid = os.getpid()
+    if _started_id is None or _started_pid != pid or _lease is None or _lease[0] != pid:
         return False
     seen = _run("docker", "inspect", "--format", "{{.Name}} {{.State.Running}}", _started_id)
     return seen.returncode == 0 and seen.stdout.decode().split() == [f"/{CONTAINER}", "true"]
@@ -452,7 +461,7 @@ def _reuse(digest: str) -> str | None:
     altered, and not its contents). Returns None on success, else the reason
     the container must be rebuilt."""
     import psycopg
-    if _started_pid != os.getpid():
+    if _started_pid != os.getpid() or _lease is None or _lease[0] != os.getpid():
         return "this process has started no container"
     if not _running_owned():
         return "the name's container is not the running one this process started"
@@ -504,15 +513,13 @@ def stop_db() -> None:
 
 
 def remove_container() -> None:
-    global _lease
     if _lease is None or _lease[0] != os.getpid():
         return
-    _, fd, receipt = _lease
+    receipt = _lease[2]
     try:
         _remove_owned(receipt)
     finally:
-        os.close(fd)
-        _lease = None
+        _release_lease()
 
 
 _CLOCK_SCHEMA = "test_clock"
