@@ -3300,8 +3300,8 @@ class DualControlPGTest(unittest.TestCase):
             fold_staging(self.admin, tenant_id=T6)
             tsa_dir = tempfile.mkdtemp(prefix="dc-r2-tsa-")
             try:
-                tsa_assets = _generate_local_tsa(pathlib.Path(tsa_dir))
-                signer = local_tsa_signer(tsa_assets["cert"], tsa_assets["key"])
+                _generate_local_tsa(pathlib.Path(tsa_dir))
+                signer = local_tsa_signer(tsa_dir)
                 checkpoint_card(self.admin, tenant_id=T6, card_id=t6_card, sign=signer)
                 checkpoint_tenant(self.admin, tenant_id=T6, sign=signer)
             finally:
