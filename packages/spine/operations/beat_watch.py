@@ -795,7 +795,22 @@ def dispatch_pending(journal, config, run_id, port, next_due):
         next_due[mid] = time.monotonic() + current['retry_seconds']
 
 
+def _validate_run_bounds(samples, budget):
+    if samples is not None and (type(samples) is not int or samples < 1):
+        raise Refusal('invalid_sample_bound')
+    if budget is not None:
+        if type(budget) not in (int, float):
+            raise Refusal('invalid_run_budget')
+        try:
+            finite = math.isfinite(budget)
+        except OverflowError:
+            finite = False
+        if not finite or budget <= 0:
+            raise Refusal('invalid_run_budget')
+
+
 def run(config, *, samples=None, budget=None, dsn=None):
+    _validate_run_bounds(samples, budget)
     if not dsn:
         raise Refusal('source_connection_required')
     source_connection(dsn)
@@ -855,10 +870,7 @@ def main(argv=None):
     parser.add_argument('--run-budget', type=float)
     try:
         args = parser.parse_args(argv)
-        if args.samples is not None and args.samples < 1:
-            raise Refusal('invalid_sample_bound')
-        if args.run_budget is not None and (not math.isfinite(args.run_budget) or args.run_budget <= 0):
-            raise Refusal('invalid_run_budget')
+        _validate_run_bounds(args.samples, args.run_budget)
         if args.once and args.samples is not None:
             raise Refusal('ambiguous_sample_bound')
         config = load_config(args.config)
