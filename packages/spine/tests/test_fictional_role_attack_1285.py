@@ -50,6 +50,7 @@ class TheLoginStaysOnTheFictionalCampusDatabase(unittest.TestCase):
         admin = self.admin
         admin.execute("ALTER ROLE spine_app NOLOGIN PASSWORD NULL")
         admin.execute("REVOKE spine_console_reader FROM spine_app")
+        admin.execute("GRANT spine_console_reader TO spine_app WITH ADMIN FALSE, INHERIT FALSE, SET TRUE")
         admin.execute("GRANT spine_console_reader TO CURRENT_USER")
         admin.execute(sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
             sql.Identifier(FICTIONAL_DB)))
