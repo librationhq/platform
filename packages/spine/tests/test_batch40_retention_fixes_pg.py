@@ -719,18 +719,24 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
         )
         self.assertEqual(dean_broad_events, [])
 
-        # Idempotent protective worker.retention card hold exists ONCE on card_elev
+        # Independent protective worker.retention card holds exist for EACH lifted broad hold
+        # covering card_elev (p_shielded AND p_tenant -> 2 distinct deterministic protective holds; #3115)
         prot_rows = self._q(
             app,
             "SELECT hold_id::text, placed_by FROM spine.legal_holds "
             "WHERE tenant_id = %s AND lifted_at IS NULL "
-            "AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text)",
+            "AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text) "
+            "ORDER BY hold_id",
             t,
             card_elev,
         )
-        self.assertEqual(len(prot_rows), 1)
-        prot_hid, prot_placer = prot_rows[0]
-        self.assertEqual(prot_placer, retention.WORKER_ACTOR_REF)
+        expected_prot_ids = {
+            retention._protective_hold_id(t, p_shielded["hold_id"], card_elev),
+            retention._protective_hold_id(t, p_tenant["hold_id"], card_elev),
+        }
+        self.assertEqual({r[0] for r in prot_rows}, expected_prot_ids)
+        self.assertTrue(all(r[1] == retention.WORKER_ACTOR_REF for r in prot_rows))
+        prot_hid = prot_rows[0][0]
 
         # Run worker.beat past expiry -> card_elev MUST stay intact (zero spoliation!),
         # card_innocent IS shredded, and protective hold event folds cleanly into spine.events!
@@ -833,19 +839,24 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
         )
         self.assertEqual(guc_tenant_lifted["affected_cards"], [card_innocent])
         self.assertNotIn(card_elev, guc_tenant_lifted["affected_cards"])
-        # Protective card hold on card_elev is STILL active!
-        self.assertEqual(
-            self._q(
+        # Independent protective card hold for shield_tenant_hold is ALSO active on card_elev (#3115)
+        active_worker_prot_ids = {
+            r[0]
+            for r in self._q(
                 app,
-                "SELECT COUNT(*) FROM spine.legal_holds "
+                "SELECT hold_id::text FROM spine.legal_holds "
                 "WHERE tenant_id = %s AND lifted_at IS NULL "
                 "AND placed_by = %s "
                 "AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text)",
                 t,
                 retention.WORKER_ACTOR_REF,
                 card_elev,
-            )[0][0],
-            1,
+            )
+        }
+        self.assertEqual(
+            active_worker_prot_ids,
+            expected_prot_ids
+            | {retention._protective_hold_id(t, shield_tenant_hold, card_elev)},
         )
 
         with self.assertRaises(LookupError) as ctx_gp:
@@ -1708,6 +1719,228 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
                 reason="Fictional unhashable cause.",
                 now=T0,
             )
+
+    def test_pg_3115_p0_independent_protective_hold_no_spoliation_no_lockout(self):
+        """[P0] #3115 Live PG18 witness:
+        1a. When shield-officer holds an unrelated active Matter #1 kind='card' hold
+            H_card_1 on shielded card_elev AND a Matter #2 broad hold H_broad covering
+            card_elev + card_ordinary, an implicated caller (dean-mercer) lifting H_broad
+            MUST STILL install an independent WORKER_ACTOR_REF protective card hold H_prot
+            keyed on (tenant, H_broad, card_elev) — so when Matter #1 closes and
+            shield-officer lifts H_card_1, sweep_retention() CANNOT shred card_elev!
+        1b. When dean-mercer lifts H_broad with a far-future `now` (2050-01-01Z),
+            H_prot MUST preserve H_broad's original `placed_at` (never 2050-01-01Z) and
+            `two_person_review` (never NULL), card_elev's retention clock/pauses are NOT
+            poisoned by 2050-01-01Z, and shield-officer can lift H_prot at real time!"""
+        t = "00000000-0000-4000-8000-000000004009"
+        op_ids = self._seed_campus(t, "b40-3115-campus")
+        dean_oid = op_ids["dean-mercer"]
+        app = self._app_conn(t)
+
+        retention.establish_retention_policy(
+            app,
+            tenant_id=t,
+            policy_ref="b40-3115-60s",
+            retention_seconds=60,
+            established_by="shield-officer",
+            now=T0,
+        )
+        rep_elev = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="shielded-3115@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Fictional elevated report protected by Matter 1 and Matter 2 holds.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        rep_ord = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="ordinary-3115@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Fictional ordinary report on visible card.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        card_elev = rep_elev["card_id"]
+        card_ord = rep_ord["card_id"]
+
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+            cur.execute(
+                "UPDATE spine.reports SET shield_level = 'elevated' "
+                "WHERE tenant_id = %s AND report_id = %s::uuid",
+                (t, rep_elev["report_id"]),
+            )
+            cur.execute(
+                "UPDATE spine.cards SET implicated_refs = %s "
+                "WHERE tenant_id = %s AND card_id = %s::uuid",
+                ([f"urn:uuid:{dean_oid.upper()}"], t, card_elev),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        # Matter #1: shield-officer places an independent kind='card' hold on card_elev
+        h_card_1 = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "card", "card_id": card_elev},
+            placed_by="shield-officer",
+            reason="Fictional Matter 1 card hold on shielded card.",
+            now=T0 + timedelta(seconds=5),
+        )["hold_id"]
+
+        # Matter #2: shield-officer places a broad tenant hold with two_person_review
+        h_broad_placed_at = T0 + timedelta(seconds=10)
+        h_broad_tpr = {"reviewer": "counsel-reed@example.edu", "matter": "M2-3115", "approved": True}
+        h_broad = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "tenant"},
+            placed_by="shield-officer",
+            reason="Fictional Matter 2 broad tenant hold.",
+            two_person_review=h_broad_tpr,
+            now=h_broad_placed_at,
+        )["hold_id"]
+
+        # Matter #3: shield-officer also places a second broad person hold on shielded reporter
+        h_broad_person_placed_at = T0 + timedelta(seconds=12)
+        h_broad_person_tpr = {"reviewer": "counsel-cho@example.edu", "matter": "M3-3115"}
+        h_broad_person = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "person", "person_ref": "shielded-3115@example.edu"},
+            placed_by="shield-officer",
+            reason="Fictional Matter 3 broad person hold.",
+            two_person_review=h_broad_person_tpr,
+            now=h_broad_person_placed_at,
+        )["hold_id"]
+
+        # Attack: implicated dean-mercer lifts H_broad (Matter #2) with future now=2050-01-01Z
+        future_attack_now = datetime(2050, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+        lifted_broad = retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_broad,
+            lifted_by="dean-mercer",
+            reason="Fictional future-dated lift of Matter 2 tenant hold.",
+            now=future_attack_now,
+        )
+        self.assertEqual(lifted_broad["affected_cards"], [card_ord])
+
+        # Independent protective hold H_prot MUST exist on card_elev despite active H_card_1!
+        expected_h_prot = retention._protective_hold_id(t, h_broad, card_elev)
+        prot_row = self._q(
+            app,
+            "SELECT hold_id::text, placed_by, placed_at, two_person_review, lifted_at "
+            "FROM spine.legal_holds "
+            "WHERE tenant_id = %s AND hold_id = %s::uuid",
+            t,
+            expected_h_prot,
+        )
+        self.assertEqual(len(prot_row), 1, "H_prot must be installed even when H_card_1 is active")
+        p_hid, p_placer, p_placed_at, p_tpr, p_lifted_at = prot_row[0]
+        self.assertEqual(p_hid, expected_h_prot)
+        self.assertEqual(p_placer, retention.WORKER_ACTOR_REF)
+        self.assertEqual(p_placed_at, h_broad_placed_at)
+        self.assertEqual(p_tpr, h_broad_tpr)
+        self.assertIsNone(p_lifted_at)
+
+        # Matter #1 concludes: shield-officer lifts H_card_1 AND Matter #3 H_broad_person at real time
+        retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_card_1,
+            lifted_by="shield-officer",
+            reason="Fictional Matter 1 closure.",
+            now=T0 + timedelta(seconds=20),
+        )
+        retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_broad_person,
+            lifted_by="shield-officer",
+            reason="Fictional Matter 3 closure.",
+            now=T0 + timedelta(seconds=21),
+        )
+
+        # Run worker.beat at real time T0 + 10m (past 60s expiry):
+        # card_ord IS shredded, card_elev MUST stay intact under H_prot (ZERO spoliation!)
+        sweep_t1 = T0 + timedelta(minutes=10)
+        beat1 = worker.beat(app, tenant_id=t, sign=self.sign, now=sweep_t1)
+        self.assertEqual(beat1["errors"], {}, beat1)
+        self.assertEqual(beat1["retention"].get("shredded"), 1)
+        elev_text = self._q(
+            app,
+            "SELECT content_text FROM spine.reports WHERE tenant_id = %s AND report_id = %s::uuid",
+            t,
+            rep_elev["report_id"],
+        )[0][0]
+        ord_text = self._q(
+            app,
+            "SELECT content_text FROM spine.reports WHERE tenant_id = %s AND report_id = %s::uuid",
+            t,
+            rep_ord["report_id"],
+        )[0][0]
+        self.assertIn("Matter 1 and Matter 2 holds", elev_text)
+        self.assertEqual(ord_text, "")
+
+        # Verify card_elev's retention pause was stamped at real sweep time (NOT poisoned by 2050-01-01Z!)
+        pauses = self._q(
+            app,
+            "SELECT p.paused_at, p.resumed_at "
+            "FROM spine.retention_pauses p "
+            "JOIN spine.retention_clocks c "
+            "  ON c.tenant_id = p.tenant_id AND c.clock_id = p.clock_id "
+            "WHERE p.tenant_id = %s AND c.subject_ref = %s",
+            t,
+            retention.report_subject_ref(rep_elev["report_id"]),
+        )
+        self.assertEqual(len(pauses), 1)
+        self.assertEqual(pauses[0][0], sweep_t1)
+        self.assertIsNone(pauses[0][1])
+
+        # dean-mercer still gets flat LookupError on H_prot
+        with self.assertRaises(LookupError) as ctx_dean:
+            retention.lift_legal_hold(
+                app,
+                tenant_id=t,
+                hold_id=expected_h_prot,
+                lifted_by="dean-mercer",
+                reason="Fictional dean-mercer attempt on H_prot.",
+                now=T0 + timedelta(minutes=11),
+            )
+        self.assertEqual(str(ctx_dean.exception), f"no legal hold {expected_h_prot!r} in tenant {t}")
+
+        # Part 1b: Matter #2 concludes at real time (2026, well before 2050!) ->
+        # shield-officer lifts H_prot cleanly with ZERO lockout!
+        lifted_prot = retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=expected_h_prot,
+            lifted_by="shield-officer",
+            reason="Fictional Matter 2 closure at real time.",
+            now=T0 + timedelta(minutes=11),
+        )
+        self.assertEqual(lifted_prot["hold_id"], expected_h_prot)
+        self.assertEqual(lifted_prot["affected_cards"], [card_elev])
+
+        # Once Matter #2's H_prot is legitimately lifted, worker.beat resumes the
+        # non-poisoned worker pause and shreds card_elev past its effective expiry!
+        beat2 = worker.beat(app, tenant_id=t, sign=self.sign, now=T0 + timedelta(minutes=25))
+        self.assertEqual(beat2["errors"], {}, beat2)
+        self.assertEqual(beat2["retention"].get("shredded"), 1)
+        elev_text_after = self._q(
+            app,
+            "SELECT content_text FROM spine.reports WHERE tenant_id = %s AND report_id = %s::uuid",
+            t,
+            rep_elev["report_id"],
+        )[0][0]
+        self.assertEqual(elev_text_after, "")
 
 
 if __name__ == "__main__":

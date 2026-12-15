@@ -146,6 +146,25 @@ def _legal_hold_lock_key(tenant_id: str) -> str:
     return f"retention:legal_hold:{_canonical_uuid(tenant_id, 'tenant_id')}"
 
 
+def _protective_hold_id(tenant_id: str, source_hold_id: str, card_id: str) -> str:
+    """Deterministic UUIDv5 for a protective card hold preserving a lifted broad hold (#3115).
+
+    Keyed strictly on `(tenant_id, source_hold_id, card_id)` so lifting a broad
+    hold never deduplicates against unrelated active `kind='card'` holds (nor
+    against protective holds from other broad holds), while remaining strictly
+    idempotent for the same `(source_hold_id, card_id)` pair.
+    """
+    return str(
+        uuid.uuid5(
+            uuid.NAMESPACE_URL,
+            "libration:spine:protective_legal_hold:"
+            f"{_canonical_uuid(tenant_id, 'tenant_id')}:"
+            f"{_canonical_uuid(source_hold_id, 'hold_id')}:"
+            f"{_canonical_uuid(card_id, 'card_id')}",
+        )
+    )
+
+
 def _backfill_clock_start(
     received_at: datetime, provenance_time: Any
 ) -> datetime:
@@ -1109,7 +1128,8 @@ def lift_legal_hold(
                 (_legal_hold_lock_key(tid),),
             )
             cur.execute(
-                "SELECT scope, placed_at, lifted_at, placed_by FROM spine.legal_holds "
+                "SELECT scope, placed_at, lifted_at, placed_by, two_person_review "
+                "FROM spine.legal_holds "
                 "WHERE tenant_id = %s AND hold_id = %s::uuid FOR UPDATE",
                 (tid, hid),
             )
@@ -1118,6 +1138,7 @@ def lift_legal_hold(
                 raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
             scope, placed_at, lifted_at = row[0], row[1], row[2]
             hold_placed_by = row[3] if len(row) > 3 else None
+            hold_two_person_review = row[4] if len(row) > 4 else None
             # Resolve covered cards BEFORE checking lifted_at / placed_at so
             # W6-3 enforces a flat LookupError with zero state/timestamp oracle.
             # Malformed scopes fail closed to tenant scope (matching
@@ -1178,51 +1199,61 @@ def lift_legal_hold(
                 preserve_hidden_cards = sorted(hidden_cards)
             if lifted_at is not None:
                 raise ValueError(f"legal hold {hid!r} is already lifted")
-            if at < _require_aware_utc(placed_at, "placed_at"):
+            orig_placed_at = _require_aware_utc(placed_at, "placed_at")
+            if at < orig_placed_at:
                 raise ValueError(
                     "legal hold lift timestamp cannot precede placed_at"
                 )
             # Zero-spoliation preservation on broad (`person`/`tenant`) hold
-            # lifts covering shielded cards: atomically install an idempotent
-            # system protective card hold BEFORE lifting `hold_id` so
-            # `sweep_retention()` cannot shred `card_elev`, while returning
-            # the exact same visible result as a clean campus.
+            # lifts covering shielded cards (#3115): atomically install an
+            # independent protective `WORKER_ACTOR_REF` card hold keyed strictly
+            # on `(tenant_id, source_hold_id, card_id)` BEFORE lifting `hold_id`
+            # so `sweep_retention()` cannot shred `card_elev` (even when
+            # unrelated active `kind='card'` holds exist and are later lifted),
+            # while preserving `H_broad`'s original `placed_at` (never the
+            # caller's unbounded `at`) and `two_person_review`.
+            prot_tpr_json = (
+                json.dumps(hold_two_person_review)
+                if hold_two_person_review is not None
+                else None
+            )
             for hc in preserve_hidden_cards:
+                prot_hold_id = _protective_hold_id(tid, hid, hc)
+                prot_scope = {"kind": "card", "card_id": hc}
                 cur.execute(
-                    "SELECT 1 FROM spine.legal_holds "
-                    "WHERE tenant_id = %s "
-                    "  AND lifted_at IS NULL "
-                    "  AND hold_id <> %s::uuid "
-                    "  AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text) "
-                    "LIMIT 1",
-                    (tid, hid, hc),
+                    "INSERT INTO spine.legal_holds "
+                    "(tenant_id, scope, placed_by, two_person_review, placed_at, hold_id) "
+                    "VALUES (%s, %s, %s, %s, %s, %s::uuid) "
+                    "ON CONFLICT (hold_id) DO NOTHING "
+                    "RETURNING hold_id, placed_at",
+                    (
+                        tid,
+                        json.dumps(prot_scope),
+                        WORKER_ACTOR_REF,
+                        prot_tpr_json,
+                        orig_placed_at,
+                        prot_hold_id,
+                    ),
                 )
-                if cur.fetchone() is None:
-                    prot_scope = {"kind": "card", "card_id": hc}
+                prot_row = cur.fetchone()
+                if prot_row is not None:
+                    prot_hid = str(prot_row[0])
+                    prot_placed_at = _require_aware_utc(prot_row[1], "placed_at")
+                    prot_payload = {
+                        "hold_id": prot_hid,
+                        "preserved_from_hold_id": hid,
+                        "scope": _sealed_scope_summary(prot_scope),
+                        "reason": "protective_hold_preserved_under_shield",
+                        "placed_by": WORKER_ACTOR_REF,
+                        "placed_at": prot_placed_at.isoformat(),
+                        "_actor": _worker_actor(),
+                    }
                     cur.execute(
-                        "INSERT INTO spine.legal_holds "
-                        "(tenant_id, scope, placed_by, two_person_review, placed_at) "
-                        "VALUES (%s, %s, %s, NULL, %s) "
-                        "RETURNING hold_id, placed_at",
-                        (tid, json.dumps(prot_scope), WORKER_ACTOR_REF, at),
+                        "INSERT INTO spine.event_staging "
+                        "(tenant_id, card_id, literal, payload, created_at) "
+                        "VALUES (%s, %s::uuid, 'retention.hold_placed', %s, clock_timestamp())",
+                        (tid, hc, json.dumps(prot_payload)),
                     )
-                    prot_row = cur.fetchone()
-                    if prot_row is not None:
-                        prot_hid, prot_placed_at = str(prot_row[0]), prot_row[1]
-                        prot_payload = {
-                            "hold_id": prot_hid,
-                            "scope": _sealed_scope_summary(prot_scope),
-                            "reason": "protective_hold_preserved_under_shield",
-                            "placed_by": WORKER_ACTOR_REF,
-                            "placed_at": prot_placed_at.isoformat(),
-                            "_actor": _worker_actor(),
-                        }
-                        cur.execute(
-                            "INSERT INTO spine.event_staging "
-                            "(tenant_id, card_id, literal, payload, created_at) "
-                            "VALUES (%s, %s::uuid, 'retention.hold_placed', %s, clock_timestamp())",
-                            (tid, hc, json.dumps(prot_payload)),
-                        )
             cur.execute(
                 "UPDATE spine.legal_holds SET lifted_at = %s "
                 "WHERE tenant_id = %s AND hold_id = %s::uuid",

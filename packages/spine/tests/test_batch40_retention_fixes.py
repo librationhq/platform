@@ -370,15 +370,8 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                     [({"kind": "tenant"}, FIXED_T0, None, "shield-officer")],
                 ),
                 (
-                    lambda sql, _p: (
-                        "FROM spine.legal_holds" in sql
-                        and "jsonb_build_object('kind', 'card', 'card_id', %s::text)" in sql
-                    ),
-                    [],
-                ),
-                (
                     lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
-                    lambda _s, p: inserted_holds.append(p) or [(prot_hid, due_t)],
+                    lambda _s, p: inserted_holds.append(p) or [(p[5], p[4])],
                 ),
                 (
                     lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
@@ -417,15 +410,8 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                     [({"kind": "tenant"}, FIXED_T0, None, "shield-officer")],
                 ),
                 (
-                    lambda sql, _p: (
-                        "FROM spine.legal_holds" in sql
-                        and "jsonb_build_object('kind', 'card', 'card_id', %s::text)" in sql
-                    ),
-                    [],
-                ),
-                (
                     lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
-                    lambda _s, p: inserted_guc.append(p) or [(prot_hid, due_t)],
+                    lambda _s, p: inserted_guc.append(p) or [(p[5], p[4])],
                 ),
                 (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
             ]
@@ -467,15 +453,8 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                         [(scope, FIXED_T0, None, "dean-mercer")],
                     ),
                     (
-                        lambda sql, _p: (
-                            "FROM spine.legal_holds" in sql
-                            and "jsonb_build_object('kind', 'card', 'card_id', %s::text)" in sql
-                        ),
-                        [],  # no existing protective card hold yet
-                    ),
-                    (
                         lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
-                        lambda _s, p: inserted_holds.append(p) or [(prot_hid, due_t)],
+                        lambda _s, p: inserted_holds.append(p) or [(p[5], p[4])],
                     ),
                     (
                         lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
@@ -536,8 +515,10 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                 )
         self.assertFalse(any("INSERT INTO spine.legal_holds" in s for s, _ in conn_again.executed))
 
-        # (c) Idempotency: when active protective card hold ALREADY exists, no duplicate insert
-        inserted_dup: list[tuple] = []
+        # (c) Idempotency: when protective hold for THIS (tenant, hold_id, card_id)
+        #     already exists, ON CONFLICT (hold_id) DO NOTHING returns 0 rows and stages
+        #     zero duplicate retention.hold_placed events on CARD_1.
+        staged_dup: list[tuple[str, str]] = []
         conn_idem = _ScriptedConn(
             [
                 self._elevated_handler(CARD_1, [OP_DEAN_ID]),
@@ -546,12 +527,12 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                     [({"kind": "tenant"}, FIXED_T0, None, "dean-mercer")],
                 ),
                 (
-                    lambda sql, _p: "FROM spine.legal_holds" in sql and "jsonb_build_object" in sql,
-                    [(1,)],  # protective hold already active!
+                    lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                    [],  # ON CONFLICT (hold_id) DO NOTHING -> 0 rows returned
                 ),
                 (
-                    lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
-                    lambda _s, p: inserted_dup.append(p) or [(prot_hid, due_t)],
+                    lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                    lambda s, p: staged_dup.append((s, p[1])) or [],
                 ),
                 (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
             ]
@@ -567,7 +548,7 @@ class Issue2939W63ReporterShieldTest(unittest.TestCase):
                 now=due_t,
             )
         self.assertEqual(res_idem["affected_cards"], [CARD_2])
-        self.assertEqual(inserted_dup, [])
+        self.assertEqual([e for e in staged_dup if e[1] == CARD_1], [])
 
         # (d) Anti-spoofing: session GUC = dean-mercer + lifted_by = shield-officer on
         #     shielded-only hold (visible_cards == []) -> flat LookupError!
@@ -1321,6 +1302,263 @@ class Issue2941InputValidationAndMalformedScopeLiftTest(unittest.TestCase):
                 )
             self.assertEqual(res["affected_cards"], [CARD_1, CARD_2])
             self.assertEqual(staged_cards, [CARD_1, CARD_2])
+
+
+class TestP03115ProtectiveHoldPreservation(unittest.TestCase):
+    """[P0] #3115: Independent protective card holds on shielded elevated cards
+    (zero spoliation when unrelated active card holds exist, zero future-now
+    shield-officer lockout, and two_person_review preservation)."""
+
+    def _elevated_handler(self, card_id: str, implicated: list[str]):
+        return (
+            lambda sql, _p: "implicated_refs" in sql and "shield_level = 'elevated'" in sql,
+            [(card_id, implicated)],
+        )
+
+    def test_3115_part1a_unrelated_active_card_hold_does_not_suppress_protective_hold(self):
+        """[P0 #3115 Part 1a] Lifting broad hold H_broad (Matter #2) while an unrelated
+        active kind='card' hold H_card_1 (Matter #1) exists on shielded card_elev MUST
+        still install an independent WORKER_ACTOR_REF protective hold tied to H_broad,
+        and lifting a second distinct broad hold H_broad_2 MUST produce a distinct
+        protective hold ID (keyed strictly on source hold_id + card_id)."""
+        due_t = FIXED_T0 + timedelta(days=1)
+        hold_2 = "00000000-0000-4000-8000-000000000089"
+
+        for scope in (
+            {"kind": "tenant"},
+            {"kind": "person", "person_ref": "shielded-reporter@example.edu"},
+        ):
+            prot_ids_by_source: list[str] = []
+            for src_hold_id in (HOLD_1, hold_2):
+                inserted_holds: list[tuple[str, tuple]] = []
+                staged_events: list[tuple[str, str, dict]] = []
+                conn = _ScriptedConn(
+                    [
+                        self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                        (
+                            lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                            [(scope, FIXED_T0, None, "shield-officer", None)],
+                        ),
+                        # Unrelated active Matter #1 kind='card' hold on CARD_1 exists!
+                        # The buggy over-broad dedup query would match this and skip INSERT.
+                        (
+                            lambda sql, _p: (
+                                "FROM spine.legal_holds" in sql
+                                and "jsonb_build_object('kind', 'card', 'card_id', %s::text)" in sql
+                            ),
+                            [(1,)],
+                        ),
+                        (
+                            lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                            lambda s, p: inserted_holds.append((s, p))
+                            or [(p[-1] if len(p) >= 6 else "00000000-0000-4000-8000-0000000000fa", FIXED_T0)],
+                        ),
+                        (
+                            lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                            lambda s, p: staged_events.append((s, p[1], json.loads(p[2]))) or [],
+                        ),
+                        (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+                    ]
+                    + _base_handlers()
+                )
+                with patch("packages.spine.retention.holds_role", return_value=True):
+                    res = retention.lift_legal_hold(
+                        conn,
+                        tenant_id=T1,
+                        hold_id=src_hold_id,
+                        lifted_by="dean-mercer",
+                        reason="Fictional lift of Matter #2 broad hold while Matter #1 card hold is active.",
+                        now=due_t,
+                    )
+                self.assertEqual(res["affected_cards"], [CARD_2])
+                # Must NEVER issue the over-broad kind='card' dedup SELECT!
+                self.assertFalse(
+                    any(
+                        "FROM spine.legal_holds" in s
+                        and "jsonb_build_object('kind', 'card', 'card_id', %s::text)" in s
+                        for s, _ in conn.executed
+                    ),
+                    "lift_legal_hold must never deduplicate against unrelated active kind='card' holds",
+                )
+                # Independent protective hold MUST be inserted despite active H_card_1!
+                self.assertEqual(
+                    len(inserted_holds),
+                    1,
+                    f"expected independent protective hold for source hold {src_hold_id}",
+                )
+                ins_sql, ins_params = inserted_holds[0]
+                self.assertIn("ON CONFLICT (hold_id) DO NOTHING", ins_sql)
+                self.assertEqual(json.loads(ins_params[1]), {"kind": "card", "card_id": CARD_1})
+                self.assertEqual(ins_params[2], retention.WORKER_ACTOR_REF)
+                prot_hid = ins_params[5]
+                prot_ids_by_source.append(prot_hid)
+
+                # Protective hold_placed event staged on CARD_1 with source hold reference & zero dean-mercer leak
+                prot_ev = [e for e in staged_events if e[1] == CARD_1]
+                self.assertEqual(len(prot_ev), 1)
+                self.assertIn("retention.hold_placed", prot_ev[0][0])
+                self.assertEqual(prot_ev[0][2]["hold_id"], prot_hid)
+                self.assertEqual(prot_ev[0][2]["preserved_from_hold_id"], src_hold_id)
+                self.assertNotIn("dean-mercer", json.dumps(prot_ev[0][2]))
+
+            # Two distinct lifted broad holds MUST produce two distinct protective hold IDs
+            self.assertNotEqual(prot_ids_by_source[0], prot_ids_by_source[1])
+
+        # Strict idempotency on the SAME (tenant_id, source_hold_id, card_id):
+        # when ON CONFLICT (hold_id) DO NOTHING returns 0 rows, zero hold_placed event is staged.
+        staged_idem: list[tuple[str, str, dict]] = []
+        conn_idem = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None, "shield-officer", None)],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                    [],  # ON CONFLICT (hold_id) DO NOTHING -> 0 rows returned
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                    lambda s, p: staged_idem.append((s, p[1], json.loads(p[2]))) or [],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            res_idem = retention.lift_legal_hold(
+                conn_idem,
+                tenant_id=T1,
+                hold_id=HOLD_1,
+                lifted_by="dean-mercer",
+                reason="Fictional idempotent conflict replay.",
+                now=due_t,
+            )
+        self.assertEqual(res_idem["affected_cards"], [CARD_2])
+        self.assertEqual([e for e in staged_idem if e[1] == CARD_1], [])
+
+    def test_3115_part1b_future_lift_now_preserves_original_placed_at_and_two_person_review(self):
+        """[P0 #3115 Part 1b] When implicated caller lifts H_broad with a future `now`
+        (e.g. 2050-01-01Z), H_prot MUST preserve H_broad.placed_at (never caller's `at`)
+        and H_broad.two_person_review (never NULL), so shield-officer can lift H_prot
+        at real time without lockout."""
+        future_attack_now = datetime(2050, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+        real_lift_now = FIXED_T0 + timedelta(days=2)
+        orig_tpr = {"reviewer": "counsel-reed@example.edu", "matter": "M2-2026", "approved": True}
+
+        inserted_holds: list[tuple[str, tuple]] = []
+        staged_events: list[tuple[str, str, dict]] = []
+        conn = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None, "shield-officer", orig_tpr)],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                    lambda s, p: inserted_holds.append((s, p))
+                    or [(p[5] if len(p) >= 6 else "00000000-0000-4000-8000-0000000000fb", p[4] if len(p) >= 5 else p[3])],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.event_staging" in sql,
+                    lambda s, p: staged_events.append((s, p[1], json.loads(p[2]))) or [],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            res = retention.lift_legal_hold(
+                conn,
+                tenant_id=T1,
+                hold_id=HOLD_1,
+                lifted_by="dean-mercer",
+                reason="Fictional future-timestamp lift attempt.",
+                now=future_attack_now,
+            )
+        self.assertEqual(res["affected_cards"], [CARD_2])
+        self.assertEqual(len(inserted_holds), 1)
+        ins_sql, ins_params = inserted_holds[0]
+
+        # SELECT ... FOR UPDATE must have fetched two_person_review
+        select_hold_sqls = [
+            s for s, _ in conn.executed if "FROM spine.legal_holds" in s and "FOR UPDATE" in s
+        ]
+        self.assertEqual(len(select_hold_sqls), 1)
+        self.assertIn("two_person_review", select_hold_sqls[0])
+
+        # INSERT must NOT hardcode NULL for two_person_review and MUST preserve both
+        # H_broad.two_person_review and H_broad.placed_at (NEVER future_attack_now!)
+        self.assertNotIn(", NULL, ", ins_sql)
+        self.assertEqual(json.loads(ins_params[1]), {"kind": "card", "card_id": CARD_1})
+        self.assertEqual(ins_params[2], retention.WORKER_ACTOR_REF)
+        self.assertEqual(json.loads(ins_params[3]), orig_tpr)
+        self.assertEqual(ins_params[4], FIXED_T0)
+        self.assertNotEqual(ins_params[4], future_attack_now)
+
+        # Staged protective hold_placed event on CARD_1 uses FIXED_T0, never 2050-01-01Z
+        prot_ev = [e for e in staged_events if e[1] == CARD_1]
+        self.assertEqual(len(prot_ev), 1)
+        self.assertEqual(prot_ev[0][2]["placed_at"], FIXED_T0.isoformat())
+        self.assertNotIn("2050", json.dumps(prot_ev[0][2]))
+        self.assertNotIn("dean-mercer", json.dumps(prot_ev[0][2]))
+
+        # shield-officer lifting H_prot at real time (2026-11-03, well before 2050) SUCCEEDS!
+        prot_hid = ins_params[5]
+        prot_placed_at = ins_params[4]
+        conn_shield = _ScriptedConn(
+            [
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "card", "card_id": CARD_1}, prot_placed_at, None, retention.WORKER_ACTOR_REF, orig_tpr)],
+                ),
+                (lambda sql, _p: "SELECT card_id FROM spine.cards" in sql, [(CARD_1,)]),
+            ]
+            + _base_handlers(op_id=OP_SHIELD_ID, op_handle="shield-officer")
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            lifted_prot = retention.lift_legal_hold(
+                conn_shield,
+                tenant_id=T1,
+                hold_id=prot_hid,
+                lifted_by="shield-officer",
+                reason="Fictional Matter #2 real-time lift by shield-officer.",
+                now=real_lift_now,
+            )
+        self.assertEqual(lifted_prot["hold_id"], prot_hid)
+        self.assertEqual(lifted_prot["affected_cards"], [CARD_1])
+
+        # Also verify two_person_review=None on H_broad stays None (SQL NULL) on H_prot
+        inserted_none: list[tuple[str, tuple]] = []
+        conn_none = _ScriptedConn(
+            [
+                self._elevated_handler(CARD_1, [OP_DEAN_ID]),
+                (
+                    lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                    [({"kind": "tenant"}, FIXED_T0, None, "shield-officer", None)],
+                ),
+                (
+                    lambda sql, _p: "INSERT INTO spine.legal_holds" in sql,
+                    lambda s, p: inserted_none.append((s, p)) or [(p[5], p[4])],
+                ),
+                (lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,), (CARD_2,)]),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.holds_role", return_value=True):
+            retention.lift_legal_hold(
+                conn_none,
+                tenant_id=T1,
+                hold_id=HOLD_1,
+                lifted_by="dean-mercer",
+                reason="Fictional lift of broad hold without two_person_review.",
+                now=future_attack_now,
+            )
+        self.assertEqual(len(inserted_none), 1)
+        self.assertIsNone(inserted_none[0][1][3])
+        self.assertEqual(inserted_none[0][1][4], FIXED_T0)
 
 
 if __name__ == "__main__":
