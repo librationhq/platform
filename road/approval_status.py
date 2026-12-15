@@ -21,10 +21,11 @@ empty. A record that cannot be read as exactly this (a line missing, out of its 
 line of neither word) is refused: exit 2, nothing is sent. And the text `approval:` occurs ONCE in the whole record,
 on its first line, after compatibility folding, removal of format characters and in any letter case: a second one,
 in any form a reader sees (a list item, a heading, bold, a code span, mid-line), is refused. Approval records use a
-closed-positive plain-text/inline-Markdown subset (strictly O(N), zero CommonMark block parser): raw HTML tags,
-comments, declarations, autolinks, HTML character references, fenced code blocks (`` ``` `` / `~~~`), GFM MathJax
-delimiters (`$$`, `` $` ``, paired `$...$` within a paragraph), Markdown images, reference links/definitions, and
-multiline, pipe/backtick-spanning, or non-clean inline link delimiters are refused fail-closed.
+closed-positive plain-text/inline-Markdown subset (strictly O(N), zero CommonMark block parser): Unicode format
+(`Cf`, including Bidi overrides/isolates), default-ignorable, and blank-filler characters, raw HTML tags,
+comments, declarations, autolinks, HTML character references, fenced code blocks (`` ``` `` / `~~~`), `$` / GFM
+MathJax delimiters, Markdown images, reference links/definitions, and multiline, pipe/backtick-spanning, or
+non-clean inline link delimiters are refused fail-closed.
 
 WHOSE status counts is road/approval_identity.toml's, read as road/attack_status.py reads its own file: when
 `creator` names a login only a status that login created counts, and none on a pull request that login opened;
@@ -74,7 +75,14 @@ _ANY_HTML_ENTITY_RE = re.compile(r"&(?:#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z
 _RAW_HTML_RE = re.compile(r"<[A-Za-z/!?]")
 _EMAIL_AUTOLINK_RE = re.compile(r"<[^<>\s@]+@[^<>\s@]+>")
 _BLOCKQUOTE_PREFIX_RE = re.compile(r"(?m)^[ \t>]+")
-_HEADER_FORBIDDEN_MD_RE = re.compile(r"\]\(|[*~\\]|__")
+_HEADER_FORBIDDEN_MD_RE = re.compile(r"\]\(|[*~\\]|__|(?:^|[^A-Za-z0-9])_|_(?:[^A-Za-z0-9]|$)")
+_SETEXT_UNDERLINE_RE = re.compile(r"[ \t]*(?:=+|-+)[ \t]*")
+_BODY_ANYWHERE_HEADER_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:commit\s+approved|approved\s+by|made\s+by|attacked\s+by|orchestrated\s+by|integration)\s*:"
+)
+_BODY_ANYWHERE_COMPACT_HEADER_RE = re.compile(
+    r"(?:^|[^a-z0-9])(?:commitapproved|approvedby|madeby|attackedby|orchestratedby)\s*:"
+)
 _FORBIDDEN_LINK_CHARS = frozenset("<>[]\"'`\\")
 _INLINE_STRIP_TRANS = str.maketrans("", "", "*_~`[]!\\")
 _MAX_LINK_PAREN_DEPTH = 32
@@ -223,51 +231,24 @@ def _strip_spans(text, spans):
     return "".join(out)
 
 
-def _check_character_hygiene(text, *, allow_esc=True):
+def _check_character_hygiene(text, *, allow_esc=False):
     if any(c in _FORBIDDEN_BREAKS for c in text):
         raise ValueError("the record contains a forbidden carriage-return or Unicode line break")
     allowed_cc = ("\n", "\t", "\x1b") if allow_esc else ("\n", "\t")
     if any(unicodedata.category(c) in ("Cc", "Co", "Cs") and c not in allowed_cc for c in text):
         raise ValueError("the record contains a forbidden control or private-use character")
-    if not text.isascii() and any(_is_unassigned_portable(c) for c in text):
-        raise ValueError("the record contains an unassigned or non-portable Unicode character")
-
-
-def _para_has_inline_math(para):
-    if "$" not in para:
-        return False
-    n = len(para)
-    first_open = None
-    last_close = None
-    for i, ch in enumerate(para):
-        if ch != "$":
-            continue
-        if first_open is None and i + 1 < n and not para[i + 1].isspace():
-            first_open = i
-        if i > 0 and not para[i - 1].isspace():
-            last_close = i
-    return first_open is not None and last_close is not None and last_close > first_open
-
-
-def _has_inline_math(text_lf):
-    """Return True if any paragraph contains paired `$...$` inline math delimiters (strictly O(N))."""
-    if "$" not in text_lf:
-        return False
-    para_lines = []
-    for line in text_lf.split("\n"):
-        if line.strip(" \t") == "":
-            if para_lines and _para_has_inline_math("\n".join(para_lines)):
-                return True
-            para_lines.clear()
-        else:
-            para_lines.append(line)
-    return bool(para_lines and _para_has_inline_math("\n".join(para_lines)))
+    if not text.isascii():
+        for c in text:
+            if _is_unassigned_portable(c):
+                raise ValueError("the record contains an unassigned or non-portable Unicode character")
+            if unicodedata.category(c) == "Cf" or c in _BLANK_FILLERS or _IGNORABLE.match(c):
+                raise ValueError("the record contains a forbidden Unicode format, Bidi, or invisible character")
 
 
 def _validate_and_collect_link_tails(text_lf):
     """Fail-closed zero-skipping closed-positive syntax gate (strictly O(N), zero CommonMark block parser).
 
-    Unconditionally refuses raw HTML/autolinks, HTML character references, fenced code blocks, GFM MathJax
+    Unconditionally refuses raw HTML/autolinks, HTML character references, fenced code blocks, `$` / GFM MathJax
     delimiters, Markdown images, reference links/definitions, and every multiline, pipe/backtick-spanning,
     escaped, or non-clean `](` link tail across the entire record. Returns exact non-overlapping `](...)` spans.
     """
@@ -277,8 +258,8 @@ def _validate_and_collect_link_tails(text_lf):
         raise ValueError("approval records may not contain HTML character references")
     if "```" in text_lf or "~~~" in text_lf:
         raise ValueError("approval records may not contain fenced code blocks")
-    if "$$" in text_lf or "$`" in text_lf or "`$" in text_lf or _has_inline_math(text_lf):
-        raise ValueError("approval records may not contain GFM MathJax delimiters")
+    if "$" in text_lf:
+        raise ValueError("approval records may not contain `$` / GFM MathJax delimiters")
     if "![" in text_lf:
         raise ValueError("approval records may not contain Markdown images (`![`)")
     if "][" in text_lf:
@@ -363,9 +344,13 @@ def name_of(words, *, fillers_as_space=True, collapse_spaces=False):
 def read_record(text, commit):
     """-> (answer, the approver's name as written); ValueError when the record is not exactly what the header says."""
     text_lf = text.replace("\r\n", "\n")
-    _check_character_hygiene(text_lf, allow_esc=True)
+    if any(c in _FORBIDDEN_BREAKS for c in text_lf):
+        raise ValueError("the record contains a forbidden carriage-return or Unicode line break")
 
     lines = text_lf.split("\n")
+    for idx, line in enumerate(lines):
+        # Raw ESC is accepted only on line 3 (`Approved by:`), where `shown()` escapes it cleanly.
+        _check_character_hygiene(line, allow_esc=(idx == 2))
     if not lines[0].startswith("APPROVAL: "):
         raise ValueError("the first line must begin at column 0 with `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
     first = lines[0].rstrip(" \t")
@@ -387,6 +372,15 @@ def read_record(text, commit):
             raise ValueError(f"header line {idx} may not contain HTML character references")
         if _HEADER_FORBIDDEN_MD_RE.search(line) or line.count("`") >= 2:
             raise ValueError(f"header line {idx} may not contain Markdown links, formatting, or escapes")
+    first_para_lines = []
+    for line in lines:
+        if line.strip(" \t") == "":
+            break
+        first_para_lines.append(line)
+    if "\n".join(first_para_lines).count("`") >= 2:
+        raise ValueError("header paragraph may not contain paired backtick code spans")
+    if len(lines) > 1 + len(LINES) and _SETEXT_UNDERLINE_RE.fullmatch(lines[1 + len(LINES)]):
+        raise ValueError("header block may not be followed immediately by a setext heading underline")
 
     # Zero-skipping closed-positive syntax gate across the entire record (strictly O(N)).
     link_tail_spans = _validate_and_collect_link_tails(text_lf)
@@ -410,7 +404,19 @@ def read_record(text, commit):
                 or not view.split("\n", 1)[0].lstrip().startswith("approval:")
             ):
                 raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
-            for body_line in view.split("\n")[1 + len(LINES):]:
+            body_lines = view.split("\n")[1 + len(LINES):]
+            body_view = "\n".join(body_lines)
+            body_unquoted = _BLOCKQUOTE_PREFIX_RE.sub("", body_view)
+            if (
+                _BODY_ANYWHERE_HEADER_RE.search(body_view)
+                or _BODY_ANYWHERE_HEADER_RE.search(body_unquoted)
+                or _BODY_ANYWHERE_COMPACT_HEADER_RE.search(body_view)
+                or _BODY_ANYWHERE_COMPACT_HEADER_RE.search(body_unquoted)
+            ):
+                raise ValueError(
+                    "a line the tool reads is given twice (including across soft-wrapped, quoted, or formatted lines)"
+                )
+            for body_line in body_lines:
                 segments = (body_line, *body_line.split("|")) if "|" in body_line else (body_line,)
                 for segment in segments:
                     cleaned = _BODY_PREFIX_RE.sub("", segment).lstrip(" \t>#")
