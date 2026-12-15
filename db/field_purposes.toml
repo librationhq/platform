@@ -1040,6 +1040,147 @@ purpose = "Date on which this graph derivation rule was ratified."
 data_class = "audit_proof"
 retention_basis = "campus_configuration"
 
+# ── spine.dual_control_requests ─────────────────────────────────────────
+[spine.dual_control_requests.request_id]
+purpose = "Primary key identifying one two-human dual-control authorization request for a gravest power."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.tenant_id]
+purpose = "Campus tenant boundary enforcing FORCE-RLS isolation on dual-control authorization requests."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.power_kind]
+purpose = "Closed-set identifier naming which of the four gravest powers this dual-control request authorizes."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.target_ref]
+purpose = "Canonical reference to the notice, graph release, export, or privilege target bound by this authorization."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.action_commitment]
+purpose = "Deterministic 32-byte SHA-256 commitment preventing bait-and-switch between initiation, countersignature, and execution."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.action_payload]
+purpose = "Canonical JSON parameters of the gated action hashed into action_commitment for independent review and verification."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.zone]
+purpose = "Optional campus zone scoping zone-bounded privileged capability grants while campus-wide powers stay NULL."
+data_class = "structural"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.state]
+purpose = "Monotonic dual-control lifecycle state (pending, countersigned, refused, revoked, or consumed)."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.first_actor_ref]
+purpose = "Campus staff handle of the first named human who initiated the dual-control request."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.first_operator_id]
+purpose = "Immutable operator UUID binding first_actor_ref to a distinct directory seat against handle reuse."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.reason]
+purpose = "Visible justification recorded by the initiating staff member explaining why the gravest power is needed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.created_at]
+purpose = "Timestamp when the first human initiated the dual-control request."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.ttl_seconds]
+purpose = "Bounded validity window in seconds (1 to 86400) limiting how long the authorization remains usable."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.expires_at]
+purpose = "Hard expiry timestamp (created_at plus ttl_seconds) after which the request cannot be countersigned or consumed."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.second_actor_ref]
+purpose = "Campus staff handle of the distinct second human who countersigned the dual-control request."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.second_operator_id]
+purpose = "Immutable operator UUID binding second_actor_ref to a second distinct directory seat."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.second_reason]
+purpose = "Visible justification recorded by the countersigning human attesting independent review."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.countersigned_at]
+purpose = "Timestamp when the distinct second human recorded their countersignature."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.refused_by_ref]
+purpose = "Campus staff handle of the distinct human who explicitly refused a pending dual-control request."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.refused_operator_id]
+purpose = "Immutable operator UUID binding refused_by_ref to the refusing directory seat."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.refusal_reason]
+purpose = "Visible explanation recorded by the refusing staff member stating why authorization was denied."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.refused_at]
+purpose = "Timestamp when the dual-control request was explicitly refused."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.consumed_at]
+purpose = "Timestamp when the single-use countersigned dual-control authorization was consumed during execution."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.consumed_by_ref]
+purpose = "Executor seat or dispatch gate identifier recording what consumed the dual-control authorization."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.revoked_by_ref]
+purpose = "Campus staff handle of the human who retracted a pending request or revoked a countersigned authorization."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.revoked_operator_id]
+purpose = "Immutable operator UUID binding revoked_by_ref to the revoking directory seat."
+data_class = "campus_staff"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.revoked_reason]
+purpose = "Visible justification recorded when retracting or revoking the dual-control authorization."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
+[spine.dual_control_requests.revoked_at]
+purpose = "Timestamp when the dual-control request was retracted or revoked prior to consumption."
+data_class = "audit_proof"
+retention_basis = "permanent_proof"
+
 # ── spine.emergency_handoff_artifacts ─────────────────────────────────────────
 [spine.emergency_handoff_artifacts.tenant_id]
 purpose = "Campus tenant boundary enforcing FORCE-RLS on emergency handoff artifacts."

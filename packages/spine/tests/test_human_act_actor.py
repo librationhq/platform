@@ -444,6 +444,12 @@ HUMAN_ACTOR_SITES = {
     # in `fold.py::HUMAN_ACT_LITERALS` (explicit `system_job` on automatic TTL
     # expiry still folds faithfully under P-5; omitted/blank `_actor` quarantines).
     "notify/serious_event.py": (1, ("degrade.entered", "degrade.exited")),
+    # Phase 3 [P0] dual_control.py (0157): ONE mention (`_HUMAN_ACTOR_TYPE`),
+    # sealing `access.holder_registered` (seated in `fold.py::HUMAN_ACT_LITERALS`
+    # on `appeal.routed`/`redirect.contact_attempted`'s ground: every writer
+    # declares its actor explicitly, so omitted or blank human `_actor`
+    # quarantines while explicit `system_job` worker seals fold per P-5).
+    "dual_control.py": (1, ("access.holder_registered",)),
     # `api/console_api.py` is ABSENT on purpose: its only mention is inside
     # a DOCSTRING, and an AST scan reads the docstring as one constant whose
     # value is the whole paragraph. Prose about a seal seals nothing.
@@ -684,6 +690,19 @@ _HUMAN_ACT_PAYLOADS = {
         "paused_at": "2026-10-01T12:00:00+00:00",
         "resumed_at": "2026-10-10T12:00:00+00:00",
         "effective_expires_at": "2026-10-17T12:00:00+00:00"},
+    # Phase 3 [P0] dual_control.py (0157): two-human dual-control
+    # authorization lifecycle record (`access.holder_registered`).
+    "access.holder_registered": {
+        "scope": "dual_control",
+        "phase": "initiated",
+        "request_id": "00000000-0000-4000-8000-000000000dc1",
+        "power_kind": "structural_graph_edit",
+        "target_ref": "campus-graph-v1",
+        "action_commitment": "0" * 64,
+        "zone": None,
+        "first_actor_ref": "dean-rivera",
+        "second_actor_ref": None,
+        "at": "2026-12-07T00:00:00+00:00"},
 }
 
 
