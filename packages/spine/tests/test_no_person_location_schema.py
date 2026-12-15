@@ -944,6 +944,10 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
                 continue
             if pdepth != 0:
                 continue
+            if _is_kw(stmt[k], "begin") and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
+                break
+            if _is_kw(stmt[k], "return"):
+                break
             if _is_kw(stmt[k], "returns"):
                 r = _skip_words(stmt, k + 1, ("setof",))
                 if r + 1 < len(stmt) and _is_kw(stmt[r], "table") and stmt[r + 1].value == "(":
@@ -1073,7 +1077,19 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
                 if has_col_kw:
                     k += 1
                 k = _skip_words(stmt, k, ("if", "not", "exists"))
-                if k < len(stmt) and (has_col_kw or not _is_table_constraint(stmt, k)):
+                is_alter_col_add = (
+                    not has_col_kw
+                    and k < len(stmt)
+                    and stmt[k].kind == "IDENT"
+                    and stmt[k].value in ("generated", "identity")
+                    and idx >= 2
+                    and stmt[idx - 1].kind in ("IDENT", "QIDENT")
+                    and (
+                        _is_kw(stmt[idx - 2], "alter")
+                        or (idx >= 3 and _is_kw(stmt[idx - 2], "column") and _is_kw(stmt[idx - 3], "alter"))
+                    )
+                )
+                if k < len(stmt) and not is_alter_col_add and (has_col_kw or not _is_table_constraint(stmt, k)):
                     col = _ident_low(stmt[k])
                     if col:
                         qtype, _, was_q = _read_qname_ex(stmt, k + 1)
@@ -1140,6 +1156,8 @@ def _is_stmt_or_block_start(stmt: list[Token], idx: int) -> bool:
         return True
     prev = stmt[idx - 1]
     if prev.kind == "IDENT" and prev.value in ("begin", "then", "else", "loop"):
+        return True
+    if idx >= 2 and _is_kw(prev, "atomic") and _is_kw(stmt[idx - 2], "begin"):
         return True
     return idx >= 2 and prev.kind == "OP" and prev.value == ">" and stmt[idx - 2].kind == "OP" and stmt[idx - 2].value == ">"
 
@@ -1372,7 +1390,12 @@ def _audit_record_coldefs(
         _check_ddl_type(state, item[1].line, qtype, f"{context} {item[0].value}", was_quoted=was_q)
 
 
-def _collect_columns_path_tokens(items: list[list[Token]], exempt_path_tokens: set[int]) -> None:
+def _collect_columns_path_tokens(
+    items: list[list[Token]],
+    exempt_path_tokens: set[int],
+    *,
+    allow_default_before_path: bool = False,
+) -> None:
     """Record exact STRING tokens belonging to JSON_TABLE / XMLTABLE PATH clauses."""
     for item in items:
         if _is_nested_columns_clause(item) and _is_kw(item[1], "path"):
@@ -1406,9 +1429,9 @@ def _collect_columns_path_tokens(items: list[list[Token]], exempt_path_tokens: s
                     p += 2
             elif _is_kw(item[p], "collate") and p + 1 < len(item):
                 p += 2
-            elif _is_kw(item[p], "default") and p + 1 < len(item):
+            elif allow_default_before_path and _is_kw(item[p], "default") and p + 1 < len(item):
                 nxt = item[p + 1]
-                if _is_kw(nxt, "path") and p + 2 < len(item) and item[p + 2].kind == "STRING":
+                if nxt.kind == "IDENT" and nxt.value in ("path", "operator", "not", "case", "exists", "cast", "array", "row"):
                     break
                 if nxt.kind == "OP" and nxt.value == "(":
                     _, p = _split_paren_items(item, p + 1)
@@ -1421,6 +1444,24 @@ def _collect_columns_path_tokens(items: list[list[Token]], exempt_path_tokens: s
                     if p < len(item) and item[p].kind == "OP" and item[p].value == "(":
                         _, p = _split_paren_items(item, p)
                 else:
+                    break
+                cast_ok = True
+                while p + 1 < len(item) and item[p].kind == "OP" and item[p].value == "::":
+                    cast_type, next_p, _ = _read_qname_ex(item, p + 1)
+                    if not cast_type or _norm_base_type(cast_type) in FORBIDDEN_SPATIAL_TYPES:
+                        cast_ok = False
+                        break
+                    p = next_p
+                    while p < len(item) and item[p].kind == "IDENT" and item[p].value in (
+                        "precision", "varying", "with", "without", "time", "zone",
+                        "year", "month", "day", "hour", "minute", "second",
+                    ):
+                        p += 1
+                    if p < len(item) and item[p].kind == "OP" and item[p].value == "(":
+                        _, p = _split_paren_items(item, p)
+                    while p + 1 < len(item) and item[p].kind == "OP" and item[p].value == "[" and item[p + 1].kind == "OP" and item[p + 1].value == "]":
+                        p += 2
+                if not cast_ok:
                     break
             elif _is_kw(item[p], "path") and p + 1 < len(item) and item[p + 1].kind == "STRING":
                 exempt_path_tokens.add(id(item[p + 1]))
@@ -1498,13 +1539,14 @@ def _audit_table_columns_func(
             ):
                 col_items = _split_paren_items(body, k + 1)[0]
                 _audit_record_coldefs(state, col_items, f"{fn.upper()} COLUMNS", is_table_columns=True)
-                _collect_columns_path_tokens(col_items, exempt_path_tokens)
+                _collect_columns_path_tokens(col_items, exempt_path_tokens, allow_default_before_path=False)
         return
 
     in_cols = False
     for item in top_items:
         if not in_cols:
-            pdepth, bdepth, saw_passing = 0, 0, False
+            pdepth, bdepth, case_depth = 0, 0, 0
+            saw_passing, doc_start = False, -1
             for p, tok in enumerate(item):
                 if tok.kind == "OP" and tok.value == "(":
                     pdepth += 1
@@ -1515,23 +1557,99 @@ def _audit_table_columns_func(
                 elif tok.kind == "OP" and tok.value == "]":
                     bdepth = max(0, bdepth - 1)
                 elif pdepth == 0 and bdepth == 0:
-                    prev_dot = p > 0 and item[p - 1].kind == "OP" and item[p - 1].value == "."
-                    if _is_kw(tok, "passing") and not prev_dot:
-                        saw_passing = True
-                    elif (
-                        saw_passing
-                        and _is_kw(tok, "columns")
-                        and not prev_dot
-                        and not (p + 1 < len(item) and item[p + 1].kind == "OP" and item[p + 1].value == "(")
-                    ):
-                        in_cols = True
-                        rest = item[p + 1 :]
-                        if rest:
-                            _audit_record_coldefs(state, [rest], f"{fn.upper()} COLUMNS", is_table_columns=True)
-                            _collect_columns_path_tokens([rest], exempt_path_tokens)
+                    if _is_kw(tok, "case"):
+                        case_depth += 1
+                    elif _is_kw(tok, "end"):
+                        case_depth = max(0, case_depth - 1)
+                    elif case_depth == 0:
+                        prev_is_expr_end = p > 0 and (
+                            item[p - 1].kind in ("IDENT", "QIDENT", "STRING", "NUMBER")
+                            or (item[p - 1].kind == "OP" and item[p - 1].value in (")", "]"))
+                        )
+                        if not saw_passing and _is_kw(tok, "passing") and prev_is_expr_end:
+                            saw_passing = True
+                            doc_start = (
+                                p + 3
+                                if (
+                                    p + 2 < len(item)
+                                    and _is_kw(item[p + 1], "by")
+                                    and item[p + 2].kind == "IDENT"
+                                    and item[p + 2].value in ("ref", "value")
+                                )
+                                else p + 1
+                            )
+                        elif (
+                            saw_passing
+                            and p > doc_start
+                            and _is_kw(tok, "columns")
+                            and prev_is_expr_end
+                            and not (p + 1 < len(item) and item[p + 1].kind == "OP" and item[p + 1].value == "(")
+                        ):
+                            in_cols = True
+                            rest = item[p + 1 :]
+                            if rest:
+                                _audit_record_coldefs(state, [rest], f"{fn.upper()} COLUMNS", is_table_columns=True)
+                                _collect_columns_path_tokens([rest], exempt_path_tokens, allow_default_before_path=True)
+                            break
         else:
             _audit_record_coldefs(state, [item], f"{fn.upper()} COLUMNS", is_table_columns=True)
-            _collect_columns_path_tokens([item], exempt_path_tokens)
+            _collect_columns_path_tokens([item], exempt_path_tokens, allow_default_before_path=True)
+
+
+def _in_from_clause(stmt: list[Token], idx: int) -> bool:
+    """True when scanning backward at paren depth 0 from `idx` hits FROM/JOIN before SELECT/WHERE/HAVING/ORDER."""
+    depth = 0
+    for p in range(idx - 1, -1, -1):
+        t = stmt[p]
+        if t.kind == "OP" and t.value == ")":
+            depth += 1
+        elif t.kind == "OP" and t.value == "(":
+            if depth == 0:
+                return False
+            depth -= 1
+        elif depth == 0 and t.kind == "IDENT":
+            if t.value == "from":
+                if p > 0 and _is_kw(stmt[p - 1], "distinct"):
+                    continue
+                return True
+            if t.value == "join":
+                return True
+            if t.value in (
+                "select", "where", "having", "order", "group",
+                "returning", "values", "set", "on", "using", "window", "filter",
+            ):
+                return False
+    return False
+
+
+def _stmt_allows_language_clause(stmt: list[Token], lang_idx: int) -> bool:
+    """True when depth-0 `LANGUAGE` belongs to DO or CREATE/ALTER FUNCTION/PROCEDURE header."""
+    depth = 0
+    saw_create_or_alter = False
+    in_header = False
+    for k in range(lang_idx):
+        t = stmt[k]
+        if t.kind == "OP" and t.value in ("(", ")"):
+            depth = depth + 1 if t.value == "(" else max(0, depth - 1)
+            continue
+        if depth != 0 or t.kind != "IDENT":
+            continue
+        if t.value == "do" and _is_stmt_or_block_start(stmt, k):
+            in_header = True
+            saw_create_or_alter = False
+        elif t.value == "begin" and k + 1 < lang_idx and _is_kw(stmt[k + 1], "atomic"):
+            in_header = False
+            saw_create_or_alter = False
+        elif t.value == "return":
+            in_header = False
+            saw_create_or_alter = False
+        elif t.value in ("create", "alter") and _is_stmt_or_block_start(stmt, k):
+            saw_create_or_alter = True
+            in_header = False
+        elif saw_create_or_alter and t.value in ("function", "procedure"):
+            in_header = True
+            saw_create_or_alter = False
+    return in_header
 
 
 def _audit_statement(
@@ -1607,31 +1725,48 @@ def _audit_statement(
                     (stmt[idx - 1].kind == "OP" and stmt[idx - 1].value == ")")
                     or (_is_kw(stmt[idx - 1], "ordinality") and idx >= 2 and _is_kw(stmt[idx - 2], "with"))
                 ):
+                    from_with_ord = _is_kw(stmt[idx - 1], "ordinality") and idx >= 2 and _is_kw(stmt[idx - 2], "with")
                     is_clause_kw = (tok.kind == "IDENT" and fn in _NON_ALIAS_CLAUSE_KWS) or _is_insert_values_clause(stmt, idx)
                     items = _split_paren_items(stmt, idx + 1)[0]
                     first = items[0][0] if (items and items[0]) else None
                     second = items[0][1] if (items and len(items[0]) >= 2) else None
                     if not is_clause_kw and tok.kind == "IDENT" and fn == "filter":
-                        is_clause_kw = first is not None and _is_kw(first, "where")
-                    elif not is_clause_kw and tok.kind == "IDENT" and fn == "over":
                         is_clause_kw = (
-                            first is None
-                            or (
-                                first.kind == "IDENT"
-                                and first.value in ("partition", "order")
-                                and second is not None
-                                and _is_kw(second, "by")
-                            )
-                            or (
-                                first.kind == "IDENT"
-                                and first.value in ("range", "rows", "groups")
-                                and second is not None
-                                and (
-                                    (second.kind == "IDENT" and second.value in ("between", "unbounded", "current"))
-                                    or second.kind == "NUMBER"
+                            not from_with_ord
+                            and not _in_from_clause(stmt, idx)
+                            and first is not None
+                            and _is_kw(first, "where")
+                        )
+                    elif not is_clause_kw and tok.kind == "IDENT" and fn == "over":
+                        if not from_with_ord and not _in_from_clause(stmt, idx):
+                            is_clause_kw = (
+                                first is None
+                                or (
+                                    first.kind == "IDENT"
+                                    and first.value in ("partition", "order")
+                                    and second is not None
+                                    and _is_kw(second, "by")
+                                    and len(items[0]) >= 3
+                                    and not (items[0][2].kind == "OP" and items[0][2].value == "[")
+                                    and not _is_kw(items[0][2], "collate")
+                                )
+                                or (
+                                    len(items) == 1
+                                    and first.kind == "IDENT"
+                                    and first.value in ("range", "rows", "groups")
+                                    and second is not None
+                                    and (
+                                        (second.kind == "IDENT" and second.value in ("between", "unbounded", "current"))
+                                        or second.kind == "NUMBER"
+                                    )
+                                    and any(
+                                        _is_kw(t, "preceding")
+                                        or _is_kw(t, "following")
+                                        or (_is_kw(t, "current") and m + 1 < len(items[0]) and _is_kw(items[0][m + 1], "row"))
+                                        for m, t in enumerate(items[0][1:], start=1)
+                                    )
                                 )
                             )
-                        )
                     if not is_clause_kw:
                         _audit_record_coldefs(state, items, f"record alias {fn}")
 
@@ -1667,10 +1802,15 @@ def _audit_statement(
                 if not is_priv_stmt and not is_trig_exec:
                     state.execute_count += 1
 
-            if tok.kind == "IDENT" and tok.value == "language":
+            if pdepth == 0 and tok.kind == "IDENT" and tok.value == "language":
                 prev = stmt[idx - 1] if idx > 0 else None
                 is_create_lang = prev and prev.kind == "IDENT" and prev.value in ("create", "replace", "trusted", "procedural")
-                if not is_create_lang and idx + 1 < len(stmt) and stmt[idx + 1].kind in ("IDENT", "QIDENT", "STRING"):
+                if (
+                    not is_create_lang
+                    and _stmt_allows_language_clause(stmt, idx)
+                    and idx + 1 < len(stmt)
+                    and stmt[idx + 1].kind in ("IDENT", "QIDENT", "STRING")
+                ):
                     lang = stmt[idx + 1].value.lower()
                     if lang not in ALLOWED_FUNCTION_LANGUAGES:
                         state.add(tok.line, "forbidden-language", f"LANGUAGE {lang}")
@@ -2519,6 +2659,86 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
         ]:
             with self.subTest(benign_sql=benign_sql):
                 violations, _ = audit_migration_sql(benign_sql, "9999_benign_v5.sql")
+                self.assertEqual(violations, [])
+
+    def test_catches_v5_r2_over_alias_operator_default_begin_atomic_and_allows_benign_ddl(self) -> None:
+        # 1. [P0-1] jsonb_to_record(...) over(...) record-alias bypasses mistaken for window specs.
+        for over_sql in [
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(rows unbounded, p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(rows unbounded[], p point);",
+            'SELECT * FROM jsonb_to_record(\'{}\'::jsonb) over(partition by COLLATE "C", p point);',
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(partition by[], p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(partition by, p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) over(order by text, p point);",
+            "SELECT * FROM spine.t JOIN jsonb_to_record('{}'::jsonb) over(partition by text, p point) ON true;",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) WITH ORDINALITY over(partition by text, p point);",
+            "SELECT * FROM jsonb_to_record('{}'::jsonb) WITH ORDINALITY over(rows unbounded preceding, p point);",
+        ]:
+            with self.subTest(over_sql=over_sql):
+                self._assert_caught(over_sql, "forbidden-type", "point")
+
+        # 2. [P0-2] XMLTABLE & JSON_TABLE DEFAULT OPERATOR(...) / NOT path '((0,0),(1,1))' bypasses.
+        for op_path_sql in [
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r/>'::xml COLUMNS id text DEFAULT OPERATOR(pg_catalog.@-@) path '((0,0),(1,1))');",
+            "SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (id text DEFAULT OPERATOR(pg_catalog.@-@) path '((0,0),(1,1))' ON EMPTY));",
+            "SELECT * FROM XMLTABLE('/r' PASSING '<r/>'::xml COLUMNS id text DEFAULT NOT path '((0,0),(1,1))');",
+            "SELECT * FROM JSON_TABLE(payload, '$' COLUMNS (id text DEFAULT NOT path '((0,0),(1,1))' ON EMPTY));",
+        ]:
+            with self.subTest(op_path_sql=op_path_sql):
+                self._assert_caught(op_path_sql, "forbidden-type", "path")
+
+        # 3. [P0-3] BEGIN ATOMIC in CREATE FUNCTION/PROCEDURE must catch COPY, LOAD, IMPORT FOREIGN SCHEMA, SET, RESET.
+        for atomic_sql, tag, substr in [
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC COPY (SELECT 1) TO PROGRAM 'true'; END;", "forbidden-ddl", "COPY"),
+            ("CREATE PROCEDURE spine.p() LANGUAGE sql BEGIN ATOMIC LOAD '$libdir/evil'; END;", "forbidden-ddl", "LOAD"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC IMPORT FOREIGN SCHEMA remote_s FROM SERVER s INTO spine; END;", "forbidden-ddl", "IMPORT FOREIGN SCHEMA"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC SET standard_conforming_strings = off; END;", "forbidden-guc", "standard_conforming_strings"),
+            ("CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC RESET ALL; END;", "forbidden-guc", "RESET"),
+        ]:
+            with self.subTest(atomic_sql=atomic_sql):
+                self._assert_caught(atomic_sql, tag, substr)
+
+        # Sibling XMLTABLE passing/columns edge cases must still be caught.
+        for xt_bad_sql in [
+            "SELECT text AS p FROM (SELECT '/r'::text AS passing, '<r><text>(1,2)</text></r>'::xml AS columns) t, XMLTABLE(passing PASSING columns COLUMNS text point);",
+            "SELECT text AS p FROM (SELECT '<r><text>(1,2)</text></r>'::xml AS passing) t, XMLTABLE('/r' PASSING passing COLUMNS text point);",
+            "SELECT text AS p FROM (SELECT '<r><text>(1,2)</text></r>'::xml AS columns) t, XMLTABLE('/r' PASSING CASE WHEN true THEN columns END COLUMNS text point);",
+        ]:
+            with self.subTest(xt_bad_sql=xt_bad_sql):
+                self._assert_caught(xt_bad_sql, "forbidden-type", "point")
+
+        # Sibling ALTER TABLE ADD generated/language still caught when actually adding forbidden columns or languages.
+        self._assert_caught("ALTER TABLE spine.t ADD generated point;", "forbidden-type", "point")
+        self._assert_caught("ALTER TABLE spine.t ADD COLUMN generated point;", "forbidden-type", "point")
+        self._assert_caught("ALTER TABLE spine.t ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY, ADD COLUMN extra point;", "forbidden-type", "point")
+        self._assert_caught("DO $$ BEGIN IF true THEN DO LANGUAGE plpython3u $x$ pass $x$; END IF; END $$;", "forbidden-language", "plpython3u")
+
+        # 4 & 5. [P0-3 / P1-1 / P1-2] Benign PG18 BEGIN ATOMIC, XMLTABLE, window OVER, and DDL must pass with 0 violations.
+        for benign_r2_sql in [
+            # [P0-3] Benign BEGIN ATOMIC INSERT INTO / UPDATE ... SET / RETURN
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql BEGIN ATOMIC INSERT INTO spine.t VALUES (1); UPDATE spine.t SET status = 'ok'; END;",
+            "CREATE PROCEDURE spine.p() LANGUAGE sql BEGIN ATOMIC MERGE INTO spine.t USING spine.s ON t.id = s.id WHEN MATCHED THEN DELETE; END;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN 1;",
+            # [P1-1] Benign PG18 XMLTABLE constructs with `columns` and typed DEFAULT cast before PATH
+            "CREATE VIEW spine.v_benign_xt_pass_col AS SELECT id FROM (SELECT '<r><id>1</id></r>'::xml AS columns) t, XMLTABLE('/r' PASSING columns COLUMNS id text PATH 'id');",
+            "CREATE VIEW spine.v_benign_xt_by_val_col AS SELECT id FROM (SELECT '<r><id>1</id></r>'::xml AS columns) t, XMLTABLE('/r' PASSING BY VALUE columns BY REF COLUMNS id text PATH 'id');",
+            "CREATE VIEW spine.v_benign_xt_case_col AS SELECT id FROM (SELECT '<r><id>1</id></r>'::xml AS columns) t, XMLTABLE('/r' PASSING CASE WHEN true THEN columns END COLUMNS id text PATH 'id');",
+            "CREATE VIEW spine.v_benign_xt_def_col_nn AS SELECT id FROM (SELECT 'x'::text AS columns) t, XMLTABLE('/r' PASSING '<r><id>1</id></r>'::xml COLUMNS id text DEFAULT columns NOT NULL);",
+            "CREATE VIEW spine.v_benign_xt_def_cast_path AS SELECT id FROM XMLTABLE('/r' PASSING '<r><id>1</id></r>'::xml COLUMNS id text DEFAULT 'x'::text PATH 'id');",
+            # [P1-2] Benign DDL with `language` column & `ALTER COLUMN ... ADD GENERATED ... AS IDENTITY`
+            "CREATE TABLE spine.localized_msgs (id uuid PRIMARY KEY, language text NOT NULL);",
+            "ALTER TABLE spine.localized_msgs ADD COLUMN language text NOT NULL;",
+            "CREATE FUNCTION spine.f(language text) RETURNS void LANGUAGE sql BEGIN ATOMIC SELECT language AS lang FROM spine.localized_msgs; END;",
+            "ALTER TABLE spine.t ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY;",
+            "ALTER TABLE spine.t ALTER id ADD GENERATED BY DEFAULT AS IDENTITY;",
+            # Benign window OVER (...) expressions
+            "SELECT count(*) OVER (PARTITION BY tenant_id ORDER BY created_at) FROM spine.events;",
+            "SELECT count(*) FILTER (WHERE active) OVER (ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM spine.events;",
+            "SELECT count(*) OVER (GROUPS CURRENT ROW) FROM spine.events;",
+            "SELECT a IS DISTINCT FROM count(*) OVER (PARTITION BY tenant_id) FROM spine.events;",
+        ]:
+            with self.subTest(benign_r2_sql=benign_r2_sql):
+                violations, _ = audit_migration_sql(benign_r2_sql, "9999_benign_v5_r2.sql")
                 self.assertEqual(violations, [])
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
