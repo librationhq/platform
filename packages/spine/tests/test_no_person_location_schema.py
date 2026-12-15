@@ -118,6 +118,14 @@ _FROM_PAREN_PREFIX_KWS: frozenset[str] = frozenset({
 _NON_FROM_CLAUSE_EXPR_FUNCS: frozenset[str] = frozenset({
     "extract", "trim", "substring", "overlay", "position",
 })
+_NON_RETURN_BODY_PREVS: frozenset[str] = frozenset({
+    "as", "from", "function", "language", "procedure", "reset",
+    "returns", "set", "setof", "support", "to", "type",
+})
+_NON_LANGUAGE_CLAUSE_PREVS: frozenset[str] = frozenset({
+    "create", "replace", "trusted", "procedural",
+    "set", "reset", "returns", "setof", "type", "support",
+})
 _NON_ALIAS_CLAUSE_KWS: frozenset[str] = frozenset({
     "and", "as", "check", "except", "from", "group",
     "having", "in", "intersect", "into", "join", "limit", "offset",
@@ -960,8 +968,10 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
         _check_ddl_type(state, line, qtype, f"CREATE DOMAIN {target}", was_quoted=was_q)
         _check_json_column(state, line, target, "<domain>", qtype)
     elif obj in ("function", "procedure"):
+        saw_param_list = False
         if j < len(stmt) and stmt[j].kind == "OP" and stmt[j].value == "(":
             params, j = _split_paren_items(stmt, j)
+            saw_param_list = True
             for param in params:
                 _audit_function_param(state, target, param)
         pdepth = 0
@@ -973,7 +983,7 @@ def _audit_create_clause(state: _AuditState, stmt: list[Token], start: int) -> N
                 continue
             if _is_kw(stmt[k], "begin") and k + 1 < len(stmt) and _is_kw(stmt[k + 1], "atomic"):
                 break
-            if _is_kw(stmt[k], "return"):
+            if saw_param_list and _is_sql_body_return_kw(stmt, k):
                 break
             if _is_kw(stmt[k], "returns"):
                 if _skip_words(stmt, k, ("returns", "null", "on", "null", "input")) > k:
@@ -1084,9 +1094,20 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
         return
     if obj in ("materialized", "foreign") and j < len(stmt) and _ident_low(stmt[j]) in ("view", "table"):
         obj, j = _ident_low(stmt[j]), j + 1
+    elif obj == "foreign" and j + 1 < len(stmt) and _is_kw(stmt[j], "data") and _is_kw(stmt[j + 1], "wrapper"):
+        obj, j = "foreign data wrapper", j + 2
+    elif obj == "operator" and j < len(stmt) and _ident_low(stmt[j]) in ("family", "class"):
+        obj, j = f"operator {_ident_low(stmt[j])}", j + 1
+    elif (
+        obj == "text"
+        and j + 1 < len(stmt)
+        and _is_kw(stmt[j], "search")
+        and _ident_low(stmt[j + 1]) in ("configuration", "dictionary", "parser", "template")
+    ):
+        obj, j = f"text search {_ident_low(stmt[j + 1])}", j + 2
     target, j = _read_qname(stmt, _skip_words(stmt, _skip_words(stmt, j, ("if", "exists")), ("only",)))
     _check_target_schema(state, line, target, f"ALTER {obj.upper()}")
-    if obj in ("trigger", "policy"):
+    if obj in ("trigger", "policy", "rule"):
         k = next((p for p in range(j, len(stmt)) if _is_kw(stmt[p], "on")), len(stmt))
         if k + 1 < len(stmt):
             _check_target_schema(state, line, _read_qname(stmt, k + 1)[0], f"ALTER {obj.upper()} ON")
@@ -1173,6 +1194,28 @@ def _audit_alter_clause(state: _AuditState, stmt: list[Token], start: int) -> No
                     _check_json_column(state, stmt[k].line, target, col, qtype)
 
 
+def _is_sql_body_return_kw(stmt: list[Token], idx: int) -> bool:
+    """True when `RETURN` at `idx` starts a SQL-body `RETURN <expr>` clause, not an identifier."""
+    if not _is_kw(stmt[idx], "return"):
+        return False
+    if idx > 0:
+        prev = stmt[idx - 1]
+        if prev.kind == "OP" and prev.value in (".", "=", ","):
+            return False
+        if prev.kind == "IDENT" and prev.value in _NON_RETURN_BODY_PREVS:
+            return False
+    return True
+
+
+def _is_non_language_clause_prev(stmt: list[Token], idx: int) -> bool:
+    if idx <= 0:
+        return False
+    prev = stmt[idx - 1]
+    return (prev.kind == "OP" and prev.value == ".") or (
+        prev.kind == "IDENT" and prev.value in _NON_LANGUAGE_CLAUSE_PREVS
+    )
+
+
 def _stmt_language(stmt: list[Token]) -> str:
     pdepth = 0
     lang = ""
@@ -1186,17 +1229,7 @@ def _stmt_language(stmt: list[Token]) -> str:
             lang = ""
             continue
         if tok.value == "language" and idx + 1 < len(stmt):
-            prev = stmt[idx - 1] if idx > 0 else None
-            if prev and (
-                (prev.kind == "OP" and prev.value == ".")
-                or (
-                    prev.kind == "IDENT"
-                    and prev.value in (
-                        "create", "replace", "trusted", "procedural",
-                        "set", "reset", "returns", "setof", "type", "support",
-                    )
-                )
-            ):
+            if _is_non_language_clause_prev(stmt, idx):
                 continue
             if not _stmt_allows_language_clause(stmt, idx):
                 continue
@@ -1632,9 +1665,16 @@ def _audit_table_columns_func(
                 elif tok.kind == "OP" and tok.value == "]":
                     bdepth = max(0, bdepth - 1)
                 elif pdepth == 0 and bdepth == 0:
-                    if _is_kw(tok, "case"):
-                        case_depth += 1
-                    elif _is_kw(tok, "end"):
+                    prev_is_dot = p > 0 and item[p - 1].kind == "OP" and item[p - 1].value == "."
+                    if _is_kw(tok, "case") and not prev_is_dot:
+                        next_is_lparen = p + 1 < len(item) and item[p + 1].kind == "OP" and item[p + 1].value == "("
+                        if not next_is_lparen:
+                            case_depth += 1
+                        else:
+                            _, after_p = _split_paren_items(item, p + 1)
+                            if after_p < len(item) and _is_kw(item[after_p], "when"):
+                                case_depth += 1
+                    elif _is_kw(tok, "end") and not prev_is_dot:
                         case_depth = max(0, case_depth - 1)
                     elif case_depth == 0:
                         prev_is_expr_end = p > 0 and (
@@ -1745,33 +1785,96 @@ def _in_from_clause(stmt: list[Token], idx: int) -> bool:
     return False
 
 
+def _is_window_spec_tokens(spec: list[Token], num_items: int) -> bool:
+    """True when `spec` is a valid SQL window-specification clause inside `OVER (...)`."""
+    if not spec:
+        return True
+    t0 = spec[0]
+    t1 = spec[1] if len(spec) >= 2 else None
+    if (
+        t0.kind == "IDENT"
+        and t0.value in ("partition", "order")
+        and t1 is not None
+        and _is_kw(t1, "by")
+        and len(spec) >= 3
+        and not (spec[2].kind == "OP" and spec[2].value == "[")
+        and not _is_kw(spec[2], "collate")
+        and not (
+            len(spec) >= 6
+            and _is_kw(spec[2], "array")
+            and spec[3].kind == "OP" and spec[3].value == "["
+            and spec[4].kind == "NUMBER"
+            and spec[5].kind == "OP" and spec[5].value == "]"
+        )
+        and not (
+            _is_kw(spec[2], "array")
+            and (
+                len(spec) == 3
+                or not (spec[3].kind == "OP" and spec[3].value in ("[", "("))
+            )
+        )
+    ):
+        return True
+    return (
+        num_items == 1
+        and t0.kind == "IDENT"
+        and t0.value in ("range", "rows", "groups")
+        and t1 is not None
+        and (
+            (t1.kind == "IDENT" and t1.value in ("between", "unbounded", "current"))
+            or t1.kind == "NUMBER"
+        )
+        and any(
+            _is_kw(t, "preceding")
+            or _is_kw(t, "following")
+            or (_is_kw(t, "current") and m + 1 < len(spec) and _is_kw(spec[m + 1], "row"))
+            for m, t in enumerate(spec[1:], start=1)
+        )
+    )
+
+
 def _stmt_allows_language_clause(stmt: list[Token], lang_idx: int) -> bool:
     """True when depth-0 `LANGUAGE` belongs to DO or CREATE/ALTER FUNCTION/PROCEDURE header."""
     depth = 0
     saw_create_or_alter = False
     in_header = False
+    is_routine_header = False
+    saw_param_list = False
     for k in range(lang_idx):
         t = stmt[k]
         if t.kind == "OP" and t.value in ("(", ")"):
+            prev_depth = depth
             depth = depth + 1 if t.value == "(" else max(0, depth - 1)
+            if prev_depth == 1 and depth == 0 and is_routine_header:
+                saw_param_list = True
             continue
         if depth != 0 or t.kind != "IDENT":
             continue
         if t.value == "do" and _is_stmt_or_block_start(stmt, k):
             in_header = True
+            is_routine_header = False
+            saw_param_list = False
             saw_create_or_alter = False
         elif t.value == "begin" and k + 1 < lang_idx and _is_kw(stmt[k + 1], "atomic"):
             in_header = False
+            is_routine_header = False
+            saw_param_list = False
             saw_create_or_alter = False
-        elif t.value == "return":
+        elif is_routine_header and saw_param_list and _is_sql_body_return_kw(stmt, k):
             in_header = False
+            is_routine_header = False
+            saw_param_list = False
             saw_create_or_alter = False
         elif t.value in ("create", "alter") and _is_stmt_or_block_start(stmt, k):
             saw_create_or_alter = True
             in_header = False
+            is_routine_header = False
+            saw_param_list = False
         elif saw_create_or_alter:
             if t.value in ("function", "procedure"):
                 in_header = True
+                is_routine_header = True
+                saw_param_list = False
                 saw_create_or_alter = False
             elif t.value not in ("or", "replace"):
                 saw_create_or_alter = False
@@ -1866,14 +1969,6 @@ def _audit_statement(
                     elif not is_clause_kw and tok.kind == "IDENT" and fn == "over":
                         prev_fn = _preceding_call_name(stmt, idx)
                         is_rec_fn = prev_fn in _RECORD_RETURNING_FUNCS or prev_fn == "from"
-                        has_array_bound = (
-                            bool(items)
-                            and len(items[0]) >= 6
-                            and _is_kw(items[0][2], "array")
-                            and items[0][3].kind == "OP" and items[0][3].value == "["
-                            and items[0][4].kind == "NUMBER"
-                            and items[0][5].kind == "OP" and items[0][5].value == "]"
-                        )
                         has_forbidden_coldef = any(
                             len(it) >= 2
                             and it[0].kind in ("IDENT", "QIDENT")
@@ -1882,40 +1977,14 @@ def _audit_statement(
                             for it in items[1:]
                         )
                         if not from_with_ord and not is_rec_fn and not _in_from_clause(stmt, idx) and not has_forbidden_coldef:
+                            first_item = items[0] if items else []
                             is_clause_kw = (
                                 first is None
+                                or _is_window_spec_tokens(first_item, len(items))
                                 or (
-                                    first.kind == "IDENT"
-                                    and first.value in ("partition", "order")
-                                    and second is not None
-                                    and _is_kw(second, "by")
-                                    and len(items[0]) >= 3
-                                    and not (items[0][2].kind == "OP" and items[0][2].value == "[")
-                                    and not _is_kw(items[0][2], "collate")
-                                    and not has_array_bound
-                                    and not (
-                                        _is_kw(items[0][2], "array")
-                                        and (
-                                            len(items[0]) == 3
-                                            or not (items[0][3].kind == "OP" and items[0][3].value in ("[", "("))
-                                        )
-                                    )
-                                )
-                                or (
-                                    len(items) == 1
-                                    and first.kind == "IDENT"
-                                    and first.value in ("range", "rows", "groups")
-                                    and second is not None
-                                    and (
-                                        (second.kind == "IDENT" and second.value in ("between", "unbounded", "current"))
-                                        or second.kind == "NUMBER"
-                                    )
-                                    and any(
-                                        _is_kw(t, "preceding")
-                                        or _is_kw(t, "following")
-                                        or (_is_kw(t, "current") and m + 1 < len(items[0]) and _is_kw(items[0][m + 1], "row"))
-                                        for m, t in enumerate(items[0][1:], start=1)
-                                    )
+                                    len(first_item) >= 3
+                                    and first_item[0].kind in ("IDENT", "QIDENT")
+                                    and _is_window_spec_tokens(first_item[1:], len(items))
                                 )
                             )
                     if not is_clause_kw:
@@ -1954,10 +2023,8 @@ def _audit_statement(
                     state.execute_count += 1
 
             if pdepth == 0 and tok.kind == "IDENT" and tok.value == "language":
-                prev = stmt[idx - 1] if idx > 0 else None
-                is_create_lang = prev and prev.kind == "IDENT" and prev.value in ("create", "replace", "trusted", "procedural")
                 if (
-                    not is_create_lang
+                    not _is_non_language_clause_prev(stmt, idx)
                     and _stmt_allows_language_clause(stmt, idx)
                     and idx + 1 < len(stmt)
                     and stmt[idx + 1].kind in ("IDENT", "QIDENT", "STRING")
@@ -2058,26 +2125,40 @@ def audit_migration_sql(sql: str, filename: str = "9999_synthetic.sql") -> tuple
         for stmt in _split_statements(toks):
             if is_code_stream and not is_sql_context and stmt:
                 prefix_end = _skip_plpgsql_block_prefixes(stmt, 0)
-                pdepth, saw_block_kw = 0, False
+                pdepth, saw_block_kw, at_empty_declare = 0, False, False
                 for idx, tok in enumerate(stmt):
                     if tok.kind == "OP" and tok.value in ("(", ")"):
                         pdepth = pdepth + 1 if tok.value == "(" else max(0, pdepth - 1)
+                        at_empty_declare = False
                         continue
                     if pdepth != 0:
                         continue
-                    at_block_start = (
-                        idx == prefix_end
-                        or _is_stmt_or_block_start(stmt, idx)
-                        or (idx > 0 and _is_kw(stmt[idx - 1], "declare"))
-                    )
-                    if _is_kw(tok, "begin") and at_block_start:
-                        in_declare = False
-                        saw_block_kw = True
-                    elif _is_kw(tok, "declare") and at_block_start:
-                        in_declare = True
-                        saw_block_kw = True
-                        if not (idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "declare")):
-                            _audit_declare_var(state, stmt, idx + 1)
+                    if _is_kw(tok, "begin"):
+                        can_begin = (
+                            (idx == prefix_end or at_empty_declare)
+                            if in_declare
+                            else (idx == prefix_end or _is_stmt_or_block_start(stmt, idx))
+                        )
+                        if can_begin:
+                            in_declare = False
+                            saw_block_kw = True
+                            at_empty_declare = False
+                            continue
+                    elif _is_kw(tok, "declare"):
+                        can_declare = (
+                            (idx == prefix_end or at_empty_declare)
+                            if in_declare
+                            else (idx == prefix_end or _is_stmt_or_block_start(stmt, idx))
+                        )
+                        if can_declare:
+                            in_declare = True
+                            saw_block_kw = True
+                            at_empty_declare = True
+                            if not (idx + 1 < len(stmt) and _is_kw(stmt[idx + 1], "declare")):
+                                _audit_declare_var(state, stmt, idx + 1)
+                            continue
+                    if in_declare:
+                        at_empty_declare = False
                 if in_declare and not saw_block_kw:
                     _audit_declare_var(state, stmt, _skip_plpgsql_block_prefixes(stmt, 0))
             _audit_statement(state, stmt, nest_depth, is_sql_context, is_code_stream, worklist)
@@ -3027,6 +3108,91 @@ class StaticMigrationGuardSelfTest(unittest.TestCase):
             self._assert_caught("ALTER TABLE spine.t ALTER role TYPE point;", "forbidden-type", "point")
         with self.subTest(neg_returns_point_strict=True):
             self._assert_caught("CREATE FUNCTION spine.f(x int) RETURNS point RETURNS NULL ON NULL INPUT LANGUAGE sql AS $$ SELECT '(1,2)'::point $$;", "forbidden-type", "point")
+
+    def test_catches_v5_r4_return_name_xmltable_dot_case_declare_begin_alter_rule_and_benign_window_support(self) -> None:
+        # 1. [P0-1] Unreserved `return` as function/procedure/SUPPORT name must not end header scanning.
+        for sql, tag, substr in [
+            ("CREATE FUNCTION spine.return() RETURNS text LANGUAGE c AS 'evil_lib', 'evil_sym';", "forbidden-language", "c"),
+            ("CREATE FUNCTION spine.return() RETURNS void LANGUAGE plpython3u AS $$ import os $$;", "forbidden-language", "plpython3u"),
+            ("CREATE FUNCTION spine.return() RETURNS void LANGUAGE sql AS $$ SELECT payload AS bag INTO spine.sneaky FROM spine.events; $$;", "forbidden-ddl", "SELECT INTO"),
+            ("CREATE PROCEDURE spine.return() LANGUAGE c AS 'evil_lib', 'evil_sym';", "forbidden-language", "c"),
+            ("CREATE FUNCTION return() RETURNS text LANGUAGE c AS 'evil_lib', 'evil_sym';", "forbidden-language", "c"),
+            ("CREATE FUNCTION spine.f() RETURNS text SUPPORT spine.return SET search_path = pg_catalog LANGUAGE c AS 'evil_lib', 'evil_sym';", "forbidden-language", "c"),
+            ("CREATE FUNCTION spine.f() RETURNS text SUPPORT spine.return SET search_path = pg_catalog LANGUAGE c AS 'evil_lib', 'evil_sym';", "forbidden-system-schema", "pg_catalog"),
+            ("CREATE FUNCTION spine.f() RETURNS void SUPPORT spine.return SET search_path = pg_catalog LANGUAGE sql AS $$ SELECT payload AS bag INTO spine.sneaky FROM spine.events; $$;", "forbidden-ddl", "SELECT INTO"),
+            ("CREATE FUNCTION spine.f() RETURNS void SUPPORT spine.return SET search_path = pg_catalog LANGUAGE sql AS $$ SELECT payload AS bag INTO spine.sneaky FROM spine.events; $$;", "forbidden-system-schema", "pg_catalog"),
+        ]:
+            with self.subTest(return_name_sql=sql, tag=tag):
+                self._assert_caught(sql, tag, substr)
+
+        # 2. [P0-2] XMLTABLE dot-qualified `t.case` must not increment `case_depth` and hide COLUMNS.
+        xml_dot_case_1 = (
+            "CREATE VIEW spine.v_xml AS SELECT x.p, x.ip, x.net, x.bx, x.poly "
+            "FROM (SELECT '<r/>'::xml AS \"case\") t, "
+            "XMLTABLE('/r' PASSING t.case COLUMNS p point, ip inet, net cidr, bx box, poly polygon) AS x;"
+        )
+        for bad_type in ("point", "inet", "cidr", "box", "polygon"):
+            with self.subTest(xml_dot_case_1=bad_type):
+                self._assert_caught(xml_dot_case_1, "forbidden-type", bad_type)
+
+        xml_dot_case_2 = (
+            "CREATE VIEW spine.v_xml2 AS SELECT x.p, x.ip "
+            "FROM (SELECT '/r'::text AS \"case\", '<r/>'::xml AS doc) t, "
+            "XMLTABLE(t.case PASSING t.doc COLUMNS p point, ip inet) AS x;"
+        )
+        for bad_type in ("point", "inet"):
+            with self.subTest(xml_dot_case_2=bad_type):
+                self._assert_caught(xml_dot_case_2, "forbidden-type", bad_type)
+
+        # 3. [P0-3] PL/pgSQL `in_declare` must not reset mid-statement on `THEN begin` / `ELSE begin` / `>> begin`.
+        decl_case_begin = (
+            "CREATE FUNCTION spine.f(begin int) RETURNS void LANGUAGE plpgsql AS $$ "
+            "DECLARE d int := CASE WHEN true THEN begin ELSE 0 END; "
+            "p point; ip inet; net cidr; bx box; poly polygon; "
+            "BEGIN NULL; END $$;"
+        )
+        for bad_type in ("point", "inet", "cidr", "box", "polygon"):
+            with self.subTest(decl_case_begin=bad_type):
+                self._assert_caught(decl_case_begin, "forbidden-type", f"{bad_type} in DECLARE")
+
+        decl_shift_begin = (
+            "CREATE FUNCTION spine.f(begin int) RETURNS void LANGUAGE plpgsql AS $$ "
+            "DECLARE d int := 8 >> begin; p point; ip inet; "
+            "BEGIN NULL; END $$;"
+        )
+        for bad_type in ("point", "inet"):
+            with self.subTest(decl_shift_begin=bad_type):
+                self._assert_caught(decl_shift_begin, "forbidden-type", f"{bad_type} in DECLARE")
+
+        # 4. [P1-1] ALTER RULE ... ON <tbl> and multi-word ALTER OPERATOR FAMILY|CLASS / ALTER TEXT SEARCH ...
+        for alter_sys_sql, target in [
+            ("ALTER RULE pg_settings_u ON pg_catalog.pg_settings RENAME TO sneaky;", "pg_catalog.pg_settings"),
+            ("ALTER RULE pg_settings_u ON postgres.pg_catalog.pg_settings RENAME TO sneaky;", "postgres.pg_catalog.pg_settings"),
+            ("ALTER OPERATOR FAMILY pg_catalog.integer_ops USING btree RENAME TO sneaky;", "pg_catalog.integer_ops"),
+            ("ALTER OPERATOR CLASS pg_catalog.int4_ops USING btree RENAME TO sneaky;", "pg_catalog.int4_ops"),
+            ("ALTER TEXT SEARCH CONFIGURATION pg_catalog.english RENAME TO sneaky;", "pg_catalog.english"),
+        ]:
+            with self.subTest(alter_sys_sql=alter_sys_sql):
+                self._assert_caught(alter_sys_sql, "forbidden-system-schema", target)
+
+        # 5. [P2] Benign PG18 window reference name in OVER (w ORDER BY ...) and SUPPORT spine.language.
+        for benign_r4_sql in [
+            "SELECT count(*) OVER (w ORDER BY id) FROM spine.events WINDOW w AS (PARTITION BY tenant_id);",
+            "SELECT count(*) OVER (w PARTITION BY tenant_id) FROM spine.events WINDOW w AS ();",
+            "SELECT count(*) OVER (w ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) FROM spine.events WINDOW w AS (ORDER BY id);",
+            "CREATE FUNCTION spine.f(x int) RETURNS int SUPPORT spine.language LANGUAGE sql AS $$ SELECT x $$;",
+            "CREATE FUNCTION spine.f(x int) RETURNS int SUPPORT language LANGUAGE sql AS $$ SELECT x $$;",
+        ]:
+            with self.subTest(benign_r4_sql=benign_r4_sql):
+                violations, _ = audit_migration_sql(benign_r4_sql, "9999_benign_v5_r4.sql")
+                self.assertEqual(violations, [])
+
+        with self.subTest(neg_support_lang_c=True):
+            self._assert_caught(
+                "CREATE FUNCTION spine.f(x int) RETURNS int SUPPORT spine.language LANGUAGE c AS 'evil_lib', 'evil_sym';",
+                "forbidden-language",
+                "c",
+            )
 
     def test_allows_nested_block_comments_and_benign_plpgsql_variable_names(self) -> None:
         benign = (
