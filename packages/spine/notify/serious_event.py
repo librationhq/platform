@@ -256,48 +256,7 @@ class SeriousEventEpisode:
     _persisted_token: InitVar[object] = None
 
     def __post_init__(self, _persisted_token: object = None) -> None:
-        self._validate(persisted=_persisted_token is _PERSISTED_HYDRATION_TOKEN)
-
-    @classmethod
-    def _from_persisted(
-        cls,
-        *,
-        tenant_id: str,
-        mode_id: str,
-        activated_by: str,
-        reason: str,
-        scope_zone: str | None,
-        activated_at: datetime,
-        ttl_minutes: int,
-        expires_at: datetime,
-        ended_at: datetime | None = None,
-        ended_reason: str | None = None,
-        ended_by: str | None = None,
-        end_reason_text: str | None = None,
-        supersedes_mode_id: str | None = None,
-    ) -> SeriousEventEpisode:
-        """Hydrate an already-persisted `0154`-valid `spine.serious_event_modes`
-        row, validating every structural invariant while admitting legacy
-        reserved `scope_zone` values and legacy blank-filler reasons so
-        immutable persisted rows never brick reads, stand-down, or expiry."""
-        return cls(
-            tenant_id=tenant_id,
-            mode_id=mode_id,
-            activated_by=activated_by,
-            reason=reason,
-            scope_zone=scope_zone,
-            activated_at=activated_at,
-            ttl_minutes=ttl_minutes,
-            expires_at=expires_at,
-            ended_at=ended_at,
-            ended_reason=ended_reason,
-            ended_by=ended_by,
-            end_reason_text=end_reason_text,
-            supersedes_mode_id=supersedes_mode_id,
-            _persisted_token=_PERSISTED_HYDRATION_TOKEN,
-        )
-
-    def _validate(self, *, persisted: bool) -> None:
+        persisted = _persisted_token is _PERSISTED_HYDRATION_TOKEN
         tid = _validate_uuid(self.tenant_id, name="tenant_id")
         mid = _validate_uuid(self.mode_id, name="mode_id")
         object.__setattr__(self, "tenant_id", tid)
@@ -362,6 +321,45 @@ class SeriousEventEpisode:
                 raise SeriousEventError(
                     "live episode must have ended_by=None and end_reason_text=None"
                 )
+
+    @classmethod
+    def _from_persisted(
+        cls,
+        *,
+        tenant_id: str,
+        mode_id: str,
+        activated_by: str,
+        reason: str,
+        scope_zone: str | None,
+        activated_at: datetime,
+        ttl_minutes: int,
+        expires_at: datetime,
+        ended_at: datetime | None = None,
+        ended_reason: str | None = None,
+        ended_by: str | None = None,
+        end_reason_text: str | None = None,
+        supersedes_mode_id: str | None = None,
+    ) -> SeriousEventEpisode:
+        """Hydrate an already-persisted `0154`-valid `spine.serious_event_modes`
+        row, validating every structural invariant while admitting legacy
+        reserved `scope_zone` values and legacy blank-filler reasons so
+        immutable persisted rows never brick reads, stand-down, or expiry."""
+        return cls(
+            tenant_id=tenant_id,
+            mode_id=mode_id,
+            activated_by=activated_by,
+            reason=reason,
+            scope_zone=scope_zone,
+            activated_at=activated_at,
+            ttl_minutes=ttl_minutes,
+            expires_at=expires_at,
+            ended_at=ended_at,
+            ended_reason=ended_reason,
+            ended_by=ended_by,
+            end_reason_text=end_reason_text,
+            supersedes_mode_id=supersedes_mode_id,
+            _persisted_token=_PERSISTED_HYDRATION_TOKEN,
+        )
 
     def is_live_at(self, now: datetime) -> bool:
         """True iff this episode has not ended and `activated_at <= now < expires_at`."""
