@@ -8,7 +8,7 @@
  *  backlog arithmetic, shown-vs-total), the served order kept, the
  *  three content states, loading-is-nothing, and axe.
  */
-import { render, waitFor } from '@testing-library/react'
+import { render, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -218,6 +218,81 @@ describe('the queue, drawn whole in the ceremony\'s grammar', () => {
       (v) => v.impact === 'serious' || v.impact === 'critical',
     )
     expect(serious).toEqual([])
+  })
+})
+
+describe('PANEL-SITTING-1 — each waiting card links to its case room', () => {
+  it('renders a keyboard-focusable .ghost link per card with encoded href and distinct accessible name',
+    async () => {
+      const idA = '11111111-2222-4333-8444-555555555501'
+      const idSpecial = 'card/a&b=1#c?d'
+      serve(page({
+        rows: [
+          row({ card_id: idA, content_text: 'north ramp light is out' }),
+          row({ card_id: idSpecial, content_text: 'west door latch is jammed' }),
+        ],
+        total: 2,
+      }))
+      const { container } = render(<Storm />)
+      await waitFor(() => {
+        expect(container.textContent).toContain('north ramp light is out')
+      })
+
+      const cards = Array.from(container.querySelectorAll<HTMLElement>('.card.esccard'))
+      expect(cards).toHaveLength(2)
+
+      for (const [idx, expectedId] of [idA, idSpecial].entries()) {
+        const link = within(cards[idx]).getByRole('link', { name: `Open card ${expectedId}` })
+        expect(link.tagName).toBe('A')
+        expect(link.classList.contains('ghost')).toBe(true)
+        expect(link.tabIndex).toBe(0)
+        const href = link.getAttribute('href')
+        expect(href).toBe(`/console?card=${encodeURIComponent(expectedId)}`)
+        expect(new URL(href!, 'https://example.edu').searchParams.get('card')).toBe(expectedId)
+      }
+
+      const result = await axe.run(container)
+      const serious = result.violations.filter(
+        (v) => v.impact === 'serious' || v.impact === 'critical',
+      )
+      expect(serious).toEqual([])
+    })
+
+  it('keeps the case-room link across floored, withheld, and shredded rows', async () => {
+    serve(page({
+      rows: [
+        row({ card_id: 'c-floor', floored: true, content_text: 'floored report' }),
+        row({ card_id: 'c-shield', content_withheld: true, content_text: null }),
+        row({ card_id: 'c-shred', content_shredded: true, content_withheld: true, content_text: null }),
+      ],
+      total: 3,
+    }))
+    const { container } = render(<Storm />)
+    await waitFor(() => {
+      expect(container.textContent).toContain('floored report')
+    })
+
+    for (const id of ['c-floor', 'c-shield', 'c-shred']) {
+      const link = within(container).getByRole('link', { name: `Open card ${id}` })
+      expect(link.getAttribute('href')).toBe(`/console?card=${encodeURIComponent(id)}`)
+    }
+  })
+
+  it('renders no card link in the calm or refused states', async () => {
+    serve(page({ rows: [], total: 0 }))
+    const calm = render(<Storm />)
+    await waitFor(() => {
+      expect(calm.container.textContent).toContain('no cards waiting')
+    })
+    expect(calm.queryByRole('link')).toBeNull()
+    calm.unmount()
+
+    serve({ detail: 'the store is unreachable' }, 503)
+    const refused = render(<Storm />)
+    await waitFor(() => {
+      expect(refused.getByRole('status').textContent).toContain('unreachable')
+    })
+    expect(refused.queryByRole('link')).toBeNull()
   })
 })
 

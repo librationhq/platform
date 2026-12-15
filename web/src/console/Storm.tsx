@@ -25,7 +25,9 @@ import { useConsoleRead } from './session'
  *  READ-ONLY, deliberately: the acts a row invites (ratify, not-campus,
  *  handoff) have their API doors; their SURFACES are the act
  *  ceremonies' own arc. Drawing the queue and drawing the acts are
- *  different rights.
+ *  different rights. Each row links to its card (`/console?card=...`,
+ *  the `Appeals.tsx` read-navigation pattern) so an operator can open
+ *  the case room directly without mutating anything from the queue.
  *
  *  LOADING IS NOTHING (§7.2, DON'T 10 — the siblings' own law;
  *  ~~an explicit loading state is DESIGN.md A5b's open flag, HIS call,
@@ -41,12 +43,12 @@ import { useConsoleRead } from './session'
  *  ("N cards waiting for a person…"), the shield line
  *  ("content withheld — elevated shield"), the shred line ("the member
  *  erased their words"), the floor sentence ("floored — §5.1a lifted this card"), the stale word
- *  ("stale escalation open"), the overlay word ("overlay: …"), and the
- *  report-count word ("N reports"), and the amber LEAD ("the queue could
- *  not be read") — the brief's FORM is Voice 1's drawn grammar with the
- *  needs clause; only its words are mine. Chrome, not
- *  wire words; they say what happened to the RECORD, never what any
- *  person was or was not told.
+ *  ("stale escalation open"), the overlay word ("overlay: …"), the
+ *  report-count word ("N reports"), the card link ("Open card …"), and
+ *  the amber LEAD ("the queue could not be read") — the brief's FORM is
+ *  Voice 1's drawn grammar with the needs clause; only its words are
+ *  mine. Chrome, not wire words; they say what happened to the RECORD,
+ *  never what any person was or was not told.
  */
 
 type Backlog = {
@@ -121,6 +123,8 @@ function words(r: QueueRow): string | null {
   return r.content_text
 }
 
+const cardHref = (cardId: string) => `/console?card=${encodeURIComponent(cardId)}`
+
 function Row({ r }: { r: QueueRow }) {
   return (
     // `.card.esccard` is the PROVEN GROUND (the R-4 re-door's B1): the
@@ -158,6 +162,9 @@ function Row({ r }: { r: QueueRow }) {
         )}
         {' · '}
         <span className="mono">{age(r.received_at)}</span>
+      </div>
+      <div className="actrow">
+        <a className="ghost" href={cardHref(r.card_id)}>Open card {r.card_id}</a>
       </div>
       </div>
     </div>
