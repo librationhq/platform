@@ -203,8 +203,35 @@ _PERSON_COLLECTION_KEYS: frozenset[str] = frozenset({
     "contacts",
 })
 
-#: Sub-keys of `subjects` mappings that denote person identifiers (excluding
-#: non-person internal record buckets like `card`, `notice`, or `task`).
+#: Event literals written by `packages/spine/access.py` whose `subjects`
+#: mapping carries internal record-ID buckets (`_ACCESS_INTERNAL_ID_BUCKETS`),
+#: never raw person refs.
+_ACCESS_SUBJECT_MAP_LITERALS: frozenset[str] = frozenset({
+    "access.member_view",
+    "access.export_generated",
+    "access.audience_viewed",
+})
+
+#: Strict denylist of the 11 non-person internal-ID buckets from
+#: `packages/spine/access.py::_KINDS.values()`, exempted ONLY under
+#: `_ACCESS_SUBJECT_MAP_LITERALS` when outside any enclosing person collection.
+_ACCESS_INTERNAL_ID_BUCKETS: frozenset[str] = frozenset({
+    "card",
+    "report",
+    "task",
+    "appeal",
+    "notice",
+    "page",
+    "assignment",
+    "episode",
+    "artifact",
+    "quarantine",
+    "record_request",
+})
+
+#: Explicit person-bucket keys inside a `subjects` mapping routed directly
+#: through `_enqueue_person_collection` (preserving exact counts and malformed
+#: scalar fail-closed checks on e.g. `subjects.member`).
 _SUBJECT_MAP_PERSON_KEYS: frozenset[str] = frozenset({
     "member",
     "members",
@@ -223,7 +250,6 @@ _SUBJECT_MAP_PERSON_KEYS: frozenset[str] = frozenset({
 #: event payload.
 _NOTICE_LINEAGE_LITERALS: frozenset[str] = frozenset({
     "notice.drafted",
-    "notice.composed",
     "notice.approved",
     "notice.dispatched",
     "impact.reassessed",
@@ -305,13 +331,14 @@ def compute_export_query_hash(
 
 def _has_visible_non_forbidden_char(text: str) -> bool:
     """True iff `text` contains at least one SINGLE character that is
-    simultaneously printable, non-whitespace, outside Unicode forbidden
-    categories (`Cc`, `Cf`, `Cs`, `Co`, `Cn`, `Zl`, `Zp`), and outside
-    `_dual_control._FORBIDDEN_CODEPOINTS` (ZWSP, ZWNJ, BOM, Braille blank,
-    Hangul fillers, variation selectors, bidi/invisible fillers)."""
+    simultaneously printable, non-whitespace, not a combining mark (`M*`),
+    outside Unicode forbidden categories (`Cc`, `Cf`, `Cs`, `Co`, `Cn`, `Zl`,
+    `Zp`), and outside `_dual_control._FORBIDDEN_CODEPOINTS` (ZWSP, ZWNJ, BOM,
+    Braille blank, Hangul fillers, variation selectors, bidi/invisible fillers)."""
     return any(
         ch.isprintable()
         and not ch.isspace()
+        and not unicodedata.category(ch).startswith("M")
         and unicodedata.category(ch) not in _dual_control._FORBIDDEN_CATEGORIES
         and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
         for ch in text
@@ -334,15 +361,13 @@ def _add_person_ref(
     *,
     fallback_token: str,
 ) -> None:
-    if (
-        type(raw) is str
-        and not _has_forbidden_char(raw)
-        and _has_visible_non_forbidden_char(raw)
-    ):
-        clean = raw.strip()
-        if clean and clean.casefold() != "anonymous":
-            distinct_subjects.add(clean.casefold())
-            return
+    if type(raw) is str and not _has_forbidden_char(raw):
+        nfkc = unicodedata.normalize("NFKC", raw)
+        if not _has_forbidden_char(nfkc) and _has_visible_non_forbidden_char(nfkc):
+            clean = nfkc.strip()
+            if clean and clean.casefold() != "anonymous":
+                distinct_subjects.add(clean.casefold())
+                return
     distinct_subjects.add(fallback_token)
 
 
@@ -603,29 +628,72 @@ def _scan_event_payload(
                 )
                 continue
 
-            if in_subjects_map and k_cf in _SUBJECT_MAP_PERSON_KEYS:
-                declared_sum += _enqueue_person_collection(
-                    v,
-                    event_idx=event_idx,
-                    node_idx=node_idx,
-                    key=f"subjects.{k_cf}",
-                    distinct_subjects=distinct_subjects,
-                    stack=stack,
-                    depth=depth,
+            effective_pk = (
+                person_key if person_key is not None else child_container_person_key
+            )
+
+            if in_subjects_map:
+                if (
+                    effective_pk is None
+                    and k_cf in _ACCESS_INTERNAL_ID_BUCKETS
+                    and event_literal in _ACCESS_SUBJECT_MAP_LITERALS
+                ):
+                    if isinstance(v, (list, tuple)):
+                        stack.append((v, depth + 1, None, None, False, 0))
+                    elif isinstance(v, Mapping):
+                        stack.append((v, depth + 1, "subjects", None, False, 0))
+                    continue
+                if k_cf in _SUBJECT_MAP_PERSON_KEYS:
+                    declared_sum += _enqueue_person_collection(
+                        v,
+                        event_idx=event_idx,
+                        node_idx=node_idx,
+                        key=f"subjects.{k_cf}",
+                        distinct_subjects=distinct_subjects,
+                        stack=stack,
+                        depth=depth,
+                    )
+                    continue
+                _add_person_ref(
+                    distinct_subjects,
+                    k,
+                    fallback_token=(
+                        f"__anon_map__:{event_idx}:{node_idx}:subjects:{sub_idx}"
+                    ),
                 )
+                if isinstance(v, (Mapping, list, tuple)):
+                    stack.append((v, depth + 1, "subjects", None, False, 0))
+                elif isinstance(v, str):
+                    if type(v) is not str:
+                        raise PermissionError(
+                            "malformed subjects value in exported event payload; "
+                            "refusing bulk export fail-closed"
+                        )
+                    if v:
+                        _add_person_ref(
+                            distinct_subjects,
+                            v,
+                            fallback_token=(
+                                f"__anon_map_val__:{event_idx}:{node_idx}:"
+                                f"subjects:{sub_idx}"
+                            ),
+                        )
                 continue
 
             if k_cf == "subjects":
                 if v is None:
                     continue
                 if isinstance(v, Mapping):
-                    stack.append((v, depth + 1, None, None, True, 0))
+                    if effective_pk is not None:
+                        stack.append((v, depth + 1, effective_pk, None, False, 0))
+                    else:
+                        stack.append((v, depth + 1, None, None, True, 0))
                 else:
                     declared_sum += _enqueue_person_collection(
                         v,
                         event_idx=event_idx,
                         node_idx=node_idx,
-                        key="subjects",
+                        key=effective_pk if effective_pk is not None else "subjects",
                         distinct_subjects=distinct_subjects,
                         stack=stack,
                         depth=depth,
@@ -720,12 +788,31 @@ def _reassessed_dedup_key(event: Mapping[str, Any]) -> tuple[str, str] | None:
 
 def _build_snapshot_notice_lineage(
     events: Sequence[Mapping[str, Any]],
+    *,
+    snapshot_notice_links: Sequence[tuple[str, str, str]] | None = None,
 ) -> dict[tuple[str, str], str]:
     """Map `(card_id, snapshot_id) -> notice_id` ONLY when verified exact-`str`
     UUID lineage on the SAME `card_id` unambiguously links `snapshot_id` (or
     `new_snapshot_id`) to a single canonical `notice_id` via an event in
-    `_NOTICE_LINEAGE_LITERALS`."""
+    `_NOTICE_LINEAGE_LITERALS` or a DB-verified `(card_id, snapshot_id, notice_id)`
+    triple from `spine.notices JOIN spine.approvals`."""
     snapshot_to_notices: dict[tuple[str, str], set[str]] = {}
+    if snapshot_notice_links is not None:
+        for triple in snapshot_notice_links:
+            if not isinstance(triple, tuple) or len(triple) != 3:
+                continue
+            raw_card, raw_snap, raw_notice = triple
+            clean_card = _canonical_exact_str_uuid(raw_card, field="card_id")
+            clean_snap = _canonical_exact_str_uuid(raw_snap, field="snapshot_id")
+            clean_notice = _canonical_exact_str_uuid(raw_notice, field="notice_id")
+            if (
+                clean_card is not None
+                and clean_snap is not None
+                and clean_notice is not None
+            ):
+                snapshot_to_notices.setdefault((clean_card, clean_snap), set()).add(
+                    clean_notice
+                )
     for event in events:
         if not isinstance(event, Mapping):
             continue
@@ -791,36 +878,43 @@ def _notice_lifecycle_dedup_key(
     return (clean_card, linked_notice) if linked_notice is not None else None
 
 
-def _is_active_bulk_export_ceremony_event(
+def _active_bulk_export_ceremony_act(
     event: Mapping[str, Any],
     *,
     request_id: str,
-) -> bool:
-    """True strictly for folded card-free `dual_control` ceremony rows belonging
-    to the exact active `bulk_person_export` `request_id` being executed now."""
+    target_ref: str | None = None,
+) -> str | None:
+    """Return `'initiated'` or `'countersigned'` strictly for folded card-free
+    `dual_control` ceremony rows belonging to the exact active
+    `bulk_person_export` `request_id` (and matching `target_ref` when given)."""
     if event.get("card_id") is not None:
-        return False
+        return None
     literal = event.get("literal")
     if type(literal) is not str or literal != _dual_control.DUAL_CONTROL_EVENT_LITERAL:
-        return False
+        return None
     payload = event.get("payload")
     if not isinstance(payload, Mapping):
-        return False
+        return None
     scope = payload.get("scope")
     power_kind = payload.get("power_kind")
+    act = payload.get("act")
     if (
         type(scope) is not str
         or scope != "dual_control"
         or type(power_kind) is not str
         or power_kind != _dual_control.POWER_BULK_PERSON_EXPORT
+        or type(act) is not str
+        or act not in ("initiated", "countersigned")
     ):
-        return False
-    if "act" in payload:
-        act = payload.get("act")
-        if type(act) is not str or act not in ("initiated", "countersigned"):
-            return False
+        return None
+    if target_ref is not None:
+        ev_target = payload.get("target_ref")
+        if type(ev_target) is not str or ev_target != target_ref:
+            return None
     ev_req_id = _canonical_exact_str_uuid(payload.get("request_id"), field="request_id")
-    return ev_req_id == request_id
+    if ev_req_id != request_id:
+        return None
+    return act
 
 
 def estimate_exported_subjects(
@@ -828,6 +922,8 @@ def estimate_exported_subjects(
     *,
     snapshot_subject_sum: int = 0,
     exclude_dual_control_request_id: str | None = None,
+    exclude_dual_control_target_ref: str | None = None,
+    snapshot_notice_links: Sequence[tuple[str, str, str]] | None = None,
 ) -> int:
     """Compute the fail-closed affected-subject count for an exported event list.
 
@@ -835,9 +931,9 @@ def estimate_exported_subjects(
       - `snapshot_subject_sum` (from `spine.impact_snapshots`),
       - distinct person subjects observed across event actors (for every event
         whose `actor_type` is not an exact `str` in `('ai_run', 'system_job')`,
-        excluding only the active bulk-export ceremony's own folded rows when
-        `exclude_dual_control_request_id` is supplied) and across all event
-        payloads, and
+        excluding at most one `'initiated'` row and one `'countersigned'` row
+        for the active bulk-export ceremony when `exclude_dual_control_request_id`
+        is supplied) and across all event payloads, and
       - `deduped_declared_sum`: the sum of declared subject counts across
         exported events, keeping all nested `declared_sum` strictly additive
         while deduplicating ONLY top-level audience counts across verified
@@ -857,21 +953,41 @@ def estimate_exported_subjects(
         if exclude_dual_control_request_id is not None
         else None
     )
-    linked_notice_for_snapshot = _build_snapshot_notice_lineage(events)
+    if exclude_dual_control_target_ref is not None:
+        if type(exclude_dual_control_target_ref) is not str:
+            raise ValueError("exclude_dual_control_target_ref must be an exact str")
+        canon_exclude_target: str | None = _dual_control.validate_target_ref(
+            exclude_dual_control_target_ref
+        )
+    else:
+        canon_exclude_target = None
+    linked_notice_for_snapshot = _build_snapshot_notice_lineage(
+        events,
+        snapshot_notice_links=snapshot_notice_links,
+    )
     distinct_subjects: set[str] = set()
     event_subject_sum = 0
     notice_max_by_key: dict[tuple[str, str], int] = {}
+    excluded_ceremony_acts: set[str] = set()
     for idx, event in enumerate(events):
         if not isinstance(event, Mapping):
             raise PermissionError(
                 "malformed exported event row; refusing bulk export fail-closed"
             )
-        is_active_ceremony = (
-            canon_exclude_req is not None
-            and _is_active_bulk_export_ceremony_event(
-                event, request_id=canon_exclude_req
+        ceremony_act = (
+            _active_bulk_export_ceremony_act(
+                event,
+                request_id=canon_exclude_req,
+                target_ref=canon_exclude_target,
             )
+            if canon_exclude_req is not None
+            else None
         )
+        is_active_ceremony = (
+            ceremony_act is not None and ceremony_act not in excluded_ceremony_acts
+        )
+        if is_active_ceremony:
+            excluded_ceremony_acts.add(ceremony_act)
         if not is_active_ceremony and not _is_machine_actor_type(
             event.get("actor_type")
         ):
@@ -1134,18 +1250,82 @@ def _read_chain_snapshot(
         return _read_chain_rows(cur, tenant_id=tenant_id, card_id=card_id)
 
 
+def _read_snapshot_notice_links(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str | None,
+) -> list[tuple[str, str, str]]:
+    """Read authoritative `(card_id, snapshot_id, notice_id)` lineage triples
+    from `spine.notices JOIN spine.approvals` inside the export snapshot tx."""
+    assert_session_tenant(cur, tenant_id)
+    if card_id is None:
+        cur.execute(
+            "SELECT n.card_id::text, a.artifact->>'snapshot_id', n.notice_id::text "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id "
+            " AND a.approval_id = n.approval_id "
+            " AND a.card_id = n.card_id "
+            "WHERE n.tenant_id = %s "
+            "  AND a.artifact ? 'snapshot_id'",
+            (tenant_id,),
+        )
+    else:
+        cur.execute(
+            "SELECT n.card_id::text, a.artifact->>'snapshot_id', n.notice_id::text "
+            "FROM spine.notices n "
+            "JOIN spine.approvals a "
+            "  ON a.tenant_id = n.tenant_id "
+            " AND a.approval_id = n.approval_id "
+            " AND a.card_id = n.card_id "
+            "WHERE n.tenant_id = %s "
+            "  AND n.card_id = %s "
+            "  AND a.artifact ? 'snapshot_id'",
+            (tenant_id, card_id),
+        )
+    links: list[tuple[str, str, str]] = []
+    for row in cur.fetchall():
+        if len(row) != 3:
+            continue
+        raw_card, raw_snap, raw_notice = row
+        c_str = str(raw_card) if type(raw_card) is UUID else raw_card
+        s_str = str(raw_snap) if type(raw_snap) is UUID else raw_snap
+        n_str = str(raw_notice) if type(raw_notice) is UUID else raw_notice
+        if type(c_str) is str and type(s_str) is str and type(n_str) is str:
+            links.append((c_str, s_str, n_str))
+    return links
+
+
 def _read_export_snapshot(
     conn,
     *,
     tenant_id: str,
     card_id: str,
     scoped: bool,
-) -> tuple[list[dict], list[dict], list[dict], int, int]:
-    """Read `(events, card_merkle, checkpoints, threshold, snapshot_sum)` in
-    one consistent `REPEATABLE READ READ ONLY` transaction when `conn` is an
-    autocommit `IDLE` connection (preserving caller transactions otherwise)."""
+) -> tuple[
+    list[dict],
+    list[dict],
+    list[dict],
+    int,
+    int,
+    list[tuple[str, str, str]],
+]:
+    """Read `(events, card_merkle, checkpoints, threshold, snapshot_sum,
+    snapshot_notice_links)` in one consistent `REPEATABLE READ READ ONLY`
+    transaction when `conn` is an autocommit `IDLE` connection (preserving
+    caller transactions otherwise)."""
 
-    def _run_reads(cur) -> tuple[list[dict], list[dict], list[dict], int, int]:
+    def _run_reads(
+        cur,
+    ) -> tuple[
+        list[dict],
+        list[dict],
+        list[dict],
+        int,
+        int,
+        list[tuple[str, str, str]],
+    ]:
         events, card_merkle, checkpoints = _read_chain_rows(
             cur,
             tenant_id=tenant_id,
@@ -1157,7 +1337,29 @@ def _read_export_snapshot(
             tenant_id=tenant_id,
             card_id=card_id if scoped else None,
         )
-        return events, card_merkle, checkpoints, threshold, snapshot_sum
+        has_impact_assessed = any(
+            type(e.get("literal")) is str
+            and e.get("literal") == "impact.assessed"
+            and (not scoped or e.get("card_id") == card_id)
+            for e in events
+        )
+        snapshot_notice_links = (
+            _read_snapshot_notice_links(
+                cur,
+                tenant_id=tenant_id,
+                card_id=card_id if scoped else None,
+            )
+            if has_impact_assessed
+            else []
+        )
+        return (
+            events,
+            card_merkle,
+            checkpoints,
+            threshold,
+            snapshot_sum,
+            snapshot_notice_links,
+        )
 
     if _can_open_readonly_snapshot(conn):
         with conn.transaction():
@@ -1369,7 +1571,14 @@ def plan_bulk_export(
         raise ValueError("scoped must be a bool")
     canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
     canon_card = _canonicalize_exact_uuid(card_id, field="card_id")
-    events, _card_merkle, checkpoints, threshold, snapshot_sum = _read_export_snapshot(
+    (
+        events,
+        _card_merkle,
+        checkpoints,
+        threshold,
+        snapshot_sum,
+        snapshot_notice_links,
+    ) = _read_export_snapshot(
         conn,
         tenant_id=canon_tenant,
         card_id=canon_card,
@@ -1387,6 +1596,7 @@ def plan_bulk_export(
     subject_count = estimate_exported_subjects(
         exported_events,
         snapshot_subject_sum=snapshot_sum,
+        snapshot_notice_links=snapshot_notice_links,
     )
     export_scope = export_scope_for_card(canon_card, scoped=scoped)
     query_hash = compute_export_query_hash(
@@ -1435,7 +1645,14 @@ def export_card(
         dual_control_zone=dual_control_zone,
         executed_by_ref=executed_by_ref,
     )
-    events, card_merkle, checkpoints, threshold, snapshot_sum = _read_export_snapshot(
+    (
+        events,
+        card_merkle,
+        checkpoints,
+        threshold,
+        snapshot_sum,
+        snapshot_notice_links,
+    ) = _read_export_snapshot(
         conn,
         tenant_id=canon_tenant,
         card_id=canon_card,
@@ -1444,12 +1661,17 @@ def export_card(
     raw_subject_count = estimate_exported_subjects(
         events,
         snapshot_subject_sum=snapshot_sum,
+        snapshot_notice_links=snapshot_notice_links,
     )
     if req_id is not None and raw_subject_count > threshold:
         adjusted_count = estimate_exported_subjects(
             events,
             snapshot_subject_sum=snapshot_sum,
             exclude_dual_control_request_id=req_id,
+            exclude_dual_control_target_ref=export_scope_for_card(
+                canon_card, scoped=False
+            ),
+            snapshot_notice_links=snapshot_notice_links,
         )
         subject_count = (
             adjusted_count if adjusted_count > threshold else raw_subject_count
@@ -1535,7 +1757,14 @@ def export_card_scoped(
         dual_control_zone=dual_control_zone,
         executed_by_ref=executed_by_ref,
     )
-    events, card_merkle, checkpoints, threshold, snapshot_sum = _read_export_snapshot(
+    (
+        events,
+        card_merkle,
+        checkpoints,
+        threshold,
+        snapshot_sum,
+        snapshot_notice_links,
+    ) = _read_export_snapshot(
         conn,
         tenant_id=canon_tenant,
         card_id=canon_card,
@@ -1549,6 +1778,7 @@ def export_card_scoped(
     subject_count = estimate_exported_subjects(
         own,
         snapshot_subject_sum=snapshot_sum,
+        snapshot_notice_links=snapshot_notice_links,
     )
     _enforce_bulk_export_dual_control(
         conn,

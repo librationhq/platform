@@ -94,6 +94,7 @@ class _ExportFakeDB(_FakeDB):
         self.add_role(T1, "shield-backup", "shield_backup", None)
         self.fake_merkle: dict[str, list[tuple]] = {}
         self.fake_checkpoints: dict[str, list[tuple]] = {}
+        self.fake_snapshot_notice_links: dict[str, list[tuple[str, str, str]]] = {}
         self.clock_now: datetime = BASE_NOW + timedelta(seconds=30)
         self.clock_calls: list[tuple[int, bool]] = []
         self.readonly_snapshot_count: int = 0
@@ -200,6 +201,15 @@ class _ExportFakeCursor(_FakeCursor):
             tenant_sum = sum(vals)
             has_neg = any(v < 0 for v in vals)
             self._rows = [(tenant_sum, has_neg)]
+            return
+
+        if "FROM spine.notices n JOIN spine.approvals a" in norm:
+            t_id = params[0]
+            rows = list(self.conn.db.fake_snapshot_notice_links.get(t_id, []))
+            if "AND n.card_id = %s" in norm:
+                c_id = str(params[1])
+                rows = [r for r in rows if str(r[0]) == c_id]
+            self._rows = rows
             return
 
         if "FROM spine.card_merkle WHERE tenant_id = %s" in norm:
@@ -3302,6 +3312,417 @@ class ExportDualControlUnitTests(unittest.TestCase):
                 dual_control_request_id=req_exp.request_id,
             )
         self.assertEqual(self.db.requests[req_exp.request_id]["state"], "countersigned")
+
+    # ── 13. Brutal Local Attacker Round 3 cures (1 P0 / 2 P1 / 1 P2) ───
+
+    def test_attacker_r3_p0_subjects_container_bypass_and_denylist_closed(self):
+        emails_200 = [f"subj-victim-{i:04d}@example.edu" for i in range(200)]
+
+        # 5 concrete exploits that previously bypassed via "subjects"
+        exploit_cases = [
+            (
+                "members_subjects_map",
+                "report.received",
+                {"members": {"subjects": {e: 1 for e in emails_200}}},
+            ),
+            (
+                "members_list_item_subjects_card_on_member_view",
+                "access.member_view",
+                {"members": [{"subjects": {"card": emails_200}}]},
+            ),
+            (
+                "subjects_arbitrary_items_list",
+                "report.received",
+                {"subjects": {"items": emails_200}},
+            ),
+            (
+                "subjects_email_keys_map",
+                "report.received",
+                {"subjects": {e: "affected" for e in emails_200}},
+            ),
+            (
+                "subjects_card_list_on_non_access_literal",
+                "report.received",
+                {"subjects": {"card": emails_200}},
+            ),
+            (
+                "subjects_arbitrary_items_on_member_view",
+                "access.member_view",
+                {"subjects": {"items": emails_200}},
+            ),
+        ]
+        for label, lit, payload in exploit_cases:
+            with self.subTest(exploit=label):
+                self.db.seed_events(
+                    T1,
+                    [_event_row(1, card_id=CARD_1, literal=lit, payload=payload)],
+                )
+                plan = export_mod.plan_bulk_export(
+                    self.conn, tenant_id=T1, card_id=CARD_1
+                )
+                self.assertGreaterEqual(plan["subject_count"], 200)
+                with self.assertRaises(PermissionError):
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Non-regression: access.member_view / export_generated / audience_viewed
+        # internal-ID buckets stay 0 while nested counts inside them are still scanned.
+        for access_lit in (
+            "access.member_view",
+            "access.export_generated",
+            "access.audience_viewed",
+        ):
+            with self.subTest(access_lit=access_lit):
+                self.db.seed_events(
+                    T1,
+                    [
+                        _event_row(
+                            1,
+                            card_id=CARD_1,
+                            literal=access_lit,
+                            payload={
+                                "scope": "card_view",
+                                "subjects": {
+                                    "card": [CARD_1],
+                                    "notice": ["00000000-0000-4000-8000-000000000009"],
+                                    "record_request": ["rr-0001"],
+                                },
+                                "count": 200,
+                            },
+                        )
+                    ],
+                )
+                self.assertEqual(
+                    export_mod.plan_bulk_export(
+                        self.conn, tenant_id=T1, card_id=CARD_1
+                    )["subject_count"],
+                    0,
+                )
+
+    def test_attacker_r3_p1_real_production_notice_approval_snapshot_lineage(self):
+        # Nonexistent "notice.composed" is removed from _NOTICE_LINEAGE_LITERALS.
+        self.assertNotIn("notice.composed", export_mod._NOTICE_LINEAGE_LITERALS)
+
+        snap_1 = "00000000-0000-4000-8000-00000000a201"
+        snap_2 = "00000000-0000-4000-8000-00000000a202"
+        notice_1 = "00000000-0000-4000-8000-00000000b201"
+        notice_2 = "00000000-0000-4000-8000-00000000b202"
+        approval_1 = "00000000-0000-4000-8000-00000000c201"
+
+        # 1. EXACT real compose.py + send.py payloads (NO snapshot_id in notice.drafted/
+        # notice.approved/notice.dispatched!) + spine.notices JOIN spine.approvals link:
+        # 80-recipient single card -> subject_count == 80 (ALLOWED!)
+        self.db.fake_snapshot_notice_links[T1] = [(CARD_1, snap_1, notice_1)]
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="impact.assessed",
+                    payload={"snapshot_id": snap_1, "recipient_count": 80},
+                ),
+                _event_row(
+                    2,
+                    card_id=CARD_1,
+                    literal="notice.drafted",
+                    payload={"notice_id": notice_1, "audience_idx": 0},
+                ),
+                _event_row(
+                    3,
+                    card_id=CARD_1,
+                    literal="notice.approved",
+                    actor_type="human",
+                    actor_ref="dean-rivera",
+                    payload={"notice_id": notice_1, "approval_id": approval_1},
+                ),
+                _event_row(
+                    4,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={
+                        "notice_id": notice_1,
+                        "signed_count": 80,
+                        "recipient_count": 80,
+                        "withdrawn_count": 0,
+                    },
+                ),
+            ],
+        )
+        plan_80 = export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(plan_80["subject_count"], 80)
+        self.assertFalse(plan_80["requires_dual_control"])
+        bundle_80 = export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(len(bundle_80["events"]), 4)
+
+        # 2. Real production 76-recipient reassessed card (S1 linked via DB approval,
+        # S2 linked via impact.reassessed payload) -> subject_count == 76 (ALLOWED!)
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="impact.assessed",
+                    payload={"snapshot_id": snap_1, "recipient_count": 76},
+                ),
+                _event_row(
+                    2,
+                    card_id=CARD_1,
+                    literal="notice.drafted",
+                    payload={"notice_id": notice_1, "audience_idx": 0},
+                ),
+                _event_row(
+                    3,
+                    card_id=CARD_1,
+                    literal="notice.approved",
+                    actor_type="human",
+                    actor_ref="dean-rivera",
+                    payload={"notice_id": notice_1, "approval_id": approval_1},
+                ),
+                _event_row(
+                    4,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={
+                        "notice_id": notice_1,
+                        "signed_count": 76,
+                        "recipient_count": 76,
+                        "withdrawn_count": 0,
+                    },
+                ),
+                _event_row(
+                    5,
+                    card_id=CARD_1,
+                    literal="impact.assessed",
+                    payload={"snapshot_id": snap_2, "recipient_count": 76},
+                ),
+                _event_row(
+                    6,
+                    card_id=CARD_1,
+                    literal="impact.reassessed",
+                    payload={
+                        "notice_id": notice_1,
+                        "snapshot_id": snap_2,
+                        "previous_count": 76,
+                        "recipient_count": 76,
+                    },
+                ),
+            ],
+        )
+        plan_76 = export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(plan_76["subject_count"], 76)
+        self.assertFalse(plan_76["requires_dual_control"])
+        bundle_76 = export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.assertEqual(len(bundle_76["events"]), 6)
+
+        # 3. Anti-evasion: shared-snapshot bridge across 2 notices in DB stays additive!
+        self.db.fake_snapshot_notice_links[T1] = [
+            (CARD_1, snap_1, notice_1),
+            (CARD_1, snap_1, notice_2),
+        ]
+        self.db.seed_events(
+            T1,
+            [
+                _event_row(
+                    1,
+                    card_id=CARD_1,
+                    literal="impact.assessed",
+                    payload={"snapshot_id": snap_1, "recipient_count": 80},
+                ),
+                _event_row(
+                    2,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={"notice_id": notice_1, "recipient_count": 80},
+                ),
+                _event_row(
+                    3,
+                    card_id=CARD_1,
+                    literal="notice.dispatched",
+                    payload={"notice_id": notice_2, "recipient_count": 80},
+                ),
+            ],
+        )
+        self.assertGreaterEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            160,
+        )
+        with self.assertRaises(PermissionError):
+            export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+        self.db.fake_snapshot_notice_links.clear()
+
+    def test_attacker_r3_p1_ceremony_exclusion_requires_act_target_ref_and_bounded_per_act(
+        self,
+    ):
+        # 151 real student rows + valid grant committed to 151 subjects
+        base_151 = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                literal="delivery.endpoint_suppressed",
+                payload={"member_ref": f"stu-{i:04d}"},
+            )
+            for i in range(151)
+        ]
+        self.db.seed_events(T1, base_151)
+        req_151 = _grant_bulk_export(
+            self.conn,
+            card_id=CARD_1,
+            subject_count=151,
+            first_actor_ref="dean-rivera",
+            second_actor_ref="shield-officer",
+        )
+        scope_card_1 = export_mod.export_scope_for_card(CARD_1, scoped=False)
+
+        # (a) 200 crafted rows missing "act" MUST NOT be excluded (351 != 151 -> refused!)
+        rows_missing_act = list(base_151) + [
+            _event_row(
+                152 + i,
+                card_id=None,
+                literal="access.holder_registered",
+                actor_type="human",
+                actor_ref=f"smuggled-no-act-{i:04d}",
+                payload={
+                    "scope": "dual_control",
+                    "request_id": req_151.request_id,
+                    "power_kind": "bulk_person_export",
+                    "target_ref": scope_card_1,
+                },
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows_missing_act)
+        with self.assertRaises(ValueError):
+            export_mod.export_card(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                dual_control_request_id=req_151.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # (b) 200 crafted rows with act="initiated" + matching request_id + matching
+        # target_ref MUST cap exclusion at ONE initiated row (350 != 151 -> refused!)
+        rows_flood = list(base_151) + [
+            _event_row(
+                152 + i,
+                card_id=None,
+                literal="access.holder_registered",
+                actor_type="human",
+                actor_ref=f"smuggled-flood-{i:04d}",
+                payload={
+                    "scope": "dual_control",
+                    "act": "initiated" if i % 2 == 0 else "countersigned",
+                    "request_id": req_151.request_id,
+                    "power_kind": "bulk_person_export",
+                    "target_ref": scope_card_1,
+                },
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows_flood)
+        with self.assertRaises(ValueError):
+            export_mod.export_card(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                dual_control_request_id=req_151.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+
+        # (c) Rows with wrong target_ref (e.g. CARD_2) MUST NOT be excluded (153 != 151)
+        rows_wrong_target = list(base_151) + [
+            _event_row(
+                152,
+                card_id=None,
+                literal="access.holder_registered",
+                actor_type="human",
+                actor_ref="dean-rivera",
+                payload={
+                    "scope": "dual_control",
+                    "act": "initiated",
+                    "request_id": req_151.request_id,
+                    "power_kind": "bulk_person_export",
+                    "target_ref": export_mod.export_scope_for_card(CARD_2, scoped=False),
+                },
+            ),
+            _event_row(
+                153,
+                card_id=None,
+                literal="access.holder_registered",
+                actor_type="human",
+                actor_ref="shield-officer",
+                payload={
+                    "scope": "dual_control",
+                    "act": "countersigned",
+                    "request_id": req_151.request_id,
+                    "power_kind": "bulk_person_export",
+                    "target_ref": export_mod.export_scope_for_card(CARD_2, scoped=False),
+                },
+            ),
+        ]
+        self.db.seed_events(T1, rows_wrong_target)
+        with self.assertRaises(ValueError):
+            export_mod.export_card(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                dual_control_request_id=req_151.request_id,
+                dual_control_now=BASE_NOW + timedelta(seconds=20),
+            )
+        # Grant was NEVER burned by any of the three refused attempts!
+        self.assertEqual(self.db.requests[req_151.request_id]["state"], "countersigned")
+
+    def test_attacker_r3_p2_nfkc_fullwidth_anonymous_and_combining_marks_do_not_collapse(
+        self,
+    ):
+        for label, bad_ref in (
+            ("fullwidth_anonymous", "\uff41\uff4e\uff4f\uff4e\uff59\uff4d\uff4f\uff55\uff53"),
+            ("fullwidth_ANONYMOUS", "\uff21\uff2e\uff2f\uff2e\uff39\uff2d\uff2f\uff35\uff33"),
+            ("standalone_combining_acute", "\u0301"),
+            ("multiple_combining_marks", "\u0301\u0308"),
+        ):
+            with self.subTest(bad_ref=label):
+                rows = [
+                    _event_row(
+                        i + 1,
+                        card_id=CARD_1,
+                        actor_type="human",
+                        actor_ref=bad_ref,
+                        payload={},
+                    )
+                    for i in range(200)
+                ]
+                self.db.seed_events(T1, rows)
+                self.assertEqual(
+                    export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                        "subject_count"
+                    ],
+                    200,
+                )
+                with self.assertRaises(PermissionError):
+                    export_mod.export_card(self.conn, tenant_id=T1, card_id=CARD_1)
+
+        # Non-regression: accented real name ("Jose\u0301") still deduplicates cleanly!
+        rows_accented = [
+            _event_row(
+                i + 1,
+                card_id=CARD_1,
+                actor_type="human",
+                actor_ref="Jose\u0301",
+                payload={},
+            )
+            for i in range(200)
+        ]
+        self.db.seed_events(T1, rows_accented)
+        self.assertEqual(
+            export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1)[
+                "subject_count"
+            ],
+            1,
+        )
 
 
 if __name__ == "__main__":
