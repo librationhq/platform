@@ -81,6 +81,7 @@ from pydantic import BaseModel, ConfigDict
 # skeptic's verifier fails. The import direction is safe for the verifier's
 # doctrine — it still imports nothing from a producer; a reader imports IT.
 from packages.spine.proof.verify import _canonical
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 #: The layers a DB-side walk can prove without a CA. Named in the payload so
@@ -333,7 +334,6 @@ WHERE tenant_id = %(t)s
 ORDER BY row_kind, seq
 """
 
-_MAX_UNWRAP_DEPTH = 16
 _STRICT_UUID_RE = re.compile(
     r"^(?:[0-9a-f]{32}|"
     r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
@@ -343,59 +343,101 @@ _STRICT_UUID_RE = re.compile(
 def _is_stripped_seat_char(ch: str) -> bool:
     """True for code points stripped before and after NFKC in W6-3 seat
     canonicalization: all Unicode C* (Cc, Cf, Cs, Co, Cn), all Z* (Zs, Zl,
-    Zp), all Python `str.isspace()` whitespace, and all non-Cf Unicode
-    `Default_Ignorable_Code_Point` ranges."""
-    if ch.isspace():
+    Zp), all Python `str.isspace()` whitespace, all non-Cf Unicode
+    `Default_Ignorable_Code_Point` ranges, and invisible blank/filler code
+    points (`U+2800`, `U+13441`, `U+13442`, `U+16FE4`, `U+1BC9D`, `U+1D159`)."""
+    if str.isspace(ch):
         return True
     if unicodedata.category(ch)[0] in ("C", "Z"):
         return True
     cp = ord(ch)
     return (
-        cp in (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x3164, 0xFFA0)
+        cp in (
+            0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164, 0xFFA0,
+            0x13441, 0x13442, 0x16FE4, 0x1BC9D, 0x1D159,
+        )
         or 0x180B <= cp <= 0x180F
         or 0xFE00 <= cp <= 0xFE0F
         or 0xE0100 <= cp <= 0xE01EF
     )
 
 
-def _canonical_seat_ref(raw: object) -> str | None:
-    """Canonicalize a seat handle or UUID ref for W6-3 comparison.
+def _canonical_seat_ref_parts(raw: object) -> tuple[str, str, bool] | None:
+    """Return ``(folded_canon, exact_case_canon, is_uuid)`` for W6-3 seat
+    canonicalization, or ``None`` when ``raw`` carries no canonicalizable claim.
 
-    Strips all Unicode `C*` (Cc, Cf, Cs, Co, Cn), `Z*` (Zs, Zl, Zp), Python
-    `str.isspace()` whitespace, and non-`Cf` `Default_Ignorable_Code_Point`
-    characters BOTH before and after NFKC normalization, applies `.casefold()`,
-    and does a bounded recursive unwrap of `{...}` and `urn:uuid:` / `uuid:` /
-    `urn:` wrappers. Normalizes to lowercase dashed UUID ONLY when the
-    unwrapped core is a strict 32-hex or 8-4-4-4-12 UUID; non-UUID handles
-    stay intact.
+    - Uses exact ``type(raw) is uuid.UUID`` / ``type(raw) is str`` checks and
+      unbound base accessors (``uuid.UUID.int.__get__``,
+      ``str.__getitem__(raw, slice(None))``, ``str.casefold``,
+      ``str.startswith``) so adversarial ``str`` / ``uuid.UUID`` subclasses
+      cannot spoof ``__iter__``, ``casefold``, ``strip``, ``__str__``, or
+      ``hex`` (#3167).
+    - Strips all Unicode ``C*``, ``Z*``, ``str.isspace()``, and non-``Cf``
+      ``Default_Ignorable_Code_Point`` characters BEFORE and AFTER NFKC.
+    - Iteratively peels arbitrary-depth symmetric or asymmetric ``{`` / ``}``
+      braces and ``urn:uuid:`` / ``uuid:`` / ``urn:`` prefixes in O(N) time
+      (index-based, zero recursion) and normalizes to lowercase dashed UUID
+      ONLY when the unwrapped core matches ``_STRICT_UUID_RE``.
     """
+    if type(raw) is uuid.UUID:
+        u = uuid.UUID.__str__(raw)
+        return (u, u, True)
     if isinstance(raw, uuid.UUID):
-        return str(raw).lower()
-    if not isinstance(raw, str):
+        try:
+            raw_int = uuid.UUID.int.__get__(raw, uuid.UUID)
+        except AttributeError:
+            return None
+        if type(raw_int) is int and 0 <= raw_int < (1 << 128):
+            u = uuid.UUID.__str__(uuid.UUID(int=raw_int))
+            return (u, u, True)
         return None
-    s = "".join(ch for ch in raw if not _is_stripped_seat_char(ch))
+    if type(raw) is str:
+        exact = raw
+    elif isinstance(raw, str):
+        exact = str.__getitem__(raw, slice(None))
+    else:
+        return None
+
+    s = "".join(ch for ch in exact if not _is_stripped_seat_char(ch))
     s = unicodedata.normalize("NFKC", s)
     s = "".join(ch for ch in s if not _is_stripped_seat_char(ch))
-    s = s.casefold()
     if not s:
         return None
-    base = s
-    candidate = base
-    for _ in range(_MAX_UNWRAP_DEPTH):
-        if len(candidate) >= 2 and candidate[0] == "{" and candidate[-1] == "}":
-            candidate = candidate[1:-1]
-            continue
-        unwrapped = False
-        for prefix in ("urn:uuid:", "uuid:", "urn:"):
-            if candidate.startswith(prefix):
-                candidate = candidate[len(prefix):]
-                unwrapped = True
-                break
-        if not unwrapped:
+    exact_case = s
+    base = str.casefold(s)
+
+    start = 0
+    end = len(base)
+    while start < end:
+        progressed = False
+        while start < end and base[start] in ("{", "}"):
+            start += 1
+            progressed = True
+        while start < end and base[end - 1] in ("{", "}"):
+            end -= 1
+            progressed = True
+        if str.startswith(base, "urn:uuid:", start, end):
+            start += 9
+            progressed = True
+        elif str.startswith(base, "uuid:", start, end):
+            start += 5
+            progressed = True
+        elif str.startswith(base, "urn:", start, end):
+            start += 4
+            progressed = True
+        if not progressed:
             break
+    candidate = base[start:end]
     if _STRICT_UUID_RE.match(candidate):
-        return str(uuid.UUID(candidate))
-    return base
+        u = str(uuid.UUID(candidate))
+        return (u, u, True)
+    return (base, exact_case, False)
+
+
+def _canonical_seat_ref(raw: object) -> str | None:
+    """Canonicalize a seat handle or UUID ref for W6-3 comparison."""
+    parts = _canonical_seat_ref_parts(raw)
+    return parts[0] if parts is not None else None
 
 
 @contextmanager
@@ -429,40 +471,162 @@ def _read_snapshot(conn):
         )
 
 
+def _collect_caller_claims(
+    reader_seat: object,
+    operator_id: object,
+    guc_vals,
+) -> tuple[list[tuple[str, str, bool]], bool]:
+    """Parse explicit caller identity args and the four W6-3 session GUCs.
+
+    Returns ``(parts, has_unparseable_claim)`` where ``has_unparseable_claim``
+    is ``True`` if an explicit non-``None`` caller argument or a non-empty GUC
+    failed to canonicalize to a seat ref (so elevated cards fail closed).
+    """
+    parts: list[tuple[str, str, bool]] = []
+    has_unparseable = False
+    for raw in (reader_seat, operator_id):
+        if raw is None:
+            continue
+        parsed = _canonical_seat_ref_parts(raw)
+        if parsed is None:
+            has_unparseable = True
+        else:
+            parts.append(parsed)
+    for raw in guc_vals:
+        if raw is None or (type(raw) is str and raw == ""):
+            continue
+        parsed = _canonical_seat_ref_parts(raw)
+        if parsed is None:
+            has_unparseable = True
+        else:
+            parts.append(parsed)
+    return parts, has_unparseable
+
+
+def _handle_matches_operator(
+    raw_exact: str,
+    raw_folded: str,
+    op_exact: str,
+    op_folded: str,
+    exact_op_handles: set[str],
+) -> bool:
+    """Match a handle claim against a single case-sensitive ``spine.operators``
+    row without fusing distinct case-colliding operator rows (#3167).
+
+    Exact case always matches. A case-variant (``raw_folded == op_folded``
+    with ``raw_exact != op_exact``) matches fail-closed UNLESS ``raw_exact``
+    is itself an exact handle of another operator row in ``spine.operators``.
+    """
+    if raw_exact == op_exact:
+        return True
+    if raw_folded != op_folded:
+        return False
+    return raw_exact not in exact_op_handles
+
+
 def _check_implicated_claims(
     *,
-    raw_card_id: str,
-    caller_claims: set[str],
+    caller_parts: list[tuple[str, str, bool]],
+    has_unparseable_caller: bool,
     implicated_refs,
     operators_iter,
 ) -> None:
-    if not caller_claims or not implicated_refs:
+    if not implicated_refs:
         return
-    implicated_claims = {
-        canon
+    if has_unparseable_caller:
+        raise LookupError("card_not_found")
+    if not caller_parts:
+        return
+
+    impl_parts = [
+        parsed
         for ref in implicated_refs
-        if (canon := _canonical_seat_ref(ref)) is not None
-    }
-    if not implicated_claims:
-        return
-    if caller_claims & implicated_claims:
-        raise LookupError(raw_card_id)
-    expanded_caller = set(caller_claims)
-    expanded_implicated = set(implicated_claims)
+        if (parsed := _canonical_seat_ref_parts(ref)) is not None
+    ]
+    # Fail CLOSED (#3167): an elevated card carrying non-empty implicated_refs
+    # whose elements all canonicalize to None (e.g. ['\u200b', '   ']) must
+    # never fail open.
+    if not impl_parts:
+        raise LookupError("card_not_found")
+
+    caller_uuids = {folded for folded, _exact, is_uuid in caller_parts if is_uuid}
+    impl_uuids = {folded for folded, _exact, is_uuid in impl_parts if is_uuid}
+    if caller_uuids & impl_uuids:
+        raise LookupError("card_not_found")
+
+    caller_handles = [
+        (exact, folded) for folded, exact, is_uuid in caller_parts if not is_uuid
+    ]
+    impl_handles = [
+        (exact, folded) for folded, exact, is_uuid in impl_parts if not is_uuid
+    ]
+    caller_exact_handles = {exact for exact, _folded in caller_handles}
+    impl_exact_handles = {exact for exact, _folded in impl_handles}
+    if caller_exact_handles & impl_exact_handles:
+        raise LookupError("card_not_found")
+
+    parsed_ops: list[tuple[frozenset[str], str | None, str | None]] = []
+    exact_op_handles: set[str] = set()
     for op_id, op_handle in operators_iter():
-        aliases = {
-            canon
-            for raw in (op_id, op_handle)
-            if (canon := _canonical_seat_ref(raw)) is not None
-        }
-        if not aliases:
+        id_parts = _canonical_seat_ref_parts(op_id)
+        h_parts = _canonical_seat_ref_parts(op_handle)
+        op_uuid = id_parts[0] if (id_parts is not None and id_parts[2]) else None
+        op_handle_uuid = (
+            h_parts[0] if (h_parts is not None and h_parts[2]) else None
+        )
+        op_uuids = frozenset(
+            u for u in (op_uuid, op_handle_uuid) if u is not None
+        )
+        op_exact = (
+            h_parts[1] if (h_parts is not None and not h_parts[2]) else None
+        )
+        op_folded = (
+            h_parts[0] if (h_parts is not None and not h_parts[2]) else None
+        )
+        if op_exact is not None:
+            exact_op_handles.add(op_exact)
+        if op_uuids or op_exact is not None:
+            parsed_ops.append((op_uuids, op_exact, op_folded))
+
+    # Direct case-folded handle match (fail-closed unless BOTH exact strings
+    # name distinct case-sensitive operator rows in spine.operators).
+    for ce, cf in caller_handles:
+        for ie, if_ in impl_handles:
+            if cf == if_ and not (ce in exact_op_handles and ie in exact_op_handles):
+                raise LookupError("card_not_found")
+
+    # Per-operator-row matching (#3167): evaluate whether the SAME operator row
+    # matches BOTH caller and implicated_refs so two distinct case-sensitive
+    # rows like (OP_A, 'Alice') and (OP_B, 'alice') never fuse via casefold,
+    # while UUID-shaped handles (lawful under 0092) alias op_id <-> handle in
+    # both directions across dashed / 32-hex / braced / urn:uuid: spellings.
+    for op_uuids, op_exact, op_folded in parsed_ops:
+        caller_hits = (
+            bool(op_uuids & caller_uuids)
+            or (
+                op_exact is not None
+                and op_folded is not None
+                and any(
+                    _handle_matches_operator(ce, cf, op_exact, op_folded, exact_op_handles)
+                    for ce, cf in caller_handles
+                )
+            )
+        )
+        if not caller_hits:
             continue
-        if aliases & caller_claims:
-            expanded_caller.update(aliases)
-        if aliases & implicated_claims:
-            expanded_implicated.update(aliases)
-    if expanded_caller & expanded_implicated:
-        raise LookupError(raw_card_id)
+        impl_hits = (
+            bool(op_uuids & impl_uuids)
+            or (
+                op_exact is not None
+                and op_folded is not None
+                and any(
+                    _handle_matches_operator(ie, if_, op_exact, op_folded, exact_op_handles)
+                    for ie, if_ in impl_handles
+                )
+            )
+        )
+        if impl_hits:
+            raise LookupError("card_not_found")
 
 
 def _assert_not_implicated_elevated(
@@ -470,28 +634,25 @@ def _assert_not_implicated_elevated(
     *,
     tenant_id: str,
     card_id: uuid.UUID,
-    raw_card_id: str,
     reader_seat: str | None,
     operator_id: str | None,
 ) -> None:
-    """Enforce Floor-2 W6-3 existence-scoping for elevated cards (#2353).
+    """Enforce Floor-2 W6-3 existence-scoping for elevated cards (#2353, #3167).
 
-    Fails closed (raises `LookupError(raw_card_id)`, collapsing onto the flat
-    404 miss before any event or cutoff check) whenever ANY explicit identity
-    (`reader_seat`, `operator_id`) or ANY of the four W6-3 session GUCs
-    (`app.reader_seat`, `app.operator_ref`, `app.reader_operator_id`,
+    Fails closed (raises `LookupError("card_not_found")`, collapsing onto the
+    flat 404 miss before any event or cutoff check) whenever ANY explicit
+    identity (`reader_seat`, `operator_id`) or ANY of the four W6-3 session
+    GUCs (`app.reader_seat`, `app.operator_ref`, `app.reader_operator_id`,
     `app.operator_id`) matches `spine.cards.implicated_refs` on an elevated
     card — directly or via tenant-scoped `spine.operators` handle <-> UUID
-    alias expansion inside the same read snapshot.
+    alias matching inside the same read snapshot.
     """
     cur.execute(_READER_GUCS)
     guc_row = cur.fetchone() or ()
-    caller_claims = {
-        canon
-        for raw in (reader_seat, operator_id, *guc_row)
-        if (canon := _canonical_seat_ref(raw)) is not None
-    }
-    if not caller_claims:
+    caller_parts, has_unparseable_caller = _collect_caller_claims(
+        reader_seat, operator_id, guc_row
+    )
+    if not caller_parts and not has_unparseable_caller:
         return
     cur.execute(_ELEVATED_IMPLICATED, {"t": tenant_id, "card_id": str(card_id)})
     row = cur.fetchone()
@@ -503,8 +664,8 @@ def _assert_not_implicated_elevated(
         return cur.fetchall()
 
     _check_implicated_claims(
-        raw_card_id=raw_card_id,
-        caller_claims=caller_claims,
+        caller_parts=caller_parts,
+        has_unparseable_caller=has_unparseable_caller,
         implicated_refs=row[0],
         operators_iter=_fetch_ops,
     )
@@ -515,7 +676,6 @@ def _fetch_intrans_atomic_snapshot(
     *,
     tenant_id: str,
     card_id: uuid.UUID,
-    raw_card_id: str,
     reader_seat: str | None,
     operator_id: str | None,
 ) -> list[dict]:
@@ -533,14 +693,12 @@ def _fetch_intrans_atomic_snapshot(
         )
     guard = raw_rows[0]
     guc_vals = guard.get("reader_gucs") or ()
-    caller_claims = {
-        canon
-        for raw in (reader_seat, operator_id, *guc_vals)
-        if (canon := _canonical_seat_ref(raw)) is not None
-    }
+    caller_parts, has_unparseable_caller = _collect_caller_claims(
+        reader_seat, operator_id, guc_vals
+    )
     _check_implicated_claims(
-        raw_card_id=raw_card_id,
-        caller_claims=caller_claims,
+        caller_parts=caller_parts,
+        has_unparseable_caller=has_unparseable_caller,
         implicated_refs=guard.get("implicated_refs"),
         operators_iter=lambda: (guard.get("operators") or ()),
     )
@@ -632,6 +790,17 @@ class CardLedger(BaseModel):
     chain: ChainCondition
 
 
+def _as_bytes(raw: object) -> bytes | None:
+    """Convert a stored ``bytea`` column to ``bytes``, or ``None`` if absent
+    or not bytes-like (never turning an int into zero bytes or raising)."""
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        try:
+            return bytes(raw)
+        except (ValueError, TypeError):
+            return None
+    return None
+
+
 def _walk(rows) -> tuple[int, list[str]]:
     """Re-derive CANONICAL and CHAIN over the tenant's events in seq order.
 
@@ -644,7 +813,7 @@ def _walk(rows) -> tuple[int, list[str]]:
     can be doubted.
     """
     breaks: list[str] = []
-    prev = b""
+    prev: bytes | None = b""
     for i, r in enumerate(rows):
         envelope = {
             "tenant_id": str(r["tenant_id"]), "seq": r["seq"],
@@ -653,16 +822,32 @@ def _walk(rows) -> tuple[int, list[str]]:
             "actor": {"type": r["actor_type"], "ref": r["actor_ref"]},
             "payload": r["payload"],
         }
-        canonical = bytes(r["canonical_bytes"])
-        if _canonical(envelope) != canonical:
+        canonical = _as_bytes(r["canonical_bytes"])
+        try:
+            derived_canonical = _canonical(envelope)
+        except (ValueError, TypeError, RecursionError):
+            derived_canonical = None
+        if canonical is None or derived_canonical is None or derived_canonical != canonical:
             breaks.append(f"seq {r['seq']}: the sealed bytes do not reflect "
                           f"the event's own columns (canonical)")
-        got_prev = bytes(r["prev_hash"]) if r["prev_hash"] is not None else b""
-        if got_prev != prev:
-            breaks.append(
-                f"seq {r['seq']}: prev_hash is not the prior row's row_hash"
-                + (" — the chain does not start at genesis" if i == 0 else ""))
-        if hashlib.sha256(prev + canonical).digest() != bytes(r["row_hash"]):
+        if i == 0:
+            # Genesis MUST store SQL NULL (``None``), never non-NULL empty ``b''``.
+            if r["prev_hash"] is not None:
+                breaks.append(
+                    f"seq {r['seq']}: prev_hash is not the prior row's row_hash"
+                    " — the chain does not start at genesis")
+        else:
+            got_prev = _as_bytes(r["prev_hash"])
+            if prev is None or got_prev is None or got_prev != prev:
+                breaks.append(
+                    f"seq {r['seq']}: prev_hash is not the prior row's row_hash")
+        row_hash = _as_bytes(r["row_hash"])
+        if (
+            prev is None
+            or canonical is None
+            or row_hash is None
+            or hashlib.sha256(prev + canonical).digest() != row_hash
+        ):
             breaks.append(f"seq {r['seq']}: row_hash is not "
                           f"sha256(prev ‖ canonical)")
         # WALK ON THE STORED HASH, NOT THE RECOMPUTED ONE. A tampered row
@@ -670,7 +855,7 @@ def _walk(rows) -> tuple[int, list[str]]:
         # every honest row after it reads as broken too — a break count that
         # inflates with distance from the tamper is a number an operator
         # cannot act on.
-        prev = bytes(r["row_hash"])
+        prev = row_hash
     return len(rows), breaks
 
 
@@ -686,43 +871,40 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
     and an elevated card implicating the caller must be indistinguishable from
     outside, or the route is an enumeration oracle.
     """
-    # AS A UUID, NOT AS A STRING THE CALLER HAPPENED TO TYPE. `tenancy.py`
-    # carries the same normalisation for the same measured reason — "a door
-    # passed an upper-case UUID and got a SPURIOUS refusal while PostgreSQL
-    # matched the row fine". Here that refusal would be the flat 404, i.e. an
-    # operator told their card does not exist because of its capitalisation.
-    # A malformed id lands in the same refusal rather than a 500.
-    try:
-        wanted = uuid.UUID(str(card_id))
-    except (ValueError, AttributeError, TypeError):
-        raise LookupError(card_id) from None
     with _read_snapshot(conn) as (cur, single_tx_snapshot):
-        # A SET from spine.events, a FORCE-RLS table. ~~"with the GUC unset
-        # RLS returns EMPTY"~~ — RETIRED 2026-08-21 (the re-door's quarantine
-        # F-2, whose class this is): the app connects as `postgres`
-        # (rolsuper/rolbypassrls) and RLS does not bind on this path, which
-        # this module's own header states twenty lines up. What can happen:
-        # nothing below refuses a tenant this SESSION may not see, so a card's
-        # whole sealed chain reported as "nothing sealed yet" about the wrong
-        # campus is the zero-rows-as-good-news this guard really stops. The
-        # explicit tenant_id predicate scopes the query; this guard proves the
-        # SESSION may see that tenant at all, and refuses loudly (naming
-        # app.tenant_id) rather than reading empty.
+        # PROVE THE SESSION MAY SEE THIS TENANT BEFORE VALIDATING `card_id` OR
+        # READING ANY ROW (#3168). Checking `card_id` first would turn an
+        # unset/mismatched session tenant or bad connection state into a 404
+        # (`LookupError`) instead of failing closed on connection/tenancy.
         assert_session_tenant(cur, tenant_id)
+        try:
+            tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        except ValueError:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            ) from None
+        # STRICT POSTGRESQL UUID FORMS ONLY (#3168) — rejects `urn:uuid:`,
+        # asymmetric braces, misplaced hyphens, whitespace, subclasses, and
+        # arbitrary objects. Never reflects raw `card_id` into `LookupError`.
+        try:
+            wanted = uuid.UUID(require_canonical_uuid(card_id, field="card_id"))
+        except ValueError:
+            raise LookupError("card_not_found") from None
         if single_tx_snapshot:
             _assert_not_implicated_elevated(
-                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
             cur.execute(_EVENTS, {"t": tenant_id})
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
         else:
             rows = _fetch_intrans_atomic_snapshot(
-                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
     mine = [r for r in rows if r["card_id"] == wanted]
     if not mine:
-        raise LookupError(card_id)
+        raise LookupError("card_not_found")
     walked, breaks = _walk(rows)
     return CardLedger(
         # THE CANONICAL FORM, not the caller's spelling — the surface builds
@@ -781,20 +963,30 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
     Like the incumbent, this walks the whole tenant chain in memory; no
     bounded-prefix or performance claim follows from the timestamp filter.
     """
-    if (not isinstance(recorded_before, datetime)
-            or recorded_before.tzinfo is None
-            or recorded_before.utcoffset() is None):
-        raise ValueError("recorded_before requires a timezone-aware timestamp")
-    cutoff = recorded_before.astimezone(timezone.utc)
-    try:
-        wanted = uuid.UUID(str(card_id))
-    except (ValueError, AttributeError, TypeError):
-        raise LookupError(card_id) from None
     with _read_snapshot(conn) as (cur, single_tx_snapshot):
         assert_session_tenant(cur, tenant_id)
+        try:
+            tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        except ValueError:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            ) from None
+        if (not isinstance(recorded_before, datetime)
+                or recorded_before.tzinfo is None
+                or recorded_before.utcoffset() is None):
+            raise ValueError("recorded_before requires a timezone-aware timestamp")
+        try:
+            cutoff = recorded_before.astimezone(timezone.utc)
+        except OverflowError:
+            raise ValueError("recorded_before overflows UTC datetime range") from None
+        try:
+            wanted = uuid.UUID(require_canonical_uuid(card_id, field="card_id"))
+        except ValueError:
+            raise LookupError("card_not_found") from None
         if single_tx_snapshot:
             _assert_not_implicated_elevated(
-                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
             # One SELECT supplies presence, selection, chain and observation clock.
             # No second read can mix a newer committed tail into the same answer.
@@ -803,11 +995,11 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
         else:
             rows = _fetch_intrans_atomic_snapshot(
-                cur, tenant_id=tenant_id, card_id=wanted, raw_card_id=card_id,
+                cur, tenant_id=tenant_id, card_id=wanted,
                 reader_seat=reader_seat, operator_id=operator_id)
     mine = [r for r in rows if r["card_id"] == wanted]
     if not mine:
-        raise LookupError(card_id)
+        raise LookupError("card_not_found")
     observed = rows[0]["observed_at"].astimezone(timezone.utc)
     selected = [r for r in mine if r["recorded_at"] <= cutoff]
     walked, breaks = _walk(rows)

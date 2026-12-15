@@ -86,7 +86,6 @@ the route is an enumeration oracle (§6's SSO still owed).
 """
 from __future__ import annotations
 
-import uuid
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Literal
@@ -112,6 +111,7 @@ from packages.spine.notify.correction import (
     correction_holds,
 )
 from packages.spine.notify.lifecycle import REST_HOLDS, rest_holds
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.ride_back import holds_rows
 from packages.spine.route.apply import waiting_alarm_holds
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT, OVERLAY_LIVE
@@ -383,6 +383,7 @@ SELECT n.notice_id, n.audience_idx, n.state,
 FROM spine.notices n
 LEFT JOIN spine.approvals a
        ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+      AND a.card_id = n.card_id
 LEFT JOIN spine.impact_snapshots s
        ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id
       AND s.snapshot_id = {_SNAPSHOT_UUID}
@@ -438,29 +439,34 @@ def _read_snapshot(conn):
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     """The four clauses for one card. Raises `LookupError` when no card row
     is readable in this tenant — the caller turns that into ONE flat 404."""
-    # AS A UUID, NOT AS A STRING THE CALLER TYPED — `console/ledger.py`
-    # records the door that measured why: an upper-case UUID matched the row
-    # in PostgreSQL and a naive string compare refused it, which here would
-    # be an operator told their card does not exist because of its
-    # capitalisation. A malformed id lands in the same flat refusal.
-    try:
-        wanted = str(uuid.UUID(str(card_id)))
-    except (ValueError, AttributeError, TypeError):
-        raise LookupError(card_id) from None
     with _read_snapshot(conn):
         with conn.cursor() as cur:
-            # PROVE THE SESSION MAY SEE THIS TENANT BEFORE READING A ROW: the
-            # app connects as `postgres` (rolsuper/rolbypassrls) so RLS does not
-            # bind on this path, and a card's holds reported as "none" about the
-            # wrong campus is the zero-rows-as-good-news failure that can
-            # actually happen here.
+            # PROVE THE SESSION MAY SEE THIS TENANT BEFORE VALIDATING `card_id`
+            # OR READING ANY ROW (#3168): the app connects as `postgres`
+            # (rolsuper/rolbypassrls) so RLS does not bind on this path, and
+            # validating `card_id` first would turn an unset/mismatched session
+            # tenant or bad connection state into a 404 (`LookupError`).
             assert_session_tenant(cur, tenant_id)
+            try:
+                tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+            except ValueError:
+                raise ValueError(
+                    "tenant_id must be a valid UUID "
+                    "(hyphenated, 32-hex, or braced)"
+                ) from None
+            # STRICT POSTGRESQL UUID FORMS ONLY (#3168) — rejects `urn:uuid:`,
+            # asymmetric braces, misplaced hyphens, whitespace, subclasses, and
+            # arbitrary objects. Never reflects raw `card_id` into `LookupError`.
+            try:
+                wanted = require_canonical_uuid(card_id, field="card_id")
+            except ValueError:
+                raise LookupError("card_not_found") from None
             cur.execute(
                 "SELECT overlay, base FROM spine.cards "
                 "WHERE tenant_id = %s AND card_id = %s", (tenant_id, wanted))
             card = cur.fetchone()
             if card is None:
-                raise LookupError(card_id)
+                raise LookupError("card_not_found")
             cur.execute(
                 "SELECT audience_idx, status FROM spine.audiences "
                 "WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' "
