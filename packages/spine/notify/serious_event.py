@@ -2787,7 +2787,7 @@ def _read_consent_and_reachability_on_cursor(
     if checked_member is not None:
         if checked_member in withdrawn or (signed_people and not live_members):
             return frozenset(channels), True, frozenset()
-        if signed_people and checked_member not in signed_people:
+        if checked_member not in signed_people:
             raise SeriousEventRefused(
                 f"member_ref {checked_member!r} is not in this notice's signed audience"
             )

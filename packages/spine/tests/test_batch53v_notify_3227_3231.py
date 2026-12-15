@@ -291,6 +291,41 @@ class Issue3227ConsentReachabilityFailClosedTest(unittest.TestCase):
             f"out-of-audience member_ref leaked suppression query: {executed}",
         )
 
+    def test_3227_empty_signed_audience_refuses_member_ref_without_contact_or_stop_query(self):
+        mode = _active_mode()
+        for traces in ([], None):
+            with self.subTest(traces=traces):
+                epoch = self._base_epoch(urgency="routine", safety_adjacent=False)
+                epoch["effective_recipient_count"] = 0
+                epoch["inclusion_traces"] = traces
+                conn, fake_dispatch, executed = _make_posture_stub(
+                    epoch=epoch,
+                    audience_rows=[],
+                    contact_rows=[
+                        ("victim@example.edu", "sms", "+12015550109", False),
+                        ("victim@example.edu", "email", "victim@example.edu", False),
+                    ],
+                    suppression_rows=[("victim@example.edu", "sms")],
+                    mode_row=_episode_row(mode),
+                )
+                with mock.patch.dict(sys.modules, {"packages.spine.notify.dispatch": fake_dispatch}):
+                    with self.assertRaises(se.SeriousEventRefused):
+                        se.evaluate_notice_dispatch_posture(
+                            conn,
+                            tenant_id=T_A,
+                            notice_id=NOTICE_1,
+                            now=QUIET_NOW,
+                            member_ref="victim@example.edu",
+                        )
+                self.assertFalse(
+                    any("spine.member_contacts" in sql for sql, _ in executed),
+                    f"empty-audience member_ref leaked contact query: {executed}",
+                )
+                self.assertFalse(
+                    any("spine.channel_suppressions" in sql for sql, _ in executed),
+                    f"empty-audience member_ref leaked suppression query: {executed}",
+                )
+
     def test_3227_zero_member_contacts_rows_returns_all_channels_no_endpoint(self):
         mode = _active_mode()
         conn, fake_dispatch, _ = _make_posture_stub(
