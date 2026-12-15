@@ -6,6 +6,7 @@ export const CONSOLE_READS: Record<string, unknown> = {
   '/api/console/send-posture/serious-event': {
     active: false, campus_wide_active: false, automation_suspended: false,
     episodes: [],
+    this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
   },
   '/api/console/send-posture': {
     sends_open: true, frozen_for_campus: false, thrown_by: null,

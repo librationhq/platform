@@ -31,11 +31,18 @@ const APPROVER: Seat = {
 
 const FIXED_NOW = () => new Date('2026-12-14T10:30:00.000Z')
 
+const CAMPUS_WIDE_SEAT = {
+  posture_scope: 'campus_wide' as const,
+  may_activate_campus_wide: true,
+  allowed_zones: [],
+}
+
 const INACTIVE_POSTURE: SeriousEventPosture = {
   active: false,
   campus_wide_active: false,
   automation_suspended: false,
   episodes: [],
+  this_seat: CAMPUS_WIDE_SEAT,
 }
 
 const ACTIVE_CAMPUS_POSTURE: SeriousEventPosture = {
@@ -54,6 +61,7 @@ const ACTIVE_CAMPUS_POSTURE: SeriousEventPosture = {
       supersedes_mode_id: null,
     },
   ],
+  this_seat: CAMPUS_WIDE_SEAT,
 }
 
 const ACTIVE_ZONED_POSTURE: SeriousEventPosture = {
@@ -82,6 +90,7 @@ const ACTIVE_ZONED_POSTURE: SeriousEventPosture = {
       supersedes_mode_id: '11111111-2222-4333-8444-555555555500',
     },
   ],
+  this_seat: CAMPUS_WIDE_SEAT,
 }
 
 function jsonResponse(body: unknown, status = 200): Response {

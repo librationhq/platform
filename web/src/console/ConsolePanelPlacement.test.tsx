@@ -144,6 +144,7 @@ const CONSOLE_READS = [
   answer('/api/console/send-posture', { sends_open: true, thrown_by: null, reason: null }),
   answer('/api/console/send-posture/serious-event', {
     active: false, campus_wide_active: false, automation_suspended: false, episodes: [],
+    this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
   }),
   answer('/api/console/escalations', { escalations: [] }),
   answer(QUARANTINE_READ, { quarantined: [] }),

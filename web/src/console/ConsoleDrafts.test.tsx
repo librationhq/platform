@@ -215,6 +215,7 @@ function world() {
       return Promise.resolve(json({
         active: false, campus_wide_active: false, automation_suspended: false,
         episodes: [],
+        this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
       }))
     }
     if (url.endsWith('/send-posture')) return Promise.resolve(json(w.reads.posture))

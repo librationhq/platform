@@ -918,6 +918,7 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
         supersedes_mode_id: '11111111-2222-4333-8444-555555555521',
       },
     ],
+    this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
   },
   '/api/console/send-posture': {
     sends_open: true,

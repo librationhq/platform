@@ -37,11 +37,20 @@ export type SeriousEventEpisode = {
   supersedes_mode_id: string | null
 }
 
+export type SeriousEventPostureScope = 'campus_wide' | 'zone_scoped' | 'none'
+
+export type SeriousEventSeatScope = {
+  posture_scope: SeriousEventPostureScope
+  may_activate_campus_wide: boolean
+  allowed_zones: string[]
+}
+
 export type SeriousEventPosture = {
   active: boolean
   campus_wide_active: boolean
   automation_suspended: boolean
   episodes: SeriousEventEpisode[]
+  this_seat: SeriousEventSeatScope
 }
 
 const ZONE_NAME_RE = /^[!-~]{1,64}$/
@@ -149,6 +158,42 @@ function isValidEpisode(v: unknown): v is SeriousEventEpisode {
   return true
 }
 
+function isValidSeatScope(v: unknown): v is SeriousEventSeatScope {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  if (
+    o.posture_scope !== 'campus_wide'
+    && o.posture_scope !== 'zone_scoped'
+    && o.posture_scope !== 'none'
+  ) {
+    return false
+  }
+  if (typeof o.may_activate_campus_wide !== 'boolean') return false
+  if (!Array.isArray(o.allowed_zones)) return false
+  const seenZones = new Set<string>()
+  for (const z of o.allowed_zones) {
+    if (
+      typeof z !== 'string'
+      || z.length === 0
+      || z !== z.trim()
+      || CONTROL_OR_BREAK_RE.test(z)
+      || BIDI_RE.test(z)
+      || !ZONE_NAME_RE.test(z)
+      || seenZones.has(z)
+    ) {
+      return false
+    }
+    seenZones.add(z)
+  }
+  if (o.posture_scope === 'campus_wide') {
+    return o.may_activate_campus_wide === true && o.allowed_zones.length === 0
+  }
+  if (o.posture_scope === 'zone_scoped') {
+    return o.may_activate_campus_wide === false && o.allowed_zones.length > 0
+  }
+  return o.may_activate_campus_wide === false && o.allowed_zones.length === 0
+}
+
 function isValidPosture(v: unknown): v is SeriousEventPosture {
   if (v === null || typeof v !== 'object' || Array.isArray(v)) return false
   const o = v as Record<string, unknown>
@@ -157,6 +202,7 @@ function isValidPosture(v: unknown): v is SeriousEventPosture {
     || typeof o.campus_wide_active !== 'boolean'
     || typeof o.automation_suspended !== 'boolean'
     || !Array.isArray(o.episodes)
+    || !isValidSeatScope(o.this_seat)
   ) {
     return false
   }
@@ -171,6 +217,13 @@ function isValidPosture(v: unknown): v is SeriousEventPosture {
   const hasCampusWide = o.episodes.some((ep) => ep.scope_zone === null)
   if (o.campus_wide_active !== hasCampusWide) return false
   if (o.automation_suspended !== hasCampusWide) return false
+  if (o.this_seat.posture_scope === 'none' && hasEpisodes) return false
+  if (o.this_seat.posture_scope === 'zone_scoped') {
+    const allowedSet = new Set(o.this_seat.allowed_zones)
+    if (o.episodes.some((ep) => ep.scope_zone === null || !allowedSet.has(ep.scope_zone))) {
+      return false
+    }
+  }
   return true
 }
 
@@ -496,9 +549,13 @@ function HoldToSign(
 }
 
 function ActivateForm(
-  { seat, route, sending, once, setRefused, onUpdated, onSettled, onClearNotice, onClose }:
+  {
+    seat, seatScope, route, sending, once, setRefused,
+    onUpdated, onSettled, onClearNotice, onClose,
+  }:
   {
     seat: Seat
+    seatScope: SeriousEventSeatScope
     route: string
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
@@ -533,15 +590,37 @@ function ActivateForm(
     return () => { mounted.current = false }
   }, [])
 
+  const isZoneScoped = seatScope.posture_scope === 'zone_scoped'
+  const allowedZones = seatScope.allowed_zones
+
+  useEffect(() => {
+    if (isZoneScoped && allowedZones.length > 0 && !allowedZones.includes(zoneRaw)) {
+      setZoneRaw(allowedZones[0])
+    }
+  }, [isZoneScoped, allowedZones, zoneRaw, setZoneRaw])
+
   const ttlRaw = decodeTtlDraft(ttlDraft)
   const rProblem = reasonProblem(reason)
   const ttl = parseTtlMinutes(ttlRaw)
-  const zone = parseScopeZone(zoneRaw)
+  const zone: { ok: true; value: string | null } | { ok: false } = isZoneScoped
+    ? (
+      allowedZones.length === 1
+        ? { ok: true, value: allowedZones[0] }
+        : allowedZones.includes(zoneRaw)
+          ? { ok: true, value: zoneRaw }
+          : allowedZones.length > 0
+            ? { ok: true, value: allowedZones[0] }
+            : { ok: false }
+    )
+    : parseScopeZone(zoneRaw)
   const ready = hasVisibleCharacter(reason) && rProblem === null
     && ttl !== null && zone.ok
 
   async function submit(): Promise<boolean> {
     if (ttl === null || !zone.ok) return false
+    if (isZoneScoped && (zone.value === null || !allowedZones.includes(zone.value))) {
+      return false
+    }
     let accepted = false
     await once(async () => {
       setRefused(null)
@@ -624,28 +703,64 @@ function ActivateForm(
         </p>
       )}
 
-      <label className="reasonlabel" htmlFor={zoneId}>
-        Zone scope (leave blank for campus-wide)
-      </label>
-      <input
-        id={zoneId}
-        className="reasonin mono"
-        value={zoneRaw}
-        disabled={sending}
-        aria-invalid={!zone.ok ? true : undefined}
-        aria-describedby={!zone.ok ? zoneErrId : undefined}
-        onChange={(e) => { setRefused(null); onClearNotice(); setZoneRaw(e.target.value) }}
-      />
-      {!zone.ok && (
-        <p className="sehint" id={zoneErrId}>
-          1 to 64 printable ASCII characters without spaces, or blank for campus-wide.
-        </p>
+      {isZoneScoped && allowedZones.length === 1 ? (
+        <>
+          <label className="reasonlabel" htmlFor={zoneId}>
+            Zone scope
+          </label>
+          <input
+            id={zoneId}
+            type="text"
+            className="reasonin mono"
+            value={allowedZones[0]}
+            readOnly
+            disabled={sending}
+            aria-readonly="true"
+          />
+        </>
+      ) : isZoneScoped ? (
+        <>
+          <label className="reasonlabel" htmlFor={zoneId}>
+            Zone scope
+          </label>
+          <select
+            id={zoneId}
+            className="reasonin mono"
+            value={zone.ok && zone.value !== null ? zone.value : allowedZones[0]}
+            disabled={sending}
+            onChange={(e) => { setRefused(null); onClearNotice(); setZoneRaw(e.target.value) }}
+          >
+            {allowedZones.map((z) => (
+              <option key={z} value={z}>{z}</option>
+            ))}
+          </select>
+        </>
+      ) : (
+        <>
+          <label className="reasonlabel" htmlFor={zoneId}>
+            Zone scope (leave blank for campus-wide)
+          </label>
+          <input
+            id={zoneId}
+            className="reasonin mono"
+            value={zoneRaw}
+            disabled={sending}
+            aria-invalid={!zone.ok ? true : undefined}
+            aria-describedby={!zone.ok ? zoneErrId : undefined}
+            onChange={(e) => { setRefused(null); onClearNotice(); setZoneRaw(e.target.value) }}
+          />
+          {!zone.ok && (
+            <p className="sehint" id={zoneErrId}>
+              1 to 64 printable ASCII characters without spaces, or blank for campus-wide.
+            </p>
+          )}
+        </>
       )}
 
       <HoldToSign
         ready={ready}
         sending={sending}
-        draftKey={`${zoneRaw}\u0000${reason}\u0000${ttlRaw}`}
+        draftKey={`${zone.ok ? (zone.value !== null ? zone.value : '') : zoneRaw}\u0000${reason}\u0000${ttlRaw}`}
         label="Hold to activate serious-event mode"
         small={`signs ${signerName(seat)} · reason required · bounded window`}
         weight="Opens a bounded serious-event window; ordinary notices stay bounded."
@@ -1266,6 +1381,9 @@ export function SeriousEvent(
           setStatusNotice(null)
         } else if (isValidPosture(res.data)) {
           setPosture(res.data)
+          if (res.data.this_seat.posture_scope === 'none') {
+            setActivating(false)
+          }
           setUnread(false)
           setReadRefused(null)
         } else {
@@ -1308,6 +1426,12 @@ export function SeriousEvent(
   }, [reading, posture, markActed])
 
   useEffect(() => {
+    if (posture !== null && posture.this_seat.posture_scope === 'none') {
+      setActivating(false)
+    }
+  }, [posture])
+
+  useEffect(() => {
     const target = pendingFocusRef.current
     if (target === null) return
     if (target === 'activate' && !activating && activateToggleRef.current) {
@@ -1316,10 +1440,16 @@ export function SeriousEvent(
     } else if (target === 'status' && statusRef.current) {
       pendingFocusRef.current = null
       statusRef.current.focus()
+    } else if (target === 'activate' && posture !== null && posture.this_seat.posture_scope === 'none') {
+      pendingFocusRef.current = null
+      statusRef.current?.focus()
     }
   }, [activating, posture, statusNotice, unread, readRefused])
 
   if (!reading) return null
+
+  const seatScope = posture !== null ? posture.this_seat : null
+  const canAct = seat !== null && seatScope !== null && seatScope.posture_scope !== 'none'
 
   const unmatchedStaleRefusal = posture && staleRefusal
     && !posture.episodes.some((ep) => ep.mode_id === staleRefusal.modeId)
@@ -1362,32 +1492,65 @@ export function SeriousEvent(
         </p>
       )}
 
-      {posture && (
+      {posture && seatScope && (
         <>
-          <div className="kv">
-            <span className="k">Serious-event mode</span>
-            <span className={posture.active ? 'v warn' : 'v'}>
-              {posture.active ? 'active' : 'inactive'}
-            </span>
-          </div>
-          {posture.automation_suspended && (
-            <div className="kv">
-              <span className="k">Automation</span>
-              <span className="v warn">campus automation suspended</span>
-            </div>
+          {seatScope.posture_scope === 'none' ? (
+            <>
+              <div className="kv">
+                <span className="k">Serious-event mode</span>
+                <span className="v">not shown for this seat</span>
+              </div>
+              <p className="wnote">
+                This seat does not hold a serious-event approver role. Campus-wide
+                status and active windows are not shown here.
+              </p>
+            </>
+          ) : seatScope.posture_scope === 'zone_scoped' ? (
+            <>
+              <div className="kv">
+                <span className="k">Serious-event mode (your zones)</span>
+                <span className={posture.active ? 'v warn' : 'v'}>
+                  {posture.active ? 'active in your zones' : 'none active in your zones'}
+                </span>
+              </div>
+              <p className="wnote">
+                This seat sees only its authorized zones ({seatScope.allowed_zones.join(', ')}).
+                Campus-wide status and other zones are not shown here.
+              </p>
+              <p className="wnote">
+                Ordinary notices stay bounded; serious-event windows are capped at{' '}
+                {MIN_TTL_MINUTES} to {MAX_TTL_MINUTES} minutes (up to 3 renewals,
+                480 minutes total).
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="kv">
+                <span className="k">Serious-event mode</span>
+                <span className={posture.active ? 'v warn' : 'v'}>
+                  {posture.active ? 'active' : 'inactive'}
+                </span>
+              </div>
+              {posture.automation_suspended && (
+                <div className="kv">
+                  <span className="k">Automation</span>
+                  <span className="v warn">campus automation suspended</span>
+                </div>
+              )}
+              <p className="wnote">
+                Ordinary notices stay bounded; serious-event windows are capped at{' '}
+                {MIN_TTL_MINUTES} to {MAX_TTL_MINUTES} minutes (up to 3 renewals,
+                480 minutes total).
+              </p>
+            </>
           )}
-          <p className="wnote">
-            Ordinary notices stay bounded; serious-event windows are capped at{' '}
-            {MIN_TTL_MINUTES} to {MAX_TTL_MINUTES} minutes (up to 3 renewals,
-            480 minutes total).
-          </p>
 
           {posture.episodes.map((ep) => (
             <EpisodeItem
               key={ep.mode_id}
               episode={ep}
               seat={seat}
-              canAct={seat !== null}
+              canAct={canAct}
               now={now}
               fallbackRefusal={staleRefusal?.modeId === ep.mode_id ? staleRefusal : null}
               onUpdated={handleUpdated}
@@ -1397,14 +1560,14 @@ export function SeriousEvent(
             />
           ))}
 
-          {seat === null && (
+          {seat === null && seatScope.posture_scope !== 'none' && (
             <p className="unsigned">
               Asking is free; acting signs your name. Sign in to change
               serious-event mode.
             </p>
           )}
           <div className="seacts">
-            {seat !== null && !activating && (
+            {canAct && !activating && (
               <button
                 type="button"
                 ref={activateToggleRef}
@@ -1423,9 +1586,10 @@ export function SeriousEvent(
               Refresh
             </button>
           </div>
-          {seat !== null && activating && (
+          {canAct && seat !== null && activating && (
             <ActivateForm
               seat={seat}
+              seatScope={seatScope}
               route={activateRoute}
               sending={activateSending}
               once={onceActivate}

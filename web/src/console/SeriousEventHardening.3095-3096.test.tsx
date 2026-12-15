@@ -39,11 +39,18 @@ const SHIELD_MSG = 'A shield seat handles record requests only and cannot read o
 const FIXED_NOW_MS = Date.parse('2026-12-14T10:30:00.000Z')
 const FIXED_NOW = () => new Date(FIXED_NOW_MS)
 
+const CAMPUS_WIDE_SEAT = {
+  posture_scope: 'campus_wide' as const,
+  may_activate_campus_wide: true,
+  allowed_zones: [],
+}
+
 const INACTIVE_POSTURE: SeriousEventPosture = {
   active: false,
   campus_wide_active: false,
   automation_suspended: false,
   episodes: [],
+  this_seat: CAMPUS_WIDE_SEAT,
 }
 
 const EP1_ID = '11111111-2222-4333-8444-555555555501'
@@ -66,6 +73,7 @@ const ACTIVE_CAMPUS_POSTURE: SeriousEventPosture = {
       supersedes_mode_id: null,
     },
   ],
+  this_seat: CAMPUS_WIDE_SEAT,
 }
 
 const ACTIVE_ZONED_POSTURE: SeriousEventPosture = {
@@ -94,6 +102,7 @@ const ACTIVE_ZONED_POSTURE: SeriousEventPosture = {
       supersedes_mode_id: null,
     },
   ],
+  this_seat: CAMPUS_WIDE_SEAT,
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -506,6 +515,7 @@ describe('issue 3096 — SeriousEvent & ThisSeat lifecycle, 403/404/409, timers,
           expires_at: '2026-12-14T10:33:00.000Z', // 3 minutes from FIXED_NOW
         },
       ],
+      this_seat: CAMPUS_WIDE_SEAT,
     }
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
       getCount += 1

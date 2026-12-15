@@ -404,6 +404,11 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
                 "campus_wide_active": False,
                 "automation_suspended": False,
                 "episodes": [],
+                "this_seat": {
+                    "posture_scope": "none",
+                    "may_activate_campus_wide": False,
+                    "allowed_zones": [],
+                },
             },
         )
 
@@ -503,6 +508,11 @@ class WaveL2aPostureAndScope2694Tests(unittest.TestCase):
                 "campus_wide_active": False,
                 "automation_suspended": False,
                 "episodes": [],
+                "this_seat": {
+                    "posture_scope": "zone_scoped",
+                    "may_activate_campus_wide": False,
+                    "allowed_zones": ["bldg-aspen", "zone-north"],
+                },
             },
         )
 
