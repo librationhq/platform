@@ -362,15 +362,14 @@ def _payload_before_the_try(conn, action_name, literal, rides, payload,
     return early
 
 
-def _a_live_hold_would_refuse(action_name, before, *, _act=None) -> bool:
+def _a_live_hold_would_refuse(action_name, before) -> bool:
     """True when `action_name` is admitted on `before` as read and refused
     on the same card with its overlay `engaged` (and does not itself set a
     live overlay), on a card that can take `overlay_engage` now."""
     if not card_can_hold(before.overlay, before.base):
         return False
-    act = (_act if _act is not None
-           else _action(action_name, len(before.audiences) + 1,
-                        len(before.notices) + 1))
+    act = _action(action_name, len(before.audiences) + 1,
+                  len(before.notices) + 1)
     if not act.guard(before):
         return False
     if act.guard(dataclasses.replace(before, overlay=Overlay.ENGAGED)):
@@ -390,7 +389,7 @@ def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
     return alarm_waits_for(cur, tenant_id, card_id)
 
 
-def _guard_and_effect(action_name, before, belt=None, *, _act=None):
+def _guard_and_effect(action_name, before, belt=None):
     """Ask the statespec what this action requires OF THIS CARD and what it
     produces — the same `actions()` table the explorer walks, never a second
     rule. `before` is the card as read; a bare base string builds the
@@ -401,9 +400,8 @@ def _guard_and_effect(action_name, before, belt=None, *, _act=None):
     clauses that hold the card."""
     if isinstance(before, str):
         before = CardState(base=Base(before))
-    act = (_act if _act is not None
-           else _action(action_name, len(before.audiences) + 1,
-                        len(before.notices) + 1))
+    act = _action(action_name, len(before.audiences) + 1,
+                  len(before.notices) + 1)
     if act.guard(before) and (belt is None or belt(before)):
         return act.effect(before)
     held = [(name, words) for name, on, words in (
@@ -618,14 +616,12 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                               len(before.notices) + 1)
                 action_name = act.name
                 try:
-                    after = _guard_and_effect(action_name, before, belt,
-                                              _act=act)
+                    after = _guard_and_effect(action_name, before, belt)
                 except ActionRefused as exc:
                     refused = exc
                 # #690 slice one: a waiting alarm counts as a hold
                 if (refused is None
-                        and _a_live_hold_would_refuse(action_name, before,
-                                                      _act=act)):
+                        and _a_live_hold_would_refuse(action_name, before)):
                     early = _payload_before_the_try(
                         conn, action_name, literal, rides, payload, before)
                     waits = _an_alarm_waits(cur, tenant_id, card_id)

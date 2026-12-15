@@ -989,6 +989,60 @@ class Issue3240RouteCardAndCommitActionExactStrTest(unittest.TestCase):
         mock_commit.assert_called_once()
         self.assertTrue(mock_commit.call_args.args[4]["intake_distress"])
 
+    def test_commit_action_preserves_legacy_3arg_guard_and_2arg_hold_signatures(self):
+        """Regression: commit_action() must call _guard_and_effect(action_name, before, belt)
+        and _a_live_hold_would_refuse(action_name, before) with their original positional
+        signatures (no extra _act kwarg) so 3-arg/2-arg monkeypatches (such as
+        test_proxy_ack_opens_resolution_attack_r2) continue to work cleanly."""
+        real_guard = apply_mod._guard_and_effect
+        real_hold = apply_mod._a_live_hold_would_refuse
+        calls = []
+
+        def guard(action_name, before_state, belt=None):
+            calls.append(("guard", action_name, type(action_name)))
+            return real_guard(action_name, before_state, belt)
+
+        def hold(action_name, before_state):
+            calls.append(("hold", action_name, type(action_name)))
+            return real_hold(action_name, before_state)
+
+        def handler(sql, params):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_ID,)
+            if sql.startswith("SELECT base, resolve, protect, overlay, prior_terminal, stale_pending FROM spine.cards"):
+                return ("triaged", "none", "none", "none", None, False)
+            if sql.startswith("SELECT audience_idx, status FROM spine.audiences"):
+                return ("__rows__", [])
+            if sql.startswith("SELECT state, audience_idx FROM spine.notices"):
+                return ("__rows__", [])
+            if sql.startswith("SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks"):
+                return (False,)
+            if sql.startswith("UPDATE spine.cards SET"):
+                return None
+            if sql.startswith("INSERT INTO spine.event_staging"):
+                return None
+            raise AssertionError(f"Unexpected SQL: {sql}")
+
+        conn = _MiniConn(handler)
+        with mock.patch.object(apply_mod, "_guard_and_effect", guard), \
+                mock.patch.object(apply_mod, "_a_live_hold_would_refuse", hold):
+            after = apply_mod.commit_action(
+                conn,
+                TENANT_ID,
+                CARD_ID,
+                "routing_success",
+                {"_actor": {"type": "system_job", "ref": "route.resolve"}},
+                expect_base="triaged",
+            )
+        self.assertEqual(after.base, Base.ACTIVE)
+        self.assertEqual(
+            calls,
+            [
+                ("guard", "routing_success", str),
+                ("hold", "routing_success", str),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
