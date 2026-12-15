@@ -147,8 +147,7 @@ INFORMATION_SCHEMA_EXECUTE_LITERAL_VIEWS = frozenset({
 
 # Exact ISO SQL default for PostgreSQL 18's built-in `information_schema.time_stamp` domain.
 INFORMATION_SCHEMA_TIMESTAMP_DEFAULTS = frozenset({
-    "('now'::text)::timestamp(2) with time zone",
-    "(('now'::text)::timestamp(2) with time zone)",
+    "CURRENT_TIMESTAMP(2)",
 })
 
 # Exact single exclusion for live dynamic pg_catalog.pg_proc derivation:
