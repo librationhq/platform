@@ -230,7 +230,7 @@ def on_main(repo, start, name, *, local_only=False):
     it cannot be read (in the workflow's history checkout a file the change altered has no content there)."""
     if not start:
         return None
-    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    env = dict(_clean_env(), GIT_TERMINAL_PROMPT="0")
     if local_only:
         env["GIT_NO_LAZY_FETCH"] = "1"
     done = subprocess.run(["git", "-C", repo, "show", f"{start}:{name}"], capture_output=True, env=env)
@@ -276,7 +276,7 @@ def tree_after(repo, start, changes):
     """The paths of the tree after the change: the tree it starts from (names only, from git's tree objects; no
     file is read and nothing is fetched), less what it deletes, plus what it adds."""
     listed = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "-z", "--name-only", "--end-of-options", start],
-                            capture_output=True, env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+                            capture_output=True, env=dict(_clean_env(), GIT_NO_LAZY_FETCH="1"))
     if listed.returncode != 0:
         raise RuntimeError("the tree the change starts from cannot be listed")
     paths = {os.fsdecode(p) for p in listed.stdout.split(b"\0") if p}
@@ -297,7 +297,7 @@ def link_targets(repo, start, history):
         _old_mode, new_mode, _old, new, _status = tok[i].decode("ascii", "replace").lstrip(":").split()
         if new_mode == "120000":
             size = subprocess.run(["git", "-C", repo, "cat-file", "-s", new], capture_output=True,
-                                  env=dict(os.environ, GIT_NO_LAZY_FETCH="1"))
+                                  env=dict(_clean_env(), GIT_NO_LAZY_FETCH="1"))
             out[os.fsdecode(tok[i + 1])] = int(size.stdout) if size.returncode == 0 else None
     return out
 
@@ -406,7 +406,7 @@ def check_twin_canary(tree, found, fingerprint=_UNSET):
     if fingerprint is _UNSET:
         fingerprint = os.environ.get(TWIN_CANARY_SETTING)
     if not fingerprint:
-        return "note", "no fingerprint configured; changed file evidence unavailable"
+        return "note", "no fingerprint configured"
     if not isinstance(fingerprint, str) or not re.fullmatch(r"[0-9a-f]{64}", fingerprint):
         return "FAIL", "configured fingerprint must be 64 lowercase hexadecimal characters"
     if isinstance(found, Exception) or not (isinstance(found, (tuple, list)) and len(found) == 3):
@@ -610,11 +610,11 @@ def _reexec_argv(args, tree):
         flags.append("-S")
     for opt in sys.warnoptions:
         flags.extend(["-W", opt])
-    cmd = [sys.executable, *flags, os.path.abspath(__file__), "--tree", tree, "--base", args.base, "--canary-done"]
+    cmd = [sys.executable, *flags, os.path.abspath(__file__), f"--tree={tree}", f"--base={args.base}", "--canary-done"]
     if args.history is not None:
-        cmd.extend(["--history", args.history])
+        cmd.append(f"--history={args.history}")
     if args.base_tests is not None:
-        cmd.extend(["--base-tests", args.base_tests])
+        cmd.append(f"--base-tests={args.base_tests}")
     if args.force_road_tests:
         cmd.append("--force-road-tests")
     return cmd

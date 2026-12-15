@@ -2742,6 +2742,7 @@ class Fast(Tmp):
         self.assertEqual(len(seen_exec), 1)
         _exe, exec_argv, exec_env = seen_exec[0]
         self.assertIn("--canary-done", exec_argv)
+        self.assertIn(f"--tree={os.path.abspath(tree)}", exec_argv)
         self.assertNotIn("TWIN_CANARY_SHA256", exec_env)
         self.assertNotIn(fingerprint, " ".join(exec_argv))
         # Passing --canary-done while TWIN_CANARY_SHA256 IS set must never skip the canary watch.
@@ -2760,21 +2761,37 @@ class Fast(Tmp):
                     if os.environ.get("CHECK_PARENT_KERNEL_ENV") != "1":
                         return
                     ppid = os.getppid()
+                    checked_parent = False
                     proc_env = f"/proc/{{ppid}}/environ"
                     if os.path.exists(proc_env):
-                        raw = open(proc_env, "rb").read()
-                        self.assertNotIn(b"TWIN_CANARY_SHA256", raw)
+                        with open(proc_env, "rb") as fh:
+                            raw = fh.read()
+                        self.assertFalse(any(entry.startswith(b"TWIN_CANARY_SHA256=") for entry in raw.split(b"\\x00")))
                         self.assertNotIn({fingerprint.encode()!r}, raw)
+                        checked_parent = True
                     elif sys.platform == "darwin":
                         libc = ctypes.CDLL(None)
+                        libc.sysctl.argtypes = [
+                            ctypes.POINTER(ctypes.c_int),
+                            ctypes.c_uint,
+                            ctypes.c_void_p,
+                            ctypes.POINTER(ctypes.c_size_t),
+                            ctypes.c_void_p,
+                            ctypes.c_size_t,
+                        ]
+                        libc.sysctl.restype = ctypes.c_int
                         mib = (ctypes.c_int * 3)(1, 49, ppid)
                         size = ctypes.c_size_t(0)
-                        if libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0) == 0 and size.value > 0:
-                            buf = ctypes.create_string_buffer(size.value)
-                            if libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0) == 0:
-                                raw = buf.raw[:size.value]
-                                self.assertNotIn(b"TWIN_CANARY_SHA256", raw)
-                                self.assertNotIn({fingerprint.encode()!r}, raw)
+                        self.assertEqual(libc.sysctl(mib, 3, None, ctypes.byref(size), None, 0), 0)
+                        self.assertGreater(size.value, 0)
+                        buf = ctypes.create_string_buffer(size.value)
+                        self.assertEqual(libc.sysctl(mib, 3, buf, ctypes.byref(size), None, 0), 0)
+                        raw = buf.raw[:size.value]
+                        self.assertFalse(any(entry.startswith(b"TWIN_CANARY_SHA256=") for entry in raw.split(b"\\x00")))
+                        self.assertNotIn({fingerprint.encode()!r}, raw)
+                        checked_parent = True
+                    if sys.platform.startswith("linux") or sys.platform == "darwin":
+                        self.assertTrue(checked_parent)
             """))
         git(tree, "add", f"{suite.TESTS}/test_env_guard.py")
         git(tree, "commit", "-qm", "add env guard test")
