@@ -210,11 +210,53 @@ class HandoffReadSaysWhatTheRuntimeDoes(unittest.TestCase):
             self.conn.execute('ALTER TABLE spine.emergency_handoff_artifacts '
                               'DISABLE TRIGGER eh_artifact_immutable')
             self.assertEqual(self.conn.execute(
-                "UPDATE spine.emergency_handoff_artifacts SET valid_from=valid_from-interval '604800 seconds',"
-                "expires_at=expires_at-interval '604800 seconds' WHERE tenant_id=%s AND artifact_id=%s",
+                "UPDATE spine.emergency_handoff_artifacts "
+                "SET valid_from=valid_from-interval '604800 seconds',"
+                "expires_at=expires_at-interval '604800 seconds',"
+                "artifact_snapshot=artifact_snapshot||jsonb_build_object("
+                "'valid_from',spine.eh_time(valid_from-interval '604800 seconds'),"
+                "'expires_at',spine.eh_time(expires_at-interval '604800 seconds')) "
+                "WHERE tenant_id=%s AND artifact_id=%s",
                 (db_util.TENANT, artifact_id)).rowcount, 1)
+            proof = self.conn.execute(
+                "UPDATE spine.emergency_handoff_artifacts "
+                "SET artifact_canonical_hex=encode(convert_to(spine.eh_canonical(artifact_snapshot),'UTF8'),'hex'),"
+                "artifact_sha256=spine.eh_sha(artifact_snapshot),"
+                "ratification_proof=ratification_proof||jsonb_build_object("
+                "'artifact_sha256',spine.eh_sha(artifact_snapshot),"
+                "'valid_from',artifact_snapshot->>'valid_from',"
+                "'expires_at',artifact_snapshot->>'expires_at') "
+                "WHERE tenant_id=%s AND artifact_id=%s RETURNING ratification_proof",
+                (db_util.TENANT, artifact_id)).fetchone()[0]
             self.conn.execute('ALTER TABLE spine.emergency_handoff_artifacts '
                               'ENABLE ALWAYS TRIGGER eh_artifact_immutable')
+            proof_json = json.dumps(proof)
+            self.conn.execute('ALTER TABLE spine.event_staging DISABLE TRIGGER eh_staging_guard')
+            self.conn.execute('ALTER TABLE spine.event_staging DISABLE TRIGGER staging_rows_are_kept')
+            self.assertEqual(self.conn.execute(
+                "UPDATE spine.event_staging SET payload=%s::jsonb "
+                "WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' "
+                "AND payload->>'artifact_id'=%s",
+                (proof_json, db_util.TENANT, artifact_id)).rowcount, 1)
+            self.conn.execute('ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER eh_staging_guard')
+            self.conn.execute('ALTER TABLE spine.event_staging ENABLE ALWAYS TRIGGER staging_rows_are_kept')
+            self.conn.execute('ALTER TABLE spine.events DISABLE TRIGGER events_insert_only')
+            self.conn.execute(
+                "UPDATE spine.events e SET payload=(%s::jsonb-'_actor'),"
+                "canonical_bytes=convert_to(spine.eh_canonical(jsonb_build_object("
+                "'tenant_id',e.tenant_id,'seq',e.seq,'card_id',e.card_id,'literal',e.literal,"
+                "'actor',jsonb_build_object('type',e.actor_type,'ref',e.actor_ref),"
+                "'payload',(%s::jsonb-'_actor'))),'UTF8') "
+                "WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' "
+                "AND payload->>'artifact_id'=%s",
+                (proof_json, proof_json, db_util.TENANT, artifact_id))
+            self.conn.execute(
+                "UPDATE spine.events e SET row_hash=public.digest("
+                "coalesce(e.prev_hash,''::bytea)||e.canonical_bytes,'sha256') "
+                "WHERE tenant_id=%s AND literal='emergency_handoff.artifact_ratified' "
+                "AND payload->>'artifact_id'=%s",
+                (db_util.TENANT, artifact_id))
+            self.conn.execute('ALTER TABLE spine.events ENABLE ALWAYS TRIGGER events_insert_only')
 
     def _revoke(self, artifact_id):
         self._login(RATIFIER)

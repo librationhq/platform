@@ -510,14 +510,20 @@ def _expected_ratification_proof(tenant_id: str, row) -> dict | None:
            ("request_id", "replaces_artifact_id", "owner_handle", "contacts", "template_id", "mode")):
         return None
     vf_str, ea_str = snap["valid_from"], snap["expires_at"]
-    if type(vf_str) is not str or type(ea_str) is not str:
+    row_vf, row_ea = row.get("valid_from"), row.get("expires_at")
+    if (type(vf_str) is not str or type(ea_str) is not str
+            or type(row_vf) is not str or type(row_ea) is not str):
         return None
     try:
         vf_dt = datetime.fromisoformat(vf_str)
         ea_dt = datetime.fromisoformat(ea_str)
+        row_vf_dt = datetime.fromisoformat(row_vf)
+        row_ea_dt = datetime.fromisoformat(row_ea)
     except ValueError:
         return None
     if (vf_dt.tzinfo is None or ea_dt.tzinfo is None
+            or row_vf_dt.tzinfo is None or row_ea_dt.tzinfo is None
+            or row_vf_dt != vf_dt or row_ea_dt != ea_dt
             or vf_str != _eh_time(vf_dt) or ea_str != _eh_time(ea_dt)
             or ea_dt - vf_dt != timedelta(seconds=SETTINGS["artifact_validity_seconds"])):
         return None

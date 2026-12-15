@@ -331,10 +331,11 @@ class HandoffProofBindingAndAuthorityLoaderTest(unittest.TestCase):
         authority = handoff.load_authority(conn, tenant_id=TENANT_ID, artifact_id=ARTIFACT_ID)
         self.assertEqual(authority.artifact_id, ARTIFACT_ID)
         self.assertEqual(authority.mode, "fake_auto")
-        self.assertEqual(
-            authority.contacts,
-            (("campus-safety-desk", "555-0142"), ("campus-night-ops", "555-0199")),
+        expected_contacts = tuple(
+            (c["contact_ref"], c["endpoint"])
+            for c in row["artifact_snapshot"]["contacts"]
         )
+        self.assertEqual(authority.contacts, expected_contacts)
 
     def test_proof_status_refuses_partial_2_key_stub_even_when_all_three_copies_agree(self):
         row, _, _ = _build_artifact_fixture()
@@ -344,6 +345,57 @@ class HandoffProofBindingAndAuthorityLoaderTest(unittest.TestCase):
         event_row = _build_event_row({"artifact_id": ARTIFACT_ID})
         cur = _ProofCursor(stages=[stage_row], events=[event_row])
         self.assertEqual(handoff._proof_status(cur, TENANT_ID, row), "refused")
+
+    def test_proof_status_and_read_artifact_refuse_tampered_row_valid_from_or_expires_at(self):
+        """[P1-1]: `_expected_ratification_proof` must validate and bind
+        `row['valid_from']` and `row['expires_at']` against `artifact_snapshot`
+        so `read_artifact()` returns `proof_status='refused'` on any column
+        tampering (2126, garbage, None, missing, naive, wrong type, or mismatch)."""
+        tamper_cases = [
+            ("expires_at_2126", lambda r: r.__setitem__("expires_at", "2126-08-04T04:00:00.123450+00:00")),
+            ("valid_from_shifted", lambda r: r.__setitem__("valid_from", "2020-08-04T04:00:00.123450+00:00")),
+            ("both_shifted_back_7d", lambda r: (
+                r.__setitem__("valid_from", (FIXED_NOW - timedelta(days=7)).isoformat()),
+                r.__setitem__("expires_at", (FIXED_EXPIRES - timedelta(days=7)).isoformat()),
+            )),
+            ("expires_at_garbage", lambda r: r.__setitem__("expires_at", "not-a-timestamp")),
+            ("valid_from_garbage", lambda r: r.__setitem__("valid_from", "garbage")),
+            ("expires_at_none", lambda r: r.__setitem__("expires_at", None)),
+            ("valid_from_none", lambda r: r.__setitem__("valid_from", None)),
+            ("expires_at_missing", lambda r: r.pop("expires_at")),
+            ("valid_from_missing", lambda r: r.pop("valid_from")),
+            ("expires_at_naive", lambda r: r.__setitem__(
+                "expires_at", FIXED_EXPIRES.replace(tzinfo=None).isoformat())),
+            ("valid_from_naive", lambda r: r.__setitem__(
+                "valid_from", FIXED_NOW.replace(tzinfo=None).isoformat())),
+            ("expires_at_int", lambda r: r.__setitem__("expires_at", 12345)),
+            ("expires_at_raw_datetime", lambda r: r.__setitem__("expires_at", FIXED_EXPIRES)),
+            ("expires_at_str_subclass", lambda r: r.__setitem__(
+                "expires_at", _StrSubclass(FIXED_EXPIRES.isoformat()))),
+        ]
+        for label, mutate in tamper_cases:
+            with self.subTest(case=label):
+                row, stage_row, event_row = _build_artifact_fixture()
+                mutate(row)
+                cur = _ProofCursor(stages=[stage_row], events=[event_row])
+                self.assertEqual(handoff._proof_status(cur, TENANT_ID, row), "refused")
+                if "valid_from" in row and "expires_at" in row:
+                    # Also verify through read_artifact() public entry point.
+                    read_conn = _AuthorityConn(row=row, stage_row=stage_row, event_row=event_row)
+                    orig_execute = read_conn.execute
+
+                    def _exec_with_runtime_read(sql, params=(), _orig=orig_execute, _c=read_conn):
+                        q = " ".join(sql.split())
+                        if q.startswith("WITH m AS (SELECT clock_timestamp() AS moment)"):
+                            _c._rows = [(None, None)]
+                            return _c
+                        return _orig(sql, params)
+
+                    read_conn.execute = _exec_with_runtime_read
+                    out = handoff.read_artifact(
+                        read_conn, tenant_id=TENANT_ID, artifact_id=ARTIFACT_ID,
+                    )
+                    self.assertEqual(out["proof_status"], "refused")
 
     def test_proof_status_refuses_tampering_of_any_of_the_20_keys(self):
         tamper_cases = [
