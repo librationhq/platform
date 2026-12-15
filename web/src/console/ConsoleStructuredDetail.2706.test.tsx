@@ -60,7 +60,10 @@ describe('issue 2706 — structured detail.message across all console act surfac
         }))
       }
       if (url.endsWith('/send-posture/serious-event')) {
-        return Promise.resolve(json({ active: false, campus_wide_active: false, automation_suspended: false, episodes: [] }))
+        return Promise.resolve(json({
+          active: false, campus_wide_active: false, automation_suspended: false, episodes: [],
+          this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
+        }))
       }
       if (url.endsWith('/escalations')) return Promise.resolve(json({ escalations: [] }))
       if (url.endsWith('/quarantine')) return Promise.resolve(json({ quarantined: [] }))
@@ -194,6 +197,7 @@ describe('issue 2706 — structured detail.message across all console act surfac
         campus_wide_active: false,
         automation_suspended: false,
         episodes: [],
+        this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
       }))
     })
     render(<SeriousEvent seat={SEAT} reading />)

@@ -318,6 +318,21 @@ class SeriousEventModePosture(BaseModel):
     supersedes_mode_id: str | None = None
 
 
+class SeriousEventSeatScope(BaseModel):
+    """Caller's own serious-event approver scope on this campus (#3093).
+
+    Derived strictly from `spine.operator_roles` via
+    `authorized_serious_event_scopes`, never from live episodes, so
+    `_FLAT_MISS_SERIOUS_EVENT` concealment is preserved 100%.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    posture_scope: Literal["campus_wide", "zone_scoped", "none"]
+    may_activate_campus_wide: bool
+    allowed_zones: list[str]
+
+
 class SeriousEventPosture(BaseModel):
     """Standing console readout of active serious-event mode episodes and
     Canon E9.2 automation suspension for this campus.
@@ -329,6 +344,7 @@ class SeriousEventPosture(BaseModel):
     campus_wide_active: bool
     automation_suspended: bool
     episodes: list[SeriousEventModePosture]
+    this_seat: SeriousEventSeatScope | None = None
 
 
 #: Active, non-shield `approver` scope grants for a single seat on one campus
@@ -398,31 +414,53 @@ def read_serious_event_posture(
     aware UTC only at callers that omit it).
 
     When `actor_ref` is provided (required on all console HTTP routes, #2694),
-    results are strictly scoped to the active, non-shield `approver` scopes
-    held by `actor_ref` on `tenant_id`:
-    - Campus-wide approvers (`zone IS NULL`) see campus-wide and all zoned
-      episodes (`campus_wide_active` / `automation_suspended` reflect live
-      campus-wide posture).
-    - Zone-scoped approvers see ONLY episodes whose `scope_zone` is in their
-      authorized zone set (`campus_wide_active=False`,
+    `this_seat` is always populated strictly from the caller's own active,
+    non-shield `approver` grants in `spine.operator_roles` (never from live
+    episodes, #3093), and results are strictly scoped to those grants:
+    - Campus-wide approvers (`zone IS NULL`) receive `posture_scope="campus_wide"`
+      and see campus-wide and all zoned episodes (`campus_wide_active` /
+      `automation_suspended` reflect live campus-wide posture).
+    - Zone-scoped approvers receive `posture_scope="zone_scoped"` with
+      deterministically sorted `allowed_zones` and see ONLY episodes whose
+      `scope_zone` is in their authorized zone set (`campus_wide_active=False`,
       `automation_suspended=False`, zero leakage of campus-wide or foreign
       zones, preserving `_FLAT_MISS_SERIOUS_EVENT` concealment).
     - Non-approvers, inactive seats, non-canonical handles, and shield seats
-      receive an empty inactive posture.
+      receive `posture_scope="none"` and an empty inactive posture.
     """
     from packages.spine.notify.serious_event import active_serious_event_modes
 
     at = now if now is not None else datetime.now(timezone.utc)
+    seat_scope: SeriousEventSeatScope | None = None
     if actor_ref is not None:
         campus_wide_auth, allowed_zones = authorized_serious_event_scopes(
             conn, tenant_id=tenant_id, actor_ref=actor_ref,
         )
+        if campus_wide_auth:
+            seat_scope = SeriousEventSeatScope(
+                posture_scope="campus_wide",
+                may_activate_campus_wide=True,
+                allowed_zones=[],
+            )
+        elif allowed_zones:
+            seat_scope = SeriousEventSeatScope(
+                posture_scope="zone_scoped",
+                may_activate_campus_wide=False,
+                allowed_zones=sorted(allowed_zones),
+            )
+        else:
+            seat_scope = SeriousEventSeatScope(
+                posture_scope="none",
+                may_activate_campus_wide=False,
+                allowed_zones=[],
+            )
         if not campus_wide_auth and not allowed_zones:
             return SeriousEventPosture(
                 active=False,
                 campus_wide_active=False,
                 automation_suspended=False,
                 episodes=[],
+                this_seat=seat_scope,
             )
         live = active_serious_event_modes(conn, tenant_id=tenant_id, now=at)
         if not campus_wide_auth:
@@ -450,4 +488,5 @@ def read_serious_event_posture(
             )
             for ep in live
         ],
+        this_seat=seat_scope,
     )

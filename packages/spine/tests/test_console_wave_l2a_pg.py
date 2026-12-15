@@ -216,6 +216,11 @@ class ConsoleWaveL2aLivePg18Test(unittest.TestCase):
                     "campus_wide_active": False,
                     "automation_suspended": False,
                     "episodes": [],
+                    "this_seat": {
+                        "posture_scope": "none",
+                        "may_activate_campus_wide": False,
+                        "allowed_zones": [],
+                    },
                 },
             )
 
@@ -230,6 +235,11 @@ class ConsoleWaveL2aLivePg18Test(unittest.TestCase):
                     "campus_wide_active": False,
                     "automation_suspended": False,
                     "episodes": [],
+                    "this_seat": {
+                        "posture_scope": "zone_scoped",
+                        "may_activate_campus_wide": False,
+                        "allowed_zones": sorted(ops_zones),
+                    },
                 },
             )
 
@@ -293,6 +303,11 @@ class ConsoleWaveL2aLivePg18Test(unittest.TestCase):
                     "campus_wide_active": False,
                     "automation_suspended": False,
                     "episodes": [],
+                    "this_seat": {
+                        "posture_scope": "zone_scoped",
+                        "may_activate_campus_wide": False,
+                        "allowed_zones": sorted(ops_zones),
+                    },
                 },
             )
 

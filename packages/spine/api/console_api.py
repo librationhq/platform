@@ -2920,8 +2920,9 @@ def _require_serious_event_approver(
 def console_serious_event_posture(
     operator: WitnessedOperator = Depends(require_operator),
 ) -> SeriousEventPosture:
-    """Standing console readout of active serious-event mode episodes and
-    Canon E9.2 automation suspension scoped to the authenticated seat (#2694).
+    """Standing console readout of active serious-event mode episodes,
+    Canon E9.2 automation suspension, and the caller's own `this_seat`
+    approver scope (#2694, #3093).
     """
     tenant_id = os.environ["SPINE_TENANT_ID"]
     with _conn() as conn:

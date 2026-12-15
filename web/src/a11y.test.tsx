@@ -100,6 +100,7 @@ const CONSOLE_READS: Record<string, unknown> = {
   '/api/console/send-posture/serious-event': {
     active: false, campus_wide_active: false, automation_suspended: false,
     episodes: [],
+    this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
   },
   '/api/console/send-posture': {
     sends_open: true, frozen_for_campus: false, thrown_by: null,
@@ -388,6 +389,7 @@ describe('axe — the necessary layer, never the sufficient one', () => {
             supersedes_mode_id: '11111111-2222-4333-8444-555555555510',
           },
         ],
+        this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
       },
     })
     const { container } = await at('/console')

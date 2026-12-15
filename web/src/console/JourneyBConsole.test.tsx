@@ -572,6 +572,7 @@ function mockJourneyBWire(
         campus_wide_active: false,
         automation_suspended: false,
         episodes: [],
+        this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
       })
     }
     if (url === '/api/console/queue') {

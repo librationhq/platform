@@ -56,7 +56,10 @@ function seated(url: string): Response {
     })
   }
   if (url.endsWith('/send-posture/serious-event')) {
-    return json({ active: false, campus_wide_active: false, automation_suspended: false, episodes: [] })
+    return json({
+      active: false, campus_wide_active: false, automation_suspended: false, episodes: [],
+      this_seat: { posture_scope: 'campus_wide', may_activate_campus_wide: true, allowed_zones: [] },
+    })
   }
   return json({ sends_open: true, frozen_for_campus: false, thrown_by: null,
                 reason: null, at: null })
