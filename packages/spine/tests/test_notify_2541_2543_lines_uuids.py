@@ -137,6 +137,32 @@ class _TouchForbiddingConn:
         raise AssertionError("DB transaction opened before operator text validation")
 
 
+class _TenantOnlyConn:
+    """Allows only `SELECT spine.current_tenant()` (#3236 pre-validation
+    tenancy guard) and fails loud if any domain SQL runs before validation."""
+
+    def cursor(self):
+        class _Cur:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql: str, _params=None):
+                if " ".join(sql.split()) != "SELECT spine.current_tenant()":
+                    raise AssertionError(f"domain SQL opened before validation: {sql}")
+
+            def fetchone(self):
+                return (T1,)
+
+        return _Cur()
+
+    @contextlib.contextmanager
+    def transaction(self):
+        yield
+
+
 class _LifecycleUuidStubCursor:
     def __init__(self, state: dict):
         self._s = state
@@ -380,6 +406,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
 
     def test_lone_utf16_surrogates_are_refused_before_db_across_all_entry_points(self):
         conn = _TouchForbiddingConn()
+        tconn = _TenantOnlyConn()
         pred = reasons.is_visible_single_line
         for cp in (0xD800, 0xD83D, 0xDBFF, 0xDC00, 0xDE00, 0xDFFF):
             surrogate_text = f"confirmed{chr(cp)}line"
@@ -416,7 +443,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     issue_correction(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         card_id=CARD_ID,
                         corrects_event_id=EVENT_ID,
@@ -425,7 +452,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     reopen_for_correction(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         card_id=CARD_ID,
                         actor_ref="dean-rivera",
@@ -433,7 +460,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     resolve_notice(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         notice_id=NOTICE_ID,
                         actor_ref="ops-lead",
@@ -443,7 +470,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
         self.assertTrue(pred("alert \U0001f6a8 cleared"))
 
     def test_issue_correction_refuses_controls_and_bidi_before_db(self):
-        conn = _TouchForbiddingConn()
+        conn = _TenantOnlyConn()
         for name, ch in FORBIDDEN_CHARS.items():
             dirty = f"ops{ch}text"
             with self.subTest(field="actor_ref", char=name):
@@ -479,7 +506,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
 
     def test_issue_correction_refuses_bare_str_bytes_and_non_iterable_harmed_recipients(self):
-        conn = _TouchForbiddingConn()
+        conn = _TenantOnlyConn()
         for bad in (
             "m-2543-01",
             "",
@@ -506,7 +533,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
 
     def test_reopen_for_correction_refuses_controls_and_bidi_before_db(self):
-        conn = _TouchForbiddingConn()
+        conn = _TenantOnlyConn()
         for name, ch in FORBIDDEN_CHARS.items():
             dirty = f"ops{ch}text"
             with self.subTest(field="actor_ref", char=name):
@@ -589,7 +616,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
 
     def test_lifecycle_end_notice_and_wrappers_refuse_controls_and_bidi_before_db(self):
-        conn = _TouchForbiddingConn()
+        conn = _TenantOnlyConn()
         wrappers = (
             ("resolve_notice", resolve_notice),
             ("expire_notice", expire_notice),
@@ -818,7 +845,9 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                 ev_u = uuid.UUID(s["event_id"])
                 card_u = uuid.UUID(s["card_id"])
                 nid_u = uuid.UUID(s["notice_id"])
-                if q.startswith("SELECT event_id, card_id FROM spine.events"):
+                if q == "SELECT spine.current_tenant()":
+                    self._rows = [(T1,)]
+                elif q.startswith("SELECT event_id, card_id FROM spine.events"):
                     if _pg_parse_uuid(params[0]) == ev_u and _pg_parse_uuid(params[2]) == card_u:
                         self._rows = [(ev_u, card_u)]
                 elif q.startswith("SELECT 1 FROM spine.events"):
@@ -892,6 +921,10 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
 
     def test_reopen_for_correction_returns_canonical_card_id_across_variants(self):
         class _ReopenStubConn:
+            @contextlib.contextmanager
+            def transaction(self):
+                yield
+
             def cursor(self):
                 class _Cur:
                     def __enter__(self):
@@ -948,15 +981,11 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     self._rows = []
                 elif q.startswith("SELECT max(seq) FROM spine.events"):
                     self._rows = [(5,)]
-                elif q.startswith("SELECT n.notice_id::text, n.correction_event_id::text, e.seq"):
-                    self._rows = []
-                elif q.startswith("SELECT e.event_id::text,"):
-                    self._rows = []
-                elif q.startswith("SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients')"):
-                    self._rows = []
-                elif q.startswith("SELECT count(*) FROM spine.staging_quarantine"):
+                elif q.startswith("WITH sealed_unconfessed AS ("):
                     # Exact PG JSONB text equality against canonical lowercase hyphenated card_id.
-                    self._rows = [(1 if params[1] == self._cid else 0,)]
+                    self._rows = [
+                        ("quarantined", None, 1 if params["card_id_text"] == self._cid else 0, None, 0)
+                    ]
                 else:
                     raise AssertionError(f"unexpected SQL in correction_holds stub: {q}")
 
@@ -1025,6 +1054,7 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
 
     def test_malformed_and_urn_uuids_are_refused_before_sql_across_entry_points(self):
         conn = _TouchForbiddingConn()
+        tconn = _TenantOnlyConn()
         bad_uuids = (
             "not-a-uuid",
             f"urn:uuid:{NOTICE_ID}",
@@ -1036,7 +1066,7 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
             with self.subTest(bad_uuid=repr(bad)):
                 with self.assertRaises(ValueError):
                     issue_correction(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         card_id=bad,
                         corrects_event_id=EVENT_ID,
@@ -1045,7 +1075,7 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     issue_correction(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         card_id=CARD_ID,
                         corrects_event_id=bad,
@@ -1054,7 +1084,7 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     issue_correction(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         card_id=CARD_ID,
                         corrects_event_id=EVENT_ID,
@@ -1064,14 +1094,14 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     reopen_for_correction(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         card_id=bad,
                         actor_ref="dean-rivera",
                         reason="valid reason",
                     )
                 with self.assertRaises(ValueError):
-                    correction_holds(conn, tenant_id=T1, card_id=bad)
+                    correction_holds(tconn, tenant_id=T1, card_id=bad)
                 with self.assertRaises(ValueError):
                     compose_notice(
                         conn,
@@ -1115,7 +1145,7 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     resolve_notice(
-                        conn,
+                        tconn,
                         tenant_id=T1,
                         notice_id=bad,
                         actor_ref="ops-lead",

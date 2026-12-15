@@ -72,48 +72,50 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     a real notice on this card; a correction that points at a notice
     that never existed is refused the same way an event is.
     """
-    require_visible_single_line(
-        actor_ref,
-        empty_message="a correction is a named human's act — never anonymous",
-        field="actor_ref",
-    )
-    require_visible_single_line(
-        reason,
-        empty_message="a correction states why the record is being corrected",
-        field="reason",
-    )
-    if harmed_recipients is None:
-        harmed = []
-    elif (isinstance(harmed_recipients, (str, bytes, bytearray, Mapping))
-          or not isinstance(harmed_recipients, Iterable)):
-        raise ValueError(
-            "harmed_recipients must be a sequence/iterable of recipient refs, "
-            "not a bare string, bytes, mapping, or scalar — a confession must "
-            "name each harmed person explicitly")
-    else:
-        harmed = list(harmed_recipients)
-    if not all(isinstance(r, str) and is_visible_single_line(r) for r in harmed):
-        # A caller who NAMED harmed people but handed only empty refs
-        # is a bug, and this is the safety floor — it must fail loud,
-        # never silently declass a harm_correction to a routine one.
-        # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
-        # ones is refused too, never filtered away in silence: the
-        # route's law, held once here, where every caller routes through.
-        raise ValueError(
-            "harmed_recipients were named but a ref among them is empty "
-            "or carries control/bidi characters — a confession must know "
-            "who it is owed to")
-    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-    canonical_event_id = require_canonical_uuid(
-        corrects_event_id, field="corrects_event_id")
-    canonical_notice_id = (
-        require_canonical_uuid(corrects_notice_id, field="corrects_notice_id")
-        if corrects_notice_id is not None else None)
+    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, canonical_tenant_id)
+        require_visible_single_line(
+            actor_ref,
+            empty_message="a correction is a named human's act — never anonymous",
+            field="actor_ref",
+        )
+        require_visible_single_line(
+            reason,
+            empty_message="a correction states why the record is being corrected",
+            field="reason",
+        )
+        if harmed_recipients is None:
+            harmed = []
+        elif (isinstance(harmed_recipients, (str, bytes, bytearray, Mapping))
+              or not isinstance(harmed_recipients, Iterable)):
+            raise ValueError(
+                "harmed_recipients must be a sequence/iterable of recipient refs, "
+                "not a bare string, bytes, mapping, or scalar — a confession must "
+                "name each harmed person explicitly")
+        else:
+            harmed = list(harmed_recipients)
+        if not all(isinstance(r, str) and is_visible_single_line(r) for r in harmed):
+            # A caller who NAMED harmed people but handed only empty refs
+            # is a bug, and this is the safety floor — it must fail loud,
+            # never silently declass a harm_correction to a routine one.
+            # And since 2026-09-24 (U2i, door 4479 A3) a blank AMONG named
+            # ones is refused too, never filtered away in silence: the
+            # route's law, held once here, where every caller routes through.
+            raise ValueError(
+                "harmed_recipients were named but a ref among them is empty "
+                "or carries control/bidi characters — a confession must know "
+                "who it is owed to")
+        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+        canonical_event_id = require_canonical_uuid(
+            corrects_event_id, field="corrects_event_id")
+        canonical_notice_id = (
+            require_canonical_uuid(corrects_notice_id, field="corrects_notice_id")
+            if corrects_notice_id is not None else None)
         cur.execute(
             "SELECT event_id, card_id FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s",
-            (canonical_event_id, tenant_id, canonical_card_id))
+            (canonical_event_id, canonical_tenant_id, canonical_card_id))
         ev_row = cur.fetchone()
         if ev_row is None:
             raise ValueError(
@@ -125,7 +127,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             cur.execute(
                 "SELECT notice_id FROM spine.notices WHERE notice_id = %s "
                 "AND tenant_id = %s AND card_id = %s",
-                (canonical_notice_id, tenant_id, canonical_card_id))
+                (canonical_notice_id, canonical_tenant_id, canonical_card_id))
             notice_row = cur.fetchone()
             if notice_row is None:
                 raise ValueError(
@@ -140,7 +142,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             cur.execute(
                 "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
                 "AND card_id = %s FOR NO KEY UPDATE",
-                (tenant_id, canonical_card_id))
+                (canonical_tenant_id, canonical_card_id))
         payload = {
             "corrects_event_id": canonical_event_id,
             "reason": reason,
@@ -152,7 +154,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'correction.issued', %s)",
-            (tenant_id, canonical_card_id, json.dumps(payload)))
+            (canonical_tenant_id, canonical_card_id, json.dumps(payload)))
     return bool(harmed)
 
 
@@ -188,33 +190,37 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
     move together), and writes `resolve` and `protect_complete` back as it
     read them, where 0003's I3 needs them for the return to `resolved`. Its
     refusal is turned into this act's own words below."""
-    require_visible_single_line(
-        actor_ref,
-        empty_message="a reopen is a named human's act — never anonymous",
-        field="actor_ref",
-    )
-    require_visible_single_line(
-        reason,
-        empty_message="a reopen states why a closed record is being reopened",
-        field="reason",
-    )
-    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-    try:
-        after = commit_action(
-            conn, tenant_id, canonical_card_id, "reopen_for_correction",
-            lambda before: {"prior_terminal": before.base.value,
-                            "reason": reason.strip(),
-                            "_actor": {"type": "human",
-                                       "ref": actor_ref.strip()}})
-    except ActionRefused as exc:
-        if exc.state is None:
-            raise LookupError(
-                f"no card {card_id!r} is readable in this tenant") from None
-        raise ValueError(
-            f"card {card_id!r} is {exc.state.base.value!r}: §5.9 reopens for "
-            f"correction only from "
-            f"{' · '.join(sorted(b.value for b in REOPENABLE))} (a "
-            "merged card reopens through its survivor, never here)") from None
+    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, canonical_tenant_id)
+        require_visible_single_line(
+            actor_ref,
+            empty_message="a reopen is a named human's act — never anonymous",
+            field="actor_ref",
+        )
+        require_visible_single_line(
+            reason,
+            empty_message="a reopen states why a closed record is being reopened",
+            field="reason",
+        )
+        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+        try:
+            after = commit_action(
+                conn, canonical_tenant_id, canonical_card_id, "reopen_for_correction",
+                lambda before: {"prior_terminal": before.base.value,
+                                "reason": reason.strip(),
+                                "_actor": {"type": "human",
+                                           "ref": actor_ref.strip()}})
+        except ActionRefused as exc:
+            if exc.state is None:
+                raise LookupError(
+                    f"no card {card_id!r} is readable in this tenant") from None
+            raise ValueError(
+                f"card {card_id!r} is {exc.state.base.value!r}: §5.9 reopens for "
+                f"correction only from "
+                f"{' · '.join(sorted(b.value for b in REOPENABLE))} (a "
+                "merged card reopens through its survivor, never here)") from None
     return {"card_id": canonical_card_id, "base": after.base.value,
             "prior_terminal": after.prior_terminal.value,
             "reopened_by": actor_ref.strip()}
@@ -399,51 +405,218 @@ def correction_holds(conn, *, tenant_id: str,
     ponytail: one `confession_reach` per confession that ever ended on the
     card, per reopened card, per beat — a handful of rows at T0; a
     per-notice reach column lands if a campus ever carries many."""
-    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+        assert_session_tenant(cur, canonical_tenant_id)
+        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
         # G-4's other branch first: such a card is not waiting on anything
         # this read counts, and saying `awaiting_confession` of it would be
         # untrue (door 4611 A10)
         cur.execute("SELECT 1 FROM spine.cards c WHERE c.tenant_id = %s "
                     "AND c.card_id = %s "
                     "AND c.base = 'reopened_for_correction' AND "
-                    + BACK_TO_TRIAGE, (tenant_id, canonical_card_id, DISPATCHED))
+                    + BACK_TO_TRIAGE, (canonical_tenant_id, canonical_card_id, DISPATCHED))
         if cur.fetchone() is not None:
             return [], [_hold(None, None, "returns_to_triage", 0)]
         cur.execute("SELECT max(seq) FROM spine.events WHERE tenant_id = %s "
                     "AND card_id = %s AND literal = 'card.reopened'",
-                    (tenant_id, canonical_card_id))
+                    (canonical_tenant_id, canonical_card_id))
         reopened = cur.fetchone()[0]
         if reopened is None:
             return [], [_hold(None, None, "reopen_not_sealed", 0)]
-        # every confession on the card whose honest end is sealed, ANY
-        # stretch (B4) and tied to a sealed correction OR NOT (§11.1 E-d:
-        # the guard reads the harmed set off the approval, never the tie),
-        # with the seq of that end
-        cur.execute(
-            "SELECT n.notice_id::text, n.correction_event_id::text, e.seq "
-            "FROM spine.notices n JOIN spine.events e "
-            "  ON e.tenant_id = %s AND e.card_id = n.card_id "
-            "  AND e.literal IN ('notice.resolved', 'notice.expired') "
-            "  AND e.payload->>'notice_id' = n.notice_id::text "
-            "WHERE n.tenant_id = %s AND n.card_id = %s AND n.harm_correction "
-            "ORDER BY e.seq", (tenant_id, tenant_id, canonical_card_id))
-        ended = cur.fetchall()
-        # every harm correction on the card with no confession whose honest
-        # end is sealed — in ANY stretch (B3) — plus staged (A6) and
-        # quarantined (A11) rows, read through the shared helper also used
-        # for active / pending-proof cards (#2849).
-        named, staged, quarantined = _read_unconfessed_corrections(
-            cur, tenant_id, canonical_card_id)
+        # Every confession on the card whose honest end is sealed — ANY
+        # stretch (B4), tied to a sealed correction OR NOT (§11.1 E-d),
+        # verified across mutable `n.harm_correction`, `n.correction_event_id`,
+        # and immutable `approvals -> impact_snapshots` lineage (#3232) — PLUS
+        # every unconfessed sealed (B3), staged (A6), and quarantined (A11)
+        # harm correction, evaluated under ONE PostgreSQL MVCC snapshot.
+        named, staged, quarantined, ended = _read_correction_snapshot(
+            cur, canonical_tenant_id, canonical_card_id, ended_mode="reopened")
     holds = _unconfessed_holds(named, staged, quarantined)
     since = [(notice, correction) for notice, correction, seq in ended
              if seq > reopened and correction is not None]
     if not since and not holds:
         holds.append(_hold(None, None, "awaiting_confession", 0))
     holds += _reach_holds(
-        conn, tenant_id, [(notice, correction) for notice, correction, _seq in ended])
+        conn, canonical_tenant_id,
+        [(notice, correction) for notice, correction, _seq in ended])
     return list(dict.fromkeys(c for _n, c in since)), holds
+
+
+def _read_correction_snapshot(
+    cur, tenant_id: str, canonical_card_id: str, *, ended_mode: str,
+) -> tuple[list[tuple[str, int, str | None]], list[int], int, list[tuple]]:
+    """Read unconfessed sealed, staged, and unreconciled quarantined
+    `correction.issued` rows — PLUS ended confession notices when `ended_mode`
+    is `'active'` or `'reopened'` — in ONE single CTE SQL statement so
+    PostgreSQL evaluates `spine.events`, `spine.event_staging`,
+    `spine.staging_quarantine`, and `spine.notices` against ONE consistent
+    MVCC snapshot even under `READ COMMITTED` (#3232)."""
+    approval_lineage_join = (
+        "LEFT JOIN spine.approvals ap "
+        "  ON ap.tenant_id = n.tenant_id "
+        " AND ap.approval_id = n.approval_id "
+        " AND ap.card_id = n.card_id "
+        " AND NOT (COALESCE(ap.artifact, '{}'::jsonb) ? 'ride_back') "
+        "LEFT JOIN spine.impact_snapshots s "
+        "  ON s.tenant_id = n.tenant_id "
+        " AND s.card_id = n.card_id "
+        " AND s.snapshot_id = (CASE WHEN btrim(ap.artifact->>'snapshot_id') "
+        f"~* '{_UUID_REGEX}' THEN btrim(ap.artifact->>'snapshot_id')::uuid END) "
+    )
+    ctes = [
+        # every harm correction on the card with no confession whose honest
+        # end is sealed — in ANY stretch (B3). The harmed list's length is
+        # TOTAL (-1 where it is not a list): `jsonb_array_length` RAISES on a
+        # scalar, and one doctored row then took the terminal organ down for
+        # the whole campus every beat (door 4525 A11b).
+        "sealed_unconfessed AS ("
+        "  SELECT e.event_id::text AS event_id, "
+        "    CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+        "      THEN jsonb_array_length(e.payload->'harmed_recipients') "
+        "      ELSE -1 END AS people, "
+        "    (SELECT n.notice_id::text FROM spine.notices n "
+        "      WHERE n.tenant_id = %(tenant_id)s AND n.card_id = e.card_id "
+        "      AND n.correction_event_id = e.event_id "
+        "      ORDER BY n.created_at DESC LIMIT 1) AS notice_id, "
+        "    e.seq AS ord_seq "
+        "  FROM spine.events e "
+        "  WHERE e.tenant_id = %(tenant_id)s AND e.card_id = %(card_id)s "
+        "    AND e.literal = 'correction.issued' "
+        "    AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
+        "      THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
+        "      ELSE true END "
+        "    AND NOT EXISTS (SELECT 1 FROM spine.notices n "
+        "      JOIN spine.events x ON x.tenant_id = %(tenant_id)s "
+        "      AND x.card_id = n.card_id "
+        "      AND x.literal IN ('notice.resolved', 'notice.expired') "
+        "      AND x.payload->>'notice_id' = n.notice_id::text "
+        "      WHERE n.tenant_id = %(tenant_id)s AND n.card_id = e.card_id "
+        "      AND n.harm_correction AND n.correction_event_id = e.event_id)"
+        ")",
+        # …every one STAGED here and not yet in the chain (A6)…
+        "staged_unconfessed AS ("
+        "  SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
+        "      THEN jsonb_array_length(payload->'harmed_recipients') "
+        "      ELSE -1 END AS people, "
+        "    created_at, staging_seq "
+        "  FROM spine.event_staging "
+        "  WHERE tenant_id = %(tenant_id)s AND card_id = %(card_id)s "
+        "    AND literal = 'correction.issued' AND NOT folded "
+        "    AND CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
+        "      THEN jsonb_array_length(payload->'harmed_recipients') > 0 "
+        "      ELSE true END"
+        ")",
+        # …and every one the fold QUARANTINED, unreconciled (A11)
+        "quarantined_unconfessed AS ("
+        "  SELECT count(*)::bigint AS cnt "
+        "  FROM spine.staging_quarantine "
+        "  WHERE tenant_id = %(tenant_id)s::uuid "
+        "    AND staging_row->>'card_id' = %(card_id_text)s::text "
+        "    AND staging_row->>'literal' = 'correction.issued' "
+        "    AND CASE WHEN jsonb_typeof(staging_row->'payload'->'harmed_recipients') = 'array' "
+        "      THEN jsonb_array_length(staging_row->'payload'->'harmed_recipients') > 0 "
+        "      ELSE true END "
+        "    AND reconciled_at IS NULL"
+        ")",
+    ]
+    unions = [
+        "SELECT 'sealed'::text AS kind, event_id, people::bigint AS people, "
+        "  notice_id, ord_seq::bigint AS ord_int, "
+        "  NULL::timestamptz AS ord_ts, NULL::uuid AS ord_uuid, 1 AS section_ord "
+        "FROM sealed_unconfessed",
+        "SELECT 'staged'::text AS kind, NULL::text AS event_id, people::bigint AS people, "
+        "  NULL::text AS notice_id, staging_seq::bigint AS ord_int, "
+        "  created_at AS ord_ts, NULL::uuid AS ord_uuid, 2 AS section_ord "
+        "FROM staged_unconfessed",
+        "SELECT 'quarantined'::text AS kind, NULL::text AS event_id, cnt::bigint AS people, "
+        "  NULL::text AS notice_id, 0::bigint AS ord_int, "
+        "  NULL::timestamptz AS ord_ts, NULL::uuid AS ord_uuid, 3 AS section_ord "
+        "FROM quarantined_unconfessed",
+    ]
+    if ended_mode == "active":
+        ctes.append(
+            "ended_confessions AS ("
+            "  SELECT n.notice_id::text AS notice_id, "
+            "    n.correction_event_id::text AS correction_event_id, "
+            "    n.created_at, n.notice_id AS ord_notice_id "
+            "  FROM spine.notices n "
+            + approval_lineage_join
+            + "  WHERE n.tenant_id = %(tenant_id)s AND n.card_id = %(card_id)s "
+            "    AND (n.harm_correction "
+            "         OR n.correction_event_id IS NOT NULL "
+            "         OR COALESCE(s.harm_correction, FALSE)) "
+            "    AND (n.state IN ('notice_resolved', 'expired', 'dispatch_expired') "
+            "      OR EXISTS (SELECT 1 FROM spine.events e "
+            "        WHERE e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
+            "        AND e.literal IN ('notice.resolved', 'notice.expired') "
+            "        AND e.payload->>'notice_id' = n.notice_id::text))"
+            ")"
+        )
+        unions.append(
+            "SELECT 'ended'::text AS kind, correction_event_id AS event_id, 0::bigint AS people, "
+            "  notice_id, 0::bigint AS ord_int, "
+            "  created_at AS ord_ts, ord_notice_id AS ord_uuid, 4 AS section_ord "
+            "FROM ended_confessions"
+        )
+    elif ended_mode == "reopened":
+        ctes.append(
+            "ended_confessions AS ("
+            "  SELECT n.notice_id::text AS notice_id, "
+            "    n.correction_event_id::text AS correction_event_id, "
+            "    e.seq AS ord_seq "
+            "  FROM spine.notices n "
+            "  JOIN spine.events e "
+            "    ON e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
+            "   AND e.literal IN ('notice.resolved', 'notice.expired') "
+            "   AND e.payload->>'notice_id' = n.notice_id::text "
+            + approval_lineage_join
+            + "  WHERE n.tenant_id = %(tenant_id)s AND n.card_id = %(card_id)s "
+            "    AND (n.harm_correction "
+            "         OR n.correction_event_id IS NOT NULL "
+            "         OR COALESCE(s.harm_correction, FALSE))"
+            ")"
+        )
+        unions.append(
+            "SELECT 'ended'::text AS kind, correction_event_id AS event_id, 0::bigint AS people, "
+            "  notice_id, ord_seq::bigint AS ord_int, "
+            "  NULL::timestamptz AS ord_ts, NULL::uuid AS ord_uuid, 4 AS section_ord "
+            "FROM ended_confessions"
+        )
+    elif ended_mode != "none":
+        raise ValueError(f"unsupported ended_mode {ended_mode!r}")
+
+    sql = (
+        "WITH " + ", ".join(ctes) + " "
+        "SELECT kind, event_id, people, notice_id, ord_int "
+        "FROM (" + " UNION ALL ".join(unions) + ") combined "
+        "ORDER BY section_ord, ord_ts NULLS LAST, ord_int, ord_uuid NULLS LAST"
+    )
+    cur.execute(
+        sql,
+        {
+            "tenant_id": tenant_id,
+            "card_id": canonical_card_id,
+            "card_id_text": canonical_card_id,
+        },
+    )
+    named: list[tuple[str, int, str | None]] = []
+    staged: list[int] = []
+    quarantined = 0
+    ended: list[tuple] = []
+    for kind, event_id, people, notice_id, ord_int in cur.fetchall():
+        if kind == "sealed":
+            named.append((event_id, int(people), notice_id))
+        elif kind == "staged":
+            staged.append(int(people))
+        elif kind == "quarantined":
+            quarantined = int(people)
+        elif kind == "ended":
+            if ended_mode == "reopened":
+                ended.append((notice_id, event_id, int(ord_int)))
+            else:
+                ended.append((notice_id, event_id))
+    return named, staged, quarantined, ended
 
 
 def _read_unconfessed_corrections(
@@ -451,59 +624,9 @@ def _read_unconfessed_corrections(
 ) -> tuple[list[tuple[str, int, str | None]], list[int], int]:
     """Read unconfessed sealed, staged, and unreconciled quarantined
     `correction.issued` rows with non-empty (or unreadable non-array)
-    `harmed_recipients` on one card."""
-    # every harm correction on the card with no confession whose honest
-    # end is sealed — in ANY stretch (B3). The harmed list's length is
-    # TOTAL (-1 where it is not a list): `jsonb_array_length` RAISES on a
-    # scalar, and one doctored row then took the terminal organ down for
-    # the whole campus every beat (door 4525 A11b).
-    cur.execute(
-        "SELECT e.event_id::text, "
-        "  CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = "
-        "  'array' THEN jsonb_array_length(e.payload->'harmed_recipients')"
-        "  ELSE -1 END AS people, "
-        "  (SELECT n.notice_id::text FROM spine.notices n "
-        "    WHERE n.tenant_id = %s AND n.card_id = e.card_id "
-        "    AND n.correction_event_id = e.event_id "
-        "    ORDER BY n.created_at DESC LIMIT 1) "
-        "FROM spine.events e WHERE e.tenant_id = %s AND e.card_id = %s "
-        "AND e.literal = 'correction.issued' "
-        "AND CASE WHEN jsonb_typeof(e.payload->'harmed_recipients') = 'array' "
-        "  THEN jsonb_array_length(e.payload->'harmed_recipients') > 0 "
-        "  ELSE true END "
-        "AND NOT EXISTS (SELECT 1 FROM spine.notices n "
-        "  JOIN spine.events x ON x.tenant_id = %s "
-        "  AND x.card_id = n.card_id "
-        "  AND x.literal IN ('notice.resolved', 'notice.expired') "
-        "  AND x.payload->>'notice_id' = n.notice_id::text "
-        "  WHERE n.tenant_id = %s AND n.card_id = e.card_id "
-        "  AND n.harm_correction AND n.correction_event_id = e.event_id) "
-        "ORDER BY e.seq",
-        (tenant_id, tenant_id, canonical_card_id, tenant_id, tenant_id))
-    named = cur.fetchall()
-    # …every one STAGED here and not yet in the chain (A6)…
-    cur.execute(
-        "SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients') = "
-        "  'array' THEN jsonb_array_length(payload->'harmed_recipients') "
-        "  ELSE -1 END FROM spine.event_staging "
-        "WHERE tenant_id = %s AND card_id = %s "
-        "AND literal = 'correction.issued' AND NOT folded "
-        "AND CASE WHEN jsonb_typeof(payload->'harmed_recipients') = 'array' "
-        "  THEN jsonb_array_length(payload->'harmed_recipients') > 0 "
-        "  ELSE true END "
-        "ORDER BY created_at, staging_seq", (tenant_id, canonical_card_id))
-    staged = [n for (n,) in cur.fetchall()]
-    # …and every one the fold QUARANTINED, unreconciled (A11)
-    cur.execute(
-        "SELECT count(*) FROM spine.staging_quarantine "
-        "WHERE tenant_id = %s AND staging_row->>'card_id' = %s "
-        "AND staging_row->>'literal' = 'correction.issued' "
-        "AND CASE WHEN jsonb_typeof(staging_row->'payload'->"
-        "  'harmed_recipients') = 'array' THEN jsonb_array_length("
-        "  staging_row->'payload'->'harmed_recipients') > 0 "
-        "  ELSE true END "
-        "AND reconciled_at IS NULL", (tenant_id, canonical_card_id))
-    quarantined = cur.fetchone()[0]
+    `harmed_recipients` on one card under ONE PostgreSQL MVCC snapshot."""
+    named, staged, quarantined, _ended = _read_correction_snapshot(
+        cur, tenant_id, canonical_card_id, ended_mode="none")
     return named, staged, quarantined
 
 
@@ -555,36 +678,14 @@ def active_correction_holds(conn, *, tenant_id: str,
     (`belt=`) for `resolve_pending_proof`, `seal_proof`, and `close_unverified`,
     and `console/holds.py::read_holds` surfaces it on `CardHolds.correction_holds`.
     """
-    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        named, staged, quarantined = _read_unconfessed_corrections(
-            cur, tenant_id, canonical_card_id)
-        cur.execute(
-            "SELECT n.notice_id::text, n.correction_event_id::text "
-            "FROM spine.notices n "
-            "LEFT JOIN spine.approvals ap "
-            "  ON ap.tenant_id = n.tenant_id "
-            " AND ap.approval_id = n.approval_id "
-            "LEFT JOIN spine.impact_snapshots s "
-            "  ON s.tenant_id = n.tenant_id "
-            " AND s.card_id = n.card_id "
-            " AND s.snapshot_id = (CASE WHEN btrim(ap.artifact->>'snapshot_id') "
-            f"~* '{_UUID_REGEX}' THEN btrim(ap.artifact->>'snapshot_id')::uuid END) "
-            "WHERE n.tenant_id = %s AND n.card_id = %s "
-            "AND (n.harm_correction "
-            "     OR n.correction_event_id IS NOT NULL "
-            "     OR COALESCE(s.harm_correction, FALSE)) "
-            "AND (n.state IN ('notice_resolved', 'expired', 'dispatch_expired') "
-            "  OR EXISTS (SELECT 1 FROM spine.events e "
-            "    WHERE e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
-            "    AND e.literal IN ('notice.resolved', 'notice.expired') "
-            "    AND e.payload->>'notice_id' = n.notice_id::text)) "
-            "ORDER BY n.created_at, n.notice_id",
-            (tenant_id, canonical_card_id))
-        ended = cur.fetchall()
+        assert_session_tenant(cur, canonical_tenant_id)
+        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+        named, staged, quarantined, ended = _read_correction_snapshot(
+            cur, canonical_tenant_id, canonical_card_id, ended_mode="active")
     holds = _unconfessed_holds(named, staged, quarantined)
-    holds += _reach_holds(conn, tenant_id, ended)
+    holds += _reach_holds(conn, canonical_tenant_id, ended)
     return holds
 
 

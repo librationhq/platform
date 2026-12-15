@@ -145,20 +145,18 @@ class _TerminalStore:
             self._rows = []
         elif q.startswith("SELECT EXISTS (SELECT 1 FROM spine.escalation_tasks"):
             self._rows = [(False,)]
-        elif q.startswith("SELECT e.event_id::text,"):
+        elif q.startswith("WITH sealed_unconfessed AS ("):
             if self.info.transaction_status == TransactionStatus.INTRANS:
                 self.order.append("correction_holds_under_lock")
-            self._rows = list(self.sealed_unconfessed)
-        elif q.startswith("SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients')"):
-            self._rows = [(n,) for n in self.staged_unconfessed]
-        elif q.startswith("SELECT count(*) FROM spine.staging_quarantine"):
-            self._rows = [(self.quarantined_count,)]
-        elif (
-            "FROM spine.notices n" in q
-            and "n.harm_correction" in q
-            and "n.notice_id::text" in q
-        ):
-            self._rows = list(self.ended_confessions)
+            rows = []
+            for ev_id, people, nid in self.sealed_unconfessed:
+                rows.append(("sealed", ev_id, people, nid, 0))
+            for people in self.staged_unconfessed:
+                rows.append(("staged", None, people, None, 0))
+            rows.append(("quarantined", None, self.quarantined_count, None, 0))
+            for nid, corr_id in self.ended_confessions:
+                rows.append(("ended", corr_id, 0, nid, 0))
+            self._rows = rows
         elif q.startswith("SELECT pg_try_advisory_xact_lock_shared("):
             self._rows = [(True,)]
         elif q.startswith("SELECT EXISTS (SELECT 1 FROM spine.intake_overflow"):
@@ -372,14 +370,16 @@ class ConsoleHoldsActiveCorrectionSurfaceTest(unittest.TestCase):
                 q = " ".join(sql.split())
                 if q == "SELECT spine.current_tenant()":
                     self._next = (TENANT,)
-                elif q.startswith("SELECT e.event_id::text,"):
-                    self._next = list(sealed or [])
-                elif q.startswith("SELECT CASE WHEN jsonb_typeof(payload->'harmed_recipients')"):
-                    self._next = [(n,) for n in (staged or [])]
-                elif q.startswith("SELECT count(*) FROM spine.staging_quarantine"):
-                    self._next = (quarantined,)
-                elif q.startswith("SELECT n.notice_id::text, n.correction_event_id::text"):
-                    self._next = list(ended or [])
+                elif q.startswith("WITH sealed_unconfessed AS ("):
+                    rows = []
+                    for ev_id, people, nid in (sealed or []):
+                        rows.append(("sealed", ev_id, people, nid, 0))
+                    for people in (staged or []):
+                        rows.append(("staged", None, people, None, 0))
+                    rows.append(("quarantined", None, quarantined, None, 0))
+                    for nid, corr_id in (ended or []):
+                        rows.append(("ended", corr_id, 0, nid, 0))
+                    self._next = rows
                 elif "FROM spine.cards" in q:
                     self._next = ("none", base)
                 elif "FROM spine.audiences" in q:

@@ -40,11 +40,18 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections.abc import Mapping
 from dataclasses import InitVar, dataclass, field
 from types import MappingProxyType
 
+from packages.spine.reasons import normalize_db_uuid, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
+
+#: Structural bounds on signed policy trees so cyclic or pathologically deep /
+#: wide payloads fail closed with `ValueError` rather than `RecursionError`.
+_MAX_POLICY_DEPTH = 64
+_MAX_POLICY_NODES = 10_000
 
 #: The capability `ApprovalToken.__init__` demands. Module-private, held
 #: only by `load_token`. Its identity is the whole mechanism.
@@ -117,7 +124,7 @@ class ApprovalToken:
                 "an ApprovalToken is issued by `load_token`, from a "
                 "persisted approval row — §5.6's first lock")
         _assert_digest(self.digest)
-        if isinstance(self.digest, bytearray):
+        if type(self.digest) is not bytes:
             object.__setattr__(self, "digest", bytes(self.digest))
         _assert_union(self.kind, self.policy)
         if self.policy is not None:
@@ -137,21 +144,165 @@ class ApprovalToken:
         ))
 
 
+def _materialize_json_policy(policy, *, allow_frozen: bool = False) -> dict:
+    """Materialize an addition policy ONCE into exact built-in plain JSON
+    types (`dict`/`list`/`str`/`int`/`float`/`bool`/`None`).
+
+    Rejects every subclass (`dict`/`list`/`str`/`int`/`float`/`bool`),
+    non-`str` mapping keys, NaN/Inf floats, cyclic containers, and excessive
+    depth/node counts with `ValueError` (never `RecursionError`) so
+    `_assert_union`, `commit_policy`, `approver_ref` verification, and
+    `json.dumps` all read one immutable private snapshot (#3234)."""
+    if not (type(policy) is dict or (allow_frozen and type(policy) is MappingProxyType)):
+        raise ValueError(
+            f"an addition policy is a plain dict of the terms §5.6 says the "
+            f"named human signs, not a {type(policy).__name__}")
+    ancestors: set[int] = set()
+    visited = 0
+
+    def _walk(value, path: str, depth: int):
+        nonlocal visited
+        visited += 1
+        if visited > _MAX_POLICY_NODES:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum node budget "
+                f"({_MAX_POLICY_NODES})")
+        if depth > _MAX_POLICY_DEPTH:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum nesting "
+                f"depth ({_MAX_POLICY_DEPTH})")
+        t = type(value)
+        if value is None or t is bool or t is int or t is str:
+            return value
+        if t is float:
+            if not math.isfinite(value):
+                raise ValueError(
+                    f"addition policy field {path!r} carries a non-finite "
+                    f"float ({value!r})")
+            return value
+        if t is dict or (allow_frozen and t is MappingProxyType):
+            oid = id(value)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                out: dict[str, object] = {}
+                for k, v in value.items():
+                    if type(k) is not str:
+                        raise ValueError(
+                            f"addition policy field {path!r} carries a "
+                            f"non-string key ({type(k).__name__})")
+                    child_path = f"{path}.{k}" if path else k
+                    out[k] = _walk(v, child_path, depth + 1)
+                return out
+            finally:
+                ancestors.remove(oid)
+        if t is list or (allow_frozen and t is tuple):
+            oid = id(value)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                return [
+                    _walk(v, f"{path}[{idx}]", depth + 1)
+                    for idx, v in enumerate(value)
+                ]
+            finally:
+                ancestors.remove(oid)
+        raise ValueError(
+            f"addition policy field {path!r} carries unsupported type "
+            f"{t.__name__!r}: signed policy terms must be exact built-in "
+            "JSON values")
+
+    return _walk(policy, "", 0)
+
+
 def _deep_freeze(value):
-    """Make a signed policy unwritable, at every depth.
+    """Make a signed policy unwritable, at every depth, rejecting subclasses,
+    non-`str` mapping keys, non-finite floats, cycles, and excessive depth.
 
     A shallow `MappingProxyType` would still expose a mutable
     `tolerance_bands` — which is the exact level a door reached."""
-    if isinstance(value, Mapping):
-        return MappingProxyType(
-            {k: _deep_freeze(v) for k, v in value.items()})
-    if isinstance(value, (list, tuple)):
-        return tuple(_deep_freeze(v) for v in value)
-    if isinstance(value, (set, frozenset)):
-        return frozenset(_deep_freeze(v) for v in value)
-    if isinstance(value, bytearray):
-        return bytes(value)
-    return value
+    ancestors: set[int] = set()
+    visited = 0
+
+    def _walk(node, path: str, depth: int):
+        nonlocal visited
+        visited += 1
+        if visited > _MAX_POLICY_NODES:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum node budget "
+                f"({_MAX_POLICY_NODES})")
+        if depth > _MAX_POLICY_DEPTH:
+            raise ValueError(
+                f"addition policy field {path!r} exceeds maximum nesting "
+                f"depth ({_MAX_POLICY_DEPTH})")
+        t = type(node)
+        if node is None or t is bool or t is int or t is str or t is bytes:
+            return node
+        if t is float:
+            if not math.isfinite(node):
+                raise ValueError(
+                    f"addition policy field {path!r} carries a non-finite "
+                    f"float ({node!r})")
+            return node
+        if t is bytearray:
+            return bytes(node)
+        if t is dict or t is MappingProxyType:
+            oid = id(node)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                frozen: dict[str, object] = {}
+                for k, v in node.items():
+                    if type(k) is not str:
+                        raise ValueError(
+                            f"addition policy field {path!r} carries a "
+                            f"non-string key ({type(k).__name__})")
+                    child_path = f"{path}.{k}" if path else k
+                    frozen[k] = _walk(v, child_path, depth + 1)
+                return MappingProxyType(frozen)
+            finally:
+                ancestors.remove(oid)
+        if t is list or t is tuple:
+            oid = id(node)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                return tuple(
+                    _walk(v, f"{path}[{idx}]", depth + 1)
+                    for idx, v in enumerate(node)
+                )
+            finally:
+                ancestors.remove(oid)
+        if t is set or t is frozenset:
+            oid = id(node)
+            if oid in ancestors:
+                raise ValueError(
+                    f"addition policy field {path!r} contains a cyclic "
+                    "reference")
+            ancestors.add(oid)
+            try:
+                return frozenset(
+                    _walk(v, f"{path}{{}}", depth + 1) for v in node
+                )
+            finally:
+                ancestors.remove(oid)
+        raise ValueError(
+            f"addition policy field {path!r} carries unsupported type "
+            f"{t.__name__!r}")
+
+    return _walk(value, "", 0)
 
 
 def _freeze_for_hash(value):
@@ -181,7 +332,7 @@ def _assert_digest(digest) -> None:
     over nothing binds nothing"* — measured by a door, and the same
     defect one module over.
     """
-    if not isinstance(digest, (bytes, bytearray)) or not digest:
+    if type(digest) not in (bytes, bytearray) or not digest:
         raise ValueError(
             "a token's digest is the recipient SET it attests; an empty "
             "or non-binary digest binds nothing, and §5.6 makes this "
@@ -207,7 +358,7 @@ def _assert_union(kind: str, policy) -> None:
     without its bands is an authorization whose limits nobody wrote
     down, which is worse than a refusal.
     """
-    if kind not in KINDS:
+    if type(kind) is not str or kind not in KINDS:
         raise ValueError(f"{kind!r} is not one of {KINDS} (0006's CHECK)")
     if (kind == "addition_policy") != (policy is not None):
         raise ValueError(
@@ -227,7 +378,7 @@ def _assert_union(kind: str, policy) -> None:
     # those is required, because this is the object *"every
     # living-audience ADDITION validates against"* and an empty policy
     # is unbounded addition authority.
-    if not isinstance(policy, dict):
+    if type(policy) is not dict:
         raise ValueError(
             f"an addition policy is a mapping of the terms §5.6 says the "
             f"named human signs, not a {type(policy).__name__}")
@@ -270,8 +421,17 @@ def commit_policy(policy: Mapping) -> bytes:
     expiry breaks the hash exactly as a retuned threshold breaks the
     snapshot's.
     """
+    clean = _materialize_json_policy(policy, allow_frozen=True)
+    missing = [f for f in ADDITION_POLICY_FIELDS if f not in clean]
+    if missing:
+        raise ValueError(
+            f"this addition policy omits {missing}; §5.6 says the named "
+            f"human signs criteria version + tolerance bands + template "
+            f"+ expiry + revocation + the approver's identity")
     return commit_fields(tuple(
-        json.dumps(policy[f], sort_keys=True, separators=(",", ":")).encode()
+        json.dumps(
+            clean[f], sort_keys=True, separators=(",", ":"), allow_nan=False,
+        ).encode()
         for f in ADDITION_POLICY_FIELDS))
 
 
@@ -282,13 +442,24 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
     The union is checked HERE, before the INSERT, so the caller gets the
     law's sentence rather than a constraint-violation traceback.
     """
-    _assert_union(kind, policy)
+    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+        assert_session_tenant(cur, canonical_tenant_id)
+        canonical_approval_id = require_canonical_uuid(
+            approval_id, field="approval_id")
+        if type(kind) is not str or kind not in KINDS:
+            raise ValueError(f"{kind!r} is not one of {KINDS} (0006's CHECK)")
+        if (kind == "addition_policy") != (policy is not None):
+            _assert_union(kind, policy)
+        clean_policy = (
+            _materialize_json_policy(policy)
+            if kind == "addition_policy" else None
+        )
+        _assert_union(kind, clean_policy)
         cur.execute(
             "SELECT snapshot_digest, approver_ref FROM spine.approvals "
             "WHERE tenant_id = %s AND approval_id = %s",
-            (tenant_id, approval_id))
+            (canonical_tenant_id, canonical_approval_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(
@@ -315,7 +486,7 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             # CHECK) and re-created in substance.
             #
             # The policy token's digest is a commitment to the POLICY.
-            digest = commit_policy(policy)
+            digest = commit_policy(clean_policy)
         else:
             digest = row[0]
         if digest is None:
@@ -324,7 +495,9 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
                 f"§5.6 binds the approval to the recipient SET, and a "
                 f"token over nothing binds nothing")
         _assert_digest(bytes(digest))
-        if kind == "addition_policy" and policy["approver_ref"] != approver:
+        if kind == "addition_policy" and (
+                type(clean_policy["approver_ref"]) is not str
+                or clean_policy["approver_ref"] != approver):
             # **§5.6 says the policy carries "the approver's identity" —
             # meaning the named human who signed THIS approval.** The
             # first version checked only that the field was non-empty,
@@ -335,14 +508,15 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             # named-human-in-the-loop principle is one of the five.
             raise ValueError(
                 f"this addition policy names approver "
-                f"{policy['approver_ref']!r}, but approval "
+                f"{clean_policy['approver_ref']!r}, but approval "
                 f"{approval_id!r} was signed by {approver!r}; §5.6 has "
                 f"the policy carry the identity of the human who signed "
                 f"IT, and the row is the record of who was in the loop")
         cur.execute(
             "SELECT token_id FROM spine.approval_tokens WHERE "
             "tenant_id = %s AND approval_id = %s AND kind = %s AND "
-            "revoked_at IS NULL", (tenant_id, approval_id, kind))
+            "revoked_at IS NULL",
+            (canonical_tenant_id, canonical_approval_id, kind))
         live = cur.fetchone()
         if live is not None:
             # **THE DOCSTRING PROMISED THE LAW'S SENTENCE; `0064`
@@ -360,15 +534,18 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             "INSERT INTO spine.approval_tokens (tenant_id, approval_id, "
             "kind, digest, policy) VALUES (%s,%s,%s,%s,%s) "
             "RETURNING token_id",
-            (tenant_id, approval_id, kind, bytes(digest),
-             json.dumps(policy) if policy is not None else None))
-        return str(cur.fetchone()[0])
+            (canonical_tenant_id, canonical_approval_id, kind, bytes(digest),
+             json.dumps(clean_policy, allow_nan=False)
+             if clean_policy is not None else None))
+        return normalize_db_uuid(cur.fetchone()[0])
 
 
 def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
     """**THE ONLY LAWFUL PRODUCER OF AN `ApprovalToken`.**"""
+    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+        assert_session_tenant(cur, canonical_tenant_id)
+        canonical_token_id = require_canonical_uuid(token_id, field="token_id")
         cur.execute(
             # **THE JOIN IS THE POINT — a door re-keyed a token with one
             # UPDATE.** `spine.approvals` is INSERT-only under an
@@ -389,7 +566,7 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
             "JOIN spine.approvals a ON a.tenant_id = t.tenant_id AND "
             "a.approval_id = t.approval_id "
             "WHERE t.tenant_id = %s AND t.token_id = %s",
-            (tenant_id, token_id))
+            (canonical_tenant_id, canonical_token_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no approval token {token_id!r} in this tenant")
@@ -415,8 +592,9 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
         raise ValueError(
             f"approval token {str(returned_token_id)!r} was revoked at {revoked_at}")
     return ApprovalToken(
-        _ISSUED, tenant_id=str(returned_tenant_id),
-        approval_id=str(approval_id), token_id=str(returned_token_id),
+        _ISSUED, tenant_id=normalize_db_uuid(returned_tenant_id),
+        approval_id=normalize_db_uuid(approval_id),
+        token_id=normalize_db_uuid(returned_token_id),
         kind=kind, digest=bytes(digest), policy=policy)
 
 
@@ -463,8 +641,11 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
     lets two different rows produce identical bytes: `("ab","c")` and
     `("a","bc")` collide, and a commitment that can collide is not one.
     """
+    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+        assert_session_tenant(cur, canonical_tenant_id)
+        canonical_snapshot_id = require_canonical_uuid(
+            snapshot_id, field="snapshot_id")
         cur.execute(
             # **`::text`, NOT THE PARSED VALUE — a door demonstrated a
             # COLLISION.** psycopg loads `jsonb` numerics through
@@ -480,7 +661,8 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
             # question entirely, along with the sabotage that survived it.
             "SELECT criteria_version, graph_release_ref, memberships_digest, "
             "threshold_versions::text FROM spine.impact_snapshots WHERE "
-            "tenant_id = %s AND snapshot_id = %s", (tenant_id, snapshot_id))
+            "tenant_id = %s AND snapshot_id = %s",
+            (canonical_tenant_id, canonical_snapshot_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
