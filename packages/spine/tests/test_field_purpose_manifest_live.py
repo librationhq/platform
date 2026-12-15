@@ -28,6 +28,7 @@ from packages.spine.tests.test_field_purpose_manifest import (  # noqa: E402
     forbids_delete_unconditionally,
     load_manifest,
     rule_forbids_delete_unconditionally,
+    trigger_when_is_unconditional,
     validate_immutable_table_retentions,
     validate_manifest,
 )
@@ -83,14 +84,15 @@ class FieldPurposeLiveSchema(unittest.TestCase):
         INSTEAD` rule (e.g. `DO INSTEAD NOTHING`) in `pg_catalog.pg_rewrite`."""
         cur.execute(
             """
-            SELECT n.nspname, c.relname, t.tgname, t.tgtype, p.prosrc
+            SELECT n.nspname, c.relname, t.tgname, t.tgtype, p.prosrc,
+                   t.tgqual IS NULL AS no_qual,
+                   pg_catalog.pg_get_triggerdef(t.oid) AS trigdef
             FROM pg_catalog.pg_trigger t
             JOIN pg_catalog.pg_class c ON c.oid = t.tgrelid
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
             JOIN pg_catalog.pg_proc p ON p.oid = t.tgfoid
             WHERE NOT t.tgisinternal
               AND t.tgenabled IN ('A', 'O')
-              AND t.tgqual IS NULL
               AND (t.tgtype & 8) <> 0
               AND (t.tgtype & 64) = 0
               AND c.relkind IN ('r', 'p', 'f', 'm')
@@ -100,7 +102,11 @@ class FieldPurposeLiveSchema(unittest.TestCase):
             """
         )
         found: set[tuple[str, str]] = set()
-        for schema, table, _tgname, tgtype, prosrc in cur.fetchall():
+        for schema, table, _tgname, tgtype, prosrc, no_qual, trigdef in cur.fetchall():
+            # Audit both WHEN-less triggers and tautological WHEN clauses
+            # (e.g. WHEN (true), WHEN (NOT false), WHEN (OLD IS NOT DISTINCT FROM OLD)).
+            if not no_qual and not trigger_when_is_unconditional(trigdef):
+                continue
             # RETURN NULL suppresses DELETE only on BEFORE ... FOR EACH ROW
             # triggers ((tgtype & 2) <> 0 AND (tgtype & 1) <> 0); RAISE aborts
             # on both BEFORE and AFTER (row or statement) triggers.
@@ -304,7 +310,14 @@ class FieldPurposeLiveSchema(unittest.TestCase):
         BEFORE DELETE FOR EACH ROW RETURN NULL, ON DELETE DO INSTEAD NOTHING
         rule, plus positive control for '--' inside a string literal."""
         manifest = copy.deepcopy(load_manifest(MANIFEST_PATH))
-        for tbl in ("after_raise", "before_ret_null", "rule_instead_nothing"):
+        for tbl in (
+            "after_raise",
+            "before_ret_null",
+            "rule_instead_nothing",
+            "when_true_raise",
+            "rule_where_true",
+            "loop_raise",
+        ):
             manifest.setdefault("probe_r2", {})[tbl] = {
                 "id": {
                     "purpose": "Primary key for rolled-back Round 2 no-delete probe.",
@@ -357,7 +370,40 @@ class FieldPurposeLiveSchema(unittest.TestCase):
                     "CREATE RULE no_del_rule AS ON DELETE TO "
                     "probe_r2.rule_instead_nothing DO INSTEAD NOTHING"
                 )
-                # 4. Positive control: allows DELETE despite '--' in UPDATE error literal
+                # 4. BEFORE DELETE ... WHEN (true) tautological trigger
+                cur.execute(
+                    "CREATE TABLE probe_r2.when_true_raise "
+                    "(id uuid PRIMARY KEY, secret_note text)"
+                )
+                cur.execute(
+                    "CREATE TRIGGER trg_when_true "
+                    "BEFORE DELETE ON probe_r2.when_true_raise "
+                    "FOR EACH ROW WHEN (true) EXECUTE FUNCTION probe_r2.forbid_after()"
+                )
+                # 5. ON DELETE WHERE true DO INSTEAD NOTHING tautological rule
+                cur.execute(
+                    "CREATE TABLE probe_r2.rule_where_true "
+                    "(id uuid PRIMARY KEY, secret_note text)"
+                )
+                cur.execute(
+                    "CREATE RULE no_del_where_true AS ON DELETE TO "
+                    "probe_r2.rule_where_true WHERE true DO INSTEAD NOTHING"
+                )
+                # 6. Unconditional LOOP RAISE trigger
+                cur.execute(
+                    "CREATE TABLE probe_r2.loop_raise "
+                    "(id uuid PRIMARY KEY, secret_note text)"
+                )
+                cur.execute(
+                    "CREATE FUNCTION probe_r2.forbid_loop() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN LOOP RAISE EXCEPTION 'no del'; END LOOP; END $$"
+                )
+                cur.execute(
+                    "CREATE TRIGGER trg_loop_raise "
+                    "BEFORE DELETE ON probe_r2.loop_raise "
+                    "FOR EACH ROW EXECUTE FUNCTION probe_r2.forbid_loop()"
+                )
+                # 7. Positive control: allows DELETE despite '--' in UPDATE error literal
                 cur.execute(
                     "CREATE TABLE probe_r2.allows_del "
                     "(id uuid PRIMARY KEY, secret_note text)"
@@ -377,11 +423,25 @@ class FieldPurposeLiveSchema(unittest.TestCase):
         finally:
             self.conn.rollback()
 
-        for tbl in ("after_raise", "before_ret_null", "rule_instead_nothing"):
+        for tbl in (
+            "after_raise",
+            "before_ret_null",
+            "rule_instead_nothing",
+            "when_true_raise",
+            "rule_where_true",
+            "loop_raise",
+        ):
             self.assertIn(("probe_r2", tbl), no_del_tables)
         self.assertNotIn(("probe_r2", "allows_del"), no_del_tables)
         errors = validate_immutable_table_retentions(manifest, no_del_tables)
-        for tbl in ("after_raise", "before_ret_null", "rule_instead_nothing"):
+        for tbl in (
+            "after_raise",
+            "before_ret_null",
+            "rule_instead_nothing",
+            "when_true_raise",
+            "rule_where_true",
+            "loop_raise",
+        ):
             self.assertTrue(
                 any(f"probe_r2.{tbl}.secret_note" in e and "no-DELETE" in e for e in errors),
                 f"expected no-DELETE contradiction for {tbl}, got: {errors}",

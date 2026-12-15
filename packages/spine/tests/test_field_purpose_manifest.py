@@ -388,22 +388,50 @@ def _eval_tg_op_for_delete(cond: list[tuple[str, str]]) -> bool | None:
         inner = _eval_tg_op_for_delete(cond[1:])
         return None if inner is None else (not inner)
 
-    # TG_OP = 'X' | 'X' = TG_OP
+    # TG_OP = 'X' | 'X' = TG_OP (case-sensitive in PostgreSQL: TG_OP is always 'DELETE')
     if len(cond) == 3 and cond[1] == ("SYM", "="):
         if _is_word(cond[0], "tg_op") and cond[2][0] == "STRING":
-            return cond[2][1].upper() == "DELETE"
+            return cond[2][1] == "DELETE"
         if cond[0][0] == "STRING" and _is_word(cond[2], "tg_op"):
-            return cond[0][1].upper() == "DELETE"
-    # TG_OP <> 'X' | TG_OP != 'X' (and reversed)
+            return cond[0][1] == "DELETE"
+    # LOWER(TG_OP) = 'delete' | UPPER(TG_OP) = 'DELETE'
+    if (
+        len(cond) == 6
+        and cond[1] == ("SYM", "(")
+        and _is_word(cond[2], "tg_op")
+        and cond[3] == ("SYM", ")")
+        and cond[4] == ("SYM", "=")
+        and cond[5][0] == "STRING"
+    ):
+        if _is_word(cond[0], "lower"):
+            return cond[5][1] == "delete"
+        if _is_word(cond[0], "upper"):
+            return cond[5][1] == "DELETE"
+    # TG_OP [NOT] ILIKE 'delete' (literal without LIKE wildcards)
+    if _is_word(cond[0], "tg_op"):
+        if len(cond) == 3 and _is_word(cond[1], "ilike") and cond[2][0] == "STRING":
+            pat = cond[2][1]
+            if "%" not in pat and "_" not in pat:
+                return pat.upper() == "DELETE"
+        if (
+            len(cond) == 4
+            and _is_word(cond[1], "not")
+            and _is_word(cond[2], "ilike")
+            and cond[3][0] == "STRING"
+        ):
+            pat = cond[3][1]
+            if "%" not in pat and "_" not in pat:
+                return pat.upper() != "DELETE"
+    # TG_OP <> 'X' | TG_OP != 'X' (and reversed; case-sensitive)
     if len(cond) == 4 and cond[1:3] in (
         [("SYM", "<"), ("SYM", ">")],
         [("SYM", "!"), ("SYM", "=")],
     ):
         if _is_word(cond[0], "tg_op") and cond[3][0] == "STRING":
-            return cond[3][1].upper() != "DELETE"
+            return cond[3][1] != "DELETE"
         if cond[0][0] == "STRING" and _is_word(cond[3], "tg_op"):
-            return cond[0][1].upper() != "DELETE"
-    # TG_OP IS [NOT] DISTINCT FROM 'X'
+            return cond[0][1] != "DELETE"
+    # TG_OP IS [NOT] DISTINCT FROM 'X' (case-sensitive)
     if (
         len(cond) == 5
         and _is_word(cond[0], "tg_op")
@@ -412,7 +440,7 @@ def _eval_tg_op_for_delete(cond: list[tuple[str, str]]) -> bool | None:
         and _is_word(cond[3], "from")
         and cond[4][0] == "STRING"
     ):
-        return cond[4][1].upper() != "DELETE"
+        return cond[4][1] != "DELETE"
     if (
         len(cond) == 6
         and _is_word(cond[0], "tg_op")
@@ -422,8 +450,8 @@ def _eval_tg_op_for_delete(cond: list[tuple[str, str]]) -> bool | None:
         and _is_word(cond[4], "from")
         and cond[5][0] == "STRING"
     ):
-        return cond[5][1].upper() == "DELETE"
-    # TG_OP [NOT] IN ('A', 'B', ...)
+        return cond[5][1] == "DELETE"
+    # TG_OP [NOT] IN ('A', 'B', ...) (case-sensitive)
     if _is_word(cond[0], "tg_op"):
         k = 1
         is_not = False
@@ -438,14 +466,225 @@ def _eval_tg_op_for_delete(cond: list[tuple[str, str]]) -> bool | None:
         ):
             items = _split_top_level_commas(cond[k + 2:-1])
             if items and all(len(it) == 1 and it[0][0] == "STRING" for it in items):
-                in_set = any(it[0][1].upper() == "DELETE" for it in items)
+                in_set = any(it[0][1] == "DELETE" for it in items)
                 return (not in_set) if is_not else in_set
             if not is_not and any(
-                len(it) == 1 and it[0][0] == "STRING" and it[0][1].upper() == "DELETE"
+                len(it) == 1 and it[0][0] == "STRING" and it[0][1] == "DELETE"
                 for it in items
             ):
                 return True
     return None
+
+
+def _strip_bool_cast(tokens: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """Strip trailing `::boolean` / `::bool` cast from a boolean expression."""
+    tokens = _strip_outer_parens(tokens)
+    while (
+        len(tokens) >= 4
+        and tokens[-3] == ("SYM", ":")
+        and tokens[-2] == ("SYM", ":")
+        and tokens[-1][0] == "WORD"
+        and tokens[-1][1] in ("bool", "boolean")
+    ):
+        tokens = _strip_outer_parens(tokens[:-3])
+    return tokens
+
+
+def _parse_sql_const_literal(tokens: list[tuple[str, str]]) -> tuple[str, object] | None:
+    """Parse a constant SQL literal (`int`, `float`, `str`, `bool`), or None."""
+    tokens = _strip_outer_parens(tokens)
+    if not tokens:
+        return None
+    if len(tokens) == 1:
+        kind, val = tokens[0]
+        if kind == "WORD" and val in ("true", "false"):
+            return ("bool", val == "true")
+        if kind == "STRING":
+            return ("str", val)
+        if kind == "NUM":
+            try:
+                return ("num", int(val))
+            except ValueError:
+                try:
+                    return ("num", float(val))
+                except ValueError:
+                    return None
+    if len(tokens) == 2 and tokens[0] in (("SYM", "-"), ("SYM", "+")) and tokens[1][0] == "NUM":
+        sign = -1 if tokens[0] == ("SYM", "-") else 1
+        try:
+            return ("num", sign * int(tokens[1][1]))
+        except ValueError:
+            try:
+                return ("num", sign * float(tokens[1][1]))
+            except ValueError:
+                return None
+    return None
+
+
+def _eval_bool_const_for_delete(
+    expr: list[tuple[str, str]], *, allow_tg_op: bool = False,
+) -> bool | None:
+    """Evaluate constant/tautological SQL boolean expressions for `WHERE`,
+    `WHEN`, and `WHILE` guards.
+
+    Returns `True` only when provably unconditionally true (e.g. `true`,
+    `NOT false`, `1 = 1`, `OLD IS NOT DISTINCT FROM OLD`), `False` when
+    provably always false, or `None` when dependent on runtime row values.
+    """
+    expr = _strip_bool_cast(expr)
+    if not expr:
+        return None
+    or_parts = _split_top_level_keyword(expr, "or")
+    if or_parts:
+        vals = [_eval_bool_const_for_delete(p, allow_tg_op=allow_tg_op) for p in or_parts]
+        if any(v is True for v in vals):
+            return True
+        if all(v is False for v in vals):
+            return False
+        return None
+    and_parts = _split_top_level_keyword(expr, "and")
+    if and_parts:
+        vals = [_eval_bool_const_for_delete(p, allow_tg_op=allow_tg_op) for p in and_parts]
+        if any(v is False for v in vals):
+            return False
+        if all(v is True for v in vals):
+            return True
+        return None
+    if _is_word(expr[0], "not"):
+        inner = _eval_bool_const_for_delete(expr[1:], allow_tg_op=allow_tg_op)
+        return None if inner is None else (not inner)
+    if len(expr) == 1 and expr[0][0] == "WORD":
+        if expr[0][1] == "true":
+            return True
+        if expr[0][1] == "false":
+            return False
+    # `<X> IS [NOT] TRUE | FALSE`
+    if len(expr) >= 3 and _is_word(expr[-2], "is") and expr[-1][0] == "WORD" and expr[-1][1] in ("true", "false"):
+        lhs = _eval_bool_const_for_delete(expr[:-2], allow_tg_op=allow_tg_op)
+        if lhs is not None:
+            return lhs if expr[-1][1] == "true" else (not lhs)
+    if (
+        len(expr) >= 4
+        and _is_word(expr[-3], "is")
+        and _is_word(expr[-2], "not")
+        and expr[-1][0] == "WORD"
+        and expr[-1][1] in ("true", "false")
+    ):
+        lhs = _eval_bool_const_for_delete(expr[:-3], allow_tg_op=allow_tg_op)
+        if lhs is not None:
+            return (not lhs) if expr[-1][1] == "true" else lhs
+
+    # Scan for top-level `IS [NOT] DISTINCT FROM`
+    depth = 0
+    for idx in range(len(expr)):
+        if expr[idx] == ("SYM", "("):
+            depth += 1
+        elif expr[idx] == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and _is_word(expr[idx], "is"):
+            if (
+                idx + 3 < len(expr)
+                and _is_word(expr[idx + 1], "not")
+                and _is_word(expr[idx + 2], "distinct")
+                and _is_word(expr[idx + 3], "from")
+            ):
+                lhs_t = _strip_outer_parens(expr[:idx])
+                rhs_t = _strip_outer_parens(expr[idx + 4:])
+                if lhs_t and lhs_t == rhs_t:
+                    return True
+                lc = _parse_sql_const_literal(lhs_t)
+                rc = _parse_sql_const_literal(rhs_t)
+                if lc is not None and rc is not None and lc[0] == rc[0]:
+                    return lc[1] == rc[1]
+            elif (
+                idx + 2 < len(expr)
+                and _is_word(expr[idx + 1], "distinct")
+                and _is_word(expr[idx + 2], "from")
+            ):
+                lhs_t = _strip_outer_parens(expr[:idx])
+                rhs_t = _strip_outer_parens(expr[idx + 3:])
+                if lhs_t and lhs_t == rhs_t:
+                    return False
+                lc = _parse_sql_const_literal(lhs_t)
+                rc = _parse_sql_const_literal(rhs_t)
+                if lc is not None and rc is not None and lc[0] == rc[0]:
+                    return lc[1] != rc[1]
+
+    # Top-level binary comparison on constant literals: =, <>, !=, <=, >=, <, >
+    depth = 0
+    for idx in range(len(expr)):
+        if expr[idx] == ("SYM", "("):
+            depth += 1
+        elif expr[idx] == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and expr[idx][0] == "SYM":
+            op = None
+            op_len = 1
+            if idx + 1 < len(expr) and expr[idx:idx + 2] in (
+                [("SYM", "<"), ("SYM", ">")],
+                [("SYM", "!"), ("SYM", "=")],
+                [("SYM", "<"), ("SYM", "=")],
+                [("SYM", ">"), ("SYM", "=")],
+            ):
+                op = expr[idx][1] + expr[idx + 1][1]
+                op_len = 2
+            elif expr[idx][1] in ("=", "<", ">"):
+                op = expr[idx][1]
+            if op is not None:
+                lc = _parse_sql_const_literal(expr[:idx])
+                rc = _parse_sql_const_literal(expr[idx + op_len:])
+                if lc is not None and rc is not None and lc[0] == rc[0]:
+                    if op == "=":
+                        return lc[1] == rc[1]
+                    if op in ("<>", "!="):
+                        return lc[1] != rc[1]
+                    if lc[0] == "num":
+                        if op == "<":
+                            return lc[1] < rc[1]
+                        if op == ">":
+                            return lc[1] > rc[1]
+                        if op == "<=":
+                            return lc[1] <= rc[1]
+                        if op == ">=":
+                            return lc[1] >= rc[1]
+                break
+
+    if allow_tg_op:
+        return _eval_tg_op_for_delete(expr)
+    return None
+
+
+def _is_nonempty_int_for_loop(header_tokens: list[tuple[str, str]]) -> bool:
+    """True for integer-range `FOR <var> IN [REVERSE] <lo>..<hi> [BY <step>]`
+    loops guaranteed to execute at least one iteration."""
+    # Expect `<ident> IN [REVERSE] ...`
+    if len(header_tokens) < 3 or not _is_ident(header_tokens[0]) or not _is_word(header_tokens[1], "in"):
+        return False
+    idx = 2
+    is_reverse = False
+    if idx < len(header_tokens) and _is_word(header_tokens[idx], "reverse"):
+        is_reverse = True
+        idx += 1
+    rng = header_tokens[idx:]
+    # Strip optional `BY <step>`
+    for k, tok in enumerate(rng):
+        if _is_word(tok, "by"):
+            rng = rng[:k]
+            break
+    if not rng:
+        return False
+    # Form 1: single `NUM` token like `"1..1"` (optionally preceded by unary `-`)
+    raw = "".join(t[1] for t in rng if t[0] in ("NUM", "SYM"))
+    if len(rng) == sum(1 for t in rng if t[0] in ("NUM", "SYM")) and ".." in raw:
+        parts = raw.split("..")
+        if len(parts) == 2:
+            try:
+                lo = int(parts[0])
+                hi = int(parts[1])
+            except ValueError:
+                return False
+            return (lo >= hi) if is_reverse else (lo <= hi)
+    return False
 
 
 def _combine_outcomes(outcomes: list[str | None]) -> str | None:
@@ -697,9 +936,9 @@ def _eval_plpgsql_block(
                 elif selector_is_tg_op:
                     items = _split_top_level_commas(when_tokens)
                     if items and all(len(it) == 1 and it[0][0] == "STRING" for it in items):
-                        cv = any(it[0][1].upper() == "DELETE" for it in items)
+                        cv = any(it[0][1] == "DELETE" for it in items)
                     elif any(
-                        len(it) == 1 and it[0][0] == "STRING" and it[0][1].upper() == "DELETE"
+                        len(it) == 1 and it[0][0] == "STRING" and it[0][1] == "DELETE"
                         for it in items
                     ):
                         cv = True
@@ -741,11 +980,21 @@ def _eval_plpgsql_block(
             continue
 
         if tok[0] == "WORD" and tok[1] in ("loop", "while", "for", "foreach"):
+            always_enters = False
             if _is_word(tok, "loop"):
+                always_enters = True
                 pos += 1
+            elif _is_word(tok, "while"):
+                cond_toks, pos = _scan_to_top_level_word(tokens, pos + 1, "loop")
+                always_enters = (
+                    _eval_bool_const_for_delete(cond_toks, allow_tg_op=True) is True
+                )
+            elif _is_word(tok, "for"):
+                hdr_toks, pos = _scan_to_top_level_word(tokens, pos + 1, "loop")
+                always_enters = _is_nonempty_int_for_loop(hdr_toks)
             else:
                 _, pos = _scan_to_top_level_word(tokens, pos + 1, "loop")
-            _, pos = _eval_plpgsql_block(
+            loop_out, pos = _eval_plpgsql_block(
                 tokens, pos, frozenset({"end"}),
                 is_before_row=is_before_row,
             )
@@ -757,6 +1006,28 @@ def _eval_plpgsql_block(
                     pos += 1
                 if pos < n and tokens[pos] == ("SYM", ";"):
                     pos += 1
+            if always_enters and outcome is None and loop_out in (
+                "raise", "return_null", "allow",
+            ):
+                outcome = loop_out
+            continue
+
+        if tok[0] == "WORD" and tok[1] in ("exit", "continue"):
+            end_stmt = pos + 1
+            while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                end_stmt += 1
+            rest = tokens[pos + 1:end_stmt]
+            when_idx = next((idx for idx, t in enumerate(rest) if _is_word(t, "when")), None)
+            if when_idx is None:
+                if outcome is None:
+                    outcome = "break"
+            else:
+                cv = _eval_bool_const_for_delete(rest[when_idx + 1:], allow_tg_op=True)
+                if cv is True and outcome is None:
+                    outcome = "break"
+                elif cv is None and outcome is None:
+                    outcome = "maybe_break"
+            pos = end_stmt + 1 if end_stmt < n else n
             continue
 
         if _is_word(tok, "raise"):
@@ -821,11 +1092,14 @@ def forbids_delete_unconditionally(
 
 def rule_forbids_delete_unconditionally(ruledef: str) -> bool:
     """True when a `pg_get_ruledef()` SQL string defines an unconditional
-    `ON DELETE DO INSTEAD` rule on a persisted non-view relation.
+    `ON DELETE DO INSTEAD` rule on a persisted non-view relation (either with
+    no `WHERE` clause or with a tautological `WHERE` such as `WHERE true` /
+    `WHERE NOT false` / `WHERE 1 = 1`).
 
     PostgreSQL forbids an unconditional `ON DELETE DO INSTEAD` rule on a base
     relation from deleting its own target table (`infinite recursion`), so any
-    `WHERE`-less `ON DELETE TO <qname> DO INSTEAD ...` rule suppresses deletion.
+    unconditional `ON DELETE TO <qname> [WHERE <tautology>] DO INSTEAD ...`
+    rule suppresses deletion.
     """
     tokens = tokenize_sql(ruledef, strict=False)
     n = len(tokens)
@@ -835,14 +1109,39 @@ def rule_forbids_delete_unconditionally(ruledef: str) -> bool:
                 _schema, _table, k = _read_qname(tokens, i + 3)
             except ValueError:
                 return False
-            # Any `WHERE` clause before `DO` makes the rule conditional;
-            # any `DO ALSO` (not `DO INSTEAD`) lets the original DELETE run.
+            if k < n and _is_word(tokens[k], "where"):
+                qual_toks, after_do = _scan_to_top_level_word(tokens, k + 1, "do")
+                if after_do > n or not (after_do < n and _is_word(tokens[after_do], "instead")):
+                    return False
+                return _eval_bool_const_for_delete(qual_toks) is True
             return (
                 k + 1 < n
                 and _is_word(tokens[k], "do")
                 and _is_word(tokens[k + 1], "instead")
             )
     return False
+
+
+def trigger_when_is_unconditional(trigdef: str) -> bool:
+    """True when a `pg_get_triggerdef()` SQL string has NO `WHEN (...)`
+    clause, or carries a tautological `WHEN (...)` condition that is always
+    true on `DELETE` (e.g. `WHEN (true)`, `WHEN (NOT false)`, `WHEN (1 = 1)`,
+    `WHEN (old IS NOT DISTINCT FROM old)`)."""
+    tokens = tokenize_sql(trigdef, strict=False)
+    n = len(tokens)
+    depth = 0
+    for i, tok in enumerate(tokens):
+        if tok == ("SYM", "("):
+            depth += 1
+        elif tok == ("SYM", ")"):
+            depth = max(0, depth - 1)
+        elif depth == 0 and _is_word(tok, "execute"):
+            return True
+        elif depth == 0 and _is_word(tok, "when") and i + 1 < n and tokens[i + 1] == ("SYM", "("):
+            end = _skip_parens(tokens, i + 1)
+            qual = tokens[i + 2:end - 1]
+            return _eval_bool_const_for_delete(qual) is True
+    return True
 
 
 def _decode_escape_string(raw: str) -> str:
@@ -922,15 +1221,21 @@ def _decode_unicode_escapes(raw: str, esc: str = "\\") -> str:
     return "".join(out)
 
 
+# PG18 `scan.l` `space`: strictly ASCII `[ \t\n\r\f\v]`. Non-ASCII whitespace
+# (e.g. U+00A0 NBSP, U+2000..U+200A, U+3000) encodes as UTF-8 bytes >= 0x80
+# and is lexed by PostgreSQL as identifier characters, NEVER as whitespace.
+_PG_ASCII_WS = frozenset(" \t\n\r\f\v")
+
+
 def _skip_ws_and_comments(
     sql: str, idx: int, *, strict: bool,
 ) -> tuple[int, bool]:
-    """Skip whitespace, `--` line comments, and nested `/* ... */` block
-    comments starting at `idx`. Returns `(new_idx, saw_newline)`."""
+    """Skip ASCII SQL whitespace, `--` line comments, and nested `/* ... */`
+    block comments starting at `idx`. Returns `(new_idx, saw_newline)`."""
     n = len(sql)
     saw_nl = False
     while idx < n:
-        if sql[idx].isspace():
+        if sql[idx] in _PG_ASCII_WS:
             if sql[idx] in ("\n", "\r"):
                 saw_nl = True
             idx += 1
@@ -965,7 +1270,7 @@ def _read_optional_uescape(sql: str, idx: int, *, strict: bool) -> tuple[str, in
     n = len(sql)
     j, _ = _skip_ws_and_comments(sql, idx, strict=strict)
     if j + 7 <= n and sql[j:j + 7].lower() == "uescape" and (
-        j + 7 == n or not (sql[j + 7].isalnum() or sql[j + 7] == "_")
+        j + 7 == n or not (_is_pg_dolq_cont(sql[j + 7]) or sql[j + 7] == "$")
     ):
         k, _ = _skip_ws_and_comments(sql, j + 7, strict=strict)
         if k < n and sql[k] == "'":
@@ -1029,7 +1334,7 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
     n = len(sql)
     while i < n:
         ch = sql[i]
-        if ch.isspace():
+        if ch in _PG_ASCII_WS:
             if ch in ("\n", "\r"):
                 saw_newline = True
             i += 1
@@ -1278,10 +1583,11 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
             saw_newline = False
             i = j
             continue
-        # Numeric literal
-        if ch.isdigit():
+        # Numeric literal (strictly ASCII digits/letters/dots so trailing
+        # non-ASCII identifier bytes like U+00A0 stay separate identifier tokens)
+        if ch.isascii() and ch.isdigit():
             j = i + 1
-            while j < n and (sql[j].isalnum() or sql[j] == "."):
+            while j < n and sql[j].isascii() and (sql[j].isalnum() or sql[j] == "."):
                 j += 1
             tokens.append(("NUM", sql[i:j]))
             prev_joinable_str = False
@@ -1298,22 +1604,51 @@ def tokenize_sql(sql: str, *, strict: bool = True) -> list[tuple[str, str]]:
     return tokens
 
 
+def _is_create_routine_stmt(cur: list[tuple[str, str]]) -> bool:
+    """True if `cur` starts with `CREATE [OR REPLACE] FUNCTION|PROCEDURE`."""
+    if len(cur) < 2 or not _is_word(cur[0], "create"):
+        return False
+    j = 1
+    if j + 1 < len(cur) and _is_word(cur[j], "or") and _is_word(cur[j + 1], "replace"):
+        j += 2
+    return j < len(cur) and cur[j][0] == "WORD" and cur[j][1] in ("function", "procedure")
+
+
 def _split_statements(tokens: list[tuple[str, str]]) -> list[list[tuple[str, str]]]:
     """Split tokens on top-level `;`, keeping multi-statement `BEGIN ATOMIC ... END`
-    function/procedure bodies intact across inner semicolons (and tracking inner
-    `CASE ... END` expressions so they never prematurely close `BEGIN ATOMIC`)."""
+    function/procedure bodies intact across inner semicolons.
+
+    Only enters `BEGIN ATOMIC` at paren depth 0 inside an active
+    `CREATE [OR REPLACE] FUNCTION|PROCEDURE` statement (so `begin atomic` in
+    table/view/SELECT/ALTER column lists can never hijack statement splitting),
+    guards `AS case`/`AS end`/`.case`/`.end` labels inside `BEGIN ATOMIC`, and
+    fails closed if `atomic_depth != 0` at EOF.
+    """
     stmts: list[list[tuple[str, str]]] = []
     cur: list[tuple[str, str]] = []
     atomic_depth = 0
     case_depth = 0
+    paren_depth = 0
     i = 0
     n = len(tokens)
     while i < n:
         tok = tokens[i]
+        if tok == ("SYM", "("):
+            paren_depth += 1
+            cur.append(tok)
+            i += 1
+            continue
+        if tok == ("SYM", ")"):
+            paren_depth = max(0, paren_depth - 1)
+            cur.append(tok)
+            i += 1
+            continue
         if (
             tok == ("WORD", "begin")
             and i + 1 < n
             and tokens[i + 1] == ("WORD", "atomic")
+            and paren_depth == 0
+            and (atomic_depth > 0 or _is_create_routine_stmt(cur))
         ):
             atomic_depth += 1
             cur.append(tok)
@@ -1321,15 +1656,19 @@ def _split_statements(tokens: list[tuple[str, str]]) -> list[list[tuple[str, str
             i += 2
             continue
         if atomic_depth > 0 and tok == ("WORD", "case"):
-            case_depth += 1
+            prev = cur[-1] if cur else None
+            if prev != ("SYM", ".") and not (prev is not None and _is_word(prev, "as")):
+                case_depth += 1
             cur.append(tok)
             i += 1
             continue
         if atomic_depth > 0 and tok == ("WORD", "end"):
-            if case_depth > 0:
-                case_depth -= 1
-            else:
-                atomic_depth -= 1
+            prev = cur[-1] if cur else None
+            if prev != ("SYM", ".") and not (prev is not None and _is_word(prev, "as")):
+                if case_depth > 0:
+                    case_depth -= 1
+                else:
+                    atomic_depth -= 1
             cur.append(tok)
             i += 1
             continue
@@ -1337,9 +1676,12 @@ def _split_statements(tokens: list[tuple[str, str]]) -> list[list[tuple[str, str
             if cur:
                 stmts.append(cur)
                 cur = []
+            paren_depth = 0
         else:
             cur.append(tok)
         i += 1
+    if atomic_depth != 0:
+        raise ValueError("unterminated BEGIN ATOMIC block in SQL")
     if cur:
         stmts.append(cur)
     return stmts
@@ -1387,15 +1729,31 @@ def _is_ident(tok: tuple[str, str]) -> bool:
 def _read_qname(
     stmt: list[tuple[str, str]], idx: int,
 ) -> tuple[str, str, int]:
+    """Read an optionally schema- or database-qualified name:
+    `table`, `schema.table`, or `database.schema.table`.
+    Fails closed on 4+ part names or malformed dangling `.` separators."""
     if idx >= len(stmt) or not _is_ident(stmt[idx]):
         raise ValueError(
             f"expected table identifier at token {idx}: {stmt[idx:idx + 4]}"
         )
-    first = stmt[idx][1]
+    parts = [stmt[idx][1]]
     idx += 1
-    if idx + 1 < len(stmt) and stmt[idx] == ("SYM", ".") and _is_ident(stmt[idx + 1]):
-        return first, stmt[idx + 1][1], idx + 2
-    return "public", first, idx
+    while idx < len(stmt) and stmt[idx] == ("SYM", "."):
+        if idx + 1 >= len(stmt) or not _is_ident(stmt[idx + 1]):
+            raise ValueError(
+                f"malformed qualified name after '.' at token {idx}: {stmt[idx:idx + 4]}"
+            )
+        parts.append(stmt[idx + 1][1])
+        idx += 2
+    if len(parts) == 1:
+        return "public", parts[0], idx
+    if len(parts) == 2:
+        return parts[0], parts[1], idx
+    if len(parts) == 3:
+        return parts[1], parts[2], idx
+    raise ValueError(
+        f"unsupported {len(parts)}-part qualified name: {'.'.join(parts)}"
+    )
 
 
 def _is_exclude_constraint(tokens: list[tuple[str, str]], idx: int) -> bool:
@@ -1731,10 +2089,14 @@ def _consume_relname_or_format(tokens: list[tuple[str, str]], idx: int) -> int:
     nxt = consume_one(idx)
     if nxt > idx:
         idx = nxt
-        if idx < n and tokens[idx] == ("SYM", "."):
+        parts = 1
+        while parts < 3 and idx < n and tokens[idx] == ("SYM", "."):
             nxt2 = consume_one(idx + 1)
             if nxt2 > idx + 1:
                 idx = nxt2
+                parts += 1
+            else:
+                break
     if idx < n and tokens[idx] == ("SYM", "*"):
         idx += 1
     return idx
@@ -1797,13 +2159,13 @@ def _inspect_execute_expr(expr: list[tuple[str, str]], depth: int) -> str | None
                         return "format() with %L specifier is refused"
                     prev_ch = stripped[m.start() - 1] if m.start() > 0 else ""
                     next_ch = stripped[m.end()] if m.end() < len(stripped) else ""
-                    if prev_ch and not (prev_ch.isspace() or prev_ch == "."):
+                    if prev_ch and not (prev_ch in _PG_ASCII_WS or prev_ch == "."):
                         return (
                             f"format() specifier {m.group(0)!r} not isolated "
                             f"from preceding character {prev_ch!r}"
                         )
                     if next_ch and not (
-                        next_ch.isspace() or next_ch in (".", ",", ";", "*")
+                        next_ch in _PG_ASCII_WS or next_ch in (".", ",", ";", "*")
                     ):
                         return (
                             f"format() specifier {m.group(0)!r} not isolated "
@@ -1904,6 +2266,24 @@ def _find_ddl_in_block_tokens(
                     "search_path", "schema",
                 ):
                     return f"SET {tokens[k][1]} inside block"
+        # RESET search_path / RESET ALL inside block
+        if _is_word(tok, "reset"):
+            prev = tokens[i - 1] if i > 0 else None
+            at_stmt_start = (
+                prev is None
+                or prev == ("SYM", ";")
+                or (
+                    prev[0] == "WORD"
+                    and prev[1] in ("begin", "then", "else", "loop", "do", "atomic")
+                )
+            )
+            if (
+                at_stmt_start
+                and i + 1 < n
+                and _is_ident(tokens[i + 1])
+                and tokens[i + 1][1].lower() in ("search_path", "all")
+            ):
+                return f"RESET {tokens[i + 1][1]} inside block"
         # Nested DO block inside DO / EXECUTE / CREATE FUNCTION
         if _is_word(tok, "do"):
             prev = tokens[i - 1] if i > 0 else None
@@ -2004,6 +2384,17 @@ def _find_ddl_in_block_tokens(
                 return "ALTER SCHEMA inside block"
             if _is_word(tokens[i + 1], "type"):
                 return "ALTER TYPE inside block"
+            if tokens[i + 1][0] == "WORD" and tokens[i + 1][1] in (
+                "role", "user", "database", "system",
+            ):
+                end_stmt = i + 2
+                while end_stmt < n and tokens[end_stmt] != ("SYM", ";"):
+                    end_stmt += 1
+                for p in range(i + 2, end_stmt - 1):
+                    if _is_word(tokens[p], "set") and _is_ident(tokens[p + 1]) and tokens[p + 1][1].lower() in ("search_path", "schema"):
+                        return f"ALTER {tokens[i + 1][1].upper()} SET {tokens[p + 1][1]} inside block"
+                    if _is_word(tokens[p], "reset") and _is_ident(tokens[p + 1]) and tokens[p + 1][1].lower() in ("search_path", "all"):
+                        return f"ALTER {tokens[i + 1][1].upper()} RESET {tokens[p + 1][1]} inside block"
             j = i + 1
             if _is_word(tokens[j], "foreign") and j + 1 < n and _is_word(tokens[j + 1], "table"):
                 j += 2
@@ -2137,6 +2528,15 @@ def derive_tables_from_sql(
                     )
                 continue
 
+            # Top-level RESET search_path / RESET ALL -> fail closed
+            if _is_word(stmt[0], "reset") and len(stmt) >= 2:
+                if _is_ident(stmt[1]) and stmt[1][1].lower() in ("search_path", "all"):
+                    raise ValueError(
+                        f"{source_name}: top-level RESET {stmt[1][1]} is refused; "
+                        "qualify every schema explicitly"
+                    )
+                continue
+
             # Top-level EXPLAIN [...] -> fail closed (EXPLAIN ANALYZE executes
             # CREATE TABLE AS, SELECT ... INTO, CREATE MATERIALIZED VIEW, etc.)
             if _is_word(stmt[0], "explain"):
@@ -2188,7 +2588,7 @@ def derive_tables_from_sql(
                         )
                 continue
 
-            # Top-level ALTER SCHEMA / ALTER TYPE -> fail closed
+            # Top-level ALTER SCHEMA / ALTER TYPE / ALTER ROLE|USER|DATABASE|SYSTEM SET|RESET search_path -> fail closed
             if _is_word(stmt[0], "alter") and len(stmt) > 1:
                 if _is_word(stmt[1], "schema"):
                     raise ValueError(
@@ -2200,6 +2600,20 @@ def derive_tables_from_sql(
                         f"{source_name}: ALTER TYPE is refused statically; "
                         "composite type attribute mutations affect typed tables"
                     )
+                if stmt[1][0] == "WORD" and stmt[1][1] in (
+                    "role", "user", "database", "system",
+                ):
+                    for k in range(2, len(stmt) - 1):
+                        if _is_word(stmt[k], "set") and _is_ident(stmt[k + 1]) and stmt[k + 1][1].lower() in ("search_path", "schema"):
+                            raise ValueError(
+                                f"{source_name}: ALTER {stmt[1][1].upper()} SET {stmt[k + 1][1]} "
+                                "is refused; qualify every schema explicitly"
+                            )
+                        if _is_word(stmt[k], "reset") and _is_ident(stmt[k + 1]) and stmt[k + 1][1].lower() in ("search_path", "all"):
+                            raise ValueError(
+                                f"{source_name}: ALTER {stmt[1][1].upper()} RESET {stmt[k + 1][1]} "
+                                "is refused; qualify every schema explicitly"
+                            )
 
             # CREATE ...
             if _is_word(stmt[0], "create"):
@@ -2444,6 +2858,11 @@ def derive_tables_from_sql(
                 for act in _split_top_level_commas(stmt[i:]):
                     if not act:
                         continue
+                    if act[0][0] != "WORD":
+                        raise ValueError(
+                            f"{source_name}: unexpected ALTER TABLE action token on "
+                            f"{schema}.{table}: {act[:4]}"
+                        )
                     if _is_word(act[0], "inherit") or (
                         _is_word(act[0], "no") and len(act) > 1 and _is_word(act[1], "inherit")
                     ):
@@ -2631,7 +3050,16 @@ def derive_tables_from_sql(
                 for part in _split_top_level_commas(stmt[i:]):
                     if not part:
                         continue
-                    schema, table, _ = _read_qname(part, 0)
+                    schema, table, end_k = _read_qname(part, 0)
+                    if end_k < len(part) and not (
+                        len(part) == end_k + 1
+                        and part[end_k][0] == "WORD"
+                        and part[end_k][1] in ("cascade", "restrict")
+                    ):
+                        raise ValueError(
+                            f"{source_name}: unexpected trailing tokens in DROP TABLE "
+                            f"{schema}.{table}: {part[end_k:end_k + 4]}"
+                        )
                     if is_system_schema(schema):
                         continue
                     if (schema, table) in tables:
@@ -4206,6 +4634,191 @@ class FieldPurposeManifestSelfTest(unittest.TestCase):
             with self.subTest(delta_p0_1=label):
                 with self.assertRaises(ValueError, msg=f"Delta P0-1 vector {label} was not refused"):
                     derive_tables_from_sql([("9999_delta_p0_1.sql", sql)])
+
+    def test_cures_round3_final_5_findings(self):
+        """Side-Kick Round 2 -> Round 3 FINAL (4 [P1] / 1 [P2]):
+        P1-1: 3-part <db>.<schema>.<table> DDL & 4-part refusal
+        P1-2: Non-ASCII whitespace (U+00A0 NBSP, U+2000, U+3000) as PG18 ident chars
+        P1-3: _split_statements begin atomic hijack & unterminated EOF fail-closed
+        P1-4: LOOP triggers, tautological WHERE/WHEN, RESET/ALTER ROLE search_path
+        P2-1: Case-sensitive TG_OP comparisons ('delete' != 'DELETE')."""
+        # P1-1: 3-part database-qualified ALTER TABLE & DROP TABLE & CREATE TABLE
+        three_part_sql = """
+        CREATE TABLE postgres.spine.t3 (id uuid PRIMARY KEY, keep_col text);
+        ALTER TABLE postgres.spine.t3 ADD COLUMN secret_col text;
+        ALTER TABLE postgres.spine.t3 RENAME COLUMN keep_col TO kept_col;
+        CREATE TABLE spine.drop_a (id uuid);
+        CREATE TABLE spine.drop_b (id uuid);
+        DROP TABLE IF EXISTS spine.drop_a, postgres.spine.drop_b;
+        """
+        with self.subTest(finding="p1_1_three_part_ddl"):
+            self.assertEqual(
+                derive_tables_from_sql([("9999_p1_1_3part.sql", three_part_sql)]),
+                {("spine", "t3"): ["id", "kept_col", "secret_col"]},
+            )
+        with self.subTest(finding="p1_1_three_part_drop_col_and_set_schema"):
+            sql = (
+                "CREATE TABLE spine.t3b (id uuid, drop_me text);\n"
+                "ALTER TABLE postgres.spine.t3b DROP COLUMN drop_me;\n"
+                "ALTER TABLE postgres.spine.t3b SET SCHEMA other_s;\n"
+            )
+            self.assertEqual(
+                derive_tables_from_sql([("9999_p1_1_3part_b.sql", sql)]),
+                {("other_s", "t3b"): ["id"]},
+            )
+        with self.subTest(finding="p1_1_four_part_refused"):
+            with self.assertRaises(ValueError):
+                derive_tables_from_sql([
+                    ("9999_p1_1_4part.sql", "ALTER TABLE a.b.c.d ADD COLUMN x text;")
+                ])
+
+        # P1-2: Non-ASCII whitespace (NBSP U+00A0, U+2000, U+3000) is an identifier char in PG18
+        nbsp_sql = (
+            "CREATE TABLE spine.reports (card_id uuid PRIMARY KEY);\n"
+            "CREATE TABLE IF NOT EXISTS spine.\u00a0reports (id uuid, secret_phone text);\n"
+            "ALTER TABLE spine.reports ADD COLUMN IF NOT EXISTS \u00a0card_id text;\n"
+            "ALTER TABLE spine.reports ADD COLUMN IF NOT EXISTS \u3000extra text;\n"
+        )
+        with self.subTest(finding="p1_2_non_ascii_ws_ident"):
+            self.assertEqual(
+                derive_tables_from_sql([("9999_p1_2_nbsp.sql", nbsp_sql)]),
+                {
+                    ("spine", "reports"): ["card_id", "\u00a0card_id", "\u3000extra"],
+                    ("spine", "\u00a0reports"): ["id", "secret_phone"],
+                },
+            )
+        with self.subTest(finding="p1_2_nbsp_before_format_spec_refused"):
+            with self.assertRaises(ValueError):
+                derive_tables_from_sql([
+                    (
+                        "9999_p1_2_fmt_nbsp.sql",
+                        "DO $$ BEGIN EXECUTE format("
+                        "'ALTER TABLE spine.\u00a0%I ENABLE ALWAYS TRIGGER t', 'reports');"
+                        " END $$;",
+                    )
+                ])
+
+        # P1-3: _split_statements begin atomic hijack outside CREATE FUNCTION/PROCEDURE
+        hijack_cases = [
+            (
+                "create_temp_table_begin_atomic",
+                "CREATE TABLE spine.base_t (id uuid);\n"
+                "CREATE TEMP TABLE t_swallow (begin atomic);\n"
+                "ALTER TABLE spine.base_t ADD COLUMN leaked text;\n",
+            ),
+            (
+                "create_view_begin_atomic",
+                "CREATE TABLE spine.base_t (id uuid);\n"
+                "CREATE VIEW spine.v_swallow AS SELECT 1 FROM t(begin atomic);\n"
+                "ALTER TABLE spine.base_t ADD COLUMN leaked text;\n",
+            ),
+            (
+                "select_begin_atomic",
+                "CREATE TABLE spine.base_t (id uuid);\n"
+                "SELECT begin atomic FROM spine.base_t;\n"
+                "ALTER TABLE spine.base_t ADD COLUMN leaked text;\n",
+            ),
+            (
+                "alter_table_add_begin_atomic",
+                "CREATE TABLE spine.base_t (id uuid);\n"
+                "ALTER TABLE spine.base_t ADD COLUMN begin atomic;\n"
+                "ALTER TABLE spine.base_t ADD COLUMN leaked text;\n",
+            ),
+        ]
+        for label, sql in hijack_cases:
+            with self.subTest(finding=f"p1_3_{label}"):
+                tables = derive_tables_from_sql([("9999_p1_3.sql", sql)])
+                self.assertIn("leaked", tables[("spine", "base_t")])
+
+        with self.subTest(finding="p1_3_unterminated_begin_atomic_refused"):
+            with self.assertRaises(ValueError):
+                derive_tables_from_sql([
+                    (
+                        "9999_p1_3_eof.sql",
+                        "CREATE FUNCTION spine.unterm() RETURNS void LANGUAGE sql "
+                        "BEGIN ATOMIC SELECT 1;",
+                    )
+                ])
+
+        # P1-4(a): Unconditional LOOP triggers (and labeled LOOP / WHILE true / FOR 1..1)
+        for body in (
+            "BEGIN LOOP RAISE EXCEPTION 'no delete'; END LOOP; END",
+            "BEGIN <<lbl>> LOOP RETURN NULL; END LOOP lbl; END",
+            "BEGIN WHILE true LOOP RAISE 'no delete'; END LOOP; END",
+            "BEGIN FOR i IN 1..1 LOOP RAISE 'no delete'; END LOOP; END",
+            "BEGIN LOOP IF TG_OP = 'DELETE' THEN RAISE 'no delete'; END IF; EXIT; END LOOP; END",
+        ):
+            with self.subTest(finding="p1_4_loop_forbids", body=body):
+                self.assertTrue(forbids_delete_unconditionally(body, is_before_row=True))
+
+        for body in (
+            "BEGIN LOOP EXIT; RAISE EXCEPTION 'unreachable'; END LOOP; RETURN OLD; END",
+            "BEGIN LOOP EXIT WHEN OLD.allow_del; RAISE EXCEPTION 'cond'; END LOOP; RETURN OLD; END",
+            "BEGIN LOOP CONTINUE WHEN OLD.flag; RAISE EXCEPTION 'cond'; END LOOP; RETURN OLD; END",
+            "BEGIN WHILE OLD.flag LOOP RAISE EXCEPTION 'cond'; END LOOP; RETURN OLD; END",
+        ):
+            with self.subTest(finding="p1_4_loop_allows", body=body):
+                self.assertFalse(forbids_delete_unconditionally(body, is_before_row=True))
+
+        # P1-4(b): Tautological WHERE rules & WHEN triggers
+        for ruledef in (
+            "CREATE RULE r AS ON DELETE TO spine.kept WHERE true DO INSTEAD NOTHING;",
+            "CREATE RULE r AS ON DELETE TO spine.kept WHERE (true) DO INSTEAD NOTHING;",
+            "CREATE RULE r AS ON DELETE TO spine.kept WHERE (NOT false) DO INSTEAD NOTHING;",
+            "CREATE RULE r AS ON DELETE TO spine.kept WHERE (1 = 1) DO INSTEAD NOTHING;",
+        ):
+            with self.subTest(finding="p1_4_tautological_rule", ruledef=ruledef):
+                self.assertTrue(rule_forbids_delete_unconditionally(ruledef))
+
+        for trigdef in (
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (true) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (NOT false) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (1 = 1) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (old IS NOT DISTINCT FROM old) EXECUTE FUNCTION spine.f()",
+        ):
+            with self.subTest(finding="p1_4_tautological_when", trigdef=trigdef):
+                self.assertTrue(trigger_when_is_unconditional(trigdef))
+
+        for trigdef in (
+            "CREATE TRIGGER t BEFORE DELETE ON spine.send_policy FOR EACH ROW WHEN ((old.policy_key = 'freeze'::text)) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (old.locked = true) EXECUTE FUNCTION spine.f()",
+            "CREATE TRIGGER t BEFORE DELETE ON spine.kept FOR EACH ROW WHEN (old.id = old.id) EXECUTE FUNCTION spine.f()",
+        ):
+            with self.subTest(finding="p1_4_conditional_when", trigdef=trigdef):
+                self.assertFalse(trigger_when_is_unconditional(trigdef))
+
+        # P1-4(c): RESET search_path / RESET ALL / ALTER ROLE|USER|DATABASE SET search_path
+        search_path_cases = [
+            ("reset_search_path", "RESET search_path;"),
+            ("reset_all", "RESET ALL;"),
+            ("alter_role_set_search_path", "ALTER ROLE postgres SET search_path = public;"),
+            ("alter_user_set_search_path", "ALTER USER CURRENT_USER SET search_path TO public;"),
+            ("alter_database_set_search_path", "ALTER DATABASE postgres SET search_path = public;"),
+            ("alter_role_reset_search_path", "ALTER ROLE ALL RESET search_path;"),
+            ("do_reset_search_path", "DO $$ BEGIN RESET search_path; END $$;"),
+            ("do_reset_all", "DO $$ BEGIN RESET ALL; END $$;"),
+            ("do_alter_role_set_sp", "DO $$ BEGIN ALTER ROLE postgres SET search_path = public; END $$;"),
+        ]
+        for label, sql in search_path_cases:
+            with self.subTest(finding=f"p1_4_{label}"):
+                with self.assertRaises(ValueError, msg=f"P1-4 search_path vector {label} was not refused"):
+                    derive_tables_from_sql([("9999_p1_4_sp.sql", sql)])
+
+        # P2-1: Case-sensitive TG_OP comparisons ('delete' != 'DELETE')
+        for body in (
+            "BEGIN IF TG_OP = 'delete' THEN RAISE EXCEPTION 'never runs'; END IF; RETURN OLD; END",
+            "BEGIN IF TG_OP IN ('delete', 'update') THEN RAISE EXCEPTION 'never runs'; END IF; RETURN OLD; END",
+            "BEGIN CASE TG_OP WHEN 'delete' THEN RAISE EXCEPTION 'never runs'; ELSE RETURN OLD; END CASE; END",
+        ):
+            with self.subTest(finding="p2_1_case_sensitive_false", body=body):
+                self.assertFalse(forbids_delete_unconditionally(body, is_before_row=True))
+
+        for body in (
+            "BEGIN IF LOWER(TG_OP) = 'delete' THEN RAISE EXCEPTION 'forbids'; END IF; RETURN OLD; END",
+            "BEGIN IF TG_OP ILIKE 'delete' THEN RAISE EXCEPTION 'forbids'; END IF; RETURN OLD; END",
+        ):
+            with self.subTest(finding="p2_1_case_insensitive_explicit_true", body=body):
+                self.assertTrue(forbids_delete_unconditionally(body, is_before_row=True))
 
 
 if __name__ == "__main__":
