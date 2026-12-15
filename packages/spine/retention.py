@@ -1143,15 +1143,27 @@ def lift_legal_hold(
                 operator_id=actor_op_id,
                 session_gucs=session_gucs,
             )
-            visible_cards = list(cards)
+            visible_cards = [
+                cid for cid in cards
+                if _canonical_uuid(cid, "card_id") not in hidden_cards
+            ]
             preserve_hidden_cards: list[str] = []
             if hidden_cards:
                 is_broad_valid_scope = (
                     scope_is_valid and valid_scope["kind"] in ("person", "tenant")
                 )
-                if not (
-                    is_broad_valid_scope
-                    and _is_genuine_self_lift(
+                # Keep flat LookupError for card/report/malformed scopes AND
+                # for broad holds with no visible cards unless this is a
+                # genuine self-lift. For broad (`person`/`tenant`) holds that
+                # already cover at least one visible card (whose `hold_id` is
+                # visible on an ordinary card's ledger) OR genuine self-lifts,
+                # run identical `lifted_at`/`placed_at` checks (eliminating
+                # any historical/backdated surveillance oracle) and atomically
+                # install an idempotent protective `WORKER_ACTOR_REF` card hold
+                # on every hidden card before lifting `hold_id` (zero spoliation).
+                allow_broad_preserve = is_broad_valid_scope and (
+                    bool(visible_cards)
+                    or _is_genuine_self_lift(
                         cur,
                         tenant_id=tid,
                         placed_by=hold_placed_by,
@@ -1160,12 +1172,9 @@ def lift_legal_hold(
                         operator_id=actor_op_id,
                         session_gucs=session_gucs,
                     )
-                ):
+                )
+                if not allow_broad_preserve:
                     raise LookupError(f"no legal hold {hid!r} in tenant {tid}")
-                visible_cards = [
-                    cid for cid in cards
-                    if _canonical_uuid(cid, "card_id") not in hidden_cards
-                ]
                 preserve_hidden_cards = sorted(hidden_cards)
             if lifted_at is not None:
                 raise ValueError(f"legal hold {hid!r} is already lifted")
@@ -1173,11 +1182,11 @@ def lift_legal_hold(
                 raise ValueError(
                     "legal hold lift timestamp cannot precede placed_at"
                 )
-            # Zero-spoliation preservation on genuine self-lift of broad
-            # (`person`/`tenant`) holds covering shielded cards: atomically
-            # install an idempotent system protective card hold BEFORE lifting
-            # the caller's hold so `sweep_retention()` cannot shred `card_elev`,
-            # while returning the exact same result as a clean-campus self-lift.
+            # Zero-spoliation preservation on broad (`person`/`tenant`) hold
+            # lifts covering shielded cards: atomically install an idempotent
+            # system protective card hold BEFORE lifting `hold_id` so
+            # `sweep_retention()` cannot shred `card_elev`, while returning
+            # the exact same visible result as a clean campus.
             for hc in preserve_hidden_cards:
                 cur.execute(
                     "SELECT 1 FROM spine.legal_holds "

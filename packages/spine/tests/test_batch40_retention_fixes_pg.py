@@ -258,14 +258,14 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
         }
         self.assertEqual(staged_for_hold, {card_norm})
 
-        # 3. shield-officer places a hold covering card_elev; dean-mercer trying to lift
-        #    shield-officer's hold -> flat LookupError even when backdated (zero timestamp oracle)!
+        # 3. shield-officer places a card hold on card_elev; dean-mercer trying to lift
+        #    shield-officer's card hold -> flat LookupError even when backdated (zero timestamp oracle)!
         res_shield = retention.place_legal_hold(
             app,
             tenant_id=t,
-            scope={"kind": "person", "person_ref": "reporter-w63@example.edu"},
+            scope={"kind": "card", "card_id": card_elev},
             placed_by="shield-officer",
-            reason="Fictional shield-officer person hold.",
+            reason="Fictional shield-officer card hold on elevated card.",
             now=T0 + timedelta(hours=2, minutes=1),
         )
         with self.assertRaises(LookupError) as ctx_lift:
@@ -274,7 +274,7 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
                 tenant_id=t,
                 hold_id=res_shield["hold_id"],
                 lifted_by="dean-mercer",
-                reason="Fictional backdated lift probe on shield hold.",
+                reason="Fictional backdated lift probe on shield card hold.",
                 now=T0,  # precedes placed_at!
             )
         self.assertEqual(
@@ -299,7 +299,7 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
             reason="Fictional authorized lift.",
             now=T0 + timedelta(hours=3),
         )
-        self.assertEqual(set(lifted["affected_cards"]), {card_elev, card_norm})
+        self.assertEqual(lifted["affected_cards"], [card_elev])
         retention.lift_legal_hold(
             app,
             tenant_id=t,
@@ -309,7 +309,7 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
             now=T0 + timedelta(hours=3),
         )
 
-        # Already-lifted shield-officer hold still gives dean-mercer flat LookupError (zero lifted oracle!)
+        # Already-lifted shield-officer card hold still gives dean-mercer flat LookupError (zero lifted oracle!)
         with self.assertRaises(LookupError) as ctx_lifted:
             retention.lift_legal_hold(
                 app,
@@ -764,25 +764,26 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
             )
         self.assertEqual(str(ctx_prot.exception), f"no legal hold {prot_hid!r} in tenant {t}")
 
-        # (2) & (3) shield-officer holds (tenant, person, card, report) + W6-3 session GUCs ([P1-1]):
-        shield_holds = [
+        # (2) & (3) shield-officer holds + W6-3 session GUCs ([P1-1]):
+        #     Shielded-only person hold (visible_cards == []), card hold, and report hold
+        #     ALL raise flat LookupError for dean-mercer directly AND under GUC spoofing!
+        shield_strict_holds = [
             retention.place_legal_hold(
                 app,
                 tenant_id=t,
                 scope=sc,
                 placed_by="shield-officer",
-                reason="Fictional shield-officer hold for GUC test.",
+                reason="Fictional shield-officer strict hold for GUC test.",
                 now=T0 + timedelta(minutes=12),
             )["hold_id"]
             for sc in (
-                {"kind": "tenant"},
                 {"kind": "person", "person_ref": "shielded-reporter@example.edu"},
                 {"kind": "card", "card_id": card_elev},
                 {"kind": "report", "report_id": rep_elev["report_id"]},
             )
         ]
-        # Direct lift by dean-mercer -> flat LookupError for all 4 scopes
-        for shid in shield_holds:
+        # Direct lift by dean-mercer -> flat LookupError for all 3 strict holds
+        for shid in shield_strict_holds:
             with self.assertRaises(LookupError) as ctx_d:
                 retention.lift_legal_hold(
                     app,
@@ -795,12 +796,12 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
             self.assertEqual(str(ctx_d.exception), f"no legal hold {shid!r} in tenant {t}")
 
         # Set W6-3 session GUCs on app_guc (`app.reader_seat='dean-mercer'`, `app.operator_id=dean_oid`)
-        # and spoof `shield-officer` across ALL 4 mutators -> flat LookupError, zero writes!
+        # and spoof `shield-officer` across ALL 4 mutators!
         with app_guc.cursor() as gcur:
             gcur.execute("SELECT set_config('app.reader_seat', 'dean-mercer', false)")
             gcur.execute("SELECT set_config('app.operator_id', %s, false)", (dean_oid,))
 
-        for shid in shield_holds:
+        for shid in shield_strict_holds:
             with self.assertRaises(LookupError) as ctx_g:
                 retention.lift_legal_hold(
                     app_guc,
@@ -811,6 +812,41 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
                     now=T0 + timedelta(minutes=14),
                 )
             self.assertEqual(str(ctx_g.exception), f"no legal hold {shid!r} in tenant {t}")
+
+        # Broad tenant hold (visible_cards == [card_innocent] + hidden card_elev) under GUC-spoofing:
+        # zero oracle (returns [card_innocent] only) AND card_elev remains protected by WORKER_ACTOR_REF card hold!
+        shield_tenant_hold = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "tenant"},
+            placed_by="shield-officer",
+            reason="Fictional shield-officer tenant hold for GUC test.",
+            now=T0 + timedelta(minutes=12),
+        )["hold_id"]
+        guc_tenant_lifted = retention.lift_legal_hold(
+            app_guc,
+            tenant_id=t,
+            hold_id=shield_tenant_hold,
+            lifted_by="shield-officer",
+            reason="Fictional GUC-spoofed lift of visible+hidden tenant hold.",
+            now=T0 + timedelta(minutes=14),
+        )
+        self.assertEqual(guc_tenant_lifted["affected_cards"], [card_innocent])
+        self.assertNotIn(card_elev, guc_tenant_lifted["affected_cards"])
+        # Protective card hold on card_elev is STILL active!
+        self.assertEqual(
+            self._q(
+                app,
+                "SELECT COUNT(*) FROM spine.legal_holds "
+                "WHERE tenant_id = %s AND lifted_at IS NULL "
+                "AND placed_by = %s "
+                "AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text)",
+                t,
+                retention.WORKER_ACTOR_REF,
+                card_elev,
+            )[0][0],
+            1,
+        )
 
         with self.assertRaises(LookupError) as ctx_gp:
             retention.place_legal_hold(
@@ -853,6 +889,331 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
                 now=T0 + timedelta(minutes=14),
             )
         self.assertEqual(str(ctx_gr.exception), f"no retention clock {clk_elev!r} in tenant {t}")
+
+    def test_pg_2939_round3_p0_1_all_four_quadrants_zero_surveillance_oracle_and_zero_spoliation(self):
+        """[Round 3 P0-1] Live PG18 witness across all 4 quadrants:
+        1. Historical already-lifted shield-officer `tenant` hold (visible_cards non-empty)
+           -> ValueError('already lifted') BOTH before AND after an elevated report
+           implicating dean-mercer is filed (zero real-time surveillance oracle).
+        2. Historical already-lifted shield-officer `person` holds for student-a (files
+           elevated report) vs student-b (ordinary only), both with visible cards ->
+           BOTH return ValueError('already lifted') (zero reporter unmasking).
+        3. Backdated probe on active shield-officer `tenant` hold (visible_cards non-empty)
+           -> ValueError('cannot precede placed_at') BOTH before AND after elevation.
+        4. Live lift by dean-mercer on active shield-officer broad hold covering both
+           visible & hidden cards -> returns visible_cards only, installs protective
+           WORKER_ACTOR_REF card hold on card_elev, and sweep_retention() CANNOT shred
+           card_elev (zero spoliation); while private shielded-only person hold,
+           card/report/malformed holds, protective card hold, and GUC-spoofed lifts on
+           shielded-only/card holds ALL raise flat LookupError."""
+        t = "00000000-0000-4000-8000-000000004008"
+        op_ids = self._seed_campus(t, "b40-r3-quadrants-campus")
+        dean_oid = op_ids["dean-mercer"]
+        app = self._app_conn(t)
+        app_guc = self._app_conn(t)
+
+        retention.establish_retention_policy(
+            app,
+            tenant_id=t,
+            policy_ref="b40-r3-60s",
+            retention_seconds=60,
+            established_by="shield-officer",
+            now=T0,
+        )
+
+        # Ordinary visible cards for student-a and student-b
+        rep_a_vis = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="student-a@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Fictional ordinary report by student A.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+        rep_b_vis = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="student-b@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Fictional ordinary report by student B.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0,
+        )
+
+        # Historical shield-officer tenant hold + person holds for student-a & student-b, all lifted
+        h_tenant_hist = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "tenant"},
+            placed_by="shield-officer",
+            reason="Fictional historical tenant hold.",
+            now=T0 + timedelta(seconds=5),
+        )["hold_id"]
+        retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_tenant_hist,
+            lifted_by="shield-officer",
+            reason="Fictional historical tenant lift.",
+            now=T0 + timedelta(seconds=6),
+        )
+        h_a_hist = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "person", "person_ref": "student-a@example.edu"},
+            placed_by="shield-officer",
+            reason="Fictional historical person A hold.",
+            now=T0 + timedelta(seconds=7),
+        )["hold_id"]
+        retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_a_hist,
+            lifted_by="shield-officer",
+            reason="Fictional historical person A lift.",
+            now=T0 + timedelta(seconds=8),
+        )
+        h_b_hist = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "person", "person_ref": "student-b@example.edu"},
+            placed_by="shield-officer",
+            reason="Fictional historical person B hold.",
+            now=T0 + timedelta(seconds=9),
+        )["hold_id"]
+        retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_b_hist,
+            lifted_by="shield-officer",
+            reason="Fictional historical person B lift.",
+            now=T0 + timedelta(seconds=10),
+        )
+
+        # Active shield-officer tenant hold (will be probed backdated BEFORE & AFTER elevation, then live-lifted)
+        h_tenant_active = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "tenant"},
+            placed_by="shield-officer",
+            reason="Fictional active shield tenant hold.",
+            now=T0 + timedelta(seconds=15),
+        )["hold_id"]
+
+        # Baseline BEFORE any elevated report exists
+        for hid in (h_tenant_hist, h_a_hist, h_b_hist):
+            with self.assertRaisesRegex(ValueError, "already lifted"):
+                retention.lift_legal_hold(
+                    app,
+                    tenant_id=t,
+                    hold_id=hid,
+                    lifted_by="dean-mercer",
+                    reason="Fictional pre-elevation probe.",
+                    now=T0 + timedelta(seconds=20),
+                )
+        with self.assertRaisesRegex(ValueError, "cannot precede placed_at"):
+            retention.lift_legal_hold(
+                app,
+                tenant_id=t,
+                hold_id=h_tenant_active,
+                lifted_by="dean-mercer",
+                reason="Fictional pre-elevation backdated probe.",
+                now=T0 + timedelta(seconds=10),
+            )
+
+        # Now student-a files an elevated report implicating dean-mercer, AND shielded-only@example.edu
+        # files a shielded-only elevated report (no ordinary card)!
+        rep_a_elev = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="student-a@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Fictional elevated report by student A implicating dean-mercer.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0 + timedelta(seconds=25),
+        )
+        rep_only_elev = intake_report(
+            app,
+            tenant_id=t,
+            source_channel="member_web",
+            reporter_ref="shielded-only@example.edu",
+            verification_tier="authenticated_member",
+            content_text="Fictional shielded-only elevated report implicating dean-mercer.",
+            intake_priority="normal",
+            provenance={"source": "member_web", "chain": "direct"},
+            arrived_at=T0 + timedelta(seconds=26),
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+            for rep_e in (rep_a_elev, rep_only_elev):
+                cur.execute(
+                    "UPDATE spine.reports SET shield_level = 'elevated' "
+                    "WHERE tenant_id = %s AND report_id = %s::uuid",
+                    (t, rep_e["report_id"]),
+                )
+                cur.execute(
+                    "UPDATE spine.cards SET implicated_refs = %s "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    ([f"urn:uuid:{dean_oid.upper()}"], t, rep_e["card_id"]),
+                )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        # Quadrant 1 & 2: AFTER elevation, historical already-lifted tenant & person A/B holds
+        # STILL return identical ValueError("already lifted") (ZERO flip to LookupError!)
+        for hid in (h_tenant_hist, h_a_hist, h_b_hist):
+            with self.assertRaisesRegex(ValueError, "already lifted"):
+                retention.lift_legal_hold(
+                    app,
+                    tenant_id=t,
+                    hold_id=hid,
+                    lifted_by="dean-mercer",
+                    reason="Fictional post-elevation historical probe.",
+                    now=T0 + timedelta(seconds=30),
+                )
+
+        # Quadrant 3: AFTER elevation, backdated probe on active shield tenant hold
+        # STILL returns identical ValueError("cannot precede placed_at")!
+        with self.assertRaisesRegex(ValueError, "cannot precede placed_at"):
+            retention.lift_legal_hold(
+                app,
+                tenant_id=t,
+                hold_id=h_tenant_active,
+                lifted_by="dean-mercer",
+                reason="Fictional post-elevation backdated probe.",
+                now=T0 + timedelta(seconds=10),
+            )
+
+        # Quadrant 4a: Live lift by dean-mercer on active shield-officer tenant hold
+        # returns ONLY visible_cards, installs protective WORKER_ACTOR_REF card holds on
+        # BOTH elevated cards, and sweep_retention() past expiry CANNOT shred either elevated card!
+        lifted_active = retention.lift_legal_hold(
+            app,
+            tenant_id=t,
+            hold_id=h_tenant_active,
+            lifted_by="dean-mercer",
+            reason="Fictional live lift of active shield tenant hold.",
+            now=T0 + timedelta(seconds=35),
+        )
+        self.assertEqual(
+            set(lifted_active["affected_cards"]),
+            {rep_a_vis["card_id"], rep_b_vis["card_id"]},
+        )
+        self.assertNotIn(rep_a_elev["card_id"], lifted_active["affected_cards"])
+        self.assertNotIn(rep_only_elev["card_id"], lifted_active["affected_cards"])
+
+        # Zero dean-mercer hold_lifted staged on either elevated card
+        dean_lift_on_elev = self._q(
+            app,
+            "SELECT COUNT(*) FROM spine.event_staging "
+            "WHERE tenant_id = %s AND literal = 'retention.hold_lifted' "
+            "AND card_id = ANY(%s::uuid[])",
+            t,
+            [rep_a_elev["card_id"], rep_only_elev["card_id"]],
+        )[0][0]
+        self.assertEqual(dean_lift_on_elev, 0)
+
+        # Protective WORKER_ACTOR_REF card holds protect both elevated cards against sweep_retention()!
+        beat = worker.beat(app, tenant_id=t, sign=self.sign, now=T0 + timedelta(minutes=10))
+        self.assertEqual(beat["errors"], {}, beat)
+        self.assertEqual(beat["retention"].get("shredded"), 2)  # ONLY the 2 ordinary cards!
+        for rep_e in (rep_a_elev, rep_only_elev):
+            txt = self._q(
+                app,
+                "SELECT content_text FROM spine.reports WHERE tenant_id = %s AND report_id = %s::uuid",
+                t,
+                rep_e["report_id"],
+            )[0][0]
+            self.assertIn("elevated report", txt)
+        for rep_v in (rep_a_vis, rep_b_vis):
+            txt = self._q(
+                app,
+                "SELECT content_text FROM spine.reports WHERE tenant_id = %s AND report_id = %s::uuid",
+                t,
+                rep_v["report_id"],
+            )[0][0]
+            self.assertEqual(txt, "")
+
+        # Quadrant 4b: Private shielded-only person hold (visible_cards == []), card/report/malformed
+        # holds, protective WORKER_ACTOR_REF card hold, and GUC-spoofed lift on shielded-only/card
+        # holds ALL raise flat LookupError!
+        h_priv_person = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "person", "person_ref": "shielded-only@example.edu"},
+            placed_by="shield-officer",
+            reason="Fictional private shielded-only person hold.",
+            now=T0 + timedelta(minutes=11),
+        )["hold_id"]
+        h_card_elev = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "card", "card_id": rep_only_elev["card_id"]},
+            placed_by="shield-officer",
+            reason="Fictional shield card hold.",
+            now=T0 + timedelta(minutes=11),
+        )["hold_id"]
+        h_rep_elev = retention.place_legal_hold(
+            app,
+            tenant_id=t,
+            scope={"kind": "report", "report_id": rep_only_elev["report_id"]},
+            placed_by="shield-officer",
+            reason="Fictional shield report hold.",
+            now=T0 + timedelta(minutes=11),
+        )["hold_id"]
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t,))
+            cur.execute(
+                "INSERT INTO spine.legal_holds (tenant_id, scope, placed_by, placed_at) "
+                "VALUES (%s, %s, 'shield-officer', %s) RETURNING hold_id",
+                (t, json.dumps({"kind": "malformed_quadrant_scope"}), T0 + timedelta(minutes=11)),
+            )
+            h_malformed = str(cur.fetchone()[0])
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        h_prot = str(
+            self._q(
+                app,
+                "SELECT hold_id::text FROM spine.legal_holds "
+                "WHERE tenant_id = %s AND lifted_at IS NULL AND placed_by = %s "
+                "AND scope = jsonb_build_object('kind', 'card', 'card_id', %s::text)",
+                t,
+                retention.WORKER_ACTOR_REF,
+                rep_only_elev["card_id"],
+            )[0][0]
+        )
+
+        with app_guc.cursor() as gcur:
+            gcur.execute("SELECT set_config('app.reader_seat', 'dean-mercer', false)")
+            gcur.execute("SELECT set_config('app.operator_id', %s, false)", (dean_oid,))
+
+        for strict_hid in (h_priv_person, h_card_elev, h_rep_elev, h_malformed, h_prot):
+            with self.assertRaises(LookupError) as ctx_direct:
+                retention.lift_legal_hold(
+                    app,
+                    tenant_id=t,
+                    hold_id=strict_hid,
+                    lifted_by="dean-mercer",
+                    reason="Fictional direct strict lift.",
+                    now=T0 + timedelta(minutes=12),
+                )
+            self.assertEqual(str(ctx_direct.exception), f"no legal hold {strict_hid!r} in tenant {t}")
+
+            with self.assertRaises(LookupError) as ctx_guc:
+                retention.lift_legal_hold(
+                    app_guc,
+                    tenant_id=t,
+                    hold_id=strict_hid,
+                    lifted_by="shield-officer",
+                    reason="Fictional GUC-spoofed strict lift.",
+                    now=T0 + timedelta(minutes=12),
+                )
+            self.assertEqual(str(ctx_guc.exception), f"no legal hold {strict_hid!r} in tenant {t}")
 
     def test_pg_2937_pause_event_auth_quarantine_and_worker_pause_protection(self):
         """[P1] #2937: Live PG18 witness for sealed/unfolded auth, quarantine rejection,
