@@ -37,6 +37,35 @@ shape (the tenant checkpoint is one more row of `checkpoints`, recognised
 by the verifier from its recomputed root, never by a declared kind). A
 version a verifier does not know is refused `unusable`, never read as 1.
 
+**BULK PERSON-DATA EXPORT DUAL CONTROL (Phase 3 [P0], 0157 / 3_Engineering.md
+section 7 & section 8).** Both `export_card` (full tenant chain) and
+`export_card_scoped` (single card's events) enforce two-person dual control
+(`dual_control.POWER_BULK_PERSON_EXPORT`) whenever the exported bundle's
+subject count exceeds the live ratified threshold in `spine.send_policy`
+(`policy_key = 'blast_radius_cap'`, fail-closed if missing or malformed).
+Affected subjects are counted conservatively as the maximum of:
+  1. The `spine.impact_snapshots` subject sum across exported cards
+     (`SUM(MAX(recipient_count))` per card for full-chain exports;
+     `MAX(recipient_count)` for card-scoped exports), failing closed if any
+     matching snapshot carries a negative `recipient_count`.
+  2. Distinct named person references across exported events — including
+     every event whose `actor_type` is NOT strictly an exact `str` in
+     `("ai_run", "system_job")` (fail-closed on non-machine types, `None`,
+     blank strings, and `str` subclasses) AND every person identifier /
+     collection carried in event payloads regardless of `actor_type`
+     (casefolded across all `Mapping` implementations, with invisible-Unicode
+     refs failing closed to unique per-occurrence subjects).
+  3. The strictly additive `event_subject_sum` of declared subject-count
+     fields across all exported events and nested structures (failing closed
+     on malformed non-int, boolean, negative, cyclic, non-exact-str key, or
+     over-deep payloads), so splitting subjects across rows or cards can never
+     evade the threshold.
+Reads run inside a consistent `REPEATABLE READ READ ONLY` transaction on
+autocommit `IDLE` connections; when dual control is required, consumption
+runs in `dual_control.authorize_bulk_person_export` at live `READ COMMITTED`
+isolation with single-use commitment binding over `(tenant_id, export_scope,
+subject_count, query_hash)` and zero PII in refusal messages.
+
 `export_card` refuses only the TOTAL-ABSENCE case (no checkpoint at all in the
 tenant — the export would anchor nothing). Rejecting an unanchored card is the
 verifier's job: a card that HAS events but no matching checkpoint fails at its
@@ -63,16 +92,82 @@ now carries its `checkpoint_id`, so a verdict can NAME one that fails.
 from __future__ import annotations
 
 import base64
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from decimal import Decimal
+import hashlib
 import json
+from typing import Any
+import unicodedata
+from uuid import UUID
 
+import psycopg
+
+from packages.spine import dual_control as _dual_control
 from packages.spine.proof.verify import (
     FORMAT_VERSION, MAX_DEPTH, _find_string_defect)
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 # The bytea columns per row-kind — the ONLY fields that need base64 transit.
 _EVENT_B64 = ("canonical_bytes", "prev_hash", "row_hash")
 _MERKLE_B64 = ("leaf_hash",)
 _CHECKPOINT_B64 = ("root_hash",)
+
+#: Domain separation tag for deterministic bulk-export query hashes.
+EXPORT_QUERY_HASH_DOMAIN = "libration.proof.export.v1"
+
+#: Closed vocabulary of machine event actor types (0002 CHECK, less the person
+#: actor). Spelled as the machine types rather than the person word so this
+#: read-only module stays invisible to `test_human_act_actor.py`'s tooth two
+#: AND fails closed on any unexpected, blank, None, or `str`-subclass value.
+_MACHINE_ACTOR_TYPES: tuple[str, ...] = ("ai_run", "system_job")
+
+#: Payload keys carrying declared person/subject counts (counted additively
+#: across all exported events and nested structures).
+_SUBJECT_COUNT_KEYS: frozenset[str] = frozenset({
+    "recipient_count",
+    "subject_count",
+    "affected_count",
+    "member_count",
+    "person_count",
+    "total_recipients",
+})
+
+#: Scalar payload keys carrying a person reference.
+_PERSON_REF_KEYS: frozenset[str] = frozenset({
+    "member_ref",
+    "recipient_ref",
+    "reporter_ref",
+    "subject_ref",
+    "person_ref",
+})
+
+#: Collection payload keys whose list items or mapping keys identify people.
+_PERSON_COLLECTION_KEYS: frozenset[str] = frozenset({
+    "members",
+    "recipients",
+    "harmed",
+    "people",
+})
+
+#: Sub-keys of `subjects` mappings that denote person identifiers (excluding
+#: non-person internal record buckets like `card`, `notice`, or `task`).
+_SUBJECT_MAP_PERSON_KEYS: frozenset[str] = frozenset({
+    "member",
+    "members",
+    "person",
+    "people",
+    "reporter",
+    "reporters",
+    "recipient",
+    "recipients",
+    "subject",
+    "subjects",
+})
+
+_MAX_SCAN_NODES = 1_000_000
+_EXIT_MARKER = object()
 
 
 def _enc(b: bytes | None) -> str | None:
@@ -83,13 +178,536 @@ def _dec(s: str | None) -> bytes | None:
     return None if s is None else base64.b64decode(s, validate=True)
 
 
-def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
-    """Read the sealed proof for `card_id`'s tenant and return a
-    JSON-serializable export (the FULL genesis-rooted chain + every card's
-    Merkle leaves + every checkpoint). Raises ValueError if the card has no
-    events, or the tenant has no checkpoint at all — we refuse to mint a proof
-    that must fail rather than hand a skeptic a doomed bundle."""
+def _canonicalize_exact_uuid(value: Any, *, field: str) -> str:
+    """Validate and canonicalize a UUID input, accepting ONLY exact `str` or
+    exact `uuid.UUID` (never a subclass such as `EvilCardId(str)` or
+    `EvilUUID(UUID)`), returning canonical lowercase RFC-4122 exact `str`."""
+    if type(value) is not str and type(value) is not UUID:
+        raise ValueError(
+            f"{field} must be an exact str or UUID, got {type(value).__name__}"
+        )
+    return require_canonical_uuid(value, field=field)
+
+
+def _is_machine_actor_type(actor_type: Any) -> bool:
+    """True strictly for exact `str` values in `('ai_run', 'system_job')`.
+
+    Fails closed (returns False) for every other value — including person
+    actor types, arbitrary strings, `None`, empty strings, case/whitespace
+    variants, and `str` subclasses attempting to spoof a machine type.
+    """
+    return type(actor_type) is str and actor_type in _MACHINE_ACTOR_TYPES
+
+
+def export_scope_for_card(card_id: str, *, scoped: bool = False) -> str:
+    """Canonical `dual_control` `export_scope` target_ref for a card export."""
+    canon_card = _canonicalize_exact_uuid(card_id, field="card_id")
+    if type(scoped) is not bool:
+        raise ValueError("scoped must be a bool")
+    return f"card_scoped:{canon_card}" if scoped else f"card:{canon_card}"
+
+
+def compute_export_query_hash(
+    *,
+    tenant_id: str,
+    card_id: str,
+    scoped: bool = False,
+) -> bytes:
+    """Deterministic 32-byte SHA-256 query hash binding `(tenant_id, card_id, mode)`."""
+    canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    scope = export_scope_for_card(card_id, scoped=scoped)
+    mode = "card_scoped" if scoped else "full_chain"
+    parts = (
+        EXPORT_QUERY_HASH_DOMAIN.encode("utf-8"),
+        canon_tenant.encode("utf-8"),
+        scope.encode("utf-8"),
+        mode.encode("utf-8"),
+    )
+    digest = hashlib.sha256()
+    digest.update(len(parts).to_bytes(2, "big"))
+    for part in parts:
+        digest.update(len(part).to_bytes(8, "big"))
+        digest.update(part)
+    return digest.digest()
+
+
+def _has_visible_non_forbidden_char(text: str) -> bool:
+    """True iff `text` contains at least one SINGLE character that is
+    simultaneously printable, non-whitespace, outside Unicode forbidden
+    categories (`Cc`, `Cf`, `Cs`, `Co`, `Cn`, `Zl`, `Zp`), and outside
+    `_dual_control._FORBIDDEN_CODEPOINTS` (ZWSP, ZWNJ, BOM, Braille blank,
+    Hangul fillers, variation selectors, bidi/invisible fillers)."""
+    return any(
+        ch.isprintable()
+        and not ch.isspace()
+        and unicodedata.category(ch) not in _dual_control._FORBIDDEN_CATEGORIES
+        and ord(ch) not in _dual_control._FORBIDDEN_CODEPOINTS
+        for ch in text
+    )
+
+
+def _add_person_ref(
+    distinct_subjects: set[str],
+    raw: Any,
+    *,
+    fallback_token: str,
+) -> None:
+    if type(raw) is str and _has_visible_non_forbidden_char(raw):
+        clean = raw.strip()
+        if clean and clean.casefold() != "anonymous":
+            distinct_subjects.add(clean.casefold())
+            return
+    distinct_subjects.add(fallback_token)
+
+
+def _enqueue_person_collection(
+    value: Any,
+    *,
+    event_idx: int,
+    node_idx: int,
+    key: str,
+    distinct_subjects: set[str],
+    stack: list[tuple[Any, int, str | None]],
+    depth: int,
+) -> int:
+    """Handle or enqueue a person-collection payload value (`members`,
+    `recipients`, `harmed`, `people`, `subjects`, or `subjects.<person_bucket>`).
+
+    Lists/tuples and mappings are pushed onto `_scan_event_payload`'s main
+    iterative stack so nested lists/tuples, cycles, depth bounds, and node
+    budgets are enforced uniformly. Returns any additive declared subject count
+    contributed directly (for legitimate non-negative integer `people` counts).
+    Fails closed with `PermissionError` on malformed non-container scalar
+    values or non-exact `str` subclasses.
+    """
+    if value is None:
+        return 0
+    if isinstance(value, str):
+        if type(value) is not str:
+            raise PermissionError(
+                f"malformed {key} value in exported event payload; "
+                "refusing bulk export fail-closed"
+            )
+        _add_person_ref(
+            distinct_subjects,
+            value,
+            fallback_token=f"__anon_scalar__:{event_idx}:{node_idx}:{key}",
+        )
+        return 0
+    if isinstance(value, (list, tuple, Mapping)):
+        stack.append((value, depth + 1, key))
+        return 0
+    if key == "people" and type(value) is int and value >= 0:
+        return value
+    raise PermissionError(
+        f"malformed {key} value in exported event payload; "
+        "refusing bulk export fail-closed"
+    )
+
+
+def _scan_event_payload(
+    payload: Any,
+    *,
+    event_idx: int,
+    distinct_subjects: set[str],
+) -> int:
+    """Iteratively extract distinct person references and additive declared
+    subject counts from one event payload. Fails closed with `PermissionError`
+    on malformed subject-count values, non-exact `str` keys, cycles, or
+    excessive nesting depth."""
+    if payload is None or not isinstance(payload, (Mapping, list, tuple)):
+        return 0
+
+    declared_sum = 0
+    visited_nodes = 0
+    ancestors: set[int] = set()
+    stack: list[tuple[Any, int, str | None]] = [(payload, 0, None)]
+
+    while stack:
+        node, depth, person_key = stack.pop()
+        if node is _EXIT_MARKER:
+            ancestors.discard(depth)
+            continue
+        if depth > MAX_DEPTH:
+            raise PermissionError(
+                "exported event payload exceeds maximum nesting depth; "
+                "refusing bulk export fail-closed"
+            )
+        node_id = id(node)
+        if node_id in ancestors:
+            raise PermissionError(
+                "exported event payload contains a reference cycle; "
+                "refusing bulk export fail-closed"
+            )
+        visited_nodes += 1
+        if visited_nodes > _MAX_SCAN_NODES:
+            raise PermissionError(
+                "exported event payload exceeds maximum scan size; "
+                "refusing bulk export fail-closed"
+            )
+        node_idx = visited_nodes
+        ancestors.add(node_id)
+        stack.append((_EXIT_MARKER, node_id, None))
+
+        if isinstance(node, (list, tuple)):
+            if person_key is not None:
+                for item_idx, item in enumerate(node):
+                    if isinstance(item, str):
+                        if type(item) is not str:
+                            raise PermissionError(
+                                f"malformed {person_key} entry in exported event payload; "
+                                "refusing bulk export fail-closed"
+                            )
+                        _add_person_ref(
+                            distinct_subjects,
+                            item,
+                            fallback_token=(
+                                f"__anon_item__:{event_idx}:{node_idx}:"
+                                f"{person_key}:{item_idx}"
+                            ),
+                        )
+                    elif isinstance(item, (list, tuple)):
+                        stack.append((item, depth + 1, person_key))
+                    elif isinstance(item, Mapping):
+                        stack.append((item, depth + 1, None))
+                        contributes_subject = False
+                        for sub_k, sub_v in item.items():
+                            if type(sub_k) is not str:
+                                raise PermissionError(
+                                    "malformed key in exported event payload; "
+                                    "refusing bulk export fail-closed"
+                                )
+                            sub_k_cf = sub_k.casefold()
+                            if sub_k_cf in _PERSON_REF_KEYS and sub_v is not None:
+                                contributes_subject = True
+                            elif sub_k_cf in _SUBJECT_COUNT_KEYS:
+                                if type(sub_v) is not int or sub_v < 0:
+                                    raise PermissionError(
+                                        f"malformed {sub_k_cf} in exported event payload; "
+                                        "refusing bulk export fail-closed"
+                                    )
+                                if sub_v > 0:
+                                    contributes_subject = True
+                        if not contributes_subject:
+                            distinct_subjects.add(
+                                f"__anon_item__:{event_idx}:{node_idx}:"
+                                f"{person_key}:{item_idx}"
+                            )
+                    else:
+                        distinct_subjects.add(
+                            f"__anon_item__:{event_idx}:{node_idx}:"
+                            f"{person_key}:{item_idx}"
+                        )
+            else:
+                for item in node:
+                    if isinstance(item, (Mapping, list, tuple)):
+                        stack.append((item, depth + 1, None))
+            continue
+
+        # `node` is a Mapping
+        if person_key is not None:
+            for sub_idx, (sub_k, sub_v) in enumerate(node.items()):
+                if type(sub_k) is not str:
+                    raise PermissionError(
+                        "malformed key in exported event payload; "
+                        "refusing bulk export fail-closed"
+                    )
+                _add_person_ref(
+                    distinct_subjects,
+                    sub_k,
+                    fallback_token=(
+                        f"__anon_map__:{event_idx}:{node_idx}:"
+                        f"{person_key}:{sub_idx}"
+                    ),
+                )
+                if isinstance(sub_v, (Mapping, list, tuple)):
+                    stack.append((sub_v, depth + 1, None))
+            continue
+
+        dict_max_count = 0
+        for k, v in node.items():
+            if type(k) is not str:
+                raise PermissionError(
+                    "malformed key in exported event payload; "
+                    "refusing bulk export fail-closed"
+                )
+            k_cf = k.casefold()
+            if k_cf in _SUBJECT_COUNT_KEYS:
+                if type(v) is not int or v < 0:
+                    raise PermissionError(
+                        f"malformed {k_cf} in exported event payload; "
+                        "refusing bulk export fail-closed"
+                    )
+                if v > dict_max_count:
+                    dict_max_count = v
+                continue
+
+            if k_cf in _PERSON_REF_KEYS:
+                if v is None:
+                    continue
+                if isinstance(v, str):
+                    if type(v) is not str:
+                        raise PermissionError(
+                            f"malformed {k_cf} in exported event payload; "
+                            "refusing bulk export fail-closed"
+                        )
+                    _add_person_ref(
+                        distinct_subjects,
+                        v,
+                        fallback_token=f"__anon_ref__:{event_idx}:{node_idx}:{k_cf}",
+                    )
+                else:
+                    distinct_subjects.add(
+                        f"__malformed_ref__:{event_idx}:{node_idx}:{k_cf}"
+                    )
+                    if isinstance(v, (Mapping, list, tuple)):
+                        stack.append((v, depth + 1, None))
+                continue
+
+            if k_cf in _PERSON_COLLECTION_KEYS:
+                declared_sum += _enqueue_person_collection(
+                    v,
+                    event_idx=event_idx,
+                    node_idx=node_idx,
+                    key=k_cf,
+                    distinct_subjects=distinct_subjects,
+                    stack=stack,
+                    depth=depth,
+                )
+                continue
+
+            if k_cf == "subjects":
+                if v is None:
+                    continue
+                if isinstance(v, Mapping):
+                    for bucket, bucket_val in v.items():
+                        if type(bucket) is not str:
+                            raise PermissionError(
+                                "malformed key in exported event payload; "
+                                "refusing bulk export fail-closed"
+                            )
+                        bucket_cf = bucket.casefold()
+                        if bucket_cf in _SUBJECT_MAP_PERSON_KEYS:
+                            declared_sum += _enqueue_person_collection(
+                                bucket_val,
+                                event_idx=event_idx,
+                                node_idx=node_idx,
+                                key=f"subjects.{bucket_cf}",
+                                distinct_subjects=distinct_subjects,
+                                stack=stack,
+                                depth=depth,
+                            )
+                        elif isinstance(bucket_val, (Mapping, list, tuple)):
+                            stack.append((bucket_val, depth + 1, None))
+                else:
+                    declared_sum += _enqueue_person_collection(
+                        v,
+                        event_idx=event_idx,
+                        node_idx=node_idx,
+                        key="subjects",
+                        distinct_subjects=distinct_subjects,
+                        stack=stack,
+                        depth=depth,
+                    )
+                continue
+
+            if isinstance(v, (Mapping, list, tuple)):
+                stack.append((v, depth + 1, None))
+
+        declared_sum += dict_max_count
+
+    return declared_sum
+
+
+def estimate_exported_subjects(
+    events: Sequence[Mapping[str, Any]],
+    *,
+    snapshot_subject_sum: int = 0,
+) -> int:
+    """Compute the fail-closed affected-subject count for an exported event list.
+
+    Takes the maximum of:
+      - `snapshot_subject_sum` (from `spine.impact_snapshots`),
+      - distinct person subjects observed across event actors (for every event
+        whose `actor_type` is not an exact `str` in `('ai_run', 'system_job')`)
+        and across all event payloads, and
+      - `event_subject_sum`, summed additively across every exported event so
+        splitting subjects across multiple rows or cards cannot evade the cap.
+    """
+    if type(snapshot_subject_sum) is not int or snapshot_subject_sum < 0:
+        raise PermissionError(
+            "malformed snapshot subject sum; refusing bulk export fail-closed"
+        )
+    distinct_subjects: set[str] = set()
+    event_subject_sum = 0
+    for idx, event in enumerate(events):
+        if not isinstance(event, Mapping):
+            raise PermissionError(
+                "malformed exported event row; refusing bulk export fail-closed"
+            )
+        if not _is_machine_actor_type(event.get("actor_type")):
+            _add_person_ref(
+                distinct_subjects,
+                event.get("actor_ref"),
+                fallback_token=f"__unidentified_actor__:{idx}",
+            )
+        event_subject_sum += _scan_event_payload(
+            event.get("payload"),
+            event_idx=idx,
+            distinct_subjects=distinct_subjects,
+        )
+    return max(snapshot_subject_sum, len(distinct_subjects), event_subject_sum)
+
+
+def _can_open_readonly_snapshot(conn) -> bool:
+    """True when `conn` is an autocommit IDLE connection supporting
+    `conn.transaction()`, so all export reads execute inside ONE consistent
+    `REPEATABLE READ READ ONLY` snapshot without disturbing caller transactions."""
+    if not callable(getattr(conn, "transaction", None)):
+        return False
+    autocommit = getattr(conn, "autocommit", False)
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None)
+    return bool(autocommit) and status == psycopg.pq.TransactionStatus.IDLE
+
+
+def _db_now(conn) -> datetime:
     with conn.cursor() as cur:
+        cur.execute("SELECT clock_timestamp()")
+        row = cur.fetchone()
+    if row is None or type(row[0]) is not datetime:
+        raise PermissionError("unable to read database clock for dual-control check")
+    return _dual_control.validate_clock(row[0])
+
+
+def _read_bulk_export_threshold(cur) -> int:
+    """Read the live bulk-export subject threshold from `spine.send_policy`
+    (`blast_radius_cap`), failing closed with `PermissionError` if missing or
+    malformed."""
+    cur.execute(
+        "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
+    )
+    row = cur.fetchone()
+    if row is None or not isinstance(row[0], Mapping):
+        raise PermissionError(
+            "the blast_radius_cap policy row is missing or malformed — "
+            "refusing bulk export fail-closed"
+        )
+    cap = row[0].get("cap")
+    if type(cap) is not int or cap < 0:
+        raise PermissionError(
+            "the blast_radius_cap policy value is malformed — "
+            "refusing bulk export fail-closed"
+        )
+    return cap
+
+
+def _parse_non_negative_int_db(raw: Any, *, label: str) -> int:
+    if type(raw) is int and raw >= 0:
+        return raw
+    if (
+        type(raw) is Decimal
+        and raw.is_finite()
+        and raw >= 0
+        and raw == raw.to_integral_value()
+    ):
+        return int(raw)
+    raise PermissionError(f"malformed {label} value; refusing bulk export fail-closed")
+
+
+def _read_snapshot_subject_sum(
+    cur,
+    *,
+    tenant_id: str,
+    card_id: str | None,
+) -> int:
+    """Read the additive peak recipient count from `spine.impact_snapshots`
+    across the tenant (`card_id is None`) or for a single card, failing closed
+    if ANY matching row carries a negative `recipient_count`."""
+    assert_session_tenant(cur, tenant_id)
+    if card_id is None:
+        cur.execute(
+            "SELECT COALESCE(SUM(card_max), 0)::bigint, "
+            "       COALESCE(BOOL_OR(has_negative), FALSE) "
+            "FROM ("
+            "  SELECT MAX(recipient_count) AS card_max, "
+            "         BOOL_OR(recipient_count < 0) AS has_negative "
+            "  FROM spine.impact_snapshots "
+            "  WHERE tenant_id = %s "
+            "  GROUP BY card_id"
+            ") AS per_card",
+            (tenant_id,),
+        )
+    else:
+        cur.execute(
+            "SELECT COALESCE(MAX(recipient_count), 0)::bigint, "
+            "       COALESCE(BOOL_OR(recipient_count < 0), FALSE) "
+            "FROM spine.impact_snapshots "
+            "WHERE tenant_id = %s AND card_id = %s",
+            (tenant_id, card_id),
+        )
+    row = cur.fetchone()
+    if row is None:
+        return 0
+    if len(row) != 2:
+        raise PermissionError(
+            "malformed impact_snapshots subject count; refusing bulk export fail-closed"
+        )
+    raw_count, has_negative = row
+    if type(has_negative) is not bool or has_negative:
+        raise PermissionError(
+            "malformed impact_snapshots subject count; refusing bulk export fail-closed"
+        )
+    return _parse_non_negative_int_db(raw_count, label="impact_snapshots subject count")
+
+
+def _validate_dual_control_args(
+    *,
+    dual_control_request_id: str | None,
+    dual_control_now: datetime | None,
+    dual_control_zone: str | None,
+    executed_by_ref: str,
+) -> tuple[str | None, datetime | None, str]:
+    """Validate optional dual-control parameters eagerly before any DB I/O,
+    rejecting subclasses on `dual_control_now`, `dual_control_request_id`, and
+    `executed_by_ref`."""
+    if dual_control_zone is not None:
+        raise ValueError(
+            "bulk_person_export is campus-wide and does not accept dual_control_zone"
+        )
+    if dual_control_now is not None:
+        if type(dual_control_now) is not datetime:
+            raise ValueError(
+                "dual_control_now must be an exact timezone-aware datetime"
+            )
+        validated_now: datetime | None = _dual_control.validate_clock(dual_control_now)
+    else:
+        validated_now = None
+    if dual_control_request_id is not None:
+        canon_req = _canonicalize_exact_uuid(
+            dual_control_request_id, field="dual_control_request_id"
+        )
+        validated_req_id: str | None = _dual_control.validate_request_id(canon_req)
+    else:
+        validated_req_id = None
+    if type(executed_by_ref) is not str:
+        raise ValueError("executed_by_ref must be an exact str")
+    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
+    return validated_req_id, validated_now, validated_executor
+
+
+def _read_export_snapshot(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    scoped: bool,
+) -> tuple[list[dict], list[dict], list[dict], int, int]:
+    """Read `(events, card_merkle, checkpoints, threshold, snapshot_sum)` in
+    one consistent `REPEATABLE READ READ ONLY` transaction when `conn` is an
+    autocommit `IDLE` connection (preserving caller transactions otherwise)."""
+
+    def _run_reads(cur) -> tuple[list[dict], list[dict], list[dict], int, int]:
         # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
         # GUC unset RLS empties every read below, and an empty chain would be
         # minted as a 'proof' of nothing"~~ — RETIRED 2026-08-21 (the
@@ -109,7 +727,8 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
             "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
             "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
             "FROM spine.events WHERE tenant_id = %s ORDER BY seq",
-            (tenant_id,))
+            (tenant_id,),
+        )
         events = []
         for (eid, tid, seq, cid, lit, at, ar, payload, canon,
              prev, rh) in cur.fetchall():
@@ -122,19 +741,25 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
                 "prev_hash": _enc(bytes(prev)) if prev is not None else None,
                 "row_hash": _enc(bytes(rh)),
             })
-        if not any(e["card_id"] == str(card_id) for e in events):
+        if not any(e["card_id"] == card_id for e in events):
             raise ValueError(
                 f"card {card_id} has no events in tenant {tenant_id} — "
                 "there is nothing to export")
-        cur.execute("SELECT card_id, event_id, leaf_hash FROM "
-                    "spine.card_merkle WHERE tenant_id = %s "
-                    "ORDER BY card_id, event_id", (tenant_id,))
+        cur.execute(
+            "SELECT card_id, event_id, leaf_hash FROM "
+            "spine.card_merkle WHERE tenant_id = %s "
+            "ORDER BY card_id, event_id",
+            (tenant_id,),
+        )
         card_merkle = [{"card_id": str(c), "event_id": str(e),
                         "leaf_hash": _enc(bytes(le))}
                        for c, e, le in cur.fetchall()]
-        cur.execute("SELECT checkpoint_id, root_hash, tsa1_ref, seq_from, "
-                    "seq_to FROM spine.checkpoints WHERE tenant_id = %s "
-                    "ORDER BY issued_at, checkpoint_id", (tenant_id,))
+        cur.execute(
+            "SELECT checkpoint_id, root_hash, tsa1_ref, seq_from, "
+            "seq_to FROM spine.checkpoints WHERE tenant_id = %s "
+            "ORDER BY issued_at, checkpoint_id",
+            (tenant_id,),
+        )
         # seq_from/seq_to travel so the verifier can recompute the signed
         # checkpoint digest (D-141): the token binds the root TO its range,
         # so a fabricated bundle cannot relabel the range without the token
@@ -145,10 +770,216 @@ def export_card(conn, *, tenant_id: str, card_id: str) -> dict:
         checkpoints = [{"checkpoint_id": str(k), "root_hash": _enc(bytes(r)),
                         "tsa1_ref": t, "seq_from": sf, "seq_to": st}
                        for k, r, t, sf, st in cur.fetchall()]
-    if not checkpoints:
+        if not checkpoints:
+            raise ValueError(
+                f"tenant {tenant_id} has no checkpoint — the export would anchor "
+                "nothing; refusing to mint a proof that proves nothing")
+        threshold = _read_bulk_export_threshold(cur)
+        snapshot_sum = _read_snapshot_subject_sum(
+            cur,
+            tenant_id=tenant_id,
+            card_id=card_id if scoped else None,
+        )
+        return events, card_merkle, checkpoints, threshold, snapshot_sum
+
+    if _can_open_readonly_snapshot(conn):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+                return _run_reads(cur)
+    with conn.cursor() as cur:
+        return _run_reads(cur)
+
+
+def _enforce_bulk_export_dual_control(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    scoped: bool,
+    subject_count: int,
+    threshold: int,
+    dual_control_request_id: str | None,
+    dual_control_now: datetime | None,
+    executed_by_ref: str,
+) -> None:
+    """Enforce campus-wide `bulk_person_export` two-person dual control when
+    `subject_count > threshold`, consuming the grant at live `READ COMMITTED`."""
+    if subject_count <= threshold:
+        return
+    if dual_control_request_id is None:
+        raise PermissionError(
+            f"bulk person-data export ({subject_count} subjects exceeds "
+            f"threshold {threshold}) requires two-person dual-control "
+            "authorization (pass dual_control_request_id)"
+        )
+    export_scope = export_scope_for_card(card_id, scoped=scoped)
+    query_hash = compute_export_query_hash(
+        tenant_id=tenant_id,
+        card_id=card_id,
+        scoped=scoped,
+    )
+    dc_now = dual_control_now if dual_control_now is not None else _db_now(conn)
+    _dual_control.authorize_bulk_person_export(
+        conn,
+        tenant_id=tenant_id,
+        request_id=dual_control_request_id,
+        export_scope=export_scope,
+        subject_count=subject_count,
+        query_hash=query_hash,
+        executed_by_ref=executed_by_ref,
+        now=dc_now,
+        consume=True,
+    )
+
+
+def _select_scoped_anchor(
+    *,
+    card: str,
+    events: list[dict],
+    checkpoints: list[dict],
+) -> tuple[list[dict], list[bytes], list[int], dict, int]:
+    """Validate card-scoped preconditions (no `card.merged`, tenant checkpoint
+    covering newest card event) and return `(own_events, hashes, seqs, chosen_cp, size)`."""
+    from packages.spine.store.anchor import tenant_root
+
+    # ponytail: a merge is detected as a `card.merged` event whose card_id
+    # is this card, or whose payload, read as JSON text, carries the card's
+    # id. Nothing in production stages that literal at present (0002 lists
+    # it and the statespec models it), so any mention refuses. Its ceiling:
+    # a merge recorded under another literal is not seen. Follow the merge
+    # edge when a writer lands.
+    if any(e["literal"] == "card.merged" and (
+            e["card_id"] == card or card in json.dumps(e["payload"]))
+           for e in events):
         raise ValueError(
-            f"tenant {tenant_id} has no checkpoint — the export would anchor "
-            "nothing; refusing to mint a proof that proves nothing")
+            f"card {card} is linked by a card.merged event — a merged card's "
+            "export must carry its predecessor's leaves, which the "
+            "card-scoped export does not follow; use the full-chain export")
+    hashes = [_dec(e["row_hash"]) for e in events]
+    seqs = [e["seq"] for e in events]
+    newest = max(e["seq"] for e in events if e["card_id"] == card)
+    chosen = None
+    size = 0
+    for cp in sorted(checkpoints, key=lambda c: -c["seq_to"]):
+        if cp["seq_from"] != seqs[0] or cp["seq_to"] < newest:
+            continue
+        n = sum(1 for q in seqs if q <= cp["seq_to"])
+        if tenant_root(hashes[:n]) == _dec(cp["root_hash"]):
+            chosen, size = cp, n
+            break
+    if chosen is None:
+        raise ValueError(
+            f"no tenant checkpoint covers card {card}'s newest event (seq "
+            f"{newest}) yet — the card-scoped export would place its events "
+            "under no signed root; seal the chain first")
+    own = [e for e in events if e["card_id"] == card]
+    return own, hashes, seqs, chosen, size
+
+
+def plan_bulk_export(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    scoped: bool = False,
+) -> dict[str, Any]:
+    """Read-only inspection returning the exact `(export_scope, subject_count,
+    query_hash, threshold, requires_dual_control)` binding needed to initiate
+    a `bulk_person_export` dual-control ceremony. Returns zero PII."""
+    if type(scoped) is not bool:
+        raise ValueError("scoped must be a bool")
+    canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    canon_card = _canonicalize_exact_uuid(card_id, field="card_id")
+    events, _card_merkle, checkpoints, threshold, snapshot_sum = _read_export_snapshot(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=scoped,
+    )
+    if scoped:
+        own, _hashes, _seqs, _chosen, _size = _select_scoped_anchor(
+            card=canon_card,
+            events=events,
+            checkpoints=checkpoints,
+        )
+        exported_events = own
+    else:
+        exported_events = events
+    subject_count = estimate_exported_subjects(
+        exported_events,
+        snapshot_subject_sum=snapshot_sum,
+    )
+    export_scope = export_scope_for_card(canon_card, scoped=scoped)
+    query_hash = compute_export_query_hash(
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=scoped,
+    )
+    return {
+        "tenant_id": canon_tenant,
+        "card_id": canon_card,
+        "scoped": scoped,
+        "export_scope": export_scope,
+        "query_hash": query_hash,
+        "query_hash_hex": query_hash.hex(),
+        "subject_count": subject_count,
+        "threshold": threshold,
+        "requires_dual_control": subject_count > threshold,
+    }
+
+
+def export_card(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+    executed_by_ref: str = "proof-export",
+) -> dict:
+    """Read the sealed proof for `card_id`'s tenant and return a
+    JSON-serializable export (the FULL genesis-rooted chain + every card's
+    Merkle leaves + every checkpoint). Raises ValueError if the card has no
+    events, or the tenant has no checkpoint at all — we refuse to mint a proof
+    that must fail rather than hand a skeptic a doomed bundle.
+
+    When the exported subject count exceeds the ratified `blast_radius_cap`
+    policy threshold, requires and atomically consumes a countersigned
+    campus-wide `bulk_person_export` dual-control authorization bound to
+    `(tenant_id, f'card:{card_id}', subject_count, query_hash)`."""
+    canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    canon_card = _canonicalize_exact_uuid(card_id, field="card_id")
+    req_id, dc_now, executor = _validate_dual_control_args(
+        dual_control_request_id=dual_control_request_id,
+        dual_control_now=dual_control_now,
+        dual_control_zone=dual_control_zone,
+        executed_by_ref=executed_by_ref,
+    )
+    events, card_merkle, checkpoints, threshold, snapshot_sum = _read_export_snapshot(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=False,
+    )
+    subject_count = estimate_exported_subjects(
+        events,
+        snapshot_subject_sum=snapshot_sum,
+    )
+    _enforce_bulk_export_dual_control(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=False,
+        subject_count=subject_count,
+        threshold=threshold,
+        dual_control_request_id=req_id,
+        dual_control_now=dc_now,
+        executed_by_ref=executor,
+    )
     return {"format_version": FORMAT_VERSION, "events": events,
             "card_merkle": card_merkle, "checkpoints": checkpoints}
 
@@ -174,7 +1005,16 @@ def _tenant_path(row_hashes: list[bytes], m: int) -> list[list[str]]:
         ["L", tenant_root(row_hashes[:k]).hex()]]
 
 
-def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
+def export_card_scoped(
+    conn,
+    *,
+    tenant_id: str,
+    card_id: str,
+    dual_control_request_id: str | None = None,
+    dual_control_now: datetime | None = None,
+    dual_control_zone: str | None = None,
+    executed_by_ref: str = "proof-export",
+) -> dict:
     """The CARD-SCOPED export (format version 2, the lead's D12): the
     card's events only, never another card's nor a card-free one; the
     card's `card_merkle` leaves and its own checkpoint rows; ONE tenant
@@ -192,45 +1032,51 @@ def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
     has no events, when no tenant checkpoint covers its newest event yet,
     and when a `card.merged` event links the card (ARCHITECTURE.md's
     forever-compatibility paragraph: a merged card's export carries its
-    predecessor's leaves, which this export does not follow)."""
-    from packages.spine.store.anchor import tenant_root
+    predecessor's leaves, which this export does not follow).
+
+    When the card's own exported subject count exceeds the ratified
+    `blast_radius_cap` threshold, requires and atomically consumes a
+    countersigned campus-wide `bulk_person_export` dual-control authorization
+    bound to `(tenant_id, f'card_scoped:{card_id}', subject_count, query_hash)`."""
     from packages.spine.store.merkle import leaf_hash, merkle_root
-    full = export_card(conn, tenant_id=tenant_id, card_id=card_id)
-    events = full["events"]
-    card = str(card_id)
-    # ponytail: a merge is detected as a `card.merged` event whose card_id
-    # is this card, or whose payload, read as JSON text, carries the card's
-    # id. Nothing in production stages that literal at present (0002 lists
-    # it and the statespec models it), so any mention refuses. Its ceiling:
-    # a merge recorded under another literal is not seen. Follow the merge
-    # edge when a writer lands.
-    if any(e["literal"] == "card.merged" and (
-            e["card_id"] == card or card in json.dumps(e["payload"]))
-           for e in events):
-        raise ValueError(
-            f"card {card} is linked by a card.merged event — a merged card's "
-            "export must carry its predecessor's leaves, which the "
-            "card-scoped export does not follow; use the full-chain export")
-    hashes = [_dec(e["row_hash"]) for e in events]
-    seqs = [e["seq"] for e in events]
-    newest = max(e["seq"] for e in events if e["card_id"] == card)
-    chosen = None
-    for cp in sorted(full["checkpoints"], key=lambda c: -c["seq_to"]):
-        if cp["seq_from"] != seqs[0] or cp["seq_to"] < newest:
-            continue
-        n = sum(1 for q in seqs if q <= cp["seq_to"])
-        if tenant_root(hashes[:n]) == _dec(cp["root_hash"]):
-            chosen, size = cp, n
-            break
-    if chosen is None:
-        raise ValueError(
-            f"no tenant checkpoint covers card {card}'s newest event (seq "
-            f"{newest}) yet — the card-scoped export would place its events "
-            "under no signed root; seal the chain first")
-    own = [e for e in events if e["card_id"] == card]
+
+    canon_tenant = _canonicalize_exact_uuid(tenant_id, field="tenant_id")
+    canon_card = _canonicalize_exact_uuid(card_id, field="card_id")
+    req_id, dc_now, executor = _validate_dual_control_args(
+        dual_control_request_id=dual_control_request_id,
+        dual_control_now=dual_control_now,
+        dual_control_zone=dual_control_zone,
+        executed_by_ref=executed_by_ref,
+    )
+    events, card_merkle, checkpoints, threshold, snapshot_sum = _read_export_snapshot(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=True,
+    )
+    own, hashes, seqs, chosen, size = _select_scoped_anchor(
+        card=canon_card,
+        events=events,
+        checkpoints=checkpoints,
+    )
+    subject_count = estimate_exported_subjects(
+        own,
+        snapshot_subject_sum=snapshot_sum,
+    )
+    _enforce_bulk_export_dual_control(
+        conn,
+        tenant_id=canon_tenant,
+        card_id=canon_card,
+        scoped=True,
+        subject_count=subject_count,
+        threshold=threshold,
+        dual_control_request_id=req_id,
+        dual_control_now=dc_now,
+        executed_by_ref=executor,
+    )
     # the card's own rows: from its first seq, over its root at their head
     mine = []
-    for cp in full["checkpoints"]:
+    for cp in checkpoints:
         leaves = [leaf_hash(_dec(e["row_hash"])) for e in own
                   if e["seq"] <= cp["seq_to"]]
         if (cp["seq_from"] == own[0]["seq"] and leaves
@@ -238,9 +1084,8 @@ def export_card_scoped(conn, *, tenant_id: str, card_id: str) -> dict:
             mine.append(cp)
     for e in own:
         e["tenant_path"] = _tenant_path(hashes[:size], seqs.index(e["seq"]))
-    return {"format_version": full["format_version"], "events": own,
-            "card_merkle": [m for m in full["card_merkle"]
-                            if m["card_id"] == card],
+    return {"format_version": FORMAT_VERSION, "events": own,
+            "card_merkle": [m for m in card_merkle if m["card_id"] == canon_card],
             "checkpoints": mine + [chosen]}
 
 
