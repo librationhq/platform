@@ -27,7 +27,7 @@ injection), with a timeout, and its scratch files live in a
 from __future__ import annotations
 
 import base64
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Set as AbstractSet
 import contextlib
 import hashlib
 import logging
@@ -600,10 +600,13 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     own row_hash (`canonical_bytes` carries it). A tenant-wide tree, not
     the head's row_hash alone, so a later card-scoped export can prove one
     event's place by an inclusion path (export format v2's residual)."""
-    if isinstance(row_hashes, (bytes, bytearray, memoryview, str)):
+    if isinstance(
+        row_hashes,
+        (bytes, bytearray, memoryview, str, AbstractSet, Mapping),
+    ):
         raise ValueError(
-            "row_hashes must be an iterable of 32-byte bytes hashes, "
-            "not a bare bytes/str value"
+            "row_hashes must be an ordered iterable of 32-byte bytes hashes, "
+            "not a bare bytes/str, set, or mapping"
         )
     try:
         hashes = list(row_hashes)
