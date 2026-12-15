@@ -718,6 +718,48 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
                 self.assertNotIn("gh api", res.stdout)
                 self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
 
+    def test_v6_r3_integration_and_name_of_reject_combining_ypogegrammeni(self):
+        # Positive controls: valid Integration passes read_record() and CLI, and A+U+0345 still collides with A+iota.
+        valid = _sample_approval_record()
+        self.assertEqual(approval_status.read_record(valid, SHA), ("GRANTED", "Approver Session"))
+        ok_cli = _run_cli(valid)
+        self.assertEqual(ok_cli.returncode, 0, ok_cli.stderr)
+        self.assertIn("state=success", ok_cli.stdout)
+
+        # Direct name_of() symmetry: U+0345 / U+037A alone have zero pre-casefold NFKC alnum -> "".
+        for bad_name in ("\u0345", "\u037a", "---\u0345", "\u0345\u037a"):
+            with self.subTest(name_of_empty=ascii(bad_name)):
+                self.assertEqual(approval_status.name_of(bad_name), "")
+        # Self-approval collision preservation when paired with an alphanumeric letter:
+        self.assertEqual(approval_status.name_of("A\u0345"), approval_status.name_of("A\u03b9"))
+        with self.assertRaises(ValueError):
+            approval_status.read_record(
+                _sample_approval_record(approved_by="A\u0345 (Model B)", made_by="A\u03b9"), SHA
+            )
+
+        # Integration: must reject U+0345 and U+037A across all spacing/punctuation forms (read_record + CLI exit 2).
+        cases = {
+            "attached_to_colon_u0345": valid.replace(
+                f"Integration: main {MAIN_SHA} with head {SHA}, tree {TREE_SHA}\n",
+                "Integration:\u0345\n",
+                1,
+            ),
+            "spaced_u0345": _sample_approval_record(integration="\u0345"),
+            "punct_plus_u0345": _sample_approval_record(integration="---\u0345"),
+            "spacing_ypogegrammeni_u037a": _sample_approval_record(integration="\u037a"),
+            "nbsp_plus_u0345": _sample_approval_record(integration="\u00a0\u0345"),
+            "single_backtick_plus_u0345": _sample_approval_record(integration="`\u0345"),
+            "combined_u0345_u037a": _sample_approval_record(integration="\u0345\u037a"),
+        }
+        for label, payload in cases.items():
+            with self.subTest(v6_r3_case=label):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(payload, SHA)
+                res = _run_cli(payload)
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertNotIn("gh api", res.stdout)
+                self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
+
     def test_linear_time_scaling_under_adversarial_stress(self):
         base = _sample_approval_record()
         payloads = {

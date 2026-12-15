@@ -350,7 +350,10 @@ def name_of(words, *, fillers_as_space=True, collapse_spaces=False):
     letter case read away and blanks folded to one."""
     unwrapped = _unwrap_inline_markdown(_ANSI_SGR_RE.sub("", words))
     text = _strip_invisibles(unwrapped, strip_cc=True, fillers_as_space=fillers_as_space).split("(", 1)[0]
-    folded = _fold_d146(text.translate(_INLINE_STRIP_TRANS))
+    cleaned = text.translate(_INLINE_STRIP_TRANS)
+    if not any(c.isalnum() for c in unicodedata.normalize("NFKC", cleaned)):
+        return ""
+    folded = _fold_d146(cleaned)
     if not any(c.isalnum() for c in folded):
         return ""
     return "".join(folded.split()) if collapse_spaces else " ".join(folded.split())
@@ -493,9 +496,12 @@ def read_record(text, commit):
     if approver_forms & role_forms["Attacked by"]:
         raise ValueError("the approver is the reviewer who attacked the change: nobody approves what they attacked")
     for fillers_as_space in (True, False):
-        integration_visible = _fold_d146(
-            _strip_invisibles(_unwrap_inline_markdown(got["Integration"]), strip_cc=True, fillers_as_space=fillers_as_space)
+        integration_stripped = _strip_invisibles(
+            _unwrap_inline_markdown(got["Integration"]), strip_cc=True, fillers_as_space=fillers_as_space
         )
+        if not any(c.isalnum() for c in unicodedata.normalize("NFKC", integration_stripped)):
+            raise ValueError("`Integration:` names the integration that was tested")
+        integration_visible = _fold_d146(integration_stripped)
         if not any(c.isalnum() for c in integration_visible):
             raise ValueError("`Integration:` names the integration that was tested")
 
