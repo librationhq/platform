@@ -27,7 +27,16 @@ injection), with a timeout, and its scratch files live in a
 from __future__ import annotations
 
 import base64
-from collections.abc import Iterable, Mapping, Set as AbstractSet
+from collections import OrderedDict
+from collections.abc import (
+    ItemsView,
+    Iterable,
+    KeysView,
+    Mapping,
+    MappingView,
+    Set as AbstractSet,
+    ValuesView,
+)
 import contextlib
 import hashlib
 import logging
@@ -36,6 +45,8 @@ import re
 import stat
 import subprocess
 import tempfile
+from types import GeneratorType
+import weakref
 
 from packages.spine.store.merkle import leaf_hash, merkle_root
 from packages.spine.tenancy import assert_session_tenant
@@ -288,6 +299,8 @@ def _validate_ca_pem(ca_pem: object) -> bytes:
         raise ValueError("pinned CA contains no PEM X.509 certificates")
 
     canonical_pem = b"".join(canonical_blocks)
+    if len(canonical_pem) > _MAX_CA_PEM_BYTES:
+        raise ValueError(f"pinned CA exceeds {_MAX_CA_PEM_BYTES} bytes")
     # Confirm OpenSSL loads every canonicalized certificate as a multi-cert CAfile.
     with tempfile.TemporaryDirectory() as d:
         bpath = os.path.join(d, "bundle.crt")
@@ -591,6 +604,85 @@ def checkpoint_card(
 TENANT_LEAF, TENANT_NODE = b"\x02", b"\x03"
 
 
+#: Built-in iterators over sets and mappings (forward and reverse) whose
+#: iteration order is hash-seed dependent or mapping-derived rather than an
+#: explicit ordered sequence (#3152).
+_UNORDERED_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
+    type(iter(set())),
+    type(iter(frozenset())),
+    type(iter({})),
+    type(iter({}.keys())),
+    type(iter({}.values())),
+    type(iter({}.items())),
+    type(reversed({})),
+    type(reversed({}.keys())),
+    type(reversed({}.values())),
+    type(reversed({}.items())),
+    type(iter(OrderedDict())),
+    type(reversed(OrderedDict())),
+    type(iter(OrderedDict().values())),
+    type(reversed(OrderedDict().values())),
+)))
+
+
+_UNORDERED_GENERATOR_METHOD_NAMES: frozenset[str] = frozenset({
+    "__iter__",
+    "__reversed__",
+    "keys",
+    "values",
+    "items",
+})
+
+_UNORDERED_GENERATOR_CODES: frozenset = frozenset({
+    KeysView.__iter__.__code__,
+    ValuesView.__iter__.__code__,
+    ItemsView.__iter__.__code__,
+    os._Environ.__iter__.__code__,
+    weakref.WeakSet.__iter__.__code__,
+    weakref.WeakKeyDictionary.keys.__code__,
+    weakref.WeakKeyDictionary.values.__code__,
+    weakref.WeakKeyDictionary.items.__code__,
+    weakref.WeakValueDictionary.keys.__code__,
+    weakref.WeakValueDictionary.values.__code__,
+    weakref.WeakValueDictionary.items.__code__,
+})
+
+
+def _code_belongs_to_unordered_abc(code) -> bool:
+    name = code.co_name
+    if name not in _UNORDERED_GENERATOR_METHOD_NAMES:
+        return False
+    stack: list[type] = [AbstractSet, Mapping, MappingView]
+    seen: set[type] = set()
+    while stack:
+        cls = stack.pop()
+        if cls in seen:
+            continue
+        seen.add(cls)
+        fn = cls.__dict__.get(name)
+        if getattr(fn, "__code__", None) is code:
+            return True
+        stack.extend(cls.__subclasses__())
+    return False
+
+
+def _is_unordered_generator(obj: object) -> bool:
+    if not isinstance(obj, GeneratorType):
+        return False
+    code = obj.gi_code
+    if code in _UNORDERED_GENERATOR_CODES:
+        return True
+    if code.co_name not in _UNORDERED_GENERATOR_METHOD_NAMES:
+        return False
+    frame = obj.gi_frame
+    if frame is not None and code.co_argcount >= 1:
+        owner = frame.f_locals.get(code.co_varnames[0])
+        if isinstance(owner, (AbstractSet, Mapping, MappingView)):
+            return True
+        return False
+    return _code_belongs_to_unordered_abc(code)
+
+
 def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     """The tenant checkpoint's root: RFC 6962's tree shape (split at the
     largest power of two strictly below n) over the tenant chain's
@@ -602,11 +694,20 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     event's place by an inclusion path (export format v2's residual)."""
     if isinstance(
         row_hashes,
-        (bytes, bytearray, memoryview, str, AbstractSet, Mapping),
-    ):
+        (
+            bytes,
+            bytearray,
+            memoryview,
+            str,
+            AbstractSet,
+            Mapping,
+            MappingView,
+            *_UNORDERED_ITERATOR_TYPES,
+        ),
+    ) or _is_unordered_generator(row_hashes):
         raise ValueError(
             "row_hashes must be an ordered iterable of 32-byte bytes hashes, "
-            "not a bare bytes/str, set, or mapping"
+            "not a bare bytes/str, set, mapping, mapping view, or set/mapping iterator"
         )
     try:
         hashes = list(row_hashes)
