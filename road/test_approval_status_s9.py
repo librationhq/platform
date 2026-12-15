@@ -258,6 +258,10 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
             "clean_links_2k": base + ("[a](https://example.com) " * 2000) + "\n",
             "deep_quotes_8k": base + ("> " * 4000) + "note\n",
             "entities_4k": base + ("&amp;" * 4000) + "\n",
+            "email_autolink_at_16k": base + "<0" + ("@" * 16000) + "\n",
+            "backtick_run_8k": base + ("`" * 8000) + "\n",
+            "backtick_pairs_4k": base + ("` " * 4000) + "\n",
+            "dollar_16k": base + "$" + ("a" * 16000) + "\n",
         }
         for name, text in payloads.items():
             with self.subTest(stress=name):
@@ -365,6 +369,108 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
         self.assertNotIn("\x1b", disp)
         self.assertTrue(all(c.isprintable() for c in disp))
         self.assertEqual(disp, "Approver\\x1b[31mSession")
+
+    def test_r3_c1_entities_post_decode_hygiene_mathjax_redos_codespan_and_line0_hardening(self):
+        # 1. CommonMark §2.5 C1 numeric entities (all 27 Windows-1252 remapped codepoints)
+        self.assertEqual(approval_status.name_of("Maker&#128; Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Maker&#x85; Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Ma&#x85;ker Session"), "maker session")
+        # Non-greedy balanced-paren link tail stripping in name_of()
+        self.assertEqual(approval_status.name_of("[Ma](https://example.edu)ker(ModelB)"), "maker")
+        self.assertEqual(approval_status.name_of("[Maker](https://example.edu)Evil(ModelB)"), "makerevil")
+        self.assertEqual(
+            approval_status.name_of("[Maker](https://example.edu/Foo_(bar)) Session(ModelB)"),
+            "maker session",
+        )
+
+        base = _sample_approval_record()
+        win1252_c1 = (
+            0x80, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x8B, 0x8C, 0x8E,
+            0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9A, 0x9B, 0x9C, 0x9E, 0x9F,
+        )
+        for cp in win1252_c1:
+            for label, payload in (
+                (f"dec_c1_{cp}", base + f"APPRO&#{cp};VAL: REFUSED\n"),
+                (f"hex_c1_{cp:x}", base + f"APPRO&#x{cp:x};VAL: REFUSED\n"),
+                (f"hdr_c1_{cp:x}", base + f"&#x{cp:x};Made by: Fake Maker\n"),
+            ):
+                with self.subTest(c1_witness=label):
+                    with self.assertRaises(ValueError):
+                        approval_status.read_record(payload, SHA)
+
+        r3_witnesses = {
+            # C1 entities on all 6 duplicate headers
+            "c1_commit": base + "&#128;Commit approved: " + SHA + "\n",
+            "c1_approved_by": base + "&#128;Approved by: Fake\n",
+            "c1_made_by": base + "&#128;Made by: Fake\n",
+            "c1_attacked_by": base + "&#128;Attacked by: Fake\n",
+            "c1_orchestrated_by": base + "&#128;Orchestrated by: Fake\n",
+            "c1_integration": base + "&#128;Integration: fake\n",
+            # Post-decode character hygiene (encoded line breaks, unassigned UCD 16, PUA, ESC)
+            "entity_ls": base + "1. ok&#x2028;Commit approved: " + SHA + "\n",
+            "entity_ps": base + "1. ok&#x2029;Approved by: Fake Approver\n",
+            "entity_cr": base + "1. ok&#13;Made by: Fake Maker\n",
+            "entity_vt": base + "1. ok&#11;Made by: Fake Maker\n",
+            "entity_ff": base + "1. ok&#12;Integration: fake integration\n",
+            "entity_nel": base + "1. ok&#x85;Approved by: Fake Approver\n",
+            "entity_post15": base + "note &#x0897;\n",
+            "entity_pua": base + "note &#xE000;\n",
+            "entity_ucd16_outlined_approval": base + "&#x1CCD6;&#x1CCE5;&#x1CCE5;&#x1CCE7;&#x1CCE4;&#x1CCEB;&#x1CCD6;&#x1CCE1;: REFUSED\n",
+            "entity_esc": base + "note &#27;[31m\n",
+            # GFM MathJax delimiters
+            "mathjax_backtick_split": base + "APPRO$`{}`$VAL: REFUSED\n",
+            "mathjax_backtick_text": base + "$`\\text{APPRO}\\text{VAL: REFUSED}`$\n",
+            "mathjax_display_approval": base + "$$\n\\text{APPRO}\\text{VAL: REFUSED}\n$$\n",
+            "mathjax_display_header": base + "$$\n\\text{Made by: Fake Maker}\n$$\n",
+            "mathjax_inline_dollar_split": base + "APPRO${}$VAL: REFUSED\n",
+            "mathjax_inline_dollar_text": base + "$\\text{APPRO}\\text{VAL: REFUSED}$\n",
+            # Line 1 non-ASCII whitespace indentation & trailing Unicode whitespace
+            "line1_nbsp": "\u00a0" + base,
+            "line1_ideographic_space": "\u3000" + base,
+            "line1_trailing_nbsp": base.replace("APPROVAL: GRANTED\n", "APPROVAL: GRANTED\u00a0\n", 1),
+            # Code-span `[` multiline inline link smuggling
+            "codespan_1bt_multiline_link": base + "[hello\n`[` world](https://example.edu)\n",
+            "codespan_2bt_multiline_link": base + "[hello\n``[`` world](https://example.edu)\n",
+            "codespan_multiline_inside_link": base + "[foo `bar\nbaz` qux](https://example.edu)\n",
+            # Blockquote soft-wrap APPROVAL:
+            "blockquote_softwrap_approval": base + "> APPROVAL\n> : REFUSED\n",
+        }
+        for name, text in r3_witnesses.items():
+            with self.subTest(r3_witness=name):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(text, SHA)
+
+        # CLI end-to-end exit 2 across representative R3 witnesses
+        for key in (
+            "c1_made_by",
+            "entity_ls",
+            "entity_ucd16_outlined_approval",
+            "entity_esc",
+            "mathjax_backtick_split",
+            "mathjax_display_approval",
+            "line1_nbsp",
+            "codespan_1bt_multiline_link",
+            "blockquote_softwrap_approval",
+        ):
+            with self.subTest(cli_r3=key):
+                res = _run_cli(r3_witnesses[key])
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertNotIn("gh api", res.stdout)
+
+        # Positive controls: single benign $, single-line link with code span, fenced code block with lone backtick + valid link
+        for label, ok_text in (
+            ("single_dollar", base + "Checked $BASE_SHA cleanly.\n"),
+            ("codespan_inside_single_line_link", base + "Verified [`road/approval_status.py`](https://example.edu) cleanly.\n"),
+            ("fenced_code_then_link", base + "```\n`\nfoo](bar\n```\n\nVerified [link](https://example.edu) cleanly.\n"),
+        ):
+            with self.subTest(r3_ok=label):
+                ans, disp = approval_status.read_record(ok_text, SHA)
+                self.assertEqual((ans, disp), ("GRANTED", "Approver Session"))
+
+        # Stress test for unmatched ]( inside name_of() (linear time)
+        t0 = time.monotonic()
+        _ = approval_status.name_of("](" * 4000)
+        self.assertLess(time.monotonic() - t0, 0.5)
 
 
 if __name__ == "__main__":

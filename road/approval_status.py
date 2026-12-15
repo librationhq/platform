@@ -21,8 +21,8 @@ empty. A record that cannot be read as exactly this (a line missing, out of its 
 line of neither word) is refused: exit 2, nothing is sent. And the text `approval:` occurs ONCE in the whole record,
 on its first line, after compatibility folding, removal of format characters and in any letter case: a second one,
 in any form a reader sees (a list item, a heading, bold, a code span, mid-line), is refused. Approval records use a
-closed-positive plain-Markdown subset: raw HTML tags/comments/declarations, Markdown images, reference links, and
-multiline or ambiguous inline link delimiters are refused fail-closed.
+closed-positive plain-Markdown subset: raw HTML tags/comments/declarations, GFM MathJax delimiters (`$$`, `` $` ``,
+`$...$`), Markdown images, reference links, and multiline or ambiguous inline link delimiters are refused fail-closed.
 
 WHOSE status counts is road/approval_identity.toml's, read as road/attack_status.py reads its own file: when
 `creator` names a login only a status that login created counts, and none on a pull request that login opened;
@@ -64,14 +64,16 @@ _HEADER_RE = re.compile(
 _COMPACT_HEADER_RE = re.compile(
     r"^(?:" + "|".join(re.escape("".join(k.casefold().split())) for k in ("APPROVAL",) + LINES) + r"):"
 )
-_BODY_PREFIX_RE = re.compile(r"^(?:[ \t]+|>[ \t]?|[-*+#]+[ \t]+|\d{1,9}[.)][ \t]+|\[[ xX]\][ \t]+)+")
+_BODY_PREFIX_RE = re.compile(r"^(?:[ \t]|>[ \t]?|[-*+#]+[ \t]+|\d{1,9}[.)][ \t]+|\[[ xX]\][ \t]+)+")
 _TASK_CHECKBOX_RE = re.compile(r"(?m)(^|[|> \t]|(?:[-*+]|\d{1,9}[.)])[ \t]+)\[[ xX]\][ \t]+")
 _CM_ESCAPED_PUNCT = re.compile(r"\\(?=[!\"#$%&'()*+,\-./:;<=>?@\[\]^_`{|}~])")
 _HTML_ENTITY_RE = re.compile(r"&(?:#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
 _RAW_HTML_RE = re.compile(r"<[A-Za-z/!?]")
-_EMAIL_AUTOLINK_RE = re.compile(r"<[^<>\s]+@[^<>\s]+>")
+_EMAIL_AUTOLINK_RE = re.compile(r"<[^<>\s@]+@[^<>\s@]+>")
+_GFM_INLINE_MATH_RE = re.compile(r"\$[^\s$](?:[^$\n]*[^\s$])?\$")
+_BLOCKQUOTE_PREFIX_RE = re.compile(r"(?m)^[ \t>]+")
+_FENCE_OPEN_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _HEADER_FORBIDDEN_MD_RE = re.compile(r"\]\(|[*~\\]|__")
-_INLINE_LINK_TAIL_RE = re.compile(r"\]\([^\s\n<>\[\]\"'`\\]*\)")
 _FORBIDDEN_LINK_CHARS = frozenset("<>[]\"'`\\")
 _INLINE_STRIP_TRANS = str.maketrans("", "", "*_~`[]!\\")
 _MAX_LINK_PAREN_DEPTH = 32
@@ -82,13 +84,61 @@ def identity(path=None):
     return attack_status.identity(path or os.path.join(HERE, "approval_identity.toml"))
 
 
-def _decode_html_entities(text):
-    return _HTML_ENTITY_RE.sub(lambda m: html.unescape(m.group(0)), text)
+def _decode_one_entity(match, *, reject_esc=False):
+    tok = match.group(0)
+    if tok.startswith("&#"):
+        cp = int(tok[3:-1], 16) if tok[2] in ("x", "X") else int(tok[2:-1], 10)
+        # CommonMark 0.31.2 §2.5: 0, surrogates, and > 0x10FFFF map to U+FFFD; C1 0x80..0x9F stay raw Cc.
+        val = "\ufffd" if (cp == 0 or cp > 0x10FFFF or 0xD800 <= cp <= 0xDFFF) else chr(cp)
+    else:
+        val = html.unescape(tok)
+    if reject_esc and "\x1b" in val:
+        raise ValueError("the record contains a forbidden control or private-use character")
+    return val
+
+
+def _decode_html_entities(text, *, reject_esc=False):
+    if "&" not in text:
+        return text
+    return _HTML_ENTITY_RE.sub(lambda m: _decode_one_entity(m, reject_esc=reject_esc), text)
+
+
+def _strip_inline_link_tails(text):
+    """Remove single-line inline Markdown link tails `](url)` with balanced parentheses (strictly O(N))."""
+    if "](" not in text:
+        return text
+    out = []
+    n = len(text)
+    i = 0
+    while i < n:
+        if text[i] == "]" and i + 1 < n and text[i + 1] == "(":
+            j = i + 2
+            depth = 1
+            ok = True
+            while j < n and depth > 0:
+                c = text[j]
+                if c == "(":
+                    depth += 1
+                    if depth > _MAX_LINK_PAREN_DEPTH:
+                        ok = False
+                        break
+                elif c == ")":
+                    depth -= 1
+                elif ord(c) < 0x21 or ord(c) > 0x7E or c in _FORBIDDEN_LINK_CHARS:
+                    ok = False
+                    break
+                j += 1
+            if ok and depth == 0:
+                i = j
+                continue
+        out.append(text[i])
+        i += 1
+    return "".join(out)
 
 
 def _unwrap_inline_markdown(text):
     """Unwrap single-line inline link tails, HTML entities, escapes, and inline Markdown markers (O(N))."""
-    unwrapped = _INLINE_LINK_TAIL_RE.sub("", text)
+    unwrapped = _strip_inline_link_tails(text)
     unwrapped = _CM_ESCAPED_PUNCT.sub("", _decode_html_entities(unwrapped))
     return unwrapped.translate(_INLINE_STRIP_TRANS)
 
@@ -126,7 +176,7 @@ def _strip_invisibles_unicode(text, *, strip_cc=False, fillers_as_space=True):
         if cat == "Cf" or _IGNORABLE.match(c) or _is_unassigned_portable(c):
             continue
         if strip_cc and cat in ("Cc", "Co", "Cs"):
-            if fillers_as_space and c.isspace():
+            if fillers_as_space and c == "\t":
                 out.append(" ")
             continue
         if c.isspace():
@@ -175,14 +225,127 @@ def _strip_spans(text, spans):
     return "".join(out)
 
 
+def _check_character_hygiene(text, *, allow_esc=True):
+    if any(c in _FORBIDDEN_BREAKS for c in text):
+        raise ValueError("the record contains a forbidden carriage-return or Unicode line break")
+    allowed_cc = ("\n", "\t", "\x1b") if allow_esc else ("\n", "\t")
+    if any(unicodedata.category(c) in ("Cc", "Co", "Cs") and c not in allowed_cc for c in text):
+        raise ValueError("the record contains a forbidden control or private-use character")
+    if not text.isascii() and any(_is_unassigned_portable(c) for c in text):
+        raise ValueError("the record contains an unassigned or non-portable Unicode character")
+
+
+def _is_closing_fence(line, fence_char, fence_len):
+    stripped = line.lstrip(" ")
+    if len(line) - len(stripped) > 3:
+        return False
+    rest = stripped.lstrip(fence_char)
+    return len(stripped) - len(rest) >= fence_len and rest.strip(" \t") == ""
+
+
+def _scan_paragraph_links(para, para_offset, spans):
+    """Strictly O(N) paragraph scanner: skips CommonMark §6.1 backtick code spans and validates single-line links."""
+    plen = len(para)
+    close_runs = {}
+    k = 0
+    while k < plen:
+        if para[k] == "`":
+            r0 = k
+            while k < plen and para[k] == "`":
+                k += 1
+            close_runs.setdefault(k - r0, []).append(r0)
+        else:
+            k += 1
+    run_ptr = {length: 0 for length in close_runs}
+
+    bracket_stack = []
+    bs_run = 0
+    i = 0
+    while i < plen:
+        ch = para[i]
+        if ch == "\n":
+            bracket_stack.clear()
+            bs_run = 0
+            i += 1
+            continue
+        if ch == "\\":
+            bs_run += 1
+            i += 1
+            continue
+        escaped = (bs_run % 2) == 1
+        bs_run = 0
+        if ch == "`":
+            r_end = i
+            while r_end < plen and para[r_end] == "`":
+                r_end += 1
+            raw_len = r_end - i
+            open_len = (raw_len - 1) if escaped else raw_len
+            if open_len == 0:
+                i = r_end
+                continue
+            runs = close_runs.get(open_len)
+            if runs:
+                ptr = run_ptr[open_len]
+                while ptr < len(runs) and runs[ptr] < r_end:
+                    ptr += 1
+                run_ptr[open_len] = ptr
+                if ptr < len(runs):
+                    close_end = runs[ptr] + open_len
+                    if "\n" in para[i:close_end]:
+                        bracket_stack.clear()
+                    i = close_end
+                    continue
+            i = r_end
+            continue
+        if ch == "[":
+            if not escaped:
+                bracket_stack.append(i)
+            i += 1
+            continue
+        if ch == "]":
+            if i + 1 < plen and para[i + 1] == "(":
+                if escaped:
+                    raise ValueError("ambiguous escaped link delimiter `\\](` is not permitted")
+                if not bracket_stack:
+                    raise ValueError("multiline or unmatched link delimiter `](` is not permitted")
+                bracket_stack.pop()
+                j = i + 2
+                depth = 1
+                while j < plen and para[j] != "\n" and depth > 0:
+                    c2 = para[j]
+                    if c2 == "(":
+                        depth += 1
+                        if depth > _MAX_LINK_PAREN_DEPTH:
+                            raise ValueError("excessively nested parentheses in link destination")
+                    elif c2 == ")":
+                        depth -= 1
+                    else:
+                        o = ord(c2)
+                        if o < 0x21 or o > 0x7E or c2 in _FORBIDDEN_LINK_CHARS:
+                            raise ValueError("link destinations must be clean single-line ASCII URLs")
+                    j += 1
+                if depth != 0:
+                    raise ValueError("multiline or unclosed link destination `](` is not permitted")
+                spans.append((para_offset + i, para_offset + j))
+                i = j
+                continue
+            if not escaped and bracket_stack:
+                bracket_stack.pop()
+            i += 1
+            continue
+        i += 1
+
+
 def _validate_and_collect_link_tails(text_lf):
     """Fail-closed closed-positive syntax gate (strictly O(N), zero CommonMark block parser).
 
-    Rejects raw HTML/SGML/autolinks, Markdown images, reference links/definitions, and any multiline,
-    unmatched, escaped, or non-clean inline link tail. Returns exact non-overlapping `](...)` spans.
+    Rejects raw HTML/SGML/autolinks, GFM MathJax delimiters, Markdown images, reference links/definitions,
+    and any multiline, unmatched, escaped, or non-clean inline link tail. Returns exact non-overlapping `](...)` spans.
     """
     if _RAW_HTML_RE.search(text_lf) or _EMAIL_AUTOLINK_RE.search(text_lf):
         raise ValueError("approval records may not contain raw HTML tags, comments, declarations, or autolinks")
+    if "$$" in text_lf or "$`" in text_lf or "`$" in text_lf or _GFM_INLINE_MATH_RE.search(text_lf):
+        raise ValueError("approval records may not contain GFM MathJax delimiters")
     if "![" in text_lf:
         raise ValueError("approval records may not contain Markdown images (`![`)")
     if "][" in text_lf:
@@ -191,58 +354,44 @@ def _validate_and_collect_link_tails(text_lf):
         raise ValueError("approval records may not contain Markdown link reference definitions (`]:`)")
 
     spans = []
+    lines = text_lf.split("\n")
     line_start = 0
-    for line in text_lf.split("\n"):
-        n = len(line)
-        bracket_stack = []
-        bs_run = 0
-        i = 0
-        while i < n:
-            ch = line[i]
-            if ch == "\\":
-                bs_run += 1
-                i += 1
+    fence_char = None
+    fence_len = 0
+    para_start = None
+    para_end = None
+
+    def flush_para():
+        nonlocal para_start, para_end
+        if para_start is not None:
+            _scan_paragraph_links(text_lf[para_start:para_end], para_start, spans)
+            para_start = None
+            para_end = None
+
+    for line in lines:
+        line_end = line_start + len(line)
+        if fence_char is not None:
+            if _is_closing_fence(line, fence_char, fence_len):
+                fence_char = None
+                fence_len = 0
+            line_start = line_end + 1
+            continue
+        m_fence = _FENCE_OPEN_RE.match(line)
+        if m_fence:
+            marker, info = m_fence.group(1), m_fence.group(2)
+            if marker[0] == "~" or "`" not in info:
+                flush_para()
+                fence_char, fence_len = marker[0], len(marker)
+                line_start = line_end + 1
                 continue
-            escaped = (bs_run % 2) == 1
-            bs_run = 0
-            if ch == "[":
-                if not escaped:
-                    bracket_stack.append(i)
-                i += 1
-                continue
-            if ch == "]":
-                if i + 1 < n and line[i + 1] == "(":
-                    if escaped:
-                        raise ValueError("ambiguous escaped link delimiter `\\](` is not permitted")
-                    if not bracket_stack:
-                        raise ValueError("multiline or unmatched link delimiter `](` is not permitted")
-                    bracket_stack.pop()
-                    j = i + 2
-                    depth = 1
-                    while j < n and depth > 0:
-                        c2 = line[j]
-                        if c2 == "(":
-                            depth += 1
-                            if depth > _MAX_LINK_PAREN_DEPTH:
-                                raise ValueError("excessively nested parentheses in link destination")
-                        elif c2 == ")":
-                            depth -= 1
-                        else:
-                            o = ord(c2)
-                            if o < 0x21 or o > 0x7E or c2 in _FORBIDDEN_LINK_CHARS:
-                                raise ValueError("link destinations must be clean single-line ASCII URLs")
-                        j += 1
-                    if depth != 0:
-                        raise ValueError("multiline or unclosed link destination `](` is not permitted")
-                    spans.append((line_start + i, line_start + j))
-                    i = j
-                    continue
-                if not escaped and bracket_stack:
-                    bracket_stack.pop()
-                i += 1
-                continue
-            i += 1
-        line_start += n + 1
+        if line.strip(" \t") == "":
+            flush_para()
+        else:
+            if para_start is None:
+                para_start = line_start
+            para_end = line_end
+        line_start = line_end + 1
+    flush_para()
     return spans
 
 
@@ -261,18 +410,13 @@ def name_of(words, *, fillers_as_space=True, collapse_spaces=False):
 def read_record(text, commit):
     """-> (answer, the approver's name as written); ValueError when the record is not exactly what the header says."""
     text_lf = text.replace("\r\n", "\n")
-    if any(c in _FORBIDDEN_BREAKS for c in text_lf):
-        raise ValueError("the record contains a forbidden carriage-return or Unicode line break")
-    if any(unicodedata.category(c) in ("Cc", "Co", "Cs") and c not in ("\n", "\t", "\x1b") for c in text_lf):
-        raise ValueError("the record contains a forbidden control or private-use character")
-    if not text_lf.isascii() and any(_is_unassigned_portable(c) for c in text_lf):
-        raise ValueError("the record contains an unassigned or non-portable Unicode character")
+    _check_character_hygiene(text_lf, allow_esc=True)
 
     lines = text_lf.split("\n")
-    if lines[0] != lines[0].lstrip(" \t"):
+    if not lines[0].startswith("APPROVAL: "):
         raise ValueError("the first line must begin at column 0 with `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
-    first = lines[0].strip()
-    if not first.startswith("APPROVAL: ") or first[10:] not in ANSWERS:
+    first = lines[0].rstrip(" \t")
+    if first[10:] not in ANSWERS:
         raise ValueError("the first line must be `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
     got = {}
     for key, line in zip(LINES, lines[1:1 + len(LINES)]):
@@ -294,18 +438,27 @@ def read_record(text, commit):
     # Closed-positive syntax gate across the entire record (O(N), zero CommonMark block parser).
     link_tail_spans = _validate_and_collect_link_tails(text_lf)
 
+    # Decode HTML entities per CommonMark §2.5 and enforce character hygiene post-decode as well.
+    decoded_text = _decode_html_entities(text_lf, reject_esc=True)
+    _check_character_hygiene(decoded_text, allow_esc=True)
+
     # Three strictly O(N), zero-blinding views:
     # 1. Raw folded text (catches literal APPROVAL: anywhere, including inside link URLs or code spans).
     # 2. Entity-decoded + backslash-unescaped + emphasis-stripped text (without removing link tails).
     # 3. Single-line clean link tails stripped + entity-decoded + task checkboxes & inline Markdown stripped.
-    unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", _decode_html_entities(text_lf)))
-    inline_decoded = _decode_html_entities(_strip_spans(text_lf, link_tail_spans))
+    unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", decoded_text))
+    inline_decoded = _decode_html_entities(_strip_spans(text_lf, link_tail_spans), reject_esc=True)
     inline_stripped_text = _TASK_CHECKBOX_RE.sub(r"\1", inline_decoded).translate(_INLINE_STRIP_TRANS)
 
     for fillers_as_space in (True, False):
         for raw_view in (text_lf, unescaped_text, inline_stripped_text):
             view = _fold_d146(_strip_invisibles(raw_view, strip_cc=True, fillers_as_space=fillers_as_space))
-            if len(re.findall(r"approval\s*:", view)) != 1 or not view.split("\n", 1)[0].lstrip().startswith("approval:"):
+            unquoted = _BLOCKQUOTE_PREFIX_RE.sub("", view)
+            if (
+                len(re.findall(r"approval\s*:", view)) != 1
+                or len(re.findall(r"approval\s*:", unquoted)) != 1
+                or not view.split("\n", 1)[0].lstrip().startswith("approval:")
+            ):
                 raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
             for body_line in view.split("\n")[1 + len(LINES):]:
                 segments = (body_line, *body_line.split("|")) if "|" in body_line else (body_line,)
