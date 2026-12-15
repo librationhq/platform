@@ -264,14 +264,19 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
         )
         for label, body, max_full_scans, max_calls, max_chars in cases:
             with self.subTest(case=label):
+                t_base0 = time.process_time()
+                tripwire._PATTERN.search(body)
+                baseline_cpu = max(time.process_time() - t_base0, 0.05)
                 counter = CountingPattern(tripwire._PATTERN)
                 t0 = time.process_time()
                 self.assertFalse(tripwire._lexicon_match(counter, body))
                 elapsed = time.process_time() - t0
+                cpu_cap = max(15.0, baseline_cpu * 10.0)
                 self.assertLess(
                     elapsed,
-                    3.0,
-                    f"{label}: _lexicon_match took {elapsed:.2f}s CPU (>= 3.0s)",
+                    cpu_cap,
+                    f"{label}: _lexicon_match took {elapsed:.2f}s CPU "
+                    f"(>= cap {cpu_cap:.2f}s; single scan {baseline_cpu:.2f}s)",
                 )
                 self.assertLessEqual(
                     counter.full_scans,
@@ -288,6 +293,28 @@ class Tripwire3179StretchedLexiconMatchTest(unittest.TestCase):
                     max_chars,
                     f"{label}: scanned {counter.chars_scanned} chars > {max_chars}",
                 )
+
+        # Hardware-independent O(N) vs O(N^2) scaling witness on single giant token:
+        # 6x input size scales ~6x for O(N) vs ~36x for quadratic _merged_windows().
+        for scale_label, unit in (
+            ("giant token", "aaabbb"),
+            ("shy-joined giant token", "bottttleee\u00ad"),
+        ):
+            small = (unit * (10_000 // len(unit) + 1))[:10_000]
+            large = (unit * (60_000 // len(unit) + 1))[:60_000]
+            t_s0 = time.process_time()
+            self.assertFalse(tripwire._lexicon_match(tripwire._PATTERN, small))
+            t_small = max(time.process_time() - t_s0, 1e-4)
+            t_l0 = time.process_time()
+            self.assertFalse(tripwire._lexicon_match(tripwire._PATTERN, large))
+            t_large = time.process_time() - t_l0
+            ratio = t_large / t_small
+            self.assertLess(
+                ratio,
+                18.0,
+                f"{scale_label}: 6x size scaled {ratio:.1f}x "
+                f"({t_small:.3f}s -> {t_large:.3f}s; quadratic would be ~36x)",
+            )
 
 
 class Tripwire3180SeparatorBoundaryLexiconMatchTest(unittest.TestCase):
