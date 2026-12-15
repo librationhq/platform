@@ -297,21 +297,19 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
             ],
             mode_row=_episode_row(mode),
         )
+        # #3227 / P1-1 D1a: out-of-audience `member_ref` fails closed with
+        # `SeriousEventRefused` BEFORE checking revocation or contacts, blocking
+        # both 100%-revoked bypass and revocation-state oracle.
         with mock.patch.dict(sys.modules, {"packages.spine.notify.dispatch": fake_dispatch}), \
              mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
-            plan = se.evaluate_notice_dispatch_posture(
-                conn,
-                tenant_id=T_A,
-                notice_id=nid,
-                now=QUIET_NOW,
-                member_ref="m-outsider@example.edu",
-            )
-        self.assertTrue(plan.consent_suppressed)
-        self.assertFalse(plan.stop_override_granted)
-        self.assertFalse(plan.mode_applied)
-        self.assertIsNone(plan.serious_event_mode_id)
-        self.assertTrue(all(ch.refused for ch in plan.channels))
-        self.assertTrue(all("declaration_revoked" in (ch.reason or "") for ch in plan.channels))
+            with self.assertRaises(se.SeriousEventRefused):
+                se.evaluate_notice_dispatch_posture(
+                    conn,
+                    tenant_id=T_A,
+                    notice_id=nid,
+                    now=QUIET_NOW,
+                    member_ref="m-outsider@example.edu",
+                )
 
     def test_3134_defect1_zero_strip_in_member_ref_and_consent_helpers(self):
         src = SERIOUS_EVENT_MOD.read_text(encoding="utf-8")

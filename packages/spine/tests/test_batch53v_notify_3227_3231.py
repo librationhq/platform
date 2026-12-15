@@ -56,7 +56,7 @@ from __future__ import annotations
 import pathlib
 import sys
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from unittest import mock
 
@@ -65,7 +65,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from packages.spine.notify import compose as compose_mod  # noqa: E402
 from packages.spine.notify import living_audience as la_mod  # noqa: E402
 from packages.spine.notify import serious_event as se  # noqa: E402
-from packages.spine.notify.templates import Selection  # noqa: E402
+from packages.spine.notify.templates import RATIFIED, Selection  # noqa: E402
 
 T_A = "00000000-0000-4000-8000-000000005301"
 T_B = "00000000-0000-4000-8000-000000005302"
@@ -499,11 +499,15 @@ class Issue3228OrderPendingOutboxItemsTest(unittest.TestCase):
         self.assertTrue(batch.mode_applied)
         # Urgent + 1 ordinary scheduled (o_ord1_b did NOT steal NOTICE_2's quota!)
         self.assertEqual([it.outbox_id for it in batch.scheduled], [o_u1, o_ord1_a])
-        # Every suppressed duplicate (for BOTH scheduled and deferred notices) +
-        # deferred ordinary representative MUST be in deferred_ordinary so
-        # worker.py:1040-1043 never dispatches them on the same beat!
+        # Every deferred ordinary representative AND its suppressed duplicate
+        # MUST be in deferred_ordinary so worker.py:1040-1043 never dispatches
+        # deferred ordinary notices via duplicate outbox rows. Meanwhile,
+        # duplicates of scheduled urgent / scheduled ordinary rows go to
+        # `suppressed_duplicates` without inflating `deferred_ordinary` (P2-1)!
         deferred_oids = {it.outbox_id for it in batch.deferred_ordinary}
-        self.assertEqual(deferred_oids, {o_u2, o_ord1_b, o_ord2_a, o_ord2_b})
+        self.assertEqual(deferred_oids, {o_ord2_a, o_ord2_b})
+        dup_oids = {it.outbox_id for it in batch.suppressed_duplicates}
+        self.assertEqual(dup_oids, {o_u2, o_ord1_b, o_ord2_b})
 
     def test_3228_notice_zones_none_falls_through_and_child_zone_walks_graph_edges(self):
         parent_mode = _active_mode(scope_zone="zone-north")
@@ -1142,6 +1146,513 @@ class Issue3231ComposeAndLivingAudienceHardeningTest(unittest.TestCase):
                     ["SELECT spine.current_tenant()"],
                     f"{name} passed raw urn:uuid: to SQL: {sql_log}",
                 )
+
+
+class Round1SideKickFindingsTest(unittest.TestCase):
+    """Fail-first unit tests for all 6 Round 1 Side-Kick findings on PR #3249:
+    P1-1 (D1a/D1b/D1c), P1-2 (D2a-D2f), P1-3 (D3), P1-4 (D4a-D4c), P1-5 (D5), P2-1."""
+
+    # ── [P1-1] D1a / D1b / D1c ──────────────────────────────────────────────
+
+    def test_p1_1_d1a_out_of_audience_member_ref_on_100pct_revoked_raises_refused_not_suppressed(self):
+        mode = _active_mode()
+        epoch = {
+            "urgency": "critical",
+            "safety_adjacent": True,
+            "harm_correction": False,
+            "quiet_hours": QUIET_HOURS,
+            "fallback_cascade_window": 15,
+            "global_frozen": False,
+            "tenant_frozen": False,
+            "effective_recipient_count": 1,
+            "blast_radius_cap": 150,
+            "two_human_approval": False,
+            "graph_release": "rel/v1",
+            "inclusion_traces": [{"reason_refs": [REF_1]}],
+        }
+        conn, fake_dispatch, executed = _make_posture_stub(
+            epoch=epoch,
+            audience_rows=[("m-revoked@example.edu", False)],
+            contact_rows=[("m-outsider@example.edu", "sms", "+12015550111", False)],
+            mode_row=_episode_row(mode),
+        )
+        with mock.patch.dict(sys.modules, {"packages.spine.notify.dispatch": fake_dispatch}):
+            with self.assertRaises(se.SeriousEventRefused):
+                se.evaluate_notice_dispatch_posture(
+                    conn,
+                    tenant_id=T_A,
+                    notice_id=NOTICE_1,
+                    now=QUIET_NOW,
+                    member_ref="m-outsider@example.edu",
+                )
+        self.assertFalse(any("spine.member_contacts" in sql for sql, _ in executed))
+
+    def test_p1_1_d1b_empty_or_none_inclusion_traces_fail_closed(self):
+        mode = _active_mode()
+        for empty_traces in ([], None):
+            for mref in (None, "m-any@example.edu"):
+                with self.subTest(traces=empty_traces, member_ref=mref):
+                    epoch = {
+                        "urgency": "urgent",
+                        "safety_adjacent": True,
+                        "harm_correction": False,
+                        "quiet_hours": QUIET_HOURS,
+                        "fallback_cascade_window": 15,
+                        "global_frozen": False,
+                        "tenant_frozen": False,
+                        "effective_recipient_count": 0,
+                        "blast_radius_cap": 150,
+                        "two_human_approval": False,
+                        "graph_release": "rel/v1",
+                        "inclusion_traces": empty_traces,
+                    }
+                    conn, fake_dispatch, _ = _make_posture_stub(
+                        epoch=epoch,
+                        audience_rows=[],
+                        contact_rows=[],
+                        mode_row=_episode_row(mode),
+                    )
+                    with mock.patch.dict(sys.modules, {"packages.spine.notify.dispatch": fake_dispatch}):
+                        with self.assertRaises(se.SeriousEventRefused):
+                            se.evaluate_notice_dispatch_posture(
+                                conn,
+                                tenant_id=T_A,
+                                notice_id=NOTICE_1,
+                                now=QUIET_NOW,
+                                member_ref=mref,
+                            )
+
+    def test_p1_1_d1c_mixed_empty_trace_and_partially_unresolved_traces_fail_closed(self):
+        ref_2 = "00000000-0000-4000-8000-000000005352"
+        # Mixed traces where one entry has empty/None/missing reason_refs MUST fail closed
+        for bad_mixed in (
+            [{"reason_refs": [REF_1]}, {"reason_refs": []}],
+            [{"reason_refs": [REF_1]}, {"reason_refs": None}],
+            [{"reason_refs": [REF_1]}, {"member_ref": "m-untraceable"}],
+        ):
+            with self.subTest(bad_mixed=bad_mixed):
+                with self.assertRaises(se.SeriousEventRefused):
+                    se._extract_trace_reason_refs(bad_mixed)
+
+        # Partially unresolved: 2 trace entries, DB resolves only 1 member -> MUST fail closed
+        cur = mock.MagicMock()
+        cur.fetchall.return_value = [("m-1@example.edu", True)]
+        with self.assertRaises(se.SeriousEventRefused):
+            se._read_consent_and_reachability_on_cursor(
+                cur,
+                tenant_id=T_A,
+                traces=[{"reason_refs": [REF_1]}, {"reason_refs": [ref_2]}],
+                channels=("sms", "email"),
+            )
+
+    # ── [P1-2] D2a-D2f ──────────────────────────────────────────────────────
+
+    def test_p1_2_exact_datetime_and_timedelta_offset_and_now_utc_forwarding(self):
+        class _EvilDateTime(datetime):
+            pass
+
+        class _EvilTimedelta(timedelta):
+            pass
+
+        class _EvilSubTdTz(tzinfo):
+            def utcoffset(self, dt):
+                return _EvilTimedelta(hours=1)
+
+            def tzname(self, dt):
+                return "EVIL"
+
+            def dst(self, dt):
+                return timedelta(0)
+
+        class _HugeOffsetTz(tzinfo):
+            def utcoffset(self, dt):
+                return timedelta(days=1)
+
+            def tzname(self, dt):
+                return "HUGE"
+
+            def dst(self, dt):
+                return timedelta(0)
+
+        class _NoFromUtcTz(tzinfo):
+            def utcoffset(self, dt):
+                return timedelta(hours=-4)
+
+            def tzname(self, dt):
+                return "CUSTOM"
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def fromutc(self, dt):
+                raise AssertionError("astimezone/fromutc must never be called on untrusted tzinfo")
+
+        # D2a: datetime subclass refused
+        evil_dt = _EvilDateTime(2026, 8, 7, 6, 30, tzinfo=timezone.utc)
+        with self.assertRaises(se.SeriousEventError):
+            se.require_aware_utc(evil_dt)
+
+        # D2b: timedelta subclass offset refused
+        sub_td_dt = datetime(2026, 8, 7, 6, 30, tzinfo=_EvilSubTdTz())
+        with self.assertRaises(se.SeriousEventError):
+            se.require_aware_utc(sub_td_dt)
+
+        # D2c: offset >= +24h / <= -24h refused
+        huge_dt = datetime(2026, 8, 7, 6, 30, tzinfo=_HugeOffsetTz())
+        with self.assertRaises(se.SeriousEventError):
+            se.require_aware_utc(huge_dt)
+
+        # D2d: valid custom tzinfo produces plain UTC datetime WITHOUT calling fromutc/astimezone
+        custom_dt = datetime(2026, 8, 7, 2, 30, tzinfo=_NoFromUtcTz())
+        converted = se.require_aware_utc(custom_dt)
+        self.assertIs(type(converted), datetime)
+        self.assertIs(converted.tzinfo, timezone.utc)
+        self.assertEqual(converted, datetime(2026, 8, 7, 6, 30, tzinfo=timezone.utc))
+
+        # D2e: plan_channels_under_mode forwards plain now_utc (not raw now) to cascade.plan_channels
+        seen_now: list[datetime] = []
+        orig_plan = se.plan_channels
+
+        def _spy_plan(*args, **kwargs):
+            seen_now.append(kwargs["now"])
+            return orig_plan(*args, **kwargs)
+
+        with mock.patch.object(se, "plan_channels", side_effect=_spy_plan):
+            se.plan_channels_under_mode(
+                urgency="routine",
+                safety_adjacent=False,
+                channels=("sms",),
+                tenant_timezone=CAMPUS_TZ,
+                quiet_hours=QUIET_HOURS,
+                cascade_window_minutes=15,
+                now=custom_dt,
+                mode=None,
+                tenant_id=T_A,
+            )
+        self.assertEqual(len(seen_now), 1)
+        self.assertIs(type(seen_now[0]), datetime)
+        self.assertIs(seen_now[0].tzinfo, timezone.utc)
+        self.assertEqual(seen_now[0], datetime(2026, 8, 7, 6, 30, tzinfo=timezone.utc))
+
+        # D2f: compose.record_approval rejects datetime subclass / timedelta subclass / >=24h offset expiry
+        good_auth = {"operator_id": "00000000-0000-4000-8000-000000005391", "handle": "ops-lead"}
+        for bad_exp in (evil_dt, sub_td_dt, huge_dt):
+            with self.subTest(bad_expiry=repr(bad_exp)):
+                cur = mock.MagicMock()
+                cur.__enter__.return_value = cur
+                cur.fetchone.return_value = (T_A,)
+                conn = SimpleNamespace(autocommit=True, closed=False, cursor=lambda: cur)
+                with self.assertRaises(ValueError):
+                    compose_mod.record_approval(
+                        conn,
+                        tenant_id=T_A,
+                        notice_id=NOTICE_1,
+                        approver_ref="dean-rivera",
+                        reason="Verified confession",
+                        authorized_by=good_auth,
+                        expiry=bad_exp,
+                    )
+
+    # ── [P1-3] D3 ───────────────────────────────────────────────────────────
+
+    def test_p1_3_record_approval_authorized_by_rejects_mutating_mapping_toctou(self):
+        from collections.abc import Mapping
+
+        class _MutatingAuthMapping(Mapping):
+            def __init__(self):
+                self._reads = 0
+
+            def __getitem__(self, key):
+                if key == "operator_id":
+                    return "00000000-0000-4000-8000-000000005391"
+                if key == "handle":
+                    self._reads += 1
+                    return "ops-lead" if self._reads == 1 else "ops\nEVIL\u202e"
+                raise KeyError(key)
+
+            def __iter__(self):
+                return iter(("operator_id", "handle"))
+
+            def __len__(self):
+                return 2
+
+        cur = mock.MagicMock()
+        cur.__enter__.return_value = cur
+        cur.fetchone.return_value = (T_A,)
+        conn = SimpleNamespace(autocommit=True, closed=False, cursor=lambda: cur)
+        with self.assertRaises(ValueError):
+            compose_mod.record_approval(
+                conn,
+                tenant_id=T_A,
+                notice_id=NOTICE_1,
+                approver_ref="dean-rivera",
+                reason="Verified confession",
+                authorized_by=_MutatingAuthMapping(),
+                expiry=QUIET_NOW + timedelta(days=2),
+            )
+
+        # Dict subclass also refused
+        with self.assertRaises(ValueError):
+            compose_mod.record_approval(
+                conn,
+                tenant_id=T_A,
+                notice_id=NOTICE_1,
+                approver_ref="dean-rivera",
+                reason="Verified confession",
+                authorized_by=_DictSub({
+                    "operator_id": "00000000-0000-4000-8000-000000005391",
+                    "handle": "ops-lead",
+                }),
+                expiry=QUIET_NOW + timedelta(days=2),
+            )
+
+    # ── [P1-4] D4a / D4b / D4c ──────────────────────────────────────────────
+
+    def test_p1_4_exact_episode_and_schedule_item_types_required(self):
+        class _EpisodeSub(se.SeriousEventEpisode):
+            def is_live_at(self, now):
+                return True
+
+        class _ItemSub(se.NoticeScheduleItem):
+            pass
+
+        act = QUIET_NOW - timedelta(minutes=10)
+        ep_sub = _EpisodeSub(
+            tenant_id=T_A,
+            mode_id=MODE_1,
+            activated_by="dean-rivera",
+            reason="Spoofed episode subclass",
+            scope_zone=None,
+            activated_at=act,
+            ttl_minutes=60,
+            expires_at=act + timedelta(minutes=60),
+        )
+        item_sub = _ItemSub(
+            notice_id=NOTICE_1,
+            created_at=act,
+            urgency="routine",
+        )
+
+        # D4a: is_mode_active_for_notice rejects SeriousEventEpisode subclass
+        with self.assertRaises(se.SeriousEventError):
+            se.is_mode_active_for_notice(ep_sub, tenant_id=T_A, now=QUIET_NOW)
+
+        # D4b: _live_modes_ordered (via plan_channels_under_mode) rejects subclass both single and iterable
+        for bad_mode in (ep_sub, [ep_sub]):
+            with self.subTest(bad_mode=type(bad_mode).__name__):
+                with self.assertRaises(se.SeriousEventError):
+                    se.plan_channels_under_mode(
+                        urgency="urgent",
+                        safety_adjacent=True,
+                        channels=("sms",),
+                        tenant_timezone=CAMPUS_TZ,
+                        quiet_hours=QUIET_HOURS,
+                        cascade_window_minutes=15,
+                        now=QUIET_NOW,
+                        mode=bad_mode,
+                        tenant_id=T_A,
+                    )
+
+        # D4c: schedule_pending_notices rejects NoticeScheduleItem subclass
+        with self.assertRaises(se.SeriousEventError):
+            se.schedule_pending_notices(
+                [item_sub],
+                mode=_active_mode(),
+                tenant_id=T_A,
+                now=QUIET_NOW,
+            )
+
+    # ── [P1-5] D5 ───────────────────────────────────────────────────────────
+
+    def test_p1_5_non_autocommit_idle_never_leaks_intrans_in_compose_and_living_audience(self):
+        def _make_non_ac_conn(*, session_tenant: str = T_A, synthetic: bool = False):
+            tx_events: list[str] = []
+            sql_log: list[str] = []
+
+            class _Cur:
+                def __init__(self):
+                    self._one = None
+                    self._many: list[tuple] = []
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def execute(self, sql, params=None):
+                    s = " ".join(str(sql).split())
+                    sql_log.append(s)
+                    if conn.info.transaction_status == _tx_idle() and not conn.autocommit:
+                        # Simulate psycopg3 implicit BEGIN on bare cursor!
+                        conn.info.transaction_status = _tx_intrans()
+                    self._one = None
+                    self._many = []
+                    if s == "SELECT spine.current_tenant()":
+                        self._one = (session_tenant,)
+                    elif s == "SET TRANSACTION READ ONLY":
+                        return
+                    elif s == "SHOW transaction_isolation":
+                        self._one = ("read committed",)
+                    elif "FROM spine.impact_snapshots" in s and "recipient_count, inclusion_traces" in s:
+                        self._one = (6, [{"reason_refs": [REF_1]}], "criteria/v1")
+                    elif "FROM spine.notices" in s and "template_release" in s and "JOIN" not in s:
+                        self._one = ("rel/v1", "ordinary.routine", {"place": "Aspen"}, None)
+                    elif "FROM spine.notices" in s and "template_release" in s and "JOIN" in s:
+                        self._one = ("rel/v1", "ordinary.routine", {"place": "Aspen"}, None, "Notice for {place}", RATIFIED)
+                    elif "SELECT synthetic FROM spine.tenants" in s:
+                        self._one = (synthetic,)
+                    elif "FROM spine.notices n JOIN spine.approvals a" in s:
+                        self._one = None
+                    elif "SELECT card_id, audience_idx, state, harm_correction, approval_id FROM spine.notices" in s:
+                        self._one = None
+                    elif "SELECT 1 FROM spine.impact_snapshots" in s:
+                        self._one = (1,)
+                    elif s.startswith("SELECT overlay FROM spine.cards"):
+                        self._one = ("none",)
+                    elif "FROM spine.reports" in s and "FOR SHARE" in s:
+                        self._many = []
+                    elif "FROM spine.reports" in s and "tripwire_lexicon" in s:
+                        self._one = None
+                    elif "pg_try_advisory_xact_lock_shared" in s:
+                        self._one = (True,)
+                    elif "FROM spine.intake_overflow" in s:
+                        self._one = (False,)
+                    elif s.startswith("INSERT INTO spine.notices"):
+                        self._one = (NOTICE_1,)
+                    elif s.startswith("INSERT INTO spine.event_staging"):
+                        return
+                    else:
+                        raise AssertionError(f"unexpected SQL: {s}")
+
+                def fetchone(self):
+                    return self._one
+
+                def fetchall(self):
+                    return list(self._many)
+
+            class _Conn:
+                def __init__(self):
+                    self.autocommit = False
+                    self.closed = False
+                    self.info = SimpleNamespace(transaction_status=_tx_idle())
+
+                def transaction(self):
+                    outer = self
+
+                    class _Tx:
+                        def __enter__(self_tx):
+                            tx_events.append("tx_enter")
+                            outer.info.transaction_status = _tx_intrans()
+                            return self_tx
+
+                        def __exit__(self_tx, exc_type, exc, tb):
+                            tx_events.append("tx_rollback" if exc_type else "tx_commit")
+                            outer.info.transaction_status = _tx_idle()
+                            return False
+
+                    return _Tx()
+
+                def cursor(self):
+                    return _Cur()
+
+            conn = _Conn()
+            return conn, tx_events, sql_log
+
+        # 1) rendering_artifact on autocommit=False, IDLE -> commits read-only tx, returns to IDLE
+        c1, ev1, log1 = _make_non_ac_conn()
+        compose_mod.rendering_artifact(c1, tenant_id=T_A, snapshot_id=SNAP_1, notice_id=NOTICE_1)
+        self.assertEqual(ev1, ["tx_enter", "tx_commit"])
+        self.assertIn("SET TRANSACTION READ ONLY", log1)
+        self.assertEqual(c1.info.transaction_status, _tx_idle())
+        # Immediately calling compose_notice on the same autocommit=False conn MUST succeed!
+        fake_sel = Selection("rel/v1", "ordinary.routine", {"place": "Aspen"})
+        with mock.patch.object(compose_mod, "select_and_fill", return_value=fake_sel):
+            nid = compose_mod.compose_notice(
+                c1,
+                tenant_id=T_A,
+                card_id=CARD_1,
+                audience_idx=0,
+                owner_ref="ops-lead",
+                entities=["bldg-aspen"],
+                urgency="routine",
+            )
+        self.assertEqual(nid, NOTICE_1)
+        self.assertEqual(c1.info.transaction_status, _tx_idle())
+
+        # 2) Refused record_approval on autocommit=False, IDLE -> rolls back cleanly to IDLE
+        c2, ev2, _ = _make_non_ac_conn()
+        with self.assertRaises(ValueError):
+            compose_mod.record_approval(
+                c2, tenant_id=T_A, notice_id=NOTICE_1, approver_ref="", reason="ok"
+            )
+        self.assertEqual(ev2, ["tx_enter", "tx_rollback"])
+        self.assertEqual(c2.info.transaction_status, _tx_idle())
+        with mock.patch.object(compose_mod, "select_and_fill", return_value=fake_sel):
+            compose_mod.compose_notice(
+                c2,
+                tenant_id=T_A,
+                card_id=CARD_1,
+                audience_idx=0,
+                owner_ref="ops-lead",
+                entities=["bldg-aspen"],
+                urgency="routine",
+            )
+        self.assertEqual(c2.info.transaction_status, _tx_idle())
+
+        # 3) observe_standing_notices & _observe on autocommit=False, IDLE -> never leak INTRANS
+        c3, ev3, log3 = _make_non_ac_conn(synthetic=False)
+        out = la_mod.observe_standing_notices(c3, tenant_id=T_A, now=QUIET_NOW)
+        self.assertEqual(out, {"enclosed": "not_fictional"})
+        self.assertEqual(ev3, ["tx_enter", "tx_commit"])
+        self.assertIn("SET TRANSACTION READ ONLY", log3)
+        self.assertEqual(c3.info.transaction_status, _tx_idle())
+
+        c4, ev4, _ = _make_non_ac_conn()
+        with self.assertRaises(la_mod._Unobservable):
+            la_mod._observe(c4, tenant_id=T_A, notice_id=NOTICE_1, now=QUIET_NOW)
+        self.assertEqual(ev4, ["tx_enter", "tx_rollback"])
+        self.assertEqual(c4.info.transaction_status, _tx_idle())
+
+    # ── [P2-1] ──────────────────────────────────────────────────────────────
+
+    def test_p2_1_duplicate_urgent_never_in_deferred_ordinary_and_sibling_approval_joins(self):
+        o_u1 = "00000000-0000-4000-8000-00000000c001"
+        o_u2 = "00000000-0000-4000-8000-00000000c002"
+        pending_rows = [
+            (o_u1, QUIET_NOW - timedelta(minutes=2), NOTICE_1, "critical", True, False, False, "dean-rivera", {}, False, False),
+            (o_u2, QUIET_NOW - timedelta(minutes=1), NOTICE_1.upper(), "critical", True, False, False, "dean-rivera", {}, False, False),
+        ]
+
+        # 1) mode_applied=False (no active modes): duplicate critical row MUST NOT be in deferred_ordinary
+        helper = Issue3228OrderPendingOutboxItemsTest()
+        conn_off, _ = helper._make_outbox_conn(pending_rows=pending_rows, mode_rows=[])
+        batch_off = se.order_pending_outbox_items(conn_off, tenant_id=T_A, now=QUIET_NOW)
+        self.assertFalse(batch_off.mode_applied)
+        self.assertEqual([it.outbox_id for it in batch_off.scheduled], [o_u1])
+        self.assertEqual(batch_off.deferred_ordinary, ())
+        self.assertEqual([it.outbox_id for it in batch_off.suppressed_duplicates], [o_u2])
+
+        # 2) mode_applied=True: duplicate critical row MUST NOT inflate deferred_ordinary
+        conn_on, _ = helper._make_outbox_conn(pending_rows=pending_rows, mode_rows=[_episode_row(_active_mode())])
+        batch_on = se.order_pending_outbox_items(conn_on, tenant_id=T_A, now=QUIET_NOW)
+        self.assertTrue(batch_on.mode_applied)
+        self.assertEqual([it.outbox_id for it in batch_on.scheduled], [o_u1])
+        self.assertEqual(batch_on.deferred_ordinary, ())
+        self.assertEqual([it.outbox_id for it in batch_on.suppressed_duplicates], [o_u2])
+
+        # 3) All 3 sibling JOIN spine.approvals clauses carry ride_back exclusion + 2-arg btrim
+        src = pathlib.Path(se.__file__).read_text(encoding="utf-8")
+        self.assertGreaterEqual(
+            src.count("NOT (COALESCE(a.artifact, '{}'::jsonb) ? 'ride_back')"),
+            5,
+            "all approval joins in serious_event.py must exclude ride_back approvals",
+        )
+        self.assertGreaterEqual(
+            src.count(r"btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')"),
+            4,
+            "all snapshot_id approval joins must use 2-arg btrim",
+        )
 
 
 if __name__ == "__main__":

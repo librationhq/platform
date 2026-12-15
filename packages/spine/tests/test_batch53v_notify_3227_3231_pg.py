@@ -359,7 +359,7 @@ class Batch53vNotify3227To3231PgTest(unittest.TestCase):
             email="b53v-aspen-2@example.edu",
             now=now + timedelta(seconds=5),
         )
-        # Insert uppercase case-variant duplicate pending outbox row for nid_urg
+        # Insert uppercase case-variant duplicate pending outbox rows for nid_urg AND nid_ord
         with self.su_conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
             cur.execute(
@@ -368,6 +368,12 @@ class Batch53vNotify3227To3231PgTest(unittest.TestCase):
                 (T1, json.dumps({"notice_id": nid_urg.upper()}), now + timedelta(seconds=2)),
             )
             oid_urg_upper = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref, created_at) "
+                "VALUES (%s, 'notice.dispatch', %s::jsonb, %s) RETURNING outbox_id",
+                (T1, json.dumps({"notice_id": nid_ord.upper()}), now + timedelta(seconds=6)),
+            )
+            oid_ord_upper = str(cur.fetchone()[0])
 
         # Also seed a cap-held notice carrying a `ride_back` two-human approval
         # artifact: #3228 MUST NOT let a `ride_back` approval suppress Gate-6
@@ -453,7 +459,11 @@ class Batch53vNotify3227To3231PgTest(unittest.TestCase):
         self.assertEqual([it.outbox_id for it in batch.scheduled], [oid_urg_lower])
         self.assertEqual(
             {it.outbox_id for it in batch.deferred_ordinary},
-            {oid_ord_lower, oid_urg_upper},
+            {oid_ord_lower, oid_ord_upper},
+        )
+        self.assertEqual(
+            {it.outbox_id for it in batch.suppressed_duplicates},
+            {oid_urg_upper, oid_ord_upper},
         )
         self.assertNotIn(oid_rb, [it.outbox_id for it in batch.scheduled])
 
@@ -707,6 +717,44 @@ class Batch53vNotify3227To3231PgTest(unittest.TestCase):
         self.assertEqual(urg, "critical")
         self.assertIs(sa, True)
         self.assertEqual(tpl, "ordinary.critical")
+
+        # 6) [P1-5] Real PG18 autocommit=False, IDLE hygiene: rendering_artifact,
+        # refused record_approval, and observe_standing_notices NEVER leak dirty
+        # INTRANS, so compose_notice() immediately succeeds on the same conn!
+        non_ac = self._app_conn(T1, autocommit=False)
+        self.assertEqual(non_ac.info.transaction_status, TransactionStatus.IDLE)
+        art = compose_mod.rendering_artifact(
+            non_ac, tenant_id=T1, snapshot_id=snap_id, notice_id=nid
+        )
+        self.assertEqual(art["snapshot_id"], snap_id)
+        self.assertEqual(non_ac.info.transaction_status, TransactionStatus.IDLE)
+
+        with self.assertRaises(ValueError):
+            compose_mod.record_approval(
+                non_ac,
+                tenant_id=T1,
+                notice_id=nid,
+                approver_ref="",
+                reason="refused blank approver",
+            )
+        self.assertEqual(non_ac.info.transaction_status, TransactionStatus.IDLE)
+
+        la_mod.observe_standing_notices(non_ac, tenant_id=T1, now=now)
+        self.assertEqual(non_ac.info.transaction_status, TransactionStatus.IDLE)
+
+        # Immediately calling compose_notice on the same autocommit=False conn succeeds!
+        nid_after = compose_mod.compose_notice(
+            non_ac,
+            tenant_id=T1,
+            card_id=card_id,
+            audience_idx=0,
+            owner_ref="ops-lead",
+            entities=["bldg-aspen"],
+            urgency="routine",
+            safety_adjacent=False,
+        )
+        self.assertIsInstance(nid_after, str)
+        self.assertEqual(non_ac.info.transaction_status, TransactionStatus.IDLE)
 
 
 if __name__ == "__main__":

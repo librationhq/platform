@@ -992,10 +992,8 @@ class WaveL1aIssue2807ScheduleValidationAndOverflowTest(unittest.TestCase):
                 _Conn(), tenant_id=T_A, now=QUIET_NOW
             )
         self.assertEqual([it.outbox_id for it in batch.scheduled], [o_unheld_1])
-        # #3228: suppressed duplicate case-variant outbox row `o_unheld_2` is
-        # propagated onto `deferred_ordinary` so worker.py never dispatches it
-        # on the same beat; held rows remain excluded.
-        self.assertEqual([it.outbox_id for it in batch.deferred_ordinary], [o_unheld_2])
+        self.assertEqual(batch.deferred_ordinary, ())
+        self.assertEqual([it.outbox_id for it in batch.suppressed_duplicates], [o_unheld_2])
         self.assertIn("o_sib.state <> 'dead_letter'", captured_sql[0])
 
 
