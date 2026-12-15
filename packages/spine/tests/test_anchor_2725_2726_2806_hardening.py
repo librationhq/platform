@@ -726,6 +726,10 @@ class _TrackedDerBytes(bytes):
             self.max_offset = max(self.max_offset, idx)
         return super().__getitem__(key)
 
+    def __iter__(self):
+        for idx in range(len(self)):
+            yield self[idx]
+
 
 class Anchor2806HighTagBoundAndPerfTests(unittest.TestCase):
     """#2806: bounded ASN.1 base-128 high-tag parsing (no 420k-bit tag
@@ -788,6 +792,9 @@ class Anchor2806HighTagBoundAndPerfTests(unittest.TestCase):
             ),
             expected_refusal,
         )
+        self.assertGreater(tracked_1kib.read_ops, 0)
+        self.assertGreater(tracked_1kib.bytes_read, 0)
+        self.assertGreaterEqual(tracked_1kib.max_offset, 9)
         self.assertLessEqual(tracked_1kib.bytes_read, 32)
         self.assertLess(tracked_1kib.max_offset, 32)
 
@@ -801,6 +808,9 @@ class Anchor2806HighTagBoundAndPerfTests(unittest.TestCase):
                     tracked, min_bytes=1, max_bytes=_MAX_CA_PEM_BYTES
                 )
                 self.assertEqual(refusal, expected_refusal)
+                self.assertGreater(tracked.read_ops, 0)
+                self.assertGreater(tracked.bytes_read, 0)
+                self.assertGreaterEqual(tracked.max_offset, 10)
                 self.assertLessEqual(tracked.read_ops, tracked_1kib.read_ops + 2)
                 self.assertLessEqual(tracked.bytes_read, tracked_1kib.bytes_read + 2)
                 self.assertLessEqual(tracked.bytes_read, 32)
