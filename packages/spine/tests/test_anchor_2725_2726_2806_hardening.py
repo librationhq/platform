@@ -42,7 +42,8 @@ Kill table (pure stdlib + live OpenSSL, zero-DB — runs on Python 3.12 & 3.14):
     octets, non-minimal leading-zero (`0x80`), and high-tag `< 31`, while
     accepting minimal valid context-specific high tags `31..0x7FFFFFFF`.
   - Rejects a 1 MiB adversarial high-tag payload (both raw DER and PEM CA) in
-    `< 50ms` (strictly bounded, zero `O(N^2)` CPU DoS).
+    bounded O(1) prefix reads and `< 0.5s` process CPU time, before invoking
+    OpenSSL (zero `O(N^2)` CPU DoS and immune to CI scheduler contention).
 """
 from __future__ import annotations
 
@@ -699,6 +700,37 @@ class Anchor2726DerTagAndDecodeTokenTests(unittest.TestCase):
                 )
 
 
+class _TrackedDerBytes(bytes):
+    """`bytes` subclass that records byte-read counts and highest accessed
+    offset, proving `_der_sequence_refusal` exits at the bounded high-tag
+    prefix rather than scanning a 1 MiB adversarial payload."""
+
+    def __new__(cls, data: bytes) -> "_TrackedDerBytes":
+        obj = super().__new__(cls, data)
+        obj.read_ops = 0
+        obj.bytes_read = 0
+        obj.max_offset = -1
+        return obj
+
+    def __getitem__(self, key):
+        self.read_ops += 1
+        if isinstance(key, slice):
+            start, stop, step = key.indices(len(self))
+            indices = range(start, stop, step)
+            self.bytes_read += len(indices)
+            if indices:
+                self.max_offset = max(self.max_offset, indices[0], indices[-1])
+        else:
+            idx = key if key >= 0 else len(self) + key
+            self.bytes_read += 1
+            self.max_offset = max(self.max_offset, idx)
+        return super().__getitem__(key)
+
+    def __iter__(self):
+        for idx in range(len(self)):
+            yield self[idx]
+
+
 class Anchor2806HighTagBoundAndPerfTests(unittest.TestCase):
     """#2806: bounded ASN.1 base-128 high-tag parsing (no 420k-bit tag
     acceptance, no `O(N^2)` CPU DoS on 1 MiB adversarial payloads)."""
@@ -734,25 +766,81 @@ class Anchor2806HighTagBoundAndPerfTests(unittest.TestCase):
             with self.subTest(case=label):
                 self.assertIsNone(_der_sequence_refusal(payload), label)
 
-    def test_1mib_adversarial_high_tag_payload_rejects_in_sub_50ms_linear_time(self):
-        # 1. Raw ~1 MiB DER adversarial high-tag payload (single giant high-tag).
-        giant_high_tag = b"\x9f" + (b"\xff" * 1_000_000) + b"\x7f\x00"
-        raw_1mib_der = _der_tlv(0x30, giant_high_tag)
+    def test_1mib_adversarial_high_tag_payload_rejects_in_bounded_cpu_time(self):
+        expected_refusal = "ASN.1 high-tag number exceeds 31-bit DER bound"
+        # Process CPU time is immune to OS scheduler preemption under parallel
+        # CI (`check-fast`), while an O(N^2) big-int loop on 1 MiB burns tens
+        # of CPU seconds and fails this ceiling decisively.
+        max_cpu_seconds = 0.5
+
+        # 1. Scaling & early-exit structural witness: 1 KiB vs ~1 MiB
+        #    adversarial high-tag DER payloads (both 31-bit overflow and
+        #    >5-octet continuation vectors) exit at the bounded high-tag
+        #    prefix without scanning the trailing continuation bytes.
+        raw_1kib_der = _der_tlv(0x30, b"\x9f" + (b"\xff" * 1_000) + b"\x7f\x00")
+        raw_1mib_der = _der_tlv(0x30, b"\x9f" + (b"\xff" * 1_000_000) + b"\x7f\x00")
+        raw_1mib_6oct_der = _der_tlv(
+            0x30, b"\x9f\x81" + (b"\x80" * 1_000_000) + b"\x00\x00"
+        )
         self.assertLessEqual(len(raw_1mib_der), _MAX_CA_PEM_BYTES)
+        self.assertLessEqual(len(raw_1mib_6oct_der), _MAX_CA_PEM_BYTES)
 
-        t0 = time.perf_counter()
-        refusal = _der_sequence_refusal(
-            raw_1mib_der, min_bytes=1, max_bytes=_MAX_CA_PEM_BYTES
+        tracked_1kib = _TrackedDerBytes(raw_1kib_der)
+        self.assertEqual(
+            _der_sequence_refusal(
+                tracked_1kib, min_bytes=1, max_bytes=_MAX_CA_PEM_BYTES
+            ),
+            expected_refusal,
         )
-        elapsed_raw = time.perf_counter() - t0
-        self.assertIsNotNone(refusal)
-        self.assertLess(
-            elapsed_raw, 0.05,
-            f"1 MiB adversarial high-tag DER took {elapsed_raw * 1000:.2f}ms (expected < 50ms)",
-        )
+        self.assertGreater(tracked_1kib.read_ops, 0)
+        self.assertGreater(tracked_1kib.bytes_read, 0)
+        self.assertGreaterEqual(tracked_1kib.max_offset, 9)
+        self.assertLessEqual(tracked_1kib.bytes_read, 32)
+        self.assertLess(tracked_1kib.max_offset, 32)
 
-        # 2. ~1 MiB PEM CA carrying a ~750 KiB DER adversarial high-tag payload
-        #    (exact #2806 vector through `_validate_ca_pem`).
+        for label, payload in (
+            ("1mib_31bit_overflow", raw_1mib_der),
+            ("1mib_6octet_bound", raw_1mib_6oct_der),
+        ):
+            with self.subTest(structural_witness=label):
+                tracked = _TrackedDerBytes(payload)
+                refusal = _der_sequence_refusal(
+                    tracked, min_bytes=1, max_bytes=_MAX_CA_PEM_BYTES
+                )
+                self.assertEqual(refusal, expected_refusal)
+                self.assertGreater(tracked.read_ops, 0)
+                self.assertGreater(tracked.bytes_read, 0)
+                self.assertGreaterEqual(tracked.max_offset, 10)
+                self.assertLessEqual(tracked.read_ops, tracked_1kib.read_ops + 2)
+                self.assertLessEqual(tracked.bytes_read, tracked_1kib.bytes_read + 2)
+                self.assertLessEqual(tracked.bytes_read, 32)
+                self.assertLess(tracked.max_offset, 32)
+
+        # 2. Plain `bytes` ~1 KiB and ~1 MiB DER adversarial high-tag payloads
+        #    reject with exact refusal in bounded process CPU time.
+        for label, payload in (
+            ("1kib_raw_der", raw_1kib_der),
+            ("1mib_raw_der", raw_1mib_der),
+            ("1mib_6oct_raw_der", raw_1mib_6oct_der),
+        ):
+            with self.subTest(cpu_bound=label):
+                t0 = time.process_time()
+                refusal = _der_sequence_refusal(
+                    payload, min_bytes=1, max_bytes=_MAX_CA_PEM_BYTES
+                )
+                elapsed_cpu = time.process_time() - t0
+                self.assertEqual(refusal, expected_refusal)
+                self.assertLess(
+                    elapsed_cpu,
+                    max_cpu_seconds,
+                    f"{label} took {elapsed_cpu * 1000:.2f}ms CPU "
+                    f"(expected < {max_cpu_seconds * 1000:.0f}ms)",
+                )
+
+        # 3. ~1 MiB PEM CA carrying a ~740 KiB DER adversarial high-tag payload
+        #    (exact #2806 vector through `_validate_ca_pem`) rejects with the
+        #    bounded high-tag refusal BEFORE invoking OpenSSL and within
+        #    bounded process CPU time.
         pem_inner = _der_tlv(0x30, b"\x9f" + (b"\xff" * 740_000) + b"\x7f\x00")
         b64 = base64.b64encode(pem_inner)
         b64_lines = [b64[i : i + 64] for i in range(0, len(b64), 64)]
@@ -763,13 +851,22 @@ class Anchor2806HighTagBoundAndPerfTests(unittest.TestCase):
         )
         self.assertLessEqual(len(adversarial_pem), _MAX_CA_PEM_BYTES)
 
-        t1 = time.perf_counter()
-        with self.assertRaises(ValueError):
-            _validate_ca_pem(adversarial_pem)
-        elapsed_pem = time.perf_counter() - t1
+        with mock.patch.object(
+            anchor.subprocess,
+            "run",
+            side_effect=AssertionError("openssl must not run"),
+        ):
+            t1 = time.process_time()
+            with self.assertRaises(ValueError) as exc_ctx:
+                _validate_ca_pem(adversarial_pem)
+            elapsed_pem_cpu = time.process_time() - t1
+
+        self.assertIn(expected_refusal, str(exc_ctx.exception))
         self.assertLess(
-            elapsed_pem, 0.05,
-            f"1 MiB adversarial high-tag PEM CA took {elapsed_pem * 1000:.2f}ms (expected < 50ms)",
+            elapsed_pem_cpu,
+            max_cpu_seconds,
+            f"1 MiB adversarial high-tag PEM CA took {elapsed_pem_cpu * 1000:.2f}ms CPU "
+            f"(expected < {max_cpu_seconds * 1000:.0f}ms)",
         )
 
 
