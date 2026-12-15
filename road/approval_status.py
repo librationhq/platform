@@ -64,11 +64,14 @@ _HEADER_RE = re.compile(
 _COMPACT_HEADER_RE = re.compile(
     r"^(?:" + "|".join(re.escape("".join(k.casefold().split())) for k in ("APPROVAL",) + LINES) + r"):"
 )
-_BODY_PREFIX_RE = re.compile(r"^(?:[ \t]+|>[ \t]?|[-*+#]+[ \t]+|\d{1,9}[.)][ \t]+)+")
+_BODY_PREFIX_RE = re.compile(r"^(?:[ \t]+|>[ \t]?|[-*+#]+[ \t]+|\d{1,9}[.)][ \t]+|\[[ xX]\][ \t]+)+")
+_TASK_CHECKBOX_RE = re.compile(r"(?m)(^|[|> \t]|(?:[-*+]|\d{1,9}[.)])[ \t]+)\[[ xX]\][ \t]+")
 _CM_ESCAPED_PUNCT = re.compile(r"\\(?=[!\"#$%&'()*+,\-./:;<=>?@\[\]^_`{|}~])")
 _HTML_ENTITY_RE = re.compile(r"&(?:#[0-9]{1,7}|#[xX][0-9A-Fa-f]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
 _RAW_HTML_RE = re.compile(r"<[A-Za-z/!?]")
-_REF_DEF_RE = re.compile(r"(?m)^[ \t]*(?:(?:>|[-*+]|\d{1,9}[.)])[ \t]*)*\[[^\n\]]*\]:")
+_EMAIL_AUTOLINK_RE = re.compile(r"<[^<>\s]+@[^<>\s]+>")
+_HEADER_FORBIDDEN_MD_RE = re.compile(r"\]\(|[*~\\]|__")
+_INLINE_LINK_TAIL_RE = re.compile(r"\]\([^\s\n<>\[\]\"'`\\]*\)")
 _FORBIDDEN_LINK_CHARS = frozenset("<>[]\"'`\\")
 _INLINE_STRIP_TRANS = str.maketrans("", "", "*_~`[]!\\")
 _MAX_LINK_PAREN_DEPTH = 32
@@ -81,6 +84,13 @@ def identity(path=None):
 
 def _decode_html_entities(text):
     return _HTML_ENTITY_RE.sub(lambda m: html.unescape(m.group(0)), text)
+
+
+def _unwrap_inline_markdown(text):
+    """Unwrap single-line inline link tails, HTML entities, escapes, and inline Markdown markers (O(N))."""
+    unwrapped = _INLINE_LINK_TAIL_RE.sub("", text)
+    unwrapped = _CM_ESCAPED_PUNCT.sub("", _decode_html_entities(unwrapped))
+    return unwrapped.translate(_INLINE_STRIP_TRANS)
 
 
 def _is_unassigned_portable(c):
@@ -171,14 +181,14 @@ def _validate_and_collect_link_tails(text_lf):
     Rejects raw HTML/SGML/autolinks, Markdown images, reference links/definitions, and any multiline,
     unmatched, escaped, or non-clean inline link tail. Returns exact non-overlapping `](...)` spans.
     """
-    if _RAW_HTML_RE.search(text_lf):
-        raise ValueError("approval records may not contain raw HTML tags, comments, or declarations")
+    if _RAW_HTML_RE.search(text_lf) or _EMAIL_AUTOLINK_RE.search(text_lf):
+        raise ValueError("approval records may not contain raw HTML tags, comments, declarations, or autolinks")
     if "![" in text_lf:
         raise ValueError("approval records may not contain Markdown images (`![`)")
     if "][" in text_lf:
         raise ValueError("approval records may not contain reference-style links (`][`)")
-    if _REF_DEF_RE.search(text_lf):
-        raise ValueError("approval records may not contain Markdown link reference definitions")
+    if "]:" in text_lf:
+        raise ValueError("approval records may not contain Markdown link reference definitions (`]:`)")
 
     spans = []
     line_start = 0
@@ -237,9 +247,11 @@ def _validate_and_collect_link_tails(text_lf):
 
 
 def name_of(words, *, fillers_as_space=True, collapse_spaces=False):
-    """The name a line gives, as it is compared: compatibility-normalized with format/ignorable/control characters
-    stripped before splitting on a first parenthesis, with letter case read away and blanks folded to one."""
-    text = _strip_invisibles(words, strip_cc=True, fillers_as_space=fillers_as_space).split("(", 1)[0]
+    """The name a line gives, as it is compared: inline Markdown and HTML entities unwrapped, compatibility-normalized
+    with format/ignorable/control characters stripped before splitting on a first parenthesis, with letter case read
+    away and blanks folded to one."""
+    unwrapped = _unwrap_inline_markdown(words)
+    text = _strip_invisibles(unwrapped, strip_cc=True, fillers_as_space=fillers_as_space).split("(", 1)[0]
     folded = _fold_d146(text)
     if not any(c.isalnum() for c in folded):
         return ""
@@ -251,10 +263,14 @@ def read_record(text, commit):
     text_lf = text.replace("\r\n", "\n")
     if any(c in _FORBIDDEN_BREAKS for c in text_lf):
         raise ValueError("the record contains a forbidden carriage-return or Unicode line break")
+    if any(unicodedata.category(c) in ("Cc", "Co", "Cs") and c not in ("\n", "\t", "\x1b") for c in text_lf):
+        raise ValueError("the record contains a forbidden control or private-use character")
     if not text_lf.isascii() and any(_is_unassigned_portable(c) for c in text_lf):
         raise ValueError("the record contains an unassigned or non-portable Unicode character")
 
     lines = text_lf.split("\n")
+    if lines[0] != lines[0].lstrip(" \t"):
+        raise ValueError("the first line must begin at column 0 with `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
     first = lines[0].strip()
     if not first.startswith("APPROVAL: ") or first[10:] not in ANSWERS:
         raise ValueError("the first line must be `APPROVAL: GRANTED` or `APPROVAL: REFUSED`")
@@ -270,6 +286,10 @@ def read_record(text, commit):
     for idx, line in enumerate(lines[:1 + len(LINES)], 1):
         if any(c in _BLANK_FILLERS for c in line):
             raise ValueError(f"header line {idx} contains a blank-filler character")
+        if _HTML_ENTITY_RE.search(line):
+            raise ValueError(f"header line {idx} may not contain HTML character references")
+        if _HEADER_FORBIDDEN_MD_RE.search(line) or line.count("`") >= 2:
+            raise ValueError(f"header line {idx} may not contain Markdown links, formatting, or escapes")
 
     # Closed-positive syntax gate across the entire record (O(N), zero CommonMark block parser).
     link_tail_spans = _validate_and_collect_link_tails(text_lf)
@@ -277,9 +297,10 @@ def read_record(text, commit):
     # Three strictly O(N), zero-blinding views:
     # 1. Raw folded text (catches literal APPROVAL: anywhere, including inside link URLs or code spans).
     # 2. Entity-decoded + backslash-unescaped + emphasis-stripped text (without removing link tails).
-    # 3. Single-line clean link tails stripped + entity-decoded + inline Markdown punctuation stripped.
+    # 3. Single-line clean link tails stripped + entity-decoded + task checkboxes & inline Markdown stripped.
     unescaped_text = re.sub(r"[*_`~]+", "", _CM_ESCAPED_PUNCT.sub("", _decode_html_entities(text_lf)))
-    inline_stripped_text = _decode_html_entities(_strip_spans(text_lf, link_tail_spans)).translate(_INLINE_STRIP_TRANS)
+    inline_decoded = _decode_html_entities(_strip_spans(text_lf, link_tail_spans))
+    inline_stripped_text = _TASK_CHECKBOX_RE.sub(r"\1", inline_decoded).translate(_INLINE_STRIP_TRANS)
 
     for fillers_as_space in (True, False):
         for raw_view in (text_lf, unescaped_text, inline_stripped_text):
@@ -287,13 +308,15 @@ def read_record(text, commit):
             if len(re.findall(r"approval\s*:", view)) != 1 or not view.split("\n", 1)[0].lstrip().startswith("approval:"):
                 raise ValueError("`APPROVAL:` occurs once in the record, on its first line, and nowhere else in any form")
             for body_line in view.split("\n")[1 + len(LINES):]:
-                cleaned = _BODY_PREFIX_RE.sub("", body_line).lstrip(" \t>#")
-                normalized = " ".join(cleaned.split())
-                compact = "".join(cleaned.split())
-                if _HEADER_RE.match(normalized) or _COMPACT_HEADER_RE.match(compact):
-                    raise ValueError(
-                        "a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)"
-                    )
+                segments = (body_line, *body_line.split("|")) if "|" in body_line else (body_line,)
+                for segment in segments:
+                    cleaned = _BODY_PREFIX_RE.sub("", segment).lstrip(" \t>#")
+                    normalized = " ".join(cleaned.split())
+                    compact = "".join(cleaned.split())
+                    if _HEADER_RE.match(normalized) or _COMPACT_HEADER_RE.match(compact):
+                        raise ValueError(
+                            "a line the tool reads is given twice (an `APPROVAL:` line anywhere, indented or quoted)"
+                        )
 
     role_forms = {
         key: {
@@ -307,7 +330,7 @@ def read_record(text, commit):
         raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
     for key in ("Approved by", "Orchestrated by", "Attacked by", "Made by"):
         visible_role = unicodedata.normalize(
-            "NFKC", _strip_invisibles(got[key], strip_cc=True, fillers_as_space=True).split("(", 1)[0]
+            "NFKC", _strip_invisibles(_unwrap_inline_markdown(got[key]), strip_cc=True, fillers_as_space=True).split("(", 1)[0]
         )
         if not any(c.isalnum() for c in visible_role):
             raise ValueError("`Approved by:`, `Made by:`, `Attacked by:` and `Orchestrated by:` each name someone")
@@ -319,15 +342,17 @@ def read_record(text, commit):
     if approver_forms & role_forms["Attacked by"]:
         raise ValueError("the approver is the reviewer who attacked the change: nobody approves what they attacked")
     for fillers_as_space in (True, False):
-        integration_visible = _strip_invisibles(got["Integration"], strip_cc=True, fillers_as_space=fillers_as_space)
+        integration_visible = _fold_d146(
+            _strip_invisibles(_unwrap_inline_markdown(got["Integration"]), strip_cc=True, fillers_as_space=fillers_as_space)
+        )
         if not any(c.isalnum() for c in integration_visible):
             raise ValueError("`Integration:` names the integration that was tested")
 
-    display = unicodedata.normalize(
-        "NFKC", _strip_invisibles(got["Approved by"], strip_cc=False, fillers_as_space=True).split("(", 1)[0]
-    ).strip()
-    if not any(c.isalnum() for c in display):
+    raw_display = _strip_invisibles(got["Approved by"], strip_cc=False, fillers_as_space=True).split("(", 1)[0]
+    visible_display = _strip_invisibles(_unwrap_inline_markdown(raw_display), strip_cc=True, fillers_as_space=True)
+    if not any(c.isalnum() for c in visible_display):
         raise ValueError("`Approved by:` must display a non-empty name")
+    display = shown(unicodedata.normalize("NFKC", raw_display).strip())
     return first[10:], display
 
 
@@ -361,7 +386,7 @@ def main(argv=None, run=None, who=None):
     if who == ("", False):
         print("note: road/approval_identity.toml names no approver identity and does not allow the unbound mode: "
               "the workflow will count no status, this one included")
-    words = shown(f"{'approved' if answer == 'GRANTED' else 'refused'} by {approver}")[:LIMIT]
+    words = f"{'approved' if answer == 'GRANTED' else 'refused'} by {approver}"[:LIMIT]
     call = write_call(a.repo, a.commit, ANSWERS[answer], words)
     print("write: " + shlex.join(call))
     if not a.apply:

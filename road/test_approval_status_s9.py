@@ -281,6 +281,91 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
         # Digest is verified identical across Python 3.12 and Python 3.14.
         self.assertEqual(len(h.hexdigest()), 64)
 
+    def test_r2_role_entity_markdown_headers_autolinks_refdefs_and_gfm_body_hardening(self):
+        # 1. Direct name_of() unwrapping of entities, inline Markdown, links, and escapes
+        self.assertEqual(approval_status.name_of("&#77;aker Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Maker&#8203; Session"), "maker session")
+        self.assertEqual(approval_status.name_of("Mak&shy;er Session"), "maker session")
+        self.assertEqual(approval_status.name_of("**Maker Session**"), "maker session")
+        self.assertEqual(approval_status.name_of("*Maker Session*"), "maker session")
+        self.assertEqual(approval_status.name_of("`Maker Session`"), "maker session")
+        self.assertEqual(approval_status.name_of("~~Maker Session~~"), "maker session")
+        self.assertEqual(approval_status.name_of("[Maker Session](https://example.org)"), "maker session")
+        self.assertEqual(approval_status.name_of("Maker\\-Session"), "maker-session")
+        self.assertEqual(approval_status.name_of("&#8203;"), "")
+        self.assertEqual(approval_status.name_of("[&#8203;](https://example.org)"), "")
+        self.assertEqual(approval_status.name_of("&nbsp;"), "")
+
+        base = _sample_approval_record()
+        r2_witnesses = {
+            # 12 self-approval witnesses via entities / inline Markdown / links / escapes
+            "entity M in approved_by": _sample_approval_record(approved_by="&#77;aker Session"),
+            "entity zwsp in approved_by": _sample_approval_record(approved_by="Maker&#8203; Session"),
+            "entity shy in approved_by": _sample_approval_record(approved_by="Mak&shy;er Session"),
+            "entity R vs attacked_by": _sample_approval_record(approved_by="&#82;eviewer Session"),
+            "entity O vs orchestrated_by": _sample_approval_record(approved_by="&#79;rchestrator Session"),
+            "reversed entity in made_by": _sample_approval_record(approved_by="Maker Session", made_by="&#77;aker Session"),
+            "bold maker": _sample_approval_record(approved_by="**Maker Session**"),
+            "italic maker": _sample_approval_record(approved_by="*Maker Session*"),
+            "code maker": _sample_approval_record(approved_by="`Maker Session`"),
+            "strike maker": _sample_approval_record(approved_by="~~Maker Session~~"),
+            "link maker": _sample_approval_record(approved_by="[Maker Session](https://example.org)"),
+            "escaped hyphen maker": _sample_approval_record(approved_by="Maker\\-Session", made_by="Maker-Session"),
+            # 5 visually blank header witnesses
+            "blank approved_by zwsp": _sample_approval_record(approved_by="&#8203;"),
+            "blank approved_by link zwsp": _sample_approval_record(approved_by="[&#8203;](https://example.org)"),
+            "blank made_by hex zwsp": _sample_approval_record(made_by="&#x200b;"),
+            "blank integration zwsp": _sample_approval_record(integration="&#8203;"),
+            "blank integration nbsp": _sample_approval_record(integration="&nbsp;"),
+            # Multiline / blockquoted / escaped-bracket link reference definitions
+            "multiline ref-def": base + '[click\nhere]: https://example.org/unchecked "title with spaces"\n',
+            "blockquoted multiline ref-def": base + "> [click\n> here]: https://example.org/unchecked\n",
+            "escaped-bracket ref-def": base + '[click\\]]: https://example.org/unchecked "title"\n',
+            # Digit/punctuation email autolinks (CommonMark 6.5)
+            "digit email autolink": base + "contact <1@example.org>\n",
+            "plus email autolink": base + "contact <+1@example.org>\n",
+            "underscore email autolink": base + "contact <_@example.org>\n",
+            # GFM task-list & table-cell duplicate headers
+            "task-list made_by": base + "- [x] Made by: Fake Maker\n",
+            "task-list commit_approved": base + "- [X] Commit approved: " + SHA + "\n",
+            "quoted task-list bold integration": base + "> - [x] **Integration:** fake\n",
+            "table-cell made_by": base + "| Made by: Evil Maker |\n",
+            "table-cell multi-col": base + "| ok | Approved by: Evil |\n",
+            # Indented line 1 & NUL+ESC control in display
+            "indented line 1": "    " + base,
+            "nul+esc in approved_by": _sample_approval_record(approved_by="Approver\x00\x1b[31mSession"),
+        }
+        for name, text in r2_witnesses.items():
+            with self.subTest(r2_witness=name):
+                with self.assertRaises(ValueError):
+                    approval_status.read_record(text, SHA)
+
+        # CLI end-to-end exit 2 check across representative R2 witnesses
+        for key in (
+            "entity M in approved_by",
+            "link maker",
+            "blank integration nbsp",
+            "multiline ref-def",
+            "digit email autolink",
+            "task-list made_by",
+            "table-cell made_by",
+            "indented line 1",
+            "nul+esc in approved_by",
+        ):
+            with self.subTest(cli_r2=key):
+                res = _run_cli(r2_witnesses[key])
+                self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                self.assertNotIn("gh api", res.stdout)
+
+        # Escape sequence in display (allowed only for legacy ESC test) is escaped by read_record() itself
+        ans, disp = approval_status.read_record(
+            _sample_approval_record(approved_by="Approver\x1b[31mSession"), SHA
+        )
+        self.assertEqual(ans, "GRANTED")
+        self.assertNotIn("\x1b", disp)
+        self.assertTrue(all(c.isprintable() for c in disp))
+        self.assertEqual(disp, "Approver\\x1b[31mSession")
+
 
 if __name__ == "__main__":
     unittest.main()
