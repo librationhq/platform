@@ -721,4 +721,111 @@ describe('issue 3362 — SeriousEvent 403 re-read, SeatMemoryScope staleRefusal,
     expect(await screen.findByText('inactive')).toBeTruthy()
     expect(screen.queryByText('already stood down before refresh failure')).toBeNull()
   })
+
+  it('resets activeMutations on store-only change for the same seatHandle so Refresh and 15s expiry timer are never wedged', async () => {
+    vi.useFakeTimers({ now: FIXED_NOW_MS })
+    const slowActivate = deferred<Response>()
+    let getCount = 0
+    const expiringPosture: SeriousEventPosture = {
+      ...ACTIVE_POSTURE,
+      episodes: [
+        {
+          ...ACTIVE_POSTURE.episodes[0],
+          expires_at: '2026-12-16T02:30:10.000Z',
+        },
+      ],
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (!init?.method && url.endsWith('/serious-event')) {
+        getCount += 1
+        return Promise.resolve(jsonResponse(getCount <= 2 ? expiringPosture : INACTIVE_POSTURE))
+      }
+      if (init?.method === 'POST' && url.endsWith('/activate')) {
+        return slowActivate.promise
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function makeStore(): ReturnType<typeof useSeatMemory> {
+      const words = new Map<string, string>()
+      const marks = new Set<string>()
+      const refusals = new Map<string, string>()
+      const settled = new Map<string, number>()
+      const flags = new Map<string, boolean>()
+      const subs = new Set<() => void>()
+      const tell = () => { for (const fn of [...subs]) fn() }
+      return {
+        get: (k) => words.get(k) || '',
+        set: (k, v) => { if (v) words.set(k, v); else words.delete(k); tell() },
+        sending: (r) => marks.has(r),
+        send: (r) => {
+          marks.add(r); tell()
+          return () => { marks.delete(r); tell() }
+        },
+        acted: (s) => settled.get(s) || 0,
+        markActed: (s) => { settled.set(s, (settled.get(s) || 0) + 1); tell() },
+        refusal: (r) => refusals.get(r) || null,
+        setRefusal: (r, m) => { if (m) refusals.set(r, m); else refusals.delete(r); tell() },
+        flag: (k) => flags.get(k) === true,
+        setFlag: (k, v) => { if (v) flags.set(k, true); else flags.delete(k); tell() },
+        sessionEnded: () => false,
+        subscribe: (fn) => { subs.add(fn); return () => { subs.delete(fn) } },
+      }
+    }
+
+    const store1 = makeStore()
+    const store2 = makeStore()
+
+    const { rerender } = render(
+      <Drafts.Provider value={store1}>
+        <main className="console">
+          <SeriousEvent seat={APPROVER} reading />
+        </main>
+      </Drafts.Provider>,
+    )
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(getCount).toBe(1)
+
+    // Start slow POST /activate under store1 (activeMutations becomes 1, Refresh disabled)
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'In-flight activate before store swap.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    expect((screen.getByRole('button', { name: /refresh/i }) as HTMLButtonElement).disabled).toBe(true)
+
+    // Swap Drafts store to store2 for the EXACT SAME seatHandle while slowActivate is still in flight!
+    rerender(
+      <Drafts.Provider value={store2}>
+        <main className="console">
+          <SeriousEvent seat={APPROVER} reading />
+        </main>
+      </Drafts.Provider>,
+    )
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(getCount).toBe(2)
+
+    // activeMutations MUST have reset to 0: Refresh is enabled even before slowActivate settles!
+    expect((screen.getByRole('button', { name: /refresh/i }) as HTMLButtonElement).disabled).toBe(false)
+
+    // And the 15s expiry timer MUST NOT be wedged -> advancing 15s triggers GET #3 and transitions to inactive!
+    await act(async () => {
+      vi.advanceTimersByTime(15_000)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(getCount).toBe(3)
+    expect(screen.getByText('inactive')).toBeTruthy()
+
+    // Old store1 mutation settling later MUST NOT corrupt store2's state
+    await act(async () => {
+      slowActivate.resolve(jsonResponse(ACTIVE_POSTURE))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(screen.getByText('inactive')).toBeTruthy()
+  })
 })

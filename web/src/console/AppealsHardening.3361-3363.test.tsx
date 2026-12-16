@@ -246,14 +246,15 @@ describe('issue 3361 — Appeals 404 stale refresh, content_withheld, and Ruling
     expect(screen.queryByRole('article')).toBeNull()
   })
 
-  it('suppresses /console?card= links for a holding active shield seat on an elevated emergency appeal (content_withheld=false, code=null, may_answer=true)', async () => {
+  it('suppresses /console?card= links via authoritative card_accessible=false for a holding shield seat (non-shield handle ombuds-chen), and renders links when card_accessible=true even for handle shield-officer (zero handle heuristic)', async () => {
     const holdingShieldElevated = makeAppeal({
       appeal_id: APPEAL_1,
       card_id: CARD_1,
-      held_by: 'shield-officer',
+      held_by: 'ombuds-chen',
       overlay: 'engaged',
       emergency: true,
       content_withheld: false,
+      card_accessible: false,
       concerns: {
         report_id: REPORT_1,
         description: 'Elevated appeal narrative readable by holding shield seat.',
@@ -262,20 +263,63 @@ describe('issue 3361 — Appeals 404 stale refresh, content_withheld, and Ruling
       this_seat: { may_answer: true, may_take_over: false, code: null, message: null },
     })
 
-    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals: [holdingShieldElevated] }))
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ appeals: [holdingShieldElevated] }))
 
-    const SHIELD_OFFICER = { handle: 'shield-officer', display_name: 'Shield Officer' }
-    render(
-      <MemoryHost seatHandle={SHIELD_OFFICER.handle}>
-        <Appeals seat={SHIELD_OFFICER} now={() => NOW.getTime()} />
+    const OMBUDS_CHEN = { handle: 'ombuds-chen', display_name: 'Ombuds Chen' }
+    const shieldView = render(
+      <MemoryHost seatHandle={OMBUDS_CHEN.handle}>
+        <Appeals seat={OMBUDS_CHEN} now={() => NOW.getTime()} />
       </MemoryHost>,
     )
 
-    const row = await screen.findByRole('article')
+    const row = await within(shieldView.container).findByRole('article')
     expect(row.textContent).toContain('Elevated appeal narrative readable by holding shield seat.')
     expect(within(row).getByRole('button', { name: /Hold to record this answer/ })).toBeTruthy()
     expect(within(row).queryByRole('link', { name: /Open card/i })).toBeNull()
     expect(within(row).queryByRole('link', { name: /Open emergency card/i })).toBeNull()
+    shieldView.unmount()
+
+    // Positive control: a non-shield seat carrying handle 'shield-officer' with card_accessible=true
+    // MUST still receive legitimate emergency card links (proving zero handle-name heuristic).
+    const nonShieldWithShieldHandle = makeAppeal({
+      appeal_id: APPEAL_2,
+      card_id: CARD_1,
+      held_by: 'shield-officer',
+      overlay: 'engaged',
+      emergency: true,
+      content_withheld: false,
+      card_accessible: true,
+      concerns: {
+        report_id: REPORT_1,
+        description: 'Non-elevated emergency appeal for non-shield seat.',
+        emergency: { card_id: CARD_2, report_id: REPORT_1 },
+      },
+      this_seat: { may_answer: true, may_take_over: false, code: null, message: null },
+    })
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ appeals: [nonShieldWithShieldHandle] }))
+
+    const NON_SHIELD_LABEL = { handle: 'shield-officer', display_name: 'Shield Officer Label' }
+    const controlView = render(
+      <MemoryHost seatHandle={NON_SHIELD_LABEL.handle}>
+        <Appeals seat={NON_SHIELD_LABEL} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const controlRow = await within(controlView.container).findByRole('article')
+    expect(within(controlRow).getByRole('link', { name: `Open card ${CARD_1}` })).toBeTruthy()
+    expect(within(controlRow).getByRole('link', { name: `Open emergency card ${CARD_2}` })).toBeTruthy()
+    controlView.unmount()
+
+    // Malformed non-boolean card_accessible fails closed in isAppeal()
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      json({ appeals: [{ ...makeAppeal(), card_accessible: 'no' }] }),
+    )
+    const badView = render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    expect(await within(badView.container).findByText('Open appeals could not be read from this seat.')).toBeTruthy()
+    expect(within(badView.container).queryByRole('article')).toBeNull()
   })
 })
 

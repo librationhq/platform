@@ -52,26 +52,11 @@ export type OpenAppeal = {
   overlay: string
   emergency: boolean
   content_withheld?: boolean
-  elevated?: boolean
+  card_accessible?: boolean
   this_seat: AppealThisSeat
 }
 
-export type Seat = {
-  handle: string
-  display_name?: string
-  roles?: string[]
-  is_shield_seat?: boolean
-}
-
-const SHIELD_ROLE_NAMES = new Set(['shield_officer', 'shield_backup', 'shield_seat'])
-const SHIELD_HANDLE_RE = /^shield(?:[-_](?:officer|backup|seat))$/i
-
-function isShieldSeat(seat: Seat, appeals: OpenAppeal[]): boolean {
-  if (seat.is_shield_seat === true) return true
-  if (Array.isArray(seat.roles) && seat.roles.some((r) => SHIELD_ROLE_NAMES.has(r))) return true
-  if (SHIELD_HANDLE_RE.test(seat.handle.trim())) return true
-  return appeals.some((a) => a.this_seat?.code === 'shield_seat')
-}
+export type Seat = { handle: string; display_name?: string }
 
 type Listing = { appeals: OpenAppeal[] }
 
@@ -302,7 +287,7 @@ function isAppeal(v: unknown): v is OpenAppeal {
     && typeof a.overlay === 'string'
     && typeof a.emergency === 'boolean'
     && (a.content_withheld === undefined || typeof a.content_withheld === 'boolean')
-    && (a.elevated === undefined || typeof a.elevated === 'boolean')
+    && (a.card_accessible === undefined || typeof a.card_accessible === 'boolean')
     && isThisSeat(a.this_seat)
 }
 
@@ -770,7 +755,6 @@ function TakeOverAct({
 function AppealRow({
   a,
   seat,
-  shieldSeat,
   now,
   staleNotice,
   onActed,
@@ -779,7 +763,6 @@ function AppealRow({
 }: {
   a: OpenAppeal
   seat: Seat
-  shieldSeat: boolean
   now: () => number
   staleNotice: { act: ActKind; message: string } | null
   onActed: (appealId: string, said: string) => void
@@ -791,9 +774,8 @@ function AppealRow({
   const loud = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.emergency)
   const hasEmergency = loud || Boolean(a.concerns.emergency)
   const contentWithheld = a.content_withheld === true
-  const cardLinksSuppressed = shieldSeat
+  const cardLinksSuppressed = a.card_accessible === false
     || contentWithheld
-    || a.elevated === true
     || a.this_seat?.code === 'shield_seat'
     || a.this_seat?.code === 'elevated_shield_only'
   const anchored = safeId(a.concerns.report_id)
@@ -1150,7 +1132,6 @@ export function Appeals({
 
   if (!seat || !seatHandle || listing === null || listing.seat !== seatHandle) return null
   const data = listing.data
-  const shieldSeat = data !== 'failed' && isShieldSeat(seat, data.appeals)
 
   return (
     <section className="holds" aria-label="Open appeals" ref={sectionRef}>
@@ -1186,7 +1167,6 @@ export function Appeals({
                 key={a.appeal_id}
                 a={a}
                 seat={seat}
-                shieldSeat={shieldSeat}
                 now={now}
                 staleNotice={staleNotice}
                 onActed={handleActed}

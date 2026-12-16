@@ -1446,6 +1446,7 @@ export function SeriousEvent(
   nowRef.current = now
   const prevReadingRef = useRef(reading)
   const prevSeatHandleRef = useRef(seatHandle)
+  const prevStoreRef = useRef<DraftStore | null>(store)
   const expiryRetryRef = useRef<ExpiryRetryState | null>(null)
   const backgroundRefreshRef = useRef(false)
   const presentedActivateRef = useRef<string | null>(null)
@@ -1586,8 +1587,10 @@ export function SeriousEvent(
   useEffect(() => {
     const wasReading = prevReadingRef.current
     const seatChanged = prevSeatHandleRef.current !== seatHandle
+    const storeChanged = prevStoreRef.current !== store
     prevReadingRef.current = reading
     prevSeatHandleRef.current = seatHandle
+    prevStoreRef.current = store
     if (!reading) {
       readSeqRef.current += 1
       setPosture(null)
@@ -1609,7 +1612,7 @@ export function SeriousEvent(
       }
       return
     }
-    if (seatChanged) {
+    if (seatChanged || storeChanged) {
       setActivating(false)
       setStatusNotice(null)
       setActiveMutations(0)
@@ -1627,7 +1630,7 @@ export function SeriousEvent(
     }
     let live = true
     const seq = ++readSeqRef.current
-    const isBackground = backgroundRefreshRef.current && !seatChanged
+    const isBackground = backgroundRefreshRef.current && !(seatChanged || storeChanged)
     backgroundRefreshRef.current = false
     if (!isBackground) {
       setPosture(null)
