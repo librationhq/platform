@@ -2870,7 +2870,7 @@ class DualControlUnitTest(unittest.TestCase):
         )
         staged_before_uc = len(self.db.staged_events)
         under_cap_epoch = {
-            "approval": {"approval_id": "a1", "live_tokens": [], "signed_snapshot_id": "s1"},
+            "approval": {"approval_id": "00000000-0000-4000-8000-000000000801", "live_tokens": [], "signed_snapshot_id": "s1"},
             "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 0}},
             "policy_cap": {"stored": True, "cap": 150, "version": 1},
             "graph_release": "rel-1",
@@ -2904,7 +2904,7 @@ class DualControlUnitTest(unittest.TestCase):
                 cur_self._idx = 0
                 return
             if norm.startswith("SELECT state, approval_id FROM spine.notices"):
-                cur_self._rows = [("approved", "a1")]
+                cur_self._rows = [("approved", "00000000-0000-4000-8000-000000000801")]
                 cur_self._idx = 0
                 return
             if norm.startswith("SELECT value, version FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
@@ -2938,7 +2938,7 @@ class DualControlUnitTest(unittest.TestCase):
 
         # (E) dispatch.py: expired lease in over-cap proceed_to_wire MUST roll back BOTH consumption AND event_staging
         over_cap_epoch = {
-            "approval": {"approval_id": "a1", "live_tokens": [], "signed_snapshot_id": "s1"},
+            "approval": {"approval_id": "00000000-0000-4000-8000-000000000801", "live_tokens": [], "signed_snapshot_id": "s1"},
             "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 0}},
             "policy_cap": {
                 "stored": True,
@@ -2962,7 +2962,7 @@ class DualControlUnitTest(unittest.TestCase):
                 cur_self._idx = 0
                 return
             if norm.startswith("SELECT state, approval_id FROM spine.notices"):
-                cur_self._rows = [("approved", "a1")]
+                cur_self._rows = [("approved", "00000000-0000-4000-8000-000000000801")]
                 cur_self._idx = 0
                 return
             if norm.startswith("SELECT value, version FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):

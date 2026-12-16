@@ -136,6 +136,8 @@ authorizes a call it does not make.**
 """
 from __future__ import annotations
 
+from collections import UserString
+from collections.abc import Mapping
 import json
 import re
 import uuid
@@ -249,6 +251,28 @@ def _require_exact_bool_strict(value: object, *, label: str) -> bool:
     if type(value) is not bool:
         raise ValueError(f"{label} must be an exact bool")
     return value
+
+
+def _validate_routable_channels(channels: object) -> list[str]:
+    """Validate `routable_channels` without invoking `repr()` on untrusted elements."""
+    if isinstance(channels, (str, UserString, bytes, bytearray, memoryview, Mapping)):
+        raise ValueError(
+            "routable_channels must be an iterable of exact channel strings"
+        )
+    try:
+        iterator = iter(channels)  # type: ignore[arg-type]
+    except TypeError as exc:
+        raise ValueError(
+            "routable_channels must be an iterable of exact channel strings"
+        ) from exc
+    seen: list[str] = []
+    for item in iterator:
+        if type(item) is not str:
+            raise ValueError(
+                "routable_channels entries must be non-empty exact strings"
+            )
+        seen.append(item)
+    return sorted(_collect_members(seen, label="routable_channels"))
 
 
 def _assert_conn_isolation_attr(conn) -> None:
@@ -405,10 +429,20 @@ def _assert_connection_contract(conn) -> None:
             "transaction open (READ COMMITTED)"
         ) from exc
     if autocommit is not True or status is not psycopg.pq.TransactionStatus.IDLE:
+        ac_desc = (
+            repr(autocommit)
+            if type(autocommit) is bool
+            else type(autocommit).__name__
+        )
+        st_desc = (
+            repr(status)
+            if type(status) is psycopg.pq.TransactionStatus
+            else type(status).__name__
+        )
         raise ValueError(
             f"this fence needs an autocommit connection with no "
-            f"transaction open (autocommit={autocommit!r}, "
-            f"status={status!r} — a CLOSED connection reports UNKNOWN, "
+            f"transaction open (autocommit={ac_desc}, "
+            f"status={st_desc} — a CLOSED connection reports UNKNOWN, "
             f"not INTRANS, so read the status before hunting a "
             f"transaction that may not exist): its "
             "fail-closed release has to be durable independently of the "
@@ -1005,9 +1039,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
         )
         channels_list: list[str] | None = None
         if routable_channels is not None:
-            channels_list = sorted(
-                _collect_members(routable_channels, label="routable_channels")
-            )
+            channels_list = _validate_routable_channels(routable_channels)
         if dual_control_zone is not None:
             raise ValueError(
                 "over_cap_send is campus-wide and does not accept dual_control_zone"
@@ -1225,15 +1257,62 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     candidates = [pinned_row[0]]
             return (candidates, False, from_consumed_query)
 
-        pending_fresh_dc: tuple[str, str, dict] | None = None
+        should_stamp_memo: bool | None = None
+        notice_sendable_memo: bool | None = None
+        fresh_dc_consumed = False
+        needs_fictional_lock = False
+
+        def _eval_should_stamp(eff_now: datetime | None = None) -> bool:
+            nonlocal should_stamp_memo
+            if should_stamp_memo is not None:
+                return should_stamp_memo
+            val = stamp_thaw and budget_available
+            if val and channels_list is not None:
+                if not channels_list:
+                    val = False
+                else:
+                    eff_due = (
+                        due_clock
+                        if due_clock is not None
+                        else (
+                            eff_now
+                            if eff_now is not None
+                            else effective_window_clock(cur, window_clock)
+                        )
+                    )
+                    cur.execute(
+                        "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s::uuid "
+                        "AND state = 'queued' "
+                        "AND (deferred_until IS NULL OR deferred_until <= %s) "
+                        "AND channel = ANY(%s))",
+                        (tenant_id, notice_id, eff_due, channels_list),
+                    )
+                    drow = cur.fetchone()
+                    val = bool(drow and drow[0])
+            should_stamp_memo = val
+            return val
+
+        def _eval_notice_sendable() -> bool:
+            nonlocal notice_sendable_memo
+            if notice_sendable_memo is None:
+                notice_sendable_memo = _is_notice_sendable_for_thaw(
+                    cur,
+                    tenant_id=tenant_id,
+                    artifact=artifact,
+                    rendering_hash=rendering_hash,
+                    own_content=own_content,
+                )
+            return notice_sendable_memo
 
         def _verify_or_consume_hold_dc(
             candidate_dc_ids: list[str],
             *,
             explicit: bool,
             from_consumed_query: bool,
+            eff_now: datetime | None = None,
         ) -> None:
-            nonlocal pending_fresh_dc
+            nonlocal fresh_dc_consumed, needs_fictional_lock
             if not srow or srow[0] is None:
                 raise EpochStale(
                     f"notice {notice_id!r} lacks signed audience snapshot "
@@ -1290,12 +1369,12 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                             now=dual_control_now,
                         )
                     else:
-                        # #3247: Verify fresh countersigned hold-release grant
-                        # read-only here; defer irreversible single-use
-                        # consumption until AFTER `stamp_thaw`,
-                        # `budget_available`, due `routable_channels`, and
-                        # `_is_notice_sendable_for_thaw()` all confirm an
-                        # actual wire drive is proceeding.
+                        # #3247 + [P1-1]: Compute read-only consumption
+                        # preconditions BEFORE acquiring any DC row/operator/role
+                        # locks, then invoke EITHER `_consume_dual_control_in_tx`
+                        # ONCE directly (zero `FOR SHARE -> FOR UPDATE` upgrade,
+                        # zero duplicate `operators -> operator_roles` lock cycle)
+                        # OR read-only `_require_dual_control_in_tx` ONCE.
                         dc_target, dc_payload = (
                             _dual_control.build_over_cap_send_payload(
                                 notice_id=notice_id,
@@ -1304,17 +1383,34 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                                 zone=None,
                             )
                         )
-                        _dual_control._require_dual_control_in_tx(
-                            conn,
-                            tenant_id=tenant_id,
-                            request_id=validated_dc_id,
-                            power_kind=_dual_control.POWER_OVER_CAP_SEND,
-                            target_ref=dc_target,
-                            action_payload=dc_payload,
-                            now=dual_control_now,
-                            zone=None,
+                        will_consume = (
+                            _eval_should_stamp(eff_now)
+                            and _eval_notice_sendable()
                         )
-                        pending_fresh_dc = (validated_dc_id, dc_target, dc_payload)
+                        if will_consume:
+                            _dual_control._consume_dual_control_in_tx(
+                                conn,
+                                tenant_id=tenant_id,
+                                request_id=validated_dc_id,
+                                power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                                target_ref=dc_target,
+                                action_payload=dc_payload,
+                                executed_by_ref="dispatch-hold",
+                                now=dual_control_now,
+                                zone=None,
+                            )
+                            fresh_dc_consumed = True
+                        else:
+                            _dual_control._require_dual_control_in_tx(
+                                conn,
+                                tenant_id=tenant_id,
+                                request_id=validated_dc_id,
+                                power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                                target_ref=dc_target,
+                                action_payload=dc_payload,
+                                now=dual_control_now,
+                                zone=None,
+                            )
             except _roles.ShieldSeatRefused:
                 raise
             except (ValueError, PermissionError) as exc:
@@ -1322,13 +1418,12 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     f"notice {notice_id!r}: over-cap dual-control hold "
                     f"verification refused: {exc}"
                 ) from exc
-            # #2299: lock spine.tenants FOR SHARE inside this transaction
-            # OUTSIDE the ValueError catch above so a fictional-only worker
-            # racing a live cutover raises NotFictional and rolls back BOTH
-            # dual_control_requests ('consumed') and spine.event_staging.
-            if fictional_only:
-                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            needs_fictional_lock = True
 
+        if freeze_live:
+            raise EpochStale(
+                f"the {freeze_which} send FREEZE is live: a held send does not "
+                "outlive the kill switch")
         if not cand_two_human and single_over_cap:
             dc_candidates, dc_explicit, dc_from_consumed = (
                 _resolve_eff_hold_dc_candidates()
@@ -1345,10 +1440,6 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 from_consumed_query=dc_from_consumed,
             )
             over_cap_dc_verified = True
-        if freeze_live:
-            raise EpochStale(
-                f"the {freeze_which} send FREEZE is live: a held send does not "
-                "outlive the kill switch")
         agg_decision, effective_now = check_windowed_aggregate_cap(
             cur,
             tenant_id=tenant_id,
@@ -1372,6 +1463,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         dc_candidates,
                         explicit=dc_explicit,
                         from_consumed_query=dc_from_consumed,
+                        eff_now=effective_now,
                     )
                 except EpochStale as exc:
                     # Side-Kick R1 [P1-2]: still stamp #655 sticky
@@ -1392,6 +1484,13 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         dual_control_authorized=True,
                     )
         if not agg_decision.allowed:
+            if fresh_dc_consumed:
+                # Roll back fresh DC consumption inside the tx rather than
+                # committing a consumed grant beside a refusal.
+                raise AggregateCapExceeded(
+                    agg_decision.reason or "rolling-window aggregate cap exceeded",
+                    decision=agg_decision,
+                )
             if should_stamp_aggregate_cap_hold(agg_decision):
                 stamp_aggregate_cap_hold(
                     cur,
@@ -1402,8 +1501,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     approval_id=str(approval_id) if approval_id else None,
                     expected_state="queued_hold",
                 )
-                if fictional_only:
-                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                needs_fictional_lock = True
             if dc_hold_exc is not None:
                 cap_refusal = dc_hold_exc
             else:
@@ -1418,74 +1516,27 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 if (effective_two_human or cand_harm_correction)
                 else agg_decision.vetted_delivery_ids
             )
-            should_stamp = stamp_thaw and budget_available
-            if should_stamp and channels_list is not None:
-                if not channels_list:
-                    should_stamp = False
-                else:
-                    eff_due = due_clock if due_clock is not None else effective_now
-                    cur.execute(
-                        "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
-                        "WHERE tenant_id = %s AND notice_id = %s::uuid "
-                        "AND state = 'queued' "
-                        "AND (deferred_until IS NULL OR deferred_until <= %s) "
-                        "AND channel = ANY(%s))",
-                        (tenant_id, notice_id, eff_due, channels_list),
-                    )
-                    drow = cur.fetchone()
-                    should_stamp = bool(drow and drow[0])
-            notice_sendable: bool | None = None
-            if pending_fresh_dc is not None and should_stamp:
-                notice_sendable = _is_notice_sendable_for_thaw(
+            should_stamp = _eval_should_stamp(effective_now)
+            if (
+                should_stamp
+                and not effective_two_human
+                and not cand_harm_correction
+                and _eval_notice_sendable()
+            ):
+                thaw_lease_id = stamp_notice_thaw(
                     cur,
                     tenant_id=tenant_id,
-                    artifact=artifact,
-                    rendering_hash=rendering_hash,
-                    own_content=own_content,
+                    notice_id=notice_id,
+                    thawed_at=effective_now,
+                    window_seconds=window_seconds,
+                    vetted_delivery_ids=vetted_delivery_ids,
                 )
-                if notice_sendable:
-                    dc_req_id, dc_target, dc_payload = pending_fresh_dc
-                    try:
-                        _dual_control._consume_dual_control_in_tx(
-                            conn,
-                            tenant_id=tenant_id,
-                            request_id=dc_req_id,
-                            power_kind=_dual_control.POWER_OVER_CAP_SEND,
-                            target_ref=dc_target,
-                            action_payload=dc_payload,
-                            executed_by_ref="dispatch-hold",
-                            now=dual_control_now,
-                            zone=None,
-                        )
-                    except _roles.ShieldSeatRefused:
-                        raise
-                    except (ValueError, PermissionError) as exc:
-                        raise EpochStale(
-                            f"notice {notice_id!r}: over-cap dual-control hold "
-                            f"consumption refused: {exc}"
-                        ) from exc
-                    if fictional_only:
-                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
-            if should_stamp and not effective_two_human and not cand_harm_correction:
-                if notice_sendable is None:
-                    notice_sendable = _is_notice_sendable_for_thaw(
-                        cur,
-                        tenant_id=tenant_id,
-                        artifact=artifact,
-                        rendering_hash=rendering_hash,
-                        own_content=own_content,
-                    )
-                if notice_sendable:
-                    thaw_lease_id = stamp_notice_thaw(
-                        cur,
-                        tenant_id=tenant_id,
-                        notice_id=notice_id,
-                        thawed_at=effective_now,
-                        window_seconds=window_seconds,
-                        vetted_delivery_ids=vetted_delivery_ids,
-                    )
-                    if fictional_only:
-                        _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                needs_fictional_lock = True
+        # #2299 + [P1-1]: acquire `spine.tenants FOR SHARE` strictly LAST in
+        # the transaction (after all DC locks and outbox writes) so a live
+        # cutover raises `NotFictional` and rolls back the whole transaction.
+        if fictional_only and needs_fictional_lock:
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
     if cap_refusal is not None:
         raise cap_refusal
     if return_vetted:
@@ -1763,6 +1814,8 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 window_clock, label="window_clock"
             )
         outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+        if type(lease_seconds) is not int:
+            raise ValueError("lease_seconds must be an exact int")
         _dual_control._resolve_executor_actor(
             conn,
             tenant_id=tenant_id,
@@ -2120,6 +2173,8 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                 window_clock, label="window_clock"
             )
         outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+        if type(claimant) is not str or not claimant:
+            raise ValueError("claimant must be a non-empty exact str")
         cur.execute("SELECT payload_ref, claimed_epoch, state, claimant "
                     "FROM spine.outbox WHERE tenant_id = %s AND "
                     "outbox_id = %s", (tenant_id, outbox_id))
@@ -2336,6 +2391,12 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
         )
     outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
     notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
+    if type(claimant) is not str or not claimant:
+        raise ValueError("claimant must be a non-empty exact str")
+    if pinned_approval_id is not None:
+        pinned_approval_id = _canonical_pg_uuid(
+            pinned_approval_id, field="pinned_approval_id"
+        )
     # Per-tenant serialization inside the DB transaction (#655):
     # two concurrent workers racing on two sibling notices cannot both
     # pass the rolling-window aggregate cap.
@@ -2739,24 +2800,33 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     true here and must NOT be reported as AC-2's worker-race leg met.
     """
     tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
-    notice_id, now_epoch = prepare_proceed_to_wire(
-        conn, tenant_id=tenant_id, outbox_id=outbox_id, claimant=claimant,
-        window_clock=window_clock, fictional_only=fictional_only,
-        dual_control_request_id=dual_control_request_id,
-        dual_control_now=dual_control_now,
-        dual_control_zone=dual_control_zone)
-    outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+    _assert_connection_contract(conn)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
     fictional_only = _require_exact_bool_strict(
         fictional_only, label="fictional_only"
     )
-    if window_clock is not None:
-        window_clock = _validate_exact_utc_datetime(
-            window_clock, label="window_clock"
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
         )
     if dual_control_now is not None:
         dual_control_now = _validate_exact_utc_datetime(
             dual_control_now, label="dual_control_now"
         )
+    if window_clock is not None:
+        window_clock = _validate_exact_utc_datetime(
+            window_clock, label="window_clock"
+        )
+    outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+    if type(claimant) is not str or not claimant:
+        raise ValueError("claimant must be a non-empty exact str")
+    notice_id, now_epoch = prepare_proceed_to_wire(
+        conn, tenant_id=tenant_id, outbox_id=outbox_id, claimant=claimant,
+        window_clock=window_clock, fictional_only=fictional_only,
+        dual_control_request_id=dual_control_request_id,
+        dual_control_now=dual_control_now,
+        dual_control_zone=None)
     pinned_approval_id = (
         now_epoch.get("approval", {}).get("approval_id")
         if isinstance(now_epoch, dict)
@@ -2810,6 +2880,8 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
     """
     tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+    if type(claimant) is not str or not claimant:
+        raise ValueError("claimant must be a non-empty exact str")
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.outbox SET state = 'pending', claimant = NULL, "

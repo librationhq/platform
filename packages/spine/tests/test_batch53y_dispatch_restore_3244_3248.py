@@ -822,6 +822,8 @@ class Test3247Post3149DualControlShieldAndSqlJoins(unittest.TestCase):
             good_hash = b"\x00" * 32  # BrokenSeal!
 
         def _handler(sql, params, _in_tx):
+            if sql == "SELECT clock_timestamp()":
+                return [(NOW_UTC,)]
             if sql.startswith("SELECT pg_advisory_xact_lock("):
                 return [(None,)]
             if sql.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
@@ -882,7 +884,7 @@ class Test3247Post3149DualControlShieldAndSqlJoins(unittest.TestCase):
                 m_require.assert_called_once()
                 m_consume.assert_not_called()
 
-        # When ALL 4 preconditions hold -> consumes once!
+        # When ALL 4 preconditions hold -> consumes once directly (no prior _require_dual_control_in_tx)!
         conn_go = self._make_hold_conn(valid_seal=True, has_due_row=True)
         with (
             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(allow_dec, NOW_UTC)),
@@ -899,7 +901,7 @@ class Test3247Post3149DualControlShieldAndSqlJoins(unittest.TestCase):
                 budget_available=True,
                 routable_channels=("sms",),
             )
-        m_require.assert_called_once()
+        m_require.assert_not_called()
         m_consume.assert_called_once()
 
     def test_shield_seat_refused_propagates_at_all_four_catch_sites(self):
@@ -929,12 +931,22 @@ class Test3247Post3149DualControlShieldAndSqlJoins(unittest.TestCase):
                     dual_control_request_id=DC_A, dual_control_now=NOW_UTC,
                 )
 
-        # 2. verify_hold_epoch
+        # 2a. verify_hold_epoch (consuming path: _consume_dual_control_in_tx)
         conn_vhe = self._make_hold_conn(valid_seal=True, has_due_row=True)
-        with mock.patch.object(dc_mod, "_require_dual_control_in_tx", side_effect=roles_mod.ShieldSeatRefused()):
+        with mock.patch.object(dc_mod, "_consume_dual_control_in_tx", side_effect=roles_mod.ShieldSeatRefused()):
             with self.assertRaises(roles_mod.ShieldSeatRefused):
                 dispatch_mod.verify_hold_epoch(
                     conn_vhe, tenant_id=TENANT_A, notice_id=NOTICE_A,
+                    dual_control_request_id=DC_A, dual_control_now=NOW_UTC,
+                )
+
+        # 2b. verify_hold_epoch (read-only path: _require_dual_control_in_tx)
+        conn_vhe_ro = self._make_hold_conn(valid_seal=True, has_due_row=True)
+        with mock.patch.object(dc_mod, "_require_dual_control_in_tx", side_effect=roles_mod.ShieldSeatRefused()):
+            with self.assertRaises(roles_mod.ShieldSeatRefused):
+                dispatch_mod.verify_hold_epoch(
+                    conn_vhe_ro, tenant_id=TENANT_A, notice_id=NOTICE_A,
+                    stamp_thaw=False,
                     dual_control_request_id=DC_A, dual_control_now=NOW_UTC,
                 )
 
@@ -960,6 +972,8 @@ class Test3247Post3149DualControlShieldAndSqlJoins(unittest.TestCase):
         )
 
         def _ptw_handler(sql, _p, _in_tx):
+            if sql == "SELECT clock_timestamp()":
+                return [(NOW_UTC,)]
             if sql.startswith("SELECT pg_advisory_xact_lock("):
                 return [(None,)]
             if "SELECT state, approval_id FROM spine.notices" in sql:
@@ -1062,6 +1076,8 @@ class Test3247Post3149DualControlShieldAndSqlJoins(unittest.TestCase):
 
         # 1. verify_hold_epoch fallback outbox query
         def _fallback_handler(sql, _p, _in_tx):
+            if sql == "SELECT clock_timestamp()":
+                return [(NOW_UTC,)]
             if sql.startswith("SELECT pg_advisory_xact_lock("):
                 return [(None,)]
             if sql.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
@@ -1119,6 +1135,8 @@ class Test3247Post3149DualControlShieldAndSqlJoins(unittest.TestCase):
         )
 
         def _ptw_meta_handler(sql, _p, _in_tx):
+            if sql == "SELECT clock_timestamp()":
+                return [(NOW_UTC,)]
             if sql.startswith("SELECT pg_advisory_xact_lock("):
                 return [(None,)]
             if "SELECT state, approval_id FROM spine.notices" in sql:
@@ -1229,6 +1247,269 @@ class Test3248TenancyFirstAndSecondaryUuidHygiene(unittest.TestCase):
                         with self.assertRaises(exc_cls):
                             call(conn)
                     m_hold.assert_not_called()
+
+
+class EqTrueSpoof:
+    """Custom object returning True for every equality comparison."""
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+    def __repr__(self) -> str:
+        raise AssertionError("EqTrueSpoof.__repr__ must never be invoked!")
+
+
+class TestBatch53YAttackerRound1Cures(unittest.TestCase):
+    """Fail-first regression witnesses for Local Attacker Round 1 BLOCK findings:
+      - [P1-1]: verify_hold_epoch() single-pass DC consumption & strictly acyclic
+                lock order (no FOR SHARE -> FOR UPDATE upgrade, no duplicate
+                operators -> operator_roles cycle, tenants FOR SHARE strictly last).
+      - [P1-2]: restore_reach.resolve_restore_reach_task() rejects invisible
+                blank-filler & variation-selector code points (alone & embedded).
+      - [P1-3]: proceed_to_wire() calls FlipTz.utcoffset() at most ONCE on
+                window_clock and dual_control_now and passes identical UTC
+                timestamps to prepare_proceed_to_wire and proceed_to_wire_in_tx.
+      - [P2-1]: HostileRepr / EqTrueSpoof / bool-as-int hardening across
+                _assert_connection_contract, prepare_proceed_to_wire,
+                proceed_to_wire_in_tx (claimant & pinned_approval_id),
+                claim_for_send (lease_seconds), and verify_hold_epoch
+                (routable_channels).
+    """
+
+    def test_p1_1_verify_hold_epoch_single_pass_consume_and_acyclic_lock_order(self):
+        """[P1-1]: Consuming verify_hold_epoch(fictional_only=True) executes
+        dual_control_requests FOR UPDATE ONCE (zero prior FOR SHARE), locks
+        operators FOR SHARE -> LOCK TABLE operator_roles ONCE in acyclic order,
+        and locks spine.tenants FOR SHARE strictly AFTER all DC locks."""
+        art, good_hash, own = _valid_artifact()
+        allow_dec = AggregateCapDecision(
+            allowed=True, held_prior=False, cap=150, window_seconds=86400,
+            prior_distinct=0, candidate_distinct=200, combined_distinct=200,
+            in_flight_distinct=0,
+        )
+        lock_trace: list[str] = []
+
+        def _handler(sql, _p, _in_tx):
+            if sql == "SELECT clock_timestamp()":
+                return [(NOW_UTC,)]
+            if sql.startswith("SELECT pg_advisory_xact_lock("):
+                lock_trace.append("advisory_lock")
+                return [(None,)]
+            if sql.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
+                return [(
+                    "notice_active", APPROVAL_A, SNAPSHOT_A, None, False,
+                    "dean-rivera", art, good_hash,
+                    own[0], own[1], own[2], own[3], False,
+                )]
+            if sql.startswith("SELECT EXISTS(SELECT 1 FROM spine.approval_tokens"):
+                return [(False, True)]
+            if "policy_key = 'blast_radius_cap'" in sql:
+                return [({"cap": 150, "window_seconds": 86400},)]
+            if "policy_key = 'global_send_freeze'" in sql:
+                return [({"frozen": False},)]
+            if "FROM spine.tenant_send_freeze" in sql:
+                return [(False,)]
+            if "SELECT recipient_count FROM spine.impact_snapshots" in sql:
+                return [(200,)]
+            if "SELECT inclusion_traces FROM spine.impact_snapshots" in sql:
+                return [([{"reason_refs": [REASON_REF_A]}],)]
+            if "FROM spine.delivery_projections" in sql:
+                return [(True,)]
+            if sql.startswith("SELECT state FROM spine.dual_control_requests"):
+                return [("countersigned",)]
+            if sql.startswith("SELECT synthetic FROM spine.tenants") and "FOR SHARE" in sql:
+                lock_trace.append("tenants_for_share")
+                return [(True,)]
+            return []
+
+        def _fake_require(*_a, **_kw):
+            lock_trace.append("dc_for_share")
+            lock_trace.append("operators_for_share")
+            lock_trace.append("operator_roles_share")
+
+        def _fake_consume(*_a, **_kw):
+            lock_trace.append("dc_for_update")
+            lock_trace.append("operators_for_share")
+            lock_trace.append("operator_roles_share")
+
+        conn = _StrictConn(session_tenant=TENANT_A, handler=_handler)
+        with (
+            mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", return_value=(allow_dec, NOW_UTC)),
+            mock.patch.object(dc_mod, "_require_dual_control_in_tx", side_effect=_fake_require) as m_req,
+            mock.patch.object(dc_mod, "_consume_dual_control_in_tx", side_effect=_fake_consume) as m_con,
+        ):
+            dispatch_mod.verify_hold_epoch(
+                conn,
+                tenant_id=TENANT_A,
+                notice_id=NOTICE_A,
+                stamp_thaw=True,
+                budget_available=True,
+                fictional_only=True,
+                routable_channels=("sms",),
+                due_clock=NOW_UTC,
+                dual_control_request_id=DC_A,
+                dual_control_now=NOW_UTC,
+            )
+
+        m_req.assert_not_called()
+        m_con.assert_called_once()
+        self.assertEqual(
+            lock_trace,
+            [
+                "advisory_lock",
+                "dc_for_update",
+                "operators_for_share",
+                "operator_roles_share",
+                "tenants_for_share",
+            ],
+            f"Unexpected lock sequence (deadlock/upgrade hazard): {lock_trace}",
+        )
+
+    def test_p1_2_resolve_restore_reach_task_rejects_invisible_blank_fillers_and_variation_selectors(self):
+        """[P1-2]: Reject blank-only and embedded invisible filler / variation-selector code points."""
+        fillers = (
+            ("braille_blank", "\u2800"),
+            ("hangul_filler", "\u3164"),
+            ("hangul_choseong_filler", "\u115f"),
+            ("hangul_jungseong_filler", "\u1160"),
+            ("halfwidth_hangul_filler", "\uffa0"),
+            ("combining_grapheme_joiner", "\u034f"),
+            ("khmer_aq", "\u17b4"),
+            ("khmer_aa", "\u17b5"),
+            ("mongolian_fvs1", "\u180b"),
+            ("variation_selector_1", "\ufe00"),
+            ("variation_selector_supp", "\U000e0100"),
+            ("egyptian_full_blank", "\U00013441"),
+            ("egyptian_half_blank", "\U00013442"),
+            ("khitan_filler", "\U00016fe4"),
+            ("duployan_selector", "\U0001bc9d"),
+            ("musical_null_notehead", "\U0001d159"),
+            ("embedded_braille_blank", "dean\u2800rivera"),
+            ("embedded_hangul_filler", "called\u3164resident"),
+            ("embedded_vs1", "dean\ufe00rivera"),
+        )
+        for label, bad in fillers:
+            with self.subTest(field="resolver_ref", filler=label):
+                conn = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=True)
+                with self.assertRaises(ValueError):
+                    rr_mod.resolve_restore_reach_task(
+                        conn, tenant_id=TENANT_A, task_id=TASK_A,
+                        resolver_ref=bad, reason="called resident",
+                    )
+            with self.subTest(field="reason", filler=label):
+                conn = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=True)
+                with self.assertRaises(ValueError):
+                    rr_mod.resolve_restore_reach_task(
+                        conn, tenant_id=TENANT_A, task_id=TASK_A,
+                        resolver_ref="dean-rivera", reason=bad,
+                    )
+
+    def test_p1_3_proceed_to_wire_calls_utcoffset_once_on_flip_tz_clocks(self):
+        """[P1-3]: proceed_to_wire() invokes FlipTz.utcoffset() strictly ONCE per
+        clock and forwards identical UTC datetimes to prepare_proceed_to_wire
+        and proceed_to_wire_in_tx."""
+        win_tz = FlipTzInfo()
+        dc_tz = FlipTzInfo()
+        win_dt = datetime(2026, 8, 7, 14, 0, tzinfo=win_tz)
+        dc_dt = datetime(2026, 8, 7, 14, 5, tzinfo=dc_tz)
+        seen_prep: dict = {}
+        seen_tx: dict = {}
+        pinned_epoch = {
+            "approval": {"approval_id": APPROVAL_A, "live_tokens": [], "signed_snapshot_id": SNAPSHOT_A},
+            "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 0}},
+            "policy_cap": {"stored": True, "cap": 150, "version": 1, "window_seconds": 86400},
+            "graph_release": "rel/v1",
+        }
+
+        def _fake_prep(_conn, **kw):
+            seen_prep.update(kw)
+            return NOTICE_A, pinned_epoch
+
+        def _fake_in_tx(_cur, **kw):
+            seen_tx.update(kw)
+            return None
+
+        conn = _StrictConn(session_tenant=TENANT_A)
+        with (
+            mock.patch.object(dispatch_mod, "prepare_proceed_to_wire", side_effect=_fake_prep),
+            mock.patch.object(dispatch_mod, "proceed_to_wire_in_tx", side_effect=_fake_in_tx),
+        ):
+            dispatch_mod.proceed_to_wire(
+                conn,
+                tenant_id=TENANT_A,
+                outbox_id=OUTBOX_A,
+                claimant="worker-1",
+                window_clock=win_dt,
+                dual_control_request_id=DC_A,
+                dual_control_now=dc_dt,
+            )
+
+        self.assertEqual(win_tz.calls, 1)
+        self.assertEqual(dc_tz.calls, 1)
+        self.assertEqual(seen_prep["window_clock"], NOW_UTC)
+        self.assertEqual(seen_tx["window_clock"], NOW_UTC)
+        self.assertEqual(seen_prep["dual_control_now"], NOW_UTC + timedelta(minutes=5))
+        self.assertEqual(seen_tx["dual_control_now"], NOW_UTC + timedelta(minutes=5))
+
+    def test_p2_1_hostile_repr_eq_true_spoof_and_bool_as_int_hardening(self):
+        """[P2-1]: All 5 HostileRepr / EqTrueSpoof / bool-as-int leaks refused cleanly."""
+        # 1. _assert_connection_contract never calls repr() on untrusted autocommit / status
+        bad_ac_conn = _StrictConn(session_tenant=TENANT_A)
+        bad_ac_conn.autocommit = HostileRepr()
+        with self.assertRaises(ValueError):
+            dispatch_mod._assert_connection_contract(bad_ac_conn)
+
+        bad_st_conn = _StrictConn(session_tenant=TENANT_A, tx_status=HostileRepr())
+        with self.assertRaises(ValueError):
+            dispatch_mod._assert_connection_contract(bad_st_conn)
+
+        # 2. prepare_proceed_to_wire & proceed_to_wire_in_tx reject non-exact-str / HostileRepr / EqTrueSpoof claimant
+        for bad_claimant in (HostileRepr(), EqTrueSpoof(), "", CrossTenantStr("worker-1", "worker-1")):
+            conn_p = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=True)
+            with self.assertRaises(ValueError):
+                dispatch_mod.prepare_proceed_to_wire(
+                    conn_p, tenant_id=TENANT_A, outbox_id=OUTBOX_A, claimant=bad_claimant,
+                )
+            conn_tx = _StrictConn(
+                session_tenant=TENANT_A, tx_status=TransactionStatus.INTRANS, forbid_domain_sql=True,
+            )
+            with self.assertRaises(ValueError):
+                dispatch_mod.proceed_to_wire_in_tx(
+                    conn_tx.cursor(), tenant_id=TENANT_A, outbox_id=OUTBOX_A,
+                    claimant=bad_claimant, notice_id=NOTICE_A,
+                )
+
+        # 3. proceed_to_wire_in_tx validates pinned_approval_id (rejects EqTrueSpoof / HostileRepr / non-UUID)
+        for bad_aid in (EqTrueSpoof(), HostileRepr(), "not-a-uuid"):
+            conn_tx = _StrictConn(
+                session_tenant=TENANT_A, tx_status=TransactionStatus.INTRANS, forbid_domain_sql=True,
+            )
+            with self.assertRaises(ValueError):
+                dispatch_mod.proceed_to_wire_in_tx(
+                    conn_tx.cursor(), tenant_id=TENANT_A, outbox_id=OUTBOX_A,
+                    claimant="worker-1", notice_id=NOTICE_A, pinned_approval_id=bad_aid,
+                )
+
+        # 4. claim_for_send requires exact int lease_seconds (rejects bool, int subclass, float, HostileRepr)
+        for bad_lease in (True, False, SpoofIntIso(60), 60.0, "60", HostileRepr()):
+            conn_c = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=True)
+            with self.assertRaises(ValueError):
+                dispatch_mod.claim_for_send(
+                    conn_c, tenant_id=TENANT_A, outbox_id=OUTBOX_A,
+                    claimant="worker-1", lease_seconds=bad_lease,  # type: ignore[arg-type]
+                )
+
+        # 5. verify_hold_epoch rejects bare str/bytes & HostileRepr elements in routable_channels without repr()
+        for bad_rc in ("sms", b"sms", [HostileRepr()], [CrossTenantStr("sms", "sms")]):
+            conn_v = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=True)
+            with self.assertRaises(ValueError):
+                dispatch_mod.verify_hold_epoch(
+                    conn_v, tenant_id=TENANT_A, notice_id=NOTICE_A,
+                    routable_channels=bad_rc,  # type: ignore[arg-type]
+                )
 
 
 if __name__ == "__main__":

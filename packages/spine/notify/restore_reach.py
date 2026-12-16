@@ -228,6 +228,50 @@ _PG_UUID_RE = re.compile(
     r"|[0-9a-fA-F]{32})"
 )
 
+#: Invisible blank fillers and variation selectors whose Unicode category is
+#: not `C*`/`Z*` (mirrors `dual_control._FORBIDDEN_CODEPOINTS` /
+#: `serious_event._NON_VISIBLE_EXTRA`), rejected in `resolve_restore_reach_task`.
+_NON_VISIBLE_BLANK_CODEPOINTS: frozenset[int] = frozenset({
+    0x034F,  # COMBINING GRAPHEME JOINER
+    0x061C,  # ARABIC LETTER MARK
+    0x115F,  # HANGUL CHOSEONG FILLER
+    0x1160,  # HANGUL JUNGSEONG FILLER
+    0x17B4,  # KHMER VOWEL INHERENT AQ
+    0x17B5,  # KHMER VOWEL INHERENT AA
+    *range(0x180B, 0x1810),  # MONGOLIAN FREE VARIATION SELECTORS 1..4 + VOWEL SEPARATOR
+    0x2800,  # BRAILLE PATTERN BLANK
+    0x3164,  # HANGUL FILLER
+    0xFFA0,  # HALFWIDTH HANGUL FILLER
+    0x13441,  # EGYPTIAN HIEROGLYPH FULL BLANK
+    0x13442,  # EGYPTIAN HIEROGLYPH HALF BLANK
+    0x16FE4,  # KHITAN SMALL SCRIPT FILLER
+    0x1BC9D,  # DUPLOYAN THICK LETTER SELECTOR
+    0x1D159,  # MUSICAL SYMBOL NULL NOTEHEAD
+    *range(0xFE00, 0xFE10),  # VARIATION SELECTORS 1..16
+    *range(0xE0100, 0xE01F0),  # VARIATION SELECTORS SUPPLEMENT
+})
+
+
+def _require_resolve_line(value: object, *, empty_message: str, field: str) -> str:
+    """Enforce exact-`str` single-line visibility AND reject invisible blank
+    fillers / variation selectors (alone or embedded), returning `.strip()` once."""
+    text = require_visible_single_line(
+        value, empty_message=empty_message, field=field,
+    )
+    if any(ord(ch) in _NON_VISIBLE_BLANK_CODEPOINTS for ch in text):
+        if not any(
+            ch.isprintable()
+            and not ch.isspace()
+            and ord(ch) not in _NON_VISIBLE_BLANK_CODEPOINTS
+            for ch in text
+        ):
+            raise ValueError(empty_message)
+        raise ValueError(
+            f"{field} must not contain invisible blank filler or "
+            "variation-selector characters"
+        )
+    return text.strip()
+
 
 def _canonical_pg_uuid(value: object, *, field: str) -> str:
     """Validate a caller-supplied PostgreSQL UUID (`exact str` or `exact uuid.UUID`)
@@ -1540,15 +1584,15 @@ def resolve_restore_reach_task(
         with conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             assert_session_tenant(cur, tenant_id)
-            clean_resolver = require_visible_single_line(
+            clean_resolver = _require_resolve_line(
                 resolver_ref,
                 empty_message=(
                     "a last-inch task is closed by a NAMED human — a person dropped "
                     "off this queue by nobody is a walk nobody is accountable for"
                 ),
                 field="resolver_ref",
-            ).strip()
-            clean_reason = require_visible_single_line(
+            )
+            clean_reason = _require_resolve_line(
                 reason,
                 empty_message=(
                     "closing the last inch carries its reason: how this person was "
@@ -1557,7 +1601,7 @@ def resolve_restore_reach_task(
                     "word alone"
                 ),
                 field="reason",
-            ).strip()
+            )
             task_id = _canonical_pg_uuid(task_id, field="task_id")
             # Same notice -> task lock order as the opener, including when
             # the opener has not created its first task yet (G-J3-e).
