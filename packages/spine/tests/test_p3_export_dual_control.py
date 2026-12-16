@@ -18,6 +18,8 @@ import hashlib
 import inspect
 import os
 import pathlib
+import shutil
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
@@ -35,6 +37,7 @@ from packages.spine.proof import export_subjects as subjects_mod
 from packages.spine.proof.verify import VerifyResult
 from packages.spine.store.anchor import tenant_root
 from packages.spine.store.merkle import leaf_hash, merkle_root
+from packages.spine.tests.local_tsa import _generate_local_tsa
 from packages.spine.tests.test_p3_two_human_dual_control import (
     BASE_NOW,
     T1,
@@ -1266,6 +1269,10 @@ class ExportDualControlWiringTests(unittest.TestCase):
         def _fake_commit(conn, tid, cid, action, payload_fn, **kw):
             committed.append((cid, action, payload_fn(None)))
 
+        tsa_dir = tempfile.mkdtemp(prefix="libration-p3-dc-")
+        self.addCleanup(shutil.rmtree, tsa_dir, True)
+        _generate_local_tsa(tsa_dir)
+        ca_pem = pathlib.Path(tsa_dir, "ca.crt").read_bytes()
         with (
             patch.object(_ExportFakeCursor, "execute", _term_execute),
             patch.object(worker_mod, "complete_recalls", return_value=0),
@@ -1288,7 +1295,7 @@ class ExportDualControlWiringTests(unittest.TestCase):
                 self.conn,
                 tenant_id=T1,
                 sign=lambda q: q,
-                trusted_ca_pem=b"fictional-ca",
+                trusted_ca_pem=ca_pem,
             )
         self.assertEqual(out["resolved"], 1)
         self.assertEqual(out["held"], [])

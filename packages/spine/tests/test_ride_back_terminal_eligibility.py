@@ -1,6 +1,9 @@
 """Fictional lapsed-ask terminal behavior through the worker and state engine."""
 
 import json
+import pathlib
+import shutil
+import tempfile
 import unittest
 from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
@@ -10,6 +13,7 @@ from psycopg.pq import TransactionStatus
 
 from packages.spine import page_delivery, ride_back, worker
 from packages.spine.proof import export as proof_export
+from packages.spine.tests.local_tsa import _generate_local_tsa
 
 TENANT = "00000000-0000-4000-8000-000000000001"
 CARD = "00000000-0000-4000-8000-000000000002"
@@ -131,6 +135,13 @@ class FictionalStore:
 
 
 class FictionalTerminalEligibility(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tsa_dir = tempfile.mkdtemp(prefix="libration-rb-elig-")
+        cls.addClassCleanup(shutil.rmtree, cls._tsa_dir, True)
+        _generate_local_tsa(cls._tsa_dir)
+        cls.ca_pem = pathlib.Path(cls._tsa_dir, "ca.crt").read_bytes()
+
     def setUp(self):
         self.store = FictionalStore()
         for name, result in (
@@ -169,7 +180,7 @@ class FictionalTerminalEligibility(unittest.TestCase):
 
     def beat(self):
         out = worker.beat(self.store, tenant_id=TENANT, sign=lambda value: value,
-                          trusted_ca_pem=b"fictional test authority")
+                          trusted_ca_pem=self.ca_pem)
         self.assertEqual(out["errors"], {})
         return out["terminal"]
 
