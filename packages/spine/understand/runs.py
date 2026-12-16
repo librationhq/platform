@@ -66,12 +66,17 @@ from typing import Any, NamedTuple
 
 from pydantic import ValidationError
 
+from packages.spine.reasons import (
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.store.envelope import (
     _lock_slice, content_commitment, ensure_envelope)
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.contracts import (
     Abstained, CLAIM_TYPES, MODEL_DECLINABLE_CAUSES, STEPS,
 )
+from packages.spine.understand.taxonomy import require_taxonomy_leaves
 
 #: The two literals this module may stage, as an explicit map rather
 #: than an inline conditional. Explicit because the closed vocabulary is
@@ -236,7 +241,25 @@ REPORT_REF_PREFIX = "report:"
 
 def report_ref(report_id) -> str:
     """The `source_refs` entry naming one report as an ancestor."""
-    return f"{REPORT_REF_PREFIX}{report_id}"
+    canonical = require_canonical_uuid(report_id, field="report_id")
+    return f"{REPORT_REF_PREFIX}{canonical}"
+
+
+def _require_ref_seq(name: str, refs: object) -> list[str]:
+    """Require an exact `list` or `tuple` whose elements are all exact `str`."""
+    t = type(refs)
+    if t is not list and t is not tuple:
+        raise ValueError(
+            f"{name} must be a list or tuple of str, got {t.__name__}"
+        )
+    out: list[str] = []
+    for item in refs:
+        if type(item) is not str:
+            raise ValueError(
+                f"{name} entries must be exact str, got {type(item).__name__}"
+            )
+        out.append(item)
+    return out
 
 
 def _withhold_prose(body: dict) -> tuple[dict, list[str]]:
@@ -328,8 +351,9 @@ def _prose_slice(conn, tenant_id: str, refs: list[str]):
     with two reports … so today every card reaching this queue carries
     exactly one"*.
     """
+    clean_refs = _require_ref_seq("source_refs", refs)
     ids = []
-    for ref in refs:
+    for ref in clean_refs:
         if not ref.startswith(REPORT_REF_PREFIX):
             continue
         try:
@@ -337,7 +361,11 @@ def _prose_slice(conn, tenant_id: str, refs: list[str]):
             # parsed here rather than handed to the database, which would
             # raise and take the whole seal down with it (the same reason
             # `spine.try_uuid` exists on the read side).
-            ids.append(str(uuid.UUID(ref[len(REPORT_REF_PREFIX):])))
+            ids.append(
+                require_canonical_uuid(
+                    ref[len(REPORT_REF_PREFIX):], field="source_ref"
+                )
+            )
         except ValueError:
             continue
     if not ids:
@@ -429,6 +457,8 @@ def parse_response(step: str, response: Any,
     other way to decline at all. The declination is read here, at the
     same wall the claim is, so it can never depend on a caller's habit.
     """
+    if step == "u2" and leaves is not None:
+        leaves = require_taxonomy_leaves(leaves)
     if isinstance(response, Abstained):
         return response
     if isinstance(response, dict) and response.get("abstained") is True:
@@ -461,11 +491,8 @@ def parse_response(step: str, response: Any,
         return Abstained(cause=declined.cause,
                          detail=declined.detail[:200] if declined.detail
                          else None)
-    if step == "u2" and leaves is None:
-        raise ValueError(
-            "u2 needs its ratified taxonomy release — a leaf sealed "
-            "against no vocabulary can never be re-read (taxonomy law 8: "
-            "historical cards keep their version)")
+    if step == "u2":
+        leaves = require_taxonomy_leaves(leaves)
     try:
         claim = CLAIM_TYPES[step].model_validate(response)
     except ValidationError as exc:
@@ -605,14 +632,50 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
     operator as claims, "the system degrades to a good inbox, never to
     silence".
     """
-    if step not in STEPS:
+    if type(step) is not str or step not in STEPS:
         raise ValueError(f"unknown U-step {step!r}")
+    model_id = require_visible_single_line(model_id, field="model_id")
+    model_version = require_visible_single_line(
+        model_version, field="model_version"
+    )
+    if model_served is not None:
+        model_served = require_visible_single_line(
+            model_served, field="model_served"
+        )
+    if provider is not None:
+        from packages.spine.understand.router import PROVIDERS
+        if type(provider) is not str or provider not in PROVIDERS:
+            raise ValueError(
+                f"unknown provider {provider!r} — must be None or a "
+                "registered router.PROVIDERS key"
+            )
+    if latency_ms is not None and (type(latency_ms) is not int or latency_ms < 0):
+        raise ValueError(
+            f"latency_ms must be None or a non-negative int, got {latency_ms!r}"
+        )
+    if tokens_in is not None and (type(tokens_in) is not int or tokens_in < 0):
+        raise ValueError(
+            f"tokens_in must be None or a non-negative int, got {tokens_in!r}"
+        )
+    if tokens_out is not None and (type(tokens_out) is not int or tokens_out < 0):
+        raise ValueError(
+            f"tokens_out must be None or a non-negative int, got {tokens_out!r}"
+        )
+    if type(tokens_estimated) is not bool:
+        raise ValueError(
+            f"tokens_estimated must be a bool, got {tokens_estimated!r}"
+        )
+    clean_input_refs = _require_ref_seq("input_refs", input_refs)
+    clean_source_refs = (
+        None if source_refs is None
+        else _require_ref_seq("source_refs", source_refs)
+    )
     # X-2's shield ancestry. REQUIRED and non-empty: the shield resolves
     # at READ time from every ancestor's CURRENT level, so a row with no
     # ancestors renders unshielded — forever, in a table that forbids
     # repair. The first version defaulted it to `[]` while `input_refs`
     # carried the very same refs, and every test omitted it.
-    refs = list(source_refs) if source_refs else list(input_refs)
+    refs = clean_source_refs if clean_source_refs else clean_input_refs
     if not refs:
         raise ValueError(
             "source_refs (X-2 shield ancestry) may not be empty — this row "
@@ -687,7 +750,7 @@ def record_step(conn, *, tenant_id: str, card_id: str, step: str,
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, "
                 "%s, %s, %s, %s) RETURNING run_id",
                 (tenant_id, card_id, step, model_id, model_version,
-                 prompt_hash(prompt), json.dumps(input_refs),
+                 prompt_hash(prompt), json.dumps(clean_input_refs),
                  json.dumps(body), confidence, tokens_in, tokens_out,
                  tokens_estimated, latency_ms, json.dumps(refs), provider,
                  model_served))

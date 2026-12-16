@@ -81,34 +81,98 @@ schema act with its own door.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
+import math
+import re
+
+#: Strict ASCII decimal grammar (no whitespace, underscores, NaN/Infinity).
+_STRICT_DECIMAL_RE = re.compile(
+    r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$"
+)
+
+
+def _require_non_negative_finite_decimal(name: str, value: object) -> Decimal:
+    """Require an exact finite non-negative `Decimal` (accepting exact
+    `Decimal`, exact `int`, or strict ASCII decimal `str` from JSONB `->>`).
+
+    Rejects `bool`, `float`, subclasses of `Decimal`/`int`/`str`, negative
+    values, `NaN`, `sNaN`, `Infinity`, `-Infinity`, and malformed strings so
+    neither IEEE-754 rounding undercount nor `0 * inf = NaN` can fail open.
+    """
+    t = type(value)
+    if t is Decimal:
+        dec = value
+    elif t is int:
+        dec = Decimal(value)
+    elif t is str:
+        if _STRICT_DECIMAL_RE.fullmatch(value) is None:
+            raise ValueError(
+                f"{name} must be a finite non-negative decimal, got {value!r}"
+            )
+        try:
+            dec = Decimal(value)
+        except InvalidOperation:
+            raise ValueError(
+                f"{name} must be a finite non-negative decimal, got {value!r}"
+            ) from None
+    else:
+        raise ValueError(
+            f"{name} must be a finite non-negative decimal, got {value!r}"
+        )
+    if not dec.is_finite() or dec < 0:
+        raise ValueError(
+            f"{name} must be a finite non-negative decimal, got {value!r}"
+        )
+    return Decimal(0) if dec == 0 else dec
 
 
 def _month_window(now: datetime) -> tuple[datetime, datetime]:
-    """[first-of-this-month 00:00, first-of-next-month 00:00) in `now`'s
-    own tz. Computed in Python so the month boundary is ONE explicit
-    place a reviewer can see — not a `date_trunc` buried in SQL whose
-    result would silently follow the database session's timezone."""
-    # `now` must be tz-aware, or the bounds compare naive against a
-    # `timestamptz` column and silently mis-bucket a run at the month
-    # boundary. Every caller passes UTC (the public readers default to
-    # `datetime.now(timezone.utc)`); a naive `now` is a caller bug, so
-    # fail loud rather than miscount a budget.
-    assert now.tzinfo is not None, "spend month window needs a tz-aware `now`"
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    """[first-of-this-month 00:00Z, first-of-next-month 00:00Z) in UTC.
+
+    Computed in Python so the month boundary is ONE explicit place a reviewer
+    can see — not a `date_trunc` buried in SQL whose result would silently
+    follow the database session's timezone.
+
+    Enforces exact `type(now) is datetime`, reads `utcoffset()` exactly ONCE,
+    verifies `type(offset) is timedelta` and `abs(offset) < timedelta(hours=24)`,
+    and normalizes directly to UTC via datetime arithmetic (never calling
+    `astimezone()` twice, defeating `FlipTz` and `FalsyDatetime` bypasses).
+    """
+    if type(now) is not datetime:
+        raise ValueError(
+            f"spend month window needs an exact datetime, got {type(now).__name__}"
+        )
+    tz = now.tzinfo
+    if tz is None:
+        raise ValueError("spend month window needs a tz-aware `now`")
+    offset = tz.utcoffset(now)
+    if type(offset) is not timedelta or abs(offset) >= timedelta(hours=24):
+        raise ValueError(
+            f"spend month window needs a valid utcoffset within (-24h, +24h), got {offset!r}"
+        )
+    try:
+        utc_now = datetime(
+            now.year, now.month, now.day,
+            now.hour, now.minute, now.second, now.microsecond,
+            tzinfo=timezone.utc,
+        ) - offset
+    except OverflowError:
+        raise ValueError("spend month window timestamp overflow") from None
+    start = datetime(utc_now.year, utc_now.month, 1, tzinfo=timezone.utc)
     if start.month == 12:
-        nxt = start.replace(year=start.year + 1, month=1)
+        if start.year == 9999:
+            raise ValueError("spend month window next-month year overflow")
+        nxt = datetime(start.year + 1, 1, 1, tzinfo=timezone.utc)
     else:
-        nxt = start.replace(month=start.month + 1)
+        nxt = datetime(start.year, start.month + 1, 1, tzinfo=timezone.utc)
     return start, nxt
 
 
-def _ceiling(conn) -> tuple[float, float, float] | None:
-    """The ratified ceiling and its seeded price basis, as
-    `(usd_month, usd_per_mtok_in, usd_per_mtok_out)` — or `None` when no
-    `ai_spend_ceiling` row exists. The `send_policy_value_is_typed`
-    constraint (0080) has already guaranteed all three keys are present
-    and numeric on any row that exists, so the cast is total."""
+def _ceiling(conn) -> tuple[Decimal, Decimal, Decimal] | None:
+    """The ratified ceiling and its seeded price basis, as exact finite
+    non-negative `Decimal`s `(usd_month, usd_per_mtok_in, usd_per_mtok_out)`
+    — or `None` when no `ai_spend_ceiling` row exists."""
     with conn.cursor() as cur:
         cur.execute(
             "SELECT value->>'usd_month', value->>'usd_per_mtok_in', "
@@ -117,12 +181,17 @@ def _ceiling(conn) -> tuple[float, float, float] | None:
         row = cur.fetchone()
     if row is None:
         return None
-    return (float(row[0]), float(row[1]), float(row[2]))
+    return (
+        _require_non_negative_finite_decimal("usd_month", row[0]),
+        _require_non_negative_finite_decimal("usd_per_mtok_in", row[1]),
+        _require_non_negative_finite_decimal("usd_per_mtok_out", row[2]),
+    )
 
 
 def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
-                  rate_in: float, rate_out: float) -> float:
-    """`tenant_id`'s spend in `[start, nxt)`, priced PER ROW (D-094, 0105):
+                  rate_in: Decimal, rate_out: Decimal) -> Decimal:
+    """`tenant_id`'s spend in `[start, nxt)`, priced PER ROW (D-094, 0105) in
+    exact PostgreSQL `numeric` and returned as an exact finite `Decimal`:
     a run whose `provider` is set and whose `(provider, model_id)` carries a
     FOUNDER_RATIFIED `ai_model_prices` row (latest `ratified_at` wins, id as
     the tiebreak) is priced by THAT row; every other row — history's NULL
@@ -153,13 +222,16 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
     `tokens_estimated = true` (0117), so the storm is priced; a NULL here
     is only the never-dispatched/skipped class the ceiling truly owes
     nothing for."""
+    dec_in = _require_non_negative_finite_decimal("rate_in", rate_in)
+    dec_out = _require_non_negative_finite_decimal("rate_out", rate_out)
     with conn.cursor() as cur:
         cur.execute(
             "SELECT coalesce(sum("
-            "         coalesce(a.tokens_in, 0) / 1e6"
-            "           * coalesce(p.usd_per_mtok_in, %s)"
-            "       + coalesce(a.tokens_out, 0) / 1e6"
-            "           * coalesce(p.usd_per_mtok_out, %s)), 0) "
+            "         coalesce(a.tokens_in, 0)::numeric"
+            "           * coalesce(p.usd_per_mtok_in, %s::numeric)"
+            "       + coalesce(a.tokens_out, 0)::numeric"
+            "           * coalesce(p.usd_per_mtok_out, %s::numeric)"
+            "       ) * 0.000001::numeric, 0::numeric) "
             "FROM spine.ai_runs a "
             "LEFT JOIN LATERAL ("
             "  SELECT usd_per_mtok_in, usd_per_mtok_out "
@@ -171,9 +243,9 @@ def _priced_spend(conn, tenant_id: str, start: datetime, nxt: datetime,
             ") p ON true "
             "WHERE a.tenant_id = %s "
             "  AND a.created_at >= %s AND a.created_at < %s",
-            (rate_in, rate_out, tenant_id, start, nxt))
+            (dec_in, dec_out, tenant_id, start, nxt))
         (usd,) = cur.fetchone()
-    return float(usd)
+    return _require_non_negative_finite_decimal("spend", usd)
 
 
 def spend_this_month_usd(conn, *, tenant_id: str,
@@ -182,12 +254,17 @@ def spend_this_month_usd(conn, *, tenant_id: str,
     Returns `0.0` when no ceiling row exists (no price basis to value the
     tokens against). Public so the operator console can SHOW the figure,
     not only gate on it."""
+    effective_now = datetime.now(timezone.utc) if now is None else now
+    start, nxt = _month_window(effective_now)
     ceiling = _ceiling(conn)
     if ceiling is None:
         return 0.0
     _, rate_in, rate_out = ceiling
-    start, nxt = _month_window(now or datetime.now(timezone.utc))
-    return _priced_spend(conn, tenant_id, start, nxt, rate_in, rate_out)
+    spent = _priced_spend(conn, tenant_id, start, nxt, rate_in, rate_out)
+    out = float(spent)
+    if not math.isfinite(out):
+        raise ValueError(f"spend_this_month_usd overflowed float: {spent!r}")
+    return out
 
 
 def spend_ceiling_reached(conn, *, tenant_id: str,
@@ -196,10 +273,11 @@ def spend_ceiling_reached(conn, *, tenant_id: str,
     ratified ceiling. `>=` makes the ceiling a wall — a pass that would
     land exactly on it does not run. No ceiling row → `False` (nothing to
     enforce)."""
+    effective_now = datetime.now(timezone.utc) if now is None else now
+    start, nxt = _month_window(effective_now)
     ceiling = _ceiling(conn)
     if ceiling is None:
         return False
     usd_month, rate_in, rate_out = ceiling
-    start, nxt = _month_window(now or datetime.now(timezone.utc))
     return _priced_spend(conn, tenant_id, start, nxt,
                          rate_in, rate_out) >= usd_month

@@ -52,6 +52,37 @@ caller passes it or the call raises.
 """
 from __future__ import annotations
 
+from types import MappingProxyType
+
+
+def require_taxonomy_leaves(
+    leaves: object,
+) -> dict[str, bool] | MappingProxyType:
+    """Validate that `leaves` is a non-empty exact `dict` or
+    `MappingProxyType` mapping exact `str` leaf names to exact `bool`
+    routing flags.
+
+    Uses identity checks (`is`) rather than `isinstance` or `in (...)` so
+    bare strings (e.g. `"issue-taxonomy/v0"`), empty dicts, lists, `dict`
+    subclasses, and metaclass `__eq__` spoofs fail closed with `ValueError`.
+    """
+    t = type(leaves)
+    if t is not dict and t is not MappingProxyType:
+        raise ValueError(
+            "u2 needs a ratified taxonomy release mapping (non-empty dict or "
+            f"MappingProxyType), got {t.__name__}"
+        )
+    if len(leaves) == 0:
+        raise ValueError(
+            "u2 needs a non-empty ratified taxonomy release mapping"
+        )
+    for k, v in leaves.items():
+        if type(k) is not str or type(v) is not bool:
+            raise ValueError(
+                "taxonomy release mapping must map exact str leaf -> exact bool routing"
+            )
+    return leaves
+
 
 def load_release(conn, release_id: str) -> dict[str, bool]:
     """leaf → does-it-route, for ONE ratified release. Raises if unknown.
@@ -97,4 +128,7 @@ def routes_to_a_team(leaves: dict[str, bool], leaf: str) -> bool:
     direction, and §5.0's rule for genuine ambiguity is that elevation
     fails safe.
     """
-    return leaves.get(leaf, False)
+    validated = require_taxonomy_leaves(leaves)
+    if type(leaf) is not str:
+        return False
+    return validated.get(leaf, False)
