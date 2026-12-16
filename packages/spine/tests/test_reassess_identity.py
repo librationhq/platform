@@ -322,12 +322,20 @@ class IdentityEvidenceBoundary(unittest.TestCase):
     B = "00000000-0000-4000-8000-000000001002"
 
     class Rows:
-        def __init__(self, rows):
+        def __init__(self, rows, tenant=T1):
             self.rows = rows
+            self.tenant = tenant
             self.queries = []
+            self._one = None
 
-        def execute(self, query, params):
+        def execute(self, query, params=None):
+            if query == "SELECT spine.current_tenant()":
+                self._one = (self.tenant,)
+                return
             self.queries.append((query, params))
+
+        def fetchone(self):
+            return self._one
 
         def fetchall(self):
             return self.rows
