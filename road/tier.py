@@ -417,8 +417,9 @@ def _build_word_index(tests):
         tokens.update(text.split())
     token_list = list(tokens)
     present_chars = set("".join(token_list))
+    stride = token_list[::16]
     freq = {}
-    for w in token_list[::16]:
+    for w in stride:
         for ch in set(w):
             freq[ch] = freq.get(ch, 0) + 1
     return {
@@ -426,6 +427,7 @@ def _build_word_index(tests):
         "token_list": token_list,
         "present_chars": present_chars,
         "freq": freq,
+        "char_limit": max(1, len(stride) // 4),
         "by_char": {},
         "by_tail": {},
         "tail_hits": {},
@@ -459,7 +461,7 @@ def _token_contains(name, idx):
     by_char = idx["by_char"]
     if rch in by_char:
         return name in by_char[rch]
-    if len(by_char) < _MAX_CHAR_BUCKETS:
+    if len(by_char) < _MAX_CHAR_BUCKETS and idx["freq"].get(rch, 0) <= idx["char_limit"]:
         sub = "\n".join(w for w in idx["token_list"] if rch in w)
         by_char[rch] = sub
         return name in sub

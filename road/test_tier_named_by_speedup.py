@@ -1,9 +1,15 @@
-"""Regression and soundness tests for road/tier.py walled() and indexed named_by()."""
+"""Regression and soundness tests for road/tier.py walled() and indexed named_by().
+    python3 -I -B road/test_tier_named_by_speedup.py"""
+import os
 import random
 import string
+import sys
 import unittest
 
-from road import tier
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import tier  # noqa: E402
 
 
 def _plain_named_by(path, tests):
@@ -138,6 +144,20 @@ class TestTierNamedBySpeedup(unittest.TestCase):
             self.assertIsNone(tier.named_by(miss_path, tests))
         idx = tier._words[id(tests)][1]
         self.assertEqual(len(idx["by_char"]), tier._MAX_CHAR_BUCKETS)
+        self.assertIsNotNone(idx["joined"])
+
+    def test_high_frequency_char_falls_back_to_joined_without_allocating_bucket(self):
+        # Every token contains 'a' and 'b', so both exceed char_limit (25% of sampled tokens)
+        tokens = [f"ab_tok_{i}" for i in range(160)]
+        tests = {
+            "packages/spine/tests/test_common_a.py": "\n".join(tokens[:80]),
+            "packages/spine/tests/test_common_b.py": "\n".join(tokens[80:]) + "\nab_hit\n",
+        }
+        # 2-char names (tail == "") made solely of high-frequency chars fall back to joined without creating by_char buckets
+        self.assertEqual(tier.named_by("docs/ab", tests), "packages/spine/tests/test_common_a.py")
+        self.assertIsNone(tier.named_by("docs/ba", tests))
+        idx = tier._words[id(tests)][1]
+        self.assertEqual(idx["by_char"], {})
         self.assertIsNotNone(idx["joined"])
 
 
