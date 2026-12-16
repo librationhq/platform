@@ -1,6 +1,7 @@
 """Read and durably publish an ordinary tranche result on a local POSIX filesystem."""
 import fcntl
 import json
+import math
 import os
 import stat
 from contextlib import contextmanager
@@ -32,6 +33,13 @@ def _reject_constant(token):
     raise ValueError(f"checkpoint contains non-standard JSON constant {token!r}")
 
 
+def _finite_float(token):
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"checkpoint contains non-finite JSON number {token!r}")
+    return value
+
+
 def _unique_object(pairs):
     obj = {}
     for key, value in pairs:
@@ -46,6 +54,7 @@ def read_publication(path):
     record = json.loads(
         contents.decode("utf-8"),
         parse_constant=_reject_constant,
+        parse_float=_finite_float,
         object_pairs_hook=_unique_object,
     )
     if not isinstance(record, dict) or not isinstance(record.get("results"), list):
@@ -71,7 +80,7 @@ def read_results(path):
 
 def save(path, record):
     """Publish all rows together, keeping the previous file until the new one is synced."""
-    save_bytes(path, json.dumps(record, indent=1, default=str).encode("utf-8"))
+    save_bytes(path, json.dumps(record, indent=1, allow_nan=False, default=str).encode("utf-8"))
 
 
 def save_bytes(path, data):
@@ -84,7 +93,7 @@ def save_bytes(path, data):
             except FileNotFoundError:
                 pass  # A new result keeps the staged file's private mode.
             else:
-                os.fchmod(stream.fileno(), stat.S_IMODE(mode))
+                os.fchmod(stream.fileno(), mode & 0o777)
             if stream.write(data) != len(data):
                 raise OSError("incomplete checkpoint write")
             stream.flush()
@@ -103,6 +112,36 @@ def _sync_directory(path):
         os.close(directory)
 
 
+def _verify_existing_archive(target, data):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0)
+    try:
+        fd = os.open(target, flags)
+    except OSError as exc:
+        raise ValueError("existing resume archive cannot be verified safely") from exc
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise ValueError("existing resume archive must be a regular file")
+        if st.st_nlink != 1:
+            raise ValueError("existing resume archive must not be hardlinked")
+        if (st.st_mode & 0o7777) != 0o400:
+            raise ValueError("existing resume archive must have mode 0400")
+        chunks = []
+        total = 0
+        while True:
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > len(data):
+                raise ValueError("existing resume archive disagrees with its contents")
+            chunks.append(chunk)
+        if b"".join(chunks) != data:
+            raise ValueError("existing resume archive disagrees with its contents")
+    finally:
+        os.close(fd)
+
+
 def archive(path, data):
     """Make the preceding publication recoverable before replacing it."""
     digest = sha256(data).hexdigest()
@@ -118,8 +157,7 @@ def archive(path, data):
             try:
                 os.link(staged, target)
             except FileExistsError:
-                if target.is_symlink() or target.read_bytes() != data:
-                    raise ValueError("existing resume archive disagrees with its contents")
+                _verify_existing_archive(target, data)
             _sync_directory(target.parent)
         finally:
             staged.unlink(missing_ok=True)

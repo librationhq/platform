@@ -24,6 +24,7 @@ of each fire's own record; this script stamps attempt ordinals only).
 from __future__ import annotations
 
 import json
+import math
 import os
 import pathlib
 import subprocess
@@ -42,6 +43,33 @@ PROGRESS = "PROGRESS"      # at least one new row shows the wire actually served
 REAL_STOP = "REAL_STOP"    # the stop law fired on an hour that was serving
 COMPLETE = "COMPLETE"      # 59/59, no stop
 NO_NEW_ROWS = "NO_NEW_ROWS"
+
+_NON_SPEAKING_CAUSES = frozenset({
+    "first_progress",
+    "not_dispatched",
+    "card_deadline",
+    "timeout",
+    "hard_timeout",
+    "transport_error",
+    "breaker_open",
+    "spend_ceiling",
+})
+
+
+def _is_non_speaking_u1_disagreement(line: str) -> bool:
+    if "ABSTAINED" in line:
+        return True
+    prefix = "u1: case says cause "
+    marker = ", the machine says "
+    if line.startswith(prefix) and marker in line:
+        machine_part = line.rsplit(marker, 1)[1].strip()
+        if machine_part == "None":
+            return True
+        if (len(machine_part) >= 2
+                and machine_part[0] == machine_part[-1]
+                and machine_part[0] in ("'", '"')):
+            return machine_part[1:-1] in _NON_SPEAKING_CAUSES
+    return False
 
 
 def classify_fire(prev_rows, record) -> str:
@@ -62,19 +90,48 @@ def classify_fire(prev_rows, record) -> str:
     new = rows[len(prev_rows):]
     if not new:
         return NO_NEW_ROWS
-    def spoke(row):
-        if row.get("passed"):
+    has_stop = bool(record.get("stop"))
+    stop_diag = record.get("stop_diagnosis")
+
+    def spoke(row, *, is_stop_row=False):
+        if type(row) is not dict:
+            return False
+        if "route" in row:
+            route = row["route"]
+            if type(route) is not str or route.startswith("RUNNER_ERROR"):
+                return False
+        row_diag = row.get("stop_diagnosis")
+        if row_diag is not None and (type(row_diag) is not dict or row_diag.get("u1_answered") is not True):
+            return False
+        if is_stop_row and stop_diag is not None and (
+            type(stop_diag) is not dict or stop_diag.get("u1_answered") is not True
+        ):
+            return False
+        if row.get("passed") is True:
             return True
-        u1 = [d for d in row.get("disagreements", [])
-              if d.startswith("u1")]
-        return bool(u1) and "ABSTAINED" not in u1[0]
+        disagreements = row.get("disagreements")
+        if not isinstance(disagreements, list):
+            return False
+        u1 = [d for d in disagreements
+              if type(d) is str and (d.startswith("u1:") or d.startswith("u1."))]
+        return bool(u1) and not any(_is_non_speaking_u1_disagreement(d) for d in u1)
+
     def billed_within_fire():
-        spends = [(r.get("spend_total_usd") or 0.0) for r in new]
+        spends = []
+        for r in new:
+            raw = r.get("spend_total_usd") if type(r) is dict else None
+            spends.append(
+                float(raw) if (type(raw) is int or type(raw) is float) and math.isfinite(raw) else 0.0
+            )
         if spends and spends[0] > 0.001:
             return True
         return any(b - a > 0.001 for a, b in zip(spends, spends[1:]))
-    any_served = any(spoke(r) for r in new) or billed_within_fire()
-    if record.get("stop"):
+
+    any_served = any(
+        spoke(r, is_stop_row=(has_stop and idx == len(new) - 1))
+        for idx, r in enumerate(new)
+    ) or billed_within_fire()
+    if has_stop:
         return REAL_STOP if any_served else WIRE_BAD
     if len(rows) >= 59:
         return COMPLETE
