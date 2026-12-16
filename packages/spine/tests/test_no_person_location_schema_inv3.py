@@ -88,7 +88,6 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0024_the_queue_filters_early.sql": ("8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d", "D"),
     "0025_raw_is_not_understood.sql": ("4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b", "D"),
     "0026_declined_is_not_understood.sql": ("41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e", "D"),
-    "0027_the_comment_says_four_states.sql": ("2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd", "D"),
     "0028_the_evidence_and_its_read_time_shield.sql": ("df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb", "D"),
     "0029_the_shield_learns_about_shredding.sql": ("b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff", "D"),
     "0030_the_shred_follows_the_ancestry.sql": ("aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368", "D"),
@@ -102,7 +101,6 @@ PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
     "0047_the_hardening_stops_naming_its_schema.sql": ("669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6", "E"),
     "0048_the_assignment_and_the_restraint.sql": ("34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73", "D"),
     "0049_the_incumbent_and_the_person_i_left_out.sql": ("d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c", "D"),
-    "0051_the_map_assembled_across_relations.sql": ("e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287", "D"),
     "0052_the_expansion_law_reaches_its_reader.sql": ("ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3", "D"),
     "0053_the_replace_erased_what_0033_warned_about.sql": ("dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c", "D"),
     "0092_the_seat_gets_a_witnessed_name.sql": ("e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d", "D"),
@@ -151,7 +149,7 @@ FORBIDDEN_ESCAPE_EXACT: frozenset[str] = (
         "xml _xml xmltable xmlparse xmlserialize xmlpi xmlroot xmlforest xmlconcat "
         "xmlelement xmlattributes xmlagg xmlexists xpath xpath_exists jsonpath _jsonpath "
         "pg_input_is_valid pg_input_error_info loread lowrite postgres_fdw file_fdw "
-        "earthdistance cube pg_read_all_data pg_read_all_stats pg_monitor "
+        "earthdistance cube pg_read_all_data pg_read_all_stats pg_read_all_settings pg_monitor "
         "pg_read_server_files pg_write_server_files pg_execute_server_program "
         "pg_logdir_ls".split()
     )
@@ -177,11 +175,18 @@ FORBIDDEN_GUCS: frozenset[str] = frozenset({
     "standard_conforming_strings",
     "backslash_quote",
     "session_authorization",
+    "allow_system_table_mods",
+    "check_function_bodies",
+    "row_security",
     "dynamic_library_path",
     "local_preload_libraries",
     "session_preload_libraries",
     "shared_preload_libraries",
 })
+_FORBIDDEN_GUC_STR_RES: dict[str, re.Pattern[str]] = {
+    guc: re.compile(rf"(?<![a-z0-9_]){re.escape(guc)}(?![a-z0-9_])")
+    for guc in FORBIDDEN_GUCS
+}
 
 _REG_IO_RE = re.compile(
     r"^reg(?:type|proc|procedure|oper|operator|class|namespace|role|"
@@ -190,7 +195,7 @@ _REG_IO_RE = re.compile(
 
 _ALLOWED_LANGS: frozenset[str] = frozenset({"sql", "plpgsql"})
 _FORBIDDEN_STMT_HEADS: frozenset[str] = frozenset({
-    "copy", "prepare", "deallocate", "load", "import", "discard",
+    "copy", "prepare", "deallocate", "load", "import", "discard", "reassign",
 })
 _PLPGSQL_SPLIT_KWS: frozenset[str] = frozenset({"begin", "atomic", "then", "else", "loop"})
 
@@ -410,7 +415,7 @@ def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
         if w == "from" and k >= 1 and not sub_toks[k - 1].quoted and norm_ident(sub_toks[k - 1]) == "delete":
             return True
         if w == "on":
-            if sub_head in ("grant", "revoke", "comment", "security"):
+            if sub_head in ("grant", "revoke", "comment", "security", "cluster"):
                 return True
             if sub_head in ("create", "drop", "alter") and not any(
                 not t.quoted and norm_ident(t) in ("join", "select") for t in sub_toks[:k]
@@ -604,8 +609,8 @@ def _check_invariant_3_stmt(
                 violations.append(f"L{tok.line} [Inv3]: forbidden dynamic EXECUTE")
         elif tok.kind == "STRING" and id(tok) not in body_ids:
             norm_s = normalize_text(tok.value)
-            for guc in FORBIDDEN_GUCS:
-                if guc in norm_s:
+            for guc, guc_re in _FORBIDDEN_GUC_STR_RES.items():
+                if guc_re.search(norm_s):
                     in_cs = (
                         guc == "session_replication_role"
                         and i >= 2
@@ -698,6 +703,39 @@ def _check_invariant_3_stmt(
                                 violations.append(f"L{tk.line} [Inv3]: unpinned ALTER TABLE OWNER TO")
                             elif w == "inherit":
                                 violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE INHERIT")
+                            elif (
+                                w == "disable"
+                                and k + 3 < n
+                                and not stmt[k + 1].quoted and norm_ident(stmt[k + 1]) == "row"
+                                and not stmt[k + 2].quoted and norm_ident(stmt[k + 2]) == "level"
+                                and not stmt[k + 3].quoted and norm_ident(stmt[k + 3]) == "security"
+                            ):
+                                violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE DISABLE ROW LEVEL SECURITY")
+                            elif (
+                                w == "no"
+                                and k + 4 < n
+                                and not stmt[k + 1].quoted and norm_ident(stmt[k + 1]) == "force"
+                                and not stmt[k + 2].quoted and norm_ident(stmt[k + 2]) == "row"
+                                and not stmt[k + 3].quoted and norm_ident(stmt[k + 3]) == "level"
+                                and not stmt[k + 4].quoted and norm_ident(stmt[k + 4]) == "security"
+                            ):
+                                violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE NO FORCE ROW LEVEL SECURITY")
+                            elif (
+                                w == "disable"
+                                and k + 1 < n
+                                and not stmt[k + 1].quoted
+                                and norm_ident(stmt[k + 1]) in ("trigger", "rule")
+                            ):
+                                violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE DISABLE {norm_ident(stmt[k + 1]).upper()}")
+                            elif (
+                                w == "enable"
+                                and k + 1 < n
+                                and not stmt[k + 1].quoted
+                                and norm_ident(stmt[k + 1]) == "replica"
+                            ):
+                                violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE ENABLE REPLICA")
+                            elif w == "of" and not allow_pinned_ddl:
+                                violations.append(f"L{tk.line} [Inv3]: unpinned ALTER TABLE OF")
             if target == "default" and i + 2 < n and not stmt[i + 2].quoted and norm_ident(stmt[i + 2]) == "privileges":
                 continue
             if target in _ALLOWED_ALTER:
@@ -751,7 +789,7 @@ def _check_invariant_3_stmt(
                 violations.append(f"L{tok.line} [Inv3]: forbidden DROP {target.upper() or '<EOF>'}")
         elif kw == "reset" and i + 1 < n and stmt[i + 1].kind == "IDENT":
             nxt_w = norm_ident(stmt[i + 1])
-            if nxt_w == "search_path" or (not stmt[i + 1].quoted and nxt_w in ("all", "role")):
+            if nxt_w in ("search_path", "role") or (not stmt[i + 1].quoted and nxt_w == "all"):
                 violations.append(f"L{tok.line} [Inv3]: forbidden RESET {nxt_w.upper()}")
             elif (
                 not stmt[i + 1].quoted
@@ -940,16 +978,12 @@ class NoPersonLocationSchemaInv3Tests(unittest.TestCase):
             self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, f"SHA-256 drift on {fn}")
 
     def test_tampered_pinned_migrations_fail_closed(self) -> None:
-        # D-pin: VIEW creation in 0015
-        orig015 = (MIGRATIONS_DIR / "0015_console_read_path.sql").read_text(encoding="utf-8")
-        self._assert_allowed(orig015, filename="0015_console_read_path.sql")
-        self._assert_rejected(orig015 + "\n", "[Inv3]", filename="0015_console_read_path.sql")
-        # E-pin: dynamic EXECUTE in 0135
-        orig135 = (
-            MIGRATIONS_DIR / "0135_the_hardener_rechecks_each_pending_trigger.sql"
-        ).read_text(encoding="utf-8")
-        self._assert_allowed(orig135, filename="0135_the_hardener_rechecks_each_pending_trigger.sql")
-        self._assert_rejected(orig135 + "\n", "[Inv3]", filename="0135_the_hardener_rechecks_each_pending_trigger.sql")
+        # Every single entry in PINNED_MIGRATIONS must be live: exact bytes pass,
+        # and a 1-byte mutation loses its pin and fails closed with [Inv3].
+        for fn in sorted(PINNED_MIGRATIONS):
+            orig = (MIGRATIONS_DIR / fn).read_text(encoding="utf-8")
+            self._assert_allowed(orig, filename=fn)
+            self._assert_rejected(orig + "\n", "[Inv3]", filename=fn)
 
     def test_escape_hatch_statements_languages_and_dynamic_execute(self) -> None:
         for sql in (
@@ -1247,6 +1281,51 @@ class NoPersonLocationSchemaInv3Tests(unittest.TestCase):
             "ALTER TABLE spine.cards ALTER base DROP DEFAULT;",
             "ALTER TABLE spine.cards DROP IF EXISTS legacy_note CASCADE;",
             "DO $$ BEGIN ALTER TABLE spine.cards ALTER base SET NOT NULL; ALTER TABLE spine.cards DROP IF EXISTS legacy_note; END $$;",
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_round2_attacker_4_findings_fail_closed(self) -> None:
+        for sql in (
+            # [P1-1] Quoted & Unicode-escaped RESET "role"
+            'RESET "role";',
+            'RESET U&"\\0072ole";',
+            'RESET U&"!0072ole" UESCAPE \'!\';',
+            'CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RESET "role" AS $$ SELECT 1 $$;',
+            'DO $$ BEGIN RESET "role"; END $$;',
+            # [P1-2] CLUSTER [VERBOSE] <idx> ON pg_catalog.<rel>
+            "CLUSTER pg_class_oid_index ON pg_catalog.pg_class;",
+            "CLUSTER VERBOSE pg_class_oid_index ON pg_catalog.pg_class;",
+            "DO $$ BEGIN CLUSTER pg_class_oid_index ON pg_catalog.pg_class; END $$;",
+            # [P1-3] REASSIGN OWNED, forbidden GUCs, ALTER TABLE RLS/trigger/OF, pg_read_all_settings
+            "REASSIGN OWNED BY spine_app TO postgres;",
+            "DO $$ BEGIN REASSIGN OWNED BY spine_app TO postgres; END $$;",
+            "DO $$ BEGIN <<lbl>> REASSIGN OWNED BY spine_app TO postgres; END $$;",
+            "SET row_security = off;",
+            "SET LOCAL row_security = off;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET row_security = off AS $$ SELECT 1 $$;",
+            "SET allow_system_table_mods = on;",
+            "SET check_function_bodies = off;",
+            "SELECT 'row_security';",
+            "SELECT 'allow_system_table_mods';",
+            "SELECT 'check_function_bodies';",
+            "ALTER TABLE spine.cards DISABLE ROW LEVEL SECURITY;",
+            "ALTER TABLE spine.cards NO FORCE ROW LEVEL SECURITY;",
+            "ALTER TABLE spine.cards DISABLE TRIGGER ALL;",
+            "ALTER TABLE spine.cards DISABLE TRIGGER a_card_stays;",
+            "ALTER TABLE spine.cards ENABLE REPLICA TRIGGER a_card_stays;",
+            "ALTER TABLE spine.cards OF spine.cards_type;",
+            "GRANT pg_read_all_settings TO spine_app;",
+        ):
+            self._assert_rejected(sql, "[Inv3]")
+
+        # Zero false positives on row_security_active, prose 'reassign', and lawful RLS/ENABLE ALWAYS
+        for valid_sql in (
+            "SELECT pg_catalog.row_security_active('spine.cards'::pg_catalog.regclass);",
+            "SELECT 'row_security_active';",
+            "SELECT 'reassign handling note';",
+            "ALTER TABLE spine.cards ENABLE ROW LEVEL SECURITY;",
+            "ALTER TABLE spine.cards FORCE ROW LEVEL SECURITY;",
+            "ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER a_card_stays;",
         ):
             self._assert_allowed(valid_sql)
 
