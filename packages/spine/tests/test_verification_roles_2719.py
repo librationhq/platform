@@ -555,7 +555,12 @@ class VerificationRoles2719OfflineTest(unittest.TestCase):
         with conn.transaction(), conn.cursor() as cur:
             with self.assertRaises(ValueError):
                 require_active_non_shield_operator(cur, TENANT_ID, _StrSub("dean-rivera"))
-        self.assertEqual(conn.state["queries"], [])
+        # #3296: tenancy runs strictly before handle validation; zero domain SQL/writes occur.
+        self.assertEqual(
+            [q for q, _, _ in conn.state["queries"]],
+            ["SELECT spine.current_tenant()"],
+        )
+        self.assertEqual(conn.state["writes"], [])
 
 
 if __name__ == "__main__":

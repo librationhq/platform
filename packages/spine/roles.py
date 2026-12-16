@@ -40,9 +40,20 @@ handle, and never a shield seat.)
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import re
 
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
 
 #: 0137's `operator_roles_role_is_known`, the same four words: a role outside
 #: them is refused on read as the CHECK refuses it on write, so a caller's
@@ -118,12 +129,77 @@ def is_canonical_operator_handle(handle: str | None) -> bool:
     return type(handle) is str and _CANONICAL_HANDLE_RE.fullmatch(handle) is not None
 
 
+def _require_handle(handle: str) -> str:
+    if not is_canonical_operator_handle(handle):
+        raise ValueError(
+            "an operational actor handle must be a canonical non-empty handle "
+            "with no leading, trailing, whitespace, invisible, or control "
+            "characters")
+    return handle
+
+
+def _require_zone(zone: str | None) -> str | None:
+    if zone is None:
+        return None
+    if type(zone) is not str:
+        raise ValueError(
+            f"zone must be None or an exact str, got {type(zone).__name__}")
+    return zone
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run a role read without leaking an open transaction (#3296).
+
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on both normal return and exception.
+    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
+      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles/mocks without a live ``TransactionStatus`` enum:
+      runs directly on ``conn``.
+    - Closed connections or any other live psycopg status (``INERROR``,
+      ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
+    """
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError("roles read refused: connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if (
+        _PgTransactionStatus is None
+        or not isinstance(tx_status, _PgTransactionStatus)
+    ):
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False) is True:
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"roles read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
 def is_shield_seat(cur, tenant_id: str, handle: str) -> bool:
     """True when `handle` holds `shield_officer` or `shield_backup` on
     `tenant_id` (reads `SHIELD_SEATS` on the caller's cursor). Refuses
-    (`ValueError`) when the session cannot see `tenant_id`, preventing a
-    silent False read through FORCE RLS."""
+    (`ValueError`) when `tenant_id` is not a canonical UUID, when the session
+    cannot see `tenant_id` (preventing a silent False read through FORCE RLS),
+    or when `handle` is not a canonical exact-`str` operator handle."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
+    handle = _require_handle(handle)
     cur.execute(
         "SELECT EXISTS (SELECT 1 FROM (" + SHIELD_SEATS
         + ") s WHERE s.handle = %(h)s)",
@@ -136,16 +212,18 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
                                        lock_row: bool = True,
                                        lock_roles: bool = True) -> None:
     """Enforce under the caller's open transaction that `handle` is:
-    1. A canonical handle (no leading/trailing/embedded whitespace or
-       invisible/control characters).
-    2. Running under `READ COMMITTED` isolation when `lock_row=True` or
+    1. Checked after canonicalizing `tenant_id` and verifying session tenancy
+       (`assert_session_tenant`).
+    2. A canonical handle (exact `str`, no leading/trailing/embedded whitespace
+       or invisible/control characters).
+    3. Running under `READ COMMITTED` isolation when `lock_row=True` or
        `lock_roles=True`, so an outer `REPEATABLE READ` / `SERIALIZABLE`
        snapshot cannot hide a concurrently committed deactivation or
        shield-role grant behind a stale snapshot.
-    3. An existing, active row in `spine.operators` (locked `FOR SHARE` when
+    4. An existing, active row in `spine.operators` (locked `FOR SHARE` when
        `lock_row=True` so concurrent deactivation serializes; unknown handles
        fail before taking any table lock on `spine.operator_roles`).
-    4. NOT a shield seat (`SHIELD_SEATS`, ruling 140), serialized against
+    5. NOT a shield seat (`SHIELD_SEATS`, ruling 140), serialized against
        concurrent shield-role grants via `LOCK TABLE spine.operator_roles
        IN SHARE MODE` when `lock_roles=True`.
 
@@ -153,12 +231,9 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
     (SHARE) — compatible with `operator_roles` FK (`FOR KEY SHARE` on
     `operators`) and matching `triage/handoff.py`.
     """
-    if not is_canonical_operator_handle(handle):
-        raise ValueError(
-            "an operational actor handle must be a canonical non-empty handle "
-            "with no leading, trailing, whitespace, invisible, or control "
-            "characters")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
+    handle = _require_handle(handle)
     if lock_row or lock_roles:
         cur.execute("SHOW transaction_isolation")
         isolation = cur.fetchone()[0]
@@ -188,11 +263,12 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
             "campus's directory (spine.operators)")
 
 
-def _known(role: str) -> None:
-    if role not in _ROLES:
+def _known(role: str) -> str:
+    if type(role) is not str or role not in _ROLES:
         raise ValueError(f"{role!r} is not one of the four roles {_ROLES}: "
                          "an unknown role is refused, never answered as "
                          "nobody holding it")
+    return role
 
 
 def holds(conn, *, tenant_id: str, handle: str, role: str,
@@ -203,23 +279,30 @@ def holds(conn, *, tenant_id: str, handle: str, role: str,
     `tenant_id`, because a False read through row-level security that
     matched nothing is the silent zero `tenancy.py` exists to refuse, and
     refuses a role outside the four."""
-    _known(role)
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT EXISTS (SELECT 1 " + _HOLDS
-                    + " AND r.handle = %(h)s)",
-                    {"t": tenant_id, "r": role, "z": zone, "h": handle})
-        return cur.fetchone()[0]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            role = _known(role)
+            handle = _require_handle(handle)
+            zone = _require_zone(zone)
+            cur.execute("SELECT EXISTS (SELECT 1 " + _HOLDS
+                        + " AND r.handle = %(h)s)",
+                        {"t": tenant_id, "r": role, "z": zone, "h": handle})
+            return bool(cur.fetchone()[0])
 
 
 def holders(conn, *, tenant_id: str, role: str,
             zone: str | None = None) -> list[str]:
     """The active seats holding `role` on this campus for `zone`, sorted by
     handle (the same zone rule and refusals as `holds`)."""
-    _known(role)
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT DISTINCT r.handle " + _HOLDS
-                    + " ORDER BY r.handle",
-                    {"t": tenant_id, "r": role, "z": zone})
-        return [handle for (handle,) in cur.fetchall()]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            role = _known(role)
+            zone = _require_zone(zone)
+            cur.execute("SELECT DISTINCT r.handle " + _HOLDS
+                        + " ORDER BY r.handle",
+                        {"t": tenant_id, "r": role, "z": zone})
+            return [handle for (handle,) in cur.fetchall()]

@@ -54,10 +54,47 @@ texted one; `confirm_handoff` follows as before, and the seat's own existing
 the appeal: only a witnessed `appeal.answered` does."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 import json
 
-from packages.spine.reasons import require_visible_single_line
+from packages.spine.reasons import (
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.tenancy import assert_session_tenant
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+
+@contextmanager
+def _write_transaction(conn):
+    """Enter ``conn.transaction()`` after failing closed on closed or
+    unhealthy (``INERROR``, ``ACTIVE``, ``UNKNOWN``) live psycopg connections
+    (#3297)."""
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError(
+            "triage release write refused: connection is closed"
+        )
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if (
+        _PgTransactionStatus is not None
+        and isinstance(tx_status, _PgTransactionStatus)
+        and tx_status not in (_TX_IDLE, _TX_INTRANS)
+    ):
+        raise RuntimeError(
+            "triage release write refused: connection transaction_status is "
+            f"{tx_status!r} (expected IDLE or INTRANS)"
+        )
+    with conn.transaction():
+        yield
 
 
 def confirm_handoff(conn, *, tenant_id: str, card_id: str,
@@ -67,23 +104,26 @@ def confirm_handoff(conn, *, tenant_id: str, card_id: str,
     after this, and only after this, an emergency card may terminate
     (0003's I2 CHECK stops blocking; `terminals_unblocked` goes true
     once the stale axis is also clear)."""
-    require_visible_single_line(
-        actor_ref,
-        empty_message=(
-            "a handoff confirmation is a HUMAN act and carries the "
-            "human's name — an empty actor_ref is nobody's acknowledgment"),
-        field="actor_ref",
-    )
-    require_visible_single_line(
-        reason,
-        empty_message=(
-            "a handoff confirmation carries its reason — 'how do we know "
-            "the person was handed off' is the whole record"),
-        field="reason",
-    )
-    with conn.transaction():
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            actor_ref = require_visible_single_line(
+                actor_ref,
+                empty_message=(
+                    "a handoff confirmation is a HUMAN act and carries the "
+                    "human's name — an empty actor_ref is nobody's "
+                    "acknowledgment"),
+                field="actor_ref",
+            )
+            reason = require_visible_single_line(
+                reason,
+                empty_message=(
+                    "a handoff confirmation carries its reason — 'how do we "
+                    "know the person was handed off' is the whole record"),
+                field="reason",
+            )
             cur.execute(
                 "UPDATE spine.cards SET overlay = 'handoff_confirmed' "
                 "WHERE tenant_id = %s AND card_id = %s "
@@ -147,6 +187,9 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
     # clauses, spelled twice because that one is a nomination scan and this
     # a one-card read; if one changes, change the other. Equal because
     # `source_channel` is NOT NULL (0004).
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = require_canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT EXISTS(SELECT 1 FROM spine.reports"
         " WHERE tenant_id = %(t)s AND card_id = %(c)s)"
@@ -154,7 +197,7 @@ def sms_only(cur, tenant_id: str, card_id: str) -> bool:
         " WHERE tenant_id = %(t)s AND card_id = %(c)s"
         " AND source_channel <> 'member_sms')",
         {"t": tenant_id, "c": card_id})
-    return cur.fetchone()[0]
+    return bool(cur.fetchone()[0])
 
 
 def bare_appeal(cur, tenant_id: str, card_id: str) -> bool:
@@ -167,6 +210,9 @@ def bare_appeal(cur, tenant_id: str, card_id: str) -> bool:
     # ponytail: the twin of `triage/handoff.py`'s `_APPEAL_ENGAGED` report and
     # appeal clauses, spelled twice because that one is a nomination scan and
     # this a one-card read; if one changes, change the other.
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = require_canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT NOT EXISTS(SELECT 1 FROM spine.reports"
         " WHERE tenant_id = %(t)s AND card_id = %(c)s)"
@@ -174,7 +220,7 @@ def bare_appeal(cur, tenant_id: str, card_id: str) -> bool:
         " WHERE tenant_id = %(t)s AND card_id = %(c)s"
         " AND concerns ? 'uncovered_claim')",
         {"t": tenant_id, "c": card_id})
-    return cur.fetchone()[0]
+    return bool(cur.fetchone()[0])
 
 
 #: PROVISIONAL (rulings 72 and 209; `exchange/PROVISIONAL_SETTINGS.md`,
@@ -207,6 +253,9 @@ def web_unrendered(cur, tenant_id: str, card_id: str):
     # a one-card read; if one changes, change the other. The surface clause
     # is narrower than the scan's: a human's own attempt is staged without
     # `surface`, so it does not close this card to a second attempt.
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = require_canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT to_char((c.created_at + make_interval(mins => %(n)s))"
         " AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'),"
@@ -244,21 +293,23 @@ def record_contact_attempt(conn, *, tenant_id: str, card_id: str,
     card with no live hold is refused for its state. An unreachable person's
     card stays live: attempts repeat and seal, and only a named human's
     confirmation releases it.)"""
-    require_visible_single_line(
-        actor_ref,
-        empty_message=(
-            "a contact attempt is a HUMAN act and carries the human's name "
-            "— an empty actor_ref is nobody's attempt"),
-        field="actor_ref",
-    )
-    require_visible_single_line(
-        reason,
-        empty_message=ATTEMPT_WITHOUT_REASON,
-        field="reason",
-    )
-    with conn.transaction():
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            actor_ref = require_visible_single_line(
+                actor_ref,
+                empty_message=(
+                    "a contact attempt is a HUMAN act and carries the human's "
+                    "name — an empty actor_ref is nobody's attempt"),
+                field="actor_ref",
+            )
+            reason = require_visible_single_line(
+                reason,
+                empty_message=ATTEMPT_WITHOUT_REASON,
+                field="reason",
+            )
             # The one lock this act takes: the card row, in THIS tenant.
             cur.execute(
                 "SELECT overlay FROM spine.cards WHERE tenant_id = %s "
