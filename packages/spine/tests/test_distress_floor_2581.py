@@ -967,6 +967,7 @@ class DistressFloor2581Contract(unittest.TestCase):
         spellings = (
             ("uppercase", TENANT_HEX.upper()),
             ("braced", f"{{{TENANT_HEX}}}"),
+            ("hex32", TENANT_HEX.replace("-", "")),
             ("urn_uuid", f"urn:uuid:{TENANT_HEX}"),
         )
 
@@ -1052,18 +1053,34 @@ class DistressFloor2581Contract(unittest.TestCase):
                     stack.enter_context(
                         patch.object(notify_compose, "select_and_fill", side_effect=_fake_select_and_fill)
                     )
-                    notify_draft.assess_and_draft(
-                        conn,
-                        tenant_id=spelling,
-                        card_id=CARD_1,
-                        entities=["bldg-aspen"],
-                        owner_ref="seat-aspen-ops",
-                        now=FIXED_NOW,
-                        urgency="routine",
-                        safety_adjacent=False,
-                    )
-                self.assertEqual(conn.notices[0]["urgency"], "critical")
-                self.assertIs(conn.notices[0]["safety_adjacent"], True)
+                    if label == "urn_uuid":
+                        # #3451: tenancy._canonical / assert_session_tenant refuse
+                        # non-PostgreSQL urn:uuid: spellings cleanly with ValueError.
+                        with self.assertRaises(ValueError):
+                            notify_draft.assess_and_draft(
+                                conn,
+                                tenant_id=spelling,
+                                card_id=CARD_1,
+                                entities=["bldg-aspen"],
+                                owner_ref="seat-aspen-ops",
+                                now=FIXED_NOW,
+                                urgency="routine",
+                                safety_adjacent=False,
+                            )
+                        self.assertEqual(conn.notices, [])
+                    else:
+                        notify_draft.assess_and_draft(
+                            conn,
+                            tenant_id=spelling,
+                            card_id=CARD_1,
+                            entities=["bldg-aspen"],
+                            owner_ref="seat-aspen-ops",
+                            now=FIXED_NOW,
+                            urgency="routine",
+                            safety_adjacent=False,
+                        )
+                        self.assertEqual(conn.notices[0]["urgency"], "critical")
+                        self.assertIs(conn.notices[0]["safety_adjacent"], True)
 
             # (c) route_card
             with self.subTest(entry="route_card", spelling=label):
@@ -1097,20 +1114,37 @@ class DistressFloor2581Contract(unittest.TestCase):
                         patch.object(route_apply, "_card_is_elevated", return_value=False)
                     )
                     stack.enter_context(patch.object(route_apply, "commit_action", commit_spy))
-                    route_apply.route_card(
-                        conn,
-                        tenant_id=spelling,
-                        card_id=CARD_1,
-                        issue_class="access.entrance",
-                        entities=["bldg-aspen"],
-                        urgency="routine",
-                        calendar_window="business_hours",
-                        now=FIXED_NOW,
-                        on_distress=lambda: distress_cb.append(True),
-                    )
-                self.assertEqual(seen_urgency[-1], "critical")
-                self.assertEqual(distress_cb, [True])
-                self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
+                    if label == "urn_uuid":
+                        # #3451: tenancy._canonical / assert_session_tenant refuse
+                        # non-PostgreSQL urn:uuid: spellings cleanly with ValueError.
+                        with self.assertRaises(ValueError):
+                            route_apply.route_card(
+                                conn,
+                                tenant_id=spelling,
+                                card_id=CARD_1,
+                                issue_class="access.entrance",
+                                entities=["bldg-aspen"],
+                                urgency="routine",
+                                calendar_window="business_hours",
+                                now=FIXED_NOW,
+                                on_distress=lambda: distress_cb.append(True),
+                            )
+                        commit_spy.assert_not_called()
+                    else:
+                        route_apply.route_card(
+                            conn,
+                            tenant_id=spelling,
+                            card_id=CARD_1,
+                            issue_class="access.entrance",
+                            entities=["bldg-aspen"],
+                            urgency="routine",
+                            calendar_window="business_hours",
+                            now=FIXED_NOW,
+                            on_distress=lambda: distress_cb.append(True),
+                        )
+                        self.assertEqual(seen_urgency[-1], "critical")
+                        self.assertEqual(distress_cb, [True])
+                        self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
 
             # (d) _seal_pipeline
             with self.subTest(entry="_seal_pipeline", spelling=label):
@@ -1127,21 +1161,39 @@ class DistressFloor2581Contract(unittest.TestCase):
                     locked_door_keys={canonical_lock},
                     session_tenant=TENANT_HEX,
                 )
-                sealed_distress = P._seal_pipeline(
-                    conn,
-                    spelling,
-                    CARD_1,
-                    "understand.pipeline_completed",
-                    [],
-                    [],
-                    gated=False,
-                    route="continue",
-                    clarify_responder_only=False,
-                    has_drafted_question=True,
-                )
-                self.assertIs(sealed_distress, True)
-                self.assertEqual(len(conn.staged), 1)
-                self.assertIs(conn.staged[0]["payload"].get("clarify_responder_only"), True)
+                if label == "urn_uuid":
+                    # #3451: tenancy._canonical refuses non-PostgreSQL urn:uuid:
+                    # spellings cleanly with ValueError.
+                    with self.assertRaises(ValueError):
+                        P._seal_pipeline(
+                            conn,
+                            spelling,
+                            CARD_1,
+                            "understand.pipeline_completed",
+                            [],
+                            [],
+                            gated=False,
+                            route="continue",
+                            clarify_responder_only=False,
+                            has_drafted_question=True,
+                        )
+                    self.assertEqual(conn.staged, [])
+                else:
+                    sealed_distress = P._seal_pipeline(
+                        conn,
+                        spelling,
+                        CARD_1,
+                        "understand.pipeline_completed",
+                        [],
+                        [],
+                        gated=False,
+                        route="continue",
+                        clarify_responder_only=False,
+                        has_drafted_question=True,
+                    )
+                    self.assertIs(sealed_distress, True)
+                    self.assertEqual(len(conn.staged), 1)
+                    self.assertIs(conn.staged[0]["payload"].get("clarify_responder_only"), True)
 
     def test_route_card_runs_resolve_and_elevated_before_member_web_door_lock(self):
         """Side-Kick P1 (#842): on a calm card, `route_card()` runs `resolve()`

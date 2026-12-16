@@ -814,6 +814,7 @@ class DistressFloor2581LivePg(unittest.TestCase):
         spellings = (
             ("uppercase", T_HEX.upper()),
             ("braced", f"{{{T_HEX}}}"),
+            ("hex32", T_HEX.replace("-", "")),
             ("urn_uuid", f"urn:uuid:{T_HEX}"),
         )
         for label, spelling in spellings:
@@ -900,42 +901,91 @@ class DistressFloor2581LivePg(unittest.TestCase):
                             safety_adjacent=False,
                         )
                     # 2. assess_and_draft
-                    drafted = notify_draft.assess_and_draft(
-                        hex_conn,
-                        tenant_id=spelling,
-                        card_id=c_draft,
-                        entities=["entr-aspen-west"],
-                        owner_ref="seat-aspen-ops",
-                        now=FIXED_NOW,
-                        urgency="routine",
-                        safety_adjacent=False,
-                    )
-                    # 3. route_card
-                    cb = []
-                    routed = route_card(
-                        hex_conn,
-                        tenant_id=spelling,
-                        card_id=c_route,
-                        issue_class="access.entrance",
-                        entities=["entr-aspen-west"],
-                        urgency="routine",
-                        calendar_window="business_hours",
-                        now=FIXED_NOW,
-                        on_distress=lambda: cb.append(True),
-                    )
-                    # 4. _seal_pipeline
-                    sealed_distress = P._seal_pipeline(
-                        hex_conn,
-                        spelling,
-                        c_seal,
-                        "understand.pipeline_completed",
-                        [],
-                        [],
-                        gated=False,
-                        route="continue",
-                        clarify_responder_only=False,
-                        has_drafted_question=True,
-                    )
+                    if label == "urn_uuid":
+                        # #3451: tenancy._canonical / assert_session_tenant refuse
+                        # non-PostgreSQL urn:uuid: spellings cleanly with ValueError.
+                        drafted = None
+                        with self.assertRaises(ValueError):
+                            notify_draft.assess_and_draft(
+                                hex_conn,
+                                tenant_id=spelling,
+                                card_id=c_draft,
+                                entities=["entr-aspen-west"],
+                                owner_ref="seat-aspen-ops",
+                                now=FIXED_NOW,
+                                urgency="routine",
+                                safety_adjacent=False,
+                            )
+                        cb = []
+                        routed = None
+                        with self.assertRaises(ValueError):
+                            route_card(
+                                hex_conn,
+                                tenant_id=spelling,
+                                card_id=c_route,
+                                issue_class="access.entrance",
+                                entities=["entr-aspen-west"],
+                                urgency="routine",
+                                calendar_window="business_hours",
+                                now=FIXED_NOW,
+                                on_distress=lambda: cb.append(True),
+                            )
+                        sealed_distress = None
+                        with self.assertRaises(ValueError):
+                            P._seal_pipeline(
+                                hex_conn,
+                                spelling,
+                                c_seal,
+                                "understand.pipeline_completed",
+                                [],
+                                [],
+                                gated=False,
+                                route="continue",
+                                clarify_responder_only=False,
+                                has_drafted_question=True,
+                            )
+                    else:
+                        drafted = notify_draft.assess_and_draft(
+                            hex_conn,
+                            tenant_id=spelling,
+                            card_id=c_draft,
+                            entities=["entr-aspen-west"],
+                            owner_ref="seat-aspen-ops",
+                            now=FIXED_NOW,
+                            urgency="routine",
+                            safety_adjacent=False,
+                        )
+                        # 3. route_card
+                        cb = []
+                        routed = route_card(
+                            hex_conn,
+                            tenant_id=spelling,
+                            card_id=c_route,
+                            issue_class="access.entrance",
+                            entities=["entr-aspen-west"],
+                            urgency="routine",
+                            calendar_window="business_hours",
+                            now=FIXED_NOW,
+                            on_distress=lambda: cb.append(True),
+                        )
+                        # 4. _seal_pipeline
+                        sealed_distress = P._seal_pipeline(
+                            hex_conn,
+                            spelling,
+                            c_seal,
+                            "understand.pipeline_completed",
+                            [],
+                            [],
+                            gated=False,
+                            route="continue",
+                            clarify_responder_only=False,
+                            has_drafted_question=True,
+                        )
+
+                if label == "urn_uuid":
+                    self.assertEqual(cb, [])
+                    self.assertEqual(self._advisory_locks_held(hex_conn), 0)
+                    continue
 
                 with hex_conn.cursor() as cur:
                     if nid is not None:

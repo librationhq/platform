@@ -14,8 +14,21 @@ from collections.abc import Collection
 
 from packages.spine.route.apply import route_card
 from packages.spine.statespec.model import Base, CardState, actions
+from packages.spine.tenancy import _try_pg_uuid, assert_session_tenant
 from packages.spine.understand.pipeline import (
     _READ_THE_GRAPH_RELEASE, _intake_distress_engaged, run_pipeline)
+
+
+def _canonical_uuid(value: object, *, field: str) -> str:
+    """Validate an exact ``uuid.UUID`` or PostgreSQL-accepted ``str`` UUID and
+    return a fresh canonical lowercase RFC-4122 ``str`` without invoking
+    ``repr()`` or ``str()`` on untrusted input."""
+    canon = _try_pg_uuid(value)
+    if canon is None:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    return canon
 
 
 def understand_and_route(conn, *, tenant_id: str, card_id: str, call,
@@ -245,25 +258,35 @@ def _advance_to_triaged(conn, *, tenant_id: str, card_id: str) -> bool:
         raise ValueError(
             "the statespec forbids pipeline_complete from 'understanding'")
     after = act.effect(before)
-    with conn.cursor() as cur:
-        # **COMPARE-AND-SWAP on `understanding`** — the lesson `commit_action`
-        # and `enter_understanding` each earned from a door: on an
-        # autocommit connection a SELECT-then-UPDATE lets a concurrent
-        # writer slip between the read and the write. If the card is not
-        # in `understanding`, something else moved it and 1b must not
-        # write over whatever that was.
-        cur.execute(
-            "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
-            "WHERE tenant_id = %s AND card_id = %s AND base = 'understanding'",
-            (after.base.value, after.resolve.value, after.protect.value,
-             tenant_id, card_id))
-        if cur.rowcount != 1:
-            cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
-                        "AND card_id = %s", (tenant_id, card_id))
-            row = cur.fetchone()
-            found = row[0] if row else None
-            raise ValueError(
-                f"pipeline_complete expected the card in 'understanding' and "
-                f"found {found!r}: something else moved it, and 1b must not "
-                "write over whatever that was")
-        return _intake_distress_engaged(cur, tenant_id, card_id)
+    with conn.transaction():
+        with conn.cursor() as cur:
+            # Tenancy-first & canonical exact-str materialization (#3447):
+            # prevents `CrossTenantStr`/`EvilUUID` UPDATE-vs-distress tenant
+            # split-brain and avoids raw PostgreSQL 22P02 on non-canonical or
+            # malformed identifiers.
+            assert_session_tenant(cur, tenant_id)
+            canonical_tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+            canonical_card_id = _canonical_uuid(card_id, field="card_id")
+            # **COMPARE-AND-SWAP on `understanding`** — the lesson `commit_action`
+            # and `enter_understanding` each earned from a door: on an
+            # autocommit connection a SELECT-then-UPDATE lets a concurrent
+            # writer slip between the read and the write. If the card is not
+            # in `understanding`, something else moved it and 1b must not
+            # write over whatever that was.
+            cur.execute(
+                "UPDATE spine.cards SET base = %s, resolve = %s, protect = %s "
+                "WHERE tenant_id = %s AND card_id = %s AND base = 'understanding'",
+                (after.base.value, after.resolve.value, after.protect.value,
+                 canonical_tenant_id, canonical_card_id))
+            if cur.rowcount != 1:
+                cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                            "AND card_id = %s",
+                            (canonical_tenant_id, canonical_card_id))
+                row = cur.fetchone()
+                found = row[0] if row else None
+                raise ValueError(
+                    f"pipeline_complete expected the card in 'understanding' and "
+                    f"found {found!r}: something else moved it, and 1b must not "
+                    "write over whatever that was")
+            return _intake_distress_engaged(
+                cur, canonical_tenant_id, canonical_card_id)
