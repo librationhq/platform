@@ -521,7 +521,7 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
         # Operator revokes dc1 cleanly!
         revoked = dc.revoke_dual_control(
             app, tenant_id=T1, request_id=dc1.request_id,
-            actor_ref=APPROVER_T1, reason="Changed mind before morning thaw",
+            revoked_by_ref=APPROVER_T1, reason="Changed mind before morning thaw",
             now=self.live_now + timedelta(seconds=20),
         )
         self.assertEqual(revoked.state, "revoked")
