@@ -73,9 +73,9 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     a real notice on this card; a correction that points at a notice
     that never existed is refused the same way an event is.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         require_visible_single_line(
             actor_ref,
             empty_message="a correction is a named human's act — never anonymous",
@@ -116,7 +116,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         cur.execute(
             "SELECT event_id, card_id FROM spine.events WHERE event_id = %s "
             "AND tenant_id = %s AND card_id = %s",
-            (canonical_event_id, canonical_tenant_id, canonical_card_id))
+            (canonical_event_id, tenant_id, canonical_card_id))
         ev_row = cur.fetchone()
         if ev_row is None:
             raise ValueError(
@@ -128,7 +128,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             cur.execute(
                 "SELECT notice_id FROM spine.notices WHERE notice_id = %s "
                 "AND tenant_id = %s AND card_id = %s",
-                (canonical_notice_id, canonical_tenant_id, canonical_card_id))
+                (canonical_notice_id, tenant_id, canonical_card_id))
             notice_row = cur.fetchone()
             if notice_row is None:
                 raise ValueError(
@@ -143,7 +143,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
             cur.execute(
                 "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
                 "AND card_id = %s FOR NO KEY UPDATE",
-                (canonical_tenant_id, canonical_card_id))
+                (tenant_id, canonical_card_id))
         payload = {
             "corrects_event_id": canonical_event_id,
             "reason": reason,
@@ -155,7 +155,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         cur.execute(
             "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
             "payload) VALUES (%s, %s, 'correction.issued', %s)",
-            (canonical_tenant_id, canonical_card_id, json.dumps(payload)))
+            (tenant_id, canonical_card_id, json.dumps(payload)))
     return bool(harmed)
 
 
@@ -191,10 +191,10 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
     move together), and writes `resolve` and `protect_complete` back as it
     read them, where 0003's I3 needs them for the return to `resolved`. Its
     refusal is turned into this act's own words below."""
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
-            assert_session_tenant(cur, canonical_tenant_id)
+            assert_session_tenant(cur, tenant_id)
         require_visible_single_line(
             actor_ref,
             empty_message="a reopen is a named human's act — never anonymous",
@@ -208,7 +208,7 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
         canonical_card_id = require_canonical_uuid(card_id, field="card_id")
         try:
             after = commit_action(
-                conn, canonical_tenant_id, canonical_card_id, "reopen_for_correction",
+                conn, tenant_id, canonical_card_id, "reopen_for_correction",
                 lambda before: {"prior_terminal": before.base.value,
                                 "reason": reason.strip(),
                                 "_actor": {"type": "human",
@@ -408,10 +408,10 @@ def correction_holds(conn, *, tenant_id: str,
     ponytail: one `confession_reach` per confession that ever ended on the
     card, per reopened card, per beat — a handful of rows at T0; a
     per-notice reach column lands if a campus ever carries many."""
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
-            assert_session_tenant(cur, canonical_tenant_id)
+            assert_session_tenant(cur, tenant_id)
             canonical_card_id = require_canonical_uuid(card_id, field="card_id")
             # G-4's `BACK_TO_TRIAGE`, the latest sealed `card.reopened` seq,
             # any staged/unreconciled-quarantined Stretch-2 `card.reopened`,
@@ -428,7 +428,7 @@ def correction_holds(conn, *, tenant_id: str,
                 reopen_status,
                 reopened,
             ) = _read_correction_snapshot(
-                cur, canonical_tenant_id, canonical_card_id,
+                cur, tenant_id, canonical_card_id,
                 ended_mode="reopened")
         if reopen_status == "back_to_triage":
             return [], [_hold(None, None, "returns_to_triage", 0)]
@@ -440,7 +440,7 @@ def correction_holds(conn, *, tenant_id: str,
         if not since and not holds:
             holds.append(_hold(None, None, "awaiting_confession", 0))
         holds += _reach_holds(
-            conn, canonical_tenant_id,
+            conn, tenant_id,
             [(notice, correction) for notice, correction, _seq in ended])
         return list(dict.fromkeys(c for _n, c in since)), holds
 
@@ -598,22 +598,24 @@ def _read_correction_snapshot(
     ])
     if ended_mode == "active":
         ctes.append(
-            "ended_confessions AS ("
-            "  SELECT n.notice_id::text AS notice_id, "
-            "    n.correction_event_id::text AS correction_event_id, "
-            "    n.created_at, n.notice_id AS ord_notice_id "
-            "  FROM spine.notices n "
-            + approval_lineage_join
-            + "  WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = %(card_id)s::uuid "
-            "    AND (n.harm_correction "
-            "         OR n.correction_event_id IS NOT NULL "
-            "         OR COALESCE(s.harm_correction, FALSE)) "
-            "    AND (n.state IN ('notice_resolved', 'expired', 'dispatch_expired') "
-            "      OR EXISTS (SELECT 1 FROM spine.events e "
-            "        WHERE e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
-            "        AND e.literal IN ('notice.resolved', 'notice.expired') "
-            "        AND e.payload->>'notice_id' = n.notice_id::text))"
-            ")"
+            (
+                "ended_confessions AS ("
+                "  SELECT n.notice_id::text AS notice_id, "
+                "    n.correction_event_id::text AS correction_event_id, "
+                "    n.created_at, n.notice_id AS ord_notice_id "
+                "  FROM spine.notices n "
+                "  __APPROVAL_LINEAGE_JOIN__ "
+                "  WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = %(card_id)s::uuid "
+                "    AND (n.harm_correction "
+                "         OR n.correction_event_id IS NOT NULL "
+                "         OR COALESCE(s.harm_correction, FALSE)) "
+                "    AND (n.state IN ('notice_resolved', 'expired', 'dispatch_expired') "
+                "      OR EXISTS (SELECT 1 FROM spine.events e "
+                "        WHERE e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
+                "        AND e.literal IN ('notice.resolved', 'notice.expired') "
+                "        AND e.payload->>'notice_id' = n.notice_id::text))"
+                ")"
+            ).replace("__APPROVAL_LINEAGE_JOIN__", approval_lineage_join)
         )
         unions.append(
             "SELECT 'ended'::text AS kind, correction_event_id AS event_id, 0::bigint AS people, "
@@ -623,21 +625,23 @@ def _read_correction_snapshot(
         )
     elif ended_mode == "reopened":
         ctes.append(
-            "ended_confessions AS ("
-            "  SELECT n.notice_id::text AS notice_id, "
-            "    n.correction_event_id::text AS correction_event_id, "
-            "    e.seq AS ord_seq "
-            "  FROM spine.notices n "
-            "  JOIN spine.events e "
-            "    ON e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
-            "   AND e.literal IN ('notice.resolved', 'notice.expired') "
-            "   AND e.payload->>'notice_id' = n.notice_id::text "
-            + approval_lineage_join
-            + "  WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = %(card_id)s::uuid "
-            "    AND (n.harm_correction "
-            "         OR n.correction_event_id IS NOT NULL "
-            "         OR COALESCE(s.harm_correction, FALSE))"
-            ")"
+            (
+                "ended_confessions AS ("
+                "  SELECT n.notice_id::text AS notice_id, "
+                "    n.correction_event_id::text AS correction_event_id, "
+                "    e.seq AS ord_seq "
+                "  FROM spine.notices n "
+                "  JOIN spine.events e "
+                "    ON e.tenant_id = n.tenant_id AND e.card_id = n.card_id "
+                "   AND e.literal IN ('notice.resolved', 'notice.expired') "
+                "   AND e.payload->>'notice_id' = n.notice_id::text "
+                "  __APPROVAL_LINEAGE_JOIN__ "
+                "  WHERE n.tenant_id = %(tenant_id)s::uuid AND n.card_id = %(card_id)s::uuid "
+                "    AND (n.harm_correction "
+                "         OR n.correction_event_id IS NOT NULL "
+                "         OR COALESCE(s.harm_correction, FALSE))"
+                ")"
+            ).replace("__APPROVAL_LINEAGE_JOIN__", approval_lineage_join)
         )
         unions.append(
             "SELECT 'ended'::text AS kind, correction_event_id AS event_id, 0::bigint AS people, "
@@ -738,15 +742,15 @@ def active_correction_holds(conn, *, tenant_id: str,
     (`belt=`) for `resolve_pending_proof`, `seal_proof`, and `close_unverified`,
     and `console/holds.py::read_holds` surfaces it on `CardHolds.correction_holds`.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
-            assert_session_tenant(cur, canonical_tenant_id)
+            assert_session_tenant(cur, tenant_id)
             canonical_card_id = require_canonical_uuid(card_id, field="card_id")
             named, staged, quarantined, ended, _rs, _rseq = _read_correction_snapshot(
-                cur, canonical_tenant_id, canonical_card_id, ended_mode="active")
+                cur, tenant_id, canonical_card_id, ended_mode="active")
         holds = _unconfessed_holds(named, staged, quarantined)
-        holds += _reach_holds(conn, canonical_tenant_id, ended)
+        holds += _reach_holds(conn, tenant_id, ended)
         return holds
 
 

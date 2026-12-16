@@ -1521,5 +1521,84 @@ class SideKickR1P3AndP21Tests(unittest.TestCase):
         self.assertIn(aggregate_cap._UUID_REGEX, snap_join_sqls[0])
 
 
+class Round3MergeQueueCureRegressionTests(unittest.TestCase):
+    """Regression witnesses for the 3 Merge Queue suite 4/suite 6 cures:
+      1. `mint_correction_audience(None, ...)` raises `ValueError` on invisible
+         or empty `harmed_recipients` (and on missing connection) without
+         weakening cross-tenant pre-validation enforcement on real connections.
+      2. `confession.py`, `correction.py`, and `lifecycle.py` call
+         `assert_session_tenant(cur, tenant_id)` directly.
+      3. `correction.py`'s `ended_confessions` CTE keeps `FROM spine.notices n`
+         in the same SQL literal as `WHERE n.tenant_id = %(tenant_id)s::uuid`.
+    """
+
+    def test_mint_correction_audience_none_conn_refuses_invisible_harmed_refs_with_value_error(self):
+        invisibles = (
+            "\u200b",
+            "\u200d",
+            "\ufeff",
+            "\u3000",
+            "  ",
+            "\u200b\u200d\ufeff",
+            "",
+        )
+        for bad in invisibles:
+            with self.subTest(bad=repr(bad)):
+                with self.assertRaisesRegex(ValueError, "no harmed member was named"):
+                    confession_mod.mint_correction_audience(
+                        None,
+                        tenant_id=TENANT_A,
+                        card_id=CARD_ID,
+                        corrected_notice_id=ORIG_NOTICE_ID,
+                        harmed_recipients=[bad, bad],
+                    )
+        # Valid harmed_recipients with conn=None also fails cleanly with ValueError.
+        with self.assertRaisesRegex(ValueError, "database connection is required"):
+            confession_mod.mint_correction_audience(
+                None,
+                tenant_id=TENANT_A,
+                card_id=CARD_ID,
+                corrected_notice_id=ORIG_NOTICE_ID,
+                harmed_recipients=["student-a@example.edu"],
+            )
+        # Real/stub cross-tenant conn STILL enforces tenancy BEFORE harmed_recipients validation.
+        cross_conn = _TenantStubConn(TENANT_B)
+        with self.assertRaisesRegex(ValueError, "different campus"):
+            confession_mod.mint_correction_audience(
+                cross_conn,
+                tenant_id=TENANT_A,
+                card_id=CARD_ID,
+                corrected_notice_id=ORIG_NOTICE_ID,
+                harmed_recipients=["\u200b"],
+            )
+        self.assertEqual(
+            [sql for sql, _ in cross_conn.executed],
+            ["SELECT spine.current_tenant()"],
+        )
+
+    def test_notify_modules_satisfy_tenancy_guard_static_invariants(self):
+        from packages.spine.tests import test_tenancy_guard as tg
+
+        repo = pathlib.Path(__file__).resolve().parents[3]
+        for rel in (
+            "packages/spine/notify/confession.py",
+            "packages/spine/notify/correction.py",
+            "packages/spine/notify/lifecycle.py",
+        ):
+            path = repo / rel
+            src = path.read_text()
+            self.assertIn(
+                "assert_session_tenant(cur, tenant_id)",
+                src,
+                f"{rel} must call assert_session_tenant(cur, tenant_id) directly",
+            )
+            spine_rel = str(path.relative_to(tg.SPINE))
+            self.assertEqual(
+                tg._unscoped_statements(src, spine_rel),
+                [],
+                f"{rel} must not contain unscoped SQL string constants",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()

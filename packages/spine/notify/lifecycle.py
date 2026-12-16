@@ -250,11 +250,11 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     withdrawn) serves nobody yet can take the LAST notice out of flight —
     the act that makes the law true over obligations already ended.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    assert_session_tenant(cur, canonical_tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
     canonical_card_id = require_canonical_uuid(card_id, field="card_id")
     try:
-        commit_action(cur.connection, canonical_tenant_id, canonical_card_id,
+        commit_action(cur.connection, tenant_id, canonical_card_id,
                       "protect_complete", None,
                       belt=lambda s: len(s.audiences) > 0)
     except ActionRefused:
@@ -268,10 +268,10 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 due_before=None) -> dict:
     literal, from_states, to_state, rows_may_exist, supersedes_approval = \
         _ACTS[act]
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
-            assert_session_tenant(cur, canonical_tenant_id)
+            assert_session_tenant(cur, tenant_id)
             require_visible_single_line(
                 actor_ref,
                 empty_message=(
@@ -291,7 +291,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
             # PR-38: retain the parent before taking any child write lock.
             # The locator is revalidated; the CAS still owns lawful state
             # refusal and the missing notice still raises LookupError.
-            lock_notice_parent(cur, tenant_id=canonical_tenant_id,
+            lock_notice_parent(cur, tenant_id=tenant_id,
                                notice_id=canonical_notice_id)
             # THE CAS DISCIPLINE: move only from a lawful state, refuse
             # with the actual state in the error otherwise — the same
@@ -311,14 +311,14 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "AND expiry IS NOT NULL AND expiry <= clock_timestamp() ")
                    if require_due else "")
                 + "RETURNING notice_id, card_id, approval_id, expiry",
-                (to_state, canonical_tenant_id, canonical_notice_id, list(from_states))
+                (to_state, tenant_id, canonical_notice_id, list(from_states))
                 + ((due_before,) if require_due and due_before is not None
                    else ()))
             row = cur.fetchone()
             if row is None:
                 cur.execute("SELECT state, expiry FROM spine.notices WHERE "
                             "tenant_id = %s AND notice_id = %s",
-                            (canonical_tenant_id, canonical_notice_id))
+                            (tenant_id, canonical_notice_id))
                 got = cur.fetchone()
                 if got is None:
                     # NOT FOUND (or cross-tenant / RLS-hidden) is a distinct
@@ -354,7 +354,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 cur.execute(
                     "UPDATE spine.notices SET approval_id = NULL "
                     "WHERE tenant_id = %s AND notice_id = %s",
-                    (canonical_tenant_id, canonical_notice_id))
+                    (tenant_id, canonical_notice_id))
             if not rows_may_exist:
                 # §5.9 B-4: a DRAFT-side terminal. If delivery rows exist,
                 # something already sent on this notice's authority and
@@ -362,7 +362,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 cur.execute("SELECT count(*) FROM "
                             "spine.delivery_projections WHERE "
                             "tenant_id = %s AND notice_id = %s",
-                            (canonical_tenant_id, canonical_notice_id))
+                            (tenant_id, canonical_notice_id))
                 if cur.fetchone()[0] != 0:
                     raise ValueError(
                         f"notice {notice_id!r} has delivery rows: {act} "
@@ -392,7 +392,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "AND state = 'queued' "
                     "RETURNING recipient_ref, channel",
                     (f"notice {act}d: never sent — {reason.strip()}",
-                     canonical_tenant_id, canonical_notice_id))
+                     tenant_id, canonical_notice_id))
                 ended = cur.fetchall()
                 withdrawn = len(ended)
                 for member_ref, channel in ended:
@@ -400,7 +400,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                         "INSERT INTO spine.event_staging (tenant_id, "
                         "card_id, literal, payload) VALUES (%s,%s,"
                         "'delivery.endpoint_suppressed',%s)",
-                        (canonical_tenant_id, card_id, json.dumps({
+                        (tenant_id, card_id, json.dumps({
                             "notice_id": canonical_notice_id,
                             "member_ref": member_ref,
                             "channel": channel,
@@ -453,14 +453,14 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "  AND n.audience_idx = a.audience_idx "
                     "  AND n.tenant_id = %s AND n.notice_id = %s "
                     "  AND a.status = 'unserved'",
-                    (canonical_tenant_id, canonical_notice_id))
+                    (tenant_id, canonical_notice_id))
             # ── AND THE LAW, after EVERY ending (D-6; U11f, door 4450 A4 —
             # not only `_SERVES`): if nothing is owed and nothing is in
             # flight, the protect track completes — same transaction, over
             # the rows this very act just wrote. A disposal cannot fake it
             # (the statement reads obligations, never drafts); a recall that
             # lands the last notice out of flight is what completes.
-            complete_protect(cur, tenant_id=canonical_tenant_id, card_id=card_id)
+            complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
             payload = {
                 "notice_id": canonical_notice_id,
                 "actor_ref": actor_ref.strip(),
@@ -504,7 +504,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     "spine.delivery_projections WHERE tenant_id = %s "
                     "AND notice_id = %s AND state = ANY(%s) "
                     "ORDER BY delivery_id",
-                    (canonical_tenant_id, canonical_notice_id, list(_REACHED)))
+                    (tenant_id, canonical_notice_id, list(_REACHED)))
                 payload["reached_at_end"] = [r[0] for r in cur.fetchall()]
             if supersedes_approval:
                 # THE WITHDRAWAL POINTS BACK (founder ruling 2026-08-12): the
@@ -518,7 +518,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
             cur.execute(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s, %s, %s, %s)",
-                (canonical_tenant_id, card_id, literal, json.dumps(payload)))
+                (tenant_id, card_id, literal, json.dumps(payload)))
     out = {"notice_id": canonical_notice_id, "state": to_state,
            "held_rows_withdrawn": withdrawn}
     if supersedes_approval:
@@ -622,9 +622,9 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     `activated` when supplied and logged as what it is, never counted as an
     error. Every other refusal is still an error.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn), conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT notice_id, state, expiry FROM spine.notices "
             "WHERE tenant_id = %(t)s AND expiry IS NOT NULL AND ("
@@ -632,7 +632,7 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
             "     IS NULL THEN expiry <= clock_timestamp() "
             "     ELSE expiry < %(now)s::timestamptz END) "
             "  OR (state = 'dispatching' AND expiry <= clock_timestamp())) "
-            "ORDER BY expiry, notice_id", {"t": canonical_tenant_id, "now": now})
+            "ORDER BY expiry, notice_id", {"t": tenant_id, "now": now})
         due = cur.fetchall()
     expired = []
     for notice_id, state, expiry in due:
@@ -640,7 +640,7 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
         canonical_notice_id = normalize_db_uuid(notice_id)
         try:
             expired.append(_end_notice(
-                conn, tenant_id=canonical_tenant_id, notice_id=canonical_notice_id,
+                conn, tenant_id=tenant_id, notice_id=canonical_notice_id,
                 actor_ref="notify.expiry_sweeper",
                 reason=(f"the notice's own expiry {expiry.isoformat()} passed "
                         "— a human set this clock at dispatch and the sweeper "
@@ -657,7 +657,7 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
                 with _read_only_tx_if_idle(conn), conn.cursor() as cur:
                     cur.execute("SELECT state FROM spine.notices WHERE "
                                 "tenant_id = %s AND notice_id = %s",
-                                (canonical_tenant_id, canonical_notice_id))
+                                (tenant_id, canonical_notice_id))
                     latest = cur.fetchone()
                 if latest and latest[0] in ("expired", "dispatch_expired"):
                     continue
@@ -712,8 +712,8 @@ def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
     The statespec has no rail axis, so this is a store-side clause beside
     `resolve_pending_proof`'s guard (the `belt=` precedent): it refuses
     more than the model, never less."""
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    assert_session_tenant(cur, canonical_tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
     canonical_card_id = require_canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT n.notice_id::text, n.state FROM spine.notices n "
@@ -730,8 +730,8 @@ def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
         "    AND o.payload_ref->>'notice_id' = n.notice_id::text "
         "    AND o.state IN ('pending', 'claimed')) "
         "ORDER BY n.created_at, n.notice_id",
-        (canonical_tenant_id, canonical_card_id, sorted(_REST_REASON),
-         canonical_tenant_id, canonical_tenant_id, canonical_tenant_id))
+        (tenant_id, canonical_card_id, sorted(_REST_REASON),
+         tenant_id, tenant_id, tenant_id))
     return [{"notice_id": n, "state": s, "reason": _REST_REASON[s]}
             for n, s in cur.fetchall()]
 
@@ -758,9 +758,9 @@ def complete_recalls(conn, *, tenant_id: str) -> int:
     needs them apart (a `superseded` state is a migration); a claim whose
     dispatcher died is never released (dispatch.py's named no-reaper gap),
     so its recall stays in flight and says so."""
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         cur.execute(
             "UPDATE spine.outbox o SET state = 'dead_letter', "
             "dead_lettered_at = now() FROM spine.notices n "
@@ -769,7 +769,7 @@ def complete_recalls(conn, *, tenant_id: str) -> int:
             "AND o.state = 'pending' "
             "AND n.notice_id::text = o.payload_ref->>'notice_id' "
             "AND n.state = ANY(%s)",
-            (canonical_tenant_id, canonical_tenant_id,
+            (tenant_id, tenant_id,
              sorted(s for s, r in _REST_REASON.items()
                     if r == "recall_in_flight")))
         return cur.rowcount

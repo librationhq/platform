@@ -126,6 +126,35 @@ _SEAL_TYPED_KEYS = ("freshness_threshold_seconds", "ontology_release",
 #: is where the reading was declared and where a reader of C1b looks first.
 
 
+def _validate_harmed_recipients(harmed_recipients) -> list[str]:
+    if harmed_recipients is None:
+        raw_items: list = []
+    elif (isinstance(harmed_recipients,
+                     (str, bytes, bytearray, memoryview, Mapping))
+          or not isinstance(harmed_recipients, Iterable)):
+        raise ValueError(
+            "harmed_recipients must be a sequence/iterable of recipient refs, "
+            "not a bare string, bytes, mapping, or scalar — a confession must "
+            "name each harmed person explicitly")
+    else:
+        raw_items = list(harmed_recipients)
+    if not all(isinstance(h, str) and is_visible_single_line(h)
+               for h in raw_items):
+        raise ValueError(
+            "a confession must know who it is owed to — no harmed member was "
+            "named for a blank, whitespace-only, invisible, multiline, "
+            "control, or non-string harmed_recipients entry")
+    harmed = sorted(set(raw_items))
+    if not harmed:
+        # The safety floor never fails quiet (the same law `issue_correction`
+        # carries): a confession that knows no one it is owed to is not a
+        # confession.
+        raise ValueError(
+            "a confession must know who it is owed to — no harmed member was "
+            "named")
+    return harmed
+
+
 def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                              corrected_notice_id: str,
                              harmed_recipients) -> str:
@@ -140,7 +169,11 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     membership AND no live declaration of her own on a place the corrected
     notice reached; a refusal of ③b's own comes before that one.)*
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    if conn is None:
+        _validate_harmed_recipients(harmed_recipients)
+        raise ValueError(
+            "a database connection is required to seal a confession audience")
     with conn.transaction():
         with conn.cursor() as cur:
             # ~~"The reads below rely on RLS to scope to this tenant; an unset
@@ -156,32 +189,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             # the session may see the tenant BEFORE any row is read. Fail loud
             # on the missing context (the `resolve_people` idiom); never sign
             # a confession into a campus nobody granted.
-            assert_session_tenant(cur, canonical_tenant_id)
-            if harmed_recipients is None:
-                raw_items: list = []
-            elif (isinstance(harmed_recipients,
-                             (str, bytes, bytearray, memoryview, Mapping))
-                  or not isinstance(harmed_recipients, Iterable)):
-                raise ValueError(
-                    "harmed_recipients must be a sequence/iterable of recipient refs, "
-                    "not a bare string, bytes, mapping, or scalar — a confession must "
-                    "name each harmed person explicitly")
-            else:
-                raw_items = list(harmed_recipients)
-            if not all(isinstance(h, str) and is_visible_single_line(h)
-                       for h in raw_items):
-                raise ValueError(
-                    "a confession must know who it is owed to — no harmed member was "
-                    "named for a blank, whitespace-only, invisible, multiline, "
-                    "control, or non-string harmed_recipients entry")
-            harmed = sorted(set(raw_items))
-            if not harmed:
-                # The safety floor never fails quiet (the same law `issue_correction`
-                # carries): a confession that knows no one it is owed to is not a
-                # confession.
-                raise ValueError(
-                    "a confession must know who it is owed to — no harmed member was "
-                    "named")
+            assert_session_tenant(cur, tenant_id)
+            harmed = _validate_harmed_recipients(harmed_recipients)
             canonical_card_id = require_canonical_uuid(card_id, field="card_id")
             canonical_corrected_notice_id = require_canonical_uuid(
                 corrected_notice_id, field="corrected_notice_id")
@@ -203,7 +212,7 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                 "  AND s.snapshot_id = (CASE WHEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n') "
                 f"~* '{_UUID_REGEX}' THEN btrim(a.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END) "
                 "WHERE n.tenant_id = %s AND n.notice_id = %s AND n.card_id = %s",
-                (canonical_tenant_id, canonical_corrected_notice_id, canonical_card_id))
+                (tenant_id, canonical_corrected_notice_id, canonical_card_id))
             signed = cur.fetchone()
             if signed is None:
                 raise ValueError(
@@ -227,7 +236,7 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                 "WHERE tenant_id = %s AND member_ref = ANY(%s) "
                 "  AND superseded_at IS NULL "
                 "ORDER BY member_ref, entity_ref, relation, source",
-                (canonical_tenant_id, harmed))
+                (tenant_id, harmed))
             rows = cur.fetchall()
         # 2026-12-01 (#1107): the refusal that stood here now stands after ③b,
         # below. A named person with no membership row may still hold a live
@@ -279,13 +288,13 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
         if seeds is not None:
             ontology = str(sealed_thresholds.get("ontology_release", ""))
             with conn.cursor() as cur:
-                assert_session_tenant(cur, canonical_tenant_id)
+                assert_session_tenant(cur, tenant_id)
                 reached = expand(
-                    cur, tenant_id=canonical_tenant_id, release_id=str(release_id),
+                    cur, tenant_id=tenant_id, release_id=str(release_id),
                     ontology_release=ontology, seeds=list(seeds),
                     max_depth=int(sealed_thresholds["depth_bound"]), doubt=False)
                 declared = union_declared_dependencies(
-                    cur, tenant_id=canonical_tenant_id, card_id=canonical_card_id,
+                    cur, tenant_id=tenant_id, card_id=canonical_card_id,
                     expansion=reached, ontology_release=ontology,
                     audience=Audience(recipients=()))
             named = set(harmed)
@@ -313,7 +322,7 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
                 "a guess into an immutable row")
 
         audience = dedupe(Audience(
-            recipients=recipients, tenant_id=canonical_tenant_id,
+            recipients=recipients, tenant_id=tenant_id,
             card_id=canonical_card_id,
             # THE COVENANT: the exact release + ontology + thresholds the harm
             # was signed under, borrowed rather than recomputed.
@@ -528,7 +537,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         `reassess_notice` now REFUSES a harm_correction notice by name,
         before it computes anything (its own header carries the chapter).
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             # ~~"An unset tenant GUC would hide every existing audience
@@ -541,7 +550,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             # minting audiences into it — fail loud on the missing context
             # (mint_correction_audience's own reasoning); never seat an
             # audience nobody granted.
-            assert_session_tenant(cur, canonical_tenant_id)
+            assert_session_tenant(cur, tenant_id)
             if type(urgency) is not str or urgency not in URGENCY_FLOOR:
                 raise ValueError(
                     f"urgency {urgency!r} is below the harm_correction safety "
@@ -565,7 +574,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 require_canonical_uuid(
                     correction_event_id, field="correction_event_id")
                 if correction_event_id is not None else None)
-            _refuse_under_freeze(cur, canonical_tenant_id, composed=False)
+            _refuse_under_freeze(cur, tenant_id, composed=False)
             # THE CARD LOCK, FIRST (U11f): this act moves the protect axis
             # below, and every mover of that axis holds this lock while it
             # reads (`complete_protect`'s law) — so an evaluation racing
@@ -617,7 +626,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             cur.execute(
                 "SELECT base, protect FROM spine.cards "
                 "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
-                (canonical_tenant_id, canonical_card_id))
+                (tenant_id, canonical_card_id))
             card_row = cur.fetchone()
             if (card_row is not None
                     and card_row[0] == Base.ACTIVE.value
@@ -651,7 +660,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                     "             WHERE d2.tenant_id = n2.tenant_id "
                     "               AND d2.notice_id = n2.notice_id))) "
                     "ORDER BY a.audience_idx DESC LIMIT 1",
-                    (canonical_tenant_id, canonical_card_id,
+                    (tenant_id, canonical_card_id,
                      canonical_correction_event_id,
                      canonical_correction_event_id))
                 found = cur.fetchone()
@@ -661,7 +670,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 audience_idx = reused_idx
             else:
                 try:
-                    commit_action(conn, canonical_tenant_id, canonical_card_id,
+                    commit_action(conn, tenant_id, canonical_card_id,
                                   "audience_added", None,
                                   rides="impact.assessed")
                 except ActionRefused as exc:
@@ -676,19 +685,19 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                             "COALESCE(MAX(audience_idx), -1) + 1 "
                             "FROM spine.audiences "
                             "WHERE tenant_id = %s AND card_id = %s",
-                            (canonical_tenant_id, canonical_card_id,
-                             canonical_tenant_id, canonical_card_id))
+                            (tenant_id, canonical_card_id,
+                             tenant_id, canonical_card_id))
                 # THE SLOT this confession composes on: the one just seated, or
                 # the reopened card's newest — read under the lock, so no other
                 # confession's slot can be between.
                 cur.execute(
                     "SELECT COALESCE(MAX(audience_idx), -1) "
                     "FROM spine.audiences WHERE tenant_id = %s AND card_id = %s",
-                    (canonical_tenant_id, canonical_card_id))
+                    (tenant_id, canonical_card_id))
                 audience_idx = cur.fetchone()[0]
 
         notice_id = compose_notice(
-            conn, tenant_id=canonical_tenant_id, card_id=canonical_card_id,
+            conn, tenant_id=tenant_id, card_id=canonical_card_id,
             audience_idx=audience_idx, owner_ref=approver_ref,
             entities=[],
             urgency=urgency, safety_adjacent=True,
@@ -700,13 +709,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 cur.execute(
                     "UPDATE spine.notices SET correction_event_id = %s "
                     "WHERE tenant_id = %s AND notice_id = %s",
-                    (canonical_correction_event_id, canonical_tenant_id,
+                    (canonical_correction_event_id, tenant_id,
                      canonical_notice_id))
 
         # The correction's human signs — `record_approval` derives + binds
         # the newest snapshot OF THIS NOTICE'S LINEAGE and seals THIS person
         # in notice.approved.
-        record_approval(conn, tenant_id=canonical_tenant_id,
+        record_approval(conn, tenant_id=tenant_id,
                         notice_id=canonical_notice_id,
                         approver_ref=approver_ref, reason=reason,
                         authorized_by=authorizer, expiry=expiry_utc)
@@ -714,7 +723,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         # THE GUARD: read the snapshot the approval ACTUALLY BOUND and demand
         # it is the confession's.
         with conn.cursor() as cur:
-            bound = _bound_snapshot_id(cur, canonical_tenant_id,
+            bound = _bound_snapshot_id(cur, tenant_id,
                                        canonical_notice_id)
         if bound is None:
             raise ValueError(
@@ -733,7 +742,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
                 "back: a confession that bound the wrong audience is a FALSE "
                 "confession, worse than none")
         with conn.cursor() as cur:
-            _refuse_under_freeze(cur, canonical_tenant_id, composed=True)
+            _refuse_under_freeze(cur, tenant_id, composed=True)
         return canonical_notice_id
 
 
@@ -1161,7 +1170,7 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
                                 correction_event_id: str, expiry: datetime,
                                 authorizer: Mapping[str, str],
                                 urgency: str, runner):
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     # Check non-autocommit BEFORE touching conn.cursor() or acquiring any lock:
     # `conn.autocommit` is a connection-mode property (never transiently flipped
     # by a sibling thread), and running `SELECT spine.current_tenant()` on a
@@ -1175,7 +1184,7 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
     # an unauthorized or cross-tenant session must never contend on
     # `_ONE_CONFESSION_AT_A_TIME` or acquire another tenant's `pg_advisory_lock`.
     with conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
 
     # Validate the instant before the audience can be sealed (#3233).
     expiry_utc = _normalize_utc_expiry(expiry)
@@ -1200,7 +1209,7 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
         correction_event_id, field="correction_event_id")
 
     key = (
-        f"confession:{canonical_tenant_id}:"
+        f"confession:{tenant_id}:"
         f"{canonical_correction_event_id}"
     )
     # **THE PYTHON LOCK IS OUTERMOST AND THE PG LEASE IS INNER, AND THE
@@ -1262,7 +1271,7 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
                         (key,))
         try:
             result = runner(
-                conn, tenant_id=canonical_tenant_id, card_id=canonical_card_id,
+                conn, tenant_id=tenant_id, card_id=canonical_card_id,
                 correction_event_id=canonical_correction_event_id,
                 expiry=expiry_utc,
                 authorizer=authorizer, urgency=urgency)
@@ -1344,9 +1353,9 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
     Called directly, the double-arm guard below is a bare read again and
     two concurrent callers can both pass it.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         expiry_utc = _normalize_utc_expiry(expiry)
         if expiry_utc is None:
             raise ValueError(
@@ -1367,11 +1376,11 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
         # was that the freeze rides the ACT rather than a function, and on
         # this path the act begins at this line. Same helper, same two
         # switches, one reading.
-        _refuse_under_freeze(cur, canonical_tenant_id, composed=False)
+        _refuse_under_freeze(cur, tenant_id, composed=False)
         cur.execute(
             "SELECT literal, actor_type, actor_ref, payload, card_id "
             "FROM spine.events WHERE tenant_id = %s AND event_id = %s",
-            (canonical_tenant_id, canonical_correction_event_id))
+            (tenant_id, canonical_correction_event_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(
@@ -1494,7 +1503,7 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
             "WHERE n.tenant_id = %s AND n.card_id = %s "
             "  AND n.correction_event_id = %s "
             "ORDER BY n.notice_id",
-            (canonical_tenant_id, canonical_card_id,
+            (tenant_id, canonical_card_id,
              canonical_correction_event_id))
         # ORDER BY so the refusal below reads the same way twice — it is
         # the sentence a human acts on, and a set whose order changes per
@@ -1539,16 +1548,16 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
     with conn.cursor() as cur:
         cur.execute("SELECT base, protect FROM spine.cards "
                     "WHERE tenant_id = %s AND card_id = %s",
-                    (canonical_tenant_id, canonical_card_id))
+                    (tenant_id, canonical_card_id))
         _refuse_off_span(canonical_card_id, *(cur.fetchone() or (None, None)))
 
     # C1a — the harmed people, sealed against the corrected notice's own
     # signed release. C1b — the correction's human signs their own words.
     snapshot_id = mint_correction_audience(
-        conn, tenant_id=canonical_tenant_id, card_id=canonical_card_id,
+        conn, tenant_id=tenant_id, card_id=canonical_card_id,
         corrected_notice_id=corrected_notice_id, harmed_recipients=harmed)
     notice_id = compose_and_approve_confession(
-        conn, tenant_id=canonical_tenant_id, card_id=canonical_card_id,
+        conn, tenant_id=tenant_id, card_id=canonical_card_id,
         confession_snapshot_id=snapshot_id, approver_ref=actor_ref,
         # **THE REASON IS THE HUMAN'S OWN, VERBATIM.** C1b's approval is
         # not a second ceremony, so the recorded reason must not be a
@@ -1566,13 +1575,13 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
 
     with conn.transaction():
         with conn.cursor() as cur:
-            assert_session_tenant(cur, canonical_tenant_id)
+            assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "UPDATE spine.notices SET expiry = %s "
                 "WHERE tenant_id = %s AND notice_id = %s "
                 "AND state = 'approved' AND expiry IS NULL "
                 "RETURNING approval_id",
-                (expiry_utc, canonical_tenant_id, canonical_notice_id))
+                (expiry_utc, tenant_id, canonical_notice_id))
             updated = cur.fetchone()
             if updated is None or cur.rowcount != 1:
                 raise ValueError(
@@ -1604,7 +1613,7 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
                 "  ) "
                 "ORDER BY s.created_at ASC, s.staging_seq ASC "
                 "LIMIT 1",
-                (canonical_notice_id, canonical_tenant_id, approval_id))
+                (canonical_notice_id, tenant_id, approval_id))
             recorded = cur.fetchone()
             if (recorded is None
                     or not has_visible_character(recorded[0])
@@ -1620,7 +1629,7 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, "
                 "payload_ref) VALUES (%s,'notice.dispatch',%s)",
-                (canonical_tenant_id,
+                (tenant_id,
                  json.dumps({"notice_id": canonical_notice_id})))
     return AuthorizedConfession(
         notice_id=canonical_notice_id,
@@ -1730,15 +1739,15 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
     unreachable today by construction (0070's CHECK admits nine states and
     all nine are mapped) and exists for the day a migration adds a tenth.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn), conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         canonical_notice_id = require_canonical_uuid(
             notice_id, field="notice_id")
         cur.execute("SELECT harm_correction, correction_event_id "
                     "FROM spine.notices "
                     "WHERE tenant_id = %s AND notice_id = %s",
-                    (canonical_tenant_id, canonical_notice_id))
+                    (tenant_id, canonical_notice_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(f"no notice {notice_id!r} in this tenant")
@@ -1749,14 +1758,14 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
                 "recipients, not HARMED people, and a reach tally over it "
                 "would report a confession that was never made")
         snapshot_id = _bound_snapshot_id(
-            cur, canonical_tenant_id, canonical_notice_id)
+            cur, tenant_id, canonical_notice_id)
         if snapshot_id is None:
             raise ValueError(
                 f"confession {notice_id!r} carries no approval: there is no "
                 "sealed harmed set to tally, because no human has signed one")
         cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
                     "WHERE tenant_id = %s AND snapshot_id = %s",
-                    (canonical_tenant_id, snapshot_id))
+                    (tenant_id, snapshot_id))
         snap_row = cur.fetchone()
         if snap_row is None:
             raise ValueError(
@@ -1776,13 +1785,13 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
             "UNION "
             "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
             "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
-            (canonical_tenant_id, refs, canonical_tenant_id, refs))
+            (tenant_id, refs, tenant_id, refs))
         harmed_refs = {m for (m,) in cur.fetchall()}
         cur.execute(
             "SELECT recipient_ref, channel, state FROM "
             "spine.delivery_projections WHERE tenant_id = %s AND "
             "notice_id = %s ORDER BY recipient_ref, channel",
-            (canonical_tenant_id, canonical_notice_id))
+            (tenant_id, canonical_notice_id))
         rows = cur.fetchall()
 
     signed: dict[str, dict[str, str]] = {m: {} for m in harmed_refs}
@@ -1850,13 +1859,13 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
     ref, name or endpoint leaves this function. One law: the card's return
     (`correction.py::correction_holds`) is its production caller, and
     through it the terminal organ and the console's holds read."""
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
-            assert_session_tenant(cur, canonical_tenant_id)
+            assert_session_tenant(cur, tenant_id)
         canonical_notice_id = require_canonical_uuid(notice_id, field="notice_id")
         try:
-            harmed = confession_reach(conn, tenant_id=canonical_tenant_id,
+            harmed = confession_reach(conn, tenant_id=tenant_id,
                                       notice_id=canonical_notice_id)["harmed"]
         except ValueError:  # no notice, no approval, no snapshot: nothing signed
             harmed = {}
@@ -1865,7 +1874,7 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
         # #483: on a confession whose dispatch expired, reach recorded only
         # after its end is a fact and tells nobody first (`restore_reach.py`,
         # `_REACH_PROVEN`): that person stays held until reached or walked.
-        late = reached_only_after_end(conn, tenant_id=canonical_tenant_id,
+        late = reached_only_after_end(conn, tenant_id=tenant_id,
                                       notice_id=canonical_notice_id)
         unreached = sorted(m for m, v in harmed.items()
                            if v["outcome"] != "reached" or m in late)
@@ -1876,7 +1885,7 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
                 "SELECT member_ref, bool_or(resolved_at IS NOT NULL) "
                 "FROM spine.restore_reach_tasks WHERE tenant_id = %s "
                 "AND notice_id = %s AND member_ref = ANY(%s) GROUP BY member_ref",
-                (canonical_tenant_id, canonical_notice_id, unreached))
+                (tenant_id, canonical_notice_id, unreached))
             walked = dict(cur.fetchall())
             # per person: withdrawn unsent at the end (`never_sent`), or every
             # row withdrawn by their own revoked declaration (`no_last_inch`) —
@@ -1891,7 +1900,7 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
                 "AND notice_id = %s AND recipient_ref = ANY(%s) "
                 "GROUP BY recipient_ref",
                 ([f"%{mark}%" for mark in _ENDING_MARKS],
-                 list(_OBLIGATION_ENDED), canonical_tenant_id, canonical_notice_id,
+                 list(_OBLIGATION_ENDED), tenant_id, canonical_notice_id,
                  unreached))
             rows = {m: (unsent, revoked) for m, unsent, revoked in cur.fetchall()}
         counts: dict[str, int] = {}

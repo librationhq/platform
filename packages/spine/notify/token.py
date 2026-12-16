@@ -515,9 +515,9 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
     The union is checked HERE, before the INSERT, so the caller gets the
     law's sentence rather than a constraint-violation traceback.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         canonical_approval_id = require_canonical_uuid(
             approval_id, field="approval_id")
         if type(kind) is not str or kind not in KINDS:
@@ -532,7 +532,7 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
         cur.execute(
             "SELECT snapshot_digest, approver_ref FROM spine.approvals "
             "WHERE tenant_id = %s AND approval_id = %s",
-            (canonical_tenant_id, canonical_approval_id))
+            (tenant_id, canonical_approval_id))
         row = cur.fetchone()
         if row is None:
             raise ValueError(
@@ -589,7 +589,7 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             "SELECT token_id FROM spine.approval_tokens WHERE "
             "tenant_id = %s AND approval_id = %s AND kind = %s AND "
             "revoked_at IS NULL",
-            (canonical_tenant_id, canonical_approval_id, kind))
+            (tenant_id, canonical_approval_id, kind))
         live = cur.fetchone()
         if live is not None:
             # **THE DOCSTRING PROMISED THE LAW'S SENTENCE; `0064`
@@ -607,7 +607,7 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
             "INSERT INTO spine.approval_tokens (tenant_id, approval_id, "
             "kind, digest, policy) VALUES (%s,%s,%s,%s,%s) "
             "RETURNING token_id",
-            (canonical_tenant_id, canonical_approval_id, kind, bytes(digest),
+            (tenant_id, canonical_approval_id, kind, bytes(digest),
              json.dumps(clean_policy, allow_nan=False)
              if clean_policy is not None else None))
         return normalize_db_uuid(cur.fetchone()[0])
@@ -615,9 +615,9 @@ def issue_token(conn, *, tenant_id: str, approval_id: str, kind: str,
 
 def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
     """**THE ONLY LAWFUL PRODUCER OF AN `ApprovalToken`.**"""
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn), conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         canonical_token_id = require_canonical_uuid(token_id, field="token_id")
         cur.execute(
             # **THE JOIN IS THE POINT — a door re-keyed a token with one
@@ -639,7 +639,7 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
             "JOIN spine.approvals a ON a.tenant_id = t.tenant_id AND "
             "a.approval_id = t.approval_id "
             "WHERE t.tenant_id = %s AND t.token_id = %s",
-            (canonical_tenant_id, canonical_token_id))
+            (tenant_id, canonical_token_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no approval token {token_id!r} in this tenant")
@@ -714,9 +714,9 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
     lets two different rows produce identical bytes: `("ab","c")` and
     `("a","bc")` collide, and a commitment that can collide is not one.
     """
-    canonical_tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn), conn.cursor() as cur:
-        assert_session_tenant(cur, canonical_tenant_id)
+        assert_session_tenant(cur, tenant_id)
         canonical_snapshot_id = require_canonical_uuid(
             snapshot_id, field="snapshot_id")
         cur.execute(
@@ -735,7 +735,7 @@ def snapshot_commitment(conn, *, tenant_id: str, snapshot_id: str) -> bytes:
             "SELECT criteria_version, graph_release_ref, memberships_digest, "
             "threshold_versions::text FROM spine.impact_snapshots WHERE "
             "tenant_id = %s AND snapshot_id = %s",
-            (canonical_tenant_id, canonical_snapshot_id))
+            (tenant_id, canonical_snapshot_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(f"no impact snapshot {snapshot_id!r} in this tenant")
