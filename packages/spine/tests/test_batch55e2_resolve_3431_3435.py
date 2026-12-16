@@ -52,6 +52,7 @@ from datetime import datetime, timedelta, timezone, tzinfo
 import enum
 from types import MappingProxyType, SimpleNamespace
 import unittest
+from unittest import mock
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -66,6 +67,8 @@ from packages.spine.route.resolve import (
     _clocks,
     _compute_ack_deadline,
     _first_owner,
+    _max_ack_deadline,
+    _min_ack_deadline,
     _partition_known,
     _release_in_force,
     _tightest_clocks,
@@ -214,6 +217,62 @@ class _EvilTimedelta(timedelta):
     pass
 
 
+class _EvilBoomTimedelta(timedelta):
+    """``timedelta`` subclass whose ``__repr__`` crashes and carries a secret."""
+
+    def __repr__(self):
+        raise RuntimeError("secret-boom-repr-must-never-be-called")
+
+
+class _AlwaysEqIdle:
+    """Non-enum object comparing ``== TransactionStatus.IDLE`` with hostile ``__repr__``."""
+
+    def __eq__(self, other):
+        return other == TransactionStatus.IDLE
+
+    def __repr__(self):
+        raise RuntimeError("hostile-status-repr-must-never-be-called")
+
+
+class _AlwaysEqIntrans:
+    """Non-enum object comparing ``== TransactionStatus.INTRANS`` with hostile ``__repr__``."""
+
+    def __eq__(self, other):
+        return other == TransactionStatus.INTRANS
+
+    def __repr__(self):
+        raise RuntimeError("hostile-status-repr-must-never-be-called")
+
+
+class _CrossTenantStr(str):
+    """C buffer holds ``sql_value`` (``TENANT_B``), while Python ``__str__``/``__eq__``
+    masquerade as ``py_str`` (``TENANT_A``) to slip past ``assert_session_tenant``."""
+
+    def __new__(cls, sql_value: str, py_str: str):
+        obj = super().__new__(cls, sql_value)
+        obj._py = py_str
+        return obj
+
+    def __str__(self):
+        return self._py
+
+    def __repr__(self):
+        raise RuntimeError("cross-tenant-repr-must-never-be-called")
+
+    def __eq__(self, other):
+        return self._py == other
+
+    def __hash__(self):
+        return hash(self._py)
+
+
+class _HostileReprTenant:
+    """Non-str/UUID tenant_id whose ``__repr__`` crashes."""
+
+    def __repr__(self):
+        raise RuntimeError("hostile-tenant-repr-must-never-be-called")
+
+
 class _FlipTz(tzinfo):
     """Hostile ``tzinfo`` whose ``utcoffset()`` changes value on every call."""
 
@@ -280,12 +339,25 @@ class _MetaTzSpoof(tzinfo, metaclass=_MetaEqAlwaysTrue):
         return timedelta(0)
 
 
-class _EvilTenantStr(str):
-    pass
-
-
 class _EvilTenantUUID(UUID):
     pass
+
+
+class _UnconnectedGraphCursor:
+    """Offline cursor double without ``.connection`` (mirrors legacy zero-DB cursors)."""
+
+    def __init__(self):
+        self.executed: list[tuple[str, object]] = []
+
+    def execute(self, sql: str, params=()):
+        self.executed.append((sql, params))
+        raise AssertionError(f"must not execute SQL on unconnected double: {sql}")
+
+    def fetchone(self):
+        return None
+
+    def fetchall(self):
+        return []
 
 
 # ---------------------------------------------------------------------------
@@ -780,26 +852,52 @@ class Issue3431ExactTypeSmugglingAndFlipTzTest(unittest.TestCase):
             datetime(2026, 8, 3, 9, 5, 0, tzinfo=timezone.utc),
         )
 
-        # 4. Invalid utcoffset() return values cleanly raise ValueError
+        # 4. Invalid utcoffset() return values cleanly raise ValueError without
+        #    invoking hostile __repr__ or reflecting raw exception/offset secrets (P1-3).
         bad_offsets = [
-            ("none_offset", [None]),
-            ("timedelta_subclass", [_EvilTimedelta(hours=1)]),
-            ("plus_24h", [timedelta(days=1)]),
-            ("minus_24h", [timedelta(days=-1)]),
-            ("str_offset", ["+00:00"]),
-            ("raises_type_error", [TypeError("boom")]),
+            ("none_offset", [None], None),
+            ("timedelta_subclass", [_EvilTimedelta(hours=1)], None),
+            ("boom_timedelta_repr", [_EvilBoomTimedelta(hours=1)], "secret-boom-repr"),
+            ("plus_24h", [timedelta(days=1)], None),
+            ("minus_24h", [timedelta(days=-1)], None),
+            ("str_offset_secret", ["secret-offset-value"], "secret-offset-value"),
+            ("raises_type_error", [TypeError("secret-type-msg")], "secret-type-msg"),
+            ("raises_value_error", [ValueError("secret-val-msg")], "secret-val-msg"),
+            ("raises_overflow_error", [OverflowError("secret-ovf-msg")], "secret-ovf-msg"),
         ]
-        for label, seq in bad_offsets:
+        for label, seq, forbidden in bad_offsets:
             with self.subTest(bad_offset=label):
                 tz = _FlipTz(seq)
                 bad_now = datetime(2026, 8, 3, 9, 0, 0, tzinfo=tz)
                 conn_bad = _FakeGraphConn(autocommit=False)
-                with self.assertRaises(ValueError):
+                with self.assertRaises(ValueError) as caught:
                     self._call(conn_bad, now=bad_now)
+                if forbidden is not None:
+                    self.assertNotIn(forbidden, str(caught.exception))
                 self.assertEqual(tz.utcoffset_calls, 1)
                 self.assertEqual(conn_bad.info.transaction_status, TransactionStatus.IDLE)
 
-        # 5. Control: genuine ZoneInfo DST fall-back still preserves ZoneInfo & fold
+        # 5. Direct _max_ack_deadline / _min_ack_deadline enforce 1-read FlipTz & exact types (P2-2)
+        for fn, want_utc in (
+            (_max_ack_deadline, datetime(9999, 12, 31, 23, 59, 59, 999999, tzinfo=timezone.utc)),
+            (_min_ack_deadline, datetime(1, 1, 1, 5, 0, 0, tzinfo=timezone.utc)),
+        ):
+            with self.subTest(helper=fn.__name__):
+                ftz = _FlipTz([timedelta(hours=-5), timedelta(hours=12), None])
+                got_bound = fn(datetime(2026, 8, 3, 9, 0, 0, tzinfo=ftz))
+                self.assertEqual(ftz.utcoffset_calls, 1)
+                self.assertEqual(ftz.fromutc_calls, 0)
+                self.assertIs(type(got_bound.tzinfo), timezone)
+                self.assertEqual(got_bound.astimezone(timezone.utc), want_utc)
+                with self.assertRaises(ValueError):
+                    fn(_EvilNow(2026, 8, 3, 9, 0, tzinfo=timezone.utc))
+                boom_tz = _FlipTz([_EvilBoomTimedelta(hours=1)])
+                with self.assertRaises(ValueError) as boom_ctx:
+                    fn(datetime(2026, 8, 3, 9, 0, 0, tzinfo=boom_tz))
+                self.assertEqual(boom_tz.utcoffset_calls, 1)
+                self.assertNotIn("secret-boom-repr", str(boom_ctx.exception))
+
+        # 6. Control: genuine ZoneInfo DST fall-back still preserves ZoneInfo & fold
         ny = ZoneInfo("America/New_York")
         fall_now = datetime(2026, 11, 1, 1, 56, 0, tzinfo=ny, fold=0)
         got_ny = _compute_ack_deadline(fall_now, timedelta(minutes=5))
@@ -820,22 +918,26 @@ class Issue3435TenancySnapshotAndTearsTest(unittest.TestCase):
     """Fail-first witnesses for #3435: tenancy-first, UUID validation,
     `autocommit=False` IDLE discipline, and `READ COMMITTED` snapshot tears."""
 
-    def test_invalid_or_urn_uuid_tenant_refused_before_any_sql_and_stays_idle(self):
+    def test_invalid_or_urn_uuid_tenant_refused_before_graph_sql_and_stays_idle(self):
+        """On a matching session, bad/subclass/urn:uuid tenant_ids refuse
+        BEFORE any ``graph.*`` SQL (zero raw-value reflection, no hostile
+        ``__repr__`` call) and return strictly IDLE; on an unconnected offline
+        double they refuse with ZERO SQL."""
         bad_tenants = [
-            ("urn_uuid", f"urn:uuid:{TENANT_A}"),
-            ("malformed", "not-a-uuid"),
-            ("trailing_newline", f"{TENANT_A}\n"),
-            ("str_subclass", _EvilTenantStr(TENANT_A)),
-            ("uuid_subclass", _EvilTenantUUID(TENANT_A)),
-            ("meta_str_spoof", _MetaStrSpoof(TENANT_A)),
-            ("meta_uuid_spoof", _MetaUUIDSpoof(TENANT_A)),
-            ("none", None),
+            ("urn_uuid", f"urn:uuid:{TENANT_A}", f"urn:uuid:{TENANT_A}"),
+            ("cross_tenant_str", _CrossTenantStr(TENANT_B, TENANT_A), TENANT_B),
+            ("uuid_subclass", _EvilTenantUUID(TENANT_A), TENANT_A),
+            ("meta_str_spoof", _MetaStrSpoof(TENANT_A), TENANT_A),
+            ("meta_uuid_spoof", _MetaUUIDSpoof(TENANT_A), TENANT_A),
+            ("malformed", "not-a-uuid-secret", "not-a-uuid-secret"),
+            ("trailing_newline", f"{TENANT_A}\n", TENANT_A),
+            ("none", None, None),
         ]
-        for label, bad_tid in bad_tenants:
-            with self.subTest(entry="resolve", case=label):
+        for label, bad_tid, secret in bad_tenants:
+            with self.subTest(entry="resolve", mode="connected", case=label):
                 conn = _FakeGraphConn(tenant_id=TENANT_A, autocommit=False)
                 with conn.cursor() as cur:
-                    with self.assertRaises(ValueError):
+                    with self.assertRaises(ValueError) as caught:
                         resolve(
                             cur,
                             tenant_id=bad_tid,
@@ -845,45 +947,140 @@ class Issue3435TenancySnapshotAndTearsTest(unittest.TestCase):
                             calendar_window="business_hours",
                             now=NOW,
                         )
-                self.assertEqual(conn.executed, [], "must refuse before any SQL")
+                self.assertFalse(
+                    any("from graph." in sql.lower() for sql, _ in conn.executed),
+                    f"must refuse before any graph.* SQL: {conn.executed}",
+                )
                 self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+                # Cases that pass assert_session_tenant (same canonical UUID) must
+                # emit the value-free canonical-UUID refusal (no raw value leak).
+                if label in (
+                    "urn_uuid",
+                    "cross_tenant_str",
+                    "uuid_subclass",
+                    "meta_str_spoof",
+                    "meta_uuid_spoof",
+                ):
+                    self.assertEqual(
+                        str(caught.exception),
+                        "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)",
+                    )
+                    if secret is not None:
+                        self.assertNotIn(secret, str(caught.exception))
 
-            with self.subTest(entry="_release_in_force", case=label):
+            with self.subTest(entry="_release_in_force", mode="connected", case=label):
                 conn = _FakeGraphConn(tenant_id=TENANT_A, autocommit=False)
                 with conn.cursor() as cur:
                     with self.assertRaises(ValueError):
                         _release_in_force(cur, bad_tid)
-                self.assertEqual(conn.executed, [], "must refuse before any SQL")
+                self.assertFalse(
+                    any("from graph." in sql.lower() for sql, _ in conn.executed),
+                    f"must refuse before any graph.* SQL: {conn.executed}",
+                )
                 self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
-    def test_tenancy_first_before_secondary_validation_and_stays_idle(self):
-        """Wrong-tenant or unbound session MUST fail tenancy BEFORE secondary
-        argument validation (no cross-tenant validation oracle) and return IDLE."""
+        # Unconnected offline doubles refuse BEFORE any SQL with zero value reflection
+        for label, bad_tid, secret in (
+            ("urn_uuid", f"urn:uuid:{TENANT_A}", TENANT_A),
+            ("malformed_secret", "secret-tenant-input", "secret-tenant-input"),
+            ("cross_tenant_str", _CrossTenantStr(TENANT_B, TENANT_A), TENANT_B),
+            ("hostile_repr_obj", _HostileReprTenant(), "hostile-tenant-repr"),
+        ):
+            with self.subTest(mode="unconnected", case=label):
+                cur = _UnconnectedGraphCursor()
+                with self.assertRaises(ValueError) as caught:
+                    resolve(
+                        cur,
+                        tenant_id=bad_tid,
+                        issue_class="access.vertical_transport",
+                        entities=[ASSET_ELEV],
+                        urgency="critical",
+                        calendar_window="business_hours",
+                        now=NOW,
+                    )
+                self.assertEqual(cur.executed, [])
+                self.assertEqual(
+                    str(caught.exception),
+                    "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)",
+                )
+                self.assertNotIn(secret, str(caught.exception))
+
+                cur2 = _UnconnectedGraphCursor()
+                with self.assertRaises(ValueError) as caught2:
+                    _release_in_force(cur2, bad_tid)
+                self.assertEqual(cur2.executed, [])
+                self.assertNotIn(secret, str(caught2.exception))
+
+    def test_tenancy_first_and_connection_state_precede_uuid_and_secondary_validation(self):
+        """Exact P1-2 order:
+        1. INERROR/ACTIVE/UNKNOWN fails closed with RuntimeError EVEN WHEN tenant_id is bad.
+        2. Unset/wrong session tenant fails tenancy ValueError EVEN WHEN tenant_id is
+           malformed/urn:uuid and secondary args are hostile, returning IDLE."""
+        # 1. INERROR + bad tenant_id -> RuntimeError (never masked by UUID ValueError)
+        for bad_tid in (f"urn:uuid:{TENANT_A}", "not-a-uuid", _CrossTenantStr(TENANT_B, TENANT_A)):
+            for entry in ("resolve", "_release_in_force"):
+                with self.subTest(order="inerror_first", entry=entry, tid=type(bad_tid).__name__):
+                    conn = _FakeGraphConn(
+                        tenant_id=TENANT_A,
+                        autocommit=False,
+                        initial_status=TransactionStatus.INERROR,
+                    )
+                    with conn.cursor() as cur:
+                        with self.assertRaises(RuntimeError):
+                            if entry == "resolve":
+                                resolve(
+                                    cur,
+                                    tenant_id=bad_tid,
+                                    issue_class="access.vertical_transport",
+                                    entities=[ASSET_ELEV],
+                                    urgency="critical",
+                                    calendar_window="business_hours",
+                                    now=NOW,
+                                )
+                            else:
+                                _release_in_force(cur, bad_tid)
+                    self.assertEqual(conn.executed, [])
+
+        # 2. Unset GUC / wrong tenant + bad tenant_id & hostile secondary args -> tenancy first
         for label, sess_tid, want_phrase in (
             ("unset_guc", None, "app.tenant_id"),
             ("wrong_tenant", TENANT_B, "session's tenant"),
         ):
-            with self.subTest(case=label):
-                conn = _FakeGraphConn(tenant_id=sess_tid, autocommit=False)
-                with conn.cursor() as cur:
-                    with self.assertRaises(ValueError) as caught:
-                        resolve(
-                            cur,
-                            tenant_id=TENANT_A,
-                            issue_class=_AlwaysEqStr("bad"),
-                            entities=_EvilList([ASSET_ELEV], [ASSET_HYP]),
-                            urgency=_EvilUrgencyStr(),
-                            calendar_window=_EvilWindowStr(),
-                            now=_EvilNow(2026, 8, 3, 9, 0, tzinfo=timezone.utc),
-                        )
-                self.assertIn(want_phrase, str(caught.exception))
-                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
-                self.assertTrue(conn.saw_repeatable_read_ro)
-                self.assertEqual(conn.tx_rollbacks, 1)
-                # No graph.* queries ran after tenancy refused
-                self.assertFalse(
-                    any("from graph." in sql.lower() for sql, _ in conn.executed)
-                )
+            for tid_case, tid_val in (
+                ("canonical_T1", TENANT_A),
+                ("urn_uuid_T1", f"urn:uuid:{TENANT_A}"),
+                ("malformed", "not-a-uuid"),
+            ):
+                with self.subTest(case=label, tenant=tid_case):
+                    conn = _FakeGraphConn(tenant_id=sess_tid, autocommit=False)
+                    with conn.cursor() as cur:
+                        with self.assertRaises(ValueError) as caught:
+                            resolve(
+                                cur,
+                                tenant_id=tid_val,
+                                issue_class=_AlwaysEqStr("bad"),
+                                entities=_EvilList([ASSET_ELEV], [ASSET_HYP]),
+                                urgency=_EvilUrgencyStr(),
+                                calendar_window=_EvilWindowStr(),
+                                now=_EvilNow(2026, 8, 3, 9, 0, tzinfo=timezone.utc),
+                            )
+                    self.assertIn(want_phrase, str(caught.exception))
+                    self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+                    self.assertTrue(conn.saw_repeatable_read_ro)
+                    self.assertEqual(conn.tx_rollbacks, 1)
+                    self.assertFalse(
+                        any("from graph." in sql.lower() for sql, _ in conn.executed)
+                    )
+
+                    conn_rel = _FakeGraphConn(tenant_id=sess_tid, autocommit=False)
+                    with conn_rel.cursor() as cur:
+                        with self.assertRaises(ValueError) as caught_rel:
+                            _release_in_force(cur, tid_val)
+                    self.assertIn(want_phrase, str(caught_rel.exception))
+                    self.assertEqual(conn_rel.info.transaction_status, TransactionStatus.IDLE)
+                    self.assertFalse(
+                        any("from graph." in sql.lower() for sql, _ in conn_rel.executed)
+                    )
 
     def test_autocommit_false_and_true_idle_use_repeatable_read_ro_and_return_idle(self):
         for autocommit in (False, True):
@@ -1019,6 +1216,54 @@ class Issue3435TenancySnapshotAndTearsTest(unittest.TestCase):
                     now=NOW,
                 )
 
+        # P1-1: loose IntEnum spoofs, None/missing transaction_status on conn.info,
+        # and hostile __repr__ on status all fail closed with sanitized RuntimeError.
+        spoof_statuses = [
+            ("int_zero", 0, "int"),
+            ("bool_false", False, "bool"),
+            ("int_two", 2, "int"),
+            ("float_two", 2.0, "float"),
+            ("always_eq_idle", _AlwaysEqIdle(), "_AlwaysEqIdle"),
+            ("always_eq_intrans", _AlwaysEqIntrans(), "_AlwaysEqIntrans"),
+            ("explicit_none", None, "NoneType"),
+        ]
+        for label, bad_val, want_type in spoof_statuses:
+            with self.subTest(spoof_status=label):
+                conn = _FakeGraphConn(
+                    tenant_id=TENANT_A, autocommit=False, initial_status=bad_val
+                )
+                with conn.cursor() as cur:
+                    with self.assertRaises(RuntimeError) as caught:
+                        resolve(
+                            cur,
+                            tenant_id=TENANT_A,
+                            issue_class="access.vertical_transport",
+                            entities=[ASSET_ELEV],
+                            urgency="critical",
+                            calendar_window="business_hours",
+                            now=NOW,
+                        )
+                self.assertIn(want_type, str(caught.exception))
+                self.assertNotIn("hostile-status-repr", str(caught.exception))
+                self.assertEqual(conn.executed, [])
+
+        # conn.info present with missing transaction_status attribute fails closed
+        conn_missing_attr = _FakeGraphConn(tenant_id=TENANT_A, autocommit=False)
+        conn_missing_attr.info = SimpleNamespace()
+        with conn_missing_attr.cursor() as cur:
+            with self.assertRaises(RuntimeError) as caught_missing:
+                resolve(
+                    cur,
+                    tenant_id=TENANT_A,
+                    issue_class="access.vertical_transport",
+                    entities=[ASSET_ELEV],
+                    urgency="critical",
+                    calendar_window="business_hours",
+                    now=NOW,
+                )
+        self.assertIn("NoneType", str(caught_missing.exception))
+        self.assertEqual(conn_missing_attr.executed, [])
+
     def test_answering_in_window_caches_rota_once_defeating_rc_tear(self):
         """Under an outer READ COMMITTED tx, if `scheduled_at` rows mutate
         between Pass 1 and Pass 2, `_answering_in_window()` MUST NOT re-query
@@ -1101,6 +1346,49 @@ class Issue3435TenancySnapshotAndTearsTest(unittest.TestCase):
         with conn_inf.cursor() as cur:
             with self.assertRaises(RuntimeError):
                 _chain(cur, REL, SEAT_DAY, "backup_to", frozenset({"backup_to"}), [])
+
+        # 3. P2-1 exact boundary symmetry: both `_chain` and `_answering_in_window`
+        #    allow exactly `_MAX_CHAIN_HOPS` hops and fail on hop `_MAX_CHAIN_HOPS + 1`.
+        edges_3 = [
+            ("s0", "backup_to", "s1", {}),
+            ("s1", "backup_to", "s2", {}),
+            ("s2", "backup_to", "s3", {}),
+        ]
+        edges_4 = edges_3 + [("s3", "backup_to", "s4", {})]
+        with mock.patch.object(resolve_mod, "_MAX_CHAIN_HOPS", 3):
+            conn_3 = _FakeGraphConn(
+                tenant_id=TENANT_A,
+                autocommit=False,
+                initial_status=TransactionStatus.INTRANS,
+                edges=edges_3,
+                fail_on_count_nodes=True,
+            )
+            with conn_3.cursor() as cur:
+                self.assertEqual(
+                    _chain(cur, REL, "s0", "backup_to", frozenset({"backup_to"}), []),
+                    ["s1", "s2", "s3"],
+                )
+                self.assertEqual(
+                    _answering_in_window(
+                        cur, REL, "s0", "business_hours", frozenset({"backup_to"}), []
+                    ),
+                    "s0",
+                )
+
+            conn_4 = _FakeGraphConn(
+                tenant_id=TENANT_A,
+                autocommit=False,
+                initial_status=TransactionStatus.INTRANS,
+                edges=edges_4,
+                fail_on_count_nodes=True,
+            )
+            with conn_4.cursor() as cur:
+                with self.assertRaises(RuntimeError):
+                    _chain(cur, REL, "s0", "backup_to", frozenset({"backup_to"}), [])
+                with self.assertRaises(RuntimeError):
+                    _answering_in_window(
+                        cur, REL, "s0", "business_hours", frozenset({"backup_to"}), []
+                    )
 
     def test_routing_edge_types_rejects_non_exact_str(self):
         for bad in (_AlwaysEqStr(ONT), _MetaStrSpoof(ONT), None, 123):

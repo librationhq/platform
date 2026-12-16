@@ -35,6 +35,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 try:
@@ -42,6 +43,7 @@ try:
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
 
@@ -86,11 +88,11 @@ def _read_snapshot(cur):
     """
     conn = getattr(cur, "connection", None)
     info = getattr(conn, "info", None) if conn is not None else None
-    tx_status = getattr(info, "transaction_status", None) if info is not None else None
-    if tx_status is None or _TX_IDLE is None:
+    if info is None or _PgTransactionStatus is None:
         yield
         return
-    if tx_status == _TX_IDLE:
+    tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is _PgTransactionStatus and tx_status is _TX_IDLE:
         if not callable(getattr(conn, "transaction", None)):
             raise RuntimeError(
                 "routing read refused: IDLE connection does not support "
@@ -102,12 +104,17 @@ def _read_snapshot(cur):
             )
             yield
         return
-    if tx_status == _TX_INTRANS:
+    if type(tx_status) is _PgTransactionStatus and tx_status is _TX_INTRANS:
         yield
         return
+    status_label = (
+        tx_status.name
+        if type(tx_status) is _PgTransactionStatus
+        else type(tx_status).__name__
+    )
     raise RuntimeError(
         f"routing read refused: connection transaction_status is "
-        f"{tx_status!r} (expected IDLE or INTRANS)"
+        f"{status_label} (expected IDLE or INTRANS)"
     )
 
 
@@ -118,6 +125,23 @@ def _assert_live_session_tenant(cur, tenant_id: str) -> None:
     `spine.current_tenant()`."""
     if getattr(cur, "connection", None) is not None:
         assert_session_tenant(cur, tenant_id)
+
+
+def _require_canonical_tenant_id(tenant_id: object) -> str:
+    """Validate `tenant_id` as an exact `str` or exact `uuid.UUID` in a
+    PostgreSQL-accepted UUID form without reflecting raw input values or
+    invoking untrusted `__repr__` (#3435)."""
+    t_tid = type(tenant_id)
+    if t_tid is not str and t_tid is not UUID:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
 
 
 def _validate_entities(entities: object) -> tuple[str, ...]:
@@ -164,17 +188,17 @@ def _snapshot_now(
         return now, None, None
     try:
         offset = now.utcoffset()
-    except (TypeError, OverflowError) as exc:
+    except (TypeError, OverflowError, ValueError) as exc:
         raise ValueError(
-            f"now.utcoffset() failed ({exc.__class__.__name__}): {exc}"
-        ) from exc
+            f"now.utcoffset() failed ({exc.__class__.__name__})"
+        ) from None
     if (
         type(offset) is not timedelta
         or not (-timedelta(days=1) < offset < timedelta(days=1))
     ):
         raise ValueError(
             "now.utcoffset() must return an exact timedelta strictly within "
-            f"(-24h, +24h), got {offset!r}"
+            f"(-24h, +24h), got {type(offset).__name__}"
         )
     t_tz = type(tz)
     if t_tz is timezone or t_tz is ZoneInfo:
@@ -298,9 +322,9 @@ def _release_in_force(cur, tenant_id: str) -> tuple[str, str]:
     so the date is the law and the id is only the TIEBREAK for two
     ratified the same day — where it is again a string, which is named
     as a residue in the ledger (Q-17) rather than hidden here."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(cur):
         _assert_live_session_tenant(cur, tenant_id)
+        tenant_id = _require_canonical_tenant_id(tenant_id)
         return _select_release_in_force(cur, tenant_id)
 
 
@@ -313,11 +337,12 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
     decision must be replayable, and a function that reads `now()`
     internally can never be replayed to the same answer.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _read_snapshot(cur):
-        # Tenancy-first (#3435): verify the session may see `tenant_id`
-        # strictly BEFORE secondary argument validation or any graph read.
+        # Tenancy-first (#3435): verify connection state and session tenancy
+        # strictly BEFORE tenant_id canonicalization, secondary argument
+        # validation, or any graph.* read.
         _assert_live_session_tenant(cur, tenant_id)
+        tenant_id = _require_canonical_tenant_id(tenant_id)
 
         if type(issue_class) is not str:
             raise ValueError(
@@ -647,12 +672,6 @@ def _chain(cur, release_id, start, edge_type, walkable, path):
         return []
     out, seen, node = [], {start}, start
     while True:
-        if len(out) >= _MAX_CHAIN_HOPS:
-            raise RuntimeError(
-                f"the {edge_type!r} walk from {start!r} exceeded "
-                f"{_MAX_CHAIN_HOPS} hops without repeating a node — the "
-                "cycle guard is not holding, and without this bound the call "
-                "would not return at all")
         cur.execute(
             "SELECT dst_node FROM graph.edges WHERE release_id = %s "
             "AND src_node = %s AND edge_type = %s ORDER BY dst_node LIMIT 1",
@@ -660,6 +679,12 @@ def _chain(cur, release_id, start, edge_type, walkable, path):
         row = cur.fetchone()
         if row is None or row[0] in seen:
             return out
+        if len(out) >= _MAX_CHAIN_HOPS:
+            raise RuntimeError(
+                f"the {edge_type!r} walk from {start!r} exceeded "
+                f"{_MAX_CHAIN_HOPS} hops without repeating a node — the "
+                "cycle guard is not holding, and without this bound the call "
+                "would not return at all")
         path.append((node, edge_type, row[0]))
         out.append(row[0])
         seen.add(row[0])

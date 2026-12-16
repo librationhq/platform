@@ -28,9 +28,10 @@ NOBYPASSRLS``) + ``FORCE RLS``:
          enter ``REPEATABLE READ READ ONLY`` and return strictly ``IDLE`` on
          success and every refusal; caller-owned ``INTRANS`` joins cleanly;
          ``INERROR`` fails closed with ``RuntimeError``.
-       * Real concurrent ``READ COMMITTED`` rota deletion between Pass 1 and
-         Pass 2 of ``_answering_in_window()`` cannot cause Pass 2 to assign a
-         closed day desk (``_rota()`` cached per seat once).
+       * Real concurrent ``READ COMMITTED`` ``INSERT`` of a ``scheduled_at``
+         edge between Pass 1 and Pass 2 of ``_answering_in_window()`` cannot
+         cause Pass 2 to re-query ``_rota()`` and tear to ``RoutingException``
+         (``_rota()`` cached per seat once, honoring ``spine.forbid_release_mutation()``).
        * ``_chain()`` terminates cycles cleanly without cross-statement
          ``SELECT count(*) FROM graph.nodes``.
 
@@ -59,6 +60,8 @@ from packages.spine.route.resolve import (  # noqa: E402
     Assignment,
     RoutingException,
     _chain,
+    _max_ack_deadline,
+    _min_ack_deadline,
     _read_snapshot,
     _release_in_force,
     resolve,
@@ -173,6 +176,11 @@ class _FalsyDatetime(datetime):
         return False
 
 
+class _EvilBoomTimedelta(timedelta):
+    def __repr__(self):
+        raise RuntimeError("secret-boom-repr-must-never-be-called")
+
+
 class _FlipTz(tzinfo):
     def __init__(self, offsets):
         self._offsets = list(offsets)
@@ -182,7 +190,10 @@ class _FlipTz(tzinfo):
     def utcoffset(self, dt):
         self.utcoffset_calls += 1
         idx = min(self.utcoffset_calls - 1, len(self._offsets) - 1)
-        return self._offsets[idx]
+        val = self._offsets[idx]
+        if isinstance(val, BaseException):
+            raise val
+        return val
 
     def fromutc(self, dt):
         self.fromutc_calls += 1
@@ -195,8 +206,26 @@ class _FlipTz(tzinfo):
         return timedelta(0)
 
 
-class _EvilTenantStr(str):
-    pass
+class _CrossTenantStr(str):
+    """C buffer holds ``sql_value`` (``T2``) while Python ``__str__``/``__eq__``
+    masquerade as ``py_str`` (``T1``)."""
+
+    def __new__(cls, sql_value: str, py_str: str):
+        obj = super().__new__(cls, sql_value)
+        obj._py = py_str
+        return obj
+
+    def __str__(self):
+        return self._py
+
+    def __repr__(self):
+        raise RuntimeError("cross-tenant-repr-must-never-be-called")
+
+    def __eq__(self, other):
+        return self._py == other
+
+    def __hash__(self):
+        return hash(self._py)
 
 
 class _EvilTenantUUID(UUID):
@@ -211,11 +240,11 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
 
     ASSET_ELEV = "asset-55e2-elev"
     ASSET_HYP = "asset-55e2-hyp"
-    ASSET_DAYONLY = "asset-55e2-dayonly"
+    ASSET_RC_TEAR = "asset-55e2-rctear"
     SEAT_DAY = "seat-55e2-day"
     SEAT_NIGHT = "seat-55e2-night"
     SEAT_OVERFLOW = "seat-55e2-overflow"
-    SEAT_DAYONLY = "seat-55e2-dayonly"
+    SEAT_RC_TEAR = "seat-55e2-rctear"
     SEAT_CYC_A = "seat-55e2-cyc-a"
     SEAT_CYC_B = "seat-55e2-cyc-b"
     CAL_DAY = "cal-55e2-day"
@@ -363,12 +392,12 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
                 "asset",
                 epistemic="hypothesis",
             )
-            cls._node(cur, T1, cls.release, cls.ASSET_DAYONLY, "asset")
+            cls._node(cur, T1, cls.release, cls.ASSET_RC_TEAR, "asset")
             for seat in (
                 cls.SEAT_DAY,
                 cls.SEAT_NIGHT,
                 cls.SEAT_OVERFLOW,
-                cls.SEAT_DAYONLY,
+                cls.SEAT_RC_TEAR,
                 cls.SEAT_CYC_A,
                 cls.SEAT_CYC_B,
             ):
@@ -423,8 +452,8 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
                 T1,
                 cls.release,
                 "route_to",
-                cls.ASSET_DAYONLY,
-                cls.SEAT_DAYONLY,
+                cls.ASSET_RC_TEAR,
+                cls.SEAT_RC_TEAR,
                 {"issue_class": CLASS},
             )
             cls._edge(cur, T1, cls.release, "backup_to", cls.SEAT_DAY, cls.SEAT_NIGHT)
@@ -438,14 +467,6 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
             )
             cls._edge(
                 cur, T1, cls.release, "scheduled_at", cls.SEAT_NIGHT, cls.CAL_NIGHT
-            )
-            cls._edge(
-                cur,
-                T1,
-                cls.release,
-                "scheduled_at",
-                cls.SEAT_DAYONLY,
-                cls.CAL_DAY,
             )
             cls._edge(
                 cur, T1, cls.release, "governed_by", cls.SEAT_DAY, cls.POLICY_STD
@@ -606,6 +627,36 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
         )
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
+        # P1-3 & P2-2: EvilBoomTimedelta & hostile utcoffset exceptions fail cleanly
+        # without invoking __repr__ or leaking raw secrets; _max/_min enforce 1-read FlipTz.
+        for label, seq, secret in (
+            ("boom_td", [_EvilBoomTimedelta(hours=1)], "secret-boom-repr"),
+            ("val_err", [ValueError("secret-pg-tz-msg")], "secret-pg-tz-msg"),
+        ):
+            with self.subTest(bad_tz=label):
+                bad_tz = _FlipTz(seq)
+                with conn.cursor() as cur:
+                    with self.assertRaises(ValueError) as caught:
+                        resolve(
+                            cur,
+                            tenant_id=T1,
+                            issue_class=CLASS,
+                            entities=[self.ASSET_ELEV],
+                            urgency="critical",
+                            calendar_window="business_hours",
+                            now=datetime(2026, 8, 21, 9, 0, 0, tzinfo=bad_tz),
+                        )
+                self.assertEqual(bad_tz.utcoffset_calls, 1)
+                self.assertNotIn(secret, str(caught.exception))
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        for fn in (_max_ack_deadline, _min_ack_deadline):
+            ftz = _FlipTz([timedelta(hours=-5), timedelta(hours=12), None])
+            got_b = fn(datetime(2026, 8, 21, 9, 0, 0, tzinfo=ftz))
+            self.assertEqual(ftz.utcoffset_calls, 1)
+            self.assertEqual(ftz.fromutc_calls, 0)
+            self.assertIs(type(got_b.tzinfo), timezone)
+
         # DST ZoneInfo still works cleanly on live PG18
         ny = ZoneInfo("America/New_York")
         fall_now = datetime(2026, 11, 1, 1, 56, 0, tzinfo=ny, fold=0)
@@ -629,18 +680,19 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
     def test_pg18_3435_urn_uuid_and_tenancy_first_under_spine_app(self):
-        # 1. Raw urn:uuid:, malformed, and subclass tenant_ids raise ValueError
-        #    before SQL (never PG 22P02 / INERROR) and leave autocommit=False IDLE.
+        # 1. Raw urn:uuid:, malformed, and CrossTenantStr/UUID subclass tenant_ids
+        #    raise ValueError before any graph.* SQL (never PG 22P02 / INERROR,
+        #    zero raw-value reflection on canonical-UUID check) and stay IDLE.
         conn = self._app_conn(tenant_id=T1, autocommit=False)
-        for label, bad_tid in (
-            ("urn_uuid", f"urn:uuid:{T1}"),
-            ("malformed", "not-a-uuid"),
-            ("evil_str", _EvilTenantStr(T1)),
-            ("evil_uuid", _EvilTenantUUID(T1)),
+        for label, bad_tid, secret in (
+            ("urn_uuid", f"urn:uuid:{T1}", f"urn:uuid:{T1}"),
+            ("cross_tenant_str", _CrossTenantStr(T2, T1), T2),
+            ("evil_uuid", _EvilTenantUUID(T1), T1),
+            ("malformed", "not-a-uuid", None),
         ):
             with self.subTest(bad_tid=label):
                 with conn.cursor() as cur:
-                    with self.assertRaises(ValueError):
+                    with self.assertRaises(ValueError) as caught:
                         resolve(
                             cur,
                             tenant_id=bad_tid,
@@ -651,9 +703,13 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
                             now=NOW,
                         )
                     self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
-                    with self.assertRaises(ValueError):
+                    if secret is not None:
+                        self.assertNotIn(secret, str(caught.exception))
+                    with self.assertRaises(ValueError) as caught_rel:
                         _release_in_force(cur, bad_tid)
                     self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+                    if secret is not None:
+                        self.assertNotIn(secret, str(caught_rel.exception))
         # Prove connection is NOT in INERROR by running a clean resolve immediately
         with conn.cursor() as cur:
             ok = resolve(
@@ -668,27 +724,33 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
         self.assertIsInstance(ok, Assignment)
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
-        # 2. Tenancy-first: unset GUC and wrong-tenant session MUST fail tenancy
-        #    BEFORE secondary input validation and return strictly IDLE.
+        # 2. Tenancy-first (P1-2): unset GUC and wrong-tenant session MUST fail
+        #    tenancy BEFORE tenant_id canonicalization and secondary input
+        #    validation, returning strictly IDLE.
         for label, sess_tid, phrase in (
             ("unset_guc", None, "app.tenant_id"),
             ("wrong_tenant_T2", T2, "session's tenant"),
         ):
-            with self.subTest(tenancy=label):
-                c = self._app_conn(tenant_id=sess_tid, autocommit=False)
-                with c.cursor() as cur:
-                    with self.assertRaises(ValueError) as caught:
-                        resolve(
-                            cur,
-                            tenant_id=T1,
-                            issue_class=_AlwaysEqStr("bad"),
-                            entities=_EvilList([self.ASSET_ELEV], [self.ASSET_HYP]),
-                            urgency=_EvilUrgencyStr(),
-                            calendar_window=_EvilWindowStr(),
-                            now=_EvilNow(2026, 8, 21, 9, 0, tzinfo=timezone.utc),
-                        )
-                self.assertIn(phrase, str(caught.exception))
-                self.assertEqual(c.info.transaction_status, TransactionStatus.IDLE)
+            for tid_label, bad_tid in (
+                ("canonical_T1", T1),
+                ("urn_uuid_T1", f"urn:uuid:{T1}"),
+                ("malformed", "not-a-uuid"),
+            ):
+                with self.subTest(tenancy=label, tid=tid_label):
+                    c = self._app_conn(tenant_id=sess_tid, autocommit=False)
+                    with c.cursor() as cur:
+                        with self.assertRaises(ValueError) as caught:
+                            resolve(
+                                cur,
+                                tenant_id=bad_tid,
+                                issue_class=_AlwaysEqStr("bad"),
+                                entities=_EvilList([self.ASSET_ELEV], [self.ASSET_HYP]),
+                                urgency=_EvilUrgencyStr(),
+                                calendar_window=_EvilWindowStr(),
+                                now=_EvilNow(2026, 8, 21, 9, 0, tzinfo=timezone.utc),
+                            )
+                    self.assertIn(phrase, str(caught.exception))
+                    self.assertEqual(c.info.transaction_status, TransactionStatus.IDLE)
 
     def test_pg18_3435_snapshot_discipline_idle_autocommit_intrans_and_inerror(self):
         # 1. IDLE (both autocommit=False and autocommit=True) opens
@@ -778,34 +840,42 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
         c_tx.commit()
         self.assertEqual(c_tx.info.transaction_status, TransactionStatus.IDLE)
 
-        # 3. INERROR connection fails closed with RuntimeError
+        # 3. INERROR connection fails closed with RuntimeError EVEN WHEN tenant_id is bad (P1-2)
         c_err = self._app_conn(tenant_id=T1, autocommit=False)
         with c_err.cursor() as cur:
             with self.assertRaises(psycopg.Error):
                 cur.execute("SELECT 1 / 0")
             self.assertEqual(c_err.info.transaction_status, TransactionStatus.INERROR)
-            with self.assertRaises(RuntimeError):
-                resolve(
-                    cur,
-                    tenant_id=T1,
-                    issue_class=CLASS,
-                    entities=[self.ASSET_ELEV],
-                    urgency="critical",
-                    calendar_window="business_hours",
-                    now=NOW,
-                )
+            for bad_tid in (T1, f"urn:uuid:{T1}", "not-a-uuid"):
+                with self.assertRaises(RuntimeError):
+                    resolve(
+                        cur,
+                        tenant_id=bad_tid,
+                        issue_class=CLASS,
+                        entities=[self.ASSET_ELEV],
+                        urgency="critical",
+                        calendar_window="business_hours",
+                        now=NOW,
+                    )
+                with self.assertRaises(RuntimeError):
+                    _release_in_force(cur, bad_tid)
         c_err.rollback()
 
     def test_pg18_3435_rc_rota_tear_and_chain_cycle_under_spine_app(self):
-        """Real live PG18 READ COMMITTED tear witness: deleting `scheduled_at`
-        from a concurrent connection right after Pass 1 reads `_rota()` MUST NOT
-        cause Pass 2 to re-query `_rota()` and assign the closed day desk."""
+        """Real live PG18 READ COMMITTED tear witness (INSERT-only compliant):
+        committing a concurrent `INSERT INTO spine.graph_edges` adding
+        `(SEAT_RC_TEAR, 'scheduled_at', CAL_DAY)` right after Pass 1 reads
+        `_rota()` MUST NOT cause Pass 2 to re-query `_rota()` and tear to
+        `RoutingException`."""
         real_rota = resolve_mod._rota
         rota_calls = {"count": 0}
-        deleted = {"done": False}
+        inserted = {"done": False}
 
-        def _restore_edge():
-            if deleted["done"]:
+        def _tearing_rota(cur, release_id, seat):
+            rota_calls["count"] += 1
+            res = real_rota(cur, release_id, seat)
+            if seat == self.SEAT_RC_TEAR and not inserted["done"]:
+                # Lawful INSERT-only mutation on a separate connection under READ COMMITTED!
                 with self.su.cursor() as scur:
                     scur.execute(
                         "SELECT set_config('app.tenant_id', %s, false)", (T1,)
@@ -815,28 +885,10 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
                         T1,
                         self.release,
                         "scheduled_at",
-                        self.SEAT_DAYONLY,
+                        self.SEAT_RC_TEAR,
                         self.CAL_DAY,
                     )
-
-        self.addCleanup(_restore_edge)
-
-        def _tearing_rota(cur, release_id, seat):
-            rota_calls["count"] += 1
-            res = real_rota(cur, release_id, seat)
-            if seat == self.SEAT_DAYONLY and not deleted["done"]:
-                # Commit deletion from a separate connection under READ COMMITTED!
-                with self.su.cursor() as scur:
-                    scur.execute(
-                        "SELECT set_config('app.tenant_id', %s, false)", (T1,)
-                    )
-                    scur.execute(
-                        "DELETE FROM spine.graph_edges WHERE tenant_id = %s "
-                        "AND release_id = %s AND src_node = %s "
-                        "AND edge_type = 'scheduled_at'",
-                        (T1, self.release, self.SEAT_DAYONLY),
-                    )
-                deleted["done"] = True
+                inserted["done"] = True
             return res
 
         # Caller-owned READ COMMITTED transaction (mirroring route/apply.py:1074)
@@ -848,16 +900,33 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
                     cur,
                     tenant_id=T1,
                     issue_class=CLASS,
-                    entities=[self.ASSET_DAYONLY],
+                    entities=[self.ASSET_RC_TEAR],
                     urgency="critical",
                     calendar_window="after_hours",
                     now=NOW,
                 )
         c_rc.commit()
-        self.assertTrue(deleted["done"])
+        self.assertTrue(inserted["done"])
         self.assertEqual(rota_calls["count"], 1)
-        self.assertIsInstance(got, RoutingException)
-        self.assertIn("rota gap", got.reason)
+        self.assertIsInstance(got, Assignment)
+        self.assertEqual(got.owner_ref, self.SEAT_RC_TEAR)
+
+        # Two-sided proof: a subsequent resolve() now observes the committed
+        # daytime-only rota and returns RoutingException (rota gap) at after_hours!
+        c_after = self._app_conn(tenant_id=T1, autocommit=False)
+        with c_after.cursor() as cur:
+            after = resolve(
+                cur,
+                tenant_id=T1,
+                issue_class=CLASS,
+                entities=[self.ASSET_RC_TEAR],
+                urgency="critical",
+                calendar_window="after_hours",
+                now=NOW,
+            )
+        self.assertIsInstance(after, RoutingException)
+        self.assertIn("rota gap", after.reason)
+        self.assertEqual(c_after.info.transaction_status, TransactionStatus.IDLE)
 
         # `_chain()` terminates cycles cleanly under spine_app without count(*)
         c_cyc = self._app_conn(tenant_id=T1, autocommit=False)
