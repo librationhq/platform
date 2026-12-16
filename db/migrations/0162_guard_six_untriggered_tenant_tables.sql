@@ -17,9 +17,11 @@
 --        after `RI_ConstraintTrigger_c_*` and sees wCTE-inserted rows with no
 --        `NOT EXISTS` escape hatch): enforces `prose` is a jsonb object,
 --        `created_at` is finite, and `(NEW.card_id, NEW.person_ref)` matches
---        an ancestor report `(rp.card_id, rp.reporter_ref)` named in the
---        parent `spine.ai_runs.source_refs` (preserving 0030/0124 cross-card
---        ancestry while preventing card/person detachment).
+--        every resolved ancestor report `(rp.card_id, rp.reporter_ref)` named
+--        in the parent `spine.ai_runs.source_refs` (at least one, with no
+--        distinct-slice ancestor report; preserving 0030/0124 cross-card
+--        ancestry while preventing card/person detachment and multi-slice
+--        erasure bypass).
 --      - BEFORE UPDATE OR DELETE (`ai_prose_guard`): freezes `(run_id,
 --        tenant_id, card_id, person_ref, created_at)`; permits updating
 --        `prose` ONLY to `'{}'::jsonb` (one-way erasure matching
@@ -48,9 +50,10 @@
 --        truncated, including under replica mode).
 --
 --   3. `spine.intake_overflow`:
---      - INSERT: `payload` is a jsonb object; `enqueued_at`, `not_before`,
---        and `drained_at` (when non-null) are finite; non-superuser roles
---        cannot insert pre-drained rows (`drained_at IS NOT NULL`).
+--      - INSERT: `payload` is a jsonb object (and `_w6_3_shield`, if present,
+--        is a jsonb object); `enqueued_at`, `not_before`, and `drained_at`
+--        (when non-null) are finite; non-superuser roles cannot insert
+--        pre-drained rows (`drained_at IS NOT NULL`).
 --      - UPDATE (all roles): freezes `(overflow_id, tenant_id, priority)`,
 --        enforces jsonb-object `payload` and finite clocks, and forbids
 --        un-stamping `drained_at` (`OLD.drained_at IS NOT NULL` -> NULL).
@@ -86,8 +89,9 @@
 --        idempotency_key, created_at)`, locks terminal `state = 'closed'`,
 --        enforces legal forward/recovery state transitions (refusing
 --        regressions such as `status_synced -> pushed` or `* -> draft`),
---        refuses binding a new `external_ref` on transitions to `'draft'`,
---        `'push_failed'`, or `'closed'`, freezes `external_ref` once bound,
+--        refuses `'draft'` or `'push_failed'` carrying any `external_ref` and
+--        refuses binding a new `external_ref` on transition to `'closed'`,
+--        freezes `external_ref` once bound,
 --        requires visible `external_ref IS NOT NULL` for `'linked'`,
 --        `'status_synced'`, and `'sync_degraded'`, and enforces finite
 --        monotonic `updated_at >= OLD.updated_at`.
@@ -148,9 +152,20 @@ BEGIN
               WHERE rp.card_id = NEW.card_id
                 AND rp.reporter_ref IS NOT DISTINCT FROM NEW.person_ref
           )
+          AND NOT EXISTS (
+              SELECT 1
+              FROM pg_catalog.jsonb_array_elements_text(a.source_refs) AS r(ref)
+              JOIN spine.reports rp
+                ON rp.tenant_id = a.tenant_id
+               AND rp.report_id = spine.try_uuid(
+                       CASE WHEN r.ref LIKE 'report:%'
+                            THEN pg_catalog.substr(r.ref, 8) END)
+              WHERE rp.card_id IS DISTINCT FROM NEW.card_id
+                 OR rp.reporter_ref IS DISTINCT FROM NEW.person_ref
+          )
     ) THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.ai_prose (card_id, person_ref) must match an ancestor report in ai_runs.source_refs';
+            MESSAGE = TG_NAME || ': spine.ai_prose (card_id, person_ref) must match every resolved ancestor report in ai_runs.source_refs';
     END IF;
     RETURN NULL;
 END $$;
@@ -322,6 +337,11 @@ BEGIN
         IF NEW.payload IS NULL OR pg_catalog.jsonb_typeof(NEW.payload) <> 'object' THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
                 MESSAGE = TG_NAME || ': spine.intake_overflow.payload must be a jsonb object';
+        END IF;
+        IF (NEW.payload OPERATOR(pg_catalog.?) '_w6_3_shield'::pg_catalog.text)
+           AND pg_catalog.jsonb_typeof(NEW.payload OPERATOR(pg_catalog.->) '_w6_3_shield'::pg_catalog.text) <> 'object' THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': spine.intake_overflow.payload._w6_3_shield must be a jsonb object';
         END IF;
         IF NEW.enqueued_at IS NULL OR NOT pg_catalog.isfinite(NEW.enqueued_at) THEN
             RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
@@ -567,11 +587,15 @@ BEGIN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
             MESSAGE = TG_NAME || ': spine.workorder_projections.external_ref must be visible text';
     END IF;
+    IF NEW.state IN ('draft', 'push_failed') AND NEW.external_ref IS NOT NULL THEN
+        RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+            MESSAGE = TG_NAME || ': spine.workorder_projections in ' || NEW.state || ' state may not carry external_ref';
+    END IF;
     IF OLD.external_ref IS NULL
        AND NEW.external_ref IS NOT NULL
-       AND NEW.state IN ('draft', 'push_failed', 'closed') THEN
+       AND NEW.state = 'closed' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.workorder_projections may not bind external_ref on transition to ' || NEW.state;
+            MESSAGE = TG_NAME || ': spine.workorder_projections may not bind external_ref on transition to closed';
     END IF;
     IF NEW.state IN ('linked', 'status_synced', 'sync_degraded') AND NEW.external_ref IS NULL THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,

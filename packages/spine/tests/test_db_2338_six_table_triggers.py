@@ -6,9 +6,10 @@ Kill table (every claim verified RED before migration 0162, GREEN after):
   1. `spine.ai_prose`:
      - AFTER INSERT (`ai_prose_after_insert_guard`, lowercase so it fires after
        `RI_ConstraintTrigger_c_*` with no wCTE `NOT EXISTS` escape hatch):
-       detached `card_id` or mismatched `person_ref` (both direct INSERT and
-       single-statement wCTE), non-object `prose`, or non-finite `created_at`
-       -> refused (`23514`).
+       detached `card_id`, mismatched `person_ref`, multi-slice / multi-person
+       `source_refs` (both direct INSERT and single-statement wCTE), non-object
+       `prose`, or non-finite `created_at` -> refused (`23514`); same-slice
+       multi-report `source_refs` -> allowed.
      - Rewriting live `prose` to non-empty JSON, re-keying identity columns,
        or resurrecting erased prose after shred -> refused (`23514`).
      - Lawful one-way erasure to `'{}'::jsonb` and idempotent re-shred -> allowed.
@@ -31,7 +32,8 @@ Kill table (every claim verified RED before migration 0162, GREEN after):
        `TRUNCATE spine.reports CASCADE` succeeds on an empty `report_media`.
   3. `spine.intake_overflow`:
      - Non-finite timestamps (`not_before = 'infinity'`, `enqueued_at`,
-       `drained_at`), non-object `payload`, or pre-drained `INSERT` under
+       `drained_at`), non-object `payload`, non-object `_w6_3_shield` on INSERT
+       (`"bad"`, `null`, `[]`, `false`), or pre-drained `INSERT` under
        `spine_app` (`drained_at IS NOT NULL`) -> refused (`23514`).
      - Priority downgrade, `not_before` tampering, identity/enqueued_at rewrite,
        mutating any non-`_w6_3_shield` key on a waiting row, setting
@@ -55,7 +57,8 @@ Kill table (every claim verified RED before migration 0162, GREEN after):
        `linked`/`status_synced`/`sync_degraded` (`external_ref IS NULL`),
        non-finite clocks, or `updated_at < created_at` -> refused (`23514`).
      - Identity re-keying, illegal regressions (`status_synced -> pushed`,
-       `linked -> pushed`, `* -> draft`), `'draft'` with `external_ref`,
+       `linked -> pushed`, `* -> draft`), `'draft'` or `'push_failed'` carrying
+       `external_ref` (including `pushed (external_ref IS NOT NULL) -> push_failed`),
        unbound `linked`/`status_synced`/`sync_degraded`, changing bound
        `external_ref`, clock regression, or unlocking terminal `'closed'` state
        -> refused (`23514`).
@@ -228,12 +231,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 f"wrong constraint name: {cm.exception}",
             )
 
-    def _make_card_and_report(self, cur, reporter_ref="fictional-2338@example.edu"):
-        cur.execute(
-            "INSERT INTO spine.cards (tenant_id) VALUES (%s) RETURNING card_id",
-            (T1,),
-        )
-        card_id = cur.fetchone()[0]
+    def _make_report(self, cur, card_id, reporter_ref="fictional-2338@example.edu"):
         cur.execute(
             "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
             "verification_tier, content_text, provenance, reporter_ref, intake_priority) "
@@ -241,7 +239,15 @@ class SixTableTriggersLivePG(unittest.TestCase):
             "'{}'::jsonb, %s, 'normal') RETURNING report_id",
             (T1, card_id, reporter_ref),
         )
-        report_id = cur.fetchone()[0]
+        return cur.fetchone()[0]
+
+    def _make_card_and_report(self, cur, reporter_ref="fictional-2338@example.edu"):
+        cur.execute(
+            "INSERT INTO spine.cards (tenant_id) VALUES (%s) RETURNING card_id",
+            (T1,),
+        )
+        card_id = cur.fetchone()[0]
+        report_id = self._make_report(cur, card_id, reporter_ref=reporter_ref)
         return card_id, report_id
 
     def _make_ai_run(self, cur, card_id, source_refs):
@@ -341,6 +347,49 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
                 "VALUES (%s, %s, %s, %s, '{\"rationale\":\"ancestor note\"}'::jsonb)",
                 (run_ancestor, T1, card_b, "fictional-2338@example.edu"),
+            )
+
+            # Multi-reporter and multi-card source_refs refused (no single-slice erasure bypass)
+            report_a_other_person = self._make_report(
+                cur, card_a, reporter_ref="fictional-2338-second@example.edu"
+            )
+            run_two_reporters = self._make_ai_run(
+                cur, card_a, [f"report:{report_a}", f"report:{report_a_other_person}"]
+            )
+            for candidate_person in (
+                "fictional-2338@example.edu",
+                "fictional-2338-second@example.edu",
+            ):
+                self._refused(
+                    cur,
+                    "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
+                    "VALUES (%s, %s, %s, %s, '{\"rationale\":\"mixed people\"}'::jsonb)",
+                    (run_two_reporters, T1, card_a, candidate_person),
+                    constraint="ai_prose_after_insert_guard",
+                )
+            run_two_cards = self._make_ai_run(
+                cur, card_a, [f"report:{report_a}", f"report:{report_b}"]
+            )
+            for candidate_card in (card_a, card_b):
+                self._refused(
+                    cur,
+                    "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
+                    "VALUES (%s, %s, %s, %s, '{\"rationale\":\"mixed cards\"}'::jsonb)",
+                    (run_two_cards, T1, candidate_card, "fictional-2338@example.edu"),
+                    constraint="ai_prose_after_insert_guard",
+                )
+
+            # Lawful same-slice multi-report source_refs succeeds
+            report_a_same_slice = self._make_report(
+                cur, card_a, reporter_ref="fictional-2338@example.edu"
+            )
+            run_same_slice_multi = self._make_ai_run(
+                cur, card_a, [f"report:{report_a}", f"report:{report_a_same_slice}"]
+            )
+            cur.execute(
+                "INSERT INTO spine.ai_prose (run_id, tenant_id, card_id, person_ref, prose) "
+                "VALUES (%s, %s, %s, %s, '{\"rationale\":\"same-slice multi\"}'::jsonb)",
+                (run_same_slice_multi, T1, card_a, "fictional-2338@example.edu"),
             )
 
             # Rewriting live prose to another non-empty value refused
@@ -664,6 +713,21 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 (T1, payload),
                 constraint="intake_overflow_guard",
             )
+            # Non-object `_w6_3_shield` on INSERT refused
+            for bad_shield in ("bad", None, [], False):
+                bad_payload = json.dumps({
+                    "source_channel": "member_web",
+                    "reporter_ref": "fictional-2338@example.edu",
+                    "content_text": "fictional smoke alarm",
+                    "_w6_3_shield": bad_shield,
+                })
+                self._refused(
+                    cur,
+                    "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+                    "VALUES (%s, %s::jsonb, 'normal')",
+                    (T1, bad_payload),
+                    constraint="intake_overflow_guard",
+                )
 
             # Lawful INSERT (tripwire_lexicon)
             cur.execute(
@@ -1038,6 +1102,30 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "updated_at = updated_at + interval '1 second' "
                 "WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
+                constraint="workorder_projections_guard",
+            )
+            # Transitioning pushed (with already-bound external_ref='WO-1') -> push_failed refused
+            cur.execute(
+                "INSERT INTO spine.workorder_projections "
+                "(tenant_id, card_id, idempotency_key, state, external_ref) "
+                "VALUES (%s, %s, 'idem-2338-pushed-ext', 'pushed', 'WO-1') RETURNING projection_id",
+                (T1, card_other),
+            )
+            pid_pushed_ext = cur.fetchone()[0]
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_projections SET state = 'push_failed', "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid_pushed_ext),
+                constraint="workorder_projections_guard",
+            )
+            self._refused(
+                cur,
+                "UPDATE spine.workorder_projections SET state = 'push_failed', external_ref = NULL, "
+                "updated_at = updated_at + interval '1 second' "
+                "WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid_pushed_ext),
                 constraint="workorder_projections_guard",
             )
             # Regressing pushed -> draft, unbound linked / status_synced / sync_degraded, invisible external_ref refused
