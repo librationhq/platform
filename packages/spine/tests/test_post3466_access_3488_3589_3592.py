@@ -34,7 +34,7 @@ Covers all three post-#3327 defects in ``packages/spine/access.py``:
        misclassified as ``Refused``; genuine tenancy refusals (unset, wrong
        tenant, malformed ``InvalidTextRepresentation``) still raise ``Refused``.
 
-Fictional data only (``example.edu``, ``+120155501xx``).
+Fictional data only (``example.edu``, ``555-01xx``).
 """
 from __future__ import annotations
 
@@ -74,7 +74,7 @@ class _SpyCursor:
 
     def execute(self, sql: str, params=()):
         self.queries.append((sql, tuple(params) if params else ()))
-        if sql.strip() == "SELECT spine.current_tenant()":
+        if sql == "SELECT spine.current_tenant()":
             if self.tenant_exc is not None:
                 raise self.tenant_exc
             self._last_row = (self.session_tenant,)
@@ -262,6 +262,24 @@ class _FlipTuple(tuple):
 class _SampleResponseModel(BaseModel):
     card_id: str
     items: list[dict[str, str]]
+
+
+class _UuidResponseModel(BaseModel):
+    card_id: UUID
+
+
+class _BoomRepr:
+    def __repr__(self) -> str:
+        raise AssertionError("__repr__ must never run on untrusted tenant_id/card_id")
+
+
+class _FakeModelBoom:
+    @property
+    def __class__(self):
+        return BaseModel
+
+    def model_dump(self, *args, **kwargs):
+        raise AssertionError("spoofed __class__ must never trigger BaseModel.model_dump")
 
 
 class Issue3488MetaclassAndUtf8Test(unittest.TestCase):
@@ -479,6 +497,95 @@ class Issue3589SubjectsUuidAndSeatTest(unittest.TestCase):
                 "task": ["00000000-0000-0000-0000-000000000000"],
             },
         )
+
+    def test_canonical_tenant_and_card_id_and_seal_page_refuse_forged_uuid_and_boom_repr(self):
+        def _forged(int_val: object) -> UUID:
+            u = object.__new__(UUID)
+            object.__setattr__(u, "int", int_val)
+            return u
+
+        bad_ids = (
+            ("uninitialized_uuid", object.__new__(UUID)),
+            ("oversized_uuid", _forged(1 << 128)),
+            ("negative_uuid", _forged(-1)),
+            ("bool_uuid", _forged(True)),
+            ("evil_int_uuid", _forged(_EvilInt(42))),
+            ("str_int_uuid", _forged("not-int")),
+            ("boom_repr", _BoomRepr()),
+        )
+        for label, bad_id in bad_ids:
+            with self.subTest(entry="canonical_tenant_id", bad=label):
+                with self.assertRaises(access.Refused):
+                    access._canonical_tenant_id(bad_id)
+
+            with self.subTest(entry="canonical_card_id", bad=label):
+                with self.assertRaises(access.Refused):
+                    access._canonical_card_id(bad_id)
+
+            with self.subTest(entry="seal_tenant", bad=label):
+                cur = _SpyCursor(session_tenant=T1)
+                with self.assertRaises(access.Refused):
+                    access.seal(
+                        cur,
+                        "GET /api/console/cards/{card_id}/ledger",
+                        tenant_id=bad_id,  # type: ignore[arg-type]
+                        seat=_witnessed_seat(),
+                        subjects={"card": [CARD_ID]},
+                    )
+                self.assertEqual(cur.queries, [])
+
+            with self.subTest(entry="seal_card", bad=label):
+                cur = _SpyCursor(session_tenant=T1)
+                with self.assertRaises(access.Refused):
+                    access.seal(
+                        cur,
+                        "GET /api/console/cards/{card_id}/export",
+                        tenant_id=T1,
+                        seat=_witnessed_seat(),
+                        card_id=bad_id,  # type: ignore[arg-type]
+                        subjects={"card": [CARD_ID]},
+                        extra={"tenant": T1, "events": 1, "as_of": "cp-1"},
+                    )
+                self.assertEqual(cur.inserts(), [])
+
+            with self.subTest(entry="seal_page", bad=label):
+                with (
+                    mock.patch.object(
+                        access.psycopg,
+                        "connect",
+                        side_effect=AssertionError("connect must not run on bad tenant_id"),
+                    ),
+                    self.assertLogs("packages.spine.access", level="WARNING") as logs,
+                ):
+                    access.seal_page(
+                        "GET /r/{receipt}",
+                        tenant_id=bad_id,  # type: ignore[arg-type]
+                        subjects={"report": [CARD_ID]},
+                    )
+                self.assertIn("ValueError", logs.output[0])
+
+        # Valid exact UUID objects are accepted and canonicalized.
+        self.assertEqual(access._canonical_tenant_id(UUID(T1)), T1)
+        self.assertEqual(access._canonical_card_id(UUID(CARD_ID)), CARD_ID)
+
+    def test_subjects_of_hardens_basemodel_against_forged_uuid_overflow_and_class_spoof(self):
+        # Spoofed @property __class__ returning BaseModel must never run model_dump.
+        self.assertEqual(access.subjects_of(_FakeModelBoom()), {})
+        self.assertEqual(access.subjects_of({"row": _FakeModelBoom()}), {})
+
+        # Real BaseModel holding a forged oversized UUID (raises OverflowError in pydantic_core)
+        # must fail closed with Refused instead of crashing.
+        forged_big = object.__new__(UUID)
+        object.__setattr__(forged_big, "int", 1 << 128)
+        broken_model = _UuidResponseModel.model_construct(card_id=forged_big)
+        with self.assertRaises(access.Refused):
+            access.subjects_of(broken_model)
+
+    def test_subjects_of_handles_deep_diamond_dag_in_linear_time(self):
+        node: dict[str, object] = {"card_id": CARD_ID}
+        for _ in range(30):
+            node = {"left": node, "right": node}
+        self.assertEqual(access.subjects_of(node), {"card": [CARD_ID]})
 
     def test_seal_rejects_non_operator_and_malformed_seats_with_refused(self):
         class _ExplodingHandleSeat:

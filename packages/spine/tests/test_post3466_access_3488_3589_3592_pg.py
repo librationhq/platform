@@ -24,7 +24,7 @@ login role granted ``spine_app`` under ``FORCE ROW LEVEL SECURITY``:
      ``tuple`` + exact ``UUID`` subject, and non-ASCII UTF-8 ``as_of`` stages
      under ``spine_app`` and folds cleanly with ``quarantined == 0``.
 
-Fictional data only (``example.edu``, ``+120155501xx``).
+Fictional data only (``example.edu``, ``555-01xx``).
 """
 from __future__ import annotations
 

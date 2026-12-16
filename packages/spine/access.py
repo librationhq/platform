@@ -329,16 +329,28 @@ class Refused(Exception):
     `ValueError`, so the export's flat-404 handler cannot swallow it."""
 
 
+def _canonical_uuid_value(value: object, *, field: str) -> str:
+    t = type(value)
+    if t is UUID:
+        try:
+            return _canonical_exact_uuid_obj(value)
+        except Refused:
+            raise ValueError(f"{field} must be a valid UUID") from None
+    if t is not str:
+        raise ValueError(f"{field} must be a valid UUID")
+    return require_canonical_uuid(value, field=field)
+
+
 def _canonical_tenant_id(tenant_id: object) -> str:
     try:
-        return require_canonical_uuid(tenant_id, field="tenant_id")
+        return _canonical_uuid_value(tenant_id, field="tenant_id")
     except ValueError:
         raise Refused("the access record requires its bound tenant") from None
 
 
 def _canonical_card_id(card_id: object) -> str:
     try:
-        return require_canonical_uuid(card_id, field="card_id")
+        return _canonical_uuid_value(card_id, field="card_id")
     except ValueError:
         raise Refused("an access seal card_id must be a valid UUID") from None
 
@@ -387,29 +399,46 @@ def subjects_of(served) -> dict[str, list[str]]:
     dict or a list of them)."""
     found: dict[str, set[str]] = {}
     active: set[int] = set()
+    visited: set[int] = set()
+    # Keep dumped BaseModel dicts alive for the walk so CPython cannot reuse
+    # their memory addresses while `visited` tracks completed container ids.
+    dumped_keepalive: list[object] = []
     stack: list[tuple[bool, object]] = [(False, served)]
     while stack:
         is_exit, node = stack.pop()
         if is_exit:
             active.remove(node)  # type: ignore[arg-type]
+            visited.add(node)  # type: ignore[arg-type]
             continue
-        if isinstance(node, BaseModel):
-            if isinstance(node, (dict, list, tuple)):
-                raise Refused("subjects must be read from exact response containers")
-            try:
-                node = BaseModel.model_dump(node, mode="json")
-            except (AttributeError, TypeError, ValueError):
-                raise Refused("subjects could not be read from response model") from None
         t_node = type(node)
+        if issubclass(t_node, BaseModel):
+            if issubclass(t_node, (dict, list, tuple)):
+                raise Refused("subjects must be read from exact response containers")
+            nid = id(node)
+            if nid in visited:
+                continue
+            if nid in active:
+                raise Refused("subjects response contains a circular reference")
+            try:
+                dumped = BaseModel.model_dump(node, mode="json")
+            except Exception:
+                raise Refused("subjects could not be read from response model") from None
+            dumped_keepalive.append(dumped)
+            active.add(nid)
+            stack.append((True, nid))
+            node = dumped
+            t_node = type(node)
         if t_node is dict:
             nid = id(node)
+            if nid in visited:
+                continue
             if nid in active:
                 raise Refused("subjects response contains a circular reference")
             active.add(nid)
             stack.append((True, nid))
             for key, value in dict.items(node):
                 t_key = type(key)
-                if t_key is not str and isinstance(key, str):
+                if t_key is not str and issubclass(t_key, str):
                     raise Refused("subjects response keys must be exact strings")
                 t_val = type(value)
                 if t_key is str and key in _KINDS:
@@ -422,12 +451,14 @@ def subjects_of(served) -> dict[str, list[str]]:
                         if _ID.fullmatch(ref):
                             found.setdefault(_KINDS[key], set()).add(ref)
                         continue
-                    if isinstance(value, (str, UUID)):
+                    if issubclass(t_val, (str, UUID)):
                         raise Refused("a subject is not id-shaped")
-                if isinstance(value, (BaseModel, dict, list, tuple)):
+                if issubclass(t_val, (BaseModel, dict, list, tuple)):
                     stack.append((False, value))
         elif t_node is list or t_node is tuple:
             nid = id(node)
+            if nid in visited:
+                continue
             if nid in active:
                 raise Refused("subjects response contains a circular reference")
             active.add(nid)
@@ -435,7 +466,7 @@ def subjects_of(served) -> dict[str, list[str]]:
             items = list.__iter__(node) if t_node is list else tuple.__iter__(node)
             for item in items:
                 stack.append((False, item))
-        elif isinstance(node, (dict, list, tuple)):
+        elif issubclass(t_node, (dict, list, tuple)):
             raise Refused("subjects must be read from exact response containers")
     return {k: sorted(v) for k, v in sorted(found.items())}
 
@@ -684,7 +715,10 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
     renders whatever happens here, and a failure is logged by exception
     class and route template only."""
     try:
-        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        try:
+            tenant_id = _canonical_tenant_id(tenant_id)
+        except Refused:
+            raise ValueError("the access record requires its bound tenant") from None
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
                              autocommit=True) as conn:
             with conn.cursor() as cur:
