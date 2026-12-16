@@ -121,6 +121,7 @@ opening after a restart and on another worker.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import hashlib
 import hmac
 import html
@@ -132,9 +133,14 @@ from typing import NamedTuple
 from packages.spine import appeal, ride_back
 from packages.spine.api import session
 from packages.spine.pii import non_fictional_pii
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.prompts import graph_release_in_force
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+except ImportError:  # pragma: no cover - psycopg is a runtime dependency
+    _PgTransactionStatus = None
 
 # ── THE HAND'S WORDS, UNDER RULING 100 (his to strike or amend) ──
 # TITLE/REFUSED/UNAVAILABLE: any campus; REENTERED_TRIAGE: fictional status only.
@@ -284,9 +290,17 @@ def _env_key(name: str) -> bytes | None:
     return os.fsencode(value)
 
 
+def _require_domain(domain: object) -> bytes:
+    """Enforce exact `bytes` for MAC key-domain isolation (#601, #3309)."""
+    if type(domain) is not bytes:
+        raise ValueError("receipt domain must be exact bytes")
+    return domain
+
+
 def _signing_key(domain: bytes) -> bytes:
     """The key `domain` is signed with: the receipt key, for a receipt
     domain when it is set; the session key otherwise, as before #601."""
+    domain = _require_domain(domain)
     key = _env_key(_CURRENT) if domain in _RECEIPT_DOMAINS else None
     return session._secret() if key is None else key
 
@@ -294,6 +308,7 @@ def _signing_key(domain: bytes) -> bytes:
 def _verifying_keys(domain: bytes) -> tuple[bytes, ...]:
     """The keys `domain` verifies under: the signing key, then, for a
     receipt domain only, the accepted key when it is set."""
+    domain = _require_domain(domain)
     accepted = _env_key(_ACCEPTED) if domain in _RECEIPT_DOMAINS else None
     signing = _signing_key(domain)
     return (signing,) if accepted is None else (signing, accepted)
@@ -304,8 +319,14 @@ def _mac(tenant_id: str, report: bytes, domain: bytes = _DOMAIN, *,
     # ~~ponytail: one key, no keyring — the operator-session secret; the
     # upgrade is the module docstring's "Before any real campus" line.~~
     # (2026-11-26, #601: `key`, or the domain's signing key.)
+    domain = _require_domain(domain)
+    if type(report) is not bytes or len(report) != 16:
+        raise ValueError("report bytes must be exact 16-byte bytes")
+    if key is not None and type(key) is not bytes:
+        raise ValueError("receipt key must be exact bytes")
+    canonical_tenant = require_canonical_uuid(tenant_id, field="tenant_id")
     return hmac.new(_signing_key(domain) if key is None else key,
-                    domain + uuid.UUID(str(tenant_id)).bytes + report,
+                    domain + uuid.UUID(canonical_tenant).bytes + report,
                     hashlib.sha256).digest()[:16]
 
 
@@ -314,13 +335,16 @@ def token(tenant_id: str, report_id: str, domain: bytes = _DOMAIN) -> str:
     without padding — 43 characters. (`domain=APPEAL_DOMAIN`: an
     un-anchored appeal's, over its id.) Signed with the current key only
     (#601)."""
-    report = uuid.UUID(str(report_id)).bytes
+    domain = _require_domain(domain)
+    canonical_tenant = require_canonical_uuid(tenant_id, field="tenant_id")
+    canonical_report = require_canonical_uuid(report_id, field="report_id")
+    report = uuid.UUID(canonical_report).bytes
     if (domain in _RECEIPT_DOMAINS and _CURRENT in os.environ
             and _env_key(_CURRENT) is None):
         _LOG.warning("receipt door: SPINE_RECEIPT_KEY is set but blank; "
                      "signing receipts with the session key")
     return base64.urlsafe_b64encode(
-        report + _mac(tenant_id, report, domain,
+        report + _mac(canonical_tenant, report, domain,
                       key=_signing_key(domain))).rstrip(b"=").decode("ascii")
 
 
@@ -331,7 +355,8 @@ def read(receipt: str, tenant_id: str,
     receipt exactly, which refuses the sibling last characters, `+`, `/`
     and padding. (Not `session._b64d`: it is lenient.) A MAC under the
     current key or the accepted one opens, and nothing else (#601)."""
-    if len(receipt) != 43:
+    domain = _require_domain(domain)
+    if type(receipt) is not str or len(receipt) != 43:
         return None
     try:
         # a character outside ASCII raises ValueError here too
@@ -339,10 +364,12 @@ def read(receipt: str, tenant_id: str,
     except ValueError:  # binascii.Error is one
         return None
     if (len(raw) != 32
-            or base64.urlsafe_b64encode(raw).rstrip(b"=").decode() != receipt
-            or not any([hmac.compare_digest(
-                raw[16:], _mac(tenant_id, raw[:16], domain, key=key))
-                for key in _verifying_keys(domain)])):
+            or base64.urlsafe_b64encode(raw).rstrip(b"=").decode() != receipt):
+        return None
+    canonical_tenant = require_canonical_uuid(tenant_id, field="tenant_id")
+    if not any([hmac.compare_digest(
+            raw[16:], _mac(canonical_tenant, raw[:16], domain, key=key))
+            for key in _verifying_keys(domain)]):
         return None
     return str(uuid.UUID(bytes=raw[:16]))
 
@@ -391,36 +418,74 @@ def _role(conn, owner_ref: str | None) -> str | None:
     return row[0] if row and not non_fictional_pii(row[0]) else None
 
 
+@contextmanager
+def _read_snapshot(conn):
+    """Run receipt-door reads in ONE `REPEATABLE READ, READ ONLY` transaction
+    when `conn` is a real psycopg connection in `TransactionStatus.IDLE`
+    (both `autocommit=False` and `autocommit=True`), returning cleanly to
+    `IDLE` (#3309). Preserves caller `INTRANS`; fails closed on
+    `INERROR`/`ACTIVE`/`UNKNOWN`/closed; stays compatible with `MagicMock`
+    stubs whose `transaction_status` is not a real `TransactionStatus`."""
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError("receipt door read refused: connection is closed")
+    if _PgTransactionStatus is None:
+        yield
+        return
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if not isinstance(tx_status, _PgTransactionStatus):
+        yield
+        return
+    if tx_status == _PgTransactionStatus.IDLE:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _PgTransactionStatus.INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        "receipt door read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
 def status(conn, tenant_id: str, report_id: str) -> Status | None:
     """Her report's status on this fictional campus, or None — no such
     report here, or a campus that is not fictional. The caller has set the
     session's tenant; this asserts it."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(_STATUS, (tenant_id, report_id))
-        row = cur.fetchone()
-    if row is None:
-        return None
-    card_id, base, resolve, returned, owner_ref = row
-    if base == "triaged" and returned:
-        key = "returned"
-    else:
-        key = BASE_KEY[base] or RESOLVE_KEY[resolve]
-    place = role = None
-    seated = SEATED.get(key, "")
-    if "{place}" in seated:
-        try:
-            place = ride_back._place_of(conn, tenant_id, str(card_id))
-        except ValueError:   # no lawful place: the draft says it instead
-            place = None
-    if "{owner role}" in seated:
-        role = _role(conn, owner_ref)
-    with conn.cursor() as cur:
-        contests = appeal.contests(cur, tenant_id=tenant_id,
-                                   report_id=report_id)
-        folds = key == "not_campus" and appeal.folds_her_next_contest(
-            cur, tenant_id=tenant_id, report_id=report_id)
-    return Status(key, str(card_id), place, role, contests, folds)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            report_id = require_canonical_uuid(report_id, field="report_id")
+            cur.execute(_STATUS, (tenant_id, report_id))
+            row = cur.fetchone()
+        if row is None:
+            return None
+        card_id, base, resolve, returned, owner_ref = row
+        if base == "triaged" and returned:
+            key = "returned"
+        else:
+            key = BASE_KEY[base] or RESOLVE_KEY[resolve]
+        place = role = None
+        seated = SEATED.get(key, "")
+        if "{place}" in seated:
+            try:
+                place = ride_back._place_of(conn, tenant_id, str(card_id))
+            except ValueError:   # no lawful place: the draft says it instead
+                place = None
+        if "{owner role}" in seated:
+            role = _role(conn, owner_ref)
+        with conn.cursor() as cur:
+            contests = appeal.contests(cur, tenant_id=tenant_id,
+                                       report_id=report_id)
+            folds = key == "not_campus" and appeal.folds_her_next_contest(
+                cur, tenant_id=tenant_id, report_id=report_id)
+        return Status(key, str(card_id), place, role, contests, folds)
 
 
 # ── THE PAGE (D-3's server shape; the member design round replaces it) ──────
@@ -505,13 +570,16 @@ def appeal_said(conn, tenant_id: str, appeal_id: str) -> str | None:
     fictional campus only (as `status`); None otherwise. Its receipt is
     minted only for the person whose appeal opened (`api/app.py::_appeal`),
     so each reads her own appeal and never another's answer."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT 1 FROM spine.tenants WHERE tenant_id = %s "
-                    "AND synthetic", (tenant_id,))
-        if cur.fetchone() is None:
-            return None
-        return appeal.receipt(cur, tenant_id=tenant_id, appeal_id=appeal_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            appeal_id = require_canonical_uuid(appeal_id, field="appeal_id")
+            cur.execute("SELECT 1 FROM spine.tenants WHERE tenant_id = %s "
+                        "AND synthetic", (tenant_id,))
+            if cur.fetchone() is None:
+                return None
+            return appeal.receipt(cur, tenant_id=tenant_id, appeal_id=appeal_id)
 
 
 def render_appeal(said: str) -> str:

@@ -67,7 +67,7 @@ from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
 from packages.spine.pii import ALLOWED_PHONE, addresses_a_person
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 router = APIRouter(prefix="/api/console/oncall", tags=["console"])
@@ -161,10 +161,43 @@ def _current(cur, tenant_id: str) -> dict:
     return out
 
 
+def _require_campus_operator(operator: WitnessedOperator) -> str:
+    """Verify exact `WitnessedOperator` bound to this campus's canonical
+    `SPINE_TENANT_ID`, returning canonical `tenant_id` or raising HTTP 403
+    before opening any database connection (#3310)."""
+    if (
+        type(operator) is not WitnessedOperator
+        or type(operator.handle) is not str
+        or type(operator.operator_id) is not str
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    try:
+        configured = require_canonical_uuid(
+            os.environ["SPINE_TENANT_ID"], field="SPINE_TENANT_ID"
+        )
+        op_tenant = require_canonical_uuid(
+            operator.tenant_id, field="operator.tenant_id"
+        )
+    except (KeyError, ValueError):
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        ) from None
+    if op_tenant != configured:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    return op_tenant
+
+
 @router.put("/roster")
 def put_roster(body: RosterIn,
                operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _require_campus_operator(operator)
     with _conn() as conn, conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT synthetic FROM spine.tenants "
@@ -209,7 +242,7 @@ def put_roster(body: RosterIn,
 
 @router.get("/roster")
 def get_roster(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _require_campus_operator(operator)
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         return _current(cur, tenant_id)
@@ -251,7 +284,7 @@ class ManualFallbackIn(BaseModel):
 
 @pages_router.get("/manual-required")
 def manual_required(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _require_campus_operator(operator)
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # DRAFT fixed clock: a missed worker beat cannot hide an already
@@ -286,7 +319,7 @@ def manual_required(operator: WitnessedOperator = Depends(require_operator)):
 def record_manual_fallback(
         page_id: uuid.UUID, body: ManualFallbackIn,
         operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _require_campus_operator(operator)
     with _conn() as conn:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
