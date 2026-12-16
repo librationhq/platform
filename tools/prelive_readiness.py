@@ -2528,6 +2528,9 @@ def _scan_python_test_source(
     except SyntaxError as exc:
         malformed.append(sanitize_text(f"{display_rel}: syntax error ({exc.msg})"))
         return marks, malformed
+    except (RecursionError, ValueError, MemoryError) as exc:
+        malformed.append(sanitize_text(f"{display_rel}: parse error ({type(exc).__name__})"))
+        return marks, malformed
 
     aliases, mod_aliases = _collect_expected_failure_aliases(tree)
     mod_stmts = list(_iter_scope_statements(tree.body))
@@ -3938,6 +3941,27 @@ def _collect_store_names_iter(target: ast.AST) -> set[str]:
     return names
 
 
+def _is_simple_card_target(target: ast.AST) -> bool:
+    """Allow only Name or Tuple/List of Name store targets (no Subscript/Attribute mutation)."""
+    stack: list[tuple[ast.AST, int]] = [(target, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > _CARD_MAX_AST_DEPTH:
+            return False
+        if isinstance(cur, ast.Name):
+            if not isinstance(cur.ctx, ast.Store):
+                return False
+            continue
+        if isinstance(cur, (ast.Tuple, ast.List)):
+            if not isinstance(cur.ctx, ast.Store):
+                return False
+            for elt in cur.elts:
+                stack.append((elt, depth + 1))
+            continue
+        return False
+    return True
+
+
 def _validate_card_scopes(tree: ast.Module) -> None:
     """Iteratively validate every loaded Name resolves locally or to an approved builtin."""
     module_bound = frozenset(_collect_card_shallow_bindings(tree.body))
@@ -3979,7 +4003,9 @@ def _validate_card_scopes(tree: ast.Module) -> None:
             for idx, gen in enumerate(node.generators):
                 if gen.is_async:
                     raise ValueError("async comprehension is disallowed")
-                stack.append((gen.iter, env if idx == 0 else frozenset(cur)))
+                prev_env = env if idx == 0 else frozenset(cur)
+                stack.append((gen.iter, prev_env))
+                stack.append((gen.target, prev_env))
                 cur.update(_collect_store_names_iter(gen.target))
                 cur_snap = frozenset(cur)
                 for cond in gen.ifs:
@@ -4010,6 +4036,14 @@ def _extract_card_sha_from_source(src_bytes: bytes) -> str:
             raise ValueError("dict unpacking is disallowed")
         if isinstance(node, ast.AnnAssign) and not _is_static_type_annotation(node.annotation):
             raise ValueError("disallowed type annotation")
+        if isinstance(node, ast.Subscript) and not isinstance(node.ctx, ast.Load):
+            raise ValueError("subscript mutation is disallowed")
+        if isinstance(node, ast.Assign):
+            if not node.targets or not all(_is_simple_card_target(t) for t in node.targets):
+                raise ValueError("disallowed assignment target")
+        elif isinstance(node, (ast.AnnAssign, ast.AugAssign, ast.For, ast.comprehension)):
+            if not _is_simple_card_target(node.target):
+                raise ValueError("disallowed binding target")
 
     # 1. Closed-positive full-file import allowlist (imports must be top-level and unaliased).
     imported_module_names: set[str] = set()
@@ -4173,7 +4207,7 @@ def _extract_card_sha_static(repo_root: pathlib.Path) -> tuple[str | None, str |
         return None, "evals/run_evals.py has invalid Python syntax"
     except _CardShaFormatError:
         return None, "evals/run_evals.py CARD_SHA256 must be a static 64-hex string literal"
-    except (ValueError, RecursionError):
+    except (ValueError, RecursionError, MemoryError):
         return None, "evals/run_evals.py must carry one unique static CARD_SHA256 string literal"
     return val, None
 
@@ -5087,7 +5121,7 @@ def _extract_waived_gate_checks_static(source: str) -> list[str]:
     """Read GATE_CHECK_WAIVERS keys statically from evals/run_evals.py via AST."""
     try:
         tree = ast.parse(source)
-    except SyntaxError:
+    except (SyntaxError, RecursionError, ValueError, MemoryError):
         return []
     for node in tree.body:
         target_name = None
@@ -5114,6 +5148,8 @@ def _python_surface_has_nontrivial_code(source: str, rel: str) -> tuple[bool, st
         tree = ast.parse(source, filename=rel)
     except SyntaxError as exc:
         return False, f"{rel}: Python syntax error ({exc.msg})"
+    except (RecursionError, ValueError, MemoryError) as exc:
+        return False, f"{rel}: Python parse error ({type(exc).__name__})"
     for idx, stmt in enumerate(tree.body):
         if isinstance(stmt, ast.Pass):
             continue

@@ -1759,6 +1759,23 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
                 "attr_store_in_func",
                 f'CARD_SHA256 = "{real_sha}"\ndef f(x):\n    x.strip = 1\n',
             ),
+            # Delta P0-1: ListComp / For / Assign subscript target bypasses
+            (
+                "listcomp_target_globals_subscript",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    return [1 for globals()["CARD_SHA256"] in ["b" * 64]]\n',
+            ),
+            (
+                "listcomp_target_exec_subscript",
+                f'CARD_SHA256 = "{real_sha}"\nD = {{}}\ndef f():\n    return [1 for D[exec("pass")] in [1]]\n',
+            ),
+            (
+                "for_target_globals_subscript",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    for globals()["CARD_SHA256"] in ["b" * 64]:\n        pass\n',
+            ),
+            (
+                "subscript_store_in_func",
+                f'CARD_SHA256 = "{real_sha}"\nD = {{}}\ndef f():\n    D["k"] = 1\n',
+            ),
             # P2-5: top-level annotation expression evaluation
             (
                 "annotation_os_environ_subscript",
@@ -1806,6 +1823,18 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
                 "deep_bitor_annotation_2000_terms",
                 f'CARD_SHA256 = "{real_sha}"\nX: ' + " | ".join(["str"] * 2000) + ' = "a"\n',
             ),
+            (
+                "deep_add_50000_terms",
+                f'CARD_SHA256 = "{real_sha}"\nX = ' + " + ".join(['"a"'] * 50000) + "\n",
+            ),
+            (
+                "deep_add_100000_terms_ast_parse_recursion",
+                f'CARD_SHA256 = "{real_sha}"\nX = ' + " + ".join(["1"] * 100000) + "\n",
+            ),
+            (
+                "deep_not_10000_terms_ast_parse_stack_overflow",
+                f'CARD_SHA256 = "{real_sha}"\nX = ' + "not " * 10000 + "True\n",
+            ),
         )
         for label, src in cases:
             with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
@@ -1824,6 +1853,25 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
                     g3["details"]["card_error"],
                     "evals/run_evals.py must carry one unique static CARD_SHA256 string literal",
                 )
+
+    def test_p1_2_deep_test_file_ast_parse_recursion_fails_gate_1_cleanly(self):
+        cases = (
+            ("add_100000_recursion", "X = " + " + ".join(["1"] * 100000) + "\n"),
+            ("not_10000_parser_stack", "X = " + "not " * 10000 + "True\n"),
+        )
+        for label, src in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "packages/spine/tests/test_deep_ast.py", src)
+                code, out, err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1, f"case={label} returned {code} instead of clean Gate 1 fail; err={err}")
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                g1 = _gate_by_id(payload, "standing_expected_failures")
+                self.assertEqual(g1["status"], "fail")
+                self.assertGreater(g1["details"]["malformed_count"], 0)
 
     def test_p0_5_malformed_path_map_types_never_crash_with_traceback(self):
         cases = (
