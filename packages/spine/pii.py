@@ -440,6 +440,20 @@ def non_fictional_pii(text: str) -> list[str]:
     return sorted(kinds)
 
 
+def _sanitize_step(step: object) -> str | None:
+    """Return `step` only when it is a short, printable exact `str` carrying
+    no person-data or ignorable/control characters; otherwise `None` so an
+    untrusted prompt key can never leak PII or control chars into exceptions
+    or logs (#3489)."""
+    if type(step) is not str or not step or len(step) > 128:
+        return None
+    if not step.isprintable() or any(_is_ignorable_char(ch) for ch in step):
+        return None
+    if non_fictional_pii(step) or addresses_a_person(step):
+        return None
+    return step
+
+
 class PersonalDataInPrompt(Exception):
     """A prompt or input-ref bound for the model carries real-looking
     person-data.
@@ -455,8 +469,9 @@ class PersonalDataInPrompt(Exception):
                  step: str | None = None):
         self.where = where
         self.kinds = kinds
-        self.step = step
-        at = f"step {step!r} " if step else ""
+        safe_step = _sanitize_step(step)
+        self.step = safe_step
+        at = f"step {safe_step!r} " if safe_step else ""
         super().__init__(
             f"non-fictional person-data ({', '.join(kinds)}) in {at}{where}; "
             "this is a fictional-only system (@example.edu / 555-01xx only) "
@@ -465,10 +480,10 @@ class PersonalDataInPrompt(Exception):
 
 def assert_no_person_data(prompts: dict[str, str],
                           input_refs: list[str] | tuple[str, ...]) -> None:
-    """Raise `PersonalDataInPrompt` if any prompt value or any input-ref
-    carries non-fictional person-data. The pipeline's outbound precondition
-    — every string that could reach `call` is checked up front, so the
-    model is never asked with a dirty one.
+    """Raise `PersonalDataInPrompt` if any prompt key, prompt value, or
+    input-ref carries non-fictional person-data. The pipeline's outbound
+    precondition — every string that could reach `call` is checked up front,
+    so the model is never asked with a dirty one.
 
     FAIL-SAFE BY DESIGN — BAND RULED (Q-39, founder, 2026-08-08): the
     register's phone pattern stays deliberately loose, NANP-tightened at
@@ -484,16 +499,22 @@ def assert_no_person_data(prompts: dict[str, str],
         raise TypeError(
             f"prompts must be an exact dict, got {type(prompts).__name__}"
         )
-    if type(input_refs) not in (list, tuple):
+    t_refs = type(input_refs)
+    if t_refs is not list and t_refs is not tuple:
         raise TypeError(
             "input_refs must be an exact list or tuple, "
-            f"got {type(input_refs).__name__}"
+            f"got {t_refs.__name__}"
         )
     prompt_items = tuple(dict.items(prompts))
-    refs = tuple(input_refs)
+    refs = tuple(
+        list.__iter__(input_refs) if t_refs is list else tuple.__iter__(input_refs)
+    )
     for step, text in prompt_items:
         step = _require_exact_str(step, label="prompt key")
         text = _require_exact_str(text, label="prompt value")
+        dirty_step = non_fictional_pii(step)
+        if dirty_step:
+            raise PersonalDataInPrompt(where="prompt_key", kinds=dirty_step)
         dirty = non_fictional_pii(text)
         if dirty:
             raise PersonalDataInPrompt(where="prompt", kinds=dirty, step=step)

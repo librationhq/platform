@@ -48,7 +48,6 @@ waits for the unit in which a reply first reaches a person.
 import logging
 import re
 import uuid
-from collections.abc import Mapping
 from datetime import timedelta
 
 from packages.spine.reasons import (
@@ -59,12 +58,20 @@ from packages.spine.reasons import (
 from packages.spine.tenancy import assert_session_tenant
 
 try:
+    import psycopg as _psycopg
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
+    _TX_INERROR = _PgTransactionStatus.INERROR
+    _TX_UNKNOWN = _PgTransactionStatus.UNKNOWN
+    _FATAL_EXC_TYPES = (_psycopg.InterfaceError, OSError, MemoryError)
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
+    _TX_INERROR = None
+    _TX_UNKNOWN = None
+    _FATAL_EXC_TYPES = (OSError, MemoryError)
 
 log = logging.getLogger(__name__)
 
@@ -163,17 +170,57 @@ def _require_canonical_tenant_id(value: object) -> str:
         ) from None
 
 
+def _conn_flag_true(conn: object, attr: str) -> bool:
+    """True when a connection's ``closed``/``broken`` attribute is a truthy
+    exact ``bool`` or ``int`` (e.g. ``True`` or psycopg2-style ``1``), while
+    staying compatible with minimal fakes and ``MagicMock`` doubles."""
+    val = getattr(conn, attr, False)
+    return (type(val) is bool or type(val) is int) and bool(val)
+
+
 def _assert_usable_tx_status(conn: object) -> None:
-    """Fail closed when a live psycopg connection is in INERROR/ACTIVE/UNKNOWN
-    so `thread()` never masks a broken connection or leaves `IDLE -> INTRANS`."""
+    """Fail closed when a connection is closed/broken or in
+    INERROR/ACTIVE/UNKNOWN so `thread()` never masks a dead connection or
+    leaves `IDLE -> INTRANS` (#3294, #3487)."""
+    if _conn_flag_true(conn, "closed"):
+        raise RuntimeError("reply_thread refused: connection is closed")
+    if _conn_flag_true(conn, "broken"):
+        raise RuntimeError("reply_thread refused: connection is broken")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
-    if tx_status is not None and _TX_IDLE is not None:
-        if tx_status not in (_TX_IDLE, _TX_INTRANS):
-            raise RuntimeError(
-                "reply_thread refused: connection transaction_status is "
-                f"{tx_status!r} (expected IDLE or INTRANS)"
-            )
+    if type(tx_status) is int and tx_status not in (0, 2):
+        raise RuntimeError(
+            "reply_thread refused: connection transaction_status is "
+            f"{tx_status!r} (expected IDLE or INTRANS)"
+        )
+    if (
+        _PgTransactionStatus is not None
+        and isinstance(tx_status, _PgTransactionStatus)
+        and tx_status is not _TX_IDLE
+        and tx_status is not _TX_INTRANS
+    ):
+        raise RuntimeError(
+            "reply_thread refused: connection transaction_status is "
+            f"{tx_status!r} (expected IDLE or INTRANS)"
+        )
+
+
+def _is_fatal_conn_error(conn: object, exc: BaseException) -> bool:
+    """True when `conn` became closed/broken or `UNKNOWN`/`INERROR`, or when
+    `exc` is a fatal interface/OS/memory error (#3487)."""
+    if _conn_flag_true(conn, "closed") or _conn_flag_true(conn, "broken"):
+        return True
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if (
+        _PgTransactionStatus is not None
+        and isinstance(tx_status, _PgTransactionStatus)
+        and (tx_status is _TX_UNKNOWN or tx_status is _TX_INERROR)
+    ):
+        return True
+    if type(tx_status) is int and tx_status in (3, 4):
+        return True
+    return isinstance(exc, _FATAL_EXC_TYPES)
 
 
 def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
@@ -207,7 +254,7 @@ def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
                                       list(THREADABLE_STATES), WINDOW))
             rows = cur.fetchall()
     except Exception as exc:
-        if not validated:
+        if not validated or _is_fatal_conn_error(cur.connection, exc):
             raise
         log.warning("reply thread skipped: %s", type(exc).__name__)
         return []
@@ -221,25 +268,35 @@ def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
 def provenance(threads: list[dict], *, channel: str) -> dict:
     """`{}` for no threads, else the one sealed `notice_thread` shape.
 
-    Enforces `channel == 'sms'`, strict canonical UUID `delivery_id`
-    (normalized to lowercase hyphenated text), and `match == 'exact'`
-    loudly with `ValueError`."""
+    Enforces `channel == 'sms'`, strict pointer-identity `list`/`tuple` of
+    exact `dict` entries, strict canonical UUID `delivery_id` (normalized to
+    lowercase hyphenated text), and `match == 'exact'` loudly with
+    `ValueError`."""
     _require_sms_channel(channel)
-    if type(threads) not in (list, tuple):
+    t_threads = type(threads)
+    if t_threads is not list and t_threads is not tuple:
         raise ValueError("reply_thread threads must be a list or tuple")
-    if not threads:
+    items = tuple(
+        list.__iter__(threads) if t_threads is list else tuple.__iter__(threads)
+    )
+    if not items:
         return {}
     deliveries: list[str] = []
     matches: list[str] = []
-    for entry in threads:
-        if not isinstance(entry, Mapping):
-            raise ValueError("reply_thread entry must be a mapping")
-        if "delivery_id" not in entry or "match" not in entry:
+    for entry in items:
+        if type(entry) is not dict:
+            raise ValueError("reply_thread entry must be an exact dict")
+        if (
+            not dict.__contains__(entry, "delivery_id")
+            or not dict.__contains__(entry, "match")
+        ):
             raise ValueError(
                 "reply_thread entry must include 'delivery_id' and 'match'"
             )
-        deliveries.append(_require_canonical_delivery_id(entry["delivery_id"]))
-        matches.append(_require_exact_match(entry["match"]))
+        deliveries.append(
+            _require_canonical_delivery_id(dict.__getitem__(entry, "delivery_id"))
+        )
+        matches.append(_require_exact_match(dict.__getitem__(entry, "match")))
     return {"notice_thread": {
         "channel": _SMS_CHANNEL,
         "deliveries": deliveries,

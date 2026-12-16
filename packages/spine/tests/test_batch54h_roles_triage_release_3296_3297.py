@@ -567,7 +567,8 @@ class Roles3296ReadSnapshotTest(unittest.TestCase):
             any(q.upper().startswith("SET TRANSACTION") for q, _, _ in conn_tx.queries)
         )
 
-        # autocommit=True, IDLE
+        # autocommit=True, IDLE (#3486: wraps each read in a single atomic
+        # REPEATABLE READ, READ ONLY snapshot and returns cleanly to IDLE)
         conn_ac = _RecordingConn(
             session_tenant=T1,
             autocommit=True,
@@ -580,7 +581,7 @@ class Roles3296ReadSnapshotTest(unittest.TestCase):
         self.assertEqual(
             roles.holders(conn_ac, tenant_id=T1, role="approver"), [VALID_ACTOR]
         )
-        self.assertEqual(conn_ac.tx_events, [])
+        self.assertEqual(conn_ac.tx_events, ["enter", "commit", "enter", "commit"])
         self.assertEqual(conn_ac.info.transaction_status, TransactionStatus.IDLE)
 
     def test_unhealthy_and_closed_connections_fail_closed_with_runtime_error(self):

@@ -252,6 +252,22 @@ def _require_canonical_uuid_no_echo(value: object, *, field: str) -> str:
         ) from None
 
 
+def _require_clean_text(value: object, *, field: str, blank_message: str) -> str:
+    """Validate an exact visible UTF-8 ``str`` with no NUL bytes or lone
+    UTF-16 surrogates (#3487) and return its stripped text."""
+    if type(value) is not str or not has_visible_character(value):
+        raise ValueError(blank_message)
+    if "\x00" in value:
+        raise ValueError(f"{field} must not contain NUL bytes")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError(
+            f"{field} must be valid UTF-8 (no lone surrogates)"
+        ) from exc
+    return value.strip()
+
+
 def discharge_audience(conn, *, tenant_id: str, card_id: str,
                        audience_idx: int, actor_ref: str,
                        reason: str) -> dict:
@@ -271,21 +287,27 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            if type(actor_ref) is not str or not has_visible_character(actor_ref):
-                raise ValueError(
+            actor_clean = _require_clean_text(
+                actor_ref,
+                field="actor_ref",
+                blank_message=(
                     "a discharge is a HUMAN act and carries the human's name — an "
                     "obligation ended by nobody is the anonymous gravity this "
-                    "console refuses")
-            if type(reason) is not str or not has_visible_character(reason):
-                raise ValueError(
+                    "console refuses"
+                ),
+            )
+            reason_clean = _require_clean_text(
+                reason,
+                field="reason",
+                blank_message=(
                     "a discharge carries its reason — 'why these people are no "
-                    "longer owed a notice' is the whole of what this seal records")
+                    "longer owed a notice' is the whole of what this seal records"
+                ),
+            )
             card_id = _require_canonical_uuid_no_echo(card_id, field="card_id")
             if type(audience_idx) is not int or not (0 <= audience_idx <= _PG_INT4_MAX):
                 raise ValueError(
                     "audience_idx must be a non-negative 32-bit integer")
-            actor_clean = actor_ref.strip()
-            reason_clean = reason.strip()
             # THE CARD LOCK, FIRST (U11j, door 4482 A2 — card first, as C1b and
             # the reopen take it). The in-flight predicate below reads its
             # statement's snapshot, so an approval between its locks and its
