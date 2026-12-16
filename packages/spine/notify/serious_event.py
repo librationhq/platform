@@ -2854,6 +2854,7 @@ def _read_consent_and_reachability_on_cursor(
     traces: object,
     channels: tuple[str, ...],
     member_ref: str | None = None,
+    _strict_trace_cardinality: bool = True,
 ) -> tuple[frozenset[str], bool, frozenset[str]]:
     """Read live per-channel member consent and reachability
     (`spine.member_contacts` + `spine.channel_suppressions` + E10.6
@@ -2873,6 +2874,7 @@ def _read_consent_and_reachability_on_cursor(
         reachable non-blank endpoints when contact rows exist.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    assert_session_tenant(cur, tid)
     checked_member = _validate_member_ref(member_ref)
     trace_ref_groups = _extract_trace_reason_ref_groups(traces)
     reason_refs = sorted({ref for group in trace_ref_groups for ref in group})
@@ -2882,6 +2884,11 @@ def _read_consent_and_reachability_on_cursor(
         for ref in group:
             flat_trace_idx.append(idx)
             flat_refs.append(ref)
+    trace_check_failure_pred = (
+        "NOT tc.all_refs_resolved OR tc.distinct_members <> 1"
+        if _strict_trace_cardinality
+        else "NOT tc.all_refs_resolved"
+    )
     cur.execute(
         "SELECT member_ref, bool_or(is_live) AS is_live FROM ("
         "  WITH resolved AS ("
@@ -2907,8 +2914,7 @@ def _read_consent_and_reachability_on_cursor(
         "  SELECT r.member_ref, r.is_live "
         "  FROM resolved r "
         "  WHERE NOT EXISTS ("
-        "    SELECT 1 FROM trace_checks tc "
-        "    WHERE NOT tc.all_refs_resolved OR tc.distinct_members <> 1"
+        f"    SELECT 1 FROM trace_checks tc WHERE {trace_check_failure_pred}"
         "  )"
         ") audience "
         "GROUP BY member_ref "
@@ -2930,21 +2936,20 @@ def _read_consent_and_reachability_on_cursor(
         is_live = bool(row[1]) if len(row) > 1 else True
         member_live[m] = member_live.get(m, False) or is_live
     signed_people = sorted(member_live.keys())
-    # Exact cardinality parity with notify/send.py:1046 (`len(signed_people) != len(traces)`),
-    # while preserving legacy single-ref multi-row zero-DB unit mocks.
-    if (
-        not signed_people
-        or len(signed_people) < len(trace_ref_groups)
-        or (
-            len(signed_people) != len(trace_ref_groups)
-            and (len(trace_ref_groups) > 1 or len(trace_ref_groups[0]) > 1)
-        )
-    ):
+    # Exact cardinality parity with notify/send.py:1046 (`len(signed_people) != len(traces)`).
+    if _strict_trace_cardinality:
+        if not signed_people or len(signed_people) != len(trace_ref_groups):
+            raise SeriousEventRefused(
+                f"sealed inclusion_traces sealed {len(trace_ref_groups)} trace "
+                f"entries and the shield join resolved {len(signed_people)} "
+                "distinct audience members — refusing to evaluate consent posture "
+                "on an audience that does not match what the approver signed"
+            )
+    elif not signed_people or len(signed_people) < len(trace_ref_groups):
         raise SeriousEventRefused(
             f"sealed inclusion_traces sealed {len(trace_ref_groups)} trace "
-            f"entries and the shield join resolved {len(signed_people)} "
-            "distinct audience members — refusing to evaluate consent posture "
-            "on an audience that does not match what the approver signed"
+            f"entries and the shield join resolved fewer audience members "
+            f"({len(signed_people)}) — refusing to evaluate consent posture"
         )
 
     live_members = [m for m in signed_people if member_live[m]]
@@ -3044,13 +3049,22 @@ def _read_suppressed_channels_on_cursor(
     member_ref: str | None = None,
 ) -> frozenset[str]:
     """Read live per-channel suppressed channels (including E10.6
-    `declaration_revoked` unconditional withholding, #2687)."""
-    suppressed, _declaration_revoked = _read_consent_posture_on_cursor(
-        cur,
-        tenant_id=tenant_id,
-        traces=traces,
-        channels=channels,
-        member_ref=member_ref,
+    `declaration_revoked` unconditional withholding, #2687).
+
+    Legacy test-only wrapper (production callers go through
+    `evaluate_notice_dispatch_posture()` ->
+    `_read_consent_and_reachability_on_cursor()` with strict per-trace
+    1-member cardinality). Still enforces `_validate_uuid`,
+    `assert_session_tenant`, and zero dangling/unresolved `reason_refs`."""
+    suppressed, _declaration_revoked, _no_endpoint = (
+        _read_consent_and_reachability_on_cursor(
+            cur,
+            tenant_id=tenant_id,
+            traces=traces,
+            channels=channels,
+            member_ref=member_ref,
+            _strict_trace_cardinality=False,
+        )
     )
     return suppressed
 

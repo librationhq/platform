@@ -1065,7 +1065,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         conn, tenant_id=tenant_id, now=send_clock)
     suppressed_dup_ids = {
         it.outbox_id.lower()
-        for it in getattr(se_batch, "suppressed_duplicates", ())
+        for it in (getattr(se_batch, "suppressed_duplicates", ()) or ())
         if isinstance(it.outbox_id, str)
     }
     if se_batch.mode_applied:

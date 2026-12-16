@@ -257,8 +257,8 @@ class Batch55dSe3423To3428PgTest(unittest.TestCase):
             m_alice = str(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.declared_dependencies "
-                "(tenant_id, member_ref, target_ref, relation, placed_at, revoked_at) "
-                "VALUES (%s, %s, 'space-b55d-3423', 'workspace', %s, %s) "
+                "(tenant_id, member_ref, target_ref, target_kind, relation, placed_at, revoked_at) "
+                "VALUES (%s, %s, 'space-b55d-3423', 'space', 'residence', %s, %s) "
                 "RETURNING dep_id",
                 (T1, alice, now - timedelta(days=10), now - timedelta(hours=2)),
             )
@@ -406,6 +406,27 @@ class Batch55dSe3423To3428PgTest(unittest.TestCase):
                 se._active_mode_for_notice_on_cursor(
                     cur2, tenant_id=T1, notice_id=nid, now_utc=now
                 )
+            with self.assertRaisesRegex(ValueError, "session's tenant"):
+                se._read_consent_and_reachability_on_cursor(
+                    cur2,
+                    tenant_id=T1,
+                    traces=[{"reason_refs": [str(uuid.uuid4())]}],
+                    channels=("sms",),
+                )
+            with self.assertRaisesRegex(ValueError, "session's tenant"):
+                se._read_consent_posture_on_cursor(
+                    cur2,
+                    tenant_id=T1,
+                    traces=[{"reason_refs": [str(uuid.uuid4())]}],
+                    channels=("sms",),
+                )
+            with self.assertRaisesRegex(ValueError, "session's tenant"):
+                se._read_suppressed_channels_on_cursor(
+                    cur2,
+                    tenant_id=T1,
+                    traces=[{"reason_refs": [str(uuid.uuid4())]}],
+                    channels=("sms",),
+                )
 
         # 3) #3427: evaluate_notice_dispatch_posture rejects dict channels cleanly
         with self.assertRaises(se.SeriousEventError):
@@ -421,7 +442,9 @@ class Batch55dSe3423To3428PgTest(unittest.TestCase):
 
     def test_pg_3428_worker_dispatch_excludes_suppressed_duplicate_outbox_row(self):
         conn = self._app_conn(T1)
-        now = self._next_now()
+        # Align with PostgreSQL now() so `send.py`'s `expiry = send_clock + 7 days`
+        # stays open against `NOTICE_OPEN_FOR_HANDOFF` (`n.expiry > now()`).
+        now = datetime.now(timezone.utc)
         self._stand_down_all_live(conn, now)
         self._seed_space("space-b55d-3428")
 
@@ -434,9 +457,25 @@ class Batch55dSe3423To3428PgTest(unittest.TestCase):
             ttl_minutes=60,
         )
 
-        # Clear any pre-existing pending outbox rows so the beat sees only our fixture
+        # Ensure freezes are off and clear any pre-existing pending outbox rows
+        # so the beat sees only our fixture.
         with self.su_conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "SELECT set_config('app.freeze_actor', 'test-fixture', false), "
+                "       set_config('app.freeze_reason', 'batch55d worker witness', false)"
+            )
+            cur.execute(
+                "UPDATE spine.send_policy "
+                "SET value = jsonb_set(value, '{frozen}', 'false') "
+                "WHERE policy_key = 'global_send_freeze' "
+                "  AND (value->>'frozen')::boolean"
+            )
+            cur.execute(
+                "UPDATE spine.tenant_send_freeze SET frozen = false "
+                "WHERE tenant_id = %s AND frozen",
+                (T1,),
+            )
             cur.execute(
                 "UPDATE spine.outbox SET state = 'dead_letter' "
                 "WHERE tenant_id = %s AND state = 'pending'",
@@ -471,9 +510,9 @@ class Batch55dSe3423To3428PgTest(unittest.TestCase):
             send_clock=now + timedelta(minutes=1),
         )
         # Canonical earliest outbox row dispatched ONCE; duplicate suppressed (NOT dispatched or refused)!
-        self.assertEqual(len(report["dispatched"]), 1)
+        self.assertEqual(len(report["dispatched"]), 1, report)
         self.assertEqual(report["dispatched"][0]["notice_id"], nid_urg)
-        self.assertEqual(len(sms_adapter.sent), 1)
+        self.assertEqual(len(sms_adapter.sent), 1, report)
         self.assertEqual(
             [r for r in report["refused"] if r.get("outbox_id") == oid_dup],
             [],
@@ -486,7 +525,7 @@ class Batch55dSe3423To3428PgTest(unittest.TestCase):
                 (T1, [oid_lower, oid_dup]),
             )
             states = dict(cur.fetchall())
-        self.assertEqual(states[oid_lower], "done")
+        self.assertEqual(states[oid_lower], "executed")
         self.assertEqual(states[oid_dup], "pending")
 
 

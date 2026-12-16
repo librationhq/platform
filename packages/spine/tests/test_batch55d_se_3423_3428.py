@@ -665,7 +665,7 @@ class Issue3424ActorOrderAndCursorHelperUuidTenancyTest(unittest.TestCase):
                     traces=[{"reason_refs": [REF_ALICE]}],
                     channels=("sms",),
                 ),
-                False,
+                True,
             ),
             (
                 "_read_consent_posture_on_cursor",
@@ -675,7 +675,7 @@ class Issue3424ActorOrderAndCursorHelperUuidTenancyTest(unittest.TestCase):
                     traces=[{"reason_refs": [REF_ALICE]}],
                     channels=("sms",),
                 ),
-                False,
+                True,
             ),
             (
                 "_read_suppressed_channels_on_cursor",
@@ -685,7 +685,7 @@ class Issue3424ActorOrderAndCursorHelperUuidTenancyTest(unittest.TestCase):
                     traces=[{"reason_refs": [REF_ALICE]}],
                     channels=("sms",),
                 ),
-                False,
+                True,
             ),
         ]
 
@@ -993,6 +993,41 @@ class Issue3428TimezoneScheduleItemWorkerDupOverflowTest(unittest.TestCase):
                     [OUTBOX_1, OUTBOX_2],
                     f"suppressed duplicate {OUTBOX_1_DUP} leaked to run_send!",
                 )
+
+        # Stubs returning suppressed_duplicates=None must not raise TypeError
+        none_dup_batch = SimpleNamespace(
+            scheduled=(),
+            deferred_ordinary=(),
+            mode_applied=False,
+            serious_event_mode_id=None,
+            suppressed_duplicates=None,
+        )
+        sent_none: list[str] = []
+        with (
+            mock.patch.object(worker_mod, "_enclosure"),
+            mock.patch.object(worker_mod, "_arm_approved", return_value=0),
+            mock.patch.object(
+                worker_mod, "prioritize_pending_dispatches", return_value=none_dup_batch
+            ),
+            mock.patch.object(worker_mod, "_pending_items", return_value=[OUTBOX_1]),
+            mock.patch.object(
+                worker_mod,
+                "run_send",
+                side_effect=lambda _c, *, outbox_id, **_kw: sent_none.append(outbox_id) or {"outbox_id": outbox_id},
+            ),
+            mock.patch.object(worker_mod, "_resume_stranded", return_value={}),
+            mock.patch.object(worker_mod, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker_mod, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker_mod, "release_deferred", return_value=[]),
+        ):
+            worker_mod._dispatch(
+                object(),
+                tenant_id=T_A,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-test",
+                send_clock=QUIET_NOW,
+            )
+        self.assertEqual(sent_none, [OUTBOX_1])
 
     def test_3428_4_require_aware_utc_catches_utcoffset_overflow_and_reads_once(self):
         class _OverflowOffsetTz(tzinfo):
