@@ -89,6 +89,7 @@ _VALID_ABSTAINED_CAUSES: frozenset[str] = frozenset(
 )
 _ALLOWED_PROBE_OUTCOMES: frozenset[str] = frozenset({"invalid_output", "low_confidence", "valid"})
 _SAFE_MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+_SAFE_DISAGREEMENT_PREFIX_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 _LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost"})
 _DEFAULT_LIVE_MAX_TOKENS = 2048
 MAX_LIVE_TOKENS = 8192
@@ -858,7 +859,7 @@ def _clean_model_served(value: Any) -> str | None:
     if "\x00" in value or _has_surrogate(value):
         return None
     for ch in value:
-        if unicodedata.category(ch) == "Cc" or _is_invisible_or_selector(ch):
+        if unicodedata.category(ch) in ("Cc", "Zl", "Zp") or _is_invisible_or_selector(ch):
             return None
     stripped = value.strip()
     if not stripped or not _has_visible_text(stripped):
@@ -1285,16 +1286,30 @@ def _sanitize_disagreement(message: str, forbidden_substrings: Sequence[str] = (
     and never carries raw report prose, model values, or person-addressing strings."""
     if type(message) is not str:
         return "field: off_contract_or_mismatch"
-    prefix, sep, tail = message.partition(":")
-    prefix = prefix.strip()
-    if not sep:
-        msg_cf = message.strip().casefold()
-        if msg_cf.startswith("expected absent"):
-            clean = "expected_absent"
-        elif msg_cf.startswith("malformed sentinel"):
-            clean = "malformed_sentinel"
+    stripped = message.strip()
+    msg_cf = stripped.casefold()
+    if msg_cf.startswith("expected absent"):
+        return "expected_absent"
+    if msg_cf.startswith("malformed sentinel"):
+        return "malformed_sentinel"
+
+    raw_prefix, sep, tail = stripped.partition(":")
+    cand_prefix = raw_prefix.strip()
+    has_valid_prefix = bool(sep and _SAFE_DISAGREEMENT_PREFIX_RE.fullmatch(cand_prefix))
+    prefix = cand_prefix if has_valid_prefix else ""
+
+    if not has_valid_prefix:
+        clean = stripped
+        if "!=" in clean:
+            clean = (
+                "multiset_mismatch"
+                if msg_cf.startswith("multiset ")
+                else "value_mismatch"
+            )
         else:
-            clean = message.strip()
+            got_idx = msg_cf.find("got ")
+            if got_idx != -1:
+                clean = clean[:got_idx].strip().rstrip(",")
     else:
         tail_clean = tail.strip()
         tail_cf = tail_clean.casefold()
@@ -1329,6 +1344,7 @@ def _sanitize_disagreement(message: str, forbidden_substrings: Sequence[str] = (
             prefix
             if (
                 prefix
+                and _SAFE_DISAGREEMENT_PREFIX_RE.fullmatch(prefix)
                 and "\x00" not in prefix
                 and not _has_surrogate(prefix)
                 and _contains_pii_or_prose(prefix, needles) is None
@@ -1791,8 +1807,12 @@ def _evaluate_single_case(
             failed_steps.add("u3")
         else:
             ranked = sorted(u3_claim.candidates, key=lambda c: c.rank)
-            if len(ranked) < 2 or (ranked[0].score - ranked[1].score) >= float(
-                pipeline.BUDGETS["min_candidate_gap"]
+            min_gap = float(pipeline.BUDGETS["min_candidate_gap"])
+            if (
+                len(ranked) < 2
+                or ranked[0].entity_ref == ranked[1].entity_ref
+                or not (math.isfinite(ranked[0].score) and math.isfinite(ranked[1].score))
+                or not (0.0 <= (ranked[0].score - ranked[1].score) < min_gap)
             ):
                 sanitized_disagreements.append("u3.candidates: ambiguity_near_tie_required")
                 failed_steps.add("u3")

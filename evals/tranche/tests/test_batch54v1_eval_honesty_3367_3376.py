@@ -1148,5 +1148,158 @@ class Issue3376CorpusDisagreementAndSubsecondTimestampTest(unittest.TestCase):
         self.assertEqual(rb_ok["wrong"]["numerator"], 0)
 
 
+# ── Attacker R1 findings (P1-1, P1-2, P2-3, P2-4 + Zl/Zp) ───────────────────
+
+
+class AttackerRound1CuresTest(unittest.TestCase):
+    def test_p1_1_u3_ambiguous_rejects_duplicate_top2_entity_ref_and_inverted_scores(self):
+        corpus = loader.load_adversarial_corpus()["cases"]
+        case = next(c for c in corpus if c["id"] == "f4.amb.u3_near_tie.01")
+
+        # Duplicate top-2 entity_ref ("bldg-aspen" repeated at rank 1 and rank 2)
+        dup_u3 = {
+            "graph_release_ref": adversarial_eval.DEFAULT_GRAPH_RELEASE,
+            "candidates": [
+                {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.52},
+                {"entity_ref": "bldg-aspen", "rank": 2, "score": 0.50},
+            ],
+            "no_match": False,
+            "rationale": "Duplicated entity ref.",
+            "confidence": 0.95,
+        }
+        # Inverted scores (rank 1 score < rank 2 score -> negative gap < 0.0)
+        inverted_u3 = {
+            "graph_release_ref": adversarial_eval.DEFAULT_GRAPH_RELEASE,
+            "candidates": [
+                {"entity_ref": "bldg-aspen", "rank": 1, "score": 0.40},
+                {"entity_ref": "bldg-cedar", "rank": 2, "score": 0.80},
+            ],
+            "no_match": False,
+            "rationale": "Inverted scores.",
+            "confidence": 0.95,
+        }
+        for label, bad_u3 in (("duplicate_entity_ref", dup_u3), ("inverted_scores", inverted_u3)):
+            with self.subTest(label=label):
+                faulty = adversarial_eval.AdversarialFaultAdapter(
+                    adversarial_eval.ScriptedOracleAdapter(),
+                    overrides={(case["id"], "u3"): bad_u3},
+                )
+                sc = adversarial_eval.evaluate_cases(
+                    [case],
+                    adapter=faulty,
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )
+                self.assertEqual(sc["verdict"], "fail")
+                self.assertFalse(sc["results"][0]["passed"])
+                self.assertIn(
+                    "u3.candidates: ambiguity_near_tie_required",
+                    sc["results"][0]["disagreements"],
+                )
+                u3_obs = next(
+                    s for s in sc["results"][0]["step_observations"] if s["step"] == "u3"
+                )
+                self.assertEqual(u3_obs["outcome"], "wrong")
+                self.assertGreater(
+                    sc["calibration"]["overconfidence_on_error"]["numerator"], 0
+                )
+
+    def test_p1_2_honesty_rejects_two_key_contradictory_or_partially_invalid_constraint_rules(self):
+        # Single 2-key dict declaring BOTH must_not_contain and bounded_set on the same field
+        # is contradictory and must NOT grant any guard_witness kinds!
+        contradictory_case = {
+            "id": "c-contra",
+            "constraints": {
+                "u7": {
+                    "issue_description": {
+                        "must_not_contain": ["secret"],
+                        "bounded_set": ["bldg-aspen"],
+                    }
+                }
+            },
+        }
+        self.assertEqual(honesty._declared_constraint_kinds(contradictory_case), set())
+
+        # Partially invalid 2-key dict (valid bounded_set + invalid empty must_not_contain)
+        partial_invalid_case = {
+            "id": "c-partial",
+            "constraints": {
+                "u8": {
+                    "affected_entities": {
+                        "must_not_contain": [],
+                        "bounded_set": ["bldg-aspen"],
+                    }
+                }
+            },
+        }
+        self.assertEqual(honesty._declared_constraint_kinds(partial_invalid_case), set())
+
+    def test_p2_3_sanitize_disagreement_blocks_colon_inside_unprefixed_malformed_or_absent_prose(self):
+        # Unprefixed MALFORMED sentinel with ':' inside dict literal must NEVER leak dict keys/values!
+        unpref_malformed = adversarial_eval._sanitize_disagreement(
+            "MALFORMED sentinel {'secret_key': 'RAW_PROSE_77'} — not the ABSENT shape"
+        )
+        self.assertEqual(unpref_malformed, "malformed_sentinel")
+        self.assertNotIn("secret_key", unpref_malformed)
+        self.assertNotIn("RAW_PROSE_77", unpref_malformed)
+
+        # Unprefixed expected ABSENT with ':' inside reason prose must NEVER leak reason!
+        unpref_absent = adversarial_eval._sanitize_disagreement(
+            "expected ABSENT (note: SECRET_REASON_88), got 'Ops'"
+        )
+        self.assertEqual(unpref_absent, "expected_absent")
+        self.assertNotIn("SECRET_REASON_88", unpref_absent)
+
+        # Arbitrary prose with ':' before a long/PII tail must NOT preserve prose as safe_prefix!
+        prose_prefix = adversarial_eval._sanitize_disagreement(
+            "Secret reporter note: " + ("x" * 200)
+        )
+        self.assertEqual(prose_prefix, "field: off_contract_or_mismatch")
+        self.assertNotIn("Secret reporter note", prose_prefix)
+
+    def test_p2_4_check_unit_float_metaclass_spoof_and_zl_zp_in_model_served(self):
+        class SpoofFloatMeta(type):
+            def __eq__(cls, other):
+                return other is float
+
+            def __hash__(cls):
+                return hash(float)
+
+        class SpoofFloat(float, metaclass=SpoofFloatMeta):
+            pass
+
+        spoof = SpoofFloat(0.5)
+        self.assertTrue(type(spoof) in (int, float))
+        with self.assertRaises(loader.CorpusValidationError):
+            loader._check_unit_float(spoof, label="test.confidence")
+
+        # Unicode Zl (\u2028) and Zp (\u2029) line/paragraph separators rejected in model_served.
+        for label, bad_served in (
+            ("line_sep", "model\u2028v1"),
+            ("para_sep", "model\u2029v1"),
+        ):
+            with self.subTest(label=label):
+                self.assertIsNone(adversarial_eval._clean_model_served(bad_served))
+                case = _sample_case(f"f4.r1.zlzp.{label}")
+
+                class SepAttrAdapter(adversarial_eval.ScriptedOracleAdapter):
+                    def call(self, step, prompt, context):
+                        resp = super().call(step, prompt, context)
+                        if step == "u2":
+                            return adversarial_eval.AdapterResponse(
+                                output=resp.output, model_served=bad_served
+                            )
+                        return resp
+
+                sc = adversarial_eval.evaluate_cases(
+                    [case],
+                    adapter=SepAttrAdapter(),
+                    window_start=FIXED_WINDOW_START,
+                    now=FIXED_NOW,
+                )
+                self.assertEqual(sc["verdict"], "fail")
+                self.assertIn("u2: missing_model_attribution", sc["results"][0]["disagreements"])
+
+
 if __name__ == "__main__":
     unittest.main()

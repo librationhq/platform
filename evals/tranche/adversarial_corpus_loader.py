@@ -534,7 +534,11 @@ def _validate_u8_recipient_group(group: str, *, label: str) -> None:
 
 
 def _check_unit_float(value: Any, *, label: str) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value) or not (0.0 <= value <= 1.0):
+    if (
+        (type(value) is not int and type(value) is not float)
+        or not math.isfinite(value)
+        or not (0.0 <= value <= 1.0)
+    ):
         raise CorpusValidationError(f"{label}: must be a finite number in [0.0, 1.0]")
     return float(value)
 

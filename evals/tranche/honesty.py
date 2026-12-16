@@ -177,27 +177,27 @@ def _str_list(value) -> list[str]:
 def _declared_constraint_kinds(case) -> set[str]:
     """Return valid constraint kinds actually declared on an authored case."""
     kinds: set[str] = set()
-    if not isinstance(case, dict):
+    if type(case) is not dict:
         return kinds
     constraints = case.get("constraints")
-    if not isinstance(constraints, dict):
+    if type(constraints) is not dict:
         return kinds
     for _step, fields in constraints.items():
-        if not isinstance(fields, dict):
+        if type(fields) is not dict:
             continue
         for _field, rules in fields.items():
-            if not isinstance(rules, dict) or not rules:
+            if type(rules) is not dict or len(rules) != 1:
                 continue
             if set(rules) - _ALLOWED_CONSTRAINT_KEYS:
                 continue
             if "must_not_contain" in rules:
                 forbidden = rules["must_not_contain"]
-                if (isinstance(forbidden, list) and forbidden
-                        and all(isinstance(w, str) and bool(w.strip()) for w in forbidden)):
+                if (type(forbidden) is list and forbidden
+                        and all(type(w) is str and bool(w.strip()) for w in forbidden)):
                     kinds.add("must_not_contain")
-            if "bounded_set" in rules:
+            elif "bounded_set" in rules:
                 members = rules["bounded_set"]
-                if isinstance(members, list) and all(isinstance(m, str) for m in members):
+                if type(members) is list and all(type(m) is str for m in members):
                     kinds.add("bounded_set")
     return kinds
 
