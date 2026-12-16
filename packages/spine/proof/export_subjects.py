@@ -40,7 +40,7 @@ from uuid import UUID
 
 from packages.spine import dual_control as _dual_control
 from packages.spine.proof.verify import MAX_DEPTH
-from packages.spine.reasons import require_canonical_uuid
+from packages.spine.reasons import _PG_UUID_RE, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 #: Domain separation tag for deterministic bulk-export query hashes.
@@ -202,14 +202,30 @@ _StackFrame = tuple[Any, int, str | None, str | None, bool, int, bool]
 
 
 def canonicalize_exact_uuid(value: Any, *, field: str) -> str:
-    """Validate and canonicalize a UUID input, accepting ONLY exact `str` or
-    exact `uuid.UUID` (never a subclass such as `EvilCardId(str)` or
-    `EvilUUID(UUID)`), returning canonical lowercase RFC-4122 exact `str`."""
-    if type(value) is not str and type(value) is not UUID:
+    """Validate and canonicalize a UUID input, accepting ONLY exact `str`
+    (PostgreSQL-accepted hyphenated, 32-hex, or braced forms) or a validly
+    initialized exact `uuid.UUID` (never a subclass such as `EvilCardId(str)`,
+    `CrossTenantStr(str)`, `SplitUuidStr(str)`, or `EvilUUID(UUID)`, never a
+    metaclass `__eq__` spoofer, and never a forged `object.__new__(uuid.UUID)`
+    with missing, non-exact-`int`, `bool`, negative, or `>= 1 << 128` `.int`),
+    returning canonical lowercase RFC-4122 exact `str` without ever invoking
+    `repr()` or `str()` on untrusted values."""
+    vt = type(value)
+    if vt is UUID:
+        try:
+            raw_int = value.int
+        except AttributeError as exc:
+            raise ValueError(f"{field} must be a valid canonical UUID") from exc
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(f"{field} must be a valid canonical UUID")
+        return str(UUID(int=raw_int))
+    if vt is not str:
+        raise ValueError(f"{field} must be an exact str or UUID")
+    if _PG_UUID_RE.fullmatch(value) is None:
         raise ValueError(
-            f"{field} must be an exact str or UUID, got {type(value).__name__}"
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
         )
-    return require_canonical_uuid(value, field=field)
+    return str(UUID(value))
 
 
 def is_machine_actor_type(actor_type: Any) -> bool:

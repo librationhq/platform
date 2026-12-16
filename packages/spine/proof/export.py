@@ -79,9 +79,8 @@ from collections.abc import Callable
 from datetime import datetime
 import hashlib
 import json
-import os
-import tempfile
 from typing import Any
+from unittest.mock import Base as _MockBase
 
 import psycopg
 
@@ -104,6 +103,9 @@ from packages.spine.tenancy import assert_session_tenant
 _EVENT_B64 = ("canonical_bytes", "prev_hash", "row_hash")
 _MERKLE_B64 = ("leaf_hash",)
 _CHECKPOINT_B64 = ("root_hash",)
+_MISSING = object()
+_MAX_TRUSTED_CA_PEM_BYTES = 1_048_576  # 1 MiB, matches store/anchor.py
+_SNAPSHOT_ISOLATION_LEVELS = ("repeatable read", "serializable")
 
 
 def _enc(b: bytes | None) -> str | None:
@@ -114,46 +116,180 @@ def _dec(s: str | None) -> bytes | None:
     return None if s is None else base64.b64decode(s, validate=True)
 
 
+def _is_unittest_mock(obj: object) -> bool:
+    """Strict C-level subtype check for `unittest.mock.Base` instances
+    (zero `sys.modules` lookup, immune to `__module__`, `__class__`, and
+    metaclass `__eq__`/`__subclasscheck__` spoofing)."""
+    return issubclass(type(obj), _MockBase)
+
+
+def _check_conn_health_flag_value(
+    val: object, *, caller: str, conn_is_mock: bool
+) -> None:
+    vt = type(val)
+    if vt is bool:
+        if val:
+            raise RuntimeError(f"{caller} refused: connection is closed or broken")
+        return
+    if vt is int:
+        if val != 0:
+            raise RuntimeError(f"{caller} refused: connection is closed or broken")
+        return
+    if conn_is_mock and _is_unittest_mock(val):
+        return
+    raise RuntimeError(f"{caller} refused: connection is closed or broken")
+
+
+def _check_conn_autocommit(
+    conn: object, *, caller: str, conn_is_mock: bool
+) -> None:
+    try:
+        ac = getattr(conn, "autocommit", _MISSING)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection autocommit state unreadable"
+        ) from exc
+    if ac is _MISSING:
+        return
+    at = type(ac)
+    if at is bool:
+        return
+    if at is int and ac == 0:
+        return
+    if conn_is_mock and _is_unittest_mock(ac):
+        return
+    raise RuntimeError(f"{caller} refused: connection autocommit state invalid")
+
+
+def _conn_snapshot_mode(conn, *, caller: str = "proof export") -> str:
+    """Classify connection snapshot mode fail-closed:
+    - `'open_readonly'`: healthy `IDLE` connection with callable `transaction()`.
+    - `'in_tx'`: healthy `INTRANS` caller-owned transaction.
+    - `'stub'`: minimal offline test double without `.info` or direct
+      `unittest.mock` test double.
+    Raises `RuntimeError` on `None`, closed/broken/invalid flags, invalid
+    `autocommit`, non-exact `TransactionStatus`, `INERROR`/`UNKNOWN`/`ACTIVE`,
+    or `IDLE` without callable `conn.transaction()`.
+    """
+    if conn is None:
+        raise RuntimeError(f"{caller} refused: connection is None")
+    conn_is_mock = _is_unittest_mock(conn)
+    try:
+        closed_val = getattr(conn, "closed", False)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection closed state unreadable"
+        ) from exc
+    _check_conn_health_flag_value(
+        closed_val, caller=caller, conn_is_mock=conn_is_mock
+    )
+    try:
+        broken_val = getattr(conn, "broken", False)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection broken state unreadable"
+        ) from exc
+    _check_conn_health_flag_value(
+        broken_val, caller=caller, conn_is_mock=conn_is_mock
+    )
+    _check_conn_autocommit(conn, caller=caller, conn_is_mock=conn_is_mock)
+    try:
+        info = getattr(conn, "info", None)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection info unreadable"
+        ) from exc
+    if info is None:
+        return "stub"
+    if conn_is_mock and _is_unittest_mock(info):
+        return "stub"
+    try:
+        status = getattr(info, "transaction_status", _MISSING)
+    except Exception as exc:
+        raise RuntimeError(
+            f"{caller} refused: connection transaction_status unreadable"
+        ) from exc
+    if conn_is_mock and _is_unittest_mock(status):
+        return "stub"
+    tx_cls = psycopg.pq.TransactionStatus
+    if type(status) is tx_cls and status is tx_cls.IDLE:
+        try:
+            tx_fn = getattr(conn, "transaction", None)
+        except Exception as exc:
+            raise RuntimeError(
+                f"{caller} refused: connection transaction() unreadable"
+            ) from exc
+        if not callable(tx_fn):
+            raise RuntimeError(
+                f"{caller} refused: IDLE connection "
+                "does not support conn.transaction()"
+            )
+        return "open_readonly"
+    if type(status) is tx_cls and status is tx_cls.INTRANS:
+        return "in_tx"
+    if type(status) is tx_cls:
+        raise RuntimeError(
+            f"{caller} refused: connection "
+            f"transaction_status is {status.name} (expected IDLE or INTRANS)"
+        )
+    raise RuntimeError(
+        f"{caller} refused: connection "
+        "transaction_status has invalid type (expected IDLE or INTRANS)"
+    )
+
+
 def _can_open_readonly_snapshot(conn, *, caller: str = "proof export") -> bool:
     """Decide whether to open a `REPEATABLE READ READ ONLY` transaction.
 
-    Matches `console/ledger.py`'s `_read_snapshot` contract:
-    - Closed or broken connections (`conn.closed is True` or `conn.broken is True`):
+    Matches `console/ledger.py`'s `_read_snapshot` contract with strict pointer
+    identity and fail-closed health checks (#3497):
+    - `conn is None`, closed/broken, invalid `closed`/`broken`/`autocommit`:
       fail closed with `RuntimeError`.
     - `IDLE` (whether `autocommit` is `True` or `False`): returns `True` so all
       chain reads execute in ONE MVCC snapshot and `conn` returns cleanly to
       `IDLE` on both normal return and exception.
     - `INTRANS`: returns `False` to preserve the caller-owned transaction.
-    - Minimal offline test doubles without `.info`: returns `False`.
-    - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, `bool`, or `IDLE` without
-      callable `conn.transaction`): fails closed with `RuntimeError`.
+    - Minimal offline test doubles without `.info` or direct `unittest.mock`
+      mocks: returns `False`.
+    - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, non-exact `int`/`bool`/
+      spoofer, or `IDLE` without callable `conn.transaction`): fails closed
+      with `RuntimeError` without ever calling `repr()` on untrusted values.
     """
-    closed = getattr(conn, "closed", False)
-    broken = getattr(conn, "broken", False)
-    ct, bt = type(closed), type(broken)
-    if ((ct is bool or ct is int) and bool(closed)) or (
-        (bt is bool or bt is int) and bool(broken)
-    ):
-        raise RuntimeError(f"{caller} refused: connection is closed or broken")
-    info = getattr(conn, "info", None)
-    if info is None:
-        return False
-    status = getattr(info, "transaction_status", None)
-    if type(status).__module__ == "unittest.mock":
-        return False
-    if status is psycopg.pq.TransactionStatus.IDLE:
-        if not callable(getattr(conn, "transaction", None)):
-            raise RuntimeError(
-                f"{caller} refused: IDLE connection "
-                "does not support conn.transaction()"
-            )
-        return True
-    if status is psycopg.pq.TransactionStatus.INTRANS:
-        return False
-    raise RuntimeError(
-        f"{caller} refused: connection "
-        f"transaction_status is {status!r} (expected IDLE or INTRANS)"
+    return _conn_snapshot_mode(conn, caller=caller) == "open_readonly"
+
+
+def _assert_in_tx_snapshot_isolation(cur, *, caller: str) -> None:
+    """Refuse torn multi-table chain reads inside a caller-owned `INTRANS`
+    transaction unless server-side `SHOW transaction_isolation` is
+    `'repeatable read'` or `'serializable'` (#3497)."""
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    iso = (
+        row[0]
+        if (type(row) is tuple or type(row) is list) and len(row) == 1
+        else None
     )
+    if type(iso) is not str:
+        raise RuntimeError(
+            f"{caller} refused: unreadable transaction_isolation inside "
+            "caller-owned transaction"
+        )
+    iso_lower = str.lower(iso)
+    if iso_lower not in _SNAPSHOT_ISOLATION_LEVELS:
+        raise RuntimeError(
+            f"{caller} refused: caller-owned transaction isolation must be "
+            "repeatable read or serializable (refusing READ COMMITTED tear)"
+        )
+
+
+def _validate_trusted_ca_pem(trusted_ca_pem: Any) -> bytes:
+    """Validate `trusted_ca_pem` up front before any DB or disk access:
+    require non-empty exact `bytes` bounded to `_MAX_TRUSTED_CA_PEM_BYTES`."""
+    if type(trusted_ca_pem) is not bytes:
+        raise ValueError("trusted_ca_pem must be non-empty exact bytes")
+    if len(trusted_ca_pem) == 0 or len(trusted_ca_pem) > _MAX_TRUSTED_CA_PEM_BYTES:
+        raise ValueError("trusted_ca_pem must be non-empty exact bytes")
+    return trusted_ca_pem
 
 
 def _read_chain_rows(
@@ -161,17 +297,20 @@ def _read_chain_rows(
     *,
     tenant_id: str,
     card_id: Any,
-    strict_card_id: bool = False,
-    after_tenancy_check: Callable[[], None] | None = None,
-) -> tuple[list[dict], list[dict], list[dict]]:
-    """Read `(events, card_merkle, checkpoints)` on an open cursor after
-    enforcing `assert_session_tenant(cur, tenant_id)` and verifying both that
-    `card_id` has events and that the tenant has at least one checkpoint.
+    strict_card_id: bool = True,
+    before_card_id_check: Callable[[], None] | None = None,
+    after_card_id_check: Callable[[], None] | None = None,
+) -> tuple[str, list[dict], list[dict], list[dict]]:
+    """Read `(canon_card_id, events, card_merkle, checkpoints)` on an open
+    cursor after enforcing `assert_session_tenant(cur, tenant_id)` and
+    verifying both that `card_id` has events and that the tenant has at least
+    one checkpoint.
 
-    When `strict_card_id` is `True`, validates `card_id` via
-    `canonicalize_exact_uuid` STRICTLY AFTER `assert_session_tenant` (and any
-    `after_tenancy_check` hook) so an unbound or wrong-tenant session is always
-    refused before secondary argument validation or any table reads.
+    Validates `card_id` STRICTLY ONCE via `canonicalize_exact_uuid` STRICTLY
+    AFTER `assert_session_tenant` (and any `before_card_id_check`) and BEFORE
+    `after_card_id_check` or any table reads, so an unbound or wrong-tenant
+    session is always refused before secondary argument validation or table
+    reads and no caller can ever trigger a double-`str(card_id)` split.
     """
     # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
     # GUC unset RLS empties every read below, and an empty chain would be
@@ -188,13 +327,15 @@ def _read_chain_rows(
     # is a full and valid-looking proof of the WRONG campus's chain.
     # (The same call `checkpoint_card` makes before it reads.)
     assert_session_tenant(cur, tenant_id)
-    if after_tenancy_check is not None:
-        after_tenancy_check()
+    if before_card_id_check is not None:
+        before_card_id_check()
     card_str = (
         canonicalize_exact_uuid(card_id, field="card_id")
         if strict_card_id
         else str(card_id)
     )
+    if after_card_id_check is not None:
+        after_card_id_check()
     cur.execute(
         "SELECT event_id, tenant_id, seq, card_id, literal, actor_type, "
         "actor_ref, payload, canonical_bytes, prev_hash, row_hash "
@@ -246,7 +387,7 @@ def _read_chain_rows(
         raise ValueError(
             f"tenant {tenant_id} has no checkpoint — the export would anchor "
             "nothing; refusing to mint a proof that proves nothing")
-    return events, card_merkle, checkpoints
+    return card_str, events, card_merkle, checkpoints
 
 
 def _read_chain_snapshot(
@@ -254,31 +395,38 @@ def _read_chain_snapshot(
     *,
     tenant_id: str,
     card_id: Any,
-    strict_card_id: bool = False,
+    strict_card_id: bool = True,
+    caller: str = "terminal seal verification",
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Read `(events, card_merkle, checkpoints)` inside one consistent
     `REPEATABLE READ READ ONLY` transaction whenever `conn` is `IDLE`
-    (regardless of `autocommit`), preserving caller-owned `INTRANS`
-    transactions and failing closed on abnormal states such as `INERROR`."""
-    if _can_open_readonly_snapshot(conn, caller="terminal seal verification"):
+    (regardless of `autocommit`), verifying `SHOW transaction_isolation` is
+    `'repeatable read'` or `'serializable'` when `conn` is already `INTRANS`,
+    and failing closed on abnormal states such as `INERROR`."""
+    mode = _conn_snapshot_mode(conn, caller=caller)
+    if mode == "open_readonly":
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
                 )
-                return _read_chain_rows(
+                _card, events, card_merkle, checkpoints = _read_chain_rows(
                     cur,
                     tenant_id=tenant_id,
                     card_id=card_id,
                     strict_card_id=strict_card_id,
                 )
+                return events, card_merkle, checkpoints
     with conn.cursor() as cur:
-        return _read_chain_rows(
+        if mode == "in_tx":
+            _assert_in_tx_snapshot_isolation(cur, caller=caller)
+        _card, events, card_merkle, checkpoints = _read_chain_rows(
             cur,
             tenant_id=tenant_id,
             card_id=card_id,
             strict_card_id=strict_card_id,
         )
+        return events, card_merkle, checkpoints
 
 
 def verify_export_for_terminal_seal(
@@ -291,25 +439,29 @@ def verify_export_for_terminal_seal(
     """Internal non-exporting chain self-verification for the worker's terminal
     organ (`worker._terminal`).
 
-    Reads the tenant's sealed chain inside a consistent snapshot (enforcing
-    `assert_session_tenant` before validating `card_id` or reading rows),
-    serializes to an ephemeral `tempfile.TemporaryDirectory()`, computes
-    `export_sha256`, verifies the round-tripped bundle against
-    `trusted_ca_pem`, extracts ONLY the proved `verification.class_selected`
-    `(card_id, event_id)` pairs, discards the ephemeral bundle and temp
-    directory, and returns ONLY `(verdict, export_sha256, proved_selections)` —
-    never raw bundle bytes, event payloads, or person data, and accepting zero
-    caller-supplied bundle-receiving callbacks.
+    Validates `trusted_ca_pem` (non-empty exact `bytes`) and `tenant_id` up
+    front BEFORE touching the DB or disk, reads the tenant's sealed chain
+    inside a consistent snapshot (enforcing `SHOW transaction_isolation` on
+    caller-owned `INTRANS` connections and `assert_session_tenant` before
+    validating `card_id` or reading rows), serializes, SHA-256 hashes, parses,
+    and verifies the bundle strictly IN MEMORY (zero plaintext campus PII ever
+    written to disk), extracts ONLY the proved `verification.class_selected`
+    `(card_id, event_id)` pairs, and returns ONLY
+    `(verdict, export_sha256, proved_selections)` — never raw bundle bytes,
+    event payloads, or person data, and accepting zero caller-supplied
+    bundle-receiving callbacks.
 
     Because nothing is exported out of process, this internal self-check stays
     strictly internal to terminal sealing without returning any export bundle.
     """
+    validated_ca = _validate_trusted_ca_pem(trusted_ca_pem)
     canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
     events, card_merkle, checkpoints = _read_chain_snapshot(
         conn,
         tenant_id=canon_tenant,
         card_id=card_id,
         strict_card_id=True,
+        caller="terminal seal verification",
     )
     raw_bundle = {
         "format_version": FORMAT_VERSION,
@@ -317,23 +469,20 @@ def verify_export_for_terminal_seal(
         "card_merkle": card_merkle,
         "checkpoints": checkpoints,
     }
+    export_bytes = serialize_export_bytes(raw_bundle)
+    export_sha256 = hashlib.sha256(export_bytes).hexdigest()
+    bundle = parse_export_bytes(export_bytes)
+    verdict = verify_export(bundle, trusted_ca_pem=validated_ca)
     proved_selections: set[tuple[str, str]] = set()
-    with tempfile.TemporaryDirectory() as d:
-        path = os.path.join(d, "export.json")
-        write_export(path, raw_bundle)
-        with open(path, "rb") as f:
-            export_sha256 = hashlib.sha256(f.read()).hexdigest()
-        bundle = read_export(path)
-        verdict = verify_export(bundle, trusted_ca_pem=trusted_ca_pem)
-        if verdict.ok:
-            proved_selections = {
-                (e["card_id"], e["event_id"])
-                for e in bundle["events"]
-                if e["literal"] == "verification.class_selected"
-                and isinstance(e["payload"], dict)
-                and type(e["payload"].get("leaf_proof_version")) is int
-                and e["payload"].get("leaf_proof_version") == 1
-            }
+    if verdict.ok:
+        proved_selections = {
+            (e["card_id"], e["event_id"])
+            for e in bundle["events"]
+            if e["literal"] == "verification.class_selected"
+            and isinstance(e["payload"], dict)
+            and type(e["payload"].get("leaf_proof_version")) is int
+            and e["payload"].get("leaf_proof_version") == 1
+        }
     return verdict, export_sha256, proved_selections
 
 
@@ -418,24 +567,24 @@ def _read_export_snapshot(
         int,
         list[tuple[str, str, str]],
     ]:
-        canon_card_box: list[str] = []
         dc_args_box: list[tuple[str | None, datetime | None, str] | None] = [None]
 
-        def _validate_secondary() -> None:
+        def _validate_scoped() -> None:
             if type(scoped) is not bool:
                 raise ValueError("scoped must be a bool")
-            canon_card_box.append(canonicalize_exact_uuid(card_id, field="card_id"))
+
+        def _validate_dc() -> None:
             if validate_dc_args is not None:
                 dc_args_box[0] = validate_dc_args()
 
-        events, card_merkle, checkpoints = _read_chain_rows(
+        canon_card, events, card_merkle, checkpoints = _read_chain_rows(
             cur,
             tenant_id=tenant_id,
             card_id=card_id,
             strict_card_id=True,
-            after_tenancy_check=_validate_secondary,
+            before_card_id_check=_validate_scoped,
+            after_card_id_check=_validate_dc,
         )
-        canon_card = canon_card_box[0]
         threshold = read_bulk_export_threshold(cur)
         snapshot_sum = read_snapshot_subject_sum(
             cur,
@@ -825,35 +974,25 @@ def export_card_scoped(
             "checkpoints": mine + [chosen]}
 
 
-def write_export(path, export: dict) -> None:
-    """Serialize an export to a FILE — sorted keys + indent so a human and a
-    diff can both read it, newline-terminated."""
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(export, f, sort_keys=True, indent=2, ensure_ascii=True)
-        f.write("\n")
+def serialize_export_bytes(export: dict) -> bytes:
+    """Serialize an export dict to canonical UTF-8 JSON bytes — sorted keys +
+    indent, newline-terminated, byte-for-byte identical to `write_export` with
+    zero disk I/O."""
+    return (
+        json.dumps(export, sort_keys=True, indent=2, ensure_ascii=True) + "\n"
+    ).encode("utf-8")
 
 
-def read_export(path) -> dict:
-    """Read an export FILE back into the bytes-bearing form `verify_export`
-    consumes. Raises (KeyError/ValueError) on a malformed file — a missing key
-    or corrupt base64 — so a skeptic learns the bundle is broken, never a
-    silent pass. (`verify_export` is what renders a VALID export's verdict;
-    this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
-    (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
-    — or that is no object at all — is left as it came, for `verify_export`
-    to NAME while it reads the rest; this used to refuse the whole file.
-    And a file nested past what `json` itself can parse (Python 3.12: about
-    10,000 deep) is handed on as a value nested past `verify.MAX_DEPTH`,
-    which `verify_export` refuses `unusable`, the CLI's exit 2, in the CLI's
-    words: it raised `RecursionError` here (door 4624's A1)."""
-    with open(path, "r", encoding="utf-8") as f:
-        try:
-            export = json.load(f)
-        except RecursionError:
-            export = []
-            for _ in range(MAX_DEPTH):
-                export = [export]
-            return {"nested past the parser's own limit": export}
+def parse_export_bytes(data: bytes | str) -> dict:
+    """Parse serialized export JSON bytes or text into the bytes-bearing form
+    `verify_export` consumes, matching `read_export` with zero disk I/O."""
+    try:
+        export = json.loads(data)
+    except RecursionError:
+        nested: list[Any] = []
+        for _ in range(MAX_DEPTH):
+            nested = [nested]
+        return {"nested past the parser's own limit": nested}
     defect = _find_string_defect(export)
     if defect is not None:
         raise ValueError(f"export string {defect}")
@@ -870,3 +1009,27 @@ def read_export(path) -> dict:
             except (KeyError, TypeError, ValueError):
                 pass  # a malformed row: verify_export names it (P-1b)
     return export
+
+
+def write_export(path, export: dict) -> None:
+    """Serialize an export to a FILE — sorted keys + indent so a human and a
+    diff can both read it, newline-terminated."""
+    with open(path, "wb") as f:
+        f.write(serialize_export_bytes(export))
+
+
+def read_export(path) -> dict:
+    """Read an export FILE back into the bytes-bearing form `verify_export`
+    consumes. Raises (KeyError/ValueError) on a malformed file — a missing key
+    or corrupt base64 — so a skeptic learns the bundle is broken, never a
+    silent pass. (`verify_export` is what renders a VALID export's verdict;
+    this only reconstitutes the bytes.) A CHECKPOINT ROW is the exception
+    (P-1b, door 4483 A1, 2026-09-24): one whose `root_hash` does not decode
+    — or that is no object at all — is left as it came, for `verify_export`
+    to NAME while it reads the rest; this used to refuse the whole file.
+    And a file nested past what `json` itself can parse (Python 3.12: about
+    10,000 deep) is handed on as a value nested past `verify.MAX_DEPTH`,
+    which `verify_export` refuses `unusable`, the CLI's exit 2, in the CLI's
+    words: it raised `RecursionError` here (door 4624's A1)."""
+    with open(path, "r", encoding="utf-8") as f:
+        return parse_export_bytes(f.read())
