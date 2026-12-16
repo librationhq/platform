@@ -17,6 +17,7 @@ form the writers produce.
 from __future__ import annotations
 
 import re
+from types import MappingProxyType
 from typing import Literal
 
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
@@ -32,6 +33,13 @@ WHY = ("opted_out", "no_endpoint", "declaration_revoked", "sibling_delivered",
 UNCLASSIFIED = "unclassified"
 #: The closed vocabulary the read serves.
 Why = Literal[WHY + (UNCLASSIFIED,)]
+
+_CANONICAL_WHY: MappingProxyType[str, str] = MappingProxyType(
+    {w: w for w in WHY}
+)
+_DIRECT_WHY: MappingProxyType[str, str] = MappingProxyType(
+    {w: _CANONICAL_WHY[w] for w in _OBLIGATION_SURVIVES + _OBLIGATION_ENDED}
+)
 
 _JOIN = " — "
 #: The notice-end writer's mark, anchored at the start of the detail or after
@@ -50,15 +58,15 @@ def withheld_why(detail: str | None) -> str:
     (b) the notice-end writer's mark, before (c), so a typed reason that
     spells another writer's mark cannot pass for it; (c) the sibling
     cancel's whole mark, alone or appended; (d) anything else."""
-    if not isinstance(detail, str):
+    if type(detail) is not str:
         return UNCLASSIFIED
-    if detail in _OBLIGATION_SURVIVES + _OBLIGATION_ENDED:
-        return detail
+    direct = _DIRECT_WHY.get(detail)
+    if direct is not None:
+        return direct
     ended = _ENDED.search(detail)
     if ended is not None:
-        why = f"notice_{ended.group(1)}"
-        return why if why in WHY else UNCLASSIFIED
+        return _CANONICAL_WHY.get(f"notice_{ended.group(1)}", UNCLASSIFIED)
     if (detail == _SIBLING_CANCEL_MARK
             or detail.endswith(_JOIN + _SIBLING_CANCEL_MARK)):
-        return "sibling_delivered"
+        return _CANONICAL_WHY["sibling_delivered"]
     return UNCLASSIFIED

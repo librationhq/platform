@@ -122,11 +122,31 @@ def _uuid(value):
     return str(UUID(value))
 
 
+_ONE_DAY = timedelta(days=1)
+
+
 def _clock(value):
-    if (type(value) is not datetime or value.tzinfo is None
-            or value.utcoffset() is None):
+    if type(value) is not datetime or value.tzinfo is None:
         raise ValueError("clock unavailable")
-    return value.astimezone(timezone.utc)
+    offset = value.utcoffset()
+    if type(offset) is not timedelta or not (-_ONE_DAY < offset < _ONE_DAY):
+        raise ValueError("clock unavailable")
+    try:
+        return (
+            datetime(
+                value.year,
+                value.month,
+                value.day,
+                value.hour,
+                value.minute,
+                value.second,
+                value.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
+    except OverflowError:
+        raise ValueError("clock unavailable") from None
 
 
 def _inputs(values):

@@ -25,23 +25,43 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta
+from types import MappingProxyType
 
 from packages.spine.criteria.expand import expand
 from packages.spine.criteria.people import (
     NO_DOUBT_EXPANSION_CEILING, NO_MAGNITUDE_SEEDS, dedupe, resolve_people,
     seal_assessment, union_declared_dependencies)
-from packages.spine.notify.compose import OFF_SPAN, compose_notice
+from packages.spine.notify.compose import (
+    OFF_SPAN, URGENCY_CLASSES, _is_non_autocommit_idle,
+    _require_idle_for_compose, compose_notice)
 # **THE SINGLE LAWFUL DEFINITION OF "THE RELEASE IN FORCE"**, reused
 # rather than re-implemented: a door already fixed a string-sort bug in
 # it (`…/v10` losing to `…/v9`), and re-deriving the query here would
 # re-create exactly that. Extract, don't reconstruct.
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.route.resolve import _release_in_force
 from packages.spine.statespec.model import Base, CardState, Protect, actions
-from packages.spine.tenancy import (
-    _canonical as _canonical_tenant_id,
-    assert_session_tenant,
+from packages.spine.tenancy import assert_session_tenant
+
+_URGENCY_CANONICAL: MappingProxyType[str, str] = MappingProxyType(
+    {u: u for u in URGENCY_CLASSES}
 )
+
+
+def _require_read_committed(cur) -> None:
+    """Require PostgreSQL READ COMMITTED isolation before assessment, distress
+    checks, or composition so REPEATABLE READ / SERIALIZABLE cannot commit
+    partial Tx 1 / Tx 2 state before `compose_notice` aborts Tx 3 (#3400)."""
+    cur.execute("SHOW transaction_isolation")
+    iso_row = cur.fetchone()
+    got = iso_row[0] if iso_row else None
+    if type(got) is not str or got != "read committed":
+        raise ValueError(
+            "assess_and_draft requires READ COMMITTED isolation "
+            f"(got {got!r}) so assessment, distress checks, and "
+            "compose_notice never commit partial state under a stale snapshot"
+        )
 
 #: §7d row 10 (D-048), RATIFIED: *"Dependency-edge depth bound | 4 hops
 #: (truncation sealed + clocked)"*. Not invented — quoted.
@@ -81,18 +101,39 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     nobody). The notice is a `draft`: it cannot fly until a named human
     approves.
     """
-    # **THE ARGUMENT IS CHECKED BEFORE ANY WORK.** `compose_notice`
-    # guards this too, but it is only reached when the audience is
-    # non-empty — so a caller passing 'p1' would be told on a notice that
-    # has recipients and silently tolerated on one that does not. A bad
-    # argument is bad on arrival.
-    from packages.spine.notify.compose import URGENCY_CLASSES
-    if urgency is not None and urgency not in URGENCY_CLASSES:
-        raise ValueError(
-            f"urgency {urgency!r} is not one of canon U4's classes "
-            f"{URGENCY_CLASSES} — a notice's class is a ratified "
-            "vocabulary, not free text")
-    tenant_id = _canonical_tenant_id(tenant_id)
+    # **PREFLIGHT BEFORE ANY WORK (#3400):** enforce an IDLE connection, then
+    # inside a read-only preflight transaction enforce tenancy FIRST
+    # (`assert_session_tenant` + canonical `tenant_id`), READ COMMITTED
+    # isolation (matching `compose_notice` so REPEATABLE READ / SERIALIZABLE
+    # never commits Tx 1 / Tx 2 before Tx 3 aborts), and exact-type argument
+    # validation (`urgency`, `safety_adjacent`, `card_id`) so hostile
+    # subclasses (e.g. `str` subclasses spoofing `"routine"`) and bad callers
+    # are refused before `_assess()` for both empty and non-empty audiences.
+    _require_idle_for_compose(conn)
+    with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+        _require_read_committed(cur)
+        card_id = require_canonical_uuid(card_id, field="card_id")
+        if type(safety_adjacent) is not bool:
+            raise ValueError(
+                f"safety_adjacent must be a strict bool, got "
+                f"{type(safety_adjacent).__name__}"
+            )
+        if urgency is not None:
+            if type(urgency) is not str:
+                raise ValueError(
+                    f"urgency must be an exact str in canon U4's classes "
+                    f"{URGENCY_CLASSES}, got {type(urgency).__name__}"
+                )
+            canonical_urgency = _URGENCY_CANONICAL.get(urgency)
+            if canonical_urgency is None:
+                raise ValueError(
+                    f"urgency {urgency!r} is not one of canon U4's classes "
+                    f"{URGENCY_CLASSES} — a notice's class is a ratified "
+                    "vocabulary, not free text"
+                )
+            urgency = canonical_urgency
     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
                        entities=entities, now=now)
     snapshot_id = assessed["snapshot_id"]
@@ -108,8 +149,9 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     # count-0 assessment and drafts NO notice to nobody.) A door found the
     # first version drafting to an empty audience anyway.
     if recipient_count == 0:
-        _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
-                            audiences=0)
+        with conn.transaction():
+            _estimate_and_guide(conn, tenant_id=tenant_id, card_id=card_id,
+                                audiences=0)
         return {"snapshot_id": snapshot_id, "notice_id": None,
                 "recipient_count": 0, "margin_expanded": margin_expanded}
 
@@ -130,6 +172,7 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     # holding the real parent, so a completed/terminal winner owes no new slot.
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _require_read_committed(cur)
         cur.execute("SELECT base, protect FROM spine.cards WHERE tenant_id = %s "
                     "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
         parent = cur.fetchone()
@@ -241,54 +284,65 @@ def _assess(conn, *, tenant_id: str, card_id: str, entities: list[str],
     real audiences wins when they disagree (`route/apply.py`'s lesson).
     Returns `{snapshot_id, audience, margin_expanded, recipient_count}`.
     """
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        # The release in force is the criteria engine's context too —
-        # the same graph the routing walked, so the audience and the
-        # owner are assessed against one world.
-        release_id, ontology_release = _release_in_force(cur, tenant_id)
+    def _read_and_expand():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            canonical_tid = require_canonical_uuid(tenant_id, field="tenant_id")
+            # The release in force is the criteria engine's context too —
+            # the same graph the routing walked, so the audience and the
+            # owner are assessed against one world.
+            release_id, ontology_release = _release_in_force(cur, canonical_tid)
 
-        # ── §5.5 step 1: expand across the ratified typed edges ──
-        expansion = expand(cur, tenant_id=tenant_id, release_id=release_id,
-                            ontology_release=ontology_release,
-                            seeds=entities, max_depth=DEPTH_BOUND)
+            # ── §5.5 step 1: expand across the ratified typed edges ──
+            expansion = expand(cur, tenant_id=canonical_tid, release_id=release_id,
+                                ontology_release=ontology_release,
+                                seeds=entities, max_depth=DEPTH_BOUND)
 
-        # ── §5.5 step 2 (doubt-margin expansion): NOT RUN — a DISCLOSED
-        #    narrowing, not a silent floor. `expand` was called
-        #    `doubt=False`, computing the CERTAIN-EDGE closure only.
-        #    Running the margin needs step 2's decision machinery — which
-        #    doubt-relations a given issue class opens (§5.5's "water
-        #    intrusion: include floor below"), bounded by §7d row 9's
-        #    population ceiling — and that machinery is unbuilt
-        #    (`NO_DOUBT_EXPANSION_CEILING`, `expand.py`). So this
-        #    orchestrator neither expands nor pretends it did: the
-        #    certain-edge scope rides out on the result as
-        #    `margin_expanded`, and the seal records
-        #    `doubt_expansion:{doubt:false}` (bound by `snapshot_commitment`,
-        #    so the approver's signature covers it). A door refused the
-        #    first commit here for calling this "the six §5.5 steps". ──
+            # ── §5.5 step 2 (doubt-margin expansion): NOT RUN — a DISCLOSED
+            #    narrowing, not a silent floor. `expand` was called
+            #    `doubt=False`, computing the CERTAIN-EDGE closure only.
+            #    Running the margin needs step 2's decision machinery — which
+            #    doubt-relations a given issue class opens (§5.5's "water
+            #    intrusion: include floor below"), bounded by §7d row 9's
+            #    population ceiling — and that machinery is unbuilt
+            #    (`NO_DOUBT_EXPANSION_CEILING`, `expand.py`). So this
+            #    orchestrator neither expands nor pretends it did: the
+            #    certain-edge scope rides out on the result as
+            #    `margin_expanded`, and the seal records
+            #    `doubt_expansion:{doubt:false}` (bound by `snapshot_commitment`,
+            #    so the approver's signature covers it). A door refused the
+            #    first commit here for calling this "the six §5.5 steps". ──
 
-        # ── step 3: entities → people, valid in the impact window ──
-        # The window brackets NOW: an access outage affects who is in the
-        # place around now. **The ±1d/+7d magnitude is a T0 default that
-        # assumes a generic campus** — §5.5 makes the window an INPUT, and
-        # a multi-week closure under-includes members whose validity
-        # begins past +7d. The operator-supplied window is front-seam /
-        # console work (1b). It also reaches no seal (§5.6 makes
-        # digest-verification the durable property, not window replay), so
-        # it is stated here rather than pretended sealed.
-        window_start = now - IMPACT_WINDOW[0]
-        window_end = now + IMPACT_WINDOW[1]
-        audience = resolve_people(
-            cur, tenant_id=tenant_id, card_id=card_id, expansion=expansion,
-            window_start=window_start, window_end=window_end, now=now,
-            freshness_threshold=FRESHNESS_THRESHOLD)
+            # ── step 3: entities → people, valid in the impact window ──
+            # The window brackets NOW: an access outage affects who is in the
+            # place around now. **The ±1d/+7d magnitude is a T0 default that
+            # assumes a generic campus** — §5.5 makes the window an INPUT, and
+            # a multi-week closure under-includes members whose validity
+            # begins past +7d. The operator-supplied window is front-seam /
+            # console work (1b). It also reaches no seal (§5.6 makes
+            # digest-verification the durable property, not window replay), so
+            # it is stated here rather than pretended sealed.
+            window_start = now - IMPACT_WINDOW[0]
+            window_end = now + IMPACT_WINDOW[1]
+            audience = resolve_people(
+                cur, tenant_id=canonical_tid, card_id=card_id, expansion=expansion,
+                window_start=window_start, window_end=window_end, now=now,
+                freshness_threshold=FRESHNESS_THRESHOLD)
 
-        # ── step 4: union declared dependencies (their holders are
-        #    flagged high_need) ──
-        audience = union_declared_dependencies(
-            cur, tenant_id=tenant_id, card_id=card_id, expansion=expansion,
-            audience=audience, ontology_release=ontology_release)
+            # ── step 4: union declared dependencies (their holders are
+            #    flagged high_need) ──
+            audience = union_declared_dependencies(
+                cur, tenant_id=canonical_tid, card_id=card_id, expansion=expansion,
+                audience=audience, ontology_release=ontology_release)
+            return expansion, audience
+
+    if _is_non_autocommit_idle(conn):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            expansion, audience = _read_and_expand()
+    else:
+        expansion, audience = _read_and_expand()
 
     # ── step 5: dedupe to a person set with inclusion-reason traces ──
     audience = dedupe(audience)
