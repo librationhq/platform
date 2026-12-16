@@ -56,6 +56,7 @@ from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.notify import freeze as freeze_mod  # noqa: E402
 from packages.spine.proof.export import (  # noqa: E402
     export_card,
+    plan_bulk_export,
     read_export,
     write_export,
 )
@@ -1398,7 +1399,40 @@ class DualControlPGTest(unittest.TestCase):
         checkpoint_card(self.admin, tenant_id=T3, card_id=card_id, sign=signer)
         checkpoint_tenant(self.admin, tenant_id=T3, sign=signer)
 
-        full_export = export_card(self.admin, tenant_id=T3, card_id=card_id)
+        # T3 carries 155 recipients (> blast_radius_cap=150): ungranted export_card
+        # must fail closed, then a valid two-human bulk_person_export grant unlocks it.
+        with self.assertRaises(PermissionError):
+            export_card(self.admin, tenant_id=T3, card_id=card_id)
+        export_plan = plan_bulk_export(self.admin, tenant_id=T3, card_id=card_id)
+        self.assertTrue(export_plan["requires_dual_control"])
+        export_grant = dc.initiate_bulk_person_export(
+            app_t3,
+            tenant_id=T3,
+            export_scope=export_plan["export_scope"],
+            subject_count=export_plan["subject_count"],
+            query_hash=export_plan["query_hash"],
+            first_actor_ref="dc-dean",
+            reason="Dual-control bulk proof export witness for T3",
+            ttl_seconds=600,
+            now=BASE_NOW + timedelta(seconds=26),
+        )
+        dc.countersign_dual_control(
+            app_t3,
+            tenant_id=T3,
+            request_id=export_grant.request_id,
+            expected_commitment=export_grant.action_commitment,
+            second_actor_ref="dc-shield",
+            reason="Shield officer verified T3 bulk proof export scope",
+            now=BASE_NOW + timedelta(seconds=30),
+        )
+        full_export = export_card(
+            self.admin,
+            tenant_id=T3,
+            card_id=card_id,
+            dual_control_request_id=export_grant.request_id,
+            dual_control_now=BASE_NOW + timedelta(seconds=35),
+            executed_by_ref="dc-export-worker",
+        )
 
         out_dir = tempfile.mkdtemp(prefix="libration-dc-export-")
         self.addCleanup(shutil.rmtree, out_dir, True)
