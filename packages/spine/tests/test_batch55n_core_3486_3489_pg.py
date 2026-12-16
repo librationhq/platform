@@ -303,7 +303,8 @@ class Batch55nCorePgTest(unittest.TestCase):
             dead_pid = cur.fetchone()[0]
         conn_dead.commit()
         with self.su_conn.cursor() as cur:
-            cur.execute("SELECT pg_terminate_backend(%s)", (dead_pid,))
+            cur.execute("SELECT pg_terminate_backend(%s, 5000)", (dead_pid,))
+            self.assertIs(cur.fetchone()[0], True)
         with self.assertRaises(psycopg.OperationalError):
             with conn_dead.cursor() as cur:
                 cur.execute("SELECT 1")
@@ -368,6 +369,7 @@ class Batch55nCorePgTest(unittest.TestCase):
         conn_kill.commit()
 
         su_conn = self.su_conn
+        test_case = self
 
         class _KillOnThreadQueryCursor:
             def __init__(self, inner):
@@ -377,7 +379,10 @@ class Batch55nCorePgTest(unittest.TestCase):
             def execute(self, sql, params=None):
                 if "FROM spine.delivery_projections" in str(sql):
                     with su_conn.cursor() as su_cur:
-                        su_cur.execute("SELECT pg_terminate_backend(%s)", (kill_pid,))
+                        su_cur.execute(
+                            "SELECT pg_terminate_backend(%s, 5000)", (kill_pid,)
+                        )
+                        test_case.assertIs(su_cur.fetchone()[0], True)
                 return self._inner.execute(sql, params)
 
             def fetchone(self):

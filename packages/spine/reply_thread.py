@@ -62,21 +62,18 @@ try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
-    _TX_INERROR = _PgTransactionStatus.INERROR
-    _TX_UNKNOWN = _PgTransactionStatus.UNKNOWN
     _FATAL_EXC_TYPES = (_psycopg.InterfaceError, OSError, MemoryError)
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
-    _TX_INERROR = None
-    _TX_UNKNOWN = None
     _FATAL_EXC_TYPES = (OSError, MemoryError)
 
 log = logging.getLogger(__name__)
 
 _SMS_CHANNEL = "sms"
 _EXACT_MATCH = "exact"
+_MISSING = object()
 _STRICT_UUID_RE = re.compile(
     r"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z",
     re.ASCII,
@@ -206,8 +203,8 @@ def _assert_usable_tx_status(conn: object) -> None:
 
 
 def _is_fatal_conn_error(conn: object, exc: BaseException) -> bool:
-    """True when `conn` became closed/broken or `UNKNOWN`/`INERROR`, or when
-    `exc` is a fatal interface/OS/memory error (#3487)."""
+    """True when `conn` is closed/broken or outside healthy `IDLE`/`INTRANS`,
+    or when `exc` is a fatal interface/OS/memory error (#3487)."""
     if _conn_flag_true(conn, "closed") or _conn_flag_true(conn, "broken"):
         return True
     info = getattr(conn, "info", None)
@@ -215,10 +212,11 @@ def _is_fatal_conn_error(conn: object, exc: BaseException) -> bool:
     if (
         _PgTransactionStatus is not None
         and isinstance(tx_status, _PgTransactionStatus)
-        and (tx_status is _TX_UNKNOWN or tx_status is _TX_INERROR)
+        and tx_status is not _TX_IDLE
+        and tx_status is not _TX_INTRANS
     ):
         return True
-    if type(tx_status) is int and tx_status in (3, 4):
+    if type(tx_status) is int and tx_status not in (0, 2):
         return True
     return isinstance(exc, _FATAL_EXC_TYPES)
 
@@ -286,17 +284,14 @@ def provenance(threads: list[dict], *, channel: str) -> dict:
     for entry in items:
         if type(entry) is not dict:
             raise ValueError("reply_thread entry must be an exact dict")
-        if (
-            not dict.__contains__(entry, "delivery_id")
-            or not dict.__contains__(entry, "match")
-        ):
+        delivery_id = dict.get(entry, "delivery_id", _MISSING)
+        match = dict.get(entry, "match", _MISSING)
+        if delivery_id is _MISSING or match is _MISSING:
             raise ValueError(
                 "reply_thread entry must include 'delivery_id' and 'match'"
             )
-        deliveries.append(
-            _require_canonical_delivery_id(dict.__getitem__(entry, "delivery_id"))
-        )
-        matches.append(_require_exact_match(dict.__getitem__(entry, "match")))
+        deliveries.append(_require_canonical_delivery_id(delivery_id))
+        matches.append(_require_exact_match(match))
     return {"notice_thread": {
         "channel": _SMS_CHANNEL,
         "deliveries": deliveries,

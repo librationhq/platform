@@ -655,6 +655,18 @@ class Issue3487ReplyThreadAndProtectTest(unittest.TestCase):
                 "tx_unknown",
                 lambda c: setattr(c.info, "transaction_status", TransactionStatus.UNKNOWN),
             ),
+            (
+                "tx_active",
+                lambda c: setattr(c.info, "transaction_status", TransactionStatus.ACTIVE),
+            ),
+            (
+                "tx_raw_1",
+                lambda c: setattr(c.info, "transaction_status", 1),
+            ),
+            (
+                "tx_raw_99",
+                lambda c: setattr(c.info, "transaction_status", 99),
+            ),
         )
         for label, corrupt in fatal_cases:
             with self.subTest(case=label):
@@ -742,6 +754,35 @@ class Issue3487ReplyThreadAndProtectTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             reply_thread.provenance([spoof_dict], channel="sms")
         self.assertEqual(spoof_dict.hook_calls, 0)
+
+        # 2b. Hash-colliding key mutating an exact dict during lookup must raise
+        #     ValueError (never uncaught KeyError from double contains+getitem).
+        class _DeletingColliderKey:
+            def __init__(self, target_dict: dict, target_key: str):
+                self._target_dict = target_dict
+                self._target_key = target_key
+                self.armed = False
+
+            def __hash__(self) -> int:
+                return hash(self._target_key)
+
+            def __eq__(self, other: object) -> bool:
+                if self.armed and other == self._target_key:
+                    self.armed = False
+                    self._target_dict.pop(self._target_key, None)
+                    return True
+                return False
+
+        for target_key in ("delivery_id", "match"):
+            with self.subTest(colliding_key=target_key):
+                mutating_exact: dict = {}
+                collider = _DeletingColliderKey(mutating_exact, target_key)
+                mutating_exact[collider] = "decoy"
+                mutating_exact["delivery_id"] = DELIVERY_ID
+                mutating_exact["match"] = "exact"
+                collider.armed = True
+                with self.assertRaises(ValueError):
+                    reply_thread.provenance([mutating_exact], channel="sms")
 
         # 3. Positive control: exact list/tuple of exact dicts succeeds.
         for container in (
