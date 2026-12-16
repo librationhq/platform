@@ -2141,13 +2141,17 @@ class EnvelopeEmptyRefLivePgWitness(unittest.TestCase):
             b"\x54" * 32,
         )
 
-        for cid in (card_a, card_b, card_c):
-            self._q(
-                "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
-                "WHERE tenant_id = %s AND card_id = %s::uuid",
-                T1,
-                cid,
-            )
+        # Fixture clock backdate only: 0160 forbids non-superuser created_at mutation.
+        with psycopg.connect(db_util.DSN, autocommit=True) as admin:
+            with admin.transaction():
+                with admin.cursor() as acur:
+                    acur.execute("SELECT set_config('app.tenant_id', %s, true)", (T1,))
+                    for cid in (card_a, card_b, card_c):
+                        acur.execute(
+                            "UPDATE spine.cards SET created_at = now() - interval '300 minutes' "
+                            "WHERE tenant_id = %s AND card_id = %s::uuid",
+                            (T1, cid),
+                        )
 
         # 1. worker._pending_cards excludes Card A and Card B, keeps Card C.
         pending = dict(worker._pending_cards(self.conn, tenant_id=T1, limit=200))

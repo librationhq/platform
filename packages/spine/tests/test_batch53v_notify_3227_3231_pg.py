@@ -670,7 +670,11 @@ class Batch53vNotify3227To3231PgTest(unittest.TestCase):
         # `tripwire_lexicon` uncommitted; Conn 2 runs compose_notice(..., routine)
         # and serializes on `spine.reports FOR SHARE`, seeing the committed
         # tripwire_lexicon report and flooring to `critical`, `safety_adjacent=True`!
-        writer = self._app_conn(T1, autocommit=False)
+        # Use a superuser writer connection for the test-only direct UPDATE on
+        # `spine.reports.intake_priority`, which 0160's `reports_monotonic_shield_guard`
+        # makes immutable for non-superuser `spine_app` (Conn 2 stays `spine_app`).
+        writer = psycopg.connect(db_util.DSN, autocommit=False)
+        self.addCleanup(writer.close)
         result: dict[str, object] = {}
         err: list[BaseException] = []
         writer_ready = threading.Event()
