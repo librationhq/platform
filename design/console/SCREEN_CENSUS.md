@@ -30,6 +30,7 @@ docket for top-level sources.
 | `lexicon.ts` | 2026-08-13 | Maps console vocabulary to ruled sentences. |
 | `reason.ts` | 2026-08-19 | Checks whether an operator's reason has a visible character. |
 | `session.ts` | 2026-11-25 | Holds the console's session, request and draft helpers. |
+| `visibleText.ts` | 2026-12-16 | Shared visible-glyph predicate and refusal fallback helper (DON'T 6) rejecting whitespace, controls, combining marks, and Unicode blank fillers. |
 
 For the baseline rows, use the committer date in the commit's recorded
 offset where the path first appears in main's first-parent history.

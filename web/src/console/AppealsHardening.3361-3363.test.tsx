@@ -112,7 +112,7 @@ describe('issue 3361 — Appeals 404 stale refresh, content_withheld, and Ruling
     expect(screen.getByText('No open appeals.')).toBeTruthy()
     const topStatus = container.querySelector('section.holds > p[role="status"]') as HTMLElement
     expect(topStatus.textContent).toContain(hiddenMsg)
-    expect(document.activeElement).toBe(topStatus)
+    await waitFor(() => expect(document.activeElement).toBe(topStatus))
     expect(document.activeElement).not.toBe(document.body)
   })
 
@@ -245,6 +245,38 @@ describe('issue 3361 — Appeals 404 stale refresh, content_withheld, and Ruling
     expect(await screen.findByText('Open appeals could not be read from this seat.')).toBeTruthy()
     expect(screen.queryByRole('article')).toBeNull()
   })
+
+  it('suppresses /console?card= links for a holding active shield seat on an elevated emergency appeal (content_withheld=false, code=null, may_answer=true)', async () => {
+    const holdingShieldElevated = makeAppeal({
+      appeal_id: APPEAL_1,
+      card_id: CARD_1,
+      held_by: 'shield-officer',
+      overlay: 'engaged',
+      emergency: true,
+      content_withheld: false,
+      concerns: {
+        report_id: REPORT_1,
+        description: 'Elevated appeal narrative readable by holding shield seat.',
+        emergency: { card_id: CARD_2, report_id: REPORT_1 },
+      },
+      this_seat: { may_answer: true, may_take_over: false, code: null, message: null },
+    })
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ appeals: [holdingShieldElevated] }))
+
+    const SHIELD_OFFICER = { handle: 'shield-officer', display_name: 'Shield Officer' }
+    render(
+      <MemoryHost seatHandle={SHIELD_OFFICER.handle}>
+        <Appeals seat={SHIELD_OFFICER} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+
+    const row = await screen.findByRole('article')
+    expect(row.textContent).toContain('Elevated appeal narrative readable by holding shield seat.')
+    expect(within(row).getByRole('button', { name: /Hold to record this answer/ })).toBeTruthy()
+    expect(within(row).queryByRole('link', { name: /Open card/i })).toBeNull()
+    expect(within(row).queryByRole('link', { name: /Open emergency card/i })).toBeNull()
+  })
 })
 
 describe('issue 3363 — Appeals in-flight row gating, failed-read notice preservation, focus, and Refresh', () => {
@@ -333,7 +365,7 @@ describe('issue 3363 — Appeals in-flight row gating, failed-read notice preser
     expect(failedBanner).toBeTruthy()
     const topStatus = container.querySelector('section.holds > p[role="status"]') as HTMLElement
     expect(topStatus.textContent).toContain(`Answer recorded for appeal ${APPEAL_1}.`)
-    expect(document.activeElement).not.toBe(document.body)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
 
     const refreshBtn = screen.getByRole('button', { name: /refresh/i })
     refreshBtn.focus()
@@ -342,7 +374,7 @@ describe('issue 3363 — Appeals in-flight row gating, failed-read notice preser
     // After Refresh succeeds: rowB returns WITH its SeatMemoryScope draft intact, and focus is NOT on document.body!
     const recoveredRow = await screen.findByRole('article')
     expect((within(recoveredRow).getByRole('textbox') as HTMLInputElement).value).toBe('Unsent draft for appeal B.')
-    expect(document.activeElement).not.toBe(document.body)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
   })
 
   it('focuses tabIndex=-1 refusal heading on initial/refresh failed read when no act notice exists', async () => {
@@ -366,7 +398,71 @@ describe('issue 3363 — Appeals in-flight row gating, failed-read notice preser
 
     await waitFor(() => expect(getCount).toBe(2))
     const failedAfterRefresh = await screen.findByText('Open appeals could not be read from this seat.')
-    expect(document.activeElement).toBe(failedAfterRefresh)
+    await waitFor(() => expect(document.activeElement).toBe(failedAfterRefresh))
     expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('does not resurface a previously suppressed sibling stale refusal onto a later failed GET, and targets row refusal focus by appeal_id', async () => {
+    const rowA = makeAppeal({ appeal_id: APPEAL_1, card_id: CARD_1 })
+    const rowB = makeAppeal({
+      appeal_id: APPEAL_2,
+      card_id: CARD_2,
+      concerns: { report_id: 'dddddddd-2222-4222-8222-222222222222', description: 'Second row appeal.' },
+    })
+    let failNextGet = false
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST' && url.includes(APPEAL_1)) {
+        return json({ detail: 'Row A same-form conflict.' }, 409)
+      }
+      if (init?.method === 'POST' && url.includes(APPEAL_2)) {
+        if (url.endsWith('/answer') && !failNextGet) {
+          return json({ detail: 'Row B same-form conflict.' }, 409)
+        }
+        return json({ appeal_id: APPEAL_2, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      if (url.endsWith('/api/console/appeals')) {
+        if (failNextGet) return json({ detail: 'db down' }, 500)
+        return json({ appeals: [rowA, rowB] })
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const { container } = render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const [first] = await screen.findAllByRole('article')
+
+    // 1. Row A gets same-form 409 -> rendered inline inside Row A, suppressed from top status
+    fireEvent.change(within(first).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(first).getByRole('textbox'), { target: { value: 'Reason A' } })
+    fireEvent.click(within(first).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    await waitFor(() => expect(screen.getByText('Row A same-form conflict.')).toBeTruthy())
+    expect(container.querySelector('section.holds > p[role="status"]')?.textContent).toBe('')
+
+    // 2. Row B gets same-form 409 -> focus MUST land on Row B's .refused (NOT Row A's .refused!)
+    const rowsAfterA = await screen.findAllByRole('article')
+    fireEvent.change(within(rowsAfterA[1]).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(rowsAfterA[1]).getByRole('textbox'), { target: { value: 'Reason B' } })
+    fireEvent.click(within(rowsAfterA[1]).getByRole('button', { name: /Hold to record this answer/ }))
+    const bConfirm = within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ })
+    bConfirm.focus()
+    fireEvent.click(bConfirm)
+    const rowBRefused = await screen.findByText('Row B same-form conflict.')
+    await waitFor(() => expect(document.activeElement).toBe(rowBRefused))
+
+    // 3. Now Row B succeeds (200) and follow-up GET fails (500):
+    //    top status MUST show Row B's confirmation and MUST NOT resurface Row A's old suppressed stale refusal!
+    failNextGet = true
+    const rowsAfterB = await screen.findAllByRole('article')
+    fireEvent.click(within(rowsAfterB[1]).getByRole('button', { name: /Hold to record this answer/ }))
+    fireEvent.click(within(screen.getByRole('group', { name: /Confirm:/ })).getByRole('button', { name: /Confirm:/ }))
+    expect(await screen.findByText('Open appeals could not be read from this seat.')).toBeTruthy()
+    const topText = container.querySelector('section.holds > p[role="status"]')?.textContent || ''
+    expect(topText).toContain(`Answer recorded for appeal ${APPEAL_2}.`)
+    expect(topText).not.toContain('Row A same-form conflict.')
   })
 })

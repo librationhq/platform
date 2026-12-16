@@ -275,4 +275,32 @@ describe('issue 3364 — DON\'T 6 blank refusal fallback across all 7 panels (12
       expect(container.querySelector('.escrefused')?.textContent).toContain('the read failed (503)')
     })
   })
+
+  it('rejects lone combining marks (U+0301) while allowing composed visible text, and falls back on blank Appeals this_seat.message (Site 12)', async () => {
+    expect(hasGenuinelyVisibleGlyph('\u0301')).toBe(false)
+    expect(hasGenuinelyVisibleGlyph('\u0301\u0308')).toBe(false)
+    expect(visibleOrFallback('\u0301', 'fallback (403)')).toBe('fallback (403)')
+    expect(hasGenuinelyVisibleGlyph('e\u0301')).toBe(true)
+
+    for (const bad of [...INVISIBLE_SAMPLES, '\u0301']) {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({
+        appeals: [{
+          appeal_id: APPEAL_ID,
+          card_id: CARD_ID,
+          state: 'routed',
+          held_by: 'other-seat',
+          concerns: { report_id: REPORT_ID, description: 'Fictional appeal.' },
+          opened_at: '2026-12-16T01:00:00Z',
+          overlay: 'none',
+          emergency: false,
+          content_withheld: false,
+          this_seat: { may_answer: false, may_take_over: false, code: 'contested', message: bad },
+        }],
+      }))
+      const view = render(<Appeals seat={SEAT} />)
+      const row = await within(view.container).findByRole('article')
+      expect(row.querySelector('p.unsigned')?.textContent).toBe('This seat cannot act on this appeal.')
+      view.unmount()
+    }
+  })
 })

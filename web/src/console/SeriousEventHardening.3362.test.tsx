@@ -138,7 +138,7 @@ describe('issue 3362 — SeriousEvent 403 re-read, SeatMemoryScope staleRefusal,
     await waitFor(() => expect(getCount).toBe(2))
     const actRefused = await screen.findByText('seat lost serious-event activate authority')
     expect(actRefused).toBeTruthy()
-    expect(document.activeElement).not.toBe(document.body)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
 
     // 2. Renew 403 -> triggers GET #3, preserves refusal, restores focus
     fireEvent.click(screen.getByRole('button', { name: /renew$/i }))
@@ -151,7 +151,7 @@ describe('issue 3362 — SeriousEvent 403 re-read, SeatMemoryScope staleRefusal,
     fireEvent.click(renewConfirm)
     await waitFor(() => expect(getCount).toBe(3))
     expect(await screen.findByText('seat lost serious-event renew authority')).toBeTruthy()
-    expect(document.activeElement).not.toBe(document.body)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
 
     // 3. StandDown 403 with mid-session demotion -> triggers GET #4, shows demoted state + preserves refusal + focus
     fireEvent.click(screen.getByRole('button', { name: /stand down$/i }))
@@ -166,7 +166,7 @@ describe('issue 3362 — SeriousEvent 403 re-read, SeatMemoryScope staleRefusal,
     expect(await screen.findByText('not shown for this seat')).toBeTruthy()
     const sdRefused = await screen.findByText('seat demoted from serious-event approver')
     expect(sdRefused).toBeTruthy()
-    expect(document.activeElement).not.toBe(document.body)
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body))
   })
 
   it('persists staleRefusal in SeatMemoryScope across unmount/remount when episode disappears on 409/404/403', async () => {
@@ -204,7 +204,7 @@ describe('issue 3362 — SeriousEvent 403 re-read, SeatMemoryScope staleRefusal,
       target: { value: 'Standing down before navigating away.' },
     })
     fireEvent.click(screen.getByRole('button', { name: /hold to stand down/i }))
-    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+    fireEvent.click(within(screen.getByRole('group', { name: /confirm: stand down/i })).getByRole('button', { name: /confirm:/i }))
 
     // Navigate away while POST /stand-down is in flight
     rerender(<Harness show={false} />)
@@ -393,5 +393,332 @@ describe('issue 3362 — SeriousEvent 403 re-read, SeatMemoryScope staleRefusal,
     // Initial GET (1) + bounded retries (at least 2 retries, strictly capped <= 6 total)
     expect(getCount).toBeGreaterThanOrEqual(3)
     expect(getCount).toBeLessThanOrEqual(6)
+  })
+
+  it('prevents cross-seat 200 posture disclosure and cross-seat 409 blank dead-end + activeMutations wedge on seat switch', async () => {
+    const SHIELD_SEAT = { handle: 'shield-officer', display_name: 'Shield Officer' }
+    const SHIELD_MSG = 'Shield seats cannot read serious-event mode posture (Ruling 140).'
+    const slowActivate = deferred<Response>()
+    const slowStandDown = deferred<Response>()
+    let activeSeat = APPROVER.handle
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (!init?.method && url.endsWith('/serious-event')) {
+        if (activeSeat === SHIELD_SEAT.handle) {
+          return Promise.resolve(jsonResponse({ detail: { code: 'shield_seat', message: SHIELD_MSG } }, 403))
+        }
+        return Promise.resolve(jsonResponse(ACTIVE_POSTURE))
+      }
+      if (init?.method === 'POST' && url.endsWith('/activate')) return slowActivate.promise
+      if (init?.method === 'POST' && url.endsWith('/stand-down')) return slowStandDown.promise
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const { rerender } = render(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    await screen.findByText('active')
+
+    // Seat A starts slow Activate AND slow StandDown
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode is needed/i), {
+      target: { value: 'Seat A confidential emergency.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to activate/i }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+
+    fireEvent.click(screen.getByRole('button', { name: /stand down$/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode can stand down/i), {
+      target: { value: 'Seat A stand-down.' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to stand down/i }))
+    fireEvent.click(within(screen.getByRole('group', { name: /confirm: stand down/i })).getByRole('button', { name: /confirm:/i }))
+
+    // Seat A signs out (reading=false), then Seat B (shield seat) signs in (same mounted <SeriousEvent>!)
+    activeSeat = SHIELD_SEAT.handle
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={APPROVER.handle}>
+          <main className="console">
+            <SeriousEvent seat={null} reading={false} now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    rerender(
+      <SeatMemoryScope>
+        <SeatDraftHarness seatHandle={SHIELD_SEAT.handle}>
+          <main className="console">
+            <SeriousEvent seat={SHIELD_SEAT} reading now={FIXED_NOW} />
+          </main>
+        </SeatDraftHarness>
+      </SeatMemoryScope>,
+    )
+    expect(await screen.findByText(SHIELD_MSG)).toBeTruthy()
+    expect((screen.getByRole('button', { name: /refresh/i }) as HTMLButtonElement).disabled).toBe(false)
+
+    // 1. Seat A's slow 200 OK resolves -> MUST NOT disclose Seat A's campus_wide posture into Seat B!
+    await act(async () => {
+      slowActivate.resolve(jsonResponse(ACTIVE_POSTURE))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(screen.getByText(SHIELD_MSG)).toBeTruthy()
+    expect(screen.queryByText(EP1_ID)).toBeNull()
+    expect(screen.queryByText('campus automation suspended')).toBeNull()
+
+    // 2. Seat A's slow 409 resolves -> MUST NOT wipe Seat B's 403 refusal to a blank box or disable Refresh!
+    await act(async () => {
+      slowStandDown.resolve(jsonResponse({ detail: 'Seat A stale conflict' }, 409))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(screen.getByText(SHIELD_MSG)).toBeTruthy()
+    expect(screen.queryByText('Seat A stale conflict')).toBeNull()
+    expect((screen.getByRole('button', { name: /refresh/i }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('discards stale in-flight GET responses superseded by a newer 200 handleUpdated(next) posture (readSeqRef)', async () => {
+    const EP2_ID = '33333333-3333-4333-8333-333333333333'
+    const twoEpisodes: SeriousEventPosture = {
+      ...ACTIVE_POSTURE,
+      episodes: [
+        ACTIVE_POSTURE.episodes[0],
+        {
+          ...ACTIVE_POSTURE.episodes[0],
+          mode_id: EP2_ID,
+          scope_zone: 'north-quad',
+          reason: 'North Quad alarm',
+        },
+      ],
+    }
+    const renewedPosture: SeriousEventPosture = {
+      ...ACTIVE_POSTURE,
+      episodes: [
+        {
+          ...ACTIVE_POSTURE.episodes[0],
+          mode_id: EP1_RENEWED_ID,
+          supersedes_mode_id: EP1_ID,
+          reason: 'Renewed campus window',
+        },
+      ],
+    }
+    const slowGet2 = deferred<Response>()
+    const renewPost = deferred<Response>()
+    let getCount = 0
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+      const url = String(input)
+      if (!init?.method && url.endsWith('/serious-event')) {
+        getCount += 1
+        if (getCount === 1) return Promise.resolve(jsonResponse(twoEpisodes))
+        return slowGet2.promise
+      }
+      if (init?.method === 'POST' && url.includes(EP1_ID) && url.endsWith('/renew')) {
+        return renewPost.promise
+      }
+      if (init?.method === 'POST' && url.includes(EP2_ID) && url.endsWith('/stand-down')) {
+        return Promise.resolve(jsonResponse({ detail: 'ep2 already stood down' }, 409))
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    await screen.findByText(EP1_ID)
+    await screen.findByText(EP2_ID)
+
+    // Start ep1 Renew (in flight)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${EP1_ID}.*renew`, 'i') }))
+    fireEvent.change(screen.getByRole('textbox', { name: new RegExp(`${EP1_ID}.*why this window needs renewal`, 'i') }), {
+      target: { value: 'Extending ep1' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${EP1_ID}.*hold to renew`, 'i') }))
+    fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
+
+    // Simultaneously ep2 StandDown gets 409 -> triggers slow GET #2
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${EP2_ID}.*stand down`, 'i') }))
+    fireEvent.change(screen.getByRole('textbox', { name: new RegExp(`${EP2_ID}.*why serious-event mode can stand down`, 'i') }), {
+      target: { value: 'Standing down ep2' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`${EP2_ID}.*hold to stand down`, 'i') }))
+    fireEvent.click(within(screen.getByRole('group', { name: new RegExp(`${EP2_ID}.*confirm: stand down`, 'i') })).getByRole('button', { name: /confirm:/i }))
+    await waitFor(() => expect(getCount).toBe(2))
+
+    // ep1 Renew settles 200 OK with renewedPosture BEFORE slow GET #2 resolves
+    await act(async () => {
+      renewPost.resolve(jsonResponse(renewedPosture))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(await screen.findByText(EP1_RENEWED_ID)).toBeTruthy()
+    expect(screen.getByText('Serious-event window renewed.')).toBeTruthy()
+
+    // Now stale slow GET #2 resolves carrying pre-renew twoEpisodes -> MUST be discarded!
+    await act(async () => {
+      slowGet2.resolve(jsonResponse(twoEpisodes))
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(screen.getByText(EP1_RENEWED_ID)).toBeTruthy()
+    expect(screen.queryByText(EP1_ID)).toBeNull()
+    expect(screen.getByText('Serious-event window renewed.')).toBeTruthy()
+  })
+
+  it('defers 15s expiry refresh while operator is typing in an open form, and restores focus when a focused episode expires in background', async () => {
+    vi.useFakeTimers({ now: FIXED_NOW_MS })
+    let getCount = 0
+    const expiringPosture: SeriousEventPosture = {
+      ...ACTIVE_POSTURE,
+      episodes: [
+        {
+          ...ACTIVE_POSTURE.episodes[0],
+          expires_at: '2026-12-16T02:30:10.000Z',
+        },
+      ],
+    }
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      getCount += 1
+      return jsonResponse(getCount === 1 ? expiringPosture : INACTIVE_POSTURE)
+    })
+
+    render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading />
+      </main>,
+    )
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
+    expect(getCount).toBe(1)
+
+    // 1. Open ActivateForm and type while expiry passes -> 15s timer MUST defer instead of unmounting open form!
+    fireEvent.click(screen.getByRole('button', { name: /activate serious-event mode/i }))
+    const reasonBox = screen.getByLabelText(/why serious-event mode is needed/i) as HTMLTextAreaElement
+    reasonBox.focus()
+    fireEvent.change(reasonBox, { target: { value: 'Still typing my reason' } })
+    await act(async () => {
+      vi.advanceTimersByTime(30_000)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(getCount).toBe(1)
+    expect(reasonBox.isConnected).toBe(true)
+    expect(reasonBox.value).toBe('Still typing my reason')
+    expect(document.activeElement).toBe(reasonBox)
+
+    // 2. Close form and focus the expiring episode's Renew button -> next tick performs background refresh and restores focus!
+    fireEvent.click(screen.getByRole('button', { name: /close form/i }))
+    const renewToggle = screen.getByRole('button', { name: /renew$/i })
+    renewToggle.focus()
+    expect(document.activeElement).toBe(renewToggle)
+
+    await act(async () => {
+      vi.advanceTimersByTime(15_000)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(getCount).toBe(2)
+    expect(screen.getByText('inactive')).toBeTruthy()
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('preserves confirmation/refusal across unread failed follow-up GET, restores focus without stranding pendingFocusRef, and clears presented staleRefusal on unmount', async () => {
+    // 1. 200 OK with truncated body followed by failed GET (500) -> confirmation preserved + focus NOT on document.body
+    let getCount = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (!init?.method && url.endsWith('/serious-event')) {
+        getCount += 1
+        return getCount === 1 ? jsonResponse(ACTIVE_POSTURE) : new Response('db down', { status: 500 })
+      }
+      if (init?.method === 'POST' && url.endsWith('/stand-down')) {
+        return new Response('{"truncated":', { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    const v1 = render(
+      <main className="console">
+        <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} />
+      </main>,
+    )
+    await screen.findByText('active')
+    fireEvent.click(screen.getByRole('button', { name: /stand down$/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode can stand down/i), {
+      target: { value: 'All clear' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to stand down/i }))
+    const c1 = within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i })
+    c1.focus()
+    fireEvent.click(c1)
+
+    expect(await screen.findByText('could not read')).toBeTruthy()
+    const statusEl = await screen.findByText('Serious-event window stood down.')
+    expect(statusEl).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(statusEl))
+    v1.unmount()
+    vi.restoreAllMocks()
+
+    // 2. 409 on StandDown followed by failed GET (500) -> refusal VISIBLE alongside could not read + focused;
+    //    then once presented on healthy remount, subsequent unmount clears SeatMemoryScope so Mount 3 starts calm!
+    let getMode: 'active' | 'fail' | 'inactive' = 'active'
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (!init?.method && url.endsWith('/serious-event')) {
+        if (getMode === 'active') return jsonResponse(ACTIVE_POSTURE)
+        if (getMode === 'fail') return new Response('db down', { status: 500 })
+        return jsonResponse(INACTIVE_POSTURE)
+      }
+      if (init?.method === 'POST' && url.endsWith('/stand-down')) {
+        getMode = 'fail'
+        return jsonResponse({ detail: 'already stood down before refresh failure' }, 409)
+      }
+      throw new Error(`unexpected ${url}`)
+    })
+
+    function Harness({ show }: { show: boolean }) {
+      return (
+        <SeatMemoryScope>
+          <SeatDraftHarness seatHandle={APPROVER.handle}>
+            <main className="console">
+              {show ? <SeriousEvent seat={APPROVER} reading now={FIXED_NOW} /> : <p>away</p>}
+            </main>
+          </SeatDraftHarness>
+        </SeatMemoryScope>
+      )
+    }
+
+    const { rerender } = render(<Harness show />)
+    await screen.findByText('active')
+    fireEvent.click(screen.getByRole('button', { name: /stand down$/i }))
+    fireEvent.change(screen.getByLabelText(/why serious-event mode can stand down/i), {
+      target: { value: 'Stand down attempt' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /hold to stand down/i }))
+    const c2 = within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i })
+    c2.focus()
+    fireEvent.click(c2)
+
+    expect(await screen.findByText('could not read')).toBeTruthy()
+    const refusedEl = await screen.findByText('already stood down before refresh failure')
+    expect(refusedEl).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(refusedEl))
+
+    // Unmount Mount 1 (which already presented the refusal) -> Mount 2 with inactive posture MUST NOT replay it forever!
+    getMode = 'inactive'
+    rerender(<Harness show={false} />)
+    rerender(<Harness show />)
+    expect(await screen.findByText('inactive')).toBeTruthy()
+    expect(screen.queryByText('already stood down before refresh failure')).toBeNull()
   })
 })

@@ -5,7 +5,7 @@
 // Pattern Blank and U+3164 Hangul Filler) so refusal banners never render
 // blank space when a server omits or supplies invisible refusal prose.
 
-const VISIBLE_GLYPH_CHAR = /[^\p{C}\p{Z}\s\p{Default_Ignorable_Code_Point}]/u
+const VISIBLE_GLYPH_CHAR = /[^\p{C}\p{Z}\p{M}\s\p{Default_Ignorable_Code_Point}]/u
 
 function isExtraNonVisible(cp: number): boolean {
   return (
