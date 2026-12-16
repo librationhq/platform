@@ -1927,7 +1927,15 @@ class TestBatch53YSideKickRound1Cures(unittest.TestCase):
             def fetchone(self):
                 raise AssertionError("should not fetch")
 
-        for bad_own in (None, 123, (), ("v1", "tmpl-1")):
+        class _MetaEqTuple(type):
+            def __eq__(cls, other):
+                return True
+
+        class _SpoofOwnContent(metaclass=_MetaEqTuple):
+            def __len__(self):
+                return 4
+
+        for bad_own in (None, 123, (), ("v1", "tmpl-1"), _SpoofOwnContent()):
             with self.subTest(own_content=bad_own):
                 self.assertFalse(
                     dispatch_mod._is_notice_sendable_for_thaw(

@@ -909,7 +909,7 @@ def _is_notice_sendable_for_thaw(
     tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     if (
         rendering_hash is None
-        or type(own_content) not in (tuple, list)
+        or (type(own_content) is not tuple and type(own_content) is not list)
         or len(own_content) != 4
     ):
         return False
@@ -945,7 +945,7 @@ def _is_notice_sendable_for_thaw(
             if type(entry) is not dict:
                 return False
             refs = entry.get("reason_refs", [])
-            if type(refs) not in (list, tuple):
+            if type(refs) is not list and type(refs) is not tuple:
                 return False
             for ref in refs:
                 if type(ref) is not str:
