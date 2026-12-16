@@ -106,22 +106,23 @@ def _reject_constant(_):
 def _tree(value, depth=0):
     if depth > 20:
         raise ValueError("JSON nesting exceeds the finite protocol")
-    if isinstance(value, dict):
+    t = type(value)
+    if t is dict:
         if not all(type(key) is str for key in value):
             raise ValueError("JSON keys must be strings")
         for child in value.values():
             _tree(child, depth + 1)
-    elif isinstance(value, list):
+    elif t is list:
         for child in value:
             _tree(child, depth + 1)
-    elif type(value) not in (str, int, bool, type(None)):
-        raise ValueError("unsupported JSON scalar")
-    if isinstance(value, str):
+    elif t is str:
         value.encode("utf-8")  # Unpaired surrogate is not storable text.
+    elif t is not int and t is not bool and value is not None:
+        raise ValueError("unsupported JSON scalar")
 
 
 def _json(raw):
-    if not isinstance(raw, bytes) or len(raw) > 65536:
+    if type(raw) is not bytes or len(raw) > 65536:
         raise ValueError("bounded UTF-8 JSON bytes required")
     value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
                        parse_constant=_reject_constant)
@@ -407,10 +408,16 @@ class GovernedHandoffFake:
             rows = conn.execute("SELECT version,store_uuid,refused_refs FROM store").fetchall()
             if len(rows) != 1 or rows[0][:2] != (1, self.store_uuid):
                 raise ValueError("fixture identity unavailable")
-            refs = json.loads(bytes(rows[0][2]).decode(), object_pairs_hook=_pairs,
-                              parse_constant=_reject_constant)
+            raw_refs = rows[0][2]
+            if type(raw_refs) is not bytes or len(raw_refs) > 65536:
+                raise ValueError("fixture refusal configuration unavailable")
+            try:
+                refs = json.loads(raw_refs.decode("utf-8"), object_pairs_hook=_pairs,
+                                  parse_constant=_reject_constant)
+            except RecursionError:
+                raise ValueError("fixture refusal configuration unavailable") from None
             if (type(refs) is not list or any(type(v) is not str or not _REF.fullmatch(v) for v in refs)
-                    or len(set(refs)) != len(refs) or _canonical(refs) != rows[0][2]):
+                    or len(set(refs)) != len(refs) or _canonical(refs) != raw_refs):
                 raise ValueError("fixture refusal configuration unavailable")
             return conn, frozenset(refs)
         except BaseException:
@@ -424,18 +431,20 @@ class GovernedHandoffFake:
         if row is None:
             return Lookup("not_seen")
         try:
-            if row[0] != request_sha256:
+            if (type(row[0]) is not str or row[0] != request_sha256
+                    or type(row[1]) is not bytes or type(row[2]) is not bytes):
                 return Lookup("conflict")
-            request_bytes = canonical_request(bytes(row[1]))
+            request_bytes = canonical_request(row[1])
             if request_bytes != row[1] or hashlib.sha256(request_bytes).hexdigest() != row[0]:
                 return Lookup("conflict")
-            receipt = _json(bytes(row[2]))
+            receipt = _json(row[2])
             if set(receipt) != {"store_uuid", "request", "request_sha256", "outcome",
                                 "accepted_at_fake", "decided_at_fake", "entry", "receipt_sha256"}:
                 return Lookup("conflict")
             bare = dict(receipt)
             digest = bare.pop("receipt_sha256")
-            if (hashlib.sha256(_canonical(bare)).hexdigest() != digest
+            if (type(receipt["request"]) is not dict
+                    or hashlib.sha256(_canonical(bare)).hexdigest() != digest
                     or _canonical(receipt) != row[2]
                     or receipt["store_uuid"] != self.store_uuid
                     or _canonical(receipt["request"]) != request_bytes
@@ -447,6 +456,8 @@ class GovernedHandoffFake:
             _time(receipt["decided_at_fake"])
             expected_time = receipt["decided_at_fake"] if receipt["outcome"] == "accepted" else None
             if receipt["accepted_at_fake"] != expected_time:
+                return Lookup("conflict")
+            if type(receipt["entry"]) is not dict:
                 return Lookup("conflict")
             entry = dict(receipt["entry"])
             if entry.pop("backend_decided_at") != receipt["decided_at_fake"]:
@@ -467,7 +478,7 @@ class GovernedHandoffFake:
         try:
             conn, _ = self._connect()
             return self._existing(conn, tenant_id, attempt_id, request_sha256)
-        except (OSError, sqlite3.Error, ValueError, TypeError):
+        except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
             return Lookup("unavailable")
         finally:
             if conn is not None:
@@ -513,7 +524,7 @@ class GovernedHandoffFake:
                          (self.store_uuid, body["tenant_id"], body["attempt_id"], observation))
             conn.execute("COMMIT")
             return Lookup(receipt["outcome"], receipt, replay)
-        except (OSError, sqlite3.Error, ValueError, TypeError):
+        except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
             # A failed commit acknowledgement does not assert that nothing was
             # accepted. Caller must reconcile the same identity through lookup.
             return Lookup("unavailable")

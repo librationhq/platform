@@ -813,6 +813,8 @@ class Issue3242ReadHandoffsScopeTest(unittest.TestCase):
                 return ("read committed",)
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_ID,)
+            if sql.startswith("SELECT synthetic FROM spine.tenants"):
+                return (True,)
             if sql.startswith("SELECT episode_id,origin_at FROM spine.emergency_handoffs"):
                 return ("__rows__", [])
             raise AssertionError(f"Unexpected SQL: {sql}")
