@@ -875,23 +875,31 @@ class HandoffSweepClaimantValidationTest(unittest.TestCase):
                     self.assertNotIn(claimant, str(caught.exception))
 
     def test_sweep_admits_valid_single_line_claimant_up_to_128_chars_to_connection_check(self):
-        closed_conn = SimpleNamespace(
-            closed=True,
-            autocommit=True,
-            isolation_level=psycopg.IsolationLevel.READ_COMMITTED,
-            info=SimpleNamespace(transaction_status=TransactionStatus.IDLE),
-        )
+        class _NonFictionalSweepConn(_TenancyOnlySweepConn):
+            def execute(self, sql: str, params=()):
+                q = " ".join(sql.split())
+                if q.startswith("SELECT synthetic FROM spine.tenants"):
+                    self.queries.append(q)
+                    self._rows = [(False,)]
+                    return self
+                return super().execute(sql, params)
+
         for claimant in ("w", "spine.worker:4242", "w" * 128):
             with self.subTest(claimant_len=len(claimant)):
+                conn = _NonFictionalSweepConn(TENANT_ID)
                 with self.assertRaises(handoff.HandoffRefused) as caught:
                     handoff.sweep(
-                        closed_conn,
+                        conn,
                         tenant_id=TENANT_ID,
                         fake=None,
                         claimant=claimant,
                     )
-                # Reached _connection(conn), proving claimant validation passed!
-                self.assertEqual(caught.exception.code, "connection_contract")
+                # Reached _fictional(cur, t), proving claimant validation passed!
+                self.assertEqual(caught.exception.code, "not_fictional")
+                self.assertTrue(
+                    any(q.startswith("SELECT synthetic FROM spine.tenants") for q in conn.queries),
+                    conn.queries,
+                )
 
 
 if __name__ == "__main__":

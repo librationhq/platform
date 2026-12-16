@@ -133,7 +133,7 @@ def _uuid(value, *, allow_uuid: bool = False):
         try:
             raw = str(value)
             parsed = str(UUID(raw))
-        except (ValueError, AttributeError, TypeError):
+        except (ValueError, AttributeError, TypeError, OverflowError):
             _fail("invalid_body", "An identifier must be a UUID string.", 422)
         if type(raw) is not str or parsed != raw:
             _fail("invalid_body", "An identifier must be a UUID string.", 422)
@@ -145,7 +145,7 @@ def _uuid(value, *, allow_uuid: bool = False):
         if parsed != value:
             _fail("invalid_body", "Identifiers must use canonical lowercase UUID spelling.", 422)
         return parsed
-    except (ValueError, AttributeError, TypeError):
+    except (ValueError, AttributeError, TypeError, OverflowError):
         _fail("invalid_body", "An identifier must be a UUID string.", 422)
 
 
