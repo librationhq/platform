@@ -1001,5 +1001,118 @@ class Issue3507ScrubbingAndPostLockClockTest(unittest.TestCase):
         self.assertGreater(clk_idx, lock_idx)
 
 
+class Round1LocalAttackRegressionTest(unittest.TestCase):
+    """Fail-first witnesses for Round-1 local attacker findings (P0-1, P1-1, P2-1)."""
+
+    def _forged_uuids(self):
+        uninit = object.__new__(uuid.UUID)
+        neg = object.__new__(uuid.UUID)
+        object.__setattr__(neg, "int", -1)
+        overflow = object.__new__(uuid.UUID)
+        object.__setattr__(overflow, "int", 1 << 128)
+        str_int = object.__new__(uuid.UUID)
+        object.__setattr__(str_int, "int", "not-an-int")
+
+        class _EvilIndex:
+            def __index__(self):
+                return 0
+
+        idx_obj = object.__new__(uuid.UUID)
+        object.__setattr__(idx_obj, "int", _EvilIndex())
+        return (
+            ("uninitialized", uninit),
+            ("negative", neg),
+            ("overflow", overflow),
+            ("str_int", str_int),
+            ("evil_index", idx_obj),
+        )
+
+    def test_p0_1_forged_uuid_instances_rejected_and_fail_closed(self):
+        cur = _ScriptedCursor(_base_handlers())
+        for label, bad_u in self._forged_uuids():
+            with self.subTest(kind=label):
+                with self.assertRaises(ValueError):
+                    retention._canonical_uuid(bad_u, "card_id")
+                self.assertIsNone(retention._exact_canonical_uuid(bad_u))
+                self.assertFalse(
+                    retention._matches_exact_placer(
+                        bad_u, allowed_handle="shield-officer", allowed_uuid=OP_SHIELD
+                    )
+                )
+                matched, detail = retention.legal_hold_matches(
+                    {"kind": "card", "card_id": bad_u},
+                    card_id=CARD_1,
+                    report_id=REP_1,
+                    person_ref="alice@example.edu",
+                )
+                self.assertTrue(matched)
+                self.assertEqual(detail, "malformed_card_scope_fail_closed")
+                self.assertFalse(
+                    retention._is_genuine_self_lift(
+                        cur,
+                        tenant_id=T1,
+                        placed_by=bad_u,
+                        raw_handle="shield-officer",
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD,
+                        session_gucs=(None, None, None, None),
+                    )
+                )
+                self.assertFalse(
+                    retention._caller_is_designated_shield_seat(
+                        cur,
+                        tenant_id=T1,
+                        raw_handle=bad_u,
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD,
+                        session_gucs=(None, None, None, None),
+                    )
+                )
+                self.assertFalse(
+                    retention._caller_is_designated_shield_seat(
+                        cur,
+                        tenant_id=T1,
+                        raw_handle="shield-officer",
+                        actor="shield-officer",
+                        operator_id=OP_SHIELD,
+                        session_gucs=(bad_u, None, None, None),
+                    )
+                )
+
+    def test_p1_1_nul_and_lone_surrogates_in_json_keys_and_person_ref_rejected(self):
+        conn = _ScriptedConn(_base_handlers())
+        for bad_key in ("bad\x00key", "bad\ud800key", "bad\udfffkey"):
+            with self.subTest(bad_key=repr(bad_key)):
+                with self.assertRaises(ValueError):
+                    retention.place_legal_hold(
+                        conn,
+                        tenant_id=T1,
+                        scope={"kind": "tenant"},
+                        placed_by="shield-officer",
+                        reason="Fictional bad json key test.",
+                        two_person_review={bad_key: "ok"},
+                        now=T0,
+                    )
+        for bad_ref in ("alice\x00@example.edu", "alice\ud800@example.edu", "alice\udfff@example.edu"):
+            with self.subTest(bad_ref=repr(bad_ref)):
+                with self.assertRaises(ValueError):
+                    retention.validate_legal_hold_scope({"kind": "person", "person_ref": bad_ref})
+
+    def test_p2_1_hostile_tzinfo_utcoffset_runtime_error_becomes_value_error(self):
+        class _RaisingTz(tzinfo):
+            def utcoffset(self, dt):
+                raise RuntimeError("hostile tzinfo boom")
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "BOOM"
+
+        dt = datetime(2026, 12, 16, 10, 0, 0, tzinfo=_RaisingTz())
+        with self.assertRaises(ValueError):
+            retention._require_aware_utc(dt, "now")
+
+
 if __name__ == "__main__":
     unittest.main()

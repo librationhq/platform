@@ -291,9 +291,24 @@ def _worker_actor() -> dict[str, str]:
     return {"type": "system_job", "ref": WORKER_ACTOR_REF}
 
 
+def _exact_uuid_instance_str(value: Any) -> str | None:
+    """Return canonical lowercase dashed UUID ONLY for an exact, well-formed
+    `uuid.UUID` instance whose `.int` is an exact `int` in `[0, 2^128)` (#3505)."""
+    if type(value) is not uuid.UUID:
+        return None
+    raw_int = getattr(value, "int", None)
+    if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+        return None
+    hex_s = f"{raw_int:032x}"
+    return f"{hex_s[:8]}-{hex_s[8:12]}-{hex_s[12:16]}-{hex_s[16:20]}-{hex_s[20:]}"
+
+
 def _canonical_uuid(value: Any, label: str) -> str:
     if type(value) is uuid.UUID:
-        return uuid.UUID.__str__(value)
+        u_str = _exact_uuid_instance_str(value)
+        if u_str is not None:
+            return u_str
+        raise ValueError(f"{label} must be a valid UUID (got {type(value).__name__})")
     if type(value) is str and _PG_UUID_RE.fullmatch(value) is not None:
         return str(uuid.UUID(value))
     raise ValueError(f"{label} must be a valid UUID (got {type(value).__name__})")
@@ -304,7 +319,7 @@ def _require_aware_utc(dt: Any, name: str) -> datetime:
         raise ValueError(f"{name} must be a timezone-aware datetime")
     try:
         offset = dt.utcoffset()
-    except (TypeError, ValueError) as exc:
+    except Exception as exc:  # noqa: BLE001 — hostile tzinfo.utcoffset() fails closed
         raise ValueError(f"{name} must have a valid timezone offset") from exc
     if type(offset) is not _TIMEDELTA_TYPE:
         raise ValueError(f"{name} must be a timezone-aware datetime")
@@ -427,7 +442,8 @@ def _validate_json_value(value: Any, *, field: str, depth: int = 0) -> Any:
         for k, v in value.items():
             if type(k) is not str:
                 raise ValueError(f"{field} JSON object keys must be exact strings")
-            out[k] = _validate_json_value(v, field=field, depth=depth + 1)
+            clean_k = _validate_json_value(k, field=field, depth=depth + 1)
+            out[clean_k] = _validate_json_value(v, field=field, depth=depth + 1)
         return out
     raise ValueError(
         f"{field} contains unsupported JSON value type {t.__name__}"
@@ -549,8 +565,14 @@ def validate_legal_hold_scope(scope: Any) -> dict[str, str]:
         if type(ref) is not str or not has_visible_character(ref):
             raise ValueError("person legal hold scope requires a non-blank person_ref")
         clean_ref = ref.strip()
-        if not clean_ref:
+        if not clean_ref or "\x00" in clean_ref:
             raise ValueError("person legal hold scope requires a non-blank person_ref")
+        try:
+            clean_ref.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError(
+                "person legal hold scope requires a valid UTF-8 person_ref"
+            ) from exc
         return {"kind": "person", "person_ref": clean_ref}
     raise ValueError(
         f"unsupported legal hold scope kind (got {type(kind).__name__}); expected one of "
@@ -698,10 +720,10 @@ def _is_exact_self_lift_str(value: str) -> bool:
 
 def _exact_canonical_uuid(value: Any) -> str | None:
     """Return canonical lowercase dashed UUID ONLY for exact `uuid.UUID` or an
-    exact 36-char dashed hex `str` (rejecting subclasses, whitespace, wrappers,
-    and 32-hex)."""
+    exact 36-char dashed hex `str` (rejecting subclasses, forged instances,
+    whitespace, wrappers, and 32-hex)."""
     if type(value) is uuid.UUID:
-        return uuid.UUID.__str__(value)
+        return _exact_uuid_instance_str(value)
     if type(value) is str and _EXACT_DASHED_UUID_RE.fullmatch(value):
         return str(uuid.UUID(value))
     return None
@@ -717,7 +739,8 @@ def _matches_exact_placer(
     """Match a single authority-granting identity claim against a single resolved
     operator's exact case-sensitive `handle` or exact canonical lowercase UUID."""
     if type(claim) is uuid.UUID:
-        return allowed_uuid is not None and uuid.UUID.__str__(claim) == allowed_uuid
+        claim_u = _exact_uuid_instance_str(claim)
+        return allowed_uuid is not None and claim_u is not None and claim_u == allowed_uuid
     if type(claim) is not str or not _is_exact_self_lift_str(claim):
         return False
     if not uuid_only and allowed_handle is not None and claim == allowed_handle:
@@ -795,7 +818,9 @@ def _is_genuine_self_lift(
     """
     if type(placed_by) is uuid.UUID:
         placer_handle: str | None = None
-        placer_uuid: str | None = uuid.UUID.__str__(placed_by)
+        placer_uuid: str | None = _exact_uuid_instance_str(placed_by)
+        if placer_uuid is None:
+            return False
     elif type(placed_by) is str and _is_exact_self_lift_str(placed_by):
         placer_handle = placed_by
         placer_uuid = _exact_canonical_uuid(placed_by)
@@ -803,12 +828,12 @@ def _is_genuine_self_lift(
         return False
 
     if not (
-        type(actor) is uuid.UUID
+        _exact_uuid_instance_str(actor) is not None
         or (type(actor) is str and _is_exact_self_lift_str(actor))
     ):
         return False
     if raw_handle is not None and not (
-        type(raw_handle) is uuid.UUID
+        _exact_uuid_instance_str(raw_handle) is not None
         or (type(raw_handle) is str and _is_exact_self_lift_str(raw_handle))
     ):
         return False
@@ -823,7 +848,7 @@ def _is_genuine_self_lift(
             if _exact_canonical_uuid(raw_guc) is None:
                 return False
         elif not (
-            type(raw_guc) is uuid.UUID
+            _exact_uuid_instance_str(raw_guc) is not None
             or (type(raw_guc) is str and _is_exact_self_lift_str(raw_guc))
         ):
             return False
@@ -960,7 +985,7 @@ def _caller_is_designated_shield_seat(
     if operator_id is not None and actor_uuid is None:
         return False
     if raw_handle is not None and not (
-        type(raw_handle) is uuid.UUID
+        _exact_uuid_instance_str(raw_handle) is not None
         or (type(raw_handle) is str and _is_exact_self_lift_str(raw_handle))
     ):
         return False
@@ -973,7 +998,7 @@ def _caller_is_designated_shield_seat(
             if _exact_canonical_uuid(raw_guc) is None:
                 return False
         elif not (
-            type(raw_guc) is uuid.UUID
+            _exact_uuid_instance_str(raw_guc) is not None
             or (type(raw_guc) is str and _is_exact_self_lift_str(raw_guc))
         ):
             return False

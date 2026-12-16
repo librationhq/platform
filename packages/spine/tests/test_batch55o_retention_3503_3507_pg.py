@@ -681,7 +681,7 @@ class Batch55OLivePgWitness(unittest.TestCase):
         with app.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base, resolve, protect, overlay) "
-                "VALUES (%s, 'received', 'unassigned', 'unassessed', 'none') RETURNING card_id::text",
+                "VALUES (%s, 'received', 'none', 'none', 'none') RETURNING card_id::text",
                 (t,),
             )
             card_id = str(cur.fetchone()[0])
@@ -784,6 +784,11 @@ class Batch55OLivePgWitness(unittest.TestCase):
         conn_no_ac = self._app_conn(t, autocommit=False)
         with self.assertRaises(ValueError):
             retention.sweep_retention(conn_no_ac, tenant_id=t, now=T0)
+
+        conn_rr = self._app_conn(t, autocommit=True)
+        conn_rr.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
+        with self.assertRaises(ValueError):
+            retention.sweep_retention(conn_rr, tenant_id=t, now=T0)
 
         conn_ok = self._app_conn(t, autocommit=True)
         retention._assert_sweep_connection_contract(conn_ok)
