@@ -245,6 +245,8 @@ class _FalsyTuple(tuple):
 
 
 class _FlipMeta(type):
+    __hash__ = type.__hash__
+
     def __eq__(cls, other: object) -> bool:
         return other is timezone
 
@@ -277,6 +279,8 @@ class _FlipMetaTz(tzinfo, metaclass=_FlipMeta):
 
 
 class _MetaStrEq(type):
+    __hash__ = type.__hash__
+
     def __eq__(cls, other: object) -> bool:
         return other is str
 
@@ -290,6 +294,8 @@ class _MetaStrDict(dict, metaclass=_MetaStrEq):
 
 
 class _MetaBytesEq(type):
+    __hash__ = type.__hash__
+
     def __eq__(cls, other: object) -> bool:
         return other is bytes
 
@@ -300,6 +306,8 @@ class _MetaBytesBoom(metaclass=_MetaBytesEq):
 
 
 class _MetaListEq(type):
+    __hash__ = type.__hash__
+
     def __eq__(cls, other: object) -> bool:
         return other is list
 
