@@ -1857,6 +1857,13 @@ def console_card_export(
             # different words for two different card ids is an enumeration
             # oracle built out of an honest error message.
             raise HTTPException(status_code=404, detail=_FLAT_MISS) from None
+        except PermissionError as exc:
+            # Bulk person-data export over `blast_radius_cap` requires
+            # two-human dual-control authorization (`proof/export.py` checks
+            # card presence and checkpoints FIRST, so a nonexistent card still
+            # lands in the flat 404 branch above with zero enumeration oracle,
+            # and `PermissionError` carries zero PII).
+            raise HTTPException(status_code=403, detail=str(exc)) from None
         # E10.2: the export is itself an event. Sealed after the bundle is
         # read and before it leaves; a failed seal raises and nothing is
         # served (`access.py`, D4). Outside the `try`, so the flat 404's
