@@ -117,12 +117,25 @@ def _in_quiet_hours(local: datetime, quiet: dict) -> bool:
     return at >= start or at < end
 
 
+class CascadeOverflowError(ValueError, OverflowError):
+    """Raised when quiet-hours or cascade arithmetic exceeds Python's datetime/
+    timedelta bounds (#3516). Subclasses both `ValueError` (so callers expecting
+    typed input/boundary validation catch `ValueError`) and `OverflowError` (so
+    callers like `serious_event.plan_channels_under_mode` that translate
+    `OverflowError` -> `SeriousEventError` keep their exact contract)."""
+
+
 def _next_window_end(local: datetime, quiet: dict) -> datetime:
     end = time.fromisoformat(quiet["end"])
     release = local.replace(hour=end.hour, minute=end.minute, second=0,
                             microsecond=0)
     if release <= local:
-        release += timedelta(days=1)
+        try:
+            release += timedelta(days=1)
+        except OverflowError as exc:
+            raise CascadeOverflowError(
+                "quiet-hours release overflows datetime range"
+            ) from exc
     return release
 
 
@@ -153,7 +166,12 @@ def _validate_exact_clock(now: object, *, label: str = "now") -> tuple[datetime,
     except OverflowError as exc:
         raise ValueError(f"{label} overflows UTC datetime range") from exc
     now_utc = utc_naive.replace(tzinfo=timezone.utc)
-    out_tz = now.tzinfo if type(now.tzinfo) in (timezone, ZoneInfo) else timezone.utc
+    tz_type = type(now.tzinfo)
+    out_tz = (
+        now.tzinfo
+        if (tz_type is timezone or tz_type is ZoneInfo)
+        else timezone.utc
+    )
     return now_utc, out_tz
 
 
@@ -190,6 +208,12 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         raise ValueError("tenant_timezone must be an exact string or None")
     if type(cascade_window_minutes) is not int or cascade_window_minutes < 0:
         raise ValueError("cascade_window_minutes must be a non-negative exact int")
+    try:
+        timedelta(minutes=cascade_window_minutes)
+    except OverflowError as exc:
+        raise CascadeOverflowError(
+            "cascade_window_minutes overflows timedelta range"
+        ) from exc
     if type(quiet_hours) is not dict:
         raise ValueError("quiet_hours must be an exact dict")
     raw_start = quiet_hours.get("start")
@@ -231,10 +255,20 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
     base_utc = now_utc
     reason = unplaced_reason
     if held_class:
-        local = now_utc.astimezone(ZoneInfo(tenant_timezone))
+        try:
+            local = now_utc.astimezone(ZoneInfo(tenant_timezone))
+        except OverflowError as exc:
+            raise CascadeOverflowError(
+                "now overflows tenant timezone datetime range"
+            ) from exc
         if _in_quiet_hours(local, clean_quiet):
             release_local = _next_window_end(local, clean_quiet)
-            base_utc = release_local.astimezone(timezone.utc)
+            try:
+                base_utc = release_local.astimezone(timezone.utc)
+            except OverflowError as exc:
+                raise CascadeOverflowError(
+                    "quiet-hours release overflows UTC datetime range"
+                ) from exc
             reason = (f"held for quiet hours "
                       f"({clean_quiet['start']}–{clean_quiet['end']} "
                       f"{tenant_timezone}) — released "
@@ -255,8 +289,13 @@ def plan_channels(*, urgency: str | None, safety_adjacent: bool,
         parallel = harm_correction or safety_adjacent \
             or urgency in PARALLEL
         offset = 0 if parallel else cascade_window_minutes * i
-        at = base_utc + timedelta(minutes=offset)
-        deferred = at.astimezone(out_tz) if at > now_utc else None
+        try:
+            at = base_utc + timedelta(minutes=offset)
+            deferred = at.astimezone(out_tz) if at > now_utc else None
+        except OverflowError as exc:
+            raise CascadeOverflowError(
+                "cascade deferral overflows datetime range"
+            ) from exc
         # **THE PLAN'S REASON IS THE DECISION'S** — why this leg fires
         # when it does (an exemption, a hold, a stagger) — and the seal
         # records it per channel. The ROW's detail is the WAIT's alone;
