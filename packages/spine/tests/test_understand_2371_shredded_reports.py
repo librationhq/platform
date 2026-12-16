@@ -1225,9 +1225,15 @@ class RunsPostErasureDekContract(unittest.TestCase):
                     self._rows = [(None,)]
                     return
                 if (
-                    low.startswith("select report_id from spine.reports")
+                    low.startswith("select base, overlay from spine.cards")
+                    or low.startswith("select report_id from spine.reports")
                     or low.startswith("select hold_id, scope from spine.legal_holds")
                     or "from spine.retention_clocks" in low
+                    or "from spine.appeals" in low
+                    or "from spine.intake_overflow" in low
+                    or "from spine.staging_quarantine" in low
+                    or "correction.issued" in low
+                    or "from spine.notices" in low
                 ):
                     self._rows = []
                     return
@@ -1361,9 +1367,15 @@ class RunsPostErasureDekContract(unittest.TestCase):
                     self._rows = [(None,)]
                     return
                 if (
-                    low.startswith("select report_id from spine.reports")
+                    low.startswith("select base, overlay from spine.cards")
+                    or low.startswith("select report_id from spine.reports")
                     or low.startswith("select hold_id, scope from spine.legal_holds")
                     or "from spine.retention_clocks" in low
+                    or "from spine.appeals" in low
+                    or "from spine.intake_overflow" in low
+                    or "from spine.staging_quarantine" in low
+                    or "correction.issued" in low
+                    or "from spine.notices" in low
                 ):
                     self._rows = []
                     return
@@ -1474,7 +1486,9 @@ class RunsPostErasureDekContract(unittest.TestCase):
             def execute(self, sql: str, params=()):
                 low = _norm_sql(sql).lower()
                 ensure_ops.append((low, tuple(params)))
-                if "pg_advisory_xact_lock(" in low:
+                if "spine.current_tenant()" in low:
+                    self._rows = [(TENANT_A,)]
+                elif "pg_advisory_xact_lock(" in low:
                     self._rows = [(None,)]
                 elif low.startswith(
                     "select dek_id, wrapped_dek, shredded_at from spine.dek_registry"
@@ -1487,6 +1501,9 @@ class RunsPostErasureDekContract(unittest.TestCase):
                 return self._rows[0] if self._rows else None
 
         class _EnsureConn:
+            def transaction(self):
+                return _FakeTransaction()
+
             def cursor(self):
                 return _EnsureCursor()
 

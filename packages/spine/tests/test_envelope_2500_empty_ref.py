@@ -605,11 +605,17 @@ class _InMemoryEnvelopeCursor:
             self._rows = rows
             return
 
-        # shred_envelope #3198 legal-hold & retention-clock guard reads
+        # shred_envelope #3198 / #3266 legal-hold, retention-clock & mandatory hold guard reads
         if (
-            low.startswith("select report_id from spine.reports")
+            low.startswith("select base, overlay from spine.cards")
+            or low.startswith("select report_id from spine.reports")
             or low.startswith("select hold_id, scope from spine.legal_holds")
             or "from spine.retention_clocks" in low
+            or "from spine.appeals" in low
+            or "from spine.intake_overflow" in low
+            or "from spine.staging_quarantine" in low
+            or "correction.issued" in low
+            or "from spine.notices" in low
         ):
             self._rows = []
             return
