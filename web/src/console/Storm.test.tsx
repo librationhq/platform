@@ -8,7 +8,7 @@
  *  backlog arithmetic, shown-vs-total), the served order kept, the
  *  three content states, loading-is-nothing, and axe.
  */
-import { render, waitFor } from '@testing-library/react'
+import { fireEvent, render, waitFor, within } from '@testing-library/react'
 import axe from 'axe-core'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -219,6 +219,159 @@ describe('the queue, drawn whole in the ceremony\'s grammar', () => {
     )
     expect(serious).toEqual([])
   })
+})
+
+describe('PANEL-SITTING-1 — each waiting card links to its case room', () => {
+  it('renders a keyboard-focusable .ghost link per card with encoded href and distinct accessible name',
+    async () => {
+      const idA = '11111111-2222-4333-8444-555555555501'
+      const idSpecial = 'card/a&b=1#c?d'
+      serve(page({
+        rows: [
+          row({ card_id: idA, content_text: 'north ramp light is out' }),
+          row({ card_id: idSpecial, content_text: 'west door latch is jammed' }),
+        ],
+        total: 2,
+      }))
+      const { container } = render(<Storm />)
+      await waitFor(() => {
+        expect(container.textContent).toContain('north ramp light is out')
+      })
+
+      const cards = Array.from(container.querySelectorAll<HTMLElement>('.card.esccard'))
+      expect(cards).toHaveLength(2)
+
+      for (const [idx, expectedId] of [idA, idSpecial].entries()) {
+        const link = within(cards[idx]).getByRole('link', { name: `Open card ${expectedId}` })
+        expect(link.tagName).toBe('A')
+        expect(link.classList.contains('ghost')).toBe(true)
+        expect(link.tabIndex).toBe(0)
+        const href = link.getAttribute('href')
+        expect(href).toBe(`/console?card=${encodeURIComponent(expectedId)}`)
+        expect(new URL(href!, 'https://example.edu').searchParams.get('card')).toBe(expectedId)
+      }
+
+      const result = await axe.run(container)
+      const serious = result.violations.filter(
+        (v) => v.impact === 'serious' || v.impact === 'critical',
+      )
+      expect(serious).toEqual([])
+    })
+
+  it('keeps the case-room link across floored, withheld, and shredded rows', async () => {
+    serve(page({
+      rows: [
+        row({ card_id: 'c-floor', floored: true, content_text: 'floored report' }),
+        row({ card_id: 'c-shield', content_withheld: true, content_text: null }),
+        row({ card_id: 'c-shred', content_shredded: true, content_withheld: true, content_text: null }),
+      ],
+      total: 3,
+    }))
+    const { container } = render(<Storm />)
+    await waitFor(() => {
+      expect(container.textContent).toContain('floored report')
+    })
+
+    for (const id of ['c-floor', 'c-shield', 'c-shred']) {
+      const link = within(container).getByRole('link', { name: `Open card ${id}` })
+      expect(link.getAttribute('href')).toBe(`/console?card=${encodeURIComponent(id)}`)
+    }
+  })
+
+  it('renders no card link in the calm or refused states', async () => {
+    serve(page({ rows: [], total: 0 }))
+    const calm = render(<Storm />)
+    await waitFor(() => {
+      expect(calm.container.textContent).toContain('no cards waiting')
+    })
+    expect(calm.queryByRole('link')).toBeNull()
+    calm.unmount()
+
+    serve({ detail: 'the store is unreachable' }, 503)
+    const refused = render(<Storm />)
+    await waitFor(() => {
+      expect(refused.getByRole('status').textContent).toContain('unreachable')
+    })
+    expect(refused.queryByRole('link')).toBeNull()
+  })
+
+  it('intercepts unmodified primary clicks via onOpenCard without full reload, and lets modified/middle clicks navigate natively',
+    async () => {
+      const id = '11111111-2222-4333-8444-555555555509'
+      const onOpenCard = vi.fn()
+      serve(page({
+        rows: [row({ card_id: `  ${id}  `, content_text: 'east stairwell handrail loose' })],
+        total: 1,
+      }))
+      const { container } = render(<Storm onOpenCard={onOpenCard} />)
+      await waitFor(() => {
+        expect(container.textContent).toContain('east stairwell handrail loose')
+      })
+
+      const link = within(container).getByRole('link', { name: `Open card ${id}` })
+      expect(link.getAttribute('href')).toBe(`/console?card=${encodeURIComponent(id)}`)
+
+      // Modified or non-primary clicks must NOT preventDefault or invoke onOpenCard
+      for (const init of [
+        { button: 0, ctrlKey: true },
+        { button: 0, metaKey: true },
+        { button: 0, shiftKey: true },
+        { button: 0, altKey: true },
+        { button: 1 },
+      ]) {
+        const ev = new MouseEvent('click', { bubbles: true, cancelable: true, ...init })
+        link.dispatchEvent(ev)
+        expect(ev.defaultPrevented).toBe(false)
+      }
+      expect(onOpenCard).not.toHaveBeenCalled()
+
+      // Already-prevented click is ignored
+      const alreadyPrevented = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+      alreadyPrevented.preventDefault()
+      link.dispatchEvent(alreadyPrevented)
+      expect(onOpenCard).not.toHaveBeenCalled()
+
+      // Unmodified primary click calls preventDefault and invokes onOpenCard with trimmed card_id
+      const primary = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+      link.dispatchEvent(primary)
+      expect(primary.defaultPrevented).toBe(true)
+      expect(onOpenCard).toHaveBeenCalledExactlyOnceWith(id)
+    })
+
+  it('omits the .actrow card link when card_id is empty, whitespace-only, dot-segment, or non-string',
+    async () => {
+      serve(page({
+        rows: [
+          row({ card_id: '', content_text: 'empty card id row' }),
+          row({ card_id: '   ', content_text: 'blank card id row' }),
+          row({ card_id: '.', content_text: 'dot card id row' }),
+          row({ card_id: '..', content_text: 'dotdot card id row' }),
+          row({ card_id: null, content_text: 'null card id row' }),
+          row({ card_id: 42, content_text: 'numeric card id row' }),
+        ],
+        total: 6,
+      }))
+      const { container } = render(<Storm onOpenCard={vi.fn()} />)
+      await waitFor(() => {
+        expect(container.textContent).toContain('empty card id row')
+      })
+
+      expect(container.querySelectorAll('.card.esccard')).toHaveLength(6)
+      expect(container.querySelectorAll('.actrow')).toHaveLength(0)
+      expect(within(container).queryAllByRole('link')).toHaveLength(0)
+
+      // Standalone mount without onOpenCard does not suppress default link navigation
+      const validId = '11111111-2222-4333-8444-555555555510'
+      serve(page({ rows: [row({ card_id: validId, content_text: 'standalone valid card' })], total: 1 }))
+      const standalone = render(<Storm />)
+      await waitFor(() => {
+        expect(standalone.container.textContent).toContain('standalone valid card')
+      })
+      const link = within(standalone.container).getByRole('link', { name: `Open card ${validId}` })
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+      fireEvent(link, ev)
+      expect(ev.defaultPrevented).toBe(false)
+    })
 })
 
 // ── W-1 · a LIST-shaped `detail` is no sentence (doors 4466 A5, 4472 A1) ────

@@ -1040,12 +1040,30 @@ function ThisSeat(
 // edit. The one consequence, stated because it is real: under
 // `createMemoryHistory` (the render harness) the two diverge, so a test that
 // wants a card sets `window.history.replaceState` rather than a route param.
+const cardHref = (cardId: string) => `/console?card=${encodeURIComponent(cardId)}`
+
 function askedCard(): string | null {
-  return new URLSearchParams(window.location.search).get('card')
+  const raw = new URLSearchParams(window.location.search).get('card')
+  if (raw === null) return null
+  const trimmed = raw.trim()
+  return trimmed.length > 0 && trimmed !== '.' && trimmed !== '..' ? trimmed : null
 }
 
 export function ConsoleShell() {
-  const card = askedCard()
+  const [card, setCard] = useState<string | null>(() => askedCard())
+  useEffect(() => {
+    const syncCard = () => setCard(askedCard())
+    window.addEventListener('popstate', syncCard)
+    return () => { window.removeEventListener('popstate', syncCard) }
+  }, [])
+  const openCard = useCallback((cardId: string) => {
+    const next = cardId.trim()
+    if (!next || next === '.' || next === '..') return
+    if (askedCard() !== next) {
+      window.history.pushState(null, '', cardHref(next))
+    }
+    setCard(next)
+  }, [])
   const captureCheckSeqRef = useRef<() => number>(() => 0)
   const {
     seat, refresh, recheck, endFromError, endLive, switchSeat,
@@ -1338,7 +1356,7 @@ export function ConsoleShell() {
               member's own words and is gated); its
               rows offer no acts (the act ceremonies are their own arc,
               in the escalations grammar, with the seat's name). */}
-          {reading && <Storm />}
+          {reading && <Storm onOpenCard={openCard} />}
           {/* THE DISPATCHER LANE stands FOURTH (founder ruling 2026-08-29,
               "one lane, both organs"): the pages the lane sent and the
               assignments §5.4 named, each awaiting a named answer. It sits
@@ -1377,6 +1395,7 @@ export function ConsoleShell() {
               signed cookie, never from this prop. */}
           {reading && card && (
             <CaseRoom
+              key={`caseroom:${card}`}
               cardId={card}
               seat={who}
             />
@@ -1418,7 +1437,7 @@ export function ConsoleShell() {
           {reading && card && <SessionRead session={seat} cardId={card}>
             <Holds cardId={card} seat={who} />
           </SessionRead>}
-          {reading && card && <LateDisposition cardId={card} session={seat} />}
+          {reading && card && <LateDisposition key={`late-disposition:${card}`} cardId={card} session={seat} />}
           {reading && card && <SessionRead session={seat} cardId={card}>
             <Ledger cardId={card} seat={who} />
           </SessionRead>}
