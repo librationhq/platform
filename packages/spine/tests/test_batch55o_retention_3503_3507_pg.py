@@ -59,7 +59,7 @@ from packages.spine.store.fold import fold_staging  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 T1 = db_util.TENANT
-T0 = datetime(2026, 12, 16, 10, 0, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 6, 15, 9, 0, 0, tzinfo=timezone.utc)
 CANARY_MARKER = "secret-opaque-marker-55o-pg"
 
 
