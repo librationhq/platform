@@ -63,9 +63,12 @@ FREE_CLASSES = ("PROSE", "TOOL")  # need nothing, unless a test of the base name
 UNREADABLE = object()  # --tree was given and its tests could not be scanned
 
 
+_WALLED = {k: any(f in v for f in ASKED) for k, v in NEEDS.items()}
+
+
 def walled(klass):
     """A class that asks for an approval, the founder's or an approver's: a wall."""
-    return any(f in NEEDS[klass] for f in ASKED)
+    return _WALLED[klass]
 
 
 def _any_case(klass):
@@ -401,22 +404,84 @@ def read_tests(tree, m):
     return dict(sorted(found.items()))
 
 
-_WORD = re.compile(r"[^\s\"'`()\[\]{}<>,;:|*?!\\/]+")  # a run of characters a file name is made of
-_words = {}  # id(tests) -> (tests, every distinct word of its texts joined by newlines, {base name: answer})
+_words = {}  # id(tests) -> (tests, index)
+_MAX_CHAR_BUCKETS = 64
+_MAX_TAIL_BUCKETS = 32
+_MAX_TAIL_TRACKED = 1024
+_TAIL_THRESHOLD = 4
+
+
+def _build_word_index(tests):
+    tokens = set()
+    for text in tests.values():
+        tokens.update(text.split())
+    token_list = list(tokens)
+    present_chars = set("".join(token_list))
+    freq = {}
+    for w in token_list[::16]:
+        for ch in set(w):
+            freq[ch] = freq.get(ch, 0) + 1
+    return {
+        "tokens": tokens,
+        "token_list": token_list,
+        "present_chars": present_chars,
+        "freq": freq,
+        "by_char": {},
+        "by_tail": {},
+        "tail_hits": {},
+        "joined": None,
+        "answers": {},
+    }
+
+
+def _token_contains(name, idx):
+    """True iff whitespace-free `name` is a substring of some token in `idx['tokens']`."""
+    if name in idx["tokens"]:
+        return True
+    if not idx["present_chars"].issuperset(name):
+        return False
+    tail = name[-3:] if len(name) >= 3 else ""
+    if tail:
+        by_tail = idx["by_tail"]
+        if tail in by_tail:
+            return name in by_tail[tail]
+        tail_hits = idx["tail_hits"]
+        if len(by_tail) < _MAX_TAIL_BUCKETS and (tail in tail_hits or len(tail_hits) < _MAX_TAIL_TRACKED):
+            hits = tail_hits.get(tail, 0) + 1
+            tail_hits[tail] = hits
+            if hits >= _TAIL_THRESHOLD:
+                sub = "\n".join(w for w in idx["token_list"] if tail in w)
+                by_tail[tail] = sub
+                if len(by_tail) == _MAX_TAIL_BUCKETS:
+                    tail_hits.clear()
+                return name in sub
+    rch = min(name, key=lambda c: idx["freq"].get(c, 0))
+    by_char = idx["by_char"]
+    if rch in by_char:
+        return name in by_char[rch]
+    if len(by_char) < _MAX_CHAR_BUCKETS:
+        sub = "\n".join(w for w in idx["token_list"] if rch in w)
+        by_char[rch] = sub
+        return name in sub
+    if idx["joined"] is None:
+        idx["joined"] = "\n".join(idx["token_list"])
+    return name in idx["joined"]
 
 
 def named_by(path, tests):
     """The first test file, in order, whose text holds the path or its base name, or None. A text that holds the
-    path holds its base name, so the base name decides. The words of all the tests are collected ONCE; a base name
-    made of word characters that is in none of them is in no text, and no file is searched for it."""
+    path holds its base name, so the base name decides. The whitespace-delimited tokens of all tests are collected
+    ONCE; a whitespace-free base name that is a substring of none of them is in no text, and no file is searched
+    for it."""
     name = path.rstrip("/").rsplit("/", 1)[-1] or _norm(path) or path
     if not name:
         return None
     if id(tests) not in _words or _words[id(tests)][0] is not tests:
-        _words[id(tests)] = (tests, "\n".join({w for text in tests.values() for w in _WORD.findall(text)}), {})
-    _, words, answers = _words[id(tests)]
+        _words[id(tests)] = (tests, _build_word_index(tests))
+    _, idx = _words[id(tests)]
+    answers = idx["answers"]
     if name not in answers:
-        absent = _WORD.fullmatch(name) and name not in words
+        absent = not any(c.isspace() for c in name) and not _token_contains(name, idx)
         answers[name] = None if absent else next((rel for rel, text in tests.items() if name in text), None)
     return answers[name]
 
