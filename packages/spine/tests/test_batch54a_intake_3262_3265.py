@@ -556,6 +556,87 @@ class Batch54AIssue3262SubclassAndThrottleTest(unittest.TestCase):
             )
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
+        # R1 P2-1: cumulative serialized char/digit budget must reject
+        # `[10**4300 - 1] * 9990` (43 MB) fast BEFORE json.dumps().
+        huge_int_list = [10**4300 - 1] * 9990
+        huge_prov = {"source": "member_web", "chain": huge_int_list}
+        t0 = time.perf_counter()
+        with self.assertRaises(ValueError):
+            damper._validate(
+                source_channel="member_web",
+                verification_tier="unverified",
+                content_text="Routine fictional report.",
+                provenance=huge_prov,
+            )
+        elapsed_huge = time.perf_counter() - t0
+        self.assertLess(
+            elapsed_huge,
+            0.05,
+            f"cumulative int payload validation took {elapsed_huge:.3f}s",
+        )
+        with self.assertRaises(ValueError):
+            damper.submit_report(
+                conn,
+                tenant_id=TENANT_A,
+                source_channel="member_web",
+                reporter_ref="member-a@example.edu",
+                verification_tier="unverified",
+                content_text="Routine fictional report.",
+                provenance=huge_prov,
+            )
+        self.assertFalse(conn.lock_acquired)
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Shared large string amplification (`["x" * 20_000] * 100` = 2 MiB) also refused fast.
+        huge_str_prov = {"source": "member_web", "chain": ["x" * 20_000] * 100}
+        with self.assertRaises(ValueError):
+            damper._validate(
+                source_channel="member_web",
+                verification_tier="unverified",
+                content_text="Routine fictional report.",
+                provenance=huge_str_prov,
+            )
+
+    def test_3262_r1_p2_readmit_quarantined_refuses_c0_bidi_and_line_sep_in_reason_and_operator(self):
+        # R1 P2-2: C0 controls (\n, \r, \t, \x1b), line/paragraph separators
+        # (U+2028, U+2029), and 0109 bidi controls (U+202E, U+2066) must raise
+        # deterministic ValueError before SQL CAS (never SQL CheckViolation or
+        # LookupError leak).
+        forbidden_samples = (
+            ("newline", "fictional\nreason"),
+            ("cr", "fictional\rreason"),
+            ("tab", "fictional\treason"),
+            ("ansi_esc", "fictional\x1breason"),
+            ("line_sep", "fictional\u2028reason"),
+            ("para_sep", "fictional\u2029reason"),
+            ("bidi_rlo", "fictional\u202ereason"),
+            ("bidi_lri", "fictional\u2066reason"),
+        )
+        for label, bad_line in forbidden_samples:
+            with self.subTest(field="reason", case=label):
+                conn = _TrackingConn(session_tenant=TENANT_A, autocommit=True)
+                with self.assertRaises(ValueError):
+                    damper.readmit_quarantined(
+                        conn,
+                        tenant_id=TENANT_A,
+                        quarantine_id=QID_1,
+                        operator_ref="op-a@example.edu",
+                        reason=bad_line,
+                    )
+                # Only `SELECT spine.current_tenant()` should have run (never CAS UPDATE).
+                self.assertEqual(len(conn.executed), 1)
+            with self.subTest(field="operator_ref", case=label):
+                conn = _TrackingConn(session_tenant=TENANT_A, autocommit=True)
+                with self.assertRaises(ValueError):
+                    damper.readmit_quarantined(
+                        conn,
+                        tenant_id=TENANT_A,
+                        quarantine_id=QID_1,
+                        operator_ref=bad_line,
+                        reason="fictional valid reason",
+                    )
+                self.assertEqual(len(conn.executed), 1)
+
     def test_3262_p2_nul_and_surrogates_refused_in_channels_and_content_key(self):
         conn = _TrackingConn(session_tenant=TENANT_A, autocommit=False)
         for bad_ch in ("member_web\x00", "member_web\ud800", "\udfff"):
@@ -903,6 +984,14 @@ class Batch54AIssue3265StretchedTripwireRecallTest(unittest.TestCase):
             "\u2019trappped\u2019",
             # Quoted contraction with inner apostrophe
             "'I can'ttt breathe'",
+            # R1 P1-1: unspaced-quote stretched double-letter emergencies (7/7)
+            "he said'bleeeding'",
+            "she yelled'killll myself'",
+            "it's'colllapsed'",
+            "he's'druggged'",
+            "a'shooooting in the hall'",
+            "student's'trappped'",
+            "don't'roooofie'",
         )
         for body in cases:
             with self.subTest(body=body):

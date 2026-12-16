@@ -1036,28 +1036,10 @@ def _collapse_stretched_double_window(
         if m.start() < last:
             continue
         start = m.start()
-        while start > last and (
-            window[start - 1].isalnum()
-            or (
-                window[start - 1] == "'"
-                and start - 2 >= last
-                and window[start - 2].isalnum()
-                and start < n
-                and window[start].isalnum()
-            )
-        ):
+        while start > last and window[start - 1].isalnum():
             start -= 1
         end = m.end()
-        while end < n and (
-            window[end].isalnum()
-            or (
-                window[end] == "'"
-                and end > start
-                and window[end - 1].isalnum()
-                and end + 1 < n
-                and window[end + 1].isalnum()
-            )
-        ):
+        while end < n and window[end].isalnum():
             end += 1
         out.append(window[last:start])
         token = window[start:end]

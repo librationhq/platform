@@ -96,7 +96,11 @@ from packages.spine.intake.intake import (
     intake_report,
 )
 from packages.spine.intake.tripwire import _EXTRA_INVISIBLE as _TRIPWIRE_EXTRA_INVISIBLE
-from packages.spine.reasons import has_visible_character, require_canonical_uuid
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -2043,20 +2047,26 @@ def readmit_quarantined(conn, *, tenant_id: str, quarantine_id: str,
             quarantine_id = require_canonical_uuid(
                 quarantine_id, field="quarantine_id"
             )
-            if type(operator_ref) is not str or not has_visible_character(operator_ref):
-                raise ValueError(
+            require_visible_single_line(
+                operator_ref,
+                field="operator_ref",
+                empty_message=(
                     "a destroyed report is put back by a NAMED human — a payload that "
                     "re-enters intake on nobody's authority is the machine quietly "
                     "undoing its own destruction with no one accountable for the "
-                    "judgment")
-            _require_storable_text(operator_ref, field="operator_ref")
-            if type(reason) is not str or not has_visible_character(reason):
-                raise ValueError(
+                    "judgment"
+                ),
+            )
+            require_visible_single_line(
+                reason,
+                field="reason",
+                empty_message=(
                     "re-admitting carries its reason: why the recorded reason was "
                     "wrong about this payload, or why the defect behind it is cured. "
                     "A report put back with no account is a judgment nobody can "
-                    "review")
-            _require_storable_text(reason, field="reason")
+                    "review"
+                ),
+            )
             # THE CAS. The three columns move TOGETHER — 0101's
             # `staging_quarantine_reconciled_together` refuses any other
             # shape, so this statement is the only spelling the schema

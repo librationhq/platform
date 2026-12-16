@@ -19,6 +19,7 @@ from packages.spine.tenancy import assert_session_tenant
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 _MAX_JSON_DEPTH = 32
 _MAX_JSON_NODES = 10_000
+_MAX_PAYLOAD_CHARS = 1_048_576
 _MAX_INT_DIGITS = 4300
 _MAX_INT_ABS = 10**_MAX_INT_DIGITS - 1
 _MAX_INT_BITS = _MAX_INT_ABS.bit_length()
@@ -59,10 +60,11 @@ def _materialize_json_value(
     """Recursively validate and materialize a JSON-compatible value using exact
     built-in types only (no `str`/`dict`/`list`/`int`/`bool`/`float`
     subclasses), rejecting NUL bytes, lone surrogates, non-finite floats,
-    oversized integers (>4300 digits), excessive depth, and exponential
-    shared-DAG node amplification (#3262)."""
+    oversized integers (>4300 digits), excessive depth, exponential shared-DAG
+    node amplification, and cumulative serialized payload amplification
+    (>1 MiB) before `json.dumps()` runs (#3262)."""
     if _budget is None:
-        _budget = [_MAX_JSON_NODES]
+        _budget = [_MAX_JSON_NODES, _MAX_PAYLOAD_CHARS]
     _budget[0] -= 1
     if _budget[0] < 0:
         raise ValueError(
@@ -71,22 +73,55 @@ def _materialize_json_value(
     if _depth > _MAX_JSON_DEPTH:
         raise ValueError(f"{field} nesting depth exceeds maximum ({_MAX_JSON_DEPTH})")
     t = type(value)
-    if value is None or t is bool:
+    if value is None:
+        _budget[1] -= 5
+        if _budget[1] < 0:
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+            )
+        return value
+    if t is bool:
+        _budget[1] -= 6
+        if _budget[1] < 0:
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+            )
         return value
     if t is int:
-        if value.bit_length() > _MAX_INT_BITS or abs(value) > _MAX_INT_ABS:
+        bits = value.bit_length()
+        if bits > _MAX_INT_BITS or abs(value) > _MAX_INT_ABS:
             raise ValueError(
                 f"{field} integer exceeds maximum allowed magnitude "
                 f"({_MAX_INT_DIGITS} digits)"
+            )
+        _budget[1] -= bits * 30103 // 100000 + 3
+        if _budget[1] < 0:
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
             )
         return value
     if t is float:
         if not math.isfinite(value):
             raise ValueError(f"{field} must not contain non-finite floats")
+        _budget[1] -= 26
+        if _budget[1] < 0:
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+            )
         return value
     if t is str:
+        _budget[1] -= len(value) + 3
+        if _budget[1] < 0:
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+            )
         return _require_storable_text(value, field=field)
     if t is list:
+        _budget[1] -= 3
+        if _budget[1] < 0:
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+            )
         return [
             _materialize_json_value(
                 item, field=field, _depth=_depth + 1, _budget=_budget
@@ -94,6 +129,11 @@ def _materialize_json_value(
             for item in value
         ]
     if t is dict:
+        _budget[1] -= 3
+        if _budget[1] < 0:
+            raise ValueError(
+                f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+            )
         out: dict[str, Any] = {}
         for k, v in value.items():
             _budget[0] -= 1
@@ -103,6 +143,11 @@ def _materialize_json_value(
                 )
             if type(k) is not str:
                 raise ValueError(f"{field} keys must be exact str")
+            _budget[1] -= len(k) + 4
+            if _budget[1] < 0:
+                raise ValueError(
+                    f"{field} exceeds maximum serialized payload size ({_MAX_PAYLOAD_CHARS} chars)"
+                )
             _require_storable_text(k, field=f"{field} key")
             out[k] = _materialize_json_value(
                 v, field=field, _depth=_depth + 1, _budget=_budget
@@ -118,7 +163,10 @@ def _materialize_provenance(provenance: object) -> dict[str, Any]:
     if type(provenance) is not dict:
         raise ValueError("provenance must be an object (§5.0)")
     clean = _materialize_json_value(
-        provenance, field="provenance", _depth=0, _budget=[_MAX_JSON_NODES]
+        provenance,
+        field="provenance",
+        _depth=0,
+        _budget=[_MAX_JSON_NODES, _MAX_PAYLOAD_CHARS],
     )
     for leg in ("source", "chain"):
         if leg not in clean:
