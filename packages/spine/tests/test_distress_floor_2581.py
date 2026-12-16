@@ -1097,20 +1097,39 @@ class DistressFloor2581Contract(unittest.TestCase):
                         patch.object(route_apply, "_card_is_elevated", return_value=False)
                     )
                     stack.enter_context(patch.object(route_apply, "commit_action", commit_spy))
-                    route_apply.route_card(
-                        conn,
-                        tenant_id=spelling,
-                        card_id=CARD_1,
-                        issue_class="access.entrance",
-                        entities=["bldg-aspen"],
-                        urgency="routine",
-                        calendar_window="business_hours",
-                        now=FIXED_NOW,
-                        on_distress=lambda: distress_cb.append(True),
-                    )
-                self.assertEqual(seen_urgency[-1], "critical")
-                self.assertEqual(distress_cb, [True])
-                self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
+                    if label == "urn_uuid":
+                        # #3315: route_card canonicalizes tenant_id via
+                        # require_canonical_uuid and refuses non-PostgreSQL
+                        # urn:uuid: spellings cleanly with ValueError.
+                        with self.assertRaises(ValueError):
+                            route_apply.route_card(
+                                conn,
+                                tenant_id=spelling,
+                                card_id=CARD_1,
+                                issue_class="access.entrance",
+                                entities=["bldg-aspen"],
+                                urgency="routine",
+                                calendar_window="business_hours",
+                                now=FIXED_NOW,
+                                on_distress=lambda: distress_cb.append(True),
+                            )
+                        commit_spy.assert_not_called()
+                        self.assertEqual(distress_cb, [])
+                    else:
+                        route_apply.route_card(
+                            conn,
+                            tenant_id=spelling,
+                            card_id=CARD_1,
+                            issue_class="access.entrance",
+                            entities=["bldg-aspen"],
+                            urgency="routine",
+                            calendar_window="business_hours",
+                            now=FIXED_NOW,
+                            on_distress=lambda: distress_cb.append(True),
+                        )
+                        self.assertEqual(seen_urgency[-1], "critical")
+                        self.assertEqual(distress_cb, [True])
+                        self.assertIs(commit_spy.call_args.args[4].get("intake_distress"), True)
 
             # (d) _seal_pipeline
             with self.subTest(entry="_seal_pipeline", spelling=label):
