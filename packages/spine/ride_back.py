@@ -76,7 +76,7 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
-from packages.spine.route.apply import ActionRefused, commit_action
+from packages.spine.route.apply import ActionRefused, _an_alarm_waits, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import (RIDE_BACK_CLASS, leaf_and_class,
@@ -163,36 +163,23 @@ _ASK = ("SELECT a.ask_id, a.card_id, a.report_id, a.approval_id, a.leaf, "
         "AND ")
 _ACTOR = {"type": "system_job", "ref": "worker.ride_back"}
 _log = logging.getLogger(__name__)
-#: Atomic single-statement `#690` waiting-alarm probe (#3387): acquires the
-#: non-blocking shared advisory xact lock on `f"{tenant_id}:member_web"` and,
-#: only if granted, checks `spine.intake_overflow` via migration 0155's
-#: leakproof generated `contested_report_id` index in the SAME statement.
-#: Holding both in one statement prevents xact-lock release between statements
-#: on `autocommit=True` callers while retaining the lock through commit inside
-#: explicit transactions.
-_WAITING_ALARM_PROBE_SQL = (
-    "SELECT CASE WHEN pg_try_advisory_xact_lock_shared(hashtext(%s)) "
-    "THEN EXISTS (SELECT 1 FROM spine.intake_overflow o "
-    "JOIN spine.reports r ON r.tenant_id = o.tenant_id "
-    "AND r.report_id = o.contested_report_id "
-    "WHERE o.tenant_id = %s AND o.drained_at IS NULL "
-    "AND o.priority = 'tripwire_lexicon' "
-    "AND o.contested_report_id IS NOT NULL "
-    "AND r.card_id = %s) "
-    "ELSE NULL END"
-)
 
 
 def _waiting_alarm_state(cur, tenant_id: str, card_id: str) -> bool | None:
-    """Return `None` if the web door holds the exclusive lock, `True` if a
-    tripwire alarm for any report on `card_id` waits in `spine.intake_overflow`,
-    or `False` otherwise."""
-    cur.execute(
-        _WAITING_ALARM_PROBE_SQL,
-        (f"{tenant_id}:member_web", tenant_id, card_id),
-    )
-    row = cur.fetchone()
-    return None if row is None else row[0]
+    """Probe `#690` waiting alarms via `route.apply._an_alarm_waits` inside a
+    transaction so Statement 1 acquires `pg_try_advisory_xact_lock_shared`
+    and Statement 2 reads `spine.intake_overflow` under a fresh post-lock
+    `READ COMMITTED` snapshot (never a stale pre-lock single-statement
+    snapshot, and never releasing the xact lock between statements on
+    `autocommit=True`)."""
+    conn = getattr(cur, "connection", None)
+    info = getattr(conn, "info", None)
+    if (conn is not None
+            and getattr(conn, "autocommit", False)
+            and getattr(info, "transaction_status", None) == TransactionStatus.IDLE):
+        with conn.transaction():
+            return _an_alarm_waits(cur, tenant_id, card_id)
+    return _an_alarm_waits(cur, tenant_id, card_id)
 
 
 def _human(ref: str) -> dict:
@@ -291,9 +278,10 @@ def askable(cur, tenant_id: str, card_id: str, *,
         return False, "overlay"
     # #690 + #3387: a queued 911/tripwire alarm in `spine.intake_overflow`
     # holds the card before the drain engages `overlay = 'engaged'`. Probe
-    # atomically in one statement under the canonical `{tenant_id}:member_web`
-    # shared advisory xact lock, failing closed when the door is writing
-    # (`door_busy`) or an alarm waits (`waiting_alarm`).
+    # via `route.apply._an_alarm_waits` (two statements inside a transaction
+    # so the overflow read sees a fresh post-lock `READ COMMITTED` snapshot
+    # while holding the canonical `{tenant_id}:member_web` shared advisory
+    # xact lock), failing closed on `door_busy` or `waiting_alarm`.
     waits = _waiting_alarm_state(cur, tenant_id, card_id)
     if waits is None:
         return False, "door_busy"

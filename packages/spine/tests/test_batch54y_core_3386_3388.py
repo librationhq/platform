@@ -50,9 +50,12 @@ import socket
 import sys
 import threading
 import time
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 import uuid
+
+from psycopg.pq import TransactionStatus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -425,9 +428,6 @@ class _AskableFakeCursor:
             return
         if compact.startswith("SELECT base, resolve, overlay, protect FROM spine.cards"):
             self._rows = [self.card_row] if self.card_row is not None else []
-            return
-        if "pg_try_advisory_xact_lock_shared" in compact and "FROM spine.intake_overflow" in compact:
-            self._rows = [(None if not self.door_lock_ok else self.alarm_waits,)]
             return
         if "pg_try_advisory_xact_lock_shared" in compact:
             self._rows = [(self.door_lock_ok,)]
@@ -884,17 +884,20 @@ class RideBack3387OfflineTests(unittest.TestCase):
                         cur, TENANT_A.upper(), CARD_A.upper(), at=phase
                     )
                 self.assertEqual((ok, term), (False, "waiting_alarm"))
-                # [P1-3]: single atomic SQL probe holds xact lock across overflow check.
-                atomic_calls = [
-                    (sql, p) for sql, p in cur.executed
-                    if "pg_try_advisory_xact_lock_shared" in sql and "FROM spine.intake_overflow" in sql
+                # Round 3 [P1-1]: two separate statements via route.apply._an_alarm_waits
+                # so Statement 2 gets a fresh post-lock READ COMMITTED snapshot.
+                lock_calls = [
+                    p for sql, p in cur.executed if "pg_try_advisory_xact_lock_shared" in sql
                 ]
-                self.assertEqual(len(atomic_calls), 1)
-                self.assertEqual(atomic_calls[0][1], (f"{TENANT_A}:member_web", TENANT_A, CARD_A))
+                ov_calls = [
+                    p for sql, p in cur.executed if "FROM spine.intake_overflow" in sql
+                ]
+                self.assertEqual(lock_calls, [(f"{TENANT_A}:member_web",)])
+                self.assertEqual(ov_calls, [(TENANT_A, CARD_A)])
                 # [P0-2]: assert_session_tenant runs strictly first.
                 self.assertEqual(cur.executed[0][0], "SELECT spine.current_tenant()")
 
-        # 2. Door lock busy -> (False, "door_busy")
+        # 2. Door lock busy -> (False, "door_busy") without executing overflow query
         for phase in ("approve", "send", "answer", "withdraw"):
             with self.subTest(mode="door_busy", phase=phase):
                 cur = _AskableFakeCursor(door_lock_ok=False, alarm_waits=False)
@@ -905,11 +908,10 @@ class RideBack3387OfflineTests(unittest.TestCase):
                 ):
                     ok, term = ride_back.askable(cur, TENANT_A, CARD_A, at=phase)
                 self.assertEqual((ok, term), (False, "door_busy"))
-                atomic_calls = [
-                    p for sql, p in cur.executed
-                    if "pg_try_advisory_xact_lock_shared" in sql and "FROM spine.intake_overflow" in sql
-                ]
-                self.assertEqual(atomic_calls, [(f"{TENANT_A}:member_web", TENANT_A, CARD_A)])
+                self.assertFalse(
+                    any("FROM spine.intake_overflow" in sql for sql, _ in cur.executed),
+                    "must fail closed immediately without querying overflow when door lock busy",
+                )
 
         # 3. Positive control: no waiting alarm & door lock acquired -> (True, None)
         cur_ok = _AskableFakeCursor(door_lock_ok=True, alarm_waits=False)
@@ -1027,6 +1029,57 @@ class RideBack3387OfflineTests(unittest.TestCase):
             ride_back.receivable(conn, evil, ASK_A)
         with self.assertRaises(ValueError):
             ride_back.attestation_refusal(conn, evil, CARD_A)
+
+    def test_waiting_alarm_state_wraps_autocommit_idle_in_transaction_and_reuses_intrans(self):
+        """Round 3 [P1-1]: autocommit=True+IDLE opens conn.transaction() around two-statement
+        _an_alarm_waits; INTRANS and autocommit=False reuse caller's transaction directly."""
+
+        def _make_cursor(autocommit: bool, status: TransactionStatus):
+            events: list[str] = []
+
+            class _TxConn:
+                def __init__(self):
+                    self.autocommit = autocommit
+                    self.info = SimpleNamespace(transaction_status=status)
+
+                @contextmanager
+                def transaction(self):
+                    events.append("tx_enter")
+                    self.info.transaction_status = TransactionStatus.INTRANS
+                    try:
+                        yield
+                    finally:
+                        self.info.transaction_status = status
+                        events.append("tx_exit")
+
+            cur = _AskableFakeCursor(door_lock_ok=True, alarm_waits=True)
+            cur.connection = _TxConn()
+            orig_exec = cur.execute
+
+            def _tracked_exec(sql, params=()):
+                if "pg_try_advisory_xact_lock_shared" in sql:
+                    events.append("lock_stmt")
+                elif "FROM spine.intake_overflow" in sql:
+                    events.append("overflow_stmt")
+                return orig_exec(sql, params)
+
+            cur.execute = _tracked_exec
+            return cur, events
+
+        # 1. autocommit=True & IDLE -> wraps both statements inside conn.transaction().
+        cur_auto, ev_auto = _make_cursor(True, TransactionStatus.IDLE)
+        self.assertTrue(ride_back._waiting_alarm_state(cur_auto, TENANT_A, CARD_A))
+        self.assertEqual(ev_auto, ["tx_enter", "lock_stmt", "overflow_stmt", "tx_exit"])
+
+        # 2. autocommit=True & INTRANS -> stays in caller's open transaction (no extra tx).
+        cur_in, ev_in = _make_cursor(True, TransactionStatus.INTRANS)
+        self.assertTrue(ride_back._waiting_alarm_state(cur_in, TENANT_A, CARD_A))
+        self.assertEqual(ev_in, ["lock_stmt", "overflow_stmt"])
+
+        # 3. autocommit=False & IDLE -> lets driver begin caller's implicit tx (no extra tx).
+        cur_noauto, ev_noauto = _make_cursor(False, TransactionStatus.IDLE)
+        self.assertTrue(ride_back._waiting_alarm_state(cur_noauto, TENANT_A, CARD_A))
+        self.assertEqual(ev_noauto, ["lock_stmt", "overflow_stmt"])
 
     def test_checked_and_withdraw_handle_waiting_alarm_vs_door_busy(self):
         ask = self._make_ask(state="approved")
