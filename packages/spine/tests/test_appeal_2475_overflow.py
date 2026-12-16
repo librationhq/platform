@@ -819,7 +819,7 @@ class AppealOverflowThrottleLogUnitTest(unittest.TestCase):
         report_lock = self.store.lock_keys[-1]
         self.assertEqual(report_lock, f"{T1}:member_web")
 
-        spellings = (T1.upper(), f"{{{T1}}}", f"urn:uuid:{T1}")
+        spellings = (T1.upper(), f"{{{T1}}}", T1.replace("-", ""))
         queued_oids = set()
         for idx, spelling in enumerate(spellings):
             with self.subTest(spelling=spelling):
@@ -842,6 +842,22 @@ class AppealOverflowThrottleLogUnitTest(unittest.TestCase):
                     f"{self.store.lock_keys!r} != damper.submit_report()'s {report_lock!r}",
                 )
                 queued_oids.add(out["overflow_id"])
+
+        # #3451: non-PostgreSQL urn:uuid: is refused cleanly with ValueError
+        # before acquiring any advisory lock or inserting overflow rows.
+        self.store.lock_keys.clear()
+        with self.assertRaises(ValueError):
+            appeal.submit_appeal(
+                self.conn,
+                tenant_id=f"urn:uuid:{T1}",
+                by="lock-urn@example.edu",
+                words="Non-PostgreSQL urn:uuid: must fail closed.",
+                where="Hall URN",
+                when="today",
+                provenance={"source": "member_web", "chain": "direct",
+                            "time": self.store.now.isoformat()},
+            )
+        self.assertEqual(self.store.lock_keys, [])
 
         # All 3 queued entries are visible under both lowercase and uppercase tenant reads.
         lower_oids = {r["overflow_id"] for r in damper.read_throttle_log(self.conn, tenant_id=T1)}

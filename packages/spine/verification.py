@@ -178,6 +178,8 @@ three happen.
 from __future__ import annotations
 
 import json
+import math
+import re
 import uuid
 from typing import Any, NamedTuple
 
@@ -232,23 +234,36 @@ def walk_facts(cur, tenant_id: str, card_id: str) -> WalkFacts | None:
     Nothing else of the payload is returned: `implicated_scope`, the path
     and the owner stay in the sealed record (apply.py, W6-3). The work
     order's packet (`workorder/store.py::compose_packet`) and the
-    reporter's place (`ride_back._place_of`) both read this."""
+    reporter's place (`ride_back._place_of`) both read this.
+
+    Selects the newest row carrying key `'reached'` (`payload->'reached' IS
+    NOT NULL` is true even for JSON `null`, false only when the key is
+    absent) and validates the array/string shapes in SELECT + Python so a
+    newer malformed or null walk seal never resurrects a stale older walk
+    (#3449)."""
+    canonical_tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    canonical_card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(
-        "SELECT payload->'reached', payload->'unknown_entities', "
+        "SELECT CASE WHEN jsonb_typeof(payload->'reached') = 'array' "
+        "            THEN payload->'reached' END, "
+        "payload->'unknown_entities', "
         "payload->'graph_release' FROM spine.event_staging "
         "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
-        "AND jsonb_typeof(payload->'reached') = 'array' "
+        "AND payload->'reached' IS NOT NULL "
         "ORDER BY created_at DESC, staging_seq DESC LIMIT 1",
-        (tenant_id, card_id, list(ROUTING_LITERALS)))
+        (canonical_tenant_id, canonical_card_id, list(ROUTING_LITERALS)))
     row = cur.fetchone()
     if not row:
         return None
     reached, unknown_entities, graph_release = row
-    if not isinstance(reached, list):
+    if type(reached) is not list or not all(type(x) is str for x in reached):
         return None
-    if not isinstance(unknown_entities, list):
+    if graph_release is not None and type(graph_release) is not str:
+        return None
+    if type(unknown_entities) is not list or not all(
+            type(x) is str for x in unknown_entities):
         unknown_entities = []
-    return WalkFacts(reached, unknown_entities, graph_release)
+    return WalkFacts(list(reached), list(unknown_entities), graph_release)
 
 
 def leaf_and_class(cur, tenant_id: str, card_id: str
@@ -419,8 +434,103 @@ def _sealed_route_source(cur, tenant_id: str, card_id: str, route) -> tuple:
     return source
 
 
+_FORBIDDEN_JSON_STR_RE = re.compile(r"[\x00\ud800-\udfff]")
+_MAX_PAYLOAD_DEPTH = 64
+
+
+def _materialize_json_value(value: object, *, _depth: int, _seen: set[int]):
+    if value is None:
+        return None
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return value
+    if type(value) is float:
+        if not math.isfinite(value):
+            raise ValueError(
+                "payload floats must be finite (NaN and Infinity are refused)")
+        return value
+    if type(value) is str:
+        if _FORBIDDEN_JSON_STR_RE.search(value) is not None:
+            raise ValueError(
+                "payload strings must not contain NUL or lone UTF-16 surrogates")
+        return value
+    if _depth >= _MAX_PAYLOAD_DEPTH:
+        raise ValueError("payload nesting exceeds maximum depth")
+    if type(value) is list:
+        obj_id = id(value)
+        if obj_id in _seen:
+            raise ValueError("payload must not contain cyclic references")
+        _seen.add(obj_id)
+        try:
+            return [
+                _materialize_json_value(item, _depth=_depth + 1, _seen=_seen)
+                for item in value
+            ]
+        finally:
+            _seen.remove(obj_id)
+    if type(value) is dict:
+        obj_id = id(value)
+        if obj_id in _seen:
+            raise ValueError("payload must not contain cyclic references")
+        _seen.add(obj_id)
+        try:
+            clean: dict[str, Any] = {}
+            for k, v in dict.items(value):
+                if type(k) is not str:
+                    raise ValueError("payload keys must be exact strings")
+                if _FORBIDDEN_JSON_STR_RE.search(k) is not None:
+                    raise ValueError(
+                        "payload keys must not contain NUL or lone UTF-16 surrogates")
+                clean[k] = _materialize_json_value(
+                    v, _depth=_depth + 1, _seen=_seen)
+            return clean
+        finally:
+            _seen.remove(obj_id)
+    raise ValueError("payload must contain only exact JSON builtin types")
+
+
+def _materialize_json_object(payload: object) -> dict[str, Any]:
+    """Validate `payload` is an exact `dict` (immune to metaclass `__eq__`
+    spoofs and `dict` subclasses like `EvilPayload`) and recursively copy it
+    into fresh exact JSON builtins (#3449)."""
+    if type(payload) is not dict:
+        raise ValueError("payload must be an exact JSON object (dict)")
+    return _materialize_json_value(payload, _depth=0, _seen=set())
+
+
+def _canonical_uuid(value: object, *, field: str) -> str:
+    """Validate an exact ``uuid.UUID`` or PostgreSQL-accepted ``str`` UUID and
+    return canonical lowercase hyphenated RFC-4122 text without reflecting raw
+    untrusted input."""
+    if type(value) is uuid.UUID:
+        try:
+            raw_int = object.__getattribute__(value, "int")
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            ) from None
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+        return str(uuid.UUID(int=raw_int))
+    try:
+        return require_canonical_uuid(value, field=field)
+    except (ValueError, TypeError, OverflowError, AttributeError):
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
 def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
     """Stage the selection after the card's prior work, even in an older transaction."""
+    assert_session_tenant(cur, tenant_id)
+    canonical_tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    canonical_card_id = _canonical_uuid(card_id, field="card_id")
+    clean_payload = _materialize_json_object(payload)
+    has_leaf_proof = "leaf_proof_version" in clean_payload
+    serialized = json.dumps(clean_payload, allow_nan=False)
     cur.execute(
         "INSERT INTO spine.event_staging "
         "(tenant_id, card_id, literal, payload, created_at) VALUES "
@@ -428,8 +538,8 @@ def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
         " GREATEST(now(), (SELECT max(created_at) FROM spine.event_staging "
         "                 WHERE tenant_id = %s AND card_id = %s AND %s))) "
         "RETURNING staging_id, created_at",
-        (tenant_id, card_id, json.dumps(payload), tenant_id, card_id,
-         "leaf_proof_version" in payload),
+        (canonical_tenant_id, canonical_card_id, serialized,
+         canonical_tenant_id, canonical_card_id, has_leaf_proof),
     )
     return cur.fetchone()
 
@@ -438,17 +548,7 @@ def _canonical_card_id(value: object) -> str:
     """Validate an exact ``uuid.UUID`` or ``str`` card identifier and return
     canonical lowercase hyphenated RFC-4122 text without reflecting raw
     untrusted input."""
-    if type(value) is uuid.UUID:
-        return str(value)
-    if type(value) is not str:
-        raise ValueError(
-            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)")
-    try:
-        return require_canonical_uuid(value, field="card_id")
-    except ValueError:
-        raise ValueError(
-            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)"
-        ) from None
+    return _canonical_uuid(value, field="card_id")
 
 
 def attest_verification(conn, *, tenant_id: str, card_id: str,
@@ -471,7 +571,7 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            canonical_tenant_id = require_canonical_uuid(
+            canonical_tenant_id = _canonical_uuid(
                 tenant_id, field="tenant_id")
             if type(actor_ref) is not str or not has_visible_character(actor_ref):
                 raise ValueError(

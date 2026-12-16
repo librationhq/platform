@@ -291,7 +291,7 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
             )
             contender.execute("SET lock_timeout = '150ms'")
             try:
-                for spelling in (tid.upper(), f"{{{tid}}}", f"urn:uuid:{tid}"):
+                for spelling in (tid.upper(), f"{{{tid}}}", tid.replace("-", "")):
                     with self.subTest(spelling=spelling):
                         with self.assertRaises(psycopg.errors.LockNotAvailable):
                             appeal.submit_appeal(
@@ -303,6 +303,19 @@ class AppealOverflowThrottleLogPgTest(unittest.TestCase):
                                 when="now",
                                 provenance={"source": "member_web", "chain": "direct"},
                             )
+                # #3451: non-PostgreSQL urn:uuid: is refused cleanly with ValueError
+                # by tenancy guard before attempting the advisory lock or hitting PG 22P02.
+                with self.subTest(spelling=f"urn:uuid:{tid}"):
+                    with self.assertRaises(ValueError):
+                        appeal.submit_appeal(
+                            contender,
+                            tenant_id=f"urn:uuid:{tid}",
+                            by="contender@example.edu",
+                            words="Testing urn:uuid: fail-closed refusal.",
+                            where="East Annex",
+                            when="now",
+                            provenance={"source": "member_web", "chain": "direct"},
+                        )
             finally:
                 contender.execute("SET lock_timeout = '0'")
 

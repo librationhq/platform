@@ -62,17 +62,65 @@ records is that the class needs a mechanism that bounds it.
 """
 from __future__ import annotations
 
+from uuid import UUID
+
+from packages.spine.reasons import _PG_UUID_RE
+
+
+def _try_pg_uuid(value) -> str | None:
+    """Return canonical lowercase RFC-4122 UUID text iff `value` is an exact
+    `uuid.UUID` (carrying a valid 128-bit exact `int`) or an exact `str`
+    accepted by PostgreSQL `uuid_in` (`_PG_UUID_RE`); otherwise `None`."""
+    if type(value) is UUID:
+        try:
+            raw_int = object.__getattribute__(value, "int")
+        except AttributeError:
+            return None
+        if type(raw_int) is int and 0 <= raw_int < (1 << 128):
+            try:
+                return str(UUID(int=raw_int))
+            except (ValueError, OverflowError, TypeError):
+                return None
+        return None
+    if type(value) is str and _PG_UUID_RE.fullmatch(value) is not None:
+        return str(UUID(value))
+    return None
+
 
 def _canonical(value) -> str:
-    """Compare tenants as UUIDs, not as strings a caller happened to
-    type. A door passed an upper-case UUID and got a SPURIOUS refusal
-    while PostgreSQL matched the row fine — a guard that indicts a
-    lawful call is a guard that gets loosened."""
-    from uuid import UUID
-    try:
-        return str(UUID(str(value)))
-    except (ValueError, AttributeError, TypeError):
-        return str(value)
+    """Compare tenants as PostgreSQL-canonical UUIDs, not as strings a caller
+    happened to type. A door passed an upper-case UUID and got a SPURIOUS
+    refusal while PostgreSQL matched the row fine — a guard that indicts a
+    lawful call is a guard that gets loosened.
+
+    Only exact `uuid.UUID` values (with a valid 128-bit integer) and exact
+    `str` values accepted by PostgreSQL `uuid_in` (hyphenated, 32-hex, or
+    matched `{braced}`) canonicalize to lowercase RFC-4122 text (#3451).
+    PostgreSQL-invalid UUID forms that Python's permissive `uuid.UUID(str)`
+    accepts (`urn:uuid:`, `uuid:`, unbalanced braces, misplaced hyphens),
+    whitespace-bearing strings, subclasses, and forged `object.__new__(UUID)`
+    instances raise `ValueError` without reflecting raw input. Plain non-UUID
+    exact `str` values without whitespace (such as `"not-a-uuid"`) are
+    returned unchanged so non-UUID sentinel comparisons stay intact while
+    never matching any valid session UUID."""
+    canon = _try_pg_uuid(value)
+    if canon is not None:
+        return canon
+    if type(value) is str:
+        if any(ch.isspace() for ch in value):
+            raise ValueError(
+                "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+        try:
+            UUID(value)
+        except (ValueError, TypeError):
+            return value
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    raise ValueError(
+        "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+    )
 
 
 def assert_session_tenant(cur, tenant_id: str) -> None:
@@ -111,16 +159,26 @@ def assert_session_tenant(cur, tenant_id: str) -> None:
             "valid-looking, so this guard is the only belt. The "
             "`console.*` definer views bind either way — their own body "
             "filters on this same GUC")
-    if _canonical(session_tenant) != _canonical(tenant_id):
+    canon_session = _try_pg_uuid(session_tenant)
+    canon_tenant = _try_pg_uuid(tenant_id)
+    if canon_session is not None:
+        matched = canon_tenant is not None and canon_session == canon_tenant
+    else:
+        matched = (
+            type(session_tenant) is str
+            and type(tenant_id) is str
+            and session_tenant == tenant_id
+        )
+    if not matched:
         raise ValueError(
-            f"the session's tenant is {session_tenant!r} and this work is "
-            f"for {tenant_id!r}: where row-level security binds it applies "
-            "the SESSION's, so the answer would be about a different "
-            "campus. Where it does not bind, a read carrying its own "
-            "tenant predicate succeeds against whatever tenant it was "
-            "handed — the campus this work names, read by a session with "
-            "no authority over it. The `console.*` definer views bind "
-            "either way and would answer about the SESSION's campus")
+            "the session's tenant is not the tenant_id this work names: "
+            "where row-level security binds it applies the SESSION's, so "
+            "the answer would be about a different campus. Where it does "
+            "not bind, a read carrying its own tenant predicate succeeds "
+            "against whatever tenant it was handed — the campus this work "
+            "names, read by a session with no authority over it. The "
+            "`console.*` definer views bind either way and would answer "
+            "about the SESSION's campus")
 
 
 def session_tenant(cur) -> str:
