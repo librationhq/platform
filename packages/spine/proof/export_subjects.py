@@ -40,7 +40,7 @@ from uuid import UUID
 
 from packages.spine import dual_control as _dual_control
 from packages.spine.proof.verify import MAX_DEPTH
-from packages.spine.reasons import _PG_UUID_RE, require_canonical_uuid
+from packages.spine.reasons import _PG_UUID_RE
 from packages.spine.tenancy import assert_session_tenant
 
 #: Domain separation tag for deterministic bulk-export query hashes.

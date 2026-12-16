@@ -227,7 +227,11 @@ def _conn_snapshot_mode(conn, *, caller: str = "proof export") -> str:
         return "open_readonly"
     if type(status) is tx_cls and status is tx_cls.INTRANS:
         return "in_tx"
-    if type(status) is tx_cls:
+    if (
+        status is tx_cls.ACTIVE
+        or status is tx_cls.INERROR
+        or status is tx_cls.UNKNOWN
+    ):
         raise RuntimeError(
             f"{caller} refused: connection "
             f"transaction_status is {status.name} (expected IDLE or INTRANS)"

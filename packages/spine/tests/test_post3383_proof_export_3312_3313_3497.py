@@ -641,6 +641,10 @@ class TestIssue3497ConnectionHealthAndPointerIdentity(unittest.TestCase):
             def __repr__(self) -> str:
                 raise AssertionError("repr() must never be called on status")
 
+        forged_tx_no_name = int.__new__(TransactionStatus, 0)
+        forged_tx_hostile_name = int.__new__(TransactionStatus, 99)
+        object.__setattr__(forged_tx_hostile_name, "_name_", _HostileRepr())
+
         bad_statuses = [
             ("int_0", 0),
             ("bool_false", False),
@@ -656,6 +660,8 @@ class TestIssue3497ConnectionHealthAndPointerIdentity(unittest.TestCase):
             ("hostile_repr", _HostileRepr()),
             ("fake_unittest_mock_module", _FakeMockModuleStatus()),
             ("mock_status_on_real_conn", mock.MagicMock()),
+            ("forged_tx_no_name", forged_tx_no_name),
+            ("forged_tx_hostile_name", forged_tx_hostile_name),
             ("inerror", TransactionStatus.INERROR),
             ("unknown", TransactionStatus.UNKNOWN),
             ("active", TransactionStatus.ACTIVE),
