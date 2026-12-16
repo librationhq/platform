@@ -311,7 +311,7 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
                 "recipient_ref, channel, endpoint, state, detail, accepted_at) "
-                "VALUES (%s, %s, %s, 'sms', '+1-555-0191', 'failed', 'carrier refused', NULL)",
+                "VALUES (%s, %s, %s, 'sms', '+12015550191', 'failed', 'carrier refused', NULL)",
                 (T2, n2, "m53y-t2-victim-000"),
             )
             cur.execute(
@@ -483,7 +483,7 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
             cur.execute(
                 "INSERT INTO spine.delivery_projections (tenant_id, notice_id, "
                 "recipient_ref, channel, endpoint, state, deferred_until, detail) "
-                "VALUES (%s, %s, 'm53y-overcap-3247-000', 'sms', '+1-555-0181', "
+                "VALUES (%s, %s, 'm53y-overcap-3247-000', 'sms', '+12015550181', "
                 "'queued', %s, 'held for quiet hours')",
                 (T1, n1, deferred_ts),
             )
