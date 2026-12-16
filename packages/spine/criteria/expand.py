@@ -29,6 +29,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 #: The marks that CONTINUE a traversal, and the direction each follows.
@@ -182,6 +183,8 @@ def expansion_rules(cur, ontology_release: str) -> dict[str, dict]:
     `high_need_on_blocks`, `adjacent_to` carries its `relations`, and a
     caller that saw only `expands` would apply half a law.
     """
+    if type(ontology_release) is not str:
+        raise ValueError("ontology_release must be an exact str")
     cur.execute(
         "SELECT edge_type, expands, rule FROM graph.edge_expansion "
         "WHERE release_id = %s", (ontology_release,))
@@ -277,20 +280,49 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     `max_depth` is required and unbounded traversal is not offered: §5.5
     says the depth is bounded and that hitting the bound is VISIBLE.
     """
+    # **THE TENANT IS A PARAMETER, NOT A SESSION ACCIDENT.** `graph.*`
+    # belts on `spine.current_tenant()`, which is NULL when the GUC is
+    # unset — so a forgotten `SET app.tenant_id` made every edge query
+    # return zero rows and the result said `truncated_at_depth=False`.
+    # A door measured exactly that. Canonicalize to an exact RFC-4122 str
+    # strictly before `assert_session_tenant` (#3386) so a `str` subclass
+    # spoofing `__str__` can never bypass tenancy, and enforce tenancy
+    # strictly before secondary checks.
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    if type(max_depth) is not int:
+        raise ValueError("max_depth must be an exact int")
     if max_depth < 0:
         raise ValueError("a negative depth is not a bound")
-    if not seeds:
+    if type(doubt) is not bool:
+        raise ValueError("doubt must be an exact bool")
+    if type(release_id) is not str:
+        raise ValueError("release_id must be an exact str")
+    if type(ontology_release) is not str:
+        raise ValueError("ontology_release must be an exact str")
+    if type(seeds) not in (list, tuple, set, frozenset):
+        raise ValueError(
+            "seeds must be an exact list, tuple, set, or frozenset of str")
+    clean_seeds = tuple(seeds)
+    if not clean_seeds:
         raise ValueError(
             "no affected entities were given. An empty assessment that "
             "returns cleanly is the same silent zero an empty rule set "
             "would be — §5.5's `no_impact_beyond_repair` is an explicit "
             "RECORDED determination, never a default")
-    # **THE TENANT IS A PARAMETER, NOT A SESSION ACCIDENT.** `graph.*`
-    # belts on `spine.current_tenant()`, which is NULL when the GUC is
-    # unset — so a forgotten `SET app.tenant_id` made every edge query
-    # return zero rows and the result said `truncated_at_depth=False`.
-    # A door measured exactly that.
-    assert_session_tenant(cur, tenant_id)
+    if any(type(s) is not str for s in clean_seeds):
+        raise ValueError("every seed must be an exact str")
+    clean_doubt_relations: tuple[str, ...] | None
+    if doubt_relations is None:
+        clean_doubt_relations = None
+    else:
+        if type(doubt_relations) not in (tuple, list, set, frozenset):
+            raise ValueError(
+                "doubt_relations must be None or an exact tuple, list, set, "
+                "or frozenset of str")
+        clean_doubt_relations = tuple(doubt_relations)
+        if any(type(r) is not str for r in clean_doubt_relations):
+            raise ValueError("every doubt relation must be an exact str")
     cur.execute("SELECT 1 FROM graph.releases WHERE release_id = %s "
                 "AND ontology_release = %s", (release_id, ontology_release))
     if cur.fetchone() is None:
@@ -307,10 +339,10 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     lawful = {r for rule in rules.values()
               if rule.get("expands") == _DOUBT_ONLY
               for r in rule.get("relations", ())}
-    if doubt_relations is not None:
+    if clean_doubt_relations is not None:
         # The CALLER's rule chooses from the legal set. A margin nobody
         # ratified is an audience widened by a rule that does not exist.
-        unratified = sorted(set(doubt_relations) - lawful)
+        unratified = sorted(set(clean_doubt_relations) - lawful)
         if unratified:
             raise ValueError(
                 f"doubt relations {unratified} are not in the ontology's "
@@ -328,12 +360,12 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     # quarantine `0033` exists to keep out of exactly this computation)
     # or a typo, and both expand to nothing while looking complete.
     cur.execute("SELECT node_id FROM graph.nodes WHERE release_id = %s "
-                "AND node_id = ANY(%s)", (release_id, list(seeds)))
+                "AND node_id = ANY(%s)", (release_id, list(clean_seeds)))
     known = {r[0] for r in cur.fetchall()}
-    unknown_seeds = tuple(sorted({s for s in seeds if s not in known}))
+    unknown_seeds = tuple(sorted({s for s in clean_seeds if s not in known}))
 
     seen: dict[str, Reached] = {}
-    for s in seeds:  # dict-keyed, so a repeated seed is one frontier entry
+    for s in clean_seeds:  # dict-keyed, so a repeated seed is one frontier entry
         if s in known:
             seen.setdefault(s, Reached(node=s, depth=0, path=()))
     frontier = list(seen.values())
@@ -403,7 +435,7 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                     # for this reason; this one did not.
                     rel_filter = ""
                     params = [release_id, ontology_release, edge_type, here.node]
-                    if mark == _DOUBT_ONLY and doubt_relations is not None:
+                    if mark == _DOUBT_ONLY and clean_doubt_relations is not None:
                         # **THE DEFAULT WINS AT THE MARGIN (C5-9).** The
                         # first limb is the ruling: `= ANY` is FALSE
                         # against NULL, so an adjacency naming no
@@ -423,7 +455,7 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                                       "OR NOT (attrs->>'relation' = ANY(%s))"
                                       " OR attrs->>'relation' = ANY(%s))")
                         params.append(sorted(lawful))
-                        params.append(list(doubt_relations))
+                        params.append(list(clean_doubt_relations))
                     cur.execute(
                         f"SELECT {far}, attrs->>'relation' FROM graph.edges "
                         f"WHERE release_id = %s "
@@ -501,5 +533,5 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
             # to be refused as absent was the one silently satisfied.
             "doubt_expansion": {
                 "doubt": doubt,
-                "relations": (sorted(doubt_relations)
-                              if doubt_relations is not None else None)}})
+                "relations": (sorted(clean_doubt_relations)
+                              if clean_doubt_relations is not None else None)}})

@@ -52,9 +52,9 @@ send by email, reach a real provider, or seat a sentence.
 """
 from __future__ import annotations
 
-import contextlib
 import html
 import json
+import logging
 import os
 import re
 import uuid
@@ -73,10 +73,10 @@ from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
 from packages.spine.pii import non_fictional_pii
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
-from packages.spine.route.apply import ActionRefused, commit_action
+from packages.spine.route.apply import ActionRefused, _an_alarm_waits, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import (RIDE_BACK_CLASS, leaf_and_class,
@@ -162,6 +162,7 @@ _ASK = ("SELECT a.ask_id, a.card_id, a.report_id, a.approval_id, a.leaf, "
         "a.page_token FROM spine.ride_back_asks a WHERE a.tenant_id = %s "
         "AND ")
 _ACTOR = {"type": "system_job", "ref": "worker.ride_back"}
+_log = logging.getLogger(__name__)
 
 
 def _human(ref: str) -> dict:
@@ -240,6 +241,8 @@ def askable(cur, tenant_id: str, card_id: str, *,
     third phase). The caller holds the card lock where it matters."""
     if at not in ("approve", "send", "answer", "withdraw"):
         raise ValueError(f"no such phase {at!r}")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     if not _fictional(cur, tenant_id):
         return False, "not_fictional"
     try:
@@ -255,6 +258,17 @@ def askable(cur, tenant_id: str, card_id: str, *,
         return False, "not_work_done"
     if card[2] in _LIVE_OVERLAYS:
         return False, "overlay"
+    # #690 + #3387: a queued 911/tripwire alarm in `spine.intake_overflow`
+    # holds the card before the drain engages `overlay = 'engaged'`. Probe
+    # non-blocking under the canonical `{tenant_id}:member_web` shared
+    # advisory transaction lock (`route/apply.py::_an_alarm_waits`), failing
+    # closed when the door is writing (`door_busy`) or an alarm waits
+    # (`waiting_alarm`).
+    waits = _an_alarm_waits(cur, tenant_id, card_id)
+    if waits is None:
+        return False, "door_busy"
+    if waits:
+        return False, "waiting_alarm"
     if card[3] != "protect_complete":
         return False, "protect_incomplete"
     cur.execute("SELECT shield_level, source_channel, reporter_ref, "
@@ -695,9 +709,14 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
         return "not_attempted"
     except SendRefused as exc:
         wire_open = _Refused(str(exc))
-    with contextlib.closing(wire_open):
+    try:
         return _send_open(conn, tenant_id, ask_id, adapter, claimant,
                           wire_open, text, endpoint)
+    finally:
+        try:
+            wire_open.close()
+        except Exception as exc:  # noqa: BLE001 — teardown error must never wipe a committed outcome or mask an earlier failure
+            _log.warning("ride_back wire close failed: %s", type(exc).__name__)
 
 
 class _Refused:
@@ -721,6 +740,8 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
     if ask is None or ask["state"] != "approved":
         return "contended"
     ok, term = askable(cur, tenant_id, ask["card_id"], at="send")
+    if not ok and term == "door_busy":
+        return "door_busy"
     if not ok and term not in _CONSENT:
         _end(cur, tenant_id, ask_id, "withdrawn", _why(term))
         return "withdrawn"
@@ -901,6 +922,8 @@ def _withdraw(conn, tenant_id: str, report: dict) -> None:
     def decide(cur, ask):
         if ask["state"] == "approved":  # 4a: never the consent term
             ok, term = askable(cur, tenant_id, ask["card_id"], at="withdraw")
+            if not ok and term == "door_busy":
+                return None
             if ok:
                 cur.execute(
                     "SELECT EXISTS (SELECT 1 FROM spine.approvals ap "
