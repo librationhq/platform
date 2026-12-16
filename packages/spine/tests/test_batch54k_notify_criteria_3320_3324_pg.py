@@ -41,7 +41,6 @@ Fictional data only (example.edu, synthetic UUIDs).
 """
 from __future__ import annotations
 
-import json
 import pathlib
 import sys
 import unittest
@@ -179,8 +178,9 @@ class Batch54kNotifyCriteriaPgTest(unittest.TestCase):
                     (tid, "$2b$12$" + "a" * 53),
                 )
                 cur.execute(
-                    "INSERT INTO spine.operator_roles (tenant_id, handle, role) "
-                    "VALUES (%s, 'ops-lead', 'approver') ON CONFLICT DO NOTHING",
+                    "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                    "VALUES (%s, 'ops-lead', 'approver', NULL, 'batch54k-fixture') "
+                    "ON CONFLICT DO NOTHING",
                     (tid,),
                 )
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -543,8 +543,10 @@ class Batch54kNotifyCriteriaPgTest(unittest.TestCase):
 
             cur.execute(
                 "INSERT INTO spine.restore_reach_tasks "
-                "(tenant_id, notice_id, member_ref, reason, high_need, resolved_at) "
-                "VALUES (%s, %s, 'member-54k-res', 'unreached_timeout', false, now()) "
+                "(tenant_id, notice_id, member_ref, reason, high_need, "
+                " resolved_at, resolved_by, resolved_reason) "
+                "VALUES (%s, %s, 'member-54k-res', 'unreached_timeout', false, "
+                " now(), 'ops-lead', 'reached in person during fictional drill') "
                 "RETURNING task_id",
                 (T1, notice_a),
             )
