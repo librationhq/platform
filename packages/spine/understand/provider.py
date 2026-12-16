@@ -72,6 +72,18 @@ _PATH = "/v1/messages"
 _VERSION = "2023-06-01"
 
 
+def _optional_obj(parent: dict, key: str, *, context: str) -> dict:
+    val = parent.get(key)
+    if val is None:
+        return {}
+    if type(val) is not dict:
+        raise ValueError(
+            f"malformed Anthropic {context}.{key}: expected object, "
+            f"got {type(val).__name__}"
+        )
+    return val
+
+
 def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                                           str | None]:
     """The model's text and its token usage, read out of the streamed
@@ -95,7 +107,7 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
             continue
         kind = obj.get("type")
         if kind == "content_block_delta":
-            delta = obj.get("delta") or {}
+            delta = _optional_obj(obj, "delta", context="content_block_delta")
             if delta.get("type") == "text_delta":
                 piece = delta.get("text")
                 # ONLY a real string is the model's text. A hostile or
@@ -105,8 +117,8 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 if isinstance(piece, str):
                     text.append(piece)
         elif kind == "message_start":
-            msg = obj.get("message") or {}
-            usage = msg.get("usage") or {}
+            msg = _optional_obj(obj, "message", context="message_start")
+            usage = _optional_obj(msg, "usage", context="message_start.message")
             ti = usage.get("input_tokens")
             tcc = usage.get("cache_creation_input_tokens")
             tcr = usage.get("cache_read_input_tokens")
@@ -129,7 +141,7 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
             if isinstance(served, str) and served:
                 model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
-            usage = obj.get("usage") or {}
+            usage = _optional_obj(obj, "usage", context="message_delta")
             ti = usage.get("input_tokens")
             tcc = usage.get("cache_creation_input_tokens")
             tcr = usage.get("cache_read_input_tokens")

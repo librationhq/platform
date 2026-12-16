@@ -55,16 +55,17 @@ from __future__ import annotations
 from types import MappingProxyType
 
 
-def require_taxonomy_leaves(
-    leaves: object,
-) -> dict[str, bool] | MappingProxyType:
-    """Validate that `leaves` is a non-empty exact `dict` or
-    `MappingProxyType` mapping exact `str` leaf names to exact `bool`
-    routing flags.
+def require_taxonomy_leaves(leaves: object) -> dict[str, bool]:
+    """Validate and snapshot `leaves` as a fresh non-empty exact
+    `dict[str, bool]`.
 
     Uses identity checks (`is`) rather than `isinstance` or `in (...)` so
     bare strings (e.g. `"issue-taxonomy/v0"`), empty dicts, lists, `dict`
     subclasses, and metaclass `__eq__` spoofs fail closed with `ValueError`.
+    Materializes a fresh plain `dict` snapshot so a `MappingProxyType`
+    wrapping a mutating/lying backing mapping (`FlipItemsDict`,
+    `MutateToNonBoolDict`, `FakeLenEmptyDict`) can never flip after
+    validation.
     """
     t = type(leaves)
     if t is not dict and t is not MappingProxyType:
@@ -72,16 +73,33 @@ def require_taxonomy_leaves(
             "u2 needs a ratified taxonomy release mapping (non-empty dict or "
             f"MappingProxyType), got {t.__name__}"
         )
-    if len(leaves) == 0:
+    try:
+        items_iter = iter(leaves.items())
+    except TypeError:
         raise ValueError(
-            "u2 needs a non-empty ratified taxonomy release mapping"
-        )
-    for k, v in leaves.items():
+            "taxonomy release mapping items() is not iterable"
+        ) from None
+    snapshot: dict[str, bool] = {}
+    for entry in items_iter:
+        if type(entry) is not tuple or len(entry) != 2:
+            raise ValueError(
+                "taxonomy release mapping items must be (str, bool) pairs"
+            )
+        k, v = entry
         if type(k) is not str or type(v) is not bool:
             raise ValueError(
                 "taxonomy release mapping must map exact str leaf -> exact bool routing"
             )
-    return leaves
+        if k in snapshot:
+            raise ValueError(
+                f"duplicate leaf {k!r} in taxonomy release mapping"
+            )
+        snapshot[k] = v
+    if len(snapshot) == 0:
+        raise ValueError(
+            "u2 needs a non-empty ratified taxonomy release mapping"
+        )
+    return snapshot
 
 
 def load_release(conn, release_id: str) -> dict[str, bool]:

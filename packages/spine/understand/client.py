@@ -200,10 +200,14 @@ def _require_host(name: str, value: str) -> str:
             f"{name} must contain only printable ASCII without whitespace or controls"
         )
     if value.startswith("[") and value.endswith("]"):
+        if "%" in value:
+            raise ValueError(f"{name} must not contain an IPv6 zone/scope ID")
         try:
-            ipaddress.IPv6Address(value[1:-1])
+            addr = ipaddress.IPv6Address(value[1:-1])
         except ValueError:
             raise ValueError(f"{name} is not a valid IPv6 literal") from None
+        if addr.scope_id is not None:
+            raise ValueError(f"{name} must not contain an IPv6 zone/scope ID")
         return value
     if any(ch in "/\\?#@%:[ ]" for ch in value):
         raise ValueError(
@@ -256,11 +260,11 @@ def _require_str_headers(headers: dict) -> dict[str, str]:
         lower = k.lower()
         if lower in _FORBIDDEN_HEADERS:
             raise ValueError(f"forbidden HTTP header {k!r}")
-        if lower == "accept":
-            continue
         if lower in seen_lower:
             raise ValueError(f"duplicate HTTP header {k!r}")
         seen_lower.add(lower)
+        if lower == "accept":
+            continue
         cleaned[k] = v
     cleaned["accept"] = "text/event-stream"
     return cleaned

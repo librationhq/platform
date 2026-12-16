@@ -818,9 +818,13 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                 )
 
     def test_stream_call_deduplicates_case_insensitive_accept_headers_on_wire(self):
+        # Single caller Accept header (any casing) is normalized to one wire
+        # `accept: text/event-stream` header; duplicate case-insensitive Accept
+        # keys are now rejected fail-closed before connect (#3390).
         cases = (
             {"Accept": "application/json", "x-api-key": "test-key"},
-            {"ACCEPT": "*/*", "AcCePt": "text/plain", "accept": "application/json", "x-api-key": "test-key"},
+            {"ACCEPT": "*/*", "x-api-key": "test-key"},
+            {"AcCePt": "text/plain", "x-api-key": "test-key"},
         )
         for caller_headers in cases:
             snapshot = dict(caller_headers)
@@ -852,6 +856,20 @@ class WatchdogAndTransportGuards2856Test(unittest.TestCase):
                     any(line.lower() == "x-api-key: test-key" for line in header_lines),
                     f"caller header lost: {header_lines!r}",
                 )
+
+        with self.assertRaises(ValueError):
+            stream_call(
+                host="127.0.0.1",
+                port=8080,
+                path="/v1/messages",
+                headers={"ACCEPT": "*/*", "AcCePt": "text/plain", "accept": "application/json", "x-api-key": "test-key"},
+                body={"stream": True},
+                on_progress=lambda: None,
+                first_progress_seconds=2.0,
+                hard_timeout_seconds=5.0,
+                adapter=ANTHROPIC,
+                tls=False,
+            )
 
     def test_stream_call_rejects_non_str_headers_and_bytes_accept_before_connect(self):
         def _tripwire(*args, **kwargs):

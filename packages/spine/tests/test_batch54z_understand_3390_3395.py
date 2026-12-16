@@ -366,6 +366,7 @@ class Issue3390HeaderPathAndPreEgressTest(unittest.TestCase):
             (f"forbidden_{name}", {name: "value"}) for name in forbidden_names
         ] + [
             ("dup_authorization", {"Authorization": "Bearer a", "authorization": "Bearer b"}),
+            ("dup_accept", {"Accept": "application/json", "accept": "text/plain"}),
             ("dup_api_key", {"X-Api-Key": "k1", "x-api-key": "k2"}),
             ("dup_content_type", {"Content-Type": "application/json", "content-type": "text/plain"}),
             ("substr_key", {_SubStr("x-api-key"): "k1"}),
@@ -474,6 +475,8 @@ class Issue3390HeaderPathAndPreEgressTest(unittest.TestCase):
             ("host_with_crlf", "127.0.0.1\r\nX-Evil: 1"),
             ("host_with_nul", "127.0.0.1\x00"),
             ("host_with_surrogate", "127.0.0.1\ud800"),
+            ("ipv6_zone_id", "[::1%eth0]"),
+            ("ipv6_pct25_zone_id", "[fe80::1%25eth0]"),
         )
         bad_adapters = (
             ("none", None),
@@ -576,6 +579,13 @@ class Issue3390HeaderPathAndPreEgressTest(unittest.TestCase):
             )
         self.assertNotIn("sk-fictional-crlf-secret-9999", str(caught.exception))
 
+        # Positive controls: single Accept normalizes to text/event-stream, plain [::1] accepted.
+        self.assertEqual(
+            client._require_str_headers({"Accept": "application/json", "x-api-key": "k"}),
+            {"x-api-key": "k", "accept": "text/event-stream"},
+        )
+        self.assertEqual(client._require_host("host", "[::1]"), "[::1]")
+
 
 class Issue3391TaxonomyLeavesValidationTest(unittest.TestCase):
     """Issue #3391: exact non-empty dict / MappingProxyType leaves enforcement."""
@@ -625,6 +635,85 @@ class Issue3391TaxonomyLeavesValidationTest(unittest.TestCase):
                 self.assertFalse(routes_to_a_team(good, "unknown"))
                 self.assertFalse(routes_to_a_team(good, "off.release"))
                 self.assertFalse(routes_to_a_team(good, _SubStr("access.entrance")))
+
+    def test_mapping_proxy_hostile_backing_dicts_cannot_bypass_snapshot(self):
+        """Round 2 P1: MappingProxyType wrapping FlipItemsDict, MutateToNonBoolDict,
+        FakeLenEmptyDict, or duplicate-key items() must be snapshotted or rejected."""
+
+        class _FlipItemsDict(dict):
+            def __init__(self):
+                super().__init__({"access.entrance": True})
+                self.items_calls = 0
+
+            def items(self):
+                self.items_calls += 1
+                if self.items_calls == 1:
+                    return [("access.entrance", True)]
+                return [("invented.leaf", True)]
+
+            def __contains__(self, key):
+                return True
+
+            def get(self, key, default=None):
+                return True
+
+        class _MutateToNonBoolDict(dict):
+            def __init__(self):
+                super().__init__({"access.entrance": True})
+
+            def items(self):
+                result = list(super().items())
+                super().__setitem__("access.entrance", "not-a-bool")
+                super().__setitem__("invented.leaf", True)
+                return result
+
+            def get(self, key, default=None):
+                return super().get(key, default)
+
+        class _FakeLenEmptyDict(dict):
+            def __len__(self):
+                return 1
+
+            def items(self):
+                return []
+
+        class _DupKeyItemsDict(dict):
+            def __init__(self):
+                super().__init__({"access.entrance": True})
+
+            def items(self):
+                return [("access.entrance", True), ("access.entrance", False)]
+
+        # 1. FlipItemsDict: snapshot locks ("access.entrance", True); invented leaf abstains,
+        #    and routes_to_a_team does NOT consult the hostile backing dict's get().
+        flip_proxy = types.MappingProxyType(_FlipItemsDict())
+        abstained = parse_response("u2", _valid_u2(leaf="invented.leaf"), leaves=flip_proxy)
+        self.assertIsInstance(abstained, Abstained)
+        self.assertEqual(abstained.cause, "invalid_output")
+        self.assertFalse(
+            routes_to_a_team(types.MappingProxyType(_FlipItemsDict()), "invented.leaf")
+        )
+
+        # 2. MutateToNonBoolDict: post-items mutation to non-bool or extra keys cannot leak out.
+        mut_proxy = types.MappingProxyType(_MutateToNonBoolDict())
+        self.assertIs(routes_to_a_team(mut_proxy, "access.entrance"), True)
+        abstained_mut = parse_response(
+            "u2", _valid_u2(leaf="invented.leaf"),
+            leaves=types.MappingProxyType(_MutateToNonBoolDict()),
+        )
+        self.assertIsInstance(abstained_mut, Abstained)
+        self.assertEqual(abstained_mut.cause, "invalid_output")
+
+        # 3. FakeLenEmptyDict and DupKeyItemsDict must raise ValueError in both entry points.
+        for label, bad_proxy in (
+            ("fake_len_empty", types.MappingProxyType(_FakeLenEmptyDict())),
+            ("dup_key_items", types.MappingProxyType(_DupKeyItemsDict())),
+        ):
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    parse_response("u2", _valid_u2(), leaves=bad_proxy)
+                with self.assertRaises(ValueError):
+                    routes_to_a_team(bad_proxy, "access.entrance")
 
 
 class Issue3392ExactDecimalSpendAndClockTest(unittest.TestCase):
@@ -853,6 +942,38 @@ class Issue3393AnthropicCacheTokensTest(unittest.TestCase):
             }),
         ])
         self.assertEqual((ti_bad, to_bad), (None, None))
+
+    def test_assemble_rejects_non_dict_message_delta_and_usage_with_value_error_not_attribute_error(self):
+        """Round 2 P2: non-dict JSON values in delta, message, message.usage, and
+        message_delta.usage must raise ValueError (never unhandled AttributeError)
+        while null/missing fields stay lawful."""
+        bad_shapes = (
+            ("delta_str", {"type": "content_block_delta", "delta": "not-a-dict"}),
+            ("delta_list", {"type": "content_block_delta", "delta": [1, 2]}),
+            ("delta_int", {"type": "content_block_delta", "delta": 42}),
+            ("message_str", {"type": "message_start", "message": "not-a-dict"}),
+            ("message_list", {"type": "message_start", "message": [1, 2]}),
+            ("message_int", {"type": "message_start", "message": 42}),
+            ("start_usage_str", {"type": "message_start", "message": {"usage": "not-a-dict"}}),
+            ("start_usage_list", {"type": "message_start", "message": {"usage": [1, 2]}}),
+            ("start_usage_int", {"type": "message_start", "message": {"usage": 42}}),
+            ("delta_usage_str", {"type": "message_delta", "usage": "not-a-dict"}),
+            ("delta_usage_list", {"type": "message_delta", "usage": [1, 2]}),
+            ("delta_usage_int", {"type": "message_delta", "usage": 42}),
+        )
+        for label, frame in bad_shapes:
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    _assemble([json.dumps(frame)])
+
+        # Null/absent optional objects stay lawful.
+        text, ti, to, served = _assemble([
+            json.dumps({"type": "message_start", "message": None}),
+            json.dumps({"type": "message_start", "message": {"usage": None}}),
+            json.dumps({"type": "content_block_delta", "delta": None}),
+            json.dumps({"type": "message_delta", "usage": None}),
+        ])
+        self.assertEqual((text, ti, to, served), ("", None, None, None))
 
 
 class Issue3394OpenAIErrorChoicesAndStrictUtf8Test(unittest.TestCase):
