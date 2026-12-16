@@ -174,9 +174,9 @@ class Batch54kNotifyCriteriaPgTest(unittest.TestCase):
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tid,))
                 cur.execute(
                     "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
-                    "VALUES (%s, 'ops-lead', 'Ops Lead', 'fictional-hash') "
+                    "VALUES (%s, 'ops-lead', 'Ops Lead', %s) "
                     "ON CONFLICT DO NOTHING",
-                    (tid,),
+                    (tid, "$2b$12$" + "a" * 53),
                 )
                 cur.execute(
                     "INSERT INTO spine.operator_roles (tenant_id, handle, role) "
