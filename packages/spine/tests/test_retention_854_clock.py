@@ -416,7 +416,10 @@ class RetentionExecutionContractTest(unittest.TestCase):
         return [
             (lambda sql, _p: "SHOW transaction_isolation" in sql, [("read committed",)]),
             (lambda sql, _p: "spine.current_tenant()" in sql, [(tenant,)]),
-            (lambda sql, _p: "FROM spine.operators" in sql, [(True,)]),
+            (
+                lambda sql, _p: "FROM spine.operators" in sql and "FROM spine.appeals" not in sql,
+                [(True,)],
+            ),
             (lambda sql, _p: "pg_try_advisory_xact_lock" in sql, [(True,)]),
             (
                 lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql,

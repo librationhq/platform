@@ -1280,6 +1280,10 @@ class Issue2941InputValidationAndMalformedScopeLiftTest(unittest.TestCase):
             conn = _ScriptedConn(
                 [
                     (
+                        lambda sql, _p: "FROM spine.operator_roles" in sql and "shield_officer" in sql,
+                        [(OP_SHIELD_ID, "shield-officer")],
+                    ),
+                    (
                         lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
                         [(bad_scope, FIXED_T0, None)],
                     ),
