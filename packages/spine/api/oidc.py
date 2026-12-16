@@ -750,12 +750,11 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 def _pin_host_header(req: urllib.request.Request, host_value: str) -> None:
     """Refuse non-exact-str header names and clear any caller-supplied `Host`
     headers (any casing) before pinning."""
-    for mapping in (req.headers, req.unredirected_hdrs):
-        for k in list(mapping):
-            if type(k) is not str:
-                raise ValueError("identity provider request header name must be str")
-            if k.lower() == "host":
-                del mapping[k]
+    for k in [name for name, _ in req.header_items()]:
+        if type(k) is not str:
+            raise ValueError("identity provider request header name must be str")
+        if k.lower() == "host":
+            req.remove_header(k)
     req.add_unredirected_header("Host", host_value)
 
 

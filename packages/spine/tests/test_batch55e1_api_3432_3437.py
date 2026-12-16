@@ -28,8 +28,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 from fastapi import FastAPI, HTTPException, Request, Response  # noqa: E402
 from fastapi.exception_handlers import http_exception_handler  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from starlette.applications import Starlette  # noqa: E402
 from starlette.exceptions import HTTPException as StarletteHTTPException  # noqa: E402
 from starlette.responses import PlainTextResponse  # noqa: E402
+from starlette.routing import Mount  # noqa: E402
 
 from packages.spine.api import app as api  # noqa: E402
 from packages.spine.api import body_limit, oidc, session, webhook_auth  # noqa: E402
@@ -758,6 +760,81 @@ class BodyLimit3436Tests(unittest.TestCase):
         self.assertEqual(status_spoof_head, 413)
         self.assertEqual(json.loads(raw_sh), {"detail": body_limit.TOO_LARGE_DETAIL})
 
+    def test_mounted_subapp_keeps_16kib_handoff_cap_across_fastapi_and_starlette_mounts(self):
+        sub = FastAPI()
+        sub.add_middleware(body_limit.RequestBodyLimitMiddleware)
+
+        @sub.post("/api/console/emergency-handoff/artifacts")
+        async def _handoff(req: Request):
+            raw = await req.body()
+            return {"len": len(raw)}
+
+        @sub.post("/api/reports")
+        async def _report(req: Request):
+            raw = await req.body()
+            return {"len": len(raw)}
+
+        fastapi_mounted = FastAPI()
+        fastapi_mounted.mount("/campus", sub)
+
+        starlette_mounted = Starlette(routes=[Mount("/campus", app=sub)])
+
+        outer_mounted = FastAPI(root_path="/outer")
+        outer_mounted.mount("/campus", sub)
+
+        oversized_handoff = b"{" + b" " * 19_998 + b"}"  # 20,000 bytes > 16 KiB, < 256 KiB
+        self.assertEqual(len(oversized_handoff), 20_000)
+
+        cases = (
+            ("fastapi_mount", fastapi_mounted, "/campus/api/console/emergency-handoff/artifacts", "/campus/api/reports", ""),
+            ("starlette_mount", starlette_mounted, "/campus/api/console/emergency-handoff/artifacts", "/campus/api/reports", ""),
+            ("outer_root_mount", outer_mounted, "/outer/campus/api/console/emergency-handoff/artifacts", "/outer/campus/api/reports", "/outer"),
+        )
+        for label, parent_app, handoff_path, report_path, root_path in cases:
+            with self.subTest(mount=label):
+                # 20 KiB POST to mounted handoff route -> 413 (both Content-Length and chunked).
+                status_cl, _hdrs_cl, raw_cl, calls_cl = _run_asgi(
+                    parent_app,
+                    "POST",
+                    handoff_path,
+                    root_path=root_path,
+                    headers=[
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(oversized_handoff)).encode("ascii")),
+                    ],
+                    chunks=[oversized_handoff],
+                )
+                self.assertEqual(status_cl, 413, f"{label} CL: {raw_cl!r}")
+                self.assertEqual(calls_cl, 0)
+
+                status_ch, _hdrs_ch, raw_ch, _calls_ch = _run_asgi(
+                    parent_app,
+                    "POST",
+                    handoff_path,
+                    root_path=root_path,
+                    headers=[
+                        (b"content-type", b"application/json"),
+                        (b"transfer-encoding", b"chunked"),
+                    ],
+                    chunks=[b" " * 4_096 for _ in range(6)],
+                )
+                self.assertEqual(status_ch, 413, f"{label} chunked: {raw_ch!r}")
+
+                # Control: 20 KiB POST to mounted non-handoff route still fits 256 KiB cap (200).
+                status_ok, _hdrs_ok, raw_ok, _calls_ok = _run_asgi(
+                    parent_app,
+                    "POST",
+                    report_path,
+                    root_path=root_path,
+                    headers=[
+                        (b"content-type", b"application/json"),
+                        (b"content-length", str(len(oversized_handoff)).encode("ascii")),
+                    ],
+                    chunks=[oversized_handoff],
+                )
+                self.assertEqual(status_ok, 200, f"{label} control: {raw_ok!r}")
+                self.assertEqual(json.loads(raw_ok), {"len": 20_000})
+
     def test_lying_bytes_cannot_bypass_middleware_or_read_bounded_body(self):
         class LyingBytes(_SpoofBytes):
             def __len__(self) -> int:
@@ -1129,6 +1206,18 @@ class Oidc3437Tests(unittest.TestCase):
                 ]
                 self.assertEqual(host_lines, ["idp.example.edu"], head)
                 self.assertNotIn(b"evil.attacker.example", wire)
+                self.assertEqual(
+                    [k for k in req.headers if isinstance(k, str) and k.lower() == "host"],
+                    [],
+                )
+                self.assertEqual(
+                    [
+                        (k, v)
+                        for k, v in req.unredirected_hdrs.items()
+                        if isinstance(k, str) and k.lower() == "host"
+                    ],
+                    [("Host", "idp.example.edu")],
+                )
 
         # [P1-2]: bytes header names and str-subclass header names (e.g. .encode()->b"Host")
         # must be refused outright so a second Host header cannot be smuggled onto the wire.

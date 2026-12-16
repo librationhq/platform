@@ -81,17 +81,34 @@ def _exact_bytes(value: object) -> bytes:
     raise TypeError("request body chunk must be bytes")
 
 
+def _strip_root_prefix(path: str, root: str) -> str:
+    prefix = root.rstrip("/")
+    if prefix and (path == prefix or path.startswith(prefix + "/")):
+        path = path[len(prefix):]
+    normalized = path.rstrip("/")
+    return normalized or "/"
+
+
 def _effective_path(scope: dict) -> str:
     path = _exact_str(scope.get("path"))
     if "app_root_path" in scope and scope["app_root_path"] is not None:
         raw_root = scope["app_root_path"]
     else:
         raw_root = scope.get("root_path")
-    root = _exact_str(raw_root).rstrip("/")
-    if root and (path == root or path.startswith(root + "/")):
-        path = path[len(root):]
-    normalized = path.rstrip("/")
-    return normalized or "/"
+    return _strip_root_prefix(path, _exact_str(raw_root))
+
+
+def _candidate_effective_paths(scope: dict) -> tuple[str, ...]:
+    path = _exact_str(scope.get("path"))
+    root_path = _exact_str(scope.get("root_path"))
+    primary = _strip_root_prefix(path, root_path)
+    if "app_root_path" in scope and scope["app_root_path"] is not None:
+        app_root = _exact_str(scope["app_root_path"])
+        if app_root != root_path:
+            secondary = _strip_root_prefix(path, app_root)
+            if secondary != primary:
+                return (primary, secondary)
+    return (primary,)
 
 
 def max_body_bytes_for_scope(
@@ -103,7 +120,7 @@ def max_body_bytes_for_scope(
     """Select the streaming request-body cap for an HTTP ASGI scope."""
     default_cap = _require_non_negative_int(default_max_bytes, name="default_max_bytes")
     handoff_cap = _require_non_negative_int(handoff_max_bytes, name="handoff_max_bytes")
-    if _HANDOFF_ROUTE_RE.match(_effective_path(scope)) is not None:
+    if any(_HANDOFF_ROUTE_RE.match(p) is not None for p in _candidate_effective_paths(scope)):
         return handoff_cap
     return default_cap
 
