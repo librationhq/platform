@@ -55,6 +55,7 @@ unwitnessed reader (a receipt link's holder, an `/ask/{token}` holder) seals
 MD-4's reasoning for its own `access.member_view` (the member-record access
 convention), whose `scope` convention this keeps.
 """
+import contextvars
 import json
 import logging
 import os
@@ -66,6 +67,7 @@ import psycopg
 from pydantic import BaseModel
 
 from packages.spine.pii import non_fictional_pii
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 MEMBER_VIEW = "access.member_view"
@@ -310,12 +312,32 @@ ROUTES = {**{k: PERSON_DATA for k in _SEAL},
           **{k: NO_PERSON_DATA for k in _CONSOLE_STATIC}}
 
 _log = logging.getLogger(__name__)
+#: Internal per-call-frame handoff so `seal()` can enforce
+#: `assert_session_tenant(cur, tenant_id)` before route/seat/payload checks
+#: and still delegate to `stage()` without executing a duplicate tenancy query.
+_VERIFIED_TENANT_CHECK: contextvars.ContextVar[tuple[object, str] | None] = (
+    contextvars.ContextVar("_VERIFIED_TENANT_CHECK", default=None)
+)
 
 
 class Refused(Exception):
     """A seal that would break D8 or the schema's card rule. Raised before
     anything is written; the message names the rule, never a value. Not a
     `ValueError`, so the export's flat-404 handler cannot swallow it."""
+
+
+def _canonical_tenant_id(tenant_id: object) -> str:
+    try:
+        return require_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
+        raise Refused("the access record requires its bound tenant") from None
+
+
+def _canonical_card_id(card_id: object) -> str:
+    try:
+        return require_canonical_uuid(card_id, field="card_id")
+    except ValueError:
+        raise Refused("an access seal card_id must be a valid UUID") from None
 
 
 def subjects_of(served) -> dict[str, list[str]]:
@@ -329,7 +351,8 @@ def subjects_of(served) -> dict[str, list[str]]:
             node = node.model_dump(mode="json")
         if isinstance(node, dict):
             for key, value in node.items():
-                if key in _KINDS and isinstance(value, (str, UUID)):
+                if (type(key) is str and key in _KINDS
+                        and type(value) in (str, UUID)):
                     ref = str(value)
                     if _ID.fullmatch(ref):
                         found.setdefault(_KINDS[key], set()).add(ref)
@@ -344,25 +367,49 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
           payload: dict, actor: dict) -> None:
     """Validate, then stage exactly one access row on `cur` (the house form,
     `appeal.py::_stage`)."""
-    if literal not in _EXTRA:
+    tenant_id = _canonical_tenant_id(tenant_id)
+    verified = _VERIFIED_TENANT_CHECK.get()
+    if verified is not None and verified[0] is cur and verified[1] == tenant_id:
+        _VERIFIED_TENANT_CHECK.set(None)
+    else:
+        try:
+            assert_session_tenant(cur, tenant_id)
+        except ValueError:
+            raise Refused("the access record requires its bound tenant") from None
+    if type(literal) is not str or literal not in _EXTRA:
         raise Refused("not a registered access literal this writer seals")
     if (card_id is None) != (literal == MEMBER_VIEW):
         raise Refused("only access.member_view is card-free, and it always is")
-    if not (isinstance(payload.get("scope"), str) and payload["scope"]):
+    if card_id is not None:
+        card_id = _canonical_card_id(card_id)
+    if type(payload) is not dict:
+        raise Refused("the payload keys are not the access seal's keys")
+    if type(actor) is not dict:
+        raise Refused("an access seal actor must be a dict")
+    payload = dict(dict.items(payload))
+    actor = dict(dict.items(actor))
+    if not all(type(k) is str for k in payload):
+        raise Refused("the payload keys are not the access seal's keys")
+    if not all(type(k) is str for k in actor):
+        raise Refused("an access seal actor must be a dict")
+    if not (type(payload.get("scope")) is str and payload["scope"]):
         raise Refused("an access seal names its scope")
     if set(payload) != _COMMON | _EXTRA[literal]:
         raise Refused("the payload keys are not the access seal's keys")
     seat = payload["seat"]
-    if seat is not None and not (isinstance(seat, str)
+    if seat is not None and not (type(seat) is str
                                  and _HANDLE.fullmatch(seat)):
         raise Refused("an access seal seat must be a valid operator handle")
     subjects = payload["subjects"]
-    if not isinstance(subjects, dict) or not set(subjects) <= set(
-            _KINDS.values()):
+    if (type(subjects) is not dict
+            or not all(type(k) is str for k in subjects)
+            or not set(subjects) <= set(_KINDS.values())):
         raise Refused("subjects are ids filed by a known kind")
     for ids in subjects.values():
+        if type(ids) not in (list, tuple):
+            raise Refused("a subject is not id-shaped")
         for value in ids:
-            if not (isinstance(value, str) and _ID.fullmatch(value)):
+            if not (type(value) is str and _ID.fullmatch(value)):
                 raise Refused("a subject is not id-shaped")
     # 0092 admits any ^[!-~]{1,64}$ operator handle (including numeric campus
     # seat IDs such as 10-digit runs starting 2-9 that false-positive against
@@ -371,20 +418,22 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
     non_seat_payload = {k: v for k, v in payload.items() if k != "seat"}
     non_seat_actor = (
         {k: v for k, v in actor.items() if k != "ref"}
-        if (isinstance(seat, str)
+        if (type(seat) is str
+            and type(actor.get("type")) is str
             and actor.get("type") == "human"
+            and type(actor.get("ref")) is str
             and actor.get("ref") == seat)
         else actor)
-    if non_fictional_pii(json.dumps({**non_seat_payload,
-                                     "_actor": non_seat_actor})):
-        raise Refused("the seal carries non-fictional person-data")
-    if isinstance(seat, str) and "email" in non_fictional_pii(seat):
-        raise Refused("the seal carries non-fictional person-data")
-    body = json.dumps({**payload, "_actor": actor})
     try:
-        assert_session_tenant(cur, tenant_id)
-    except ValueError:
-        raise Refused("the access record requires its bound tenant") from None
+        non_seat_json = json.dumps({**non_seat_payload,
+                                    "_actor": non_seat_actor})
+        body = json.dumps({**payload, "_actor": actor})
+    except (TypeError, ValueError):
+        raise Refused("the seal payload is not JSON-serializable") from None
+    if non_fictional_pii(non_seat_json):
+        raise Refused("the seal carries non-fictional person-data")
+    if type(seat) is str and "email" in non_fictional_pii(seat):
+        raise Refused("the seal carries non-fictional person-data")
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
         "payload) VALUES (%s, %s, %s, %s)",
@@ -397,24 +446,40 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
     """Stage `route`'s one access row. `seat` is the `WitnessedOperator`
     from `require_operator`, or None where no person is proven (D7).
     `subjects` adds ids the response does not itself carry."""
-    if ROUTES.get(route) != PERSON_DATA:
+    tenant_id = _canonical_tenant_id(tenant_id)
+    try:
+        assert_session_tenant(cur, tenant_id)
+    except ValueError:
+        raise Refused("the access record requires its bound tenant") from None
+    if type(route) is not str or ROUTES.get(route) != PERSON_DATA:
         raise Refused("that route is not classified as a person-data read")
     literal, scope, purpose = _SEAL[route]
     found = subjects_of(served)
-    for kind, ids in (subjects or {}).items():
-        found[kind] = sorted(set(found.get(kind, ())) | set(ids))
+    if subjects is not None:
+        if type(subjects) is not dict:
+            raise Refused("subjects are ids filed by a known kind")
+        for kind, ids in dict.items(subjects):
+            if type(kind) is not str or type(ids) not in (list, tuple, set, frozenset):
+                raise Refused("a subject is not id-shaped")
+            found[kind] = sorted(set(found.get(kind, ())) | set(ids))
+    if extra is not None and type(extra) is not dict:
+        raise Refused("the payload keys are not the access seal's keys")
     handle = seat.handle if seat is not None else None
-    if literal == EXPORT and not handle:
+    if literal == EXPORT and not (type(handle) is str and handle):
         raise Refused("an export seal requires the witnessed seat")
     actor = ({"type": "human", "ref": handle} if handle is not None
              else {"type": "system_job", "ref": scope})
-    stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,
-          actor=actor, payload={
-              "scope": scope, "route": route, "purpose": purpose,
-              "seat": handle, "subjects": found,
-              "count": sum(len(ids) for ids in found.values()),
-              "at": datetime.now(timezone.utc).isoformat(),
-              **(extra or {})})
+    tok = _VERIFIED_TENANT_CHECK.set((cur, tenant_id))
+    try:
+        stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,
+              actor=actor, payload={
+                  "scope": scope, "route": route, "purpose": purpose,
+                  "seat": handle, "subjects": found,
+                  "count": sum(len(ids) for ids in found.values()),
+                  "at": datetime.now(timezone.utc).isoformat(),
+                  **(dict(dict.items(extra)) if extra is not None else {})})
+    finally:
+        _VERIFIED_TENANT_CHECK.reset(tok)
 
 
 def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
@@ -422,6 +487,7 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
     renders whatever happens here, and a failure is logged by exception
     class and route template only."""
     try:
+        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
                              autocommit=True) as conn:
             with conn.cursor() as cur:

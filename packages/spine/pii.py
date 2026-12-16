@@ -275,6 +275,16 @@ def _fold_confusable_char(ch: str) -> str:
     return ch
 
 
+def _require_exact_str(value: object, *, label: str = "text") -> str:
+    """Require an exact ``str`` (refusing ``str`` subclasses such as
+    ``BenignPiiStr`` and non-strings) without echoing the rejected value."""
+    if type(value) is not str:
+        raise TypeError(
+            f"{label} must be an exact str, got {type(value).__name__}"
+        )
+    return value
+
+
 def _normalize_for_scan(text: str) -> str:
     """Normalized scan view for `addresses_a_person` and `non_fictional_pii`
     (#2738): strips invisible/control/combining/surrogate/PUA/unassigned/
@@ -284,6 +294,7 @@ def _normalize_for_scan(text: str) -> str:
     then folds Unicode `Pd` dashes, `Zs` spaces, ideographic full stops, and
     heavy plus signs to ASCII. Plain ASCII without non-whitespace controls
     returns unchanged."""
+    text = _require_exact_str(text, label="text")
     if text.isascii() and _ASCII_CTRL_RE.search(text) is None:
         return text
     stripped = "".join(ch for ch in text if not _is_ignorable_char(ch))
@@ -342,6 +353,7 @@ def _phone_context_refuses_exemption(
 
 
 def _addresses_a_person_view(text: str) -> bool:
+    text = _require_exact_str(text, label="text")
     data = text.encode("utf-8", "surrogatepass")
     return bool("@" in text
                 or DIALLING_URI.search(data)
@@ -365,6 +377,7 @@ def addresses_a_person(text: str) -> bool:
     Scans BOTH raw `text` and `_normalize_for_scan(text)` (#2738), failing
     closed if either view matches.
     """
+    text = _require_exact_str(text, label="text")
     if _addresses_a_person_view(text):
         return True
     normalized = _normalize_for_scan(text)
@@ -377,12 +390,17 @@ def registered_email(hit: bytes) -> bool:
     would wrongly admit look-alikes whose domain merely ends in the
     register — `notexample.edu`, `subexample.com` — so the domain must BE
     an allowed one or a `.`-separated subdomain of it."""
+    if type(hit) is not bytes:
+        raise TypeError(
+            f"hit must be an exact bytes, got {type(hit).__name__}"
+        )
     domain = hit.lower().rsplit(b"@", 1)[-1]
     return any(domain == d or domain.endswith(b"." + d)
                for d in ALLOWED_DOMAINS)
 
 
 def _scan_non_fictional_pii(text: str, kinds: set[str]) -> None:
+    text = _require_exact_str(text, label="text")
     data = text.encode("utf-8", "surrogatepass")
     if b"@" in data:
         for hit in EMAIL.findall(data):
@@ -413,6 +431,7 @@ def non_fictional_pii(text: str) -> list[str]:
     exception. Reads the same patterns the repo-wide source scan does, and
     scans BOTH raw `text` and `_normalize_for_scan(text)` (#2738), failing
     closed if either view matches."""
+    text = _require_exact_str(text, label="text")
     kinds: set[str] = set()
     _scan_non_fictional_pii(text, kinds)
     normalized = _normalize_for_scan(text)
@@ -445,7 +464,7 @@ class PersonalDataInPrompt(Exception):
 
 
 def assert_no_person_data(prompts: dict[str, str],
-                          input_refs: list[str]) -> None:
+                          input_refs: list[str] | tuple[str, ...]) -> None:
     """Raise `PersonalDataInPrompt` if any prompt value or any input-ref
     carries non-fictional person-data. The pipeline's outbound precondition
     — every string that could reach `call` is checked up front, so the
@@ -461,11 +480,25 @@ def assert_no_person_data(prompts: dict[str, str],
     erring on the refusing side. The tighten lives in the ONE shared
     register, so the repo-wide source scan narrowed identically — no
     drift."""
-    for step, text in prompts.items():
+    if type(prompts) is not dict:
+        raise TypeError(
+            f"prompts must be an exact dict, got {type(prompts).__name__}"
+        )
+    if type(input_refs) not in (list, tuple):
+        raise TypeError(
+            "input_refs must be an exact list or tuple, "
+            f"got {type(input_refs).__name__}"
+        )
+    prompt_items = tuple(dict.items(prompts))
+    refs = tuple(input_refs)
+    for step, text in prompt_items:
+        step = _require_exact_str(step, label="prompt key")
+        text = _require_exact_str(text, label="prompt value")
         dirty = non_fictional_pii(text)
         if dirty:
             raise PersonalDataInPrompt(where="prompt", kinds=dirty, step=step)
-    for ref in input_refs:
+    for ref in refs:
+        ref = _require_exact_str(ref, label="input_ref")
         dirty = non_fictional_pii(ref)
         if dirty:
             raise PersonalDataInPrompt(where="input_ref", kinds=dirty)

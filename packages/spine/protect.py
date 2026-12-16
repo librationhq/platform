@@ -82,7 +82,7 @@ import json
 from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.confession import confession_told_first
 from packages.spine.notify.lifecycle import complete_protect
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.statespec.model import NOTICE_IN_FLIGHT
 from packages.spine.tenancy import assert_session_tenant
 
@@ -238,6 +238,17 @@ def _is_superseded_orphan_confession_slot(
     return True
 
 
+def _require_canonical_uuid_no_echo(value: object, *, field: str) -> str:
+    """Canonicalize a caller-supplied PostgreSQL UUID input (exact ``str`` or
+    exact ``uuid.UUID``) without echoing the rejected value into exceptions."""
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
 def discharge_audience(conn, *, tenant_id: str, card_id: str,
                        audience_idx: int, actor_ref: str,
                        reason: str) -> dict:
@@ -253,18 +264,25 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
     "exists but wrong state" for an id the seat cannot see. `ValueError`
     for a blank name, a blank reason, and the CAS's own refusal.
     """
-    if not has_visible_character(actor_ref):
-        raise ValueError(
-            "a discharge is a HUMAN act and carries the human's name — an "
-            "obligation ended by nobody is the anonymous gravity this "
-            "console refuses")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "a discharge carries its reason — 'why these people are no "
-            "longer owed a notice' is the whole of what this seal records")
+    tenant_id = _require_canonical_uuid_no_echo(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if type(actor_ref) is not str or not has_visible_character(actor_ref):
+                raise ValueError(
+                    "a discharge is a HUMAN act and carries the human's name — an "
+                    "obligation ended by nobody is the anonymous gravity this "
+                    "console refuses")
+            if type(reason) is not str or not has_visible_character(reason):
+                raise ValueError(
+                    "a discharge carries its reason — 'why these people are no "
+                    "longer owed a notice' is the whole of what this seal records")
+            card_id = _require_canonical_uuid_no_echo(card_id, field="card_id")
+            if type(audience_idx) is not int or audience_idx < 0:
+                raise ValueError(
+                    "audience_idx must be a non-negative integer")
+            actor_clean = actor_ref.strip()
+            reason_clean = reason.strip()
             # THE CARD LOCK, FIRST (U11j, door 4482 A2 — card first, as C1b and
             # the reopen take it). The in-flight predicate below reads its
             # statement's snapshot, so an approval between its locks and its
@@ -302,7 +320,7 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                 "                  AND n.audience_idx = a.audience_idx "
                 "                  AND n.state = ANY(%s)) "
                 f"AND NOT {_HARM_CORRECTION_SLOT_EXISTS}",
-                (reason.strip(), actor_ref.strip(), tenant_id, card_id,
+                (reason_clean, actor_clean, tenant_id, card_id,
                  audience_idx, _IN_FLIGHT))
             if cur.rowcount != 1:
                 # WHICH predicate refused, asked rather than guessed — a
@@ -360,7 +378,7 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                             "                                  FROM spine.delivery_projections d "
                             "                                  WHERE d.tenant_id = n.tenant_id "
                             "                                    AND d.notice_id = n.notice_id)))",
-                            (reason.strip(), actor_ref.strip(), tenant_id,
+                            (reason_clean, actor_clean, tenant_id,
                              card_id, audience_idx, _IN_FLIGHT),
                         )
                         orphan_discharged = cur.rowcount == 1
@@ -407,14 +425,14 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                     # word `triage/release.py` learned the hard way — the
                     # fold quarantines anything else, silently, forever.
                     "audience_ref": str(audience_idx),
-                    "reason": reason.strip(),
-                    "ratified_by": actor_ref.strip(),
-                    "_actor": {"type": "human", "ref": actor_ref.strip()}})))
+                    "reason": reason_clean,
+                    "ratified_by": actor_clean,
+                    "_actor": {"type": "human", "ref": actor_clean}})))
             # ── AND THE LAW, the moment an obligation ends (U11f, door 4450
             # A3 — D-6's discharge half): the evaluation `_end_notice` runs,
             # over the row this seal just wrote, in its transaction. ~~Lock
             # order stays audience, then card — `_end_notice`'s own.~~ The
             # card is locked first since U11j (above); this re-takes it.
             complete_protect(cur, tenant_id=tenant_id, card_id=card_id)
-    return {"card_id": str(card_id), "audience_idx": audience_idx,
-            "status": "discharged", "discharged_by": actor_ref.strip()}
+    return {"card_id": card_id, "audience_idx": audience_idx,
+            "status": "discharged", "discharged_by": actor_clean}
