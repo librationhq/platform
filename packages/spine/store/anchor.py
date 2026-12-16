@@ -774,14 +774,13 @@ _ORDERED_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
     type(reversed(range(0))),
 )))
 
-_TEE_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
-    type(itertools.tee(())[0]),
-    *(
-        type(r)
-        for r in gc.get_referents(itertools.tee(())[0])
-        if not isinstance(r, type)
-    ),
-)))
+_TEE_ITER_TYPE: type = type(itertools.tee(())[0])
+
+
+def _is_tee_dataobject(obj: object) -> bool:
+    cls = type(obj)
+    return cls.__module__ == "itertools" and cls.__name__ == "_tee_dataobject"
+
 
 _TUPLE_WRAPPER_ITERATOR_TYPES: tuple[type, ...] = (
     map,
@@ -809,7 +808,7 @@ _BUILTIN_WRAPPER_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys(
         itertools.groupby,
         itertools.pairwise,
         getattr(itertools, "batched", None),
-        *_TEE_TYPES,
+        _TEE_ITER_TYPE,
     )
     if t is not None
 ))
@@ -837,17 +836,11 @@ _REFERENT_SKIP_TYPES: tuple[type, ...] = (
     type(None),
 )
 
-_ITER_WRAPPER_CHILD_TYPES: tuple[type, ...] = (
-    Iterator,
-    *_TEE_TYPES,
-)
-
 _ITER_OR_UNORDERED_TYPES: tuple[type, ...] = (
     Iterator,
     AbstractSet,
     Mapping,
     MappingView,
-    *_TEE_TYPES,
 )
 
 
@@ -923,12 +916,8 @@ def _has_unordered_source(
         #    Never walk callables (`FunctionType`, `MethodType`, callable objs)
         #    or yielded/cached element values (e.g. `dict` rows in `zip`/
         #    `enumerate`/`_tee_dataobject` buffers).
-        if isinstance(obj, _BUILTIN_WRAPPER_ITERATOR_TYPES):
-            child_types = (
-                _ITER_OR_UNORDERED_TYPES
-                if isinstance(obj, reversed)
-                else _ITER_WRAPPER_CHILD_TYPES
-            )
+        if isinstance(obj, _BUILTIN_WRAPPER_ITERATOR_TYPES) or _is_tee_dataobject(obj):
+            is_rev = isinstance(obj, reversed)
             for ref in gc.get_referents(obj):
                 if isinstance(ref, _REFERENT_SKIP_TYPES):
                     continue
@@ -937,12 +926,15 @@ def _has_unordered_source(
                     # directly: CPython's `itertools.zip_longest` stores C NULL
                     # pointers in exhausted slots of its internal `ittuple`.
                     for item in gc.get_referents(ref):
-                        if isinstance(item, _ITER_WRAPPER_CHILD_TYPES):
+                        if isinstance(item, Iterator) or _is_tee_dataobject(item):
                             stack.append((item, depth + 1))
                     continue
                 if isinstance(ref, (Sequence, deque, range, *_ORDERED_ITERATOR_TYPES)):
                     continue
-                if isinstance(ref, child_types):
+                if (
+                    isinstance(ref, _ITER_OR_UNORDERED_TYPES if is_rev else Iterator)
+                    or _is_tee_dataobject(ref)
+                ):
                     stack.append((ref, depth + 1))
             continue
         # 5. Custom Python iterators (implementing `__iter__` + `__next__`):
@@ -958,10 +950,10 @@ def _has_unordered_source(
             for ref in gc.get_referents(obj):
                 if inst_dict is not None and ref is inst_dict:
                     for val in dict.values(inst_dict):
-                        if isinstance(val, _ITER_OR_UNORDERED_TYPES):
+                        if isinstance(val, _ITER_OR_UNORDERED_TYPES) or _is_tee_dataobject(val):
                             stack.append((val, depth + 1))
                     continue
-                if isinstance(ref, _ITER_OR_UNORDERED_TYPES):
+                if isinstance(ref, _ITER_OR_UNORDERED_TYPES) or _is_tee_dataobject(ref):
                     stack.append((ref, depth + 1))
             continue
     return False
