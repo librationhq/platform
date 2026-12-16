@@ -24,8 +24,9 @@ PG18 lexer/normalizer in `sql_migration_lexer.py`:
     block person-place co-location across both `CREATE TABLE` and
     `ALTER TABLE ... ADD/RENAME [COLUMN]`.
 
-Invariant 3 (escape hatches and fail-closed `pg_catalog` context allowlist) lands
-separately in Split PR 2214-S2 on top of `sql_migration_lexer.py`.
+Invariant 3 (escape hatches, closed-positive DDL ratchet, and fail-closed
+`pg_catalog` context allowlist) lives in `test_no_person_location_schema_inv3.py`
+on top of the same `sql_migration_lexer.py` foundation.
 """
 
 from __future__ import annotations

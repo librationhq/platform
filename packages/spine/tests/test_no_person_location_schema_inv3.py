@@ -1,0 +1,1255 @@
+"""Fail-closed static migration guard for Invariant 3: escape hatches, DDL ratchet, and system schemas.
+
+Split PR 2214-S2 (Closes #2214): completes the static --no-database migration
+guard alongside `test_no_person_location_schema.py` (Invariants 1, 2, 4) and
+Layer 1 Live PG18 Catalog Guard (`test_no_person_location_schema_live.py`, #3219)
+on top of the shared PG18 lexer/normalizer in `sql_migration_lexer.py`:
+
+  - Escape-hatch statements & procedural languages: blocks `COPY`, `PREPARE`,
+    `DEALLOCATE`, `LOAD`, `IMPORT`, `DISCARD`, `EXPLAIN`, `SET [LOCAL|SESSION]
+    ROLE`, `SET [LOCAL|SESSION] SESSION AUTHORIZATION`, `SET [LOCAL|SESSION]
+    SCHEMA`, `RESET (search_path|ALL|ROLE|SESSION AUTHORIZATION)`, untrusted or
+    quoted `LANGUAGE` clauses in `DO` and `CREATE FUNCTION/PROCEDURE`, and
+    escape-string (`E'...'` / `U&'...'`) routine/DO bodies, recursively walking
+    nested routine/DO bodies (fail-closed at depth > 4).
+  - Dynamic `EXECUTE` & escape-hatch symbols/GUCs: blocks dynamic `EXECUTE`
+    (outside top-level `CREATE [OR REPLACE] [CONSTRAINT] TRIGGER ... EXECUTE
+    FUNCTION|PROCEDURE`, `GRANT|REVOKE|ALTER DEFAULT PRIVILEGES ... EXECUTE`,
+    and exact SHA-256 `E`-pinned legacy hardening migrations), `*_to_xml*`/
+    `xml*`, `jsonpath`/`_jsonpath`, `pg_read_*`/`pg_ls_*`/`pg_stat_file*`/
+    `pg_file_write*`, `to_reg*`/`reg*`/`reg*(in|out|recv|send)`, `pg_input_*`,
+    `lo_*`/`loread`/`lowrite`, `dblink*`, `*_fdw`, `postgis*`, `earthdistance`,
+    `cube`, `pg_read_all_*`/`pg_monitor`/`pg_*_server_*`/`pg_logdir_ls`,
+    unpinned `set_config`, and forbidden GUCs (`session_replication_role`
+    outside `current_setting(...)` / pinned comment, `standard_conforming_strings`,
+    `backslash_quote`, `dynamic_library_path`, `*_preload_libraries`).
+  - Closed-positive DDL allowlist: exact SHA-256 `D`-pinning of landed
+    migrations using `VIEW`, `SCHEMA`, `EXTENSION`, `EVENT TRIGGER`, `ROLE`,
+    or `ALTER FUNCTION`; unconditional refusal of unpinned DDL classes
+    (`CREATE/ALTER/DROP` outside the narrow positive allowlist) and unpinned
+    `ALTER TABLE` view-option/rename/owner/schema/inherit mutations.
+  - Fail-closed `pg_catalog` & system-schema context allowlist: unconditionally
+    blocks `information_schema`, `pg_toast*`, `pg_temp_*`, 3-part `.pg_catalog`,
+    and any `pg_catalog.<ref>` in DDL/DML target clauses; enforces exact closed
+    allowlists for `pg_catalog.<ident>` and `OPERATOR(pg_catalog.<op>)`;
+    enforces `SET [LOCAL|SESSION] search_path` placing unquoted `pg_catalog`
+    first with every subsequent item unquoted and in `ALLOWED_SEARCH_PATH_SCHEMAS`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import pathlib
+import re
+import sys
+import time
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
+
+from packages.spine.tests.sql_migration_lexer import (  # noqa: E402
+    MigrationLexError,
+    Token,
+    extract_routine_bodies,
+    is_label_ident,
+    norm_ident,
+    normalize_text,
+    parse_dotted_target,
+    scan_create_fn_header,
+    split_statements,
+    strip_leading_labels,
+    tokenize_sql,
+)
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
+MIGRATIONS_DIR = REPO_ROOT / "db" / "migrations"
+
+
+# ---------------------------------------------------------------------------
+# 1. Exact SHA-256 Pinned Landed Migrations (Invariant 3: D & E Pins Only)
+# ---------------------------------------------------------------------------
+
+# Pin flags:
+#   D = landed pinned DDL (VIEW / SCHEMA / EXTENSION / EVENT TRIGGER / ROLE / ALTER FUNCTION)
+#   E = landed legacy hardening dynamic EXECUTE (0034, 0035, 0046, 0047, 0109, 0129, 0135)
+PINNED_MIGRATIONS: dict[str, tuple[str, str]] = {
+    "0001_tenants_and_rls.sql": ("f98064ad0abb25928bc2f1005c67626bc7cae642564ba82d15f3b4da4c1471df", "D"),
+    "0004_intake_and_cures.sql": ("ec8c1c7458462fab436eb3a1b73d036b95aa91ee40b8ed84de14257f9f573d04", "D"),
+    "0009_anchor_resolution.sql": ("a4456dfa6edbc3a4c3d10fba7a8eb08ec758ab41acaea4fe9e4e045e092e6096", "D"),
+    "0015_console_read_path.sql": ("2d0afb6fd61bdce25c5142b5c21bb5bd0392995aba988370fa0c3b8567a61bd2", "D"),
+    "0016_queue_is_cards.sql": ("2b032394d93069ca2837992d4b46a59e98c0ec2ca37c6956279ab0ba0153e153", "D"),
+    "0017_console_definer_view.sql": ("39b04ef9534e6867657995df292c85710b768bd107607260801c56349ba94072", "D"),
+    "0018_one_triage_order.sql": ("d16831f5081dca95e06a3d74d3a431ab23799b6b3f225d16bdfa2c11c5b46f93", "D"),
+    "0019_queue_honesty.sql": ("9b45fad4a2fd2f5cb867a3e01afa37f02a36313e7ffdfb62a1bd3e9226e88360", "D"),
+    "0020_overflow_is_visible.sql": ("404e1b843ceb844f9f0813de9dbc68404603d9f1db41e4815169fd93b68b3356", "D"),
+    "0021_shred_from_the_record.sql": ("d09946a123862d782f3092e3c7461298a28f48eec4f7f91c44034c1f68b239e7", "D"),
+    "0022_no_phantom_cards.sql": ("425d4d8d26edf7a7209ef4ee35cff339746a7ab6fcad493a433926b27cbf7fd3", "D"),
+    "0023_backlog_says_deferred.sql": ("93241700819b84699ee5c2f4f5f62d1cf190cd3c71a0e89b9219b4d36120ab7c", "D"),
+    "0024_the_queue_filters_early.sql": ("8306896c3097162eb511ba3226511afb5c0a89e03bc442ffd4106e955baae29d", "D"),
+    "0025_raw_is_not_understood.sql": ("4e733bb36450d6baad7f183d973e81b3a52c8b69585b1c5bdc440d6f033ba51b", "D"),
+    "0026_declined_is_not_understood.sql": ("41eba45160991b339a972dfca3d86f29b85590d88108a6ee89fef8eea892204e", "D"),
+    "0027_the_comment_says_four_states.sql": ("2e6bbb7981d3ff6150cea67fe592eba2758e1673408ccfcd403367a59e355dcd", "D"),
+    "0028_the_evidence_and_its_read_time_shield.sql": ("df08842370adbd4c0129e4039f779100852fbf0c8c2f7cadfb5188f61972efcb", "D"),
+    "0029_the_shield_learns_about_shredding.sql": ("b2e6eb476566245a15ec32cf73c93aa8107208f6007108f6e35a6081116fa8ff", "D"),
+    "0030_the_shred_follows_the_ancestry.sql": ("aeb5a3929c82d97b85b0581b45bf450914425d1a731dabe480084b9e163b1368", "D"),
+    "0031_the_graph_release.sql": ("3bff2393282fe4c53919122be6646be7064681c6c554dfa2843c9591f5cb0732", "D"),
+    "0033_the_quarantine_follows_the_edges.sql": ("c7027e4890a918aa7e6d5a9d33bf7b375706915bfc5a43850408fdc882447b4f", "D"),
+    "0034_the_type_gate_survives_replica_mode.sql": ("9f4ec30d7c435e37884b8ffacee77398856f9e9131e619926bb420c19a19f166", "E"),
+    "0035_the_ri_hardening_becomes_a_law.sql": ("ed6db61ec5572fa2a04772b79223787069b664a7e19a0e334ac8e5b9b3c52fe5", "DE"),
+    "0038_the_queue_owes_the_implicated_chain_its_silence.sql": ("3f09b1490d7938ebcd8345a3609072a4573ca69541b8a2b449cd55da3d5433b8", "D"),
+    "0039_in_force_means_most_recently_ratified.sql": ("fd38781319641d6e068133dc7fc53ced636928abaea91806a6ab63315914d840", "D"),
+    "0046_the_hardening_stops_naming_its_tables.sql": ("277e59d24400dce5d045e09480c5f2ac4033a05a71cecb12833d94395c1db9fa", "E"),
+    "0047_the_hardening_stops_naming_its_schema.sql": ("669fdb1db106ec2e84b78b5c63cf7518504ed6ebe6a63aa9334fa754cd6e1fa6", "E"),
+    "0048_the_assignment_and_the_restraint.sql": ("34923afca1643bd8385dc4052f7ae88a6e6ec548912b56ba6b407ef1851aed73", "D"),
+    "0049_the_incumbent_and_the_person_i_left_out.sql": ("d66a808e3a521c49784439143a29cfaf6cfa4e4fa3bb293179a667bdff2dd09c", "D"),
+    "0051_the_map_assembled_across_relations.sql": ("e13ea9d91fd86a01a631e008b27f9ee92556d5f6f01a5b931f95edca29888287", "D"),
+    "0052_the_expansion_law_reaches_its_reader.sql": ("ef6568191b3c9ab98fe137ad3629595521bbabdcb423a4400d429d427d45e2e3", "D"),
+    "0053_the_replace_erased_what_0033_warned_about.sql": ("dcd91b88c3483c7cc5863c8de4febe20b0bc7df3329272c109e0482ef145922c", "D"),
+    "0092_the_seat_gets_a_witnessed_name.sql": ("e5e1a2bb6675fcedf634bd5f62c132589b84d0b2cf7d55e99a07c8f3fafa604d", "D"),
+    "0109_a_stated_line_may_not_reverse_itself.sql": ("844a806a860c1b29632060d6e07566059e4603837229290f3622e27ca10e9d25", "E"),
+    "0113_card_deadline_floors_the_queue.sql": ("0f11d61c44fd566fe20220e9d57711f176d61ac80f1667cbe008fbaa9efaa718", "D"),
+    "0116_the_role_that_rls_binds.sql": ("fb19c3d250818312d4330a78f65c504916b5513a204bd88b5cf92d701e9aebf4", "D"),
+    "0124_a_shreddable_home_for_ai_prose.sql": ("05a476134d44a3fd93e7edf448f43ff492308dcf6f1b330dfb22c68120bf11eb", "D"),
+    "0129_the_hardener_names_its_catalogs.sql": ("919e8642d1ff0b4975118f34d6642bd0267f140d05c845f0d6810fde3733613d", "E"),
+    "0133_native_refusal_reaches_triage.sql": ("2c073d89dec9578b4665e60911e0f852f6c3df789998deb9ffaba1fee587ff8b", "D"),
+    "0135_the_hardener_rechecks_each_pending_trigger.sql": ("8ce5ae87d6fb91592fd434aa3af41a58a9c258c6889423dff0aaca4834968c61", "E"),
+}
+
+
+# ---------------------------------------------------------------------------
+# 2. Closed Allowlists & Forbidden Escape-Hatch Vocabularies
+# ---------------------------------------------------------------------------
+
+PINNED_SAFE_SET_CONFIG_SETTINGS: frozenset[str] = frozenset()
+
+ALLOWED_SEARCH_PATH_SCHEMAS: frozenset[str] = frozenset({
+    "pg_catalog",
+    "pg_temp",
+    "spine",
+    "console",
+    "graph",
+    "intake_meta",
+    "public",
+})
+
+ALLOWED_PG_CATALOG_OPS: frozenset[str] = frozenset({"-", "->", "?", "~"})
+ALLOWED_PG_CATALOG_REFS: frozenset[str] = frozenset(
+    "bool clock_timestamp current_setting format isfinite jsonb "
+    "jsonb_array_elements_text jsonb_build_object jsonb_each jsonb_typeof "
+    "lower make_interval now octet_length pg_attribute pg_class "
+    "pg_current_xact_id pg_namespace pg_roles pg_trigger regclass "
+    "row_security_active substr text to_jsonb unnest uuid xid8".split()
+)
+
+_FORBIDDEN_REG_TYPES: frozenset[str] = frozenset(
+    "regtype regproc regprocedure regoper regoperator regnamespace regrole "
+    "regcollation regconfig regdictionary regdatabase".split()
+)
+
+FORBIDDEN_ESCAPE_EXACT: frozenset[str] = (
+    frozenset(
+        "xml _xml xmltable xmlparse xmlserialize xmlpi xmlroot xmlforest xmlconcat "
+        "xmlelement xmlattributes xmlagg xmlexists xpath xpath_exists jsonpath _jsonpath "
+        "pg_input_is_valid pg_input_error_info loread lowrite postgres_fdw file_fdw "
+        "earthdistance cube pg_read_all_data pg_read_all_stats pg_monitor "
+        "pg_read_server_files pg_write_server_files pg_execute_server_program "
+        "pg_logdir_ls".split()
+    )
+    | _FORBIDDEN_REG_TYPES
+    | frozenset(f"_{t}" for t in _FORBIDDEN_REG_TYPES)
+)
+
+FORBIDDEN_ESCAPE_PREFIXES: tuple[str, ...] = (
+    "pg_read_file",
+    "pg_read_binary_file",
+    "pg_ls_",
+    "pg_stat_file",
+    "pg_file_write",
+    "to_reg",
+    "lo_",
+    "dblink",
+    "postgis",
+    "xml",
+)
+
+FORBIDDEN_GUCS: frozenset[str] = frozenset({
+    "session_replication_role",
+    "standard_conforming_strings",
+    "backslash_quote",
+    "session_authorization",
+    "dynamic_library_path",
+    "local_preload_libraries",
+    "session_preload_libraries",
+    "shared_preload_libraries",
+})
+
+_REG_IO_RE = re.compile(
+    r"^reg(?:type|proc|procedure|oper|operator|class|namespace|role|"
+    r"collation|config|dictionary|database)(?:in|out|recv|send)$"
+)
+
+_ALLOWED_LANGS: frozenset[str] = frozenset({"sql", "plpgsql"})
+_FORBIDDEN_STMT_HEADS: frozenset[str] = frozenset({
+    "copy", "prepare", "deallocate", "load", "import", "discard",
+})
+_PLPGSQL_SPLIT_KWS: frozenset[str] = frozenset({"begin", "atomic", "then", "else", "loop"})
+
+_CREATE_MODS: frozenset[str] = frozenset(
+    "or replace temp temporary recursive materialized unlogged global local "
+    "foreign trusted procedural unique concurrently if not exists constraint".split()
+)
+_ALLOWED_CREATE: frozenset[str] = frozenset({"table", "index", "function", "procedure", "trigger", "policy"})
+_PINNABLE_CREATE: frozenset[str] = frozenset({"view", "schema", "extension", "event", "role"})
+_ALLOWED_ALTER: frozenset[str] = frozenset({"table", "index", "trigger", "policy"})
+_PINNABLE_ALTER: frozenset[str] = frozenset({"view", "materialized", "function", "role"})
+_ALLOWED_DROP: frozenset[str] = frozenset({"table", "index", "trigger", "policy"})
+_ALTER_TBL_DROP_SUBS: frozenset[str] = frozenset({
+    "column", "constraint", "default", "not", "expression", "identity",
+})
+_ALTER_TBL_COL_ACTIONS: frozenset[str] = frozenset({
+    "set", "drop", "add", "restart", "type", "reset",
+})
+
+_KNOWN_VIEWS: frozenset[tuple[str, str]] = frozenset({
+    ("console", "card_assignment"),
+    ("console", "card_evidence"),
+    ("console", "intake_backlog"),
+    ("console", "queue"),
+    ("graph", "edge_expansion"),
+    ("graph", "edges"),
+    ("graph", "nodes"),
+    ("graph", "releases"),
+    ("spine", "card_triage_signals"),
+})
+_KNOWN_VIEW_NAMES: frozenset[str] = frozenset(v for _, v in _KNOWN_VIEWS)
+
+_DDL_DML_HEADS: frozenset[str] = frozenset(
+    "create alter drop truncate insert update delete merge grant revoke "
+    "comment lock vacuum analyze reindex cluster security".split()
+)
+_PGCAT_CLAUSE_STOPS: frozenset[str] = frozenset(
+    "where values set using returning select default returns as is to having "
+    "order group limit when and case then else between like ilike check add "
+    "column constraint from into".split()
+)
+
+
+# ---------------------------------------------------------------------------
+# 3. Statement Helpers & Invariant 3 Enforcement
+# ---------------------------------------------------------------------------
+
+def _substatements(stmt: list[Token]) -> list[list[Token]]:
+    stripped = strip_leading_labels(stmt)
+    out: list[list[Token]] = [stripped] if stripped else []
+    depth = 0
+    for i, tok in enumerate(stmt):
+        if tok.kind == "PUNCT" and tok.value == "(":
+            depth += 1
+        elif tok.kind == "PUNCT" and tok.value == ")":
+            depth = max(0, depth - 1)
+        elif (
+            depth == 0
+            and tok.kind == "IDENT"
+            and not tok.quoted
+            and norm_ident(tok) in _PLPGSQL_SPLIT_KWS
+            and not is_label_ident(stmt, i)
+            and i + 1 < len(stmt)
+        ):
+            sub = strip_leading_labels(stmt[i + 1 :])
+            if sub:
+                out.append(sub)
+    return out
+
+
+def _is_priv_stmt(stmt: list[Token]) -> bool:
+    stmt = strip_leading_labels(stmt)
+    head = norm_ident(stmt[0]) if stmt else ""
+    return head in ("grant", "revoke") or (
+        head == "alter"
+        and len(stmt) >= 3
+        and not stmt[1].quoted
+        and norm_ident(stmt[1]) == "default"
+        and not stmt[2].quoted
+        and norm_ident(stmt[2]) == "privileges"
+    )
+
+
+def _paren_depth_at(stmt: list[Token], target_idx: int) -> int:
+    depth = 0
+    for k in range(target_idx):
+        tk = stmt[k]
+        if tk.kind == "PUNCT" and tk.value == "(":
+            depth += 1
+        elif tk.kind == "PUNCT" and tk.value == ")":
+            depth = max(0, depth - 1)
+    return depth
+
+
+def _is_allowed_execute(stmt: list[Token], i: int, is_top_level: bool) -> bool:
+    if _paren_depth_at(stmt, i) != 0:
+        return False
+    stripped = strip_leading_labels(stmt)
+    head = norm_ident(stripped[0]) if stripped else ""
+    if is_top_level and head == "create":
+        idx = 1
+        while idx < len(stripped) and not stripped[idx].quoted and norm_ident(stripped[idx]) in ("or", "replace", "constraint"):
+            idx += 1
+        if idx < len(stripped) and not stripped[idx].quoted and norm_ident(stripped[idx]) == "trigger":
+            return (
+                i + 1 < len(stmt)
+                and not stmt[i + 1].quoted
+                and norm_ident(stmt[i + 1]) in ("function", "procedure")
+            )
+    return _is_priv_stmt(stripped) and (
+        (i + 1 < len(stmt) and not stmt[i + 1].quoted and norm_ident(stmt[i + 1]) in ("on",))
+        or (i + 1 < len(stmt) and stmt[i + 1].kind == "PUNCT" and stmt[i + 1].value == ",")
+        or (i > 0 and not stmt[i - 1].quoted and norm_ident(stmt[i - 1]) in ("grant", "revoke"))
+        or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == ",")
+    )
+
+
+def _check_language_clause(sub: list[Token], idx: int, violations: list[str]) -> None:
+    nxt = sub[idx + 1] if idx + 1 < len(sub) else None
+    if nxt is None or nxt.kind != "IDENT" or nxt.quoted or norm_ident(nxt) not in _ALLOWED_LANGS:
+        bad_lang = nxt.raw if nxt is not None else "<eof>"
+        violations.append(f"L{sub[idx].line} [Inv3]: forbidden procedural language {bad_lang!r}")
+
+
+def _check_fn_header_set_clauses(sub: list[Token], fn_kw_idx: int, violations: list[str]) -> None:
+    """Reject `SET ROLE` / `SET SESSION AUTHORIZATION` in CREATE FUNCTION/PROCEDURE headers."""
+    depth, saw_params = 0, False
+    n = len(sub)
+    i = fn_kw_idx + 1
+    while i < n:
+        t = sub[i]
+        if t.kind == "PUNCT" and t.value == "(":
+            depth += 1
+        elif t.kind == "PUNCT" and t.value == ")":
+            if depth == 1:
+                saw_params = True
+            depth = max(0, depth - 1)
+        elif depth == 0 and saw_params and t.kind == "IDENT" and not t.quoted:
+            w = norm_ident(t)
+            prev_dot = sub[i - 1].kind == "PUNCT" and sub[i - 1].value == "."
+            if not prev_dot and w == "as" and i + 1 < n and sub[i + 1].kind == "STRING":
+                i += 2
+                continue
+            if not prev_dot and w == "begin" and i + 1 < n and not sub[i + 1].quoted and norm_ident(sub[i + 1]) == "atomic":
+                break
+            if not prev_dot and w == "set" and i + 1 < n and sub[i + 1].kind == "IDENT":
+                w1 = norm_ident(sub[i + 1])
+                if w1 == "role":
+                    violations.append(f"L{t.line} [Inv3]: forbidden SET ROLE in routine header")
+                elif (
+                    w1 == "session"
+                    and i + 2 < n
+                    and sub[i + 2].kind == "IDENT"
+                    and not sub[i + 2].quoted
+                    and norm_ident(sub[i + 2]) == "authorization"
+                ):
+                    violations.append(f"L{t.line} [Inv3]: forbidden SET SESSION AUTHORIZATION in routine header")
+        i += 1
+
+
+def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
+    """True iff `pg_catalog.<ref>` at `stmt[i]` sits in a DDL/DML target clause."""
+    frame_start, bal = 0, 0
+    for k in range(i - 1, -1, -1):
+        tk = stmt[k]
+        if tk.kind == "PUNCT" and tk.value == ")":
+            bal += 1
+        elif tk.kind == "PUNCT" and tk.value == "(":
+            if bal == 0:
+                frame_start = k + 1
+                break
+            bal -= 1
+    frame_toks: list[Token] = []
+    depth = 0
+    for tk in stmt[frame_start:i]:
+        if tk.kind == "PUNCT" and tk.value == "(":
+            depth += 1
+        elif tk.kind == "PUNCT" and tk.value == ")":
+            depth = max(0, depth - 1)
+        elif depth == 0:
+            frame_toks.append(tk)
+    sub_start = 0
+    for k, tk in enumerate(frame_toks):
+        if (
+            tk.kind == "IDENT"
+            and not tk.quoted
+            and norm_ident(tk) in _PLPGSQL_SPLIT_KWS
+            and not is_label_ident(frame_toks, k)
+        ):
+            sub_start = k + 1
+    sub_toks = strip_leading_labels(frame_toks[sub_start:])
+    if not sub_toks:
+        return False
+    sub_head = norm_ident(sub_toks[0]) if not sub_toks[0].quoted else ""
+    if sub_head not in _DDL_DML_HEADS and sub_head != "with":
+        return False
+    for k in range(len(sub_toks) - 1, -1, -1):
+        tk = sub_toks[k]
+        if tk.kind == "OP":
+            return False
+        if tk.kind == "PUNCT" and tk.value in (",", "."):
+            continue
+        if tk.kind != "IDENT":
+            return False
+        if tk.quoted:
+            continue
+        if (
+            (k >= 1 and sub_toks[k - 1].kind == "PUNCT" and sub_toks[k - 1].value == ".")
+            or (k + 1 < len(sub_toks) and sub_toks[k + 1].kind == "PUNCT" and sub_toks[k + 1].value == ",")
+        ):
+            continue
+        w = norm_ident(tk)
+        if w in ("create", "alter", "drop", "truncate", "update", "lock", "vacuum", "analyze", "reindex", "cluster"):
+            return True
+        if w == "into" and k >= 1 and not sub_toks[k - 1].quoted and norm_ident(sub_toks[k - 1]) in ("insert", "merge"):
+            return True
+        if w == "from" and k >= 1 and not sub_toks[k - 1].quoted and norm_ident(sub_toks[k - 1]) == "delete":
+            return True
+        if w == "on":
+            if sub_head in ("grant", "revoke", "comment", "security"):
+                return True
+            if sub_head in ("create", "drop", "alter") and not any(
+                not t.quoted and norm_ident(t) in ("join", "select") for t in sub_toks[:k]
+            ):
+                return True
+            return False
+        if (
+            w == "type"
+            and sub_head == "alter"
+            and len(sub_toks) >= 2
+            and not sub_toks[1].quoted
+            and norm_ident(sub_toks[1]) == "table"
+        ):
+            return False
+        if w in _PGCAT_CLAUSE_STOPS:
+            if sub_head in ("comment", "security") and w in ("column", "constraint"):
+                continue
+            return False
+    return False
+
+
+def _validate_search_path_clause(stmt: list[Token], sp_idx: int, violations: list[str]) -> tuple[set[int], int]:
+    """Validate `SET [LOCAL|SESSION] search_path (=|TO) pg_catalog [, <allowed>]*`.
+
+    Returns `(allowed_token_indices, next_index)` where `allowed_token_indices`
+    contains the exact token indices of validated `pg_catalog` and `pg_temp`
+    items inside this clause so the system-schema audit does not double-flag them.
+    """
+    n = len(stmt)
+    allowed_indices: set[int] = set()
+    k = sp_idx + 1
+    if k >= n:
+        violations.append(f"L{stmt[sp_idx].line} [Inv3]: incomplete SET search_path")
+        return allowed_indices, k
+
+    if (
+        k + 1 < n
+        and stmt[k].kind == "IDENT" and not stmt[k].quoted and norm_ident(stmt[k]) == "from"
+        and stmt[k + 1].kind == "IDENT" and not stmt[k + 1].quoted and norm_ident(stmt[k + 1]) == "current"
+    ):
+        violations.append(f"L{stmt[k].line} [Inv3]: forbidden SET search_path FROM CURRENT")
+        return allowed_indices, k + 2
+
+    if (stmt[k].kind == "OP" and stmt[k].value == "=") or (
+        stmt[k].kind == "IDENT" and not stmt[k].quoted and norm_ident(stmt[k]) == "to"
+    ):
+        k += 1
+    else:
+        violations.append(f"L{stmt[sp_idx].line} [Inv3]: malformed SET search_path (expected '=' or TO)")
+        return allowed_indices, k
+
+    item_num = 0
+    saw_catalog = False
+    while True:
+        if k >= n:
+            violations.append(f"L{stmt[sp_idx].line} [Inv3]: missing schema item in SET search_path")
+            return allowed_indices, k
+        tk = stmt[k]
+        if tk.kind == "STRING":
+            violations.append(f"L{tk.line} [Inv3]: quoted string literal forbidden in SET search_path")
+            return allowed_indices, k + 1
+        if tk.kind != "IDENT":
+            violations.append(f"L{tk.line} [Inv3]: unexpected token {tk.raw!r} in SET search_path")
+            return allowed_indices, k
+        if tk.quoted or not tk.raw.isascii():
+            violations.append(f"L{tk.line} [Inv3]: quoted or non-ASCII schema {tk.raw!r} forbidden in SET search_path")
+            return allowed_indices, k + 1
+        if k + 1 < n and stmt[k + 1].kind == "PUNCT" and stmt[k + 1].value == ".":
+            violations.append(f"L{tk.line} [Inv3]: dotted schema reference forbidden in SET search_path")
+            return allowed_indices, k + 1
+        schema = tk.raw.lower()
+        if item_num == 0:
+            if schema != "pg_catalog":
+                violations.append(f"L{tk.line} [Inv3]: SET search_path must put pg_catalog first (got {tk.raw!r})")
+                return allowed_indices, k + 1
+            saw_catalog = True
+            allowed_indices.add(k)
+        else:
+            if schema not in ALLOWED_SEARCH_PATH_SCHEMAS:
+                violations.append(f"L{tk.line} [Inv3]: unapproved schema {tk.raw!r} in SET search_path")
+                return allowed_indices, k + 1
+            if schema in ("pg_catalog", "pg_temp"):
+                if schema == "pg_temp" and not saw_catalog:
+                    violations.append(f"L{tk.line} [Inv3]: pg_temp must follow pg_catalog in SET search_path")
+                    return allowed_indices, k + 1
+                allowed_indices.add(k)
+        item_num += 1
+        k += 1
+        if k < n and stmt[k].kind == "PUNCT" and stmt[k].value == ",":
+            k += 1
+            continue
+        break
+    return allowed_indices, k
+
+
+def _check_invariant_3_stmt(
+    stmt: list[Token],
+    body_ids: set[int],
+    is_top_level: bool,
+    allow_pinned_ddl: bool,
+    allow_pinned_exec: bool,
+    violations: list[str],
+) -> None:
+    if not stmt:
+        return
+    n = len(stmt)
+
+    # 3a. Statement-head bans, untrusted/quoted LANGUAGE, SET ROLE / SESSION AUTHORIZATION
+    for sub in _substatements(stmt):
+        if not sub:
+            continue
+        sh = norm_ident(sub[0]) if not sub[0].quoted else ""
+        if sh in _FORBIDDEN_STMT_HEADS:
+            violations.append(f"L{sub[0].line} [Inv3]: forbidden statement {sh.upper()}")
+        elif sh == "set":
+            j = 1
+            if j < len(sub) and not sub[j].quoted and norm_ident(sub[j]) in ("local", "session"):
+                if (
+                    norm_ident(sub[j]) == "session"
+                    and j + 1 < len(sub)
+                    and not sub[j + 1].quoted
+                    and norm_ident(sub[j + 1]) == "authorization"
+                ):
+                    violations.append(f"L{sub[0].line} [Inv3]: forbidden SET SESSION AUTHORIZATION")
+                    continue
+                j += 1
+            if j < len(sub) and sub[j].kind == "IDENT":
+                target = norm_ident(sub[j])
+                if target == "role":
+                    violations.append(f"L{sub[0].line} [Inv3]: forbidden SET ROLE")
+                elif (
+                    target == "session"
+                    and j + 1 < len(sub)
+                    and not sub[j + 1].quoted
+                    and norm_ident(sub[j + 1]) == "authorization"
+                ):
+                    violations.append(f"L{sub[0].line} [Inv3]: forbidden SET SESSION AUTHORIZATION")
+        elif sh == "do":
+            depth = 0
+            for idx in range(1, len(sub)):
+                tk = sub[idx]
+                if tk.kind == "PUNCT" and tk.value in "()":
+                    depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                elif depth == 0 and tk.kind == "IDENT" and not tk.quoted and norm_ident(tk) == "language":
+                    _check_language_clause(sub, idx, violations)
+        elif sh == "create":
+            j = 1
+            while j < len(sub) and not sub[j].quoted and norm_ident(sub[j]) in ("or", "replace"):
+                j += 1
+            if j < len(sub) and not sub[j].quoted and norm_ident(sub[j]) in ("function", "procedure"):
+                _, lang_indices, _ = scan_create_fn_header(sub, j)
+                for idx in lang_indices:
+                    _check_language_clause(sub, idx, violations)
+                _check_fn_header_set_clauses(sub, j, violations)
+
+    # 3b. Escape-hatch symbols, EXPLAIN, set_config, GUCs, dynamic EXECUTE
+    stripped_stmt = strip_leading_labels(stmt)
+    head = norm_ident(stripped_stmt[0]) if stripped_stmt and not stripped_stmt[0].quoted else ""
+    for i, tok in enumerate(stmt):
+        if tok.kind == "IDENT":
+            name = norm_ident(tok)
+            prev_dot = i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."
+            if (
+                name in FORBIDDEN_ESCAPE_EXACT
+                or any(name.startswith(p) for p in FORBIDDEN_ESCAPE_PREFIXES)
+                or "_to_xml" in name
+                or _REG_IO_RE.fullmatch(name)
+            ):
+                violations.append(f"L{tok.line} [Inv3]: forbidden escape-hatch symbol {name!r}")
+            elif name == "explain" and not tok.quoted and not prev_dot:
+                violations.append(f"L{tok.line} [Inv3]: forbidden statement EXPLAIN")
+            elif name == "set_config":
+                ok = (
+                    bool(PINNED_SAFE_SET_CONFIG_SETTINGS)
+                    and i + 2 < n
+                    and stmt[i + 1].kind == "PUNCT"
+                    and stmt[i + 1].value == "("
+                    and stmt[i + 2].kind == "STRING"
+                    and normalize_text(stmt[i + 2].value) in PINNED_SAFE_SET_CONFIG_SETTINGS
+                )
+                if not ok:
+                    violations.append(f"L{tok.line} [Inv3]: forbidden set_config outside pinned app.* allowlist")
+            elif name in FORBIDDEN_GUCS or name.endswith("_preload_libraries"):
+                violations.append(f"L{tok.line} [Inv3]: forbidden GUC {name!r} reference")
+            elif (
+                name == "execute"
+                and not prev_dot
+                and not allow_pinned_exec
+                and not _is_allowed_execute(stmt, i, is_top_level)
+            ):
+                violations.append(f"L{tok.line} [Inv3]: forbidden dynamic EXECUTE")
+        elif tok.kind == "STRING" and id(tok) not in body_ids:
+            norm_s = normalize_text(tok.value)
+            for guc in FORBIDDEN_GUCS:
+                if guc in norm_s:
+                    in_cs = (
+                        guc == "session_replication_role"
+                        and i >= 2
+                        and stmt[i - 1].kind == "PUNCT"
+                        and stmt[i - 1].value == "("
+                        and norm_ident(stmt[i - 2]) == "current_setting"
+                    )
+                    ok_comment = guc == "session_replication_role" and head == "comment" and allow_pinned_exec
+                    if not in_cs and not ok_comment:
+                        violations.append(f"L{tok.line} [Inv3]: forbidden {guc} string literal")
+
+    # 3c. Closed-positive DDL escape-hatch ratchet (CREATE / ALTER / DROP / RESET)
+    in_alter_table = False
+    is_priv = any(_is_priv_stmt(sub) for sub in _substatements(stmt))
+    for i, tok in enumerate(stmt):
+        if tok.kind != "IDENT" or tok.quoted or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."):
+            continue
+        kw = norm_ident(tok)
+        if kw in _PLPGSQL_SPLIT_KWS and not is_label_ident(stmt, i):
+            in_alter_table = False
+            continue
+        if kw == "create":
+            if is_priv and (
+                (i + 1 < n and not stmt[i + 1].quoted and norm_ident(stmt[i + 1]) == "on")
+                or (i + 1 < n and stmt[i + 1].kind == "PUNCT" and stmt[i + 1].value == ",")
+                or (i > 0 and not stmt[i - 1].quoted and norm_ident(stmt[i - 1]) in ("grant", "revoke"))
+                or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == ",")
+            ):
+                continue
+            j = i + 1
+            saw_foreign = False
+            saw_materialized = False
+            while j < n and not stmt[j].quoted and norm_ident(stmt[j]) in _CREATE_MODS:
+                mw = norm_ident(stmt[j])
+                if mw == "foreign":
+                    saw_foreign = True
+                elif mw == "materialized":
+                    saw_materialized = True
+                j += 1
+            target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+            if saw_foreign:
+                violations.append(f"L{tok.line} [Inv3]: forbidden CREATE FOREIGN {target.upper() or '<EOF>'}")
+            elif saw_materialized:
+                violations.append(f"L{tok.line} [Inv3]: forbidden CREATE MATERIALIZED {target.upper() or '<EOF>'}")
+            elif target in _ALLOWED_CREATE:
+                pass
+            elif target in _PINNABLE_CREATE:
+                if not allow_pinned_ddl:
+                    violations.append(f"L{tok.line} [Inv3]: unpinned CREATE {target.upper()}")
+            else:
+                violations.append(f"L{tok.line} [Inv3]: forbidden CREATE {target.upper() or '<EOF>'}")
+        elif kw == "alter":
+            target = norm_ident(stmt[i + 1]) if (i + 1 < n and not stmt[i + 1].quoted) else ""
+            if in_alter_table and i + 1 < n:
+                if not stmt[i + 1].quoted and target in ("column", "constraint"):
+                    continue
+                if (
+                    stmt[i + 1].kind == "IDENT"
+                    and i + 2 < n
+                    and stmt[i + 2].kind == "IDENT"
+                    and not stmt[i + 2].quoted
+                    and norm_ident(stmt[i + 2]) in _ALTER_TBL_COL_ACTIONS
+                ):
+                    continue
+            if target == "table" and i + 1 < n and not stmt[i + 1].quoted:
+                in_alter_table = True
+                tpos = i + 2
+                while tpos < n and not stmt[tpos].quoted and norm_ident(stmt[tpos]) in ("if", "exists", "only"):
+                    tpos += 1
+                tgt_schema, tgt_tbl, tpos = parse_dotted_target(stmt, tpos)
+                if not allow_pinned_ddl and (
+                    (tgt_schema, tgt_tbl) in _KNOWN_VIEWS or (not tgt_schema and tgt_tbl in _KNOWN_VIEW_NAMES)
+                ):
+                    violations.append(f"L{tok.line} [Inv3]: unpinned ALTER TABLE targeting view {tgt_tbl!r}")
+                depth = 0
+                for k in range(tpos, n):
+                    tk = stmt[k]
+                    if tk.kind == "PUNCT" and tk.value in "()":
+                        depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                    elif tk.kind == "IDENT":
+                        w = norm_ident(tk)
+                        if w in ("security_invoker", "security_barrier") and not allow_pinned_ddl:
+                            violations.append(f"L{tk.line} [Inv3]: unpinned ALTER TABLE view option {w!r}")
+                        elif not tk.quoted and depth == 0:
+                            if w == "rename" and k + 1 < n and not stmt[k + 1].quoted and norm_ident(stmt[k + 1]) == "to" and not allow_pinned_ddl:
+                                violations.append(f"L{tk.line} [Inv3]: unpinned ALTER TABLE RENAME TO")
+                            elif w == "set" and k + 1 < n and not stmt[k + 1].quoted and norm_ident(stmt[k + 1]) == "schema" and not allow_pinned_ddl:
+                                violations.append(f"L{tk.line} [Inv3]: unpinned ALTER TABLE SET SCHEMA")
+                            elif w == "owner" and k + 1 < n and not stmt[k + 1].quoted and norm_ident(stmt[k + 1]) == "to" and not allow_pinned_ddl:
+                                violations.append(f"L{tk.line} [Inv3]: unpinned ALTER TABLE OWNER TO")
+                            elif w == "inherit":
+                                violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE INHERIT")
+            if target == "default" and i + 2 < n and not stmt[i + 2].quoted and norm_ident(stmt[i + 2]) == "privileges":
+                continue
+            if target in _ALLOWED_ALTER:
+                pass
+            elif target in _PINNABLE_ALTER:
+                if not allow_pinned_ddl:
+                    violations.append(f"L{tok.line} [Inv3]: unpinned ALTER {target.upper()}")
+            else:
+                violations.append(f"L{tok.line} [Inv3]: forbidden ALTER {target.upper() or '<EOF>'}")
+        elif kw == "drop":
+            if in_alter_table:
+                j = i + 1
+                if (
+                    j + 1 < n
+                    and not stmt[j].quoted and norm_ident(stmt[j]) == "if"
+                    and not stmt[j + 1].quoted and norm_ident(stmt[j + 1]) == "exists"
+                ):
+                    j += 2
+                sub_t = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+                if sub_t in _ALTER_TBL_DROP_SUBS:
+                    continue
+                if j < n and stmt[j].kind == "IDENT":
+                    after = j + 1
+                    if after == n or (stmt[after].kind == "PUNCT" and stmt[after].value == ","):
+                        continue
+                    if (
+                        stmt[after].kind == "IDENT"
+                        and not stmt[after].quoted
+                        and norm_ident(stmt[after]) in ("restrict", "cascade")
+                        and (
+                            after + 1 == n
+                            or (stmt[after + 1].kind == "PUNCT" and stmt[after + 1].value == ",")
+                        )
+                    ):
+                        continue
+                violations.append(f"L{tok.line} [Inv3]: forbidden ALTER TABLE DROP {sub_t.upper() or '<EOF>'}")
+                continue
+            j = i + 1
+            is_mat = j < n and not stmt[j].quoted and norm_ident(stmt[j]) == "materialized"
+            if is_mat:
+                j += 1
+            while j < n and not stmt[j].quoted and norm_ident(stmt[j]) in ("concurrently", "if", "exists"):
+                j += 1
+            target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+            if target == "view":
+                if not allow_pinned_ddl:
+                    violations.append(f"L{tok.line} [Inv3]: unpinned DROP VIEW")
+            elif not is_mat and target in _ALLOWED_DROP:
+                pass
+            else:
+                violations.append(f"L{tok.line} [Inv3]: forbidden DROP {target.upper() or '<EOF>'}")
+        elif kw == "reset" and i + 1 < n and stmt[i + 1].kind == "IDENT":
+            nxt_w = norm_ident(stmt[i + 1])
+            if nxt_w == "search_path" or (not stmt[i + 1].quoted and nxt_w in ("all", "role")):
+                violations.append(f"L{tok.line} [Inv3]: forbidden RESET {nxt_w.upper()}")
+            elif (
+                not stmt[i + 1].quoted
+                and nxt_w == "session"
+                and i + 2 < n
+                and not stmt[i + 2].quoted
+                and norm_ident(stmt[i + 2]) == "authorization"
+            ):
+                violations.append(f"L{tok.line} [Inv3]: forbidden RESET SESSION AUTHORIZATION")
+
+    # 3d. System schemas (pg_catalog / pg_toast* / pg_temp* / information_schema) & SET search_path / SCHEMA
+    allowed_sp_tokens: set[int] = set()
+    i = 0
+    while i < n:
+        tok = stmt[i]
+        if tok.kind != "IDENT":
+            i += 1
+            continue
+        name = norm_ident(tok)
+        prev_dot = i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."
+        if (
+            name == "schema"
+            and not tok.quoted
+            and not prev_dot
+            and i > 0
+            and not stmt[i - 1].quoted
+            and norm_ident(stmt[i - 1]) in ("set", "local", "session")
+            and i + 1 < n
+            and (
+                stmt[i + 1].kind == "STRING"
+                or (stmt[i + 1].kind == "OP" and stmt[i + 1].value == "=")
+                or (stmt[i + 1].kind == "IDENT" and not stmt[i + 1].quoted and norm_ident(stmt[i + 1]) == "to")
+            )
+        ):
+            violations.append(f"L{tok.line} [Inv3]: forbidden SET SCHEMA (alias for SET search_path)")
+            i += 1
+            continue
+        if (
+            name == "search_path"
+            and not prev_dot
+            and i > 0
+            and not stmt[i - 1].quoted
+            and norm_ident(stmt[i - 1]) in ("set", "local", "session")
+        ):
+            ok_idxs, next_i = _validate_search_path_clause(stmt, i, violations)
+            allowed_sp_tokens.update(ok_idxs)
+            i = max(i + 1, next_i)
+            continue
+        i += 1
+
+    for i, tok in enumerate(stmt):
+        if tok.kind != "IDENT":
+            continue
+        name = norm_ident(tok)
+        prev_dot = i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."
+        if name == "information_schema" or name.startswith("pg_toast"):
+            violations.append(f"L{tok.line} [Inv3]: forbidden system schema identifier {name!r}")
+        elif name.startswith("pg_temp_"):
+            violations.append(f"L{tok.line} [Inv3]: forbidden numbered temp schema {name!r}")
+        elif name == "pg_temp":
+            if i + 1 < n and stmt[i + 1].kind == "PUNCT" and stmt[i + 1].value == ".":
+                violations.append(f"L{tok.line} [Inv3]: forbidden pg_temp object reference")
+            elif i not in allowed_sp_tokens:
+                violations.append(f"L{tok.line} [Inv3]: pg_temp allowed only after pg_catalog in SET search_path")
+        elif name == "pg_catalog":
+            if prev_dot:
+                violations.append(f"L{tok.line} [Inv3]: forbidden 3-part .pg_catalog reference")
+            elif i + 1 < n and stmt[i + 1].kind == "PUNCT" and stmt[i + 1].value == ".":
+                if _is_pg_catalog_ddl_dml_target(stmt, i):
+                    violations.append(f"L{tok.line} [Inv3]: forbidden DDL/DML target in pg_catalog")
+                elif i + 2 >= n:
+                    violations.append(f"L{tok.line} [Inv3]: dangling pg_catalog reference")
+                else:
+                    rt = stmt[i + 2]
+                    if rt.kind == "OP":
+                        ok_op = (
+                            rt.value in ALLOWED_PG_CATALOG_OPS
+                            and i >= 2
+                            and not stmt[i - 2].quoted
+                            and norm_ident(stmt[i - 2]) == "operator"
+                            and stmt[i - 1].kind == "PUNCT"
+                            and stmt[i - 1].value == "("
+                            and i + 3 < n
+                            and stmt[i + 3].kind == "PUNCT"
+                            and stmt[i + 3].value == ")"
+                        )
+                        if not ok_op:
+                            violations.append(f"L{tok.line} [Inv3]: unallowlisted pg_catalog operator {rt.value!r}")
+                    elif rt.kind == "IDENT":
+                        ref = norm_ident(rt)
+                        if ref not in ALLOWED_PG_CATALOG_REFS:
+                            violations.append(f"L{tok.line} [Inv3]: unallowlisted pg_catalog.{ref} reference")
+                    else:
+                        violations.append(f"L{tok.line} [Inv3]: invalid pg_catalog.{rt.raw!r} reference")
+            elif i not in allowed_sp_tokens:
+                violations.append(
+                    f"L{tok.line} [Inv3]: pg_catalog allowed only first in SET search_path or allowlisted ref"
+                )
+
+
+def _walk_scope(
+    tokens: list[Token],
+    *,
+    is_top_level: bool,
+    depth: int,
+    flags: str,
+    violations: list[str],
+) -> None:
+    if depth > 4:
+        violations.append("L1 [Lex]: excessive nested SQL body depth (fail-closed)")
+        return
+    code_tokens = [t for t in tokens if t.kind != "COMMENT"]
+    for stmt in split_statements(code_tokens):
+        bodies = extract_routine_bodies(stmt)
+        _check_invariant_3_stmt(
+            stmt,
+            {id(b) for b, _ in bodies},
+            is_top_level=is_top_level,
+            allow_pinned_ddl="D" in flags,
+            allow_pinned_exec="E" in flags,
+            violations=violations,
+        )
+        for body_tok, _ in bodies:
+            if body_tok.is_escape:
+                violations.append(f"L{body_tok.line} [Inv3]: forbidden escape-string literal as routine/DO body")
+            try:
+                inner = tokenize_sql(body_tok.value)
+            except MigrationLexError as exc:
+                violations.append(f"L{body_tok.line} [Lex]: nested body lex error: {exc}")
+                continue
+            _walk_scope(
+                inner,
+                is_top_level=False,
+                depth=depth + 1,
+                flags=flags,
+                violations=violations,
+            )
+
+
+def audit_inv3_sql(filename: str, sql: str) -> list[str]:
+    """Run fail-closed Invariant 3 (escape hatches, DDL ratchet, pg_catalog allowlist) over SQL."""
+    digest = hashlib.sha256(sql.encode("utf-8")).hexdigest()
+    pin = PINNED_MIGRATIONS.get(filename)
+    flags = pin[1] if (pin is not None and pin[0] == digest) else ""
+    try:
+        tokens = tokenize_sql(sql)
+    except MigrationLexError as exc:
+        return [f"L1 [Lex]: {exc}"]
+    violations: list[str] = []
+    _walk_scope(tokens, is_top_level=True, depth=0, flags=flags, violations=violations)
+    return violations
+
+
+# ---------------------------------------------------------------------------
+# 4. Comprehensive Unit & Adversarial Tests (Landed Migrations + Witnesses)
+# ---------------------------------------------------------------------------
+
+class NoPersonLocationSchemaInv3Tests(unittest.TestCase):
+    def _assert_rejected(self, sql: str, needle: str = "[Inv3]", filename: str = "9999_attack.sql") -> None:
+        vs = audit_inv3_sql(filename, sql)
+        self.assertTrue(vs, f"Expected rejection for SQL:\n{sql}")
+        if needle:
+            self.assertIn(needle, "\n".join(vs), f"Expected {needle!r} in:\n" + "\n".join(vs))
+
+    def _assert_allowed(self, sql: str, filename: str = "9999_safe.sql") -> None:
+        vs = audit_inv3_sql(filename, sql)
+        self.assertEqual(vs, [], f"Unexpected violations for SQL:\n{sql}\nGot: {vs}")
+
+    def test_all_landed_migrations_pass_within_budget(self) -> None:
+        sql_files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+        self.assertGreaterEqual(len(sql_files), 159)
+        t0 = time.monotonic()
+        failures = [
+            f"{p.name}: {vs[:3]}"
+            for p in sql_files
+            if (vs := audit_inv3_sql(p.name, p.read_text(encoding="utf-8")))
+        ]
+        elapsed = time.monotonic() - t0
+        self.assertEqual(failures, [], "Landed migration false positives:\n" + "\n".join(failures))
+        self.assertLess(elapsed, 2.0, f"Inv3 guard took {elapsed:.3f}s (must be < 2.0s)")
+
+    def test_all_pinned_migrations_exist_and_match_sha256(self) -> None:
+        for fn, (expected, _) in PINNED_MIGRATIONS.items():
+            path = MIGRATIONS_DIR / fn
+            self.assertTrue(path.is_file(), f"Missing pinned migration {fn}")
+            self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), expected, f"SHA-256 drift on {fn}")
+
+    def test_tampered_pinned_migrations_fail_closed(self) -> None:
+        # D-pin: VIEW creation in 0015
+        orig015 = (MIGRATIONS_DIR / "0015_console_read_path.sql").read_text(encoding="utf-8")
+        self._assert_allowed(orig015, filename="0015_console_read_path.sql")
+        self._assert_rejected(orig015 + "\n", "[Inv3]", filename="0015_console_read_path.sql")
+        # E-pin: dynamic EXECUTE in 0135
+        orig135 = (
+            MIGRATIONS_DIR / "0135_the_hardener_rechecks_each_pending_trigger.sql"
+        ).read_text(encoding="utf-8")
+        self._assert_allowed(orig135, filename="0135_the_hardener_rechecks_each_pending_trigger.sql")
+        self._assert_rejected(orig135 + "\n", "[Inv3]", filename="0135_the_hardener_rechecks_each_pending_trigger.sql")
+
+    def test_escape_hatch_statements_languages_and_dynamic_execute(self) -> None:
+        for sql in (
+            # Dynamic EXECUTE & PREPARE / DEALLOCATE
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $$ BEGIN EXECUTE 'SELECT 1'; END $$;",
+            "DO $$ BEGIN EXECUTE format('CREATE TABLE spine.%I (id int)', 'x'); END $$;",
+            "PREPARE p AS SELECT 1; EXECUTE p;",
+            "DEALLOCATE ALL;",
+            "DO $$ BEGIN PREPARE p AS SELECT 1; END $$;",
+            "CREATE TRIGGER t BEFORE INSERT ON spine.cards FOR EACH ROW WHEN (execute('x')) EXECUTE FUNCTION spine.f();",
+            # COPY / LOAD / IMPORT / DISCARD / EXPLAIN
+            "COPY spine.cards TO PROGRAM 'cat';",
+            "DO $$ BEGIN COPY spine.cards TO PROGRAM 'cat'; END $$;",
+            "LOAD 'postgis';",
+            "IMPORT FOREIGN SCHEMA s FROM SERVER srv INTO spine;",
+            "DISCARD ALL;",
+            "DISCARD TEMP;",
+            "DO $$ BEGIN DISCARD ALL; END $$;",
+            "DO $$ BEGIN <<lbl>> DISCARD TEMP; END $$;",
+            "EXPLAIN ANALYZE CREATE TABLE spine.t AS SELECT to_jsonb(r) FROM spine.reports r;",
+            "DO $$ DECLARE r record; BEGIN FOR r IN EXPLAIN SELECT 1 LOOP NULL; END LOOP; END $$;",
+            "CREATE FUNCTION spine.f() RETURNS SETOF text LANGUAGE plpgsql AS $$ BEGIN RETURN QUERY EXPLAIN SELECT 1; END $$;",
+            "DO $$ DECLARE c refcursor; BEGIN OPEN c FOR EXPLAIN SELECT 1; END $$;",
+            # XML / jsonpath / file I/O / reg* / pg_input_* / lo_* / dblink / FDWs / server roles
+            "SELECT query_to_xml('SELECT 1', true, false, '');",
+            "SELECT table_to_xml('spine.cards', true, false, '');",
+            "SELECT * FROM XMLTABLE('/a' PASSING '<a/>' COLUMNS x text PATH '.');",
+            "SELECT pg_read_file('/etc/hostname');",
+            "SELECT pg_read_binary_file('/etc/hostname');",
+            "SELECT pg_ls_dir('.');",
+            "SELECT pg_stat_file('PG_VERSION');",
+            "SELECT to_regtype('point');",
+            "SELECT regtypein('point');",
+            "CREATE TABLE spine.t (id uuid, x _regtype);",
+            "CREATE TABLE spine.t (id uuid, x regdatabase);",
+            "CREATE TABLE spine.t (id uuid, x jsonpath);",
+            "SELECT pg_input_is_valid('(1,2)', 'text');",
+            "SELECT pg_input_error_info('(1,2)', 'text');",
+            "SELECT lo_import('/etc/hostname');",
+            "SELECT loread(0, 10);",
+            "SELECT lowrite(0, ''::bytea);",
+            "SELECT dblink('dbname=x', 'SELECT 1');",
+            "GRANT pg_read_all_stats TO spine_app;",
+            "GRANT pg_monitor TO spine_app;",
+            # Untrusted & quoted procedural languages + E'...' / U&'...' bodies
+            "CREATE LANGUAGE plpython3u;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE c AS 'lib', 'sym';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE 'c' AS 'lib', 'sym';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE 'internal' AS 'int4in';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE 'plpython3u' AS $$ return 1 $$;",
+            "DO LANGUAGE 'plpython3u' $$ pass $$;",
+            'CREATE FUNCTION spine.f() RETURNS int LANGUAGE "sql" AS $$ SELECT 1 $$;',
+            "DO E'BEGIN \\X2F\\X2A; EXECUTE ''SELECT 1''; \\X2A\\X2F END';",
+            "DO E'BEGIN PERFORM 1; END';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql AS E'SELECT 1';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql AS U&'SELECT 1';",
+            # Forbidden GUCs, set_config, SET/RESET ROLE & SESSION AUTHORIZATION
+            "ALTER SYSTEM SET log_statement = 'all';",
+            "SET session_replication_role = replica;",
+            "SET LOCAL session_replication_role TO replica;",
+            "DO $$ BEGIN SET session_replication_role = replica; END $$;",
+            "SET standard_conforming_strings = off;",
+            "SET LOCAL backslash_quote TO on;",
+            "SET dynamic_library_path = '/tmp';",
+            "SET local_preload_libraries = 'evil';",
+            "SELECT set_config('search_path', 'public', true);",
+            "SELECT set_config('app.tenant_id', 'x', true);",
+            "SELECT set_config('standard_conforming_strings', 'off', true);",
+            "DO $$ BEGIN RAISE NOTICE 'backslash_quote'; END $$;",
+            "SET ROLE postgres;",
+            "SET LOCAL ROLE NONE;",
+            "SET SESSION AUTHORIZATION DEFAULT;",
+            "SET session_authorization = 'postgres';",
+            "SET LOCAL session_authorization = 'postgres';",
+            "RESET ROLE;",
+            "RESET SESSION AUTHORIZATION;",
+            "RESET session_authorization;",
+            "RESET ALL;",
+            "CREATE FUNCTION spine.f() RETURNS int SET ROLE postgres LANGUAGE sql AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET SESSION AUTHORIZATION postgres LANGUAGE sql AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET session_authorization = 'postgres' LANGUAGE sql AS $$ SELECT 1 $$;",
+            # Split string literals, U& Unicode escapes, E'...' hex, dollar-quotes, and nested comments
+            "SELECT 'session_'\n'replication_role';",
+            "SELECT E'\\x73ession_replication_role';",
+            "SELECT U&'\\0073ession_replication_role';",
+            'SELECT U&"\\0073et_config"(\'search_path\', \'public\', true);',
+            'SET U&"\\0073earch_path" = public;',
+            'SELECT pg_catalog.U&"\\0076ersion"();',
+            'SELECT U&"\\0070g_catalog".version();',
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $t$ BEGIN /* outer /* inner */ */ EXECUTE 'SELECT 1'; END $t$;",
+            "ALTER EVENT TRIGGER graph_ri_stays_always DISABLE;",
+        ):
+            self._assert_rejected(sql, "[Inv3]")
+
+        # Lawful trigger EXECUTE, GRANT EXECUTE, DML UPDATE ... SET role, discard column pass
+        for valid_sql in (
+            (
+                "BEGIN; CREATE FUNCTION spine.g() RETURNS trigger LANGUAGE plpgsql "
+                "SET search_path = pg_catalog, pg_temp AS $$ BEGIN RETURN NEW; END $$; "
+                "CREATE TRIGGER g BEFORE UPDATE ON spine.cards FOR EACH ROW EXECUTE FUNCTION spine.g(); "
+                "GRANT EXECUTE ON FUNCTION spine.g() TO spine_app; COMMIT;"
+            ),
+            "UPDATE spine.operator_roles SET role = 'operator' WHERE active;",
+            "INSERT INTO spine.operator_roles VALUES (1) ON CONFLICT DO UPDATE SET role = 'operator';",
+            "CREATE TABLE spine.t (id uuid, discard bool); SELECT discard FROM spine.t;",
+            "ALTER TABLE spine.cards ALTER base RESET (n_distinct);",
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_pg_catalog_system_schemas_and_search_path_allowlist(self) -> None:
+        for sql in (
+            # search_path ordering, quoting, schema allowlist, SET SCHEMA, RESET search_path
+            "SET search_path = public, pg_catalog, pg_temp;",
+            "SET search_path = pg_temp, pg_catalog;",
+            "SET search_path = 'pg_temp, pg_catalog';",
+            'SET search_path = "pg_catalog", pg_temp;',
+            'SET search_path = pg_catalog, "pg_temp";',
+            "SET search_path = pg_catalog, evil_schema;",
+            'SET search_path = pg_catalog, "$user";',
+            "SET search_path = pg_catalog, ;",
+            "SET search_path = pg_catalog, pg_temp_3;",
+            'SET "search_path" = public;',
+            'SET "search_path" = \'pg_temp, pg_catalog\';',
+            'CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET "search_path" FROM CURRENT AS $$ SELECT 1 $$;',
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path TO DEFAULT AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE sql SET search_path = pg_temp, pg_catalog AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, return, 'pg_temp' AS $$ SELECT 1 $$;",
+            "RESET search_path;",
+            'RESET "search_path";',
+            "SET SCHEMA 'public';",
+            "SET LOCAL SCHEMA 'pg_temp, pg_catalog';",
+            "SET SESSION SCHEMA 'public';",
+            "DO $$ BEGIN SET LOCAL SCHEMA 'public'; END $$;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET SCHEMA 'public' AS $$ SELECT 1 $$;",
+            # Forbidden system schemas & pg_temp / pg_toast / information_schema
+            "SELECT * FROM pg_temp_3.t;",
+            "SELECT * FROM pg_toast_temp_1.t;",
+            "SELECT * FROM pg_toast.pg_toast_1234;",
+            "SELECT * FROM information_schema.tables;",
+            "CREATE FUNCTION pg_temp.evil() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;",
+            # Unallowlisted pg_catalog refs, 3-part .pg_catalog, operators, DDL/DML targets
+            "SELECT pg_catalog.point(1, 2);",
+            "SELECT pg_catalog.set_config('search_path', 'public', true);",
+            "SELECT pg_catalog.version();",
+            "SELECT * FROM mydb.pg_catalog.pg_roles;",
+            "DELETE FROM mydb.pg_catalog.pg_roles;",
+            "SELECT 1 OPERATOR(pg_catalog.-@) 2;",
+            "SELECT 1 OPERATOR(pg_catalog.->>) 2;",
+            "CREATE TABLE pg_catalog.rogue (id int);",
+            "DELETE FROM pg_catalog.pg_roles;",
+            "DO $$ BEGIN DELETE FROM pg_catalog.pg_roles; END $$;",
+            "WITH w AS (DELETE FROM pg_catalog.pg_roles RETURNING 1) SELECT * FROM w;",
+            "WITH w AS (UPDATE pg_catalog.pg_roles SET rolsuper = true RETURNING 1) SELECT * FROM w;",
+            "WITH w AS (SELECT 1) DELETE FROM pg_catalog.pg_roles;",
+            "WITH w AS (SELECT 1) UPDATE pg_catalog.pg_roles SET rolsuper = true;",
+            "WITH w AS (SELECT 1) INSERT INTO pg_catalog.pg_roles DEFAULT VALUES;",
+            "WITH w AS (SELECT 1) MERGE INTO pg_catalog.pg_roles r USING (SELECT 1) s ON false WHEN NOT MATCHED THEN DO NOTHING;",
+            "DO $$ BEGIN INSERT INTO pg_catalog.pg_roles DEFAULT VALUES; END $$;",
+            "DO $$ BEGIN CREATE TABLE pg_catalog.text (id int); END $$;",
+            "GRANT SELECT ON spine.cards, pg_catalog.pg_roles TO spine_app;",
+            "REVOKE ALL ON spine.cards, pg_catalog.pg_roles FROM PUBLIC;",
+            "TRUNCATE spine.cards, pg_catalog.pg_roles;",
+            "TRUNCATE spine.set, pg_catalog.pg_roles;",
+            "TRUNCATE set, pg_catalog.pg_roles;",
+            "DROP TABLE spine.set, pg_catalog.pg_class;",
+            "GRANT ALL ON spine.set, pg_catalog.pg_class TO spine_app;",
+            "REVOKE ALL ON spine.values, pg_catalog.pg_roles FROM PUBLIC;",
+            "LOCK TABLE spine.add, pg_catalog.pg_class;",
+            "CREATE INDEX CONCURRENTLY pg_catalog.text ON spine.cards (card_id);",
+            "CREATE INDEX IF NOT EXISTS pg_catalog.text ON spine.cards (card_id);",
+            "COMMENT ON COLUMN pg_catalog.pg_roles.rolname IS 'x';",
+            "SECURITY LABEL FOR selinux ON COLUMN pg_catalog.pg_roles.rolname IS 'x';",
+            "COMMENT ON TYPE pg_catalog.text IS 'x';",
+            "GRANT USAGE ON TYPE pg_catalog.text TO spine_app;",
+        ):
+            self._assert_rejected(sql, "[Inv3]")
+
+        # Lawful pg_catalog allowlist + Cohort 2 shapes + ALTER TABLE col TYPE pg_catalog.text pass
+        for valid_sql in (
+            "CREATE FUNCTION spine.f() RETURNS text LANGUAGE sql SET search_path = pg_catalog RETURN 'hello';",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog SET work_mem = '1MB' AS $$ SELECT 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, pg_temp SET work_mem = '4MB' BEGIN ATOMIC SELECT 1; END;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql SET search_path = pg_catalog, spine AS $$ SELECT 1 $$;",
+            "WITH w AS (SELECT 1) SELECT r.rolsuper FROM pg_catalog.pg_roles AS r;",
+            "ALTER TABLE spine.cards ALTER base TYPE pg_catalog.text;",
+            (
+                "CREATE FUNCTION spine.g() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$\n"
+                "DECLARE expected_payload pg_catalog.jsonb := pg_catalog.jsonb_build_object('k', 'v');\n"
+                "BEGIN\n"
+                "  IF pg_catalog.current_setting('session_replication_role', true) = 'replica' THEN RETURN NEW; END IF;\n"
+                "  IF pg_catalog.octet_length(NEW.commitment) <> 32\n"
+                "     OR pg_catalog.row_security_active('spine.report_media'::pg_catalog.regclass)\n"
+                "     OR NEW.expires_at > pg_catalog.now() + pg_catalog.make_interval(days => 1)\n"
+                "     OR (NEW.payload OPERATOR(pg_catalog.?) '_w6_3_shield'\n"
+                "         AND (NEW.payload OPERATOR(pg_catalog.->) 'k') IS NOT NULL)\n"
+                "     OR (pg_catalog.to_jsonb(OLD) OPERATOR(pg_catalog.-) 'zone'::pg_catalog.text)::pg_catalog.text <> ''\n"
+                "     OR 'abc' OPERATOR(pg_catalog.~) '^a'\n"
+                "     OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_array_elements_text(NEW.refs) r(v) WHERE pg_catalog.substr(r.v, 1, 1) = 'a')\n"
+                "     OR EXISTS (SELECT 1 FROM pg_catalog.jsonb_each(NEW.payload) e) THEN\n"
+                "    RETURN NEW;\n"
+                "  END IF;\n"
+                "  RETURN NEW;\n"
+                "END $$;"
+            ),
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_closed_positive_ddl_ratchet_headers_and_plpgsql_labels(self) -> None:
+        for sql in (
+            # Unpinned & forbidden DDL classes
+            *(f"CREATE EXTENSION {ext};" for ext in ("postgres_fdw", "file_fdw", "postgis", "earthdistance", "cube", "pgcrypto")),
+            "CREATE SCHEMA rogue;",
+            "CREATE VIEW spine.v AS SELECT 1;",
+            "CREATE MATERIALIZED VIEW spine.mv AS SELECT 1;",
+            "CREATE FOREIGN TABLE spine.ft (id int) SERVER srv;",
+            "CREATE SERVER srv FOREIGN DATA WRAPPER fdw;",
+            "CREATE USER MAPPING FOR CURRENT_USER SERVER srv;",
+            "CREATE EVENT TRIGGER et ON ddl_command_end EXECUTE FUNCTION spine.f();",
+            "CREATE RULE r AS ON SELECT TO spine.cards DO INSTEAD NOTHING;",
+            "CREATE AGGREGATE spine.agg (text) (SFUNC = textcat, STYPE = text);",
+            "CREATE OPERATOR spine.@@# (PROCEDURE = texteq, LEFTARG = text, RIGHTARG = text);",
+            "CREATE CAST (text AS int) WITHOUT FUNCTION;",
+            "CREATE TRANSFORM FOR int LANGUAGE sql (FROM SQL WITH FUNCTION f, TO SQL WITH FUNCTION g);",
+            "CREATE COLLATION spine.c (LOCALE = 'C');",
+            "CREATE CONVERSION spine.c FOR 'LATIN1' TO 'UTF8' FROM iso8859_1_to_utf8;",
+            "CREATE TEXT SEARCH CONFIGURATION spine.tsc (COPY = english);",
+            "CREATE ROLE rogue_role;",
+            "CREATE GROUP rogue_group;",
+            "ALTER FUNCTION to_jsonb(anyelement) RENAME TO safe_encode;",
+            "ALTER ROUTINE spine.current_tenant() RENAME TO x;",
+            "ALTER ROLE spine_app SUPERUSER;",
+            "ALTER GROUP spine_app ADD USER postgres;",
+            "ALTER DATABASE postgres SET search_path = public;",
+            "ALTER SCHEMA spine RENAME TO s2;",
+            "ALTER VIEW console.queue RENAME TO q2;",
+            "ALTER PROCEDURAL LANGUAGE plpgsql OWNER TO spine_app;",
+            "ALTER LARGE OBJECT 12345 OWNER TO spine_app;",
+            "DROP VIEW console.queue;",
+            "DROP EVENT TRIGGER et;",
+            "DROP EXTENSION pgcrypto;",
+            "DROP SCHEMA spine;",
+            "DROP ROLE spine_app;",
+            # ALTER TABLE view / rename / owner / schema / reloptions / non-column drop evasions
+            "ALTER TABLE console.queue SET (security_invoker = true);",
+            'ALTER TABLE mydb.console.queue SET ("security_invoker" = true);',
+            'ALTER TABLE spine.cards SET ("security_barrier" = true);',
+            "ALTER TABLE console.queue RENAME TO q2;",
+            "ALTER TABLE spine.reports RENAME TO safe_bag;",
+            "ALTER TABLE console.card_evidence OWNER TO spine_app;",
+            "ALTER TABLE spine.cards SET SCHEMA public;",
+            "ALTER TABLE spine.cards INHERIT spine.events;",
+            "ALTER TABLE spine.cards ALTER ROLE r;",
+            "ALTER TABLE spine.cards DROP VIEW v;",
+            "ALTER TABLE spine.cards DROP EXTENSION pgcrypto;",
+            # SET ... = begin/return & set_rest_more header-scanner evasion witnesses
+            "CREATE FUNCTION spine.f() RETURNS int SET search_path = pg_catalog, begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc = begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc TO return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET my.guc = 'x', begin LANGUAGE sql AS $$ COPY spine.cards TO PROGRAM 'cat'; $$;",
+            "CREATE FUNCTION spine.f() RETURNS return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SUPPORT return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int RESET begin LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET ROLE return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET SESSION AUTHORIZATION return LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET NAMES 'UTF8' LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET CATALOG 'postgres' LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET TRANSACTION SNAPSHOT '00000003-0000001A-1' LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() RETURNS int SET XML OPTION DOCUMENT LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION language() RETURNS int LANGUAGE plpython3u AS $$ return 1 $$;",
+            # PL/pgSQL <<label>> evasion witnesses
+            "<<lbl>> COPY spine.cards TO PROGRAM 'cat';",
+            "<<l1>> <<l2>> PREPARE p AS SELECT 1;",
+            "<<lbl>> LOAD 'postgis';",
+            "DO $$ BEGIN <<lbl>> CREATE FUNCTION spine.f() RETURNS int LANGUAGE plpython3u AS $b$ return 1 $b$; END $$;",
+            "DO $$ BEGIN <<lbl>> DO $d$ BEGIN COPY spine.cards TO PROGRAM 'cat'; END $d$; END $$;",
+            "DO $$ BEGIN <<l1>> <<l2>> UPDATE pg_catalog.pg_class SET relname = 'x'; END $$;",
+            "DO $$ BEGIN <<begin>> DELETE FROM pg_catalog.pg_roles; END $$;",
+            'DO $$ <<"my_lbl">> BEGIN IF true THEN <<lbl>> PREPARE p AS SELECT 1; END IF; END $$;',
+            # Nested DO/function smuggling & lex errors fail closed
+            "DO $$ BEGIN CREATE VIEW spine.hidden AS SELECT 1; END $$;",
+            "CREATE FUNCTION spine.f() RETURNS void LANGUAGE plpgsql AS $b$ BEGIN ALTER FUNCTION to_jsonb RENAME TO x; END $b$;",
+        ):
+            self._assert_rejected(sql, "[Inv3]")
+
+        # Unterminated nested body / syntax fails closed with [Lex]
+        self._assert_rejected("/* unterminated /* nested */", "[Lex]")
+        self._assert_rejected("DO $$ SELECT 'unterminated $$;", "[Lex]")
+
+        # Valid ALTER TABLE shorthand, PL/pgSQL labels, and routine names pass
+        for valid_sql in (
+            "DO $$ <<outer_blk>> BEGIN <<inner_blk>> PERFORM 1; END outer_blk $$;",
+            "CREATE FUNCTION language() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;",
+            'CREATE FUNCTION "as"() RETURNS int LANGUAGE sql AS $$ SELECT 1 $$;',
+            "ALTER TABLE spine.cards ALTER base SET NOT NULL;",
+            "ALTER TABLE spine.cards ALTER base DROP DEFAULT;",
+            "ALTER TABLE spine.cards DROP IF EXISTS legacy_note CASCADE;",
+            "DO $$ BEGIN ALTER TABLE spine.cards ALTER base SET NOT NULL; ALTER TABLE spine.cards DROP IF EXISTS legacy_note; END $$;",
+        ):
+            self._assert_allowed(valid_sql)
+
+
+if __name__ == "__main__":
+    unittest.main()
