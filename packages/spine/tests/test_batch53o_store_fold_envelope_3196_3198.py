@@ -466,7 +466,8 @@ class _FakeEnvCursor:
             return
 
         if "from spine.retention_clocks" in low:
-            tid, subject_refs = params
+            tid, subject_refs = params[0], params[1]
+            slice_rids = set(params[2]) if len(params) > 2 else set()
             targets = {s.lower() for s in subject_refs}
             has_subject_col = "k.subject_ref" in low.split("from")[0]
             matched = []
@@ -481,9 +482,15 @@ class _FakeEnvCursor:
                 )
                 trimmed = k["subject_ref"].strip(" \t\r\n").lower()
                 if has_subject_col:
-                    if trimmed in targets or (
-                        trimmed.startswith("report:")
-                        and (k["state"] == "paused" or has_open)
+                    parsed = envelope._parse_report_subject_ref(k["subject_ref"])
+                    if (
+                        trimmed in targets
+                        or (trimmed.startswith("report:") and parsed in slice_rids)
+                        or (
+                            trimmed.startswith("report:")
+                            and parsed is None
+                            and (k["state"] == "paused" or has_open)
+                        )
                     ):
                         matched.append((k["clock_id"], k["subject_ref"], k["state"], has_open))
                 elif k["subject_ref"].lower() in targets:

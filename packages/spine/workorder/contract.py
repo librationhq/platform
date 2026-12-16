@@ -27,10 +27,12 @@ the wire exactly as everywhere else.
 """
 from __future__ import annotations
 
+import copy
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from types import MappingProxyType
 from typing import Protocol
 
 CONTRACT_VERSION = "contract/v1"
@@ -303,12 +305,58 @@ class WorkOrderPort(Protocol):
     def poll(self, their_ref: str) -> PollResult: ...
 
 
+class _FrozenMapping(Mapping):
+    """Deeply immutable mapping backed by `types.MappingProxyType` whose
+    `__deepcopy__` materializes a plain `dict` so `dataclasses.asdict()` and
+    `json.dumps()` serialize cleanly while post-construction mutation raises
+    `TypeError` (#3270)."""
+
+    __slots__ = ("_proxy",)
+
+    def __init__(self, data: dict):
+        object.__setattr__(self, "_proxy", MappingProxyType(dict(data)))
+
+    def __getitem__(self, key):
+        return object.__getattribute__(self, "_proxy")[key]
+
+    def __iter__(self):
+        return iter(object.__getattribute__(self, "_proxy"))
+
+    def __len__(self):
+        return len(object.__getattribute__(self, "_proxy"))
+
+    def __repr__(self):
+        return repr(dict(object.__getattribute__(self, "_proxy")))
+
+    def __eq__(self, other):
+        proxy = object.__getattribute__(self, "_proxy")
+        if type(other) is _FrozenMapping:
+            return proxy == object.__getattribute__(other, "_proxy")
+        if type(other) is dict:
+            return dict(proxy) == other
+        return NotImplemented
+
+    def __setattr__(self, name, value):
+        raise AttributeError("_FrozenMapping is immutable")
+
+    def __delattr__(self, name):
+        raise AttributeError("_FrozenMapping is immutable")
+
+    def __deepcopy__(self, memo):
+        proxy = object.__getattribute__(self, "_proxy")
+        return {
+            copy.deepcopy(k, memo): copy.deepcopy(v, memo)
+            for k, v in proxy.items()
+        }
+
+
 def _sanitize_packet_value(value, *, field_name: str):
     """Validate and materialize a `RedactedPacketView` field value into exact
-    plain built-in types (immutable `tuple` for sequences, copied plain `dict`
-    for exact `dict`, exact `str`/`int`/`bool`/`None`), rejecting every
-    subclass (`StealthPiiTuple`, `StealthPiiDict`, `str`/`int`/`bool`
-    subclasses) and every non-name string (#3270)."""
+    plain built-in immutable types (immutable `tuple` for sequences,
+    `_FrozenMapping` backed by `MappingProxyType` for mappings, exact
+    `str`/`int`/`bool`/`None`), rejecting every subclass (`StealthPiiTuple`,
+    `StealthPiiDict`, `str`/`int`/`bool` subclasses) and every non-name
+    string (#3270)."""
     if value is None:
         return None
     val_type = type(value)
@@ -351,11 +399,11 @@ def _sanitize_packet_value(value, *, field_name: str):
             raise ValueError(
                 f"a work-order packet's {field_name} carries a dict "
                 f"subclass ({val_type.__name__})")
-        return {
+        return _FrozenMapping({
             _sanitize_packet_value(k, field_name=field_name):
             _sanitize_packet_value(v, field_name=field_name)
             for k, v in dict.items(value)
-        }
+        })
     if isinstance(value, set):
         if val_type is not set:
             raise ValueError(
@@ -375,11 +423,11 @@ def _sanitize_packet_value(value, *, field_name: str):
             for item in frozenset.__iter__(value)
         )
     if isinstance(value, Mapping):
-        return {
+        return _FrozenMapping({
             _sanitize_packet_value(k, field_name=field_name):
             _sanitize_packet_value(v, field_name=field_name)
             for k, v in value.items()
-        }
+        })
     if isinstance(value, Iterable):
         return tuple(
             _sanitize_packet_value(item, field_name=field_name)

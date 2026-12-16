@@ -379,6 +379,7 @@ class _EnvHoldFakeCursor:
         if "from spine.retention_clocks" in low:
             tid = params[0]
             subject_refs = {s.lower() for s in params[1]}
+            slice_rids = set(params[2]) if len(params) > 2 else set()
             has_subject_col = "k.subject_ref" in low.split("from")[0]
             rows = []
             for k in sorted(self._conn.retention_clocks, key=lambda x: x["clock_id"]):
@@ -392,9 +393,15 @@ class _EnvHoldFakeCursor:
                 )
                 trimmed = k["subject_ref"].strip(" \t\r\n").lower()
                 if has_subject_col:
-                    if trimmed in subject_refs or (
-                        trimmed.startswith("report:")
-                        and (k["state"] == "paused" or has_open)
+                    parsed = envelope._parse_report_subject_ref(k["subject_ref"])
+                    if (
+                        trimmed in subject_refs
+                        or (trimmed.startswith("report:") and parsed in slice_rids)
+                        or (
+                            trimmed.startswith("report:")
+                            and parsed is None
+                            and (k["state"] == "paused" or has_open)
+                        )
                     ):
                         rows.append((k["clock_id"], k["subject_ref"], k["state"], has_open))
                 else:
@@ -1867,6 +1874,363 @@ class Batch54BAttackerRound1CureTests(unittest.TestCase):
         with self.assertRaises(ValueError) as ctx3:
             anchor.tenant_root(iter(_VirtMap({h1: 1, h2: 2})))
         self.assertNotIn("no events", str(ctx3.exception))
+
+
+# ── Side-Kick R1 Cure Witnesses (2 [P0] + 1 [P1] + 2 [P2]) ─────────────────
+
+
+class Batch54BSideKickR1CureTests(unittest.TestCase):
+    """Fail-first witnesses for Side-Kick PR #3282 Round 1 findings."""
+
+    def test_p0_1_shred_envelope_acquires_member_web_before_appeal_advisory_lock(self):
+        conn = _EnvHoldFakeConn(session_tenant=T_SESSION)
+        conn.cards[(T_SESSION, CARD_1)] = ("active", "none")
+        conn.deks.append({
+            "dek_id": DEK_1,
+            "tenant_id": T_SESSION,
+            "person_ref": PERSON_A,
+            "data_class": "report_content",
+            "card_id": CARD_1,
+            "wrapped_dek": b"\xab" * 32,
+            "shredded_at": None,
+        })
+        conn.reports.append({
+            "report_id": REPORT_1,
+            "tenant_id": T_SESSION,
+            "card_id": CARD_1,
+            "reporter_ref": PERSON_A,
+            "content_text": "Fictional report text for lock order witness.",
+        })
+        envelope.shred_envelope(conn, tenant_id=T_SESSION, dek_id=DEK_1)
+
+        shared_locks = [
+            params[0]
+            for sql, params in conn.executed
+            if "pg_advisory_xact_lock_shared(" in sql.lower()
+        ]
+        self.assertEqual(
+            shared_locks,
+            [
+                f"retention:legal_hold:{T_SESSION}",
+                f"{T_SESSION}:member_web",
+                f"{T_SESSION}:appeal",
+            ],
+            "shred_envelope must lock legal_hold -> member_web -> appeal to match submit_appeal/submit_report",
+        )
+
+    def test_p0_2_retention_clocks_query_scopes_for_share_to_slice_or_unparseable_only(self):
+        other_report = str(uuid.uuid4())
+        conn = _EnvHoldFakeConn(session_tenant=T_SESSION)
+        conn.cards[(T_SESSION, CARD_1)] = ("active", "none")
+        conn.deks.append({
+            "dek_id": DEK_1,
+            "tenant_id": T_SESSION,
+            "person_ref": PERSON_A,
+            "data_class": "report_content",
+            "card_id": CARD_1,
+            "wrapped_dek": b"\xab" * 32,
+            "shredded_at": None,
+        })
+        conn.reports.append({
+            "report_id": REPORT_1,
+            "tenant_id": T_SESSION,
+            "card_id": CARD_1,
+            "reporter_ref": PERSON_A,
+            "content_text": "Fictional report text for slice-scoped clock lock witness.",
+        })
+        # Unrelated paused report clock for a DIFFERENT slice must NOT block or be matched by SQL predicate
+        conn.retention_clocks.append({
+            "clock_id": str(uuid.uuid4()),
+            "tenant_id": T_SESSION,
+            "subject_ref": f"report:{other_report}",
+            "state": "paused",
+        })
+        envelope.shred_envelope(conn, tenant_id=T_SESSION, dek_id=DEK_1)
+
+        clock_queries = [
+            (sql, params)
+            for sql, params in conn.executed
+            if "from spine.retention_clocks" in sql.lower()
+        ]
+        self.assertEqual(len(clock_queries), 1)
+        sql, params = clock_queries[0]
+        low = sql.lower()
+        # Must scope FOR SHARE OF k via canonical UUID tail matching slice_report_ids
+        # AND restrict the fallback branch strictly to unparseable (!~*) report: refs!
+        self.assertIn("for share of k", low)
+        self.assertIn("substring(", low)
+        self.assertIn("!~*", low)
+        self.assertEqual(len(params), 3)
+        self.assertEqual(params[0], T_SESSION)
+        self.assertEqual(params[1], [f"report:{REPORT_1}"])
+        self.assertEqual(params[2], [REPORT_1])
+
+    def test_p1_1_workorder_blocks_property_toctou_refused_pii_and_pre_tenancy_for_update(self):
+        pii = "Rowan Hale private hallway text"
+        pkt = wo_contract.RedactedPacketView(
+            card_id="card-b54b",
+            locations=("asset-north-1",),
+            priority="normal",
+            received_at="2026-12-15T22:00:00Z",
+            report_count=1,
+            graph_release="g/v1",
+            elevated=False,
+        )
+        sha = wo_store.packet_sha256(pkt)
+
+        # 1. FlipCreated(Created): @property returns safe name first, PII second -> refused as push_failed, zero PII!
+        class _FlipCreated(wo_contract.Created):
+            def __init__(self):
+                object.__setattr__(self, "_n", 0)
+
+            @property
+            def their_ref(self):
+                n = object.__getattribute__(self, "_n") + 1
+                object.__setattr__(self, "_n", n)
+                return "CMMS-1" if n <= 2 else pii
+
+        class _FlipPort:
+            def create(self, _req):
+                return _FlipCreated()
+
+        class _DraftFakeConn:
+            def __init__(self):
+                self.seals = []
+                self.updates = []
+
+            def transaction(self):
+                class _Tx:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                conn = self
+
+                class _Cur:
+                    def __init__(self):
+                        self.rowcount = 1
+                        self._rows = []
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        return False
+
+                    def execute(self, sql, params=()):
+                        low = _norm(sql).lower()
+                        if "spine.current_tenant()" in low:
+                            self._rows = [(T_SESSION,)]
+                        elif "select count(*)" in low:
+                            self._rows = [(0,)]
+                        elif "insert into spine.work_orders" in low:
+                            self._rows = [(WO_1,)]
+                        elif "insert into spine.event_staging" in low:
+                            conn.seals.append((params[2], json.loads(params[3])))
+                        elif "update spine.work_orders" in low:
+                            conn.updates.append((low, params))
+                            self.rowcount = 1
+                        else:
+                            self._rows = [(False,)]
+
+                    def fetchone(self):
+                        return self._rows[0] if self._rows else None
+
+                return _Cur()
+
+        c1 = _DraftFakeConn()
+        with mock.patch("packages.spine.workorder.store.compose_packet", return_value=pkt):
+            _wo, out1 = wo_store.draft_work_order(c1, tenant_id=T_SESSION, card_id=CARD_1, port=_FlipPort())
+        self.assertIs(type(out1), wo_contract.Refused)
+        self.assertEqual(out1.cause, "port_outcome_invalid")
+        self.assertEqual(out1.packet_sha256, sha)
+        self.assertNotIn("Rowan", json.dumps(c1.seals))
+        self.assertEqual([lit for lit, _ in c1.seals], ["workorder.drafted", "workorder.sync_degraded"])
+
+        # 2. Refused(cause=<PII>, packet_sha256=<PII>, idempotency_key=<PII>) -> sanitized, seals our sha/key!
+        class _PiiRefusedPort:
+            def create(self, _req):
+                return wo_contract.Refused(cause=pii, packet_sha256=pii, idempotency_key=pii)
+
+        c2 = _DraftFakeConn()
+        with mock.patch("packages.spine.workorder.store.compose_packet", return_value=pkt):
+            _wo2, out2 = wo_store.draft_work_order(c2, tenant_id=T_SESSION, card_id=CARD_1, port=_PiiRefusedPort())
+        self.assertIs(type(out2), wo_contract.Refused)
+        self.assertEqual(out2.cause, "port_refused_unvalidated")
+        self.assertEqual(out2.packet_sha256, sha)
+        self.assertEqual(out2.idempotency_key, wo_contract.idempotency_key(T_SESSION, CARD_1, generation=0))
+        self.assertNotIn("Rowan", json.dumps(c2.seals))
+        degraded = c2.seals[1][1]
+        self.assertEqual(degraded["cause"], "port_refused_unvalidated")
+        self.assertEqual(degraded["packet_sha256"], sha)
+        self.assertEqual(degraded["idempotency_key"], wo_contract.idempotency_key(T_SESSION, CARD_1, generation=0))
+
+        # 3. FlipPollResult(PollResult) subclass rejected by record_poll
+        class _FlipPollResult(wo_contract.PollResult):
+            def __init__(self):
+                object.__setattr__(self, "_n", 0)
+
+            @property
+            def status(self):
+                n = object.__getattribute__(self, "_n") + 1
+                object.__setattr__(self, "_n", n)
+                return "in_progress" if n <= 2 else "canceled"
+
+        with self.assertRaises(ValueError):
+            wo_store.record_poll(
+                _SpyTenantConn(session_tenant=T_SESSION),
+                tenant_id=T_SESSION,
+                wo_id=WO_1,
+                result=_FlipPollResult(),
+            )
+
+        # 4. CreateRequest subclass rejected by _refuse_a_foreign_contract
+        class _FlipRequest(wo_contract.CreateRequest):
+            pass
+
+        with self.assertRaises(ValueError):
+            wo_store._refuse_a_foreign_contract(
+                _FlipRequest(idempotency_key="k1", packet=pkt)
+            )
+
+        # 5. record_poll write tx MUST call assert_session_tenant BEFORE spine.cards FOR UPDATE!
+        class _FlipMidPollConn:
+            def __init__(self):
+                self.calls = 0
+                self.locked_card = False
+
+            def transaction(self):
+                class _Tx:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                conn = self
+
+                class _Cur:
+                    def __init__(self):
+                        self._rows = []
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        return False
+
+                    def execute(self, sql, params=()):
+                        low = _norm(sql).lower()
+                        if "spine.current_tenant()" in low:
+                            conn.calls += 1
+                            # Pass initial read-phase tenancy, then flip to victim before write tx!
+                            self._rows = [(T_SESSION if conn.calls == 1 else T_VICTIM,)]
+                        elif "from spine.work_orders" in low:
+                            self._rows = [(CARD_1, "linked", "CMMS-1")]
+                        elif "from spine.event_staging" in low:
+                            self._rows = []
+                        elif "from spine.cards" in low and "for update" in low:
+                            conn.locked_card = True
+                            self._rows = [("active", "acknowledged")]
+                        else:
+                            self._rows = []
+
+                    def fetchone(self):
+                        return self._rows[0] if self._rows else None
+
+                return _Cur()
+
+        c_poll = _FlipMidPollConn()
+        with self.assertRaises(ValueError) as ctx_poll:
+            wo_store.record_poll(
+                c_poll,
+                tenant_id=T_SESSION,
+                wo_id=WO_1,
+                result=wo_contract.PollResult(their_ref="CMMS-1", status="in_progress"),
+            )
+        self.assertIn("different campus", str(ctx_poll.exception))
+        self.assertFalse(c_poll.locked_card, "record_poll locked spine.cards FOR UPDATE before asserting tenancy!")
+
+    def test_p2_1_tenant_root_rejects_c_iterator_wrappers_nested_genexpr_and_custom_set_iter(self):
+        import itertools
+
+        h1 = hashlib.sha256(b"fictional-p21-c1").digest()
+        h2 = hashlib.sha256(b"fictional-p21-c2").digest()
+
+        class _CustomSetIter:
+            def __init__(self, owner):
+                self._owner = owner
+                self._it = iter(owner._items)
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._it)
+
+        class _CustomIterSet(AbstractSet):
+            def __init__(self, items):
+                self._items = tuple(items)
+
+            def __contains__(self, x):
+                return x in self._items
+
+            def __len__(self):
+                return len(self._items)
+
+            def __iter__(self):
+                return _CustomSetIter(self)
+
+        bad_cases = [
+            ("filter_set", filter(None, {h1, h2})),
+            ("map_set", map(bytes, {h1, h2})),
+            ("islice_set", itertools.islice({h1, h2}, 2)),
+            ("tee_set", itertools.tee({h1, h2})[0]),
+            ("nested_genexpr_set", (h for s in [{h1, h2}] for h in s)),
+            ("nested_genexpr_dict", (h for d in [{h1: 1, h2: 2}] for h in d)),
+            ("custom_abstract_set_iter", iter(_CustomIterSet([h1, h2]))),
+        ]
+        for label, bad in bad_cases:
+            with self.subTest(bad=label):
+                with self.assertRaises(ValueError) as ctx:
+                    anchor.tenant_root(bad)
+                self.assertNotIn("no events", str(ctx.exception))
+
+        # Positive controls: ordered C wrappers remain accepted and deterministic
+        expected = anchor.tenant_root([h1, h2])
+        self.assertEqual(anchor.tenant_root(map(bytes, [h1, h2])), expected)
+        self.assertEqual(anchor.tenant_root(filter(None, [h1, h2])), expected)
+        self.assertEqual(anchor.tenant_root(itertools.islice([h1, h2], 2)), expected)
+        self.assertEqual(anchor.tenant_root(itertools.tee([h1, h2])[0]), expected)
+        self.assertEqual(anchor.tenant_root((h for s in [[h1, h2]] for h in s)), expected)
+
+    def test_p2_2_redacted_packet_view_freezes_dict_values_against_post_init_mutation(self):
+        pii = "Rowan Hale private prose"
+        pkt = wo_contract.RedactedPacketView(
+            card_id="card-b54b",
+            locations={"a": "asset-north-1"},
+            priority="normal",
+            received_at="2026-12-15T22:00:00Z",
+            report_count=1,
+            graph_release="g/v1",
+            elevated=False,
+        )
+        with self.assertRaises(TypeError):
+            pkt.locations["leaked"] = pii  # type: ignore[index]
+        # Both dataclasses.asdict(pkt) and packet_sha256(pkt) work cleanly on frozen mapping!
+        d = asdict(pkt)
+        self.assertEqual(d["locations"], {"a": "asset-north-1"})
+        sha = wo_store.packet_sha256(pkt)
+        self.assertEqual(len(sha), 64)
+        self.assertNotIn("Rowan", json.dumps(d))
 
 
 if __name__ == "__main__":

@@ -183,11 +183,15 @@ def _refuse_a_foreign_contract(request: CreateRequest) -> None:
     speak is a caller error, not an operational outcome, so it is loud
     rather than a typed refusal: a `Refused` would invite a retry loop
     against a port that can never accept."""
-    if (type(request.contract_version) is not str
-            or request.contract_version != CONTRACT_VERSION):
+    if type(request) is not CreateRequest:
+        raise ValueError(
+            "request must be an exact CreateRequest, not a subclass or "
+            "unrecognized type")
+    contract_version = object.__getattribute__(request, "contract_version")
+    if type(contract_version) is not str or contract_version != CONTRACT_VERSION:
         raise ValueError(
             f"this port speaks {CONTRACT_VERSION!r}; the request "
-            f"declares {request.contract_version!r}. A packet composed "
+            f"declares {contract_version!r}. A packet composed "
             "under a different contract may mean different things field "
             "for field, and guessing which is how a wire starts lying")
 
@@ -314,28 +318,45 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
                        idempotency_key=idempotency_key(
                            tenant_id, card_id, generation=gen))
 
-    outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
-    if isinstance(outcome, Created) and (
-            type(outcome.their_ref) is not str
-            or not is_name_shaped(outcome.their_ref)):
-        # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
-        # checked the id a human types; this path wrote whatever a PORT
-        # answered with, straight into the store and the seal. A rider
-        # returned `Created(their_ref="Rowan Hale said the west door was
-        # propped, call 555-0164")` from a contract-conformant port and
-        # watched it land in both — in the cure whose own comment says
-        # `their_ref` is "precisely the field a Phase-2 wire polls on".
-        # A foreign system is the LESS trusted of the two, not the more.
-        # **A TYPED REFUSAL, NOT A CRASH** — the module's own ratio
-        # (`_refuse_a_foreign_contract`): a caller error is loud, an
-        # operational outcome is a refusal. A foreign system answering
-        # badly is an operational outcome, and raising here left the
-        # draft row committed, the card's lease HELD, and no
-        # `sync_degraded` seal — the outage invisible in the record and
-        # the card recoverable only by an explicit abandonment.
-        outcome = Refused(cause="their_ref_not_a_name",
+    raw_outcome = port.create(CreateRequest(idempotency_key=key, packet=packet))
+    created_ref: str | None = None
+    if type(raw_outcome) is Created:
+        raw_their_ref = object.__getattribute__(raw_outcome, "their_ref")
+        if type(raw_their_ref) is str and is_name_shaped(raw_their_ref):
+            created_ref = raw_their_ref
+            outcome: Created | Refused = Created(their_ref=created_ref)
+        else:
+            # **THE FILTER WAS ON THE TRUSTED HALF.** `record_manual_entry`
+            # checked the id a human types; this path wrote whatever a PORT
+            # answered with, straight into the store and the seal. A rider
+            # returned `Created(their_ref="Rowan Hale said the west door was
+            # propped, call 555-0164")` from a contract-conformant port and
+            # watched it land in both — in the cure whose own comment says
+            # `their_ref` is "precisely the field a Phase-2 wire polls on".
+            # A foreign system is the LESS trusted of the two, not the more.
+            # **A TYPED REFUSAL, NOT A CRASH** — the module's own ratio
+            # (`_refuse_a_foreign_contract`): a caller error is loud, an
+            # operational outcome is a refusal. A foreign system answering
+            # badly is an operational outcome, and raising here left the
+            # draft row committed, the card's lease HELD, and no
+            # `sync_degraded` seal — the outage invisible in the record and
+            # the card recoverable only by an explicit abandonment.
+            outcome = Refused(cause="their_ref_not_a_name",
+                              packet_sha256=sha, idempotency_key=key)
+    elif type(raw_outcome) is Refused:
+        raw_cause = object.__getattribute__(raw_outcome, "cause")
+        safe_cause = (
+            raw_cause
+            if (type(raw_cause) is str and is_name_shaped(raw_cause))
+            else "port_refused_unvalidated"
+        )
+        outcome = Refused(cause=safe_cause,
                           packet_sha256=sha, idempotency_key=key)
-    if isinstance(outcome, Created):
+    else:
+        outcome = Refused(cause="port_outcome_invalid",
+                          packet_sha256=sha, idempotency_key=key)
+
+    if created_ref is not None:
         _move(conn, tenant_id=tenant_id, wo_id=wo_id, card_id=card_id,
               expect="draft", to="pushed", literal="workorder.pushed",
               payload={"wo_id": wo_id, "idempotency_key": key,
@@ -347,12 +368,12 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
                     "UPDATE spine.work_orders SET state = 'linked', "
                     "their_ref = %s, updated_at = now() WHERE tenant_id = %s "
                     "AND wo_id = %s AND state = 'pushed'",
-                    (outcome.their_ref, tenant_id, wo_id))
+                    (created_ref, tenant_id, wo_id))
                 if cur.rowcount != 1:
                     raise ValueError(
                         f"work order {wo_id} left 'pushed' before linking")
                 _seal(cur, tenant_id, card_id, "workorder.linked", {
-                    "wo_id": wo_id, "their_ref": outcome.their_ref,
+                    "wo_id": wo_id, "their_ref": created_ref,
                     **_actor("workorder.link")})
     else:
         # **THE WIRE DID NOT CONVEY, AND THE RECORD SAYS SO.** The
@@ -366,8 +387,8 @@ def draft_work_order(conn, *, tenant_id: str, card_id: str,
               expect="draft", to="push_failed",
               literal="workorder.sync_degraded",
               payload={"wo_id": wo_id, "cause": outcome.cause,
-                       "packet_sha256": outcome.packet_sha256,
-                       "idempotency_key": outcome.idempotency_key,
+                       "packet_sha256": sha,
+                       "idempotency_key": key,
                        "manual_entry_available": True,
                        **_actor("workorder.push")})
     return wo_id, outcome
@@ -459,22 +480,25 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             wo_id = require_canonical_uuid(wo_id, field="wo_id")
-            if not isinstance(result, PollResult):
-                raise ValueError("result must be a PollResult")
-            if type(result.status) is not str or result.status not in FOREIGN_STATUS:
+            if type(result) is not PollResult:
+                raise ValueError("result must be an exact PollResult")
+            polled_status = object.__getattribute__(result, "status")
+            polled_ref = object.__getattribute__(result, "their_ref")
+            polled_assignee = object.__getattribute__(result, "assignee")
+            if type(polled_status) is not str or polled_status not in FOREIGN_STATUS:
                 # The foreign word is NOT echoed: it is untrusted input and this
                 # message reaches logs, where `pii-lint` is an unwired
                 # GATE_CHECK. Its length is enough to debug an adapter.
                 status_len = (
-                    len(result.status) if type(result.status) is str else -1
+                    len(polled_status) if type(polled_status) is str else -1
                 )
                 raise ValueError(
                     f"a status of {status_len} characters is not in the "
                     f"translated vocabulary {FOREIGN_STATUS}. An adapter maps "
                     "its vendor's words into this set; a status we cannot read "
                     "is one we must not act on")
-            if (type(result.their_ref) is not str
-                    or not is_name_shaped(result.their_ref)):
+            if (type(polled_ref) is not str
+                    or not is_name_shaped(polled_ref)):
                 raise ValueError(
                     "a port answered with a their_ref that is not a name, "
                     "and a sentence sealed into an append-only store cannot "
@@ -483,9 +507,9 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
                     "`rowan.hale@example.edu` passes it. §10's "
                     "minimization is enforced by what we ASK a vendor for, "
                     "not by this check")
-            if result.assignee is not None and (
-                    type(result.assignee) is not str
-                    or not is_name_shaped(result.assignee)):
+            if polled_assignee is not None and (
+                    type(polled_assignee) is not str
+                    or not is_name_shaped(polled_assignee)):
                 raise ValueError(
                     "a port answered with a assignee that is not a name, "
                     "and a sentence sealed into an append-only store cannot "
@@ -517,32 +541,37 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
                 f"poll may depart from ({POLLABLE_STATES}). A closed work "
                 "order is finished; reopening one on a foreign system's "
                 "say-so would put it back inside the per-card lease")
-        if result.their_ref != their_ref:
+        snapshot = PollResult(
+            their_ref=polled_ref,
+            status=polled_status,
+            assignee=polled_assignee,
+        )
+        if polled_ref != their_ref:
             conflict_reason = "the poll answered for a different work-order id"
-        elif result.status in DIVERGENT_STATUS:
+        elif polled_status in DIVERGENT_STATUS:
             conflict_reason = (
-                f"their record reports {result.status!r}, which "
+                f"their record reports {polled_status!r}, which "
                 "diverges from a card that believes this work is "
                 "in hand"
             )
-        elif _already_recorded(conn, tenant_id, card_id, wo_id, result):
+        elif _already_recorded(conn, tenant_id, card_id, wo_id, snapshot):
             # **A CADENCE IS NOT A CHANGE.** §5.3 polls "on per-campus
             # cadence", so an unchanged answer is the NORMAL case — and
             # sealing `status_changed` for it would write one false change
             # event per interval, forever, into a store that forbids repair.
             unchanged = True
     if conflict_reason is not None:
-        _seal_conflict(conn, tenant_id, card_id, wo_id, result, conflict_reason)
+        _seal_conflict(conn, tenant_id, card_id, wo_id, snapshot, conflict_reason)
         return "conflict_detected"
     if unchanged:
         return "unchanged"
 
-    to = "closed" if result.status == "closed" else "status_synced"
+    to = "closed" if polled_status == "closed" else "status_synced"
     literal = ("workorder.closed" if to == "closed"
                else "workorder.status_changed")
     payload = {"wo_id": wo_id, "their_ref": their_ref,
-               "their_status": result.status,
-               "their_assignee": result.assignee,
+               "their_status": polled_status,
+               "their_assignee": polled_assignee,
                # `card_tracks_untouched: True` used to sit here. **A
                # self-attested "I did not do X" with no mechanism
                # behind it is worse than silence** — a door flipped it
@@ -553,7 +582,7 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
                **_actor("workorder.record_poll")}
     if to == "closed":
         payload["reason"] = (
-            f"their record reports {result.status!r}; the projection "
+            f"their record reports {polled_status!r}; the projection "
             "follows their work-order fields (§5.3)")
     # **I CLAIMED THESE TWO FORMS WERE EQUIVALENT AND I WAS WRONG —
     # AND I PUT THE CLAIM IN THE PERMANENT LEDGER AS "PROVED".**
@@ -580,6 +609,7 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         # arc 1's lock law: the card lock, ONCE, FOR UPDATE, first —
         # before the projection's own row moves — and never upgraded.
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             cur.execute("SELECT base, resolve FROM spine.cards WHERE "
                         "tenant_id = %s AND card_id = %s FOR UPDATE",
                         (tenant_id, card_id))
@@ -590,8 +620,8 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         # `in_progress`, recorded for an acknowledged card, IS the
         # card's `in_progress` — one edge before the `closed →
         # work_done` edge §5.4 names, by the same mechanism.
-        if result.status == "in_progress" and tracks == ("active",
-                                                          "acknowledged"):
+        if polled_status == "in_progress" and tracks == ("active",
+                                                         "acknowledged"):
             commit_action(conn, tenant_id, card_id, "resolve_start", None,
                           expect_base="active",
                           expect_resolve="acknowledged")
@@ -600,7 +630,7 @@ def record_poll(conn, *, tenant_id: str, wo_id: str,
         # nothing past it. A card still at `acknowledged` (the job closed
         # before any poll saw it start) takes the track's own edge first
         # (`_walk_to_work_done`, the one copy our own `done` close rides).
-        if result.status == "closed":
+        if polled_status == "closed":
             _walk_to_work_done(conn, tenant_id, card_id, tracks)
     return to
 
@@ -935,7 +965,9 @@ class OwnStore:
                 assert_session_tenant(cur, tenant_id)
                 _refuse_a_foreign_contract(request)
                 key = _require_exact_text(
-                    request.idempotency_key, field="idempotency_key")
+                    object.__getattribute__(request, "idempotency_key"),
+                    field="idempotency_key",
+                )
                 cur.execute(
                     "SELECT wo_id FROM spine.work_orders WHERE tenant_id = %s "
                     "AND idempotency_key = %s", (tenant_id, key))
@@ -948,7 +980,7 @@ class OwnStore:
             # beats mislabeled.
             raise ValueError(
                 f"no drafted work order carries key "
-                f"{request.idempotency_key!r}: OwnStore.create answers "
+                f"{key!r}: OwnStore.create answers "
                 "for rows the lease admitted, and nothing else")
         return Created(their_ref=str(row[0]))
 

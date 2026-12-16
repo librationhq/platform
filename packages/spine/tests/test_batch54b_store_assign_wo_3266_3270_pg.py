@@ -361,6 +361,65 @@ class Batch54BStoreAssignWoLivePgWitness(unittest.TestCase):
         with self.assertRaises(ValueError):
             envelope.shred_envelope(app, tenant_id=t, dek_id=pad_dek)
 
+        # 6. [P0-2] Cross-slice paused clock isolation on live PG18:
+        #    When Conn B holds FOR UPDATE on Slice B's paused clock (`report:<rid_b>`),
+        #    shredding independent Slice A MUST succeed immediately without locking
+        #    Slice B's clock (zero cross-slice FOR SHARE lock wait / AB-BA deadlock),
+        #    while a malformed paused `report:not-a-uuid` clock STILL fails closed!
+        t_iso = "00000000-0000-4000-8000-0000000b5419"
+        self._seed_campus(t_iso, "b54b-clock-iso")
+        app_iso = self._app_conn(t_iso, autocommit=True)
+        holder_b = self._app_conn(t_iso, autocommit=False)
+        cid_sa, rid_sa, did_sa = self._seed_report_card(
+            app_iso, t_iso, "member-iso-a@example.edu", "Fictional Slice A report."
+        )
+        cid_sb, rid_sb, _did_sb = self._seed_report_card(
+            app_iso, t_iso, "member-iso-b@example.edu", "Fictional Slice B report."
+        )
+        with app_iso.cursor() as cur:
+            clk_b = cur.execute(
+                "INSERT INTO spine.retention_clocks (tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
+                "VALUES (%s, %s, 'report_content', 'b54b-iso', %s, 'paused') RETURNING clock_id::text",
+                (t_iso, f"report:{rid_sb}", T0 + timedelta(seconds=60)),
+            ).fetchone()[0]
+        # Conn B holds EXCLUSIVE FOR UPDATE lock on Slice B's paused clock row.
+        with holder_b.cursor() as cur:
+            cur.execute(
+                "SELECT clock_id FROM spine.retention_clocks "
+                "WHERE tenant_id = %s AND clock_id = %s::uuid FOR UPDATE",
+                (t_iso, clk_b),
+            )
+            cur.fetchone()
+        # Shredding Slice A with a short lock_timeout MUST NOT block on Slice B's paused clock!
+        try:
+            with app_iso.transaction():
+                with app_iso.cursor() as cur:
+                    cur.execute("SET LOCAL lock_timeout = '2s'")
+                envelope.shred_envelope(app_iso, tenant_id=t_iso, dek_id=did_sa)
+        finally:
+            holder_b.rollback()
+        self.assertEqual(
+            self._q(app_iso, "SELECT content_text FROM spine.reports WHERE tenant_id = %s AND report_id = %s::uuid", t_iso, rid_sa)[0][0],
+            "",
+        )
+        self.assertEqual(
+            self._q(app_iso, "SELECT content_text FROM spine.reports WHERE tenant_id = %s AND report_id = %s::uuid", t_iso, rid_sb)[0][0],
+            "Fictional Slice B report.",
+        )
+
+        # Malformed paused `report:not-a-uuid` clock STILL fails closed on live PG18.
+        cid_sm, _rid_sm, did_sm = self._seed_report_card(
+            app_iso, t_iso, "member-iso-m@example.edu", "Fictional malformed-clock report."
+        )
+        with app_iso.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.retention_clocks (tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
+                "VALUES (%s, 'report:not-a-uuid', 'report_content', 'b54b-iso', %s, 'paused')",
+                (t_iso, T0 + timedelta(seconds=60)),
+            )
+        with self.assertRaises(ValueError):
+            envelope.shred_envelope(app_iso, tenant_id=t_iso, dek_id=did_sm)
+
     # ── [P0] #3267, [P0] #3268, [P1] #3269, [P1] #3270 ─────────────────────
 
     def test_pg_3267_3268_3269_3270_end_to_end_isolation_idle_hygiene_and_smuggling(self):

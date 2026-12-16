@@ -39,6 +39,7 @@ from collections.abc import (
     ValuesView,
 )
 import contextlib
+import gc
 import hashlib
 import itertools
 import logging
@@ -47,6 +48,7 @@ import re
 import stat
 import subprocess
 import tempfile
+import types
 from types import CodeType, GeneratorType
 import weakref
 
@@ -759,30 +761,102 @@ def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
     return False
 
 
-def _is_unordered_iterable(obj: object, _seen: set[int] | None = None) -> bool:
-    if isinstance(obj, (AbstractSet, Mapping, MappingView, *_UNORDERED_ITERATOR_TYPES)):
-        return True
-    if not isinstance(obj, GeneratorType):
-        return False
-    if _seen is None:
-        _seen = set()
-    oid = id(obj)
-    if oid in _seen:
-        return False
-    _seen.add(oid)
-    code = obj.gi_code
-    if code in _UNORDERED_GENERATOR_CODES:
-        return True
-    frame = obj.gi_frame
-    if frame is not None:
-        for val in frame.f_locals.values():
-            if _is_unordered_iterable(val, _seen):
+_REFERENT_SKIP_TYPES: tuple[type, ...] = (
+    type,
+    types.ModuleType,
+    types.FunctionType,
+    types.CodeType,
+    types.BuiltinFunctionType,
+    types.BuiltinMethodType,
+    types.MethodDescriptorType,
+    types.WrapperDescriptorType,
+    types.GetSetDescriptorType,
+    types.MemberDescriptorType,
+    bytes,
+    bytearray,
+    memoryview,
+    str,
+    int,
+    float,
+    bool,
+    complex,
+    type(None),
+)
+
+
+def _has_unordered_source(
+    root: object, *, max_depth: int = 8, max_nodes: int = 256
+) -> bool:
+    """Bounded `gc.get_referents()` walk detecting unordered `AbstractSet`,
+    `Mapping`, `MappingView`, or set/mapping iterators wrapped inside C
+    iterators (`map`, `filter`, `islice`, `tee`, `zip`, `enumerate`,
+    `compress`, `takewhile`, `dropwhile`, `starmap`, `filterfalse`), nested
+    generator expressions, or custom set/mapping iterator instances (#3269)."""
+    visited: set[int] = set()
+    stack: list[tuple[object, int]] = [(root, 0)]
+    nodes = 0
+    while stack:
+        obj, depth = stack.pop()
+        oid = id(obj)
+        if oid in visited:
+            continue
+        visited.add(oid)
+        nodes += 1
+        if nodes > max_nodes:
+            break
+        if isinstance(
+            obj,
+            (AbstractSet, Mapping, MappingView, *_UNORDERED_ITERATOR_TYPES),
+        ):
+            return True
+        if isinstance(obj, GeneratorType):
+            code = obj.gi_code
+            if code in _UNORDERED_GENERATOR_CODES or _code_belongs_to_unordered_abc(code):
                 return True
-    return _code_belongs_to_unordered_abc(code)
+            if depth < max_depth and obj.gi_frame is not None:
+                for val in obj.gi_frame.f_locals.values():
+                    stack.append((val, depth + 1))
+            continue
+        if depth >= max_depth or isinstance(obj, _REFERENT_SKIP_TYPES):
+            continue
+        if isinstance(obj, types.FrameType):
+            for val in obj.f_locals.values():
+                stack.append((val, depth + 1))
+            continue
+        if isinstance(obj, types.CellType):
+            try:
+                stack.append((obj.cell_contents, depth + 1))
+            except ValueError:
+                pass
+            continue
+        if isinstance(obj, types.MethodType):
+            stack.append((obj.__self__, depth + 1))
+            continue
+        inst_dict = None
+        try:
+            d = object.__getattribute__(obj, "__dict__")
+            if type(d) is dict:
+                inst_dict = d
+        except AttributeError:
+            pass
+        for ref in gc.get_referents(obj):
+            if inst_dict is not None and ref is inst_dict:
+                for val in dict.values(inst_dict):
+                    stack.append((val, depth + 1))
+                continue
+            if isinstance(ref, _REFERENT_SKIP_TYPES):
+                continue
+            stack.append((ref, depth + 1))
+    return False
+
+
+def _is_unordered_iterable(obj: object, _seen: set[int] | None = None) -> bool:
+    del _seen
+    return _has_unordered_source(obj)
 
 
 def _is_unordered_generator(obj: object) -> bool:
-    return isinstance(obj, GeneratorType) and _is_unordered_iterable(obj)
+    return isinstance(obj, GeneratorType) and _has_unordered_source(obj)
 
 
 def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
@@ -806,7 +880,10 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
             MappingView,
             *_UNORDERED_ITERATOR_TYPES,
         ),
-    ) or _is_unordered_generator(row_hashes):
+    ) or (
+        type(row_hashes) not in (list, tuple)
+        and _has_unordered_source(row_hashes)
+    ):
         raise ValueError(
             "row_hashes must be an ordered iterable of 32-byte bytes hashes, "
             "not a bare bytes/str, set, mapping, mapping view, or set/mapping iterator"

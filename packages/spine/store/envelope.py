@@ -24,6 +24,12 @@ from packages.spine.tenancy import assert_session_tenant
 _SURROGATE_OR_NUL_RE = re.compile(r"[\x00\ud800-\udfff]")
 _ACTIVE_EMERGENCY_OVERLAYS = frozenset({"engaged", "contact_attempted"})
 
+_SQL_UUID_REGEX = (
+    r"^(?:urn:uuid:)?\{?([0-9a-f]{8})-?([0-9a-f]{4})-?"
+    r"([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})\}?$"
+)
+
+
 # PostgreSQL expression normalizing a text UUID (dashed, 32-hex, {braced},
 # optional `urn:uuid:` prefix, ASCII whitespace padded via 2-arg btrim) to
 # canonical lowercase dashed RFC-4122 text without raising 22P02 on non-UUIDs.
@@ -31,7 +37,7 @@ def _sql_canon_uuid(expr: str) -> str:
     return (
         "lower(regexp_replace("
         f"btrim(COALESCE({expr}, ''), E' \\t\\r\\n'), "
-        r"'^(?:urn:uuid:)?\{?([0-9a-f]{8})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{4})-?([0-9a-f]{12})\}?$', "
+        f"'{_SQL_UUID_REGEX}', "
         r"'\1-\2-\3-\4-\5', 'i'))"
     )
 
@@ -241,9 +247,13 @@ def _assert_slice_not_held_or_paused(
 
     # 3. Paused retention clocks / open retention pauses across canonical AND
     #    non-canonical `subject_ref` spellings (32-hex, braced, `urn:uuid:`,
-    #    whitespace-padded), failing closed on uncanonicalized `report:` clocks.
+    #    whitespace-padded) scoped STRICTLY to this slice's reports plus
+    #    genuinely unparseable paused `report:` rows (never locking unrelated
+    #    slices' paused clocks under `FOR SHARE OF k`, preventing cross-slice
+    #    AB-BA deadlocks with concurrent `sweep_retention()`).
     if slice_report_ids:
         subject_refs = [f"report:{rid}" for rid in slice_report_ids]
+        report_tail_expr = "substring(btrim(k.subject_ref, E' \\t\\r\\n') from 8)"
         cur.execute(
             "SELECT k.clock_id, k.subject_ref, k.state, EXISTS ("
             "  SELECT 1 FROM spine.retention_pauses p "
@@ -257,6 +267,11 @@ def _assert_slice_not_held_or_paused(
             "    lower(btrim(k.subject_ref, E' \\t\\r\\n')) = ANY(%s) "
             "    OR ("
             "      lower(btrim(k.subject_ref, E' \\t\\r\\n')) LIKE 'report:%%' "
+            f"     AND {_sql_canon_uuid(report_tail_expr)} = ANY(%s)"
+            "    ) "
+            "    OR ("
+            "      lower(btrim(k.subject_ref, E' \\t\\r\\n')) LIKE 'report:%%' "
+            f"     AND btrim({report_tail_expr}, E' \\t\\r\\n') !~* '{_SQL_UUID_REGEX}' "
             "      AND ("
             "        k.state = 'paused' "
             "        OR EXISTS ("
@@ -270,7 +285,7 @@ def _assert_slice_not_held_or_paused(
             "  ) "
             "ORDER BY k.clock_id ASC "
             "FOR SHARE OF k",
-            (tenant_id, subject_refs),
+            (tenant_id, subject_refs, slice_report_ids),
         )
         for clock_id, clock_subject_ref, clock_state, has_open_pause in cur.fetchall():
             if clock_state != "paused" and not bool(has_open_pause):
@@ -639,20 +654,20 @@ def shred_envelope(conn, *, tenant_id: str, dek_id: str) -> None:
             # wrong half for a destructive seam.
             assert_session_tenant(cur, tenant_id)
             dek_id = _require_canonical_uuid(dek_id, field="dek_id")
-            # Canonical lock order matching `packages.spine.retention` (#3198, #3266):
-            # take shared tenant legal-hold, appeal, and member_web locks BEFORE
-            # `_lock_slice()` and `spine.cards FOR SHARE` so concurrent
-            # `place_legal_hold()` / `lift_legal_hold()` / `open_appeal()` /
-            # `submit_appeal()` serialize cleanly and `sweep_retention()`
-            # re-enters with zero deadlock.
+            # Canonical lock order matching `submit_appeal()` / `submit_report()`
+            # (`legal_hold -> member_web -> appeal -> slice -> cards FOR SHARE ->
+            # dek_registry FOR UPDATE -> slice's retention_clocks FOR SHARE`) so
+            # concurrent `place_legal_hold()` / `submit_appeal()` / `submit_report()`
+            # / `open_appeal()` / `sweep_retention()` serialize with zero AB-BA
+            # deadlock (#3198, #3266).
             _lock_legal_holds(cur, tenant_id=tenant_id)
             cur.execute(
                 "SELECT pg_advisory_xact_lock_shared(hashtext(%s))",
-                (f"{tenant_id}:appeal",),
+                (f"{tenant_id}:member_web",),
             )
             cur.execute(
                 "SELECT pg_advisory_xact_lock_shared(hashtext(%s))",
-                (f"{tenant_id}:member_web",),
+                (f"{tenant_id}:appeal",),
             )
             # Immutable slice coordinates — deliberately unlocked here so ALL
             # row locks on spine.dek_registry are acquired strictly in the
