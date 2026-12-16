@@ -311,19 +311,19 @@ class Issue3315RouteApplyPgTest(unittest.TestCase):
         self.assertIn("different campus", str(ctx_cross.exception))
         self.assertEqual(app_t2.info.transaction_status, TransactionStatus.IDLE)
 
-        # Matching session -> blank reason rejected cleanly (returns to IDLE); lawful override succeeds
+        # Matching session -> blank or control/bidi/NUL/surrogate fields rejected cleanly (returns to IDLE); lawful override succeeds
         app_t1 = _open_app_conn(T1, autocommit=False)
         self.addCleanup(app_t1.close)
-        with self.assertRaises(ValueError):
-            apply_mod.override(
-                app_t1,
-                tenant_id=T1,
-                card_id=card_id,
-                owner_ref="seat-mech-utilities",
-                actor_ref="operator:r.okafor@example.edu",
-                reason="   ",
-            )
-        self.assertEqual(app_t1.info.transaction_status, TransactionStatus.IDLE)
+        for bad_kw in (
+            dict(owner_ref="seat-mech-utilities", actor_ref="operator:r.okafor@example.edu", reason="   "),
+            dict(owner_ref="seat-mech-utilities", actor_ref="operator:r.okafor@example.edu", reason="ok\nline2"),
+            dict(owner_ref="seat-mech-utilities", actor_ref="operator:r.okafor\u202e@example.edu", reason="valid"),
+            dict(owner_ref="seat-mech-utilities\x00", actor_ref="operator:r.okafor@example.edu", reason="valid"),
+        ):
+            with self.subTest(bad_override=bad_kw):
+                with self.assertRaises(ValueError):
+                    apply_mod.override(app_t1, tenant_id=T1, card_id=card_id, **bad_kw)
+                self.assertEqual(app_t1.info.transaction_status, TransactionStatus.IDLE)
 
         apply_mod.override(
             app_t1,

@@ -40,7 +40,11 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _TX_IDLE = None
     _TX_INTRANS = None
 
-from packages.spine.reasons import has_visible_character, require_canonical_uuid
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
@@ -1015,30 +1019,45 @@ def _read_snapshot(conn):
     """Run a read inside ONE atomic snapshot without leaking an open
     transaction (#3315).
 
-    - ``closed=True`` or ``broken=True``: fails closed with ``RuntimeError``.
+    - ``closed`` or ``broken`` truthy exact ``bool``/``int`` (e.g. ``True``,
+      ``1``): fails closed with ``RuntimeError``.
     - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ READ ONLY``
       transaction via ``conn.transaction()``, returning ``conn`` cleanly to
       ``IDLE`` on both normal return and exception.
     - ``INTRANS`` (caller-owned transaction) or ``autocommit=True`` + ``IDLE``:
       runs directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
-    - Offline test doubles (including ``MagicMock``) where ``tx_status`` is not
-      a ``psycopg.pq.TransactionStatus`` instance: runs directly on ``conn``.
-    - Any other live psycopg status (``INERROR``, ``ACTIVE``, ``UNKNOWN``):
-      fails closed with ``RuntimeError``.
+    - Offline test doubles where ``tx_status`` is ``None`` or a
+      ``unittest.mock`` object: runs directly on ``conn``.
+    - Any other ``transaction_status`` value (including ``INERROR``, ``ACTIVE``,
+      ``UNKNOWN``, raw ``bool``/``int``/``str``, or unknown types): fails
+      closed with ``RuntimeError``.
     """
-    if getattr(conn, "closed", False) is True:
+    closed = getattr(conn, "closed", False)
+    closed_type = type(closed)
+    if (closed_type is bool or closed_type is int) and closed:
         raise RuntimeError(
             "elevated-card read refused: connection is closed"
         )
-    if getattr(conn, "broken", False) is True:
+    broken = getattr(conn, "broken", False)
+    broken_type = type(broken)
+    if (broken_type is bool or broken_type is int) and broken:
         raise RuntimeError(
             "elevated-card read refused: connection is broken"
         )
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None) if info is not None else None
-    if _PgTransactionStatus is None or not isinstance(tx_status, _PgTransactionStatus):
+    if tx_status is None or type(tx_status).__module__ == "unittest.mock":
         yield
         return
+    if (
+        _PgTransactionStatus is None
+        or type(tx_status) is bool
+        or not isinstance(tx_status, _PgTransactionStatus)
+    ):
+        raise RuntimeError(
+            f"elevated-card read refused: connection transaction_status is "
+            f"{tx_status!r} (expected psycopg TransactionStatus IDLE or INTRANS)"
+        )
     if tx_status == _TX_IDLE:
         if getattr(conn, "autocommit", False) is True:
             yield
@@ -1308,21 +1327,33 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
         card_id = require_canonical_uuid(card_id, field="card_id")
-        if type(reason) is not str or not has_visible_character(reason):
-            raise ValueError(
+        require_visible_single_line(
+            reason,
+            empty_message=(
                 "an override needs a recorded reason: §5.2 says the override "
                 "IS recorded with one, and a blank string is not a reason — it "
-                "is the absence of one wearing the shape of a field")
-        if type(actor_ref) is not str or not has_visible_character(actor_ref):
-            raise ValueError(
+                "is the absence of one wearing the shape of a field"
+            ),
+            field="reason",
+        )
+        require_visible_single_line(
+            actor_ref,
+            empty_message=(
                 "an override needs a named human: 'a human can always "
-                "override' is only a governance fact if the record says WHICH")
-        if type(owner_ref) is not str or not has_visible_character(owner_ref):
-            raise ValueError(
+                "override' is only a governance fact if the record says WHICH"
+            ),
+            field="actor_ref",
+        )
+        require_visible_single_line(
+            owner_ref,
+            empty_message=(
                 "an override places the card ON a named desk: a blank owner_ref "
                 "would seal a placement owned by nobody into an unrepairable "
                 "record — the same absence-wearing-a-field's-shape this function "
-                "already refuses in a reason")
+                "already refuses in a reason"
+            ),
+            field="owner_ref",
+        )
         payload = {
             "owner_ref": owner_ref,
             "override_reason": reason,

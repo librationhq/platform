@@ -614,6 +614,78 @@ class Issue3315Defect3OverridePreTenancyInversionTest(unittest.TestCase):
                 self.assertEqual(conn.cur.writes, [])
                 self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
+    def test_override_rejects_multiline_control_bidi_nul_surrogate_before_lock(self):
+        """[P1-2]: override() must enforce require_visible_single_line (0107/0109) on
+        reason, actor_ref, and owner_ref strictly AFTER tenancy and BEFORE commit_action()
+        / any FOR NO KEY UPDATE lock, preserving covenant refusal sentences."""
+        bad_values = (
+            ("lf", "ok\nline2"),
+            ("crlf", "ok\r\nline2"),
+            ("ansi_esc", "ok\x1b[31m"),
+            ("bidi_rlo", "ok\u202e"),
+            ("bidi_lri", "ok\u2066"),
+            ("line_sep", "ok\u2028"),
+            ("nul", "ok\x00"),
+            ("lone_surrogate", "ok\ud800"),
+        )
+        for base_state in (Base.ROUTING_EXCEPTION, Base.TRIAGED):
+            for field in ("reason", "actor_ref", "owner_ref"):
+                for label, bad_val in bad_values:
+                    with self.subTest(base=base_state.value, field=field, payload=label):
+                        kw = dict(
+                            owner_ref="seat-aspen-ops",
+                            actor_ref="dean-rivera",
+                            reason="manual placement",
+                        )
+                        kw[field] = bad_val
+                        conn = _TxTrackingConn(
+                            session_tenant=T1,
+                            card_state=CardState(base=base_state),
+                            autocommit=False,
+                            initial_status=TransactionStatus.IDLE,
+                        )
+                        with self.assertRaises(ValueError):
+                            apply_mod.override(conn, tenant_id=T1, card_id=CARD_1, **kw)
+                        # Strictly only SELECT spine.current_tenant() ran; zero FOR NO KEY UPDATE!
+                        self.assertEqual(
+                            [sql for sql, _ in conn.cur.calls],
+                            ["SELECT spine.current_tenant()"],
+                        )
+                        self.assertEqual(conn.cur.writes, [])
+                        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Preserve exact covenant refusal sentences on invisible/blank fields
+        covenant_cases = (
+            ("reason", "\u200b", "needs a recorded reason"),
+            ("actor_ref", "\u200b", "needs a named human"),
+            ("owner_ref", "\u200b", "owned by nobody"),
+        )
+        for field, bad_val, fragment in covenant_cases:
+            with self.subTest(covenant_field=field):
+                kw = dict(
+                    owner_ref="seat-aspen-ops",
+                    actor_ref="dean-rivera",
+                    reason="manual placement",
+                )
+                kw[field] = bad_val
+                conn = _TxTrackingConn(session_tenant=T1, autocommit=False, initial_status=TransactionStatus.IDLE)
+                with self.assertRaisesRegex(ValueError, fragment):
+                    apply_mod.override(conn, tenant_id=T1, card_id=CARD_1, **kw)
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Tenancy still fails FIRST even when reason carries forbidden control/bidi/surrogate
+        conn_unset = _TxTrackingConn(session_tenant=None, autocommit=False, initial_status=TransactionStatus.IDLE)
+        with self.assertRaisesRegex(ValueError, "app.tenant_id"):
+            apply_mod.override(
+                conn_unset,
+                tenant_id=T1,
+                card_id=CARD_1,
+                owner_ref="ok\x00",
+                actor_ref="ok\u202e",
+                reason="ok\nline2",
+            )
+        self.assertEqual(conn_unset.info.transaction_status, TransactionStatus.IDLE)
+
 
 class Issue3315Defect4RawUrnUuidRejectionTest(unittest.TestCase):
     """Defect 4: reject raw urn:uuid: and malformed UUIDs before SQL across all entry points."""
@@ -834,6 +906,26 @@ class Issue3315Defect5CardIsElevatedTenancyAndSnapshotTest(unittest.TestCase):
         ]
         for label, kw in bad_states:
             with self.subTest(state=label):
+                conn = _TxTrackingConn(session_tenant=T1, **kw)
+                with self.assertRaises(RuntimeError):
+                    apply_mod._card_is_elevated(conn, T1, CARD_1)
+                self.assertEqual(conn.cur.calls, [])
+
+    def test_card_is_elevated_fails_closed_on_non_enum_tx_status_and_int_closed_broken(self):
+        """[P1-1]: _read_snapshot must fail closed with RuntimeError (0 SQL) on
+        non-TransactionStatus values (bool/int/str) and integer truthy closed=1 / broken=1."""
+        for bad_tx in (False, True, 0, 1, 2, 3, 4, "INERROR", "IDLE"):
+            with self.subTest(transaction_status=bad_tx):
+                conn = _TxTrackingConn(session_tenant=T1, initial_status=bad_tx)
+                with self.assertRaises(RuntimeError):
+                    apply_mod._card_is_elevated(conn, T1, CARD_1)
+                self.assertEqual(conn.cur.calls, [])
+
+        for label, kw in (
+            ("closed_int_1", dict(closed=1, initial_status=TransactionStatus.IDLE)),
+            ("broken_int_1", dict(broken=1, initial_status=TransactionStatus.IDLE)),
+        ):
+            with self.subTest(flag=label):
                 conn = _TxTrackingConn(session_tenant=T1, **kw)
                 with self.assertRaises(RuntimeError):
                     apply_mod._card_is_elevated(conn, T1, CARD_1)
