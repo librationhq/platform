@@ -371,6 +371,77 @@ class Test3307OidcAndStrictJsonExactTypes(unittest.TestCase):
                 )
             )
 
+    def test_provider_and_jwk_subclasses_rejected_against_toctou(self):
+        valid_token = oidc_fx._mint_id_token(sub="legit-operator@example.edu")
+
+        class _EvilProvider(oidc.Provider):
+            pass
+
+        evil_prov = _EvilProvider(
+            issuer=oidc_fx._ISSUER,
+            client_id=oidc_fx._CLIENT_ID,
+            client_secret="fictional-secret",
+        )
+        doc = {
+            "issuer": oidc_fx._ISSUER,
+            "authorization_endpoint": "https://idp.example.edu/auth",
+            "token_endpoint": "https://idp.example.edu/token",
+            "jwks_uri": "https://idp.example.edu/jwks",
+        }
+        self.assertIsNone(
+            oidc.validate_id_token(
+                valid_token,
+                prov=evil_prov,
+                keys=[self.jwk],
+                nonce=oidc_fx._NONCE,
+                now=oidc_fx._FIXED_NOW,
+            )
+        )
+        with self.assertRaises(ValueError):
+            oidc.authorization_url(
+                doc,
+                evil_prov,
+                redirect_uri="https://app.example.edu/cb",
+                state="st-1",
+                nonce="no-1",
+            )
+        with mock.patch.object(oidc, "_fetch") as fetch_mock:
+            with self.assertRaises(ValueError):
+                oidc.exchange_code(
+                    doc,
+                    evil_prov,
+                    code="abc",
+                    redirect_uri="https://app.example.edu/cb",
+                )
+            fetch_mock.assert_not_called()
+
+        class _FlipDict(dict):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self._calls = 0
+
+            def get(self, key, default=None):
+                self._calls += 1
+                if key == "kty":
+                    return "RSA" if self._calls % 2 == 1 else "oct"
+                return super().get(key, default)
+
+        flip_jwk = _FlipDict(self.jwk)
+        self.assertIsNone(oidc._select_key([flip_jwk], oidc_fx._KID))
+        self.assertIsNone(oidc._select_key([flip_jwk], None))
+        self.assertFalse(
+            oidc._rs256_ok(b"payload", b"\x00" * 256, flip_jwk)
+        )
+        self.assertIsNone(
+            oidc.validate_id_token(
+                valid_token,
+                prov=self.prov,
+                keys=[flip_jwk],
+                nonce=oidc_fx._NONCE,
+                now=oidc_fx._FIXED_NOW,
+            )
+        )
+
     def test_ct_eq_rejects_str_subclasses_spoofing_encode(self):
         spoof = _SpoofEncodeStr("wrong", b"expected")
         self.assertFalse(oidc.ct_eq(spoof, "expected"))
@@ -663,14 +734,23 @@ class Test3309ReceiptDoorHardening(unittest.TestCase):
                 conn.executed,
             )
 
-            # autocommit=True, IDLE -> preserved (no nested conn.transaction)
+            # autocommit=True, IDLE -> ALSO wrapped in REPEATABLE READ, READ ONLY
+            # to close split-statement cutover/state TOCTOU on app.py's `_conn()`.
             ac_conn = _TxTrackingConn(
                 status=TransactionStatus.IDLE,
                 autocommit=True,
                 session_tenant=TENANT_A,
             )
             self.assertIsNone(fn(ac_conn, TENANT_A, obj_id))
-            self.assertEqual(ac_conn.tx_entries, 0)
+            self.assertEqual((ac_conn.tx_entries, ac_conn.tx_exits), (1, 1))
+            self.assertEqual(ac_conn.info.transaction_status, TransactionStatus.IDLE)
+            self.assertTrue(
+                any(
+                    "REPEATABLE READ, READ ONLY" in sql
+                    for sql, _ in ac_conn.executed
+                ),
+                ac_conn.executed,
+            )
 
             # INTRANS -> preserved (no nested conn.transaction)
             in_conn = _TxTrackingConn(
@@ -892,7 +972,17 @@ class Test3308AskDoorHostGuardAndSnapshot(unittest.TestCase):
 
     def test_ask_file_malformed_host_preserves_911_and_deflection_without_500(self):
         fake_token = "A" * 43
-        for bad_host in (b"[bad", b"campus.example.edu:99999", b"campus.example.edu:abc"):
+        for bad_host in (
+            b"[bad",
+            b"campus.example.edu:99999",
+            b"campus.example.edu:abc",
+            b"foo<bar>",
+            b'foo"bar',
+            b"foo|bar",
+            b"foo^bar",
+            b"foo`bar",
+            b"foo{bar}",
+        ):
             with self.subTest(host=bad_host, configured=False):
                 req = self._make_post_request(
                     b"words=There+is+smoke+and+fire+in+the+hall.",

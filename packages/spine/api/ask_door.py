@@ -49,8 +49,10 @@ OWED, named: an access log that does not keep the `/ask/` path (as for
 from __future__ import annotations
 
 import html
+import ipaddress
 import logging
 import os
+import re
 from contextlib import contextmanager
 from urllib.parse import parse_qs, urlsplit
 
@@ -376,6 +378,20 @@ async def _words(request: Request) -> str:
     return _lines((fields.get("words") or [""])[0])
 
 
+#: Strict RFC-7230 / RFC-3986 `Host` allowlist (DNS hostname / IPv4 literal or
+#: bracketed IPv6 literal, optional canonical decimal port 1..65535). Strictly
+#: rejects characters such as `"`, `<`, `>`, `|`, `^`, `` ` ``, `{`, `}`,
+#: whitespace, control characters, and userinfo so Starlette's `request.base_url`
+#: never silently falls back to `scope["server"]` (#3308).
+_STRICT_HOST_HEADER_RE = re.compile(
+    r"^(?:"
+    r"(?P<hostname>[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)"
+    r"|\[(?P<ipv6>[0-9A-Fa-f:.]+)\]"
+    r")(?::(?P<port>[1-9][0-9]{0,4}))?\Z"
+)
+
+
 def _configured_base_url() -> str:
     """Canonical configured public base URL (`SPINE_PAGE_BASE_URL`), or `""`."""
     raw = os.environ.get("SPINE_PAGE_BASE_URL", "").strip()
@@ -388,7 +404,8 @@ def _configured_base_url() -> str:
         return ""
     if (
         parsed.scheme not in ("http", "https")
-        or not parsed.hostname
+        or not parsed.netloc
+        or not _host_header_valid(parsed.netloc)
         or parsed.username is not None
         or parsed.password is not None
         or parsed.query
@@ -401,32 +418,24 @@ def _configured_base_url() -> str:
 
 def _host_header_valid(host_value: str) -> bool:
     """True only for a syntactically valid RFC 7230 `Host` header value."""
-    if (
-        not host_value
-        or not host_value.isascii()
-        or host_value.endswith(":")
-        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in host_value)
-        or "@" in host_value
-        or "/" in host_value
-        or "\\" in host_value
-        or "?" in host_value
-        or "#" in host_value
-    ):
+    if type(host_value) is not str or not host_value or not host_value.isascii():
         return False
-    try:
-        parsed = urlsplit(f"http://{host_value}")
-        port = parsed.port
-    except ValueError:
+    m = _STRICT_HOST_HEADER_RE.fullmatch(host_value)
+    if m is None:
         return False
-    return bool(
-        parsed.hostname
-        and parsed.username is None
-        and parsed.password is None
-        and not parsed.path
-        and not parsed.query
-        and not parsed.fragment
-        and (port is None or port >= 1)
-    )
+    hostname = m.group("hostname")
+    if hostname is not None and len(hostname) > 253:
+        return False
+    ipv6 = m.group("ipv6")
+    if ipv6 is not None:
+        try:
+            ipaddress.IPv6Address(ipv6)
+        except ValueError:
+            return False
+    port_str = m.group("port")
+    if port_str is not None and not (1 <= int(port_str) <= 65535):
+        return False
+    return True
 
 
 def _request_base_url(request: Request) -> str:

@@ -277,6 +277,18 @@ class Batch54D3LivePgWitness(unittest.TestCase):
         self.assertIsNotNone(said)
         self.assertEqual(ro_conn.info.transaction_status, TransactionStatus.IDLE)
 
+        # autocommit=True, IDLE (app.py production posture) ALSO runs inside
+        # ONE REPEATABLE READ, READ ONLY snapshot and returns cleanly to IDLE.
+        ac_conn = self._app_conn(t, autocommit=True)
+        self.assertEqual(ac_conn.info.transaction_status, TransactionStatus.IDLE)
+        st_ac = receipt_door.status(ac_conn, t, report_id)
+        self.assertIsNotNone(st_ac)
+        self.assertEqual(st_ac.card_id, out["card_id"])
+        self.assertEqual(ac_conn.info.transaction_status, TransactionStatus.IDLE)
+        said_ac = receipt_door.appeal_said(ac_conn, t, appeal_id)
+        self.assertIsNotNone(said_ac)
+        self.assertEqual(ac_conn.info.transaction_status, TransactionStatus.IDLE)
+
         # urn:uuid: rejected with ValueError (NOT psycopg 22P02) and leaves
         # caller-owned INTRANS transaction healthy!
         with ro_conn.transaction():

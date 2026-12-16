@@ -421,9 +421,10 @@ def _role(conn, owner_ref: str | None) -> str | None:
 @contextmanager
 def _read_snapshot(conn):
     """Run receipt-door reads in ONE `REPEATABLE READ, READ ONLY` transaction
-    when `conn` is `autocommit=False, IDLE`, returning cleanly to `IDLE`
-    (#3309). Preserves caller `INTRANS` and `autocommit=True`; fails closed
-    on `INERROR`/`ACTIVE`/`UNKNOWN`/closed; stays compatible with `MagicMock`
+    when `conn` is a real psycopg connection in `TransactionStatus.IDLE`
+    (both `autocommit=False` and `autocommit=True`), returning cleanly to
+    `IDLE` (#3309). Preserves caller `INTRANS`; fails closed on
+    `INERROR`/`ACTIVE`/`UNKNOWN`/closed; stays compatible with `MagicMock`
     stubs whose `transaction_status` is not a real `TransactionStatus`."""
     if getattr(conn, "closed", False) is True:
         raise RuntimeError("receipt door read refused: connection is closed")
@@ -436,9 +437,6 @@ def _read_snapshot(conn):
         yield
         return
     if tx_status == _PgTransactionStatus.IDLE:
-        if getattr(conn, "autocommit", False) is True:
-            yield
-            return
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
