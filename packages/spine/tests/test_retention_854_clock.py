@@ -1668,7 +1668,9 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 raise ValueError("poison-person@example.edu raw text must not leak")
 
         with patch("packages.spine.retention.shred_envelope", side_effect=flaky_shred):
-            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+            with self.assertRaises(retention.RetentionSweepPartial) as cm:
+                retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        res = cm.exception.report
 
         self.assertEqual(res.get("shredded"), 1)
         self.assertEqual(res.get("failed_slices"), 1)
@@ -2060,7 +2062,9 @@ class RetentionExecutionContractTest(unittest.TestCase):
                 (lambda sql, _p: "INSERT INTO spine.retention_pauses" in sql, fail_second_pause),
             ]
         )
-        res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        with self.assertRaises(retention.RetentionSweepPartial) as cm:
+            retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        res = cm.exception.report
         self.assertEqual(res.get("failed_slices"), 1)
         self.assertEqual(res.get("slice_errors"), [{"card_id": CARD_1, "error_type": "ValueError"}])
         self.assertNotIn("held", res)

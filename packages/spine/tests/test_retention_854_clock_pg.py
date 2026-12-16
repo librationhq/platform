@@ -1734,7 +1734,9 @@ class Retention854LivePgWitness(unittest.TestCase):
         with mock.patch("packages.spine.retention.shred_envelope", side_effect=poison_first):
             b_w4 = worker.beat(app7, tenant_id=t7, sign=self.sign, now=due)
 
-        self.assertEqual(b_w4["errors"], {}, b_w4)
+        self.assertEqual(set(b_w4["errors"]), {"retention"}, b_w4)
+        self.assertIn("ValueError", b_w4["errors"]["retention"])
+        self.assertNotIn("member-w4-poison", b_w4["errors"]["retention"])
         self.assertEqual(b_w4["retention"].get("failed_slices"), 1)
         self.assertEqual(
             b_w4["retention"].get("slice_errors"),

@@ -52,6 +52,8 @@ import re
 from typing import Any, Sequence
 import uuid
 
+import psycopg
+
 from packages.spine.console.ledger import (
     _canonical_seat_ref_parts,
     _handle_matches_operator,
@@ -98,6 +100,38 @@ _POLICY_REF_RE = re.compile(r"\A[!-~]{1,128}\Z")
 _EXACT_DASHED_UUID_RE = re.compile(
     r"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z"
 )
+
+
+class RetentionSweepPartial(Exception):
+    """Some retention work committed (or was attempted), and at least one
+    backfill, discovery, or slice failed on a live connection (#3209).
+
+    `report` carries every committed count and zero-PII error entry; the
+    exception message carries counts and exception types only (never PII or
+    raw DB detail). `worker._retention_clock()` translates this to
+    `worker._Partial` so `beat()["retention"]` retains committed progress
+    and `beat()["errors"]["retention"]` records the failure.
+    """
+
+    def __init__(self, report: dict[str, Any], sentence: str):
+        super().__init__(sentence)
+        self.report = report
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or a fatal
+    non-DB environment error (`InterfaceError`, `OSError`, `MemoryError`).
+
+    Matches `worker.py`'s organ contract (#3209): in psycopg 3, live-connection
+    transient errors (`DeadlockDetected`, `LockNotAvailable`, `QueryCanceled`,
+    `SerializationFailure`) subclass `OperationalError` and therefore match
+    `damper.WORLD` even when `conn.closed` is False; isolating them on a live
+    connection prevents one contended/poisoned row or slice from aborting
+    remaining backfills or Phase-2 shredding.
+    """
+    if getattr(conn, "closed", False) or getattr(conn, "broken", False):
+        return True
+    return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
 
 def _assert_read_committed_attr(conn, *, action: str) -> None:
@@ -2050,9 +2084,12 @@ def _backfill_missing_clocks(
     """Attach `report_content` clocks to unshredded reports missing one.
 
     Each report is attached in its own independent transaction so a single
-    poisoned report (e.g., boundary `received_at` overflowing `expires_at`)
-    never aborts healthy backfills or Phase 2 shredding. Non-`WORLD` errors
-    are recorded with zero PII in `errors` when provided; `WORLD` errors
+    poisoned or contended report (e.g., boundary `received_at` overflowing
+    `expires_at`, or a live-connection `DeadlockDetected` / `LockNotAvailable`
+    / `QueryCanceled` / `SerializationFailure`) never aborts healthy backfills
+    or Phase 2 shredding (#3209). Non-fatal errors on a live connection are
+    recorded with zero PII in `errors` when provided; closed connections and
+    fatal non-DB world errors (`InterfaceError`, `OSError`, `MemoryError`)
     propagate.
     """
     with conn.cursor() as cur:
@@ -2115,9 +2152,9 @@ def _backfill_missing_clocks(
                     inserted = cur.fetchone() is not None
             if inserted:
                 attached += 1
-        except WORLD:
-            raise
-        except Exception as exc:  # noqa: BLE001 — isolate poisoned backfill; zero PII
+        except Exception as exc:  # noqa: BLE001 — isolate poisoned/contended backfill; zero PII
+            if _is_fatal_world_error(conn, exc):
+                raise
             if errors is not None:
                 errors.append({
                     "report_id": rid_s,
@@ -2366,31 +2403,50 @@ def sweep_retention(
     # Candidate discovery checks whether ANY DEK in the person×card slice is
     # still live (`d.shredded_at IS NULL`) across ALL data classes (e.g. a
     # surviving `ai_prose` DEK when `report_content` was already shredded — W2).
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tid)
-        cur.execute(
-            "SELECT DISTINCT r.card_id, "
-            "COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') AS person_ref "
-            "FROM spine.retention_clocks k "
-            "JOIN spine.reports r "
-            "  ON r.tenant_id = k.tenant_id "
-            " AND k.subject_ref = 'report:' || r.report_id::text "
-            "WHERE k.tenant_id = %s "
-            "  AND k.data_class = %s "
-            "  AND EXISTS ("
-            "      SELECT 1 FROM spine.dek_registry d "
-            "      WHERE d.tenant_id = r.tenant_id "
-            "        AND d.card_id = r.card_id "
-            "        AND COALESCE(NULLIF(d.person_ref, ''), 'anonymous') "
-            "            = COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') "
-            "        AND d.shredded_at IS NULL"
-            "  ) "
-            "  AND ((k.state = 'running' AND k.expires_at <= %s) "
-            "       OR k.state = 'paused') "
-            "ORDER BY r.card_id, person_ref",
-            (tid, REPORT_CONTENT_CLASS, at),
-        )
-        candidate_slices = [(str(r[0]), str(r[1])) for r in cur.fetchall()]
+    try:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tid)
+            cur.execute(
+                "SELECT DISTINCT r.card_id, "
+                "COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') AS person_ref "
+                "FROM spine.retention_clocks k "
+                "JOIN spine.reports r "
+                "  ON r.tenant_id = k.tenant_id "
+                " AND k.subject_ref = 'report:' || r.report_id::text "
+                "WHERE k.tenant_id = %s "
+                "  AND k.data_class = %s "
+                "  AND EXISTS ("
+                "      SELECT 1 FROM spine.dek_registry d "
+                "      WHERE d.tenant_id = r.tenant_id "
+                "        AND d.card_id = r.card_id "
+                "        AND COALESCE(NULLIF(d.person_ref, ''), 'anonymous') "
+                "            = COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') "
+                "        AND d.shredded_at IS NULL"
+                "  ) "
+                "  AND ((k.state = 'running' AND k.expires_at <= %s) "
+                "       OR k.state = 'paused') "
+                "ORDER BY r.card_id, person_ref",
+                (tid, REPORT_CONTENT_CLASS, at),
+            )
+            candidate_slices = [(str(r[0]), str(r[1])) for r in cur.fetchall()]
+    except Exception as exc:  # noqa: BLE001 — preserve committed Phase-1 progress (#3209)
+        if _is_fatal_world_error(conn, exc):
+            raise
+        if attached or backfill_errors:
+            partial_report = {
+                k: v
+                for k, v in (
+                    ("attached", attached),
+                    ("failed_backfills", len(backfill_errors)),
+                    ("backfill_errors", backfill_errors),
+                )
+                if v
+            }
+            raise RetentionSweepPartial(
+                partial_report,
+                f"retention candidate discovery failed ({type(exc).__name__})",
+            ) from exc
+        raise
 
     shredded = 0
     held = 0
@@ -2536,8 +2592,10 @@ def sweep_retention(
                     slice_reports = cur.fetchall()
                     if not slice_reports:
                         continue
-                    slice_report_ids = [str(r[0]) for r in slice_reports]
-                    non_empty_report_ids = {str(r[0]) for r in slice_reports if r[1]}
+                    slice_report_ids = [_canonical_uuid(r[0], "report_id") for r in slice_reports]
+                    non_empty_report_ids = {
+                        _canonical_uuid(r[0], "report_id") for r in slice_reports if r[1]
+                    }
                     card_base = slice_reports[0][2]
                     card_overlay = slice_reports[0][3]
                     subject_refs = [report_subject_ref(rid) for rid in slice_report_ids]
@@ -2578,11 +2636,14 @@ def sweep_retention(
                         if rid_s is None:
                             continue
                         clocked_report_ids.add(rid_s)
+                        # Non-blocking fail-closed lock (#3209): NOWAIT never
+                        # blocks on a contended pause row AND never skips a
+                        # locked legal-hold/manual pause row into shredding.
                         cur.execute(
                             "SELECT pause_id, cause, paused_at, resumed_at "
                             "FROM spine.retention_pauses "
                             "WHERE tenant_id = %s AND clock_id = %s::uuid "
-                            "ORDER BY paused_at, pause_id FOR UPDATE",
+                            "ORDER BY paused_at, pause_id FOR UPDATE NOWAIT",
                             (tid, cid_s),
                         )
                         all_pauses = cur.fetchall()
@@ -2899,15 +2960,15 @@ def sweep_retention(
             held += slice_held
             resumed += slice_resumed
             held_details.extend(slice_held_details)
-        except WORLD:
-            raise
-        except Exception as exc:  # noqa: BLE001 — isolate poisoned slice; zero PII
+        except Exception as exc:  # noqa: BLE001 — isolate poisoned/contended slice; zero PII (#3209)
+            if _is_fatal_world_error(conn, exc):
+                raise
             slice_errors.append({
                 "card_id": card_id,
                 "error_type": type(exc).__name__,
             })
 
-    return {
+    report = {
         k: v
         for k, v in (
             ("attached", attached),
@@ -2924,3 +2985,19 @@ def sweep_retention(
         )
         if v
     }
+    if backfill_errors or slice_errors:
+        parts: list[str] = []
+        if backfill_errors:
+            bf_types = sorted({e["error_type"] for e in backfill_errors})
+            parts.append(
+                f"{len(backfill_errors)} retention backfill(s) failed "
+                f"({', '.join(bf_types)})"
+            )
+        if slice_errors:
+            sl_types = sorted({e["error_type"] for e in slice_errors})
+            parts.append(
+                f"{len(slice_errors)} retention slice(s) failed "
+                f"({', '.join(sl_types)})"
+            )
+        raise RetentionSweepPartial(report, "; ".join(parts))
+    return report
