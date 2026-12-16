@@ -73,7 +73,7 @@ def _try_pg_uuid(value) -> str | None:
     accepted by PostgreSQL `uuid_in` (`_PG_UUID_RE`); otherwise `None`."""
     if type(value) is UUID:
         try:
-            raw_int = object.__getattribute__(value, "int")
+            raw_int = value.int
         except AttributeError:
             return None
         if type(raw_int) is int and 0 <= raw_int < (1 << 128):
