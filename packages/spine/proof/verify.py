@@ -457,8 +457,14 @@ def _defect(cp) -> str | None:
 
 def _printable(k):
     """`k` as the verdict may print it — None when it is not printable
-    one-line exact `str` text (a newline in it would draw a line of its own)."""
-    return k if type(k) is str and k.isprintable() else None
+    one-line exact `str` text or an exact printable `int` (a newline or
+    subclass override in it would draw a line of its own)."""
+    tk = type(k)
+    if tk is str:
+        return k if k.isprintable() else None
+    if tk is int:
+        return k if _int_str_defect(k) is None else None
+    return None
 
 
 # a UUID's text, RFC 4122's 8-4-4-4-12 hex digits: the one card_id `detail`
@@ -851,35 +857,47 @@ def _verify_leaf_sources(events):
         return "events must be a list", []
     routes, verified, legacy = {}, [], []
     first_ratifications = {}
-    seen_seqs: set[int] = set()
+    seen_int_seqs: set[int] = set()
+    seen_str_seqs: set[str] = set()
     selection_classes = ("operator_attestation", "reporter_ride_back")
-    # Pass 1: validate event metadata shapes, reject duplicate positive integer
-    # seqs regardless of input order, and index earliest ratifications + routes.
+    # Pass 1: validate event metadata shapes and seqs, reject duplicate seqs
+    # regardless of input order, and index earliest ratifications + routes.
     for event in events:
         if type(event) is not dict:
             return "event row must be a JSON object", []
         seq = event.get("seq")
+        t_seq = type(seq)
         tenant, card = event.get("tenant_id"), event.get("card_id")
         literal = event.get("literal")
         actor_type = event.get("actor_type")
         if (type(literal) is not str or type(tenant) is not str
                 or (card is not None and type(card) is not str)):
             return f"event seq {_repr_seq(seq)}: invalid event metadata types", []
-        if type(seq) is int and seq >= 1:
-            if seq in seen_seqs:
+        if t_seq is int:
+            if seq < 1 or _int_str_defect(seq) is not None:
+                return f"event seq {_repr_seq(seq)}: seq must be a positive integer", []
+            if seq in seen_int_seqs:
                 return f"event seq {_repr_seq(seq)}: duplicate event seq", []
-            seen_seqs.add(seq)
+            seen_int_seqs.add(seq)
+        elif t_seq is str:
+            if seq in seen_str_seqs:
+                return f"event seq {_repr_seq(seq)}: duplicate event seq", []
+            seen_str_seqs.add(seq)
+        else:
+            return f"event seq {_repr_seq(seq)}: seq must be a positive integer", []
+        if literal in ("claim.ratified", "claim.reratified"):
+            if t_seq is not int:
+                return f"event seq {_repr_seq(seq)}: {literal} seq must be a positive integer", []
             # The producer refuses machine fallback when a ratification
             # row exists, even if that row supplies no usable leaf.
-            if literal in ("claim.ratified", "claim.reratified"):
-                prev_rat = first_ratifications.get((tenant, card))
-                if prev_rat is None or seq < prev_rat:
-                    first_ratifications[(tenant, card)] = seq
+            prev_rat = first_ratifications.get((tenant, card))
+            if prev_rat is None or seq < prev_rat:
+                first_ratifications[(tenant, card)] = seq
         payload = event.get("payload")
         if (type(payload) is dict
                 and literal in ("route.resolved", "route.exception")
                 and type(actor_type) is str and actor_type == "system_job"
-                and type(seq) is int and seq >= 1):
+                and t_seq is int):
             routes[(tenant, card, seq)] = payload
     # Pass 2: validate verification selections and confirmations against indexed
     # ratifications and routes.
@@ -918,7 +936,8 @@ def _verify_leaf_sources(events):
         leaf = payload.get("leaf")
         if (not machine or type(actor_type) is not str or actor_type != "human"
                 or card is None
-                or type(seq) is not int or seq < 1 or type(source_seq) is not int
+                or type(seq) is not int or seq < 1 or _int_str_defect(seq) is not None
+                or type(source_seq) is not int or _int_str_defect(source_seq) is not None
                 or not 0 < source_seq < seq
                 or type(leaf) is not str or not leaf
                 or type(run) is not str or not run):
@@ -1056,14 +1075,15 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         defect = _defect(cp)
         # its id only when printable one-line text (P-2c), and bare only as
         # a UUID's text (door 4624's A2)
-        k = (_printable(cp.get("checkpoint_id")) if isinstance(cp, dict)
+        k = (_printable(cp.get("checkpoint_id")) if type(cp) is dict
              else None)
+        has_id = k is not None and k != ""
         if defect:
             malformed.append(f"row #{i}" + (f" (checkpoint {_shown(k)})"
-                                            if k else "") + f" {defect}")
+                                            if has_id else "") + f" {defect}")
             if defect.startswith(("[row]", "[root_hash]")):
                 continue
-        rows.append((_shown(k) if k else f"#{i}", cp, defect))
+        rows.append((_shown(k) if has_id else f"#{i}", cp, defect))
     if malformed and len(malformed) == len(export["checkpoints"]):
         # one line, as the CLI's: the first three rows named, the rest counted
         return _fail("unusable", "no checkpoint row can be read — "
@@ -1138,6 +1158,9 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         prior_seq = prev_seq
         prev_seq = seq
         got_prev = e["prev_hash"] if e["prev_hash"] is not None else b""
+        if got_prev != b"" and len(got_prev) != 32:
+            return _fail("chain", f"event seq {seq!r}: prev_hash must be "
+                         "32 bytes")
         if got_prev != prev:
             if not (v2 and "tenant_path" in e):
                 return _fail("chain", f"event seq {seq!r}: prev_hash is "
@@ -1189,14 +1212,15 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     if expected_head is not None:
         seq, pin = events[-1]["seq"], expected_head["seq"]
         if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
-            return _fail("truncation", f"the chain head is seq {pin!r}, the "
+            return _fail("truncation", f"the chain head is seq {_repr_seq(pin)}, the "
                          "pinned seq, but its row_hash is not the pinned "
                          "row_hash — the head, or an earlier event with the "
                          "chain re-derived after it, was rewritten")
+        if type(seq) is not int or type(pin) is not int:
+            return _fail("truncation", f"the chain head is seq {_repr_seq(seq)}, "
+                         f"not the pinned head seq {_repr_seq(pin)} (not an integer)")
         if seq != pin:
             return _fail("truncation", f"the chain head is seq {seq!r}, " + (
-                f"not the pinned head seq {pin!r} (not an integer)"
-                if type(seq) is not int or type(pin) is not int else
                 f"short of the pinned head seq {pin} — the events after seq "
                 f"{seq} are missing (a dropped tail)" if seq < pin else
                 f"past the pinned head seq {pin} — the bundle runs beyond the "

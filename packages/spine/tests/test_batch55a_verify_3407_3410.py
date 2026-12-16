@@ -57,6 +57,7 @@ from packages.spine.proof import tsa  # noqa: E402
 from packages.spine.proof.export import read_export  # noqa: E402
 from packages.spine.proof.verify import (  # noqa: E402
     _find_string_defect as in_tree_find_string_defect,
+    _printable as in_tree_printable,
     _token_refusal as in_tree_token_refusal,
     _too_deep as in_tree_too_deep,
     _verify_leaf_sources as in_tree_verify_leaf_sources,
@@ -889,9 +890,28 @@ class TestIssue3410StandaloneVerifierParity(_Batch55ABase):
                 calls.append("hostile.repr")
                 raise RuntimeError("boom repr")
 
+        class EvilInt(int):
+            def __str__(self):
+                calls.append("int.str")
+                return f"42\n{forged_line}"
+
+            def __repr__(self):
+                calls.append("int.repr")
+                return f"42\n{forged_line}"
+
         DynamicBadName = type("Bad\nanchored: forged", (str,), {})
 
-        for bad in (ForgingUUIDStr(CP_UUID_1), HostileRepr(), DynamicBadName(CP_UUID_1), 42):
+        for bad in (
+            ForgingUUIDStr(CP_UUID_1),
+            HostileRepr(),
+            DynamicBadName(CP_UUID_1),
+            EvilInt(42),
+            True,
+            False,
+            10**5000,
+            [1],
+            {"a": 1},
+        ):
             with self.subTest(bad=type(bad).__name__):
                 calls.clear()
                 self.assertIsNone(standalone.printable(bad))
@@ -1519,6 +1539,205 @@ class TestBatch55AAttackerFindings(_Batch55ABase):
                 self.assertIsNone(ok, f"{label}: ({ok}, {verdict!r})")
                 self.assertTrue(verdict.startswith("UNUSABLE:"), f"{label}: {verdict!r}")
                 self.assertIn("duplicate JSON object key", verdict, label)
+
+
+class TestBatch55ASideKickR1Findings(_Batch55ABase):
+    """Fail-first regression tests for Side-Kick Round 1 findings (3 P1, 1 P2)."""
+
+    def test_r1_p1_1_in_tree_matching_non_integer_string_expected_head_refused(self):
+        """[P1-1] In-tree verify_export(..., expected_head=...) must NEVER certify
+        ok=True when both event seq and expected_head['seq'] are matching strings."""
+        for label, bad_seq in (
+            ("zero_str", "0"),
+            ("neg_str", "-10"),
+            ("padded_str", "000001"),
+            ("newline_forged_str", "1\nGREEN: forged"),
+        ):
+            with self.subTest(seq=label):
+                events = _build_events([{"seq": bad_seq, "payload": {"n": 1}}])
+                leaves = [leaf_hash(events[0]["row_hash"])]
+                bundle = {
+                    "events": events,
+                    "card_merkle": [{
+                        "card_id": CARD_A,
+                        "event_id": events[0]["event_id"],
+                        "leaf_hash": leaves[0],
+                    }],
+                    "checkpoints": [_sign_cp(self.sign, leaves[0], 1, 1, CP_UUID_1)],
+                }
+                head = {"seq": bad_seq, "row_hash": events[0]["row_hash"]}
+                res = in_tree_verify_export(
+                    bundle, trusted_ca_pem=self.ca_pem, expected_head=head
+                )
+                self.assertFalse(res.ok, f"{label}: certified ok=True: {res}")
+                self.assertEqual(res.failed_layer, "truncation", res)
+                self.assertEqual(len(res.detail.splitlines()), 1, repr(res.detail))
+                self.assertIn("not an integer", res.detail)
+                self.assertNotIn("\nGREEN:", res.detail)
+
+    def test_r1_p1_2_verify_leaf_sources_refuses_bad_ratification_seq_and_huge_int(self):
+        """[P1-2] _verify_leaf_sources() must refuse non-positive/non-int ratification
+        seqs, non-positive/huge-int event seqs, and huge-int leaf_seq without
+        certifying or printing garbled '<int>'."""
+        route = {
+            "seq": 1, "tenant_id": T_55A, "card_id": CARD_A,
+            "literal": "route.resolved", "actor_type": "system_job",
+            "payload": {"issue_class": "access.entrance", "issue_class_run": "run-r1"},
+        }
+        selected = {
+            "seq": 2, "tenant_id": T_55A, "card_id": CARD_A,
+            "literal": "verification.class_selected", "actor_type": "human",
+            "payload": {
+                "class": "operator_attestation", "leaf": "access.entrance",
+                "leaf_source": "machine", "leaf_proof_version": 1,
+                "leaf_seq": 1, "issue_class_run": "run-r1",
+            },
+        }
+        huge = 10**5000
+        bad_cases = [
+            ("ratified_seq_0", [
+                route,
+                {"seq": 0, "tenant_id": T_55A, "card_id": CARD_A,
+                 "literal": "claim.ratified", "actor_type": "human", "payload": {}},
+                selected,
+            ]),
+            ("ratified_seq_neg1", [
+                route,
+                {"seq": -1, "tenant_id": T_55A, "card_id": CARD_A,
+                 "literal": "claim.ratified", "actor_type": "human", "payload": {}},
+                selected,
+            ]),
+            ("ratified_seq_str", [
+                route,
+                {"seq": "000001", "tenant_id": T_55A, "card_id": CARD_A,
+                 "literal": "claim.ratified", "actor_type": "human", "payload": {}},
+                selected,
+            ]),
+            ("reratified_seq_str", [
+                route,
+                {"seq": "000001", "tenant_id": T_55A, "card_id": CARD_A,
+                 "literal": "claim.reratified", "actor_type": "human", "payload": {}},
+                selected,
+            ]),
+            ("ordinary_event_seq_0", [
+                {"seq": 0, "tenant_id": T_55A, "card_id": CARD_A,
+                 "literal": "notice.approved", "actor_type": "human", "payload": {}},
+            ]),
+            ("ordinary_event_bool_seq", [
+                {"seq": True, "tenant_id": T_55A, "card_id": CARD_A,
+                 "literal": "notice.approved", "actor_type": "human", "payload": {}},
+            ]),
+            ("huge_int_certified_selection", [
+                route,
+                {
+                    "seq": huge, "tenant_id": T_55A, "card_id": CARD_A,
+                    "literal": "verification.class_selected", "actor_type": "human",
+                    "payload": {
+                        "class": "operator_attestation", "leaf": "access.entrance",
+                        "leaf_source": "machine", "leaf_proof_version": 1,
+                        "leaf_seq": 1, "issue_class_run": "run-r1",
+                    },
+                },
+            ]),
+            ("huge_int_route_and_selection", [
+                {
+                    "seq": huge - 1, "tenant_id": T_55A, "card_id": CARD_A,
+                    "literal": "route.resolved", "actor_type": "system_job",
+                    "payload": {"issue_class": "access.entrance", "issue_class_run": "run-r1"},
+                },
+                {
+                    "seq": huge, "tenant_id": T_55A, "card_id": CARD_A,
+                    "literal": "verification.class_selected", "actor_type": "human",
+                    "payload": {
+                        "class": "operator_attestation", "leaf": "access.entrance",
+                        "leaf_source": "machine", "leaf_proof_version": 1,
+                        "leaf_seq": huge - 1, "issue_class_run": "run-r1",
+                    },
+                },
+            ]),
+        ]
+        for name, fn in (
+            ("in_tree", in_tree_verify_leaf_sources),
+            ("standalone", standalone._verify_leaf_sources),
+        ):
+            for label, evs in bad_cases:
+                with self.subTest(verifier=name, case=label):
+                    problem, lines = fn(evs)
+                    self.assertIsNotNone(problem, f"{name}/{label}: unexpectedly accepted ({lines})")
+                    self.assertEqual(lines, [])
+
+            # Door 4607 A4 compatibility: non-ratification/non-selection string-seq event passes
+            ok_str_ev = [{
+                "seq": "000001", "tenant_id": T_55A, "card_id": CARD_A,
+                "literal": "access.export_generated", "actor_type": "system_job",
+                "payload": {"n": 0},
+            }]
+            p_ok, lines_ok = fn(ok_str_ev)
+            self.assertIsNone(p_ok, f"{name}: rejected Door 4607 A4 string-seq event: {p_ok}")
+            self.assertEqual(lines_ok, [])
+
+    def test_r1_p1_3_scoped_v2_non_32_byte_prev_hash_refused_in_both(self):
+        """[P1-3] Scoped v2 gapped event with non-32-byte prev_hash (e.g. b'A')
+        must fail closed at chain in BOTH verifiers."""
+        for label, bad_prev in (
+            ("one_byte", b"A"),
+            ("31_bytes", b"\x11" * 31),
+            ("33_bytes", b"\x22" * 33),
+        ):
+            with self.subTest(prev_hash=label):
+                ev = _build_events([
+                    {"seq": 2, "event_id": "ev-bad-prev", "prev_hash": bad_prev, "payload": {"n": 2}},
+                ])[0]
+                hashes = [ev["row_hash"]]
+                ev["tenant_path"] = _tenant_path(hashes, 0)
+                lf = leaf_hash(ev["row_hash"])
+                bundle = {
+                    "format_version": 2,
+                    "events": [ev],
+                    "card_merkle": [{"card_id": CARD_A, "event_id": ev["event_id"], "leaf_hash": lf}],
+                    "checkpoints": [
+                        _sign_cp(self.sign, lf, 2, 2, CP_UUID_1),
+                        _sign_cp(self.sign, tenant_root(hashes), 1, 2, CP_UUID_2),
+                    ],
+                }
+                in_res, st_ok, st_verdict, diag = self._verify_both(bundle)
+                self.assertFalse(in_res.ok, diag)
+                self.assertEqual(in_res.failed_layer, "chain", diag)
+                self.assertIn("32 bytes", in_res.detail, diag)
+                self.assertFalse(st_ok, diag)
+                self.assertEqual(_layer_from_verdict(st_verdict), "chain", diag)
+                self.assertIn("32 bytes", st_verdict, diag)
+
+    def test_r1_p2_1_printable_accepts_exact_int_checkpoint_id_and_blocks_subclasses(self):
+        """[P2-1] _printable() / printable() accept exact JSON int checkpoint_id (0, 42)
+        while rejecting bool, int subclasses, huge ints, and str subclasses."""
+        class EvilInt(int):
+            pass
+
+        class EvilStr(str):
+            pass
+
+        for ok_int in (0, 42, -7):
+            self.assertEqual(in_tree_printable(ok_int), ok_int)
+            self.assertEqual(standalone.printable(ok_int), ok_int)
+
+        for bad_val in (True, False, EvilInt(42), EvilStr("42"), 10**5000, [1], {"a": 1}):
+            self.assertIsNone(in_tree_printable(bad_val), type(bad_val).__name__)
+            self.assertIsNone(standalone.printable(bad_val), type(bad_val).__name__)
+
+        # End-to-end: bundles carrying integer checkpoint_id 0 and 42 verify GREEN
+        # with zero `malformed:` lines in BOTH verifiers!
+        for cp_id in (0, 42):
+            with self.subTest(checkpoint_id=cp_id):
+                bundle = self._honest_bundle()
+                bundle["checkpoints"][0]["checkpoint_id"] = cp_id
+                in_res, st_ok, st_verdict, diag = self._verify_both(bundle, head=_head_of(bundle))
+                self.assertTrue(in_res.ok, diag)
+                self.assertTrue(st_ok, diag)
+                self.assertNotIn("malformed:", in_res.detail, diag)
+                self.assertNotIn("malformed:", st_verdict, diag)
+                self.assertIn(f"(checkpoint {cp_id})", in_res.detail, diag)
+                self.assertIn(f"(checkpoint {cp_id})", st_verdict, diag)
 
 
 if __name__ == "__main__":
