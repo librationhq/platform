@@ -60,6 +60,7 @@ from packages.spine.console import (  # noqa: E402
     quarantine_read,
 )
 from packages.spine.criteria import people  # noqa: E402
+from packages.spine.criteria.expand import Expansion, Reached  # noqa: E402
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.notify.draft import assess_and_draft  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
@@ -142,12 +143,13 @@ class Batch53fReadsPeople3174To3176PgTest(unittest.TestCase):
             return str(cur.fetchone()[0])
 
     def _expansion(self):
-        step = SimpleNamespace(
+        step = Reached(
             node="space-53f-1",
+            depth=1,
             path=(("space-53f-1", "contains", "space-53f-1"),),
             under_doubt=False,
         )
-        return SimpleNamespace(
+        return Expansion(
             reached=(step,),
             release_id=RELEASE,
             ontology_release=self.ontology,
