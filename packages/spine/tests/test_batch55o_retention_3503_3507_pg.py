@@ -769,6 +769,148 @@ class Batch55OLivePgWitness(unittest.TestCase):
         res_shred = retention.sweep_retention(app, tenant_id=t, now=T0 + timedelta(hours=3))
         self.assertEqual(res_shred.get("shredded"), 1, res_shred)
 
+        # (b) Round-2 P0-1 regression: R1 ('bob-55o@example.edu', D1) and R2 (' bob-55o@example.edu ', D2)
+        #     on the SAME card are distinct DEK slices — shredding D1 (due) while D2 is NOT due
+        #     MUST NOT merge slices or stage a false retention.shredded for R2!
+        with app.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.cards (tenant_id, base, resolve, protect, overlay) "
+                "VALUES (%s, 'received', 'none', 'none', 'none') RETURNING card_id::text",
+                (t,),
+            )
+            shared_card = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.dek_registry "
+                "(tenant_id, person_ref, data_class, card_id, wrapped_dek, salt_commitment) "
+                "VALUES (%s, 'bob-55o@example.edu', 'report_content', %s::uuid, %s, %s) RETURNING dek_id::text",
+                (t, shared_card, b"\x11" * 32, b"\x12" * 32),
+            )
+            dek_exact = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.dek_registry "
+                "(tenant_id, person_ref, data_class, card_id, wrapped_dek, salt_commitment) "
+                "VALUES (%s, ' bob-55o@example.edu ', 'report_content', %s::uuid, %s, %s) RETURNING dek_id::text",
+                (t, shared_card, b"\x21" * 32, b"\x22" * 32),
+            )
+            dek_padded = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                " content_text, received_at, provenance, intake_priority) "
+                "VALUES (%s, %s::uuid, 'member_web', 'bob-55o@example.edu', 'authenticated_member', "
+                " 'Exact slice report due now.', %s, %s::jsonb, 'normal') RETURNING report_id::text",
+                (t, shared_card, T0, json.dumps({"source": "member_web", "chain": "direct"})),
+            )
+            rep_exact = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.reports "
+                "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                " content_text, received_at, provenance, intake_priority) "
+                "VALUES (%s, %s::uuid, 'member_web', ' bob-55o@example.edu ', 'authenticated_member', "
+                " 'Padded slice report expires much later.', %s, %s::jsonb, 'normal') RETURNING report_id::text",
+                (t, shared_card, T0, json.dumps({"source": "member_web", "chain": "direct"})),
+            )
+            rep_padded = str(cur.fetchone()[0])
+            cur.execute(
+                "INSERT INTO spine.retention_clocks "
+                "(tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
+                "VALUES (%s, %s, 'report_content', 'b55o-60s', %s, 'running'), "
+                "       (%s, %s, 'report_content', 'b55o-60s', %s, 'running')",
+                (
+                    t, retention.report_subject_ref(rep_exact), T0 + timedelta(seconds=60),
+                    t, retention.report_subject_ref(rep_padded), T0 + timedelta(days=30),
+                ),
+            )
+
+        res_iso = retention.sweep_retention(app, tenant_id=t, now=T0 + timedelta(hours=3))
+        self.assertEqual(res_iso.get("shredded"), 1, res_iso)
+        self.assertIsNotNone(
+            self._q(app, "SELECT shredded_at FROM spine.dek_registry WHERE tenant_id = %s AND dek_id = %s::uuid", t, dek_exact)[0][0]
+        )
+        self.assertIsNone(
+            self._q(app, "SELECT shredded_at FROM spine.dek_registry WHERE tenant_id = %s AND dek_id = %s::uuid", t, dek_padded)[0][0]
+        )
+        staged_subs = [
+            row[0]
+            for row in self._q(
+                app,
+                "SELECT payload->'clock'->>'subject_ref' FROM spine.event_staging "
+                "WHERE tenant_id = %s AND card_id = %s::uuid AND literal = 'retention.shredded'",
+                t,
+                shared_card,
+            )
+        ]
+        self.assertEqual(staged_subs, [retention.report_subject_ref(rep_exact)])
+
+        # (c) Round-2 P1-2 regression: lift_legal_hold() discovers Unicode-whitespace padded
+        #     elevated cards ('\u00a0carol-55o@example.edu' and '\u00a0' anonymous) and installs H_prot!
+        t_uni = "00000000-0000-4000-8000-0000000055c3"
+        ops_uni = self._seed_campus(
+            t_uni,
+            "b55o-3505-uni-campus",
+            (("shield-officer", "shield_officer"), ("approver-u", "approver")),
+        )
+        app_uni = self._app_conn(t_uni, autocommit=True)
+        self._set_gucs(app_uni, reader_seat="approver-u", operator_id=ops_uni["approver-u"])
+
+        for hold_person, db_ref in (
+            ("carol-55o@example.edu", "\u00a0carol-55o@example.edu"),
+            ("anonymous", "\u00a0"),
+        ):
+            with app_uni.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO spine.cards (tenant_id, base, resolve, protect, overlay) "
+                    "VALUES (%s, 'received', 'none', 'none', 'none') RETURNING card_id::text",
+                    (t_uni,),
+                )
+                c_elev = str(cur.fetchone()[0])
+                cur.execute(
+                    "INSERT INTO spine.reports "
+                    "(tenant_id, card_id, source_channel, reporter_ref, verification_tier, "
+                    " shield_level, content_text, received_at, provenance, intake_priority) "
+                    "VALUES (%s, %s::uuid, 'member_web', %s, 'authenticated_member', "
+                    " 'elevated', 'Unicode whitespace elevated report.', %s, %s::jsonb, 'normal')",
+                    (t_uni, c_elev, db_ref, T0, json.dumps({"source": "member_web", "chain": "direct"})),
+                )
+            with self.admin.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (t_uni,))
+                cur.execute(
+                    "UPDATE spine.cards SET implicated_refs = ARRAY[%s] "
+                    "WHERE tenant_id = %s AND card_id = %s::uuid",
+                    (ops_uni["approver-u"], t_uni, c_elev),
+                )
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+            h_broad = retention.place_legal_hold(
+                app_uni,
+                tenant_id=t_uni,
+                scope={"kind": "person", "person_ref": hold_person},
+                placed_by="approver-u",
+                reason=f"Fictional broad person hold for {hold_person}.",
+                now=T0 + timedelta(minutes=1),
+            )
+            self.assertEqual(h_broad["affected_cards"], [])
+            retention.lift_legal_hold(
+                app_uni,
+                tenant_id=t_uni,
+                hold_id=h_broad["hold_id"],
+                lifted_by="approver-u",
+                reason=f"Self-lift must preserve H_prot for {hold_person}.",
+                now=T0 + timedelta(minutes=2),
+            )
+            prot_id = retention._protective_hold_id(t_uni, h_broad["hold_id"], c_elev)
+            prot_rows = self._q(
+                app_uni,
+                "SELECT placed_by, scope, lifted_at FROM spine.legal_holds "
+                "WHERE tenant_id = %s AND hold_id = %s::uuid",
+                t_uni,
+                prot_id,
+            )
+            self.assertEqual(len(prot_rows), 1, f"H_prot missing for ({hold_person!r}, {db_ref!r})")
+            self.assertEqual(prot_rows[0][0], retention.WORKER_ACTOR_REF)
+            self.assertEqual(prot_rows[0][1], {"kind": "card", "card_id": c_elev})
+            self.assertIsNone(prot_rows[0][2])
+
     # ── 4. [P1] #3506 ──────────────────────────────────────────────────────
 
     def test_pg_3506_live_connection_contract_refusals(self):

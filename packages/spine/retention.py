@@ -605,6 +605,18 @@ def _sealed_scope_summary(scope: Any) -> dict[str, Any]:
     return {"kind": "unknown"}
 
 
+def _normalize_hold_person_ref(raw: Any) -> str:
+    """Canonical `person_ref` normalization shared by `legal_hold_matches()` and
+    `_resolve_scope_cards()` so Unicode whitespace (`\\u00a0`, `\\x0c`, `\\x0b`,
+    `\\u3000`, etc.) and blank/NULL anonymous refs never diverge (#3505)."""
+    if raw is None or type(raw) is not str:
+        return "anonymous"
+    cleaned = raw.strip()
+    if cleaned == "":
+        return "anonymous"
+    return cleaned
+
+
 def legal_hold_matches(
     scope: Any, *, card_id: str, report_id: str, person_ref: str
 ) -> tuple[bool, str]:
@@ -648,8 +660,8 @@ def legal_hold_matches(
             return True, "malformed_person_scope_fail_closed"
         if type(person_ref) is not str:
             return True, "malformed_person_ref_fail_closed"
-        target = raw.strip()
-        norm_person = person_ref.strip() or "anonymous"
+        target = _normalize_hold_person_ref(raw)
+        norm_person = _normalize_hold_person_ref(person_ref)
         return (target == norm_person), "person"
     return True, "unknown_scope_kind_fail_closed"
 
@@ -1522,17 +1534,23 @@ def _resolve_scope_cards(cur, tenant_id: str, scope: dict[str, Any]) -> list[str
             raise LookupError(f"no report {rid!r} in tenant {tenant_id}")
         return [str(row[0])]
     if kind == "person":
-        pref = scope["person_ref"]
+        pref = _normalize_hold_person_ref(scope["person_ref"])
         cur.execute(
-            "SELECT DISTINCT card_id FROM spine.reports "
+            "SELECT DISTINCT card_id, reporter_ref FROM spine.reports "
             "WHERE tenant_id = %s "
-            "AND (btrim(reporter_ref, E' \\t\\r\\n') = %s "
-            "     OR (%s = 'anonymous' "
-            "         AND (reporter_ref IS NULL OR btrim(reporter_ref, E' \\t\\r\\n') = ''))) "
             "ORDER BY card_id",
-            (tenant_id, pref, pref),
+            (tenant_id,),
         )
-        return [str(r[0]) for r in cur.fetchall()]
+        matched_cards: list[str] = []
+        seen_cards: set[str] = set()
+        for row in cur.fetchall():
+            if len(row) >= 2 and _normalize_hold_person_ref(row[1]) != pref:
+                continue
+            cid_s = str(row[0])
+            if cid_s not in seen_cards:
+                seen_cards.add(cid_s)
+                matched_cards.append(cid_s)
+        return matched_cards
     if kind == "tenant":
         cur.execute(
             "SELECT DISTINCT r.card_id FROM spine.reports r "
@@ -2879,11 +2897,9 @@ def sweep_retention(
                         "JOIN spine.cards c "
                         "  ON c.tenant_id = r.tenant_id AND c.card_id = r.card_id "
                         "WHERE r.tenant_id = %s AND r.card_id = %s::uuid "
-                        "  AND (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = %s "
-                        "       OR COALESCE(NULLIF(btrim(r.reporter_ref, E' \\t\\r\\n'), ''), 'anonymous') "
-                        "          = COALESCE(NULLIF(btrim(%s, E' \\t\\r\\n'), ''), 'anonymous')) "
+                        "  AND COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = %s "
                         "ORDER BY r.report_id ASC",
-                        (tid, card_id, person_ref, person_ref),
+                        (tid, card_id, person_ref),
                     )
                     slice_reports = cur.fetchall()
                     if not slice_reports:

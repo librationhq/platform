@@ -41,6 +41,7 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone, tzinfo
 from decimal import Decimal
 from fractions import Fraction
+import json
 import unittest
 from unittest.mock import patch
 import uuid
@@ -604,8 +605,15 @@ class Issue3505SubclassSmugglingAndPaddedPersonTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             retention.validate_legal_hold_scope({"kind": _EvilEq("tenant")})
 
-        # Pure-string padded person_ref MUST match stripped person legal hold
-        for padded in (" alice@example.edu ", "\talice@example.edu\n", "  alice@example.edu"):
+        # Pure-string padded person_ref (ASCII + Unicode whitespace) MUST match stripped person legal hold
+        for padded in (
+            " alice@example.edu ",
+            "\talice@example.edu\n",
+            "  alice@example.edu",
+            "\u00a0alice@example.edu",
+            "\x0calice@example.edu\x0b",
+            "\u3000alice@example.edu\u3000",
+        ):
             matched_p, detail_p = retention.legal_hold_matches(
                 {"kind": "person", "person_ref": "alice@example.edu"},
                 card_id=CARD_1,
@@ -615,10 +623,23 @@ class Issue3505SubclassSmugglingAndPaddedPersonTest(unittest.TestCase):
             self.assertTrue(matched_p, f"padded person_ref {padded!r} missed person legal hold")
             self.assertEqual(detail_p, "person")
 
-        # _resolve_scope_cards SQL for person scope must use btrim(reporter_ref)
-        cur = _ScriptedCursor([(lambda sql, _p: "FROM spine.reports" in sql, [(CARD_1,)])])
-        retention._resolve_scope_cards(cur, T1, {"kind": "person", "person_ref": "alice@example.edu"})
-        self.assertIn("btrim(reporter_ref", cur.executed[0][0])
+        # _resolve_scope_cards shares _normalize_hold_person_ref() (ASCII + Unicode whitespace + anonymous)
+        cur = _ScriptedCursor(
+            [
+                (
+                    lambda sql, _p: "FROM spine.reports" in sql,
+                    [
+                        (CARD_1, "\u00a0alice@example.edu"),
+                        (CARD_2, "other@example.edu"),
+                    ],
+                )
+            ]
+        )
+        resolved = retention._resolve_scope_cards(
+            cur, T1, {"kind": "person", "person_ref": "alice@example.edu"}
+        )
+        self.assertEqual(resolved, [CARD_1])
+        self.assertIn("SELECT DISTINCT card_id, reporter_ref FROM spine.reports", cur.executed[0][0])
 
     def test_evil_int_evil_str_and_evil_dict_validators_rejected(self):
         with self.assertRaises(ValueError):
@@ -1112,6 +1133,136 @@ class Round1LocalAttackRegressionTest(unittest.TestCase):
         dt = datetime(2026, 12, 16, 10, 0, 0, tzinfo=_RaisingTz())
         with self.assertRaises(ValueError):
             retention._require_aware_utc(dt, "now")
+
+
+class Round2SideKickAuditRegressionTest(unittest.TestCase):
+    """Regression witnesses for PR #3528 Round-1 Side-Kick findings (P0-1, P1-2) and strip-gate AST."""
+
+    def test_p0_1_sweep_step2_never_merges_distinct_person_ref_dek_slices(self):
+        """R1 ('alice@example.edu', D1) and R2 (' alice@example.edu ', D2) on the same card
+        MUST remain strictly isolated in their own DEK slices — Step 2 SQL uses exact
+        COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = %s (no btrim merge) and never
+        stages a false retention.shredded seal for R2 when shredding D1."""
+        due_t = T0 + timedelta(days=1)
+        staged_shreds: list[dict] = []
+        step2_queries: list[tuple[str, object]] = []
+
+        def on_reports_join(sql, params):
+            step2_queries.append((sql, params))
+            # Simulate real PG exact-match predicate on slice person_ref
+            if params[2] == "alice@example.edu":
+                return [(REP_1, "exact slice report", "received", "none")]
+            if params[2] == " alice@example.edu ":
+                return [(REP_2, "padded slice report", "received", "none")]
+            return []
+
+        def on_stage(_sql, params):
+            staged_shreds.append(json.loads(params[2]))
+            return []
+
+        conn = _ScriptedConn(
+            [
+                (lambda sql, _p: "FROM spine.retention_policies" in sql, []),
+                (
+                    lambda sql, _p: "SELECT DISTINCT r.card_id" in sql,
+                    [(CARD_1, "alice@example.edu")],
+                ),
+                (lambda sql, _p: "FROM spine.cards" in sql and "FOR SHARE SKIP LOCKED" in sql, [("received", "none")]),
+                (lambda sql, _p: "SELECT dek_id FROM spine.dek_registry" in sql, [(DEK_1,)]),
+                (lambda sql, _p: "FROM spine.dek_registry" in sql and "FOR UPDATE SKIP LOCKED" in sql, [(DEK_1, "report_content", None)]),
+                (lambda sql, _p: "FROM spine.reports r JOIN spine.cards" in sql, on_reports_join),
+                (lambda sql, _p: "SELECT clock_id FROM spine.retention_clocks" in sql, [(CLK_1,)]),
+                (
+                    lambda sql, _p: "FROM spine.retention_clocks" in sql and "FOR UPDATE SKIP LOCKED" in sql,
+                    [(CLK_1, f"report:{REP_1}", "report_content", "pol-60s", T0, "running")],
+                ),
+                (lambda sql, _p: "FROM spine.retention_pauses" in sql, []),
+                (lambda sql, _p: "FROM spine.legal_holds" in sql, []),
+                (lambda sql, _p: "FROM spine.appeals" in sql, []),
+                (lambda sql, _p: "FROM spine.intake_overflow" in sql, [(False,)]),
+                (lambda sql, _p: "SELECT ( EXISTS (" in sql, [(False,)]),
+                (lambda sql, _p: "SELECT DISTINCT n.notice_id::text" in sql, []),
+                (lambda sql, _p: "INSERT INTO spine.event_staging" in sql, on_stage),
+            ]
+            + _base_handlers()
+        )
+        with patch("packages.spine.retention.shred_envelope") as mock_shred:
+            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+
+        self.assertEqual(res.get("shredded"), 1)
+        mock_shred.assert_called_once_with(conn, tenant_id=T1, dek_id=DEK_1)
+        self.assertEqual(len(step2_queries), 1)
+        self.assertNotIn("btrim(", step2_queries[0][0])
+        self.assertEqual(step2_queries[0][1], (T1, CARD_1, "alice@example.edu"))
+        self.assertEqual(len(staged_shreds), 1)
+        self.assertEqual(staged_shreds[0]["clock"]["subject_ref"], f"report:{REP_1}")
+
+    def test_p1_2_lift_legal_hold_discovers_unicode_whitespace_and_anonymous_elevated_cards_and_installs_h_prot(self):
+        """lift_legal_hold() on person hold ('alice@example.edu' or 'anonymous') MUST discover
+        elevated cards with Unicode whitespace ('\\u00a0', '\\x0c', '\\x0b', '\\u3000') via the
+        shared _normalize_hold_person_ref() helper and install protective hold H_prot."""
+        due_t = T0 + timedelta(hours=1)
+        cases = (
+            ("alice@example.edu", "\u00a0alice@example.edu"),
+            ("alice@example.edu", "\x0calice@example.edu"),
+            ("alice@example.edu", "\x0balice@example.edu"),
+            ("alice@example.edu", "\u3000alice@example.edu"),
+            ("anonymous", "\u00a0"),
+            ("anonymous", "\u3000"),
+            ("anonymous", None),
+        )
+        for hold_person, db_reporter_ref in cases:
+            with self.subTest(hold_person=hold_person, db_reporter_ref=repr(db_reporter_ref)):
+                inserted_prot_holds: list[tuple] = []
+
+                def on_insert_hold(_sql, params):
+                    inserted_prot_holds.append(params)
+                    return [(params[5], T0)]
+
+                conn = _ScriptedConn(
+                    [
+                        (
+                            lambda sql, _p: "current_setting('app.reader_seat'" in sql,
+                            [("approver-a", None, None, OP_NONSHIELD)],
+                        ),
+                        (
+                            lambda sql, _p: "FROM spine.legal_holds" in sql and "FOR UPDATE" in sql,
+                            [({"kind": "person", "person_ref": hold_person}, T0, None, "approver-a", None)],
+                        ),
+                        (
+                            lambda sql, _p: "SELECT DISTINCT card_id, reporter_ref FROM spine.reports" in sql,
+                            [(CARD_1, db_reporter_ref), (CARD_2, "unrelated@example.edu")],
+                        ),
+                        (
+                            lambda sql, _p: "implicated_refs" in sql and "shield_level" in sql,
+                            [(CARD_1, ["approver-a"])],
+                        ),
+                        (lambda sql, _p: "INSERT INTO spine.legal_holds" in sql, on_insert_hold),
+                    ]
+                    + _base_handlers(
+                        op_id=OP_NONSHIELD,
+                        operators=[
+                            (OP_SHIELD, "shield-officer"),
+                            (OP_NONSHIELD, "approver-a"),
+                        ],
+                        shield_seats=[(OP_SHIELD, "shield-officer")],
+                    )
+                )
+                with patch("packages.spine.retention.holds_role", return_value=True):
+                    res = retention.lift_legal_hold(
+                        conn,
+                        tenant_id=T1,
+                        hold_id=HOLD_1,
+                        lifted_by="approver-a",
+                        reason="Fictional self-lift preserving Unicode-padded elevated card.",
+                        now=due_t,
+                    )
+                self.assertEqual(res["affected_cards"], [])
+                self.assertEqual(len(inserted_prot_holds), 1, "must install protective hold H_prot")
+                self.assertEqual(
+                    json.loads(inserted_prot_holds[0][1]),
+                    {"kind": "card", "card_id": CARD_1},
+                )
 
 
 if __name__ == "__main__":
