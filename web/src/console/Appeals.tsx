@@ -5,6 +5,7 @@ import {
   authEpochOf, Drafts, tagAuthError, useAct, useActed, useConsoleRead, useDraft,
   useInFlight, useRefusal,
 } from './session'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 // Issue 652 (Founder Ruling F3 Phase 3B PR-1): the operator console's open
 // appeals panel. Lists every unanswered appeal on this campus from
@@ -50,6 +51,7 @@ export type OpenAppeal = {
   opened_at: string
   overlay: string
   emergency: boolean
+  content_withheld?: boolean
   this_seat: AppealThisSeat
 }
 
@@ -221,8 +223,9 @@ async function post(
           : null
       throw new Error(detail || `${fallback} (${r.status})`)
     } catch (err) {
-      tagAuthError(err, r)
-      throw err
+      const next = new Error(visibleOrFallback((err as Error).message, `${fallback} (${r.status})`))
+      tagAuthError(next, r)
+      throw next
     }
   }
 }
@@ -282,6 +285,7 @@ function isAppeal(v: unknown): v is OpenAppeal {
     && typeof a.opened_at === 'string'
     && typeof a.overlay === 'string'
     && typeof a.emergency === 'boolean'
+    && (a.content_withheld === undefined || typeof a.content_withheld === 'boolean')
     && isThisSeat(a.this_seat)
 }
 
@@ -494,6 +498,7 @@ function HoldToSign({
 function AnswerAct({
   a,
   seat,
+  fallbackRefusal,
   onActed,
   onStale,
   onEdit,
@@ -501,6 +506,7 @@ function AnswerAct({
 }: {
   a: OpenAppeal
   seat: Seat
+  fallbackRefusal: string | null
   onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: () => void
@@ -516,6 +522,7 @@ function AnswerAct({
   const answer = useAct(setReason, setOutcome, setPolicy, setCards)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const shownRefused = refused !== null ? refused : fallbackRefusal
   const ids = appealIds(a.appeal_id)
   const needsPolicy = outcome === 'record_expired'
   const needsCards = !anchored && !needsPolicy
@@ -547,7 +554,9 @@ function AnswerAct({
       const msg = (err as Error).message
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
-      if (status === 403 || status === 409) onStale(a.appeal_id, 'answer', msg, authEpoch)
+      if (status === 403 || status === 404 || status === 409) {
+        onStale(a.appeal_id, 'answer', msg, authEpoch)
+      }
     }
   }
 
@@ -636,7 +645,7 @@ function AnswerAct({
         onCommit={() => once(submit)}
       />
 
-      {refused && <p className="refused" role="status">{refused}</p>}
+      {shownRefused && <p className="refused" role="status" tabIndex={-1}>{shownRefused}</p>}
     </div>
   )
 }
@@ -644,6 +653,7 @@ function AnswerAct({
 function TakeOverAct({
   a,
   seat,
+  fallbackRefusal,
   onActed,
   onStale,
   onEdit,
@@ -651,6 +661,7 @@ function TakeOverAct({
 }: {
   a: OpenAppeal
   seat: Seat
+  fallbackRefusal: string | null
   onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: () => void
@@ -661,6 +672,7 @@ function TakeOverAct({
   const answer = useAct(setReason)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
+  const shownRefused = refused !== null ? refused : fallbackRefusal
   const ids = appealIds(a.appeal_id)
   const ready = hasVisibleCharacter(reason)
 
@@ -682,7 +694,9 @@ function TakeOverAct({
       const msg = (err as Error).message
       const authEpoch = authEpochOf(err)
       setRefused(msg, authEpoch)
-      if (status === 403 || status === 409) onStale(a.appeal_id, 'take-over', msg, authEpoch)
+      if (status === 403 || status === 404 || status === 409) {
+        onStale(a.appeal_id, 'take-over', msg, authEpoch)
+      }
     }
   }
 
@@ -713,7 +727,7 @@ function TakeOverAct({
         onCommit={() => once(submit)}
       />
 
-      {refused && <p className="refused" role="status">{refused}</p>}
+      {shownRefused && <p className="refused" role="status" tabIndex={-1}>{shownRefused}</p>}
     </div>
   )
 }
@@ -722,6 +736,7 @@ function AppealRow({
   a,
   seat,
   now,
+  staleNotice,
   onActed,
   onStale,
   onEdit,
@@ -729,6 +744,7 @@ function AppealRow({
   a: OpenAppeal
   seat: Seat
   now: () => number
+  staleNotice: { act: ActKind; message: string } | null
   onActed: (appealId: string, said: string) => void
   onStale: (appealId: string, kind: ActKind, said: string, authAtEpoch?: number) => void
   onEdit: (appealId: string) => void
@@ -737,6 +753,10 @@ function AppealRow({
   const liveEmergencyHold = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.concerns.emergency)
   const loud = LIVE_OVERLAYS.has(a.overlay) || Boolean(a.emergency)
   const hasEmergency = loud || Boolean(a.concerns.emergency)
+  const contentWithheld = a.content_withheld === true
+  const cardLinksSuppressed = contentWithheld
+    || a.this_seat?.code === 'shield_seat'
+    || a.this_seat?.code === 'elevated_shield_only'
   const anchored = safeId(a.concerns.report_id)
   const words = anchored
     ? a.concerns.description
@@ -747,7 +767,10 @@ function AppealRow({
 
   const mayAnswer = a.this_seat ? a.this_seat.may_answer : false
   const mayTakeOver = a.this_seat ? a.this_seat.may_take_over : false
-  const seatMessage = a.this_seat && a.this_seat.message ? a.this_seat.message : null
+  const seatMessage = a.this_seat && a.this_seat.message
+    && hasGenuinelyVisibleGlyph(a.this_seat.message)
+    ? a.this_seat.message
+    : null
 
   const answerRefusalKey = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/answer`
   const takeOverRefusalKey = `/api/console/appeals/${encodeURIComponent(a.appeal_id)}/take-over`
@@ -799,7 +822,7 @@ function AppealRow({
               Live emergency hold: answering this appeal does not release the emergency hold, and releasing the hold does not answer her appeal.
             </p>
           )}
-          {(a.card_id !== null || a.concerns.emergency) && (
+          {!cardLinksSuppressed && (a.card_id !== null || a.concerns.emergency) && (
             <div className="actrow">
               {a.card_id !== null && (
                 <a className="ghost" href={cardHref(a.card_id)}>Open card {a.card_id}</a>
@@ -812,6 +835,11 @@ function AppealRow({
             </div>
           )}
         </>
+      )}
+      {contentWithheld && (
+        <p className="escmeta">
+          Appeal content withheld — elevated shield. Only the holding shield seat can read the narrative words.
+        </p>
       )}
       {(where || when) && (
         <p className="escmeta">
@@ -828,6 +856,7 @@ function AppealRow({
         <AnswerAct
           a={a}
           seat={seat}
+          fallbackRefusal={staleNotice?.act === 'answer' ? staleNotice.message : null}
           onActed={onActed}
           onStale={onStale}
           onEdit={editThisRow}
@@ -838,6 +867,7 @@ function AppealRow({
         <TakeOverAct
           a={a}
           seat={seat}
+          fallbackRefusal={staleNotice?.act === 'take-over' ? staleNotice.message : null}
           onActed={onActed}
           onStale={onStale}
           onEdit={editThisRow}
@@ -862,7 +892,11 @@ export function Appeals({
   )
   const presentedRef = useRef<Map<string, string>>(new Map())
   const [acted, markActed] = useActed('appeals')
+  const sectionRef = useRef<HTMLElement | null>(null)
   const status = useRef<HTMLParagraphElement | null>(null)
+  const failedRef = useRef<HTMLParagraphElement | null>(null)
+  const calmRef = useRef<HTMLParagraphElement | null>(null)
+  const listHeadingRef = useRef<HTMLDivElement | null>(null)
   const landAfterSuccess = useRef(false)
   const reqSeq = useRef(0)
   const unmounted = useRef(false)
@@ -960,36 +994,62 @@ export function Appeals({
     return load(seatHandle, acted)
   }, [seatHandle, acted, load, clearAllNotices])
 
-  // Never overlay a stale refusal or old success notice onto a failed read (issue 2830b).
-  const shownSaid = listing && listing.data !== 'failed'
-    ? visibleNoticeMessages(notices, listing.data.appeals).join(' ')
+  const settled = listing !== null && listing.seat === seatHandle && listing.acted === acted
+
+  // Gate top-status announcements on a settled read (`listing.acted === acted`)
+  // so `shownSaid` never renders above stale armed rows during an in-flight
+  // re-read, while preserving post-act confirmation / stale refusal notices
+  // across a failed follow-up `GET /api/console/appeals` (issue 3363).
+  const shownSaid = settled
+    ? visibleNoticeMessages(
+      notices,
+      listing.data === 'failed' ? [] : listing.data.appeals,
+    ).join(' ')
     : ''
   const shownSaidRef = useRef(shownSaid)
   shownSaidRef.current = shownSaid
 
-  // Record notices that have actually been rendered against the current
-  // settled listing on this mounted instance so unmount cleanup clears them
-  // without dropping unseen settlements (or retry notices whose listing fails).
+  // Record notices that have actually been rendered against a healthy settled
+  // listing on this mounted instance so unmount cleanup clears them without
+  // dropping unseen settlements (or retry notices whose follow-up listing fails).
   useEffect(() => {
     if (
       !seatHandle
-      || listing === null
-      || listing.seat !== seatHandle
-      || listing.acted !== acted
+      || !settled
       || listing.data === 'failed'
     ) return
     for (const [id, entry] of Object.entries(notices)) {
       presentedRef.current.set(id, JSON.stringify(entry))
     }
-  }, [seatHandle, listing, acted, notices])
+  }, [seatHandle, settled, listing, notices])
 
   useEffect(() => {
-    if (!landAfterSuccess.current) return
+    if (!landAfterSuccess.current || !settled) return
     landAfterSuccess.current = false
-    if (!shownSaidRef.current) return
     const at = document.activeElement
-    if (!at || at === document.body) status.current?.focus()
-  }, [listing])
+    if (at && at !== document.body) return
+    if (shownSaidRef.current && status.current) {
+      status.current.focus()
+    } else if (failedRef.current) {
+      failedRef.current.focus()
+    } else {
+      const rowRefusal = sectionRef.current?.querySelector<HTMLElement>('p.refused[tabindex="-1"]')
+      if (rowRefusal) {
+        rowRefusal.focus()
+      } else if (calmRef.current) {
+        calmRef.current.focus()
+      } else if (listHeadingRef.current) {
+        listHeadingRef.current.focus()
+      } else {
+        status.current?.focus()
+      }
+    }
+  }, [settled, listing])
+
+  const handleRefresh = useCallback(() => {
+    landAfterSuccess.current = true
+    markActed()
+  }, [markActed])
 
   const clearNoticeFor = useCallback((appealId: string) => {
     presentedRef.current.delete(appealId)
@@ -1031,33 +1091,47 @@ export function Appeals({
   const data = listing.data
 
   return (
-    <section className="holds" aria-label="Open appeals">
+    <section className="holds" aria-label="Open appeals" ref={sectionRef}>
       <p className="exportnote">DRAFT, not locked</p>
       <p role="status" aria-live="polite" tabIndex={-1} ref={status}>{shownSaid}</p>
-      {data === 'failed' && (
-        <p className="escrefused" role="status">
-          Open appeals could not be read from this seat.
-        </p>
+      {settled && data === 'failed' && (
+        <>
+          <p className="escrefused" role="status" tabIndex={-1} ref={failedRef}>
+            Open appeals could not be read from this seat.
+          </p>
+          <div className="actrow">
+            <button type="button" className="quiet" onClick={handleRefresh}>
+              Refresh
+            </button>
+          </div>
+        </>
       )}
-      {data !== 'failed' && data.appeals.length === 0 && (
-        <p className="esccalm">No open appeals.</p>
+      {settled && data !== 'failed' && data.appeals.length === 0 && (
+        <p className="esccalm" tabIndex={-1} ref={calmRef}>No open appeals.</p>
       )}
-      {data !== 'failed' && data.appeals.length > 0 && (
+      {settled && data !== 'failed' && data.appeals.length > 0 && (
         <div className="card esccard">
-          <div className="escwhat">
+          <div className="escwhat" tabIndex={-1} ref={listHeadingRef}>
             {`${data.appeals.length} open ${data.appeals.length === 1 ? 'appeal' : 'appeals'}`}
           </div>
-          {data.appeals.map((a) => (
-            <AppealRow
-              key={a.appeal_id}
-              a={a}
-              seat={seat}
-              now={now}
-              onActed={handleActed}
-              onStale={handleStale}
-              onEdit={clearNoticeFor}
-            />
-          ))}
+          {data.appeals.map((a) => {
+            const entry = notices[a.appeal_id]
+            const staleNotice = entry && entry.kind === 'stale'
+              ? { act: entry.act, message: entry.message }
+              : null
+            return (
+              <AppealRow
+                key={a.appeal_id}
+                a={a}
+                seat={seat}
+                now={now}
+                staleNotice={staleNotice}
+                onActed={handleActed}
+                onStale={handleStale}
+                onEdit={clearNoticeFor}
+              />
+            )
+          })}
         </div>
       )}
     </section>

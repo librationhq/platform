@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 
 import { hasVisibleCharacter } from './reason'
 import {
-  authEpochOf, useAct, useActed, useConsoleRead, useDraft, useInFlight,
+  authEpochOf, Drafts, useAct, useActed, useConsoleRead, useDraft, useInFlight,
   useRefusal,
 } from './session'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 // Phase 3B Quiet Cockpit UI — Serious-Event Mode Panel.
 // Mirrors `packages/spine/notify/serious_event.py` and
@@ -20,6 +21,9 @@ export const DEFAULT_TTL_MINUTES = 60
 
 const MAX_REASON_LENGTH = 512
 const COUNTDOWN_TICK_MS = 15_000
+const MAX_EXPIRY_RETRIES = 4
+const STALE_REFUSAL_KEY = 'serious-event:stale-refusal'
+const NOBODY = () => () => {}
 
 export type Seat = {
   handle: string
@@ -56,33 +60,6 @@ export type SeriousEventPosture = {
 const ZONE_NAME_RE = /^[!-~]{1,64}$/
 const CONTROL_OR_BREAK_RE = /[\x00-\x1f\x7f-\x9f\u2028\u2029]/
 const BIDI_RE = /[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/
-const VISIBLE_GLYPH_CHAR = /[^\p{C}\p{Z}\s]/u
-
-function isExtraNonVisible(cp: number): boolean {
-  return (
-    cp === 0x034f
-    || cp === 0x17b4
-    || cp === 0x17b5
-    || cp === 0x2800
-    || cp === 0x115f
-    || cp === 0x1160
-    || cp === 0x3164
-    || cp === 0xffa0
-    || (cp >= 0x180b && cp <= 0x180f)
-    || (cp >= 0xfe00 && cp <= 0xfe0f)
-    || (cp >= 0xe0100 && cp <= 0xe01ef)
-  )
-}
-
-function hasGenuinelyVisibleGlyph(text: string): boolean {
-  for (const ch of text) {
-    if (!VISIBLE_GLYPH_CHAR.test(ch)) continue
-    const cp = ch.codePointAt(0)
-    if (cp === undefined || isExtraNonVisible(cp)) continue
-    return true
-  }
-  return false
-}
 
 function reasonProblem(text: string): string | null {
   if (text.length === 0) return 'Enter a visible reason before holding.'
@@ -276,8 +253,7 @@ async function postSeriousEvent(
     try {
       await throwSeriousEventRefusal(r, fallback)
     } catch (err) {
-      const msg = (err as Error).message
-      throw new Error(msg.trim().length > 0 ? msg : `${fallback} (${r.status})`)
+      throw new Error(visibleOrFallback((err as Error).message, `${fallback} (${r.status})`))
     }
   }
   const next: unknown = await r.json().catch(() => null)
@@ -294,6 +270,31 @@ type StaleEpisodeRefusal = {
   modeId: string
   kind: 'renew' | 'stand-down'
   message: string
+}
+type ExpiryRetryState = {
+  key: string
+  attempts: number
+  ticksUntilNext: number
+}
+
+function parseStaleRefusal(raw: string | null): StaleEpisodeRefusal | null {
+  if (!raw) return null
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    const o = parsed as Record<string, unknown>
+    if (
+      typeof o.modeId === 'string'
+      && (o.kind === 'renew' || o.kind === 'stand-down')
+      && typeof o.message === 'string'
+      && hasGenuinelyVisibleGlyph(o.message)
+    ) {
+      return { modeId: o.modeId, kind: o.kind, message: o.message }
+    }
+    return null
+  } catch {
+    return null
+  }
 }
 
 function HoldToSign(
@@ -551,7 +552,7 @@ function HoldToSign(
 function ActivateForm(
   {
     seat, seatScope, route, sending, once, setRefused,
-    onUpdated, onSettled, onClearNotice, onClose,
+    onMutationStart, onMutationEnd, onUpdated, onStaleActivate, onClearNotice, onClose,
   }:
   {
     seat: Seat
@@ -560,12 +561,14 @@ function ActivateForm(
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
     setRefused: (message: string | null, authAtEpoch?: number) => void
+    onMutationStart: () => void
+    onMutationEnd: () => void
     onUpdated: (
       next: SeriousEventPosture | null,
       confirmation: string,
       focusTarget: 'activate' | 'status',
     ) => void
-    onSettled: () => void
+    onStaleActivate: () => void
     onClearNotice: () => void
     onClose: () => void
   },
@@ -623,6 +626,7 @@ function ActivateForm(
     }
     let accepted = false
     await once(async () => {
+      onMutationStart()
       setRefused(null)
       onClearNotice()
       let res: Response | null = null
@@ -639,16 +643,14 @@ function ActivateForm(
         const msg = zone.value
           ? `Serious-event mode activated for ${zone.value}.`
           : 'Serious-event mode activated campus-wide.'
-        if (mounted.current) {
-          onUpdated(next, msg, 'activate')
-        } else {
-          onSettled()
-        }
+        onUpdated(next, msg, 'activate')
       } catch (err) {
         setRefused((err as Error).message, authEpochOf(res))
-        if (status === 404 || status === 409) {
-          onSettled()
+        if (status === 403 || status === 404 || status === 409) {
+          onStaleActivate()
         }
+      } finally {
+        onMutationEnd()
       }
     })
     return accepted
@@ -781,7 +783,7 @@ function ActivateForm(
 function RenewForm(
   {
     episode, episodeNameIds, seat, route, sending, once, setRefused,
-    onUpdated, onSettled, onStaleRefusal, onClearNotice, onClose,
+    onMutationStart, onMutationEnd, onUpdated, onStaleRefusal, onClearNotice, onClose, onCloseAfterCommit,
   }:
   {
     episode: SeriousEventEpisode
@@ -791,15 +793,22 @@ function RenewForm(
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
     setRefused: (message: string | null, authAtEpoch?: number) => void
+    onMutationStart: () => void
+    onMutationEnd: () => void
     onUpdated: (
       next: SeriousEventPosture | null,
       confirmation: string,
       focusTarget: 'activate' | 'status',
     ) => void
-    onSettled: () => void
-    onStaleRefusal: (modeId: string, kind: 'renew' | 'stand-down', message: string) => void
+    onStaleRefusal: (
+      modeId: string,
+      kind: 'renew' | 'stand-down',
+      message: string,
+      authAtEpoch?: number,
+    ) => void
     onClearNotice: () => void
     onClose: () => void
+    onCloseAfterCommit: () => void
   },
 ) {
   const baseId = useId()
@@ -832,6 +841,7 @@ function RenewForm(
     if (ttl === null) return false
     let accepted = false
     await once(async () => {
+      onMutationStart()
       setRefused(null)
       onClearNotice()
       let res: Response | null = null
@@ -845,18 +855,17 @@ function RenewForm(
           (r) => { res = r; status = r.status },
         )
         accepted = true
-        if (mounted.current) {
-          onClose()
-          onUpdated(next, 'Serious-event window renewed.', 'status')
-        } else {
-          onSettled()
-        }
+        if (mounted.current) onCloseAfterCommit()
+        onUpdated(next, 'Serious-event window renewed.', 'status')
       } catch (err) {
         const msg = (err as Error).message
-        setRefused(msg, authEpochOf(res))
-        if (status === 404 || status === 409) {
-          onStaleRefusal(episode.mode_id, 'renew', msg)
+        const authEpoch = authEpochOf(res)
+        setRefused(msg, authEpoch)
+        if (status === 403 || status === 404 || status === 409) {
+          onStaleRefusal(episode.mode_id, 'renew', msg, authEpoch)
         }
+      } finally {
+        onMutationEnd()
       }
     })
     return accepted
@@ -939,7 +948,7 @@ function RenewForm(
 function StandDownForm(
   {
     episode, episodeNameIds, seat, route, sending, once, setRefused,
-    onUpdated, onSettled, onStaleRefusal, onClearNotice, onClose,
+    onMutationStart, onMutationEnd, onUpdated, onStaleRefusal, onClearNotice, onClose, onCloseAfterCommit,
   }:
   {
     episode: SeriousEventEpisode
@@ -949,15 +958,22 @@ function StandDownForm(
     sending: boolean
     once: (send: () => Promise<void>) => Promise<void>
     setRefused: (message: string | null, authAtEpoch?: number) => void
+    onMutationStart: () => void
+    onMutationEnd: () => void
     onUpdated: (
       next: SeriousEventPosture | null,
       confirmation: string,
       focusTarget: 'activate' | 'status',
     ) => void
-    onSettled: () => void
-    onStaleRefusal: (modeId: string, kind: 'renew' | 'stand-down', message: string) => void
+    onStaleRefusal: (
+      modeId: string,
+      kind: 'renew' | 'stand-down',
+      message: string,
+      authAtEpoch?: number,
+    ) => void
     onClearNotice: () => void
     onClose: () => void
+    onCloseAfterCommit: () => void
   },
 ) {
   const baseId = useId()
@@ -982,6 +998,7 @@ function StandDownForm(
   async function submit(): Promise<boolean> {
     let accepted = false
     await once(async () => {
+      onMutationStart()
       setRefused(null)
       onClearNotice()
       let res: Response | null = null
@@ -995,18 +1012,17 @@ function StandDownForm(
           (r) => { res = r; status = r.status },
         )
         accepted = true
-        if (mounted.current) {
-          onClose()
-          onUpdated(next, 'Serious-event window stood down.', 'status')
-        } else {
-          onSettled()
-        }
+        if (mounted.current) onCloseAfterCommit()
+        onUpdated(next, 'Serious-event window stood down.', 'status')
       } catch (err) {
         const msg = (err as Error).message
-        setRefused(msg, authEpochOf(res))
-        if (status === 404 || status === 409) {
-          onStaleRefusal(episode.mode_id, 'stand-down', msg)
+        const authEpoch = authEpochOf(res)
+        setRefused(msg, authEpoch)
+        if (status === 403 || status === 404 || status === 409) {
+          onStaleRefusal(episode.mode_id, 'stand-down', msg, authEpoch)
         }
+      } finally {
+        onMutationEnd()
       }
     })
     return accepted
@@ -1064,7 +1080,7 @@ function StandDownForm(
 function EpisodeItem(
   {
     episode, seat, canAct, now, fallbackRefusal,
-    onUpdated, onSettled, onStaleRefusal, onClearNotice,
+    onMutationStart, onMutationEnd, onUpdated, onStaleRefusal, onClearNotice,
   }:
   {
     episode: SeriousEventEpisode
@@ -1072,13 +1088,19 @@ function EpisodeItem(
     canAct: boolean
     now: () => Date
     fallbackRefusal: StaleEpisodeRefusal | null
+    onMutationStart: () => void
+    onMutationEnd: () => void
     onUpdated: (
       next: SeriousEventPosture | null,
       confirmation: string,
       focusTarget: 'activate' | 'status',
     ) => void
-    onSettled: () => void
-    onStaleRefusal: (modeId: string, kind: 'renew' | 'stand-down', message: string) => void
+    onStaleRefusal: (
+      modeId: string,
+      kind: 'renew' | 'stand-down',
+      message: string,
+      authAtEpoch?: number,
+    ) => void
     onClearNotice: () => void
   },
 ) {
@@ -1159,6 +1181,13 @@ function EpisodeItem(
     setPanel('none')
   }
 
+  function closeAfterCommit() {
+    pendingFocus.current = null
+    setRenewRefused(null)
+    setStandDownRefused(null)
+    setPanel('none')
+  }
+
   return (
     <div className="seep">
       <div className="kv">
@@ -1226,11 +1255,13 @@ function EpisodeItem(
           sending={episodeBusy}
           once={onceRenew}
           setRefused={setRenewRefused}
+          onMutationStart={onMutationStart}
+          onMutationEnd={onMutationEnd}
           onUpdated={onUpdated}
-          onSettled={onSettled}
           onStaleRefusal={onStaleRefusal}
           onClearNotice={onClearNotice}
           onClose={closeRenew}
+          onCloseAfterCommit={closeAfterCommit}
         />
       )}
       {canAct && seat && panel === 'stand-down' && (
@@ -1242,15 +1273,17 @@ function EpisodeItem(
           sending={episodeBusy}
           once={onceStandDown}
           setRefused={setStandDownRefused}
+          onMutationStart={onMutationStart}
+          onMutationEnd={onMutationEnd}
           onUpdated={onUpdated}
-          onSettled={onSettled}
           onStaleRefusal={onStaleRefusal}
           onClearNotice={onClearNotice}
           onClose={closeStandDown}
+          onCloseAfterCommit={closeAfterCommit}
         />
       )}
-      {shownRenewRefused && <p className="refused" role="status">{shownRenewRefused}</p>}
-      {shownStandDownRefused && <p className="refused" role="status">{shownStandDownRefused}</p>}
+      {shownRenewRefused && <p className="refused" role="status" tabIndex={-1}>{shownRenewRefused}</p>}
+      {shownStandDownRefused && <p className="refused" role="status" tabIndex={-1}>{shownStandDownRefused}</p>}
     </div>
   )
 }
@@ -1268,27 +1301,71 @@ export function SeriousEvent(
   const [readRefused, setReadRefused] = useState<string | null>(null)
   const [activating, setActivating] = useState(false)
   const [statusNotice, setStatusNotice] = useState<string | null>(null)
-  const [staleRefusal, setStaleRefusal] = useState<StaleEpisodeRefusal | null>(null)
+  const [activeMutations, setActiveMutations] = useState(0)
   const [, setTick] = useState(0)
 
+  const store = useContext(Drafts)
   const read = useConsoleRead()
   const [acted, markActed] = useActed('serious-event')
   const activateRoute = '/api/console/send-posture/serious-event/activate'
   const [activateSending, onceActivate] = useInFlight(activateRoute)
   const [activateRefused, setActivateRefused] = useRefusal(activateRoute)
+  const [staleRefusalRaw, setStaleRefusalRaw] = useRefusal(STALE_REFUSAL_KEY)
+  const staleRefusal = parseStaleRefusal(staleRefusalRaw)
+
+  const setStaleRefusal = useCallback((
+    next: StaleEpisodeRefusal | null,
+    authAtEpoch?: number,
+  ) => {
+    setStaleRefusalRaw(next ? JSON.stringify(next) : null, authAtEpoch)
+  }, [setStaleRefusalRaw])
+
+  const episodeInFlightSnapshot = useCallback(() => {
+    if (!store || !posture) return false
+    return posture.episodes.some((ep) => {
+      const id = encodeURIComponent(ep.mode_id)
+      return store.sending(`/api/console/send-posture/serious-event/${id}/renew`)
+        || store.sending(`/api/console/send-posture/serious-event/${id}/stand-down`)
+    })
+  }, [store, posture])
+  const episodeStoreSending = useSyncExternalStore(
+    store ? store.subscribe : NOBODY,
+    episodeInFlightSnapshot,
+  )
+  const anyMutating = activateSending || episodeStoreSending || activeMutations > 0
+  const anyMutatingRef = useRef(anyMutating)
+  anyMutatingRef.current = anyMutating
+
+  const panelMountedRef = useRef(true)
+  useEffect(() => {
+    panelMountedRef.current = true
+    return () => { panelMountedRef.current = false }
+  }, [])
+
+  const onMutationStart = useCallback(() => {
+    if (panelMountedRef.current) setActiveMutations((n) => n + 1)
+  }, [])
+  const onMutationEnd = useCallback(() => {
+    if (panelMountedRef.current) setActiveMutations((n) => Math.max(0, n - 1))
+  }, [])
 
   const nowRef = useRef(now)
   nowRef.current = now
   const prevReadingRef = useRef(reading)
-  const expiredRefreshedKeyRef = useRef<string | null>(null)
+  const expiryRetryRef = useRef<ExpiryRetryState | null>(null)
+  const seboxRef = useRef<HTMLDivElement | null>(null)
   const activateToggleRef = useRef<HTMLButtonElement | null>(null)
   const statusRef = useRef<HTMLParagraphElement | null>(null)
-  const pendingFocusRef = useRef<'activate' | 'status' | null>(null)
+  const readRefusedRef = useRef<HTMLParagraphElement | null>(null)
+  const activateRefusedRef = useRef<HTMLParagraphElement | null>(null)
+  const unmatchedStaleRefusalRef = useRef<HTMLParagraphElement | null>(null)
+  const postureHeadingRef = useRef<HTMLDivElement | null>(null)
+  const pendingFocusRef = useRef<'activate' | 'status' | 'refusal' | 'heading' | null>(null)
 
   const clearNotice = useCallback(() => {
     setStatusNotice(null)
     setStaleRefusal(null)
-  }, [])
+  }, [setStaleRefusal])
 
   const handleUpdated = useCallback((
     next: SeriousEventPosture | null,
@@ -1297,9 +1374,13 @@ export function SeriousEvent(
   ) => {
     setActivateRefused(null)
     setStaleRefusal(null)
+    expiryRetryRef.current = null
+    if (!panelMountedRef.current) {
+      markActed()
+      return
+    }
     setActivating(false)
     setStatusNotice(confirmation)
-    expiredRefreshedKeyRef.current = null
     pendingFocusRef.current = next !== null ? focusTarget : 'status'
     if (next !== null) {
       setPosture(next)
@@ -1311,25 +1392,48 @@ export function SeriousEvent(
       setReadRefused(null)
       markActed()
     }
-  }, [markActed, setActivateRefused])
+  }, [markActed, setActivateRefused, setStaleRefusal])
+
+  const handleStaleActivate = useCallback(() => {
+    if (panelMountedRef.current) {
+      setPosture(null)
+      setUnread(false)
+      setReadRefused(null)
+      setStatusNotice(null)
+      pendingFocusRef.current = 'refusal'
+    }
+    markActed()
+  }, [markActed])
 
   const handleStaleRefusal = useCallback((
     modeId: string,
     kind: 'renew' | 'stand-down',
     message: string,
+    authAtEpoch?: number,
   ) => {
-    setStatusNotice(null)
-    setStaleRefusal({ modeId, kind, message })
+    setStaleRefusal({ modeId, kind, message }, authAtEpoch)
+    if (panelMountedRef.current) {
+      setPosture(null)
+      setUnread(false)
+      setReadRefused(null)
+      setStatusNotice(null)
+      pendingFocusRef.current = 'refusal'
+    }
     markActed()
-  }, [markActed])
+  }, [markActed, setStaleRefusal])
 
   const handleRefresh = useCallback(() => {
+    if (anyMutatingRef.current) return
+    setPosture(null)
+    setUnread(false)
+    setReadRefused(null)
     setActivateRefused(null)
     setStaleRefusal(null)
     setStatusNotice(null)
-    expiredRefreshedKeyRef.current = null
+    expiryRetryRef.current = null
+    pendingFocusRef.current = 'heading'
     markActed()
-  }, [markActed, setActivateRefused])
+  }, [markActed, setActivateRefused, setStaleRefusal])
 
   const handleCloseActivate = useCallback(() => {
     pendingFocusRef.current = 'activate'
@@ -1347,9 +1451,11 @@ export function SeriousEvent(
       setReadRefused(null)
       setActivating(false)
       setStatusNotice(null)
-      setStaleRefusal(null)
-      expiredRefreshedKeyRef.current = null
-      if (wasReading) setActivateRefused(null)
+      expiryRetryRef.current = null
+      if (wasReading) {
+        setActivateRefused(null)
+        setStaleRefusal(null)
+      }
       return
     }
     let live = true
@@ -1365,7 +1471,7 @@ export function SeriousEvent(
             await throwSeriousEventRefusal(r, sentinel)
           } catch (err) {
             const msg = (err as Error).message
-            if (msg !== `${sentinel} (${r.status})` && msg.trim().length > 0) {
+            if (msg !== `${sentinel} (${r.status})` && hasGenuinelyVisibleGlyph(msg)) {
               return { kind: 'refused' as const, message: msg }
             }
           }
@@ -1379,10 +1485,14 @@ export function SeriousEvent(
           setUnread(false)
           setReadRefused(res.message)
           setStatusNotice(null)
+          expiryRetryRef.current = null
         } else if (isValidPosture(res.data)) {
           setPosture(res.data)
           if (res.data.this_seat.posture_scope === 'none') {
             setActivating(false)
+          }
+          if (!res.data.active || res.data.episodes.length === 0) {
+            expiryRetryRef.current = null
           }
           setUnread(false)
           setReadRefused(null)
@@ -1391,6 +1501,7 @@ export function SeriousEvent(
           setUnread(true)
           setReadRefused(null)
           setStatusNotice(null)
+          expiryRetryRef.current = null
         }
       })
       .catch(() => {
@@ -1399,9 +1510,10 @@ export function SeriousEvent(
         setUnread(true)
         setReadRefused(null)
         setStatusNotice(null)
+        expiryRetryRef.current = null
       })
     return () => { live = false }
-  }, [reading, read, acted, setActivateRefused])
+  }, [reading, read, acted, setActivateRefused, setStaleRefusal])
 
   useEffect(() => {
     if (!reading || posture === null || !posture.active || posture.episodes.length === 0) {
@@ -1411,13 +1523,35 @@ export function SeriousEvent(
       ...posture.episodes.map((ep) => Date.parse(ep.expires_at)),
     )
     const episodeKey = posture.episodes.map((ep) => ep.mode_id).sort().join(',')
+    if (expiryRetryRef.current !== null && expiryRetryRef.current.key !== episodeKey) {
+      expiryRetryRef.current = null
+    }
     const id = setInterval(() => {
       if (nowRef.current().getTime() >= earliestExpiryMs) {
-        if (expiredRefreshedKeyRef.current !== episodeKey) {
-          expiredRefreshedKeyRef.current = episodeKey
+        if (anyMutatingRef.current) {
+          setTick((n) => n + 1)
+          return
+        }
+        const retry = expiryRetryRef.current
+        if (retry === null || retry.key !== episodeKey) {
+          expiryRetryRef.current = { key: episodeKey, attempts: 1, ticksUntilNext: 1 }
           clearInterval(id)
           markActed()
           return
+        }
+        if (retry.attempts < MAX_EXPIRY_RETRIES) {
+          if (retry.ticksUntilNext <= 1) {
+            const nextAttempts = retry.attempts + 1
+            expiryRetryRef.current = {
+              key: episodeKey,
+              attempts: nextAttempts,
+              ticksUntilNext: 1 << (nextAttempts - 1),
+            }
+            clearInterval(id)
+            markActed()
+            return
+          }
+          retry.ticksUntilNext -= 1
         }
       }
       setTick((n) => n + 1)
@@ -1443,8 +1577,25 @@ export function SeriousEvent(
     } else if (target === 'activate' && posture !== null && posture.this_seat.posture_scope === 'none') {
       pendingFocusRef.current = null
       statusRef.current?.focus()
+    } else if (target === 'refusal' || target === 'heading') {
+      if (posture === null && readRefused === null && !unread) return
+      pendingFocusRef.current = null
+      const at = document.activeElement
+      if (at && at !== document.body && !seboxRef.current?.contains(at)) return
+      if (target === 'refusal') {
+        const epRefusal = seboxRef.current?.querySelector<HTMLElement>('.seep .refused[tabindex="-1"]')
+        const dest = readRefusedRef.current
+          || unmatchedStaleRefusalRef.current
+          || activateRefusedRef.current
+          || epRefusal
+          || postureHeadingRef.current
+        dest?.focus()
+      } else {
+        const dest = readRefusedRef.current || postureHeadingRef.current
+        dest?.focus()
+      }
     }
-  }, [activating, posture, statusNotice, unread, readRefused])
+  }, [activating, posture, statusNotice, unread, readRefused, activateRefused, staleRefusal])
 
   if (!reading) return null
 
@@ -1457,14 +1608,26 @@ export function SeriousEvent(
     : null
 
   return (
-    <div className="sebox">
+    <div className="sebox" ref={seboxRef}>
       {readRefused && (
-        <p className="refused" role="status">{readRefused}</p>
+        <>
+          <p className="refused" role="status" tabIndex={-1} ref={readRefusedRef}>{readRefused}</p>
+          <div className="seacts">
+            <button
+              type="button"
+              className="quiet"
+              disabled={anyMutating}
+              onClick={handleRefresh}
+            >
+              Refresh
+            </button>
+          </div>
+        </>
       )}
 
       {unread && (
         <>
-          <div className="kv">
+          <div className="kv" tabIndex={-1} ref={postureHeadingRef}>
             <span className="k">Serious-event mode</span>
             <span className="v warn">could not read</span>
           </div>
@@ -1472,6 +1635,7 @@ export function SeriousEvent(
             <button
               type="button"
               className="quiet"
+              disabled={anyMutating}
               onClick={handleRefresh}
             >
               Refresh
@@ -1496,7 +1660,7 @@ export function SeriousEvent(
         <>
           {seatScope.posture_scope === 'none' ? (
             <>
-              <div className="kv">
+              <div className="kv" tabIndex={-1} ref={postureHeadingRef}>
                 <span className="k">Serious-event mode</span>
                 <span className="v">not shown for this seat</span>
               </div>
@@ -1507,7 +1671,7 @@ export function SeriousEvent(
             </>
           ) : seatScope.posture_scope === 'zone_scoped' ? (
             <>
-              <div className="kv">
+              <div className="kv" tabIndex={-1} ref={postureHeadingRef}>
                 <span className="k">Serious-event mode (your zones)</span>
                 <span className={posture.active ? 'v warn' : 'v'}>
                   {posture.active ? 'active in your zones' : 'none active in your zones'}
@@ -1525,7 +1689,7 @@ export function SeriousEvent(
             </>
           ) : (
             <>
-              <div className="kv">
+              <div className="kv" tabIndex={-1} ref={postureHeadingRef}>
                 <span className="k">Serious-event mode</span>
                 <span className={posture.active ? 'v warn' : 'v'}>
                   {posture.active ? 'active' : 'inactive'}
@@ -1553,8 +1717,9 @@ export function SeriousEvent(
               canAct={canAct}
               now={now}
               fallbackRefusal={staleRefusal?.modeId === ep.mode_id ? staleRefusal : null}
+              onMutationStart={onMutationStart}
+              onMutationEnd={onMutationEnd}
               onUpdated={handleUpdated}
-              onSettled={markActed}
               onStaleRefusal={handleStaleRefusal}
               onClearNotice={clearNotice}
             />
@@ -1581,6 +1746,7 @@ export function SeriousEvent(
             <button
               type="button"
               className="quiet"
+              disabled={anyMutating}
               onClick={handleRefresh}
             >
               Refresh
@@ -1594,14 +1760,24 @@ export function SeriousEvent(
               sending={activateSending}
               once={onceActivate}
               setRefused={setActivateRefused}
+              onMutationStart={onMutationStart}
+              onMutationEnd={onMutationEnd}
               onUpdated={handleUpdated}
-              onSettled={markActed}
+              onStaleActivate={handleStaleActivate}
               onClearNotice={clearNotice}
               onClose={handleCloseActivate}
             />
           )}
-          {activateRefused && <p className="refused" role="status">{activateRefused}</p>}
-          {unmatchedStaleRefusal && <p className="refused" role="status">{unmatchedStaleRefusal}</p>}
+          {activateRefused && (
+            <p className="refused" role="status" tabIndex={-1} ref={activateRefusedRef}>
+              {activateRefused}
+            </p>
+          )}
+          {unmatchedStaleRefusal && (
+            <p className="refused" role="status" tabIndex={-1} ref={unmatchedStaleRefusalRef}>
+              {unmatchedStaleRefusal}
+            </p>
+          )}
         </>
       )}
     </div>
