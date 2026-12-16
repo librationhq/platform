@@ -167,7 +167,12 @@ def _require_aware_utc_clock(value: object, *, field: str) -> datetime:
         )
     if value.tzinfo is None:
         raise ValueError(f"{field} must be timezone-aware")
-    offset = value.utcoffset()
+    try:
+        offset = value.utcoffset()
+    except Exception as exc:
+        raise ValueError(
+            f"{field} tzinfo.utcoffset() failed ({type(exc).__name__})"
+        ) from exc
     if type(offset) is not timedelta or not (-_ONE_DAY < offset < _ONE_DAY):
         raise ValueError(
             f"{field} carries an invalid UTC offset "
@@ -310,25 +315,25 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
                 actor_type: str = "human", require_due: bool = False,
                 due_before=None) -> dict:
-    if type(act) is not str:
-        raise ValueError(
-            f"unknown notice ending act: {type(act).__name__!r}")
-    if act not in _ACTS:
-        raise ValueError(f"unknown notice ending act: {act!r}")
-    if type(actor_type) is not str:
-        raise ValueError(
-            "actor_type must be an exact str in "
-            f"{_ACTOR_TYPES}, got {type(actor_type).__name__!r}")
-    if actor_type not in _ACTOR_TYPES:
-        raise ValueError(
-            f"actor_type {actor_type!r} is not one of {_ACTOR_TYPES}")
-    literal, from_states, to_state, rows_may_exist, supersedes_approval = \
-        _ACTS[act]
     tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
     _inspect_conn_status(conn)
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if type(act) is not str:
+                raise ValueError(
+                    f"unknown notice ending act: {type(act).__name__!r}")
+            if act not in _ACTS:
+                raise ValueError(f"unknown notice ending act: {act!r}")
+            if type(actor_type) is not str:
+                raise ValueError(
+                    "actor_type must be an exact str in "
+                    f"{_ACTOR_TYPES}, got {type(actor_type).__name__!r}")
+            if actor_type not in _ACTOR_TYPES:
+                raise ValueError(
+                    f"actor_type {actor_type!r} is not one of {_ACTOR_TYPES}")
+            literal, from_states, to_state, rows_may_exist, supersedes_approval = \
+                _ACTS[act]
             require_visible_single_line(
                 actor_ref,
                 empty_message=(

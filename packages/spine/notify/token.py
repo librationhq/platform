@@ -164,9 +164,19 @@ def _inspect_cursor_health(cur: object) -> None:
 def _require_canonical_uuid_safe(value: object, *, field: str) -> str:
     """Require an exact `str` or exact `uuid.UUID` and return canonical
     lowercase hyphenated RFC-4122 text without ever calling `__repr__`/`__str__`
-    on untrusted subclasses or arbitrary objects."""
+    on untrusted subclasses or arbitrary objects, and rejecting forged
+    `object.__new__(uuid.UUID)` instances with missing/non-int/out-of-range
+    `int` attributes."""
     t = type(value)
-    if t is not str and t is not uuid.UUID:
+    if t is uuid.UUID:
+        raw_int = getattr(value, "int", _UNSET)
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid initialized uuid.UUID "
+                "(128-bit integer required)"
+            )
+        return str(uuid.UUID(int=raw_int))
+    if t is not str:
         raise ValueError(
             f"{field} must be a valid UUID (exact str or uuid.UUID), "
             f"got {t.__name__!r}"
@@ -183,6 +193,11 @@ def _read_only_tx_if_idle(conn):
     tx_status = _inspect_conn_status(conn)
     if _TX_IDLE is not None and tx_status is _TX_IDLE:
         autocommit = getattr(conn, "autocommit", _UNSET)
+        if autocommit is _UNSET:
+            raise RuntimeError(
+                "database connection is IDLE without an autocommit flag; "
+                "refusing to assume autocommit mode"
+            )
         t_ac = type(autocommit)
         if autocommit is False or (t_ac is int and autocommit == 0):
             with conn.transaction():
@@ -193,7 +208,6 @@ def _read_only_tx_if_idle(conn):
         if (
             autocommit is True
             or (t_ac is int and autocommit != 0)
-            or autocommit is _UNSET
             or _is_unittest_mock(autocommit)
         ):
             yield
@@ -828,6 +842,10 @@ def load_token(conn, *, tenant_id: str, token_id: str) -> ApprovalToken:
         # capability in the first place.
         raise ValueError(
             f"approval token {norm_token_id!r} was revoked at {revoked_at}")
+    if digest is None:
+        raise ValueError(
+            f"approval token {norm_token_id!r} carries no digest; "
+            "a token over nothing binds nothing")
     return ApprovalToken(
         _ISSUED, tenant_id=normalize_db_uuid(returned_tenant_id),
         approval_id=norm_approval_id,

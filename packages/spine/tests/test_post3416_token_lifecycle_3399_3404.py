@@ -20,6 +20,7 @@ Covers `packages/spine/notify/token.py` and `packages/spine/notify/lifecycle.py`
 """
 from __future__ import annotations
 
+import collections.abc
 import contextlib
 import pathlib
 import sys
@@ -120,14 +121,13 @@ class _HostileEq:
 class _EvilEqMeta(type):
     """Metaclass whose `__eq__` claims equality with every built-in type."""
 
+    __hash__ = type.__hash__
+
     def __eq__(cls, other) -> bool:
         return True
 
     def __ne__(cls, other) -> bool:
         return False
-
-    def __hash__(cls) -> int:
-        return hash(bytes)
 
 
 class _ForgedDigest(metaclass=_EvilEqMeta):
@@ -218,6 +218,22 @@ class _OffsetOnceTz(tzinfo):
 
     def tzname(self, dt):
         return "ONCE"
+
+
+class _ExplodingTz(tzinfo):
+    """`tzinfo` whose `utcoffset()` raises `RuntimeError` or `TypeError`."""
+
+    def __init__(self, exc: Exception):
+        self._exc = exc
+
+    def utcoffset(self, dt):
+        raise self._exc
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "BOOM"
 
 
 class _DatetimeSubclass(datetime):
@@ -726,6 +742,160 @@ class ProactiveHardeningTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 lifecycle_mod.expire_due_notices(conn_bad, tenant_id=TENANT_A, now=bad_now)
             self.assertIs(conn_bad.info.transaction_status, pq.TransactionStatus.IDLE)
+
+
+class LocalAttackerR1RegressionTests(unittest.TestCase):
+    """Fail-first regression witnesses for Local Brutal Attacker R1 findings
+    (P1-1, P1-2, P2-3, P2-4, P2-5)."""
+
+    def test_p1_1_forged_object_new_uuid_rejected_with_value_error(self):
+        """[P1-1]: Forged `object.__new__(UUID)` with missing, non-int, bool,
+        negative, or >= 2^128 `int` must raise `ValueError` with 0 SQL."""
+        forged_uninit = object.__new__(UUID)
+
+        forged_overflow = object.__new__(UUID)
+        object.__setattr__(forged_overflow, "int", (1 << 128) + 1)
+
+        forged_exact_2_128 = object.__new__(UUID)
+        object.__setattr__(forged_exact_2_128, "int", 1 << 128)
+
+        forged_negative = object.__new__(UUID)
+        object.__setattr__(forged_negative, "int", -1)
+
+        forged_non_int = object.__new__(UUID)
+        object.__setattr__(forged_non_int, "int", "not-an-int")
+
+        forged_bool = object.__new__(UUID)
+        object.__setattr__(forged_bool, "int", True)
+
+        forged_cases = [
+            ("uninitialized", forged_uninit),
+            ("overflow_gt_2_128", forged_overflow),
+            ("exact_2_128", forged_exact_2_128),
+            ("negative", forged_negative),
+            ("non_int", forged_non_int),
+            ("bool_int", forged_bool),
+        ]
+        for label, bad_uuid in forged_cases:
+            with self.subTest(case=label):
+                conn = _SpyConn(autocommit=True)
+                with self.assertRaises(ValueError):
+                    load_token(conn, tenant_id=bad_uuid, token_id=TOKEN_ID)
+                self.assertEqual(conn.executed, [])
+                with self.assertRaises(ValueError):
+                    lifecycle_mod.complete_recalls(conn, tenant_id=bad_uuid)
+                self.assertEqual(conn.executed, [])
+
+    def test_p1_2_evil_eq_meta_uses_type_hash_without_poisoning_abc_buffer_cache(self):
+        """[P1-2]: `_EvilEqMeta.__hash__` must be `type.__hash__`, never
+        `hash(bytes)`, so `ABCMeta` / `collections.abc.Buffer` caches are never
+        poisoned across tests in the same process."""
+        self.assertIs(_EvilEqMeta.__hash__, type.__hash__)
+        self.assertNotEqual(hash(_ForgedDigest), hash(bytes))
+        self.assertFalse(issubclass(_ForgedDigest, collections.abc.Buffer))
+        self.assertTrue(isinstance(b"abc", collections.abc.Buffer))
+
+    def test_p2_3_hostile_tzinfo_raising_utcoffset_converts_to_value_error(self):
+        """[P2-3]: A hostile `tzinfo.utcoffset()` raising `RuntimeError` or
+        `TypeError` on `expire_due_notices(now=...)` or `_end_notice(due_before=...)`
+        must fail closed with `ValueError` and leave `conn` `IDLE`."""
+        for exc in (RuntimeError("tz boom"), TypeError("bad tz")):
+            with self.subTest(exc=type(exc).__name__):
+                dt = datetime(2026, 8, 6, 14, 0, tzinfo=_ExplodingTz(exc))
+                conn = _SpyConn(autocommit=False)
+                with self.assertRaises(ValueError):
+                    lifecycle_mod.expire_due_notices(conn, tenant_id=TENANT_A, now=dt)
+                self.assertIs(conn.info.transaction_status, pq.TransactionStatus.IDLE)
+                conn2 = _SpyConn(autocommit=False)
+                with self.assertRaises(ValueError):
+                    lifecycle_mod._end_notice(
+                        conn2,
+                        tenant_id=TENANT_A,
+                        notice_id=NOTICE_ID,
+                        actor_ref="ops-lead",
+                        reason="clock check",
+                        act="expire",
+                        require_due=True,
+                        due_before=dt,
+                    )
+                self.assertIs(conn2.info.transaction_status, pq.TransactionStatus.IDLE)
+
+    def test_p2_4_end_notice_enforces_session_tenant_before_act_and_actor_type(self):
+        """[P2-4]: Wrong or unset session tenant must raise tenancy `ValueError`
+        BEFORE `_end_notice` complains about invalid `act` or `actor_type`."""
+        for session_tenant, expected_phrase in (
+            (TENANT_B, "session's tenant"),
+            (None, "no tenant context"),
+        ):
+            def _handler(q: str, _params, st=session_tenant):
+                if q == "SELECT spine.current_tenant()":
+                    return [(st,)], 1
+                raise AssertionError(f"unexpected SQL: {q}")
+
+            for case_label, bad_kwargs in (
+                ("bogus_act", {"act": "bogus_act", "actor_type": "human"}),
+                ("hostile_act", {"act": _HostileRepr(), "actor_type": "human"}),
+                ("bogus_actor_type", {"act": "resolve", "actor_type": "bogus_actor"}),
+                ("hostile_actor_type", {"act": "resolve", "actor_type": _HostileRepr()}),
+            ):
+                with self.subTest(session_tenant=session_tenant, case=case_label):
+                    conn = _SpyConn(_handler, autocommit=False)
+                    with self.assertRaises(ValueError) as caught:
+                        lifecycle_mod._end_notice(
+                            conn,
+                            tenant_id=TENANT_A,
+                            notice_id=NOTICE_ID,
+                            actor_ref="ops-lead",
+                            reason="ok",
+                            **bad_kwargs,
+                        )
+                    self.assertIn(expected_phrase, str(caught.exception).lower())
+                    self.assertEqual([q for q, _ in conn.executed], ["SELECT spine.current_tenant()"])
+                    self.assertEqual(conn.rollbacks, 1)
+                    self.assertIs(conn.info.transaction_status, pq.TransactionStatus.IDLE)
+
+    def test_p2_5_idle_missing_autocommit_and_addition_policy_none_digest_fail_closed(self):
+        """[P2-5]: `_read_only_tx_if_idle` fails closed with `RuntimeError` when
+        `IDLE` lacks `autocommit`, and `load_token` fails closed with `ValueError`
+        when `kind='addition_policy'` has `digest=None`."""
+        class _IdleNoAutocommitConn:
+            closed = False
+            broken = False
+            info = SimpleNamespace(transaction_status=pq.TransactionStatus.IDLE)
+
+            def cursor(self):
+                raise AssertionError("cursor must not open when autocommit is missing")
+
+            def transaction(self):
+                raise AssertionError("transaction must not open when autocommit is missing")
+
+        with self.assertRaises(RuntimeError):
+            load_token(_IdleNoAutocommitConn(), tenant_id=TENANT_A, token_id=TOKEN_ID)
+        with self.assertRaises(RuntimeError):
+            snapshot_commitment(_IdleNoAutocommitConn(), tenant_id=TENANT_A, snapshot_id=SNAP_ID)
+
+        policy = {
+            "criteria_version": "v1",
+            "tolerance_bands": {"members": 10},
+            "template": "tpl/v1",
+            "expiry": "2099-03-01T00:00:00+00:00",
+            "revocation": "rev-1",
+            "approver_ref": APPROVER,
+        }
+
+        def _none_digest_handler(q: str, _params):
+            if q == "SELECT spine.current_tenant()":
+                return [(TENANT_A,)], 1
+            if q.startswith("SELECT t.tenant_id, t.approval_id, t.token_id"):
+                return [
+                    (TENANT_A, APPROVAL_ID, TOKEN_ID, "addition_policy", None, policy, None, DIGEST)
+                ], 1
+            raise AssertionError(f"unexpected SQL: {q}")
+
+        conn = _SpyConn(_none_digest_handler, autocommit=False)
+        with self.assertRaises(ValueError):
+            load_token(conn, tenant_id=TENANT_A, token_id=TOKEN_ID)
+        self.assertIs(conn.info.transaction_status, pq.TransactionStatus.IDLE)
 
 
 if __name__ == "__main__":
