@@ -1547,5 +1547,373 @@ class TestBatch53YAttackerRound1Cures(unittest.TestCase):
                 dispatch_mod.current_epoch(conn_b, tenant_id=TENANT_A, notice_id=bad_nid)
 
 
+class TestBatch53YSideKickRound1Cures(unittest.TestCase):
+    """Fail-first regression witnesses for Side-Kick Round 1 [P1-1], [P1-2], [P1-3]."""
+
+    def test_p1_1_is_notice_sendable_for_thaw_matches_verified_signed_words_and_preserves_dc(self):
+        """[P1-1]: `_is_notice_sendable_for_thaw()` delegates to `send.verified_signed_words()`
+        so CRLF / LF / NUL / bidi override / depth-120 nested JSONB / subclassed artifacts
+        NEVER return True and NEVER consume fresh over_cap_send DC grants in verify_hold_epoch()."""
+        from packages.spine.notify.compose import artifact_hash
+        from packages.spine.notify import send as send_mod
+
+        class _NeverQueryCur:
+            def execute(self, sql, params=None):
+                raise AssertionError(f"must reject malformed seal before querying DB: {sql}")
+
+            def fetchone(self):
+                raise AssertionError("must not fetch")
+
+        class _SubDict(dict):
+            pass
+
+        def _deep_slots(depth: int):
+            cur: dict = {"leaf": "ok"}
+            for _ in range(depth):
+                cur = {"n": cur}
+            return cur
+
+        def _make_signed(rendered_body: str, slots: dict):
+            own = ("v1", "tmpl-1", slots, "Stay clear")
+            art = {
+                "recipient_count": 100,
+                "criteria_version": "v1",
+                "snapshot_id": SNAPSHOT_A,
+                "criteria_trace": [],
+                "sample": [],
+                "sample_suppressed": False,
+                "k_threshold": 5,
+                "template_release": own[0],
+                "template_id": own[1],
+                "template_slots": own[2],
+                "instruction": own[3],
+                "rendered_body": rendered_body,
+                "link_rule": "per-person-token",
+            }
+            return art, artifact_hash(art), own
+
+        bad_cases = [
+            ("crlf", *_make_signed("Cedar Hall\r\nSubject: spoof", {"hall": "Cedar"})),
+            ("lf", *_make_signed("Cedar Hall\nsecond line", {"hall": "Cedar"})),
+            ("nul", *_make_signed("Cedar Hall\x00advisory", {"hall": "Cedar"})),
+            ("bidi_rlo", *_make_signed("Cedar Hall \u202e advisory", {"hall": "Cedar"})),
+            ("depth_120", *_make_signed("Cedar Hall advisory", _deep_slots(120))),
+        ]
+        # Also test dict subclass wrapping an otherwise valid signed artifact.
+        ok_art, ok_hash, ok_own = _make_signed("Cedar Hall advisory", {"hall": "Cedar"})
+        bad_cases.append(("dict_subclass", _SubDict(ok_art), ok_hash, ok_own))
+
+        for label, art, rhash, own in bad_cases:
+            with self.subTest(case=label):
+                with self.assertRaises(send_mod.MalformedSeal):
+                    send_mod.verified_signed_words(NOTICE_A, art, rhash, own)
+                self.assertFalse(
+                    dispatch_mod._is_notice_sendable_for_thaw(
+                        _NeverQueryCur(),
+                        tenant_id=TENANT_A,
+                        artifact=art,
+                        rendering_hash=rhash,
+                        own_content=own,
+                    ),
+                    f"_is_notice_sendable_for_thaw drifted from verified_signed_words on {label}",
+                )
+
+        # End-to-end verify_hold_epoch check: sealed CRLF and depth-120 artifacts MUST
+        # NOT consume a fresh over_cap_send dual-control grant even when stamp_thaw=True,
+        # budget_available=True, and routable_channels=['sms'] is due!
+        for label in ("crlf", "depth_120"):
+            _, bad_art, bad_hash, bad_own = next(c for c in bad_cases if c[0] == label)
+            with self.subTest(verify_hold_epoch_case=label):
+                consume_calls: list[str] = []
+                require_calls: list[str] = []
+
+                def _h(sql, params, _in_tx):
+                    if sql == "SELECT clock_timestamp()":
+                        return [(NOW_UTC,)]
+                    if sql.startswith("SELECT n.state, n.approval_id, a.artifact->>'snapshot_id'"):
+                        return [(
+                            "notice_active", APPROVAL_A, SNAPSHOT_A, None, False,
+                            "dean-rivera", bad_art, bad_hash,
+                            bad_own[0], bad_own[1], bad_own[2], bad_own[3], False,
+                        )]
+                    if sql.startswith("SELECT EXISTS(SELECT 1 FROM spine.approval_tokens"):
+                        return [(False, True)]
+                    if "policy_key = 'blast_radius_cap'" in sql:
+                        return [({"cap": 10, "window_seconds": 3600},)]
+                    if "policy_key = 'global_send_freeze'" in sql:
+                        return [({"frozen": False},)]
+                    if "FROM spine.tenant_send_freeze" in sql:
+                        return [(False,)]
+                    if "SELECT recipient_count FROM spine.impact_snapshots" in sql:
+                        return [(100,)]
+                    if "SELECT inclusion_traces FROM spine.impact_snapshots" in sql:
+                        return [([{"reason_refs": [REASON_REF_A]}],)]
+                    if "FROM spine.delivery_projections" in sql:
+                        return [(True,)]
+                    if sql.startswith("SELECT state FROM spine.dual_control_requests"):
+                        return [("countersigned",)]
+                    return []
+
+                conn = _StrictConn(session_tenant=TENANT_A, handler=_h)
+                fake_dec = mock.Mock(allowed=True, reason="")
+                with mock.patch.object(
+                    dispatch_mod, "read_cap_policy", return_value=(10, 3600, 1),
+                ), mock.patch.object(
+                    dispatch_mod, "check_windowed_aggregate_cap",
+                    return_value=(fake_dec, NOW_UTC),
+                ), mock.patch.object(
+                    dispatch_mod, "lock_tenant_aggregate_cap", return_value=None,
+                ), mock.patch.object(
+                    dispatch_mod._dual_control, "_consume_dual_control_in_tx",
+                    side_effect=lambda *a, **kw: consume_calls.append("consume"),
+                ), mock.patch.object(
+                    dispatch_mod._dual_control, "_require_dual_control_in_tx",
+                    side_effect=lambda *a, **kw: require_calls.append("require"),
+                ):
+                    dispatch_mod.verify_hold_epoch(
+                        conn,
+                        tenant_id=TENANT_A,
+                        notice_id=NOTICE_A,
+                        window_clock=NOW_UTC,
+                        stamp_thaw=True,
+                        budget_available=True,
+                        routable_channels=["sms"],
+                        due_clock=NOW_UTC,
+                        dual_control_request_id=DC_A,
+                        dual_control_now=NOW_UTC,
+                    )
+                self.assertEqual(consume_calls, [], f"{label} must NOT consume fresh DC grant")
+                self.assertEqual(require_calls, ["require"])
+
+    def test_p1_2_proceed_to_wire_in_tx_unpinned_enforces_shield_and_deactivated_in_acyclic_order(self):
+        """[P1-2]: `proceed_to_wire_in_tx()` with `pinned_dc_id=None` enforces
+        `_resolve_executor_actor(..., lock_roles=True)` (blocking Ruling-140 shield
+        seats and deactivated operators) in strictly acyclic lock order before
+        `UPDATE spine.outbox`."""
+        op_shield_id = "11111111-1111-4111-8111-111111110140"
+        op_retired_id = "11111111-1111-4111-8111-111111110141"
+        op_active_id = "11111111-1111-4111-8111-111111110142"
+
+        def _make_tx_conn(actor_rows, *, is_shield: bool):
+            events: list[str] = []
+
+            def _h(sql, params, _in_tx):
+                s = " ".join(sql.split())
+                if s.startswith("UPDATE spine.outbox"):
+                    events.append("update_outbox")
+                    return ([], 1)
+                if "pg_advisory_xact_lock" in s:
+                    events.append("advisory_lock")
+                    return [(None,)]
+                if "FROM spine.notices" in s:
+                    return [("approved", APPROVAL_A)]
+                if "FROM spine.operators" in s and "FOR SHARE" in s:
+                    events.append("operators_for_share")
+                    return actor_rows
+                if "LOCK TABLE spine.operator_roles IN SHARE MODE" in s:
+                    events.append("lock_operator_roles")
+                    return []
+                if "FROM spine.operator_roles" in s:
+                    return [(is_shield,)]
+                return []
+
+            conn = _StrictConn(
+                session_tenant=TENANT_A,
+                tx_status=TransactionStatus.INTRANS,
+                handler=_h,
+            )
+            return conn, events
+
+        fake_dec = mock.Mock(allowed=True, reason="")
+
+        # 1. Ruling-140 shield seat promoted mid-lease -> ShieldSeatRefused, ZERO outbox UPDATE
+        conn_sh, ev_sh = _make_tx_conn([(op_shield_id, "shield-officer", True)], is_shield=True)
+        with mock.patch.object(
+            dispatch_mod, "read_cap_policy", return_value=(100, 3600, 1),
+        ), mock.patch.object(
+            dispatch_mod, "check_windowed_aggregate_cap", return_value=(fake_dec, NOW_UTC),
+        ):
+            with self.assertRaises(roles_mod.ShieldSeatRefused):
+                dispatch_mod.proceed_to_wire_in_tx(
+                    conn_sh.cursor(),
+                    tenant_id=TENANT_A,
+                    outbox_id=OUTBOX_A,
+                    claimant="shield-officer",
+                    notice_id=NOTICE_A,
+                    pinned_approval_id=APPROVAL_A,
+                    window_clock=NOW_UTC,
+                    pinned_dc_id=None,
+                )
+        self.assertNotIn("update_outbox", ev_sh)
+        self.assertIn("operators_for_share", ev_sh)
+        self.assertIn("lock_operator_roles", ev_sh)
+
+        # 2. Deactivated operator mid-lease -> PermissionError, ZERO outbox UPDATE
+        conn_ret, ev_ret = _make_tx_conn([(op_retired_id, "retired-op", False)], is_shield=False)
+        with mock.patch.object(
+            dispatch_mod, "read_cap_policy", return_value=(100, 3600, 1),
+        ), mock.patch.object(
+            dispatch_mod, "check_windowed_aggregate_cap", return_value=(fake_dec, NOW_UTC),
+        ):
+            with self.assertRaises(PermissionError):
+                dispatch_mod.proceed_to_wire_in_tx(
+                    conn_ret.cursor(),
+                    tenant_id=TENANT_A,
+                    outbox_id=OUTBOX_A,
+                    claimant="retired-op",
+                    notice_id=NOTICE_A,
+                    pinned_approval_id=APPROVAL_A,
+                    window_clock=NOW_UTC,
+                    pinned_dc_id=None,
+                )
+        self.assertNotIn("update_outbox", ev_ret)
+        self.assertIn("operators_for_share", ev_ret)
+
+        # 3. Active non-shield operator -> succeeds in strictly acyclic lock order!
+        conn_ok, ev_ok = _make_tx_conn([(op_active_id, "active-op", True)], is_shield=False)
+        with mock.patch.object(
+            dispatch_mod, "read_cap_policy", return_value=(100, 3600, 1),
+        ), mock.patch.object(
+            dispatch_mod, "check_windowed_aggregate_cap", return_value=(fake_dec, NOW_UTC),
+        ):
+            res = dispatch_mod.proceed_to_wire_in_tx(
+                conn_ok.cursor(),
+                tenant_id=TENANT_A,
+                outbox_id=OUTBOX_A,
+                claimant="active-op",
+                notice_id=NOTICE_A,
+                pinned_approval_id=APPROVAL_A,
+                window_clock=NOW_UTC,
+                pinned_dc_id=None,
+            )
+        self.assertIsNone(res)
+        self.assertEqual(
+            ev_ok,
+            ["advisory_lock", "operators_for_share", "lock_operator_roles", "update_outbox"],
+        )
+
+    def test_p1_3_wire_time_shield_and_permission_error_release_outbox_claim(self):
+        """[P1-3]: Every wire-time ShieldSeatRefused / PermissionError in
+        prepare_proceed_to_wire() and proceed_to_wire() calls `_release()` before
+        re-raising so spine.outbox is never permanently stranded in `state='claimed'`."""
+        pinned_epoch = {
+            "approval": {"approval_id": APPROVAL_A, "live_tokens": ["t1"], "signed_snapshot_id": SNAPSHOT_A},
+            "freeze_state": {"stored": True, "global": {"frozen": False, "version": 1}, "tenant": {"frozen": False, "version": 1}},
+            "policy_cap": {"cap": 100},
+            "graph_release": "rel-1",
+        }
+
+        def _claimed_conn():
+            def _h(sql, params, _in_tx):
+                if "FROM spine.outbox" in sql:
+                    return [({"notice_id": NOTICE_A}, pinned_epoch, "claimed", "worker-1")]
+                if "FROM spine.notices" in sql:
+                    return [("approved", APPROVAL_A)]
+                return []
+
+            return _StrictConn(session_tenant=TENANT_A, handler=_h)
+
+        for exc_cls, exc_inst in (
+            (roles_mod.ShieldSeatRefused, roles_mod.ShieldSeatRefused()),
+            (PermissionError, PermissionError("operator deactivated")),
+        ):
+            # (a) prepare_proceed_to_wire: initial current_epoch raises
+            with self.subTest(path="prepare.initial_current_epoch", exc=exc_cls.__name__):
+                releases: list[tuple] = []
+                conn = _claimed_conn()
+                with mock.patch.object(
+                    dispatch_mod, "current_epoch", side_effect=exc_inst,
+                ), mock.patch.object(
+                    dispatch_mod, "_release", side_effect=lambda *a: releases.append(a),
+                ):
+                    with self.assertRaises(exc_cls):
+                        dispatch_mod.prepare_proceed_to_wire(
+                            conn, tenant_id=TENANT_A, outbox_id=OUTBOX_A, claimant="worker-1",
+                        )
+                self.assertEqual(len(releases), 1)
+                self.assertEqual(releases[0][1:], (TENANT_A, OUTBOX_A, "worker-1"))
+
+            # (b) prepare_proceed_to_wire: AggregateCapExceeded -> _has_valid_unpinned_over_cap_grant_in_tx raises
+            with self.subTest(path="prepare.unpinned_grant_check", exc=exc_cls.__name__):
+                releases = []
+                conn = _claimed_conn()
+                fake_denied = mock.Mock(allowed=False, reason="over cap")
+                with mock.patch.object(
+                    dispatch_mod, "current_epoch",
+                    side_effect=dispatch_mod.AggregateCapExceeded("over cap", decision=fake_denied),
+                ), mock.patch.object(
+                    dispatch_mod, "lock_tenant_aggregate_cap", return_value=None,
+                ), mock.patch.object(
+                    dispatch_mod, "read_cap_policy", return_value=(10, 3600, 1),
+                ), mock.patch.object(
+                    dispatch_mod, "check_windowed_aggregate_cap",
+                    return_value=(fake_denied, NOW_UTC),
+                ), mock.patch.object(
+                    dispatch_mod, "_has_valid_unpinned_over_cap_grant_in_tx",
+                    side_effect=exc_inst,
+                ), mock.patch.object(
+                    dispatch_mod, "_release", side_effect=lambda *a: releases.append(a),
+                ):
+                    with self.assertRaises(exc_cls):
+                        dispatch_mod.prepare_proceed_to_wire(
+                            conn,
+                            tenant_id=TENANT_A,
+                            outbox_id=OUTBOX_A,
+                            claimant="worker-1",
+                            dual_control_request_id=DC_A,
+                        )
+                self.assertEqual(len(releases), 1)
+                self.assertEqual(releases[0][1:], (TENANT_A, OUTBOX_A, "worker-1"))
+
+            # (c) prepare_proceed_to_wire: AggregateCapExceeded -> recheck_allowed -> second current_epoch raises
+            with self.subTest(path="prepare.recheck_current_epoch", exc=exc_cls.__name__):
+                releases = []
+                conn = _claimed_conn()
+                fake_denied = mock.Mock(allowed=False, reason="over cap")
+                fake_ok = mock.Mock(allowed=True, reason="")
+                with mock.patch.object(
+                    dispatch_mod, "current_epoch",
+                    side_effect=[
+                        dispatch_mod.AggregateCapExceeded("over cap", decision=fake_denied),
+                        exc_inst,
+                    ],
+                ), mock.patch.object(
+                    dispatch_mod, "lock_tenant_aggregate_cap", return_value=None,
+                ), mock.patch.object(
+                    dispatch_mod, "read_cap_policy", return_value=(100, 3600, 1),
+                ), mock.patch.object(
+                    dispatch_mod, "check_windowed_aggregate_cap",
+                    return_value=(fake_ok, NOW_UTC),
+                ), mock.patch.object(
+                    dispatch_mod, "_release", side_effect=lambda *a: releases.append(a),
+                ):
+                    with self.assertRaises(exc_cls):
+                        dispatch_mod.prepare_proceed_to_wire(
+                            conn, tenant_id=TENANT_A, outbox_id=OUTBOX_A, claimant="worker-1",
+                        )
+                self.assertEqual(len(releases), 1)
+                self.assertEqual(releases[0][1:], (TENANT_A, OUTBOX_A, "worker-1"))
+
+            # (d) proceed_to_wire: proceed_to_wire_in_tx raises ShieldSeatRefused / PermissionError
+            with self.subTest(path="proceed_to_wire.in_tx", exc=exc_cls.__name__):
+                releases = []
+                conn = _claimed_conn()
+                with mock.patch.object(
+                    dispatch_mod, "prepare_proceed_to_wire",
+                    return_value=(NOTICE_A, pinned_epoch),
+                ), mock.patch.object(
+                    dispatch_mod, "proceed_to_wire_in_tx",
+                    side_effect=exc_inst,
+                ), mock.patch.object(
+                    dispatch_mod, "_release", side_effect=lambda *a: releases.append(a),
+                ):
+                    with self.assertRaises(exc_cls):
+                        dispatch_mod.proceed_to_wire(
+                            conn, tenant_id=TENANT_A, outbox_id=OUTBOX_A, claimant="worker-1",
+                        )
+                self.assertEqual(len(releases), 1)
+                self.assertEqual(releases[0][1:], (TENANT_A, OUTBOX_A, "worker-1"))
+
+
 if __name__ == "__main__":
     unittest.main()

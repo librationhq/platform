@@ -172,7 +172,6 @@ from packages.spine.notify.aggregate_cap import (
     stamp_aggregate_cap_hold,
     stamp_notice_thaw,
 )
-from packages.spine.notify.compose import artifact_hash
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
 
@@ -893,31 +892,31 @@ def _is_notice_sendable_for_thaw(
     artifact,
     rendering_hash,
     own_content: tuple,
+    notice_id: str | None = None,
 ) -> bool:
     """Return True iff the notice's immutable signed words and snapshot pass
-    the exact sendability checks `send.check_sendable` enforces.
+    the exact sendability checks `send.check_sendable` / `send.verified_signed_words`
+    enforce.
 
-    Used only to avoid stamping a `thaw_at` cap reservation for an unsendable
-    notice whose drive will immediately refuse in `check_sendable` with zero
-    messages leaving the wire (#655). Does not raise: `release_deferred` still
+    Used only to avoid stamping a `thaw_at` cap reservation (or consuming a
+    fresh `over_cap_send` dual-control grant) for an unsendable notice whose
+    drive will immediately refuse in `check_sendable` with zero messages
+    leaving the wire (#655, #3247). Does not raise: `release_deferred` still
     runs `check_sendable` and records `words_refused`.
     """
+    from packages.spine.notify import send as _send
+
     tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
-    if not isinstance(artifact, dict) or rendering_hash is None:
-        return False
-    if not isinstance(rendering_hash, (bytes, bytearray, memoryview)):
-        return False
-    if artifact.get("rendered_body") is None:
+    if rendering_hash is None:
         return False
     try:
-        computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
-    except (KeyError, TypeError, AttributeError, ValueError, UnicodeEncodeError):
-        return False
-    if computed != sealed:
-        return False
-    if [artifact.get(k) for k in ("template_release", "template_id",
-                                  "template_slots", "instruction")] \
-            != list(own_content):
+        _send.verified_signed_words(
+            notice_id or "",
+            artifact,
+            rendering_hash,
+            own_content,
+        )
+    except (_send.Unsendable, RecursionError):
         return False
     snap_id = artifact.get("snapshot_id")
     try:
@@ -1317,6 +1316,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     artifact=artifact,
                     rendering_hash=rendering_hash,
                     own_content=own_content,
+                    notice_id=notice_id,
                 )
             return notice_sendable_memo
 
@@ -2346,7 +2346,7 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                                 or "rolling-window aggregate cap exceeded",
                                 decision=fresh_dec,
                             )
-        except (EpochStale, NotFictional):
+        except (EpochStale, NotFictional, _roles.ShieldSeatRefused, PermissionError):
             _release(conn, tenant_id, outbox_id, claimant)
             raise
         if fresh_refusal is not None:
@@ -2358,10 +2358,10 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                     conn, tenant_id=tenant_id, notice_id=notice_id,
                     **epoch_kwargs
                 )
-            except EpochStale:
+            except (EpochStale, _roles.ShieldSeatRefused, PermissionError):
                 _release(conn, tenant_id, outbox_id, claimant)
                 raise
-    except EpochStale:
+    except (EpochStale, _roles.ShieldSeatRefused, PermissionError):
         _release(conn, tenant_id, outbox_id, claimant)
         raise
     if _canonical(now_epoch) != _canonical(pinned):
@@ -2544,6 +2544,21 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
                 f"over-cap dual-control consumption refused before wire: {exc}"
             ) from exc
         dc_by = consumed_dc.consumed_by_ref
+    else:
+        # #3247 (Side-Kick R1 [P1-2]): Enforce Ruling-140 shield-seat exclusion
+        # and active-operator status unconditionally at the wire even when
+        # `pinned_dc_id is None` (under-cap or two-human notices), strictly in
+        # acyclic lock order (`advisory_lock -> operators FOR SHARE ->
+        # LOCK TABLE operator_roles IN SHARE MODE -> outbox -> cards -> notices
+        # -> tenants`).
+        _dual_control._resolve_executor_actor(
+            cur.connection,
+            tenant_id=tenant_id,
+            executor=claimant,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            require_human=False,
+            lock_roles=True,
+        )
 
     # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
     # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
@@ -2879,7 +2894,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                          if dual_control_request_id is not None else {})))
             if cap_refusal is None and fictional_only:
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
-    except (EpochStale, NotFictional):
+    except (EpochStale, NotFictional, _roles.ShieldSeatRefused, PermissionError):
         _release(conn, tenant_id, outbox_id, claimant)
         raise
     if cap_refusal is not None:

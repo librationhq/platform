@@ -636,6 +636,143 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
             self.assertEqual(cur.fetchone(), (APPROVER_T1, "knocked on residence hall door"))
         fold_staging(self.admin, tenant_id=T1)
 
+    def test_3247_sidekick_r1_wire_time_midlease_demotion_and_shield_release(self):
+        """#3247 Side-Kick R1 ([P1-1], [P1-2], [P1-3]) on live PG18 (`spine_app` + FORCE RLS):
+        1. [P1-2]+[P1-3]: An operator who claims an under-cap notice (`pinned_dc_id=None`)
+           and is deactivated mid-lease is refused with `PermissionError` in
+           `proceed_to_wire()` and the outbox row is durably released back to `'pending'`.
+        2. [P1-2]+[P1-3]: An operator who claims an under-cap notice (`pinned_dc_id=None`)
+           and is promoted to Ruling-140 `shield_officer` mid-lease is refused with
+           `ShieldSeatRefused` in `proceed_to_wire()` (and direct `proceed_to_wire_in_tx()`)
+           and the outbox row is durably released back to `'pending'`.
+        3. [P1-1]: `_is_notice_sendable_for_thaw()` refuses sealed CRLF and depth-120
+           artifacts pointing to a live PG18 snapshot, matching `send.verified_signed_words()`."""
+        from packages.spine.notify.compose import artifact_hash
+        from packages.spine.notify import send as send_mod
+
+        # 1. Mid-lease operator deactivation on T1 (under-cap, pinned_dc_id=None)
+        op_deact = "op-53y-midlease-deact"
+        _c1, n1, o1, _h1, a1 = self._seed_approved_notice(
+            tenant_id=T1, sfx="r1-deact", people=2,
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash, active) VALUES (%s, %s, 'Midlease Deact 53Y', "
+                "crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO UPDATE SET active = true",
+                (T1, op_deact),
+            )
+        app_t1 = self._app_conn(T1, autocommit=True)
+        dispatch_mod.claim_for_send(
+            app_t1, tenant_id=T1, outbox_id=o1, claimant=op_deact, lease_seconds=60,
+        )
+        with app_t1.cursor() as cur:
+            cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s", (o1,))
+            self.assertEqual(cur.fetchone()[0], "claimed")
+
+        # Deactivate operator mid-lease
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+            cur.execute(
+                "UPDATE spine.operators SET active = false "
+                "WHERE tenant_id = %s AND handle = %s",
+                (T1, op_deact),
+            )
+        with self.assertRaises(PermissionError):
+            dispatch_mod.proceed_to_wire(
+                app_t1, tenant_id=T1, outbox_id=o1, claimant=op_deact,
+            )
+        with app_t1.cursor() as cur:
+            cur.execute("SELECT state, claimant FROM spine.outbox WHERE outbox_id = %s", (o1,))
+            self.assertEqual(cur.fetchone(), ("pending", None))
+
+        # 2. Mid-lease promotion to Ruling-140 shield_officer on synthetic T2 (under-cap, pinned_dc_id=None)
+        op_shield_promo = "op-53y-t2-shield-promo"
+        _c2, n2, o2, _h2, a2 = self._seed_approved_notice(
+            tenant_id=T2, sfx="r1-shield", people=2,
+        )
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute(
+                "INSERT INTO spine.operators (tenant_id, handle, display_name, "
+                "password_hash, active) VALUES (%s, %s, 'Shield Promo 53Y', "
+                "crypt('meridian-sandbox', gen_salt('bf')), true) "
+                "ON CONFLICT (tenant_id, handle) DO UPDATE SET active = true",
+                (T2, op_shield_promo),
+            )
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+        app_t2 = self._app_conn(T2, autocommit=True)
+        dispatch_mod.claim_for_send(
+            app_t2, tenant_id=T2, outbox_id=o2, claimant=op_shield_promo, lease_seconds=60,
+        )
+        # Promote to Ruling-140 shield_officer mid-lease
+        with self.admin.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T2,))
+            cur.execute(
+                "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) "
+                "VALUES (%s, %s, 'shield_officer', NULL, 'test:batch53y') "
+                "ON CONFLICT DO NOTHING",
+                (T2, op_shield_promo),
+            )
+            self.assertTrue(roles_mod.is_shield_seat(cur, T2, op_shield_promo))
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+
+        # Direct proceed_to_wire_in_tx refuses ShieldSeatRefused before UPDATE spine.outbox
+        with app_t2.transaction(), app_t2.cursor() as cur:
+            with self.assertRaises(roles_mod.ShieldSeatRefused):
+                dispatch_mod.proceed_to_wire_in_tx(
+                    cur, tenant_id=T2, outbox_id=o2, claimant=op_shield_promo,
+                    notice_id=n2, pinned_approval_id=a2, pinned_dc_id=None,
+                )
+        # Full proceed_to_wire refuses ShieldSeatRefused AND durably releases claim -> 'pending'
+        with self.assertRaises(roles_mod.ShieldSeatRefused):
+            dispatch_mod.proceed_to_wire(
+                app_t2, tenant_id=T2, outbox_id=o2, claimant=op_shield_promo,
+            )
+        with app_t2.cursor() as cur:
+            cur.execute("SELECT state, claimant FROM spine.outbox WHERE outbox_id = %s", (o2,))
+            self.assertEqual(cur.fetchone(), ("pending", None))
+
+        # 3. [P1-1]: _is_notice_sendable_for_thaw parity with verified_signed_words on live snapshot
+        with app_t1.cursor() as cur:
+            cur.execute(
+                "SELECT a.artifact, n.template_release, n.template_id, "
+                "n.template_slots, n.instruction "
+                "FROM spine.notices n JOIN spine.approvals a "
+                "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (T1, n1),
+            )
+            base_art, *base_own = cur.fetchone()
+            crlf_art = dict(base_art, rendered_body="Cedar Hall\r\nBcc: spoof")
+            crlf_hash = artifact_hash(crlf_art)
+            with self.assertRaises(send_mod.MalformedSeal):
+                send_mod.verified_signed_words(n1, crlf_art, crlf_hash, base_own)
+            self.assertFalse(
+                dispatch_mod._is_notice_sendable_for_thaw(
+                    cur, tenant_id=T1, artifact=crlf_art,
+                    rendering_hash=crlf_hash, own_content=tuple(base_own),
+                    notice_id=n1,
+                )
+            )
+            deep: dict = {"leaf": "ok"}
+            for _ in range(120):
+                deep = {"n": deep}
+            deep_art = dict(base_art, template_slots=deep)
+            deep_own = (base_own[0], base_own[1], deep, base_own[3])
+            deep_hash = artifact_hash(deep_art)
+            with self.assertRaises(send_mod.MalformedSeal):
+                send_mod.verified_signed_words(n1, deep_art, deep_hash, deep_own)
+            self.assertFalse(
+                dispatch_mod._is_notice_sendable_for_thaw(
+                    cur, tenant_id=T1, artifact=deep_art,
+                    rendering_hash=deep_hash, own_content=deep_own,
+                    notice_id=n1,
+                )
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
