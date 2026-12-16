@@ -845,12 +845,16 @@ class Issue3193AppealElevatedShieldOfflineTest(unittest.TestCase):
                 )
 
                 ccur = _SeqConn(
-                    lambda _sql, _p, _refs=refs: (
-                        "__rows__",
-                        [(
-                            "shield-officer", None, None, None, OPENED_AT,
-                            False, True, _refs, self.OPERATORS,
-                        )],
+                    lambda sql, _p, _refs=refs: (
+                        (TENANT,)
+                        if sql == "SELECT spine.current_tenant()"
+                        else (
+                            "__rows__",
+                            [(
+                                "shield-officer", None, None, None, OPENED_AT,
+                                False, True, _refs, self.OPERATORS,
+                            )],
+                        )
                     )
                 ).cur
                 self.assertEqual(

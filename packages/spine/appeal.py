@@ -304,11 +304,12 @@ from packages.spine.tenancy import assert_session_tenant
 
 def _ensure_conn_healthy(conn) -> None:
     """Fail closed with `RuntimeError` when a real psycopg connection is
-    closed or in an unusable transaction state (`INERROR`, `ACTIVE`,
+    closed, broken, or in an unusable transaction state (`INERROR`, `ACTIVE`,
     `UNKNOWN`), while remaining compatible with offline test doubles and
     `MagicMock` connections (#3305)."""
-    if getattr(conn, "closed", False) is True:
-        raise RuntimeError("appeal database connection is closed")
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        raise RuntimeError("appeal database connection is closed or broken")
     if _PgTransactionStatus is None:
         return
     info = getattr(conn, "info", None)
@@ -463,7 +464,8 @@ def _stage(cur, tenant_id, card_id, literal, payload, actor) -> None:
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
         "payload) VALUES (%s, %s, %s, %s)",
         (tenant_id, card_id, literal, json.dumps({**payload,
-                                                  "_actor": actor})))
+                                                  "_actor": actor},
+                                                 allow_nan=False)))
 
 
 def _stage_under_the_lock(cur, tenant_id, card_id, literal, payload,
@@ -514,7 +516,7 @@ def _stage_under_the_lock(cur, tenant_id, card_id, literal, payload,
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
         "payload) VALUES (%s, %s, %s, %s) RETURNING created_at",
         (tenant_id, card_id, literal,
-         json.dumps({**payload, "_actor": actor})))
+         json.dumps({**payload, "_actor": actor}, allow_nan=False)))
     if cur.fetchone()[0] < floor:
         raise CardBusy("record_unkept", RECORD_UNKEPT)
 
@@ -1366,6 +1368,7 @@ def folds_her_next_contest(cur, *, tenant_id: str, report_id: str) -> bool:
     database's clock, as the fold's own. A contest whose words trip the
     wire steps the identity leg aside, so this says nothing of one."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
     report_id = require_canonical_uuid(report_id, field="report_id")
     cur.execute("SELECT EXISTS (SELECT 1 " + _SAME_IDENTITY_OPEN + ")",
                 {"t": tenant_id, "report": report_id,
@@ -1398,12 +1401,13 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         if report_id is None and (type(by) is not str
                                   or not has_visible_character(by)):
             raise ValueError("an appeal carries the identity that asks it")
+        _validate_storable_text(by, field="by")
         if type(words) is not str:
             raise ValueError("words must be an exact str")
-        if where is not None and type(where) is not str:
-            raise ValueError("where must be an exact str or None")
-        if when is not None and type(when) is not str:
-            raise ValueError("when must be an exact str or None")
+        _validate_storable_text(words, field="words")
+        _validate_storable_text(where, field="where")
+        _validate_storable_text(when, field="when")
+        _validate_provenance(provenance)
         card_id = None
         if report_id is not None:
             card_id, tier = _proved(cur, tenant_id, report_id)
@@ -1584,7 +1588,8 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             "opened_by, concerns, state, routed_to) VALUES ("
             "COALESCE(%s::uuid, gen_random_uuid()), %s, %s, %s, %s, %s, %s) "
             "RETURNING appeal_id",
-            (appeal_id, tenant_id, card_id, by, json.dumps(concerns),
+            (appeal_id, tenant_id, card_id, by,
+             json.dumps(concerns, allow_nan=False),
              "routed" if held_by else "opened", held_by))
         appeal_id = str(cur.fetchone()[0])
         # issue #634: her clock, from the moment the door received her
@@ -1614,8 +1619,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
 
 def _validate_storable_text(value: str | None, *, field: str) -> None:
     """Refuse non-exact-string, NUL, or lone-surrogate values before queuing
-    into `spine.intake_overflow` so poisoned rows cannot enter the queue and
-    dead-letter on drain."""
+    into `spine.intake_overflow` or writing to PostgreSQL text/JSONB columns."""
     if value is None:
         return
     if type(value) is not str:
@@ -1626,6 +1630,31 @@ def _validate_storable_text(value: str | None, *, field: str) -> None:
         value.encode("utf-8")
     except UnicodeEncodeError:
         raise ValueError(f"{field} is not encodable as UTF-8") from None
+
+
+def _validate_provenance(provenance: object) -> None:
+    """Require `provenance` to be `None` or an exact `dict` (rejecting `dict`
+    subclasses) whose keys and string values carry no NUL bytes or lone
+    UTF-16 surrogates."""
+    if provenance is None:
+        return
+    if type(provenance) is not dict:
+        raise ValueError("provenance must be an exact dict or None")
+    stack: list[object] = [provenance]
+    while stack:
+        cur_val = stack.pop()
+        if type(cur_val) is dict:
+            for k, v in cur_val.items():
+                if type(k) is not str:
+                    raise ValueError("provenance keys must be exact str")
+                _validate_storable_text(k, field="provenance")
+                stack.append(v)
+        elif isinstance(cur_val, dict):
+            raise ValueError("provenance must contain only exact dicts")
+        elif type(cur_val) in (list, tuple):
+            stack.extend(cur_val)
+        elif isinstance(cur_val, str):
+            _validate_storable_text(cur_val, field="provenance")
 
 
 def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
@@ -1661,6 +1690,9 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+        if type(provenance) is not dict:
+            raise ValueError("provenance must be an exact dict")
+        _validate_provenance(provenance)
         damper._validate(source_channel=channel, verification_tier="unverified",
                          content_text=words, provenance=provenance)
         _validate_storable_text(words, field="words")
@@ -1708,7 +1740,8 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                         "appeal": {
                             "where": None if report_id is not None else where,
                             "when": None if report_id is not None else when,
-                            "report_id": report_id}}),
+                            "report_id": report_id}},
+                                           allow_nan=False),
                      priority))
                 overflow_id, enqueued_at, not_before = cur.fetchone()
                 throttle_event = damper._build_throttle_payload(
@@ -1727,7 +1760,7 @@ def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                     "(tenant_id, card_id, literal, payload) "
                     "VALUES (%s, NULL, %s, %s)",
                     (tenant_id, damper.THROTTLE_EVENT_LITERAL,
-                     json.dumps(throttle_event)))
+                     json.dumps(throttle_event, allow_nan=False)))
             # ponytail: the overflow row is NOT a receipt — a queued appeal
             # gets no appeal id, as a queued report gets no report id
             # (door 5063's A4): once drained, an un-anchored one's author
@@ -2020,8 +2053,7 @@ def _settle(conn, tenant_id, appeal_id, *, by: str | None = None):
     with _read_tx(conn, repeatable_read=False):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            if by is not None and type(by) is not str:
-                raise ValueError("seat handle must be an exact str")
+            _validate_storable_text(by, field="by")
             appeal_id = _canonical_appeal_id(appeal_id)
             cur.execute(
                 "SELECT a.card_id, a.concerns ? 'report_id', a.created_at, a.state, "
@@ -2357,8 +2389,10 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
         raise ValueError(f"an appeal is answered in one of {OUTCOMES}")
     if type(by) is not str or not has_visible_character(by):
         raise ValueError("an answer is a named human's act")
+    _validate_storable_text(by, field="by")
     if type(reason) is not str or not has_visible_character(reason):
         raise ValueError("an answer carries its reason")
+    _validate_storable_text(reason, field="reason")
     if (outcome == "record_expired") != (policy is not None):
         raise ValueError(
             "record-expired cites the retention policy the record lawfully "
@@ -2367,12 +2401,13 @@ def answer_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
                                or not has_visible_character(policy)):
         raise ValueError(
             "record-expired cites a visible retention policy name")
+    _validate_storable_text(policy, field="policy")
     appeal_id = _canonical_appeal_id(appeal_id)
     canonical_checked_cards = None
     if checked_cards is not None:
-        if (isinstance(checked_cards, (str, bytes, bytearray))
-                or not isinstance(checked_cards, (list, tuple))):
-            raise ValueError("checked_cards must be a list of valid card UUIDs")
+        if type(checked_cards) not in (list, tuple):
+            raise ValueError(
+                "checked_cards must be a list or tuple of valid card UUIDs")
         canonical_checked_cards = [
             require_canonical_uuid(c, field="card_id")
             for c in checked_cards
@@ -2510,8 +2545,10 @@ def take_over_appeal(conn, *, tenant_id: str, appeal_id: str, by: str,
             assert_session_tenant(cur, tenant_id)
     if type(by) is not str or not has_visible_character(by):
         raise ValueError("a take-over is a named human's act")
+    _validate_storable_text(by, field="by")
     if type(reason) is not str or not has_visible_character(reason):
         raise ValueError("a take-over carries its reason")
+    _validate_storable_text(reason, field="reason")
     appeal_id = _canonical_appeal_id(appeal_id)
     card_id, anchored = _settle(conn, tenant_id, appeal_id, by=by)
     _ensure_conn_healthy(conn)
@@ -2660,6 +2697,7 @@ def contests(cur, *, tenant_id: str, report_id: str) -> tuple[str, ...]:
     after it is numbered one higher than before. The seat's list keeps
     `created_at`."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
     report_id = require_canonical_uuid(report_id, field="report_id")
     cur.execute(
         "SELECT " + _RECEIPT_HOLDER_SQL + ", "
@@ -2724,11 +2762,12 @@ def _said(held_by, outcome, answer) -> str:
     record-expired one citing its policy, never a date of the record — and
     that outcome's own why-not sentence (ruling 263), never another's."""
     said = HELD if held_by else UNHELD
-    if outcome is None or not isinstance(answer, dict):
+    if (type(outcome) is not str or outcome not in OUTCOME_WORDS
+            or type(answer) is not dict):
         return said
     policy = answer.get("policy")
     if outcome == "record_expired" and (
-            not isinstance(policy, str) or not has_visible_character(policy)):
+            type(policy) is not str or not has_visible_character(policy)):
         return said
     told = OUTCOME_WORDS[outcome].format(policy=policy)
     return said + " " + ANSWERED.format(outcome=told) + " " + WHY_NOT[outcome]
@@ -2753,8 +2792,7 @@ def open_appeals(conn, *, tenant_id: str, seat: str | None = None
     with _read_tx(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            if seat is not None and type(seat) is not str:
-                raise ValueError("seat must be an exact str or None")
+            _validate_storable_text(seat, field="seat")
             # tripwire first (§5.1a(iv)): a LIVE hold leads the list — ~~the
             # overlay not `none`~~, which grouped a released `handoff_confirmed`
             # with live holds (door 5049's A4)

@@ -220,8 +220,9 @@ class _TxCursor:
 
 
 class _TxConn:
-    """Psychopg3-like connection double tracking closed state, `TransactionStatus`,
-    implicit tx leaks, nested savepoints, and SQL parameter types."""
+    """Psychopg3-like connection double tracking closed/broken state,
+    `TransactionStatus`, implicit tx leaks, nested savepoints, and SQL
+    parameter types."""
 
     def __init__(
         self,
@@ -230,11 +231,13 @@ class _TxConn:
         autocommit: bool = False,
         initial_status: TransactionStatus = TransactionStatus.IDLE,
         closed: bool = False,
+        broken: bool = False,
         handler=None,
     ):
         self.session_tenant = session_tenant
         self.autocommit = autocommit
         self.closed = closed
+        self.broken = broken
         self.info = SimpleNamespace(transaction_status=initial_status)
         self.handler = handler or (lambda sql, params: None)
         self.sql_log: list[tuple[str, object]] = []
@@ -1054,6 +1057,274 @@ class Issue3306RecordRequestsTenancyAndHygieneTest(unittest.TestCase):
         mock_cur = mock_conn.cursor.return_value.__enter__.return_value
         mock_cur.fetchone.side_effect = [(T1,), (True,)]
         self.assertTrue(record_requests.fictional(mock_conn, T1))
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Brutal Local Attacker Round 1 Cures (4 P1 + 2 P2)
+# ═══════════════════════════════════════════════════════════════════════════
+class EvilList(list):
+    """Hostile `list` subclass with custom `__bool__` / `__iter__`."""
+
+
+class EvilTuple(tuple):
+    """Hostile `tuple` subclass."""
+
+
+class EvilDict(dict):
+    """Hostile `dict` subclass."""
+
+
+class Batch54JAttackerRound1CuresTest(unittest.TestCase):
+    """Fail-first regression witnesses for all 6 Attacker R1 findings."""
+
+    def test_p1_1_contests_and_folds_enforce_tenancy_before_report_id_and_receipt_stays_mock_safe(self):
+        for sess_t, expected_tok in ((None, "app.tenant_id"), (T2, "session's tenant")):
+            for fn_name, fn in (
+                ("contests", lambda c: appeal.contests(c, tenant_id=T1, report_id="not-a-uuid")),
+                (
+                    "folds_her_next_contest",
+                    lambda c: appeal.folds_her_next_contest(c, tenant_id=T1, report_id="not-a-uuid"),
+                ),
+            ):
+                conn = _TxConn(session_tenant=sess_t)
+                with self.subTest(fn=fn_name, sess=sess_t):
+                    with self.assertRaises(ValueError) as ctx:
+                        fn(conn.cursor())
+                    self.assertIn(expected_tok, str(ctx.exception))
+                    self.assertEqual([s for s, _ in conn.sql_log], ["SELECT spine.current_tenant()"])
+
+        # appeal.receipt() MUST stay MagicMock-safe (FLOOR-TEST test_member_words_python.py:136-139)
+        mcur = mock.MagicMock()
+        mcur.fetchone.return_value = (None, None, None)
+        self.assertEqual(appeal.receipt(mcur, tenant_id=T1, appeal_id=APPEAL_1), appeal.UNHELD)
+        self.assertEqual(mcur.execute.call_count, 1)
+        self.assertNotIn("current_tenant", mcur.execute.call_args.args[0])
+
+    def test_p1_2_record_requests_page_subject_kind_and_commit_purpose_validation(self):
+        bad_labels = (
+            ("str_subclass", PlainStrSub("unanswered")),
+            ("empty", ""),
+            ("whitespace", "   \t\n "),
+            ("nul", "un\x00answered"),
+            ("non_ascii", "café"),
+            ("int", 42),
+            ("none", None),
+        )
+        for label, bad in bad_labels:
+            with self.subTest(fn="page_subject", kind=label):
+                with self.assertRaises(ValueError):
+                    record_requests.page_subject(SALT, T1, bad, REQ_1)  # type: ignore[arg-type]
+            with self.subTest(fn="_commit", purpose=label):
+                with self.assertRaises(ValueError):
+                    record_requests._commit(SALT, T1, bad, REQ_1)  # type: ignore[arg-type]
+
+    def test_p1_3_answer_appeal_rejects_list_and_tuple_subclasses_for_checked_cards(self):
+        for bad_cards in (EvilList([CARD_1]), EvilList([]), EvilTuple((CARD_1,)), EvilTuple(())):
+            conn = _TxConn(session_tenant=T1)
+            with self.subTest(cards_type=type(bad_cards).__name__):
+                with self.assertRaises(ValueError):
+                    appeal.answer_appeal(
+                        conn,
+                        tenant_id=T1,
+                        appeal_id=APPEAL_1,
+                        by="ops-lead",
+                        outcome="covered",
+                        reason="Fictional reason.",
+                        checked_cards=bad_cards,  # type: ignore[arg-type]
+                    )
+                self.assertFalse(any("spine.appeals" in s or "spine.cards" in s for s, _ in conn.sql_log))
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_p1_4_nul_surrogate_sanitization_allow_nan_false_and_exact_dict_provenance(self):
+        # 1. NUL bytes and lone UTF-16 surrogates rejected post-tenancy across appeal.py & record_requests.py
+        for bad_txt in ("bad\x00text", "bad\ud800surrogate", "bad\udfffsurrogate"):
+            appeal_cases = (
+                (
+                    "open_appeal.by",
+                    lambda c, v=bad_txt: appeal.open_appeal(c, tenant_id=T1, by=v, words="ok"),
+                ),
+                (
+                    "open_appeal.words",
+                    lambda c, v=bad_txt: appeal.open_appeal(c, tenant_id=T1, by="a@example.edu", words=v),
+                ),
+                (
+                    "open_appeal.where",
+                    lambda c, v=bad_txt: appeal.open_appeal(
+                        c, tenant_id=T1, by="a@example.edu", words="ok", where=v
+                    ),
+                ),
+                (
+                    "open_appeal.when",
+                    lambda c, v=bad_txt: appeal.open_appeal(
+                        c, tenant_id=T1, by="a@example.edu", words="ok", when=v
+                    ),
+                ),
+                (
+                    "open_appeal.provenance_val",
+                    lambda c, v=bad_txt: appeal.open_appeal(
+                        c, tenant_id=T1, by="a@example.edu", words="ok", provenance={"source": v}
+                    ),
+                ),
+                ("_settle.by", lambda c, v=bad_txt: appeal._settle(c, T1, APPEAL_1, by=v)),
+                (
+                    "answer_appeal.by",
+                    lambda c, v=bad_txt: appeal.answer_appeal(
+                        c, tenant_id=T1, appeal_id=APPEAL_1, by=v, outcome="covered", reason="ok"
+                    ),
+                ),
+                (
+                    "answer_appeal.reason",
+                    lambda c, v=bad_txt: appeal.answer_appeal(
+                        c, tenant_id=T1, appeal_id=APPEAL_1, by="ops-lead", outcome="covered", reason=v
+                    ),
+                ),
+                (
+                    "answer_appeal.policy",
+                    lambda c, v=bad_txt: appeal.answer_appeal(
+                        c,
+                        tenant_id=T1,
+                        appeal_id=APPEAL_1,
+                        by="ops-lead",
+                        outcome="record_expired",
+                        reason="ok",
+                        policy=v,
+                    ),
+                ),
+                (
+                    "take_over_appeal.by",
+                    lambda c, v=bad_txt: appeal.take_over_appeal(
+                        c, tenant_id=T1, appeal_id=APPEAL_1, by=v, reason="ok"
+                    ),
+                ),
+                (
+                    "take_over_appeal.reason",
+                    lambda c, v=bad_txt: appeal.take_over_appeal(
+                        c, tenant_id=T1, appeal_id=APPEAL_1, by="ops-lead", reason=v
+                    ),
+                ),
+                ("open_appeals.seat", lambda c, v=bad_txt: appeal.open_appeals(c, tenant_id=T1, seat=v)),
+                (
+                    "rr.file_request.words",
+                    lambda c, v=bad_txt: record_requests.file_request(c, tenant_id=T1, words=v, tripwire=False),
+                ),
+                (
+                    "rr.shield_role.handle",
+                    lambda c, v=bad_txt: record_requests.shield_role(c, tenant_id=T1, handle=v),
+                ),
+                (
+                    "rr.list_requests.seat",
+                    lambda c, v=bad_txt: record_requests.list_requests(c, tenant_id=T1, seat=v),
+                ),
+                (
+                    "rr.answer.seat",
+                    lambda c, v=bad_txt: record_requests.answer(
+                        c, tenant_id=T1, request_id=REQ_1, seat=v, answer_class="proofing_needed"
+                    ),
+                ),
+                (
+                    "rr.pass_to_backup.seat",
+                    lambda c, v=bad_txt: record_requests.pass_to_backup(
+                        c, tenant_id=T1, request_id=REQ_1, seat=v, reason="conflict_of_interest"
+                    ),
+                ),
+                (
+                    "rr.close_flood.seat",
+                    lambda c, v=bad_txt: record_requests.close_flood(
+                        c, tenant_id=T1, flood_id=FLOOD_1, seat=v, answer_all=False
+                    ),
+                ),
+            )
+            for label, fn in appeal_cases:
+                conn = _TxConn(session_tenant=T1)
+                with self.subTest(case=label, val=repr(bad_txt)):
+                    with self.assertRaises(ValueError):
+                        fn(conn)
+                    self.assertFalse(
+                        any("spine.appeals" in s or "spine.record_requests" in s for s, _ in conn.sql_log),
+                        f"{label} reached domain SQL with {bad_txt!r}",
+                    )
+
+        # 2. Exact dict check for provenance (rejects dict subclass in open_appeal and submit_appeal)
+        evil_prov = EvilDict({"source": "member_web", "chain": "direct"})
+        for fn_name, fn in (
+            (
+                "open_appeal",
+                lambda c: appeal.open_appeal(
+                    c, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=evil_prov
+                ),
+            ),
+            (
+                "submit_appeal",
+                lambda c: appeal.submit_appeal(
+                    c, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=evil_prov
+                ),
+            ),
+        ):
+            conn = _TxConn(session_tenant=T1)
+            with self.subTest(fn=fn_name, kind="EvilDict_provenance"):
+                with self.assertRaises(ValueError):
+                    fn(conn)
+                self.assertEqual([s for s, _ in conn.sql_log], ["SELECT spine.current_tenant()"])
+
+        # 3. Strict JSON (allow_nan=False) in appeal._stage and record_requests._seal
+        cur = _TxConn(session_tenant=T1).cursor()
+        for bad_float in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(fn="appeal._stage", val=bad_float):
+                with self.assertRaises(ValueError):
+                    appeal._stage(
+                        cur, T1, CARD_1, "appeal.opened", {"score": bad_float}, {"type": "human", "ref": "ops-lead"}
+                    )
+            with self.subTest(fn="record_requests._seal", val=bad_float):
+                with self.assertRaises(ValueError):
+                    record_requests._seal(cur, T1, {"score": bad_float}, "shield-officer")
+
+    def test_p2_5_broken_connection_fails_closed_while_magicmock_passes(self):
+        broken_conn = _TxConn(session_tenant=T1, broken=True)
+        with self.assertRaises(RuntimeError):
+            appeal.open_appeals(broken_conn, tenant_id=T1, seat="ops-lead")
+        with self.assertRaises(RuntimeError):
+            appeal.open_appeal(broken_conn, tenant_id=T1, by="a@example.edu", words="Fictional.")
+        with self.assertRaises(RuntimeError):
+            record_requests.fictional(broken_conn, T1)
+        with self.assertRaises(RuntimeError):
+            record_requests.file_request(broken_conn, tenant_id=T1, words="Fictional.", tripwire=False)
+        self.assertEqual(broken_conn.sql_log, [])
+
+        # MagicMock has truthy .broken (a MagicMock, NOT True) -> MUST still work
+        mock_conn = mock.MagicMock()
+        mock_cur = mock_conn.cursor.return_value.__enter__.return_value
+        mock_cur.fetchone.side_effect = [(T1,), (True,)]
+        self.assertTrue(record_requests.fictional(mock_conn, T1))
+
+    def test_p2_6_exact_bool_with_tie_and_exact_dict_str_in_said(self):
+        # 1. her_state rejects non-bool with_tie AFTER tenancy (even on short/missing token)
+        for bad_wt in (1, 0, "true", None, []):
+            conn = _TxConn(session_tenant=T1)
+            with self.subTest(with_tie=repr(bad_wt)):
+                with self.assertRaises(ValueError) as ctx:
+                    record_requests.her_state(conn, tenant_id=T1, token="short", with_tie=bad_wt)  # type: ignore[arg-type]
+                self.assertIn("with_tie", str(ctx.exception))
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Tenancy still wins over bad with_tie on cross-tenant session
+        bad_sess_conn = _TxConn(session_tenant=T2)
+        with self.assertRaises(ValueError) as ctx:
+            record_requests.her_state(bad_sess_conn, tenant_id=T1, token="short", with_tie=1)  # type: ignore[arg-type]
+        self.assertIn("session's tenant", str(ctx.exception))
+
+        # 2. appeal._said requires exact dict for `answer` and exact str for `policy`
+        self.assertEqual(
+            appeal._said("ops-lead", "record_expired", EvilDict({"policy": "campus-30d"})),
+            appeal.HELD,
+        )
+        self.assertEqual(
+            appeal._said("ops-lead", "covered", EvilDict({"policy": "campus-30d"})),
+            appeal.HELD,
+        )
+        self.assertEqual(
+            appeal._said("ops-lead", "record_expired", {"policy": PlainStrSub("campus-30d")}),
+            appeal.HELD,
+        )
 
 
 if __name__ == "__main__":

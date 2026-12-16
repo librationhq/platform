@@ -717,13 +717,14 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertIn("spine.operators _ans_op", rsql)
 
         # `contests()` SQL joins via `_sealed_answer_row_sql` and uses
-        # `_RECEIPT_HOLDER_SQL` too.
+        # `_RECEIPT_HOLDER_SQL` too (after `assert_session_tenant`).
         now = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
-        ccur = _RecordingCursor(alls=[[(None, None, None, None, now)]])
+        ccur = _RecordingCursor(ones=[(T1,)], alls=[[(None, None, None, None, now)]])
         self.assertEqual(
             appeal.contests(ccur, tenant_id=T1, report_id=REPORT_ID),
             (appeal.UNHELD,))
-        csql = ccur.calls[0][0]
+        self.assertEqual(ccur.calls[0][0], "SELECT spine.current_tenant()")
+        csql = ccur.calls[1][0]
         self.assertIn(escalation._sealed_answer_row_sql("a", "s"), csql)
         self.assertIn(appeal._RECEIPT_HOLDER_SQL, csql)
         self.assertNotIn(appeal._HOLDER_SQL, csql)

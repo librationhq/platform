@@ -119,11 +119,13 @@ from packages.spine.tenancy import assert_session_tenant
 
 def _ensure_conn_healthy(conn) -> None:
     """Fail closed with `RuntimeError` when a real psycopg connection is
-    closed or in an unusable transaction state (`INERROR`, `ACTIVE`,
+    closed, broken, or in an unusable transaction state (`INERROR`, `ACTIVE`,
     `UNKNOWN`), while remaining compatible with offline test doubles and
     `MagicMock` connections (#3306)."""
-    if getattr(conn, "closed", False) is True:
-        raise RuntimeError("record_requests database connection is closed")
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        raise RuntimeError(
+            "record_requests database connection is closed or broken")
     if _PgTransactionStatus is None:
         return
     info = getattr(conn, "info", None)
@@ -243,11 +245,36 @@ COMMITMENT_ALG = "hmac-sha256-v1"
 _DOMAIN = b"libration:record-request"
 
 
+def _validate_storable_text(value: object, *, field: str) -> str:
+    """Refuse non-exact-`str`, NUL (`\\x00`), or lone UTF-16 surrogate values
+    before PostgreSQL text/JSONB binds."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be an exact str")
+    if "\x00" in value:
+        raise ValueError(f"{field} contains an unsupported null character")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{field} is not encodable as UTF-8") from None
+    return value
+
+
+def _require_ascii_label(value: object, *, field: str) -> str:
+    """Require a non-empty, non-whitespace-only ASCII exact `str` carrying no
+    NUL bytes for HMAC domain/purpose/kind labels."""
+    if (type(value) is not str
+            or not value.strip()
+            or "\x00" in value
+            or not value.isascii()):
+        raise ValueError(
+            f"{field} must be a non-empty ASCII exact str with no NUL bytes")
+    return value
+
+
 def _commit(salt: bytes, tenant_id, purpose: str, request_id) -> bytes:
     canon_tenant = require_canonical_uuid(tenant_id, field="tenant_id")
     canon_request = require_canonical_uuid(request_id, field="request_id")
-    if type(purpose) is not str:
-        raise ValueError("purpose must be an exact str")
+    purpose = _require_ascii_label(purpose, field="purpose")
     message = b"\x00".join((
         _DOMAIN, purpose.encode("ascii"),
         canon_tenant.encode("ascii"),
@@ -273,6 +300,7 @@ def page_subject(salt: bytes, tenant_id, kind: str, request_id) -> str:
     whose 122 free bits are the commitment's first, never the request id
     (a page's subject rides `page.sent`, `page.stale` and
     `page.acknowledged`, and the dispatch list)."""
+    kind = _require_ascii_label(kind, field="kind")
     digest = _commit(salt, tenant_id, f"page:{kind}", request_id)
     return str(uuid.UUID(bytes=digest[:16], version=4))
 
@@ -290,7 +318,7 @@ def _seal(cur, tenant_id: str, payload: dict, seat: str) -> None:
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
         "payload) VALUES (%s, NULL, 'access.door_answered', %s)",
         (tenant_id, json.dumps({"scope": "record_request", **payload,
-                                "_actor": _human(seat)})))
+                                "_actor": _human(seat)}, allow_nan=False)))
 
 
 def _sealed_ref(salt: bytes | None, tenant_id, request_id) -> str:
@@ -393,8 +421,7 @@ def file_request(conn, *, tenant_id: str, words: str,
     _ensure_conn_healthy(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        if type(words) is not str:
-            raise ValueError("words must be an exact str")
+        _validate_storable_text(words, field="words")
         if type(tripwire) is not bool:
             raise ValueError("tripwire must be a bool")
         token, digest = new_token()
@@ -508,6 +535,8 @@ def her_state(
     When `with_tie` is true, returns `(short reference, what her page says,
     seal_ref or None)`."""
     got = her_state_with_tie(conn, tenant_id=tenant_id, token=token)
+    if type(with_tie) is not bool:
+        raise ValueError("with_tie must be a bool")
     if got is None or with_tie:
         return got
     return got[0], got[1]
@@ -520,8 +549,7 @@ def shield_role(conn, *, tenant_id: str, handle: str) -> str | None:
     with _read_tx(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-        if type(handle) is not str:
-            raise ValueError("handle must be an exact str")
+        _validate_storable_text(handle, field="handle")
         for role in SHIELD_ROLES:
             if roles.holds(conn, tenant_id=tenant_id, handle=handle, role=role):
                 return role
@@ -601,8 +629,7 @@ def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
     with _read_tx(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            if type(seat) is not str:
-                raise ValueError("seat must be an exact str")
+            _validate_storable_text(seat, field="seat")
             cur.execute(_LIST, (tenant_id, LIST_LIMIT))
             rows = cur.fetchall()
             items = []
@@ -644,8 +671,7 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
         assert_session_tenant(cur, tenant_id)
         if type(answer_class) is not str or answer_class not in ANSWER_CLASSES:
             raise ValueError("an answer is one of the four classes")
-        if type(seat) is not str:
-            raise ValueError("seat must be an exact str")
+        _validate_storable_text(seat, field="seat")
         request_id = require_canonical_uuid(request_id, field="request_id")
         _assert_read_committed(cur, action="record_requests.answer")
         backups = _locked_backup_seats(cur, tenant_id)
@@ -694,8 +720,7 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
         assert_session_tenant(cur, tenant_id)
         if type(reason) is not str or reason not in PASS_REASONS:
             raise ValueError("a pass names one of its closed reasons")
-        if type(seat) is not str:
-            raise ValueError("seat must be an exact str")
+        _validate_storable_text(seat, field="seat")
         request_id = require_canonical_uuid(request_id, field="request_id")
         _assert_read_committed(cur, action="record_requests.pass_to_backup")
         backups = _locked_backup_seats(cur, tenant_id)
@@ -740,8 +765,7 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
     _ensure_conn_healthy(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        if type(seat) is not str:
-            raise ValueError("seat must be an exact str")
+        _validate_storable_text(seat, field="seat")
         if type(answer_all) is not bool:
             raise ValueError("answer_all must be a bool")
         flood_id = require_canonical_uuid(flood_id, field="flood_id")
