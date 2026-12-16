@@ -1327,5 +1327,129 @@ class Batch54JAttackerRound1CuresTest(unittest.TestCase):
         )
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# PR #3359 Side-Kick Round 1 Cures (2 P1 in appeal._validate_provenance)
+# ═══════════════════════════════════════════════════════════════════════════
+class EvilInt(int):
+    """Hostile `int` subclass."""
+
+
+class EvilFloat(float):
+    """Hostile `float` subclass."""
+
+
+class Batch54JSidekickP1ProvenanceTest(unittest.TestCase):
+    """Fail-first witnesses for PR #3359 Side-Kick P1-1 & P1-2."""
+
+    def test_p1_1_cyclic_dict_and_list_provenance_rejected_without_hang(self):
+        cyclic_dict: dict = {"source": "member_web", "chain": "direct"}
+        cyclic_dict["self"] = cyclic_dict
+
+        cyclic_list: list = []
+        cyclic_list.append(cyclic_list)
+        wrapped_list = {"source": "member_web", "chain": "direct", "items": cyclic_list}
+
+        for label, prov in (("cyclic_dict", cyclic_dict), ("cyclic_list", wrapped_list)):
+            for fn_name, fn in (
+                (
+                    "open_appeal",
+                    lambda c, p=prov: appeal.open_appeal(
+                        c, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=p
+                    ),
+                ),
+                (
+                    "submit_appeal",
+                    lambda c, p=prov: appeal.submit_appeal(
+                        c, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=p
+                    ),
+                ),
+            ):
+                conn = _TxConn(session_tenant=T1)
+                with self.subTest(case=label, fn=fn_name):
+                    with self.assertRaisesRegex(ValueError, "cyclic"):
+                        fn(conn)
+                    self.assertEqual([s for s, _ in conn.sql_log], ["SELECT spine.current_tenant()"])
+
+    def test_p1_1_depth_cap_node_cap_and_shared_dag_memoization(self):
+        # 1. Depth > 64 rejected with ValueError
+        deep: dict = {"leaf": "ok"}
+        for _ in range(70):
+            deep = {"nested": deep}
+        deep["source"] = "member_web"
+        deep["chain"] = "direct"
+        conn_deep = _TxConn(session_tenant=T1)
+        with self.assertRaisesRegex(ValueError, "depth"):
+            appeal.open_appeal(
+                conn_deep, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=deep
+            )
+
+        # 2. Node count > 10,000 rejected with ValueError
+        wide = {"source": "member_web", "chain": "direct", "items": [i for i in range(10_005)]}
+        conn_wide = _TxConn(session_tenant=T1)
+        with self.assertRaisesRegex(ValueError, "node|size|limit|count"):
+            appeal.open_appeal(
+                conn_wide, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=wide
+            )
+
+        # 3. 40-level binary diamond DAG (2^40 paths, depth 41 <= 64) finishes fast (no exponential blowup)
+        node: dict = {"k": "ok"}
+        for _ in range(40):
+            node = {"a": node, "b": node}
+        dag = {"source": "member_web", "chain": "direct", "dag": node}
+        appeal._validate_provenance(dag)
+
+        # 4. Shared DAG whose total depth exceeds 64 through reuse still raises ValueError
+        shared_sub: dict = {"k": "ok"}
+        for _ in range(35):
+            shared_sub = {"x": shared_sub}
+        top: dict = {"first": shared_sub}
+        deep_branch: dict = shared_sub
+        for _ in range(35):
+            deep_branch = {"y": deep_branch}
+        top["second"] = deep_branch
+        with self.assertRaisesRegex(ValueError, "depth"):
+            appeal._validate_provenance(top)
+
+    def test_p1_2_provenance_rejects_list_tuple_and_primitive_subclasses(self):
+        bad_payloads = (
+            ("EvilList_nul", {"source": "member_web", "chain": "direct", "x": EvilList(["bad\x00"])}),
+            ("EvilList_surrogate", {"source": "member_web", "chain": "direct", "x": EvilList(["bad\ud800"])}),
+            ("EvilTuple_nul", {"source": "member_web", "chain": "direct", "x": EvilTuple(("bad\x00",))}),
+            ("EvilTuple_surrogate", {"source": "member_web", "chain": "direct", "x": EvilTuple(("bad\ud800",))}),
+            ("EvilList_clean", {"source": "member_web", "chain": "direct", "x": EvilList(["ok"])}),
+            ("EvilTuple_clean", {"source": "member_web", "chain": "direct", "x": EvilTuple(("ok",))}),
+            ("EvilDict_nested", {"source": "member_web", "chain": "direct", "x": EvilDict({"k": "v"})}),
+            ("PlainStrSub_val", {"source": "member_web", "chain": "direct", "x": PlainStrSub("ok")}),
+            ("PlainStrSub_key", {"source": "member_web", "chain": "direct", PlainStrSub("k"): "v"}),
+            ("EvilInt", {"source": "member_web", "chain": "direct", "x": EvilInt(1)}),
+            ("EvilFloat", {"source": "member_web", "chain": "direct", "x": EvilFloat(1.5)}),
+            ("nan_float", {"source": "member_web", "chain": "direct", "x": float("nan")}),
+            ("inf_float", {"source": "member_web", "chain": "direct", "x": float("inf")}),
+            ("neg_inf_float", {"source": "member_web", "chain": "direct", "x": float("-inf")}),
+            ("custom_obj", {"source": "member_web", "chain": "direct", "x": object()}),
+            ("set_val", {"source": "member_web", "chain": "direct", "x": {"a"}}),
+        )
+        for label, bad_prov in bad_payloads:
+            for fn_name, fn in (
+                (
+                    "open_appeal",
+                    lambda c, p=bad_prov: appeal.open_appeal(
+                        c, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=p
+                    ),
+                ),
+                (
+                    "submit_appeal",
+                    lambda c, p=bad_prov: appeal.submit_appeal(
+                        c, tenant_id=T1, by="a@example.edu", words="Fictional words.", provenance=p
+                    ),
+                ),
+            ):
+                conn = _TxConn(session_tenant=T1)
+                with self.subTest(case=label, fn=fn_name):
+                    with self.assertRaises(ValueError):
+                        fn(conn)
+                    self.assertEqual([s for s, _ in conn.sql_log], ["SELECT spine.current_tenant()"])
+
+
 if __name__ == "__main__":
     unittest.main()

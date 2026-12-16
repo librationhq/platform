@@ -274,6 +274,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import json
+import math
 import time
 import uuid
 from datetime import datetime
@@ -1632,29 +1633,102 @@ def _validate_storable_text(value: str | None, *, field: str) -> None:
         raise ValueError(f"{field} is not encodable as UTF-8") from None
 
 
+_MAX_PROVENANCE_DEPTH = 64
+_MAX_PROVENANCE_NODES = 10_000
+
+
 def _validate_provenance(provenance: object) -> None:
-    """Require `provenance` to be `None` or an exact `dict` (rejecting `dict`
-    subclasses) whose keys and string values carry no NUL bytes or lone
-    UTF-16 surrogates."""
+    """Require `provenance` to be `None` or an exact acyclic JSON `dict`
+    (rejecting all container/primitive subclasses, cycles, non-finite floats,
+    NUL bytes, lone UTF-16 surrogates, and excessive depth/node counts)."""
     if provenance is None:
         return
     if type(provenance) is not dict:
         raise ValueError("provenance must be an exact dict or None")
-    stack: list[object] = [provenance]
+
+    ancestors: set[int] = set()
+    validated: dict[int, int] = {}
+    active_height: dict[int, int] = {}
+    visits = 0
+    # Stack frames:
+    #   (False, node, depth, parent_nid) — enter node
+    #   (True, nid, depth, parent_nid)   — exit container
+    stack: list[tuple[bool, object, int, int | None]] = [
+        (False, provenance, 0, None)
+    ]
+
     while stack:
-        cur_val = stack.pop()
-        if type(cur_val) is dict:
-            for k, v in cur_val.items():
-                if type(k) is not str:
-                    raise ValueError("provenance keys must be exact str")
-                _validate_storable_text(k, field="provenance")
-                stack.append(v)
-        elif isinstance(cur_val, dict):
-            raise ValueError("provenance must contain only exact dicts")
-        elif type(cur_val) in (list, tuple):
-            stack.extend(cur_val)
-        elif isinstance(cur_val, str):
-            _validate_storable_text(cur_val, field="provenance")
+        is_exit, item, depth, parent_nid = stack.pop()
+        if is_exit:
+            nid = item
+            ancestors.remove(nid)
+            height = active_height.pop(nid)
+            validated[nid] = height
+            if parent_nid is not None and parent_nid in active_height:
+                if height + 1 > active_height[parent_nid]:
+                    active_height[parent_nid] = height + 1
+            continue
+
+        visits += 1
+        if visits > _MAX_PROVENANCE_NODES:
+            raise ValueError(
+                f"provenance exceeds maximum node count "
+                f"({_MAX_PROVENANCE_NODES})"
+            )
+        if depth > _MAX_PROVENANCE_DEPTH:
+            raise ValueError(
+                f"provenance exceeds maximum nesting depth "
+                f"({_MAX_PROVENANCE_DEPTH})"
+            )
+
+        node_type = type(item)
+        if node_type is dict or node_type is list or node_type is tuple:
+            nid = id(item)
+            if nid in ancestors:
+                raise ValueError("provenance must not be cyclic")
+            if nid in validated:
+                height = validated[nid]
+                if depth + height > _MAX_PROVENANCE_DEPTH:
+                    raise ValueError(
+                        f"provenance exceeds maximum nesting depth "
+                        f"({_MAX_PROVENANCE_DEPTH})"
+                    )
+                if parent_nid is not None and parent_nid in active_height:
+                    if height + 1 > active_height[parent_nid]:
+                        active_height[parent_nid] = height + 1
+                continue
+
+            ancestors.add(nid)
+            active_height[nid] = 0
+            stack.append((True, nid, depth, parent_nid))
+            next_depth = depth + 1
+            if node_type is dict:
+                for k, v in item.items():
+                    if type(k) is not str:
+                        raise ValueError("provenance keys must be exact str")
+                    _validate_storable_text(k, field="provenance")
+                    stack.append((False, v, next_depth, nid))
+            else:
+                for elem in item:
+                    stack.append((False, elem, next_depth, nid))
+            continue
+
+        if item is None or node_type is bool or node_type is int:
+            pass
+        elif node_type is float:
+            if not math.isfinite(item):
+                raise ValueError("provenance floats must be finite")
+        elif node_type is str:
+            _validate_storable_text(item, field="provenance")
+        else:
+            raise ValueError(
+                f"provenance contains unsupported value type "
+                f"{node_type.__name__!r}"
+            )
+
+        if parent_nid is not None and parent_nid in active_height:
+            if 1 > active_height[parent_nid]:
+                active_height[parent_nid] = 1
 
 
 def submit_appeal(conn, *, tenant_id: str, by: str | None, words: str,
