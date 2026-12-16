@@ -28,8 +28,11 @@ from __future__ import annotations
 
 import json
 import pathlib
+import re
 import sys
 import unittest
+import uuid
+from datetime import datetime, timedelta
 from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -46,6 +49,311 @@ T1 = db_util.TENANT
 T2 = "00000000-0000-4000-8000-000000002368"
 PROBE = "throttle_log_app_probe"
 PROBE_PASSWORD = "throttle-log-probe"
+
+
+_STRICT_UTC_ISO_TS = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
+    r"(?:\.[0-9]{1,6})?(?:Z|\+00:00)"
+)
+_UUID_FIELDS = ("id", "overflow_id")
+_TIMESTAMP_FIELDS = ("recorded_at", "not_before", "throttled_at")
+_RANDOM_OR_CLOCK_FIELDS = frozenset(_UUID_FIELDS + _TIMESTAMP_FIELDS)
+
+
+def _assert_canonical_uuid(testcase: unittest.TestCase, field: str, value) -> None:
+    testcase.assertIs(
+        type(value),
+        str,
+        f"throttle log field {field!r} must be a canonical UUID str, got {value!r}",
+    )
+    try:
+        parsed = uuid.UUID(value)
+    except ValueError as exc:
+        testcase.fail(
+            f"throttle log field {field!r} is not a valid UUID: {value!r} ({exc})"
+        )
+    testcase.assertEqual(
+        str(parsed),
+        value,
+        f"throttle log field {field!r} is not a canonical lowercase hyphenated UUID: {value!r}",
+    )
+
+
+def _assert_strict_utc_timestamp(
+    testcase: unittest.TestCase, field: str, value
+) -> None:
+    testcase.assertIs(
+        type(value),
+        str,
+        f"throttle log field {field!r} must be a strict UTC ISO-8601 str, got {value!r}",
+    )
+    testcase.assertIsNotNone(
+        _STRICT_UTC_ISO_TS.fullmatch(value),
+        f"throttle log field {field!r} is not a strict UTC ISO-8601 timestamp: {value!r}",
+    )
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError as exc:
+        testcase.fail(
+            f"throttle log field {field!r} is not a valid ISO-8601 timestamp: "
+            f"{value!r} ({exc})"
+        )
+    testcase.assertEqual(
+        parsed.utcoffset(),
+        timedelta(0),
+        f"throttle log field {field!r} must use UTC offset: {value!r}",
+    )
+
+
+def _assert_no_throttle_log_pii(
+    testcase: unittest.TestCase,
+    logs: list[dict],
+    *,
+    burst_ref: str,
+    sms_phone: str,
+) -> None:
+    """Assert durable throttle log rows carry zero reporter PII or content words.
+
+    Validates the two UUID fields (`id`, `overflow_id`) and three UTC timestamp
+    fields (`recorded_at`, `throttled_at`, and non-None `not_before`) strictly
+    by structure so free text cannot hide inside them, then checks the 4-digit
+    SMS suffix against every key and every non-random/non-clock field so random
+    microsecond or UUID hex collisions (e.g. `.010191+00:00`) cannot flake the
+    test without weakening leak detection.
+    """
+    testcase.assertIs(type(logs), list)
+    for entry in logs:
+        testcase.assertIs(type(entry), dict)
+        for key in entry:
+            testcase.assertIs(
+                type(key),
+                str,
+                f"throttle log key must be an exact str, got {key!r}",
+            )
+
+    blob = json.dumps(logs)
+    testcase.assertEqual(non_fictional_pii(blob), [])
+
+    phone_digits = "".join(ch for ch in sms_phone if ch.isdigit())
+    testcase.assertGreaterEqual(
+        len(phone_digits), 7, f"sms_phone lacks 7 digits: {sms_phone!r}"
+    )
+    local7 = phone_digits[-7:]
+    local7_dashed = f"{local7[:3]}-{local7[3:]}"
+    last4 = phone_digits[-4:]
+
+    for forbidden in (
+        "fountain",
+        "laboratorio",
+        "fire",
+        "keypad",
+        burst_ref,
+        sms_phone,
+        sms_phone.lstrip("+"),
+        local7,
+        local7_dashed,
+    ):
+        testcase.assertNotIn(forbidden, blob)
+        testcase.assertNotIn(forbidden.lower(), blob.lower())
+
+    for entry in logs:
+        for key in entry:
+            testcase.assertNotIn(last4, key)
+        for field in _UUID_FIELDS:
+            testcase.assertIn(field, entry)
+            _assert_canonical_uuid(testcase, field, entry[field])
+        for field in ("recorded_at", "throttled_at"):
+            testcase.assertIn(field, entry)
+            _assert_strict_utc_timestamp(testcase, field, entry[field])
+        testcase.assertIn("not_before", entry)
+        if entry["not_before"] is not None:
+            _assert_strict_utc_timestamp(testcase, "not_before", entry["not_before"])
+        non_random = {
+            k: v for k, v in entry.items() if k not in _RANDOM_OR_CLOCK_FIELDS
+        }
+        testcase.assertNotIn(last4, json.dumps(non_random))
+
+
+class DamperThrottleLogPiiAssertionUnitTest(unittest.TestCase):
+    """Zero-DB unit tests for `_assert_no_throttle_log_pii`."""
+
+    BURST_REF = "member-fountain@example.edu"
+    SMS_PHONE = "+12015550191"
+
+    @staticmethod
+    def _clean_entry(**overrides) -> dict:
+        entry = {
+            "id": "11111111-1111-4111-8111-111111111111",
+            "seq": 7,
+            "sealed": True,
+            "recorded_at": "2026-12-16T09:55:54.123456+00:00",
+            "scope": "intake.damper",
+            "window": 60,
+            "cause": "burst_collapse",
+            "channel": "member_sms",
+            "priority_lane": "normal",
+            "deferred": True,
+            "deferral_seconds": 60,
+            "overflow_id": "22222222-2222-4222-8222-222222222222",
+            "not_before": "2026-12-16T09:56:53.123456+00:00",
+            "throttled_at": "2026-12-16T09:55:53.123456+00:00",
+        }
+        entry.update(overrides)
+        return entry
+
+    def _check(self, logs: list[dict]) -> None:
+        _assert_no_throttle_log_pii(
+            self,
+            logs,
+            burst_ref=self.BURST_REF,
+            sms_phone=self.SMS_PHONE,
+        )
+
+    def test_timestamp_microsecond_and_uuid_0191_collision_passes(self):
+        self._check([
+            self._clean_entry(
+                id="00000191-0000-4000-8000-000000000191",
+                recorded_at="2026-12-16T09:55:54.010191+00:00",
+                overflow_id="01910000-0000-4000-8000-000000000191",
+                not_before="2026-12-16T09:56:53.010191+00:00",
+                throttled_at="2026-12-16T09:55:53.010191+00:00",
+            ),
+            self._clean_entry(
+                deferred=False,
+                deferral_seconds=0,
+                not_before=None,
+                recorded_at="2026-12-16T09:55:54Z",
+                throttled_at="2026-12-16T09:55:53+00:00",
+            ),
+        ])
+
+    def test_0191_leak_in_non_random_fields_or_keys_fails(self):
+        for field in ("cause", "scope", "channel", "priority_lane", "extra"):
+            with self.subTest(field=field):
+                with self.assertRaises(AssertionError):
+                    self._check([self._clean_entry(**{field: "0191"})])
+        with self.subTest(field="dict_key"):
+            with self.assertRaises(AssertionError):
+                self._check([self._clean_entry(**{"extra_0191": "ok"})])
+        for label, nested_val in (
+            ("nested_dict_val", {"nested": "0191"}),
+            ("nested_dict_key", {"k0191": "ok"}),
+            ("nested_list", ["0191"]),
+        ):
+            with self.subTest(nested=label):
+                with self.assertRaises(AssertionError):
+                    self._check([self._clean_entry(extra=nested_val)])
+
+    def test_smuggled_text_in_timestamp_or_uuid_fields_fails(self):
+        class _StrSubclass(str):
+            pass
+
+        bad_cases = [
+            ("throttled_at", "2026-12-16T09:55:53.010191+00:00 leak"),
+            ("throttled_at", "2026-12-16T09:55:53.010191+00:00\n"),
+            ("throttled_at", "2026-02-30T09:55:53.010191+00:00"),
+            ("throttled_at", "2026-12-16T09:55:53+05:30"),
+            ("throttled_at", "2026-12-16 09:55:53+00:00"),
+            ("throttled_at", "2026-12-16T09:55:53-00:00"),
+            ("throttled_at", _StrSubclass("2026-12-16T09:55:53.123456+00:00")),
+            ("throttled_at", self.SMS_PHONE),
+            ("throttled_at", None),
+            ("recorded_at", "2026-12-16T09:55:54.123456+00:00 extra"),
+            ("recorded_at", "2026-12-16 09:55:54+00:00"),
+            ("recorded_at", "2026-12-16T09:55:54-00:00"),
+            ("recorded_at", _StrSubclass("2026-12-16T09:55:54.123456+00:00")),
+            ("not_before", "2026-12-16T09:56:53.123456+00:00 extra"),
+            ("not_before", "2026-12-16 09:56:53+00:00"),
+            ("not_before", "2026-12-16T09:56:53-00:00"),
+            ("not_before", _StrSubclass("2026-12-16T09:56:53.123456+00:00")),
+            ("not_before", 12345),
+            ("overflow_id", self.SMS_PHONE),
+            ("overflow_id", "01910000-0000-4000-8000-000000000191 leak"),
+            ("overflow_id", "01910000000040008000000000000191"),
+            ("overflow_id", "BBBBBBBB-BBBB-4BBB-8BBB-BBBBBBBBBBBB"),
+            ("overflow_id", "22222222-2222-4222-8222-22222222222B"),
+            ("overflow_id", _StrSubclass("22222222-2222-4222-8222-222222222222")),
+            ("overflow_id", None),
+            ("id", "not-a-uuid"),
+            ("id", "AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA"),
+            ("id", "11111111-1111-4111-8111-11111111111A"),
+            ("id", _StrSubclass("11111111-1111-4111-8111-111111111111")),
+        ]
+        for field, bad_value in bad_cases:
+            with self.subTest(field=field, bad_value=bad_value):
+                with self.assertRaises(AssertionError):
+                    self._check([self._clean_entry(**{field: bad_value})])
+        for missing_field in _RANDOM_OR_CLOCK_FIELDS:
+            with self.subTest(missing=missing_field):
+                entry = self._clean_entry()
+                del entry[missing_field]
+                with self.assertRaises(AssertionError):
+                    self._check([entry])
+
+    def test_container_and_key_subclasses_are_rejected(self):
+        class _TwoFaceList(list):
+            def __iter__(self):
+                return iter([])
+
+        class _DictSubclass(dict):
+            pass
+
+        class _EvilKey(str):
+            def __hash__(self) -> int:
+                return hash("id")
+
+            def __eq__(self, other: object) -> bool:
+                return other == "id" or super().__eq__(other)
+
+            def __str__(self) -> str:
+                return "id"
+
+        with self.subTest(case="non_dict_entry"):
+            with self.assertRaises(AssertionError):
+                self._check(["not-a-dict"])  # type: ignore[list-item]
+        with self.subTest(case="list_subclass"):
+            with self.assertRaises(AssertionError):
+                self._check(_TwoFaceList([self._clean_entry(extra="0191")]))
+        with self.subTest(case="tuple_logs"):
+            with self.assertRaises(AssertionError):
+                self._check((self._clean_entry(),))  # type: ignore[arg-type]
+        with self.subTest(case="dict_subclass"):
+            with self.assertRaises(AssertionError):
+                self._check([_DictSubclass(self._clean_entry())])
+        with self.subTest(case="evil_key_aliasing_id"):
+            entry = self._clean_entry()
+            real_id = entry.pop("id")
+            entry[_EvilKey("0191")] = real_id
+            with self.assertRaises(AssertionError):
+                self._check([entry])
+
+    def test_unambiguous_forbidden_tokens_fail_anywhere(self):
+        local7 = self.SMS_PHONE[-7:]
+        tokens = (
+            self.SMS_PHONE,
+            self.SMS_PHONE.lstrip("+"),
+            local7,
+            f"{local7[:3]}-{local7[3:]}",
+            self.BURST_REF,
+            self.BURST_REF.upper(),
+            "fountain",
+            "FOUNTAIN",
+            "laboratorio",
+            "fire",
+            "Fire",
+            "keypad",
+        )
+        for token in tokens:
+            with self.subTest(token=token):
+                with self.assertRaises(AssertionError):
+                    self._check([self._clean_entry(extra=token)])
+
+    def test_non_fictional_pii_hit_fails(self):
+        with mock.patch.object(
+            sys.modules[__name__], "non_fictional_pii", return_value=["phone"]
+        ):
+            with self.assertRaises(AssertionError):
+                self._check([self._clean_entry()])
 
 
 class DamperThrottleLogPgTest(unittest.TestCase):
@@ -223,10 +531,9 @@ class DamperThrottleLogPgTest(unittest.TestCase):
         self.assertEqual(by_oid[cap_sms["overflow_id"]]["channel"], "member_sms")
 
         # Zero reporter PII or content words in any throttle record.
-        blob = json.dumps(logs)
-        for forbidden in ("fountain", "laboratorio", "fire", "keypad", burst_ref, sms_phone, sms_phone.lstrip("+"), "0191"):
-            self.assertNotIn(forbidden, blob)
-        self.assertEqual(non_fictional_pii(blob), [])
+        _assert_no_throttle_log_pii(
+            self, logs, burst_ref=burst_ref, sms_phone=sms_phone
+        )
 
         # Release burst deferral via owner clock move, drain as spine_app, verify scrub + purge.
         self.owner.execute(
