@@ -439,15 +439,35 @@ class BeatWatch3317Tests(unittest.TestCase):
             bw.probe(tiny_cfg, UNAVAILABLE_LOCAL_DSN)
         self.assertIn('-c statement_timeout=1 ', captured['kwargs']['options'])
 
-        # Defense-in-depth: if DB row somehow returns TENANT_B, probe refuses as context_unavailable.
-        def _fake_cross_tenant_connect(dsn, **kwargs):
-            return _FakeConn(TENANT_B)
+        # Defense-in-depth: if DB row somehow returns TENANT_B, non-canonical UUID, or str subclass,
+        # probe refuses as context_unavailable.
+        hex_tenant = '00000000-0000-4000-8000-00000000331a'
+        hex_cfg = _make_config(self.state_dir, tenant_id=hex_tenant)
+        for bad_row_tenant in (
+            TENANT_B,
+            hex_tenant.upper(),
+            '{' + hex_tenant + '}',
+            _SubStr(hex_tenant),
+        ):
+            with self.subTest(bad_row_tenant=repr(bad_row_tenant)):
+                def _fake_bad_row_connect(dsn, _t=bad_row_tenant, **kwargs):
+                    conn = _FakeConn(_t)
+                    # Override current_tenant() cursor check to return hex_tenant
+                    orig_fetchone = conn.cur.fetchone
 
-        with mock.patch.object(bw.ReadDeadlineConnection, 'connect', side_effect=_fake_cross_tenant_connect):
-            mismatch = bw.probe(cfg, UNAVAILABLE_LOCAL_DSN)
-        self.assertEqual(mismatch['outcome'], 'context_unavailable')
-        self.assertEqual(mismatch['error_category'], 'tenant_guard_refused')
-        self.assertIsNone(mismatch['observed_tenant_id'])
+                    def _fetchone():
+                        if conn.cur.executed[-1][0].startswith('SELECT spine.current_tenant()'):
+                            return (hex_tenant,)
+                        return orig_fetchone()
+
+                    conn.cur.fetchone = _fetchone
+                    return conn
+
+                with mock.patch.object(bw.ReadDeadlineConnection, 'connect', side_effect=_fake_bad_row_connect):
+                    mismatch = bw.probe(hex_cfg, UNAVAILABLE_LOCAL_DSN)
+                self.assertEqual(mismatch['outcome'], 'context_unavailable')
+                self.assertEqual(mismatch['error_category'], 'tenant_guard_refused')
+                self.assertIsNone(mismatch['observed_tenant_id'])
 
     def test_dispatch_pending_rejects_evil_outcome_subclasses_toctou_and_forged_fields(self):
         cfg = _make_config(self.state_dir, mode='fictional_local')
@@ -476,45 +496,15 @@ class BeatWatch3317Tests(unittest.TestCase):
         good_receipt = _valid_receipt(msg_payload, cfg.receiver_id)
 
         class _ToctouOutcome:
-            def __init__(self):
+            def __init__(self, receipt):
                 self._calls = 0
                 self.reason = 'accepted_at_fictional_boundary'
-                self.receipt = good_receipt
+                self.receipt = receipt
 
             @property
             def kind(self):
                 self._calls += 1
                 return 'accepted' if self._calls == 1 else 'forged_invalid_kind'
-
-        evil_outcomes = (
-            alert_port.Outcome(_EvilOutcomeStr('forged_invalid_kind'), 'accepted_at_fictional_boundary', good_receipt),
-            alert_port.Outcome(_SubStr('accepted'), 'accepted_at_fictional_boundary', good_receipt),
-            alert_port.Outcome(_SubStr('refused'), 'temporary_refusal', None),
-            alert_port.Outcome(_SubStr('unknown'), 'ordinary_typed_unknown', None),
-            alert_port.Outcome('accepted', _SubStr('accepted_at_fictional_boundary'), good_receipt),
-            alert_port.Outcome('accepted', '', good_receipt),
-            alert_port.Outcome('accepted', 'bad\x00reason', good_receipt),
-            alert_port.Outcome('accepted', 'bad\ud800reason', good_receipt),
-            alert_port.Outcome('accepted', 'accepted_at_fictional_boundary', None),
-            alert_port.Outcome('accepted', 'accepted_at_fictional_boundary', _SubDict(good_receipt)),
-            alert_port.Outcome(
-                'accepted',
-                'accepted_at_fictional_boundary',
-                {**good_receipt, 'receipt_id': _SubStr('rcpt-3317-valid')},
-            ),
-            alert_port.Outcome(
-                'accepted',
-                'accepted_at_fictional_boundary',
-                {**good_receipt, 'receipt_id': 'rcpt\x00bad'},
-            ),
-            alert_port.Outcome(
-                'accepted',
-                'accepted_at_fictional_boundary',
-                {**good_receipt, 'receipt_id': 'rcpt\ud800bad'},
-            ),
-            alert_port.Outcome('refused', 'temporary_refusal', good_receipt),
-            alert_port.Outcome('unknown', 'ordinary_typed_unknown', good_receipt),
-        )
 
         class _StaticPort:
             def __init__(self, outcome):
@@ -523,7 +513,80 @@ class BeatWatch3317Tests(unittest.TestCase):
             def submit(self, _payload):
                 return self._outcome
 
-        for idx, bad_outcome in enumerate(evil_outcomes):
+        def _build_bad_outcomes(case_payload: dict, receiver_id: str):
+            case_receipt = _valid_receipt(case_payload, receiver_id)
+            return (
+                alert_port.Outcome(_EvilOutcomeStr('forged_invalid_kind'), 'accepted_at_fictional_boundary', case_receipt),
+                alert_port.Outcome(_SubStr('accepted'), 'accepted_at_fictional_boundary', case_receipt),
+                alert_port.Outcome(_SubStr('refused'), 'temporary_refusal', None),
+                alert_port.Outcome(_SubStr('unknown'), 'ordinary_typed_unknown', None),
+                alert_port.Outcome('accepted', _SubStr('accepted_at_fictional_boundary'), case_receipt),
+                alert_port.Outcome('accepted', '', case_receipt),
+                alert_port.Outcome('accepted', '   ', case_receipt),
+                alert_port.Outcome('accepted', '\u200b', case_receipt),
+                alert_port.Outcome('accepted', 'line1\nline2', case_receipt),
+                alert_port.Outcome('accepted', 'bad\treason', case_receipt),
+                alert_port.Outcome('accepted', 'bad\u202ereason', case_receipt),
+                alert_port.Outcome('accepted', 'bad\x00reason', case_receipt),
+                alert_port.Outcome('accepted', 'bad\ud800reason', case_receipt),
+                alert_port.Outcome('accepted', 'accepted_at_fictional_boundary', None),
+                alert_port.Outcome('accepted', 'accepted_at_fictional_boundary', _SubDict(case_receipt)),
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'receipt_id': _SubStr('rcpt-3317-valid')},
+                ),
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'receipt_id': 'rcpt\x00bad'},
+                ),
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'receipt_id': 'rcpt\ud800bad'},
+                ),
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'receipt_id': '   '},
+                ),
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'receipt_id': '\u200b'},
+                ),
+                # Missing required receipt key
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {k: v for k, v in case_receipt.items() if k != 'payload_sha256'},
+                ),
+                # Extra unallowlisted receipt key
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'extra_key': 'smuggled'},
+                ),
+                # Cross-message replay receipt (valid for a different message)
+                alert_port.Outcome('accepted', 'accepted_at_fictional_boundary', good_receipt),
+                # Cross-receiver receipt
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'receiver_id': 'other-receiver-3317'},
+                ),
+                # Mismatched payload digest
+                alert_port.Outcome(
+                    'accepted',
+                    'accepted_at_fictional_boundary',
+                    {**case_receipt, 'payload_sha256': '0' * 64},
+                ),
+                alert_port.Outcome('refused', 'temporary_refusal', case_receipt),
+                alert_port.Outcome('unknown', 'ordinary_typed_unknown', case_receipt),
+            )
+
+        for idx in range(len(_build_bad_outcomes(msg_payload, cfg.receiver_id))):
             # Use a fresh journal per case so max_attempts is never reached.
             case_dir = self.root / f'disp_case_{idx}'
             case_dir.mkdir()
@@ -539,6 +602,8 @@ class BeatWatch3317Tests(unittest.TestCase):
                     {**sample_base, 'db_time': '2026-01-01T00:00:12+00:00', 'mono_start': 2.0, 'mono_end': 2.01},
                     t,
                 )
+                case_payload = case_journal.export()['messages'][0]['payload']
+                bad_outcome = _build_bad_outcomes(case_payload, case_cfg.receiver_id)[idx]
                 with self.subTest(case=idx, kind=repr(bad_outcome.kind), reason=repr(bad_outcome.reason)):
                     with self.assertRaises(bw.Refusal) as ctx:
                         bw.dispatch_pending(case_journal, case_cfg, 'run-3317', _StaticPort(bad_outcome), {})
@@ -550,8 +615,8 @@ class BeatWatch3317Tests(unittest.TestCase):
             finally:
                 case_journal.close()
 
-        # TOCTOU property outcome: kind read once -> either accepted with consistent exact str
-        # or refused; NEVER writes 'forged_invalid_kind' into the event journal!
+        # TOCTOU property outcome: kind read once with matching receipt for this journal's message
+        # -> accepted cleanly, NEVER reads kind twice or writes 'forged_invalid_kind'.
         toctou_dir = self.root / 'disp_toctou'
         toctou_dir.mkdir()
         toctou_cfg = _make_config(toctou_dir, mode='fictional_local')
@@ -566,12 +631,15 @@ class BeatWatch3317Tests(unittest.TestCase):
                 {**sample_base, 'db_time': '2026-01-01T00:00:12+00:00', 'mono_start': 2.0, 'mono_end': 2.01},
                 t,
             )
-            toctou_outcome = _ToctouOutcome()
+            toctou_payload = toctou_journal.export()['messages'][0]['payload']
+            toctou_receipt = _valid_receipt(toctou_payload, toctou_cfg.receiver_id)
+            toctou_outcome = _ToctouOutcome(toctou_receipt)
             bw.dispatch_pending(toctou_journal, toctou_cfg, 'run-3317', _StaticPort(toctou_outcome), {})
             exported = toctou_journal.export()
             result_events = [e for e in exported['events'] if e['kind'] == 'attempt_result']
             self.assertEqual(len(result_events), 1)
             self.assertEqual(result_events[0]['data']['outcome'], 'accepted')
+            self.assertEqual(result_events[0]['data']['receipt'], toctou_receipt)
             self.assertEqual(toctou_outcome._calls, 1)
         finally:
             toctou_journal.close()
@@ -653,6 +721,178 @@ class BeatWatch3317Tests(unittest.TestCase):
                 self.assertEqual(ctx.exception.reason, expected_reason)
                 lock_spy.assert_not_called()
                 journal_spy.assert_not_called()
+
+        # Mutated non-tenant fields and object.__new__(Config) are also rejected before lock/Journal.
+        mutated_mode = _make_config(self.state_dir)
+        object.__setattr__(mutated_mode, 'mode', 'forged_mode')
+        mutated_obs = _make_config(self.state_dir)
+        object.__setattr__(mutated_obs, 'observer_id', _SubStr('fictional-observer-3317'))
+        mutated_sock = _make_config(self.state_dir, mode='fictional_local')
+        object.__setattr__(mutated_sock, 'socket_path', _SubStr(str(self.state_dir / 'r.sock')))
+        uninit_cfg = object.__new__(bw.Config)
+
+        for bad_cfg, expected_reason in (
+            (mutated_mode, 'explicit_mode_and_expectation_required'),
+            (mutated_obs, 'invalid_identity_label'),
+            (mutated_sock, 'fictional_local_socket_required'),
+            (uninit_cfg, 'invalid_identity_label'),
+        ):
+            with self.subTest(mutated_run_reason=expected_reason):
+                with (
+                    mock.patch.object(bw, 'lifetime_lock', side_effect=AssertionError('lock called')) as lock_spy,
+                    mock.patch.object(bw, 'Journal', side_effect=AssertionError('journal opened')) as journal_spy,
+                ):
+                    with self.assertRaises(bw.Refusal) as ctx:
+                        bw.run(bad_cfg, samples=1, dsn=UNAVAILABLE_LOCAL_DSN)
+                self.assertEqual(ctx.exception.reason, expected_reason)
+                lock_spy.assert_not_called()
+                journal_spy.assert_not_called()
+
+    def test_journal_init_single_read_identity_and_refuses_config_subclass(self):
+        cfg = _make_config(self.state_dir)
+        bw.initialize(cfg)
+
+        # Config subclass is refused by Journal.__init__.
+        sub_cfg = _SubConfig(**_raw_config(self.state_dir))
+        with self.assertRaises(bw.Refusal) as ctx:
+            bw.Journal(sub_cfg, readonly=True)
+        self.assertEqual(ctx.exception.reason, 'configuration_missing_or_invalid')
+
+        # TOCTOU property on non-Config stub: observer_id and tenant_id are each read ONCE.
+        class _SingleReadStub:
+            def __init__(self, state_dir: str):
+                self.state_dir = state_dir
+                self.obs_reads = 0
+                self.ten_reads = 0
+
+            @property
+            def observer_id(self):
+                self.obs_reads += 1
+                return cfg.observer_id if self.obs_reads == 1 else _SubStr('forged')
+
+            @property
+            def tenant_id(self):
+                self.ten_reads += 1
+                return cfg.tenant_id if self.ten_reads == 1 else _SubStr(TENANT_B)
+
+        stub = _SingleReadStub(str(self.state_dir))
+        journal = bw.Journal(stub, readonly=True)
+        try:
+            self.assertEqual(stub.obs_reads, 1)
+            self.assertEqual(stub.ten_reads, 1)
+        finally:
+            journal.close()
+
+    def test_dispatch_pending_refuses_invalid_mode_or_receiver_and_skips_receiver_change(self):
+        cfg = _make_config(self.state_dir, mode='fictional_local')
+        bw.initialize(cfg)
+        journal = bw.Journal(cfg)
+        self.addCleanup(journal.close)
+
+        # Invalid exact-str mode raises Refusal rather than returning None silently.
+        bad_mode_cfg = _make_config(self.state_dir, mode='fictional_local')
+        object.__setattr__(bad_mode_cfg, 'mode', 'invalid_mode')
+        with self.assertRaises(bw.Refusal) as ctx:
+            bw.dispatch_pending(journal, bad_mode_cfg, 'run-3317', None, {})
+        self.assertEqual(ctx.exception.reason, 'explicit_mode_and_expectation_required')
+
+        # Invalid receiver_id when active raises Refusal('invalid_identity_label').
+        bad_recv_cfg = _make_config(self.state_dir, mode='fictional_local')
+        object.__setattr__(bad_recv_cfg, 'receiver_id', _SubStr('fictional-receiver-3317'))
+        with self.assertRaises(bw.Refusal) as ctx:
+            bw.dispatch_pending(journal, bad_recv_cfg, 'run-3317', None, {})
+        self.assertEqual(ctx.exception.reason, 'invalid_identity_label')
+
+        # Message marked blocked_on_receiver_identity_change is skipped without calling port.submit.
+        class _NeverSubmitPort:
+            def submit(self, _payload):
+                raise AssertionError('submit must not be called for blocked_on_receiver_identity_change')
+
+        fake_view = {
+            'messages': [
+                dict(
+                    message_id='msg-blocked-recv',
+                    status='blocked_on_receiver_identity_change',
+                    receiver_id=cfg.receiver_id,
+                    retry_seconds=1.0,
+                    payload={},
+                ),
+            ],
+        }
+        with mock.patch.object(journal, 'export', return_value=fake_view):
+            bw.dispatch_pending(journal, cfg, 'run-3317', _NeverSubmitPort(), {})
+
+    def test_initialize_validates_identity_once_and_refuses_subclasses_or_bad_identity(self):
+        # Config subclass refused without touching state_dir.
+        sub_dir = self.root / 'init_sub'
+        sub_dir.mkdir()
+        with self.assertRaises(bw.Refusal) as ctx:
+            bw.initialize(_SubConfig(**_raw_config(sub_dir)))
+        self.assertEqual(ctx.exception.reason, 'configuration_missing_or_invalid')
+        self.assertFalse((sub_dir / 'journal.sqlite').exists())
+
+        # Mutated observer_id or tenant_id refused cleanly without creating journal.sqlite.
+        for field, bad_val, expected_reason in (
+            ('observer_id', _SubStr('fictional-observer-3317'), 'invalid_identity_label'),
+            ('observer_id', 'bad observer!', 'invalid_identity_label'),
+            ('tenant_id', _CrossTenantOptionsStr(TENANT_B, TENANT_A), 'invalid_source_context'),
+            ('tenant_id', 'not-a-uuid', 'invalid_source_context'),
+        ):
+            bad_dir = self.root / f'init_bad_{field}_{abs(hash(repr(bad_val)))}'
+            bad_dir.mkdir()
+            bad_cfg = _make_config(bad_dir)
+            object.__setattr__(bad_cfg, field, bad_val)
+            with self.subTest(field=field, bad_val=repr(bad_val)):
+                with self.assertRaises(bw.Refusal) as ctx:
+                    bw.initialize(bad_cfg)
+                self.assertEqual(ctx.exception.reason, expected_reason)
+                self.assertFalse((bad_dir / 'journal.sqlite').exists())
+
+    def test_journal_append_rejects_non_dict_and_strict_json_violations_without_bricking(self):
+        cfg = _make_config(self.state_dir)
+        bw.initialize(cfg)
+        journal = bw.Journal(cfg)
+        self.addCleanup(journal.close)
+
+        bad_payloads = (
+            'not-a-dict',
+            ['not', 'a', 'dict'],
+            None,
+            _SubDict(ok=1),
+            {'text': 'lone-\ud800-surrogate'},
+            {'num': float('nan')},
+            {'num': float('inf')},
+        )
+        for bad_data in bad_payloads:
+            with self.subTest(bad_data=repr(bad_data)):
+                with self.assertRaises(bw.Refusal) as ctx:
+                    journal.append([('observation', bad_data)])
+                self.assertEqual(ctx.exception.reason, 'invalid_event_data')
+                self.assertEqual(ctx.exception.code, 5)
+
+        # Journal remains completely readable and contains zero corrupt events.
+        exported = journal.export()
+        self.assertEqual(exported['events'], [])
+
+    def test_source_connection_rejects_ipv6_scope_id_and_multi_port_dsn(self):
+        bad_dsns = (
+            'postgresql://postgres:test@[fe80::1%25eth0]:5432/postgres',
+            'hostaddr=fe80::1%eth0 dbname=postgres',
+            'host=127.0.0.1 port=5432,5433 dbname=postgres',
+            'postgresql://postgres:test@127.0.0.1:5432/postgres?port=5432,5433',
+        )
+        for dsn in bad_dsns:
+            with self.subTest(dsn=dsn):
+                with self.assertRaises(bw.Refusal) as ctx:
+                    bw.source_connection(dsn)
+                self.assertEqual(ctx.exception.reason, 'single_numeric_source_address_required')
+                self.assertEqual(ctx.exception.code, 2)
+
+        # Canonical IPv6 loopback without scope_id returns canonical address.
+        self.assertEqual(
+            bw.source_connection('postgresql://postgres:test@[0:0:0:0:0:0:0:1]:5432/postgres'),
+            '::1',
+        )
 
 
 if __name__ == '__main__':
