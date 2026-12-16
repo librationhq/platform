@@ -130,6 +130,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -418,13 +419,14 @@ def _place(conn, *, tenant_id: str, entities) -> str:
     with _read_snapshot(conn, atomic_on_autocommit=True):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-        try:
-            n_entities = len(entities)
-        except TypeError:
+        if isinstance(entities, (str, bytes, bytearray)) or not isinstance(
+            entities, Sequence
+        ):
             raise NoLawfulTemplate(
                 "this notice's template names a place and the draft supplied "
                 f"a non-sequence entities value ({type(entities).__name__})"
-            ) from None
+            )
+        n_entities = len(entities)
         if n_entities != 1:
             raise NoLawfulTemplate(
                 f"this notice's template names a place and the draft supplied "

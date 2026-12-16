@@ -62,15 +62,15 @@ LOOPBACK = "127.0.0.1"
 
 #: Upper bound on socket timeouts (seconds): well below C `time_t` / `poll()`
 #: overflow ceilings across all platforms while far above any real RPC deadline.
-_MAX_TIMEOUT_SECONDS = 86_400.0
+_MAX_TIMEOUT_SECONDS = 86_400
 
 
 def _valid_timeout(value) -> bool:
-    return (
-        (type(value) is int or type(value) is float)
-        and math.isfinite(value)
-        and 0 < value <= _MAX_TIMEOUT_SECONDS
-    )
+    if type(value) is int:
+        return 0 < value <= _MAX_TIMEOUT_SECONDS
+    if type(value) is float:
+        return math.isfinite(value) and 0 < value <= _MAX_TIMEOUT_SECONDS
+    return False
 
 #: The most a provider's answer may hold, head and body together. A larger one is ambiguous: something answered
 #: that is not the provider's small JSON.

@@ -61,6 +61,7 @@ from packages.spine.notify import owed as owed_mod  # noqa: E402
 from packages.spine.notify import reassess as reassess_mod  # noqa: E402
 from packages.spine.notify import templates as templates_mod  # noqa: E402
 from packages.spine.notify import wire_transport as wt  # noqa: E402
+from packages.spine.notify.wire_transport import connect as open_wire  # noqa: E402
 from packages.spine.tests.test_pii import _asm  # noqa: E402
 
 T_A = "00000000-0000-4000-8000-000000005601"
@@ -382,9 +383,25 @@ class TestIssue3563OwedHardening(unittest.TestCase):
     def test_3563_ack_window_guards_uninit_uuid_hostile_repr_mixed_policies_and_dict_subclass(self):
         fallback = (owed_mod._FALLBACK_MINUTES, "ungoverned", None)
 
-        # Uninitialized UUID and HostileRepr tenant_id return fallback without crashing.
-        for bad_tid in (object.__new__(uuid.UUID), _HostileRepr()):
-            with self.subTest(bad_tid=type(bad_tid).__name__):
+        # Uninitialized/forged UUIDs (missing .int, int=-1, 1<<128, True) and HostileRepr
+        # return fallback in ack_window() AND raise ValueError (not AttributeError/RuntimeError)
+        # in hold_unheld() / hold() / resolve_holder().
+        forged_neg = object.__new__(uuid.UUID)
+        object.__setattr__(forged_neg, "int", -1)
+        forged_hi = object.__new__(uuid.UUID)
+        object.__setattr__(forged_hi, "int", 1 << 128)
+        forged_bool = object.__new__(uuid.UUID)
+        object.__setattr__(forged_bool, "int", True)
+        forged_uninit = object.__new__(uuid.UUID)
+
+        for label, bad_tid in (
+            ("uninit UUID", forged_uninit),
+            ("forged UUID int=-1", forged_neg),
+            ("forged UUID int=1<<128", forged_hi),
+            ("forged UUID int=True", forged_bool),
+            ("HostileRepr", _HostileRepr()),
+        ):
+            with self.subTest(bad_tid=label):
                 conn = _StubConn(autocommit=True)
                 with conn.cursor() as cur:
                     got = owed_mod.ack_window(
@@ -392,6 +409,28 @@ class TestIssue3563OwedHardening(unittest.TestCase):
                     )
                 self.assertEqual(got, fallback)
                 self.assertEqual(conn.log, [])
+
+                conn_hu = _StubConn(autocommit=True)
+                with self.assertRaises(ValueError):
+                    owed_mod.hold_unheld(conn_hu, tenant_id=bad_tid, notice_id=NOTICE_1)
+                self.assertEqual(conn_hu.log, [])
+
+                conn_hu_n = _StubConn(autocommit=True)
+                with self.assertRaises(ValueError):
+                    owed_mod.hold_unheld(conn_hu_n, tenant_id=T_A, notice_id=bad_tid)
+                self.assertEqual([q for _, q, _ in conn_hu_n.log], ["SELECT spine.current_tenant()"])
+
+                conn_hold = _StubConn(autocommit=True)
+                with conn_hold.cursor() as cur:
+                    with self.assertRaises(ValueError):
+                        owed_mod.hold(
+                            conn_hold,
+                            cur,
+                            tenant_id=bad_tid,
+                            task_id=TASK_1,
+                            notice_id=NOTICE_1,
+                        )
+                self.assertEqual(conn_hold.log, [])
 
         # Mixed-type policy_list and str-subclass policy never crash sorted().
         for bad_policies in (["pol-a", 123], _StrSub("pol-a"), [_StrSub("pol-a")]):
@@ -584,6 +623,24 @@ class TestIssue3564TemplatesHardening(unittest.TestCase):
                 with self.assertRaises(templates_mod.NoLawfulTemplate):
                     templates_mod._place(conn_bad, tenant_id=T_A, entities=[bad_entity])
                 self.assertFalse(any("graph.nodes" in q for _, q, _ in conn_bad.log))
+
+        # Non-sequence / string / bytes / mapping / set containers rejected cleanly with NoLawfulTemplate.
+        for label, bad_container in (
+            ("set", {"space-1"}),
+            ("dict", {"a": "b"}),
+            ("int-keyed dict", {0: "space-1"}),
+            ("str", "x"),
+            ("bytes", b"x"),
+            ("bytearray", bytearray(b"x")),
+            ("generator", (x for x in ("space-1",))),
+            ("int", 1),
+            ("None", None),
+        ):
+            with self.subTest(entities_container=label):
+                conn_bad_c = _StubConn(session_tenant=T_A)
+                with self.assertRaises(templates_mod.NoLawfulTemplate):
+                    templates_mod._place(conn_bad_c, tenant_id=T_A, entities=bad_container)
+                self.assertFalse(any("graph.nodes" in q for _, q, _ in conn_bad_c.log))
 
     def test_3564_resolvers_is_immutable_mapping_proxy(self):
         self.assertIsInstance(templates_mod.RESOLVERS, types.MappingProxyType)
@@ -843,7 +900,7 @@ class TestIssue3569WireTransportHardening(unittest.TestCase):
             for port in bad_ports:
                 with self.subTest(port=repr(port)):
                     with self.assertRaises(wt.NotSent) as caught:
-                        wt.connect(port, connect_seconds=0.5, total_seconds=1.0)  # type: ignore[arg-type]
+                        open_wire(port, connect_seconds=0.5, total_seconds=1.0)  # type: ignore[arg-type]
                     self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
             bad_timeouts = (
                 float("nan"),
@@ -854,6 +911,8 @@ class TestIssue3569WireTransportHardening(unittest.TestCase):
                 -1.0,
                 1e100,
                 1e10,
+                10**400,
+                -(10**400),
                 True,
                 False,
                 "1.0",
@@ -862,11 +921,11 @@ class TestIssue3569WireTransportHardening(unittest.TestCase):
             for tval in bad_timeouts:
                 with self.subTest(connect_seconds=repr(tval)):
                     with self.assertRaises(wt.NotSent) as caught:
-                        wt.connect(8080, connect_seconds=tval, total_seconds=1.0)  # type: ignore[arg-type]
+                        open_wire(8080, connect_seconds=tval, total_seconds=1.0)  # type: ignore[arg-type]
                     self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
                 with self.subTest(total_seconds=repr(tval)):
                     with self.assertRaises(wt.NotSent) as caught:
-                        wt.connect(8080, connect_seconds=1.0, total_seconds=tval)  # type: ignore[arg-type]
+                        open_wire(8080, connect_seconds=1.0, total_seconds=tval)  # type: ignore[arg-type]
                     self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
         sock_spy.assert_not_called()
 
@@ -878,10 +937,10 @@ class TestIssue3569WireTransportHardening(unittest.TestCase):
         listener.setblocking(False)
         port = listener.getsockname()[1]
 
-        for bad_total in (float("nan"), float("inf"), 1e100):
+        for bad_total in (float("nan"), float("inf"), 1e100, 10**400):
             with self.subTest(total_seconds=bad_total):
                 with self.assertRaises(wt.NotSent) as caught:
-                    wt.connect(port, connect_seconds=1.0, total_seconds=bad_total)
+                    open_wire(port, connect_seconds=1.0, total_seconds=bad_total)
                 self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
 
         # Listener must have received ZERO inbound TCP connections.

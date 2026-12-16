@@ -36,6 +36,7 @@ A holding names a seat; it does not establish that the seat was told.
 from __future__ import annotations
 
 import logging
+import uuid
 from unittest.mock import Base as _MockBase
 
 try:
@@ -66,6 +67,22 @@ _FATAL_DB_ERRORS: tuple[type[BaseException], ...] = tuple(
     err for err in (_DeadConnectionError, _PgOperationalError, _PgInterfaceError)
     if err is not None
 )
+
+_UNSET = object()
+
+
+def _strict_canonical_uuid(value, *, field: str) -> str:
+    """Canonicalize `value` to a lowercase UUID `str`, rejecting forged
+    `uuid.UUID` instances (missing/non-int/out-of-range `.int`) and arbitrary
+    objects without invoking `repr(value)`."""
+    if type(value) is uuid.UUID:
+        raw = getattr(value, "int", _UNSET)
+        if type(raw) is not int or not (0 <= raw < (1 << 128)):
+            raise ValueError(f"{field} must be a canonical UUID")
+        return str(uuid.UUID(int=raw))
+    if type(value) is str:
+        return require_canonical_uuid(value, field=field)
+    raise ValueError(f"{field} must be a canonical UUID")
 
 
 def _flag_is_bad(value) -> bool:
@@ -199,9 +216,9 @@ def resolve_holder(cur, *, tenant_id: str,
                    notice_id: str) -> tuple[str | None, str]:
     """`(handle, basis)` of the seat that holds a follow-up on `notice_id`
     now, or `(None, 'none')` when no seat resolves."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
-    notice_id = require_canonical_uuid(notice_id, field="notice_id")
+    notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
     cur.execute(_HOLDER, {"t": tenant_id, "n": notice_id})
     row = cur.fetchone()
     return (row[0], row[1]) if row else (None, "none")
@@ -235,8 +252,8 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
         return fallback
     urgency_idx = URGENCY_ORDER.index(urgency)
     try:
-        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    except Exception:  # noqa: BLE001 — unreadable tenant_id falls back
+        tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
         return fallback
     try:
         with conn.transaction():
@@ -319,12 +336,12 @@ def hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
     the holding's id; raises `ValueError` when the notice does not exist or the
     task cannot be held (missing, resolved, belongs to another notice, or
     already holds a live row)."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
-    task_id = require_canonical_uuid(task_id, field="task_id")
-    notice_id = require_canonical_uuid(notice_id, field="notice_id")
+    task_id = _strict_canonical_uuid(task_id, field="task_id")
+    notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
     if from_holding is not None:
-        from_holding = require_canonical_uuid(
+        from_holding = _strict_canonical_uuid(
             from_holding, field="from_holding")
     cur.execute("SELECT owner_ref, urgency FROM spine.notices "
                 "WHERE tenant_id = %s AND notice_id = %s",
@@ -385,14 +402,14 @@ def hold_unheld(conn, *, tenant_id: str,
     on one follow-up is logged by notice id and the rest go on; this never
     raises into the beat. Requires an idle AUTOCOMMIT connection."""
     _require_conn_alive(conn)
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
     _require_idle_autocommit(conn)
     with conn.cursor() as cur:
         # a set from a tenant-scoped table: the session must see this
         # campus, or an empty answer would read as nothing unheld
         assert_session_tenant(cur, tenant_id)
     if notice_id is not None:
-        notice_id = require_canonical_uuid(notice_id, field="notice_id")
+        notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
     try:
         with conn.cursor() as cur:
             cur.execute(_UNHELD, {"t": tenant_id, "n": notice_id})
