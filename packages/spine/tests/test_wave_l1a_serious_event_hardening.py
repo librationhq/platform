@@ -993,6 +993,7 @@ class WaveL1aIssue2807ScheduleValidationAndOverflowTest(unittest.TestCase):
             )
         self.assertEqual([it.outbox_id for it in batch.scheduled], [o_unheld_1])
         self.assertEqual(batch.deferred_ordinary, ())
+        self.assertEqual([it.outbox_id for it in batch.suppressed_duplicates], [o_unheld_2])
         self.assertIn("o_sib.state <> 'dead_letter'", captured_sql[0])
 
 
@@ -1193,6 +1194,23 @@ class WaveL1aRound2AttackerCuresTest(unittest.TestCase):
             autocommit = True
             closed = False
             info = SimpleNamespace(transaction_status=_tx_idle())
+
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        if " ".join(str(sql).split()) != "SELECT spine.current_tenant()":
+                            raise AssertionError(f"unexpected SQL before member_ref validation: {sql}")
+
+                    def fetchone(self_c):
+                        return (T_A,)
+
+                return _Cur()
 
             def transaction(self):
                 nonlocal tx_opened

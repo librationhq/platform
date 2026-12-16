@@ -69,6 +69,12 @@ import hashlib
 import json
 from functools import partial
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _PG_TX_IDLE = _PgTransactionStatus.IDLE
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PG_TX_IDLE = None
+
 from packages.spine.criteria.people import assert_active_card
 from packages.spine.escalation import open_task
 from packages.spine.notify.audience_delta import _SEEDS
@@ -78,6 +84,7 @@ from packages.spine.notify.living_candidate import (CandidateUnavailable,
                                                     acquire_candidate)
 from packages.spine.notify.locking import lock_notice_parent
 from packages.spine.notify.send import _signed_audience
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 PARK_KIND = "living_audience_parked"
@@ -139,26 +146,56 @@ def _read_approved_baseline(cur, *, context, approval_id: str, snapshot_id: str,
             "withdrawn": tuple(sorted(withdrawn))}
 
 
+def _is_non_autocommit_idle(conn) -> bool:
+    """True iff `conn` is an open, IDLE connection with `autocommit=False`, so
+    bare read/preflight blocks wrap in a read-only `conn.transaction()` and
+    never leak dirty `INTRANS` (#3231, P1-5)."""
+    if getattr(conn, "closed", False) is True:
+        return False
+    if getattr(conn, "autocommit", None) is not False:
+        return False
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PG_TX_IDLE is not None:
+        return type(status) is not bool and status == _PG_TX_IDLE
+    return (
+        (type(status) is not bool and status == 0)
+        or getattr(status, "name", None) == "IDLE"
+    )
+
+
 def observe_standing_notices(conn, *, tenant_id: str, now) -> dict:
     """One pass over every standing notice, each isolated from the others.
     Returns counts and notice ids, never people — `{observed, recorded,
     parked, unobservable: [{notice_id, code}], errors: [{notice_id,
     error}]}` — or `{"enclosed": "not_fictional"}` on a campus that is not
     fictional, where nothing further is read."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
-                    (tenant_id,))
-        row = cur.fetchone()
-        if row is None or row[0] is not True:
-            return {"enclosed": "not_fictional"}
-        # ponytail: every standing notice, every beat; a per-beat bound with a
-        # reported backlog when a campus carries hundreds (the plan's D-8).
-        cur.execute(
-            "SELECT notice_id FROM spine.notices WHERE tenant_id = %s "
-            "AND state = 'notice_active' AND NOT harm_correction "
-            "ORDER BY created_at, notice_id", (tenant_id,))
-        notices = [str(n) for (n,) in cur.fetchall()]
+    def _list_standing():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            canon_tid = require_canonical_uuid(tenant_id, field="tenant_id")
+            cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                        (canon_tid,))
+            row = cur.fetchone()
+            if row is None or row[0] is not True:
+                return canon_tid, None
+            # ponytail: every standing notice, every beat; a per-beat bound with a
+            # reported backlog when a campus carries hundreds (the plan's D-8).
+            cur.execute(
+                "SELECT notice_id FROM spine.notices WHERE tenant_id = %s "
+                "AND state = 'notice_active' AND NOT harm_correction "
+                "ORDER BY created_at, notice_id", (canon_tid,))
+            return canon_tid, [str(n) for (n,) in cur.fetchall()]
+
+    if _is_non_autocommit_idle(conn):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            tenant_id, notices = _list_standing()
+    else:
+        tenant_id, notices = _list_standing()
+    if notices is None:
+        return {"enclosed": "not_fictional"}
     out = {"observed": len(notices), "recorded": 0, "parked": 0,
            "unobservable": [], "errors": []}
     for notice_id in notices:
@@ -183,34 +220,52 @@ def observe_standing_notices(conn, *, tenant_id: str, now) -> dict:
 def _observe(conn, *, tenant_id: str, notice_id: str, now) -> str:
     """Compare one standing notice; record what changed. Returns
     `unchanged`, `within_guard` or `parked`; raises `_Unobservable`."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT n.card_id, n.approval_id, s.snapshot_id, s.seeds, "
-            "s.criteria_version FROM spine.notices n "
-            "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
-            "AND a.approval_id = n.approval_id AND a.card_id = n.card_id "
-            "JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
-            "AND s.card_id = n.card_id "
-            "AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
-            "AND NOT s.harm_correction "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s "
-            "AND n.state = 'notice_active' AND NOT n.harm_correction",
-            (tenant_id, notice_id))
-        row = cur.fetchone()
-        if row is None:
-            raise _Unobservable("no_row")
-        card_id, approval_id, snapshot_id, seeds, criteria = row
-        card_id, approval_id = str(card_id), str(approval_id)
-        if seeds is None:
-            raise _Unobservable("seeds_unrecorded")
-        if criteria != CRITERIA_VERSION:
-            raise _Unobservable("criteria_changed")
-        # §5.5's anti-locating guard BEFORE any membership read, for B as for C.
-        try:
-            assert_active_card(cur, tenant_id, card_id)
-        except ValueError:
-            raise _Unobservable("inactive_card") from None
+    def _preflight():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            canon_tid = require_canonical_uuid(tenant_id, field="tenant_id")
+            canon_nid = require_canonical_uuid(notice_id, field="notice_id")
+            cur.execute(
+                "SELECT n.card_id, n.approval_id, s.snapshot_id, s.seeds, "
+                "s.criteria_version FROM spine.notices n "
+                "JOIN spine.approvals a ON a.tenant_id = n.tenant_id "
+                "AND a.approval_id = n.approval_id AND a.card_id = n.card_id "
+                "JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
+                "AND s.card_id = n.card_id "
+                "AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+                "AND NOT s.harm_correction "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s "
+                "AND n.state = 'notice_active' AND NOT n.harm_correction",
+                (canon_tid, canon_nid))
+            row = cur.fetchone()
+            if row is None:
+                raise _Unobservable("no_row")
+            cid, appr_id, snap_id, s_seeds, crit = row
+            cid, appr_id = str(cid), str(appr_id)
+            if s_seeds is None:
+                raise _Unobservable("seeds_unrecorded")
+            if crit != CRITERIA_VERSION:
+                raise _Unobservable("criteria_changed")
+            # §5.5's anti-locating guard BEFORE any membership read, for B as for C.
+            try:
+                assert_active_card(cur, canon_tid, cid)
+            except ValueError:
+                raise _Unobservable("inactive_card") from None
+            return canon_tid, canon_nid, cid, appr_id, snap_id, s_seeds, crit
+
+    if _is_non_autocommit_idle(conn):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            (
+                tenant_id, notice_id, card_id, approval_id,
+                snapshot_id, seeds, criteria,
+            ) = _preflight()
+    else:
+        (
+            tenant_id, notice_id, card_id, approval_id,
+            snapshot_id, seeds, criteria,
+        ) = _preflight()
     reader = partial(_read_approved_baseline, approval_id=approval_id,
                      snapshot_id=str(snapshot_id), seeds=list(seeds),
                      criteria=criteria)

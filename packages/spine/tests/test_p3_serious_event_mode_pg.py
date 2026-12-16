@@ -321,6 +321,7 @@ class SeriousEventModePGTest(unittest.TestCase):
         safety_adjacent: bool = False,
         now: datetime,
         with_case_token: bool = True,
+        seed_contacts: bool = True,
     ) -> tuple[str, str]:
         space = f"space-p3-{sfx}"
         with self.conn.cursor() as cur:
@@ -347,6 +348,26 @@ class SeriousEventModePGTest(unittest.TestCase):
                         now,
                     ),
                 )
+                if seed_contacts:
+                    cur.execute(
+                        "INSERT INTO spine.member_contacts "
+                        "(tenant_id, member_ref, channel, endpoint, opted_out, source, as_of, mirrored_at) "
+                        "VALUES (%s, %s, 'sms', %s, false, 'sis.housing', %s, %s), "
+                        "       (%s, %s, 'email', %s, false, 'sis.housing', %s, %s) "
+                        "ON CONFLICT DO NOTHING",
+                        (
+                            T1,
+                            member,
+                            f"+1201555{100 + (i % 100):04d}",
+                            now - timedelta(hours=1),
+                            now,
+                            T1,
+                            member,
+                            f"{member}@example.edu",
+                            now - timedelta(hours=1),
+                            now,
+                        ),
+                    )
         drafted = assess_and_draft(
             self.conn,
             tenant_id=T1,
@@ -1383,8 +1404,23 @@ class SeriousEventModePGTest(unittest.TestCase):
                     T1, member_sms_only_stop, self.now, self.now,
                 ),
             )
+            # #3227: member_sms_only_stop must be in the notice's signed audience
+            cur.execute(
+                "INSERT INTO spine.memberships (tenant_id, member_ref, "
+                "entity_ref, relation, valid_from, source, as_of, mirrored_at) "
+                "VALUES (%s, %s, 'space-p3-q38', 'residence', %s, 'sis.housing', %s, %s) "
+                "ON CONFLICT DO NOTHING",
+                (
+                    T1,
+                    member_sms_only_stop,
+                    self.now - timedelta(days=30),
+                    self.now - timedelta(hours=1),
+                    self.now,
+                ),
+            )
         n_ord_stop, _ = self._approved_outbox_notice(
-            sfx="q38", people=1, urgency="routine", safety_adjacent=False, now=self.now
+            sfx="q38", people=1, urgency="routine", safety_adjacent=False, now=self.now,
+            seed_contacts=False,
         )
         ord_stop_plan = dispatch.evaluate_serious_event_posture(
             self.app, tenant_id=T1, notice_id=n_ord_stop, now=self.now, member_ref=member_opt
@@ -1408,7 +1444,8 @@ class SeriousEventModePGTest(unittest.TestCase):
         self.assertFalse(partial_by_ch["email"].refused)
 
         n_urg_stop, _ = self._approved_outbox_notice(
-            sfx="q38", people=1, urgency="critical", safety_adjacent=True, now=self.now
+            sfx="q38", people=1, urgency="critical", safety_adjacent=True, now=self.now,
+            seed_contacts=False,
         )
         urg_stop_plan = dispatch.evaluate_serious_event_posture(
             self.app, tenant_id=T1, notice_id=n_urg_stop, now=self.now, member_ref=member_opt
@@ -1959,7 +1996,7 @@ class SeriousEventModePGTest(unittest.TestCase):
                 )
             d4_nid, d4_oid = self._approved_outbox_notice(
                 sfx="d4", people=155, urgency="urgent", safety_adjacent=True,
-                now=d4_clock, with_case_token=False,
+                now=d4_clock, with_case_token=False, seed_contacts=False,
             )
             with self.conn.cursor() as cur:
                 cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -2018,7 +2055,7 @@ class SeriousEventModePGTest(unittest.TestCase):
         m_d5_rev = f"p3-d5-revoked-{self._clock_day}"
         d5_nid, _ = self._approved_outbox_notice(
             sfx="d5", people=2, urgency="routine", safety_adjacent=False,
-            now=d5_clock, with_case_token=False,
+            now=d5_clock, with_case_token=False, seed_contacts=False,
         )
         with self.conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
@@ -2486,6 +2523,25 @@ class SeriousEventModePGTest(unittest.TestCase):
                             member,
                             space_2h,
                             g6_clock - timedelta(days=30),
+                            g6_clock - timedelta(hours=1),
+                            g6_clock,
+                        ),
+                    )
+                    cur.execute(
+                        "INSERT INTO spine.member_contacts "
+                        "(tenant_id, member_ref, channel, endpoint, opted_out, source, as_of, mirrored_at) "
+                        "VALUES (%s, %s, 'sms', %s, false, 'sis.housing', %s, %s), "
+                        "       (%s, %s, 'email', %s, false, 'sis.housing', %s, %s) "
+                        "ON CONFLICT DO NOTHING",
+                        (
+                            T1,
+                            member,
+                            f"+1201555{100 + (i % 100):04d}",
+                            g6_clock - timedelta(hours=1),
+                            g6_clock,
+                            T1,
+                            member,
+                            f"{member}@example.edu",
                             g6_clock - timedelta(hours=1),
                             g6_clock,
                         ),
