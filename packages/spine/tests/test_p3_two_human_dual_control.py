@@ -2924,7 +2924,7 @@ class DualControlUnitTest(unittest.TestCase):
             dispatch_mod.proceed_to_wire(
                 self.conn,
                 tenant_id=T1,
-                outbox_id="outbox-uc-1",
+                outbox_id="00000000-0000-4000-8000-000000000701",
                 claimant="w-uc",
                 dual_control_request_id=oc_req.request_id,
                 dual_control_now=BASE_NOW + timedelta(seconds=20),
@@ -2994,7 +2994,7 @@ class DualControlUnitTest(unittest.TestCase):
                 dispatch_mod.proceed_to_wire(
                     self.conn,
                     tenant_id=T1,
-                    outbox_id="outbox-oc-1",
+                    outbox_id="00000000-0000-4000-8000-000000000702",
                     claimant="w-oc",
                     dual_control_request_id=oc_req.request_id,
                     dual_control_now=BASE_NOW + timedelta(seconds=20),
@@ -4045,7 +4045,8 @@ class DualControlUnitTest(unittest.TestCase):
 
         # Unfrozen rolling-window hold release WITH dual_control_request_id -> consumes & succeeds!
         with mock.patch.object(_FakeCursor, "execute", hold_execute), \
-             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=fake_agg):
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=fake_agg), \
+             mock.patch.object(dispatch_mod, "_is_notice_sendable_for_thaw", return_value=True):
             dispatch_mod.verify_hold_epoch(
                 self.conn,
                 tenant_id=T1,
@@ -4776,7 +4777,8 @@ class DualControlUnitTest(unittest.TestCase):
             )
 
         with mock.patch.object(_FakeCursor, "execute", hold_cascade_execute), \
-             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=allow_agg):
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=allow_agg), \
+             mock.patch.object(dispatch_mod, "_is_notice_sendable_for_thaw", return_value=True):
             # Beat 1: consumes grant via dispatch-hold
             dispatch_mod.verify_hold_epoch(
                 self.conn,
@@ -5459,7 +5461,8 @@ class DualControlUnitTest(unittest.TestCase):
             )
 
         with mock.patch.object(_FakeCursor, "execute", renewal_hold_execute), \
-             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=allow_agg):
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=allow_agg), \
+             mock.patch.object(dispatch_mod, "_is_notice_sendable_for_thaw", return_value=True):
             # Beat 1: consumes renewal dc2 via dispatch-hold
             dispatch_mod.verify_hold_epoch(
                 self.conn,
@@ -5699,7 +5702,8 @@ class DualControlUnitTest(unittest.TestCase):
             )
 
         with mock.patch.object(_FakeCursor, "execute", hold_execute), \
-             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=allow_agg):
+             mock.patch.object(dispatch_mod, "check_windowed_aggregate_cap", side_effect=allow_agg), \
+             mock.patch.object(dispatch_mod, "_is_notice_sendable_for_thaw", return_value=True):
             # Beat 1: lawfully consumes 10m renewal dc2
             dispatch_mod.verify_hold_epoch(
                 self.conn,

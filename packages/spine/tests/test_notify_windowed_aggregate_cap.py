@@ -2615,6 +2615,12 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
 
         class RecordingTxCur:
             def __init__(self, *, synthetic: bool):
+                from types import SimpleNamespace
+                from psycopg.pq import TransactionStatus
+
+                self.connection = SimpleNamespace(
+                    info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+                )
                 self.synthetic = synthetic
                 self.sqls: list[str] = []
                 self.rowcount = 1
@@ -2626,6 +2632,8 @@ class WindowedAggregateCapAccountingTest(unittest.TestCase):
                 self.rowcount = 1
 
             def fetchone(self):
+                if self._last == "SHOW transaction_isolation":
+                    return ("read committed",)
                 if "SELECT spine.current_tenant()" in self._last:
                     return (T_CAMPUS_A,)
                 if "SELECT state, approval_id FROM spine.notices" in self._last:

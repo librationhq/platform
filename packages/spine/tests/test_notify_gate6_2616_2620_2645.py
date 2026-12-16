@@ -482,6 +482,8 @@ class TestSendableForThaw2617(unittest.TestCase):
                             raise AssertionError("must not query impact_snapshots with malformed UUID")
 
                     def fetchone(self_c):
+                        if self_c._sql == "SHOW transaction_isolation":
+                            return ("read committed",)
                         if "FROM spine.notices n" in self_c._sql:
                             return ("approved", AID_A, "rel/v1", NOW + timedelta(days=1), False)
                         if "FROM spine.approvals" in self_c._sql:
@@ -540,6 +542,8 @@ class TestSendableForThaw2617(unittest.TestCase):
                             raise AssertionError("must not query impact_snapshots with malformed UUID")
 
                     def fetchone(self_c):
+                        if self_c._sql == "SHOW transaction_isolation":
+                            return ("read committed",)
                         if "FROM spine.notices n" in self_c._sql:
                             return (
                                 "notice_active", AID_A, "not-a-uuid",
@@ -598,6 +602,8 @@ class TestStaleLockRecheck2618(unittest.TestCase):
                     self.rowcount = 1
 
             def fetchone(self):
+                if self._sql == "SHOW transaction_isolation":
+                    return ("read committed",)
                 if "FROM spine.outbox" in self._sql:
                     return outbox_row
                 if "FROM spine.notices" in self._sql:
@@ -605,6 +611,9 @@ class TestStaleLockRecheck2618(unittest.TestCase):
                 if "current_setting" in self._sql or "app.tenant_id" in self._sql:
                     return (T_CAMPUS_A,)
                 return (T_CAMPUS_A,)
+
+            def fetchall(self):
+                return []
 
         class _Conn:
             def transaction(self):
@@ -949,6 +958,11 @@ class TestStaleLockRecheck2618(unittest.TestCase):
             with self.subTest(path="proceed_to_wire_in_tx", notice_row=bad_notice_row):
                 class _TxCur:
                     def __init__(self, nrow):
+                        from psycopg.pq import TransactionStatus
+
+                        self.connection = types.SimpleNamespace(
+                            info=types.SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+                        )
                         self._nrow = nrow
                         self._sql = ""
 
@@ -956,6 +970,8 @@ class TestStaleLockRecheck2618(unittest.TestCase):
                         self._sql = sql
 
                     def fetchone(self):
+                        if self._sql == "SHOW transaction_isolation":
+                            return ("read committed",)
                         if "FROM spine.notices" in self._sql:
                             return self._nrow
                         return (T_CAMPUS_A,)
@@ -1238,6 +1254,8 @@ class TestThawAudienceExpansion2619(unittest.TestCase):
                     self._sql = sql
 
                 def fetchone(self):
+                    if self._sql == "SHOW transaction_isolation":
+                        return ("read committed",)
                     if "FROM spine.notices n" in self._sql:
                         return (
                             "notice_active",
@@ -1384,6 +1402,8 @@ class TestThawAudienceExpansion2619(unittest.TestCase):
                     self._sql = sql
 
                 def fetchone(self):
+                    if self._sql == "SHOW transaction_isolation":
+                        return ("read committed",)
                     if "FROM spine.notices n" in self._sql:
                         return (
                             "notice_active", AID_A, SID_A,
@@ -2226,6 +2246,8 @@ class TestRound2SideKickCures(unittest.TestCase):
                 self._sql = sql
 
             def fetchone(self):
+                if self._sql == "SHOW transaction_isolation":
+                    return ("read committed",)
                 if "FROM spine.outbox" in self._sql:
                     return (
                         {"notice_id": NID_A},

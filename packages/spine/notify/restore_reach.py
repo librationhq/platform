@@ -205,6 +205,8 @@ from __future__ import annotations
 
 import json
 import logging
+import re
+import uuid
 from collections.abc import Callable
 
 import psycopg
@@ -214,10 +216,34 @@ from psycopg.pq import TransactionStatus
 from packages.spine.notify import owed
 from packages.spine.notify.cascade import OVERRIDES_QUIET
 from packages.spine.notify.send import RESENDS_ON_AMBIGUITY
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import require_visible_single_line
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
+
+_PG_UUID_RE = re.compile(
+    r"(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"
+    r"|\{[0-9a-fA-F]{32}\}"
+    r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    r"|[0-9a-fA-F]{32})"
+)
+
+
+def _canonical_pg_uuid(value: object, *, field: str) -> str:
+    """Validate a caller-supplied PostgreSQL UUID (`exact str` or `exact uuid.UUID`)
+    and return a fresh exact lowercase hyphenated RFC-4122 `str` without ever
+    invoking `repr()` or `str()` on untrusted inputs (#3244, #3248)."""
+    if type(value) is uuid.UUID:
+        try:
+            raw_int = value.int
+        except (AttributeError, TypeError, ValueError):
+            raise ValueError(f"{field} must be a valid UUID") from None
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(f"{field} must be a valid UUID")
+        return str(uuid.UUID(int=raw_int))
+    if type(value) is not str or _PG_UUID_RE.fullmatch(value) is None:
+        raise ValueError(f"{field} must be a valid UUID")
+    return str(uuid.UUID(value))
 
 
 class UnclassifiablePerson(ValueError):
@@ -461,8 +487,10 @@ def reached_only_after_end(conn, *, tenant_id: str, notice_id: str) -> set[str]:
     record holds and the end did not prove. Empty for any other notice.
     `confession.py::confession_told_first` reads it, so a late callback tells
     no harmed person first either."""
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
         cur.execute(
             "SELECT d.recipient_ref FROM spine.delivery_projections d "
             "JOIN spine.notices cn ON cn.tenant_id = d.tenant_id "
@@ -775,8 +803,11 @@ def derive_unreached(conn, *, tenant_id: str, notice_id: str | None = None,
     refuses its candidates and records a notice-level error. Neither path
     opens a task with an invented person or high-need mark.
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        if notice_id is not None:
+            notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
         timeouts = _policy(cur)
         cur.execute(
             "SELECT d.notice_id, d.recipient_ref, "
@@ -1275,11 +1306,22 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     it as a task is writing a value nobody ruled. `errors`, when supplied,
     receives notice-level unreadable signed-audience, need, or suppression
     refusals; the worker reports their count separately."""
-    if (not conn.autocommit
-            or conn.info.transaction_status != TransactionStatus.IDLE):
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
+    try:
+        autocommit = conn.autocommit
+        status = conn.info.transaction_status
+    except AttributeError as exc:
+        raise ValueError(
+            "open_restore_reach_tasks requires an idle AUTOCOMMIT connection: "
+            "each task needs its own transaction and fresh closure reads") from exc
+    if autocommit is not True or status is not TransactionStatus.IDLE:
         raise ValueError(
             "open_restore_reach_tasks requires an idle AUTOCOMMIT connection: "
             "each task needs its own transaction and fresh closure reads")
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+    if notice_id is not None:
+        notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
     # A follow-up nobody holds (none could be named at its opening, or its
     # seat has left) is named on every call, before the early return below
     # (DD-001; `owed.hold_unheld` never raises).
@@ -1473,7 +1515,15 @@ def resolve_restore_reach_task(
     `reason` (why it OPENED — the machine's word, unchanged), `high_need`,
     `resolved_by`, `resolved_at`.
     """
-    if not conn.autocommit:
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
+    try:
+        autocommit = conn.autocommit
+        status = conn.info.transaction_status
+    except AttributeError as exc:
+        raise ValueError(
+            "resolve_restore_reach_task requires an idle AUTOCOMMIT "
+            "connection: the notice lock must live in this act's transaction") from exc
+    if autocommit is not True:
         raise ValueError(
             "resolve_restore_reach_task requires an AUTOCOMMIT connection: "
             "inside a caller-owned transaction this act's own transaction "
@@ -1482,24 +1532,33 @@ def resolve_restore_reach_task(
             "transaction staged (ARC-β door P2-1). The row and the seal "
             "would still be atomic; the chain's order would not be this "
             "act's own")
-    if conn.info.transaction_status != TransactionStatus.IDLE:
+    if status is not TransactionStatus.IDLE:
         raise ValueError(
             "resolve_restore_reach_task requires an idle AUTOCOMMIT "
             "connection: the notice lock must live in this act's transaction")
-    if not has_visible_character(resolver_ref):
-        raise ValueError(
-            "a last-inch task is closed by a NAMED human — a person dropped "
-            "off this queue by nobody is a walk nobody is accountable for")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "closing the last inch carries its reason: how this person was "
-            "reached, or why the obligation is closed. A task that closes "
-            "with no account is a person taken off the queue on somebody's "
-            "word alone")
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
             assert_session_tenant(cur, tenant_id)
+            clean_resolver = require_visible_single_line(
+                resolver_ref,
+                empty_message=(
+                    "a last-inch task is closed by a NAMED human — a person dropped "
+                    "off this queue by nobody is a walk nobody is accountable for"
+                ),
+                field="resolver_ref",
+            ).strip()
+            clean_reason = require_visible_single_line(
+                reason,
+                empty_message=(
+                    "closing the last inch carries its reason: how this person was "
+                    "reached, or why the obligation is closed. A task that closes "
+                    "with no account is a person taken off the queue on somebody's "
+                    "word alone"
+                ),
+                field="reason",
+            ).strip()
+            task_id = _canonical_pg_uuid(task_id, field="task_id")
             # Same notice -> task lock order as the opener, including when
             # the opener has not created its first task yet (G-J3-e).
             cur.execute(
@@ -1519,7 +1578,7 @@ def resolve_restore_reach_task(
                 "  AND resolved_at IS NULL "
                 "RETURNING notice_id, member_ref, reason, high_need, "
                 "          resolved_at",
-                (resolver_ref.strip(), reason.strip(), tenant_id, task_id))
+                (clean_resolver, clean_reason, tenant_id, task_id))
             row = cur.fetchone()
             if row is None:
                 cur.execute(
@@ -1567,7 +1626,7 @@ def resolve_restore_reach_task(
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s,%s,'restore_reach.resolved',%s)",
                 (tenant_id, str(card[0]), json.dumps({
-                    "task_id": str(task_id),
+                    "task_id": task_id,
                     "notice_id": str(notice_id),
                     "member_ref": member_ref,
                     # the machine's word for why it OPENED, carried through
@@ -1575,15 +1634,15 @@ def resolve_restore_reach_task(
                     # by Y because Z" without a join.
                     "opened_reason": opened_reason,
                     "high_need": high_need,
-                    "resolved_by": resolver_ref.strip(),
-                    "resolved_reason": reason.strip(),
+                    "resolved_by": clean_resolver,
+                    "resolved_reason": clean_reason,
                     # a HUMAN, and the handle the session witnessed — not
                     # `system_job` and not a string a client supplied.
-                    "_actor": {"type": "human", "ref": resolver_ref.strip()},
+                    "_actor": {"type": "human", "ref": clean_resolver},
                 })))
-            served = {"task_id": str(task_id), "notice_id": str(notice_id),
+            served = {"task_id": task_id, "notice_id": str(notice_id),
                       "member_ref": member_ref, "reason": opened_reason,
-                      "high_need": high_need, "resolved_by": resolver_ref.strip(),
+                      "high_need": high_need, "resolved_by": clean_resolver,
                       "resolved_at": resolved_at.isoformat()}
             if record_read is not None:
                 record_read(cur, served)
