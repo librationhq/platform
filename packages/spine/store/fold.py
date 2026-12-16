@@ -299,6 +299,25 @@ class _Refused(Exception):
     """
 
 
+_INVISIBLE_ACTOR_FILLERS = frozenset({
+    0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, 0x2800, 0x3164,
+    0xFFA0, 0x13441, 0x13442, 0x16FE4, 0x1BC9D, 0x1D159,
+})
+
+
+def _has_visible_actor_ref(ref: object) -> bool:
+    return type(ref) is str and any(
+        has_visible_character(c) and ord(c) not in _INVISIBLE_ACTOR_FILLERS
+        for c in ref
+    )
+
+
+#: Upper bound on container nesting depth inside an event envelope so exported
+#: bundles (`export -> events -> event -> payload`, +2 containers over the
+#: envelope) stay strictly within `MAX_DEPTH = 100` in both export verifiers.
+_MAX_CANONICAL_DEPTH = 98
+
+
 def _check_canonical_string(value: str) -> None:
     if "\x00" in value:
         raise ValueError("canonical envelope string contains NUL byte (\\u0000)")
@@ -311,7 +330,8 @@ def _check_canonical_string(value: str) -> None:
 
 
 def _validate_canonical_envelope(envelope: object) -> None:
-    """Validate that `envelope` is a cycle-free exact-type JSON tree with
+    """Validate that `envelope` is a cycle-free exact-type JSON tree within
+    `_MAX_CANONICAL_DEPTH` (O(V+E) with shared-DAG height memoization), with
     finite floats, exact `str` keys, and no NUL bytes or lone UTF-16
     surrogates so stored `canonical_bytes` always verify under both export
     verifiers (#3411)."""
@@ -320,15 +340,22 @@ def _validate_canonical_envelope(envelope: object) -> None:
             f"canonical envelope must be an exact dict, got "
             f"{type(envelope).__name__}"
         )
-    stack: list[tuple[object, bool]] = [(envelope, False)]
+    stack: list[tuple[object, int, bool]] = [(envelope, 1, False)]
     active: set[int] = set()
-    validated: set[int] = set()
+    height: dict[int, int] = {}
     while stack:
-        v, exiting = stack.pop()
+        v, depth, exiting = stack.pop()
         if exiting:
             vid = id(v)
             active.discard(vid)
-            validated.add(vid)
+            children = v.values() if type(v) is dict else v
+            max_child = 0
+            for c in children:
+                if type(c) in (dict, list, tuple):
+                    ch = height[id(c)]
+                    if ch > max_child:
+                        max_child = ch
+            height[vid] = 1 + max_child
             continue
         vtype = type(v)
         if v is None or vtype is bool or vtype is int:
@@ -342,33 +369,36 @@ def _validate_canonical_envelope(envelope: object) -> None:
         if vtype is str:
             _check_canonical_string(v)
             continue
-        if vtype is dict:
+        if vtype is dict or vtype is list or vtype is tuple:
             vid = id(v)
             if vid in active:
                 raise ValueError("canonical envelope contains a reference cycle")
-            if vid in validated:
-                continue
-            active.add(vid)
-            stack.append((v, True))
-            for k, val in v.items():
-                if type(k) is not str:
+            if depth > _MAX_CANONICAL_DEPTH:
+                raise ValueError(
+                    f"canonical envelope exceeds maximum nesting depth "
+                    f"({_MAX_CANONICAL_DEPTH})"
+                )
+            if vid in height:
+                if depth + height[vid] - 1 > _MAX_CANONICAL_DEPTH:
                     raise ValueError(
-                        f"canonical envelope dict key must be exact str, "
-                        f"got {type(k).__name__}"
+                        f"canonical envelope exceeds maximum nesting depth "
+                        f"({_MAX_CANONICAL_DEPTH})"
                     )
-                _check_canonical_string(k)
-                stack.append((val, False))
-            continue
-        if vtype is list or vtype is tuple:
-            vid = id(v)
-            if vid in active:
-                raise ValueError("canonical envelope contains a reference cycle")
-            if vid in validated:
                 continue
             active.add(vid)
-            stack.append((v, True))
-            for item in v:
-                stack.append((item, False))
+            stack.append((v, depth, True))
+            if vtype is dict:
+                for k, val in v.items():
+                    if type(k) is not str:
+                        raise ValueError(
+                            f"canonical envelope dict key must be exact str, "
+                            f"got {type(k).__name__}"
+                        )
+                    _check_canonical_string(k)
+                    stack.append((val, depth + 1, False))
+            else:
+                for item in v:
+                    stack.append((item, depth + 1, False))
             continue
         raise ValueError(
             f"canonical envelope contains unsupported type {vtype.__name__}"
@@ -468,9 +498,14 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                     f"spine.chain_state row missing for tenant {tenant_id}"
                 )
             head_seq, head_hash = chain_row
-            if type(head_seq) is not int or head_seq < 0:
+            if type(head_seq) is not int:
                 raise ValueError(
-                    f"corrupt chain_state: invalid head_seq {head_seq!r}"
+                    f"corrupt chain_state: invalid head_seq type "
+                    f"{type(head_seq).__name__}"
+                )
+            if head_seq < 0:
+                raise ValueError(
+                    f"corrupt chain_state: invalid head_seq {head_seq}"
                 )
             prev_recorded_at = None
             if head_seq == 0:
@@ -711,9 +746,10 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         # FAITHFULLY, and answered one layer up.
                         if literal in HUMAN_ACT_LITERALS and (
                                 not declared
-                                or (actor.get("type") == "human"
-                                    and not has_visible_character(
-                                        str(actor.get("ref") or "")))):
+                                or (type(actor) is dict
+                                    and actor.get("type") == "human"
+                                    and not _has_visible_actor_ref(
+                                        actor.get("ref")))):
                             # THE BLANK REF IS REFUSED, and deliberately:
                             # `record_approval`'s own words — "an approval
                             # signed by nobody is a false record of who was
@@ -740,7 +776,10 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                         # left unverifiable. Every `_actor` in the repo,
                         # production and test, is exactly {type, ref} today
                         # — this refuses the ninth one that is not.
-                        if set(actor) != {"type", "ref"}:
+                        if (type(actor) is not dict
+                                or set(actor) != {"type", "ref"}
+                                or type(actor["type"]) is not str
+                                or type(actor["ref"]) is not str):
                             raise _Refused(
                                 f"_actor is not {{type, ref}}: {literal}")
                         sealed = {k: v for k, v in payload.items()

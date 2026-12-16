@@ -34,8 +34,12 @@ class StubbedVendor:
             raise ValueError(
                 "request must be an exact CreateRequest, not a subclass or "
                 "unrecognized type")
-        if (type(request.contract_version) is not str
-                or request.contract_version != CONTRACT_VERSION):
+        if type(request.contract_version) is not str:
+            raise ValueError(
+                f"this port speaks {CONTRACT_VERSION!r}; "
+                f"request.contract_version must be an exact str, got "
+                f"{type(request.contract_version).__name__}")
+        if request.contract_version != CONTRACT_VERSION:
             raise ValueError(
                 f"this port speaks {CONTRACT_VERSION!r}; the request "
                 f"declares {request.contract_version!r}")

@@ -333,7 +333,7 @@ class Batch55AStoreWorkOrderLivePgWitness(unittest.TestCase):
 
         # 3. Raw uncaptured redirect.handoff_progress insert without _actor is
         #    refused at DB layer by 0127's ENABLE ALWAYS eh_staging_guard.
-        with self.assertRaises(psycopg.errors.RaiseException):
+        with self.assertRaises(psycopg.errors.CheckViolation) as ctx:
             self._q(
                 app,
                 "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
@@ -341,6 +341,7 @@ class Batch55AStoreWorkOrderLivePgWitness(unittest.TestCase):
                 t,
                 card_id,
             )
+        self.assertEqual(ctx.exception.diag.constraint_name, "eh_progress_binding")
 
     # ── [P2] #3411, [P1] #3412, [P2] #3337 ──────────────────────────────────
 

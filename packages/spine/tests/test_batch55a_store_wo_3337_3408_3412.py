@@ -379,6 +379,77 @@ class Fold3408HandoffProgressActorTest(unittest.TestCase):
             ],
         )
 
+    def test_3408_p1_2_invisible_fillers_and_non_str_actor_refs_quarantine(self):
+        filler_cases = [
+            ("cgj_034f", "\u034f"),
+            ("hangul_115f", "\u115f"),
+            ("hangul_1160", "\u1160"),
+            ("khmer_17b4", "\u17b4"),
+            ("khmer_17b5", "\u17b5"),
+            ("braille_2800", "\u2800"),
+            ("hangul_3164", "\u3164"),
+            ("halfwidth_ffa0", "\uffa0"),
+            ("hieroglyph_13441", "\U00013441"),
+            ("hieroglyph_13442", "\U00013442"),
+            ("khitan_16fe4", "\U00016fe4"),
+            ("duployan_1bc9d", "\U0001bc9d"),
+            ("musical_1d159", "\U0001d159"),
+            ("split_filler_mix", " \u200b\u2800\u3164\U00013441 "),
+        ]
+        conn = _FakeFoldConn()
+        seq = 1
+        for _label, filler in filler_cases:
+            _stage_row(
+                conn,
+                "redirect.handoff_progress",
+                {"operation": "owner_claimed", "_actor": {"type": "human", "ref": filler}},
+                staging_seq=seq,
+            )
+            seq += 1
+        # Non-str human ref (int, list, bool) must also quarantine as missing human.
+        for bad_ref in (123, ["dean-rivera"], True):
+            _stage_row(
+                conn,
+                "redirect.handoff_progress",
+                {"operation": "owner_claimed", "_actor": {"type": "human", "ref": bad_ref}},
+                staging_seq=seq,
+            )
+            seq += 1
+
+        out = fold.fold_staging(conn, tenant_id=T1)
+        self.assertEqual(out, {"sealed": 0, "quarantined": len(filler_cases) + 3})
+        self.assertEqual(conn.events, [])
+        for q in conn.quarantine:
+            self.assertEqual(
+                q["reason"],
+                "human-act literal without its human: redirect.handoff_progress",
+            )
+
+        # Non-dict _actor and non-str actor type/ref on machine literals must
+        # quarantine cleanly via _Refused (never raising AttributeError or sealing).
+        conn2 = _FakeFoldConn()
+        bad_machine_actors = [
+            ["not-a-dict"],
+            {"type": 123, "ref": "worker.test"},
+            {"type": "system_job", "ref": 456},
+            {"type": "system_job", "ref": None},
+        ]
+        for idx, bad_actor in enumerate(bad_machine_actors, start=1):
+            _stage_row(
+                conn2,
+                "report.stale_escalated",
+                {"_actor": bad_actor},
+                staging_seq=idx,
+            )
+        out2 = fold.fold_staging(conn2, tenant_id=T1)
+        self.assertEqual(out2, {"sealed": 0, "quarantined": len(bad_machine_actors)})
+        self.assertEqual(conn2.events, [])
+        for q in conn2.quarantine:
+            self.assertEqual(
+                q["reason"],
+                "_actor is not {type, ref}: report.stale_escalated",
+            )
+
 
 # ── #3409 [P1]: fold_staging() validates chain_state against spine.events ────
 
@@ -531,6 +602,18 @@ class Fold3409ChainStateIntegrityTest(unittest.TestCase):
         self.assertEqual(conn.events[1]["seq"], 2)
         self.assertEqual(conn.events[1]["prev_hash"], h1)
         self.assertEqual(conn.chain_state[T1], (2, conn.events[1]["row_hash"]))
+
+    def test_3409_p2_1_hostile_repr_head_seq_raises_value_error_without_calling_repr(self):
+        class HostileReprInt(int):
+            def __repr__(self):
+                raise RuntimeError("hostile __repr__ invoked")
+
+        conn = _FakeFoldConn(head_seq=HostileReprInt(1), head_hash=b"\x11" * 32)
+        self._stage_benign(conn)
+        with self.assertRaises(ValueError) as ctx:
+            fold.fold_staging(conn, tenant_id=T1)
+        self.assertIn("HostileReprInt", str(ctx.exception))
+        self.assertEqual(conn.events, [])
 
 
 # ── #3412 [P1]: store/anchor.py _validate_ca_pem & _validate_ca_file ─────────
@@ -750,6 +833,31 @@ class EnvelopeAndFold3411CanonicalTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             fold._canonical(cyclic)
 
+        # [P1-3] Direct nesting cap: depth 98 passes, depth 99 fails closed.
+        depth_98: dict = {}
+        for _ in range(97):
+            depth_98 = {"a": depth_98}
+        self.assertIsInstance(fold._canonical(depth_98), bytes)
+
+        depth_99: dict = {"a": depth_98}
+        with self.assertRaises(ValueError) as ctx_direct:
+            fold._canonical(depth_99)
+        self.assertIn("maximum nesting depth", str(ctx_direct.exception))
+
+        # [P1-3] Shared-reference DAG nesting cap: shared height-50 subtree
+        # placed at depth 2 (total 51 <= 98) AND at depth 50 (total 99 > 98)
+        # MUST fail closed via O(V+E) height memoization.
+        shared: dict = {}
+        for _ in range(49):
+            shared = {"s": shared}
+        deep_branch: dict = shared
+        for _ in range(48):
+            deep_branch = {"d": deep_branch}
+        dag_env = {"a_shallow": shared, "b_deep": deep_branch}
+        with self.assertRaises(ValueError) as ctx_dag:
+            fold._canonical(dag_env)
+        self.assertIn("maximum nesting depth", str(ctx_dag.exception))
+
         # Valid envelope matches both export verifiers byte-for-byte.
         valid = {
             "tenant_id": T1,
@@ -896,6 +1004,23 @@ class WorkOrder3337ContractAndStubTest(unittest.TestCase):
         res = stub.create(good_req)
         self.assertEqual(res.cause, "wire_stubbed")
         self.assertEqual(stub.would_have_crossed, [good_req])
+
+    def test_3337_p2_1_stubbed_vendor_hostile_repr_contract_version_raises_value_error(self):
+        class HostileReprVersion(str):
+            def __repr__(self):
+                raise RuntimeError("hostile contract_version __repr__ invoked")
+
+        pkt = _valid_packet()
+        stub = StubbedVendor()
+        req = wo_contract.CreateRequest(
+            idempotency_key=wo_contract.idempotency_key(T1, CARD_1, 0),
+            packet=pkt,
+            contract_version=HostileReprVersion(wo_contract.CONTRACT_VERSION),
+        )
+        with self.assertRaises(ValueError) as ctx:
+            stub.create(req)
+        self.assertIn("HostileReprVersion", str(ctx.exception))
+        self.assertEqual(stub.would_have_crossed, [])
 
 
 if __name__ == "__main__":
