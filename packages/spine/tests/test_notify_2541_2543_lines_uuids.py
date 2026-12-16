@@ -43,8 +43,10 @@ import sys
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 from unittest import mock
+
+from psycopg.pq import TransactionStatus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -141,6 +143,8 @@ class _TenantOnlyForbiddingConn:
     """Permits ONLY session-tenant (`SELECT spine.current_tenant()`) and
     isolation (`SHOW transaction_isolation`) checks (#3231); forbids any table
     read or write before operator text / UUID validation."""
+
+    info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
     def cursor(self):
         class _Cur:

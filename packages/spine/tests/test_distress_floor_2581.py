@@ -61,8 +61,11 @@ from datetime import datetime, timedelta, timezone
 import json
 import pathlib
 import sys
+from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
+
+from psycopg.pq import TransactionStatus
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -398,6 +401,7 @@ class _FakeConn:
         self.executed: list[tuple[str, tuple]] = []
         self._on_commit = on_commit
         self.session_tenant = session_tenant
+        self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
 
     def cursor(self):
         return _FakeCursor(self)

@@ -2118,6 +2118,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
         conn_cn = _ScriptedConn(
             [
                 (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+                (lambda sql, _p: "SHOW transaction_isolation" in sql, [("read committed",)]),
                 (lambda sql, _p: "FROM spine.impact_snapshots" in sql, [(1,)]),
                 (lambda sql, _p: "INSERT INTO spine.notices" in sql, [(notice_id,)]),
             ]
