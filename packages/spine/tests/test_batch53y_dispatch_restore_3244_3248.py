@@ -1511,6 +1511,41 @@ class TestBatch53YAttackerRound1Cures(unittest.TestCase):
                     routable_channels=bad_rc,  # type: ignore[arg-type]
                 )
 
+    def test_pg_uuid_in_space_padded_braced_notice_id_parity_while_rejecting_tabs_newlines_urn(self):
+        """PG `uuid_in` parity (`test_braced_whitespace_uuid_parity_and_urn_uuid_refused`):
+        current_epoch/verify_hold_epoch/renew_notice_thaw accept ASCII-space-padded
+        braced uppercase `notice_id` and bind canonical lowercase str, while still
+        rejecting tabs/newlines/NBSP/urn:uuid:/subclasses/unbalanced braces."""
+        padded = f"  {{{NOTICE_A.upper()}}}  "
+        seen_nids: list[str] = []
+
+        def _h(sql, params, _in_tx):
+            if "FROM spine.notices n" in sql:
+                seen_nids.append(params[1])
+                return []  # triggers EpochStale("no notice ...") AFTER binding canonical UUID
+            return []
+
+        conn = _StrictConn(session_tenant=TENANT_A, handler=_h)
+        with self.assertRaisesRegex(dispatch_mod.EpochStale, "no notice"):
+            dispatch_mod.current_epoch(conn, tenant_id=TENANT_A, notice_id=padded)
+        self.assertEqual(seen_nids, [NOTICE_A])
+        self.assertIs(type(seen_nids[0]), str)
+
+        # Tabs, newlines, CR, NBSP, urn:uuid:, unbalanced braces, subclasses MUST stay refused!
+        for bad_nid in (
+            f"\t{NOTICE_A}",
+            f"{NOTICE_A}\n",
+            f"{NOTICE_A}\r",
+            f"\u00a0{NOTICE_A}\u00a0",
+            f"urn:uuid:{NOTICE_A}",
+            f"  {{{NOTICE_A}  ",
+            CrossTenantStr(TENANT_B, padded),
+            HostileRepr(),
+        ):
+            conn_b = _StrictConn(session_tenant=TENANT_A, forbid_domain_sql=True)
+            with self.assertRaises(dispatch_mod.EpochStale):
+                dispatch_mod.current_epoch(conn_b, tenant_id=TENANT_A, notice_id=bad_nid)
+
 
 if __name__ == "__main__":
     unittest.main()

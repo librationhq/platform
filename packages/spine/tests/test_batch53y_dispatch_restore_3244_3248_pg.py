@@ -63,7 +63,7 @@ RELEASE_T1 = "notify-53y-graph-t1/v1"
 RELEASE_T2 = "notify-53y-graph-t2/v1"
 APPROVER_T1 = "dean-rivera"
 PROVOST_T1 = "provost-53y"
-SHIELD_T1 = "shield-53y"
+SHIELD_T1 = "shield-officer"  # Seeded by migration 0137 (one shield_officer per tenant)
 RETIRED_T1 = "retired-53y"
 APPROVER_T2 = "rival-dean-53y"
 
@@ -162,18 +162,18 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
                 "INSERT INTO spine.operators (tenant_id, handle, display_name, "
                 "password_hash, active) VALUES "
                 "(%s, %s, 'Provost 53Y', crypt('meridian-sandbox', gen_salt('bf')), true), "
-                "(%s, %s, 'Shield 53Y', crypt('meridian-sandbox', gen_salt('bf')), true), "
                 "(%s, %s, 'Retired 53Y', crypt('meridian-sandbox', gen_salt('bf')), false) "
                 "ON CONFLICT (tenant_id, handle) DO NOTHING",
-                (T1, PROVOST_T1, T1, SHIELD_T1, T1, RETIRED_T1),
+                (T1, PROVOST_T1, T1, RETIRED_T1),
             )
             cur.execute(
                 "INSERT INTO spine.operator_roles (tenant_id, handle, role, zone, granted_by) VALUES "
-                "(%s, %s, 'approver', NULL, 'test:batch53y'), "
-                "(%s, %s, 'shield_officer', NULL, 'test:batch53y') "
+                "(%s, %s, 'approver', NULL, 'test:batch53y') "
                 "ON CONFLICT DO NOTHING",
-                (T1, PROVOST_T1, T1, SHIELD_T1),
+                (T1, PROVOST_T1),
             )
+            if not roles_mod.is_shield_seat(cur, T1, SHIELD_T1):
+                raise RuntimeError(f"expected 0137 seeded shield seat {SHIELD_T1!r} on T1")
             cur.execute("SELECT release_id FROM spine.ontology_types WHERE kind = 'edge' LIMIT 1")
             cls.ontology = cur.fetchone()[0]
             cur.execute(
@@ -429,11 +429,33 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
             tenant_id=T1, sfx="overcap-3247", people=155,
         )
         app = self._app_conn(T1, autocommit=True)
-        # Claim rejections: shield seat & deactivated operator refused BEFORE leasing!
+        # Grant 1: also used to verify shield seat refusal WITH dual_control_request_id!
+        dc1 = dc.initiate_over_cap_send(
+            app, tenant_id=T1, notice_id=n1, recipient_count=155,
+            artifact_hash=rhash, first_actor_ref=APPROVER_T1,
+            reason="Over-cap hold release test 1", ttl_seconds=3600,
+            now=self.live_now, zone=None,
+        )
+        dc.countersign_dual_control(
+            app, tenant_id=T1, request_id=dc1.request_id,
+            expected_commitment=dc1.action_commitment,
+            second_actor_ref=PROVOST_T1, reason="Co-sign test 1",
+            now=self.live_now + timedelta(seconds=5),
+        )
+        dc_now = self.live_now + timedelta(seconds=10)
+        # Claim rejections: shield seat (both WITHOUT and WITH dual_control_request_id)
+        # and deactivated operator refused BEFORE current_epoch() or leasing!
         with self.assertRaises(roles_mod.ShieldSeatRefused):
             dispatch_mod.claim_for_send(
                 app, tenant_id=T1, outbox_id=o1,
                 claimant=SHIELD_T1, lease_seconds=60,
+            )
+        with self.assertRaises(roles_mod.ShieldSeatRefused):
+            dispatch_mod.claim_for_send(
+                app, tenant_id=T1, outbox_id=o1,
+                claimant=SHIELD_T1, lease_seconds=60,
+                dual_control_request_id=dc1.request_id,
+                dual_control_now=dc_now,
             )
         with self.assertRaises(PermissionError):
             dispatch_mod.claim_for_send(
@@ -443,6 +465,11 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
         with app.cursor() as cur:
             cur.execute("SELECT state FROM spine.outbox WHERE outbox_id = %s", (o1,))
             self.assertEqual(cur.fetchone()[0], "pending")
+            cur.execute(
+                "SELECT state FROM spine.dual_control_requests WHERE request_id = %s",
+                (dc1.request_id,),
+            )
+            self.assertEqual(cur.fetchone()[0], "countersigned")
 
         # Move notice to 'dispatching' with a deferred queued SMS row (quiet hours)
         deferred_ts = self.live_now + timedelta(hours=2)
@@ -462,19 +489,6 @@ class TestBatch53YDispatchRestorePG(unittest.TestCase):
             )
 
         # Grant 1: verify_hold_epoch on non-consuming paths preserves 'countersigned' & revocability!
-        dc1 = dc.initiate_over_cap_send(
-            app, tenant_id=T1, notice_id=n1, recipient_count=155,
-            artifact_hash=rhash, first_actor_ref=APPROVER_T1,
-            reason="Over-cap hold release test 1", ttl_seconds=3600,
-            now=self.live_now, zone=None,
-        )
-        dc.countersign_dual_control(
-            app, tenant_id=T1, request_id=dc1.request_id,
-            expected_commitment=dc1.action_commitment,
-            second_actor_ref=PROVOST_T1, reason="Co-sign test 1",
-            now=self.live_now + timedelta(seconds=5),
-        )
-        dc_now = self.live_now + timedelta(seconds=10)
         # (a) stamp_thaw=False (read-only pre-check)
         dispatch_mod.verify_hold_epoch(
             app, tenant_id=T1, notice_id=n1, stamp_thaw=False,

@@ -186,10 +186,18 @@ _PG_UUID_RE = re.compile(
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 
 
-def _canonical_pg_uuid(value: object, *, field: str) -> str:
+def _canonical_pg_uuid(
+    value: object, *, field: str, allow_space_pad: bool = False
+) -> str:
     """Validate a caller-supplied PostgreSQL UUID (`exact str` or `exact uuid.UUID`)
     and return a fresh exact lowercase hyphenated RFC-4122 `str` without ever
-    invoking `repr()` or `str()` on untrusted inputs (#3244, #3248)."""
+    invoking `repr()` or `str()` on untrusted inputs (#3244, #3248).
+
+    When `allow_space_pad=True`, leading/trailing ASCII space `' '` (`0x20`) is
+    stripped to preserve PostgreSQL `uuid_in` braced/space-padded parity on
+    `notice_id` (`test_braced_whitespace_uuid_parity_and_urn_uuid_refused`),
+    while tabs, newlines, control/non-ASCII whitespace, `urn:uuid:`, `uuid:`,
+    unbalanced braces, misplaced hyphens, and subclasses remain rejected."""
     if type(value) is uuid.UUID:
         try:
             raw_int = value.int
@@ -198,9 +206,12 @@ def _canonical_pg_uuid(value: object, *, field: str) -> str:
         if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
             raise ValueError(f"{field} must be a valid UUID")
         return str(uuid.UUID(int=raw_int))
-    if type(value) is not str or _PG_UUID_RE.fullmatch(value) is None:
+    if type(value) is not str:
         raise ValueError(f"{field} must be a valid UUID")
-    return str(uuid.UUID(value))
+    candidate = value.strip(" ") if allow_space_pad else value
+    if _PG_UUID_RE.fullmatch(candidate) is None:
+        raise ValueError(f"{field} must be a valid UUID")
+    return str(uuid.UUID(candidate))
 
 
 def _validate_exact_utc_datetime(clock: object, *, label: str = "clock") -> datetime:
@@ -542,7 +553,9 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                 window_clock, label="window_clock"
             )
         try:
-            notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
+            notice_id = _canonical_pg_uuid(
+                notice_id, field="notice_id", allow_space_pad=True
+            )
         except ValueError as exc:
             raise EpochStale(str(exc)) from None
         cur.execute(
@@ -1055,7 +1068,9 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
         if due_clock is not None:
             due_clock = _validate_exact_utc_datetime(due_clock, label="due_clock")
         try:
-            notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
+            notice_id = _canonical_pg_uuid(
+                notice_id, field="notice_id", allow_space_pad=True
+            )
         except ValueError as exc:
             raise EpochStale(str(exc)) from None
         # Serialize hold-release/thaw aggregate-cap verification per tenant
@@ -1567,7 +1582,9 @@ def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
             )
         _validate_lease_id(lease_id, allow_none=False)
         try:
-            notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
+            notice_id = _canonical_pg_uuid(
+                notice_id, field="notice_id", allow_space_pad=True
+            )
         except ValueError as exc:
             raise EpochStale(str(exc)) from None
         lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
