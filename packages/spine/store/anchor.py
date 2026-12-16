@@ -380,17 +380,23 @@ def _validate_ca_file(ca_path: str | os.PathLike) -> bytes:
     oversized files fail closed immediately with `ValueError` (#2474)."""
     if type(ca_path) is str:
         path = ca_path
-    elif isinstance(ca_path, os.PathLike):
-        path = os.fspath(ca_path)
+    elif (
+        isinstance(ca_path, os.PathLike)
+        and not isinstance(ca_path, (str, bytes, bytearray, memoryview))
+    ):
+        try:
+            path = os.fspath(ca_path)
+        except TypeError:
+            raise ValueError(
+                "ca_path must name a readable PEM X.509 CA file"
+            ) from None
     else:
         raise ValueError("ca_path must name a readable PEM X.509 CA file")
-    if type(path) is str:
-        if not path or _SURROGATE_OR_NUL_RE.search(path) is not None:
-            raise ValueError("ca_path must name a readable PEM X.509 CA file")
-    elif type(path) is bytes:
-        if not path or b"\x00" in path:
-            raise ValueError("ca_path must name a readable PEM X.509 CA file")
-    else:
+    if (
+        type(path) is not str
+        or not path
+        or _SURROGATE_OR_NUL_RE.search(path) is not None
+    ):
         raise ValueError("ca_path must name a readable PEM X.509 CA file")
     flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
     try:

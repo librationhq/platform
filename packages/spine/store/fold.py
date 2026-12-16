@@ -17,6 +17,7 @@
 # re-canonicalization is verifiable against these exact bytes.
 import hashlib
 import json
+import math
 
 from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
@@ -278,6 +279,14 @@ HUMAN_ACT_LITERALS = frozenset({
     # omitted or blank/ZWSP human `_actor` quarantines instead of sealing as an
     # unattributed machine act.
     "access.holder_registered",
+    # 0127 SQL (`eh_episode_guard` / `eh_stage_capture`, #3408): two-handed
+    # emergency handoff progress seals. Machine transitions explicitly declare
+    # `{"type": "system_job", "ref": "emergency_handoff_worker"}` and still
+    # fold faithfully per Founder Ruling P-5; `owner_claimed` and
+    # `human_confirmed` declare a named human actor, so an omitted or
+    # blank/ZWSP/invisible human `_actor` quarantines instead of sealing as
+    # `system_job/unattributed`.
+    "redirect.handoff_progress",
 })
 
 
@@ -290,9 +299,91 @@ class _Refused(Exception):
     """
 
 
+def _check_canonical_string(value: str) -> None:
+    if "\x00" in value:
+        raise ValueError("canonical envelope string contains NUL byte (\\u0000)")
+    try:
+        value.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        raise ValueError(
+            "canonical envelope string contains lone UTF-16 surrogate"
+        ) from None
+
+
+def _validate_canonical_envelope(envelope: object) -> None:
+    """Validate that `envelope` is a cycle-free exact-type JSON tree with
+    finite floats, exact `str` keys, and no NUL bytes or lone UTF-16
+    surrogates so stored `canonical_bytes` always verify under both export
+    verifiers (#3411)."""
+    if type(envelope) is not dict:
+        raise ValueError(
+            f"canonical envelope must be an exact dict, got "
+            f"{type(envelope).__name__}"
+        )
+    stack: list[tuple[object, bool]] = [(envelope, False)]
+    active: set[int] = set()
+    validated: set[int] = set()
+    while stack:
+        v, exiting = stack.pop()
+        if exiting:
+            vid = id(v)
+            active.discard(vid)
+            validated.add(vid)
+            continue
+        vtype = type(v)
+        if v is None or vtype is bool or vtype is int:
+            continue
+        if vtype is float:
+            if not math.isfinite(v):
+                raise ValueError(
+                    f"canonical envelope contains non-finite float: {v!r}"
+                )
+            continue
+        if vtype is str:
+            _check_canonical_string(v)
+            continue
+        if vtype is dict:
+            vid = id(v)
+            if vid in active:
+                raise ValueError("canonical envelope contains a reference cycle")
+            if vid in validated:
+                continue
+            active.add(vid)
+            stack.append((v, True))
+            for k, val in v.items():
+                if type(k) is not str:
+                    raise ValueError(
+                        f"canonical envelope dict key must be exact str, "
+                        f"got {type(k).__name__}"
+                    )
+                _check_canonical_string(k)
+                stack.append((val, False))
+            continue
+        if vtype is list or vtype is tuple:
+            vid = id(v)
+            if vid in active:
+                raise ValueError("canonical envelope contains a reference cycle")
+            if vid in validated:
+                continue
+            active.add(vid)
+            stack.append((v, True))
+            for item in v:
+                stack.append((item, False))
+            continue
+        raise ValueError(
+            f"canonical envelope contains unsupported type {vtype.__name__}"
+        )
+
+
 def _canonical(envelope: dict) -> bytes:
-    return json.dumps(envelope, sort_keys=True,
-                      separators=(",", ":"), ensure_ascii=True).encode()
+    _validate_canonical_envelope(envelope)
+    return json.dumps(
+        envelope,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+        allow_nan=False,
+    ).encode("ascii")
 
 
 def _resolve_verification_source(cur, tenant_id, card_id, literal, payload, seq):
@@ -371,17 +462,67 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
             cur.execute(
                 "SELECT head_seq, head_hash FROM spine.chain_state "
                 "WHERE tenant_id = %s FOR UPDATE", (tenant_id,))
-            head_seq, head_hash = cur.fetchone()
-            prev = bytes(head_hash) if head_hash is not None else b""
+            chain_row = cur.fetchone()
+            if chain_row is None:
+                raise RuntimeError(
+                    f"spine.chain_state row missing for tenant {tenant_id}"
+                )
+            head_seq, head_hash = chain_row
+            if type(head_seq) is not int or head_seq < 0:
+                raise ValueError(
+                    f"corrupt chain_state: invalid head_seq {head_seq!r}"
+                )
             prev_recorded_at = None
-            if head_seq > 0:
+            if head_seq == 0:
+                if head_hash is not None:
+                    raise ValueError(
+                        "corrupt chain_state: head_seq is 0 with non-NULL head_hash"
+                    )
+                prev = b""
+            else:
+                if head_hash is None:
+                    raise ValueError(
+                        f"corrupt chain_state: head_seq is {head_seq} with NULL head_hash"
+                    )
+                if type(head_hash) not in (bytes, bytearray, memoryview):
+                    raise ValueError(
+                        f"corrupt chain_state: invalid head_hash type "
+                        f"{type(head_hash).__name__}"
+                    )
+                prev = bytes(head_hash)
+                if len(prev) != 32:
+                    raise ValueError(
+                        f"corrupt chain_state: head_hash must be 32 bytes, "
+                        f"got {len(prev)}"
+                    )
                 cur.execute(
-                    "SELECT recorded_at FROM spine.events "
+                    "SELECT recorded_at, row_hash FROM spine.events "
                     "WHERE tenant_id = %s AND seq = %s",
                     (tenant_id, head_seq))
                 prior_event = cur.fetchone()
-                if prior_event is not None:
-                    prev_recorded_at = prior_event[0]
+                if prior_event is None:
+                    raise ValueError(
+                        f"corrupt chain_state: head_seq {head_seq} has no "
+                        "matching row in spine.events"
+                    )
+                prev_recorded_at, prior_row_hash = prior_event
+                if (type(prior_row_hash) not in (bytes, bytearray, memoryview)
+                        or bytes(prior_row_hash) != prev):
+                    raise ValueError(
+                        f"corrupt chain_state: head_hash does not match "
+                        f"spine.events.row_hash at seq {head_seq}"
+                    )
+            cur.execute(
+                "SELECT seq FROM spine.events "
+                "WHERE tenant_id = %s AND seq > %s "
+                "ORDER BY seq ASC LIMIT 1",
+                (tenant_id, head_seq))
+            ahead_event = cur.fetchone()
+            if ahead_event is not None:
+                raise ValueError(
+                    f"corrupt chain_state: spine.events already contains "
+                    f"seq {ahead_event[0]} ahead of head_seq {head_seq}"
+                )
             # **THE ORDER IS THE CHAIN (0096, founder ruling C2-1).** This
             # ORDER BY assigns `seq`, and `seq` is inside the canonical bytes
             # the row hashes — so it is not a display preference, it decides
@@ -631,7 +772,8 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                             "COALESCE(%s, '-infinity'::timestamptz), %s)) "
                             "RETURNING recorded_at",
                             (event_id, tenant_id, seq, card_id, literal,
-                             actor["type"], actor["ref"], json.dumps(sealed),
+                             actor["type"], actor["ref"],
+                             json.dumps(sealed, allow_nan=False),
                              canonical, prev if prev else None, row_hash,
                              prev_recorded_at, staged_created_at))
                         inserted_event = cur.fetchone()

@@ -14,7 +14,8 @@ contract, the store, and every seal stay put.
 from __future__ import annotations
 
 from packages.spine.workorder.contract import (
-    Created, CreateRequest, PollResult, Refused)
+    CONTRACT_VERSION, Created, CreateRequest, PollResult, RedactedPacketView,
+    Refused)
 
 
 class StubbedVendor:
@@ -29,6 +30,21 @@ class StubbedVendor:
     def create(self, request: CreateRequest) -> Created | Refused:
         from packages.spine.workorder.store import (
             _refuse_a_foreign_contract, packet_sha256)
+        if type(request) is not CreateRequest:
+            raise ValueError(
+                "request must be an exact CreateRequest, not a subclass or "
+                "unrecognized type")
+        if (type(request.contract_version) is not str
+                or request.contract_version != CONTRACT_VERSION):
+            raise ValueError(
+                f"this port speaks {CONTRACT_VERSION!r}; the request "
+                f"declares {request.contract_version!r}")
+        if type(request.packet) is not RedactedPacketView:
+            raise ValueError(
+                "request.packet must be an exact RedactedPacketView")
+        if type(request.idempotency_key) is not str:
+            raise ValueError(
+                "request.idempotency_key must be an exact str")
         # Both implementations check, or the check is a fact about one
         # port rather than about the contract.
         _refuse_a_foreign_contract(request)
