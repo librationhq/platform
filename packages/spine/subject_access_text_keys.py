@@ -135,6 +135,13 @@ _POST_CONFUSABLE: dict[str, str] = _char_map((
         "\u0274\u1d0f\u1d18\ua7af\u0280\ua731\u1d1b\u1d1c\u1d20\u1d21\u028f\u1d22\u0251\u0237",
         "abcdefghijklmnopqrstuvwyzaj",
     ),
+    ("\u01c0\u01c3", "l!"),
+    (
+        "\ua4ee\ua4d0\ua4da\ua4d3\ua4f0\ua4dd\ua4d6\ua4e7\ua4f2\ua4d9\ua4d7\ua4e1\ua4df"
+        "\ua4e0\ua4f3\ua4d1\ua4e3\ua4e2\ua4d4\ua4f4\ua4e6\ua4ea\ua4eb\ua4ec\ua4dc",
+        "abcdefghijklmnoprstuvwxyz",
+    ),
+    ("\u0570\u0578\u0585\u057d\u0581", "hnoug"),
     ("\u3002\uff61\u00b7\u2219\u2022\u2027\u30fb\u22c5", "."),
     ("\u2010\u2011\u2012\u2013\u2014\u2015\u2212\u2043\ufe58\u058a\u1806", "-"),
     ("\u2795", "+"),
@@ -417,8 +424,10 @@ def _validate_key_entry(entry: object) -> tuple[str, str]:
         code = ord(ch)
         if code < 0x20 or code == 0x7F:
             raise ValueError("identity key value must not contain control or invisible chars")
-        if code >= 0x80 and _is_invisible_codepoint(ch, unicodedata.category(ch)):
-            raise ValueError("identity key value must not contain control or invisible chars")
+        if code >= 0x80:
+            cat = unicodedata.category(ch)
+            if cat in ("Zl", "Zp") or _is_invisible_codepoint(ch, cat):
+                raise ValueError("identity key value must not contain control or invisible chars")
     return (kind, val)
 
 
@@ -550,7 +559,11 @@ _EMAIL_STRUCT_CONFUSABLE: dict[str, str] = _char_map((
     ("\u2018\u2019\u201a\u201b\u2032\u02bc\uff07", "'"),
 ))
 
-_PHONE_CHARS_RE = re.compile(r"\A\+?[\d\s.\-/()]+\Z", re.ASCII)
+_PHONE_CHARS_RE = re.compile(r"\A(?:\+|\(\s*\+\s*[1-9]\d{0,2}\s*\))?[\d\s.\-/()]+\Z", re.ASCII)
+_PAREN_PLUS_PREFIX_RE = re.compile(
+    r"\A\((\s*)\+(\s*)([1-9]\d{0,2})(\s*)\)([\s.\-/]*[\d\s.\-/()]+)\Z",
+    re.ASCII,
+)
 _PAREN_ZERO_RE = re.compile(r"\(\s*0\s*\)")
 _REPEAT_SEP_RE = re.compile(r"[.\-/]\s*[.\-/]|\+(?:\s|[.\-/(])")
 _PLUS_TRUNK_RE = re.compile(
@@ -894,14 +907,12 @@ def _add_nanp_loose_equivalents(loose: set[tuple[str, str]]) -> None:
 
 
 def _is_ipv4_dotted_quad(folded: str) -> bool:
-    """Return True for canonical dotted-quad IPv4 addresses or subnet masks."""
+    """Return True for canonical or zero-padded dotted-quad IPv4 addresses or subnet masks."""
     parts = folded.split(".")
     if len(parts) != 4:
         return False
     for part in parts:
         if not part or len(part) > 3 or not part.isascii() or not part.isdigit():
-            return False
-        if len(part) > 1 and part[0] == "0":
             return False
         if int(part) > 255:
             return False
@@ -913,6 +924,11 @@ def parse_phone_keys(raw: object) -> _KeyPair:
     obf, folded = _prep_folded(raw, "phone")
     if not folded or len(folded) > 128 or _PHONE_CHARS_RE.fullmatch(folded) is None:
         return _EMPTY_KEYS
+    paren_plus = _PAREN_PLUS_PREFIX_RE.fullmatch(folded)
+    if paren_plus is not None:
+        if paren_plus.group(1) or paren_plus.group(2) or paren_plus.group(4):
+            obf = True
+        folded = f"+{paren_plus.group(3)}{paren_plus.group(5)}"
     digits = "".join(c for c in folded if "0" <= c <= "9")
     if not (7 <= len(digits) <= 18):
         return _EMPTY_KEYS
@@ -1020,7 +1036,7 @@ def _is_valid_strict_ulabel(u: str) -> bool:
     if unicodedata.category(u[0]) in _COMBINING_CATEGORIES:
         return False
 
-    prev_is_ascii = False
+    prev_script = ""
     letter_scripts: set[str] = set()
     non_ascii_letters: list[str] = []
 
@@ -1031,12 +1047,13 @@ def _is_valid_strict_ulabel(u: str) -> bool:
                 letter_scripts.add("LATIN")
             elif not (0x30 <= code <= 0x39 or ch == "-"):
                 return False
-            prev_is_ascii = True
+            prev_script = ""
             continue
         if (
-            ch in ("\u00df", "\u1e9e", "\u0237", "\u2c7b")
+            ch in ("\u00df", "\u1e9e", "\u0237", "\u2c7b", "\u01c0", "\u01c3")
             or 0x0250 <= code <= 0x02AF
             or 0x1D00 <= code <= 0x1DBF
+            or 0xA4D0 <= code <= 0xA4F7
             or 0xA720 <= code <= 0xA7FF
             or 0xAB30 <= code <= 0xAB6F
             or 0x10780 <= code <= 0x107BF
@@ -1060,13 +1077,23 @@ def _is_valid_strict_ulabel(u: str) -> bool:
             ch_name = unicodedata.name(ch, "")
             if "SMALL CAPITAL" in ch_name or "EPIGRAPHIC" in ch_name:
                 return False
+            script = _letter_script(ch)
             non_ascii_letters.append(ch)
-            letter_scripts.add(_letter_script(ch))
-            prev_is_ascii = False
+            letter_scripts.add(script)
+            prev_script = script
         elif cat in ("Mn", "Mc"):
-            # Allow NFC-stable non-leading script combining marks (e.g. Indic/Devanagari/Thai)
-            # on a non-ASCII base; reject marks on ASCII bases (such as `i\u0307` from `İstanbul`).
-            if prev_is_ascii or ch == "\u0307":
+            # Allow NFC-stable non-leading same-script combining marks (e.g. Indic/Devanagari/Thai)
+            # on a non-ASCII base; reject ASCII-base, confusable, casefold-divergent (RFC 5892
+            # DISALLOWED U+0345), and cross-script marks (e.g. Hebrew U+0591 on Latin ü).
+            mark_script = _letter_script(ch)
+            if (
+                not prev_script
+                or prev_script == "UNKNOWN"
+                or ch == "\u0307"
+                or ch in _ALL_CONFUSABLE
+                or ch.casefold() != ch
+                or mark_script != prev_script
+            ):
                 return False
         else:
             return False
@@ -1595,11 +1622,79 @@ def _extract_unquoted_angle_addr(text: str) -> str | None:
     return inner if has_visible_character(inner) else None
 
 
+_QUOTED_AT_SPACE_RE = re.compile(r'"\s*@\s*')
+
+
+def _strip_rfc5322_source_route(text: str) -> str | None:
+    """Strip an obsolete RFC 5322 `@route[,@route2]:addr` source-route prefix (loose-only)."""
+    s = text.strip()
+    if not s.startswith("@") or ":" not in s:
+        return None
+    colon_idx = s.find(":")
+    route_part = s[:colon_idx].strip()
+    rest = s[colon_idx + 1 :].strip()
+    if not has_visible_character(rest):
+        return None
+    hops = [h.strip() for h in route_part.split(",") if has_visible_character(h)]
+    if not hops or not all(h.startswith("@") and has_visible_character(h[1:]) for h in hops):
+        return None
+    return rest
+
+
+def _collect_angle_spans_quote_aware(text: str, *, track_outer_quotes: bool) -> list[str]:
+    """Single-pass O(N) quote-aware `<...>` extractor preserving quoted `>` inside `<...>`."""
+    spans: list[str] = []
+    outer_quote = False
+    inner_quote = False
+    escaped = False
+    open_idx = -1
+    for idx, ch in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if open_idx != -1:
+            if inner_quote:
+                if ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    inner_quote = False
+                continue
+            if ch == '"':
+                inner_quote = True
+            elif ch == "<":
+                open_idx = idx
+            elif ch == ">":
+                inner = text[open_idx + 1 : idx].strip()
+                open_idx = -1
+                if has_visible_character(inner):
+                    spans.append(inner)
+            continue
+        if track_outer_quotes:
+            if outer_quote:
+                if ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    outer_quote = False
+                continue
+            if ch == '"':
+                outer_quote = True
+                continue
+        if ch == "<":
+            open_idx = idx
+            inner_quote = False
+    return spans
+
+
 def _extract_all_angle_addrs_loose(text: str) -> frozenset[tuple[str, str]]:
-    """Scan all innermost `<...>` spans in O(N) ignoring quote/comment state (loose-only)."""
+    """Pair quote-aware `<...>` matching with quote-blind fallback in O(N) (loose-only)."""
     if "<" not in text or ">" not in text:
         return frozenset()
-    found: set[tuple[str, str]] = set()
+    seen_inners: set[str] = set()
+    for inner in _collect_angle_spans_quote_aware(text, track_outer_quotes=True):
+        seen_inners.add(inner)
+    for inner in _collect_angle_spans_quote_aware(text, track_outer_quotes=False):
+        seen_inners.add(inner)
+    # Quote-blind innermost `<...>` fallback (recovers addresses after an unclosed inner `"`).
     open_idx = -1
     for idx, ch in enumerate(text):
         if ch == "<":
@@ -1608,16 +1703,131 @@ def _extract_all_angle_addrs_loose(text: str) -> frozenset[tuple[str, str]]:
             inner = text[open_idx + 1 : idx].strip()
             open_idx = -1
             if has_visible_character(inner):
-                found |= _extract_email_from_angle_inner(inner)
+                seen_inners.add(inner)
+    found: set[tuple[str, str]] = set()
+    for inner in seen_inners:
+        found |= _extract_email_from_angle_inner(inner)
     return frozenset(found)
 
 
 def _extract_email_from_angle_inner(angle_inner: str) -> frozenset[tuple[str, str]]:
-    """Extract loose email keys from inside `<...>`, unwrapping a leading `mailto:` URI."""
-    if angle_inner[:7].isascii() and angle_inner[:7].lower() == "mailto:":
-        _, uri_loose = extract_uri_keys(angle_inner)
-        return frozenset(item for item in uri_loose if item[0] == "email")
-    return _extract_email_keys_impl(angle_inner, allow_rfc5322=False)[1]
+    """Extract loose email keys from inside `<...>`: strips CFWS comments, `@route:`,
+    and leading `mailto:` without re-entering angle scanning."""
+    _, decoded = _unquote_normalized_bounded(angle_inner, max_rounds=MAX_UNQUOTE_ROUNDS)
+    _, norm = _strip_email_structure(decoded)
+    norm = norm.strip()
+    if not has_visible_character(norm):
+        return frozenset()
+
+    candidates: list[str] = [norm]
+    had_comment, cfws_clean = _strip_rfc5322_comments(norm)
+    cfws_trimmed = cfws_clean.strip()
+    if had_comment and has_visible_character(cfws_trimmed) and cfws_trimmed != norm:
+        candidates.append(cfws_trimmed)
+        if '"' in cfws_trimmed and "@" in cfws_trimmed:
+            collapsed = _QUOTED_AT_SPACE_RE.sub('"@', cfws_trimmed)
+            if collapsed != cfws_trimmed:
+                candidates.append(collapsed)
+
+    expanded: list[str] = []
+    seen: set[str] = set()
+    for cand in candidates:
+        if cand not in seen:
+            seen.add(cand)
+            expanded.append(cand)
+        routed = _strip_rfc5322_source_route(cand)
+        if routed is not None and routed not in seen:
+            seen.add(routed)
+            expanded.append(routed)
+
+    found: set[tuple[str, str]] = set()
+    for cand in expanded:
+        if cand[:7].isascii() and cand[:7].lower() == "mailto:":
+            _, uri_loose = extract_uri_keys(cand)
+            found.update(item for item in uri_loose if item[0] == "email")
+        else:
+            found |= _extract_email_keys_impl(cand, allow_rfc5322=False)[1]
+    return frozenset(found)
+
+
+def _extract_bare_tokens_outside_angles_loose(text: str) -> frozenset[tuple[str, str]]:
+    """Scan bare pre-/post-angle tokens outside `<...>` spans for embedded `@` addresses (loose-only)."""
+    if "@" not in text or ("<" not in text and ">" not in text):
+        return frozenset()
+    # Blank matched `<...>` spans (quote-aware inside `<...>`) so only outside text remains.
+    outside_parts: list[str] = []
+    pos = 0
+    open_idx = -1
+    inner_quote = False
+    escaped = False
+    for idx, ch in enumerate(text):
+        if escaped:
+            escaped = False
+            continue
+        if open_idx != -1:
+            if inner_quote:
+                if ch == "\\":
+                    escaped = True
+                elif ch == '"':
+                    inner_quote = False
+                continue
+            if ch == '"':
+                inner_quote = True
+            elif ch == ">":
+                outside_parts.append(text[pos:open_idx])
+                outside_parts.append(" ")
+                pos = idx + 1
+                open_idx = -1
+            continue
+        if ch == "<":
+            open_idx = idx
+            inner_quote = False
+    if pos < len(text):
+        outside_parts.append(text[pos:])
+    outside = "".join(outside_parts)
+    if "@" not in outside:
+        return frozenset()
+
+    # Split outside text on unquoted whitespace, `,`, and `;`.
+    tokens: list[str] = []
+    buf: list[str] = []
+    in_q = False
+    esc = False
+    for ch in outside:
+        if esc:
+            esc = False
+            buf.append(ch)
+            continue
+        if in_q:
+            buf.append(ch)
+            if ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_q = False
+            continue
+        if ch == '"':
+            in_q = True
+            buf.append(ch)
+        elif ch.isspace() or ch in ",;":
+            if buf:
+                tokens.append("".join(buf))
+                buf.clear()
+        else:
+            buf.append(ch)
+    if buf:
+        tokens.append("".join(buf))
+
+    found: set[tuple[str, str]] = set()
+    for raw_tok in tokens:
+        tok = raw_tok.strip()
+        if "@" not in tok or not has_visible_character(tok):
+            continue
+        found |= _extract_email_from_angle_inner(tok)
+        if len(tok) >= 3 and tok[0] in "\"'" and tok[-1] == tok[0]:
+            unwrapped = tok[1:-1].strip()
+            if "@" in unwrapped and has_visible_character(unwrapped):
+                found |= _extract_email_from_angle_inner(unwrapped)
+    return frozenset(found)
 
 
 def _extract_email_keys_impl(raw_s: str, *, allow_rfc5322: bool) -> _KeyPair:
@@ -1694,12 +1904,12 @@ def _extract_email_keys_impl(raw_s: str, *, allow_rfc5322: bool) -> _KeyPair:
                     loose_set |= _extract_obfuscated_email_loose(struct_s)
                 return (strict_set, loose_set)
 
-    # Loose-only RFC 5322 CFWS comments `(...)`, quoted display-name `<addr>`, and `<mailto:...>`.
+    # Loose-only RFC 5322 CFWS comments `(...)`, quoted display-name `<addr>`, `@route:`, and `<mailto:...>`.
     if allow_rfc5322:
-        if was_angle_wrapped and struct_s[:7].isascii() and struct_s[:7].lower() == "mailto:":
-            mailto_loose = _extract_email_from_angle_inner(struct_s)
-            if mailto_loose:
-                return (frozenset(), mailto_loose)
+        if was_angle_wrapped:
+            wrapped_loose = _extract_email_from_angle_inner(struct_s)
+            if wrapped_loose:
+                return (frozenset(), wrapped_loose)
         had_comment, cfws_clean = _strip_rfc5322_comments(struct_s)
         cfws_trimmed = cfws_clean.strip()
         if cfws_trimmed:
@@ -1711,6 +1921,9 @@ def _extract_email_keys_impl(raw_s: str, *, allow_rfc5322: bool) -> _KeyPair:
                 if not angle_loose or struct_s.count("<") > 1:
                     angle_loose |= _extract_all_angle_addrs_loose(struct_s)
             if angle_loose:
+                angle_loose |= _extract_bare_tokens_outside_angles_loose(struct_s)
+                if had_comment and cfws_trimmed != struct_s:
+                    angle_loose |= _extract_bare_tokens_outside_angles_loose(cfws_trimmed)
                 return (frozenset(), frozenset(angle_loose))
             if had_comment and cfws_trimmed != struct_s:
                 _, cfws_loose = _extract_email_keys_impl(cfws_trimmed, allow_rfc5322=False)
@@ -2247,12 +2460,40 @@ def _split_mailto_parts(text: str) -> tuple[str, str, bool, bool]:
     return (text, "", False, False)
 
 
+_QUOTED_LOCAL_EMBED_SPLIT_RE = re.compile(r'[,;#"]')
+
+
+def _extract_quoted_local_embedded_emails_loose(
+    loose: set[tuple[str, str]],
+    raw_local: str,
+) -> None:
+    """Scan the unquoted local-part prefix before `"@domain` split on `,`/`;`/`#`/`"`
+    for complete embedded `@` email addresses (zero false positives on `"alice,smith"@domain`)."""
+    unescaped = _UNESCAPE_RE.sub(r"\1", raw_local)
+    if "@" not in unescaped and "\uff20" not in unescaped and "\ufe6b" not in unescaped:
+        return
+    for raw_seg in _QUOTED_LOCAL_EMBED_SPLIT_RE.split(unescaped):
+        seg = raw_seg.strip()
+        if not has_visible_character(seg) or seg.startswith("@"):
+            continue
+        if "@" not in seg and "\uff20" not in seg and "\ufe6b" not in seg:
+            continue
+        _, seg_l = extract_email_keys(seg)
+        for _, email in seg_l:
+            loose.update((("email", email), ("uri", f"mailto:{email}")))
+
+
 def _extract_mailto_quote_subpieces_loose(
     loose: set[tuple[str, str]],
     piece: str,
 ) -> None:
-    """Scan `"`-delimited sub-pieces of a non-`_QUOTED_EMAIL_RE` `mailto:` piece in O(N)."""
-    if '"' not in piece or _QUOTED_EMAIL_RE.fullmatch(piece) is not None:
+    """Scan `"`-delimited sub-pieces of a `mailto:` piece in O(N), including embedded
+    complete `@` addresses inside a `_QUOTED_EMAIL_RE` local-part."""
+    if '"' not in piece:
+        return
+    qm = _QUOTED_EMAIL_RE.fullmatch(piece)
+    if qm is not None:
+        _extract_quoted_local_embedded_emails_loose(loose, qm.group(1))
         return
     for raw_sub in piece.split('"'):
         sub = raw_sub.strip()
@@ -2263,11 +2504,18 @@ def _extract_mailto_quote_subpieces_loose(
             for _, email in sub_l:
                 loose.update((("email", email), ("uri", f"mailto:{email}")))
         if "#" in sub:
-            head = sub.split("#", 1)[0].strip()
-            if has_visible_character(head) and not head.startswith("@"):
-                if not (head.isascii() and "@" not in head and "at" not in head.lower()):
-                    _, head_l = extract_email_keys(head)
-                    for _, email in head_l:
+            for hash_idx, raw_h in enumerate(sub.split("#")):
+                part = raw_h.strip()
+                if not has_visible_character(part) or part.startswith("@"):
+                    continue
+                if hash_idx == 0:
+                    if not (part.isascii() and "@" not in part and "at" not in part.lower()):
+                        _, part_l = extract_email_keys(part)
+                        for _, email in part_l:
+                            loose.update((("email", email), ("uri", f"mailto:{email}")))
+                elif "@" in part or "\uff20" in part or "\ufe6b" in part:
+                    _, part_l = extract_email_keys(part)
+                    for _, email in part_l:
                         loose.update((("email", email), ("uri", f"mailto:{email}")))
 
 
@@ -2278,14 +2526,17 @@ def _extract_mailto_raw_delims_loose(
     """Loose-only raw `,`/`;` and embedded-`"` split for quote-containing `mailto:` tokens.
 
     Recovers recipients swallowed by quote-pairing desync (even or odd `"` counts)
-    while skipping the trailing `tail\"@domain` fragment of a well-formed
-    `\"local\"@domain` address so legitimate quoted commas/semicolons never emit
-    spurious tail addresses.
+    and complete embedded `@` addresses inside well-formed `\"local\"@domain` local-parts
+    while skipping the trailing `tail\"@domain` fragment so legitimate quoted commas or
+    semicolons never emit spurious tail addresses.
     """
     if '"' not in token:
         return
-    is_quoted_email = _QUOTED_EMAIL_RE.fullmatch(token) is not None
-    if not is_quoted_email:
+    qm = _QUOTED_EMAIL_RE.fullmatch(token)
+    is_quoted_email = qm is not None
+    if is_quoted_email:
+        _extract_quoted_local_embedded_emails_loose(loose, qm.group(1))
+    else:
         _extract_mailto_quote_subpieces_loose(loose, token)
     if "," not in token and ";" not in token:
         return

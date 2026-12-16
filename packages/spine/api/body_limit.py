@@ -28,9 +28,12 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 DEFAULT_MAX_BODY_BYTES = 262_144  # 256 KiB
 HANDOFF_MAX_BODY_BYTES = 16_384   # 16 KiB (matches triage/handoff.py::parse_body)
+MAX_CONSECUTIVE_EMPTY_CHUNKS = 32
+MAX_EMPTY_CHUNKS = 64
 
 TOO_LARGE_DETAIL = "Request body too large."
 INVALID_CONTENT_LENGTH_DETAIL = "Invalid Content-Length header."
+TOO_MANY_EMPTY_CHUNKS_DETAIL = "Too many empty request body chunks."
 
 _CONTENT_LENGTH_RE = re.compile(rb"\A[ \t]*([0-9]+)[ \t]*\Z")
 _HANDOFF_ROUTE_RE = re.compile(
@@ -106,10 +109,17 @@ async def _send_json_error(
     })
 
 
-async def read_bounded_body(req: Request, *, max_bytes: int) -> bytes:
+async def read_bounded_body(
+    req: Request,
+    *,
+    max_bytes: int,
+    max_consecutive_empty_chunks: int = MAX_CONSECUTIVE_EMPTY_CHUNKS,
+    max_empty_chunks: int = MAX_EMPTY_CHUNKS,
+) -> bytes:
     """Stream an HTTP request body up to `max_bytes` without buffering past
-    the cap. Used as defense-in-depth inside routes that read raw bytes so
-    standalone router mounts enforce the same streaming limit."""
+    the cap or spinning on empty `http.request` chunks (#2579, #3339).
+    Used as defense-in-depth inside routes that read raw bytes so standalone
+    router mounts enforce the same streaming limits."""
     err = check_content_length(req.scope.get("headers") or (), max_bytes)
     if err is not None:
         status_code, detail = err
@@ -121,13 +131,57 @@ async def read_bounded_body(req: Request, *, max_bytes: int) -> bytes:
         return cached
     chunks: list[bytes] = []
     total = 0
-    async for chunk in req.stream():
-        if not chunk:
-            continue
-        total += len(chunk)
-        if total > max_bytes:
-            raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
-        chunks.append(chunk)
+    stream_empty_consecutive = 0
+    stream_empty_total = 0
+    recv_empty_consecutive = 0
+    recv_empty_total = 0
+
+    orig_receive = getattr(req, "_receive", None)
+    wrapped_receive = False
+    if callable(orig_receive):
+        async def bounded_receive():
+            nonlocal recv_empty_consecutive, recv_empty_total
+            message = await orig_receive()
+            if message.get("type") == "http.request":
+                body = message.get("body") or b""
+                if not body:
+                    recv_empty_consecutive += 1
+                    recv_empty_total += 1
+                    if (
+                        recv_empty_consecutive > max_consecutive_empty_chunks
+                        or recv_empty_total > max_empty_chunks
+                    ):
+                        raise HTTPException(
+                            status_code=400, detail=TOO_MANY_EMPTY_CHUNKS_DETAIL,
+                        )
+                else:
+                    recv_empty_consecutive = 0
+            return message
+
+        req._receive = bounded_receive
+        wrapped_receive = True
+
+    try:
+        async for chunk in req.stream():
+            if not chunk:
+                stream_empty_consecutive += 1
+                stream_empty_total += 1
+                if (
+                    stream_empty_consecutive > max_consecutive_empty_chunks
+                    or stream_empty_total > max_empty_chunks
+                ):
+                    raise HTTPException(
+                        status_code=400, detail=TOO_MANY_EMPTY_CHUNKS_DETAIL,
+                    )
+                continue
+            stream_empty_consecutive = 0
+            total += len(chunk)
+            if total > max_bytes:
+                raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
+            chunks.append(chunk)
+    finally:
+        if wrapped_receive:
+            req._receive = orig_receive
     return b"".join(chunks)
 
 
@@ -139,7 +193,9 @@ class RequestBodyLimitMiddleware:
       `Content-Length` with `413` BEFORE calling `receive()`.
     * Wraps `receive()` so chunked bodies or bodies that exceed a spoofed
       small `Content-Length` abort with `413` as soon as cumulative bytes
-      exceed the route's cap without buffering remaining chunks into RAM.
+      exceed the route's cap without buffering remaining chunks into RAM,
+      and aborts with `400` if empty `http.request` chunks exceed the
+      bounded empty-chunk caps (#3339).
     """
 
     def __init__(
@@ -148,10 +204,14 @@ class RequestBodyLimitMiddleware:
         *,
         default_max_bytes: int = DEFAULT_MAX_BODY_BYTES,
         handoff_max_bytes: int = HANDOFF_MAX_BODY_BYTES,
+        max_consecutive_empty_chunks: int = MAX_CONSECUTIVE_EMPTY_CHUNKS,
+        max_empty_chunks: int = MAX_EMPTY_CHUNKS,
     ) -> None:
         self.app = app
         self.default_max_bytes = default_max_bytes
         self.handoff_max_bytes = handoff_max_bytes
+        self.max_consecutive_empty_chunks = max_consecutive_empty_chunks
+        self.max_empty_chunks = max_empty_chunks
 
     async def __call__(self, scope, receive, send) -> None:
         if scope.get("type") != "http":
@@ -172,20 +232,35 @@ class RequestBodyLimitMiddleware:
             return
 
         total = 0
-        exceeded = False
+        empty_consecutive = 0
+        empty_total = 0
+        abort_error: tuple[int, str] | None = None
         started = False
 
         async def limited_receive():
-            nonlocal total, exceeded
-            if exceeded:
-                raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
+            nonlocal total, empty_consecutive, empty_total, abort_error
+            if abort_error is not None:
+                raise HTTPException(status_code=abort_error[0], detail=abort_error[1])
             message = await receive()
             if message.get("type") == "http.request":
                 chunk = message.get("body") or b""
-                total += len(chunk)
-                if total > max_bytes:
-                    exceeded = True
-                    raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
+                if not chunk:
+                    empty_consecutive += 1
+                    empty_total += 1
+                    if (
+                        empty_consecutive > self.max_consecutive_empty_chunks
+                        or empty_total > self.max_empty_chunks
+                    ):
+                        abort_error = (400, TOO_MANY_EMPTY_CHUNKS_DETAIL)
+                        raise HTTPException(
+                            status_code=400, detail=TOO_MANY_EMPTY_CHUNKS_DETAIL,
+                        )
+                else:
+                    empty_consecutive = 0
+                    total += len(chunk)
+                    if total > max_bytes:
+                        abort_error = (413, TOO_LARGE_DETAIL)
+                        raise HTTPException(status_code=413, detail=TOO_LARGE_DETAIL)
             return message
 
         async def tracked_send(message):
@@ -197,9 +272,9 @@ class RequestBodyLimitMiddleware:
         try:
             await self.app(scope, limited_receive, tracked_send)
         except StarletteHTTPException as exc:
-            if exceeded and exc.status_code == 413 and not started:
+            if abort_error is not None and exc.status_code == abort_error[0] and not started:
                 await _send_json_error(
-                    send, 413, TOO_LARGE_DETAIL, head_only=head_only,
+                    send, abort_error[0], abort_error[1], head_only=head_only,
                 )
                 return
             raise
