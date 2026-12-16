@@ -332,34 +332,46 @@ class RecordContactAttemptVisibilityTest(unittest.TestCase):
 
 
 class AcknowledgePageVisibilityTest(unittest.TestCase):
-    """`paging.py::acknowledge_page`."""
+    """`paging.py::acknowledge_page` (#3293: tenancy guard before actor_ref)."""
 
     def test_refuses_forbidden_chars_in_actor_ref_pre_db(self):
-        conn = _TouchForbiddingConn()
         for label, ch in FORBIDDEN_SINGLE_LINE_CHARS.items():
             with self.subTest(char=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaisesRegex(ValueError, "actor_ref"):
                     paging.acknowledge_page(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=f"oncall{ch}desk")
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
 
     def test_refuses_invisible_only_preserving_covenant_copy_pre_db(self):
-        conn = _TouchForbiddingConn()
         for label, val in INVISIBLE_ONLY.items():
             with self.subTest(kind=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaisesRegex(ValueError, "anonymous gravity"):
                     paging.acknowledge_page(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=val)
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
 
     def test_refuses_non_str_values_pre_db(self):
-        conn = _TouchForbiddingConn()
         for label, val in NON_STR_VALUES.items():
             with self.subTest(kind=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaises(ValueError):
                     paging.acknowledge_page(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=val)
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
 
     def test_positive_control_preserves_verbatim_without_silent_strip(self):
         cases = (
@@ -389,53 +401,80 @@ class AcknowledgePageVisibilityTest(unittest.TestCase):
 
 
 class RecordManualFallbackVisibilityTest(unittest.TestCase):
-    """`page_delivery.py::record_manual_fallback`."""
+    """`page_delivery.py::record_manual_fallback` (#3293: tenancy before text)."""
 
     def test_refuses_forbidden_chars_in_actor_ref_and_reached_ref_pre_db(self):
-        conn = _TouchForbiddingConn()
         for label, ch in FORBIDDEN_SINGLE_LINE_CHARS.items():
             with self.subTest(field="actor_ref", char=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaisesRegex(ValueError, "actor_ref"):
                     page_delivery.record_manual_fallback(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=f"dean{ch}rivera", outcome="attempted")
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
             with self.subTest(field="reached_ref", char=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaisesRegex(ValueError, "reached_ref"):
                     page_delivery.record_manual_fallback(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=VALID_ACTOR, outcome="reached",
                         reached_ref=f"desk{ch}2791")
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
 
     def test_refuses_invisible_only_preserving_covenant_copy_pre_db(self):
-        conn = _TouchForbiddingConn()
         for label, val in INVISIBLE_ONLY.items():
             with self.subTest(field="actor_ref", kind=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaisesRegex(ValueError, "anonymous gravity"):
                     page_delivery.record_manual_fallback(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=val, outcome="attempted")
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
             with self.subTest(field="reached_ref", kind=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaisesRegex(ValueError, "reached_ref"):
                     page_delivery.record_manual_fallback(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=VALID_ACTOR, outcome="reached",
                         reached_ref=val)
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
 
     def test_refuses_non_str_values_pre_db(self):
-        conn = _TouchForbiddingConn()
         for label, val in NON_STR_VALUES.items():
             with self.subTest(field="actor_ref", kind=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaises(ValueError):
                     page_delivery.record_manual_fallback(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=val, outcome="attempted")
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
         for label, val in NON_NONE_NON_STR_VALUES.items():
             with self.subTest(field="reached_ref", kind=label):
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 with self.assertRaises(ValueError):
                     page_delivery.record_manual_fallback(
                         conn, tenant_id=TENANT, page_id=PAGE_ID,
                         actor_ref=VALID_ACTOR, outcome="reached",
                         reached_ref=val)
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
 
     def test_positive_control_preserves_verbatim_without_silent_strip(self):
         cases = (

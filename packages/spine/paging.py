@@ -83,13 +83,70 @@ a broken deploy and raises loudly (`escalation._clock_minutes`'s law).
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from datetime import datetime, timezone
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
 
 from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
 from packages.spine.record_requests import (
     FLOOD_KIND, UNANSWERED_KIND as RECORD_KIND, anyone_can_read, page_subject)
-from packages.spine.reasons import require_visible_single_line
+from packages.spine.reasons import (
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.tenancy import assert_session_tenant
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run paging read queries inside ONE atomic snapshot without leaking
+    an uncommitted transaction (#3291).
+
+    - ``closed is True`` or live psycopg status outside ``IDLE``/``INTRANS``
+      (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on success, empty result, or exception.
+    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
+      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles (including ``MagicMock``) whose
+      ``conn.info.transaction_status`` is not a real
+      ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
+    """
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError("paging read refused: connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if _PgTransactionStatus is None or not isinstance(
+            tx_status, _PgTransactionStatus):
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False) is True:
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        "paging read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
 
 
 def _ack_minutes(cur) -> int:
@@ -215,6 +272,7 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     DATABASE's clock against its own stamps, one clock for the durable
     machinery (`escalation.sweep_stale`'s law).
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     out: dict = {"stale_pages": 0, "pages_sent": 0, "quarantine_pages": 0,
                  "high_need_pages": 0}
     with conn.cursor() as cur:
@@ -421,13 +479,12 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
     # ANY-HOUR by his ruling) ─────────────────────────────────────────
     moment = now if now is not None else datetime.now(timezone.utc)
     regime = window_at(moment)
-    if not isinstance(regime, str) or not (
-            str.__eq__(regime, "business_hours")
-            or str.__eq__(regime, "after_hours")):
+    if type(regime) is not str or regime not in (
+            "business_hours", "after_hours"):
         raise ValueError(
             "window_at must return 'business_hours' or 'after_hours', "
             f"got {regime!r}")
-    if str.__eq__(regime, "business_hours"):
+    if regime == "business_hours":
         out["reason"] = "window_open"
         return _finish()
 
@@ -711,6 +768,7 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
     do not admit a seat that is contested on that appeal (or a shield
     seat), so a contested primary on a primary-only roster cannot
     acknowledge and silence the page."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     from packages.spine.appeal import (
         _NON_CONTESTED_ACTS, _contested_sql, _opened_seq_sql)
     from packages.spine.roles import SHIELD_SEATS
@@ -726,35 +784,37 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
                          _opened_seq_sql("ap.appeal_id::text"))
         + ") k WHERE k.handle = %(seat)s))))")
 
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT EXISTS (SELECT 1 FROM spine.pages p "
-            "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
-            "    AND p.contact_ref = %(seat)s) "
-            "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
-            "  JOIN spine.pages p ON p.tenant_id = a.tenant_id "
-            "    AND p.page_id = a.page_id "
-            "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
-            "    AND r.revision = a.roster_revision AND r.slot = a.slot "
-            "  WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-            "    AND r.tenant_id = %(t)s "
-            "    AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-            "    AND " + not_blocked_appeal_seat + ") "
-            "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
-            "  JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-            "    AND p.page_id = d.page_id "
-            "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
-            "    AND r.revision = d.roster_revision "
-            "    AND r.slot = d.backup_slot "
-            "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-            "    AND r.tenant_id = %(t)s "
-            "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-            "    AND " + not_blocked_appeal_seat + ")",
-            {"t": tenant_id, "page_id": page_id, "seat": seat,
-             "appeal_kind": APPEAL_KIND,
-             "non_contested": _NON_CONTESTED_ACTS})
-        return cur.fetchone()[0] is True
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            page_id = require_canonical_uuid(page_id, field="page_id")
+            cur.execute(
+                "SELECT EXISTS (SELECT 1 FROM spine.pages p "
+                "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+                "    AND p.contact_ref = %(seat)s) "
+                "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+                "  JOIN spine.pages p ON p.tenant_id = a.tenant_id "
+                "    AND p.page_id = a.page_id "
+                "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+                "    AND r.revision = a.roster_revision AND r.slot = a.slot "
+                "  WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+                "    AND r.tenant_id = %(t)s "
+                "    AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+                "    AND " + not_blocked_appeal_seat + ") "
+                "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "  JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                "    AND p.page_id = d.page_id "
+                "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+                "    AND r.revision = d.roster_revision "
+                "    AND r.slot = d.backup_slot "
+                "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+                "    AND r.tenant_id = %(t)s "
+                "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+                "    AND " + not_blocked_appeal_seat + ")",
+                {"t": tenant_id, "page_id": page_id, "seat": seat,
+                 "appeal_kind": APPEAL_KIND,
+                 "non_contested": _NON_CONTESTED_ACTS})
+            return cur.fetchone()[0] is True
 
 
 def acknowledge_page(conn, *, tenant_id: str, page_id: str,
@@ -765,16 +825,18 @@ def acknowledge_page(conn, *, tenant_id: str, page_id: str,
     acknowledgment is the anonymous gravity the console refuses, and a
     page that is already answered (or never existed) refuses loudly
     rather than double-sealing."""
-    require_visible_single_line(
-        actor_ref,
-        empty_message=(
-            "acknowledging a page needs a named human — an unnamed "
-            "acknowledgment is the anonymous gravity the console refuses"),
-        field="actor_ref",
-    )
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            require_visible_single_line(
+                actor_ref,
+                empty_message=(
+                    "acknowledging a page needs a named human — an unnamed "
+                    "acknowledgment is the anonymous gravity the console refuses"),
+                field="actor_ref",
+            )
+            page_id = require_canonical_uuid(page_id, field="page_id")
             cur.execute(
                 "UPDATE spine.pages SET acked_at = now(), acked_by = %s "
                 "WHERE tenant_id = %s AND page_id = %s "

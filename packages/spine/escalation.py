@@ -60,10 +60,21 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import datetime, timezone
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
 
 from packages.spine.reasons import (
     has_visible_character,
+    require_canonical_uuid,
     require_visible_single_line,
 )
 from packages.spine.roles import (
@@ -71,6 +82,82 @@ from packages.spine.roles import (
     require_active_non_shield_operator,
 )
 from packages.spine.tenancy import assert_session_tenant
+
+_MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run escalation read queries inside ONE atomic snapshot without leaking
+    an uncommitted transaction (#3291).
+
+    - ``closed is True`` or live psycopg status outside ``IDLE``/``INTRANS``
+      (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on success, empty result, or exception.
+    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
+      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles (including ``MagicMock``) whose
+      ``conn.info.transaction_status`` is not a real
+      ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
+    """
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError("escalation read refused: connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if _PgTransactionStatus is None or not isinstance(
+            tx_status, _PgTransactionStatus):
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False) is True:
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        "escalation read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
+def _normalize_opened_at(opened_at: object) -> datetime | None:
+    """Validate and materialize ``opened_at`` to an exact UTC ``datetime``.
+
+    Calls ``utcoffset()`` at most once (defeating flipping ``tzinfo``
+    implementations), requires exact ``type(offset) is timedelta`` within
+    PostgreSQL's ``[-15:59, +15:59]`` offset range, and converts ``OverflowError``
+    on extreme boundary timestamps to ``ValueError`` (#3293).
+    """
+    if opened_at is None:
+        return None
+    if type(opened_at) is not datetime or opened_at.tzinfo is None:
+        raise ValueError("opened_at must be a timezone-aware exact datetime")
+    offset = opened_at.utcoffset()
+    if type(offset) is not timedelta:
+        raise ValueError("opened_at must be a timezone-aware exact datetime")
+    if offset < -_MAX_PG_TZ_OFFSET or offset > _MAX_PG_TZ_OFFSET:
+        raise ValueError(
+            "opened_at must be a timezone-aware exact datetime with UTC "
+            "offset within [-15:59, +15:59]"
+        )
+    try:
+        utc_naive = opened_at.replace(tzinfo=None) - offset
+    except OverflowError as exc:
+        raise ValueError(
+            "opened_at must be a timezone-aware exact datetime representable "
+            "in UTC"
+        ) from exc
+    return utc_naive.replace(tzinfo=timezone.utc)
 
 #: The waiting classes this sweep clocks, and the literal each seals.
 #: `notice_draft` rides `notice.stale_escalated` (floor 4's approval
@@ -161,6 +248,7 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     the rest of the durable machinery reads (`DbProviderHealth`'s lesson).
     """
     del now  # the database's clock is the clock — see docstring
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     opened_notices = 0
     opened_cards = 0
     with conn.cursor() as cur:
@@ -463,12 +551,9 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
     The caller owns the transaction. When `opened_at` is supplied (e.g. a
     post-lock `clock_timestamp()`, #3192), `opened_at` is stamped explicitly
     rather than falling back to transaction-start `DEFAULT now()`."""
-    if opened_at is not None and (
-        type(opened_at) is not datetime
-        or opened_at.tzinfo is None
-        or opened_at.utcoffset() is None
-    ):
-        raise ValueError("opened_at must be a timezone-aware exact datetime")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
+    opened_at = _normalize_opened_at(opened_at)
     if opened_at is None:
         cur.execute(
             "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
@@ -551,19 +636,21 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
     seat answering the card's ONLY open `ride_back_negatives` clock can
     still deadlock, as it could before (issue #1126).
     """
-    if type(actor_ref) is not str or not has_visible_character(actor_ref):
-        raise ValueError(
-            "answering an escalation needs a named human — an unnamed "
-            "resolution is the anonymous gravity the console refuses")
-    if not is_canonical_operator_handle(actor_ref):
-        raise ValueError(
-            "an escalation resolver handle must be a canonical non-empty "
-            "handle with no leading, trailing, whitespace, invisible, or "
-            "control characters")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if type(actor_ref) is not str or not has_visible_character(actor_ref):
+                raise ValueError(
+                    "answering an escalation needs a named human — an unnamed "
+                    "resolution is the anonymous gravity the console refuses")
+            if not is_canonical_operator_handle(actor_ref):
+                raise ValueError(
+                    "an escalation resolver handle must be a canonical non-empty "
+                    "handle with no leading, trailing, whitespace, invisible, or "
+                    "control characters")
             require_active_non_shield_operator(cur, tenant_id, actor_ref)
+            task_id = require_canonical_uuid(task_id, field="task_id")
             # Ruling 140 (#3156): tenancy and active non-shield operator
             # enforcement run BEFORE reason validation so a shield seat always
             # receives ShieldSeatRefused (PermissionError) and a cross-tenant
@@ -633,40 +720,42 @@ def read_stale_tasks(conn, *, tenant_id: str) -> list[dict]:
     listed, with `opened_at` and `age_minutes` null, first. Before, one
     escalation dated before year one answered 500 and hid every open
     clock, the card's own among them.)"""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT task_id, card_id, kind, opened_at, "
-            "  round(extract(epoch FROM now() - opened_at) / 60) "
-            "FROM spine.escalation_tasks "
-            "WHERE tenant_id = %s AND resolved_at IS NULL "
-            "ORDER BY opened_at", (tenant_id,))
-        rows = [(o, {"task_id": str(t), "card_id": str(c) if c else None,
-                     "kind": k, "opened_at": o.isoformat(),
-                     "age_minutes": int(m)})
-                for t, c, k, o, m in cur.fetchall()]
-        cur.execute(
-            "SELECT a.appeal_id, a.card_id, "
-            "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
-            "    THEN k.escalated_at END, "
-            "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
-            "    THEN round(extract(epoch FROM now() - k.escalated_at) "
-            "               / 60)::bigint END, "
-            "  o.handle "
-            "FROM spine.appeal_clocks k JOIN spine.appeals a "
-            "  ON a.tenant_id = k.tenant_id AND a.appeal_id = k.appeal_id "
-            "LEFT JOIN spine.operators o ON o.tenant_id = a.tenant_id "
-            "  AND o.handle = a.routed_to AND o.active "
-            "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
-            "  AND " + appeal_unanswered_sql("a") + " "
-            "ORDER BY k.escalated_at, a.appeal_id",
-            (*APPEAL_INSTANTS, *APPEAL_INSTANTS, tenant_id))
-        rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
-                      "kind": APPEAL_KIND,
-                      "opened_at": o.isoformat() if o is not None else None,
-                      "age_minutes": int(m) if m is not None else None,
-                      "appeal_id": str(a), "held_by": h})
-                 for a, c, o, m, h in cur.fetchall()]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT task_id, card_id, kind, opened_at, "
+                "  round(extract(epoch FROM now() - opened_at) / 60) "
+                "FROM spine.escalation_tasks "
+                "WHERE tenant_id = %s AND resolved_at IS NULL "
+                "ORDER BY opened_at", (tenant_id,))
+            rows = [(o, {"task_id": str(t), "card_id": str(c) if c else None,
+                         "kind": k, "opened_at": o.isoformat(),
+                         "age_minutes": int(m)})
+                    for t, c, k, o, m in cur.fetchall()]
+            cur.execute(
+                "SELECT a.appeal_id, a.card_id, "
+                "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
+                "    THEN k.escalated_at END, "
+                "  CASE WHEN k.escalated_at >= %s AND k.escalated_at < %s "
+                "    THEN round(extract(epoch FROM now() - k.escalated_at) "
+                "               / 60)::bigint END, "
+                "  o.handle "
+                "FROM spine.appeal_clocks k JOIN spine.appeals a "
+                "  ON a.tenant_id = k.tenant_id AND a.appeal_id = k.appeal_id "
+                "LEFT JOIN spine.operators o ON o.tenant_id = a.tenant_id "
+                "  AND o.handle = a.routed_to AND o.active "
+                "WHERE k.tenant_id = %s AND k.escalated_at IS NOT NULL "
+                "  AND " + appeal_unanswered_sql("a") + " "
+                "ORDER BY k.escalated_at, a.appeal_id",
+                (*APPEAL_INSTANTS, *APPEAL_INSTANTS, tenant_id))
+            rows += [(o, {"task_id": None, "card_id": str(c) if c else None,
+                          "kind": APPEAL_KIND,
+                          "opened_at": o.isoformat() if o is not None else None,
+                          "age_minutes": int(m) if m is not None else None,
+                          "appeal_id": str(a), "held_by": h})
+                     for a, c, o, m, h in cur.fetchall()]
     # an instant no reader could hold sorts first: the oldest is unknown
     return [row for _, row in sorted(
         rows, key=lambda r: (r[0] is not None, r[0] or 0))]
@@ -992,6 +1081,7 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     (0004's column has none): before, one appeal the application's role
     dated before year one failed the fetch and silenced the campus.)"""
     del now  # the database's clock is the clock
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         minutes, version = _appeal_clock_row(cur)
