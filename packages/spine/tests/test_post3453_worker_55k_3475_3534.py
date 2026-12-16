@@ -36,7 +36,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import os
 import pathlib
-import re
 import shutil
 import sys
 import tempfile
@@ -516,6 +515,97 @@ class TestIssue3475FatalWorldAndTruthyClosed(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 worker._terminal(conn_t, tenant_id=T1, sign=lambda q: q, trusted_ca_pem=ca_pem)
 
+    def test_chained_fatal_world_errors_escape_partial_wrappers_and_organ(self):
+        """[P2-2] #3475: `*Partial` wrapping a chained `_FATAL_WORLD_ERRORS`
+        (direct or multi-hop `__cause__`, plus cycle safety) escapes `beat()`."""
+        from contextlib import ExitStack
+        from packages.spine import retention
+        from packages.spine.escalation import AppealClockPartial
+        from packages.spine.notify.restore_reach import RestoreReachPartial
+        from packages.spine.paging import PageLanePartial
+
+        def _quiet_in(stack: ExitStack, *, skip: set[str]):
+            defaults = {
+                "_handoff": {},
+                "_expire_serious_event_modes": [],
+                "_understand": {},
+                "_expire": {},
+                "_dispatch": {},
+                "_sweep": {},
+                "_retention_clock": {},
+                "_seal": {},
+                "_terminal": {},
+                "_route_ratified": {},
+                "_draft_work_orders": {},
+                "sweep_stale": {},
+                "_appeal_clock": {},
+                "_record_request_clock": {},
+                "_page_lane": {},
+                "_member_code": {},
+                "_mark_beat": None,
+                "_stop_requested": False,
+            }
+            for name, val in defaults.items():
+                if name not in skip:
+                    stack.enter_context(mock.patch.object(worker, name, return_value=val))
+            stack.enter_context(mock.patch.object(page_delivery, "beat", return_value={}))
+
+        # 1. AppealClockPartial -> OSError (multi-hop) escapes _appeal_clock & beat()
+        with ExitStack() as st:
+            _quiet_in(st, skip={"_appeal_clock"})
+            root_os = OSError("chained appeal io error")
+            mid = RuntimeError("mid wrapper")
+            mid.__cause__ = root_os
+            ap_exc = AppealClockPartial({"escalated": 1}, "partial")
+            ap_exc.__cause__ = mid
+            st.enter_context(mock.patch.object(worker, "sweep_appeal_clocks", side_effect=ap_exc))
+            with self.assertRaises(OSError) as ctx:
+                worker.beat(_FakeConn(), tenant_id=T1, now=NOW)
+            self.assertIs(ctx.exception, root_os)
+
+        # 2. PageLanePartial -> InterfaceError escapes _page_lane & beat()
+        with ExitStack() as st:
+            _quiet_in(st, skip={"_page_lane"})
+            root_if = psycopg.InterfaceError("chained page interface error")
+            pl_exc = PageLanePartial({"paged": 1}, "partial")
+            pl_exc.__cause__ = root_if
+            st.enter_context(mock.patch.object(worker, "sweep_pages", side_effect=pl_exc))
+            with self.assertRaises(psycopg.InterfaceError) as ctx2:
+                worker.beat(
+                    _FakeConn(), tenant_id=T1, window_at=lambda _n: "after_hours", now=NOW,
+                )
+            self.assertIs(ctx2.exception, root_if)
+
+        # 3. RetentionSweepPartial -> InternalError escapes _retention_clock & beat()
+        with ExitStack() as st:
+            _quiet_in(st, skip={"_retention_clock"})
+            root_int = psycopg.InternalError("chained retention internal error")
+            ret_exc = retention.RetentionSweepPartial({"shredded": 1}, "partial")
+            ret_exc.__cause__ = root_int
+            st.enter_context(mock.patch.object(retention, "sweep_retention", side_effect=ret_exc))
+            with self.assertRaises(psycopg.InternalError) as ctx3:
+                worker.beat(_FakeConn(), tenant_id=T1, now=NOW)
+            self.assertIs(ctx3.exception, root_int)
+
+        # 4. RestoreReachPartial -> MemoryError escapes _sweep & beat()
+        with ExitStack() as st:
+            _quiet_in(st, skip={"_sweep"})
+            root_mem = MemoryError("chained rr oom")
+            rr_exc = RestoreReachPartial([], "partial", failed=1)
+            rr_exc.__cause__ = root_mem
+            st.enter_context(mock.patch.object(worker, "observe_standing_notices", return_value={}))
+            st.enter_context(mock.patch.object(worker, "open_restore_reach_tasks", side_effect=rr_exc))
+            with self.assertRaises(MemoryError) as ctx4:
+                worker.beat(_FakeConn(), tenant_id=T1, now=NOW)
+            self.assertIs(ctx4.exception, root_mem)
+
+        # 5. Cyclic __cause__ chain without fatal world error terminates safely
+        e1 = ValueError("cycle 1")
+        e2 = RuntimeError("cycle 2")
+        e1.__cause__ = e2
+        e2.__cause__ = e1
+        self.assertFalse(worker._is_fatal_world(_FakeConn(), e1))
+
 
 class TestIssue3476TrustedCaPemHardening(unittest.TestCase):
     """[P1] #3476: exact non-empty PEM `bytes` validated once before any DB write."""
@@ -681,7 +771,28 @@ class TestIssue3479SeamAndSignerHardening(unittest.TestCase):
             def spent(self) -> bool:
                 return False
 
-        for budget in (_BudgetNoClock(), _BudgetBadClock()):
+        class _BudgetHostileClockRuntime:
+            @property
+            def clock(self):
+                raise RuntimeError("hostile clock property exploded")
+
+            def spent(self) -> bool:
+                return False
+
+        class _BudgetHostileClockOS:
+            @property
+            def clock(self):
+                raise OSError("hostile clock OSError")
+
+            def spent(self) -> bool:
+                return False
+
+        for budget in (
+            _BudgetNoClock(),
+            _BudgetBadClock(),
+            _BudgetHostileClockRuntime(),
+            _BudgetHostileClockOS(),
+        ):
             with self.subTest(budget=type(budget).__name__):
                 conn = _FakeConn()
                 _patch_quiet_organs(self, skip={"page_delivery"})
@@ -775,6 +886,29 @@ class TestIssue3479SeamAndSignerHardening(unittest.TestCase):
                         )
                     )
                     build_mock.assert_not_called()
+
+    def test_ingredients_rejects_non_str_env_values_for_key_and_database_url(self):
+        """[P2-1] #3479: non-`str` values (`int`, `bytes`, `list`) in `os.environ`
+        for `key_env` or `SPINE_DATABASE_URL` report as gaps without crashing or
+        failing open."""
+        conn = _FakeConn()
+        for bad_val in (123, b"sk-fictional", ["a"], _StrSubclass("sk-fictional")):
+            with self.subTest(bad_val=type(bad_val).__name__):
+                fake_env = {
+                    "ANTHROPIC_API_KEY": bad_val,
+                    "SPINE_DATABASE_URL": bad_val,
+                }
+                with (
+                    mock.patch.object(worker.os, "environ", fake_env),
+                    mock.patch.object(worker, "_taxonomy_release_in_force", return_value="tax/v1"),
+                ):
+                    gaps = worker.understanding_gaps(
+                        conn,
+                        model=("fictional-model", "v1"),
+                        window_at=lambda _n: "business_hours",
+                    )
+                self.assertIn("ANTHROPIC_API_KEY", gaps)
+                self.assertIn("SPINE_DATABASE_URL", gaps)
 
     def test_assemble_signer_rejects_nul_and_non_str_paths_as_system_exit(self):
         tsa_dir = tempfile.mkdtemp(prefix="libration-b55k-sig-")
@@ -980,6 +1114,106 @@ class TestIssue3533MidBatchSeriousEventSuspension(unittest.TestCase):
         self.assertEqual(drafted_cards, [CARD_1])
         self.assertEqual(report["drafted"], 1)
         self.assertEqual(report.get("suspended_by_serious_event_mode"), MODE_1)
+
+    def test_production_beat_now_none_advances_se_clock_mid_batch(self):
+        """[P1-1] #3533: when `beat(..., now=None)` runs in production, serious-event
+        checks read a live UTC clock (not frozen beat-entry `T0`) so activation at
+        `T0 + dt` mid-beat suspends remaining `_understand` and `_draft_work_orders`."""
+        conn = _FakeConn()
+        _patch_quiet_organs(self, skip={"_understand", "_draft_work_orders"})
+        t0 = datetime(2026, 12, 16, 12, 0, 0, tzinfo=timezone.utc)
+        clock = {"now": t0}
+        activated_at: dict[str, datetime | None] = {"ts": None}
+        se_seen_times: list[datetime] = []
+
+        class _FakeDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return clock["now"]
+
+        def _fake_active_se(_conn, *, tenant_id, now, scope_zone=None):
+            se_seen_times.append(now)
+            ts = activated_at["ts"]
+            if ts is not None and ts <= now:
+                return SimpleNamespace(mode_id=MODE_1)
+            return None
+
+        walk_calls: list[str] = []
+        draft_calls: list[str] = []
+        wo_calls: list[str] = []
+
+        def _walk_and_advance(_conn, *, card_id, **_kw):
+            walk_calls.append(card_id)
+            # Advance wall clock strictly past beat start T0 and activate SE mode at T0+15s!
+            clock["now"] = t0 + timedelta(seconds=15)
+            activated_at["ts"] = t0 + timedelta(seconds=15)
+            return {
+                "route": "continue",
+                "outcome": Assignment(
+                    owner_ref="facilities-oncall@example.edu",
+                    backups=(),
+                    accepted_sla=timedelta(minutes=30),
+                    ack_deadline=t0 + timedelta(minutes=30),
+                    release_id="g/v1",
+                    rule_path=(("rule", "r-1", "matched"),),
+                ),
+                "urgency": "routine",
+                "safety_adjacent": False,
+                "entities": ["hall-north"],
+            }
+
+        class _WoCursor(_FakeCursor):
+            def execute(self, sql, params=()):
+                if "spine.current_tenant()" in sql:
+                    self._rows = [(T1,)]
+                elif "SELECT c.card_id" in sql:
+                    self._rows = [(CARD_1,), (CARD_2,)]
+                else:
+                    self._rows = [(0,)]
+
+        und = worker.Understanding(
+            call=lambda *a, **kw: None,
+            prompts_for=lambda *a, **kw: "",
+            model_for=lambda _s: ("m", "v1"),
+            taxonomy_release="tax/v1",
+            window_at=lambda _n: "business_hours",
+            health=mock.MagicMock(),
+        )
+        with (
+            mock.patch.object(worker, "datetime", _FakeDatetime),
+            mock.patch(
+                "packages.spine.notify.serious_event.active_serious_event_mode",
+                side_effect=_fake_active_se,
+            ),
+            mock.patch.object(
+                worker, "_pending_cards",
+                return_value=[(CARD_1, ["report:1"]), (CARD_2, ["report:2"])],
+            ),
+            mock.patch.object(worker, "_recover_sealed_strand", return_value=False),
+            mock.patch.object(worker, "graph_release_in_force", return_value="g/v1"),
+            mock.patch.object(worker, "understand_and_route", side_effect=_walk_and_advance),
+            mock.patch.object(worker, "_card_intake_distress", return_value=False),
+            mock.patch.object(
+                worker, "assess_and_draft",
+                side_effect=lambda *a, **kw: (draft_calls.append(kw["card_id"]), {"notice_id": "n-1"})[1],
+            ),
+            mock.patch.object(conn, "cursor", return_value=_WoCursor(conn)),
+            mock.patch.object(worker, "_card_is_elevated", return_value=False),
+            mock.patch.object(
+                worker, "draft_work_order",
+                side_effect=lambda *a, **kw: (wo_calls.append(kw["card_id"]), ("wo-1", "pushed"))[1],
+            ),
+        ):
+            out = worker.beat(conn, tenant_id=T1, understanding=und, now=None)
+
+        self.assertEqual(walk_calls, [CARD_1])
+        self.assertEqual(draft_calls, [])
+        self.assertEqual(out["understanding"]["understood"], 1)
+        self.assertEqual(out["understanding"]["drafted"], 0)
+        self.assertEqual(out["understanding"].get("suspended_by_serious_event_mode"), MODE_1)
+        self.assertEqual(wo_calls, [])
+        self.assertEqual(out["workorder"].get("suspended_by_serious_event_mode"), MODE_1)
+        self.assertTrue(any(ts > t0 for ts in se_seen_times), se_seen_times)
 
 
 class TestIssue3534ConnectSignerClaimantHostileRepr(unittest.TestCase):

@@ -387,6 +387,90 @@ class TestPost3453WorkerLivePg(unittest.TestCase):
         self.assertEqual(w_rep.get("suspended_by_serious_event_mode"), wo_mode_id[0])
         self.assertNotIn(w2, wo_seen)
 
+        # [P1-1] Production `beat(..., now=None)` live wall-clock witness on real PG18:
+        # beat starts at T0 (no SE mode live), operator activates SE mode strictly
+        # AFTER beat start (`datetime.now(timezone.utc)` during Card 1's pass) ->
+        # Card 1 skips assess_and_draft, Card 2 is untouched, and workorder suspends!
+        tenant_live = "00000000-0000-4000-8000-000000553539"
+        self._seed_campus(tenant_live, "b55k-3533-live")
+        live_conn = self._app_conn(tenant_live)
+        live_actor = self._app_conn(tenant_live)
+        lc1 = self._seed_card(live_conn, tenant_live, base="received", resolve="none")
+        lc2 = self._seed_card(live_conn, tenant_live, base="received", resolve="none")
+        with live_conn.cursor() as cur:
+            for cid, body in ((lc1, "Fictional live report 1"), (lc2, "Fictional live report 2")):
+                cur.execute(
+                    "INSERT INTO spine.reports "
+                    "(tenant_id, card_id, source_channel, verification_tier, "
+                    " content_text, reporter_ref, provenance, intake_priority) "
+                    "VALUES (%s, %s, 'member_web', 'authenticated_member', %s, "
+                    " 'reporter@example.edu', '{}'::jsonb, 'normal')",
+                    (tenant_live, cid, body),
+                )
+        live_walked: list[str] = []
+        live_drafted: list[str] = []
+        live_mode_ids: list[str] = []
+
+        def _live_walk_activate(_conn, *, card_id, **_kw):
+            live_walked.append(card_id)
+            # Activate strictly AFTER beat() froze beat-entry `now`!
+            ep = activate_serious_event_mode(
+                live_actor,
+                tenant_id=tenant_live,
+                actor_ref="dean-b55k",
+                reason="Live wall-clock mid-beat activation witness",
+                now=datetime.now(timezone.utc),
+                ttl_minutes=60,
+            )
+            live_mode_ids.append(ep.mode_id)
+            return {
+                "route": "continue",
+                "outcome": Assignment(
+                    owner_ref="facilities@example.edu",
+                    backups=(),
+                    accepted_sla=timedelta(minutes=30),
+                    ack_deadline=datetime.now(timezone.utc) + timedelta(minutes=30),
+                    release_id="g/v1",
+                    rule_path=(("rule", "r-b55k-live", "matched"),),
+                ),
+                "urgency": "routine",
+                "safety_adjacent": False,
+                "entities": ["hall-north"],
+            }
+
+        with (
+            mock.patch.object(worker, "_handoff", return_value={}),
+            mock.patch.object(worker, "_expire_serious_event_modes", return_value=[]),
+            mock.patch.object(worker, "_expire", return_value={}),
+            mock.patch.object(worker, "_sweep", return_value={}),
+            mock.patch.object(worker, "_retention_clock", return_value={}),
+            mock.patch.object(worker, "_seal", return_value={}),
+            mock.patch.object(worker, "sweep_stale", return_value={}),
+            mock.patch.object(worker, "_appeal_clock", return_value={}),
+            mock.patch.object(worker, "_record_request_clock", return_value={}),
+            mock.patch.object(worker, "_mark_beat", return_value=None),
+            mock.patch.object(worker, "graph_release_in_force", return_value="g/v1"),
+            mock.patch.object(worker, "understand_and_route", side_effect=_live_walk_activate),
+            mock.patch.object(
+                worker, "assess_and_draft",
+                side_effect=lambda *a, **kw: (live_drafted.append(kw["card_id"]), {"notice_id": "n-1"})[1],
+            ),
+            mock.patch("packages.spine.page_delivery.beat", return_value={}),
+        ):
+            beat_out = worker.beat(live_conn, tenant_id=tenant_live, understanding=und, now=None)
+        self.assertEqual(live_walked, [lc1])
+        self.assertEqual(live_drafted, [])
+        self.assertEqual(beat_out["understanding"]["understood"], 1)
+        self.assertEqual(beat_out["understanding"]["drafted"], 0)
+        self.assertEqual(
+            beat_out["understanding"].get("suspended_by_serious_event_mode"),
+            live_mode_ids[0],
+        )
+        self.assertEqual(
+            beat_out["workorder"].get("suspended_by_serious_event_mode"),
+            live_mode_ids[0],
+        )
+
     def test_3534_connect_canonicalizes_guc_and_refuses_spoofed_tenant_id_on_pg18(self):
         for raw in (T1.upper(), f"{{{T1.upper()}}}", uuid.UUID(T1)):
             with self.subTest(raw=type(raw).__name__):
