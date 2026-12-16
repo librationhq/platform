@@ -393,6 +393,53 @@ class Issue3200And3472AppealClockHardeningTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     escalation.sweep_appeal_clocks(conn, tenant_id=TENANT_A)
 
+    def test_3200_rejects_forged_isolation_level_and_class_spoof(self):
+        # P1-1: forged int.__new__(IsolationLevel, ...) lacks `_name_` and must
+        # raise ValueError (_IsolationError) with static label "invalid", never
+        # AttributeError or AppealClockPartial.
+        forged_rr = int.__new__(psycopg.IsolationLevel, 3)
+        forged_rc = int.__new__(psycopg.IsolationLevel, 2)
+
+        class _ClassSpoofIso:
+            @property
+            def __class__(self):
+                return psycopg.IsolationLevel
+
+        for label, bad_iso in (
+            ("forged_3", forged_rr),
+            ("forged_2_non_singleton", forged_rc),
+        ):
+            with self.subTest(case=label):
+                def handler(sql, _p):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    raise AssertionError(f"Unexpected SQL: {sql}")
+
+                conn = _ScriptedConn(
+                    handler, autocommit=True, isolation_level=bad_iso
+                )
+                with self.assertRaises(ValueError) as ctx:
+                    escalation.sweep_appeal_clocks(conn, tenant_id=TENANT_A)
+                self.assertNotIsInstance(
+                    ctx.exception, escalation.AppealClockPartial
+                )
+                self.assertIn("invalid", str(ctx.exception))
+
+        # `@property def __class__` spoof is ignored by `type(conn_iso) is`
+        # and falls through safely to server-side SHOW transaction_isolation.
+        def handler_spoof(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if "transaction_isolation" in sql:
+                return ("repeatable read",)
+            raise AssertionError(f"Unexpected SQL: {sql}")
+
+        conn_spoof = _ScriptedConn(
+            handler_spoof, autocommit=True, isolation_level=_ClassSpoofIso()
+        )
+        with self.assertRaises(ValueError):
+            escalation.sweep_appeal_clocks(conn_spoof, tenant_id=TENANT_A)
+
     def test_3200_per_appeal_tx_non_read_committed_never_swallowed_into_partial(self):
         show_calls = [0]
 
@@ -765,7 +812,7 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
             if "SELECT s.payload->>'cascade'" in sql:
                 return [("backup",)]
             if "max(m.revision)" in sql:
-                return (2,)
+                return (2, EP_BACKUP)
             if "FROM spine.send_policy" in sql:
                 return ({"minutes": 15}, 1)
             if "INSERT INTO spine.page_deliveries" in sql:
@@ -787,6 +834,66 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
         self.assertIn("p.contact_ref = r.seat_ref", q)
         self.assertIn("spine.page_delivery_attempts", q)
         self.assertIn("spine.operators", q)
+
+    def test_p2_1_blank_backup_endpoint_transitions_to_manual_in_escalate_and_deliver(self):
+        # (a) _escalate_one() with blank/invisible backup endpoint -> manual
+        for blank_ep in ("", "   ", "\u200b", None):
+            with self.subTest(where="escalate_one", blank=repr(blank_ep)):
+                def handler(sql, _p, ep=blank_ep):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
+                        return (None, FIXED_NOW)
+                    if "SELECT s.payload->>'cascade'" in sql:
+                        return [("backup",)]
+                    if "max(m.revision)" in sql:
+                        return (2, ep)
+                    if "INSERT INTO spine.page_deliveries" in sql:
+                        return (PAGE_ID,)
+                    raise AssertionError(f"Unexpected SQL: {sql}")
+
+                cur = _ScriptedCursor(handler)
+                self.assertEqual(
+                    page_delivery._escalate_one(cur, TENANT_A, PAGE_ID),
+                    "manual",
+                )
+
+        # (b) _deliver_due() bound-backup loop with blank/invisible endpoint
+        #     never calls _attempt() and advances backup -> manual_required.
+        for blank_ep in ("", "   ", "\u200b", None):
+            with self.subTest(where="deliver_due_bound_backup", blank=repr(blank_ep)):
+                def handler_due(sql, _p, ep=blank_ep):
+                    if "FROM spine.page_deliveries d" in sql and "r.slot = 'backup'" in sql:
+                        return [(PAGE_ID, 2, ep)]
+                    if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
+                        return (None, FIXED_NOW)
+                    if "UPDATE spine.page_deliveries" in sql:
+                        return (PAGE_ID,)
+                    if "FROM spine.oncall_roster r" in sql and "slot = 'primary'" in sql:
+                        return None
+                    return []
+
+                conn = _ScriptedConn(handler_due)
+                wire = SimpleNamespace(wire="fake")
+                with mock.patch.object(
+                    page_delivery, "_frozen", return_value=False
+                ), mock.patch.object(
+                    page_delivery,
+                    "_attempt",
+                    side_effect=AssertionError("wire must not be called"),
+                ):
+                    out = page_delivery._deliver_due(
+                        conn, tenant_id=TENANT_A, wire=wire, wire_name="fake"
+                    )
+                self.assertEqual(out["manual"], 1)
+                self.assertEqual(out["sent"], 0)
+                self.assertTrue(
+                    any(
+                        "UPDATE spine.page_deliveries" in s
+                        and "GREATEST(clock_timestamp(), escalated_at)" in " ".join(s.split())
+                        for s, _ in conn.calls
+                    )
+                )
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1022,6 +1129,28 @@ class Issue3469ConnectionContractTest(unittest.TestCase):
             info=SimpleNamespace(transaction_status=TransactionStatus.IDLE),
         )
         page_delivery._connection(good_no_broken)
+
+    def test_p1_2_read_snapshot_forged_tx_status_raises_runtime_error_not_attribute_error(self):
+        # Forged int.__new__(TransactionStatus, 0) lacks Enum `_name_`: all 3
+        # `_read_snapshot` implementations must raise RuntimeError with static
+        # "invalid" label and NEVER crash with AttributeError in Enum.__repr__.
+        forged_idle = int.__new__(TransactionStatus, 0)
+        for mod_name, mod in (
+            ("escalation", escalation),
+            ("paging", paging),
+            ("page_delivery", page_delivery),
+        ):
+            with self.subTest(module=mod_name):
+                bad_conn = SimpleNamespace(
+                    closed=False,
+                    broken=False,
+                    autocommit=False,
+                    info=SimpleNamespace(transaction_status=forged_idle),
+                )
+                with self.assertRaises(RuntimeError) as ctx:
+                    with mod._read_snapshot(bad_conn):
+                        pass
+                self.assertIn("invalid", str(ctx.exception))
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1317,6 +1446,129 @@ class Issue3471DeadConnAndJudgmentHardeningTest(unittest.TestCase):
         )
         self.assertTrue(judgment.found)
         self.assertEqual(out["not_attempted"], 1)
+
+    def test_p1_3_huge_int_and_metaclass_eq_error_never_crash_before_settle(self):
+        class _RaisingEqMeta(type):
+            def __eq__(cls, other):
+                raise TypeError("hostile metaclass __eq__")
+
+            __hash__ = type.__hash__
+
+        class _HostileTime(metaclass=_RaisingEqMeta):
+            pass
+
+        # Direct Judgment.judge() and _phase_elapsed() / _judge_phases()
+        for bad_val in (10**400, 10**309, _HostileTime()):
+            with self.subTest(val_type=type(bad_val).__name__):
+                j_unans = page_delivery.Judgment()
+                j_unans.judge(bad_val, answered=False)
+                self.assertTrue(j_unans.found)
+
+                j_ans = page_delivery.Judgment()
+                j_ans.judge(bad_val, answered=True)
+                self.assertFalse(j_ans.found)
+
+                self.assertTrue(
+                    math.isnan(page_delivery._phase_elapsed(bad_val, bad_val))
+                )
+
+                j_p = page_delivery.Judgment()
+                page_delivery._judge_phases(j_p, bad_val, 0.0, answered=False)
+                self.assertTrue(j_p.found)
+
+        # Full _attempt_open() with huge int clock on answered=True MUST NOT
+        # raise OverflowError before _settle() (otherwise submitting strands!).
+        clock = _StepClock([10**400, 10**400])
+        judgment = page_delivery.Judgment(clock=clock)
+        out = page_delivery._counts()
+        attempt_id = uuid.uuid4()
+        conn = _ScriptedConn(
+            lambda sql, _p: (None, None)
+            if "SELECT acked_at" in sql
+            else (attempt_id,)
+        )
+
+        class _OkSend:
+            def send(self):
+                return "SM-55j-huge-int-ok"
+
+            def close(self):
+                pass
+
+        with mock.patch.object(
+            page_delivery, "send_frozen", return_value=(False, False)
+        ), mock.patch.object(
+            page_delivery, "_settle", return_value=PAGE_ID
+        ) as settle_mock:
+            page_delivery._attempt_open(
+                conn,
+                out,
+                tenant_id=TENANT_A,
+                wire_open=_OkSend(),
+                wire_name="fake",
+                page_id=PAGE_ID,
+                slot="primary",
+                try_no=1,
+                revision=1,
+                client_ref=attempt_id,
+                attempt_id=attempt_id,
+                lease_token=uuid.uuid4(),
+                judgment=judgment,
+                opened_for=10**400,
+                refusal=None,
+            )
+        self.assertEqual(settle_mock.call_count, 1)
+        self.assertEqual(out["accepted"], 1)
+        self.assertFalse(judgment.found)
+
+    def test_p2_2_wire_open_close_error_wrapped_without_leaking_endpoint(self):
+        clock = _StepClock([10.0, 10.01, 10.01, 10.02])
+        judgment = page_delivery.Judgment(clock=clock)
+        out = page_delivery._counts()
+        attempt_id = uuid.uuid4()
+        conn = _ScriptedConn(
+            lambda sql, _p: (None, None)
+            if "SELECT acked_at" in sql
+            else (attempt_id,)
+        )
+
+        class _ExplodingCloseHandle:
+            def send(self):
+                return "SM-55j-close-test"
+
+            def close(self):
+                raise OSError(f"close failed with {EP_PRIMARY}")
+
+        class _CloseFailWire:
+            wire = "fake"
+
+            def open_send(self, *, endpoint, body, client_ref):
+                return _ExplodingCloseHandle()
+
+        with mock.patch.object(
+            page_delivery, "send_frozen", return_value=(False, False)
+        ), mock.patch.object(
+            page_delivery, "_settle", return_value=PAGE_ID
+        ):
+            with self.assertRaises(RuntimeError) as ctx:
+                page_delivery._attempt(
+                    conn,
+                    out,
+                    tenant_id=TENANT_A,
+                    wire=_CloseFailWire(),
+                    wire_name="fake",
+                    page_id=PAGE_ID,
+                    slot="primary",
+                    try_no=1,
+                    revision=1,
+                    client_ref=attempt_id,
+                    endpoint=EP_PRIMARY,
+                    judgment=judgment,
+                    attempt_id=attempt_id,
+                )
+        msg = str(ctx.exception)
+        self.assertEqual(msg, "the wire raised OSError")
+        self.assertNotIn(EP_PRIMARY, msg)
 
 
 if __name__ == "__main__":

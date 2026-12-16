@@ -163,6 +163,20 @@ from packages.spine.tenancy import assert_session_tenant
 
 _TX_IDLE = _PgTransactionStatus.IDLE
 _TX_INTRANS = _PgTransactionStatus.INTRANS
+_TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
+    (_PgTransactionStatus.IDLE, "IDLE"),
+    (_PgTransactionStatus.ACTIVE, "ACTIVE"),
+    (_PgTransactionStatus.INTRANS, "INTRANS"),
+    (_PgTransactionStatus.INERROR, "INERROR"),
+    (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
+)
+
+
+def _tx_status_label(status: object) -> str:
+    for singleton, label in _TX_STATUS_NAMES:
+        if status is singleton:
+            return label
+    return "invalid"
 
 
 @contextlib.contextmanager
@@ -206,7 +220,7 @@ def _read_snapshot(conn):
         return
     raise RuntimeError(
         "page delivery read refused: connection transaction_status is "
-        f"{tx_status!r} (expected IDLE or INTRANS)"
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
     )
 
 
@@ -219,18 +233,42 @@ def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
 
+def _to_finite_nonneg_float(value) -> float | None:
+    """Convert an exact `int`/`float` to a finite non-negative `float`,
+    returning `None` on non-exact types (immune to metaclass `__eq__`),
+    `OverflowError` (huge exact `int` like `10**400`), non-finite values, or
+    negative values (#3471)."""
+    t = type(value)
+    if t is not int and t is not float:
+        return None
+    try:
+        f = float(value)
+    except OverflowError:
+        return None
+    if not math.isfinite(f) or f < 0.0:
+        return None
+    return f
+
+
 def _phase_elapsed(began, ended) -> float:
     """Elapsed seconds for one wire phase, returning `math.nan` (fail-closed)
-    on non-exact-number/non-finite clock samples or backward clock jumps so a
-    negative delta in one phase can never cancel a slow delta in another
+    on non-exact-number/non-finite/overflowing clock samples or backward clock
+    jumps so a negative delta in one phase can never cancel a slow delta in
+    another and huge ints never raise `OverflowError` before `_settle()`
     (#3471)."""
-    if (type(began) not in (int, float)
-            or type(ended) not in (int, float)
-            or not math.isfinite(began)
-            or not math.isfinite(ended)):
+    tb = type(began)
+    te = type(ended)
+    if (tb is not int and tb is not float) or (te is not int and te is not float):
         return math.nan
-    delta = ended - began
-    if not math.isfinite(delta) or delta < 0:
+    try:
+        fb = float(began)
+        fe = float(ended)
+    except OverflowError:
+        return math.nan
+    if not math.isfinite(fb) or not math.isfinite(fe):
+        return math.nan
+    delta = fe - fb
+    if not math.isfinite(delta) or delta < 0.0:
         return math.nan
     return delta
 
@@ -240,12 +278,14 @@ def _judge_phases(judgment, *deltas, answered: bool) -> None:
     reporting to `#946` `Judgment` (#3471)."""
     total = 0.0
     for delta in deltas:
-        if (type(delta) not in (int, float)
-                or not math.isfinite(delta)
-                or delta < 0):
+        f = _to_finite_nonneg_float(delta)
+        if f is None:
             judgment.judge(math.nan, answered=answered)
             return
-        total += delta
+        total += f
+        if not math.isfinite(total):
+            judgment.judge(math.nan, answered=answered)
+            return
     judgment.judge(total, answered=answered)
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
@@ -299,10 +339,8 @@ class Judgment:
         """One try's wire time, and whether it got a yes or a no."""
         if answered is True:
             return
-        if (type(wire_seconds) not in (int, float)
-                or not math.isfinite(wire_seconds)
-                or wire_seconds < 0
-                or wire_seconds >= WIRE_BOUND):
+        f = _to_finite_nonneg_float(wire_seconds)
+        if f is None or f >= WIRE_BOUND:
             self.found = True
 
 
@@ -543,7 +581,7 @@ def _escalate_one(cur, tenant_id, page_id):
         # `PUT /roster` cannot tear `max(m.revision)` across two READ
         # COMMITTED queries and bind an appeal page to `p.contact_ref`.
         cur.execute(
-            "SELECT r.revision "
+            "SELECT r.revision, r.endpoint "
             "FROM spine.pages p "
             "JOIN spine.oncall_roster r "
             "  ON r.tenant_id = p.tenant_id AND r.slot = 'backup' "
@@ -562,7 +600,11 @@ def _escalate_one(cur, tenant_id, page_id):
             + ") END",
             {"t": tenant_id, "page_id": page_id, "appeal_kind": APPEAL_KIND,
              "non_contested": _NON_CONTESTED_ACTS})
-        backup = cur.fetchone()
+        row = cur.fetchone()
+        if (row is not None
+                and type(row[1]) is str
+                and has_visible_character(row[1])):
+            backup = row
     if backup is not None:
         minutes, version = _backup_clock(cur)
         cur.execute(
@@ -902,6 +944,25 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         if page_id in touched:
             continue
         touched.add(page_id)
+        if type(endpoint) is not str or not has_visible_character(endpoint):
+            # #3468: never burn Backup Try 1 as permanent refused when the
+            # bound backup row carries a blank/invisible endpoint; advance
+            # cleanly to manual_required under the page-first lock.
+            with conn.transaction(), conn.cursor() as cur:
+                if _lock_page(cur, tenant_id, page_id) is None:
+                    continue
+                cur.execute(
+                    "UPDATE spine.page_deliveries "
+                    "SET phase = 'manual_required', "
+                    "    manual_required_at = GREATEST(clock_timestamp(), "
+                    "                                  escalated_at) "
+                    "WHERE tenant_id = %s AND page_id = %s "
+                    "  AND phase = 'backup' "
+                    "RETURNING page_id",
+                    (tenant_id, page_id))
+                if cur.fetchone() is not None:
+                    out["manual"] += 1
+            continue
         attempt_id = uuid.uuid4()
         _attempt(conn, out, tenant_id=tenant_id, wire=wire,
                  wire_name=wire_name, page_id=page_id, slot="backup",
@@ -1067,11 +1128,22 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
     opened_for = _phase_elapsed(began, judgment.now())
-    with contextlib.closing(wire_open):
+    body_failed = False
+    try:
         _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
                       page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
                       attempt_id=attempt_id, lease_token=lease_token, judgment=judgment,
                       opened_for=opened_for, refusal=refusal)
+    except BaseException:
+        body_failed = True
+        raise
+    finally:
+        try:
+            wire_open.close()
+        except Exception as exc:
+            if not body_failed:
+                raise RuntimeError(
+                    f"the wire raised {type(exc).__name__}") from None
 
 
 def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, try_no, revision, client_ref,

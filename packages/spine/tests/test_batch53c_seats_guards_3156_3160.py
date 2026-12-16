@@ -562,9 +562,7 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
                 return (None, "2026-12-15T00:00:00+00:00")
             if "FROM spine.event_staging" in compact:
                 return ("__rows__", [("backup",)])
-            if compact.startswith("SELECT p.subject_kind, p.subject_id"):
-                return ("escalation_task", TASK_ID, False)
-            if compact.startswith("SELECT r.revision FROM spine.oncall_roster"):
+            if compact.startswith("SELECT r.revision, r.endpoint FROM spine.pages p"):
                 # Departed or shield backup -> no eligible backup row returned.
                 return None
             if compact.startswith("INSERT INTO spine.page_deliveries"):
@@ -578,7 +576,8 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
 
         self.assertEqual(outcome, "manual")
         backup_selects = [
-            q for q, _ in queries if q.startswith("SELECT r.revision FROM spine.oncall_roster")
+            q for q, _ in queries
+            if q.startswith("SELECT r.revision, r.endpoint FROM spine.pages p")
         ]
         self.assertEqual(len(backup_selects), 1)
         self.assertIn("FROM spine.operators o", backup_selects[0])

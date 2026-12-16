@@ -42,7 +42,6 @@ from datetime import datetime, timedelta, timezone, tzinfo
 import json
 import pathlib
 import sys
-import threading
 import time
 import unittest
 import uuid
@@ -51,9 +50,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 import psycopg  # noqa: E402
 from psycopg.conninfo import make_conninfo  # noqa: E402
-from psycopg.pq import TransactionStatus  # noqa: E402
 
-from packages.spine import appeal, escalation, page_delivery, paging  # noqa: E402
+from packages.spine import escalation, page_delivery, paging  # noqa: E402
 from packages.spine.record_requests import file_request  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
@@ -302,15 +300,8 @@ class Post3358EscalationPagingPGTest(unittest.TestCase):
                 "WHERE tenant_id = %s AND handle = 'op-primary-55j' FOR UPDATE",
                 (tenant,),
             )
-        # Seed task2 BEFORE launching resolver so task2 exists, but open its
-        # opened_at slightly ahead of resolver's tx start while holder blocks.
-        with su.cursor() as cur:
-            task2_id = escalation.open_task(
-                cur, tenant_id=tenant, card_id=card_id, kind="notice_draft"
-            )
-        # Advance task2.opened_at to clock_timestamp() + 100ms via su? Better:
-        # start resolver's outer tx at T0, then create task3 at T1 > T0 while
-        # resolver holds T0, then call resolve_stale_task on that connection!
+        # Start resolver's outer tx at T0, then open task3 at T1 > T0 while
+        # resolver holds T0, then call resolve_stale_task on that connection.
         resolver = _app_conn(tenant, autocommit=False)
         self.addCleanup(resolver.close)
         with resolver.cursor() as cur:

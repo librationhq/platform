@@ -91,11 +91,26 @@ try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
+    _TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
+        (_PgTransactionStatus.IDLE, "IDLE"),
+        (_PgTransactionStatus.ACTIVE, "ACTIVE"),
+        (_PgTransactionStatus.INTRANS, "INTRANS"),
+        (_PgTransactionStatus.INERROR, "INERROR"),
+        (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
+    )
 except Exception:  # pragma: no cover
     _psycopg = None
     _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
+    _TX_STATUS_NAMES = ()
+
+
+def _tx_status_label(status: object) -> str:
+    for singleton, label in _TX_STATUS_NAMES:
+        if status is singleton:
+            return label
+    return "invalid"
 
 from packages.spine.escalation import APPEAL_KIND, appeal_unanswered_sql
 from packages.spine.record_requests import (
@@ -191,7 +206,7 @@ def _read_snapshot(conn):
         return
     raise RuntimeError(
         "paging read refused: connection transaction_status is "
-        f"{tx_status!r} (expected IDLE or INTRANS)"
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
     )
 
 

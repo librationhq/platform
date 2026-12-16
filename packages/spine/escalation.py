@@ -69,12 +69,41 @@ try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
+    _TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
+        (_PgTransactionStatus.IDLE, "IDLE"),
+        (_PgTransactionStatus.ACTIVE, "ACTIVE"),
+        (_PgTransactionStatus.INTRANS, "INTRANS"),
+        (_PgTransactionStatus.INERROR, "INERROR"),
+        (_PgTransactionStatus.UNKNOWN, "UNKNOWN"),
+    )
+    _ISO_NAMES: tuple[tuple[object, str], ...] = (
+        (_PgIsolationLevel.READ_UNCOMMITTED, "READ_UNCOMMITTED"),
+        (_PgIsolationLevel.READ_COMMITTED, "READ_COMMITTED"),
+        (_PgIsolationLevel.REPEATABLE_READ, "REPEATABLE_READ"),
+        (_PgIsolationLevel.SERIALIZABLE, "SERIALIZABLE"),
+    )
 except Exception:  # pragma: no cover
     _psycopg = None
     _PgIsolationLevel = None
     _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
+    _TX_STATUS_NAMES = ()
+    _ISO_NAMES = ()
+
+
+def _tx_status_label(status: object) -> str:
+    for singleton, label in _TX_STATUS_NAMES:
+        if status is singleton:
+            return label
+    return "invalid"
+
+
+def _isolation_level_label(level: object) -> str:
+    for singleton, label in _ISO_NAMES:
+        if level is singleton:
+            return label
+    return "invalid"
 
 from packages.spine.reasons import (
     has_visible_character,
@@ -130,7 +159,7 @@ def _read_snapshot(conn):
         return
     raise RuntimeError(
         "escalation read refused: connection transaction_status is "
-        f"{tx_status!r} (expected IDLE or INTRANS)"
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
     )
 
 
@@ -159,12 +188,12 @@ def _require_read_committed(cur, *, conn=None, default_only: bool = False) -> No
     """
     if conn is not None and _PgIsolationLevel is not None:
         conn_iso = getattr(conn, "isolation_level", None)
-        if (isinstance(conn_iso, _PgIsolationLevel)
+        if (type(conn_iso) is _PgIsolationLevel
                 and conn_iso is not _PgIsolationLevel.READ_COMMITTED):
             raise _IsolationError(
                 "sweep_appeal_clocks requires READ COMMITTED isolation "
-                f"(got isolation_level={conn_iso.name}) so concurrent appeal "
-                "answers cannot hide behind a stale snapshot"
+                f"(got isolation_level={_isolation_level_label(conn_iso)}) so "
+                "concurrent appeal answers cannot hide behind a stale snapshot"
             )
     stmt = (
         "SHOW default_transaction_isolation"
