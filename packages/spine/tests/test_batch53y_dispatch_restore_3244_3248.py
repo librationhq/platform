@@ -1914,6 +1914,44 @@ class TestBatch53YSideKickRound1Cures(unittest.TestCase):
                 self.assertEqual(len(releases), 1)
                 self.assertEqual(releases[0][1:], (TENANT_A, OUTBOX_A, "worker-1"))
 
+    def test_p2_1_is_notice_sendable_for_thaw_guards_non_iterable_own_content_and_hostile_notice_id(self):
+        """Delta R3 [P2-1]: `_is_notice_sendable_for_thaw()` returns False cleanly on
+        non-tuple/list `own_content` (`None`, `123`, wrong length) and non-str
+        `HostileRepr()` `notice_id` without raising `TypeError` or `AssertionError`."""
+        art, good_hash, own = _valid_artifact()
+
+        class _NeverQueryCur:
+            def execute(self, sql, params=None):
+                raise AssertionError(f"should not query DB: {sql}")
+
+            def fetchone(self):
+                raise AssertionError("should not fetch")
+
+        for bad_own in (None, 123, (), ("v1", "tmpl-1")):
+            with self.subTest(own_content=bad_own):
+                self.assertFalse(
+                    dispatch_mod._is_notice_sendable_for_thaw(
+                        _NeverQueryCur(),
+                        tenant_id=TENANT_A,
+                        artifact=art,
+                        rendering_hash=good_hash,
+                        own_content=bad_own,  # type: ignore[arg-type]
+                    )
+                )
+
+        # Broken hash forces verified_signed_words to format error with notice_id;
+        # HostileRepr() must NEVER have repr() invoked!
+        self.assertFalse(
+            dispatch_mod._is_notice_sendable_for_thaw(
+                _NeverQueryCur(),
+                tenant_id=TENANT_A,
+                artifact=art,
+                rendering_hash=b"\x00" * 32,
+                own_content=own,
+                notice_id=HostileRepr(),  # type: ignore[arg-type]
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

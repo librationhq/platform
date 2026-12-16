@@ -907,16 +907,21 @@ def _is_notice_sendable_for_thaw(
     from packages.spine.notify import send as _send
 
     tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
-    if rendering_hash is None:
+    if (
+        rendering_hash is None
+        or type(own_content) not in (tuple, list)
+        or len(own_content) != 4
+    ):
         return False
+    safe_notice_id = notice_id if type(notice_id) is str else ""
     try:
         _send.verified_signed_words(
-            notice_id or "",
+            safe_notice_id,
             artifact,
             rendering_hash,
             own_content,
         )
-    except (_send.Unsendable, RecursionError):
+    except (_send.Unsendable, RecursionError, TypeError):
         return False
     snap_id = artifact.get("snapshot_id")
     try:
