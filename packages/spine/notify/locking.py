@@ -58,6 +58,8 @@ def _require_active_transaction(cur) -> None:
         )
     if _PgTransactionStatus is None:
         return
+    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+        return
     info = getattr(conn, "info", None)
     if info is None:
         raise RuntimeError(

@@ -559,6 +559,43 @@ class TestIssue3566TemplatesReadSnapshot(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             templates_mod.release_in_force(mock_closed)
 
+        # Compatibility + fail-closed boundary: minimal offline stub lacking both
+        # .info and .autocommit stays compatible, whereas autocommit without .info
+        # or explicit info=None still fails closed with RuntimeError.
+        class _MinimalStubCur:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_a):
+                return False
+
+            def execute(self, *_a):
+                pass
+
+            def fetchone(self):
+                return ("notice-templates/v1",)
+
+        class _MinimalStubConn:
+            def cursor(self):
+                return _MinimalStubCur()
+
+        self.assertEqual(
+            templates_mod.release_in_force(_MinimalStubConn()),
+            "notice-templates/v1",
+        )
+
+        class _AutocommitNoInfoConn(_MinimalStubConn):
+            autocommit = True
+
+        with self.assertRaises(RuntimeError):
+            templates_mod.release_in_force(_AutocommitNoInfoConn())
+
+        class _ExplicitInfoNoneConn(_MinimalStubConn):
+            info = None
+
+        with self.assertRaises(RuntimeError):
+            templates_mod.release_in_force(_ExplicitInfoNoneConn())
+
 
 class TestIssue3564TemplatesHardening(unittest.TestCase):
     """#3564: templates.py _slot_map, select_and_fill, _place, RESOLVERS, render_body."""
@@ -889,6 +926,56 @@ class TestIssue3567LockingActiveTxGuard(unittest.TestCase):
                     locked = locking_mod.lock_notice_parent(cur, tenant_id=T_A, notice_id=NOTICE_1)
                 self.assertEqual(locked.card_id, CARD_1)
                 self.assertEqual(locked.state, "approved")
+
+        # Compatibility + fail-closed boundary: minimal offline stub conn without .info
+        # or .autocommit stays compatible, while autocommit=True without .info or explicit
+        # info=None fails closed with RuntimeError.
+        class _MinimalLockConn:
+            pass
+
+        class _MinimalLockCur:
+            def __init__(self, conn):
+                self.connection = conn
+                self._one = None
+
+            def execute(self, q, params=None):
+                s = " ".join(str(q).split())
+                if s == "SELECT spine.current_tenant()":
+                    self._one = (T_A,)
+                elif "SELECT card_id, audience_idx, harm_correction FROM spine.notices" in s:
+                    self._one = (CARD_1, 0, False)
+                elif "SELECT base, protect FROM spine.cards" in s:
+                    self._one = ("triaged", "open")
+                elif "SELECT card_id, audience_idx, harm_correction, state, approval_id" in s:
+                    self._one = (CARD_1, 0, False, "approved", APPROVAL_1)
+
+            def fetchone(self):
+                return self._one
+
+        locked_min = locking_mod.lock_notice_parent(
+            _MinimalLockCur(_MinimalLockConn()), tenant_id=T_A, notice_id=NOTICE_1
+        )
+        self.assertEqual(locked_min.card_id, CARD_1)
+
+        class _AutocommitNoInfoLockConn:
+            autocommit = True
+
+        with self.assertRaises(RuntimeError):
+            locking_mod.lock_notice_parent(
+                _MinimalLockCur(_AutocommitNoInfoLockConn()),
+                tenant_id=T_A,
+                notice_id=NOTICE_1,
+            )
+
+        class _ExplicitInfoNoneLockConn:
+            info = None
+
+        with self.assertRaises(RuntimeError):
+            locking_mod.lock_notice_parent(
+                _MinimalLockCur(_ExplicitInfoNoneLockConn()),
+                tenant_id=T_A,
+                notice_id=NOTICE_1,
+            )
 
 
 class TestIssue3569WireTransportHardening(unittest.TestCase):

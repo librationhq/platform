@@ -198,6 +198,9 @@ def _read_snapshot(conn, *, atomic_on_autocommit: bool = False):
     if _PgTransactionStatus is None:
         yield
         return
+    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+        yield
+        return
     info = getattr(conn, "info", None)
     if info is None:
         raise RuntimeError(
