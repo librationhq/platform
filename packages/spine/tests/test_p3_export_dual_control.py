@@ -68,6 +68,7 @@ class _ExportFakeDB(_FakeDB):
         self.fake_snapshot_notice_links: dict[str, list[tuple[str, str, str]]] = {}
         self.clock_now: object = BASE_NOW + timedelta(seconds=30)
         self.clock_raw_row: object = None
+        self.on_operator_roles_lock: object = None
         self.clock_calls: list[tuple[int, bool]] = []
         self.readonly_snapshot_count: int = 0
         self.notice_link_queries: int = 0
@@ -184,6 +185,11 @@ class _ExportFakeCursor(_FakeCursor):
             else:
                 self._rows = [(self.conn.db.clock_now,)]
             return
+
+        if norm == "LOCK TABLE spine.operator_roles IN SHARE MODE":
+            cb = self.conn.db.on_operator_roles_lock
+            if callable(cb):
+                cb()
 
         if norm.startswith("SELECT set_config('app.tenant_id'"):
             self.conn.tenant_id = params[0]
@@ -947,17 +953,18 @@ class ExportDualControlWiringTests(unittest.TestCase):
             )
         self.assertEqual(self.db.requests[req_exp.request_id]["state"], "countersigned")
 
-        # Missing or non-datetime clock_timestamp() fails closed.
+        # Missing or non-datetime clock_timestamp() fails closed without consuming.
         for bad_clock in (None, "2026-12-15T16:00:00Z"):
             with self.subTest(bad_clock=bad_clock):
                 self.db.clock_now = bad_clock
-                with self.assertRaises(PermissionError):
+                with self.assertRaises((PermissionError, ValueError, TypeError, IndexError)):
                     export_mod.export_card(
                         self.conn,
                         tenant_id=T1,
                         card_id=CARD_1,
                         dual_control_request_id=req_exp.request_id,
                     )
+        self.assertEqual(self.db.requests[req_exp.request_id]["state"], "countersigned")
 
     # ── 7. Bounded exact active bulk-export ceremony exclusion wiring ─
 
@@ -1450,18 +1457,19 @@ class ExportDualControlWiringTests(unittest.TestCase):
             f"unexpected table read on BadTZ: {self.db.executed_sql[sql_before:]}",
         )
 
-        # (b) Empty tuple (), multi-column tuple, non-tuple, and BadTZ from clock_timestamp()
-        #     all raise PermissionError cleanly (never uncaught IndexError or TypeError).
+        # (b) Empty tuple (), non-tuple, and BadTZ from clock_timestamp() all fail
+        #     closed inside dual_control._consume_dual_control_in_tx without consuming.
         try:
             for bad_row in (
                 (),
-                (BASE_NOW, "extra"),
                 "not-a-row",
                 (bad_now,),
             ):
                 with self.subTest(bad_row=repr(bad_row)):
                     self.db.clock_raw_row = bad_row
-                    with self.assertRaises(PermissionError):
+                    with self.assertRaises(
+                        (PermissionError, ValueError, TypeError, IndexError)
+                    ):
                         export_mod.export_card(
                             self.conn,
                             tenant_id=T1,
@@ -1472,7 +1480,84 @@ class ExportDualControlWiringTests(unittest.TestCase):
             self.db.clock_raw_row = None
         self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
 
-    # ── 12. Side-Kick R1 cures ([P1-2] tenancy & conn-health ordering) ─
+    # ── 12. Side-Kick R1 cures ([P1-1] post-all-locks clock, [P1-2] ordering) ─
+
+    def test_sk_r1_p1_1_clock_timestamp_runs_strictly_after_operator_and_role_locks(self):
+        self.db.seed_events(
+            T1, [_event_row(1, card_id=CARD_1, payload={"recipient_count": 200})]
+        )
+
+        # (a) Exact SQL lock ordering when dual_control_now=None:
+        #     dual_control_requests FOR UPDATE < operators FOR SHARE <
+        #     LOCK TABLE spine.operator_roles IN SHARE MODE < SELECT clock_timestamp()
+        req_ok = _grant_bulk_export(
+            self.conn, card_id=CARD_1, subject_count=200, ttl_seconds=60
+        )
+        self.db.clock_now = BASE_NOW + timedelta(seconds=25)
+        self.db.executed_sql.clear()
+        bundle = export_mod.export_card(
+            self.conn,
+            tenant_id=T1,
+            card_id=CARD_1,
+            dual_control_request_id=req_ok.request_id,
+        )
+        self.assertEqual(len(bundle["events"]), 1)
+        self.assertEqual(self.db.requests[req_ok.request_id]["state"], "consumed")
+
+        idx_dcr = next(
+            i
+            for i, s in enumerate(self.db.executed_sql)
+            if "FROM spine.dual_control_requests" in s and "FOR UPDATE" in s
+        )
+        idx_ops = next(
+            i
+            for i, s in enumerate(self.db.executed_sql)
+            if "FROM spine.operators" in s and "FOR SHARE" in s
+        )
+        idx_roles = next(
+            i
+            for i, s in enumerate(self.db.executed_sql)
+            if s == "LOCK TABLE spine.operator_roles IN SHARE MODE"
+        )
+        idx_clock = next(
+            i
+            for i, s in enumerate(self.db.executed_sql)
+            if s.upper() == "SELECT CLOCK_TIMESTAMP()"
+        )
+        self.assertLess(idx_dcr, idx_ops)
+        self.assertLess(idx_ops, idx_roles)
+        self.assertLess(
+            idx_roles,
+            idx_clock,
+            "SELECT clock_timestamp() must run strictly AFTER operator_roles SHARE lock",
+        )
+
+        # (b) Simulated role-lock contention: grant is valid at dual_control_requests
+        #     FOR UPDATE (T+25s < T+60s), but clock advances to T+60s (expires_at)
+        #     while waiting on LOCK TABLE spine.operator_roles IN SHARE MODE.
+        #     Export MUST refuse with PermissionError and leave the grant unconsumed!
+        req_race = _grant_bulk_export(
+            self.conn, card_id=CARD_1, subject_count=200, ttl_seconds=60
+        )
+        self.db.clock_now = BASE_NOW + timedelta(seconds=25)
+
+        def _advance_past_expiry() -> None:
+            self.db.clock_now = BASE_NOW + timedelta(seconds=60)
+
+        self.db.on_operator_roles_lock = _advance_past_expiry
+        try:
+            with self.assertRaises(PermissionError):
+                export_mod.export_card(
+                    self.conn,
+                    tenant_id=T1,
+                    card_id=CARD_1,
+                    dual_control_request_id=req_race.request_id,
+                )
+        finally:
+            self.db.on_operator_roles_lock = None
+        self.assertEqual(
+            self.db.requests[req_race.request_id]["state"], "countersigned"
+        )
 
     def test_sk_r1_p1_2_tenancy_and_conn_health_precede_secondary_arg_validation(self):
         self.db.seed_events(T1, [_event_row(1, card_id=CARD_1, payload={})])

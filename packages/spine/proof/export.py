@@ -330,23 +330,6 @@ def verify_export_for_terminal_seal(
     return verdict, export_sha256, proved_selections
 
 
-def _db_now_in_cursor(cur) -> datetime:
-    cur.execute("SELECT clock_timestamp()")
-    row = cur.fetchone()
-    if (
-        not isinstance(row, (tuple, list))
-        or len(row) != 1
-        or type(row[0]) is not datetime
-    ):
-        raise PermissionError("unable to read database clock for dual-control check")
-    try:
-        return _dual_control.validate_clock(row[0])
-    except (TypeError, ValueError) as exc:
-        raise PermissionError(
-            "unable to read database clock for dual-control check"
-        ) from exc
-
-
 def _validate_dual_control_args(
     *,
     dual_control_request_id: str | None,
@@ -354,9 +337,9 @@ def _validate_dual_control_args(
     dual_control_zone: str | None,
     executed_by_ref: str,
 ) -> tuple[str | None, datetime | None, str]:
-    """Validate optional dual-control parameters eagerly before any DB I/O,
-    rejecting subclasses on `dual_control_now`, `dual_control_request_id`, and
-    `executed_by_ref`."""
+    """Validate optional dual-control parameters after session tenancy and
+    before any table reads, rejecting subclasses on `dual_control_now`,
+    `dual_control_request_id`, and `executed_by_ref`."""
     if dual_control_zone is not None:
         raise ValueError(
             "bulk_person_export is campus-wide and does not accept dual_control_zone"
@@ -502,7 +485,14 @@ def _enforce_bulk_export_dual_control(
     executed_by_ref: str,
 ) -> None:
     """Enforce campus-wide `bulk_person_export` two-person dual control when
-    `subject_count > threshold`, consuming the grant at live `READ COMMITTED`."""
+    `subject_count > threshold`, consuming the grant at live `READ COMMITTED`.
+
+    When `dual_control_now is None`, passes `now=None` into
+    `dual_control.authorize_bulk_person_export` (`consume_dual_control` ->
+    `_consume_dual_control_in_tx`) so `SELECT clock_timestamp()` is evaluated
+    strictly AFTER acquiring all three locks (`dual_control_requests FOR UPDATE`
+    -> `operators ORDER BY operator_id ASC FOR SHARE` ->
+    `LOCK TABLE spine.operator_roles IN SHARE MODE`)."""
     if subject_count <= threshold:
         return
     if dual_control_request_id is None:
@@ -517,58 +507,17 @@ def _enforce_bulk_export_dual_control(
         card_id=card_id,
         scoped=scoped,
     )
-    if dual_control_now is not None:
-        _dual_control.authorize_bulk_person_export(
-            conn,
-            tenant_id=tenant_id,
-            request_id=dual_control_request_id,
-            export_scope=export_scope,
-            subject_count=subject_count,
-            query_hash=query_hash,
-            executed_by_ref=executed_by_ref,
-            now=dual_control_now,
-            consume=True,
-        )
-        return
-
-    # Evaluate `clock_timestamp()` STRICTLY inside the `READ COMMITTED`
-    # consumption transaction AFTER locking `spine.dual_control_requests FOR UPDATE`
-    # so a pre-lock clock read can never outlive expiry under lock contention.
-    target_ref, payload = _dual_control.build_bulk_person_export_payload(
+    _dual_control.authorize_bulk_person_export(
+        conn,
+        tenant_id=tenant_id,
+        request_id=dual_control_request_id,
         export_scope=export_scope,
         subject_count=subject_count,
         query_hash=query_hash,
+        executed_by_ref=executed_by_ref,
+        now=dual_control_now,
+        consume=True,
     )
-    validated_executor = _dual_control.validate_target_ref(executed_by_ref)
-    _dual_control.compute_action_commitment(
-        tenant_id=tenant_id,
-        power_kind=_dual_control.POWER_BULK_PERSON_EXPORT,
-        target_ref=target_ref,
-        action_payload=payload,
-        zone=None,
-    )
-    _dual_control._assert_connection_contract(conn)
-    with conn.transaction():
-        with conn.cursor() as cur:
-            _dual_control._assert_tx_read_committed(cur)
-            assert_session_tenant(cur, tenant_id)
-            cur.execute(
-                "SELECT 1 FROM spine.dual_control_requests "
-                "WHERE tenant_id = %s AND request_id = %s FOR UPDATE",
-                (tenant_id, dual_control_request_id),
-            )
-            dc_now = _db_now_in_cursor(cur)
-        _dual_control._consume_dual_control_in_tx(
-            conn,
-            tenant_id=tenant_id,
-            request_id=dual_control_request_id,
-            power_kind=_dual_control.POWER_BULK_PERSON_EXPORT,
-            target_ref=target_ref,
-            action_payload=payload,
-            executed_by_ref=validated_executor,
-            now=dc_now,
-            zone=None,
-        )
 
 
 def _select_scoped_anchor(
