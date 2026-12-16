@@ -153,11 +153,10 @@ def _require_zone(zone: str | None) -> str | None:
     return zone
 
 
-def _conn_flag_true(conn: object, attr: str) -> bool:
-    """True when a connection's ``closed``/``broken`` attribute is a truthy
-    exact ``bool`` or ``int`` (e.g. ``True`` or psycopg2-style ``1``), while
-    remaining compatible with minimal fakes and ``MagicMock`` doubles."""
-    val = getattr(conn, attr, False)
+def _is_truthy_bool_or_int(val: object) -> bool:
+    """True when `val` is a truthy exact ``bool`` or ``int`` (e.g. ``True`` or
+    psycopg2-style ``1``), while remaining compatible with minimal fakes and
+    ``MagicMock`` doubles."""
     return (type(val) is bool or type(val) is int) and bool(val)
 
 
@@ -178,9 +177,9 @@ def _read_snapshot(conn):
       (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with
       ``RuntimeError``.
     """
-    if _conn_flag_true(conn, "closed"):
+    if _is_truthy_bool_or_int(getattr(conn, "closed", False)):
         raise RuntimeError("roles read refused: connection is closed")
-    if _conn_flag_true(conn, "broken"):
+    if _is_truthy_bool_or_int(getattr(conn, "broken", False)):
         raise RuntimeError("roles read refused: connection is broken")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)

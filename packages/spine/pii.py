@@ -506,9 +506,7 @@ def assert_no_person_data(prompts: dict[str, str],
             f"got {t_refs.__name__}"
         )
     prompt_items = tuple(dict.items(prompts))
-    refs = tuple(
-        list.__iter__(input_refs) if t_refs is list else tuple.__iter__(input_refs)
-    )
+    refs = tuple(input_refs)
     for step, text in prompt_items:
         step = _require_exact_str(step, label="prompt key")
         text = _require_exact_str(text, label="prompt value")

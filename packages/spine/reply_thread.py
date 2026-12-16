@@ -167,11 +167,10 @@ def _require_canonical_tenant_id(value: object) -> str:
         ) from None
 
 
-def _conn_flag_true(conn: object, attr: str) -> bool:
-    """True when a connection's ``closed``/``broken`` attribute is a truthy
-    exact ``bool`` or ``int`` (e.g. ``True`` or psycopg2-style ``1``), while
-    staying compatible with minimal fakes and ``MagicMock`` doubles."""
-    val = getattr(conn, attr, False)
+def _is_truthy_bool_or_int(val: object) -> bool:
+    """True when `val` is a truthy exact ``bool`` or ``int`` (e.g. ``True`` or
+    psycopg2-style ``1``), while staying compatible with minimal fakes and
+    ``MagicMock`` doubles."""
     return (type(val) is bool or type(val) is int) and bool(val)
 
 
@@ -179,9 +178,9 @@ def _assert_usable_tx_status(conn: object) -> None:
     """Fail closed when a connection is closed/broken or in
     INERROR/ACTIVE/UNKNOWN so `thread()` never masks a dead connection or
     leaves `IDLE -> INTRANS` (#3294, #3487)."""
-    if _conn_flag_true(conn, "closed"):
+    if _is_truthy_bool_or_int(getattr(conn, "closed", False)):
         raise RuntimeError("reply_thread refused: connection is closed")
-    if _conn_flag_true(conn, "broken"):
+    if _is_truthy_bool_or_int(getattr(conn, "broken", False)):
         raise RuntimeError("reply_thread refused: connection is broken")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
@@ -205,7 +204,10 @@ def _assert_usable_tx_status(conn: object) -> None:
 def _is_fatal_conn_error(conn: object, exc: BaseException) -> bool:
     """True when `conn` is closed/broken or outside healthy `IDLE`/`INTRANS`,
     or when `exc` is a fatal interface/OS/memory error (#3487)."""
-    if _conn_flag_true(conn, "closed") or _conn_flag_true(conn, "broken"):
+    if (
+        _is_truthy_bool_or_int(getattr(conn, "closed", False))
+        or _is_truthy_bool_or_int(getattr(conn, "broken", False))
+    ):
         return True
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
@@ -274,9 +276,7 @@ def provenance(threads: list[dict], *, channel: str) -> dict:
     t_threads = type(threads)
     if t_threads is not list and t_threads is not tuple:
         raise ValueError("reply_thread threads must be a list or tuple")
-    items = tuple(
-        list.__iter__(threads) if t_threads is list else tuple.__iter__(threads)
-    )
+    items = tuple(threads)
     if not items:
         return {}
     deliveries: list[str] = []
