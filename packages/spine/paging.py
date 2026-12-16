@@ -84,13 +84,15 @@ from __future__ import annotations
 
 import json
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 try:
+    import psycopg as _psycopg
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
 except Exception:  # pragma: no cover
+    _psycopg = None
     _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
@@ -102,7 +104,51 @@ from packages.spine.reasons import (
     require_canonical_uuid,
     require_visible_single_line,
 )
+from packages.spine.roles import is_canonical_operator_handle
 from packages.spine.tenancy import assert_session_tenant
+
+_MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or fatal
+    environment outage (`InterfaceError`, `OSError`, `MemoryError`) (#3471)."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        return True
+    if _psycopg is not None and isinstance(exc, _psycopg.InterfaceError):
+        return True
+    return isinstance(exc, (OSError, MemoryError))
+
+
+def _normalize_sweep_now(now: object) -> datetime:
+    """Validate and materialize ``now`` to an exact aware UTC ``datetime``
+    via a single ``utcoffset()`` call (#3470).
+
+    Rejects non-exact ``datetime`` (including subclasses), naive datetimes,
+    ``tzinfo`` returning ``None`` or non-exact ``timedelta``, out-of-range
+    offsets outside ``[-15:59, +15:59]``, and UTC boundary overflows.
+    """
+    if type(now) is not datetime or now.tzinfo is None:
+        raise ValueError("now must be a timezone-aware exact datetime")
+    try:
+        offset = now.utcoffset()
+    except Exception as exc:
+        raise ValueError("now must be a timezone-aware exact datetime") from exc
+    if type(offset) is not timedelta:
+        raise ValueError("now must be a timezone-aware exact datetime")
+    if offset < -_MAX_PG_TZ_OFFSET or offset > _MAX_PG_TZ_OFFSET:
+        raise ValueError(
+            "now must be a timezone-aware exact datetime with UTC offset "
+            "within [-15:59, +15:59]"
+        )
+    try:
+        utc_naive = now.replace(tzinfo=None) - offset
+    except OverflowError as exc:
+        raise ValueError(
+            "now must be a timezone-aware exact datetime representable in UTC"
+        ) from exc
+    return utc_naive.replace(tzinfo=timezone.utc)
 
 
 @contextmanager
@@ -121,15 +167,15 @@ def _read_snapshot(conn):
       ``conn.info.transaction_status`` is not a real
       ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
     """
-    if getattr(conn, "closed", False) is True:
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
         raise RuntimeError("paging read refused: connection is closed")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
-    if _PgTransactionStatus is None or not isinstance(
-            tx_status, _PgTransactionStatus):
+    if _PgTransactionStatus is None or type(tx_status) is not _PgTransactionStatus:
         yield
         return
-    if tx_status == _TX_IDLE:
+    if tx_status is _TX_IDLE:
         if getattr(conn, "autocommit", False) is True:
             yield
             return
@@ -140,7 +186,7 @@ def _read_snapshot(conn):
                 )
             yield
         return
-    if tx_status == _TX_INTRANS:
+    if tx_status is _TX_INTRANS:
         yield
         return
     raise RuntimeError(
@@ -282,6 +328,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
             # bypassing role a mis-set tenant reads ANOTHER CAMPUS, and this
             # sweep would then page a stranger's on-call about it.
             assert_session_tenant(cur, tenant_id)
+            # #3470: validate `window_at` callability and normalize `now`
+            # strictly after tenancy and BEFORE Arms 1-3 execute/commit.
+            if not callable(window_at):
+                raise ValueError(
+                    "window_at must be callable, got "
+                    f"{type(window_at).__name__}")
+            normalized_now = (
+                None if now is None else _normalize_sweep_now(now))
             ack_minutes = _ack_minutes(cur)
 
     # (round two of #528, item E2) EACH ARM IN ITS OWN GUARD: an error in one
@@ -295,6 +349,8 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
         try:
             arm()
         except Exception as exc:  # noqa: BLE001 — one arm, never the lane
+            if _is_fatal_world_error(conn, exc):
+                raise
             failed.append(f"{name}: {type(exc).__name__}: {exc}")
 
     def _finish():
@@ -483,13 +539,14 @@ def sweep_pages(conn, *, tenant_id: str, window_at, now=None) -> dict:
 
     # ── the WINDOW gate: arms 1–2 run after hours only (arm 3 above is
     # ANY-HOUR by his ruling) ─────────────────────────────────────────
-    moment = now if now is not None else datetime.now(timezone.utc)
+    moment = (normalized_now if normalized_now is not None
+              else datetime.now(timezone.utc))
     regime = window_at(moment)
     if type(regime) is not str or regime not in (
             "business_hours", "after_hours"):
         raise ValueError(
             "window_at must return 'business_hours' or 'after_hours', "
-            f"got {regime!r}")
+            f"got {type(regime).__name__}")
     if regime == "business_hours":
         out["reason"] = "window_open"
         return _finish()
@@ -797,29 +854,39 @@ def page_addressed_to(conn, *, tenant_id: str, page_id: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             page_id = require_canonical_uuid(page_id, field="page_id")
+            if not is_canonical_operator_handle(seat):
+                raise ValueError(
+                    "page seat must be a canonical non-empty exact str "
+                    "handle with no leading, trailing, whitespace, "
+                    "invisible, or control characters")
             cur.execute(
-                "SELECT EXISTS (SELECT 1 FROM spine.pages p "
-                "  WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
-                "    AND p.contact_ref = %(seat)s) "
-                "OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
-                "  JOIN spine.pages p ON p.tenant_id = a.tenant_id "
-                "    AND p.page_id = a.page_id "
-                "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
-                "    AND r.revision = a.roster_revision AND r.slot = a.slot "
-                "  WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-                "    AND r.tenant_id = %(t)s "
-                "    AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-                "    AND " + not_blocked_appeal_seat + ") "
-                "OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
-                "  JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-                "    AND p.page_id = d.page_id "
-                "  JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
-                "    AND r.revision = d.roster_revision "
-                "    AND r.slot = d.backup_slot "
-                "  WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
-                "    AND r.tenant_id = %(t)s "
-                "    AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
-                "    AND " + not_blocked_appeal_seat + ")",
+                "SELECT EXISTS (SELECT 1 FROM spine.operators o "
+                "  WHERE o.tenant_id = %(t)s AND o.handle = %(seat)s "
+                "    AND o.active) "
+                "AND ("
+                "  EXISTS (SELECT 1 FROM spine.pages p "
+                "    WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+                "      AND p.contact_ref = %(seat)s) "
+                "  OR EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+                "    JOIN spine.pages p ON p.tenant_id = a.tenant_id "
+                "      AND p.page_id = a.page_id "
+                "    JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+                "      AND r.revision = a.roster_revision AND r.slot = a.slot "
+                "    WHERE a.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+                "      AND r.tenant_id = %(t)s "
+                "      AND a.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+                "      AND " + not_blocked_appeal_seat + ") "
+                "  OR EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "    JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                "      AND p.page_id = d.page_id "
+                "    JOIN spine.oncall_roster r ON r.tenant_id = d.tenant_id "
+                "      AND r.revision = d.roster_revision "
+                "      AND r.slot = d.backup_slot "
+                "    WHERE d.tenant_id = %(t)s AND p.tenant_id = %(t)s "
+                "      AND r.tenant_id = %(t)s "
+                "      AND d.page_id = %(page_id)s AND r.seat_ref = %(seat)s "
+                "      AND " + not_blocked_appeal_seat + ")"
+                ")",
                 {"t": tenant_id, "page_id": page_id, "seat": seat,
                  "appeal_kind": APPEAL_KIND,
                  "non_contested": _NON_CONTESTED_ACTS})

@@ -207,7 +207,6 @@ class PagingDelivery251825192521PG(unittest.TestCase):
             ("malformed_upper", lambda _m: "BUSINESS_HOURS", FIXED_NOW),
             ("malformed_none", lambda _m: None, FIXED_NOW),
             ("malformed_daytime", lambda _m: "daytime", FIXED_NOW),
-            ("naive_now", strict_aware, NAIVE_NOW),
         )
         for label, window_fn, moment in cases:
             with self.subTest(case=label):

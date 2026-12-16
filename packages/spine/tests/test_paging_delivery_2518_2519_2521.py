@@ -318,13 +318,13 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 self.assertNotIn("FROM spine.appeal_clocks", sqls)
                 self.assertNotIn("FROM spine.staging_quarantine", sqls)
 
-    def test_naive_now_runs_any_hour_arms_before_window_at_raises(self):
+    def test_naive_now_fails_closed_before_any_arm_runs(self):
+        # Strengthened by #3470: naive `now` is rejected strictly after
+        # tenancy and BEFORE Arms 1-3 execute or commit.
         conn = self._conn_for_pre_window_arms()
 
         def strict_window(moment):
-            if moment.tzinfo is None:
-                raise ValueError("window_at needs an aware datetime")
-            return "business_hours"
+            raise AssertionError("window_at must not be called on naive now")
 
         with mock.patch.object(paging, "assert_session_tenant"), \
                 mock.patch.object(paging, "anyone_can_read",
@@ -334,10 +334,10 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                     conn, tenant_id=TENANT, window_at=strict_window,
                     now=NAIVE_NOW)
         sqls = "\n".join(sql for sql, _ in conn.cur.calls)
-        self.assertIn("SET stale_sealed_at = now()", sqls)
-        self.assertIn("FROM spine.restore_reach_tasks", sqls)
-        self.assertIn("FROM spine.record_requests", sqls)
-        self.assertEqual(conn.transactions, 3)
+        self.assertNotIn("SET stale_sealed_at = now()", sqls)
+        self.assertNotIn("FROM spine.restore_reach_tasks", sqls)
+        self.assertNotIn("FROM spine.record_requests", sqls)
+        self.assertEqual(conn.transactions, 0)
         self.assertNotIn("FROM spine.escalation_tasks", sqls)
         self.assertNotIn("FROM spine.appeal_clocks", sqls)
         self.assertNotIn("FROM spine.staging_quarantine", sqls)

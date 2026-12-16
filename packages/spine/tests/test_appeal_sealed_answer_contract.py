@@ -577,10 +577,12 @@ class SealedAppealAnswerContract(unittest.TestCase):
         from decimal import Decimal
         cur = _RecordingCursor(
             ones=[
-                (Decimal(240), 1),  # _appeal_clock_row
-                (SEAT,),            # Statement 1: FOR SHARE OF a lock
-                (SEAT,),            # Statement 2: fresh snapshot re-check
-                (1,),               # INSERT/ON CONFLICT appeal_clocks
+                ("read committed",),  # #3200: pre-loop SHOW transaction_isolation
+                (Decimal(240), 1),    # _appeal_clock_row
+                ("read committed",),  # #3200: per-appeal SHOW transaction_isolation
+                (SEAT,),              # Statement 1: FOR SHARE OF a lock
+                (SEAT,),              # Statement 2: fresh snapshot re-check
+                (1,),                 # INSERT/ON CONFLICT appeal_clocks
             ],
             alls=[[(APPEAL_ID, CARD_ID)]],
         )
@@ -588,9 +590,9 @@ class SealedAppealAnswerContract(unittest.TestCase):
         with mock.patch.object(escalation, "assert_session_tenant"):
             out = escalation.sweep_appeal_clocks(conn, tenant_id=T1)
         self.assertEqual(out, {"escalated": 1})
-        due_sql = cur.calls[1][0]
-        lock_sql = cur.calls[2][0]
-        recheck_sql = cur.calls[3][0]
+        due_sql = cur.calls[2][0]
+        lock_sql = cur.calls[4][0]
+        recheck_sql = cur.calls[5][0]
         pred = escalation.appeal_unanswered_sql("a")
         self.assertIn(pred, due_sql)
         self.assertNotIn("a.state <> 'answered'", due_sql)

@@ -182,14 +182,15 @@ def _read_snapshot(conn):
       ``conn.info.transaction_status`` is not a real
       ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
     """
-    if getattr(conn, "closed", False) is True:
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
         raise RuntimeError("page delivery read refused: connection is closed")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
-    if not isinstance(tx_status, _PgTransactionStatus):
+    if type(tx_status) is not _PgTransactionStatus:
         yield
         return
-    if tx_status == _TX_IDLE:
+    if tx_status is _TX_IDLE:
         if getattr(conn, "autocommit", False) is True:
             yield
             return
@@ -200,13 +201,52 @@ def _read_snapshot(conn):
                 )
             yield
         return
-    if tx_status == _TX_INTRANS:
+    if tx_status is _TX_INTRANS:
         yield
         return
     raise RuntimeError(
         "page delivery read refused: connection transaction_status is "
         f"{tx_status!r} (expected IDLE or INTRANS)"
     )
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or fatal
+    environment outage (`InterfaceError`, `OSError`, `MemoryError`) (#3471)."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        return True
+    return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
+
+
+def _phase_elapsed(began, ended) -> float:
+    """Elapsed seconds for one wire phase, returning `math.nan` (fail-closed)
+    on non-exact-number/non-finite clock samples or backward clock jumps so a
+    negative delta in one phase can never cancel a slow delta in another
+    (#3471)."""
+    if (type(began) not in (int, float)
+            or type(ended) not in (int, float)
+            or not math.isfinite(began)
+            or not math.isfinite(ended)):
+        return math.nan
+    delta = ended - began
+    if not math.isfinite(delta) or delta < 0:
+        return math.nan
+    return delta
+
+
+def _judge_phases(judgment, *deltas, answered: bool) -> None:
+    """Validate each wire phase's delta independently before summing and
+    reporting to `#946` `Judgment` (#3471)."""
+    total = 0.0
+    for delta in deltas:
+        if (type(delta) not in (int, float)
+                or not math.isfinite(delta)
+                or delta < 0):
+            judgment.judge(math.nan, answered=answered)
+            return
+        total += delta
+    judgment.judge(total, answered=answered)
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
 #: span after which a send with no recorded answer is declared unknown.
@@ -305,9 +345,22 @@ def _valid_provider_ref(provider_ref) -> bool:
 
 
 def _connection(conn) -> None:
-    if (conn.closed or not conn.autocommit
-            or conn.info.transaction_status
-            != psycopg.pq.TransactionStatus.IDLE):
+    if conn is None:
+        raise RuntimeError(
+            "page delivery needs an idle autocommit connection: inside a "
+            "caller's transaction the intent would not be durable before "
+            "the send")
+    closed = getattr(conn, "closed", True)
+    broken = getattr(conn, "broken", False)
+    autocommit = getattr(conn, "autocommit", False)
+    info = getattr(conn, "info", None)
+    status = (getattr(info, "transaction_status", None)
+              if info is not None else None)
+    if (closed is not False
+            or broken is not False
+            or autocommit is not True
+            or type(status) is not _PgTransactionStatus
+            or status is not _TX_IDLE):
         raise RuntimeError(
             "page delivery needs an idle autocommit connection: inside a "
             "caller's transaction the intent would not be durable before "
@@ -451,6 +504,8 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
             with conn.transaction(), conn.cursor() as cur:
                 moved = _escalate_one(cur, tenant_id, page_id)
         except psycopg.Error as exc:
+            if _is_fatal_world_error(conn, exc):
+                raise
             _failed(out, exc)
             continue
         if moved == "stale_seal_not_single":
@@ -482,51 +537,32 @@ def _escalate_one(cur, tenant_id, page_id):
     cascade = seals[0][0]
     backup = None
     if cascade == "backup":
-        # Issue #730: an unanswered-appeal page whose initial try already
-        # went directly to the backup slot (or whose page row already names
-        # the current backup seat) escalates directly to manual_required
-        # rather than re-entering the backup phase. When escalating an appeal
-        # page from primary to backup, the backup seat must also be active,
-        # non-shield, and non-contested on that appeal (evaluated strictly
-        # inside SQL so `spine.appeals.created_at` never crosses into Python).
+        # Issues #730 & #3468: resolve the newest roster's backup revision,
+        # prior backup-attempt exclusion, appeal `contact_ref` exclusion, and
+        # seat eligibility in ONE atomic SQL statement so a concurrent
+        # `PUT /roster` cannot tear `max(m.revision)` across two READ
+        # COMMITTED queries and bind an appeal page to `p.contact_ref`.
         cur.execute(
-            "SELECT p.subject_kind, p.subject_id, "
-            "  EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
-            "    WHERE a.tenant_id = %(t)s AND a.page_id = %(page_id)s "
-            "      AND a.slot = 'backup') "
-            "  OR EXISTS (SELECT 1 FROM spine.oncall_roster r "
-            "    WHERE r.tenant_id = %(t)s AND r.slot = 'backup' "
-            "      AND r.revision = (SELECT max(m.revision) "
-            "        FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
-            "      AND p.subject_kind = %(appeal_kind)s "
-            "      AND p.contact_ref = r.seat_ref) "
+            "SELECT r.revision "
             "FROM spine.pages p "
-            "WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s",
-            {"t": tenant_id, "page_id": page_id, "appeal_kind": APPEAL_KIND})
-        page_meta = cur.fetchone()
-        if page_meta is not None and not page_meta[2]:
-            p_kind, p_subject_id, _ = page_meta
-            if p_kind == APPEAL_KIND:
-                cur.execute(
-                    "SELECT r.revision FROM spine.oncall_roster r "
-                    "WHERE r.tenant_id = %(t)s AND r.slot = 'backup' "
-                    "  AND r.revision = (SELECT max(m.revision) "
-                    "    FROM spine.oncall_roster m "
-                    "    WHERE m.tenant_id = %(t)s) "
-                    "  AND " + _appeal_seat_eligible_sql("r.seat_ref",
-                                                         "%(appeal)s::uuid"),
-                    {"t": tenant_id, "appeal": str(p_subject_id),
-                     "non_contested": _NON_CONTESTED_ACTS})
-            else:
-                cur.execute(
-                    "SELECT r.revision FROM spine.oncall_roster r "
-                    "WHERE r.tenant_id = %(t)s AND r.slot = 'backup' "
-                    "  AND r.revision = (SELECT max(m.revision) "
-                    "    FROM spine.oncall_roster m "
-                    "    WHERE m.tenant_id = %(t)s) "
-                    "  AND " + _operational_seat_eligible_sql("r.seat_ref"),
-                    {"t": tenant_id})
-            backup = cur.fetchone()
+            "JOIN spine.oncall_roster r "
+            "  ON r.tenant_id = p.tenant_id AND r.slot = 'backup' "
+            "  AND r.revision = (SELECT max(m.revision) "
+            "    FROM spine.oncall_roster m WHERE m.tenant_id = %(t)s) "
+            "WHERE p.tenant_id = %(t)s AND p.page_id = %(page_id)s "
+            "  AND NOT EXISTS (SELECT 1 FROM spine.page_delivery_attempts a "
+            "    WHERE a.tenant_id = %(t)s AND a.page_id = p.page_id "
+            "      AND a.slot = 'backup') "
+            "  AND NOT (p.subject_kind = %(appeal_kind)s "
+            "    AND p.contact_ref = r.seat_ref) "
+            "  AND CASE WHEN p.subject_kind = %(appeal_kind)s THEN ("
+            + _appeal_seat_eligible_sql("r.seat_ref", "p.subject_id")
+            + ") ELSE ("
+            + _operational_seat_eligible_sql("r.seat_ref")
+            + ") END",
+            {"t": tenant_id, "page_id": page_id, "appeal_kind": APPEAL_KIND,
+             "non_contested": _NON_CONTESTED_ACTS})
+        backup = cur.fetchone()
     if backup is not None:
         minutes, version = _backup_clock(cur)
         cur.execute(
@@ -617,6 +653,8 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
                     (tenant_id, page_id, tenant_id))
                 moved = cur.fetchone() is not None
         except psycopg.Error as exc:
+            if _is_fatal_world_error(conn, exc):
+                raise
             _failed(out, exc)
             continue
         if moved:
@@ -916,8 +954,11 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             "ORDER BY p.sent_at, p.page_id",
             due_params)
         due = cur.fetchall()
+    primary_has_endpoint = (
+        type(endpoint) is str
+        and has_visible_character(endpoint))
     backup_has_endpoint = (
-        backup_endpoint is not None
+        type(backup_endpoint) is str
         and has_visible_character(backup_endpoint))
     for (page_id, subject_kind, contact_ref, primary_eligible,
          backup_eligible) in due:
@@ -925,13 +966,13 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
             continue
         touched.add(page_id)
         if subject_kind == APPEAL_KIND:
-            # Issue #730: an unanswered-appeal page never texts a contested,
-            # shield, or inactive roster seat. Deliver to an eligible primary
-            # unless the page already targets an eligible backup; otherwise
-            # deliver try 1 directly to an eligible backup, or suppress SMS
-            # and move directly to manual_required when no roster slot is
-            # eligible.
-            if (primary_eligible
+            # Issue #730 & #3468: an unanswered-appeal page never texts a
+            # contested, shield, inactive, or blank-endpoint roster seat.
+            # Deliver to an eligible primary unless the page already targets an
+            # eligible backup; otherwise deliver try 1 directly to an eligible
+            # backup, or suppress SMS and move directly to manual_required when
+            # no roster slot is eligible with a visible endpoint.
+            if (primary_eligible and primary_has_endpoint
                     and not (backup_eligible and backup_has_endpoint
                              and contact_ref == backup_seat)):
                 slot, target_endpoint = "primary", endpoint
@@ -943,12 +984,13 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
                     out["manual"] += 1
                 continue
         else:
-            # Issue #3159: a non-appeal page never texts a departed, unknown,
-            # or Ruling-140 shield roster seat. Deliver to an eligible primary;
-            # otherwise fall over directly to an eligible backup, or suppress
-            # SMS and move directly to manual_required when no roster slot is
-            # eligible.
-            if primary_eligible:
+            # Issue #3159 & #3468: a non-appeal page never texts a departed,
+            # unknown, Ruling-140 shield, or blank-endpoint roster seat.
+            # Deliver to an eligible primary; otherwise fall over directly to
+            # an eligible backup, or suppress SMS and move directly to
+            # manual_required when no roster slot is eligible with a visible
+            # endpoint.
+            if primary_eligible and primary_has_endpoint:
                 slot, target_endpoint = "primary", endpoint
             elif backup_eligible and backup_has_endpoint:
                 slot, target_endpoint = "backup", backup_endpoint
@@ -1008,15 +1050,23 @@ def _attempt(conn, out, *, tenant_id, wire, wire_name, page_id, slot,
     try:
         wire_open = opened(wire, endpoint=endpoint, body=body, client_ref=str(client_ref))
     except SendNotAttempted:
-        judgment.judge(judgment.now() - began, answered=False)
+        _judge_phases(judgment, _phase_elapsed(began, judgment.now()), answered=False)
         out["not_attempted"] = out.get("not_attempted", 0) + 1
         return
     except SendRefused as exc:
         refusal = exc
         wire_open = _Refused(str(exc))
+    except OSError as exc:
+        # #3471: network/timeout wire crashes (`TimeoutError`, `OSError`,
+        # `ConnectionError`) report elapsed wire time to `#946` `Judgment`
+        # before propagating as `RuntimeError`, while non-I/O seam faults
+        # (`ValueError`, `SendAmbiguous` at open) stay outside the round
+        # bound per `test_page_round_bound`.
+        _judge_phases(judgment, _phase_elapsed(began, judgment.now()), answered=False)
+        raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
-    opened_for = judgment.now() - began
+    opened_for = _phase_elapsed(began, judgment.now())
     with contextlib.closing(wire_open):
         _attempt_open(conn, out, tenant_id=tenant_id, wire_open=wire_open, wire_name=wire_name,
                       page_id=page_id, slot=slot, try_no=try_no, revision=revision, client_ref=client_ref,
@@ -1030,8 +1080,8 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
     time `opened` took; `refusal` is what `opened` raised, if it refused.
     The judgment hears this try once, at its end (#946)."""
     def closed_unwritten():
-        judgment.judge(opened_for,
-                       answered=refusal is not None and _a_no(refusal))
+        _judge_phases(judgment, opened_for,
+                      answered=refusal is not None and _a_no(refusal))
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1114,9 +1164,17 @@ def _attempt_open(conn, out, *, tenant_id, wire_open, wire_name, page_id, slot, 
         answered = _a_no(refusal if refusal is not None else exc)
     except (SendAmbiguous, SendNotAttempted):
         provider_ref, outcome, answered = None, "unknown", False
+    except OSError as exc:
+        # #3471: network/timeout wire crashes report elapsed wire time to
+        # `#946` `Judgment` before propagating as `RuntimeError`, preserving
+        # `test_page_round_bound`'s seam-fault distinction for non-OSError.
+        _judge_phases(judgment, opened_for,
+                      _phase_elapsed(began, judgment.now()), answered=False)
+        raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
     except Exception as exc:
         raise RuntimeError(f"the wire raised {type(exc).__name__}") from None
-    judgment.judge(opened_for + (judgment.now() - began), answered=answered)
+    _judge_phases(judgment, opened_for,
+                  _phase_elapsed(began, judgment.now()), answered=answered)
     if _settle(conn, tenant_id=tenant_id, attempt_id=attempt_id,
                lease_token=lease_token, outcome=outcome,
                provider_ref=provider_ref) is not None:

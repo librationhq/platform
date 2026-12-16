@@ -915,6 +915,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def appeal_handler(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if "transaction_isolation" in sql:
+                return ("read committed",)
             if "FROM spine.send_policy" in sql:
                 return (Decimal("240"), 1)
             if "FROM spine.appeals a LEFT JOIN spine.appeal_clocks" in sql:

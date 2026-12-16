@@ -64,10 +64,14 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 
 try:
+    import psycopg as _psycopg
+    from psycopg import IsolationLevel as _PgIsolationLevel
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
 except Exception:  # pragma: no cover
+    _psycopg = None
+    _PgIsolationLevel = None
     _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
@@ -102,32 +106,90 @@ def _read_snapshot(conn):
       ``conn.info.transaction_status`` is not a real
       ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
     """
-    if getattr(conn, "closed", False) is True:
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
         raise RuntimeError("escalation read refused: connection is closed")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
-    if _PgTransactionStatus is None or not isinstance(
-            tx_status, _PgTransactionStatus):
-        yield
+    if _PgTransactionStatus is None or type(tx_status) is not _PgTransactionStatus:
+        yield False
         return
-    if tx_status == _TX_IDLE:
+    if tx_status is _TX_IDLE:
         if getattr(conn, "autocommit", False) is True:
-            yield
+            yield False
             return
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
                 )
-            yield
+            yield True
         return
-    if tx_status == _TX_INTRANS:
-        yield
+    if tx_status is _TX_INTRANS:
+        yield False
         return
     raise RuntimeError(
         "escalation read refused: connection transaction_status is "
         f"{tx_status!r} (expected IDLE or INTRANS)"
     )
+
+
+class _IsolationError(ValueError):
+    """Raised when `sweep_appeal_clocks` is invoked outside READ COMMITTED."""
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or fatal
+    environment outage (`InterfaceError`, `OSError`, `MemoryError`) (#3471)."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        return True
+    if _psycopg is not None and isinstance(exc, _psycopg.InterfaceError):
+        return True
+    return isinstance(exc, (OSError, MemoryError))
+
+
+def _require_read_committed(cur, *, conn=None, default_only: bool = False) -> None:
+    """Enforce READ COMMITTED isolation for `sweep_appeal_clocks` (#3200).
+
+    Verifies both psycopg3's client-side `conn.isolation_level` (when set) and
+    PostgreSQL's server-side `SHOW transaction_isolation` (or
+    `SHOW default_transaction_isolation` when inside `_read_snapshot`'s
+    temporary `REPEATABLE READ, READ ONLY` pre-loop transaction).
+    """
+    if conn is not None and _PgIsolationLevel is not None:
+        conn_iso = getattr(conn, "isolation_level", None)
+        if (isinstance(conn_iso, _PgIsolationLevel)
+                and conn_iso is not _PgIsolationLevel.READ_COMMITTED):
+            raise _IsolationError(
+                "sweep_appeal_clocks requires READ COMMITTED isolation "
+                f"(got isolation_level={conn_iso.name}) so concurrent appeal "
+                "answers cannot hide behind a stale snapshot"
+            )
+    stmt = (
+        "SHOW default_transaction_isolation"
+        if default_only
+        else "SHOW transaction_isolation"
+    )
+    cur.execute(stmt)
+    row = cur.fetchone()
+    isolation = row[0] if row is not None and len(row) > 0 else None
+    if type(isolation) is not str or isolation != "read committed":
+        got = (
+            isolation
+            if type(isolation) is str
+            and isolation in (
+                "read uncommitted",
+                "repeatable read",
+                "serializable",
+            )
+            else type(isolation).__name__
+        )
+        raise _IsolationError(
+            "sweep_appeal_clocks requires READ COMMITTED isolation "
+            f"(got {got!r}) so concurrent appeal answers cannot hide behind "
+            "a stale snapshot"
+        )
 
 
 def _normalize_opened_at(opened_at: object) -> datetime | None:
@@ -563,7 +625,7 @@ def open_task(cur, *, tenant_id: str, card_id: str, kind: str,
     if opened_at is None:
         cur.execute(
             "INSERT INTO spine.escalation_tasks (tenant_id, card_id, "
-            "kind) VALUES (%s, %s, %s) "
+            "kind, opened_at) VALUES (%s, %s, %s, clock_timestamp()) "
             "ON CONFLICT (tenant_id, card_id, kind) "
             "  WHERE resolved_at IS NULL DO NOTHING "
             "RETURNING task_id",
@@ -670,7 +732,8 @@ def resolve_stale_task(conn, *, tenant_id: str, task_id: str,
                     "how silence wins twice"),
             )
             cur.execute(
-                "UPDATE spine.escalation_tasks SET resolved_at = now(), "
+                "UPDATE spine.escalation_tasks "
+                "SET resolved_at = GREATEST(clock_timestamp(), opened_at), "
                 "resolved_by = %s, resolution_note = %s "
                 "WHERE tenant_id = %s AND task_id = %s "
                 "  AND resolved_at IS NULL "
@@ -1093,9 +1156,10 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     dated before year one failed the fetch and silenced the campus.)"""
     del now  # the database's clock is the clock
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn):
+    with _read_snapshot(conn) as opened_rr:
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            _require_read_committed(cur, conn=conn, default_only=opened_rr)
             minutes, version = _appeal_clock_row(cur)
             cur.execute(
                 "SELECT a.appeal_id, a.card_id "
@@ -1112,6 +1176,12 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     for appeal_id, card_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
+                # #3200: verify this per-appeal transaction is READ COMMITTED
+                # before Statement 1 acquires FOR SHARE OF a so Statement 2's
+                # `appeal_unanswered_sql("a")` always reads a fresh post-lock
+                # MVCC snapshot (never a stale REPEATABLE READ / SERIALIZABLE
+                # snapshot).
+                _require_read_committed(cur, conn=conn, default_only=False)
                 # her answer takes this row FOR UPDATE: take FOR SHARE first
                 # so any in-flight answer commits before we evaluate
                 # `event_staging` in a fresh READ COMMITTED snapshot (avoids
@@ -1132,18 +1202,27 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                 held = cur.fetchone()
                 if held is None:
                     continue   # answered since the read: nothing to escalate
+                # #3472: sample one post-lock `clock_timestamp()`, clamp
+                # `EXCLUDED.started_at` into [APPEAL_INSTANTS[0], _clk.ts],
+                # and preserve `LEAST(OLD.started_at, EXCLUDED.started_at)` on
+                # conflict so an existing row with `started_at > clock_timestamp()`
+                # (within 0142:125's 1s skew window) never trips 0142:171.
                 cur.execute(
+                    "WITH _clk AS (SELECT clock_timestamp() AS ts) "
                     "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, "
                     "started_at, escalated_at, clock_minutes, clock_version) "
                     "SELECT a.tenant_id, a.appeal_id, "
-                    "  GREATEST(a.created_at, %s::timestamptz), now(), "
-                    "  %s::numeric, %s "
-                    "FROM spine.appeals a "
+                    "GREATEST(LEAST(_clk.ts, a.created_at), "
+                    "%s::timestamptz), "
+                    "_clk.ts, %s::numeric, %s "
+                    "FROM spine.appeals a CROSS JOIN _clk "
                     "WHERE a.tenant_id = %s AND a.appeal_id = %s "
                     "ON CONFLICT (tenant_id, appeal_id) DO UPDATE SET "
-                    "  escalated_at = now(), "
-                    "  clock_minutes = EXCLUDED.clock_minutes, "
-                    "  clock_version = EXCLUDED.clock_version "
+                    "started_at = LEAST(spine.appeal_clocks.started_at, "
+                    "EXCLUDED.started_at), "
+                    "escalated_at = EXCLUDED.escalated_at, "
+                    "clock_minutes = EXCLUDED.clock_minutes, "
+                    "clock_version = EXCLUDED.clock_version "
                     "WHERE spine.appeal_clocks.escalated_at IS NULL "
                     "RETURNING 1",
                     (APPEAL_INSTANTS[0], minutes, version, tenant_id,
@@ -1169,7 +1248,11 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
                              "_actor": {"type": "system_job",
                                         "ref": "escalation.sweep"}})))
             opened += 1
+        except _IsolationError:
+            raise
         except Exception as exc:  # noqa: BLE001 — one appeal never silences the rest
+            if _is_fatal_world_error(conn, exc):
+                raise
             name = type(exc).__name__
             failed[name] = failed.get(name, 0) + 1
             failed_appeals.append(str(appeal_id))
