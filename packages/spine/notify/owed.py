@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import logging
 
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
 from packages.spine.route.resolve import (
     _UNGOVERNED_ACK, _one_hop, _release_in_force, routing_edge_types)
@@ -95,6 +96,9 @@ def resolve_holder(cur, *, tenant_id: str,
                    notice_id: str) -> tuple[str | None, str]:
     """`(handle, basis)` of the seat that holds a follow-up on `notice_id`
     now, or `(None, 'none')` when no seat resolves."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    notice_id = require_canonical_uuid(notice_id, field="notice_id")
     cur.execute(_HOLDER, {"t": tenant_id, "n": notice_id})
     row = cur.fetchone()
     return (row[0], row[1]) if row else (None, "none")
@@ -119,7 +123,16 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
     graph is read inside its own savepoint, so a failure reading it gives the
     fallback and leaves the caller's transaction usable."""
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
+    if urgency is not None and type(urgency) is not str:
+        return fallback
+    if owner_ref is not None and type(owner_ref) is not str:
+        return fallback
     if urgency not in URGENCY_ORDER or owner_ref is None:
+        return fallback
+    urgency_idx = URGENCY_ORDER.index(urgency)
+    try:
+        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
         return fallback
     try:
         with conn.transaction():
@@ -141,7 +154,7 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
         _LOG.warning("last-inch window: the graph could not be read; the "
                      "fallback window applies")
         return fallback
-    classes = URGENCY_ORDER[:URGENCY_ORDER.index(urgency) + 1]
+    classes = URGENCY_ORDER[:urgency_idx + 1]
     attrs_by_id = {node_id: attrs for node_id, attrs in rows}
     best: tuple[int, str, str | None] | None = None
     best_key: tuple[int, int, str] | None = None
@@ -174,31 +187,46 @@ _INSERT = (
     "  %(from)s "
     "FROM spine.restore_reach_tasks t "
     "WHERE t.tenant_id = %(t)s AND t.task_id = %(task)s "
+    "AND t.notice_id = %(n)s AND t.resolved_at IS NULL "
     "ON CONFLICT (tenant_id, task_id) WHERE ended_at IS NULL DO NOTHING "
     "RETURNING holding_id, holder_ref, basis, ack_window_minutes, "
     "  ack_deadline")
 
 
 def hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
-         from_holding: str | None = None) -> dict | None:
+         from_holding: str | None = None) -> dict:
     """Write the holding of follow-up `task_id` in the caller's transaction
     (the caller holds the notice's lock). Returns the seal's four facts plus
-    the holding's id, or None when a live holding already stood."""
-    holder, basis = resolve_holder(cur, tenant_id=tenant_id,
-                                   notice_id=notice_id)
+    the holding's id; raises `ValueError` when the notice does not exist or the
+    task cannot be held (missing, resolved, belongs to another notice, or
+    already holds a live row)."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    task_id = require_canonical_uuid(task_id, field="task_id")
+    notice_id = require_canonical_uuid(notice_id, field="notice_id")
+    if from_holding is not None:
+        from_holding = require_canonical_uuid(
+            from_holding, field="from_holding")
     cur.execute("SELECT owner_ref, urgency FROM spine.notices "
                 "WHERE tenant_id = %s AND notice_id = %s",
                 (tenant_id, notice_id))
     notice = cur.fetchone()
-    owner, urgency = notice if notice else (None, None)
+    if notice is None:
+        raise ValueError(f"no notice {notice_id!r} in this tenant")
+    owner, urgency = notice
+    holder, basis = resolve_holder(cur, tenant_id=tenant_id,
+                                   notice_id=notice_id)
     window, source, policy = ack_window(conn, cur, tenant_id=tenant_id,
                                         owner_ref=owner, urgency=urgency)
-    cur.execute(_INSERT, {"t": tenant_id, "task": task_id, "h": holder,
-                          "b": basis, "w": window, "src": source,
+    cur.execute(_INSERT, {"t": tenant_id, "task": task_id, "n": notice_id,
+                          "h": holder, "b": basis, "w": window, "src": source,
                           "pol": policy, "from": from_holding})
     row = cur.fetchone()
     if row is None:
-        return None
+        raise ValueError(
+            f"cannot hold follow-up task {task_id!r} for notice {notice_id!r}: "
+            "task is missing, resolved, belongs to another notice, or already "
+            "has a live holding")
     holding_id, holder_ref, basis, minutes, deadline = row
     return {"holding_id": str(holding_id), "holder": holder_ref,
             "basis": basis, "ack_window_minutes": minutes,
@@ -236,11 +264,15 @@ def hold_unheld(conn, *, tenant_id: str,
     it. Still nobody over a live `none` row: nothing is written. A failure
     on one follow-up is logged by notice id and the rest go on; this never
     raises into the beat. Requires an idle AUTOCOMMIT connection."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with conn.cursor() as cur:
+        # a set from a tenant-scoped table: the session must see this
+        # campus, or an empty answer would read as nothing unheld
+        assert_session_tenant(cur, tenant_id)
+    if notice_id is not None:
+        notice_id = require_canonical_uuid(notice_id, field="notice_id")
     try:
         with conn.cursor() as cur:
-            # a set from a tenant-scoped table: the session must see this
-            # campus, or an empty answer would read as nothing unheld
-            assert_session_tenant(cur, tenant_id)
             cur.execute(_UNHELD, {"t": tenant_id, "n": notice_id})
             unheld = cur.fetchall()
     except Exception:  # noqa: BLE001 — never the beat
