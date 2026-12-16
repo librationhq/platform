@@ -871,9 +871,12 @@ class Retention854LivePgWitness(unittest.TestCase):
 
         with mock.patch("packages.spine.retention.shred_envelope", side_effect=flaky_shred):
             b_crash = worker.beat(app3, tenant_id=t3, sign=self.sign, now=due)
-        # Worker catches the organ crash in out["errors"]["retention"] without crashing beat!
+        # Worker catches the live-connection organ error in out["errors"]["retention"]
+        # without crashing beat, keeping committed progress + zero-PII class name (#3209).
         self.assertIn("retention", b_crash["errors"])
-        self.assertIn("simulated worker crash", b_crash["errors"]["retention"])
+        self.assertIn("OperationalError", b_crash["errors"]["retention"])
+        self.assertEqual(b_crash["retention"].get("shredded"), 1, b_crash)
+        self.assertEqual(b_crash["retention"].get("failed_slices"), 1, b_crash)
 
         # First slice committed cleanly (shredded + folded); second rolled back cleanly (still readable!)
         self.assertEqual(self._queue_row(t3, first_r["card_id"]).content_text, "")

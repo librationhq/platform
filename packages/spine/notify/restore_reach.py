@@ -278,7 +278,7 @@ class RestoreReachPartial(Exception):
 def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     """Return True iff `exc` signals a closed/broken DB connection or a fatal
     non-DB environment error (`InterfaceError`, `OSError`, `MemoryError`)."""
-    if getattr(conn, "closed", False) or getattr(conn, "broken", False):
+    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
         return True
     return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 

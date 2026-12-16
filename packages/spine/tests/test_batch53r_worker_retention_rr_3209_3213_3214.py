@@ -47,7 +47,7 @@ import logging
 import re
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import psycopg
 
@@ -516,8 +516,11 @@ class Issue3213ArmApprovedCanonicalAndSnapshotTest(unittest.TestCase):
         self.assertIn("n.correction_event_id IS NULL", sql)
         self.assertIn("NOT COALESCE(s.harm_correction, FALSE)", sql)
 
-        # Must join spine.approvals -> spine.impact_snapshots with tenant+card scoping & ride_back exclusion
-        self.assertIn("LEFT JOIN spine.approvals ap", sql)
+        # Must inner-JOIN spine.approvals (never LEFT JOIN, which would invert
+        # polarity on hybrid ride_back or cross-card approvals!) and LEFT JOIN
+        # spine.impact_snapshots so legacy empty-artifact approvals still arm.
+        self.assertNotIn("LEFT JOIN spine.approvals ap", sql)
+        self.assertIn("JOIN spine.approvals ap", sql)
         self.assertIn("ap.tenant_id = n.tenant_id", sql)
         self.assertIn("ap.approval_id = n.approval_id", sql)
         self.assertIn("ap.card_id = n.card_id", sql)
@@ -827,6 +830,72 @@ class Issue3214RestoreReachAndExpirePartialTest(unittest.TestCase):
         ):
             with self.assertRaises(psycopg.OperationalError):
                 worker._expire(conn_dead, tenant_id=T1)
+
+    def test_magicmock_conn_with_closed_false_not_misclassified_as_broken(self):
+        """[P2-1] `MagicMock(closed=False)` exposes a truthy child MagicMock on
+        `.broken`; strict `is True` identity must keep live-conn isolation intact
+        across retention, restore_reach, worker._expire, and worker._sweep."""
+        mock_conn = MagicMock(closed=False)
+        # Confirm MagicMock.broken is truthy (the exact trap being guarded against)
+        self.assertTrue(bool(mock_conn.broken))
+        self.assertIsNot(mock_conn.broken, True)
+
+        # (1) retention._is_fatal_world_error & restore_reach._is_fatal_world_error
+        self.assertFalse(
+            retention._is_fatal_world_error(
+                mock_conn, psycopg.errors.DeadlockDetected("live deadlock")
+            )
+        )
+        self.assertFalse(
+            restore_reach._is_fatal_world_error(
+                mock_conn, psycopg.errors.LockNotAvailable("live lock timeout")
+            )
+        )
+
+        # (2) worker._expire: housekeep error stays isolated (not re-raised as broken conn),
+        #     and expire_due_notices live error still wraps committed ride_back in _Partial!
+        with (
+            patch.object(worker.ride_back, "housekeep", side_effect=RuntimeError("transient hk")),
+            patch.object(worker, "expire_due_notices", return_value=[]),
+        ):
+            res = worker._expire(mock_conn, tenant_id=T1)
+        self.assertEqual(res["ride_back"], {"errors": [{"code": "housekeeping", "error": "RuntimeError"}]})
+
+        with (
+            patch.object(worker.ride_back, "housekeep", return_value={"lapsed": 1}),
+            patch.object(
+                worker,
+                "expire_due_notices",
+                side_effect=psycopg.errors.QueryCanceled("statement timeout"),
+            ),
+        ):
+            with self.assertRaises(worker._Partial) as cm_exp:
+                worker._expire(mock_conn, tenant_id=T1)
+        self.assertEqual(cm_exp.exception.report["ride_back"], {"lapsed": 1})
+
+        # (3) worker._sweep: observe_standing_notices error stays isolated, and
+        #     open_restore_reach_tasks live error still wraps living_audience in _Partial!
+        with (
+            patch.object(worker, "observe_standing_notices", side_effect=RuntimeError("transient obs")),
+            patch.object(worker, "open_restore_reach_tasks", return_value=[]),
+        ):
+            res_sw = worker._sweep(mock_conn, tenant_id=T1, now=T0)
+        self.assertEqual(
+            res_sw["living_audience"],
+            {"errors": [{"notice_id": None, "error": "RuntimeError"}]},
+        )
+
+        with (
+            patch.object(worker, "observe_standing_notices", return_value={"recorded": 1}),
+            patch.object(
+                worker,
+                "open_restore_reach_tasks",
+                side_effect=psycopg.errors.QueryCanceled("statement timeout"),
+            ),
+        ):
+            with self.assertRaises(worker._Partial) as cm_sw:
+                worker._sweep(mock_conn, tenant_id=T1, now=T0)
+        self.assertEqual(cm_sw.exception.report["living_audience"], {"recorded": 1})
 
 
 if __name__ == "__main__":

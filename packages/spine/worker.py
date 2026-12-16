@@ -807,7 +807,8 @@ def _expire(conn, *, tenant_id: str) -> dict:
     try:
         asks = ride_back.housekeep(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
-        if getattr(conn, "closed", False) or getattr(conn, "broken", False):
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True):
             raise
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
@@ -817,7 +818,8 @@ def _expire(conn, *, tenant_id: str) -> dict:
                                    now=datetime.now(timezone.utc), errors=failures,
                                    activated=activated)
     except Exception as exc:  # noqa: BLE001 — preserve committed ride_back (#3214)
-        if (getattr(conn, "closed", False) or getattr(conn, "broken", False)
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True
                 or not (asks or activated or failures)):
             raise
         report = {
@@ -937,7 +939,7 @@ def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
             "FROM spine.notices n "
             "JOIN spine.cards c ON c.tenant_id = n.tenant_id "
             "  AND c.card_id = n.card_id "
-            "LEFT JOIN spine.approvals ap ON ap.tenant_id = n.tenant_id "
+            "JOIN spine.approvals ap ON ap.tenant_id = n.tenant_id "
             "  AND ap.approval_id = n.approval_id "
             "  AND ap.card_id = n.card_id "
             "  AND NOT (COALESCE(ap.artifact, '{}'::jsonb) ? 'ride_back') "
@@ -2649,7 +2651,8 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     try:
         living = observe_standing_notices(conn, tenant_id=tenant_id, now=now)
     except Exception as exc:  # noqa: BLE001 — the comparison, never the reach
-        if getattr(conn, "closed", False) or getattr(conn, "broken", False):
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True):
             raise
         living = {"errors": [{"notice_id": None, "error": type(exc).__name__}]}
     unreadable = []
@@ -2674,7 +2677,8 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
         }
         raise _Partial(out, str(exc)) from exc
     except Exception as exc:  # noqa: BLE001 — preserve committed living_audience (#3214)
-        if (getattr(conn, "closed", False) or getattr(conn, "broken", False)
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True
                 or not (living_report or unreadable)):
             raise
         out = {

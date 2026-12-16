@@ -67,7 +67,7 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 
 T1 = db_util.TENANT
-T0 = datetime(2026, 12, 16, 10, 0, 0, tzinfo=timezone.utc)
+T0 = datetime(2026, 6, 1, 12, 0, 0, tzinfo=timezone.utc)
 
 
 class Batch53RLivePgWitness(unittest.TestCase):
@@ -478,6 +478,118 @@ class Batch53RLivePgWitness(unittest.TestCase):
             app, t, card_id, audience_idx=6, member_ref="m3213-clean@example.edu"
         )
 
+        # [P1-2] Additional inverted-polarity witnesses on inner JOIN spine.approvals:
+        # (c) Hybrid approval carrying BOTH `ride_back` AND a confession snapshot_id -> REFUSED
+        other_card_id, _ = self._seed_card_and_event(app, t)
+        n_hybrid_rb, hc_snap_id = self._seed_notice_with_snapshot(
+            app,
+            t,
+            card_id,
+            audience_idx=7,
+            member_ref="m3213-hybrid@example.edu",
+            snap_harm_correction=True,
+            notice_harm_correction=False,
+        )
+        with app.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s, %s::uuid, 'ops-approver', 'hybrid ride_back', '\\x00'::bytea, %s::jsonb) "
+                "RETURNING approval_id::text",
+                (
+                    t,
+                    card_id,
+                    json.dumps({"ride_back": {"ask_id": str(uuid.uuid4())}, "snapshot_id": hc_snap_id}),
+                ),
+            )
+            hybrid_appr_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s::uuid, 8, 'unserved') ON CONFLICT DO NOTHING",
+                (t, card_id),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices "
+                "(tenant_id, card_id, audience_idx, state, owner_ref, approval_id, "
+                " expiry, harm_correction) "
+                "VALUES (%s, %s::uuid, 8, 'approved', 'ops-approver', %s::uuid, "
+                " now() + interval '2 days', false) RETURNING notice_id::text",
+                (t, card_id, hybrid_appr_id),
+            )
+            n_hybrid_only = cur.fetchone()[0]
+
+            # (d) Plain ride_back approval (no snapshot_id) -> REFUSED
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s, %s::uuid, 'ops-approver', 'plain ride_back', '\\x00'::bytea, %s::jsonb) "
+                "RETURNING approval_id::text",
+                (t, card_id, json.dumps({"ride_back": {"ask_id": str(uuid.uuid4())}})),
+            )
+            plain_rb_appr_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s::uuid, 9, 'unserved') ON CONFLICT DO NOTHING",
+                (t, card_id),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices "
+                "(tenant_id, card_id, audience_idx, state, owner_ref, approval_id, "
+                " expiry, harm_correction) "
+                "VALUES (%s, %s::uuid, 9, 'approved', 'ops-approver', %s::uuid, "
+                " now() + interval '2 days', false) RETURNING notice_id::text",
+                (t, card_id, plain_rb_appr_id),
+            )
+            n_plain_rb = cur.fetchone()[0]
+
+            # (e) Cross-card approval (`ap.card_id = other_card_id != n.card_id`) -> REFUSED
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s, %s::uuid, 'ops-approver', 'cross-card approval', '\\x00'::bytea, %s::jsonb) "
+                "RETURNING approval_id::text",
+                (t, other_card_id, json.dumps({"snapshot_id": hc_snap_id})),
+            )
+            xcard_appr_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s::uuid, 10, 'unserved') ON CONFLICT DO NOTHING",
+                (t, card_id),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices "
+                "(tenant_id, card_id, audience_idx, state, owner_ref, approval_id, "
+                " expiry, harm_correction) "
+                "VALUES (%s, %s::uuid, 10, 'approved', 'ops-approver', %s::uuid, "
+                " now() + interval '2 days', false) RETURNING notice_id::text",
+                (t, card_id, xcard_appr_id),
+            )
+            n_cross_card = cur.fetchone()[0]
+
+            # (f) Legacy ordinary approval with empty artifact `{}` (`s = NULL`) -> STILL ARMS!
+            cur.execute(
+                "INSERT INTO spine.approvals "
+                "(tenant_id, card_id, approver_ref, reason, rendering_hash, artifact) "
+                "VALUES (%s, %s::uuid, 'ops-approver', 'legacy empty artifact', '\\x00'::bytea, '{}'::jsonb) "
+                "RETURNING approval_id::text",
+                (t, card_id),
+            )
+            legacy_appr_id = cur.fetchone()[0]
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx, status) "
+                "VALUES (%s, %s::uuid, 11, 'unserved') ON CONFLICT DO NOTHING",
+                (t, card_id),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices "
+                "(tenant_id, card_id, audience_idx, state, owner_ref, approval_id, "
+                " expiry, harm_correction) "
+                "VALUES (%s, %s::uuid, 11, 'approved', 'ops-approver', %s::uuid, "
+                " now() + interval '2 days', false) RETURNING notice_id::text",
+                (t, card_id, legacy_appr_id),
+            )
+            n_legacy_empty = cur.fetchone()[0]
+
         # Seed existing outbox rows in executed / dead_letter / claimed / pending
         # states using non-canonical UUID spellings + one garbage notice_id row.
         with app.cursor() as cur:
@@ -510,7 +622,7 @@ class Batch53RLivePgWitness(unittest.TestCase):
             )
 
         armed = worker._arm_approved(app, tenant_id=t)
-        self.assertEqual(armed, 1)
+        self.assertEqual(armed, 2)
 
         outbox_notice_ids = [
             r[0]
@@ -522,11 +634,23 @@ class Batch53RLivePgWitness(unittest.TestCase):
             )
         ]
         self.assertIn(n_clean, outbox_notice_ids)
-        for forbidden in (n_upper, n_braced, n_hex32, n_padded, n_corr_id, n_snap_hc):
+        self.assertIn(n_legacy_empty, outbox_notice_ids)
+        for forbidden in (
+            n_upper,
+            n_braced,
+            n_hex32,
+            n_padded,
+            n_corr_id,
+            n_snap_hc,
+            n_hybrid_rb,
+            n_hybrid_only,
+            n_plain_rb,
+            n_cross_card,
+        ):
             self.assertNotIn(
                 forbidden,
                 outbox_notice_ids,
-                f"notice {forbidden} must not be armed with canonical duplicate",
+                f"notice {forbidden} must not be armed",
             )
 
         # Second call is idempotent (0 newly armed)

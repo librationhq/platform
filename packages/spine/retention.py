@@ -129,7 +129,7 @@ def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     connection prevents one contended/poisoned row or slice from aborting
     remaining backfills or Phase-2 shredding.
     """
-    if getattr(conn, "closed", False) or getattr(conn, "broken", False):
+    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
         return True
     return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
