@@ -48,7 +48,7 @@ from packages.spine.reasons import (
 )
 from packages.spine.criteria.expand import Expansion, Reached, expansion_rules
 from packages.spine.workorder.contract import is_name_shaped
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import assert_session_tenant, session_tenant
 
 
 @dataclass(frozen=True)
@@ -228,6 +228,11 @@ class Audience:
 def _canonical_tenant_id(tenant_id: object) -> str:
     """Strictly canonicalize a PostgreSQL UUID ``tenant_id`` before SQL
     (#3175), never reflecting raw untrusted input in the refusal."""
+    if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced), "
+            f"got {type(tenant_id).__name__}"
+        )
     try:
         return require_canonical_uuid(tenant_id, field="tenant_id")
     except ValueError:
@@ -246,6 +251,12 @@ def _canonical_card_id(card_id: object) -> str:
         raise ValueError(
             "§5.5: person-membership reads happen inside an ACTIVE CARD "
             "CONTEXT. This one has none"
+        )
+    if type(card_id) is not str and type(card_id) is not uuid.UUID:
+        raise ValueError(
+            "card_id is not a readable UUID, so this read has no card "
+            "context — §5.5 makes reads outside one an anomaly "
+            f"(got {type(card_id).__name__})"
         )
     try:
         return require_canonical_uuid(card_id, field="card_id")
@@ -277,7 +288,7 @@ def _require_aware_datetime(
         )
     try:
         offset = tz.utcoffset(clock)
-    except (OverflowError, TypeError, ValueError):
+    except Exception:
         raise exc_type(
             f"{name} must be a timezone-AWARE datetime: a naive one "
             "is compared in whatever timezone the session carries, "
@@ -361,12 +372,50 @@ def _snapshot_entity_path(
     return tuple(edges)
 
 
+def _require_complete_audience(audience: object) -> Audience:
+    """Require an exact ``Audience`` with all dataclass attributes present
+    (defeating ``object.__new__(Audience)`` / stripped ``__dict__``)."""
+    if type(audience) is not Audience:
+        raise ValueError(
+            f"audience must be an exact Audience, got {type(audience).__name__}"
+        )
+    try:
+        _ = (
+            audience.recipients,
+            audience.coverage_gap,
+            audience.stale_sources,
+            audience.freshness_threshold_seconds,
+            audience.entities_without_people,
+            audience.possible_ref_case_mismatch,
+            audience.possible_member_ref_case_mismatch,
+            audience.people,
+            audience.entities_whose_declarations_were_all_revoked,
+            audience.entities_whose_people_were_all_excluded,
+            audience.truncated_at_depth,
+            audience.unfollowed,
+            audience.unknown_seeds,
+            audience.included_without_named_relation,
+            audience.tenant_id,
+            audience.card_id,
+            audience.release_id,
+            audience.ontology_release,
+            audience.rules_applied,
+            audience.thresholds,
+        )
+    except AttributeError:
+        raise ValueError("audience is missing required Audience fields") from None
+    return audience
+
+
 def _snapshot_reached(expansion: object) -> dict[str, Reached]:
     if type(expansion) is not Expansion:
         raise ValueError(
             f"expansion must be an exact Expansion, got {type(expansion).__name__}"
         )
-    raw = expansion.reached
+    try:
+        raw = expansion.reached
+    except AttributeError:
+        raise ValueError("expansion is missing required Expansion fields") from None
     rtype = type(raw)
     if rtype is not tuple and rtype is not list:
         raise ValueError(
@@ -378,16 +427,23 @@ def _snapshot_reached(expansion: object) -> dict[str, Reached]:
             raise ValueError(
                 f"expansion.reached entries must be exact Reached, got {type(r).__name__}"
             )
-        if type(r.node) is not str:
+        try:
+            node = r.node
+            _depth = r.depth
+            path = r.path
+            under_doubt = r.under_doubt
+        except AttributeError:
+            raise ValueError("Reached entry is missing required fields") from None
+        if type(node) is not str:
             raise ValueError(
-                f"Reached.node must be an exact str, got {type(r.node).__name__}"
+                f"Reached.node must be an exact str, got {type(node).__name__}"
             )
-        if type(r.under_doubt) is not bool:
+        if type(under_doubt) is not bool:
             raise ValueError(
-                f"Reached.under_doubt must be an exact bool, got {type(r.under_doubt).__name__}"
+                f"Reached.under_doubt must be an exact bool, got {type(under_doubt).__name__}"
             )
-        step_path = _snapshot_entity_path(r.path)
-        reached[r.node] = replace(r, path=step_path)
+        step_path = _snapshot_entity_path(path)
+        reached[node] = replace(r, path=step_path)
     return reached
 
 
@@ -398,40 +454,57 @@ def _snapshot_recipients(raw: object) -> tuple[Recipient, ...]:
             f"recipients must be a tuple or list, got {rtype.__name__}"
         )
     items = tuple(raw)
+    frozen: list[Recipient] = []
     for r in items:
         if type(r) is not Recipient:
             raise ValueError(
                 f"recipients must contain exact Recipient instances, got {type(r).__name__}"
             )
-        if type(r.member_ref) is not str:
+        try:
+            member_ref = r.member_ref
+            entity_ref = r.entity_ref
+            entity_path_raw = r.entity_path
+            relation = r.relation
+            source = r.source
+            _as_of = r.as_of
+            high_need = r.high_need
+            under_doubt = r.under_doubt
+            stale = r.stale
+            declared = r.declared
+            membership_ref = r.membership_ref
+        except AttributeError:
+            raise ValueError("Recipient entry is missing required fields") from None
+        if type(member_ref) is not str:
             raise ValueError(
-                f"Recipient.member_ref must be an exact str, got {type(r.member_ref).__name__}"
+                f"Recipient.member_ref must be an exact str, got {type(member_ref).__name__}"
             )
-        if type(r.entity_ref) is not str:
+        if type(entity_ref) is not str:
             raise ValueError(
-                f"Recipient.entity_ref must be an exact str, got {type(r.entity_ref).__name__}"
+                f"Recipient.entity_ref must be an exact str, got {type(entity_ref).__name__}"
             )
-        if type(r.relation) is not str:
+        if type(relation) is not str:
             raise ValueError(
-                f"Recipient.relation must be an exact str, got {type(r.relation).__name__}"
+                f"Recipient.relation must be an exact str, got {type(relation).__name__}"
             )
-        if type(r.source) is not str:
+        if type(source) is not str:
             raise ValueError(
-                f"Recipient.source must be an exact str, got {type(r.source).__name__}"
+                f"Recipient.source must be an exact str, got {type(source).__name__}"
             )
         if (
-            type(r.high_need) is not bool
-            or type(r.under_doubt) is not bool
-            or type(r.stale) is not bool
-            or type(r.declared) is not bool
+            type(high_need) is not bool
+            or type(under_doubt) is not bool
+            or type(stale) is not bool
+            or type(declared) is not bool
         ):
             raise ValueError("Recipient boolean flags must be exact bools")
-        if r.membership_ref is not None and type(r.membership_ref) is not str:
+        if membership_ref is not None and type(membership_ref) is not str:
             raise ValueError(
                 "Recipient.membership_ref must be an exact str or None, got "
-                f"{type(r.membership_ref).__name__}"
+                f"{type(membership_ref).__name__}"
             )
-    return items
+        entity_path = _snapshot_entity_path(entity_path_raw)
+        frozen.append(replace(r, entity_path=entity_path))
+    return tuple(frozen)
 
 
 def _copy_threshold_value(value: object, *, where: str, depth: int = 0):
@@ -618,33 +691,40 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
             "membership stale, which is inclusion-bias by accident "
             "rather than by a rule somebody chose")
     reached = _snapshot_reached(expansion)
-    truncated_at_depth = expansion.truncated_at_depth
+    try:
+        truncated_at_depth = expansion.truncated_at_depth
+        raw_unfollowed = expansion.unfollowed
+        raw_unknown_seeds = expansion.unknown_seeds
+        raw_included_unnamed = expansion.included_without_named_relation
+        release_id = expansion.release_id
+        ontology_release = expansion.ontology_release
+        raw_rules = expansion.rules_applied
+        raw_exp_thresholds = expansion.thresholds
+    except AttributeError:
+        raise ValueError("expansion is missing required Expansion fields") from None
     if type(truncated_at_depth) is not bool:
         raise ValueError(
             "expansion.truncated_at_depth must be an exact bool, got "
             f"{type(truncated_at_depth).__name__}"
         )
-    unfollowed = _snapshot_str_seq(expansion.unfollowed, field="expansion.unfollowed")
+    unfollowed = _snapshot_str_seq(raw_unfollowed, field="expansion.unfollowed")
     unknown_seeds = _snapshot_str_seq(
-        expansion.unknown_seeds, field="expansion.unknown_seeds"
+        raw_unknown_seeds, field="expansion.unknown_seeds"
     )
     included_without_named_relation = _snapshot_str_seq(
-        expansion.included_without_named_relation,
+        raw_included_unnamed,
         field="expansion.included_without_named_relation",
     )
-    release_id = expansion.release_id
     if type(release_id) is not str:
         raise ValueError(
             "expansion.release_id must be an exact str, got "
             f"{type(release_id).__name__}"
         )
-    ontology_release = expansion.ontology_release
     if type(ontology_release) is not str:
         raise ValueError(
             "expansion.ontology_release must be an exact str, got "
             f"{type(ontology_release).__name__}"
         )
-    raw_rules = expansion.rules_applied
     rules_type = type(raw_rules)
     if rules_type is not tuple and rules_type is not list:
         raise ValueError(
@@ -655,17 +735,34 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         _snapshot_str_seq(pair, field="expansion.rules_applied[]")
         for pair in raw_rules
     )
-    if type(expansion.thresholds) is not dict:
+    if type(raw_exp_thresholds) is not dict:
         raise ValueError(
             "expansion.thresholds must be an exact dict, got "
-            f"{type(expansion.thresholds).__name__}"
+            f"{type(raw_exp_thresholds).__name__}"
         )
-    exp_thresholds = dict(expansion.thresholds)
+    exp_thresholds: dict = {}
+    for k, v in raw_exp_thresholds.items():
+        if type(k) is not str:
+            raise ValueError(
+                f"expansion.thresholds key must be an exact str, got {type(k).__name__}"
+            )
+        exp_thresholds[k] = _copy_threshold_value(v, where=k)
 
     # **THE SIBLING I DID NOT SWEEP.** A door cured this axis in step 1
     # and I did not carry it here — where an empty result is NOBODY
     # NOTIFIED. Measured as a real NOSUPERUSER role: GUC unset → 0 rows,
     # GUC set → 1.
+    if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+        try:
+            session_tenant(cur)
+        except ValueError:
+            raise
+        except Exception:
+            pass
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced), "
+            f"got {type(tenant_id).__name__}"
+        )
     assert_session_tenant(cur, tenant_id)
     tenant_id = _canonical_tenant_id(tenant_id)
     card_id = _canonical_card_id(card_id)
@@ -708,7 +805,7 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         recipients.append(Recipient(
             member_ref=member_ref, entity_ref=entity_ref,
             entity_path=step.path, relation=relation, source=source,
-            as_of=as_of, stale=stale, under_doubt=step.under_doubt,
+            as_of=as_of_utc, stale=stale, under_doubt=step.under_doubt,
             membership_ref=str(mid)))
 
     # **THE THIRD CASE, asked WITHOUT this assessment's predicates.**
@@ -810,16 +907,16 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     would decide their urgency by a rule nobody wrote.
     """
     reached = _snapshot_reached(expansion)
-    if type(audience) is not Audience:
-        raise ValueError(
-            f"audience must be an exact Audience, got {type(audience).__name__}"
-        )
+    audience = _require_complete_audience(audience)
     if type(ontology_release) is not str:
         raise ValueError(
             "ontology_release must be an exact str, got "
             f"{type(ontology_release).__name__}"
         )
-    pinned = expansion.ontology_release
+    try:
+        pinned = expansion.ontology_release
+    except AttributeError:
+        raise ValueError("expansion is missing required Expansion fields") from None
     if type(pinned) is not str:
         raise ValueError(
             "expansion.ontology_release must be an exact str, got "
@@ -831,6 +928,17 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
         field="audience.possible_ref_case_mismatch",
     )
 
+    if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+        try:
+            session_tenant(cur)
+        except ValueError:
+            raise
+        except Exception:
+            pass
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced), "
+            f"got {type(tenant_id).__name__}"
+        )
     assert_session_tenant(cur, tenant_id)
     tenant_id = _canonical_tenant_id(tenant_id)
     card_id = _canonical_card_id(card_id)
@@ -851,6 +959,11 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
             "the whole assessment, and `high_need` would come from a "
             "law the reached set was never computed under")
     rules = expansion_rules(cur, ontology_release)
+    if type(rules) is not dict:
+        raise ValueError(
+            "expansion_rules must return an exact dict, got "
+            f"{type(rules).__name__}"
+        )
     rule = rules.get("declared_depends_on")
     if type(rule) is not dict:
         raise ValueError(
@@ -891,6 +1004,9 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
     added = []
     hit = set()
     for target_ref, member_ref, relation, placed_at, _kind, dep in cur.fetchall():
+        placed_at_utc = _require_aware_datetime(
+            placed_at, name="placed_at", exc_type=ValueError
+        )
         hit.add(target_ref)
         step = reached[target_ref]
         added.append(Recipient(
@@ -905,7 +1021,7 @@ def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
             # they revoke it** (E10.6). A freshness threshold
             # here would expire a person's own request on a clock
             # nobody told them about.
-            as_of=placed_at,
+            as_of=placed_at_utc,
             stale=False, high_need=blocks, declared=True,
             membership_ref=str(dep),
             under_doubt=step.under_doubt))
@@ -1051,10 +1167,7 @@ def dedupe(audience: Audience) -> Audience:
     """§5.5 step 5 on a whole audience. The raw `recipients` stay — they
     are the reasons — and `people` is the recipient SET the magnitude
     bands are measured against."""
-    if type(audience) is not Audience:
-        raise ValueError(
-            f"audience must be an exact Audience, got {type(audience).__name__}"
-        )
+    audience = _require_complete_audience(audience)
     card_id = audience.card_id
     tenant_id = audience.tenant_id
     if type(card_id) is not str or type(tenant_id) is not str:
@@ -1066,7 +1179,7 @@ def dedupe(audience: Audience) -> Audience:
     # function's whole purpose is to say how many PEOPLE one incident
     # affects. `dedupe_recipients` stays pure — rows in, people out —
     # so the law lives here, where the assessment is.
-    if not card_id or not tenant_id:
+    if not has_visible_character(card_id) or not has_visible_character(tenant_id):
         raise ValueError(
             "this audience names no card and no tenant, so it is not an "
             "assessment of one incident: §5.5 binds a person-membership "
@@ -1309,7 +1422,14 @@ def _as_of_utc(recipient) -> str:
         raise ValueError(
             f"recipient must be an exact Recipient, got {type(recipient).__name__}"
         )
-    as_of = recipient.as_of
+    try:
+        as_of = recipient.as_of
+    except AttributeError:
+        raise ValueError(
+            "recipient carries no usable `as_of` (missing attribute); "
+            "§5.6 seals the evidence a set was computed from and this row "
+            "is immutable"
+        ) from None
     try:
         utc_as_of = _require_aware_datetime(
             as_of, name="as_of", exc_type=ValueError
@@ -1377,10 +1497,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     """
     import hashlib
     import json
-    if type(audience) is not Audience:
-        raise ValueError(
-            f"audience must be an exact Audience, got {type(audience).__name__}"
-        )
+    audience = _require_complete_audience(audience)
     # Snapshot every field of `audience` once into immutable locals (#3397)
     # so neither a subclass @property nor post-validation mutation can split
     # tenant_id, recipient_count, graph_release_ref, or seeds across statements.
@@ -1423,19 +1540,34 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             raise ValueError(
                 f"audience.people entries must be exact Person, got {type(p).__name__}"
             )
+        try:
+            p_member_ref = p.member_ref
+            p_high_need = p.high_need
+            p_under_doubt = p.under_doubt
+            p_stale = p.stale
+            p_declared = p.declared
+            p_corroborated = p.corroborated_by_one_reason
+            p_raw_reasons = p.reasons
+        except AttributeError:
+            raise ValueError("Person entry is missing required fields") from None
+        if type(p_member_ref) is not str or not has_visible_character(p_member_ref):
+            raise ValueError(
+                "Person.member_ref must be a visible exact str, got "
+                f"{type(p_member_ref).__name__}"
+            )
         if (
-            type(p.high_need) is not bool
-            or type(p.under_doubt) is not bool
-            or type(p.stale) is not bool
-            or type(p.declared) is not bool
-            or type(p.corroborated_by_one_reason) is not bool
+            type(p_high_need) is not bool
+            or type(p_under_doubt) is not bool
+            or type(p_stale) is not bool
+            or type(p_declared) is not bool
+            or type(p_corroborated) is not bool
         ):
             raise ValueError("Person boolean flags must be exact bools")
-        p_reasons = _snapshot_recipients(p.reasons)
+        p_reasons = _snapshot_recipients(p_raw_reasons)
         edge_types = sorted({
             edge[1]
             for r in p_reasons
-            for edge in _snapshot_entity_path(r.entity_path)
+            for edge in r.entity_path
         })
         snapshotted_people.append((p, p_reasons, edge_types))
     recipient_count = len(snapshotted_people)
@@ -1780,11 +1912,28 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     )
 
     closed = getattr(conn, "closed", False)
-    if (type(closed) is bool or type(closed) is int) and closed:
+    if not (
+        (type(closed) is bool and closed is False)
+        or (type(closed) is int and closed == 0)
+    ):
         raise ValueError("connection is closed")
     broken = getattr(conn, "broken", False)
-    if (type(broken) is bool or type(broken) is int) and broken:
+    if not (
+        (type(broken) is bool and broken is False)
+        or (type(broken) is int and broken == 0)
+    ):
         raise ValueError("connection is broken")
+    info = getattr(conn, "info", None)
+    if info is not None:
+        from psycopg.pq import TransactionStatus
+        st = getattr(info, "transaction_status", None)
+        if type(st) is TransactionStatus and (
+            st is not TransactionStatus.IDLE
+            and st is not TransactionStatus.INTRANS
+        ):
+            raise ValueError(
+                f"connection is in invalid transaction state ({st.name})"
+            )
 
     with conn.transaction():
         with conn.cursor() as cur:

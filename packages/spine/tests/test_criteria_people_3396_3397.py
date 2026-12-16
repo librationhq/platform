@@ -44,8 +44,11 @@ import uuid
 from datetime import datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 
+from unittest import mock
+
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
+from psycopg.pq import TransactionStatus  # noqa: E402
 from packages.spine.criteria.expand import Expansion, Reached  # noqa: E402
 from packages.spine.criteria import people as people_mod  # noqa: E402
 from packages.spine.criteria.people import (  # noqa: E402
@@ -55,6 +58,9 @@ from packages.spine.criteria.people import (  # noqa: E402
     Person,
     Recipient,
     _as_of_utc,
+    _canonical_card_id,
+    _canonical_tenant_id,
+    assert_active_card,
     dedupe,
     dedupe_recipients,
     parse_relation_law,
@@ -391,6 +397,35 @@ class _RecordingCursor:
         return list(self._rows)
 
 
+class _HostileBool:
+    """Raises AssertionError if __bool__ or __eq__ is ever invoked."""
+
+    def __bool__(self) -> bool:
+        raise AssertionError("HostileBool.__bool__ must never be invoked")
+
+    def __eq__(self, other: object) -> bool:
+        raise AssertionError("HostileBool.__eq__ must never be invoked")
+
+
+class _HostileReprUUID(uuid.UUID):
+    def __repr__(self) -> str:
+        raise AssertionError("HostileReprUUID.__repr__ must never be invoked")
+
+    def __str__(self) -> str:
+        raise AssertionError("HostileReprUUID.__str__ must never be invoked")
+
+
+class _RaisingTzInfo(tzinfo):
+    def utcoffset(self, dt):
+        raise RuntimeError("hostile utcoffset boom")
+
+    def dst(self, dt):
+        return timedelta(0)
+
+    def tzname(self, dt):
+        return "BOOM"
+
+
 class _RecordingConn:
     def __init__(
         self,
@@ -400,12 +435,14 @@ class _RecordingConn:
         on_transaction=None,
         closed=False,
         broken=False,
+        info=None,
     ):
         self.session_tenant = session_tenant
         self.handler = handler
         self.on_transaction = on_transaction
         self.closed = closed
         self.broken = broken
+        self.info = info
         self.calls: list[tuple[str, object]] = []
         self.snapshots: list[tuple] = []
         self.events: list[tuple] = []
@@ -984,6 +1021,397 @@ class TestIssue3396SubclassAndDuckTypeSmuggling(unittest.TestCase):
         self.assertTrue(unioned.recipients[1].high_need)
         deduped = dedupe(unioned)
         self.assertEqual(deduped.possible_member_ref_case_mismatch, ("AB1234", "ab1234"))
+
+
+# ── Attacker Round 1 Cures (4 P1 + 5 P2) ─────────────────────────────────────
+
+class TestAttackerRound1Cures(unittest.TestCase):
+    def test_p1_1_conn_closed_broken_and_tx_status_fail_closed(self):
+        """P1-1: HostileBool/EvilInt on closed/broken and INERROR/UNKNOWN/ACTIVE fail closed."""
+        aud = _audience()
+        for kwargs in (
+            {"closed": _HostileBool()},
+            {"closed": _EvilInt(1)},
+            {"closed": _EvilInt(0)},
+            {"closed": "no"},
+            {"broken": _HostileBool()},
+            {"broken": _EvilInt(1)},
+            {"broken": _EvilInt(0)},
+            {"info": SimpleNamespace(transaction_status=TransactionStatus.INERROR)},
+            {"info": SimpleNamespace(transaction_status=TransactionStatus.UNKNOWN)},
+            {"info": SimpleNamespace(transaction_status=TransactionStatus.ACTIVE)},
+        ):
+            with self.subTest(**{k: type(v).__name__ for k, v in kwargs.items()}):
+                conn = _RecordingConn(session_tenant=T_A, **kwargs)
+                with self.assertRaises(ValueError):
+                    seal_assessment(
+                        conn,
+                        audience=aud,
+                        criteria_version="criteria/v1",
+                        registry_thresholds=_reg(),
+                    )
+                self.assertEqual(conn.tx_started, 0)
+                self.assertEqual(conn.calls, [])
+
+        # Positive controls: exact 0 / False and IDLE / INTRANS succeed.
+        for st in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
+            conn_ok = _RecordingConn(
+                session_tenant=T_A,
+                closed=0,
+                broken=0,
+                info=SimpleNamespace(transaction_status=st),
+            )
+            sid = seal_assessment(
+                conn_ok,
+                audience=aud,
+                criteria_version="criteria/v1",
+                registry_thresholds=_reg(),
+            )
+            self.assertEqual(sid, SNAP_1)
+
+    def test_p1_2_hostile_repr_never_crashes_uuid_or_tenancy_guards(self):
+        """P1-2: HostileRepr / subclass on tenant_id/card_id raises ValueError cleanly."""
+        exp = _expansion()
+        aud = Audience(recipients=(), tenant_id=T_A, card_id=CARD_1, ontology_release="ontology/v0")
+        for bad in (_HostileRepr(), _HostileReprStr(T_A), _HostileReprUUID(T_A)):
+            with self.subTest(bad=type(bad).__name__):
+                with self.assertRaises(ValueError):
+                    _canonical_tenant_id(bad)
+                with self.assertRaises(ValueError):
+                    _canonical_card_id(bad)
+                conn = _RecordingConn(session_tenant=T_A)
+                with conn.cursor() as cur:
+                    with self.assertRaises(ValueError):
+                        assert_active_card(cur, bad, CARD_1)
+                    with self.assertRaises(ValueError):
+                        assert_active_card(cur, T_A, bad)
+                    with self.assertRaises(ValueError):
+                        resolve_people(
+                            cur,
+                            tenant_id=bad,
+                            card_id=CARD_1,
+                            expansion=exp,
+                            window_start=W0,
+                            window_end=W1,
+                            now=NOW,
+                            freshness_threshold=FRESH,
+                        )
+                    with self.assertRaises(ValueError):
+                        resolve_people(
+                            cur,
+                            tenant_id=T_A,
+                            card_id=bad,
+                            expansion=exp,
+                            window_start=W0,
+                            window_end=W1,
+                            now=NOW,
+                            freshness_threshold=FRESH,
+                        )
+                    with self.assertRaises(ValueError):
+                        union_declared_dependencies(
+                            cur,
+                            tenant_id=bad,
+                            card_id=CARD_1,
+                            expansion=exp,
+                            audience=aud,
+                            ontology_release="ontology/v0",
+                        )
+                    with self.assertRaises(ValueError):
+                        union_declared_dependencies(
+                            cur,
+                            tenant_id=T_A,
+                            card_id=bad,
+                            expansion=exp,
+                            audience=aud,
+                            ontology_release="ontology/v0",
+                        )
+
+    def test_p1_3_uninitialized_object_new_dataclasses_raise_value_error(self):
+        """P1-3: object.__new__ / stripped __dict__ raises ValueError, never AttributeError."""
+        bare_aud = object.__new__(Audience)
+        bare_person = object.__new__(Person)
+        bare_recip = object.__new__(Recipient)
+        bare_exp = object.__new__(Expansion)
+        bare_reached = object.__new__(Reached)
+
+        conn = _RecordingConn(session_tenant=T_A)
+        with self.assertRaises(ValueError):
+            seal_assessment(
+                conn,
+                audience=bare_aud,
+                criteria_version="criteria/v1",
+                registry_thresholds=_reg(),
+            )
+        base_aud = _audience()
+        from dataclasses import replace
+
+        with self.assertRaises(ValueError):
+            seal_assessment(
+                conn,
+                audience=replace(base_aud, people=(bare_person,)),
+                criteria_version="criteria/v1",
+                registry_thresholds=_reg(),
+            )
+        with self.assertRaises(ValueError):
+            seal_assessment(
+                conn,
+                audience=replace(base_aud, recipients=(bare_recip,)),
+                criteria_version="criteria/v1",
+                registry_thresholds=_reg(),
+            )
+        with self.assertRaises(ValueError):
+            dedupe(bare_aud)
+        with self.assertRaises(ValueError):
+            dedupe_recipients((bare_recip,))
+        with self.assertRaises(ValueError):
+            _as_of_utc(bare_recip)
+        with conn.cursor() as cur:
+            with self.assertRaises(ValueError):
+                resolve_people(
+                    cur,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    expansion=bare_exp,
+                    window_start=W0,
+                    window_end=W1,
+                    now=NOW,
+                    freshness_threshold=FRESH,
+                )
+            with self.assertRaises(ValueError):
+                resolve_people(
+                    cur,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    expansion=Expansion(reached=(bare_reached,), truncated_at_depth=False),
+                    window_start=W0,
+                    window_end=W1,
+                    now=NOW,
+                    freshness_threshold=FRESH,
+                )
+            with self.assertRaises(ValueError):
+                union_declared_dependencies(
+                    cur,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    expansion=bare_exp,
+                    audience=base_aud,
+                    ontology_release="ontology/v0",
+                )
+            with self.assertRaises(ValueError):
+                union_declared_dependencies(
+                    cur,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    expansion=_expansion(),
+                    audience=bare_aud,
+                    ontology_release="ontology/v0",
+                )
+
+    def test_p1_4_as_of_and_placed_at_normalized_to_utc_and_raising_utcoffset_caught(self):
+        """P1-4: FlipTzInfo on as_of/placed_at called once; RuntimeError in utcoffset caught."""
+        # 1. resolve_people stores UTC as_of so _as_of_utc never re-invokes FlipTzInfo.
+        flip_as_of_tz = _FlipTzInfo([timedelta(0), None])
+        row_as_of = datetime(2026, 12, 16, 11, 30, tzinfo=flip_as_of_tz)
+
+        def _res_handler(q, params):
+            if q.startswith("SELECT entity_ref, member_ref"):
+                return [(
+                    "space-3396-a",
+                    "member-tz",
+                    "residence",
+                    "sis.housing",
+                    row_as_of,
+                    NOW - timedelta(days=1),
+                    "00000000-0000-4000-8000-000000009921",
+                )]
+            if q.startswith("SELECT DISTINCT entity_ref FROM spine.memberships"):
+                return [("space-3396-a",)]
+            if q.startswith("SELECT DISTINCT relation FROM spine.memberships"):
+                return [("residence",)]
+            return []
+
+        conn_r = _RecordingConn(session_tenant=T_A, handler=_res_handler)
+        with conn_r.cursor() as cur:
+            aud = resolve_people(
+                cur,
+                tenant_id=T_A,
+                card_id=CARD_1,
+                expansion=_expansion(),
+                window_start=W0,
+                window_end=W1,
+                now=NOW,
+                freshness_threshold=FRESH,
+            )
+        self.assertIs(aud.recipients[0].as_of.tzinfo, timezone.utc)
+        self.assertEqual(_as_of_utc(aud.recipients[0]), "2026-12-16T11:30:00+00:00")
+        self.assertEqual(flip_as_of_tz.calls, 1)
+
+        # 2. union_declared_dependencies normalizes placed_at to UTC and rejects naive placed_at.
+        flip_placed_tz = _FlipTzInfo([timedelta(hours=2), None])
+        row_placed = datetime(2026, 12, 16, 10, 0, tzinfo=flip_placed_tz)
+
+        def _union_handler(q, params):
+            if q.startswith("SELECT target_ref, member_ref"):
+                return [(
+                    "space-3396-a",
+                    "member-decl",
+                    "blocks access",
+                    row_placed,
+                    "space",
+                    "00000000-0000-4000-8000-000000009922",
+                )]
+            return []
+
+        conn_u = _RecordingConn(session_tenant=T_A, handler=_union_handler)
+        with conn_u.cursor() as cur:
+            unioned = union_declared_dependencies(
+                cur,
+                tenant_id=T_A,
+                card_id=CARD_1,
+                expansion=_expansion(),
+                audience=aud,
+                ontology_release="ontology/v0",
+            )
+        self.assertIs(unioned.recipients[-1].as_of.tzinfo, timezone.utc)
+        self.assertEqual(_as_of_utc(unioned.recipients[-1]), "2026-12-16T08:00:00+00:00")
+        self.assertEqual(flip_placed_tz.calls, 1)
+
+        naive_placed = datetime(2026, 12, 16, 10, 0)
+
+        def _naive_union_handler(q, params):
+            if q.startswith("SELECT target_ref, member_ref"):
+                return [(
+                    "space-3396-a",
+                    "member-decl",
+                    "blocks access",
+                    naive_placed,
+                    "space",
+                    "00000000-0000-4000-8000-000000009923",
+                )]
+            return []
+
+        conn_naive = _RecordingConn(session_tenant=T_A, handler=_naive_union_handler)
+        with conn_naive.cursor() as cur:
+            with self.assertRaises(ValueError):
+                union_declared_dependencies(
+                    cur,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    expansion=_expansion(),
+                    audience=aud,
+                    ontology_release="ontology/v0",
+                )
+
+        # 3. RuntimeError raised inside tzinfo.utcoffset() is caught cleanly.
+        boom_dt = datetime(2026, 12, 16, 12, 0, tzinfo=_RaisingTzInfo())
+        with self.assertRaises(ValueError):
+            _as_of_utc(_recipient(as_of=boom_dt))
+        conn_boom = _RecordingConn(session_tenant=T_A)
+        with conn_boom.cursor() as cur:
+            with self.assertRaises(TypeError):
+                resolve_people(
+                    cur,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    expansion=_expansion(),
+                    window_start=W0,
+                    window_end=W1,
+                    now=boom_dt,
+                    freshness_threshold=FRESH,
+                )
+
+    def test_p2_1_seal_assessment_rejects_bad_person_member_ref(self):
+        """P2-1: Person.member_ref must be a visible exact str (no HostileRepr/blank)."""
+        from dataclasses import replace
+
+        base = _audience()
+        conn = _RecordingConn(session_tenant=T_A)
+        for bad_ref in (_HostileRepr(), _HostileReprStr("m1"), "", "   ", "\u200b"):
+            with self.subTest(bad_ref=type(bad_ref).__name__):
+                bad_person = replace(base.people[0], member_ref=bad_ref)
+                with self.assertRaises(ValueError):
+                    seal_assessment(
+                        conn,
+                        audience=replace(base, people=(bad_person,)),
+                        criteria_version="criteria/v1",
+                        registry_thresholds=_reg(),
+                    )
+        self.assertEqual(conn.tx_started, 0)
+
+    def test_p2_2_dedupe_rejects_whitespace_and_invisible_ids(self):
+        """P2-2: dedupe rejects whitespace-only / invisible card_id and tenant_id."""
+        for blank in ("   ", "\t\n", "\u200b", "\u00a0"):
+            with self.subTest(blank=repr(blank)):
+                with self.assertRaises(ValueError):
+                    dedupe(Audience(recipients=(_recipient(),), tenant_id=blank, card_id=CARD_1))
+                with self.assertRaises(ValueError):
+                    dedupe(Audience(recipients=(_recipient(),), tenant_id=T_A, card_id=blank))
+
+    def test_p2_3_snapshot_recipients_validates_entity_path_against_hostile_repr(self):
+        """P2-3: _snapshot_recipients rejects HostileRepr on entity_path and edge elements."""
+        for bad_path in (
+            _HostileRepr(),
+            ((_HostileRepr(), "contains", "space-a"),),
+            (("space-a", _HostileRepr(), "space-b"),),
+            (("space-a", "contains", _HostileRepr()),),
+        ):
+            r = Recipient(
+                member_ref="member-1",
+                entity_ref="space-a",
+                entity_path=bad_path,
+                relation="residence",
+                source="sis.housing",
+                as_of=NOW,
+                membership_ref="00000000-0000-4000-8000-000000009931",
+            )
+            with self.assertRaises(ValueError):
+                dedupe_recipients((r,))
+            with self.assertRaises(ValueError):
+                dedupe(Audience(recipients=(r,), tenant_id=T_A, card_id=CARD_1))
+
+    def test_p2_4_resolve_people_deep_copies_expansion_thresholds(self):
+        """P2-4: mutating nested lists inside expansion.thresholds cannot mutate audience.thresholds."""
+        nested_rel = ["below"]
+        exp = Expansion(
+            reached=(Reached(node="space-3396-a", depth=1, path=(("space-3396-a", "contains", "space-3396-a"),)),),
+            truncated_at_depth=False,
+            release_id="graph/v1",
+            ontology_release="ontology/v0",
+            rules_applied=(("contains", "fwd"),),
+            thresholds={"depth_bound": 3, "doubt_expansion": {"doubt": True, "relations": nested_rel}},
+        )
+        conn = _RecordingConn(session_tenant=T_A)
+        with conn.cursor() as cur:
+            aud = resolve_people(
+                cur,
+                tenant_id=T_A,
+                card_id=CARD_1,
+                expansion=exp,
+                window_start=W0,
+                window_end=W1,
+                now=NOW,
+                freshness_threshold=FRESH,
+            )
+        nested_rel.append("tampered post-resolve prose")
+        self.assertEqual(aud.thresholds["doubt_expansion"]["relations"], ["below"])
+
+    def test_p2_5_union_declared_dependencies_requires_exact_dict_rules(self):
+        """P2-5: non-dict or dict-subclass return from expansion_rules is refused."""
+        aud = Audience(recipients=(), tenant_id=T_A, card_id=CARD_1, ontology_release="ontology/v0")
+        for bad_rules in (_EvilDict(declared_depends_on={"high_need_on_blocks": True}), ["not-a-dict"], None):
+            with self.subTest(rules=type(bad_rules).__name__):
+                conn = _RecordingConn(session_tenant=T_A)
+                with mock.patch.object(people_mod, "expansion_rules", return_value=bad_rules):
+                    with conn.cursor() as cur:
+                        with self.assertRaises(ValueError):
+                            union_declared_dependencies(
+                                cur,
+                                tenant_id=T_A,
+                                card_id=CARD_1,
+                                expansion=_expansion(),
+                                audience=aud,
+                                ontology_release="ontology/v0",
+                            )
 
 
 if __name__ == "__main__":
