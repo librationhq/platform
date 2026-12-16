@@ -28,13 +28,15 @@ from __future__ import annotations
 
 import abc
 import base64
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from collections.abc import (
     ItemsView,
     Iterable,
+    Iterator,
     KeysView,
     Mapping,
     MappingView,
+    Sequence,
     Set as AbstractSet,
     ValuesView,
 )
@@ -761,10 +763,62 @@ def _code_belongs_to_unordered_abc(code: CodeType) -> bool:
     return False
 
 
+_ORDERED_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
+    type(iter([])),
+    type(reversed([])),
+    type(iter(())),
+    type(iter(deque())),
+    type(reversed(deque())),
+    type(iter(range(0))),
+    type(iter(range(1 << 100))),
+    type(reversed(range(0))),
+)))
+
+_TEE_TYPES: tuple[type, ...] = tuple(dict.fromkeys((
+    type(itertools.tee(())[0]),
+    *(
+        type(r)
+        for r in gc.get_referents(itertools.tee(())[0])
+        if not isinstance(r, type)
+    ),
+)))
+
+_TUPLE_WRAPPER_ITERATOR_TYPES: tuple[type, ...] = (
+    map,
+    zip,
+    itertools.zip_longest,
+)
+
+_BUILTIN_WRAPPER_ITERATOR_TYPES: tuple[type, ...] = tuple(dict.fromkeys(
+    t
+    for t in (
+        map,
+        filter,
+        zip,
+        enumerate,
+        reversed,
+        itertools.islice,
+        itertools.compress,
+        itertools.takewhile,
+        itertools.dropwhile,
+        itertools.starmap,
+        itertools.filterfalse,
+        itertools.zip_longest,
+        itertools.accumulate,
+        itertools.cycle,
+        itertools.groupby,
+        itertools.pairwise,
+        getattr(itertools, "batched", None),
+        *_TEE_TYPES,
+    )
+    if t is not None
+))
+
 _REFERENT_SKIP_TYPES: tuple[type, ...] = (
     type,
     types.ModuleType,
     types.FunctionType,
+    types.MethodType,
     types.CodeType,
     types.BuiltinFunctionType,
     types.BuiltinMethodType,
@@ -783,15 +837,37 @@ _REFERENT_SKIP_TYPES: tuple[type, ...] = (
     type(None),
 )
 
+_ITER_WRAPPER_CHILD_TYPES: tuple[type, ...] = (
+    Iterator,
+    *_TEE_TYPES,
+)
+
+_ITER_OR_UNORDERED_TYPES: tuple[type, ...] = (
+    Iterator,
+    AbstractSet,
+    Mapping,
+    MappingView,
+    *_TEE_TYPES,
+)
+
 
 def _has_unordered_source(
-    root: object, *, max_depth: int = 8, max_nodes: int = 256
+    root: object,
+    *,
+    max_depth: int = 8,
+    max_nodes: int = 256,
+    safe_codes: set[CodeType] | None = None,
 ) -> bool:
-    """Bounded `gc.get_referents()` walk detecting unordered `AbstractSet`,
+    """Bounded iterator-source walk detecting unordered `AbstractSet`,
     `Mapping`, `MappingView`, or set/mapping iterators wrapped inside C
-    iterators (`map`, `filter`, `islice`, `tee`, `zip`, `enumerate`,
-    `compress`, `takewhile`, `dropwhile`, `starmap`, `filterfalse`), nested
-    generator expressions, or custom set/mapping iterator instances (#3269)."""
+    iterators (`map`, `filter`, `zip`, `enumerate`, `reversed`, `itertools.*`),
+    generators, or custom iterators (#3269).
+
+    Ordered containers (`Sequence`, `deque`, `range`) and their built-in
+    iterators are terminal safe leaves: their elements and metadata attributes
+    are never inspected, and arbitrary callables / bound methods (`MethodType`)
+    or captured generator lookup dicts / exclusion sets are never inspected.
+    """
     visited: set[int] = set()
     stack: list[tuple[object, int]] = [(root, 0)]
     nodes = 0
@@ -804,49 +880,90 @@ def _has_unordered_source(
         nodes += 1
         if nodes > max_nodes:
             break
+        # 1. Explicit unordered containers, views, and built-in iterators.
         if isinstance(
             obj,
             (AbstractSet, Mapping, MappingView, *_UNORDERED_ITERATOR_TYPES),
         ):
             return True
+        # 2. Terminal safe leaves: ordered containers & their built-in iterators.
+        #    Never recurse into their elements or __dict__.
+        if isinstance(obj, (Sequence, deque, range, *_ORDERED_ITERATOR_TYPES)):
+            continue
+        # 3. Generators (generator expressions & generator functions).
         if isinstance(obj, GeneratorType):
             code = obj.gi_code
-            if code in _UNORDERED_GENERATOR_CODES or _code_belongs_to_unordered_abc(code):
-                return True
-            if depth < max_depth and obj.gi_frame is not None:
-                for val in obj.gi_frame.f_locals.values():
-                    stack.append((val, depth + 1))
+            if safe_codes is None or code not in safe_codes:
+                if code in _UNORDERED_GENERATOR_CODES or _code_belongs_to_unordered_abc(code):
+                    return True
+                if safe_codes is not None:
+                    safe_codes.add(code)
+            if depth >= max_depth:
+                continue
+            if obj.gi_yieldfrom is not None:
+                stack.append((obj.gi_yieldfrom, depth + 1))
+            frame = obj.gi_frame
+            if frame is not None and code.co_name == "<genexpr>":
+                # Inspect ONLY the iterated source `.0` — never captured
+                # closure lookup dicts (`by_seq`) or exclusion sets (`skip`).
+                src = frame.f_locals.get(".0")
+                if src is not None:
+                    stack.append((src, depth + 1))
+            # Inspect ONLY active Iterator objects on the generator's stack
+            # (catches nested loops and `for h in set` once suspended, without
+            # inspecting non-iterator dict/set locals or closures).
+            for ref in gc.get_referents(obj):
+                if isinstance(ref, Iterator):
+                    stack.append((ref, depth + 1))
             continue
         if depth >= max_depth or isinstance(obj, _REFERENT_SKIP_TYPES):
             continue
-        if isinstance(obj, types.FrameType):
-            for val in obj.f_locals.values():
-                stack.append((val, depth + 1))
+        # 4. Built-in C iterator wrappers (`map`, `filter`, `zip`, `enumerate`,
+        #    `reversed`, `itertools.*`, `_tee` / `_tee_dataobject`).
+        #    Never walk callables (`FunctionType`, `MethodType`, callable objs)
+        #    or yielded/cached element values (e.g. `dict` rows in `zip`/
+        #    `enumerate`/`_tee_dataobject` buffers).
+        if isinstance(obj, _BUILTIN_WRAPPER_ITERATOR_TYPES):
+            child_types = (
+                _ITER_OR_UNORDERED_TYPES
+                if isinstance(obj, reversed)
+                else _ITER_WRAPPER_CHILD_TYPES
+            )
+            for ref in gc.get_referents(obj):
+                if isinstance(ref, _REFERENT_SKIP_TYPES):
+                    continue
+                if isinstance(obj, _TUPLE_WRAPPER_ITERATOR_TYPES) and type(ref) is tuple:
+                    # Use gc.get_referents(ref) rather than iterating `ref`
+                    # directly: CPython's `itertools.zip_longest` stores C NULL
+                    # pointers in exhausted slots of its internal `ittuple`.
+                    for item in gc.get_referents(ref):
+                        if isinstance(item, _ITER_WRAPPER_CHILD_TYPES):
+                            stack.append((item, depth + 1))
+                    continue
+                if isinstance(ref, (Sequence, deque, range, *_ORDERED_ITERATOR_TYPES)):
+                    continue
+                if isinstance(ref, child_types):
+                    stack.append((ref, depth + 1))
             continue
-        if isinstance(obj, types.CellType):
+        # 5. Custom Python iterators (implementing `__iter__` + `__next__`):
+        #    inspect only direct iterator / unordered-container referents.
+        if isinstance(obj, Iterator):
+            inst_dict = None
             try:
-                stack.append((obj.cell_contents, depth + 1))
-            except ValueError:
+                d = object.__getattribute__(obj, "__dict__")
+                if type(d) is dict:
+                    inst_dict = d
+            except AttributeError:
                 pass
+            for ref in gc.get_referents(obj):
+                if inst_dict is not None and ref is inst_dict:
+                    for val in dict.values(inst_dict):
+                        if isinstance(val, _ITER_OR_UNORDERED_TYPES):
+                            stack.append((val, depth + 1))
+                    continue
+                if isinstance(ref, _ITER_OR_UNORDERED_TYPES):
+                    stack.append((ref, depth + 1))
             continue
-        if isinstance(obj, types.MethodType):
-            stack.append((obj.__self__, depth + 1))
-            continue
-        inst_dict = None
-        try:
-            d = object.__getattribute__(obj, "__dict__")
-            if type(d) is dict:
-                inst_dict = d
-        except AttributeError:
-            pass
-        for ref in gc.get_referents(obj):
-            if inst_dict is not None and ref is inst_dict:
-                for val in dict.values(inst_dict):
-                    stack.append((val, depth + 1))
-                continue
-            if isinstance(ref, _REFERENT_SKIP_TYPES):
-                continue
-            stack.append((ref, depth + 1))
     return False
 
 
@@ -868,6 +985,10 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
     own row_hash (`canonical_bytes` carries it). A tenant-wide tree, not
     the head's row_hash alone, so a later card-scoped export can prove one
     event's place by an inclusion path (export format v2's residual)."""
+    _unordered_msg = (
+        "row_hashes must be an ordered iterable of 32-byte bytes hashes, "
+        "not a bare bytes/str, set, mapping, mapping view, or set/mapping iterator"
+    )
     if isinstance(
         row_hashes,
         (
@@ -880,16 +1001,33 @@ def tenant_root(row_hashes: Iterable[bytes]) -> bytes:
             MappingView,
             *_UNORDERED_ITERATOR_TYPES,
         ),
-    ) or (
-        type(row_hashes) not in (list, tuple)
-        and _has_unordered_source(row_hashes)
     ):
-        raise ValueError(
-            "row_hashes must be an ordered iterable of 32-byte bytes hashes, "
-            "not a bare bytes/str, set, mapping, mapping view, or set/mapping iterator"
-        )
+        raise ValueError(_unordered_msg)
+    is_ordered_terminal = isinstance(
+        row_hashes, (Sequence, deque, range, *_ORDERED_ITERATOR_TYPES)
+    )
+    safe_codes: set[CodeType] = set()
+    if not is_ordered_terminal and _has_unordered_source(
+        row_hashes, safe_codes=safe_codes
+    ):
+        raise ValueError(_unordered_msg)
     try:
-        hashes = list(row_hashes)
+        if is_ordered_terminal:
+            hashes = list(row_hashes)
+        else:
+            it = iter(row_hashes)
+            if it is not row_hashes and _has_unordered_source(
+                it, safe_codes=safe_codes
+            ):
+                raise ValueError(_unordered_msg)
+            if isinstance(it, _ORDERED_ITERATOR_TYPES):
+                hashes = list(it)
+            else:
+                hashes = []
+                for h in it:
+                    if _has_unordered_source(it, safe_codes=safe_codes):
+                        raise ValueError(_unordered_msg)
+                    hashes.append(h)
     except TypeError:
         raise ValueError(
             "row_hashes must be an iterable of 32-byte bytes hashes"

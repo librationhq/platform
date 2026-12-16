@@ -55,8 +55,8 @@ Fictional data only (`@example.edu`, no bare 7-digit or 10-digit numbers).
 from __future__ import annotations
 
 import base64
-from collections import Counter
-from collections.abc import Mapping, Set as AbstractSet
+from collections import Counter, deque
+from collections.abc import Mapping, Sequence, Set as AbstractSet
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -2231,6 +2231,268 @@ class Batch54BSideKickR1CureTests(unittest.TestCase):
         sha = wo_store.packet_sha256(pkt)
         self.assertEqual(len(sha), 64)
         self.assertNotIn("Rowan", json.dumps(d))
+
+
+class Batch54BSideKickR2CureTests(unittest.TestCase):
+    """Fail-first regression witnesses for Side-Kick Round 2 on PR #3282:
+    `tenant_root()` must accept all standard deterministic ordered callers
+    (even when elements are dicts, closures hold lookup dicts or exclusion
+    sets, Sequences hold metadata dicts, or bound methods hold config dicts)
+    while continuing to reject every genuinely unordered source."""
+
+    def test_r2_accepts_all_6_deterministic_ordered_caller_patterns(self):
+        h1 = hashlib.sha256(b"fictional-r2-ev-1").digest()
+        h2 = hashlib.sha256(b"fictional-r2-ev-2").digest()
+        other = hashlib.sha256(b"fictional-r2-ev-skip").digest()
+        expected = anchor.tenant_root([h1, h2])
+
+        events_list = [
+            {"seq": 1, "row_hash": h1},
+            {"seq": 2, "row_hash": h2},
+        ]
+
+        # 1. Ordered generator over list[dict]
+        self.assertEqual(
+            anchor.tenant_root(e["row_hash"] for e in events_list),
+            expected,
+        )
+
+        # 2. Ordered map over list[dict]
+        self.assertEqual(
+            anchor.tenant_root(map(lambda e: e["row_hash"], events_list)),
+            expected,
+        )
+
+        # 3. Ordered generator over tuple[dict] (and deque[dict], reversed(tuple))
+        self.assertEqual(
+            anchor.tenant_root(e["row_hash"] for e in tuple(events_list)),
+            expected,
+        )
+        self.assertEqual(
+            anchor.tenant_root(e["row_hash"] for e in deque(events_list)),
+            expected,
+        )
+        self.assertEqual(
+            anchor.tenant_root(e["row_hash"] for e in reversed(tuple(reversed(events_list)))),
+            expected,
+        )
+
+        # 4. Ordered sorted-key lookup generator inside a function
+        def _sorted_lookup_gen():
+            by_seq = {1: h1, 2: h2}
+            return (by_seq[k] for k in sorted(by_seq))
+
+        self.assertEqual(anchor.tenant_root(_sorted_lookup_gen()), expected)
+        by_seq_map = {1: h1, 2: h2}
+        self.assertEqual(
+            anchor.tenant_root(map(by_seq_map.__getitem__, sorted(by_seq_map))),
+            expected,
+        )
+
+        # 5. Ordered list filtered by an exclusion set inside a function
+        def _filtered_gen():
+            skip = {other}
+            ordered = [h1, other, h2]
+            return (h for h in ordered if h not in skip)
+
+        self.assertEqual(anchor.tenant_root(_filtered_gen()), expected)
+
+        # 6a. Ordered collections.abc.Sequence carrying a metadata dict in __dict__
+        class _OrderedBatch(Sequence):
+            def __init__(self, items, meta):
+                self._items = tuple(items)
+                self.meta = meta
+
+            def __getitem__(self, index):
+                return self._items[index]
+
+            def __len__(self):
+                return len(self._items)
+
+        batch = _OrderedBatch([h1, h2], {"tenant": "campus-a"})
+        self.assertEqual(anchor.tenant_root(batch), expected)
+        self.assertEqual(anchor.tenant_root(iter(batch)), expected)
+        self.assertEqual(
+            anchor.tenant_root(reversed(_OrderedBatch([h2, h1], {"tenant": "campus-a"}))),
+            expected,
+        )
+
+        # 6b. map(extractor.get, ordered_rows) where extractor holds a config dict
+        class _RowExtractor:
+            def __init__(self, cfg):
+                self.cfg = cfg
+
+            def get(self, row):
+                return row[self.cfg["field"]]
+
+            def __call__(self, row):
+                return row[self.cfg["field"]]
+
+        extractor = _RowExtractor({"field": "row_hash"})
+        self.assertEqual(
+            anchor.tenant_root(map(extractor.get, events_list)),
+            expected,
+        )
+        self.assertEqual(
+            anchor.tenant_root(map(extractor, events_list)),
+            expected,
+        )
+
+        # 6c. filter(checker.allow, ordered) where checker holds an exclusion set
+        class _FilterChecker:
+            def __init__(self, deny):
+                self.deny = deny
+
+            def allow(self, h):
+                return h not in self.deny
+
+        checker = _FilterChecker({other})
+        self.assertEqual(
+            anchor.tenant_root(filter(checker.allow, [h1, other, h2])),
+            expected,
+        )
+
+        # 6d. Generator function iterating ordered list[dict] with config dict & filter set
+        def _ordered_gen_fn(rows, cfg, deny):
+            for row in rows:
+                h = row[cfg["field"]]
+                if h not in deny:
+                    yield h
+
+        self.assertEqual(
+            anchor.tenant_root(
+                _ordered_gen_fn(
+                    [{"row_hash": h1}, {"row_hash": other}, {"row_hash": h2}],
+                    {"field": "row_hash"},
+                    {other},
+                )
+            ),
+            expected,
+        )
+
+        # 6e. Chained C wrappers over list[dict] (zip, enumerate, zip_longest, tee)
+        import itertools
+
+        self.assertEqual(
+            anchor.tenant_root(e["row_hash"] for e, _ in zip(events_list, [1, 2])),
+            expected,
+        )
+        self.assertEqual(
+            anchor.tenant_root(e["row_hash"] for _, e in enumerate(events_list)),
+            expected,
+        )
+        self.assertEqual(
+            anchor.tenant_root(
+                e["row_hash"]
+                for e, _ in itertools.zip_longest(events_list, [1], fillvalue={"k": 1})
+            ),
+            expected,
+        )
+        self.assertEqual(
+            anchor.tenant_root(
+                map(lambda e: e["row_hash"], itertools.tee(events_list)[0])
+            ),
+            expected,
+        )
+
+    def test_r2_still_rejects_all_unordered_generators_wrappers_and_custom_iterators(self):
+        import itertools
+
+        h1 = hashlib.sha256(b"fictional-r2-bad-1").digest()
+        h2 = hashlib.sha256(b"fictional-r2-bad-2").digest()
+        d = {h1: h2, h2: h1}
+        d_vals = {"a": h1, "b": h2}
+
+        class _CustomSetIter:
+            def __init__(self, owner):
+                self._owner = owner
+                self._it = iter(owner._items)
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._it)
+
+        class _CustomIterSet(AbstractSet):
+            def __init__(self, items):
+                self._items = tuple(items)
+
+            def __contains__(self, x):
+                return x in self._items
+
+            def __len__(self):
+                return len(self._items)
+
+            def __iter__(self):
+                return _CustomSetIter(self)
+
+        class _CustomMapIter:
+            def __init__(self, owner):
+                self._owner = owner
+                self._it = iter(owner._keys)
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._it)
+
+        class _CustomIterMap(Mapping):
+            def __init__(self, data):
+                self._data = dict(data)
+                self._keys = tuple(data.keys())
+
+            def __getitem__(self, k):
+                return self._data[k]
+
+            def __len__(self):
+                return len(self._data)
+
+            def __iter__(self):
+                return _CustomMapIter(self)
+
+            def __reversed__(self):
+                return _CustomMapIter(self)
+
+        def _yield_from_set():
+            yield from {h1, h2}
+
+        def _gen_fn_over_set():
+            for h in {h1, h2}:
+                yield h
+
+        bad_cases = [
+            ("genexpr_set", (h for h in {h1, h2})),
+            ("genexpr_dict_values", (h for h in d_vals.values())),
+            ("genexpr_dict", (k for k in d)),
+            ("map_set", map(bytes, {h1, h2})),
+            ("map_second_arg_set", map(lambda a, _b: a, [h1, h2], {1, 2})),
+            ("filter_set", filter(None, {h1, h2})),
+            ("zip_set", zip({h1, h2}, [h1, h2])),
+            ("enumerate_set", enumerate({h1, h2})),
+            ("islice_set", itertools.islice({h1, h2}, 2)),
+            ("tee_set", itertools.tee({h1, h2})[0]),
+            ("iter_set", iter({h1, h2})),
+            ("iter_dict_keys", iter(d.keys())),
+            ("iter_dict_values", iter(d_vals.values())),
+            ("iter_dict_items", iter(d.items())),
+            ("reversed_dict", reversed(d)),
+            ("reversed_custom_mapping", reversed(_CustomIterMap(d))),
+            ("nested_genexpr_set", (h for s in [{h1, h2}] for h in s)),
+            ("nested_genexpr_dict", (h for m in [d] for h in m)),
+            ("nested_genexpr_list_then_set", (h for s in [[h1], {h2}] for h in s)),
+            ("zip_ordered_and_set_gen", (h for h, _ in zip([h1, h2], {1, 2}))),
+            ("yield_from_set", _yield_from_set()),
+            ("gen_fn_over_set", _gen_fn_over_set()),
+            ("custom_set_iter", iter(_CustomIterSet([h1, h2]))),
+            ("custom_map_iter", iter(_CustomIterMap(d))),
+        ]
+        for label, bad in bad_cases:
+            with self.subTest(bad=label):
+                with self.assertRaises(ValueError) as ctx:
+                    anchor.tenant_root(bad)
+                self.assertNotIn("no events", str(ctx.exception))
 
 
 if __name__ == "__main__":
