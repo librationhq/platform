@@ -257,6 +257,7 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
                     )
             with self.subTest(entry="_read_consent_posture_on_cursor", member_ref=repr(bad_ref)):
                 cur = mock.MagicMock()
+                cur.fetchone.return_value = (T_A,)
                 cur.fetchall.return_value = [("m-revoked", False)]
                 with self.assertRaises(se.SeriousEventError):
                     se._read_consent_posture_on_cursor(
@@ -475,7 +476,9 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
         self.assertTrue(all("no_endpoint" in (ch.reason or "") for ch in plan.channels))
 
         # Empty string endpoint on another member must NEVER mask a stopped member's SMS STOP.
+        ref2 = "00000000-0000-4000-8000-00000000b294"
         cur = mock.MagicMock()
+        cur.fetchone.return_value = (T_A,)
         cur.fetchall.side_effect = [
             [("m-stopped@example.edu", True), ("m-empty@example.edu", True)],
             [
@@ -488,7 +491,7 @@ class Issue3134ConsentReachabilityAndZoneWalkTest(unittest.TestCase):
         suppressed = se._read_suppressed_channels_on_cursor(
             cur,
             tenant_id=T_A,
-            traces=[{"reason_refs": [ref]}],
+            traces=[{"reason_refs": [ref]}, {"reason_refs": [ref2]}],
             channels=("sms", "email"),
         )
         self.assertEqual(suppressed, frozenset({"sms"}))
