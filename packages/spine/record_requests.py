@@ -113,7 +113,8 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
 
 from packages.spine import roles
 from packages.spine.intake.damper import content_key
-from packages.spine.reasons import require_canonical_uuid
+from packages.spine.reasons import (
+    has_visible_character, require_canonical_uuid)
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -263,7 +264,7 @@ def _require_ascii_label(value: object, *, field: str) -> str:
     """Require a non-empty, non-whitespace-only ASCII exact `str` carrying no
     NUL bytes for HMAC domain/purpose/kind labels."""
     if (type(value) is not str
-            or not value.strip()
+            or not has_visible_character(value)
             or "\x00" in value
             or not value.isascii()):
         raise ValueError(
