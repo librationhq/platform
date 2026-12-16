@@ -669,6 +669,90 @@ class Batch54FEscalationPagingPGTest(unittest.TestCase):
                         now=FIXED_NOW,
                     )
 
+        # 4. start_appeal_clock rejects CrossTenantStr/urn:uuid:/UUID subclass
+        #    and safely handles non-dict & PG-fatal +20:00 provenance live in PG18
+        su_a = _su_conn(tenant_a, autocommit=True)
+        self.addCleanup(su_a.close)
+        with su_a.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) "
+                "VALUES (%s, %s, %s, %s::jsonb) RETURNING appeal_id::text",
+                (
+                    tenant_a,
+                    card_a,
+                    "member-54f",
+                    '{"uncovered_claim": {"description": "fictional 54f contest"}}',
+                ),
+            )
+            appeal_id = cur.fetchone()[0]
+
+        with app_a.cursor() as cur:
+            for bad_t in (
+                _CrossTenantStr(tenant_b, tenant_a),
+                _UuidSub(tenant_a),
+                f"urn:uuid:{tenant_a}",
+            ):
+                with self.assertRaises(ValueError):
+                    escalation.start_appeal_clock(
+                        cur,
+                        tenant_id=bad_t,
+                        appeal_id=appeal_id,
+                        provenance=None,
+                    )
+            for bad_a in (
+                _CrossTenantStr(appeal_id, appeal_id),
+                _UuidSub(appeal_id),
+                f"urn:uuid:{appeal_id}",
+            ):
+                with self.assertRaises(ValueError):
+                    escalation.start_appeal_clock(
+                        cur,
+                        tenant_id=tenant_a,
+                        appeal_id=bad_a,
+                        provenance=None,
+                    )
+
+        # Non-dict provenance and PG-fatal +20:00 offset fall back cleanly to now()
+        with app_a.transaction(), app_a.cursor() as cur:
+            escalation.start_appeal_clock(
+                cur,
+                tenant_id=tenant_a,
+                appeal_id=appeal_id,
+                provenance={"time": "2026-01-01T00:00:00+20:00"},
+            )
+            cur.execute(
+                "SELECT started_at FROM spine.appeal_clocks "
+                "WHERE tenant_id = %s AND appeal_id = %s",
+                (tenant_a, appeal_id),
+            )
+            self.assertIsNotNone(cur.fetchone()[0])
+
+        with su_a.cursor() as cur:
+            cur.execute(
+                "INSERT INTO spine.appeals (tenant_id, card_id, opened_by, concerns) "
+                "VALUES (%s, %s, %s, %s::jsonb) RETURNING appeal_id::text",
+                (
+                    tenant_a,
+                    card_a,
+                    "member-54f",
+                    '{"uncovered_claim": {"description": "fictional 54f contest 2"}}',
+                ),
+            )
+            appeal_id_2 = cur.fetchone()[0]
+        with app_a.transaction(), app_a.cursor() as cur:
+            escalation.start_appeal_clock(
+                cur,
+                tenant_id=tenant_a,
+                appeal_id=appeal_id_2,
+                provenance="not-a-dict",
+            )
+            cur.execute(
+                "SELECT started_at FROM spine.appeal_clocks "
+                "WHERE tenant_id = %s AND appeal_id = %s",
+                (tenant_a, appeal_id_2),
+            )
+            self.assertIsNotNone(cur.fetchone()[0])
+
 
 if __name__ == "__main__":
     unittest.main()

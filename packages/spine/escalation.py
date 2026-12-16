@@ -251,43 +251,45 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     opened_notices = 0
     opened_cards = 0
-    with conn.cursor() as cur:
-        # THE ONE GUARD, before any tenant-scoped read — the oracle's own
-        # tenancy tooth caught this module shipping without it (the M2
-        # gate went RED on exactly this line's absence). On the bypassing
-        # role a mis-set tenant does not read EMPTY, it reads ANOTHER
-        # CAMPUS, full and valid — and this sweep would then open
-        # escalations, seal literals and flip stale_pending on cards that
-        # belong to someone else. The guard proves the SESSION may see
-        # this tenant before a single row moves.
-        assert_session_tenant(cur, tenant_id)
-        approval = _clock_minutes(cur, "approval_escalation")
-        waiting = _clock_minutes(cur, "waiting_card_escalation")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            # THE ONE GUARD, before any tenant-scoped read — the oracle's own
+            # tenancy tooth caught this module shipping without it (the M2
+            # gate went RED on exactly this line's absence). On the bypassing
+            # role a mis-set tenant does not read EMPTY, it reads ANOTHER
+            # CAMPUS, full and valid — and this sweep would then open
+            # escalations, seal literals and flip stale_pending on cards that
+            # belong to someone else. The guard proves the SESSION may see
+            # this tenant before a single row moves.
+            assert_session_tenant(cur, tenant_id)
+            approval = _clock_minutes(cur, "approval_escalation")
+            waiting = _clock_minutes(cur, "waiting_card_escalation")
 
     # ── the APPROVAL clock: drafts older than the policy SLA ──────────
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
-            "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
-            "FROM spine.notices n JOIN spine.cards c "
-            "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
-            # BOTH draft-side states, deliberately: D-081 (2026-08-14)
-            # ruled `draft` and `pending_approval` one class ("byte-
-            # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
-            # clause is "an APPROVAL SITTING past the campus SLA" — which
-            # is `pending_approval` literally. A door caught the first
-            # cut sweeping 'draft' alone: an undisclosed narrowing of the
-            # floor's own operative clause.
-            "WHERE n.tenant_id = %s AND n.state IN "
-            "  ('draft','pending_approval') "
-            "  AND c.base = 'active' "
-            "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
-            "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
-            "    THEN %s ELSE %s END) "
-            "GROUP BY n.card_id",
-            (tenant_id, approval["urgent_minutes"],
-             approval["routine_minutes"]))
-        breached = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT n.card_id, min(n.notice_id::text), min(n.created_at), "
+                "  bool_or(n.urgency IN ('urgent','critical') OR n.urgency IS NULL) "
+                "FROM spine.notices n JOIN spine.cards c "
+                "  ON c.tenant_id = n.tenant_id AND c.card_id = n.card_id "
+                # BOTH draft-side states, deliberately: D-081 (2026-08-14)
+                # ruled `draft` and `pending_approval` one class ("byte-
+                # identical… both are DRAFT-side"), and ARCHITECTURE §5.6's
+                # clause is "an APPROVAL SITTING past the campus SLA" — which
+                # is `pending_approval` literally. A door caught the first
+                # cut sweeping 'draft' alone: an undisclosed narrowing of the
+                # floor's own operative clause.
+                "WHERE n.tenant_id = %s AND n.state IN "
+                "  ('draft','pending_approval') "
+                "  AND c.base = 'active' "
+                "  AND now() - n.created_at > make_interval(mins => CASE WHEN "
+                "    n.urgency IN ('urgent','critical') OR n.urgency IS NULL "
+                "    THEN %s ELSE %s END) "
+                "GROUP BY n.card_id",
+                (tenant_id, approval["urgent_minutes"],
+                 approval["routine_minutes"]))
+            breached = cur.fetchall()
     for card_id, notice_id, oldest, tight_clock in breached:
         clock = (approval["urgent_minutes"] if tight_clock
                  else approval["routine_minutes"])
@@ -315,46 +317,47 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # (2026-11-22, issue #634: ~~"The appeal's own aging is `appeal.py`'s
     # owed clock"~~: it is built, as its own organ, `sweep_appeal_clocks`
     # below; the exclusion here is unchanged.)
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
-            "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
-            "  AND now() - c.created_at > make_interval(mins => %s) "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
-            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
-            "    AND a.concerns ? 'uncovered_claim') "
-            # #2371: an all-shredded `received` card (`overlay = 'none'`) is
-            # intentionally excluded from Organ 1 (`worker._pending_cards`),
-            # so it would otherwise sit past 240m and open `card_waiting_received`
-            # / re-page forever. Require at least one report row so bare
-            # waiting-card witnesses stay clocked, and keep active-overlay or
-            # partially-unshredded cards on the clock.
-            "  AND NOT ("
-            "    c.base = 'received' AND c.overlay = 'none' "
-            "    AND EXISTS ("
-            "      SELECT 1 FROM spine.reports r "
-            "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id"
-            "    ) "
-            "    AND NOT EXISTS ("
-            "      SELECT 1 FROM spine.reports r "
-            "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
-            "        AND NOT EXISTS ("
-            "          SELECT 1 FROM spine.dek_registry d "
-            "          WHERE d.tenant_id = r.tenant_id "
-            "            AND d.card_id = r.card_id "
-            "            AND d.data_class = 'report_content' "
-            "            AND ("
-            "              d.person_ref = COALESCE("
-            "                  NULLIF(r.reporter_ref, ''), 'anonymous')"
-            "              OR (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = 'anonymous'"
-            "                  AND d.person_ref = '')"
-            "            ) "
-            "            AND d.shredded_at IS NOT NULL"
-            "        )"
-            "    )"
-            "  )",
-            (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
-        stuck = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.card_id, c.base, c.created_at FROM spine.cards c "
+                "WHERE c.tenant_id = %s AND c.base = ANY(%s) "
+                "  AND now() - c.created_at > make_interval(mins => %s) "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.appeals a "
+                "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+                "    AND a.concerns ? 'uncovered_claim') "
+                # #2371: an all-shredded `received` card (`overlay = 'none'`) is
+                # intentionally excluded from Organ 1 (`worker._pending_cards`),
+                # so it would otherwise sit past 240m and open `card_waiting_received`
+                # / re-page forever. Require at least one report row so bare
+                # waiting-card witnesses stay clocked, and keep active-overlay or
+                # partially-unshredded cards on the clock.
+                "  AND NOT ("
+                "    c.base = 'received' AND c.overlay = 'none' "
+                "    AND EXISTS ("
+                "      SELECT 1 FROM spine.reports r "
+                "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id"
+                "    ) "
+                "    AND NOT EXISTS ("
+                "      SELECT 1 FROM spine.reports r "
+                "      WHERE r.tenant_id = c.tenant_id AND r.card_id = c.card_id "
+                "        AND NOT EXISTS ("
+                "          SELECT 1 FROM spine.dek_registry d "
+                "          WHERE d.tenant_id = r.tenant_id "
+                "            AND d.card_id = r.card_id "
+                "            AND d.data_class = 'report_content' "
+                "            AND ("
+                "              d.person_ref = COALESCE("
+                "                  NULLIF(r.reporter_ref, ''), 'anonymous')"
+                "              OR (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = 'anonymous'"
+                "                  AND d.person_ref = '')"
+                "            ) "
+                "            AND d.shredded_at IS NOT NULL"
+                "        )"
+                "    )"
+                "  )",
+                (tenant_id, list(_CARD_WAITING_BASES), waiting["minutes"]))
+            stuck = cur.fetchall()
     for card_id, base, since in stuck:
         opened_cards += _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -380,19 +383,20 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # `assign_stale` action in the same three-writes shape: the task,
     # the ratified literal `assign.stale_escalated`, the axis.
     opened_acks = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
-            "       a.ack_deadline "
-            "FROM spine.assignment_states a "
-            "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
-            "  AND c.card_id = a.card_id "
-            "WHERE a.tenant_id = %s AND a.state = 'assigned' "
-            "  AND a.ack_deadline < now() "
-            "  AND c.base NOT IN ('resolved','closed_unverified',"
-            "'closed_not_campus','merged')",
-            (tenant_id,))
-        unacked = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT a.card_id, a.assignment_id, a.assignee_ref, "
+                "       a.ack_deadline "
+                "FROM spine.assignment_states a "
+                "JOIN spine.cards c ON c.tenant_id = a.tenant_id "
+                "  AND c.card_id = a.card_id "
+                "WHERE a.tenant_id = %s AND a.state = 'assigned' "
+                "  AND a.ack_deadline < now() "
+                "  AND c.base NOT IN ('resolved','closed_unverified',"
+                "'closed_not_campus','merged')",
+                (tenant_id,))
+            unacked = cur.fetchall()
     for card_id, assignment_id, assignee, deadline in unacked:
         opened_acks += _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -427,29 +431,30 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # by this module's own header; `assign.stale_escalated` is §5.4's word
     # for "`assigned` without ack", and no assignment exists here.
     opened_routed = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT c.card_id, r.ack_deadline, c.created_at, "
-            "       c.created_at + make_interval(mins => %s) "
-            "FROM spine.cards c "
-            "LEFT JOIN LATERAL ("
-            "  SELECT (s.payload->>'ack_deadline')::timestamptz AS ack_deadline "
-            "  FROM spine.event_staging s "
-            "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
-            "    AND s.literal = 'route.resolved' "
-            "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
-            "  ON true "
-            "WHERE c.tenant_id = %s AND c.base = 'active' "
-            "  AND c.resolve = 'owner_assigned' "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
-            "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
-            "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
-            "  AND CASE WHEN r.ack_deadline IS NOT NULL "
-            "           THEN r.ack_deadline < now() "
-            "           ELSE now() - c.created_at > make_interval(mins => %s) "
-            "      END",
-            (waiting["minutes"], tenant_id, waiting["minutes"]))
-        unassigned = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT c.card_id, r.ack_deadline, c.created_at, "
+                "       c.created_at + make_interval(mins => %s) "
+                "FROM spine.cards c "
+                "LEFT JOIN LATERAL ("
+                "  SELECT (s.payload->>'ack_deadline')::timestamptz AS ack_deadline "
+                "  FROM spine.event_staging s "
+                "  WHERE s.tenant_id = c.tenant_id AND s.card_id = c.card_id "
+                "    AND s.literal = 'route.resolved' "
+                "  ORDER BY s.created_at DESC, s.staging_seq DESC LIMIT 1) r "
+                "  ON true "
+                "WHERE c.tenant_id = %s AND c.base = 'active' "
+                "  AND c.resolve = 'owner_assigned' "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.assignment_states a "
+                "    WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id "
+                "      AND a.state IN ('assigned', 'assignee_acknowledged')) "
+                "  AND CASE WHEN r.ack_deadline IS NOT NULL "
+                "           THEN r.ack_deadline < now() "
+                "           ELSE now() - c.created_at > make_interval(mins => %s) "
+                "      END",
+                (waiting["minutes"], tenant_id, waiting["minutes"]))
+            unassigned = cur.fetchall()
     for card_id, sealed, born, by_row in unassigned:
         if sealed is not None:
             clock = {"clock": "ack_deadline", "deadline": sealed.isoformat()}
@@ -480,42 +485,43 @@ def sweep_stale(conn, *, tenant_id: str, now=None) -> dict:
     # or a re-claim follows it, so at most one task per attempt count and an
     # answer is not undone by the next sweep.)
     opened_handoffs = 0
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
-            "FROM spine.emergency_handoffs h "
-            "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
-            "  AND c.card_id = h.card_id "
-            "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
-            "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
-            "  AND s.card_id = h.card_id "
-            "  AND s.literal = 'redirect.handoff_progress' "
-            "  AND s.payload->>'episode_id' = h.episode_id::text "
-            "  AND s.payload->>'operation' = 'owner_claimed') k "
-            "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
-            "  SELECT s.created_at FROM spine.event_staging s "
-            "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
-            "  AND s.literal = 'redirect.contact_attempted' "
-            "  AND s.payload->>'variant' = 'human_recorded' "
-            "  AND s.created_at >= k.at "
-            "  ORDER BY s.created_at LIMIT %s) f) a "
-            "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
-            "  AND h.owner_operator_id IS NOT NULL "
-            "  AND c.overlay IN ('engaged', 'contact_attempted') "
-            "  AND now() - greatest(k.at, a.at) "
-            "      > make_interval(mins => %s) "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
-            "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
-            "    AND t.kind = 'handoff_unconfirmed' "
-            "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
-            "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
-            "      AND s.card_id = h.card_id "
-            "      AND s.literal = 'redirect.contact_attempted' "
-            "      AND s.payload->>'variant' = 'human_recorded' "
-            "      AND s.created_at >= k.at)))",
-            (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
-             HANDOFF_MINUTES_PER_CONTACT))
-        unconfirmed = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT h.card_id, h.episode_id, greatest(k.at, a.at) "
+                "FROM spine.emergency_handoffs h "
+                "JOIN spine.cards c ON c.tenant_id = h.tenant_id "
+                "  AND c.card_id = h.card_id "
+                "CROSS JOIN LATERAL (SELECT max(s.created_at) AS at "
+                "  FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+                "  AND s.card_id = h.card_id "
+                "  AND s.literal = 'redirect.handoff_progress' "
+                "  AND s.payload->>'episode_id' = h.episode_id::text "
+                "  AND s.payload->>'operation' = 'owner_claimed') k "
+                "CROSS JOIN LATERAL (SELECT max(f.created_at) AS at FROM ("
+                "  SELECT s.created_at FROM spine.event_staging s "
+                "  WHERE s.tenant_id = h.tenant_id AND s.card_id = h.card_id "
+                "  AND s.literal = 'redirect.contact_attempted' "
+                "  AND s.payload->>'variant' = 'human_recorded' "
+                "  AND s.created_at >= k.at "
+                "  ORDER BY s.created_at LIMIT %s) f) a "
+                "WHERE h.tenant_id = %s AND h.phase = 'manual_required' "
+                "  AND h.owner_operator_id IS NOT NULL "
+                "  AND c.overlay IN ('engaged', 'contact_attempted') "
+                "  AND now() - greatest(k.at, a.at) "
+                "      > make_interval(mins => %s) "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.escalation_tasks t "
+                "    WHERE t.tenant_id = h.tenant_id AND t.card_id = h.card_id "
+                "    AND t.kind = 'handoff_unconfirmed' "
+                "    AND t.opened_at >= greatest(k.at, (SELECT max(s.created_at) "
+                "      FROM spine.event_staging s WHERE s.tenant_id = h.tenant_id "
+                "      AND s.card_id = h.card_id "
+                "      AND s.literal = 'redirect.contact_attempted' "
+                "      AND s.payload->>'variant' = 'human_recorded' "
+                "      AND s.created_at >= k.at)))",
+                (HANDOFF_ATTEMPTS_PER_RUNG, tenant_id,
+                 HANDOFF_MINUTES_PER_CONTACT))
+            unconfirmed = cur.fetchall()
     for card_id, episode_id, since in unconfirmed:
         opened_handoffs += _open(
             conn, tenant_id=tenant_id, card_id=str(card_id),
@@ -1039,12 +1045,17 @@ def start_appeal_clock(cur, *, tenant_id: str, appeal_id: str,
     before the floor, `APPEAL_INSTANTS[0]`, which the schema refuses and
     which would roll back her contest's whole transaction. A door time
     before it is clamped to it: her appeal is due sooner, never silent.)"""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    appeal_id = require_canonical_uuid(appeal_id, field="appeal_id")
     received = None
-    try:
-        moment = datetime.fromisoformat((provenance or {}).get("time"))
-        received = moment if moment.tzinfo is not None else None
-    except (TypeError, ValueError):
-        received = None
+    if type(provenance) is dict:
+        raw_time = provenance.get("time")
+        if type(raw_time) is str:
+            try:
+                moment = datetime.fromisoformat(raw_time)
+                received = _normalize_opened_at(moment)
+            except (TypeError, ValueError):
+                received = None
     cur.execute(
         "INSERT INTO spine.appeal_clocks (tenant_id, appeal_id, started_at) "
         "VALUES (%s, %s, GREATEST(LEAST(now(), %s::timestamptz), "
@@ -1082,20 +1093,21 @@ def sweep_appeal_clocks(conn, *, tenant_id: str, now=None) -> dict:
     dated before year one failed the fetch and silenced the campus.)"""
     del now  # the database's clock is the clock
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        minutes, version = _appeal_clock_row(cur)
-        cur.execute(
-            "SELECT a.appeal_id, a.card_id "
-            "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
-            "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
-            "WHERE a.tenant_id = %s AND " + appeal_unanswered_sql("a") + " "
-            "  AND k.escalated_at IS NULL "
-            "  AND LEAST(k.started_at, a.created_at) "
-            "      <= now() - make_interval(mins => %s::integer) "
-            "ORDER BY LEAST(k.started_at, a.created_at), a.appeal_id",
-            (tenant_id, minutes))
-        due = cur.fetchall()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            minutes, version = _appeal_clock_row(cur)
+            cur.execute(
+                "SELECT a.appeal_id, a.card_id "
+                "FROM spine.appeals a LEFT JOIN spine.appeal_clocks k "
+                "  ON k.tenant_id = a.tenant_id AND k.appeal_id = a.appeal_id "
+                "WHERE a.tenant_id = %s AND " + appeal_unanswered_sql("a") + " "
+                "  AND k.escalated_at IS NULL "
+                "  AND LEAST(k.started_at, a.created_at) "
+                "      <= now() - make_interval(mins => %s::integer) "
+                "ORDER BY LEAST(k.started_at, a.created_at), a.appeal_id",
+                (tenant_id, minutes))
+            due = cur.fetchall()
     opened, cardless, failed, failed_appeals = 0, 0, {}, []
     for appeal_id, card_id in due:
         try:

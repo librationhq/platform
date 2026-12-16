@@ -344,6 +344,12 @@ class Issue3292CanonicalUuidEntryPointsTest(unittest.TestCase):
                     ),
                 ),
                 (
+                    "escalation.start_appeal_clock",
+                    lambda c, b=bad: escalation.start_appeal_clock(
+                        c, tenant_id=b, appeal_id=TASK_ID, provenance=None
+                    ),
+                ),
+                (
                     "paging.sweep_pages",
                     lambda c, b=bad: paging.sweep_pages(
                         c, tenant_id=b, window_at=lambda _: "after_hours"
@@ -436,13 +442,19 @@ class Issue3292CanonicalUuidEntryPointsTest(unittest.TestCase):
                 self.assertIs(type(syn_params[0]), str)
 
     def test_secondary_uuids_rejected_after_tenancy_and_canonicalized_in_sql(self):
-        # 1. open_task rejects bad card_id pre-SQL
+        # 1. open_task rejects bad card_id pre-SQL; start_appeal_clock rejects bad appeal_id pre-SQL
         for label, bad in self.BAD_SECONDARY_UUIDS:
             with self.subTest(fn="open_task", kind=label):
                 cur = _NoTouchConn()
                 with self.assertRaisesRegex(ValueError, "card_id"):
                     escalation.open_task(
                         cur, tenant_id=TENANT_A, card_id=bad, kind="notice_draft"
+                    )
+            with self.subTest(fn="start_appeal_clock", kind=label):
+                cur = _NoTouchConn()
+                with self.assertRaisesRegex(ValueError, "appeal_id"):
+                    escalation.start_appeal_clock(
+                        cur, tenant_id=TENANT_A, appeal_id=bad, provenance=None
                     )
 
         # 2. resolve_stale_task, page_addressed_to, acknowledge_page,
@@ -600,6 +612,66 @@ class Issue3292CanonicalUuidEntryPointsTest(unittest.TestCase):
         self.assertIs(type(query_params["t"]), str)
         self.assertEqual(query_params["page_id"], PAGE_ID)
         self.assertIs(type(query_params["page_id"]), str)
+
+
+    def test_start_appeal_clock_defeats_bad_provenance_and_canonicalizes_ids(self):
+        class _DictSub(dict):
+            pass
+
+        class _TimeStrSub(str):
+            pass
+
+        bound: list[tuple[str, object]] = []
+
+        class _CaptureCur:
+            def execute(self, sql, params=None):
+                bound.append((sql, params))
+
+        # Non-dict provenance and PG-fatal/invalid timestamps fall back cleanly
+        # to received=None (-> SQL now()) without AttributeError or PG 22009.
+        fallback_provenances = (
+            ("non_dict_str", "not-a-dict"),
+            ("non_dict_int", 123),
+            ("non_dict_list", ["2026-01-01T00:00:00+00:00"]),
+            ("dict_subclass", _DictSub(time="2026-01-01T00:00:00+00:00")),
+            ("time_str_subclass", {"time": _TimeStrSub("2026-01-01T00:00:00+00:00")}),
+            ("pg_fatal_offset_plus_20", {"time": "2026-01-01T00:00:00+20:00"}),
+            ("pg_fatal_offset_minus_16", {"time": "2026-01-01T00:00:00-16:00"}),
+            ("naive_iso", {"time": "2026-01-01T00:00:00"}),
+            ("overflow_max", {"time": "9999-12-31T23:00:00-05:00"}),
+            ("none", None),
+        )
+        for label, prov in fallback_provenances:
+            with self.subTest(provenance=label):
+                bound.clear()
+                escalation.start_appeal_clock(
+                    _CaptureCur(),
+                    tenant_id="{" + TENANT_A.upper() + "}",
+                    appeal_id="{" + TASK_ID.upper() + "}",
+                    provenance=prov,
+                )
+                self.assertEqual(len(bound), 1)
+                t_arg, a_arg, received_arg, _floor = bound[0][1]
+                self.assertEqual(t_arg, TENANT_A)
+                self.assertIs(type(t_arg), str)
+                self.assertEqual(a_arg, TASK_ID)
+                self.assertIs(type(a_arg), str)
+                self.assertIsNone(received_arg)
+
+        # Valid aware ISO provenance normalizes cleanly to exact UTC datetime
+        bound.clear()
+        escalation.start_appeal_clock(
+            _CaptureCur(),
+            tenant_id=TENANT_A,
+            appeal_id=TASK_ID,
+            provenance={"time": "2026-12-16T04:30:00+02:00"},
+        )
+        received = bound[0][1][2]
+        self.assertEqual(
+            received, datetime(2026, 12, 16, 2, 30, 0, tzinfo=timezone.utc)
+        )
+        self.assertIs(type(received), datetime)
+        self.assertIs(received.tzinfo, timezone.utc)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -798,6 +870,133 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
             escalation.read_stale_tasks(m_conn2, tenant_id=TENANT_A), []
         )
         m_conn2.transaction.assert_not_called()
+
+    def test_sweep_stale_appeal_clocks_and_pages_autocommit_false_idle_zero_savepoints(self):
+        # 1. escalation.sweep_stale on autocommit=False, IDLE
+        def stale_handler(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if "FROM spine.send_policy" in sql:
+                return ({"urgent_minutes": 30, "routine_minutes": 240, "minutes": 240},)
+            if "FROM spine.notices n JOIN spine.cards c" in sql:
+                return ("__rows__", [(CARD_ID, SUBJECT_ID, FIXED_NOW, True)])
+            if "INSERT INTO spine.escalation_tasks" in sql:
+                return (TASK_ID,)
+            if "UPDATE spine.cards SET stale_pending" in sql:
+                return None
+            if "INSERT INTO spine.event_staging" in sql:
+                return None
+            return ("__rows__", [])
+
+        conn_s = _TxTrackingConn(stale_handler, autocommit=False)
+        out_s = escalation.sweep_stale(conn_s, tenant_id=TENANT_A)
+        self.assertEqual(out_s["notice_tasks"], 1)
+        self.assertEqual(conn_s.savepoints, 0)
+        self.assertGreaterEqual(len(conn_s.top_level_txs), 7)
+        self.assertTrue(all(t["committed"] for t in conn_s.top_level_txs))
+        self.assertEqual(conn_s.info.transaction_status, TransactionStatus.IDLE)
+
+        # Caller-owned INTRANS is preserved by sweep_stale
+        conn_s_in = _TxTrackingConn(
+            stale_handler, autocommit=False, tx_status=TransactionStatus.INTRANS
+        )
+        escalation.sweep_stale(conn_s_in, tenant_id=TENANT_A)
+        self.assertEqual(
+            conn_s_in.info.transaction_status, TransactionStatus.INTRANS
+        )
+        self.assertEqual(conn_s_in.top_level_txs, [])
+        self.assertFalse(
+            any("SET TRANSACTION" in sql for sql, _, _, _ in conn_s_in.calls)
+        )
+
+        # 2. escalation.sweep_appeal_clocks on autocommit=False, IDLE
+        from decimal import Decimal
+
+        def appeal_handler(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if "FROM spine.send_policy" in sql:
+                return (Decimal("240"), 1)
+            if "FROM spine.appeals a LEFT JOIN spine.appeal_clocks" in sql:
+                return ("__rows__", [(TASK_ID, CARD_ID)])
+            if "FOR SHARE OF a" in sql:
+                return ("dean-rivera",)
+            if "SELECT a.routed_to FROM spine.appeals a" in sql:
+                return ("dean-rivera",)
+            if "INSERT INTO spine.appeal_clocks" in sql:
+                return (1,)
+            if "INSERT INTO spine.event_staging" in sql:
+                return None
+            raise AssertionError(f"Unexpected SQL: {sql}")
+
+        conn_a = _TxTrackingConn(appeal_handler, autocommit=False)
+        out_a = escalation.sweep_appeal_clocks(conn_a, tenant_id=TENANT_A)
+        self.assertEqual(out_a["escalated"], 1)
+        self.assertEqual(conn_a.savepoints, 0)
+        self.assertEqual(len(conn_a.top_level_txs), 2)
+        self.assertTrue(all(t["committed"] for t in conn_a.top_level_txs))
+        self.assertEqual(conn_a.info.transaction_status, TransactionStatus.IDLE)
+
+        # Caller-owned INTRANS preserved by sweep_appeal_clocks
+        conn_a_in = _TxTrackingConn(
+            appeal_handler, autocommit=False, tx_status=TransactionStatus.INTRANS
+        )
+        escalation.sweep_appeal_clocks(conn_a_in, tenant_id=TENANT_A)
+        self.assertEqual(
+            conn_a_in.info.transaction_status, TransactionStatus.INTRANS
+        )
+        self.assertEqual(conn_a_in.top_level_txs, [])
+        self.assertFalse(
+            any("SET TRANSACTION" in sql for sql, _, _, _ in conn_a_in.calls)
+        )
+
+        # 3. paging.sweep_pages on autocommit=False, IDLE (including real
+        #    anyone_can_read execution inside _no_seat_arm!)
+        def pages_handler(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if "FROM spine.send_policy" in sql:
+                return ({"minutes": 15},)
+            if "FROM spine.oncall_contacts" in sql:
+                return ("oncall-54f", "seam")
+            if "FROM spine.escalation_tasks t" in sql:
+                return ("__rows__", [(TASK_ID, CARD_ID, "notice_draft")])
+            if "INSERT INTO spine.pages" in sql:
+                return (PAGE_ID, FIXED_NOW)
+            if "INSERT INTO spine.event_staging" in sql:
+                return None
+            return ("__rows__", [])
+
+        conn_p = _TxTrackingConn(pages_handler, autocommit=False)
+        out_p = paging.sweep_pages(
+            conn_p,
+            tenant_id=TENANT_A,
+            window_at=lambda _m: "after_hours",
+            now=FIXED_NOW,
+        )
+        self.assertEqual(out_p["pages_sent"], 1)
+        self.assertEqual(conn_p.savepoints, 0)
+        self.assertGreaterEqual(len(conn_p.top_level_txs), 6)
+        self.assertTrue(all(t["committed"] for t in conn_p.top_level_txs))
+        self.assertEqual(conn_p.info.transaction_status, TransactionStatus.IDLE)
+
+        # Caller-owned INTRANS preserved by sweep_pages
+        conn_p_in = _TxTrackingConn(
+            pages_handler, autocommit=False, tx_status=TransactionStatus.INTRANS
+        )
+        paging.sweep_pages(
+            conn_p_in,
+            tenant_id=TENANT_A,
+            window_at=lambda _m: "after_hours",
+            now=FIXED_NOW,
+        )
+        self.assertEqual(
+            conn_p_in.info.transaction_status, TransactionStatus.INTRANS
+        )
+        self.assertEqual(conn_p_in.top_level_txs, [])
+        self.assertFalse(
+            any("SET TRANSACTION" in sql for sql, _, _, _ in conn_p_in.calls)
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -1018,6 +1217,10 @@ class Issue3293OrderingDatetimeRegimeJudgmentTest(unittest.TestCase):
             ("nan_unanswered", float("nan"), False),
             ("pos_inf_unanswered", float("inf"), False),
             ("neg_inf_unanswered", float("-inf"), False),
+            ("negative_float_unanswered", -1.0, False),
+            ("negative_small_unanswered", -1e-9, False),
+            ("negative_int_unanswered", -1, False),
+            ("negative_truthy_non_bool", -1.0, "not_a_bool_truthy"),
             ("bool_true_seconds", True, False),
             ("bool_false_seconds", False, False),
             ("none_seconds", None, False),
@@ -1042,6 +1245,7 @@ class Issue3293OrderingDatetimeRegimeJudgmentTest(unittest.TestCase):
         must_not_trip = (
             ("slow_true_answered", 10.0, True),
             ("nan_true_answered", float("nan"), True),
+            ("negative_true_answered", -1.0, True),
             ("fast_false_float", 0.249, False),
             ("fast_false_int_zero", 0, False),
             ("fast_truthy_non_bool", 0.0, "not_a_bool_truthy"),

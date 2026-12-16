@@ -261,6 +261,7 @@ class Judgment:
             return
         if (type(wire_seconds) not in (int, float)
                 or not math.isfinite(wire_seconds)
+                or wire_seconds < 0
                 or wire_seconds >= WIRE_BOUND):
             self.found = True
 
