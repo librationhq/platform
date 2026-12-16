@@ -237,8 +237,13 @@ def _configured_sms_url_parts() -> SplitResult | None:
     configured = os.environ.get(SMS_URL_ENV)
     if configured is None or not has_visible_character(configured):
         raise _misconfigured_signature()
-    stripped = configured.strip()
-    if any(ch.isspace() or ord(ch) < 0x20 or ord(ch) == 0x7F for ch in stripped):
+    if any(
+        ord(ch) < 0x20 or ord(ch) == 0x7F or ch in ("\u2028", "\u2029")
+        for ch in configured
+    ):
+        raise _misconfigured_signature()
+    stripped = configured.strip(" ")
+    if any(ch.isspace() for ch in stripped):
         raise _misconfigured_signature()
     try:
         stripped.encode("utf-8")

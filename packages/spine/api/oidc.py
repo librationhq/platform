@@ -661,9 +661,14 @@ def _connect_pinned_endpoints(
     start: float | None = None
     total_timeout: float | None = None
     if has_deadline:
-        if type(timeout) not in (int, float) or not math.isfinite(timeout) or timeout < 0:
+        if not _is_finite_number(timeout) or timeout < 0:
             raise ValueError("identity provider connect timeout is invalid")
-        total_timeout = float(timeout)
+        try:
+            total_timeout = float(timeout)
+        except OverflowError:
+            raise ValueError("identity provider connect timeout is invalid") from None
+        if not math.isfinite(total_timeout):
+            raise ValueError("identity provider connect timeout is invalid")
         start = time.monotonic()
 
     for idx, (family, socktype, proto, sockaddr) in enumerate(
@@ -743,19 +748,14 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 
 
 def _pin_host_header(req: urllib.request.Request, host_value: str) -> None:
-    """Clear any caller-supplied `Host` headers (any casing) before pinning."""
+    """Refuse non-exact-str header names and clear any caller-supplied `Host`
+    headers (any casing) before pinning."""
     for mapping in (req.headers, req.unredirected_hdrs):
-        for key in [
-            k
-            for k in mapping
-            if isinstance(k, str)
-            and (
-                str.__getitem__(k, slice(None)).lower() == "host"
-                or k.lower() == "host"
-                or k.title() == "Host"
-            )
-        ]:
-            del mapping[key]
+        for k in list(mapping):
+            if type(k) is not str:
+                raise ValueError("identity provider request header name must be str")
+            if k.lower() == "host":
+                del mapping[k]
     req.add_unredirected_header("Host", host_value)
 
 

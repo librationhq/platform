@@ -192,7 +192,6 @@ import hashlib
 import hmac
 import json
 import logging
-import math
 import os
 import secrets
 import time
@@ -396,7 +395,7 @@ def _verify_token(token: str) -> dict | None:
     if not isinstance(payload, dict):
         return None
     exp = payload.get("exp")
-    if type(exp) not in (int, float) or not math.isfinite(exp) or exp < time.time():
+    if not oidc._is_finite_number(exp) or exp < time.time():
         return None
     return payload
 

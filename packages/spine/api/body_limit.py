@@ -52,6 +52,14 @@ def _require_non_negative_int(value: object, *, name: str) -> int:
     return value
 
 
+def _exact_str(value: object) -> str:
+    if type(value) is str:
+        return value
+    if isinstance(value, str):
+        return str.__getitem__(value, slice(None))
+    return ""
+
+
 def _exact_bytes(value: object) -> bytes:
     """Return an exact built-in `bytes` object for an ASGI body chunk without
     trusting subclass `__len__`, `__bool__`, `__bytes__`, or `__buffer__`."""
@@ -63,19 +71,23 @@ def _exact_bytes(value: object) -> bytes:
         return bytes.__getitem__(value, slice(None))
     if type(value) is bytearray:
         return bytes(value)
+    if isinstance(value, bytearray):
+        return bytes(bytearray.__getitem__(value, slice(None)))
     if type(value) is memoryview:
-        return value.tobytes()
+        try:
+            return value.tobytes()
+        except ValueError:
+            raise TypeError("released memoryview is not readable") from None
     raise TypeError("request body chunk must be bytes")
 
 
 def _effective_path(scope: dict) -> str:
-    raw_path = scope.get("path")
-    path = raw_path if type(raw_path) is str else ""
+    path = _exact_str(scope.get("path"))
     if "app_root_path" in scope and scope["app_root_path"] is not None:
         raw_root = scope["app_root_path"]
     else:
         raw_root = scope.get("root_path")
-    root = raw_root.rstrip("/") if type(raw_root) is str else ""
+    root = _exact_str(raw_root).rstrip("/")
     if root and (path == root or path.startswith(root + "/")):
         path = path[len(root):]
     normalized = path.rstrip("/")
@@ -110,12 +122,14 @@ def check_content_length(
     for k, v in headers:
         try:
             key = _exact_bytes(k)
-        except TypeError:
+        except (TypeError, ValueError):
+            if isinstance(k, memoryview):
+                return (400, INVALID_CONTENT_LENGTH_DETAIL)
             continue
         if key.lower() == b"content-length":
             try:
                 values.append(_exact_bytes(v))
-            except TypeError:
+            except (TypeError, ValueError):
                 return (400, INVALID_CONTENT_LENGTH_DETAIL)
     if not values:
         return None
@@ -207,7 +221,7 @@ class RequestBodyLimitMiddleware:
         )
 
     async def __call__(self, scope, receive, send) -> None:
-        if scope.get("type") != "http":
+        if _exact_str(scope.get("type")) != "http":
             await self.app(scope, receive, send)
             return
 
@@ -216,7 +230,7 @@ class RequestBodyLimitMiddleware:
             default_max_bytes=self.default_max_bytes,
             handoff_max_bytes=self.handoff_max_bytes,
         )
-        head_only = (scope.get("method") or "").upper() == "HEAD"
+        head_only = _exact_str(scope.get("method")).upper() == "HEAD"
 
         err = check_content_length(scope.get("headers") or (), max_bytes)
         if err is not None:

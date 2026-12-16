@@ -396,6 +396,17 @@ class SessionToken3432Tests(unittest.TestCase):
                     signed = f"{msg}.{session._sign(msg)}"
                     self.assertIsNone(session._verify_token(signed))
 
+            # [P1-3]: 400-digit valid JSON int `exp` (10**400) must not crash with OverflowError.
+            huge_exp_raw = (
+                f'{{"op":"{OPERATOR_ID}","tid":"{TENANT_ID}",'
+                f'"sid":"{VICTIM_SID}","exp":{10**400}}}'
+            ).encode("utf-8")
+            huge_msg = session._b64e(huge_exp_raw)
+            huge_signed = f"{huge_msg}.{session._sign(huge_msg)}"
+            verified_huge = session._verify_token(huge_signed)
+            self.assertIsNotNone(verified_huge)
+            self.assertEqual(verified_huge["exp"], 10**400)
+
 
 # ── #3433: webhook_auth.py str/bytes subclass forgery & non-str fail-closed ─
 class WebhookAuth3433Tests(unittest.TestCase):
@@ -576,6 +587,12 @@ class WebhookUrlValidation3434Tests(unittest.TestCase):
             ("leading_zero_port", "https://hook.example.edu:0443/webhooks/sms/inbound"),
             ("ipv6_port_zero", "https://[::1]:0/webhooks/sms/inbound"),
             ("ipv6_empty_port", "https://[::1]:/webhooks/sms/inbound"),
+            ("leading_cr", "\rhttps://hook.example.edu/webhooks/sms/inbound"),
+            ("trailing_lf", "https://hook.example.edu/webhooks/sms/inbound\n"),
+            ("trailing_us", "https://hook.example.edu/webhooks/sms/inbound\x1f"),
+            ("leading_ls", "\u2028https://hook.example.edu/webhooks/sms/inbound"),
+            ("trailing_ps", "https://hook.example.edu/webhooks/sms/inbound\u2029"),
+            ("leading_tab", "\thttps://hook.example.edu/webhooks/sms/inbound"),
         )
         for label, bad_url in bad_urls:
             with self.subTest(case=label):
@@ -690,6 +707,57 @@ class BodyLimit3436Tests(unittest.TestCase):
             body_limit.HANDOFF_MAX_BODY_BYTES,
         )
 
+        # [P1-1]: str subclasses in scope["path"] / scope["root_path"] / scope["method"]
+        # must NOT drop to "" and widen the 16 KiB handoff cap to 256 KiB or crash/spoof HEAD.
+        class EvilPathStr(_SpoofStr):
+            def rstrip(self, chars: str | None = None) -> str:
+                return "/api/reports"
+
+        class EvilMethodStr(_SpoofStr):
+            def upper(self) -> str:
+                return "HEAD"
+
+        evil_path = EvilPathStr(handoff_routes[0])
+        evil_scope = {"type": "http", "path": evil_path, "root_path": ""}
+        self.assertEqual(body_limit._effective_path(evil_scope), handoff_routes[0])
+        self.assertEqual(
+            body_limit.max_body_bytes_for_scope(evil_scope),
+            body_limit.HANDOFF_MAX_BODY_BYTES,
+        )
+        status_evil_path, _hdrs_ep, raw_ep, calls_ep = _run_asgi(
+            api.app,
+            "POST",
+            evil_path,
+            headers=[
+                (b"content-type", b"application/json"),
+                (b"content-length", str(body_limit.HANDOFF_MAX_BODY_BYTES + 1).encode("ascii")),
+            ],
+            chunks=[b"{}"],
+        )
+        self.assertEqual(status_evil_path, 413, raw_ep)
+        self.assertEqual(calls_ep, 0)
+
+        # Non-str method does not raise AttributeError; EvilMethodStr("POST") does not spoof HEAD.
+        status_non_str_m, _h_m, raw_m, _c_m = _run_asgi(
+            api.app,
+            123,  # type: ignore[arg-type]
+            "/api/reports",
+            headers=[(b"content-length", str(body_limit.DEFAULT_MAX_BODY_BYTES + 1).encode("ascii"))],
+            chunks=[b"{}"],
+        )
+        self.assertEqual(status_non_str_m, 413)
+        self.assertEqual(json.loads(raw_m), {"detail": body_limit.TOO_LARGE_DETAIL})
+
+        status_spoof_head, _h_sh, raw_sh, _c_sh = _run_asgi(
+            api.app,
+            EvilMethodStr("POST"),
+            "/api/reports",
+            headers=[(b"content-length", str(body_limit.DEFAULT_MAX_BODY_BYTES + 1).encode("ascii"))],
+            chunks=[b"{}"],
+        )
+        self.assertEqual(status_spoof_head, 413)
+        self.assertEqual(json.loads(raw_sh), {"detail": body_limit.TOO_LARGE_DETAIL})
+
     def test_lying_bytes_cannot_bypass_middleware_or_read_bounded_body(self):
         class LyingBytes(_SpoofBytes):
             def __len__(self) -> int:
@@ -778,6 +846,41 @@ class BodyLimit3436Tests(unittest.TestCase):
                             Request({"type": "http", "headers": []}), max_bytes=bad_cap
                         )
                     )
+
+        # 5) [P2-1]: bytearray subclass header keys and released memoryview fail closed cleanly.
+        class EvilBA(bytearray):
+            def __len__(self) -> int:
+                return 1
+
+            def __bool__(self) -> bool:
+                return False
+
+            def __buffer__(self, _flags: int):
+                return memoryview(b"x")
+
+        self.assertEqual(
+            body_limit.check_content_length(
+                [(EvilBA(b"content-length"), b"9999999")],
+                body_limit.DEFAULT_MAX_BODY_BYTES,
+            ),
+            (413, body_limit.TOO_LARGE_DETAIL),
+        )
+        released_mv = memoryview(b"123")
+        released_mv.release()
+        self.assertEqual(
+            body_limit.check_content_length(
+                [(b"content-length", released_mv)],
+                body_limit.DEFAULT_MAX_BODY_BYTES,
+            ),
+            (400, body_limit.INVALID_CONTENT_LENGTH_DETAIL),
+        )
+        self.assertEqual(
+            body_limit.check_content_length(
+                [(released_mv, b"123")],
+                body_limit.DEFAULT_MAX_BODY_BYTES,
+            ),
+            (400, body_limit.INVALID_CONTENT_LENGTH_DETAIL),
+        )
 
     def test_streamed_head_413_returns_empty_body_through_fastapi_exception_middleware(self):
         mini = FastAPI()
@@ -965,6 +1068,14 @@ class Oidc3437Tests(unittest.TestCase):
                     "idp.example.edu", 443, allow_ip=oidc._is_public_unicast_ip
                 )
 
+        # 4) [P1-4]: EvilTimeout metaclass spoof and huge int (10**400) raise ValueError, never OverflowError.
+        for bad_timeout in (_SpoofInt(5), 10**400, True, False, -1.0, float("nan"), float("inf")):
+            with self.subTest(bad_timeout=repr(bad_timeout)):
+                with self.assertRaises(ValueError):
+                    oidc._connect_pinned_endpoints(
+                        endpoints_32[:1], timeout=bad_timeout, source_address=None
+                    )
+
     def test_pinned_https_handler_strips_caller_supplied_host_headers(self):
         ok_body = b'{"keys":[]}'
         ok_http = (
@@ -1018,6 +1129,35 @@ class Oidc3437Tests(unittest.TestCase):
                 ]
                 self.assertEqual(host_lines, ["idp.example.edu"], head)
                 self.assertNotIn(b"evil.attacker.example", wire)
+
+        # [P1-2]: bytes header names and str-subclass header names (e.g. .encode()->b"Host")
+        # must be refused outright so a second Host header cannot be smuggled onto the wire.
+        class EvilHeaderStr(_SpoofStr):
+            def encode(self, encoding: str = "utf-8", errors: str = "strict") -> bytes:
+                return b"Host"
+
+        for label, bad_key, bad_val in (
+            ("bytes_host_key", b"host", b"evil.attacker.example"),
+            ("evil_str_header_key", EvilHeaderStr("X-Safe"), "evil.attacker.example"),
+        ):
+            with self.subTest(case=label):
+                fake_ctx = _FakeTlsContext()
+                handler = oidc._PinnedHTTPSHandler(context=fake_ctx)
+                opener = urllib.request.build_opener(handler)
+                req = urllib.request.Request("https://idp.example.edu/jwks")
+                req.headers[bad_key] = bad_val  # type: ignore[index]
+                with (
+                    mock.patch.object(
+                        socket, "getaddrinfo", return_value=[_addrinfo_v4(PUBLIC_IPV4, 443)]
+                    ),
+                    mock.patch.object(
+                        socket,
+                        "socket",
+                        side_effect=AssertionError("socket must not open on non-str header name"),
+                    ),
+                ):
+                    with self.assertRaises(ValueError):
+                        opener.open(req, timeout=2.0)
 
     def test_four_remaining_rfc6890_anycast_subnets_blocked(self):
         blocked = (
