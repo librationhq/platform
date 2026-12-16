@@ -92,8 +92,18 @@ class MountConsole405RegressionTest(unittest.TestCase):
             ("POST", "/ask/nonexistent/sub"),
             ("PUT", "/ask/nonexistent/sub"),
             ("DELETE", "/ask/nonexistent/sub"),
-            ("HEAD", "/ask/nonexistent/sub"),
             ("OPTIONS", "/ask/nonexistent/sub"),
+        )
+        # #3456: `/ask/` is not in `_MACHINE_PREFIXES` so `HEAD /ask/nonexistent/sub`
+        # matches `console_spa` (200, empty body, no Allow, DoorPolicy headers),
+        # matching `GET /ask/nonexistent/sub`.
+        head_ask = self.client.head("/ask/nonexistent/sub", headers=HTML)
+        self.assertEqual(head_ask.status_code, 200)
+        self.assertNotIn("allow", head_ask.headers)
+        self.assertEqual(head_ask.content, b"")
+        self.assertEqual(
+            {k: head_ask.headers.get(k) for k in ask_door.HEADERS},
+            dict(ask_door.HEADERS),
         )
         for headers_name, headers in (("json", JSON), ("html", HTML), ("none", {})):
             for method, path in cases:
@@ -126,15 +136,15 @@ class MountConsole405RegressionTest(unittest.TestCase):
                     reply = self.client.request(method, path, headers=JSON)
                     self._assert_flat_json_404(reply, method, f"{method} {path} (json)")
 
-        for accept_name, headers, expected_ct in (
-            ("html", HTML, "text/html"),
-            ("json", JSON, "application/json"),
-        ):
+        # #3456: `console_spa` accepts GET and HEAD so live SPA paths return
+        # 200 with empty body on HEAD (matching GET) without a spurious 405/Allow.
+        for accept_name, headers in (("html", HTML), ("json", JSON)):
             with self.subTest(method="HEAD", accept=accept_name):
                 reply = self.client.head("/no-such-page", headers=headers)
-                self.assertEqual(reply.status_code, 404)
+                self.assertEqual(reply.status_code, 200)
                 self.assertNotIn("allow", reply.headers)
-                self.assertTrue(reply.headers["content-type"].startswith(expected_ct))
+                self.assertTrue(reply.headers["content-type"].startswith("text/html"))
+                self.assertEqual(reply.content, b"")
 
     def test_valid_spa_get_routes_and_static_assets_still_serve_200(self):
         for path in ("/", "/console", "/queue", "/cards/fictional-123", "/n/"):

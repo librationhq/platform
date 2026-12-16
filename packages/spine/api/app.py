@@ -32,7 +32,13 @@ import psycopg
 from fastapi import Depends, FastAPI, HTTPException, Path as PathParam, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    PlainTextResponse,
+    Response,
+)
 from fastapi.staticfiles import StaticFiles
 from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_serializer, model_validator)
@@ -67,10 +73,33 @@ _MAX_VALIDATION_ERRORS = 20
 app = FastAPI(title="Libration spine", version="0.1.0")
 
 
+def _require_canonical_uuid(value: object, *, field: str) -> str:
+    """Validate `value` as a canonical PostgreSQL UUID (`str` or initialized
+    `uuid.UUID`), converting uninitialized/forged `object.__new__(uuid.UUID)`
+    and non-`str` values into fail-closed `ValueError` without invoking
+    untrusted `__repr__` (#3286, #3457, #3482)."""
+    if type(value) is uuid.UUID:
+        try:
+            raw_int = value.int
+        except AttributeError:
+            raise ValueError(f"{field} must be a valid UUID") from None
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(f"{field} must be a valid UUID")
+        return str(uuid.UUID(int=raw_int))
+    if type(value) is not str:
+        raise ValueError(f"{field} must be a valid UUID")
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(f"{field} must be a valid UUID") from None
+
+
 def _env_tenant_id() -> str:
     """Read and canonicalize `SPINE_TENANT_ID` as an exact primitive `str`
-    UUID before any SQL, GUC, or HMAC framing (#3286)."""
-    return require_canonical_uuid(os.environ["SPINE_TENANT_ID"], field="tenant_id")
+    UUID before any SQL, GUC, or HMAC framing (#3286, #3457)."""
+    return _require_canonical_uuid(
+        os.environ["SPINE_TENANT_ID"], field="SPINE_TENANT_ID"
+    )
 
 
 def _tx_status(conn) -> psycopg.pq.TransactionStatus | None:
@@ -230,11 +259,34 @@ def _prefers_html(request: Request, default_media: str) -> bool:
 
 
 def _app_root_path(request: Request) -> str:
-    return request.scope.get("app_root_path", request.scope.get("root_path", "")).rstrip("/")
+    root = request.scope.get("root_path")
+    if type(root) is str:
+        cleaned = str.rstrip(root, "/")
+        if cleaned:
+            target = request.scope.get("app")
+            if target is not None and request.scope.get("route") is None:
+                for route in getattr(target, "routes", ()):
+                    if getattr(route, "app", None) is None:
+                        continue
+                    mount_path = getattr(route, "path", None)
+                    if type(mount_path) is str:
+                        mount_clean = str.rstrip(mount_path, "/")
+                        if mount_clean and (
+                            cleaned == mount_clean
+                            or cleaned.endswith(mount_clean)
+                        ):
+                            return cleaned[: -len(mount_clean)]
+            return cleaned
+    app_root = request.scope.get("app_root_path")
+    if type(app_root) is str:
+        cleaned = str.rstrip(app_root, "/")
+        if cleaned:
+            return cleaned
+    return ""
 
 
 def _mounted_console_index(target: FastAPI) -> Path | None:
-    for route in reversed(target.routes):
+    for route in target.routes:
         index = getattr(getattr(route, "endpoint", None), "_console_index", None)
         if index is not None:
             return index
@@ -259,19 +311,30 @@ def _report_form_available(request: Request) -> bool:
     return not _app_root_path(request) and index is not None and index.is_file()
 
 
+def _head_response(request: Request, response: Response) -> Response:
+    if request.method != "HEAD":
+        return response
+    return Response(
+        b"",
+        status_code=response.status_code,
+        headers=dict(response.headers),
+    )
+
+
 @app.exception_handler(StarletteHTTPException)
 async def browser_http_error(request: Request, exc: StarletteHTTPException):
     if exc.status_code == HTTPStatus.BAD_REQUEST:
         auth_refusal = await _webhook_auth_override(request)
         if auth_refusal is not None:
-            return auth_refusal
-    # Issue #2262: `console_spa` is a GET-only `/{spa_path:path}` catch-all
-    # registered last so real routes match first and the route census keeps
-    # seeing one stock APIRoute. When no earlier route matched and a non-GET
-    # request falls through to `console_spa`, Starlette records Match.PARTIAL
-    # and raises 405 + `Allow: GET` before `console_spa` runs. Turn that
-    # catch-all-only partial match back into a plain 404 (no `Allow` header)
-    # so machine misses stay flat JSON 404 and browser misses stay 404.
+            return _head_response(request, auth_refusal)
+    # Issue #2262 / #3456: `console_spa` is a GET/HEAD `/{spa_path:path}`
+    # catch-all registered last so real routes match first and the route census
+    # keeps seeing one stock APIRoute. When no earlier route matched and a
+    # non-GET/HEAD request falls through to `console_spa`, Starlette records
+    # Match.PARTIAL and raises 405 + `Allow: GET, HEAD` before `console_spa`
+    # runs. Turn that catch-all-only partial match back into a plain 404 (no
+    # `Allow` header) so machine misses stay flat JSON 404 and browser misses
+    # stay 404.
     if (exc.status_code == HTTPStatus.METHOD_NOT_ALLOWED
             and exc.detail == HTTPStatus.METHOD_NOT_ALLOWED.phrase
             and getattr(request.scope.get("endpoint"), "_console_index", None) is not None):
@@ -282,23 +345,39 @@ async def browser_http_error(request: Request, exc: StarletteHTTPException):
     }
     if (exc.status_code in headlines and exc.detail == HTTPStatus(exc.status_code).phrase
             and _wants_member_error_page(request, "application/json")):
-        return HTMLResponse(
-            receipt_door.browser_error_page(headlines[exc.status_code],
-                                            report_form=_report_form_available(request)),
-            status_code=exc.status_code, headers={**_PAGE_HEADERS, **(exc.headers or {})},
+        return _head_response(
+            request,
+            HTMLResponse(
+                receipt_door.browser_error_page(
+                    headlines[exc.status_code],
+                    report_form=_report_form_available(request),
+                ),
+                status_code=exc.status_code,
+                headers={**_PAGE_HEADERS, **(exc.headers or {})},
+            ),
         )
-    return await http_exception_handler(request, exc)
+    return _head_response(request, await http_exception_handler(request, exc))
 
 
 @app.exception_handler(Exception)
 async def browser_server_error(request: Request, _exc: Exception):
     if _wants_member_error_page(request, "text/plain"):
-        return HTMLResponse(
-            receipt_door.browser_error_page("Something went wrong here", unavailable=True,
-                                            report_form=_report_form_available(request)),
-            status_code=500, headers=_PAGE_HEADERS,
+        return _head_response(
+            request,
+            HTMLResponse(
+                receipt_door.browser_error_page(
+                    "Something went wrong here",
+                    unavailable=True,
+                    report_form=_report_form_available(request),
+                ),
+                status_code=500,
+                headers=_PAGE_HEADERS,
+            ),
         )
-    return PlainTextResponse(HTTPStatus.INTERNAL_SERVER_ERROR.phrase, status_code=500)
+    return _head_response(
+        request,
+        PlainTextResponse(HTTPStatus.INTERNAL_SERVER_ERROR.phrase, status_code=500),
+    )
 
 
 def _openapi() -> dict:
@@ -968,6 +1047,36 @@ def report_read(receipt: str) -> HTMLResponse:
                                 tenant_id=tenant_id, subjects={"report": [report_id]})
 
 
+def _is_form_urlencoded_utf8(headers) -> bool:
+    values = headers.getlist("content-type")
+    if len(values) != 1:
+        return False
+    raw = values[0]
+    if type(raw) is not str or not raw.isascii():
+        return False
+    parts = raw.split(";")
+    media = str.strip(parts[0], " \t").lower()
+    if media != "application/x-www-form-urlencoded":
+        return False
+    seen_charset = False
+    for param in parts[1:]:
+        cleaned = str.strip(param, " \t")
+        if not cleaned:
+            continue
+        name, sep, val = cleaned.partition("=")
+        if not sep:
+            return False
+        key = str.strip(name, " \t").lower()
+        if key == "charset":
+            if seen_charset:
+                return False
+            seen_charset = True
+            norm = str.strip(val, " \t").lower()
+            if norm not in ("utf-8", '"utf-8"'):
+                return False
+    return True
+
+
 @app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
 async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     """HER LINK MAY FILE ONE — the founder's ruling 261 of 2026-10-13
@@ -1004,9 +1113,33 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
     is said at ERROR, never passed silently.)"""
     # `req`, not `request`: test_notice_templates.OnlyReader matches source text
     req = request
-    fields = parse_qs((await req.body()).decode("utf-8", "replace"))
-    return await run_in_threadpool(_contest_from_page, receipt,
-                                   (fields.get("why") or [""])[0])
+    if not _is_form_urlencoded_utf8(req.headers):
+        raise HTTPException(
+            status_code=415,
+            detail="Content-Type must be application/x-www-form-urlencoded.",
+        )
+    raw_body = await req.body()
+    try:
+        decoded = raw_body.decode("utf-8", "strict")
+        fields = parse_qs(
+            decoded,
+            keep_blank_values=True,
+            encoding="utf-8",
+            errors="strict",
+        )
+    except UnicodeDecodeError:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid form encoding.",
+        ) from None
+    why_values = fields.get("why")
+    if why_values is not None and len(why_values) > 1:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid report input.",
+        )
+    why = why_values[0] if why_values else ""
+    return await run_in_threadpool(_contest_from_page, receipt, why)
 
 
 def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
@@ -1583,10 +1716,13 @@ NOTICE_DRAFTS = {
 
 def _sms_keyword(text: str) -> str:
     """Single-word ASCII SMS consent/help keyword, aligned with
-    `consent_commands.is_stop_all` (`consent_commands.SEP` whitespace and
-    ASCII-only letters so Unicode `.upper()` never folds U+017F/U+0131 into
-    STOP/START/YES/INFO; issue #2578)."""
-    stripped = text.strip(consent_commands.SEP)
+    `consent_commands.is_stop_all` (`type(text) is str`,
+    `consent_commands.SEP` whitespace, and ASCII-only letters so Unicode
+    `.upper()` never folds U+017F/U+0131 into STOP/START/YES/INFO;
+    issues #2578, #3454)."""
+    if type(text) is not str:
+        return ""
+    stripped = str.strip(text, consent_commands.SEP)
     if not stripped or not stripped.isascii() or not stripped.isalpha():
         return ""
     return stripped.upper()
@@ -1830,7 +1966,12 @@ def email_events(
     endpoint suppressed in `channel_suppressions` and the row `failed`.
     """
     tenant_id = _env_tenant_id()
-    status = ESP_EVENTS.get(body.event.strip().lower())
+    normalized_event = str.strip(body.event, " \t")
+    status = (
+        ESP_EVENTS.get(normalized_event.lower())
+        if normalized_event.isascii()
+        else None
+    )
     if status is None:
         raise HTTPException(
             422, "unknown ESP event — this record knows only "
@@ -2075,6 +2216,9 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
                 "  AND a.approval_id = n.approval_id "
                 "  AND a.card_id = n.card_id "
                 "  AND NOT (a.artifact ? 'ride_back') "
+                "  AND n.state IN ('draft', 'pending_approval', 'approved', "
+                "    'dispatching', 'notice_active', 'notice_resolved', "
+                "    'expired', 'dispatch_expired') "
                 "WHERE d.tenant_id = %s AND d.page_token = %s",
                 (tenant_id, canonical_token))
             row = cur.fetchone()
@@ -2126,6 +2270,12 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
         # the miss above runs exactly what it ran before (no oracle moves).
         said = _notice_words(conn, tenant_id, delivery_id, notice_state,
                              approver_ref is not None)
+        if (
+            (notice_state in LIVE_STATES or notice_state in SHOWN_WHEN_OVER)
+            and said.words is None
+            and said.withheld != "corrected"
+        ):
+            approver_ref, approved_at = None, None
         counted = False
         if not over:
             # **THE RECORD NEVER COSTS THE READER THE PAGE.** Everything
@@ -2204,6 +2354,9 @@ _NOTICE_WORDS = (
     "  AND a.approval_id = n.approval_id "
     "  AND a.card_id = n.card_id "
     "  AND NOT (a.artifact ? 'ride_back') "
+    "  AND n.state IN ('draft', 'pending_approval', 'approved', "
+    "    'dispatching', 'notice_active', 'notice_resolved', "
+    "    'expired', 'dispatch_expired') "
     "WHERE d.tenant_id = %s AND d.delivery_id = %s")
 
 #: The class each refusal is logged under, read from its type (never from
@@ -2372,9 +2525,9 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     and no increment is lost — and `RETURNING` tells THIS caller whether
     it was the one that filled the moment.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    delivery_id = require_canonical_uuid(delivery_id, field="delivery_id")
-    card_id = require_canonical_uuid(card_id, field="card_id")
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    delivery_id = _require_canonical_uuid(delivery_id, field="delivery_id")
+    card_id = _require_canonical_uuid(card_id, field="card_id")
     # §5.7: the domain mutation and its proof-event staging commit in ONE
     # transaction — two autocommit statements left a counted fetch the
     # chain never learned, and made "was not added" false after the count
@@ -2389,12 +2542,17 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
             raise
         # Acquire the row lock BEFORE reading `clock_timestamp()` so both
         # Q-28 prefetch suppression and `first_fetched_at` observe a single
-        # post-lock instant rather than frozen pre-lock `now()` (#3128).
+        # post-lock instant rather than frozen pre-lock `now()` (#3128), and
+        # prove `delivery_id` belongs to `card_id` with a live `page_token`
+        # before incrementing or staging `delivery.page_fetched` (#3482).
         cur.execute(
             "SELECT 1 FROM spine.delivery_projections d "
+            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
+            "  AND n.notice_id = d.notice_id AND n.card_id = %s "
             "WHERE d.tenant_id = %s AND d.delivery_id = %s "
-            "FOR UPDATE",
-            (tenant_id, delivery_id))
+            "  AND d.page_token IS NOT NULL "
+            "FOR UPDATE OF d",
+            (card_id, tenant_id, delivery_id))
         if cur.fetchone() is None:
             return False
         cur.execute(
@@ -2404,6 +2562,7 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
             "fetch_count = d.fetch_count + 1 "
             "FROM ts "
             "WHERE d.tenant_id = %s AND d.delivery_id = %s "
+            "AND d.page_token IS NOT NULL "
             # THE ANCHOR, NULL-SAFE AND STATELESS (0089). Written as
             # `IS NULL OR <=` rather than `NOT (> ...)` because a NULL
             # anchor makes the negated form NULL — which no row matches —
@@ -2457,9 +2616,9 @@ def _notice_html(owner_ref, expiry, approver_ref, approved_at,
     if over_by_state == UNKNOWN_STATE:
         # No ending to report and none invented — the "shown so the record
         # does not vanish" line below would imply an ending happened.
-        banner = f"<p><strong>{over_by_state}</strong></p>"
+        banner = f"<p><strong>{esc(over_by_state)}</strong></p>"
     elif over_by_state is not None:
-        banner = f"<p><strong>{over_by_state}</strong>{kept}</p>"
+        banner = f"<p><strong>{esc(over_by_state)}</strong>{kept}</p>"
     elif expired_by_clock:
         banner = ("<p><strong>This notice has expired</strong> — it expired "
                   f"on {esc(expiry)}.{kept}</p>")
@@ -2547,7 +2706,12 @@ def _said_html(said: "_Said") -> str:
     if said.words is None:
         if not said.fictional:
             return ""
-        return receipt_door._drafted(NOTICE_DRAFTS[said.withheld])
+        draft = (
+            NOTICE_DRAFTS.get(said.withheld, NOTICE_DRAFTS["cannot"])
+            if type(said.withheld) is str
+            else NOTICE_DRAFTS["cannot"]
+        )
+        return receipt_door._drafted(draft)
     label, named = "", ""
     if said.fictional:
         label = (f"<p><span id=words>{html.escape(NOTICE_DRAFTS['label'])}"
@@ -2668,13 +2832,16 @@ def _email_stop_html(title: str, *lines: str, button: bool) -> HTMLResponse:
     """The opt-out's page, the notice page's shape: server-rendered, no
     script, no address and no person on it (a forwarded email forwards the
     link), and the capability kept out of any Referer."""
+    escaped_title = html.escape(str(title), quote=True)
     return HTMLResponse(
         "<!doctype html><html lang=en><meta charset=utf-8>"
         "<meta name=viewport content='width=device-width,initial-scale=1'>"
-        f"<title>{title}</title>"
+        f"<title>{escaped_title}</title>"
         "<body style='font:16px/1.5 system-ui;margin:2rem auto;max-width:34rem'>"
-        f"<h1>{title}</h1>"
-        + "".join(f"<p>{line}</p>" for line in lines)
+        f"<h1>{escaped_title}</h1>"
+        + "".join(
+            f"<p>{html.escape(str(line), quote=True)}</p>" for line in lines
+        )
         + ("<form method=post><button type=submit>Stop routine email"
            "</button></form>" if button else "")
         + "<p>If this is an emergency, call 911.</p></body></html>",
@@ -2866,7 +3033,11 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
                  StaticFiles(directory=dist / "assets", check_dir=False),
                  name="console-assets")
 
-    @target.get("/{spa_path:path}", include_in_schema=False)
+    @target.api_route(
+        "/{spa_path:path}",
+        methods=["GET", "HEAD"],
+        include_in_schema=False,
+    )
     def console_spa(spa_path: str) -> FileResponse:
         """The SPA shell for a client-routed path — `/console`,
         `/emergency-help`, and deep links like `/console/cards/{id}` that
@@ -2897,10 +3068,15 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         return FileResponse(index)
 
     console_spa._console_index = index
+    rebuild = False
     if target.exception_handlers.get(StarletteHTTPException) in (None, http_exception_handler):
         target.exception_handlers[StarletteHTTPException] = browser_http_error
-        if target.middleware_stack is not None:
-            target.middleware_stack = None
+        rebuild = True
+    if target.exception_handlers.get(Exception) is None and target.exception_handlers.get(500) is None:
+        target.exception_handlers[Exception] = browser_server_error
+        rebuild = True
+    if rebuild and target.middleware_stack is not None:
+        target.middleware_stack = None
 
 
 # **THE LAST STATEMENT IN THIS MODULE, BY LAW OF THE PARAGRAPH ABOVE.** Adding
