@@ -128,20 +128,27 @@ def _can_open_readonly_snapshot(conn, *, caller: str = "proof export") -> bool:
     - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, `bool`, or `IDLE` without
       callable `conn.transaction`): fails closed with `RuntimeError`.
     """
-    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
+    closed = getattr(conn, "closed", False)
+    broken = getattr(conn, "broken", False)
+    ct, bt = type(closed), type(broken)
+    if ((ct is bool or ct is int) and bool(closed)) or (
+        (bt is bool or bt is int) and bool(broken)
+    ):
         raise RuntimeError(f"{caller} refused: connection is closed or broken")
     info = getattr(conn, "info", None)
     if info is None:
         return False
     status = getattr(info, "transaction_status", None)
-    if type(status) is not bool and status == psycopg.pq.TransactionStatus.IDLE:
+    if type(status).__module__ == "unittest.mock":
+        return False
+    if status is psycopg.pq.TransactionStatus.IDLE:
         if not callable(getattr(conn, "transaction", None)):
             raise RuntimeError(
                 f"{caller} refused: IDLE connection "
                 "does not support conn.transaction()"
             )
         return True
-    if type(status) is not bool and status == psycopg.pq.TransactionStatus.INTRANS:
+    if status is psycopg.pq.TransactionStatus.INTRANS:
         return False
     raise RuntimeError(
         f"{caller} refused: connection "

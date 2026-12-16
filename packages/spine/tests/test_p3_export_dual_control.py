@@ -1390,23 +1390,40 @@ class ExportDualControlWiringTests(unittest.TestCase):
                     )
                 self.assertIn("terminal seal verification refused", str(ctx_term.exception))
 
-        # (b) MagicMock without explicit closed/broken=True still works (not truthy-trapped).
+        # (b) MagicMock without explicit closed/broken=True still works (not truthy-trapped),
+        #     both when info is None and when info is a default MagicMock.
         mock_conn = MagicMock()
         mock_conn.info = None
         self.assertFalse(export_mod._can_open_readonly_snapshot(mock_conn))
+        mock_conn_default_info = MagicMock()
+        self.assertFalse(export_mod._can_open_readonly_snapshot(mock_conn_default_info))
 
-        # (c) bool False (which compares == TransactionStatus.IDLE == 0!) and bool True
-        #     MUST refuse with RuntimeError rather than silently bypassing as IDLE/INTRANS.
-        for bool_status in (False, True):
-            with self.subTest(transaction_status=bool_status):
-                conn_bool = self.db.open_session(T1)
-                conn_bool.info = SimpleNamespace(transaction_status=bool_status)
+        # (c) int closed=1 / broken=1 (libpq/psycopg2 style) also refuse fail-closed.
+        for attr in ("closed", "broken"):
+            with self.subTest(int_flag=attr):
+                bad_int_conn = self.db.open_session(T1)
+                setattr(bad_int_conn, attr, 1)
+                with self.assertRaises(RuntimeError) as ctx_i:
+                    export_mod.export_card(bad_int_conn, tenant_id=T1, card_id=CARD_1)
+                self.assertIn("proof export refused", str(ctx_i.exception))
+                with self.assertRaises(RuntimeError) as ctx_it:
+                    export_mod.verify_export_for_terminal_seal(
+                        bad_int_conn, tenant_id=T1, card_id=CARD_1
+                    )
+                self.assertIn("terminal seal verification refused", str(ctx_it.exception))
+
+        # (d) bool False/True and raw numeric values (0, 2, 0.0, 2.0) that compare ==
+        #     to IntEnum TransactionStatus.IDLE/INTRANS MUST refuse with RuntimeError!
+        for bad_status in (False, True, 0, 2, 0.0, 2.0):
+            with self.subTest(transaction_status=repr(bad_status)):
+                conn_bad = self.db.open_session(T1)
+                conn_bad.info = SimpleNamespace(transaction_status=bad_status)
                 with self.assertRaises(RuntimeError) as ctx_b:
-                    export_mod.export_card(conn_bool, tenant_id=T1, card_id=CARD_1)
+                    export_mod.export_card(conn_bad, tenant_id=T1, card_id=CARD_1)
                 self.assertIn("proof export refused", str(ctx_b.exception))
                 with self.assertRaises(RuntimeError) as ctx_bt:
                     export_mod.verify_export_for_terminal_seal(
-                        conn_bool, tenant_id=T1, card_id=CARD_1
+                        conn_bad, tenant_id=T1, card_id=CARD_1
                     )
                 self.assertIn("terminal seal verification refused", str(ctx_bt.exception))
 
