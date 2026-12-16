@@ -872,16 +872,33 @@ class DistressFloor2581LivePg(unittest.TestCase):
                         (f"{T_HEX}:member_web",),
                     )
                     # 1. compose_notice
-                    nid = notify_compose.compose_notice(
-                        hex_conn,
-                        tenant_id=spelling,
-                        card_id=c_compose,
-                        audience_idx=0,
-                        owner_ref="seat-aspen-ops",
-                        entities=["entr-aspen-west"],
-                        urgency="routine",
-                        safety_adjacent=False,
-                    )
+                    if label == "urn_uuid":
+                        # #3231: compose_notice canonicalizes tenant_id via
+                        # require_canonical_uuid and refuses urn:uuid: cleanly
+                        # with ValueError (never raw 22P02 or lock-key drift).
+                        nid = None
+                        with self.assertRaises(ValueError):
+                            notify_compose.compose_notice(
+                                hex_conn,
+                                tenant_id=spelling,
+                                card_id=c_compose,
+                                audience_idx=0,
+                                owner_ref="seat-aspen-ops",
+                                entities=["entr-aspen-west"],
+                                urgency="routine",
+                                safety_adjacent=False,
+                            )
+                    else:
+                        nid = notify_compose.compose_notice(
+                            hex_conn,
+                            tenant_id=spelling,
+                            card_id=c_compose,
+                            audience_idx=0,
+                            owner_ref="seat-aspen-ops",
+                            entities=["entr-aspen-west"],
+                            urgency="routine",
+                            safety_adjacent=False,
+                        )
                     # 2. assess_and_draft
                     drafted = notify_draft.assess_and_draft(
                         hex_conn,
@@ -921,12 +938,13 @@ class DistressFloor2581LivePg(unittest.TestCase):
                     )
 
                 with hex_conn.cursor() as cur:
-                    cur.execute(
-                        "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
-                        "WHERE tenant_id = %s AND notice_id = %s",
-                        (T_HEX, nid),
-                    )
-                    u_c, sa_c, tid_c = cur.fetchone()
+                    if nid is not None:
+                        cur.execute(
+                            "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
+                            "WHERE tenant_id = %s AND notice_id = %s",
+                            (T_HEX, nid),
+                        )
+                        u_c, sa_c, tid_c = cur.fetchone()
                     cur.execute(
                         "SELECT urgency, safety_adjacent, template_id FROM spine.notices "
                         "WHERE tenant_id = %s AND notice_id = %s",
@@ -946,7 +964,8 @@ class DistressFloor2581LivePg(unittest.TestCase):
                     )
                     seal_payload = cur.fetchone()[0]
 
-                self.assertEqual((u_c, sa_c, tid_c), ("critical", True, "ordinary.critical"))
+                if nid is not None:
+                    self.assertEqual((u_c, sa_c, tid_c), ("critical", True, "ordinary.critical"))
                 self.assertEqual((u_d, sa_d, tid_d), ("critical", True, "ordinary.critical"))
                 self.assertIsInstance(routed, Assignment)
                 self.assertEqual(cb, [True])

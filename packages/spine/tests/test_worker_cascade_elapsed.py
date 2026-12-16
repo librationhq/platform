@@ -20,7 +20,7 @@ class CascadeElapsed(unittest.TestCase):
         self.organs["run_send"].side_effect = send.run_send
         self.cur.execute.reset_mock()
         self.cur.fetchone.side_effect = [
-            (TENANT,), ({"notice_id": fixture.NOTICE},),
+            (TENANT,), (TENANT,), ({"notice_id": fixture.NOTICE},),
             (fixture.NOTICE, ["fictional trace"], "elevated", False, False),
             ("America/Los_Angeles",), (TENANT,), None, (0,), (1,),
         ]

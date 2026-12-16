@@ -1278,6 +1278,7 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         cur = mock.MagicMock()
         cur.__enter__.return_value = cur
         cur.execute.side_effect = lambda sql, params=None: executed_sql.append(sql)
+        cur.fetchone.return_value = (T_A,)
         conn = mock.MagicMock()
         conn.autocommit = True
         conn.closed = False
@@ -1864,7 +1865,18 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
                 elif s.startswith("SELECT timezone FROM spine.tenants"):
                     self._rows = [(CAMPUS_TZ,)]
                 elif "FROM spine.member_contacts" in s:
-                    self._rows = []
+                    queried_channels = params[1] if params and len(params) > 1 else ()
+                    queried_members = params[2] if params and len(params) > 2 else ()
+                    self._rows = [
+                        (
+                            m,
+                            ch,
+                            f"{m}@example.edu" if ch == "email" else "+12015550199",
+                            False,
+                        )
+                        for m in queried_members
+                        for ch in queried_channels
+                    ]
                 elif "FROM spine.channel_suppressions" in s:
                     self._rows = []
                 elif "FROM spine.serious_event_modes" in s:

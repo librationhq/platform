@@ -226,7 +226,24 @@ def _fictional(cur, tenant_id):
         _fail("not_fictional", "This handoff unit serves the fictional enclosure only.")
 
 
-def _start(cur, tenant_id, operator=None):
+def _witnessed_operator(operator, tenant_id: str) -> tuple[str, str]:
+    """Verify exact ``WitnessedOperator`` type and snapshot primitive ``str``
+    identity fields ONCE at entry so subclass properties or stateful ``str``
+    subclasses cannot flip values across checks and SQL writes."""
+    if type(operator) is not WitnessedOperator:
+        _fail("store_refused", "This act requires its witnessed tenant operator.")
+    op_tenant = operator.tenant_id
+    actor_id = operator.operator_id
+    actor_handle = operator.handle
+    try:
+        if _uuid(op_tenant) != tenant_id:
+            _fail("store_refused", "This act requires its witnessed tenant operator.")
+        return _uuid(actor_id), _ref(actor_handle)
+    except HandoffRefused:
+        _fail("store_refused", "This act requires its witnessed tenant operator.")
+
+
+def _start(cur, tenant_id, operator=None, *, _actor_identity: tuple[str, str] | None = None):
     if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
         _fail("connection_contract", "This act requires READ COMMITTED.")
     assert_session_tenant(cur, tenant_id)
@@ -238,15 +255,27 @@ def _start(cur, tenant_id, operator=None):
                   "releases", "graph_releases", "operators", "operator_roles", "tenants"):
         cur.execute("LOCK TABLE spine." + table + " IN SHARE MODE")
     _fictional(cur, tenant_id)
-    if operator is not None:
-        if not isinstance(operator, WitnessedOperator) or str(operator.tenant_id) != tenant_id:
-            _fail("store_refused", "This act requires its witnessed tenant operator.")
-        if is_shield_seat(cur, tenant_id, operator.handle):
+    if _actor_identity is not None or operator is not None:
+        if _actor_identity is not None:
+            actor_id, actor_handle = _actor_identity
+            if type(actor_id) is not str or type(actor_handle) is not str:
+                _fail("store_refused", "This act requires its witnessed tenant operator.")
+        else:
+            actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
+        if is_shield_seat(cur, tenant_id, actor_handle):
             _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
-        cur.execute("SELECT handle FROM spine.operators WHERE tenant_id=%s "
-                    "AND operator_id=%s AND active", (tenant_id, operator.operator_id))
+        cur.execute(
+            "SELECT o.handle FROM spine.operators o "
+            "WHERE o.tenant_id = %(t)s AND o.operator_id = %(oid)s AND o.active "
+            "AND o.handle NOT IN (" + SHIELD_SEATS + ")",
+            {"t": tenant_id, "oid": actor_id},
+        )
         row = cur.fetchone()
-        if row is None or row[0] != operator.handle:
+        if row is None or type(row[0]) is not str:
+            _fail("owner_unavailable", "The witnessed operator is no longer active.")
+        if is_shield_seat(cur, tenant_id, row[0]):
+            _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
+        if row[0] != actor_handle:
             _fail("owner_unavailable", "The witnessed operator is no longer active.")
     cur.execute("SELECT settings FROM spine.emergency_handoff_settings WHERE version=1")
     row = cur.fetchone()
@@ -257,10 +286,22 @@ def _start(cur, tenant_id, operator=None):
         _fail("configuration_missing", "The supported provisional settings are absent.")
 
 
-def _actor(cur, operator):
+def _actor(cur, operator, *, actor_id: str | None = None):
     # Audit attribution only, not authenticated provenance against SQL credentials.
+    if actor_id is None:
+        if type(operator) is not WitnessedOperator:
+            _fail("store_refused", "This act requires its witnessed tenant operator.")
+        try:
+            actor_id = _uuid(operator.operator_id)
+        except HandoffRefused:
+            _fail("store_refused", "This act requires its witnessed tenant operator.")
+    else:
+        try:
+            actor_id = _uuid(actor_id)
+        except HandoffRefused:
+            _fail("store_refused", "This act requires its witnessed tenant operator.")
     cur.execute("SELECT set_config('app.handoff_actor_id',%s,true)",
-                (str(operator.operator_id),))
+                (actor_id,))
 
 
 def _row(cur, artifact_id, tenant_id):
@@ -280,11 +321,16 @@ def _wire(row):
             "class": "emergency_handoff", "simulation": True}
 
 
-def _request(body, tenant_id, operator, action):
-    if not isinstance(operator, WitnessedOperator) or operator.tenant_id != tenant_id:
-        _fail("store_refused", "A witnessed tenant operator is required.")
+def _request(body, tenant_id, operator, action, *, actor_id: str | None = None):
+    if actor_id is None:
+        actor_id, _ = _witnessed_operator(operator, tenant_id)
+    else:
+        try:
+            actor_id = _uuid(actor_id)
+        except HandoffRefused:
+            _fail("store_refused", "A witnessed tenant operator is required.")
     return {"action": action, "tenant_id": tenant_id,
-            "actor_id": str(operator.operator_id), "body": body}
+            "actor_id": actor_id, "body": body}
 
 
 def ratify_artifact(conn, *, tenant_id, operator, body):
@@ -292,9 +338,10 @@ def ratify_artifact(conn, *, tenant_id, operator, body):
     tenant_id = _uuid(tenant_id)
     body = artifact_body(body)
     _connection(conn)
-    request = _request(body, tenant_id, operator, "ratify")
+    actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
+    request = _request(body, tenant_id, None, "ratify", actor_id=actor_id)
     with conn.transaction(), conn.cursor() as cur:
-        _start(cur, tenant_id, operator)
+        _start(cur, tenant_id, _actor_identity=(actor_id, actor_handle))
         if is_shield_seat(cur, tenant_id, body["owner_handle"]):
             _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
         cur.execute("LOCK TABLE spine.emergency_handoff_heads IN ROW EXCLUSIVE MODE")
@@ -309,7 +356,7 @@ def ratify_artifact(conn, *, tenant_id, operator, body):
             if bytes.fromhex(found[0]["request_canonical_hex"]) != canonical({**request, "graph_release_ref": found[0]["graph_release_ref"]}):
                 _fail("request_conflict", "This request identifier already names another act.")
             return 200, _wire(found[0])
-        _actor(cur, operator)
+        _actor(cur, None, actor_id=actor_id)
         cur.execute("INSERT INTO spine.emergency_handoff_artifacts "
                     "(tenant_id,request_id,request_snapshot) VALUES (%s,%s,%s) "
                     "RETURNING artifact_id", (tenant_id, body["request_id"],
@@ -331,9 +378,10 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
     tenant_id, artifact_id = _uuid(tenant_id), _uuid(artifact_id)
     body = reason_body(body)
     _connection(conn)
-    request = _request({**body, "artifact_id": artifact_id}, tenant_id, operator, "revoke")
+    actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
+    request = _request({**body, "artifact_id": artifact_id}, tenant_id, None, "revoke", actor_id=actor_id)
     with conn.transaction(), conn.cursor() as cur:
-        _start(cur, tenant_id, operator)
+        _start(cur, tenant_id, _actor_identity=(actor_id, actor_handle))
         cur.execute("LOCK TABLE spine.emergency_handoff_heads IN ROW EXCLUSIVE MODE")
         cur.execute("LOCK TABLE spine.emergency_handoff_revocations IN ROW EXCLUSIVE MODE")
         cur.execute("SELECT tenant_id FROM spine.tenants WHERE tenant_id=%s FOR UPDATE",
@@ -351,7 +399,7 @@ def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
                     (tenant_id, artifact_id))
         if cur.fetchone():
             _fail("artifact_already_revoked", "The artifact already has its immutable revocation.")
-        _actor(cur, operator)
+        _actor(cur, None, actor_id=actor_id)
         cur.execute("INSERT INTO spine.emergency_handoff_revocations "
                     "(tenant_id,artifact_id,request_id,request_snapshot) "
                     "VALUES (%s,%s,%s,%s) RETURNING revoked_at,revoked_by",
@@ -410,10 +458,15 @@ def read_artifact(conn, *, tenant_id, artifact_id):
         revoked = (None if not rev else {"by": rev["revoked_by"],
                    "reason": rev["reason"], "at": rev["revoked_at"],
                    "replacement_artifact_id": rev["replacement_artifact_id"]})
+        proof_status = _proof_status(cur, tenant_id, row)
+        if reason is None and proof_status != "sealed":
+            reason = "artifact_proof_" + ("pending" if proof_status == "pending" else "refused")
+        elif reason == "artifact_proof_pending" and proof_status == "refused":
+            reason = "artifact_proof_refused"
         return {**_wire(row), "contacts": row["artifact_snapshot"]["contacts"],
                 "template_text": TEMPLATE, "slot_types": {"card_id": "uuid", "report_id": "uuid"},
                 "revocation": revoked, "effective_status": _EFFECTIVE.get(reason, reason),
-                "proof_status": _proof_status(cur, tenant_id, row), "runtime_reason": reason}
+                "proof_status": proof_status, "runtime_reason": reason}
 
 
 _ARTIFACT_SNAPSHOT_KEYS = frozenset({
@@ -427,7 +480,10 @@ _ARTIFACT_SNAPSHOT_KEYS = frozenset({
 
 def _eh_time(dt: datetime) -> str:
     """Format a tz-aware timestamp to match 0127's `spine.eh_time(timestamptz)`."""
-    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    try:
+        return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    except OverflowError as exc:
+        raise ValueError("timestamp overflows UTC range") from exc
 
 
 def _json_strict_equal(left, right) -> bool:
@@ -472,6 +528,7 @@ def _expected_ratification_proof(tenant_id: str, row) -> dict | None:
         owner_id = _uuid(row.get("owner_operator_id"))
         replaces = row.get("replaces_artifact_id")
         replaces_id = None if replaces is None else _uuid(replaces)
+        ratified_by = _ref(row.get("ratified_by"))
         validated_body = artifact_body(request["body"])
         request_canon_hex = canonical(request).hex()
         snap_canon = canonical(snap)
@@ -480,12 +537,10 @@ def _expected_ratification_proof(tenant_id: str, row) -> dict | None:
     revision = row.get("revision")
     settings_version = row.get("settings_version")
     mode = row.get("mode")
-    ratified_by = row.get("ratified_by")
     graph_release_ref = row.get("graph_release_ref")
     if (type(revision) is not int or revision < 1
             or type(settings_version) is not int or settings_version != 1
             or type(mode) is not str or mode not in ("fake_auto", "human_relay")
-            or type(ratified_by) is not str or not has_visible_character(ratified_by)
             or type(graph_release_ref) is not str or not graph_release_ref):
         return None
     for key in ("tenant_id", "artifact_id", "request_id", "revision", "replaces_artifact_id", "mode",
@@ -519,12 +574,17 @@ def _expected_ratification_proof(tenant_id: str, row) -> dict | None:
         ea_dt = datetime.fromisoformat(ea_str)
         row_vf_dt = datetime.fromisoformat(row_vf)
         row_ea_dt = datetime.fromisoformat(row_ea)
-    except ValueError:
+        if (vf_dt.tzinfo is None or ea_dt.tzinfo is None
+                or row_vf_dt.tzinfo is None or row_ea_dt.tzinfo is None):
+            return None
+        vf_canon = _eh_time(vf_dt)
+        ea_canon = _eh_time(ea_dt)
+        _eh_time(row_vf_dt)
+        _eh_time(row_ea_dt)
+    except (ValueError, OverflowError):
         return None
-    if (vf_dt.tzinfo is None or ea_dt.tzinfo is None
-            or row_vf_dt.tzinfo is None or row_ea_dt.tzinfo is None
-            or row_vf_dt != vf_dt or row_ea_dt != ea_dt
-            or vf_str != _eh_time(vf_dt) or ea_str != _eh_time(ea_dt)
+    if (row_vf_dt != vf_dt or row_ea_dt != ea_dt
+            or vf_str != vf_canon or ea_str != ea_canon
             or ea_dt - vf_dt != timedelta(seconds=SETTINGS["artifact_validity_seconds"])):
         return None
     calculated = hashlib.sha256(snap_canon).hexdigest()
@@ -672,10 +732,17 @@ def load_authority(conn, *, tenant_id, artifact_id):
         try:
             time_pairs = [(datetime.fromisoformat(snap[k]), datetime.fromisoformat(row[k]))
                           for k in ("valid_from", "expires_at")]
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             _fail("store_refused", "The artifact validity times are malformed.")
-        if any(left != right or left.tzinfo is None or right.tzinfo is None
-               for left, right in time_pairs):
+        if any(left.tzinfo is None or right.tzinfo is None for left, right in time_pairs):
+            _fail("store_refused", "The artifact validity times do not bind its columns.")
+        try:
+            for left, right in time_pairs:
+                _eh_time(left)
+                _eh_time(right)
+        except (TypeError, ValueError, OverflowError):
+            _fail("store_refused", "The artifact validity times are malformed.")
+        if any(left != right for left, right in time_pairs):
             _fail("store_refused", "The artifact validity times do not bind its columns.")
         valid_from_dt, expires_at_dt = time_pairs[0][1], time_pairs[1][1]
         if expires_at_dt - valid_from_dt != timedelta(seconds=SETTINGS["artifact_validity_seconds"]):
@@ -722,7 +789,7 @@ def load_authority(conn, *, tenant_id, artifact_id):
             _fail("artifact_already_revoked", "The standing authority was revoked.")
         cur.execute("SELECT clock_timestamp()")
         now = cur.fetchone()[0]
-        if datetime.fromisoformat(row["valid_from"]) > now or datetime.fromisoformat(row["expires_at"]) <= now:
+        if valid_from_dt > now or expires_at_dt <= now:
             _fail("invalid_transition", "The standing artifact is not in its validity interval.")
         cur.execute("SELECT r.release_id FROM spine.graph_releases g JOIN spine.releases r "
                     "ON r.release_id=g.release_id WHERE g.tenant_id=%s AND r.kind='graph' "
@@ -748,7 +815,7 @@ def load_authority(conn, *, tenant_id, artifact_id):
         return HandoffAuthority(tenant_id, artifact_id, calculated, row["graph_release_ref"],
                                 row["owner_operator_id"], row["mode"],
                                 tuple((x["contact_ref"], x["endpoint"]) for x in snap["contacts"]),
-                                datetime.fromisoformat(row["expires_at"]), _MINT)
+                                expires_at_dt, _MINT)
 
 
 def _episode(cur, tenant_id, episode_id):
@@ -798,7 +865,8 @@ def _episode(cur, tenant_id, episode_id):
 
 def read_handoffs(conn, *, tenant_id, scope="open", limit=50, cursor=None):
     tenant_id = _uuid(tenant_id)
-    if scope not in ("open", "all") or type(limit) is not int or not 1 <= limit <= 100:
+    if (type(scope) is not str or scope not in ("open", "all")
+            or type(limit) is not int or not 1 <= limit <= 100):
         _fail("invalid_body", "Invalid handoff page selection.", 422)
     after = None
     if cursor is not None:
@@ -814,7 +882,7 @@ def read_handoffs(conn, *, tenant_id, scope="open", limit=50, cursor=None):
             if when.tzinfo is None or when.utcoffset().total_seconds() != 0:
                 raise ValueError()
             after = (when, _uuid(after["episode_id"]))
-        except (ValueError, TypeError, KeyError):
+        except (ValueError, TypeError, KeyError, OverflowError):
             _fail("invalid_body", "Invalid handoff page cursor.", 422)
     _connection(conn)
     with conn.transaction(), conn.cursor() as cur:
@@ -982,6 +1050,7 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
     tenant_id, episode_id = _uuid(tenant_id), _uuid(episode_id)
     body = reason_body(body)
     _connection(conn)
+    actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
     with conn.transaction(), conn.cursor() as cur:
         if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
             _fail("connection_contract", "This act requires READ COMMITTED.")
@@ -991,15 +1060,13 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
         cur.execute("LOCK TABLE spine.operators IN SHARE MODE")
         cur.execute("LOCK TABLE spine.operator_roles IN SHARE MODE")
         cur.execute("LOCK TABLE spine.tenants IN SHARE MODE")
-        if not isinstance(operator, WitnessedOperator) or operator.tenant_id != tenant_id:
-            _fail("store_refused", "A witnessed tenant operator must claim the task.")
-        if is_shield_seat(cur, tenant_id, operator.handle):
+        if is_shield_seat(cur, tenant_id, actor_handle):
             _fail("shield_seat", SHIELD_SEAT_MESSAGE, 403)
         cur.execute(
             "SELECT 1 FROM spine.operators o JOIN spine.tenants t ON t.tenant_id = o.tenant_id "
             "WHERE o.tenant_id = %(t)s AND o.operator_id = %(oid)s AND o.handle = %(h)s "
             "AND o.active AND t.synthetic AND o.handle NOT IN (" + SHIELD_SEATS + ")",
-            {"t": tenant_id, "oid": operator.operator_id, "h": operator.handle},
+            {"t": tenant_id, "oid": actor_id, "h": actor_handle},
         )
         if not cur.fetchone():
             _fail("owner_unavailable", "The witnessed fictional operator is unavailable.")
@@ -1013,7 +1080,7 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
         cur.execute("SELECT owner_operator_id,claim_requests,phase,recovery_pending FROM spine.emergency_handoffs "
                     "WHERE tenant_id=%s AND episode_id=%s FOR UPDATE", (tenant_id, episode_id))
         owner, requests, phase, recovery_pending = cur.fetchone()
-        request = _request(body, tenant_id, operator, "claim")
+        request = _request(body, tenant_id, None, "claim", actor_id=actor_id)
         prior = requests.get(body["request_id"])
         if prior is not None:
             if prior != request:
@@ -1031,10 +1098,10 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
             active = cur.fetchone()
             if active and active[0]:
                 _fail("already_owned", "This handoff already has an active owner.")
-        _actor(cur, operator)
+        _actor(cur, None, actor_id=actor_id)
         cur.execute("UPDATE spine.emergency_handoffs SET owner_operator_id=%s,claim_request=%s "
                     "WHERE tenant_id=%s AND episode_id=%s",
-                    (operator.operator_id, json.dumps(request), tenant_id, episode_id))
+                    (actor_id, json.dumps(request), tenant_id, episode_id))
         result = _episode(cur, tenant_id, episode_id)
     return result
 

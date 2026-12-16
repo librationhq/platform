@@ -137,6 +137,43 @@ class _TouchForbiddingConn:
         raise AssertionError("DB transaction opened before operator text validation")
 
 
+class _TenantOnlyForbiddingConn:
+    """Permits ONLY session-tenant (`SELECT spine.current_tenant()`) and
+    isolation (`SHOW transaction_isolation`) checks (#3231); forbids any table
+    read or write before operator text / UUID validation."""
+
+    def cursor(self):
+        class _Cur:
+            def __init__(self_c):
+                self_c._one = None
+
+            def __enter__(self_c):
+                return self_c
+
+            def __exit__(self_c, *_exc):
+                return False
+
+            def execute(self_c, sql, params=None):
+                q = " ".join(str(sql).split())
+                if q == "SELECT spine.current_tenant()":
+                    self_c._one = (T1,)
+                elif q == "SHOW transaction_isolation":
+                    self_c._one = ("read committed",)
+                else:
+                    raise AssertionError(
+                        f"DB table query/write executed before validation: {q}"
+                    )
+
+            def fetchone(self_c):
+                return self_c._one
+
+        return _Cur()
+
+    @contextlib.contextmanager
+    def transaction(self):
+        yield
+
+
 class _LifecycleUuidStubCursor:
     def __init__(self, state: dict):
         self._s = state
@@ -380,6 +417,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
 
     def test_lone_utf16_surrogates_are_refused_before_db_across_all_entry_points(self):
         conn = _TouchForbiddingConn()
+        compose_conn = _TenantOnlyForbiddingConn()
         pred = reasons.is_visible_single_line
         for cp in (0xD800, 0xD83D, 0xDBFF, 0xDC00, 0xDE00, 0xDFFF):
             surrogate_text = f"confirmed{chr(cp)}line"
@@ -391,7 +429,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     compose_notice(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         card_id=CARD_ID,
                         audience_idx=0,
@@ -400,7 +438,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     record_approval(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         notice_id=NOTICE_ID,
                         approver_ref=surrogate_text,
@@ -408,7 +446,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     record_approval(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         notice_id=NOTICE_ID,
                         approver_ref="dean-rivera",
@@ -529,7 +567,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
 
     def test_compose_notice_refuses_controls_and_bidi_in_owner_ref_before_db(self):
-        conn = _TouchForbiddingConn()
+        conn = _TenantOnlyForbiddingConn()
         for name, ch in FORBIDDEN_CHARS.items():
             dirty = f"ops-lead{ch}extra"
             with self.subTest(field="owner_ref", char=name):
@@ -544,7 +582,7 @@ class Issue2541SingleLineControlsTest(unittest.TestCase):
                     )
 
     def test_record_approval_refuses_controls_and_bidi_before_db(self):
-        conn = _TouchForbiddingConn()
+        conn = _TenantOnlyForbiddingConn()
         for name, ch in FORBIDDEN_CHARS.items():
             dirty = f"dean{ch}rivera"
             with self.subTest(field="approver_ref", char=name):
@@ -1072,9 +1110,10 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     correction_holds(conn, tenant_id=T1, card_id=bad)
+                compose_conn = _TenantOnlyForbiddingConn()
                 with self.assertRaises(ValueError):
                     compose_notice(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         card_id=bad,
                         audience_idx=0,
@@ -1083,7 +1122,7 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     record_approval(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         notice_id=bad,
                         approver_ref="dean-rivera",
@@ -1091,7 +1130,7 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     record_approval(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         notice_id=NOTICE_ID,
                         approver_ref="dean-rivera",
@@ -1101,14 +1140,14 @@ class Issue2543CanonicalUuidSealingTest(unittest.TestCase):
                     )
                 with self.assertRaises(ValueError):
                     rendering_artifact(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         snapshot_id=bad,
                         notice_id=NOTICE_ID,
                     )
                 with self.assertRaises(ValueError):
                     rendering_artifact(
-                        conn,
+                        compose_conn,
                         tenant_id=T1,
                         snapshot_id=SNAP_ID,
                         notice_id=bad,
