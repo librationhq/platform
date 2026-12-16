@@ -2088,6 +2088,7 @@ class RetentionExecutionContractTest(unittest.TestCase):
         # (a) issue_correction with non-empty harmed_recipients locks spine.cards FOR NO KEY UPDATE
         conn_ic = _ScriptedConn(
             [
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
                 (lambda sql, _p: "FROM spine.events" in sql, [(ev_id, CARD_1)]),
             ]
         )
