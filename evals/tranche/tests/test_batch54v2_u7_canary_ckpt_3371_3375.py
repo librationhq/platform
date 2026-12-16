@@ -572,6 +572,65 @@ class TestU7CaseAndPacket3371(unittest.TestCase):
             self.assertEqual(errs, ["u7.source_and_timestamp: differs from the authored expectation"])
             self.assertEqual(unk, [])
 
+    def test_u7_source_header_handles_utc_overflow_and_low_year_padding(self):
+        seal = self._base_seal()
+        packet = self._base_packet({"source_and_timestamp": {"kind": "string"}})
+        capture = self._base_capture()
+
+        # Boundary-crossing UTC timestamps must fail closed without OverflowError (both authored and capture paths).
+        for overflow_header in (
+            "channel: member_sms, received: 0001-01-01T00:00:00+02:00",
+            "channel: member_sms, received: 9999-12-31T23:59:59-02:00",
+        ):
+            with self.subTest(authored_overflow=overflow_header):
+                errs, unk = u7_case.grade(
+                    {"source_and_timestamp": overflow_header},
+                    None,
+                    seal,
+                    packet,
+                    capture,
+                    "correct",
+                    _is_absent,
+                )
+                self.assertEqual(errs, ["u7.source_and_timestamp: differs from the authored expectation"])
+                self.assertEqual(unk, [])
+
+            with self.subTest(capture_overflow=overflow_header):
+                overflow_capture = {
+                    "status": "observed",
+                    "run_id": "run-1",
+                    "report_id": "rep-1",
+                    "source_and_timestamp": overflow_header,
+                }
+                errs, unk = u7_case.grade(
+                    {"source_and_timestamp": f"channel: member_sms, received: {STAMP}"},
+                    None,
+                    seal,
+                    packet,
+                    overflow_capture,
+                    "correct",
+                    _is_absent,
+                )
+                self.assertEqual((errs, unk), ([], ["u7.source_and_timestamp"]))
+
+        # Year < 1000 formats with explicit 4-digit zero-padding matching u7_receipt._utc across all OSes.
+        dt_low_year = datetime(500, 1, 2, 3, 4, 5, 500000, tzinfo=timezone.utc)
+        with patch.object(honesty, "source_header", return_value=("member_sms", dt_low_year)):
+            self.assertEqual(
+                u7_case._parse_source_header("member_sms · 0500-01-02T03:04:05.5Z", u7_case._CHANNELS),
+                ("member_sms", "0500-01-02T03:04:05.5Z"),
+            )
+            errs, unk = u7_case.grade(
+                {"source_and_timestamp": "member_sms · 0500-01-02T03:04:05.5Z"},
+                None,
+                seal,
+                packet,
+                self._base_capture(received="0500-01-02T03:04:05.5Z"),
+                "correct",
+                _is_absent,
+            )
+            self.assertEqual((errs, unk), ([], []))
+
 
 class TestCanary62Classification3372(unittest.TestCase):
     def test_zero_dollar_runner_error_classified_as_wire_bad_not_real_stop(self):
