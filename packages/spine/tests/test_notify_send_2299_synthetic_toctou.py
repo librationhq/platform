@@ -765,9 +765,9 @@ class NotifySendSyntheticToctouContract(unittest.TestCase):
             store.order[-7:],
             [
                 "begin",
+                "write outbox:executed",
                 "card lock",
                 "notice lock",
-                "write outbox:executed",
                 "tenant lock",
                 "rollback",
                 "release outbox:pending",

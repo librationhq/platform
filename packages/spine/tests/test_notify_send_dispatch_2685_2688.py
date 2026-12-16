@@ -694,8 +694,9 @@ class Issue2685SendTimezoneAndStrandingTest(unittest.TestCase):
 
     def test_atomic_mint_preserves_canonical_acyclic_lock_order(self):
         """Both `fictional_only=False` and `fictional_only=True` acquire locks
-        strictly in canonical acyclic order inside `_mint()`'s atomic tx:
-        `cards -> notices -> advisory_lock -> outbox [-> tenants]`."""
+        strictly in canonical acyclic order inside `_mint()`'s atomic tx
+        (aligned post-#3149 / #3252 with `ride_back.approve()`):
+        `advisory_lock -> [dual_control -> operators -> operator_roles] -> outbox -> cards -> notices [-> tenants]`."""
         for fictional_only in (False, True):
             with self.subTest(fictional_only=fictional_only):
                 store = _SendStore(tenant_tz="America/New_York", urgency="urgent")
@@ -705,9 +706,9 @@ class Issue2685SendTimezoneAndStrandingTest(unittest.TestCase):
                 # First lock is claim_for_send's advisory_lock; then mint tx locks.
                 mint_locks = store.mint_tx_locks[-5:] if fictional_only else store.mint_tx_locks[-4:]
                 expected = (
-                    ["cards", "notices", "advisory_lock", "outbox", "tenants"]
+                    ["advisory_lock", "outbox", "cards", "notices", "tenants"]
                     if fictional_only
-                    else ["cards", "notices", "advisory_lock", "outbox"]
+                    else ["advisory_lock", "outbox", "cards", "notices"]
                 )
                 self.assertEqual(mint_locks, expected)
 

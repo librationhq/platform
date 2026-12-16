@@ -47,7 +47,13 @@ _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
 _EMERGENCY_OVERLAYS = frozenset(
     o.value for o in Overlay if o is not Overlay.NONE
 )
-_CARD_LOCK_MODES = frozenset({"FOR UPDATE", "FOR NO KEY UPDATE", "FOR SHARE"})
+_CARD_LOCK_SQL = {
+    "FOR UPDATE": "FOR UPDATE",
+    "FOR NO KEY UPDATE": "FOR NO KEY UPDATE",
+    "FOR SHARE": "FOR SHARE",
+    "FOR KEY SHARE": "FOR KEY SHARE",
+}
+_CARD_LOCK_MODES = frozenset(_CARD_LOCK_SQL)
 
 
 def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
@@ -110,11 +116,15 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
             )
         row = cur.fetchone()
         return bool(row and row[0])
-    if lock_mode not in _CARD_LOCK_MODES:
-        raise ValueError(f"unsupported card lock_mode {lock_mode!r}")
+    if type(lock_mode) is not str:
+        raise ValueError(
+            f"unsupported card lock_mode type {type(lock_mode).__name__}")
+    lock_sql = _CARD_LOCK_SQL.get(lock_mode)
+    if lock_sql is None:
+        raise ValueError("unsupported card lock_mode")
     cur.execute(
         "SELECT overlay FROM spine.cards "
-        "WHERE tenant_id = %s AND card_id = %s " + lock_mode,
+        "WHERE tenant_id = %s AND card_id = %s " + lock_sql,
         (tenant_id, card_id),
     )
     row = cur.fetchone()
@@ -135,6 +145,9 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
 
 
 def _action(name, max_audiences=1, max_notices=1):
+    if type(name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(name).__name__}")
     # The audience and notice bounds are the EXPLORER's (model.py calls them
     # model bounds, never §5.9 citations); the engine sizes them to the real
     # card so a bound drawn for the proof never refuses a lawful move.
@@ -153,6 +166,9 @@ def _literal(action_name: str) -> str:
     `manual_route` seals `route.resolved`, not some `route.overridden` I
     would have invented — an operator routing by hand still resolves the
     route, and the model already said so."""
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
     lits = REFINEMENT[action_name]
     if len(lits) != 1:
         raise ValueError(
@@ -401,7 +417,7 @@ def _guard_and_effect(action_name, before, belt=None):
     why = ("the statespec forbids" if not act.guard(before)
            else "the store's belt refuses")
     raise ActionRefused(
-        f"{why} {action_name!r} from {before.base.value!r} (resolve "
+        f"{why} {act.name!r} from {before.base.value!r} (resolve "
         f"{before.resolve.value!r}, protect {before.protect.value!r})"
         + (" — the card still holds " + ", ".join(w for _n, w in held)
            if held else ""),
@@ -553,6 +569,23 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     the same hole. `triage/ratify.py` is that writer today, and it is
     the only one.
     """
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
+    if expect_base is not None and type(expect_base) is not str:
+        raise ValueError(
+            f"expect_base must be exact str or None, got "
+            f"{type(expect_base).__name__}")
+    if expect_resolve is not None and type(expect_resolve) is not str:
+        raise ValueError(
+            f"expect_resolve must be exact str or None, got "
+            f"{type(expect_resolve).__name__}")
+    if literal is not None and type(literal) is not str:
+        raise ValueError(
+            f"literal must be exact str or None, got {type(literal).__name__}")
+    if rides is not None and type(rides) is not str:
+        raise ValueError(
+            f"rides must be exact str or None, got {type(rides).__name__}")
     refused, early = None, None
     with conn.transaction():
         with conn.cursor() as cur:
@@ -579,6 +612,9 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
                     "and routing must not write over whatever that was",
                     before)
             else:
+                act = _action(action_name, len(before.audiences) + 1,
+                              len(before.notices) + 1)
+                action_name = act.name
                 try:
                     after = _guard_and_effect(action_name, before, belt)
                 except ActionRefused as exc:
@@ -871,6 +907,9 @@ def _prepare_staged_payload(literal: str, payload) -> str:
 def _seal_word(action_name, literal, rides):
     """The word this move stages here — `None` for an INTERNAL action and
     for one whose word the surrounding act already staged (`rides=`)."""
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
     internal = action_name in INTERNAL_ACTIONS
     if internal and (literal is not None or rides is not None):
         raise ValueError(
@@ -1016,6 +1055,22 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     # same transaction that resolves and commits the route, closing inter-tx
     # TOCTOU between callers (`walk._advance_to_triaged`, `worker._route_ratified`,
     # or direct callers) and `route_card` (#2471).
+    if type(issue_class) is not str:
+        raise ValueError(
+            f"route_card issue_class must be exact str, got "
+            f"{type(issue_class).__name__}")
+    if type(urgency) is not str:
+        raise ValueError(
+            f"route_card urgency must be exact str, got "
+            f"{type(urgency).__name__}")
+    if type(calendar_window) is not str:
+        raise ValueError(
+            f"route_card calendar_window must be exact str, got "
+            f"{type(calendar_window).__name__}")
+    if issue_class_run is not None and type(issue_class_run) is not str:
+        raise ValueError(
+            f"route_card issue_class_run must be exact str or None, got "
+            f"{type(issue_class_run).__name__}")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
