@@ -254,14 +254,15 @@ class Batch54iAggregateCapLivePgTest(unittest.TestCase):
                     (approval_id, tenant_id, notice_id),
                 )
         else:
-            approved = record_approval(
-                self.su_conn,
-                tenant_id=tenant_id,
-                notice_id=notice_id,
-                approver_ref=approver_ref,
-                reason="fictional campus safety drill",
+            approval_id = str(
+                record_approval(
+                    self.su_conn,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    approver_ref=approver_ref,
+                    reason="fictional campus safety drill",
+                )
             )
-            approval_id = str(approved["approval_id"])
         with self.su_conn.cursor() as cur:
             cur.execute(
                 "INSERT INTO spine.outbox (tenant_id, side_effect_type, payload_ref) "

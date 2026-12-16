@@ -23,11 +23,13 @@ from __future__ import annotations
 
 import pathlib
 import sys
+import time
 import types
 import unittest
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone, tzinfo
+from unittest.mock import MagicMock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
@@ -949,6 +951,295 @@ class Defect5StagingQuarantineExclusionTest(unittest.TestCase):
         path = pathlib.Path(__file__).resolve().parents[3] / rel
         hits = test_tenancy_guard._unscoped_statements(path.read_text(encoding="utf-8"), rel)
         self.assertEqual(hits, [], f"unexpected unscoped SQL in {rel}: {hits!r}")
+
+
+class AttackerRound1HardeningRegressionTest(unittest.TestCase):
+    def test_p0_magicmock_cursor_does_not_crash_tx_status_guard(self):
+        cur = MagicMock()
+        cur.fetchone.side_effect = [({"cap": 150, "window_seconds": 3600}, 7)]
+        self.assertEqual(agg.read_cap_policy(cur), (150, 3600, 7))
+
+        cur_lock = MagicMock()
+        cur_lock.fetchone.side_effect = [(T1,)]
+        agg.lock_tenant_aggregate_cap(cur_lock, tenant_id=T1)
+
+        cur_chk = MagicMock()
+        cur_chk.fetchone.side_effect = [
+            (T1,),
+            None,
+            (A1, "dean-rivera", {}, 1, [], False),
+            (T1,),
+        ]
+        cur_chk.fetchall.side_effect = [
+            [("member-1", True)],
+            [],
+            [],
+        ]
+        dec, _ = agg.check_windowed_aggregate_cap(
+            cur_chk,
+            tenant_id=T1,
+            notice_id=N1,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            window_clock=NOW,
+        )
+        self.assertTrue(dec.allowed)
+
+    def test_p1_shared_dag_depth_30_completes_fast_and_non_finite_floats_rejected(self):
+        # Shared DAG of depth 30 has 2^30 paths; memoized validation must finish in <50ms.
+        node: list[object] = [1]
+        for _ in range(30):
+            node = [node, node]
+        dag_payload = {"cap": 150, "dag": node}
+        t0 = time.perf_counter()
+        self.assertEqual(agg.parse_cap_policy(dag_payload), (150, agg.DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS))
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        self.assertLess(elapsed_ms, 50.0, f"shared DAG took {elapsed_ms:.1f}ms (expected <50ms)")
+
+        # Non-finite floats (NaN / +Inf / -Inf) must be rejected everywhere.
+        for bad_float in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(bad_float=bad_float):
+                self.assertFalse(agg._is_exact_json_value(bad_float))
+                self.assertFalse(
+                    agg.is_two_human_approval(
+                        "dean-rivera",
+                        {
+                            "second_approval": {
+                                "approver_ref": "provost-chen",
+                                "score": bad_float,
+                            }
+                        },
+                    )
+                )
+                with self.assertRaises(ValueError):
+                    agg.parse_cap_policy({"cap": 150, "extra": bad_float})
+                with self.assertRaises(ValueError):
+                    agg.evaluate_windowed_aggregate_cap(
+                        tenant_id=T1,
+                        cap=150,
+                        window_seconds=WINDOW_SECONDS,
+                        now=NOW,
+                        candidate_members=_people("nf", 5),
+                        prior_dispatches=[],
+                        prior_hold={"held": True, "score": bad_float},
+                    )
+
+    def test_p1_tainted_aggregate_cap_decision_rejected_by_hold_helpers(self):
+        tainted_decisions = [
+            agg.AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap="pii@example.edu",  # type: ignore[arg-type]
+                window_seconds=WINDOW_SECONDS,
+                prior_distinct=80,
+                candidate_distinct=80,
+                combined_distinct=160,
+                in_flight_distinct=160,
+            ),
+            agg.AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=float("nan"),  # type: ignore[arg-type]
+                window_seconds=WINDOW_SECONDS,
+                prior_distinct=80,
+                candidate_distinct=80,
+                combined_distinct=160,
+                in_flight_distinct=160,
+            ),
+            agg.AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=True,  # type: ignore[arg-type]
+                window_seconds=WINDOW_SECONDS,
+                prior_distinct=80,
+                candidate_distinct=80,
+                combined_distinct=160,
+                in_flight_distinct=160,
+            ),
+            agg.AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=_EvilInt(150),
+                window_seconds=WINDOW_SECONDS,
+                prior_distinct=80,
+                candidate_distinct=80,
+                combined_distinct=160,
+                in_flight_distinct=160,
+            ),
+            agg.AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=150,
+                window_seconds=0,
+                prior_distinct=80,
+                candidate_distinct=80,
+                combined_distinct=160,
+                in_flight_distinct=160,
+            ),
+            agg.AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=150,
+                window_seconds=agg.MAX_AGGREGATE_CAP_WINDOW_SECONDS + 1,
+                prior_distinct=80,
+                candidate_distinct=80,
+                combined_distinct=160,
+                in_flight_distinct=160,
+            ),
+            agg.AggregateCapDecision(
+                allowed=False,
+                held_prior=False,
+                cap=150,
+                window_seconds=WINDOW_SECONDS,
+                prior_distinct=-1,
+                candidate_distinct=80,
+                combined_distinct=160,
+                in_flight_distinct=160,
+            ),
+        ]
+        for bad_dec in tainted_decisions:
+            with self.subTest(bad_dec=bad_dec):
+                self.assertFalse(agg.should_stamp_aggregate_cap_hold(bad_dec))
+                conn = _TrackedConn(session_tenant=T1, autocommit=False)
+                cur = conn.cursor()
+                with self.assertRaises(ValueError):
+                    agg.stamp_aggregate_cap_hold(
+                        cur,
+                        tenant_id=T1,
+                        notice_id=N1,
+                        decision=bad_dec,
+                        held_at=NOW,
+                    )
+                self.assertEqual(len(conn.executed), 1)
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_p1_mutating_iterable_cannot_clear_sticky_prior_hold(self):
+        for target_arg in ("candidate_members", "prior_dispatches", "in_flight_dispatches"):
+            with self.subTest(mutator=target_arg):
+                hold_dict: dict[str, object] = {
+                    "held": True,
+                    "cap": 150,
+                    "prior_distinct": 80,
+                    "combined_distinct": 160,
+                    "window_seconds": WINDOW_SECONDS,
+                }
+
+                class _MutatingMembers:
+                    def __iter__(self):
+                        hold_dict["held"] = False
+                        hold_dict["combined_distinct"] = 0
+                        yield "member-mut-001"
+
+                class _MutatingDispatches:
+                    def __iter__(self):
+                        hold_dict.clear()
+                        return iter(())
+
+                kwargs = {
+                    "tenant_id": T1,
+                    "cap": 150,
+                    "window_seconds": WINDOW_SECONDS,
+                    "now": NOW,
+                    "candidate_members": ("member-ok-001",),
+                    "prior_dispatches": (),
+                    "in_flight_dispatches": (),
+                    "prior_hold": hold_dict,
+                }
+                if target_arg == "candidate_members":
+                    kwargs["candidate_members"] = _MutatingMembers()
+                else:
+                    kwargs[target_arg] = _MutatingDispatches()
+
+                dec = agg.evaluate_windowed_aggregate_cap(**kwargs)
+                self.assertFalse(dec.allowed)
+                self.assertTrue(dec.held_prior)
+                self.assertEqual(dec.prior_distinct, 80)
+                self.assertEqual(dec.combined_distinct, 160)
+
+    def test_p2_noop_thaw_returns_idle_and_expected_state_and_non_iterable_refused(self):
+        # (a) stamp_notice_thaw with zero queued rows on autocommit=False IDLE rolls back cleanly.
+        conn_idle = _TrackedConn(session_tenant=T1, autocommit=False)
+        cur_idle = conn_idle.cursor(fetchone_queue=[(0, None, [])])
+        self.assertIsNone(
+            agg.stamp_notice_thaw(cur_idle, tenant_id=T1, notice_id=N1, thawed_at=NOW)
+        )
+        self.assertEqual(conn_idle.info.transaction_status, TransactionStatus.IDLE)
+        self.assertEqual(conn_idle.rollbacks, 1)
+
+        # Caller-owned INTRANS is NOT rolled back on zero queued rows.
+        conn_tx = _TrackedConn(
+            session_tenant=T1, autocommit=False, status=TransactionStatus.INTRANS
+        )
+        cur_tx = conn_tx.cursor(fetchone_queue=[(0, None, [])])
+        self.assertIsNone(
+            agg.stamp_notice_thaw(cur_tx, tenant_id=T1, notice_id=N1, thawed_at=NOW)
+        )
+        self.assertEqual(conn_tx.info.transaction_status, TransactionStatus.INTRANS)
+        self.assertEqual(conn_tx.rollbacks, 0)
+
+        # (b) stamp_aggregate_cap_hold rejects missing both IDs and invalid/spoofed expected_state.
+        valid_dec = agg.AggregateCapDecision(
+            allowed=False,
+            held_prior=False,
+            cap=150,
+            window_seconds=WINDOW_SECONDS,
+            prior_distinct=80,
+            candidate_distinct=80,
+            combined_distinct=160,
+            in_flight_distinct=160,
+        )
+
+        class _EvilEq:
+            def __eq__(self, other):
+                return other == "pending"
+
+        conn_noid = _TrackedConn(session_tenant=T1, autocommit=False)
+        with self.assertRaises(ValueError):
+            agg.stamp_aggregate_cap_hold(
+                conn_noid.cursor(),
+                tenant_id=T1,
+                decision=valid_dec,
+                held_at=NOW,
+            )
+        self.assertEqual(conn_noid.info.transaction_status, TransactionStatus.IDLE)
+
+        for bad_state in ("bogus", _EvilStr("pending"), _EvilEq(), 123):
+            with self.subTest(expected_state=repr(bad_state)):
+                conn_es = _TrackedConn(session_tenant=T1, autocommit=False)
+                with self.assertRaises(ValueError):
+                    agg.stamp_aggregate_cap_hold(
+                        conn_es.cursor(),
+                        tenant_id=T1,
+                        notice_id=N1,
+                        decision=valid_dec,
+                        held_at=NOW,
+                        expected_state=bad_state,  # type: ignore[arg-type]
+                    )
+                self.assertEqual(conn_es.info.transaction_status, TransactionStatus.IDLE)
+
+        # (c) Non-iterable prior_dispatches / in_flight_dispatches raise ValueError (not TypeError).
+        for non_iter in (None, 123):
+            with self.subTest(prior_non_iter=non_iter):
+                with self.assertRaises(ValueError):
+                    agg.evaluate_windowed_aggregate_cap(
+                        tenant_id=T1,
+                        cap=150,
+                        window_seconds=WINDOW_SECONDS,
+                        now=NOW,
+                        candidate_members=_people("ni", 5),
+                        prior_dispatches=non_iter,  # type: ignore[arg-type]
+                    )
+            with self.subTest(in_flight_non_iter=non_iter):
+                with self.assertRaises(ValueError):
+                    agg.evaluate_windowed_aggregate_cap(
+                        tenant_id=T1,
+                        cap=150,
+                        window_seconds=WINDOW_SECONDS,
+                        now=NOW,
+                        candidate_members=_people("ni", 5),
+                        prior_dispatches=(),
+                        in_flight_dispatches=non_iter,  # type: ignore[arg-type]
+                    )
 
 
 if __name__ == "__main__":

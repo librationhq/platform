@@ -39,6 +39,7 @@ No schema migration is required:
 from __future__ import annotations
 
 import json
+import math
 import re
 import unicodedata
 import uuid
@@ -55,6 +56,7 @@ try:
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
 except Exception:  # pragma: no cover — defensive fallback when psycopg is absent
+    _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
 
@@ -316,48 +318,82 @@ class ThawGrant:
 _MIN_PG_UTC_OFFSET = timedelta(hours=-15, minutes=-59)
 _MAX_PG_UTC_OFFSET = timedelta(hours=15, minutes=59)
 
-_EXACT_JSON_SCALARS = (type(None), bool, int, float, str)
+_EXACT_JSON_NON_FLOAT_SCALARS = (type(None), bool, int, str)
+_MAX_EXACT_JSON_DEPTH = 64
+_MAX_EXACT_JSON_VISITS = 10_000
 
 
 def _is_exact_json_value(
-    value, *, _seen: set[int] | None = None, _depth: int = 0
+    value,
+    *,
+    _ancestors: set[int] | None = None,
+    _validated: set[int] | None = None,
+    _budget: list[int] | None = None,
+    _depth: int = 0,
 ) -> bool:
     """Return True iff `value` is a cycle-free exact JSON value composed
-    exclusively of exact `NoneType`, `bool`, `int`, `float`, `str`, `list`,
-    and `dict` (with exact `str` keys) — never subclasses of any of those."""
+    exclusively of exact `NoneType`, `bool`, `int`, finite `float`, `str`,
+    `list`, and `dict` (with exact `str` keys) — never subclasses, non-finite
+    floats (`NaN`/`Inf`), cycles, or exponential shared-DAG blowups."""
+    budget = [_MAX_EXACT_JSON_VISITS] if _budget is None else _budget
+    budget[0] -= 1
+    if budget[0] < 0:
+        return False
     t = type(value)
-    if t in _EXACT_JSON_SCALARS:
+    if t in _EXACT_JSON_NON_FLOAT_SCALARS:
         return True
-    if _depth > 64:
+    if t is float:
+        return math.isfinite(value)
+    if _depth > _MAX_EXACT_JSON_DEPTH:
         return False
     if t is list:
-        seen = set() if _seen is None else _seen
+        ancestors = set() if _ancestors is None else _ancestors
+        validated = set() if _validated is None else _validated
         oid = id(value)
-        if oid in seen:
+        if oid in ancestors:
             return False
-        seen.add(oid)
+        if oid in validated:
+            return True
+        ancestors.add(oid)
         try:
-            return all(
-                _is_exact_json_value(item, _seen=seen, _depth=_depth + 1)
-                for item in value
-            )
+            for item in value:
+                if not _is_exact_json_value(
+                    item,
+                    _ancestors=ancestors,
+                    _validated=validated,
+                    _budget=budget,
+                    _depth=_depth + 1,
+                ):
+                    return False
         finally:
-            seen.remove(oid)
+            ancestors.remove(oid)
+        validated.add(oid)
+        return True
     if t is dict:
-        seen = set() if _seen is None else _seen
+        ancestors = set() if _ancestors is None else _ancestors
+        validated = set() if _validated is None else _validated
         oid = id(value)
-        if oid in seen:
+        if oid in ancestors:
             return False
-        seen.add(oid)
+        if oid in validated:
+            return True
+        ancestors.add(oid)
         try:
             for k, v in value.items():
                 if type(k) is not str:
                     return False
-                if not _is_exact_json_value(v, _seen=seen, _depth=_depth + 1):
+                if not _is_exact_json_value(
+                    v,
+                    _ancestors=ancestors,
+                    _validated=validated,
+                    _budget=budget,
+                    _depth=_depth + 1,
+                ):
                     return False
-            return True
         finally:
-            seen.remove(oid)
+            ancestors.remove(oid)
+        validated.add(oid)
+        return True
     return False
 
 
@@ -367,11 +403,11 @@ def _is_exact_json_object(value) -> bool:
 
 def _cursor_tx_status(cur):
     conn = getattr(cur, "connection", None)
-    if conn is None or _TX_IDLE is None:
+    if conn is None or _PgTransactionStatus is None:
         return None, None
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
-    if tx_status is None:
+    if not isinstance(tx_status, _PgTransactionStatus):
         return conn, None
     return conn, tx_status
 
@@ -405,8 +441,9 @@ def _cursor_read_scope(cur):
 def _rollback_if_started_from_idle(cur):
     """Guard a cursor write/lock helper: fail closed on `INERROR`/`ACTIVE`/
     `UNKNOWN` before SQL, preserve caller-owned `INTRANS` transactions, and
-    roll back to `IDLE` if an `autocommit=False, IDLE` connection raises
-    after implicitly entering a transaction during tenancy verification."""
+    roll back to `IDLE` if an `autocommit=False, IDLE` connection raises (or
+    exits on a zero-write no-op via the yielded callback) after implicitly
+    entering a transaction during tenancy verification."""
     conn, tx_status = _cursor_tx_status(cur)
     if tx_status is not None and tx_status not in (_TX_IDLE, _TX_INTRANS):
         raise RuntimeError(
@@ -418,18 +455,26 @@ def _rollback_if_started_from_idle(cur):
         and tx_status == _TX_IDLE
         and not getattr(conn, "autocommit", False)
     )
-    try:
-        yield
-    except BaseException:
+
+    def _rollback_noop() -> None:
         if started_from_idle:
             cur_status = getattr(
                 getattr(conn, "info", None), "transaction_status", None
             )
-            if cur_status is not None and cur_status != _TX_IDLE:
+            if (
+                _PgTransactionStatus is not None
+                and isinstance(cur_status, _PgTransactionStatus)
+                and cur_status != _TX_IDLE
+            ):
                 try:
                     conn.rollback()
                 except Exception:
                     pass
+
+    try:
+        yield _rollback_noop
+    except BaseException:
+        _rollback_noop()
         raise
 
 
@@ -456,6 +501,7 @@ def should_stamp_aggregate_cap_hold(
     candidate_distinct = object.__getattribute__(decision, "candidate_distinct")
     cap = object.__getattribute__(decision, "cap")
     combined_distinct = object.__getattribute__(decision, "combined_distinct")
+    window_seconds = object.__getattribute__(decision, "window_seconds")
     return (
         allowed is False
         and held_prior is False
@@ -463,6 +509,8 @@ def should_stamp_aggregate_cap_hold(
         and type(candidate_distinct) is int
         and type(cap) is int
         and type(combined_distinct) is int
+        and type(window_seconds) is int
+        and 0 < window_seconds <= MAX_AGGREGATE_CAP_WINDOW_SECONDS
         and prior_distinct > 0
         and candidate_distinct > 0
         and candidate_distinct <= cap
@@ -818,11 +866,23 @@ def evaluate_windowed_aggregate_cap(
     )
     cutoff = _subtract_seconds_checked(now_utc, window_seconds, label="now")
 
-    if prior_hold is not None and not _is_exact_json_object(prior_hold):
-        raise ValueError(
-            f"prior_hold must be None or a plain JSON object dict "
-            f"(got {type(prior_hold).__name__})"
-        )
+    hold_active = False
+    held_cap_raw = None
+    held_prior_raw = None
+    held_combined_raw = None
+    held_window_raw = None
+    if prior_hold is not None:
+        if not _is_exact_json_object(prior_hold):
+            raise ValueError(
+                f"prior_hold must be None or a plain JSON object dict "
+                f"(got {type(prior_hold).__name__})"
+            )
+        if prior_hold.get("held") is True:
+            hold_active = True
+            held_cap_raw = prior_hold.get("cap")
+            held_prior_raw = prior_hold.get("prior_distinct")
+            held_combined_raw = prior_hold.get("combined_distinct")
+            held_window_raw = prior_hold.get("window_seconds")
 
     candidate_set = _collect_members(candidate_members, label="candidate_members")
     candidate_count = len(candidate_set)
@@ -832,8 +892,15 @@ def evaluate_windowed_aggregate_cap(
             f"prior_dispatches must be an iterable of PriorDispatch, not "
             f"{type(prior_dispatches).__name__}"
         )
+    try:
+        prior_iter = iter(prior_dispatches)
+    except TypeError as exc:
+        raise ValueError(
+            f"prior_dispatches must be an iterable of PriorDispatch "
+            f"(got {type(prior_dispatches).__name__})"
+        ) from exc
     validated_priors: list[tuple[str, bool, datetime, set[str]]] = []
-    for prior in prior_dispatches:
+    for prior in prior_iter:
         if type(prior) is not PriorDispatch:
             raise ValueError(
                 f"prior_dispatches entries must be exact PriorDispatch "
@@ -867,8 +934,15 @@ def evaluate_windowed_aggregate_cap(
             f"in_flight_dispatches must be an iterable of InFlightDispatch, not "
             f"{type(in_flight_dispatches).__name__}"
         )
+    try:
+        in_flight_iter = iter(in_flight_dispatches)
+    except TypeError as exc:
+        raise ValueError(
+            f"in_flight_dispatches must be an iterable of InFlightDispatch "
+            f"(got {type(in_flight_dispatches).__name__})"
+        ) from exc
     validated_in_flight: list[tuple[str, bool, set[str]]] = []
-    for claim in in_flight_dispatches:
+    for claim in in_flight_iter:
         if type(claim) is not InFlightDispatch:
             raise ValueError(
                 f"in_flight_dispatches entries must be exact InFlightDispatch "
@@ -910,15 +984,11 @@ def evaluate_windowed_aggregate_cap(
 
     # Once a notice is held for exceeding the rolling-window aggregate cap,
     # it is NOT released merely by the window moving on (#655).
-    if prior_hold is not None and prior_hold.get("held") is True:
-        held_cap = _safe_nonneg_int(prior_hold.get("cap"), cap)
-        held_prior_distinct = _safe_nonneg_int(prior_hold.get("prior_distinct"), 0)
-        held_combined = _safe_nonneg_int(
-            prior_hold.get("combined_distinct"), candidate_count
-        )
-        held_window = _safe_nonneg_int(
-            prior_hold.get("window_seconds"), window_seconds
-        )
+    if hold_active:
+        held_cap = _safe_nonneg_int(held_cap_raw, cap)
+        held_prior_distinct = _safe_nonneg_int(held_prior_raw, 0)
+        held_combined = _safe_nonneg_int(held_combined_raw, candidate_count)
+        held_window = _safe_nonneg_int(held_window_raw, window_seconds)
         return AggregateCapDecision(
             allowed=False,
             held_prior=True,
@@ -1835,14 +1905,32 @@ def stamp_aggregate_cap_hold(
                 f"decision must be an exact AggregateCapDecision "
                 f"(got {type(decision).__name__})"
             )
+        d_cap = object.__getattribute__(decision, "cap")
+        d_window = _validate_window_seconds(
+            object.__getattribute__(decision, "window_seconds")
+        )
+        d_prior = object.__getattribute__(decision, "prior_distinct")
+        d_cand = object.__getattribute__(decision, "candidate_distinct")
+        d_combined = object.__getattribute__(decision, "combined_distinct")
+        for field_label, field_val in (
+            ("decision.cap", d_cap),
+            ("decision.prior_distinct", d_prior),
+            ("decision.candidate_distinct", d_cand),
+            ("decision.combined_distinct", d_combined),
+        ):
+            if type(field_val) is not int or field_val < 0:
+                raise ValueError(
+                    f"{field_label} must be a non-negative exact int "
+                    f"(got {type(field_val).__name__}: {field_val!r})"
+                )
         held_utc = _require_aware_utc(held_at, label="held_at")
         body: dict[str, object] = {
             "held": True,
-            "cap": object.__getattribute__(decision, "cap"),
-            "window_seconds": object.__getattribute__(decision, "window_seconds"),
-            "prior_distinct": object.__getattribute__(decision, "prior_distinct"),
-            "candidate_distinct": object.__getattribute__(decision, "candidate_distinct"),
-            "combined_distinct": object.__getattribute__(decision, "combined_distinct"),
+            "cap": d_cap,
+            "window_seconds": d_window,
+            "prior_distinct": d_prior,
+            "candidate_distinct": d_cand,
+            "combined_distinct": d_combined,
             "held_at": held_utc.isoformat(),
         }
         if approval_id is not None:
@@ -1851,7 +1939,19 @@ def stamp_aggregate_cap_hold(
             raise ValueError(
                 f"claimant must be an exact str (got {type(claimant).__name__})"
             )
-        hold_payload = json.dumps(body)
+        if expected_state is not None and (
+            type(expected_state) is not str
+            or expected_state not in ("pending", "queued_hold")
+        ):
+            raise ValueError(
+                f"invalid expected_state {expected_state!r} "
+                "(expected None, 'pending', or 'queued_hold')"
+            )
+        if outbox_id is None and notice_id is None:
+            raise ValueError(
+                "stamp_aggregate_cap_hold requires outbox_id or notice_id"
+            )
+        hold_payload = json.dumps(body, allow_nan=False)
 
         if claimant is not None:
             state_clause = (
@@ -1938,7 +2038,7 @@ def stamp_aggregate_cap_hold(
                         "notice_id": canon_nid,
                         "dispatched_at": dispatched_iso,
                         "aggregate_cap_hold": body,
-                    })
+                    }, allow_nan=False)
                     cur.execute(
                         "INSERT INTO spine.outbox "
                         "(tenant_id, side_effect_type, payload_ref, state) "
@@ -1983,7 +2083,7 @@ def stamp_notice_thaw(
         `dead_letter`), fails closed with `EpochStale`.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _rollback_if_started_from_idle(cur):
+    with _rollback_if_started_from_idle(cur) as rollback_noop:
         assert_session_tenant(cur, tenant_id)
         notice_id = canonical_notice_id(notice_id)
         window_seconds = _validate_window_seconds(window_seconds)
@@ -2012,6 +2112,7 @@ def stamp_notice_thaw(
         )
         prow = cur.fetchone()
         if prow is None or not prow[0]:
+            rollback_noop()
             return None
         _queued_cnt = prow[0]
         min_crt = prow[1]
@@ -2036,7 +2137,7 @@ def stamp_notice_thaw(
             "lease_id": lease_token,
         }
         if vetted_ids_list is not None:
-            update_params["vetted_ids"] = json.dumps(vetted_ids_list)
+            update_params["vetted_ids"] = json.dumps(vetted_ids_list, allow_nan=False)
             cur.execute(
                 f"UPDATE spine.outbox o "
                 f"SET payload_ref = o.payload_ref || "
@@ -2130,7 +2231,7 @@ def stamp_notice_thaw(
         }
         if vetted_ids_list is not None:
             anchor_obj["thaw_vetted_ids"] = vetted_ids_list
-        anchor_payload = json.dumps(anchor_obj)
+        anchor_payload = json.dumps(anchor_obj, allow_nan=False)
         cur.execute(
             "INSERT INTO spine.outbox "
             "(tenant_id, side_effect_type, payload_ref, state) "
