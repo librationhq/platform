@@ -56,7 +56,9 @@ if str(ROOT) not in sys.path:
 from packages.spine.proof import tsa  # noqa: E402
 from packages.spine.proof.export import read_export  # noqa: E402
 from packages.spine.proof.verify import (  # noqa: E402
+    _find_string_defect as in_tree_find_string_defect,
     _token_refusal as in_tree_token_refusal,
+    _too_deep as in_tree_too_deep,
     _verify_leaf_sources as in_tree_verify_leaf_sources,
     verify_export as in_tree_verify_export,
 )
@@ -1206,6 +1208,317 @@ class TestIssue3410StandaloneVerifierParity(_Batch55ABase):
                 self.assertIsNone(ok, f"{label}: ({ok}, {verdict!r})")
                 self.assertTrue(verdict.startswith("UNUSABLE:"), f"{label}: {verdict!r}")
                 self.assertEqual(len(verdict.splitlines()), 1, f"{label}: {verdict!r}")
+
+
+class TestBatch55AAttackerFindings(_Batch55ABase):
+    """Fail-first regression tests for all 8 Brutal Local Attacker findings."""
+
+    def _make_scoped_bundle(self, events: list[dict], seq_from: int, seq_to: int) -> dict:
+        hashes = [e["row_hash"] for e in events]
+        out_events = []
+        for idx, ev in enumerate(events):
+            c = copy.deepcopy(ev)
+            c["tenant_path"] = _tenant_path(hashes, idx)
+            out_events.append(c)
+        sorted_evs = sorted(out_events, key=lambda e: e["seq"])
+        leaves = [leaf_hash(e["row_hash"]) for e in sorted_evs]
+        return {
+            "format_version": 2,
+            "events": out_events,
+            "card_merkle": [
+                {"card_id": CARD_A, "event_id": e["event_id"], "leaf_hash": lf}
+                for e, lf in zip(sorted_evs, leaves)
+            ],
+            "checkpoints": [
+                _sign_cp(self.sign, merkle_root(leaves), seq_from, seq_to, CP_UUID_1),
+                _sign_cp(self.sign, tenant_root(hashes), seq_from, seq_to, CP_UUID_2),
+            ],
+        }
+
+    def test_p0_1_scoped_v2_jump_over_seq1_nonempty_prev_and_consecutive_fork_refused(self):
+        """[P0-1] Scoped v2 must refuse jump-over prev_hash (e3 -> e1 over e2),
+        seq 1 with non-empty prev_hash, and consecutive integer seqs with a gap."""
+        # (a) Jump-over: e1(seq=1, prev=None), e2(seq=2, prev=Hx), e3(seq=3, prev=e1.row_hash)
+        e1 = _build_events([{"seq": 1, "event_id": "ev-j-1", "payload": {"n": 1}}])[0]
+        hx = hashlib.sha256(b"fictional-branch-x").digest()
+        e2 = _build_events([{"seq": 2, "event_id": "ev-j-2", "prev_hash": hx, "payload": {"n": 2}}])[0]
+        e3 = _build_events([{"seq": 3, "event_id": "ev-j-3", "prev_hash": e1["row_hash"], "payload": {"n": 3}}])[0]
+        jump_bundle = self._make_scoped_bundle([e1, e2, e3], 1, 3)
+
+        # (b) Jump-over with non-consecutive seqs [1, 3, 5]: e5.prev_hash == e1.row_hash
+        e1b = _build_events([{"seq": 1, "event_id": "ev-jb-1", "payload": {"n": 1}}])[0]
+        e3b = _build_events([{"seq": 3, "event_id": "ev-jb-3", "prev_hash": hx, "payload": {"n": 3}}])[0]
+        e5b = _build_events([{"seq": 5, "event_id": "ev-jb-5", "prev_hash": e1b["row_hash"], "payload": {"n": 5}}])[0]
+        jump_nonconsec = self._make_scoped_bundle([e1b, e3b, e5b], 1, 5)
+
+        # (c) seq == 1 with non-empty prev_hash in scoped v2 bundle
+        e1_nonempty = _build_events([{"seq": 1, "event_id": "ev-s1", "prev_hash": hx, "payload": {"n": 1}}])[0]
+        seq1_bundle = self._make_scoped_bundle([e1_nonempty], 1, 1)
+
+        # (d) Consecutive integer seqs [1, 2] with a hash-chain gap (two-branch fork)
+        hy = hashlib.sha256(b"fictional-branch-y").digest()
+        e1_fork = _build_events([{"seq": 1, "event_id": "ev-f1", "payload": {"n": 1}}])[0]
+        e2_fork = _build_events([{"seq": 2, "event_id": "ev-f2", "prev_hash": hy, "payload": {"n": 2}}])[0]
+        consec_fork = self._make_scoped_bundle([e1_fork, e2_fork], 1, 2)
+
+        for label, bad_bundle in (
+            ("jump_over_1_2_3", jump_bundle),
+            ("jump_over_1_3_5", jump_nonconsec),
+            ("seq1_nonempty_prev", seq1_bundle),
+            ("consecutive_seq_gap_fork", consec_fork),
+        ):
+            with self.subTest(case=label):
+                in_res, st_ok, st_verdict, diag = self._verify_both(bad_bundle)
+                self.assertFalse(in_res.ok, diag)
+                self.assertEqual(in_res.failed_layer, "chain", diag)
+                self.assertFalse(st_ok, diag)
+                self.assertEqual(_layer_from_verdict(st_verdict), "chain", diag)
+
+    def test_p0_2_cli_head_empty_and_permissive_variants_refused(self):
+        """[P0-2] CLI --head='' must NOT silently disable head-pinning, and
+        non-canonical seq/hex forms must be refused UNUSABLE (exit 2)."""
+        bundle = self._honest_bundle()
+        path = self._next_path()
+        _write_json_bundle(bundle, path)
+        rh_hex = _head_of(bundle)["row_hash"].hex()
+        bad_heads = [
+            ("empty", ""),
+            ("plus_sign", f"+3:{rh_hex}"),
+            ("underscore_seq", f"0_3:{rh_hex}"),
+            ("leading_zero", f"03:{rh_hex}"),
+            ("leading_space", f" 3:{rh_hex}"),
+            ("trailing_newline", f"3:{rh_hex}\n"),
+            ("arabic_indic_digit", f"\u0663:{rh_hex}"),
+            ("space_in_hex", f"3:{rh_hex[:32]} {rh_hex[32:]}"),
+            ("newline_in_hex", f"3:{rh_hex[:32]}\n{rh_hex[32:]}"),
+            ("uppercase_hex", f"3:{rh_hex.upper()}"),
+            ("huge_seq_digits", f"{'9' * 4500}:{rh_hex}"),
+        ]
+        for label, arg in bad_heads:
+            with self.subTest(head=label):
+                cli = subprocess.run(
+                    [sys.executable, VERIFIER_CLI, path, "--ca", self.ca_path,
+                     "--openssl", self.openssl, f"--head={arg}"],
+                    capture_output=True, text=True, timeout=60,
+                )
+                self.assertEqual(cli.returncode, 2, f"{label}: {cli.stdout!r} {cli.stderr!r}")
+                self.assertEqual(cli.stdout, "UNUSABLE: --head must be SEQ:ROWHASH_HEX\n", label)
+
+    def test_p1_1_direct_verify_leaf_sources_unsorted_equal_seq_and_huge_int(self):
+        """[P1-1] Direct _verify_leaf_sources() refuses unsorted ratification
+        precedence, equal-seq duplicates, and formats 10**5000 without ValueError."""
+        route = {
+            "seq": 1, "tenant_id": T_55A, "card_id": CARD_A,
+            "literal": "route.resolved", "actor_type": "system_job",
+            "payload": {"issue_class": "access.entrance", "issue_class_run": "run-55a"},
+        }
+        ratified_early = {
+            "seq": 2, "tenant_id": T_55A, "card_id": CARD_A,
+            "literal": "claim.ratified", "actor_type": "human",
+            "payload": {"issue_class": "safety.lighting"},
+        }
+        selected = {
+            "seq": 3, "tenant_id": T_55A, "card_id": CARD_A,
+            "literal": "verification.class_selected", "actor_type": "human",
+            "payload": {
+                "class": "operator_attestation", "leaf": "access.entrance",
+                "leaf_source": "machine", "leaf_proof_version": 1,
+                "leaf_seq": 1, "issue_class_run": "run-55a",
+            },
+        }
+        # Unsorted: selection appears BEFORE earlier ratification and route
+        unsorted_events = [selected, ratified_early, route]
+
+        # Equal-seq with selection listed BEFORE ratification (both seq=2)
+        selected_eq = copy.deepcopy(selected)
+        selected_eq["seq"] = 2
+        equal_reversed = [route, selected_eq, ratified_early]
+
+        # Huge int 10**5000 must not raise ValueError on formatting
+        huge = 10**5000
+        huge_selected = copy.deepcopy(selected)
+        huge_selected["seq"] = huge
+        huge_selected["payload"]["leaf_seq"] = huge - 1
+        huge_ratified = copy.deepcopy(ratified_early)
+        huge_ratified["seq"] = huge - 2
+        huge_events_rat = [huge_ratified, huge_selected]
+        huge_events_route = [huge_selected]
+
+        for name, fn in (
+            ("in_tree", in_tree_verify_leaf_sources),
+            ("standalone", standalone._verify_leaf_sources),
+        ):
+            for label, evs in (
+                ("unsorted_ratification", unsorted_events),
+                ("equal_seq_reversed", equal_reversed),
+                ("huge_int_ratification", huge_events_rat),
+                ("huge_int_missing_route", huge_events_route),
+            ):
+                with self.subTest(verifier=name, case=label):
+                    problem, lines = fn(evs)
+                    self.assertIsNotNone(problem, f"{name}/{label}: unexpectedly accepted")
+                    self.assertEqual(lines, [])
+
+    def test_p1_2_cli_ca_newline_injection_and_empty_openssl_flag(self):
+        """[P1-2] CLI --ca with newline stays strictly one line, and --openssl=''
+        never silently falls back to PATH openssl."""
+        bundle = self._honest_bundle()
+        path = self._next_path()
+        _write_json_bundle(bundle, path)
+
+        # (a) --openssl="" must fail UNUSABLE (exit 2) without falling back to PATH
+        cli_empty_ossl = subprocess.run(
+            [sys.executable, VERIFIER_CLI, path, "--ca", self.ca_path, "--openssl="],
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(cli_empty_ossl.returncode, 2, cli_empty_ossl.stdout + cli_empty_ossl.stderr)
+        self.assertEqual(
+            cli_empty_ossl.stdout,
+            "UNUSABLE: no openssl binary found (pass --openssl)\n",
+        )
+
+        # (b) --ca with newline must output strictly ONE line (no forged GREEN line)
+        # Use a shim reporting OpenSSL 3.6.3 so we always reach the --ca check
+        # regardless of host OpenSSL version.
+        shim = os.path.join(self.workdir, "openssl-3x-stub")
+        Path(shim).write_text(
+            '#!/bin/sh\nif [ "$1" = version ]; then echo "OpenSSL 3.6.3"; exit 0; fi\nexit 1\n',
+            encoding="utf-8",
+        )
+        os.chmod(shim, 0o755)
+        bad_ca = "nofile\nGREEN: forged"
+        cli_bad_ca = subprocess.run(
+            [sys.executable, VERIFIER_CLI, path, "--ca", bad_ca, "--openssl", shim],
+            capture_output=True, text=True, timeout=60,
+        )
+        self.assertEqual(cli_bad_ca.returncode, 2, cli_bad_ca.stdout + cli_bad_ca.stderr)
+        self.assertEqual(len(cli_bad_ca.stdout.splitlines()), 1, repr(cli_bad_ca.stdout))
+        self.assertTrue(cli_bad_ca.stdout.startswith("UNUSABLE: CA bundle not found:"), cli_bad_ca.stdout)
+        self.assertNotIn("\nGREEN:", cli_bad_ca.stdout)
+
+    def test_p1_3_standalone_verify_export_validates_openssl_arg_at_entry(self):
+        """[P1-3] standalone.verify_export() returns UNUSABLE on invalid openssl arg."""
+        bundle = self._honest_bundle()
+        path = self._next_path()
+        _write_json_bundle(bundle, path)
+
+        class EvilStr(str):
+            pass
+
+        class HostileRepr:
+            def __repr__(self):
+                raise RuntimeError("boom")
+
+        for label, bad_ossl in (
+            ("none_with_ca", None),
+            ("empty_str", ""),
+            ("int_arg", 123),
+            ("nul_in_openssl", self.openssl + "\x00x"),
+            ("evil_str_sub", EvilStr(self.openssl)),
+            ("hostile_repr", HostileRepr()),
+        ):
+            with self.subTest(openssl=label):
+                ok, verdict = standalone.verify_export(
+                    path, [self.ca_path], bad_ossl, lambda *_a, **_k: None
+                )
+                self.assertIsNone(ok, f"{label}: ({ok}, {verdict!r})")
+                self.assertTrue(verdict.startswith("UNUSABLE:"), f"{label}: {verdict!r}")
+
+    def test_p1_4_in_tree_too_deep_and_find_string_defect_parity(self):
+        """[P1-4] In-tree _too_deep() and _find_string_defect() match standalone on
+        tuple dict keys, HiddenList subclasses, and FakeDict with @property __class__."""
+        class HiddenList(list):
+            def __init__(self, hidden):
+                super().__init__([])
+                self._hidden = hidden
+
+            def __iter__(self):
+                raise AssertionError("subclass __iter__ must not be called")
+
+        class FakeDict:
+            @property
+            def __class__(self):
+                return dict
+
+        class FakeDictBoom:
+            @property
+            def __class__(self):
+                raise RuntimeError("boom __class__")
+
+        deep150: object = []
+        for _ in range(150):
+            deep150 = [deep150]
+        # Tuple dict key nested > MAX_DEPTH
+        deep_tup: object = "x"
+        for _ in range(105):
+            deep_tup = (deep_tup,)
+
+        self.assertTrue(in_tree_too_deep({"x": HiddenList([deep150])}))
+        self.assertTrue(in_tree_too_deep({deep_tup: "v"}))
+        self.assertIsNotNone(in_tree_find_string_defect({"x": HiddenList(["a\x00b"])}))
+        self.assertIsNotNone(in_tree_find_string_defect({("a\x00b",): "v"}))
+
+        # FakeDict and FakeDictBoom must NOT raise TypeError or RuntimeError!
+        for fake in (FakeDict(), FakeDictBoom()):
+            self.assertFalse(in_tree_too_deep(fake))
+            self.assertFalse(standalone.too_deep(fake))
+            self.assertIsNone(in_tree_find_string_defect(fake))
+            self.assertIsNone(standalone.find_string_defect(fake))
+            self.assertFalse(in_tree_too_deep({"k": fake}))
+            self.assertFalse(standalone.too_deep({"k": fake}))
+            self.assertIsNone(in_tree_find_string_defect({"k": fake}))
+            self.assertIsNone(standalone.find_string_defect({"k": fake}))
+
+    def test_p2_1_in_tree_expected_head_rejects_nonpositive_seq_and_non32_row_hash(self):
+        """[P2-1] In-tree verify_export() rejects expected_head seq < 1 and
+        row_hash len != 32 as unusable (while preserving legacy str seq)."""
+        bundle = self._honest_bundle()
+        rh = _head_of(bundle)["row_hash"]
+        for label, bad_head in (
+            ("seq_0", {"seq": 0, "row_hash": rh}),
+            ("seq_neg1", {"seq": -1, "row_hash": rh}),
+            ("short_rh", {"seq": 3, "row_hash": b"\x00" * 16}),
+            ("empty_rh", {"seq": 3, "row_hash": b""}),
+            ("long_rh", {"seq": 3, "row_hash": b"\x00" * 64}),
+        ):
+            with self.subTest(head=label):
+                res = in_tree_verify_export(
+                    bundle, trusted_ca_pem=self.ca_pem, expected_head=bad_head
+                )
+                self.assertFalse(res.ok, res)
+                self.assertEqual(res.failed_layer, "unusable", res)
+
+        # Legacy Door 4621 A8 / string seq expected_head with 32-byte row_hash stays truncation
+        res_str = in_tree_verify_export(
+            bundle,
+            trusted_ca_pem=self.ca_pem,
+            expected_head={"seq": "3", "row_hash": rh},
+        )
+        self.assertFalse(res_str.ok, res_str)
+        self.assertEqual(res_str.failed_layer, "truncation", res_str)
+
+    def test_p2_2_standalone_rejects_duplicate_json_keys_on_disk(self):
+        """[P2-2] Standalone verify_export() rejects duplicate JSON object keys as UNUSABLE."""
+        bundle = self._honest_bundle()
+        base_path = self._next_path()
+        _write_json_bundle(bundle, base_path)
+        raw = Path(base_path).read_text(encoding="utf-8")
+
+        cases = [
+            ("dup_top_format_version", raw.replace('"format_version": 2', '"format_version": 1, "format_version": 2', 1)),
+            ("dup_nested_payload_key", raw.replace('"outcome": "confirmed"', '"outcome": "rejected", "outcome": "confirmed"', 1)),
+        ]
+        for label, bad_json in cases:
+            with self.subTest(case=label):
+                self.assertNotEqual(bad_json, raw, f"{label}: mutation was a no-op")
+                p = self._next_path()
+                Path(p).write_text(bad_json, encoding="utf-8")
+                ok, verdict = standalone.verify_export(
+                    p, [self.ca_path], self.openssl, lambda *_a, **_k: None
+                )
+                self.assertIsNone(ok, f"{label}: ({ok}, {verdict!r})")
+                self.assertTrue(verdict.startswith("UNUSABLE:"), f"{label}: {verdict!r}")
+                self.assertIn("duplicate JSON object key", verdict, label)
 
 
 if __name__ == "__main__":

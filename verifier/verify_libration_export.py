@@ -285,6 +285,15 @@ def _reject_json_constant(c):
     raise ValueError(f"non-JSON constant: {c!r}")
 
 
+def _no_duplicate_keys(pairs):
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"duplicate JSON object key: {k!r}")
+        obj[k] = v
+    return obj
+
+
 def _materialize_exact(value, allow_bytes=True):
     """Iteratively validate that every container and scalar reachable from
     `value` has an exact built-in type (`dict`/`list`/`tuple`/`str`/`bytes`/
@@ -447,7 +456,7 @@ def too_deep(value):
     shared-reference DAGs."""
     tv0 = type(value)
     if not _is_exact_container(tv0):
-        return isinstance(value, (dict, list, tuple))
+        return issubclass(tv0, (dict, list, tuple))
     stack = [(value, 1, False)]
     active = set()
     height = {}
@@ -489,19 +498,19 @@ def too_deep(value):
                 tk = type(k)
                 if _is_exact_container(tk):
                     stack.append((k, depth + 1, False))
-                elif isinstance(k, (dict, list, tuple)):
+                elif issubclass(tk, (dict, list, tuple)):
                     return True
                 tc = type(c)
                 if _is_exact_container(tc):
                     stack.append((c, depth + 1, False))
-                elif isinstance(c, (dict, list, tuple)):
+                elif issubclass(tc, (dict, list, tuple)):
                     return True
         else:
             for c in v:
                 tc = type(c)
                 if _is_exact_container(tc):
                     stack.append((c, depth + 1, False))
-                elif isinstance(c, (dict, list, tuple)):
+                elif issubclass(tc, (dict, list, tuple)):
                     return True
     return False
 
@@ -579,12 +588,12 @@ def find_string_defect(value):
                         return defect
                 elif tk is tuple:
                     todo.append(k)
-                elif isinstance(k, (str, dict, list, tuple)):
+                elif issubclass(tk, (str, dict, list, tuple)):
                     return "non-exact subclass in dict key"
                 tval = type(val)
                 if tval is str or _is_exact_container(tval):
                     todo.append(val)
-                elif isinstance(val, (str, dict, list, tuple)):
+                elif issubclass(tval, (str, dict, list, tuple)):
                     return "non-exact subclass in dict value"
         elif tv is list or tv is tuple:
             vid = id(v)
@@ -595,9 +604,9 @@ def find_string_defect(value):
                 ti = type(item)
                 if ti is str or _is_exact_container(ti):
                     todo.append(item)
-                elif isinstance(item, (str, dict, list, tuple)):
+                elif issubclass(ti, (str, dict, list, tuple)):
                     return "non-exact subclass in sequence"
-        elif isinstance(v, (str, dict, list, tuple)):
+        elif issubclass(tv, (str, dict, list, tuple)):
             return "non-exact subclass"
     return None
 
@@ -869,12 +878,15 @@ def gen_time(openssl, token_resp_der):
 
 
 def _verify_leaf_sources(events):
-    """Check signed routing links and ratification precedence in chain order."""
+    """Check signed routing links and ratification precedence across events."""
     if type(events) is not list and type(events) is not tuple:
         return "events must be a list", []
     routes, verified, legacy = {}, [], []
     first_ratifications = {}
+    seen_seqs = set()
     selection_classes = ("operator_attestation", "reporter_ride_back")
+    # Pass 1: validate event metadata shapes, reject duplicate positive integer
+    # seqs regardless of input order, and index earliest ratifications + routes.
     for event in events:
         if type(event) is not dict:
             return "event row must be a JSON object", []
@@ -885,11 +897,29 @@ def _verify_leaf_sources(events):
         if (type(literal) is not str or type(tenant) is not str
                 or (card is not None and type(card) is not str)):
             return f"event seq {_repr_seq(seq)}: invalid event metadata types", []
-        # The producer refuses machine fallback when a ratification
-        # row exists, even if that row supplies no usable leaf.
-        if (type(seq) is int and seq >= 1
-                and literal in ("claim.ratified", "claim.reratified")):
-            first_ratifications.setdefault((tenant, card), seq)
+        if type(seq) is int and seq >= 1:
+            if seq in seen_seqs:
+                return f"event seq {_repr_seq(seq)}: duplicate event seq", []
+            seen_seqs.add(seq)
+            # The producer refuses machine fallback when a ratification
+            # row exists, even if that row supplies no usable leaf.
+            if literal in ("claim.ratified", "claim.reratified"):
+                prev_rat = first_ratifications.get((tenant, card))
+                if prev_rat is None or seq < prev_rat:
+                    first_ratifications[(tenant, card)] = seq
+        payload = event.get("payload")
+        if (type(payload) is dict
+                and literal in ("route.resolved", "route.exception")
+                and type(actor_type) is str and actor_type == "system_job"
+                and type(seq) is int and seq >= 1):
+            routes[(tenant, card, seq)] = payload
+    # Pass 2: validate verification selections and confirmations against indexed
+    # ratifications and routes.
+    for event in events:
+        seq = event.get("seq")
+        tenant, card = event.get("tenant_id"), event.get("card_id")
+        literal = event.get("literal")
+        actor_type = event.get("actor_type")
         payload = event.get("payload")
         if literal in ("verification.class_selected", "verification.confirmed"):
             if type(payload) is not dict:
@@ -902,12 +932,6 @@ def _verify_leaf_sources(events):
             if "_leaf_source_staging_id" in payload:
                 return (f"event seq {_repr_seq(seq)}: leaked _leaf_source_staging_id "
                         "on verification.class_selected"), []
-        if type(payload) is not dict:
-            continue
-        if (literal in ("route.resolved", "route.exception")
-                and type(actor_type) is str and actor_type == "system_job"
-                and type(seq) is int and seq >= 1):
-            routes[(tenant, card, seq)] = payload
         if literal != "verification.class_selected":
             continue
         selection = payload.get("class")
@@ -933,15 +957,19 @@ def _verify_leaf_sources(events):
             return f"event seq {_repr_seq(seq)}: invalid machine selection or routing link", []
         ratification = first_ratifications.get((tenant, card))
         if ratification is not None and ratification <= seq:
-            return (f"event seq {seq}: earlier ratification seq {ratification} "
-                    "takes precedence over machine selection", [])
+            return (f"event seq {_repr_seq(seq)}: earlier ratification seq "
+                    f"{_repr_seq(ratification)} takes precedence over machine selection", [])
         route = routes.get((tenant, card, source_seq))
         route_leaf = route.get("issue_class") if route is not None else None
         route_run = route.get("issue_class_run") if route is not None else None
         if (route is None or type(route_leaf) is not str or route_leaf != leaf
                 or type(route_run) is not str or route_run != run):
-            return f"event seq {seq}: routing seq {source_seq} does not supply this leaf and run", []
-        verified.append(f"verified source: {selection} seq {seq} uses routing seq {source_seq}")
+            return (f"event seq {_repr_seq(seq)}: routing seq {_repr_seq(source_seq)} "
+                    "does not supply this leaf and run"), []
+        verified.append(
+            f"verified source: {selection} seq {_repr_seq(seq)} "
+            f"uses routing seq {_repr_seq(source_seq)}"
+        )
     return None, verified + legacy if verified else verified
 
 
@@ -967,6 +995,12 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
             return None, ("UNUSABLE: the bundle cannot be read "
                           "(TypeError: ca path must be exact str or Path)")
         safe_ca_paths.append(ca_s)
+    if (openssl is not None or safe_ca_paths) and _exact_path_str(openssl) is None:
+        return None, ("UNUSABLE: the bundle cannot be read "
+                      "(TypeError: openssl must be exact str or Path)")
+    if not callable(log):
+        return None, ("UNUSABLE: the bundle cannot be read "
+                      "(TypeError: log must be callable)")
     if expected_head is not None:
         if type(expected_head) is not dict:
             return None, ("UNUSABLE: the bundle cannot be read "
@@ -999,6 +1033,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         export = json.loads(
             Path(path_s).read_text(encoding="utf-8"),
             parse_constant=_reject_json_constant,
+            object_pairs_hook=_no_duplicate_keys,
         )
         export, mat_err = _materialize_exact(export)  # before any layer reads it (door 4624's A1)
         if mat_err is not None:
@@ -1126,10 +1161,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
     # reaching a verified tenant checkpoint, and every path a bundle carries
     # must verify; a bundle carrying one never gets the full-chain verdict.
     # Version 1 never gets the route.
-    remaining_hashes = {}
-    for e in events:
-        rh = e["row_hash"]
-        remaining_hashes[rh] = remaining_hashes.get(rh, 0) + 1
+    all_hashes = {e["row_hash"] for e in events}
     prev, prev_seq, gapped = b"", None, []
     seen_prevs = set()
     for idx, e in enumerate(events):
@@ -1145,6 +1177,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         if prev_seq is not None and not (prev_seq < seq):
             return False, (f"RED [chain]: event seq {seq!r} — duplicate or "
                            f"non-increasing seq (previous seq {prev_seq!r})")
+        prior_seq = prev_seq
         prev_seq = seq
         got_prev = e["prev_hash"] if e["prev_hash"] is not None else b""
         if got_prev != prev:
@@ -1152,13 +1185,20 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                 return False, (f"RED [chain]: event seq {seq!r} — "
                                "prev_hash is not the prior row's row_hash "
                                "(genesis-rooted linkage broken)")
+            if idx == 0 and t_seq is int and seq == 1:
+                return False, (f"RED [chain]: event seq {seq!r} — seq 1 "
+                               "cannot have a non-empty prev_hash")
             if idx > 0 and got_prev == b"":
                 return False, (f"RED [chain]: event seq {seq!r} — "
                                "non-initial event cannot have empty prev_hash")
-            if got_prev in remaining_hashes:
-                return False, (f"RED [chain]: event seq {seq!r} — "
-                               "prev_hash references the same or a later "
-                               "event in seq order")
+            if (prior_seq is not None and type(prior_seq) is int
+                    and t_seq is int and seq == prior_seq + 1):
+                return False, (f"RED [chain]: event seq {seq!r} — consecutive "
+                               f"seqs {prior_seq} and {seq} cannot have a "
+                               "hash-chain gap")
+            if got_prev in all_hashes:
+                return False, (f"RED [chain]: event seq {seq!r} — prev_hash "
+                               "references a non-adjacent event in the bundle")
             gapped.append(e)
         if got_prev in seen_prevs:
             return False, (f"RED [chain]: event seq {seq!r} — duplicate "
@@ -1167,13 +1207,7 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         if hashlib.sha256(got_prev + e["canonical_bytes"]).digest() != e["row_hash"]:
             return False, (f"RED [chain]: event seq {seq!r} — row_hash "
                            "is not sha256(prev ‖ canonical)")
-        rh = e["row_hash"]
-        cnt = remaining_hashes[rh]
-        if cnt <= 1:
-            del remaining_hashes[rh]
-        else:
-            remaining_hashes[rh] = cnt - 1
-        prev = rh
+        prev = e["row_hash"]
     scoped = None
     pathed = [e for e in events if v2 and "tenant_path" in e]
     if pathed:  # every gap is among them (above)
@@ -1416,19 +1450,22 @@ def main():
     ap.add_argument("--explain", action="store_true")
     args = ap.parse_args()
     expected_head = None
-    if args.head:
+    if args.head is not None:
+        if not re.fullmatch(r"[1-9][0-9]*:[0-9a-f]{64}", args.head):
+            print("UNUSABLE: --head must be SEQ:ROWHASH_HEX")
+            return 2
+        seq_s, rh_hex = args.head.split(":", 1)
         try:
-            seq_s, rh_hex = args.head.split(":", 1)
             head_seq = int(seq_s)
-            head_rh = bytes.fromhex(rh_hex)
-            if head_seq < 1 or len(head_rh) != 32:
-                raise ValueError("invalid head pin")
-            expected_head = {"seq": head_seq, "row_hash": head_rh}
         except ValueError:
             print("UNUSABLE: --head must be SEQ:ROWHASH_HEX")
             return 2
-    openssl = args.openssl or shutil.which("openssl")
-    if not openssl:
+        if _int_str_defect(head_seq) is not None:
+            print("UNUSABLE: --head must be SEQ:ROWHASH_HEX")
+            return 2
+        expected_head = {"seq": head_seq, "row_hash": bytes.fromhex(rh_hex)}
+    openssl = args.openssl if args.openssl is not None else shutil.which("openssl")
+    if not openssl or "\x00" in openssl:
         print("UNUSABLE: no openssl binary found (pass --openssl)")
         return 2
     # asked ONCE, before anything is read (P-2d, door 4506 A4): LibreSSL's
@@ -1453,8 +1490,9 @@ def main():
               "name one with --openssl PATH")
         return 2
     for ca in args.ca:
-        if not Path(ca).is_file():
-            print(f"UNUSABLE: CA bundle not found: {ca}")
+        if "\x00" in ca or not Path(ca).is_file():
+            safe_ca = ca if ca.isprintable() else ascii(ca)
+            print(f"UNUSABLE: CA bundle not found: {safe_ca}")
             return 2
     log = print if args.explain else (lambda *a, **k: None)
     ok, line = verify_export(args.bundle, args.ca, openssl, log, expected_head)
