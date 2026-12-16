@@ -511,15 +511,20 @@ class Issue3490FakeRecursionAndSubclassBypassTest(unittest.TestCase):
     def test_deeply_nested_real_bytes_refused_refs_returns_unavailable_not_recursion_error(self):
         nested_blob = b"[" * 12000 + b"]" * 12000
         self.assertLessEqual(len(nested_blob), 65536)
-        # Confirm genuine RecursionError witness on this Python runtime
-        with self.assertRaises(RecursionError):
-            handoff_fake.json.loads(nested_blob.decode("utf-8"))
 
         # _json() / canonical_request() / canonical_entry() must raise ValueError, NOT RecursionError
+        # on both real deeply nested bytes (triggers json.loads RecursionError on Python 3.12 and
+        # _tree depth>20 on Python 3.14) and forced RecursionError across all Python runtimes.
         for fn in (handoff_fake._json, handoff_fake.canonical_request, handoff_fake.canonical_entry):
-            with self.subTest(fn=fn.__name__):
+            with self.subTest(mode="real_nested", fn=fn.__name__):
                 with self.assertRaises(ValueError):
                     fn(nested_blob)
+            with self.subTest(mode="forced_recursion_error", fn=fn.__name__):
+                with mock.patch.object(
+                    handoff_fake.json, "loads", side_effect=RecursionError("depth")
+                ):
+                    with self.assertRaises(ValueError):
+                        fn(b"{}")
 
         with tempfile.TemporaryDirectory() as td:
             path, _, fake = self._make_enrolled_fake(Path(td).resolve())
@@ -540,6 +545,21 @@ class Issue3490FakeRecursionAndSubclassBypassTest(unittest.TestCase):
             self.assertEqual(res_lookup.status, "unavailable")
             res_accept = fake.accept(req_bytes, entry=entry_bytes)
             self.assertEqual(res_accept.status, "unavailable")
+
+            real_loads = handoff_fake.json.loads
+            nested_str = nested_blob.decode("utf-8")
+
+            def loads_failing_on_nested(s, *args, **kwargs):
+                if s == nested_str:
+                    raise RecursionError("depth")
+                return real_loads(s, *args, **kwargs)
+
+            with mock.patch.object(handoff_fake.json, "loads", side_effect=loads_failing_on_nested):
+                self.assertEqual(
+                    fake.lookup(tenant_id=TENANT_ID, attempt_id=ATTEMPT_ID, request_sha256=digest).status,
+                    "unavailable",
+                )
+                self.assertEqual(fake.accept(req_bytes, entry=entry_bytes).status, "unavailable")
 
     def test_unpaired_surrogate_dict_key_rejected_by_tree_canonical_entry_and_accept(self):
         with self.assertRaises(ValueError):
