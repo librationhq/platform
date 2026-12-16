@@ -76,6 +76,7 @@ from __future__ import annotations
 import json
 import threading
 from collections.abc import Iterable, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -84,15 +85,15 @@ from psycopg import pq
 
 from packages.spine.criteria.expand import expand
 from packages.spine.criteria.people import (
-    Audience, Recipient, dedupe, seal_assessment, union_declared_dependencies)
+    Audience, Recipient, assert_active_card, dedupe, seal_assessment,
+    union_declared_dependencies)
 from packages.spine.notify.aggregate_cap import _OUTBOX_NOTICE_UUID, _UUID_REGEX
 from packages.spine.notify.compose import (
-    URGENCY_FLOOR, compose_notice, record_approval)
+    URGENCY_FLOOR, _require_aware_utc_expiry, compose_notice, record_approval)
 from packages.spine.notify.freeze import _refuse_under_freeze
 from packages.spine.notify.restore_reach import (_ENDING_MARKS,
                                                  _OBLIGATION_ENDED,
                                                  reached_only_after_end)
-from packages.spine.notify.token import _read_only_tx_if_idle
 from packages.spine.reasons import (
     has_visible_character,
     is_visible_single_line,
@@ -126,6 +127,125 @@ _SEAL_TYPED_KEYS = ("freshness_threshold_seconds", "ontology_release",
 #: is where the reading was declared and where a reader of C1b looks first.
 
 
+_MISSING = object()
+
+
+def _safe_label(value: object) -> str:
+    """Format an untrusted value for refusal messages without invoking
+    arbitrary `__repr__` on subclasses or hostile objects."""
+    if value is None or type(value) is str:
+        return repr(value)
+    return f"<{type(value).__name__}>"
+
+
+def _safe_expiry_label(expiry: object, expiry_utc: datetime | None) -> str:
+    """Format an expiry for refusal messages without invoking untrusted
+    `tzinfo.__repr__` or `datetime`-subclass `__repr__`."""
+    if expiry_utc is not None:
+        return repr(expiry_utc.isoformat())
+    if expiry is None:
+        return "None"
+    return f"<{type(expiry).__name__}>"
+
+
+def _require_uuid(value: object, *, field: str = "id") -> str:
+    """Strict pointer-identity UUID validation (`UUID` or `str` only) that
+    never invokes untrusted `__repr__` on non-UUID/subclass objects."""
+    t = type(value)
+    if t is UUID or t is str:
+        return require_canonical_uuid(value, field=field)
+    raise ValueError(
+        f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
+        f"got <{t.__name__}>")
+
+
+def _is_bool_or_int_flag_set(value: object) -> bool:
+    """True for exact `True` or non-zero exact `int` (handles psycopg3 `bool`
+    and psycopg2/int `closed=1`, without tripping on mock sentinels)."""
+    t = type(value)
+    if t is bool:
+        return value
+    if t is int:
+        return value != 0
+    return False
+
+
+def _safe_tx_status_label(tx_status: object) -> str:
+    if type(tx_status) is pq.TransactionStatus:
+        return tx_status.name
+    return f"<{type(tx_status).__name__}>"
+
+
+def _is_idle_status(conn) -> bool:
+    """Exact pointer-identity check for `pq.TransactionStatus.IDLE` (immune to
+    `False == 0`, plain `0`, `info=None`, and IntEnum `==` subclasses)."""
+    info = getattr(conn, "info", None)
+    if info is None:
+        return False
+    return getattr(info, "transaction_status", None) is pq.TransactionStatus.IDLE
+
+
+def _require_open_conn(conn, *, action: str = "confession operation",
+                       allow_active: bool = False) -> None:
+    """Fail closed on `None`, closed (`True`/`1`), broken (`True`/`1`),
+    explicit `info=None`, or unhealthy/spoofed `transaction_status`."""
+    if conn is None:
+        raise ValueError(f"a database connection is required for {action}")
+    if _is_bool_or_int_flag_set(getattr(conn, "closed", False)):
+        raise ValueError(f"{action} refused: database connection is closed")
+    if _is_bool_or_int_flag_set(getattr(conn, "broken", False)):
+        raise ValueError(f"{action} refused: database connection is broken")
+    info = getattr(conn, "info", _MISSING)
+    if info is None:
+        raise ValueError(
+            f"{action} refused: database connection info is unavailable")
+    if info is not _MISSING:
+        tx_status = getattr(info, "transaction_status", _MISSING)
+        if tx_status is not _MISSING:
+            if (
+                tx_status is pq.TransactionStatus.IDLE
+                or tx_status is pq.TransactionStatus.INTRANS
+                or (allow_active and tx_status is pq.TransactionStatus.ACTIVE)
+            ):
+                return
+            raise ValueError(
+                f"{action} refused: connection transaction_status is "
+                f"{_safe_tx_status_label(tx_status)}")
+
+
+@contextmanager
+def _read_only_tx_if_idle(conn):
+    """Validate connection health and, on an `autocommit=False, IDLE`
+    connection, wrap reads in `conn.transaction()` + `SET TRANSACTION READ
+    ONLY` so neither success, caught `ValueError`, nor SQL error leaks dirty
+    `INTRANS` or `INERROR` (#3419)."""
+    _require_open_conn(conn, action="confession read")
+    autocommit = getattr(conn, "autocommit", _MISSING)
+    info = getattr(conn, "info", _MISSING)
+    tx_status = (
+        getattr(info, "transaction_status", _MISSING)
+        if info is not _MISSING else _MISSING
+    )
+    non_autocommit = (
+        autocommit is False
+        or (type(autocommit) is int and autocommit == 0)
+    )
+    if non_autocommit:
+        if tx_status is pq.TransactionStatus.IDLE:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("SET TRANSACTION READ ONLY")
+                yield
+            return
+        if tx_status is pq.TransactionStatus.INTRANS:
+            yield
+            return
+        raise ValueError(
+            "confession read refused: autocommit=False connection requires "
+            "known IDLE or INTRANS transaction_status")
+    yield
+
+
 def _validate_harmed_recipients(harmed_recipients) -> list[str]:
     if harmed_recipients is None:
         raw_items: list = []
@@ -138,7 +258,7 @@ def _validate_harmed_recipients(harmed_recipients) -> list[str]:
             "name each harmed person explicitly")
     else:
         raw_items = list(harmed_recipients)
-    if not all(isinstance(h, str) and is_visible_single_line(h)
+    if not all(type(h) is str and is_visible_single_line(h)
                for h in raw_items):
         raise ValueError(
             "a confession must know who it is owed to — no harmed member was "
@@ -169,11 +289,12 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
     membership AND no live declaration of her own on a place the corrected
     notice reached; a refusal of ③b's own comes before that one.)*
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
     if conn is None:
         _validate_harmed_recipients(harmed_recipients)
         raise ValueError(
             "a database connection is required to seal a confession audience")
+    _require_open_conn(conn, action="mint_correction_audience")
     with conn.transaction():
         with conn.cursor() as cur:
             # ~~"The reads below rely on RLS to scope to this tenant; an unset
@@ -191,8 +312,8 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             # a confession into a campus nobody granted.
             assert_session_tenant(cur, tenant_id)
             harmed = _validate_harmed_recipients(harmed_recipients)
-            canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-            canonical_corrected_notice_id = require_canonical_uuid(
+            canonical_card_id = _require_uuid(card_id, field="card_id")
+            canonical_corrected_notice_id = _require_uuid(
                 corrected_notice_id, field="corrected_notice_id")
 
             # ① THE CORRECTED NOTICE → ITS APPROVED SNAPSHOT. The join walks
@@ -216,12 +337,19 @@ def mint_correction_audience(conn, *, tenant_id: str, card_id: str,
             signed = cur.fetchone()
             if signed is None:
                 raise ValueError(
-                    f"corrected notice {corrected_notice_id!r} has no approved "
+                    f"corrected notice {canonical_corrected_notice_id!r} has no approved "
                     "impact snapshot on this card: a confession is sealed "
                     "against the exact graph release whose guidance harmed, and "
                     "guidance no named human approved was never signed to "
                     "confess against")
             release_id, criteria_version, sealed_thresholds, seeds = signed
+
+            # §5.5 ANTI-LOCATING GUARD (#3420): verify the card exists in this
+            # tenant and is not a §5.9 terminal BEFORE querying
+            # `spine.memberships` or calling `expand()` /
+            # `union_declared_dependencies()`. Closes both terminal-card
+            # membership reads and the `seeds is None` member-existence oracle.
+            assert_active_card(cur, tenant_id, canonical_card_id)
 
             # ② EACH NAMED-HARMED MEMBER → THEIR REAL MEMBERSHIP ROW(S). Queried
             #    by member (the human named PEOPLE), not by entity, and limited
@@ -537,7 +665,8 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
         `reassess_notice` now REFUSES a harm_correction notice by name,
         before it computes anything (its own header carries the chapter).
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
+    _require_open_conn(conn, action="compose_and_approve_confession")
     with conn.transaction():
         with conn.cursor() as cur:
             # ~~"An unset tenant GUC would hide every existing audience
@@ -553,7 +682,7 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             assert_session_tenant(cur, tenant_id)
             if type(urgency) is not str or urgency not in URGENCY_FLOOR:
                 raise ValueError(
-                    f"urgency {urgency!r} is below the harm_correction safety "
+                    f"urgency {_safe_label(urgency)} is below the harm_correction safety "
                     f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
                     f"correction of guidance that harmed a person urgency-classed "
                     f"at issuance WITH A SAFETY FLOOR, and the class is the "
@@ -565,13 +694,13 @@ def compose_and_approve_confession(conn, *, tenant_id: str, card_id: str,
             expiry_utc = _normalize_utc_expiry(expiry)
             if expiry_utc is None:
                 raise ValueError(
-                    f"the confession's expiry {expiry!r} is not a timezone-aware "
+                    f"the confession's expiry {_safe_expiry_label(expiry, None)} is not a timezone-aware "
                     "datetime: §5.6's triad requires an explicit unambiguous instant")
-            canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-            canonical_snapshot_id = require_canonical_uuid(
+            canonical_card_id = _require_uuid(card_id, field="card_id")
+            canonical_snapshot_id = _require_uuid(
                 confession_snapshot_id, field="confession_snapshot_id")
             canonical_correction_event_id = (
-                require_canonical_uuid(
+                _require_uuid(
                     correction_event_id, field="correction_event_id")
                 if correction_event_id is not None else None)
             _refuse_under_freeze(cur, tenant_id, composed=False)
@@ -1107,17 +1236,6 @@ def authorize_confession_send(conn, *, tenant_id: str, card_id: str,
         runner=_authorize_under_the_lease)
 
 
-def _canonical_uuid(value) -> str:
-    """Canonical lowercase hyphenated UUID string, falling back to str(value)
-    for non-UUID values (mirrors `tenancy._canonical`, plus whitespace
-    stripping to match PostgreSQL's `uuid_in`)."""
-    text = str(value).strip()
-    try:
-        return str(UUID(text))
-    except (ValueError, AttributeError, TypeError):
-        return str(value)
-
-
 def _connection_mode_error(autocommit: bool, busy: bool) -> ValueError:
     return ValueError(
         "a confession needs an AUTOCOMMIT, IDLE connection "
@@ -1137,32 +1255,15 @@ def _connection_mode_error(autocommit: bool, busy: bool) -> ValueError:
 
 
 def _normalize_utc_expiry(expiry: object) -> datetime | None:
-    """Validate `expiry` as an exact built-in timezone-aware `datetime` and
-    convert it into a fresh plain UTC `datetime`.
+    """Validate `expiry` via `compose._require_aware_utc_expiry` (single
+    `utcoffset()` call, exact built-in `datetime` + exact `timedelta` strictly
+    within `(-24h, +24h)`, manual UTC subtraction without `astimezone()`).
 
-    Rejects `datetime` subclasses (which could override `__le__` or
-    `astimezone` to smuggle a past timestamp), naive datetimes, and hostile
-    `tzinfo` offsets (#3233)."""
-    if type(expiry) is not datetime:
-        return None
+    Rejects `datetime` subclasses, naive datetimes, and hostile `tzinfo`
+    double-`utcoffset()` / host-TZ fallback attacks (#3233, #3418)."""
     try:
-        offset = expiry.utcoffset()
-        if type(offset) is not timedelta or not (-timedelta(days=1) < offset < timedelta(days=1)):
-            return None
-        naive_utc = (
-            datetime(
-                expiry.year, expiry.month, expiry.day,
-                expiry.hour, expiry.minute, expiry.second,
-                expiry.microsecond,
-            )
-            - offset
-        )
-        return datetime(
-            naive_utc.year, naive_utc.month, naive_utc.day,
-            naive_utc.hour, naive_utc.minute, naive_utc.second,
-            naive_utc.microsecond, tzinfo=timezone.utc,
-        )
-    except (OverflowError, TypeError, ValueError):
+        return _require_aware_utc_expiry(expiry)
+    except ValueError:
         return None
 
 
@@ -1170,14 +1271,16 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
                                 correction_event_id: str, expiry: datetime,
                                 authorizer: Mapping[str, str],
                                 urgency: str, runner):
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    # Check non-autocommit BEFORE touching conn.cursor() or acquiring any lock:
-    # `conn.autocommit` is a connection-mode property (never transiently flipped
-    # by a sibling thread), and running `SELECT spine.current_tenant()` on a
-    # non-autocommit connection would implicitly open an idle-in-transaction.
-    if not conn.autocommit:
-        busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
-        raise _connection_mode_error(conn.autocommit, busy)
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
+    # Fail closed on None/closed/broken/info=None/INERROR/UNKNOWN/spoofed
+    # transaction_status AND non-autocommit BEFORE touching conn.cursor() or
+    # acquiring any lock. Allow ACTIVE here so a sibling thread sharing one
+    # connection blocks cleanly on `_ONE_CONFESSION_AT_A_TIME`.
+    _require_open_conn(
+        conn, action="authorize_confession_send", allow_active=True)
+    if getattr(conn, "autocommit", None) is not True:
+        busy = not _is_idle_status(conn)
+        raise _connection_mode_error(False, busy)
 
     # Enforce session tenant authority BEFORE secondary validation, the
     # process-global mutex, or any PostgreSQL advisory lock (#2516, #3236):
@@ -1186,26 +1289,26 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
 
-    # Validate the instant before the audience can be sealed (#3233).
+    # Validate the instant before the audience can be sealed (#3233, #3418).
     expiry_utc = _normalize_utc_expiry(expiry)
     if expiry_utc is None or expiry_utc <= datetime.now(timezone.utc):
         raise ValueError(
-            f"the confession's expiry {expiry!r} is not a future moment "
+            f"the confession's expiry {_safe_expiry_label(expiry, expiry_utc)} is not a future moment "
             "with a timezone: §5.6's triad has a live notice carry its "
             "expiry/next-update, and a notice that is over before it is "
             "sent — or one whose expiry depends on which machine reads it "
             "— is a false record of when this guidance stops standing")
     if type(urgency) is not str or urgency not in URGENCY_FLOOR:
         raise ValueError(
-            f"urgency {urgency!r} is below the harm_correction safety "
+            f"urgency {_safe_label(urgency)} is below the harm_correction safety "
             f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
             f"correction of guidance that harmed a person urgency-classed "
             f"at issuance WITH A SAFETY FLOOR, and the class is the "
             f"notice's own permanent record of how grave this was. "
             f"Refused before the audience is sealed, because the seal is "
             f"the one write this system cannot take back")
-    canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-    canonical_correction_event_id = require_canonical_uuid(
+    canonical_card_id = _require_uuid(card_id, field="card_id")
+    canonical_correction_event_id = _require_uuid(
         correction_event_id, field="correction_event_id")
 
     key = (
@@ -1263,9 +1366,11 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
         # being refused — one act deep, NOT time-bounded (the act's own
         # lease WAITS, so the act ahead has no clock of its own), on a
         # path that runs when a named human has sealed a correction.
-        busy = conn.info.transaction_status != pq.TransactionStatus.IDLE
-        if not conn.autocommit or busy:
-            raise _connection_mode_error(conn.autocommit, busy)
+        _require_open_conn(conn, action="authorize_confession_send")
+        busy = not _is_idle_status(conn)
+        if getattr(conn, "autocommit", None) is not True or busy:
+            raise _connection_mode_error(
+                getattr(conn, "autocommit", None) is True, busy)
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_lock(hashtextextended(%s, 0))",
                         (key,))
@@ -1309,7 +1414,7 @@ def _run_under_confession_lease(conn, *, tenant_id: str, card_id: str,
         notice_id = (result.notice_id
                      if isinstance(result, AuthorizedConfession) else result)
         raise RuntimeError(
-            f"the confession's lease on correction {correction_event_id!r} "
+            f"the confession's lease on correction {canonical_correction_event_id!r} "
             f"was not held at release: notice {notice_id!r} IS composed, "
             "approved, expiry-seated and ARMED — this raises AFTER the act "
             "and never instead of it. What failed is the mutual exclusion, "
@@ -1353,20 +1458,21 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
     Called directly, the double-arm guard below is a bare read again and
     two concurrent callers can both pass it.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
+    _require_open_conn(conn, action="authorize_confession_send")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         expiry_utc = _normalize_utc_expiry(expiry)
         if expiry_utc is None:
             raise ValueError(
-                f"the confession's expiry {expiry!r} is not a timezone-aware "
+                f"the confession's expiry {_safe_expiry_label(expiry, None)} is not a timezone-aware "
                 "datetime: §5.6's triad requires an explicit unambiguous instant")
         if type(urgency) is not str or urgency not in URGENCY_FLOOR:
             raise ValueError(
-                f"urgency {urgency!r} is below the harm_correction safety "
+                f"urgency {_safe_label(urgency)} is below the harm_correction safety "
                 f"FLOOR {URGENCY_FLOOR}")
-        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-        canonical_correction_event_id = require_canonical_uuid(
+        canonical_card_id = _require_uuid(card_id, field="card_id")
+        canonical_correction_event_id = _require_uuid(
             correction_event_id, field="correction_event_id")
         # **THE GRAVEST SWITCH IS READ BEFORE THE ONE IRREVERSIBLE WRITE
         # (the C1c door's P2a).** `record_approval` and C1b both refuse a
@@ -1402,40 +1508,47 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
             "record disagree about which incident this is, and a confession "
             "sealed against the wrong card would borrow the wrong "
             "guidance's release")
-    if actor_type != "human":
+    if (actor_type != "human" or type(actor_ref) is not str
+            or not has_visible_character(actor_ref)):
         raise ValueError(
-            f"correction {correction_event_id!r} was sealed by "
-            f"{actor_type!r} {actor_ref!r}: a confession may only ever name "
+            f"correction {canonical_correction_event_id!r} was sealed by "
+            f"{_safe_label(actor_type)} {_safe_label(actor_ref)}: a confession may only ever name "
             "the people a NAMED HUMAN named, and a machine-authored "
             "correction is exactly the row this boundary exists to refuse")
-    raw_harmed = payload.get("harmed_recipients")
-    if not isinstance(raw_harmed, list):
+    if type(payload) is not dict:
         raise ValueError(
-            f"correction {correction_event_id!r} carries a non-list "
+            f"correction {canonical_correction_event_id!r} carries a non-object "
+            f"payload (<{type(payload).__name__}>)")
+    raw_harmed = payload.get("harmed_recipients")
+    if type(raw_harmed) is not list:
+        raise ValueError(
+            f"correction {canonical_correction_event_id!r} carries a non-list "
             f"harmed_recipients value ({type(raw_harmed).__name__}): a "
             "confession requires an explicit JSON list of named harmed people")
     if not raw_harmed:
         raise ValueError(
-            f"correction {correction_event_id!r} names no harmed people: it "
+            f"correction {canonical_correction_event_id!r} names no harmed people: it "
             "is a lawful correction of the record and it is not a "
             "confession — there is nobody this act is owed to")
-    if not all(isinstance(h, str) and is_visible_single_line(h)
+    if not all(type(h) is str and is_visible_single_line(h)
                for h in raw_harmed):
         raise ValueError(
-            f"correction {correction_event_id!r} carries an invalid "
+            f"correction {canonical_correction_event_id!r} carries an invalid "
             "harmed_recipients entry (blank, whitespace-only, invisible, "
             "multiline, control, or non-string): a confession must name every "
             "harmed person explicitly rather than silently dropping entries")
     harmed = list(raw_harmed)
-    corrected_notice_id = payload.get("corrects_notice_id")
-    if not corrected_notice_id:
+    raw_corrected_notice_id = payload.get("corrects_notice_id")
+    if not raw_corrected_notice_id:
         raise ValueError(
-            f"correction {correction_event_id!r} names no corrects_notice_id: "
+            f"correction {canonical_correction_event_id!r} names no corrects_notice_id: "
             "a confession is sealed against the EXACT guidance that harmed "
             "(C1a's covenant), and a correction that never says which notice "
             "harmed anyone gives it nothing to be sealed against")
+    corrected_notice_id = _require_uuid(
+        raw_corrected_notice_id, field="corrects_notice_id")
     reason = payload.get("reason")
-    if not has_visible_character(reason):
+    if type(reason) is not str or not has_visible_character(reason):
         # **A TYPED REFUSAL WHERE THERE WAS AN UNTYPED CRASH (the C1c
         # door's P2a).** This used to be `payload["reason"]` at the C1b
         # call below — a `KeyError` a caller's `except ValueError` does not
@@ -1444,7 +1557,7 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
         # blank reason, so this shape arrives only from a doctored staging
         # row — which is exactly the row a boundary exists to meet.
         raise ValueError(
-            f"correction {correction_event_id!r} carries no reason: C1b's "
+            f"correction {canonical_correction_event_id!r} carries no reason: C1b's "
             "approval is not a second ceremony, so the recorded reason must "
             "be the human's OWN WORDS from the naming — and a correction "
             "with none gives this act nothing to sign under")
@@ -1522,8 +1635,8 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
         # act in this system was being shown a partial world and told it
         # was the world.
         raise ValueError(
-            f"correction {correction_event_id!r} — the naming that says we "
-            f"harmed people over notice {str(corrected_notice_id)!r} — has "
+            f"correction {canonical_correction_event_id!r} — the naming that says we "
+            f"harmed people over notice {corrected_notice_id!r} — has "
             f"ALREADY been confessed by notice(s) "
             f"{[f'{n} ({s})' for n, s in confessed]}: one sealed correction "
             "is confessed ONCE. A second arming would send the people we "
@@ -1571,7 +1684,7 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
         # guard above can be asked the question at all and the tally can
         # READ the tie-back instead of deriving one.
         correction_event_id=canonical_correction_event_id)
-    canonical_notice_id = require_canonical_uuid(notice_id, field="notice_id")
+    canonical_notice_id = _require_uuid(notice_id, field="notice_id")
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1616,7 +1729,9 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
                 (canonical_notice_id, tenant_id, approval_id))
             recorded = cur.fetchone()
             if (recorded is None
+                    or type(recorded[0]) is not str
                     or not has_visible_character(recorded[0])
+                    or type(recorded[1]) is not str
                     or not has_visible_character(recorded[1])):
                 raise RuntimeError(
                     f"confession {canonical_notice_id!r} was approved with no recorded "
@@ -1739,10 +1854,10 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
     unreachable today by construction (0070's CHECK admits nine states and
     all nine are mapped) and exists for the day a migration adds a tenth.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
-        canonical_notice_id = require_canonical_uuid(
+        canonical_notice_id = _require_uuid(
             notice_id, field="notice_id")
         cur.execute("SELECT harm_correction, correction_event_id "
                     "FROM spine.notices "
@@ -1750,18 +1865,18 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
                     (tenant_id, canonical_notice_id))
         row = cur.fetchone()
         if row is None:
-            raise ValueError(f"no notice {notice_id!r} in this tenant")
+            raise ValueError(f"no notice {canonical_notice_id!r} in this tenant")
         harm_correction, correction_event_id = row
         if not harm_correction:
             raise ValueError(
-                f"notice {notice_id!r} is not a harm_correction: it has "
+                f"notice {canonical_notice_id!r} is not a harm_correction: it has "
                 "recipients, not HARMED people, and a reach tally over it "
                 "would report a confession that was never made")
         snapshot_id = _bound_snapshot_id(
             cur, tenant_id, canonical_notice_id)
         if snapshot_id is None:
             raise ValueError(
-                f"confession {notice_id!r} carries no approval: there is no "
+                f"confession {canonical_notice_id!r} carries no approval: there is no "
                 "sealed harmed set to tally, because no human has signed one")
         cur.execute("SELECT inclusion_traces FROM spine.impact_snapshots "
                     "WHERE tenant_id = %s AND snapshot_id = %s",
@@ -1769,9 +1884,9 @@ def confession_reach(conn, *, tenant_id: str, notice_id: str) -> dict:
         snap_row = cur.fetchone()
         if snap_row is None:
             raise ValueError(
-                f"confession {notice_id!r} references missing impact snapshot "
+                f"confession {canonical_notice_id!r} references missing impact snapshot "
                 f"{snapshot_id!r}: there is no sealed harmed set to tally")
-        traces = snap_row[0]
+        traces = snap_row[0] or ()
         # THE SHIELD WALK — the sealed traces carry references and no
         # person, so the harmed names are resolved back through the guarded
         # mirror. This is `send.py`'s own join, deliberately NOT extracted
@@ -1859,11 +1974,11 @@ def confession_told_first(conn, *, tenant_id: str, notice_id: str) -> dict:
     ref, name or endpoint leaves this function. One law: the card's return
     (`correction.py::correction_holds`) is its production caller, and
     through it the terminal organ and the console's holds read."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-        canonical_notice_id = require_canonical_uuid(notice_id, field="notice_id")
+        canonical_notice_id = _require_uuid(notice_id, field="notice_id")
         try:
             harmed = confession_reach(conn, tenant_id=tenant_id,
                                       notice_id=canonical_notice_id)["harmed"]
@@ -1987,7 +2102,7 @@ def _bound_snapshot_id(cur, tenant_id: str, notice_id: str) -> str | None:
         return None
     raw = str(row[0]).strip(" \t\r\n")
     try:
-        return require_canonical_uuid(raw, field="snapshot_id")
+        return _require_uuid(raw, field="snapshot_id")
     except ValueError:
         return None
 
