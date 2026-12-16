@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
 CLI_PATH = REPO_ROOT / "tools" / "prelive_readiness.py"
@@ -1856,6 +1857,7 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
 
     def test_p1_2_deep_test_file_ast_parse_recursion_fails_gate_1_cleanly(self):
         cases = (
+            ("add_2000_depth_bound", "X = " + " + ".join(["1"] * 2000) + "\n"),
             ("add_100000_recursion", "X = " + " + ".join(["1"] * 100000) + "\n"),
             ("not_10000_parser_stack", "X = " + "not " * 10000 + "True\n"),
         )
@@ -1872,6 +1874,63 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
                 g1 = _gate_by_id(payload, "standing_expected_failures")
                 self.assertEqual(g1["status"], "fail")
                 self.assertGreater(g1["details"]["malformed_count"], 0)
+
+        # Explicitly exercise ast.parse RecursionError & MemoryError handlers on every OS/stack size.
+        if str(REPO_ROOT) not in sys.path:
+            sys.path.insert(0, str(REPO_ROOT))
+        from tools import prelive_readiness  # noqa: E402
+
+        real_ast_parse = prelive_readiness.ast.parse
+        for exc_cls in (RecursionError, MemoryError):
+            with self.subTest(mock_gate1=exc_cls.__name__), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "packages/spine/tests/test_deep_ast.py", "X = 1\n")
+
+                def _fail_gate1(source, *args, _exc=exc_cls, **kwargs):
+                    if str(kwargs.get("filename", "")).endswith("test_deep_ast.py"):
+                        raise _exc("simulated ast.parse overflow")
+                    return real_ast_parse(source, *args, **kwargs)
+
+                with mock.patch.object(prelive_readiness.ast, "parse", side_effect=_fail_gate1):
+                    code, out, err = _run_cli(
+                        ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                    )
+                self.assertEqual(code, 1, f"mock_gate1={exc_cls.__name__} returned {code}; err={err}")
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                g1 = _gate_by_id(payload, "standing_expected_failures")
+                self.assertEqual(g1["status"], "fail")
+                self.assertEqual(g1["details"]["malformed_count"], 1)
+
+            with self.subTest(mock_gate3_and_6=exc_cls.__name__), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                run_evals_text = (repo / "evals/run_evals.py").read_text(encoding="utf-8")
+
+                def _fail_run_evals(source, *args, _exc=exc_cls, _target=run_evals_text, **kwargs):
+                    if (
+                        isinstance(source, bytes)
+                        or str(kwargs.get("filename", "")).endswith("evals/run_evals.py")
+                        or source == _target
+                    ):
+                        raise _exc("simulated ast.parse overflow")
+                    return real_ast_parse(source, *args, **kwargs)
+
+                with mock.patch.object(prelive_readiness.ast, "parse", side_effect=_fail_run_evals):
+                    code, out, err = _run_cli(
+                        ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                    )
+                self.assertEqual(code, 1, f"mock_gate3_and_6={exc_cls.__name__} returned {code}; err={err}")
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                g3 = _gate_by_id(payload, "wall_and_entry_integrity")
+                self.assertEqual(g3["status"], "fail")
+                self.assertFalse(g3["details"]["card_hash_ok"])
+                self.assertEqual(
+                    g3["details"]["card_error"],
+                    "evals/run_evals.py must carry one unique static CARD_SHA256 string literal",
+                )
+                g6 = _gate_by_id(payload, "security_and_floor_surfaces")
+                self.assertEqual(g6["status"], "fail")
 
     def test_p0_5_malformed_path_map_types_never_crash_with_traceback(self):
         cases = (

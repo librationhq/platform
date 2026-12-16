@@ -2514,6 +2514,22 @@ def _setattr_bind_triple(node: ast.AST) -> tuple[ast.AST, str, ast.AST] | None:
     return None
 
 
+_MAX_TEST_AST_DEPTH = 256
+
+
+def _ast_exceeds_max_depth(tree: ast.AST, max_depth: int) -> bool:
+    """Iteratively check whether an AST exceeds max_depth without Python recursion."""
+    stack: list[tuple[ast.AST, int]] = [(tree, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > max_depth:
+            return True
+        next_depth = depth + 1
+        for child in ast.iter_child_nodes(node):
+            stack.append((child, next_depth))
+    return False
+
+
 def _scan_python_test_source(
     source: str,
     rel: str,
@@ -2530,6 +2546,11 @@ def _scan_python_test_source(
         return marks, malformed
     except (RecursionError, ValueError, MemoryError) as exc:
         malformed.append(sanitize_text(f"{display_rel}: parse error ({type(exc).__name__})"))
+        return marks, malformed
+    if _ast_exceeds_max_depth(tree, _MAX_TEST_AST_DEPTH):
+        malformed.append(
+            sanitize_text(f"{display_rel}: parse error (AST depth exceeds {_MAX_TEST_AST_DEPTH})")
+        )
         return marks, malformed
 
     aliases, mod_aliases = _collect_expected_failure_aliases(tree)
@@ -5077,7 +5098,7 @@ def check_gate_5_dependency_locks(repo_root: pathlib.Path) -> GateResult:
         try:
             database_ref = _load_db_image_reader()
             db_img = database_ref(db_util_bytes)
-        except (ValueError, SyntaxError):
+        except (ValueError, SyntaxError, RecursionError, MemoryError):
             issues.append(f"{db_util_rel}: test database image must be a static string literal")
         else:
             if not dependencies.IMAGE.fullmatch(db_img):
@@ -5150,6 +5171,8 @@ def _python_surface_has_nontrivial_code(source: str, rel: str) -> tuple[bool, st
         return False, f"{rel}: Python syntax error ({exc.msg})"
     except (RecursionError, ValueError, MemoryError) as exc:
         return False, f"{rel}: Python parse error ({type(exc).__name__})"
+    if _ast_exceeds_max_depth(tree, _MAX_TEST_AST_DEPTH):
+        return False, f"{rel}: Python parse error (AST depth exceeds {_MAX_TEST_AST_DEPTH})"
     for idx, stmt in enumerate(tree.body):
         if isinstance(stmt, ast.Pass):
             continue
