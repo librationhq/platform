@@ -83,17 +83,17 @@ Covers:
 """
 from __future__ import annotations
 
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 import copy
 import dataclasses
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 import hashlib
-import json
 from pathlib import Path
 import pickle
 import sqlite3
 import tempfile
+import time
 from types import MappingProxyType, SimpleNamespace
 import unittest
 from unittest import mock
@@ -509,9 +509,20 @@ class Issue3490FakeRecursionAndSubclassBypassTest(unittest.TestCase):
         return path, store_uuid, fake
 
     def test_deeply_nested_real_bytes_refused_refs_returns_unavailable_not_recursion_error(self):
+        nested_blob = b"[" * 12000 + b"]" * 12000
+        self.assertLessEqual(len(nested_blob), 65536)
+        # Confirm genuine RecursionError witness on this Python runtime
+        with self.assertRaises(RecursionError):
+            handoff_fake.json.loads(nested_blob.decode("utf-8"))
+
+        # _json() / canonical_request() / canonical_entry() must raise ValueError, NOT RecursionError
+        for fn in (handoff_fake._json, handoff_fake.canonical_request, handoff_fake.canonical_entry):
+            with self.subTest(fn=fn.__name__):
+                with self.assertRaises(ValueError):
+                    fn(nested_blob)
+
         with tempfile.TemporaryDirectory() as td:
             path, _, fake = self._make_enrolled_fake(Path(td).resolve())
-            nested_blob = b"[" * 4000 + b"]" * 4000
             conn = _open_sqlite(path)
             try:
                 conn.execute("DROP TRIGGER store_update_refused")
@@ -529,6 +540,24 @@ class Issue3490FakeRecursionAndSubclassBypassTest(unittest.TestCase):
             self.assertEqual(res_lookup.status, "unavailable")
             res_accept = fake.accept(req_bytes, entry=entry_bytes)
             self.assertEqual(res_accept.status, "unavailable")
+
+    def test_unpaired_surrogate_dict_key_rejected_by_tree_canonical_entry_and_accept(self):
+        with self.assertRaises(ValueError):
+            handoff_fake._tree({"\ud800": 1})
+        with self.assertRaises(ValueError):
+            handoff_fake._json(b'{"\\ud800":1}')
+
+        req_bytes, _, _, entry_dict = _valid_fake_request_and_entry()
+        bad_entry_raw = handoff_fake._canonical(
+            {**entry_dict, "entry_epoch": {"\ud800": 1}}
+        )
+        with self.assertRaises(ValueError):
+            handoff_fake.canonical_entry(bad_entry_raw)
+
+        with tempfile.TemporaryDirectory() as td:
+            _, _, fake = self._make_enrolled_fake(Path(td).resolve())
+            res = fake.accept(req_bytes, entry=bad_entry_raw)
+            self.assertEqual(res.status, "conflict")
 
     def test_oversized_and_non_bytes_refused_refs_return_unavailable(self):
         cases = (
@@ -1130,6 +1159,31 @@ class Issue3548StrictEqualDepthHexAndPreCallEntryTest(unittest.TestCase):
         with self.assertRaises(handoff.HandoffRefused) as caught:
             handoff.load_authority(conn, tenant_id=TENANT_ID, artifact_id=ARTIFACT_ID)
         self.assertEqual(caught.exception.code, "store_refused")
+
+    def test_json_strict_equal_diamond_dag_is_linear_and_preserves_depth_bound(self):
+        # 15-level 4-ary equal diamond DAG (4**15 > 10**9 paths without memoization)
+        left_list: object = [1]
+        right_list: object = [1]
+        for _ in range(15):
+            left_list = [left_list, left_list, left_list, left_list]
+            right_list = [right_list, right_list, right_list, right_list]
+
+        left_dict: object = {"v": 1}
+        right_dict: object = {"v": 1}
+        for _ in range(15):
+            left_dict = {"a": left_dict, "b": left_dict, "c": left_dict, "d": left_dict}
+            right_dict = {"a": right_dict, "b": right_dict, "c": right_dict, "d": right_dict}
+
+        t0 = time.monotonic()
+        self.assertTrue(handoff._json_strict_equal(left_list, right_list))
+        self.assertTrue(handoff._json_strict_equal(left_dict, right_dict))
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        self.assertLess(elapsed_ms, 50.0, f"Diamond DAG took {elapsed_ms:.2f}ms (expected <50ms)")
+
+        # Depth > 16 must still return False (exact depth <= 16 bound preserved)
+        too_deep_l = [left_list]
+        too_deep_r = [right_list]
+        self.assertFalse(handoff._json_strict_equal(too_deep_l, too_deep_r))
 
     def test_ratify_artifact_replay_refuses_whitespace_uppercase_bad_hex_and_corrupt_release_as_409(self):
         op = WitnessedOperator(

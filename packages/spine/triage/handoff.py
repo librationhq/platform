@@ -581,10 +581,12 @@ def _eh_time(dt: datetime) -> str:
 
 def _json_strict_equal(left, right, depth: int = 0,
                        _seen_left: set[int] | None = None,
-                       _seen_right: set[int] | None = None) -> bool:
+                       _seen_right: set[int] | None = None,
+                       _known_equal: set[tuple[int, int, int]] | None = None) -> bool:
     """Strict recursive JSON value + exact Python type equality so `1 != 1.0`,
     `True != 1`, `False != 0`, and subclasses never match. Bounded to depth
-    <= 16 and cycle-safe."""
+    <= 16, cycle-safe, and memoized by `(id(left), id(right), depth)` so
+    diamond DAGs stay linear."""
     if depth > 16:
         return False
     t_left = type(left)
@@ -598,19 +600,26 @@ def _json_strict_equal(left, right, depth: int = 0,
         if _seen_left is None:
             _seen_left = set()
             _seen_right = set()
+            _known_equal = set()
         lid, rid = id(left), id(right)
         if lid in _seen_left or rid in _seen_right:
             return False
+        memo_key = (lid, rid, depth)
+        if memo_key in _known_equal:
+            return True
         _seen_left.add(lid)
         _seen_right.add(rid)
         try:
-            return all(
-                _json_strict_equal(a, b, depth + 1, _seen_left, _seen_right)
+            equal = all(
+                _json_strict_equal(a, b, depth + 1, _seen_left, _seen_right, _known_equal)
                 for a, b in zip(left, right)
             )
         finally:
             _seen_left.discard(lid)
             _seen_right.discard(rid)
+        if equal:
+            _known_equal.add(memo_key)
+        return equal
     if t_left is dict:
         if (len(left) != len(right)
                 or not all(type(k) is str for k in left)
@@ -620,19 +629,26 @@ def _json_strict_equal(left, right, depth: int = 0,
         if _seen_left is None:
             _seen_left = set()
             _seen_right = set()
+            _known_equal = set()
         lid, rid = id(left), id(right)
         if lid in _seen_left or rid in _seen_right:
             return False
+        memo_key = (lid, rid, depth)
+        if memo_key in _known_equal:
+            return True
         _seen_left.add(lid)
         _seen_right.add(rid)
         try:
-            return all(
-                _json_strict_equal(left[k], right[k], depth + 1, _seen_left, _seen_right)
+            equal = all(
+                _json_strict_equal(left[k], right[k], depth + 1, _seen_left, _seen_right, _known_equal)
                 for k in left
             )
         finally:
             _seen_left.discard(lid)
             _seen_right.discard(rid)
+        if equal:
+            _known_equal.add(memo_key)
+        return equal
     return False
 
 

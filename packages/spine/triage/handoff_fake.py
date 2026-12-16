@@ -108,9 +108,10 @@ def _tree(value, depth=0):
         raise ValueError("JSON nesting exceeds the finite protocol")
     t = type(value)
     if t is dict:
-        if not all(type(key) is str for key in value):
-            raise ValueError("JSON keys must be strings")
-        for child in value.values():
+        for key, child in value.items():
+            if type(key) is not str:
+                raise ValueError("JSON keys must be strings")
+            key.encode("utf-8")  # Unpaired surrogate is not storable text.
             _tree(child, depth + 1)
     elif t is list:
         for child in value:
@@ -124,8 +125,11 @@ def _tree(value, depth=0):
 def _json(raw):
     if type(raw) is not bytes or len(raw) > 65536:
         raise ValueError("bounded UTF-8 JSON bytes required")
-    value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
-                       parse_constant=_reject_constant)
+    try:
+        value = json.loads(raw.decode("utf-8"), object_pairs_hook=_pairs,
+                           parse_constant=_reject_constant)
+    except RecursionError:
+        raise ValueError("JSON nesting exceeds the finite protocol") from None
     _tree(value)
     if type(value) is not dict:
         raise ValueError("JSON object required")
