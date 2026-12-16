@@ -297,7 +297,10 @@ def _apply_global_freeze_with_dual_control(
     target_ref, payload = build_global_freeze_change_payload(frozen=frozen)
     validated_executor = _dual_control.validate_target_ref(actor_ref)
     _dual_control._assert_connection_contract(conn)
-    _require_platform_role(conn, action="lift_global_freeze")
+    _require_platform_role(
+        conn,
+        action="engage_global_freeze" if frozen else "lift_global_freeze",
+    )
 
     with conn.transaction():
         with conn.cursor() as cur:
@@ -511,6 +514,14 @@ def set_freeze(conn, *, actor_ref: str, reason: str, frozen: bool,
     # lone surrogates, and str subclasses) + 512 ceiling BEFORE opening
     # conn.transaction() (#3135).
     _validate_freeze_actor_and_reason(actor_ref=actor_ref, reason=reason)
+    if (
+        dual_control_request_id is None
+        and (dual_control_tenant_id is not None or dual_control_now is not None)
+    ):
+        raise ValueError(
+            "dual_control_request_id is required when dual_control_tenant_id "
+            "or dual_control_now is provided"
+        )
     if dual_control_request_id is not None:
         if tenant_id is not None:
             canon_tenant = _dual_control.validate_tenant_id(tenant_id)
