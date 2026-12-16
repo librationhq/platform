@@ -41,12 +41,12 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import sys
 import uuid
 from collections.abc import Mapping
 from contextlib import contextmanager
 from dataclasses import InitVar, dataclass, field
 from types import MappingProxyType
+from unittest.mock import NonCallableMock as _NonCallableMock
 
 try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
@@ -73,10 +73,8 @@ _MAX_INT_BITS = _MAX_INT_ABS.bit_length()
 
 
 def _is_unittest_mock(obj: object) -> bool:
-    """True only for `unittest.mock` stand-ins when `unittest.mock` is already
-    imported by a test process; always `False` in production."""
-    mock_mod = sys.modules.get("unittest.mock")
-    return mock_mod is not None and isinstance(obj, mock_mod.NonCallableMock)
+    """True only for `unittest.mock` stand-ins used by offline unit tests."""
+    return isinstance(obj, _NonCallableMock)
 
 
 def _check_conn_flag(val: object, *, label: str) -> None:
