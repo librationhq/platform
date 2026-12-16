@@ -13,6 +13,7 @@ import { Ledger } from './Ledger'
 import { Quarantine, HOLD_MS as QUARANTINE_HOLD_MS } from './Quarantine'
 import { SeriousEvent } from './SeriousEvent'
 import { Storm } from './Storm'
+import { hasGenuinelyVisibleGlyph, visibleOrFallback } from './visibleText'
 
 const SEAT = { handle: 'ops-lead', display_name: 'Ops Lead' }
 const CARD_ID = '11111111-2222-4333-8444-555555555555'
@@ -24,6 +25,13 @@ const APPEAL_ID = '66666666-2222-4333-8444-555555555555'
 const REPORT_ID = '77777777-2222-4333-8444-555555555555'
 
 const INVISIBLE_SAMPLES = ['   ', '\u200b', '\u2800', '\u3164'] as const
+const EXTRA_SERVER_BLANK_FILLERS = [
+  '\u{13441}', // EGYPTIAN HIEROGLYPH FULL BLANK
+  '\u{13442}', // EGYPTIAN HIEROGLYPH HALF BLANK
+  '\u{16fe4}', // KHITAN SMALL SCRIPT FILLER
+  '\u{1bc9d}', // DUPLOYAN THICK LETTER SELECTOR
+  '\u{1d159}', // MUSICAL SYMBOL NULL NOTEHEAD
+] as const
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -246,6 +254,25 @@ describe('issue 3364 — DON\'T 6 blank refusal fallback across all 7 panels (12
     fireEvent.click(within(screen.getByRole('group')).getByRole('button', { name: /confirm:/i }))
     await waitFor(() => {
       expect(screen.getByRole('status').textContent).toBe('serious-event activation was refused (422)')
+    })
+  })
+
+  it.each(EXTRA_SERVER_BLANK_FILLERS)('rejects server _NON_VISIBLE_EXTRA blank filler %j in visibleText and refusal banners', async (filler) => {
+    expect(hasGenuinelyVisibleGlyph(filler)).toBe(false)
+    expect(visibleOrFallback(filler, 'fallback (403)')).toBe('fallback (403)')
+    expect(hasGenuinelyVisibleGlyph(`${filler}A`)).toBe(true)
+
+    // Verify end-to-end on SeriousEvent GET 403 and Storm GET 503
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ detail: { code: 'shield_seat', message: filler } }, 403))
+    const seView = render(<main className="console"><SeriousEvent seat={SEAT} reading /></main>)
+    expect(await screen.findByText('could not read')).toBeTruthy()
+    expect(screen.getByRole('button', { name: /refresh/i })).toBeTruthy()
+    seView.unmount()
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(json({ detail: filler }, 503))
+    const { container } = render(<main className="console"><Storm /></main>)
+    await waitFor(() => {
+      expect(container.querySelector('.escrefused')?.textContent).toContain('the read failed (503)')
     })
   })
 })

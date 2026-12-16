@@ -830,7 +830,7 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_input, init) => {
       if (init?.method === 'POST') {
         postCount++
-        return json({ detail: 'temporary refusal on first attempt' }, 409)
+        return json({ detail: 'temporary refusal on first attempt' }, 503)
       }
       return json({ appeals: [unheldAppeal()] })
     })
@@ -854,13 +854,13 @@ describe('Appeals panel (issue 652, F3 Phase 3B PR-1)', () => {
     vi.useRealTimers()
     await waitFor(() => expect(postCount).toBe(1))
     await waitFor(() => {
-      const current = screen.getByRole('article')
-      expect(current.querySelector('p.refused[role="status"]')?.textContent)
+      expect(article.querySelector('p.refused[role="status"]')?.textContent)
         .toBe('temporary refusal on first attempt')
     })
 
-    // Immediate short click MUST open the issue 961 confirm step (not be swallowed!)
-    fireEvent.click(within(screen.getByRole('article')).getByRole('button', { name: /Hold to take over/ }))
+    // Exact same HoldToSign instance stays mounted: immediate short click MUST open confirm step
+    expect(holdBtn.isConnected).toBe(true)
+    fireEvent.click(holdBtn)
     expect(screen.queryByRole('group', { name: /Confirm:/ })).not.toBeNull()
   })
 

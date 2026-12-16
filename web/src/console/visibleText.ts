@@ -17,6 +17,11 @@ function isExtraNonVisible(cp: number): boolean {
     || cp === 0x1160
     || cp === 0x3164
     || cp === 0xffa0
+    || cp === 0x13441
+    || cp === 0x13442
+    || cp === 0x16fe4
+    || cp === 0x1bc9d
+    || cp === 0x1d159
     || (cp >= 0x180b && cp <= 0x180f)
     || (cp >= 0xfe00 && cp <= 0xfe0f)
     || (cp >= 0xe0100 && cp <= 0xe01ef)

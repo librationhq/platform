@@ -1522,7 +1522,7 @@ export function SeriousEvent(
     const earliestExpiryMs = Math.min(
       ...posture.episodes.map((ep) => Date.parse(ep.expires_at)),
     )
-    const episodeKey = posture.episodes.map((ep) => ep.mode_id).sort().join(',')
+    const episodeKey = posture.episodes.map((ep) => `${ep.mode_id}@${ep.expires_at}`).sort().join(',')
     if (expiryRetryRef.current !== null && expiryRetryRef.current.key !== episodeKey) {
       expiryRetryRef.current = null
     }
