@@ -313,6 +313,7 @@ class Batch55dHandoffAnd55cRestPgTest(unittest.TestCase):
         )
         self.assertEqual(status, 201)
         aid = created["artifact_id"]
+        self.su_conn.execute("SELECT set_config('app.tenant_id', %s, false)", (tid_a,))
         fold_staging(self.su_conn, tenant_id=tid_a)
         art = handoff.read_artifact(good_conn, tenant_id=tid_a, artifact_id=aid)
         self.assertEqual(art["effective_status"], "valid")
