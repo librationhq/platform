@@ -37,7 +37,7 @@ login role granted ``spine_app`` under ``FORCE ROW LEVEL SECURITY`` across:
        ``received``, before any ``ai_runs`` row is sealed, and before any model
        call runs.
 
-Fictional data only (``example.edu``, ``+120155501xx``). Non-fictional test
+Fictional data only (``example.edu``, ``+12015550161``). Non-fictional test
 values are assembled at run time so no literal violates ``test_fictional_register``
 or ``test_dialable_fictional_numbers``.
 """
@@ -182,12 +182,12 @@ class Batch54gPiiProtectReplyAccessPgTest(unittest.TestCase):
             self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
         return conn
 
-    def _seed_card_with_audience(self, tenant_id: str, *, base: str = "triaged") -> str:
+    def _seed_card_with_audience(self, tenant_id: str, *, base: str = "active") -> str:
         with self.su_conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
             cur.execute(
                 "INSERT INTO spine.cards (tenant_id, base, protect) "
-                "VALUES (%s, %s, 'protect_in_progress') RETURNING card_id::text",
+                "VALUES (%s, %s, 'guiding') RETURNING card_id::text",
                 (tenant_id, base),
             )
             card_id = cur.fetchone()[0]
@@ -291,6 +291,15 @@ class Batch54gPiiProtectReplyAccessPgTest(unittest.TestCase):
                     audience_idx=0,
                     actor_ref="dean-rivera",
                     reason="urn card rejected before sql",
+                )
+            with self.assertRaises(ValueError):
+                protect.discharge_audience(
+                    app_t1,
+                    tenant_id=T1,
+                    card_id=card_t1,
+                    audience_idx=2**31,
+                    actor_ref="dean-rivera",
+                    reason="int4 overflow rejected before sql",
                 )
             with app_t1.cursor() as cur:
                 cur.execute("SELECT 1")
@@ -503,6 +512,8 @@ class Batch54gPiiProtectReplyAccessPgTest(unittest.TestCase):
                     extra={"tenant": T1, "events": 1, "as_of": "cp-54g"},
                 )
         self.assertEqual(app_t1.info.transaction_status, TransactionStatus.IDLE)
+        with self.su_conn.cursor() as cur:
+            cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
         folded = fold_staging(self.su_conn, tenant_id=T1)
         self.assertEqual(folded["quarantined"], 0)
         self.assertGreaterEqual(folded["sealed"], 2)

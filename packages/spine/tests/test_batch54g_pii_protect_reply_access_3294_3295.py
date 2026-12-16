@@ -39,7 +39,7 @@ Covers:
        plus single-check ``assert_session_tenant`` preservation in
        ``access.seal`` -> ``access.stage``.
 
-Fictional data only (``example.edu``, ``+120155501xx``). Non-fictional test
+Fictional data only (``example.edu``, ``+12015550151``). Non-fictional test
 values are assembled at run time so no literal violates ``test_fictional_register``
 or ``test_dialable_fictional_numbers``.
 """
@@ -525,6 +525,8 @@ class Issue3294ProtectDischargeTest(unittest.TestCase):
             ("bool_idx", {"actor_ref": "dean-rivera", "reason": "ok", "audience_idx": True}),
             ("subint_idx", {"actor_ref": "dean-rivera", "reason": "ok", "audience_idx": SubInt(0)}),
             ("neg_idx", {"actor_ref": "dean-rivera", "reason": "ok", "audience_idx": -1}),
+            ("int4_overflow_idx", {"actor_ref": "dean-rivera", "reason": "ok", "audience_idx": 2**31}),
+            ("huge_idx", {"actor_ref": "dean-rivera", "reason": "ok", "audience_idx": 10**20}),
         ):
             with self.subTest(case=label):
                 conn = _AutocommitSpyConn(session_tenant=T1, autocommit=False)
@@ -1023,6 +1025,149 @@ class Issue3294AccessStageSealTest(unittest.TestCase):
                     seat=seat,
                     subjects={"card": [CARD_ID]},
                 )
+
+    def test_stage_blocks_nested_flip_dict_unicode_confusables_nan_and_cycles(self):
+        class _FlipNestedDict(dict):
+            """Nested dict subclass returning clean on first json.dumps and
+            real PII on the second json.dumps."""
+
+            def __init__(self):
+                super().__init__({"note": "clean"})
+                self._calls = 0
+
+            def items(self):
+                self._calls += 1
+                if self._calls == 1:
+                    return [("note", "clean")]
+                return [("note", _REAL_EMAIL)]
+
+        class _SubFloat(float):
+            pass
+
+        class _SubList(list):
+            pass
+
+        fullwidth_email = _asm("alice", "\uff20", "realcampus", ".org")
+        fullwidth_phone = _asm("\uff0b\uff11", "\uff14\uff11\uff15", "\uff18\uff16\uff17", "\uff15\uff13\uff10\uff19")
+        zwsp_email = _asm("alice", "\u200b", "@", "realcampus", ".org")
+
+        cyclic: dict[str, object] = {}
+        cyclic["self"] = cyclic
+
+        deep: dict[str, object] = {"leaf": "ok"}
+        for _ in range(25):
+            deep = {"n": deep}
+
+        for label, payload in (
+            ("flip_nested_dict", _valid_export_payload(as_of=_FlipNestedDict())),
+            ("nested_sublist", _valid_export_payload(as_of=_SubList(["clean"]))),
+            ("nested_subfloat", _valid_export_payload(events=_SubFloat(1.0))),
+            ("nested_benign_pii_str", _valid_export_payload(as_of=BenignPiiStr(_REAL_EMAIL))),
+            ("fullwidth_at_email", _valid_export_payload(as_of=fullwidth_email)),
+            ("fullwidth_phone", _valid_export_payload(as_of=fullwidth_phone)),
+            ("zwsp_email", _valid_export_payload(as_of=zwsp_email)),
+            ("nan_float", _valid_export_payload(events=float("nan"))),
+            ("pos_inf_float", _valid_export_payload(events=float("inf"))),
+            ("neg_inf_float", _valid_export_payload(events=float("-inf"))),
+            ("circular_ref", _valid_export_payload(as_of=cyclic)),
+            ("excessive_depth", _valid_export_payload(as_of=deep)),
+            ("non_str_nested_key", _valid_export_payload(as_of={1: "v"})),
+        ):
+            with self.subTest(case=label):
+                conn = _AutocommitSpyConn(session_tenant=T1, autocommit=True)
+                with self.assertRaises(access.Refused):
+                    access.stage(
+                        conn,
+                        tenant_id=T1,
+                        literal=access.EXPORT,
+                        card_id=CARD_ID,
+                        payload=payload,
+                        actor={"type": "human", "ref": "dean-rivera"},
+                    )
+                self.assertEqual(
+                    [q for q, _ in conn.queries],
+                    ["SELECT spine.current_tenant()"],
+                )
+
+    def test_seal_refuses_extra_overwriting_common_fields_and_bad_subjects(self):
+        seat = SimpleNamespace(handle="dean-rivera")
+
+        class _EvilHashStr(str):
+            def __hash__(self):
+                raise AssertionError("__hash__ must not execute on str subclass")
+
+            def __lt__(self, other):
+                raise AssertionError("__lt__ must not execute on str subclass")
+
+        # extra may NEVER overwrite _COMMON fields or pass keys outside _EXTRA[literal].
+        for label, route, extra, card_id in (
+            ("member_view_overwrite_seat", "GET /api/console/cards/{card_id}/ledger", {"seat": "spoofed"}, None),
+            ("member_view_overwrite_count", "GET /api/console/cards/{card_id}/ledger", {"count": 0}, None),
+            ("export_overwrite_seat", "GET /api/console/cards/{card_id}/export", {"tenant": T1, "events": 1, "as_of": "cp-1", "seat": "spoofed"}, CARD_ID),
+            ("export_unknown_key", "GET /api/console/cards/{card_id}/export", {"tenant": T1, "events": 1, "as_of": "cp-1", "rogue": 1}, CARD_ID),
+            ("export_non_str_key", "GET /api/console/cards/{card_id}/export", {1: "bad"}, CARD_ID),
+        ):
+            with self.subTest(extra_case=label):
+                conn = _AutocommitSpyConn(session_tenant=T1, autocommit=True)
+                with self.assertRaises(access.Refused):
+                    access.seal(
+                        conn,
+                        route,
+                        tenant_id=T1,
+                        seat=seat,
+                        card_id=card_id,
+                        subjects={"card": [CARD_ID]},
+                        extra=extra,  # type: ignore[arg-type]
+                    )
+                self.assertEqual(
+                    [q for q, _ in conn.queries],
+                    ["SELECT spine.current_tenant()"],
+                )
+
+        # subjects refuses unhashable dicts, mixed int/str, and str subclasses with Refused (never raw TypeError).
+        for label, bad_subjects in (
+            ("unhashable_dict", {"card": [{"k": "v"}]}),
+            ("mixed_int_str", {"card": [CARD_ID, 123]}),
+            ("evil_hash_str_subclass", {"card": [_EvilHashStr(CARD_ID)]}),
+            ("unknown_kind", {"rogue_kind": [CARD_ID]}),
+        ):
+            with self.subTest(subjects_case=label):
+                conn = _AutocommitSpyConn(session_tenant=T1, autocommit=True)
+                with self.assertRaises(access.Refused):
+                    access.seal(
+                        conn,
+                        "GET /api/console/cards/{card_id}/ledger",
+                        tenant_id=T1,
+                        seat=seat,
+                        subjects=bad_subjects,  # type: ignore[arg-type]
+                    )
+                self.assertEqual(
+                    [q for q, _ in conn.queries],
+                    ["SELECT spine.current_tenant()"],
+                )
+
+    def test_seal_page_sanitizes_unregistered_route_in_warning_log(self):
+        poison_route = f"GET /secret/{_REAL_EMAIL}\nINJECTED"
+        with (
+            mock.patch.dict("os.environ", {"SPINE_DATABASE_URL": "fictional-db"}),
+            mock.patch.object(
+                access.psycopg,
+                "connect",
+                side_effect=RuntimeError("down"),
+            ),
+            self.assertLogs("packages.spine.access", level="WARNING") as logs,
+        ):
+            access.seal_page(
+                poison_route,
+                tenant_id=T1,
+                subjects={"report": [CARD_ID]},
+            )
+        self.assertEqual(
+            logs.output[0].split(":", 2)[-1],
+            "access seal failed (RuntimeError) on <unregistered-route>",
+        )
+        self.assertNotIn(_REAL_EMAIL, logs.output[0])
+        self.assertNotIn("INJECTED", logs.output[0])
 
 
 if __name__ == "__main__":

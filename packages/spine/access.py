@@ -58,6 +58,7 @@ convention), whose `scope` convention this keeps.
 import contextvars
 import json
 import logging
+import math
 import os
 import re
 from datetime import datetime, timezone
@@ -363,6 +364,80 @@ def subjects_of(served) -> dict[str, list[str]]:
     return {k: sorted(v) for k, v in sorted(found.items())}
 
 
+_MAX_JSON_DEPTH = 16
+_MAX_JSON_NODES = 4096
+
+
+def _materialize_json(value: object) -> object:
+    """Recursively validate and copy ``value`` into fresh exact built-in JSON
+    types (``dict`` with exact ``str`` keys, ``list``, exact ``str``, exact
+    ``int``, exact finite ``float``, ``bool``, ``None``), refusing subclasses,
+    non-finite floats (``NaN``/``Inf``), circular references, and excessive
+    depth or node count with ``Refused``."""
+    nodes = 0
+    active: set[int] = set()
+
+    def _walk(node: object, depth: int) -> object:
+        nonlocal nodes
+        nodes += 1
+        if nodes > _MAX_JSON_NODES or depth > _MAX_JSON_DEPTH:
+            raise Refused("the seal payload exceeds structural bounds")
+        t = type(node)
+        if node is None or t is bool or t is int or t is str:
+            return node
+        if t is float:
+            if not math.isfinite(node):
+                raise Refused("the seal payload carries a non-finite number")
+            return node
+        if t is list or t is tuple:
+            nid = id(node)
+            if nid in active:
+                raise Refused("the seal payload contains a circular reference")
+            active.add(nid)
+            try:
+                items = list.__iter__(node) if t is list else tuple.__iter__(node)
+                return [_walk(item, depth + 1) for item in items]
+            finally:
+                active.remove(nid)
+        if t is dict:
+            nid = id(node)
+            if nid in active:
+                raise Refused("the seal payload contains a circular reference")
+            active.add(nid)
+            try:
+                out: dict[str, object] = {}
+                for k, v in dict.items(node):
+                    if type(k) is not str:
+                        raise Refused("the seal payload keys must be exact strings")
+                    out[k] = _walk(v, depth + 1)
+                return out
+            finally:
+                active.remove(nid)
+        raise Refused("the seal payload is not JSON-serializable")
+
+    return _walk(value, 0)
+
+
+def _has_pii_in_materialized(node: object) -> bool:
+    """Scan every exact ``str`` key and leaf in an already-materialized JSON
+    tree with ``non_fictional_pii`` (preserving raw Unicode for #2738 folding)."""
+    stack = [node]
+    while stack:
+        cur_node = stack.pop()
+        t = type(cur_node)
+        if t is str:
+            if non_fictional_pii(cur_node):
+                return True
+        elif t is list:
+            stack.extend(cur_node)
+        elif t is dict:
+            for k, v in cur_node.items():
+                if non_fictional_pii(k):
+                    return True
+                stack.append(v)
+    return False
+
+
 def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
           payload: dict, actor: dict) -> None:
     """Validate, then stage exactly one access row on `cur` (the house form,
@@ -386,12 +461,8 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         raise Refused("the payload keys are not the access seal's keys")
     if type(actor) is not dict:
         raise Refused("an access seal actor must be a dict")
-    payload = dict(dict.items(payload))
-    actor = dict(dict.items(actor))
-    if not all(type(k) is str for k in payload):
-        raise Refused("the payload keys are not the access seal's keys")
-    if not all(type(k) is str for k in actor):
-        raise Refused("an access seal actor must be a dict")
+    payload = _materialize_json(payload)
+    actor = _materialize_json(actor)
     if not (type(payload.get("scope")) is str and payload["scope"]):
         raise Refused("an access seal names its scope")
     if set(payload) != _COMMON | _EXTRA[literal]:
@@ -402,11 +473,10 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
         raise Refused("an access seal seat must be a valid operator handle")
     subjects = payload["subjects"]
     if (type(subjects) is not dict
-            or not all(type(k) is str for k in subjects)
             or not set(subjects) <= set(_KINDS.values())):
         raise Refused("subjects are ids filed by a known kind")
     for ids in subjects.values():
-        if type(ids) not in (list, tuple):
+        if type(ids) is not list:
             raise Refused("a subject is not id-shaped")
         for value in ids:
             if not (type(value) is str and _ID.fullmatch(value)):
@@ -414,20 +484,30 @@ def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
     # 0092 admits any ^[!-~]{1,64}$ operator handle (including numeric campus
     # seat IDs such as 10-digit runs starting 2-9 that false-positive against
     # pii.PHONE). Scan all non-seat fields and any mismatched actor ref in
-    # full, while still refusing real emails in the seat handle itself.
+    # full (both raw materialized leaves and ensure_ascii=False JSON so
+    # Unicode confusables never hide behind \uXXXX escapes), while still
+    # refusing real emails in the seat handle itself.
     non_seat_payload = {k: v for k, v in payload.items() if k != "seat"}
     non_seat_actor = (
         {k: v for k, v in actor.items() if k != "ref"}
         if (type(seat) is str
-            and type(actor.get("type")) is str
             and actor.get("type") == "human"
-            and type(actor.get("ref")) is str
             and actor.get("ref") == seat)
         else actor)
+    if (_has_pii_in_materialized(non_seat_payload)
+            or _has_pii_in_materialized(non_seat_actor)):
+        raise Refused("the seal carries non-fictional person-data")
     try:
-        non_seat_json = json.dumps({**non_seat_payload,
-                                    "_actor": non_seat_actor})
-        body = json.dumps({**payload, "_actor": actor})
+        non_seat_json = json.dumps(
+            {**non_seat_payload, "_actor": non_seat_actor},
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        body = json.dumps(
+            {**payload, "_actor": actor},
+            ensure_ascii=False,
+            allow_nan=False,
+        )
     except (TypeError, ValueError):
         raise Refused("the seal payload is not JSON-serializable") from None
     if non_fictional_pii(non_seat_json):
@@ -458,12 +538,37 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
     if subjects is not None:
         if type(subjects) is not dict:
             raise Refused("subjects are ids filed by a known kind")
+        known_kinds = set(_KINDS.values())
         for kind, ids in dict.items(subjects):
-            if type(kind) is not str or type(ids) not in (list, tuple, set, frozenset):
+            if type(kind) is not str or kind not in known_kinds:
+                raise Refused("subjects are ids filed by a known kind")
+            t_ids = type(ids)
+            if t_ids not in (list, tuple, set, frozenset):
                 raise Refused("a subject is not id-shaped")
-            found[kind] = sorted(set(found.get(kind, ())) | set(ids))
-    if extra is not None and type(extra) is not dict:
-        raise Refused("the payload keys are not the access seal's keys")
+            iter_fn = (
+                list.__iter__ if t_ids is list
+                else tuple.__iter__ if t_ids is tuple
+                else set.__iter__ if t_ids is set
+                else frozenset.__iter__
+            )
+            clean_ids: list[str] = []
+            for item in iter_fn(ids):
+                if type(item) is not str or not _ID.fullmatch(item):
+                    raise Refused("a subject is not id-shaped")
+                clean_ids.append(item)
+            found[kind] = sorted(set(found.get(kind, ())) | set(clean_ids))
+    extra_clean: dict[str, object] = {}
+    if extra is not None:
+        if type(extra) is not dict:
+            raise Refused("the payload keys are not the access seal's keys")
+        extra_keys: set[str] = set()
+        for k, v in dict.items(extra):
+            if type(k) is not str:
+                raise Refused("the payload keys are not the access seal's keys")
+            extra_keys.add(k)
+            extra_clean[k] = v
+        if not (extra_keys <= _EXTRA[literal]):
+            raise Refused("the payload keys are not the access seal's keys")
     handle = seat.handle if seat is not None else None
     if literal == EXPORT and not (type(handle) is str and handle):
         raise Refused("an export seal requires the witnessed seat")
@@ -477,7 +582,7 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
                   "seat": handle, "subjects": found,
                   "count": sum(len(ids) for ids in found.values()),
                   "at": datetime.now(timezone.utc).isoformat(),
-                  **(dict(dict.items(extra)) if extra is not None else {})})
+                  **extra_clean})
     finally:
         _VERIFIED_TENANT_CHECK.reset(tok)
 
@@ -496,5 +601,9 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
                 seal(cur, route, tenant_id=tenant_id, seat=None,
                      subjects=subjects)
     except Exception as exc:  # noqa: BLE001 — the page is never withheld
+        safe_route = (
+            route if type(route) is str and route in ROUTES
+            else "<unregistered-route>"
+        )
         _log.warning("access seal failed (%s) on %s", type(exc).__name__,
-                     route)
+                     safe_route)

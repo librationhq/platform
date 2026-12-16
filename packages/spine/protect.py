@@ -238,6 +238,9 @@ def _is_superseded_orphan_confession_slot(
     return True
 
 
+_PG_INT4_MAX = 2_147_483_647
+
+
 def _require_canonical_uuid_no_echo(value: object, *, field: str) -> str:
     """Canonicalize a caller-supplied PostgreSQL UUID input (exact ``str`` or
     exact ``uuid.UUID``) without echoing the rejected value into exceptions."""
@@ -278,9 +281,9 @@ def discharge_audience(conn, *, tenant_id: str, card_id: str,
                     "a discharge carries its reason — 'why these people are no "
                     "longer owed a notice' is the whole of what this seal records")
             card_id = _require_canonical_uuid_no_echo(card_id, field="card_id")
-            if type(audience_idx) is not int or audience_idx < 0:
+            if type(audience_idx) is not int or not (0 <= audience_idx <= _PG_INT4_MAX):
                 raise ValueError(
-                    "audience_idx must be a non-negative integer")
+                    "audience_idx must be a non-negative 32-bit integer")
             actor_clean = actor_ref.strip()
             reason_clean = reason.strip()
             # THE CARD LOCK, FIRST (U11j, door 4482 A2 — card first, as C1b and
