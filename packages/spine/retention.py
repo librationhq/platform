@@ -48,6 +48,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import math
 import re
 from typing import Any, Sequence
 import uuid
@@ -62,6 +63,7 @@ from packages.spine.console.ledger import (
 from packages.spine.escalation import appeal_unanswered_sql
 from packages.spine.intake.damper import WORLD
 from packages.spine.reasons import (
+    _PG_UUID_RE,
     has_visible_character,
     require_visible_single_line,
 )
@@ -100,6 +102,22 @@ _POLICY_REF_RE = re.compile(r"\A[!-~]{1,128}\Z")
 _EXACT_DASHED_UUID_RE = re.compile(
     r"\A[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\Z"
 )
+_DATETIME_TYPE = datetime
+_TIMEDELTA_TYPE = timedelta
+_FATAL_TX_STATUS_INTS = frozenset({
+    int(psycopg.pq.TransactionStatus.INERROR),
+    int(psycopg.pq.TransactionStatus.UNKNOWN),
+})
+
+
+def _flag_is_set(val: Any) -> bool:
+    """Return True iff `val` is exact `True` or a non-zero exact `int` (#3506).
+
+    Avoids misclassifying an unconfigured `MagicMock().broken` child mock as
+    broken while catching both psycopg 3 booleans (`True`) and integer flags
+    (`1`, `2`, ...).
+    """
+    return (val is True) or (type(val) is int and val != 0)
 
 
 class RetentionSweepPartial(Exception):
@@ -119,8 +137,9 @@ class RetentionSweepPartial(Exception):
 
 
 def _is_fatal_world_error(conn, exc: BaseException) -> bool:
-    """Return True iff `exc` signals a closed/broken DB connection or a fatal
-    non-DB environment error (`InterfaceError`, `OSError`, `MemoryError`).
+    """Return True iff `exc` signals a closed/broken DB connection, an
+    unhealthy `UNKNOWN`/`INERROR` transaction status, or a fatal non-DB
+    environment error (`InterfaceError`, `OSError`, `MemoryError`) (#3209, #3506).
 
     Matches `worker.py`'s organ contract (#3209): in psycopg 3, live-connection
     transient errors (`DeadlockDetected`, `LockNotAvailable`, `QueryCanceled`,
@@ -129,22 +148,50 @@ def _is_fatal_world_error(conn, exc: BaseException) -> bool:
     connection prevents one contended/poisoned row or slice from aborting
     remaining backfills or Phase-2 shredding.
     """
-    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
+    if conn is None:
+        return True
+    try:
+        closed = getattr(conn, "closed", False)
+        broken = getattr(conn, "broken", False)
+    except Exception:  # noqa: BLE001 — broken descriptor fails closed
+        return True
+    if _flag_is_set(closed) or _flag_is_set(broken):
+        return True
+    try:
+        info = getattr(conn, "info", None)
+        status = getattr(info, "transaction_status", None) if info is not None else None
+    except Exception:  # noqa: BLE001 — broken descriptor fails closed
+        return True
+    if (
+        status is psycopg.pq.TransactionStatus.UNKNOWN
+        or status is psycopg.pq.TransactionStatus.INERROR
+        or (type(status) is int and status in _FATAL_TX_STATUS_INTS)
+    ):
         return True
     return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
 
-def _assert_read_committed_attr(conn, *, action: str) -> None:
-    """Reject non-READ COMMITTED psycopg isolation_level before issuing SQL (#854 F3)."""
-    import psycopg
+def _flag_is_clear(val: Any) -> bool:
+    """Return True iff `val` is exact `False` or exact integer `0` (#3506)."""
+    return (val is False) or (type(val) is int and val == 0)
 
-    if getattr(conn, "isolation_level", None) not in (
-        None,
-        psycopg.IsolationLevel.READ_COMMITTED,
-    ):
+
+def _assert_read_committed_attr(conn, *, action: str) -> None:
+    """Reject closed/broken or non-READ COMMITTED psycopg connections before SQL (#854 F3, #3506)."""
+    if conn is None:
+        raise ValueError(f"{action} requires an open database connection")
+    try:
+        closed = getattr(conn, "closed", False)
+        broken = getattr(conn, "broken", False)
+        iso = getattr(conn, "isolation_level", None)
+    except AttributeError as exc:
+        raise ValueError(f"{action} received an invalid database connection") from exc
+    if not _flag_is_clear(closed) or not _flag_is_clear(broken):
+        raise ValueError(f"{action} requires an open, unbroken database connection")
+    if iso is not None and iso is not psycopg.IsolationLevel.READ_COMMITTED:
         raise ValueError(
             f"{action} requires READ COMMITTED isolation "
-            f"(got isolation_level={conn.isolation_level!r})"
+            f"(got isolation_level type={type(iso).__name__})"
         )
 
 
@@ -153,15 +200,15 @@ def _assert_read_committed_server(cur, *, action: str) -> None:
     cur.execute("SHOW transaction_isolation")
     row = cur.fetchone()
     level = row[0] if row is not None else None
-    if level != "read committed":
+    if type(level) is not str or level != "read committed":
         raise ValueError(
             f"{action} requires READ COMMITTED isolation "
-            f"(got transaction_isolation={level!r})"
+            f"(got transaction_isolation type={type(level).__name__})"
         )
 
 
 def _assert_sweep_connection_contract(conn) -> None:
-    """Enforce autocommit + IDLE + READ COMMITTED at entry to `sweep_retention` (#854 F3).
+    """Enforce autocommit + IDLE + READ COMMITTED at entry to `sweep_retention` (#854 F3, #3506).
 
     Mirrors `notify/dispatch.py::_assert_connection_contract` and
     `triage/handoff.py`: without autocommit + IDLE, per-slice
@@ -170,15 +217,20 @@ def _assert_sweep_connection_contract(conn) -> None:
     uncommitted); under REPEATABLE READ / SERIALIZABLE, pre-lock snapshots
     hide concurrent holds, appeals, and reopens.
     """
-    import psycopg
-
     _assert_read_committed_attr(conn, action="sweep_retention")
-    status = conn.info.transaction_status
-    if not conn.autocommit or status != psycopg.pq.TransactionStatus.IDLE:
+    try:
+        autocommit = getattr(conn, "autocommit", None)
+        info = getattr(conn, "info", None)
+        status = getattr(info, "transaction_status", None) if info is not None else None
+    except AttributeError as exc:
+        raise ValueError(
+            "sweep_retention requires an autocommit connection with no transaction open"
+        ) from exc
+    if autocommit is not True or status is not psycopg.pq.TransactionStatus.IDLE:
         raise ValueError(
             "sweep_retention requires an autocommit connection with no "
-            f"transaction open (autocommit={conn.autocommit}, "
-            f"status={status!r})"
+            f"transaction open (autocommit_type={type(autocommit).__name__}, "
+            f"status_type={type(status).__name__})"
         )
     with conn.cursor() as cur:
         _assert_read_committed_server(cur, action="sweep_retention")
@@ -186,7 +238,8 @@ def _assert_sweep_connection_contract(conn) -> None:
 
 def _legal_hold_lock_key(tenant_id: str) -> str:
     """Canonical UUID-normalized advisory-lock key for tenant legal holds."""
-    return f"retention:legal_hold:{_canonical_uuid(tenant_id, 'tenant_id')}"
+    val = tenant_id.strip(" ") if type(tenant_id) is str else tenant_id
+    return f"retention:legal_hold:{_canonical_uuid(val, 'tenant_id')}"
 
 
 def _policy_lock_key(tenant_id: str, data_class: str) -> str:
@@ -239,28 +292,69 @@ def _worker_actor() -> dict[str, str]:
 
 
 def _canonical_uuid(value: Any, label: str) -> str:
-    if not isinstance(value, (str, uuid.UUID)):
-        raise ValueError(f"{label} must be a valid UUID, got {value!r}")
-    raw = str(value).strip()
-    try:
-        return str(uuid.UUID(raw))
-    except (ValueError, AttributeError, TypeError) as exc:
-        raise ValueError(f"{label} must be a valid UUID, got {value!r}") from exc
+    if type(value) is uuid.UUID:
+        return uuid.UUID.__str__(value)
+    if type(value) is str and _PG_UUID_RE.fullmatch(value) is not None:
+        return str(uuid.UUID(value))
+    raise ValueError(f"{label} must be a valid UUID (got {type(value).__name__})")
 
 
 def _require_aware_utc(dt: Any, name: str) -> datetime:
-    if not isinstance(dt, datetime) or dt.utcoffset() is None:
+    if type(dt) is not _DATETIME_TYPE:
         raise ValueError(f"{name} must be a timezone-aware datetime")
     try:
-        return dt.astimezone(timezone.utc)
+        offset = dt.utcoffset()
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must have a valid timezone offset") from exc
+    if type(offset) is not _TIMEDELTA_TYPE:
+        raise ValueError(f"{name} must be a timezone-aware datetime")
+    if not (-_TIMEDELTA_TYPE(days=1) < offset < _TIMEDELTA_TYPE(days=1)):
+        raise ValueError(f"{name} has an out-of-range timezone offset")
+    try:
+        utc_naive = _DATETIME_TYPE(
+            dt.year,
+            dt.month,
+            dt.day,
+            dt.hour,
+            dt.minute,
+            dt.second,
+            dt.microsecond,
+        ) - _TIMEDELTA_TYPE(
+            days=offset.days,
+            seconds=offset.seconds,
+            microseconds=offset.microseconds,
+        )
     except OverflowError as exc:
         raise ValueError(f"{name} exceeds UTC datetime bounds") from exc
+    return _DATETIME_TYPE(
+        utc_naive.year,
+        utc_naive.month,
+        utc_naive.day,
+        utc_naive.hour,
+        utc_naive.minute,
+        utc_naive.second,
+        utc_naive.microsecond,
+        tzinfo=timezone.utc,
+    )
 
 
 def _optional_now_utc(now: datetime | None, name: str = "now") -> datetime:
     if now is None:
-        return datetime.now(timezone.utc)
+        return _DATETIME_TYPE.now(timezone.utc)
     return _require_aware_utc(now, name)
+
+
+def _post_lock_now_utc(cur, explicit_now: datetime | None) -> datetime:
+    """Return pre-validated `explicit_now`, or sample DB `clock_timestamp()`
+    strictly after locks are held so waiters never race behind a newer
+    committed timestamp (#3507)."""
+    if explicit_now is not None:
+        return explicit_now
+    cur.execute("SELECT clock_timestamp()")
+    row = cur.fetchone()
+    if row is not None and row[0] is not None:
+        return _require_aware_utc(row[0], "now")
+    return _DATETIME_TYPE.now(timezone.utc)
 
 
 def _add_timedelta_checked(
@@ -276,19 +370,19 @@ def _add_timedelta_checked(
 
 
 def _validate_policy_ref(policy_ref: Any) -> str:
-    if not isinstance(policy_ref, str) or not _POLICY_REF_RE.fullmatch(policy_ref):
+    if type(policy_ref) is not str or not _POLICY_REF_RE.fullmatch(policy_ref):
         raise ValueError(
             "policy_ref must be 1..128 printable ASCII non-whitespace "
-            f"characters, got {policy_ref!r}"
+            f"characters (got {type(policy_ref).__name__})"
         )
     return policy_ref
 
 
 def _validate_retention_seconds(retention_seconds: Any) -> int:
-    if isinstance(retention_seconds, bool) or not isinstance(retention_seconds, int):
+    if type(retention_seconds) is not int:
         raise ValueError(
-            "retention_seconds must be an integer number of seconds, "
-            f"got {retention_seconds!r}"
+            "retention_seconds must be an integer number of seconds "
+            f"(got {type(retention_seconds).__name__})"
         )
     if not (MIN_RETENTION_SECONDS <= retention_seconds <= MAX_RETENTION_SECONDS):
         raise ValueError(
@@ -299,12 +393,56 @@ def _validate_retention_seconds(retention_seconds: Any) -> int:
 
 
 def _validate_data_class(data_class: Any) -> str:
-    if not isinstance(data_class, str) or data_class not in ALLOWED_DATA_CLASSES:
+    if type(data_class) is not str or data_class not in ALLOWED_DATA_CLASSES:
         raise ValueError(
-            f"unsupported retention data_class {data_class!r}; expected one "
-            f"of {sorted(ALLOWED_DATA_CLASSES)}"
+            f"unsupported retention data_class (got {type(data_class).__name__}); "
+            f"expected one of {sorted(ALLOWED_DATA_CLASSES)}"
         )
     return data_class
+
+
+def _validate_json_value(value: Any, *, field: str, depth: int = 0) -> Any:
+    """Validate and copy a strictly plain JSON value (no subclasses, no NaN/Inf) (#3505)."""
+    if depth > 16:
+        raise ValueError(f"{field} exceeds maximum JSON nesting depth")
+    t = type(value)
+    if value is None or t is bool or t is int:
+        return value
+    if t is str:
+        if "\x00" in value:
+            raise ValueError(f"{field} must not contain NUL characters")
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError(f"{field} must contain valid UTF-8 strings") from exc
+        return value
+    if t is float:
+        if not math.isfinite(value):
+            raise ValueError(f"{field} must not contain non-finite floats")
+        return value
+    if t is list:
+        return [_validate_json_value(item, field=field, depth=depth + 1) for item in value]
+    if t is dict:
+        out: dict[str, Any] = {}
+        for k, v in value.items():
+            if type(k) is not str:
+                raise ValueError(f"{field} JSON object keys must be exact strings")
+            out[k] = _validate_json_value(v, field=field, depth=depth + 1)
+        return out
+    raise ValueError(
+        f"{field} contains unsupported JSON value type {t.__name__}"
+    )
+
+
+def _validate_json_object(obj: Any, *, field: str) -> dict[str, Any]:
+    if type(obj) is not dict:
+        raise ValueError(f"{field} must be a JSON object (dict) or None")
+    clean = _validate_json_value(obj, field=field, depth=0)
+    try:
+        json.dumps(clean, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{field} must be JSON-serializable") from exc
+    return clean
 
 
 def report_subject_ref(report_id: str) -> str:
@@ -314,17 +452,14 @@ def report_subject_ref(report_id: str) -> str:
 
 def parse_report_subject_ref(subject_ref: Any) -> str | None:
     """Extract canonical report UUID from `'report:<uuid>'`, or None."""
-    if not isinstance(subject_ref, str):
+    if type(subject_ref) is not str:
         return None
     if not subject_ref.startswith("report:"):
         return None
     tail = subject_ref[7:]
-    if not tail or any(ch.isspace() for ch in tail):
+    if not tail or _PG_UUID_RE.fullmatch(tail) is None:
         return None
-    try:
-        return str(uuid.UUID(tail))
-    except (ValueError, AttributeError, TypeError):
-        return None
+    return str(uuid.UUID(tail))
 
 
 def _merged_pause_span(
@@ -384,9 +519,14 @@ def effective_expiry(
 
 def validate_legal_hold_scope(scope: Any) -> dict[str, str]:
     """Strict write-time validation for `spine.legal_holds.scope`."""
-    if not isinstance(scope, dict):
+    if type(scope) is not dict or not all(type(k) is str for k in scope):
         raise ValueError("legal hold scope must be a JSON object")
     kind = scope.get("kind")
+    if type(kind) is not str:
+        raise ValueError(
+            f"unsupported legal hold scope kind (got {type(kind).__name__}); expected one of "
+            "('card', 'report', 'person', 'tenant')"
+        )
     if kind == "tenant":
         if set(scope) != {"kind"}:
             raise ValueError("tenant legal hold scope accepts no extra keys")
@@ -406,11 +546,14 @@ def validate_legal_hold_scope(scope: Any) -> dict[str, str]:
         if set(scope) != {"kind", "person_ref"}:
             raise ValueError("person legal hold scope requires exact keys {kind, person_ref}")
         ref = scope["person_ref"]
-        if not isinstance(ref, str) or not has_visible_character(ref):
+        if type(ref) is not str or not has_visible_character(ref):
             raise ValueError("person legal hold scope requires a non-blank person_ref")
-        return {"kind": "person", "person_ref": ref.strip()}
+        clean_ref = ref.strip()
+        if not clean_ref:
+            raise ValueError("person legal hold scope requires a non-blank person_ref")
+        return {"kind": "person", "person_ref": clean_ref}
     raise ValueError(
-        f"unsupported legal hold scope kind {kind!r}; expected one of "
+        f"unsupported legal hold scope kind (got {type(kind).__name__}); expected one of "
         "('card', 'report', 'person', 'tenant')"
     )
 
@@ -418,15 +561,17 @@ def validate_legal_hold_scope(scope: Any) -> dict[str, str]:
 def _sealed_scope_summary(scope: Any) -> dict[str, Any]:
     """Strict whitelisted scope summary for `spine.events` (never leaks raw
     `person_ref` or unexpected extra fields into the sealed event log)."""
-    if not isinstance(scope, dict):
+    if type(scope) is not dict or not all(type(k) is str for k in scope):
         return {"kind": "unknown"}
     kind = scope.get("kind")
-    if kind == "card" and isinstance(scope.get("card_id"), str):
+    if type(kind) is not str:
+        return {"kind": "unknown"}
+    if kind == "card" and type(scope.get("card_id")) is str:
         try:
             return {"kind": "card", "card_id": _canonical_uuid(scope["card_id"], "card_id")}
         except ValueError:
             return {"kind": "unknown"}
-    if kind == "report" and isinstance(scope.get("report_id"), str):
+    if kind == "report" and type(scope.get("report_id")) is str:
         try:
             return {"kind": "report", "report_id": _canonical_uuid(scope["report_id"], "report_id")}
         except ValueError:
@@ -448,9 +593,11 @@ def legal_hold_matches(
     automation can never spoliate evidence behind a hold shape it does not
     understand.
     """
-    if not isinstance(scope, dict):
+    if type(scope) is not dict or not all(type(k) is str for k in scope):
         return True, "unrecognized_scope_fail_closed"
     kind = scope.get("kind")
+    if type(kind) is not str:
+        return True, "unknown_scope_kind_fail_closed"
     if kind == "tenant":
         if set(scope) != {"kind"}:
             return True, "malformed_tenant_scope_fail_closed"
@@ -475,10 +622,13 @@ def legal_hold_matches(
         if set(scope) != {"kind", "person_ref"}:
             return True, "malformed_person_scope_fail_closed"
         raw = scope.get("person_ref")
-        if not isinstance(raw, str) or not has_visible_character(raw):
+        if type(raw) is not str or not has_visible_character(raw):
             return True, "malformed_person_scope_fail_closed"
+        if type(person_ref) is not str:
+            return True, "malformed_person_ref_fail_closed"
         target = raw.strip()
-        return (target == person_ref), "person"
+        norm_person = person_ref.strip() or "anonymous"
+        return (target == norm_person), "person"
     return True, "unknown_scope_kind_fail_closed"
 
 
@@ -643,23 +793,23 @@ def _is_genuine_self_lift(
          GUC slots `session_gucs[2]` (`app.reader_operator_id`) and
          `session_gucs[3]` (`app.operator_id`).
     """
-    if isinstance(placed_by, uuid.UUID):
+    if type(placed_by) is uuid.UUID:
         placer_handle: str | None = None
-        placer_uuid: str | None = str(placed_by).lower()
-    elif isinstance(placed_by, str) and _is_exact_self_lift_str(placed_by):
+        placer_uuid: str | None = uuid.UUID.__str__(placed_by)
+    elif type(placed_by) is str and _is_exact_self_lift_str(placed_by):
         placer_handle = placed_by
         placer_uuid = _exact_canonical_uuid(placed_by)
     else:
         return False
 
     if not (
-        isinstance(actor, uuid.UUID)
-        or (isinstance(actor, str) and _is_exact_self_lift_str(actor))
+        type(actor) is uuid.UUID
+        or (type(actor) is str and _is_exact_self_lift_str(actor))
     ):
         return False
     if raw_handle is not None and not (
-        isinstance(raw_handle, uuid.UUID)
-        or (isinstance(raw_handle, str) and _is_exact_self_lift_str(raw_handle))
+        type(raw_handle) is uuid.UUID
+        or (type(raw_handle) is str and _is_exact_self_lift_str(raw_handle))
     ):
         return False
     if operator_id is not None and _exact_canonical_uuid(operator_id) is None:
@@ -667,14 +817,14 @@ def _is_genuine_self_lift(
 
     non_empty_gucs: list[tuple[int, Any]] = []
     for idx, raw_guc in enumerate(session_gucs):
-        if raw_guc is None or raw_guc == "":
+        if raw_guc is None or (type(raw_guc) is str and raw_guc == ""):
             continue
         if idx in (2, 3):
             if _exact_canonical_uuid(raw_guc) is None:
                 return False
         elif not (
-            isinstance(raw_guc, uuid.UUID)
-            or (isinstance(raw_guc, str) and _is_exact_self_lift_str(raw_guc))
+            type(raw_guc) is uuid.UUID
+            or (type(raw_guc) is str and _is_exact_self_lift_str(raw_guc))
         ):
             return False
         non_empty_gucs.append((idx, raw_guc))
@@ -685,7 +835,7 @@ def _is_genuine_self_lift(
     def _collect_claim(val: Any) -> None:
         if val is None:
             return
-        if isinstance(val, str):
+        if type(val) is str:
             claim_handles.add(val)
         cu = _exact_canonical_uuid(val)
         if cu is not None:
@@ -706,7 +856,7 @@ def _is_genuine_self_lift(
             row_uuid = _exact_canonical_uuid(op_row[0])
             row_handle = (
                 op_row[1]
-                if isinstance(op_row[1], str) and _is_exact_self_lift_str(op_row[1])
+                if type(op_row[1]) is str and _is_exact_self_lift_str(op_row[1])
                 else None
             )
             if row_uuid is not None and row_handle is not None:
@@ -801,8 +951,34 @@ def _caller_is_designated_shield_seat(
     session_gucs: tuple[Any, ...],
 ) -> bool:
     """Return True iff the authenticated caller AND every non-empty W6-3
-    session GUC resolve exclusively to an active campus-wide designated shield
-    seat (`shield_officer` or `shield_backup`) on `tenant_id` (#3220)."""
+    session GUC bind to ONE SINGLE active campus-wide designated shield seat
+    (`shield_officer` or `shield_backup`) on `tenant_id`, with zero handle or
+    UUID collision against any non-shield operator (#3220, #3504)."""
+    if type(actor) is not str or not _is_exact_self_lift_str(actor):
+        return False
+    actor_uuid = _exact_canonical_uuid(operator_id) if operator_id is not None else None
+    if operator_id is not None and actor_uuid is None:
+        return False
+    if raw_handle is not None and not (
+        type(raw_handle) is uuid.UUID
+        or (type(raw_handle) is str and _is_exact_self_lift_str(raw_handle))
+    ):
+        return False
+
+    non_empty_gucs: list[tuple[int, Any]] = []
+    for idx, raw_guc in enumerate(session_gucs):
+        if raw_guc is None or (type(raw_guc) is str and raw_guc == ""):
+            continue
+        if idx in (2, 3):
+            if _exact_canonical_uuid(raw_guc) is None:
+                return False
+        elif not (
+            type(raw_guc) is uuid.UUID
+            or (type(raw_guc) is str and _is_exact_self_lift_str(raw_guc))
+        ):
+            return False
+        non_empty_gucs.append((idx, raw_guc))
+
     cur.execute(
         "SELECT o.operator_id, o.handle "
         "FROM spine.operator_roles r "
@@ -813,7 +989,7 @@ def _caller_is_designated_shield_seat(
         "  AND r.role IN ('shield_officer', 'shield_backup')",
         (tenant_id, tenant_id),
     )
-    shield_pairs: list[tuple[str, str]] = []
+    matched_shield: dict[str, tuple[str, str]] = {}
     for row in cur.fetchall():
         if len(row) < 2:
             continue
@@ -823,35 +999,69 @@ def _caller_is_designated_shield_seat(
             if type(row[1]) is str and _is_exact_self_lift_str(row[1])
             else None
         )
-        if row_uuid is not None and row_handle is not None:
-            shield_pairs.append((row_uuid, row_handle))
-    if not shield_pairs:
-        return False
-
-    actor_uuid = _exact_canonical_uuid(operator_id) if operator_id is not None else None
-    if operator_id is not None and actor_uuid is None:
-        return False
-    if not any(
-        h == actor and (actor_uuid is None or u == actor_uuid)
-        for u, h in shield_pairs
-    ):
-        return False
-    if raw_handle is not None and not any(
-        _matches_exact_placer(raw_handle, allowed_handle=h, allowed_uuid=u)
-        for u, h in shield_pairs
-    ):
-        return False
-    for idx, raw_guc in enumerate(session_gucs):
-        if raw_guc is None or (type(raw_guc) is str and raw_guc == ""):
+        if row_uuid is None or row_handle is None:
             continue
-        if not any(
-            _matches_exact_placer(
-                raw_guc,
-                allowed_handle=h,
-                allowed_uuid=u,
-                uuid_only=(idx in (2, 3)),
-            )
-            for u, h in shield_pairs
+        if row_handle == actor and (actor_uuid is None or row_uuid == actor_uuid):
+            matched_shield[row_uuid] = (row_uuid, row_handle)
+    if len(matched_shield) != 1:
+        return False
+    shield_uuid, shield_handle = next(iter(matched_shield.values()))
+
+    if raw_handle is not None and not _matches_exact_placer(
+        raw_handle, allowed_handle=shield_handle, allowed_uuid=shield_uuid
+    ):
+        return False
+    for idx, raw_guc in non_empty_gucs:
+        if not _matches_exact_placer(
+            raw_guc,
+            allowed_handle=shield_handle,
+            allowed_uuid=shield_uuid,
+            uuid_only=(idx in (2, 3)),
+        ):
+            return False
+
+    claim_handles: set[str] = {shield_handle}
+    claim_uuids: set[str] = {shield_uuid}
+
+    def _collect(val: Any) -> None:
+        if val is None:
+            return
+        if type(val) is str:
+            claim_handles.add(val)
+        cu = _exact_canonical_uuid(val)
+        if cu is not None:
+            claim_uuids.add(cu)
+
+    _collect(actor)
+    _collect(raw_handle)
+    _collect(operator_id)
+    for _idx, raw_guc in non_empty_gucs:
+        _collect(raw_guc)
+
+    op_rows = _query_matching_operators(
+        cur,
+        tenant_id=tenant_id,
+        exact_handles=sorted(claim_handles),
+        lower_uuids=sorted(claim_uuids),
+        uuids=sorted(claim_uuids),
+    )
+    for op_row in op_rows:
+        if len(op_row) < 2:
+            continue
+        row_uuid = _exact_canonical_uuid(op_row[0])
+        row_handle = (
+            op_row[1]
+            if type(op_row[1]) is str and _is_exact_self_lift_str(op_row[1])
+            else None
+        )
+        if row_uuid is None or row_handle is None:
+            continue
+        if row_uuid == shield_uuid:
+            continue
+        if (
+            row_handle in claim_handles
+            or row_uuid in claim_uuids
+            or row_handle.lower() in claim_uuids
         ):
             return False
     return True
@@ -1086,7 +1296,7 @@ def establish_retention_policy(
     cls = _validate_data_class(data_class)
     ref = _validate_policy_ref(policy_ref)
     secs = _validate_retention_seconds(retention_seconds)
-    at = _optional_now_utc(now, "now")
+    explicit_now = _require_aware_utc(now, "now") if now is not None else None
     _assert_read_committed_attr(conn, action="establish_retention_policy")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1115,6 +1325,7 @@ def establish_retention_policy(
                 (tid, cls),
             )
             prior = cur.fetchone()
+            at = _post_lock_now_utc(cur, explicit_now)
             superseded_ref = None
             if prior is not None:
                 prior_id, superseded_ref, prior_established_at = (
@@ -1290,9 +1501,9 @@ def _resolve_scope_cards(cur, tenant_id: str, scope: dict[str, Any]) -> list[str
         cur.execute(
             "SELECT DISTINCT card_id FROM spine.reports "
             "WHERE tenant_id = %s "
-            "AND (reporter_ref = %s "
+            "AND (btrim(reporter_ref, E' \\t\\r\\n') = %s "
             "     OR (%s = 'anonymous' "
-            "         AND (reporter_ref IS NULL OR reporter_ref = ''))) "
+            "         AND (reporter_ref IS NULL OR btrim(reporter_ref, E' \\t\\r\\n') = ''))) "
             "ORDER BY card_id",
             (tenant_id, pref, pref),
         )
@@ -1304,7 +1515,7 @@ def _resolve_scope_cards(cur, tenant_id: str, scope: dict[str, Any]) -> list[str
             (tenant_id,),
         )
         return [str(r[0]) for r in cur.fetchall()]
-    raise ValueError(f"unsupported scope kind {kind!r}")
+    raise ValueError(f"unsupported scope kind (got {type(kind).__name__})")
 
 
 def place_legal_hold(
@@ -1325,11 +1536,12 @@ def place_legal_hold(
         empty_message="placing a legal hold requires a non-blank reason",
         field="reason",
     )
-    if two_person_review is not None and not isinstance(two_person_review, dict):
-        raise ValueError(
-            "two_person_review must be a JSON object (dict) or None"
-        )
-    at = _optional_now_utc(now, "now")
+    clean_tpr = (
+        _validate_json_object(two_person_review, field="two_person_review")
+        if two_person_review is not None
+        else None
+    )
+    explicit_now = _require_aware_utc(now, "now") if now is not None else None
     _assert_read_committed_attr(conn, action="place_legal_hold")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1466,6 +1678,7 @@ def place_legal_hold(
                         cid for cid in cards
                         if _canonical_uuid(cid, "card_id") not in hidden_cards
                     ]
+            at = _post_lock_now_utc(cur, explicit_now)
             cur.execute(
                 "INSERT INTO spine.legal_holds "
                 "(tenant_id, scope, placed_by, two_person_review, placed_at) "
@@ -1475,7 +1688,7 @@ def place_legal_hold(
                     tid,
                     json.dumps(clean_scope),
                     actor,
-                    json.dumps(two_person_review) if two_person_review is not None else None,
+                    json.dumps(clean_tpr, allow_nan=False) if clean_tpr is not None else None,
                     at,
                 ),
             )
@@ -1527,7 +1740,7 @@ def lift_legal_hold(
         empty_message="lifting a legal hold requires a non-blank reason",
         field="reason",
     )
-    at = _optional_now_utc(now, "now")
+    explicit_now = _require_aware_utc(now, "now") if now is not None else None
     _assert_read_committed_attr(conn, action="lift_legal_hold")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1633,6 +1846,7 @@ def lift_legal_hold(
             if lifted_at is not None:
                 raise ValueError(f"legal hold {hid!r} is already lifted")
             orig_placed_at = _require_aware_utc(placed_at, "placed_at")
+            at = _post_lock_now_utc(cur, explicit_now)
             if at < orig_placed_at:
                 raise ValueError(
                     "legal hold lift timestamp cannot precede placed_at"
@@ -1729,16 +1943,17 @@ def pause_retention_clock(
     """Pause a report retention clock by an authorized seat and seal why."""
     tid = _canonical_uuid(tenant_id, "tenant_id")
     cid = _canonical_uuid(clock_id, "clock_id")
-    if not isinstance(cause, str) or cause not in PAUSE_CAUSES:
+    if type(cause) is not str or cause not in PAUSE_CAUSES:
         raise ValueError(
-            f"invalid pause cause {cause!r}; expected one of {sorted(PAUSE_CAUSES)}"
+            f"invalid pause cause (got {type(cause).__name__}); "
+            f"expected one of {sorted(PAUSE_CAUSES)}"
         )
     require_visible_single_line(
         reason,
         empty_message="pausing a retention clock requires a non-blank reason",
         field="reason",
     )
-    at = _optional_now_utc(now, "now")
+    explicit_now = _require_aware_utc(now, "now") if now is not None else None
     _assert_read_committed_attr(conn, action="pause_retention_clock")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1815,6 +2030,7 @@ def pause_retention_clock(
             if clk is None:
                 raise LookupError(f"no retention clock {cid!r} in tenant {tid}")
             subject_ref, _data_class, policy_ref, _expires_at, _state = clk
+            at = _post_lock_now_utc(cur, explicit_now)
             cur.execute(
                 "INSERT INTO spine.retention_pauses "
                 "(tenant_id, clock_id, cause, paused_at) "
@@ -1872,7 +2088,7 @@ def resume_retention_clock(
         empty_message="resuming a retention clock requires a non-blank reason",
         field="reason",
     )
-    at = _optional_now_utc(now, "now")
+    explicit_now = _require_aware_utc(now, "now") if now is not None else None
     _assert_read_committed_attr(conn, action="resume_retention_clock")
     with conn.transaction():
         with conn.cursor() as cur:
@@ -1981,6 +2197,7 @@ def resume_retention_clock(
                     remaining_open += 1
             if not to_resume:
                 raise ValueError(f"no open retention pause to resume on clock {cid!r}")
+            at = _post_lock_now_utc(cur, explicit_now)
             for _pid_s, _cause, paused_at in to_resume:
                 if at < _require_aware_utc(paused_at, "paused_at"):
                     raise ValueError(
@@ -2101,10 +2318,8 @@ def _backfill_missing_clocks(
             "AND superseded_at IS NULL",
             (tenant_id, REPORT_CONTENT_CLASS),
         )
-        pol = cur.fetchone()
-        if pol is None:
+        if cur.fetchone() is None:
             return 0
-        policy_ref, secs = pol[0], int(pol[1])
         cur.execute(
             "SELECT r.report_id, r.received_at, r.provenance->>'time' "
             "FROM spine.reports r "
@@ -2128,18 +2343,40 @@ def _backfill_missing_clocks(
         )
         missing = cur.fetchall()
 
+    policy_lock_key = _policy_lock_key(tenant_id, REPORT_CONTENT_CLASS)
     attached = 0
     for report_id, received_at, provenance_time in missing:
         rid_s = str(report_id)
         try:
             subject = report_subject_ref(rid_s)
             clock_start = _backfill_clock_start(received_at, provenance_time)
-            expires_at = _add_timedelta_checked(
-                clock_start, timedelta(seconds=secs), name="retention_clock.expires_at"
-            )
             with conn.transaction():
                 with conn.cursor() as cur:
                     assert_session_tenant(cur, tenant_id)
+                    # Serialize with concurrent `establish_retention_policy()`
+                    # and re-read the currently active schedule inside EACH
+                    # transaction so a superseded short policy never leaks
+                    # across backfill transactions (#3503).
+                    cur.execute(
+                        "SELECT pg_advisory_xact_lock_shared(hashtextextended(%s, 0))",
+                        (policy_lock_key,),
+                    )
+                    cur.execute(
+                        "SELECT policy_ref, retention_seconds "
+                        "FROM spine.retention_policies "
+                        "WHERE tenant_id = %s AND data_class = %s "
+                        "AND superseded_at IS NULL",
+                        (tenant_id, REPORT_CONTENT_CLASS),
+                    )
+                    pol = cur.fetchone()
+                    if pol is None:
+                        continue
+                    policy_ref, secs = pol[0], int(pol[1])
+                    expires_at = _add_timedelta_checked(
+                        clock_start,
+                        timedelta(seconds=secs),
+                        name="retention_clock.expires_at",
+                    )
                     cur.execute(
                         "INSERT INTO spine.retention_clocks "
                         "(tenant_id, subject_ref, data_class, policy_ref, expires_at, state) "
@@ -2282,10 +2519,25 @@ def _collect_slice_external_holds(
 
     # 6. Unconfessed harm-correction (`correction.issued` with non-empty or
     #    unreadable `harmed_recipients`, staged, sealed without a completed
-    #    confession, or quarantined), any in-flight `harm_correction` notice,
-    #    any open `restore_reach_tasks` on a `harm_correction` notice, OR any
-    #    ended `harm_correction` notice whose `confession_told_first` still
-    #    holds unreached harmed people (W3, F2).
+    #    confession, or quarantined), any in-flight confession notice, any open
+    #    `restore_reach_tasks` on a confession notice, OR any ended confession
+    #    notice whose `confession_told_first` still holds unreached harmed
+    #    people (W3, F2, #3503).
+    #    Confession lineage matches `notify/correction.py:564-577` and
+    #    `worker.py:942-953`: mutable `n.harm_correction`, non-NULL
+    #    `n.correction_event_id`, OR immutable `impact_snapshots.harm_correction`.
+    confession_join = (
+        "LEFT JOIN spine.approvals ap "
+        "  ON ap.tenant_id = n.tenant_id AND ap.approval_id = n.approval_id "
+        "LEFT JOIN spine.impact_snapshots s "
+        "  ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id "
+        f" AND s.snapshot_id = {_safe_jsonb_uuid("lower(ap.artifact->>'snapshot_id')")} "
+    )
+    confession_pred = (
+        "(n.harm_correction "
+        " OR n.correction_event_id IS NOT NULL "
+        " OR COALESCE(s.harm_correction, FALSE))"
+    )
     cur.execute(
         "SELECT ("
         "  EXISTS ("
@@ -2316,7 +2568,8 @@ def _collect_slice_external_holds(
         "      )"
         "  ) OR EXISTS ("
         "    SELECT 1 FROM spine.staging_quarantine q "
-        "    WHERE q.tenant_id = %s AND q.staging_row->>'card_id' = %s "
+        "    WHERE q.tenant_id = %s "
+        f"      AND {_safe_jsonb_uuid("lower(q.staging_row->>'card_id')")} = %s::uuid "
         "      AND q.staging_row->>'literal' = 'correction.issued' "
         "      AND CASE WHEN jsonb_typeof(q.staging_row->'payload'->'harmed_recipients') = 'array' "
         "               THEN jsonb_array_length(q.staging_row->'payload'->'harmed_recipients') > 0 "
@@ -2324,24 +2577,26 @@ def _collect_slice_external_holds(
         "      AND q.reconciled_at IS NULL"
         "  ) OR EXISTS ("
         "    SELECT 1 FROM spine.notices n "
+        f"    {confession_join}"
         "    WHERE n.tenant_id = %s AND n.card_id = %s::uuid "
-        "      AND n.harm_correction "
+        f"      AND {confession_pred} "
         "      AND n.state NOT IN ('withdrawn', 'rejected', 'expired', "
         "                          'dispatch_expired', 'notice_resolved')"
         "  ) OR EXISTS ("
         "    SELECT 1 FROM spine.restore_reach_tasks t "
         "    JOIN spine.notices n "
         "      ON n.tenant_id = t.tenant_id AND n.notice_id = t.notice_id "
+        f"    {confession_join}"
         "    WHERE t.tenant_id = %s AND n.card_id = %s::uuid "
-        "      AND n.harm_correction AND t.resolved_at IS NULL"
+        f"      AND {confession_pred} AND t.resolved_at IS NULL"
         "  )"
         ")",
         (
-            tenant_id, card_id,
-            tenant_id, card_id,
-            tenant_id, card_id,
-            tenant_id, card_id,
-            tenant_id, card_id,
+            tenant_id, card_id_lower,
+            tenant_id, card_id_lower,
+            tenant_id, card_id_lower,
+            tenant_id, card_id_lower,
+            tenant_id, card_id_lower,
         ),
     )
     hc_row = cur.fetchone()
@@ -2351,8 +2606,9 @@ def _collect_slice_external_holds(
         cur.execute(
             "SELECT DISTINCT n.notice_id::text "
             "FROM spine.notices n "
+            f"{confession_join}"
             "WHERE n.tenant_id = %s AND n.card_id = %s::uuid "
-            "  AND n.harm_correction "
+            f"  AND {confession_pred} "
             "  AND (n.state IN ('expired', 'dispatch_expired', 'notice_resolved') "
             "       OR EXISTS ("
             "           SELECT 1 FROM spine.events e "
@@ -2361,7 +2617,7 @@ def _collect_slice_external_holds(
             "             AND e.literal IN ('notice.resolved', 'notice.expired') "
             "             AND e.payload->>'notice_id' = n.notice_id::text"
             "       ))",
-            (tenant_id, card_id),
+            (tenant_id, card_id_lower),
         )
         ended_confessions = [str(r[0]) for r in cur.fetchall()]
         if ended_confessions:
@@ -2390,7 +2646,7 @@ def sweep_retention(
     spoliation, and mutual sibling pause deadlocks.
     """
     tid = _canonical_uuid(tenant_id, "tenant_id")
-    raw_tid = tenant_id.strip() if isinstance(tenant_id, str) else str(tenant_id)
+    raw_tid = tenant_id if type(tenant_id) is str else tid
     lock_tids = tuple(dict.fromkeys((tid, tid.upper(), raw_tid)))
     at = _optional_now_utc(now, "now")
     _assert_sweep_connection_contract(conn)
@@ -2585,9 +2841,11 @@ def sweep_retention(
                         "JOIN spine.cards c "
                         "  ON c.tenant_id = r.tenant_id AND c.card_id = r.card_id "
                         "WHERE r.tenant_id = %s AND r.card_id = %s::uuid "
-                        "  AND COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = %s "
+                        "  AND (COALESCE(NULLIF(r.reporter_ref, ''), 'anonymous') = %s "
+                        "       OR COALESCE(NULLIF(btrim(r.reporter_ref, E' \\t\\r\\n'), ''), 'anonymous') "
+                        "          = COALESCE(NULLIF(btrim(%s, E' \\t\\r\\n'), ''), 'anonymous')) "
                         "ORDER BY r.report_id ASC",
-                        (tid, card_id, person_ref),
+                        (tid, card_id, person_ref, person_ref),
                     )
                     slice_reports = cur.fetchall()
                     if not slice_reports:
