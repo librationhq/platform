@@ -39,12 +39,16 @@ import json
 from collections.abc import Iterable, Mapping
 
 from packages.spine.notify.aggregate_cap import _UUID_REGEX
-from packages.spine.notify.confession import confession_told_first
-from packages.spine.notify.token import _read_only_tx_if_idle
+from packages.spine.notify.confession import (
+    _read_only_tx_if_idle,
+    _require_open_conn,
+    _require_uuid,
+    _safe_label,
+    confession_told_first,
+)
 from packages.spine.reasons import (
     is_visible_single_line,
     normalize_db_uuid,
-    require_canonical_uuid,
     require_visible_single_line,
 )
 from packages.spine.route.apply import ActionRefused, commit_action
@@ -73,7 +77,8 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
     a real notice on this card; a correction that points at a notice
     that never existed is refused the same way an event is.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
+    _require_open_conn(conn, action="issue_correction")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         require_visible_single_line(
@@ -88,7 +93,8 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
         )
         if harmed_recipients is None:
             harmed = []
-        elif (isinstance(harmed_recipients, (str, bytes, bytearray, Mapping))
+        elif (isinstance(harmed_recipients,
+                         (str, bytes, bytearray, memoryview, Mapping))
               or not isinstance(harmed_recipients, Iterable)):
             raise ValueError(
                 "harmed_recipients must be a sequence/iterable of recipient refs, "
@@ -96,7 +102,7 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
                 "name each harmed person explicitly")
         else:
             harmed = list(harmed_recipients)
-        if not all(isinstance(r, str) and is_visible_single_line(r) for r in harmed):
+        if not all(type(r) is str and is_visible_single_line(r) for r in harmed):
             # A caller who NAMED harmed people but handed only empty refs
             # is a bug, and this is the safety floor — it must fail loud,
             # never silently declass a harm_correction to a routine one.
@@ -107,11 +113,11 @@ def issue_correction(conn, *, tenant_id: str, card_id: str,
                 "harmed_recipients were named but a ref among them is empty "
                 "or carries control/bidi characters — a confession must know "
                 "who it is owed to")
-        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
-        canonical_event_id = require_canonical_uuid(
+        canonical_card_id = _require_uuid(card_id, field="card_id")
+        canonical_event_id = _require_uuid(
             corrects_event_id, field="corrects_event_id")
         canonical_notice_id = (
-            require_canonical_uuid(corrects_notice_id, field="corrects_notice_id")
+            _require_uuid(corrects_notice_id, field="corrects_notice_id")
             if corrects_notice_id is not None else None)
         cur.execute(
             "SELECT event_id, card_id FROM spine.events WHERE event_id = %s "
@@ -191,7 +197,8 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
     move together), and writes `resolve` and `protect_complete` back as it
     read them, where 0003's I3 needs them for the return to `resolved`. Its
     refusal is turned into this act's own words below."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
+    _require_open_conn(conn, action="reopen_for_correction")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -205,7 +212,7 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
             empty_message="a reopen states why a closed record is being reopened",
             field="reason",
         )
-        canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+        canonical_card_id = _require_uuid(card_id, field="card_id")
         try:
             after = commit_action(
                 conn, tenant_id, canonical_card_id, "reopen_for_correction",
@@ -216,9 +223,9 @@ def reopen_for_correction(conn, *, tenant_id: str, card_id: str,
         except ActionRefused as exc:
             if exc.state is None:
                 raise LookupError(
-                    f"no card {card_id!r} is readable in this tenant") from None
+                    f"no card {canonical_card_id!r} is readable in this tenant") from None
             raise ValueError(
-                f"card {card_id!r} is {exc.state.base.value!r}: §5.9 reopens for "
+                f"card {canonical_card_id!r} is {exc.state.base.value!r}: §5.9 reopens for "
                 f"correction only from "
                 f"{' · '.join(sorted(b.value for b in REOPENABLE))} (a "
                 "merged card reopens through its survivor, never here)") from None
@@ -408,11 +415,11 @@ def correction_holds(conn, *, tenant_id: str,
     ponytail: one `confession_reach` per confession that ever ended on the
     card, per reopened card, per beat — a handful of rows at T0; a
     per-notice reach column lands if a campus ever carries many."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+            canonical_card_id = _require_uuid(card_id, field="card_id")
             # G-4's `BACK_TO_TRIAGE`, the latest sealed `card.reopened` seq,
             # any staged/unreconciled-quarantined Stretch-2 `card.reopened`,
             # every confession whose honest end is sealed (verified across
@@ -650,7 +657,7 @@ def _read_correction_snapshot(
             "FROM ended_confessions"
         )
     elif ended_mode != "none":
-        raise ValueError(f"unsupported ended_mode {ended_mode!r}")
+        raise ValueError(f"unsupported ended_mode {_safe_label(ended_mode)}")
 
     sql = (
         "WITH " + ", ".join(ctes) + " "
@@ -742,11 +749,11 @@ def active_correction_holds(conn, *, tenant_id: str,
     (`belt=`) for `resolve_pending_proof`, `seal_proof`, and `close_unverified`,
     and `console/holds.py::read_holds` surfaces it on `CardHolds.correction_holds`.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_uuid(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            canonical_card_id = require_canonical_uuid(card_id, field="card_id")
+            canonical_card_id = _require_uuid(card_id, field="card_id")
             named, staged, quarantined, ended, _rs, _rseq = _read_correction_snapshot(
                 cur, tenant_id, canonical_card_id, ended_mode="active")
         holds = _unconfessed_holds(named, staged, quarantined)
