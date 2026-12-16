@@ -104,7 +104,15 @@ def _tx_status_label(tx_status: object) -> str:
 
 def _canonical_tenant_id(tenant_id: object) -> str:
     """Validate and canonicalize `tenant_id` without reflecting raw input (#3441)."""
-    if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+    if type(tenant_id) is uuid.UUID:
+        try:
+            raw_int = tenant_id.int
+        except AttributeError:
+            raw_int = None
+        if type(raw_int) is not int or raw_int < 0 or raw_int >= (1 << 128):
+            raise ValueError("tenant_id must be a canonical UUID")
+        return str(uuid.UUID(int=raw_int))
+    if type(tenant_id) is not str:
         raise ValueError(
             "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
         )

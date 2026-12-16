@@ -49,11 +49,12 @@ Fictional data only (``example.edu``, ``555-01xx``).
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 import os
 from types import SimpleNamespace
 import unittest
 from unittest import mock
+import uuid
 
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -64,6 +65,7 @@ from pydantic import ValidationError
 from packages.spine.api import app as app_mod
 from packages.spine.api import console_api
 from packages.spine.api.session import WitnessedOperator, require_operator
+from packages.spine.console import posture as posture_mod
 from packages.spine.console.posture import (
     SeriousEventSeatScope,
     authorized_serious_event_scopes,
@@ -1119,6 +1121,245 @@ class Issue3465ConnCloseAndHandoffTranslationTests(unittest.TestCase):
             self.assertEqual(r_ser.json()["detail"]["code"], "temporarily_unavailable")
         finally:
             app_mod.app.dependency_overrides.pop(require_operator, None)
+
+
+class AttackerRound1HardeningTests(unittest.TestCase):
+    """Regression suite for Attacker Round-1 findings (P1-1, P1-2, P2-1, P2-2)."""
+
+    def test_p1_1_canonical_tenant_id_rejects_forged_uuid_instances(self):
+        class _IntSub(int):
+            pass
+
+        def _forged_uuid(raw_int=None, *, set_attr: bool = True) -> uuid.UUID:
+            u = object.__new__(uuid.UUID)
+            if set_attr:
+                object.__setattr__(u, "int", raw_int)
+            return u
+
+        bad_uuids = (
+            ("uninitialized", _forged_uuid(set_attr=False)),
+            ("negative", _forged_uuid(-1)),
+            ("overflow", _forged_uuid((1 << 128) + 1)),
+            ("exact_upper_bound", _forged_uuid(1 << 128)),
+            ("bool_true", _forged_uuid(True)),
+            ("int_subclass", _forged_uuid(_IntSub(1))),
+            ("str_int", _forged_uuid("not-an-int")),
+        )
+        for fn in (console_api._canonical_tenant_id, posture_mod._canonical_tenant_id):
+            self.assertEqual(fn(uuid.UUID(TENANT_A)), TENANT_A)
+            for label, bad in bad_uuids:
+                with self.subTest(fn=fn.__module__, case=label):
+                    with self.assertRaises(ValueError):
+                        fn(bad)
+
+    def test_p1_2_console_health_resolves_provider_once_and_preserves_idle_on_error(self):
+        # 1. Normal path on autocommit=False, IDLE: provider resolved ONCE, conn stays IDLE.
+        conn_ok = _TxConn(
+            autocommit=False,
+            initial_status=TransactionStatus.IDLE,
+            session_tenant=TENANT_A,
+            provider_breaker_open=True,
+        )
+
+        @contextmanager
+        def fake_conn_ok(tenant_id=None):
+            yield conn_ok
+
+        op = _witnessed("dean-rivera", OP_ID_A, TENANT_A)
+        with (
+            mock.patch.dict(
+                os.environ,
+                {"SPINE_TENANT_ID": TENANT_A, "ANTHROPIC_API_KEY": "sk-fictional-key"},
+            ),
+            mock.patch.object(console_api, "_conn", fake_conn_ok),
+            mock.patch.object(
+                console_api, "health_provider", return_value="anthropic"
+            ) as hp_mock,
+            mock.patch.object(
+                console_api,
+                "read_send_posture",
+                return_value=SimpleNamespace(last_beat_at=BASE_CLOCK),
+            ),
+            mock.patch.object(console_api, "spend_ceiling_reached", return_value=False),
+            mock.patch.object(console_api, "spend_this_month_usd", return_value=3.5),
+        ):
+            res = console_api.console_health(operator=op)
+
+        self.assertTrue(res.db_reachable)
+        self.assertTrue(res.provider_breaker_open)
+        self.assertEqual(res.mind, "configured")
+        self.assertEqual(hp_mock.call_count, 1)
+        self.assertEqual(conn_ok.info.transaction_status, TransactionStatus.IDLE)
+        # Shield check + telemetry snapshot = two clean begin/commit transactions.
+        self.assertEqual(conn_ok.tx_events, ["begin", "commit", "begin", "commit"])
+
+        # 2. OperationalError & InterfaceError inside breaker.is_open -> db_reachable=False & IDLE!
+        for exc_cls in (psycopg.OperationalError, psycopg.InterfaceError):
+            with self.subTest(exc=exc_cls.__name__):
+                conn_err = _TxConn(
+                    autocommit=False,
+                    initial_status=TransactionStatus.IDLE,
+                    session_tenant=TENANT_A,
+                )
+
+                @contextmanager
+                def fake_conn_err(tenant_id=None):
+                    yield conn_err
+
+                class _BoomBreaker:
+                    def __init__(self, _connect, provider):
+                        self.provider = provider
+
+                    @property
+                    def is_open(self):
+                        raise exc_cls("simulated breaker failure")
+
+                with (
+                    mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
+                    mock.patch.object(console_api, "_conn", fake_conn_err),
+                    mock.patch.object(
+                        console_api, "health_provider", return_value="anthropic"
+                    ),
+                    mock.patch.object(
+                        console_api,
+                        "read_send_posture",
+                        return_value=SimpleNamespace(last_beat_at=BASE_CLOCK),
+                    ),
+                    mock.patch.object(
+                        console_api, "spend_ceiling_reached", return_value=False
+                    ),
+                    mock.patch.object(
+                        console_api, "spend_this_month_usd", return_value=0.0
+                    ),
+                    mock.patch.object(console_api, "DbProviderHealth", _BoomBreaker),
+                ):
+                    res_err = console_api.console_health(operator=op)
+
+                self.assertFalse(res_err.db_reachable)
+                self.assertEqual(conn_err.info.transaction_status, TransactionStatus.IDLE)
+                self.assertEqual(
+                    conn_err.tx_events, ["begin", "commit", "begin", "rollback"]
+                )
+
+    def test_p2_1_a_refusal_defeats_metaclass_subclass_and_hostile_eq_spoofing(self):
+        class _ListSub(list):
+            def __contains__(self, item):
+                return True
+
+        class _EvilEqMeta(type):
+            __hash__ = type.__hash__
+
+            def __eq__(cls, other):
+                return True
+
+        class _SpoofContainer(metaclass=_EvilEqMeta):
+            def __iter__(self):
+                return iter(("overlay",))
+
+        class _HostileElem:
+            def __eq__(self, other):
+                return True
+
+            def __hash__(self):
+                return hash("overlay")
+
+        class _FakeDiag:
+            def __init__(self, cname):
+                self.constraint_name = cname
+
+        class _FakeCheckViolation(psycopg.errors.CheckViolation):
+            def __init__(self, cname):
+                super().__init__("db check violation")
+                self._fake_diag = _FakeDiag(cname)
+
+            @property
+            def diag(self):
+                return self._fake_diag
+
+        for label, bad_holds in (
+            ("list_subclass", _ListSub(["overlay"])),
+            ("metaclass_eq_spoof", _SpoofContainer()),
+            ("tuple_with_hostile_elem", (_HostileElem(),)),
+            ("list_with_str_subclass", [type("_StrSub", (str,), {})("overlay")]),
+        ):
+            with self.subTest(holds=label):
+                exc = ValueError("plain refusal")
+                exc.holds = bad_holds  # type: ignore[attr-defined]
+                self.assertEqual(console_api._a_refusal(exc), "plain refusal")
+
+        # Non-str constraint_name with __eq__ returning True must NOT spoof!
+        class _HostileCname:
+            def __eq__(self, other):
+                return True
+
+        cv_spoof = _FakeCheckViolation(_HostileCname())
+        self.assertNotEqual(
+            console_api._a_refusal(cv_spoof), console_api._OVERLAY_REFUSAL
+        )
+        cv_str_sub = _FakeCheckViolation(
+            type("_CnameSub", (str,), {})("overlay_blocks_terminals")
+        )
+        self.assertNotEqual(
+            console_api._a_refusal(cv_str_sub), console_api._OVERLAY_REFUSAL
+        )
+
+    def test_p2_2_db_clock_utc_evaluates_utcoffset_once_and_bounds_offset(self):
+        class _FlippingTz(tzinfo):
+            def __init__(self):
+                self.calls = 0
+
+            def utcoffset(self, dt):
+                self.calls += 1
+                if self.calls == 1:
+                    return timedelta(hours=2)
+                return None
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "FLIP"
+
+        flip_tz = _FlippingTz()
+        ts_flip = datetime(2026, 9, 1, 14, 0, 0, tzinfo=flip_tz)
+        conn_flip = _TxConn(
+            autocommit=False,
+            initial_status=TransactionStatus.IDLE,
+            clock_seq=[ts_flip],
+        )
+        out = console_api._db_clock_utc(conn_flip)
+        self.assertEqual(out, datetime(2026, 9, 1, 12, 0, 0, tzinfo=timezone.utc))
+        self.assertEqual(flip_tz.calls, 1)
+        self.assertEqual(conn_flip.info.transaction_status, TransactionStatus.IDLE)
+
+        class _TdSub(timedelta):
+            pass
+
+        class _BadOffsetTz(tzinfo):
+            def __init__(self, off):
+                self._off = off
+
+            def utcoffset(self, dt):
+                return self._off
+
+            def dst(self, dt):
+                return timedelta(0)
+
+        for label, bad_off in (
+            ("plus_24h", timedelta(days=1)),
+            ("minus_24h", -timedelta(days=1)),
+            ("timedelta_subclass", _TdSub(hours=1)),
+        ):
+            with self.subTest(offset=label):
+                ts_bad = datetime(2026, 9, 1, 12, 0, 0, tzinfo=_BadOffsetTz(bad_off))
+                c_bad = _TxConn(
+                    autocommit=False,
+                    initial_status=TransactionStatus.IDLE,
+                    clock_seq=[ts_bad],
+                )
+                with self.assertRaises(RuntimeError):
+                    console_api._db_clock_utc(c_bad)
+                self.assertEqual(c_bad.info.transaction_status, TransactionStatus.IDLE)
 
 
 if __name__ == "__main__":

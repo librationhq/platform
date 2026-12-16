@@ -404,7 +404,15 @@ def _dsn() -> str:
 
 def _canonical_tenant_id(tenant_id: object) -> str:
     """Validate and canonicalize `tenant_id` without reflecting raw input (#3290, #3329)."""
-    if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+    if type(tenant_id) is uuid.UUID:
+        try:
+            raw_int = tenant_id.int
+        except AttributeError:
+            raw_int = None
+        if type(raw_int) is not int or raw_int < 0 or raw_int >= (1 << 128):
+            raise ValueError("tenant_id must be a canonical UUID")
+        return str(uuid.UUID(int=raw_int))
+    if type(tenant_id) is not str:
         raise ValueError(
             "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
         )
@@ -787,32 +795,35 @@ def console_health(
         with _open_conn(tenant_id) as conn:
             _forbid_shield_seat(conn, tenant_id, operator)
             shield_checked = True
-            mind = ("configured"
-                    if has_visible_character(os.environ.get(
-                        PROVIDERS[health_provider(conn)].key_env, ""))
-                    else "unconfigured")
-            # `read_send_posture` for the beat, rather than a second
-            # `SELECT last_beat_at` written here: `posture.py` owns that
-            # statement, and two hand-written reads of one column is how the
-            # rail and this page start telling one operator two things. The
-            # fence legs it also computes are discarded — one extra
-            # primary-key-shaped read on an operator-only route, against a
-            # class of disagreement that costs a campus its trust.
-            beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
-            # Two reads of `ai_runs` where one scan could serve both, and
-            # deliberately so: `_ceiling` is private to `spend.py`, and
-            # reaching past a module's own seam to save one indexed sum on an
-            # operator-only route would buy microseconds with the boundary
-            # that keeps the ceiling's pricing in one place.
-            over = spend_ceiling_reached(conn, tenant_id=tenant_id)
-            spent = spend_this_month_usd(conn, tenant_id=tenant_id)
-            # Reuse the single already-open autocommit connection via
-            # `nullcontext(conn)` so `/health` never holds two simultaneous PG
-            # connections per poll (#3289), while keeping `health_provider(conn)`
-            # as the single shared breaker key symbol (D-094).
-            breaker = DbProviderHealth(
-                lambda: nullcontext(conn),
-                provider=health_provider(conn)).is_open
+            with _read_snapshot(conn):
+                # Resolve `health_provider(conn)` ONCE and reuse it for both
+                # `mind` and the breaker read, while keeping the literal
+                # `provider=health_provider(conn)` construction symbol (D-094)
+                # and reusing the single open connection (#3289).
+                breaker_health = DbProviderHealth(
+                    lambda: nullcontext(conn),
+                    provider=health_provider(conn),
+                )
+                mind = ("configured"
+                        if has_visible_character(os.environ.get(
+                            PROVIDERS[breaker_health.provider].key_env, ""))
+                        else "unconfigured")
+                # `read_send_posture` for the beat, rather than a second
+                # `SELECT last_beat_at` written here: `posture.py` owns that
+                # statement, and two hand-written reads of one column is how the
+                # rail and this page start telling one operator two things. The
+                # fence legs it also computes are discarded — one extra
+                # primary-key-shaped read on an operator-only route, against a
+                # class of disagreement that costs a campus its trust.
+                beat = read_send_posture(conn, tenant_id=tenant_id).last_beat_at
+                # Two reads of `ai_runs` where one scan could serve both, and
+                # deliberately so: `_ceiling` is private to `spend.py`, and
+                # reaching past a module's own seam to save one indexed sum on an
+                # operator-only route would buy microseconds with the boundary
+                # that keeps the ceiling's pricing in one place.
+                over = spend_ceiling_reached(conn, tenant_id=tenant_id)
+                spent = spend_this_month_usd(conn, tenant_id=tenant_id)
+                breaker = breaker_health.is_open
     except psycopg.Error:
         if not shield_checked:
             raise HTTPException(
@@ -1280,23 +1291,32 @@ _OVERLAY_REFUSAL = (
 
 def _a_refusal(exc: Exception) -> str:
     """The refusal a person reads, never the driver's sentence."""
-    # Match CHECK constraints strictly via `exc.diag.constraint_name` on
-    # `psycopg.errors.CheckViolation` (never substring-matching arbitrary
-    # exception text) and validate `holds` container type (#3332).
-    constraint_name = (
+    # Match CHECK constraints strictly via exact `str` `exc.diag.constraint_name`
+    # on `psycopg.errors.CheckViolation` (never substring-matching arbitrary
+    # exception text) and validate `holds` via exact built-in container type
+    # identity (defeating metaclass `__eq__` and container subclasses, #3332).
+    raw_cname = (
         getattr(getattr(exc, "diag", None), "constraint_name", None)
         if isinstance(exc, psycopg.errors.CheckViolation)
         else None
     )
+    constraint_name = raw_cname if type(raw_cname) is str else None
     # R-1: the engine now refuses these two holds itself, by the statespec's
     # `terminals_unblocked`, before the CHECKs behind it could; `holds`
     # names them, so the person reads the same sentence either way.
     raw_holds = getattr(exc, "holds", ())
-    holds = (
-        raw_holds
-        if isinstance(raw_holds, (tuple, list, set, frozenset))
-        else ()
-    )
+    t_h = type(raw_holds)
+    if t_h is tuple:
+        raw_iter = tuple.__iter__(raw_holds)
+    elif t_h is list:
+        raw_iter = list.__iter__(raw_holds)
+    elif t_h is set:
+        raw_iter = set.__iter__(raw_holds)
+    elif t_h is frozenset:
+        raw_iter = frozenset.__iter__(raw_holds)
+    else:
+        raw_iter = ()
+    holds = frozenset(h for h in raw_iter if type(h) is str)
     if constraint_name == "overlay_blocks_terminals" or "overlay" in holds:
         return _OVERLAY_REFUSAL
     if constraint_name == "stale_blocks_terminals" or "escalation" in holds:
@@ -3025,8 +3045,9 @@ def _db_clock_utc(conn) -> datetime:
 
     Hardened (#3329): wraps the read in an `IDLE`-preserving read-only
     transaction so `autocommit=False, IDLE` connections never leak `INTRANS`,
-    and validates the returned row and exact aware UTC `datetime` without
-    leaking `TypeError`/`AttributeError`/`OverflowError`."""
+    validates the returned row and exact aware UTC `datetime`, and computes
+    UTC from a single `utcoffset()` call so a flipping `tzinfo` can never
+    fall back to host local timezone."""
     with _read_snapshot(conn):
         with conn.cursor() as cur:
             cur.execute("SELECT clock_timestamp()")
@@ -3044,10 +3065,15 @@ def _db_clock_utc(conn) -> datetime:
         raise RuntimeError(
             "database clock_timestamp() returned an invalid UTC offset"
         ) from None
-    if offset is None or type(offset) is not _REAL_TIMEDELTA:
+    day = _REAL_TIMEDELTA(days=1)
+    if (
+        offset is None
+        or type(offset) is not _REAL_TIMEDELTA
+        or not (-day < offset < day)
+    ):
         raise RuntimeError("database clock_timestamp() returned an invalid UTC offset")
     try:
-        return ts.astimezone(timezone.utc)
+        return (ts.replace(tzinfo=None) - offset).replace(tzinfo=timezone.utc)
     except (TypeError, ValueError, OverflowError, OSError):
         raise RuntimeError(
             "database clock_timestamp() could not be normalized to UTC"
