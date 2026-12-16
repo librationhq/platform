@@ -75,6 +75,7 @@ now carries its `checkpoint_id`, so a verdict can NAME one that fails.
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
 from datetime import datetime
 import hashlib
 import json
@@ -154,15 +155,16 @@ def _read_chain_rows(
     tenant_id: str,
     card_id: Any,
     strict_card_id: bool = False,
+    after_tenancy_check: Callable[[], None] | None = None,
 ) -> tuple[list[dict], list[dict], list[dict]]:
     """Read `(events, card_merkle, checkpoints)` on an open cursor after
     enforcing `assert_session_tenant(cur, tenant_id)` and verifying both that
     `card_id` has events and that the tenant has at least one checkpoint.
 
     When `strict_card_id` is `True`, validates `card_id` via
-    `canonicalize_exact_uuid` STRICTLY AFTER `assert_session_tenant` so an
-    unbound or wrong-tenant session is always refused before `card_id` format
-    validation, and before reading any table rows.
+    `canonicalize_exact_uuid` STRICTLY AFTER `assert_session_tenant` (and any
+    `after_tenancy_check` hook) so an unbound or wrong-tenant session is always
+    refused before secondary argument validation or any table reads.
     """
     # Refuse loudly if this session cannot see `tenant_id`. ~~"with the
     # GUC unset RLS empties every read below, and an empty chain would be
@@ -179,6 +181,8 @@ def _read_chain_rows(
     # is a full and valid-looking proof of the WRONG campus's chain.
     # (The same call `checkpoint_card` makes before it reads.)
     assert_session_tenant(cur, tenant_id)
+    if after_tenancy_check is not None:
+        after_tenancy_check()
     card_str = (
         canonicalize_exact_uuid(card_id, field="card_id")
         if strict_card_id
@@ -389,9 +393,12 @@ def _read_export_snapshot(
     conn,
     *,
     tenant_id: str,
-    card_id: str,
-    scoped: bool,
+    card_id: Any,
+    scoped: Any,
+    validate_dc_args: Callable[[], tuple[str | None, datetime | None, str]] | None = None,
 ) -> tuple[
+    str,
+    tuple[str | None, datetime | None, str] | None,
     list[dict],
     list[dict],
     list[dict],
@@ -399,14 +406,21 @@ def _read_export_snapshot(
     int,
     list[tuple[str, str, str]],
 ]:
-    """Read `(events, card_merkle, checkpoints, threshold, snapshot_sum,
-    snapshot_notice_links)` inside one consistent `REPEATABLE READ READ ONLY`
-    transaction whenever `conn` is `IDLE` (preserving caller-owned `INTRANS`
-    transactions and failing closed on abnormal states)."""
+    """Read `(canon_card, dc_args, events, card_merkle, checkpoints, threshold,
+    snapshot_sum, snapshot_notice_links)` inside one consistent
+    `REPEATABLE READ READ ONLY` transaction whenever `conn` is `IDLE`.
+
+    Enforces connection health (`_can_open_readonly_snapshot`) and session
+    tenancy (`assert_session_tenant`) STRICTLY BEFORE validating `scoped`,
+    `card_id`, or optional dual-control arguments, and validates all secondary
+    arguments strictly BEFORE reading any table rows.
+    """
 
     def _run_reads(
         cur,
     ) -> tuple[
+        str,
+        tuple[str | None, datetime | None, str] | None,
         list[dict],
         list[dict],
         list[dict],
@@ -414,33 +428,48 @@ def _read_export_snapshot(
         int,
         list[tuple[str, str, str]],
     ]:
+        canon_card_box: list[str] = []
+        dc_args_box: list[tuple[str | None, datetime | None, str] | None] = [None]
+
+        def _validate_secondary() -> None:
+            if type(scoped) is not bool:
+                raise ValueError("scoped must be a bool")
+            canon_card_box.append(canonicalize_exact_uuid(card_id, field="card_id"))
+            if validate_dc_args is not None:
+                dc_args_box[0] = validate_dc_args()
+
         events, card_merkle, checkpoints = _read_chain_rows(
             cur,
             tenant_id=tenant_id,
             card_id=card_id,
+            strict_card_id=True,
+            after_tenancy_check=_validate_secondary,
         )
+        canon_card = canon_card_box[0]
         threshold = read_bulk_export_threshold(cur)
         snapshot_sum = read_snapshot_subject_sum(
             cur,
             tenant_id=tenant_id,
-            card_id=card_id if scoped else None,
+            card_id=canon_card if scoped else None,
         )
         has_impact_assessed = any(
             type(e.get("literal")) is str
             and e.get("literal") == "impact.assessed"
-            and (not scoped or e.get("card_id") == card_id)
+            and (not scoped or e.get("card_id") == canon_card)
             for e in events
         )
         snapshot_notice_links = (
             read_snapshot_notice_links(
                 cur,
                 tenant_id=tenant_id,
-                card_id=card_id if scoped else None,
+                card_id=canon_card if scoped else None,
             )
             if has_impact_assessed
             else []
         )
         return (
+            canon_card,
+            dc_args_box[0],
             events,
             card_merkle,
             checkpoints,
@@ -596,11 +625,10 @@ def plan_bulk_export(
     """Read-only inspection returning the exact `(export_scope, subject_count,
     query_hash, threshold, requires_dual_control)` binding needed to initiate
     a `bulk_person_export` dual-control ceremony. Returns zero PII."""
-    if type(scoped) is not bool:
-        raise ValueError("scoped must be a bool")
     canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
-    canon_card = canonicalize_exact_uuid(card_id, field="card_id")
     (
+        canon_card,
+        _dc_args,
         events,
         _card_merkle,
         checkpoints,
@@ -610,7 +638,7 @@ def plan_bulk_export(
     ) = _read_export_snapshot(
         conn,
         tenant_id=canon_tenant,
-        card_id=canon_card,
+        card_id=card_id,
         scoped=scoped,
     )
     if scoped:
@@ -667,14 +695,9 @@ def export_card(
     campus-wide `bulk_person_export` dual-control authorization bound to
     `(tenant_id, f'card:{card_id}', subject_count, query_hash)`."""
     canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
-    canon_card = canonicalize_exact_uuid(card_id, field="card_id")
-    req_id, dc_now, executor = _validate_dual_control_args(
-        dual_control_request_id=dual_control_request_id,
-        dual_control_now=dual_control_now,
-        dual_control_zone=dual_control_zone,
-        executed_by_ref=executed_by_ref,
-    )
     (
+        canon_card,
+        dc_args,
         events,
         card_merkle,
         checkpoints,
@@ -684,9 +707,17 @@ def export_card(
     ) = _read_export_snapshot(
         conn,
         tenant_id=canon_tenant,
-        card_id=canon_card,
+        card_id=card_id,
         scoped=False,
+        validate_dc_args=lambda: _validate_dual_control_args(
+            dual_control_request_id=dual_control_request_id,
+            dual_control_now=dual_control_now,
+            dual_control_zone=dual_control_zone,
+            executed_by_ref=executed_by_ref,
+        ),
     )
+    assert dc_args is not None
+    req_id, dc_now, executor = dc_args
     raw_subject_count = estimate_exported_subjects(
         events,
         snapshot_subject_sum=snapshot_sum,
@@ -779,14 +810,9 @@ def export_card_scoped(
     from packages.spine.store.merkle import leaf_hash, merkle_root
 
     canon_tenant = canonicalize_exact_uuid(tenant_id, field="tenant_id")
-    canon_card = canonicalize_exact_uuid(card_id, field="card_id")
-    req_id, dc_now, executor = _validate_dual_control_args(
-        dual_control_request_id=dual_control_request_id,
-        dual_control_now=dual_control_now,
-        dual_control_zone=dual_control_zone,
-        executed_by_ref=executed_by_ref,
-    )
     (
+        canon_card,
+        dc_args,
         events,
         card_merkle,
         checkpoints,
@@ -796,9 +822,17 @@ def export_card_scoped(
     ) = _read_export_snapshot(
         conn,
         tenant_id=canon_tenant,
-        card_id=canon_card,
+        card_id=card_id,
         scoped=True,
+        validate_dc_args=lambda: _validate_dual_control_args(
+            dual_control_request_id=dual_control_request_id,
+            dual_control_now=dual_control_now,
+            dual_control_zone=dual_control_zone,
+            executed_by_ref=executed_by_ref,
+        ),
     )
+    assert dc_args is not None
+    req_id, dc_now, executor = dc_args
     own, hashes, seqs, chosen, size = _select_scoped_anchor(
         card=canon_card,
         events=events,

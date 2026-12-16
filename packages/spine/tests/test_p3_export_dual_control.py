@@ -421,8 +421,26 @@ class ExportDualControlWiringTests(unittest.TestCase):
             pass
 
         self.db.seed_events(T1, [_event_row(1, card_id=CARD_1, payload={})])
-        sql_before = len(self.db.executed_sql)
 
+        # Bad tenant_id is rejected eagerly with ZERO SQL before touching conn.
+        sql_before = len(self.db.executed_sql)
+        for bad_tenant in (_EvilCardId(T1), _EvilUUID(T1), "NOT-A-UUID"):
+            with self.subTest(bad_tenant=repr(bad_tenant)):
+                with self.assertRaises(ValueError):
+                    export_mod.export_card(self.conn, tenant_id=bad_tenant, card_id=CARD_1)
+                with self.assertRaises(ValueError):
+                    export_mod.export_card_scoped(
+                        self.conn, tenant_id=bad_tenant, card_id=CARD_1
+                    )
+                with self.assertRaises(ValueError):
+                    export_mod.plan_bulk_export(
+                        self.conn, tenant_id=bad_tenant, card_id=CARD_1
+                    )
+        self.assertEqual(len(self.db.executed_sql), sql_before)
+
+        # Secondary args validate STRICTLY AFTER assert_session_tenant and BEFORE
+        # any table reads (spine.events / send_policy / impact_snapshots).
+        sql_before = len(self.db.executed_sql)
         for bad_kwargs in (
             {"dual_control_zone": "zone-north"},
             {"dual_control_now": datetime(2026, 12, 7, 12, 0)},
@@ -452,14 +470,25 @@ class ExportDualControlWiringTests(unittest.TestCase):
                     export_mod.export_card_scoped(self.conn, tenant_id=T1, card_id=bad_id)
                 with self.assertRaises(ValueError):
                     export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=bad_id)
-                with self.assertRaises(ValueError):
-                    export_mod.export_card(self.conn, tenant_id=bad_id, card_id=CARD_1)
 
         with self.assertRaises(ValueError):
             export_mod.plan_bulk_export(self.conn, tenant_id=T1, card_id=CARD_1, scoped=1)  # type: ignore[arg-type]
 
-        # All eager validations failed before issuing any SQL.
-        self.assertEqual(len(self.db.executed_sql), sql_before)
+        # Zero table reads ran on any refused secondary-argument call.
+        new_sql = self.db.executed_sql[sql_before:]
+        self.assertTrue(
+            all(
+                s in (
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+                    "SELECT spine.current_tenant()",
+                )
+                for s in new_sql
+            ),
+            f"unexpected table read before secondary arg validation: {new_sql}",
+        )
+        self.assertEqual(
+            self.conn.info.transaction_status, psycopg.pq.TransactionStatus.IDLE
+        )
 
         # Session tenant mismatch refuses loudly.
         wrong_conn = self.db.open_session(T2)
@@ -1390,7 +1419,8 @@ class ExportDualControlWiringTests(unittest.TestCase):
         )
         req = _grant_bulk_export(self.conn, card_id=CARD_1, subject_count=200)
 
-        # (a) BadTZ on dual_control_now raises ValueError eagerly (never uncaught TypeError)
+        # (a) BadTZ on dual_control_now raises ValueError after tenancy check
+        #     with zero table reads (never uncaught TypeError).
         bad_now = datetime(2026, 12, 15, 16, 0, 0, tzinfo=_BadTZ())
         sql_before = len(self.db.executed_sql)
         with self.assertRaises(ValueError):
@@ -1409,7 +1439,16 @@ class ExportDualControlWiringTests(unittest.TestCase):
                 dual_control_request_id=req.request_id,
                 dual_control_now=bad_now,
             )
-        self.assertEqual(len(self.db.executed_sql), sql_before)
+        self.assertTrue(
+            all(
+                s in (
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+                    "SELECT spine.current_tenant()",
+                )
+                for s in self.db.executed_sql[sql_before:]
+            ),
+            f"unexpected table read on BadTZ: {self.db.executed_sql[sql_before:]}",
+        )
 
         # (b) Empty tuple (), multi-column tuple, non-tuple, and BadTZ from clock_timestamp()
         #     all raise PermissionError cleanly (never uncaught IndexError or TypeError).
@@ -1432,6 +1471,101 @@ class ExportDualControlWiringTests(unittest.TestCase):
         finally:
             self.db.clock_raw_row = None
         self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
+
+    # ── 12. Side-Kick R1 cures ([P1-2] tenancy & conn-health ordering) ─
+
+    def test_sk_r1_p1_2_tenancy_and_conn_health_precede_secondary_arg_validation(self):
+        self.db.seed_events(T1, [_event_row(1, card_id=CARD_1, payload={})])
+
+        # (a) All 6 wrong-tenant + invalid secondary arg cases MUST refuse with
+        #     assert_session_tenant ("different campus"), NEVER secondary arg ValueError,
+        #     and must execute zero table reads and leave conn IDLE.
+        wrong_cases = [
+            (
+                "plan_bad_card",
+                lambda c: export_mod.plan_bulk_export(c, tenant_id=T1, card_id="not-a-uuid"),
+            ),
+            (
+                "plan_bad_scoped",
+                lambda c: export_mod.plan_bulk_export(
+                    c, tenant_id=T1, card_id=CARD_1, scoped=1  # type: ignore[arg-type]
+                ),
+            ),
+            (
+                "export_bad_card",
+                lambda c: export_mod.export_card(c, tenant_id=T1, card_id="not-a-uuid"),
+            ),
+            (
+                "export_bad_zone",
+                lambda c: export_mod.export_card(
+                    c, tenant_id=T1, card_id=CARD_1, dual_control_zone="north"
+                ),
+            ),
+            (
+                "scoped_bad_card",
+                lambda c: export_mod.export_card_scoped(
+                    c, tenant_id=T1, card_id="not-a-uuid"
+                ),
+            ),
+            (
+                "scoped_bad_req",
+                lambda c: export_mod.export_card_scoped(
+                    c, tenant_id=T1, card_id=CARD_1, dual_control_request_id="bad-req"
+                ),
+            ),
+        ]
+        for label, fn in wrong_cases:
+            with self.subTest(wrong_tenant_case=label):
+                wrong_conn = self.db.open_session(T2, autocommit=False)
+                sql_before = len(self.db.executed_sql)
+                with self.assertRaises(ValueError) as ctx:
+                    fn(wrong_conn)
+                self.assertIn("different campus", str(ctx.exception))
+                self.assertEqual(
+                    set(self.db.executed_sql[sql_before:]),
+                    {
+                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY",
+                        "SELECT spine.current_tenant()",
+                    },
+                )
+                self.assertEqual(
+                    wrong_conn.info.transaction_status,
+                    psycopg.pq.TransactionStatus.IDLE,
+                )
+
+        # (b) All 3 INERROR + invalid secondary arg cases MUST raise RuntimeError
+        #     immediately with zero SQL executed.
+        inerror_cases = [
+            (
+                "plan_inerror",
+                lambda c: export_mod.plan_bulk_export(
+                    c, tenant_id=T1, card_id="not-a-uuid", scoped=1  # type: ignore[arg-type]
+                ),
+            ),
+            (
+                "export_inerror",
+                lambda c: export_mod.export_card(
+                    c, tenant_id=T1, card_id="not-a-uuid", dual_control_zone="north"
+                ),
+            ),
+            (
+                "scoped_inerror",
+                lambda c: export_mod.export_card_scoped(
+                    c, tenant_id=T1, card_id="not-a-uuid", dual_control_request_id="bad-req"
+                ),
+            ),
+        ]
+        for label, fn in inerror_cases:
+            with self.subTest(inerror_case=label):
+                inerror_conn = self.db.open_session(T1)
+                inerror_conn.info = SimpleNamespace(
+                    transaction_status=psycopg.pq.TransactionStatus.INERROR
+                )
+                sql_before = len(self.db.executed_sql)
+                with self.assertRaises(RuntimeError) as ctx:
+                    fn(inerror_conn)
+                self.assertIn("proof export refused", str(ctx.exception))
+                self.assertEqual(len(self.db.executed_sql), sql_before)
 
 
 if __name__ == "__main__":
