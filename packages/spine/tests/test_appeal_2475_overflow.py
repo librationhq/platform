@@ -812,14 +812,31 @@ class AppealOverflowThrottleLogUnitTest(unittest.TestCase):
     def test_K4_advisory_lock_key_canonicalizes_uppercase_braced_and_urn_tenant_uuids(self):
         """K4. `appeal.submit_appeal()` and `damper.submit_report()` acquire
         the exact same canonical lowercase `member_web` advisory lock key
-        regardless of uppercase, braced `{...}`, or `urn:uuid:` spelling."""
+        regardless of uppercase, 32-hex, or braced `{...}` spelling, while
+        refusing non-PostgreSQL `urn:uuid:` before SQL (#3305)."""
         self.assertNotEqual(T1.upper(), T1, "T1 must contain hex letters a-f")
         self.store.lock_keys.clear()
         self._fill_web_cap(T1)
         report_lock = self.store.lock_keys[-1]
         self.assertEqual(report_lock, f"{T1}:member_web")
 
-        spellings = (T1.upper(), f"{{{T1}}}", f"urn:uuid:{T1}")
+        # #3305: non-PostgreSQL `urn:uuid:` is rejected cleanly via
+        # `require_canonical_uuid` before taking any lock or writing.
+        self.store.lock_keys.clear()
+        with self.assertRaises(ValueError):
+            appeal.submit_appeal(
+                self.conn,
+                tenant_id=f"urn:uuid:{T1}",
+                by="urn-refused@example.edu",
+                words="Advisory lock urn:uuid refusal check.",
+                where="Hall U",
+                when="today",
+                provenance={"source": "member_web", "chain": "direct",
+                            "time": self.store.now.isoformat()},
+            )
+        self.assertEqual(self.store.lock_keys, [])
+
+        spellings = (T1.upper(), T1.replace("-", ""), f"{{{T1}}}")
         queued_oids = set()
         for idx, spelling in enumerate(spellings):
             with self.subTest(spelling=spelling):

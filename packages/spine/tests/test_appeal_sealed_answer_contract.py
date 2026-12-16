@@ -301,19 +301,22 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertEqual(tpayload.get("scope"), "tenant")
 
     def test_answer_appeal_refuses_invisible_record_expired_policy_with_value_error(self):  # noqa: E501
-        """F4: `answer_appeal` pre-validates `has_visible_character(policy)`
-        for `outcome == 'record_expired'` before touching the DB, raising
-        `ValueError` (HTTP 409) instead of tripping 0153 CheckViolation
-        (HTTP 500)."""
+        """F4: `answer_appeal` validates `has_visible_character(policy)` for
+        `outcome == 'record_expired'` immediately after `assert_session_tenant`
+        (#3305) and before touching domain tables, raising `ValueError`
+        (HTTP 409) instead of tripping 0153 CheckViolation (HTTP 500)."""
         for bad_policy in ("", "   ", "\u200b", "\t\n"):
-            empty_cur = _RecordingCursor()
+            empty_cur = _RecordingCursor(ones=[(T1,)])
             with self.subTest(policy=bad_policy), \
                     self.assertRaises(ValueError):
                 appeal.answer_appeal(
                     _RecordingConn(empty_cur), tenant_id=T1,
                     appeal_id=APPEAL_ID, by=SEAT, outcome="record_expired",
                     reason="Fictional: expired.", policy=bad_policy)
-            self.assertEqual(empty_cur.calls, [])
+            self.assertEqual(
+                empty_cur.calls,
+                [("SELECT spine.current_tenant()", None)],
+            )
 
     def test_record_expired_accepts_established_retention_policy_without_clocks(self):  # noqa: E501
         """Issue #3114: `answer_appeal(outcome='record_expired')` must check
@@ -517,8 +520,9 @@ class SealedAppealAnswerContract(unittest.TestCase):
         self.assertEqual(json.loads(tstage_params[3])["appeal_id"],
                          canonical_hex)
 
-        # Malformed UUID raises LookupError before touching the database
-        empty_cur = _RecordingCursor()
+        # Malformed UUID raises LookupError after tenancy check and before
+        # touching domain tables (#3305).
+        empty_cur = _RecordingCursor(ones=[(T1,), (T1,)])
         with self.assertRaises(LookupError):
             appeal.answer_appeal(
                 _RecordingConn(empty_cur), tenant_id=T1,
@@ -529,7 +533,13 @@ class SealedAppealAnswerContract(unittest.TestCase):
                 _RecordingConn(empty_cur), tenant_id=T1,
                 appeal_id="not-a-uuid", by=SEAT,
                 reason="Fictional: bad id.")
-        self.assertEqual(empty_cur.calls, [])
+        self.assertEqual(
+            empty_cur.calls,
+            [
+                ("SELECT spine.current_tenant()", None),
+                ("SELECT spine.current_tenant()", None),
+            ],
+        )
         del upper_id
 
     def test_answer_appeal_raises_when_update_returns_no_row(self):
