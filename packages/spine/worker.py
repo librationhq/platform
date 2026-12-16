@@ -1063,6 +1063,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         return _enclosure_stop()
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
+    suppressed_dup_ids = {
+        it.outbox_id.lower()
+        for it in getattr(se_batch, "suppressed_duplicates", ())
+        if isinstance(it.outbox_id, str)
+    }
     if se_batch.mode_applied:
         scheduled_ids = [
             it.outbox_id for it in se_batch.scheduled
@@ -1074,13 +1079,20 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         }
         scheduled_set = set(scheduled_ids)
         # Keep any orphan/malformed pending outbox item behind scheduled rows
-        # so the fence still refuses it honestly instead of hiding it.
+        # so the fence still refuses it honestly instead of hiding it, while
+        # excluding deferred ordinary rows and suppressed duplicate outbox rows
+        # (#3228, #3428).
         pending_ids = scheduled_ids + [
             oid for oid in _pending_items(conn, tenant_id=tenant_id)
-            if oid not in scheduled_set and oid not in deferred_ids
+            if oid not in scheduled_set
+            and oid not in deferred_ids
+            and oid.lower() not in suppressed_dup_ids
         ]
     else:
-        pending_ids = _pending_items(conn, tenant_id=tenant_id)
+        pending_ids = [
+            oid for oid in _pending_items(conn, tenant_id=tenant_id)
+            if oid.lower() not in suppressed_dup_ids
+        ]
     for outbox_id in pending_ids:
         # THE BUDGET (#502): an item not begun once the beat's budget is
         # spent stays `pending`, and the next beat's fence re-validates it.
