@@ -421,6 +421,80 @@ class Issue3400AssessAndDraftUnitTest(unittest.TestCase):
                 self.assertEqual(tx_events, ["enter", "rollback"])
                 self.assertEqual(conn.info.transaction_status, _tx_idle())
 
+    def test_3400_bad_owner_ref_refused_before_tx1_and_after_tenancy(self):
+        class _EvilOwnerStr(str):
+            pass
+
+        bad_owners = (
+            "",
+            "   ",
+            "\u200b",
+            "ops\nlead",
+            "ops\u202elead",
+            None,
+            123,
+            _EvilOwnerStr("ops-lead"),
+            _MetaclassSpoofStr("ops-lead"),
+        )
+        for bad_owner in bad_owners:
+            with self.subTest(owner=repr(bad_owner), cls=type(bad_owner).__name__):
+                conn, executed, tx_events = _make_draft_stub_conn(
+                    session_tenant=T_A, isolation="read committed", autocommit=False
+                )
+                with mock.patch.object(
+                    draft_mod, "_assess", side_effect=AssertionError("_assess must not run")
+                ), mock.patch.object(
+                    draft_mod,
+                    "_estimate_and_guide",
+                    side_effect=AssertionError("_estimate_and_guide must not run"),
+                ), mock.patch.object(
+                    draft_mod,
+                    "compose_notice",
+                    side_effect=AssertionError("compose_notice must not run"),
+                ):
+                    with self.assertRaises(ValueError):
+                        draft_mod.assess_and_draft(
+                            conn,
+                            tenant_id=T_A,
+                            card_id=CARD_1,
+                            entities=["bldg-aspen"],
+                            owner_ref=bad_owner,  # type: ignore[arg-type]
+                            now=NOW,
+                            urgency="routine",
+                        )
+                self.assertEqual(
+                    [s for s, _ in executed],
+                    ["SELECT spine.current_tenant()", "SHOW transaction_isolation"],
+                )
+                self.assertEqual(tx_events, ["enter", "rollback"])
+                self.assertEqual(conn.info.transaction_status, _tx_idle())
+
+        # Unset and wrong-tenant sessions with bad owner_ref still fail tenancy FIRST.
+        for session_t, pattern in (
+            (None, "no tenant context|app.tenant_id"),
+            (T_B, "session's tenant"),
+        ):
+            with self.subTest(session_tenant=session_t):
+                conn, executed, tx_events = _make_draft_stub_conn(
+                    session_tenant=session_t, isolation="read committed", autocommit=False
+                )
+                with mock.patch.object(
+                    draft_mod, "_assess", side_effect=AssertionError("_assess must not run")
+                ):
+                    with self.assertRaisesRegex(ValueError, pattern):
+                        draft_mod.assess_and_draft(
+                            conn,
+                            tenant_id=T_A,
+                            card_id=CARD_1,
+                            entities=["bldg-aspen"],
+                            owner_ref="   ",
+                            now=NOW,
+                            urgency="routine",
+                        )
+                self.assertEqual([s for s, _ in executed], ["SELECT spine.current_tenant()"])
+                self.assertEqual(tx_events, ["enter", "rollback"])
+                self.assertEqual(conn.info.transaction_status, _tx_idle())
+
     def test_3400_repeatable_read_serializable_and_missing_isolation_refused_before_tx1(self):
         for iso in ("repeatable read", "serializable", "read uncommitted", None):
             for ac in (True, False):
@@ -804,6 +878,32 @@ class Issue3403LivingCandidateClockUnitTest(unittest.TestCase):
         for k in ("window_start", "window_end", "evaluation_at"):
             self.assertIs(type(consumed[k]), datetime)
             self.assertIs(consumed[k].tzinfo, timezone.utc)
+
+    def test_3403_metaclass_eq_spoof_seeds_rejected_as_invalid_input_before_sql(self):
+        class _HostileEmptySeeds(metaclass=_MetaEqSpoof):
+            def __bool__(self):
+                return False
+
+            def __iter__(self):
+                return iter(())
+
+        class _HostileNonEmptySeeds(metaclass=_MetaEqSpoof):
+            def __bool__(self):
+                return True
+
+            def __iter__(self):
+                return iter(("space-fixture",))
+
+        for bad_seeds in (_HostileEmptySeeds(), _HostileNonEmptySeeds()):
+            with self.subTest(cls=type(bad_seeds).__name__):
+                args = self._base_args()
+                args["seeds"] = bad_seeds
+                with self.assertRaises(lc_mod.CandidateUnavailable) as caught:
+                    lc_mod.acquire_candidate(self._no_sql_conn(), **args)
+                self.assertEqual(caught.exception.code, "invalid-input")
+                self.assertEqual(caught.exception.field, "seeds")
+                self.assertIsNone(caught.exception.__cause__)
+                self.assertIsNone(caught.exception.__context__)
 
 
 class Issue3405WithheldWhyUnitTest(unittest.TestCase):

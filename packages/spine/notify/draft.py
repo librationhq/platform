@@ -38,7 +38,8 @@ from packages.spine.notify.compose import (
 # rather than re-implemented: a door already fixed a string-sort bug in
 # it (`…/v10` losing to `…/v9`), and re-deriving the query here would
 # re-create exactly that. Extract, don't reconstruct.
-from packages.spine.reasons import require_canonical_uuid
+from packages.spine.reasons import (
+    require_canonical_uuid, require_visible_single_line)
 from packages.spine.route.apply import _intake_distress_engaged
 from packages.spine.route.resolve import _release_in_force
 from packages.spine.statespec.model import Base, CardState, Protect, actions
@@ -102,19 +103,28 @@ def assess_and_draft(conn, *, tenant_id: str, card_id: str,
     approves.
     """
     # **PREFLIGHT BEFORE ANY WORK (#3400):** enforce an IDLE connection, then
-    # inside a read-only preflight transaction enforce tenancy FIRST
+    # inside a preflight transaction enforce tenancy FIRST
     # (`assert_session_tenant` + canonical `tenant_id`), READ COMMITTED
     # isolation (matching `compose_notice` so REPEATABLE READ / SERIALIZABLE
     # never commits Tx 1 / Tx 2 before Tx 3 aborts), and exact-type argument
-    # validation (`urgency`, `safety_adjacent`, `card_id`) so hostile
-    # subclasses (e.g. `str` subclasses spoofing `"routine"`) and bad callers
-    # are refused before `_assess()` for both empty and non-empty audiences.
+    # validation (`card_id`, `owner_ref`, `safety_adjacent`, `urgency`) so
+    # hostile subclasses (e.g. `str` subclasses spoofing `"routine"` or
+    # `owner_ref`) and bad callers are refused before `_assess()` for both
+    # empty and non-empty audiences.
     _require_idle_for_compose(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         _require_read_committed(cur)
         card_id = require_canonical_uuid(card_id, field="card_id")
+        owner_ref = require_visible_single_line(
+            owner_ref,
+            empty_message=(
+                "§5.6's notice carries an accountable OWNER: a draft owned by "
+                "nobody is a notice with no one answerable for the reach"
+            ),
+            field="owner_ref",
+        )
         if type(safety_adjacent) is not bool:
             raise ValueError(
                 f"safety_adjacent must be a strict bool, got "

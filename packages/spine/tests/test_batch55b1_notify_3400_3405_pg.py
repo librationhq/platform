@@ -284,6 +284,68 @@ class Batch55b1Notify3400And3403PgTest(unittest.TestCase):
             )
         self.assertEqual(self._card_state(card_live), ("impact_assessing", 0, 0, 0, 0))
 
+    def test_pg_3400_bad_owner_ref_zero_stranding_empty_and_nonempty_and_tenancy_first(self):
+        class _EvilOwnerStr(str):
+            pass
+
+        conn = self._app_conn(T1, autocommit=False)
+        card_empty = self._make_card()
+        card_live = self._make_card()
+        bad_owners = (
+            "",
+            "   ",
+            "\u200b",
+            "ops\nlead",
+            "ops\u202elead",
+            None,
+            123,
+            _EvilOwnerStr("ops-lead"),
+        )
+        for bad_owner in bad_owners:
+            with self.subTest(owner=repr(bad_owner), cls=type(bad_owner).__name__):
+                for card_id, space in ((card_empty, SPACE_EMPTY), (card_live, SPACE_LIVE)):
+                    with self.assertRaises(ValueError):
+                        assess_and_draft(
+                            conn,
+                            tenant_id=T1,
+                            card_id=card_id,
+                            entities=[space],
+                            owner_ref=bad_owner,  # type: ignore[arg-type]
+                            now=NOW,
+                            urgency="routine",
+                        )
+                    self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+                    self.assertEqual(
+                        self._card_state(card_id), ("impact_assessing", 0, 0, 0, 0)
+                    )
+
+        # Unset and wrong-tenant sessions with bad owner_ref still fail tenancy FIRST.
+        unset_conn = self._app_conn(tenant_id=None, autocommit=False)
+        wrong_conn = self._app_conn(tenant_id=T2, autocommit=False)
+        with self.assertRaisesRegex(ValueError, "no tenant context|app.tenant_id"):
+            assess_and_draft(
+                unset_conn,
+                tenant_id=T1,
+                card_id=card_live,
+                entities=[SPACE_LIVE],
+                owner_ref="   ",
+                now=NOW,
+                urgency="routine",
+            )
+        self.assertEqual(unset_conn.info.transaction_status, TransactionStatus.IDLE)
+        with self.assertRaisesRegex(ValueError, "session's tenant"):
+            assess_and_draft(
+                wrong_conn,
+                tenant_id=T1,
+                card_id=card_live,
+                entities=[SPACE_LIVE],
+                owner_ref="   ",
+                now=NOW,
+                urgency="routine",
+            )
+        self.assertEqual(wrong_conn.info.transaction_status, TransactionStatus.IDLE)
+        self.assertEqual(self._card_state(card_live), ("impact_assessing", 0, 0, 0, 0))
+
     def test_pg_3400_repeatable_read_serializable_and_intrans_zero_partial_commit_stranding(self):
         card = self._make_card()
 
