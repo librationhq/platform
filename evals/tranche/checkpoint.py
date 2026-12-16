@@ -89,11 +89,12 @@ def save_bytes(path, data):
         staged = Path(stream.name)
         try:
             try:
-                mode = path.stat().st_mode
+                st = path.lstat()
             except FileNotFoundError:
                 pass  # A new result keeps the staged file's private mode.
             else:
-                os.fchmod(stream.fileno(), mode & 0o777)
+                if stat.S_ISREG(st.st_mode):
+                    os.fchmod(stream.fileno(), st.st_mode & 0o777)
             if stream.write(data) != len(data):
                 raise OSError("incomplete checkpoint write")
             stream.flush()

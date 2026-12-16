@@ -4,17 +4,36 @@ from typing import Literal
 import unicodedata
 
 
-_BLANK_FILLERS = frozenset({"\u115f", "\u1160", "\u2800", "\u3164", "\uffa0"})
+_BLANK_FILLERS = frozenset({
+    "\u034f",
+    "\u115f",
+    "\u1160",
+    "\u17b4",
+    "\u17b5",
+    "\u180b",
+    "\u180c",
+    "\u180d",
+    "\u180f",
+    "\u2800",
+    "\u3164",
+    "\uffa0",
+})
+
+
+def _is_variation_selector(ch: str) -> bool:
+    code = ord(ch)
+    return 0xFE00 <= code <= 0xFE0F or 0xE0100 <= code <= 0xE01EF
 
 
 def _valid_model_id(model: object) -> bool:
-    """Require an exact str with no control/format/surrogate/filler chars and >=1 visible base char."""
+    """Require an exact str with no control/format/surrogate/filler/ignorable chars and >=1 visible base char."""
     if type(model) is not str or not model:
         return False
     has_visible = False
     for ch in model:
         cat = unicodedata.category(ch)
-        if cat[0] == "C" or cat == "Zl" or cat == "Zp" or ch in _BLANK_FILLERS:
+        if (cat[0] == "C" or cat == "Zl" or cat == "Zp"
+                or ch in _BLANK_FILLERS or _is_variation_selector(ch)):
             return False
         if ch.isprintable() and not ch.isspace() and cat[0] != "M":
             has_visible = True

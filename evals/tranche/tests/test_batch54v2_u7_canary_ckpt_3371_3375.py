@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 from evals.tranche import canary62, checkpoint, scored_trials, u7_case, u7_packet
 
@@ -31,6 +31,10 @@ class _SubStr(str):
 
 
 class _SubList(list):
+    pass
+
+
+class _SubDict(dict):
     pass
 
 
@@ -339,6 +343,188 @@ class TestU7CaseAndPacket3371(unittest.TestCase):
         self.assertEqual(errs, ["u7.issue_description: differs from the authored expectation"])
         self.assertEqual(unk, ["u7.affected"])
 
+    def test_u7_grade_and_sealed_step_enforce_exact_types_and_single_is_absent_call(self):
+        seal = self._base_seal()
+        packet = self._base_packet({"issue_description": {"kind": "string", "equals_authored": True}})
+        capture = self._base_capture()
+        authored = {"issue_description": "fictional latch"}
+
+        # Non-exact dict containers for authored/packet/capture and malformed seal shapes fail closed.
+        for bad_call in (
+            (_SubDict(authored), None, seal, packet, capture, "correct"),
+            (authored, None, seal, _SubDict(packet), capture, "correct"),
+            (authored, None, seal, packet, _SubDict(capture), "correct"),
+            (authored, None, list(seal), packet, capture, "correct"),
+            (authored, None, seal[:4], packet, capture, "correct"),
+            (authored, None, ("run-1", 0, None, True, {}), packet, capture, "correct"),
+            (authored, None, ("run-1", False, None, 1, {}), packet, capture, "correct"),
+            (authored, None, ("run-1", True, _SubStr("low_confidence"), True, {}), packet, capture, "correct"),
+            (authored, None, seal, {**packet, "run_id": _MetaSpoofStr("run-1")}, capture, "correct"),
+            (authored, None, seal, packet, {**capture, "run_id": _MetaSpoofStr("run-1")}, "correct"),
+        ):
+            with self.subTest(bad_call=bad_call):
+                self.assertEqual(u7_case.grade(*bad_call, _is_absent), ([], ["u7"]))
+
+        # Non-exact str status / receipt must fail closed (never pass via subclass __eq__).
+        errs, unk = u7_case.grade(
+            authored,
+            None,
+            seal,
+            {**packet, "status": _MetaSpoofStr("accepted")},
+            capture,
+            "correct",
+            _is_absent,
+        )
+        self.assertEqual((errs, unk), ([], ["u7.issue_description"]))
+
+        errs, unk = u7_case.grade(
+            {},
+            None,
+            seal,
+            packet,
+            {**capture, "status": _MetaSpoofStr("observed")},
+            "correct",
+            _is_absent,
+        )
+        self.assertEqual((errs, unk), ([], ["u7.source_and_timestamp"]))
+
+        errs, unk = u7_case.grade(
+            {},
+            None,
+            seal,
+            packet,
+            capture,
+            _MetaSpoofStr("correct"),
+            _is_absent,
+        )
+        self.assertEqual((errs, unk), ([], ["u7.source_and_timestamp"]))
+
+        # Non-exact dict declared and non-exact str declared cause/kind rejected.
+        errs, unk = u7_case.grade(
+            {},
+            _SubDict({"cause": "low_confidence"}),
+            ("run-1", True, "low_confidence", True, {}),
+            {},
+            {},
+            "unavailable",
+            _is_absent,
+        )
+        self.assertEqual(errs, ["u7: malformed abstention declaration"])
+        self.assertEqual(unk, [])
+
+        errs, unk = u7_case.grade(
+            {},
+            {"cause": _SubStr("low_confidence")},
+            ("run-1", True, "low_confidence", True, {}),
+            {},
+            {},
+            "unavailable",
+            _is_absent,
+        )
+        self.assertEqual(len(errs), 1)
+        self.assertEqual(unk, [])
+
+        errs, unk = u7_case.grade(
+            {},
+            {"cause": "invalid_output", "kind": _SubStr("schema")},
+            ("run-1", True, "invalid_output", True, {}),
+            {},
+            {},
+            "unavailable",
+            _is_absent,
+        )
+        self.assertEqual(errs, ["u7: abstention kind differs from the declaration"])
+        self.assertEqual(unk, [])
+
+        # sealed_step also rejects non-exact str declared['kind'].
+        conn = MagicMock()
+        conn.execute.return_value.fetchall.return_value = [("run-1", "true", "invalid_output", True, {})]
+        self.assertEqual(
+            u7_case.sealed_step(conn, "t1", "c1", {"cause": "invalid_output", "kind": _SubStr("schema")}, {}),
+            ("run-1", True, "invalid_output", False, {}),
+        )
+        self.assertIsNone(conn.execute.call_args.args[1][0])
+
+        # Non-exact str authored keys mark u7 unknown instead of matching schema fields.
+        errs, unk = u7_case.grade(
+            {_SubStr("issue_description"): "fictional latch"},
+            None,
+            seal,
+            packet,
+            capture,
+            "correct",
+            _is_absent,
+        )
+        self.assertEqual((errs, unk), ([], ["u7"]))
+
+        # dict-subclass absence sentinel is never treated as a valid absence sentinel.
+        errs, unk = u7_case.grade(
+            {"source_and_timestamp": _SubDict({"absent": "no header"})},
+            None,
+            seal,
+            self._base_packet({"source_and_timestamp": {"kind": "null"}}),
+            capture,
+            "correct",
+            _is_absent,
+        )
+        self.assertEqual(errs, ["u7.source_and_timestamp: differs from the authored expectation"])
+        self.assertEqual(unk, [])
+
+        # is_absent is called at most once for authored['source_and_timestamp'].
+        calls = []
+
+        def counting_is_absent(value):
+            calls.append(value)
+            return _is_absent(value)
+
+        sentinel = {"absent": "no header"}
+        errs, unk = u7_case.grade(
+            {"source_and_timestamp": sentinel},
+            None,
+            seal,
+            self._base_packet({"source_and_timestamp": {"kind": "null"}}),
+            capture,
+            "wrong",
+            counting_is_absent,
+        )
+        self.assertEqual((errs, unk), ([], []))
+        self.assertEqual(len(calls), 1)
+
+    def test_u7_source_header_preserves_sub_microsecond_precision(self):
+        seal = self._base_seal()
+        packet = self._base_packet({"source_and_timestamp": {"kind": "string"}})
+        capture = self._base_capture(received="2026-08-14T02:15:00.1234568Z")
+
+        # 7th fractional digit differs -> must disagree (never truncated to microseconds).
+        errs, unk = u7_case.grade(
+            {"source_and_timestamp": "channel: member_sms, received: 2026-08-14T02:15:00.1234567Z"},
+            None,
+            seal,
+            packet,
+            capture,
+            "correct",
+            _is_absent,
+        )
+        self.assertEqual(errs, ["u7.source_and_timestamp: differs from the authored expectation"])
+        self.assertEqual(unk, [])
+
+        # Trailing fractional zeros and equivalent timezone offset at >6 fractional digits still match.
+        for matching in (
+            "channel: member_sms, received: 2026-08-14T02:15:00.123456800Z",
+            "channel: member_sms, received: 2026-08-14T04:15:00.1234568+02:00",
+        ):
+            with self.subTest(matching=matching):
+                errs, unk = u7_case.grade(
+                    {"source_and_timestamp": matching},
+                    None,
+                    seal,
+                    packet,
+                    capture,
+                    "correct",
+                    _is_absent,
+                )
+                self.assertEqual((errs, unk), ([], []))
+
 
 class TestCanary62Classification3372(unittest.TestCase):
     def test_zero_dollar_runner_error_classified_as_wire_bad_not_real_stop(self):
@@ -490,6 +676,10 @@ class TestCanary62Classification3372(unittest.TestCase):
             "u1: the case says it abstains (low_confidence), the machine produced a claim",
             "u1: case says cause 'invalid_output', the machine says 'low_confidence'",
             "u1: case says cause 'first_progress', the machine says 'low_confidence'",
+            "u1: case says cause 'invalid_output', the machine says 'ambiguity'",
+            "u1: case says cause 'low_confidence', the machine says 'invalid_output'",
+            "u1: case says cause 'low_confidence', the machine says 'refusal'",
+            "u1: case says failure_kind 'schema', the machine says 'missing_field'",
         ):
             with self.subTest(speaking_line=line):
                 spoken = {
@@ -503,6 +693,70 @@ class TestCanary62Classification3372(unittest.TestCase):
                     canary62.classify_fire([], {"results": [spoken], "stop": None}),
                     canary62.PROGRESS,
                 )
+
+    def test_canary62_non_speaking_machine_token_variants_and_failure_kind(self):
+        non_speaking_lines = (
+            "u1: case says cause 'low_confidence', the machine says 'first_progress/stream_idle'",
+            "u1: case says cause 'low_confidence', the machine says 'FIRST_PROGRESS' (extra)",
+            "u1: case says cause 'low_confidence', the machine says 'first_progress",
+            "u1: case says cause 'low_confidence', the machine says ''",
+            "u1: case says cause 'low_confidence', the machine says 'none'",
+            "u1: case says cause 'low_confidence', the machine says 'unknown'",
+            "u1: case says cause 'low_confidence', the machine says None (unobserved)",
+            "u1: case says cause 'low_confidence', the machine says first_progress/detail",
+            "u1: case says cause 'low_confidence', the machine says timeout",
+            "u1: case says failure_kind 'schema', the machine says None",
+            "u1: case says failure_kind 'schema', the machine says None (missing)",
+        )
+        for line in non_speaking_lines:
+            with self.subTest(line=line):
+                row = {
+                    "id": "u1.declared.variant",
+                    "route": "triage_review",
+                    "passed": False,
+                    "spend_total_usd": 0.0,
+                    "disagreements": [line],
+                }
+                self.assertEqual(
+                    canary62.classify_fire([], {"results": [row], "stop": None}),
+                    canary62.WIRE_BAD,
+                )
+
+    def test_canary62_disagreements_str_subclass_and_negative_spend_fail_closed(self):
+        # str-subclass item in disagreements must fail closed rather than being dropped.
+        mixed = {
+            "id": "u1.sub.01",
+            "route": "continue",
+            "passed": False,
+            "spend_total_usd": 0.0,
+            "disagreements": [
+                _SubStr("u1: the case expects a claim, the machine ABSTAINED (card_deadline)"),
+                "u1.emergency_like: True != False",
+            ],
+        }
+        self.assertEqual(
+            canary62.classify_fire([], {"results": [mixed], "stop": None}),
+            canary62.WIRE_BAD,
+        )
+        list_sub = dict(mixed, disagreements=_SubList(["u1.emergency_like: True != False"]))
+        self.assertEqual(
+            canary62.classify_fire([], {"results": [list_sub], "stop": None}),
+            canary62.WIRE_BAD,
+        )
+
+        # Negative spend transitioning to 0.0 must never count as positive billing.
+        neg_rows = [
+            {"id": "c1", "passed": False, "spend_total_usd": -0.05, "disagreements": []},
+            {"id": "c2", "passed": False, "spend_total_usd": 0.0, "disagreements": []},
+        ]
+        self.assertEqual(
+            canary62.classify_fire([], {"results": neg_rows, "stop": None}),
+            canary62.WIRE_BAD,
+        )
+        self.assertEqual(
+            canary62.classify_fire([], {"results": neg_rows, "stop": "MISSED EMERGENCY on c2: u1={}"}),
+            canary62.WIRE_BAD,
+        )
 
 
 class TestScoredTrialsHardening3374(unittest.TestCase):
@@ -534,6 +788,26 @@ class TestScoredTrialsHardening3374(unittest.TestCase):
             "example-candidate\u200b",
             "example-candidate\ud800",
             "example-candidate\u2800",
+            "\u034f",
+            "\u17b4",
+            "\u17b5",
+            "\u180b",
+            "\u180c",
+            "\u180d",
+            "\u180f",
+            "\ufe00",
+            "\ufe0f",
+            "\U000e0100",
+            "\U000e01ef",
+            "example-candidate\u034f",
+            "example-candidate\u17b4",
+            "example-candidate\u17b5",
+            "example-candidate\u180b",
+            "example-candidate\u180f",
+            "example-candidate\ufe00",
+            "example-candidate\ufe0f",
+            "example-candidate\U000e0100",
+            "example-candidate\U000e01ef",
         )
         for bad in bad_models:
             with self.subTest(bad_model=repr(bad)):
@@ -708,11 +982,21 @@ class TestCheckpointHardening3375(unittest.TestCase):
 
             fake_stat = SimpleNamespace(st_mode=stat.S_IFREG | stat.S_ISUID | stat.S_ISGID | stat.S_ISVTX | 0o640)
             with (
-                patch.object(Path, "stat", return_value=fake_stat),
+                patch.object(Path, "lstat", return_value=fake_stat),
                 patch.object(os, "fchmod", side_effect=record_fchmod),
             ):
                 checkpoint.save_bytes(path, b'{"results": []}\n')
             self.assertEqual(seen_modes, [0o640])
+
+            # Symlink at target path must NOT copy the symlink or target's wide mode onto the new file.
+            wide_target = Path(tmp) / "wide-target.json"
+            wide_target.write_bytes(b'{"results": []}')
+            wide_target.chmod(0o666)
+            link_path = Path(tmp) / "link-checkpoint.json"
+            os.symlink(wide_target, link_path)
+            checkpoint.save_bytes(link_path, b'{"results": []}\n')
+            self.assertFalse(link_path.is_symlink())
+            self.assertEqual(link_path.lstat().st_mode & 0o777, 0o600)
 
 
 if __name__ == "__main__":

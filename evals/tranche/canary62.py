@@ -56,19 +56,39 @@ _NON_SPEAKING_CAUSES = frozenset({
 })
 
 
+def _extract_machine_token(machine_part: str) -> tuple[str | None, bool]:
+    """Parse the machine token after ', the machine says '. Returns (token, failed_closed)."""
+    text = machine_part.strip()
+    if not text:
+        return None, True
+    if text[0] in ("'", '"'):
+        quote = text[0]
+        end = text.find(quote, 1)
+        if end == -1:
+            return None, True
+        inner = text[1:end]
+        return inner.split("/", 1)[0].strip().lower(), False
+    first = text.split(None, 1)[0].split("/", 1)[0]
+    i = 0
+    while i < len(first) and (first[i].isalnum() or first[i] == "_"):
+        i += 1
+    return first[:i].lower(), False
+
+
 def _is_non_speaking_u1_disagreement(line: str) -> bool:
     if "ABSTAINED" in line:
         return True
-    prefix = "u1: case says cause "
     marker = ", the machine says "
-    if line.startswith(prefix) and marker in line:
-        machine_part = line.rsplit(marker, 1)[1].strip()
-        if machine_part == "None":
+    if line.startswith("u1: case says cause ") and marker in line:
+        token, failed_closed = _extract_machine_token(line.rsplit(marker, 1)[1])
+        if failed_closed or token in ("", "none", "unknown"):
             return True
-        if (len(machine_part) >= 2
-                and machine_part[0] == machine_part[-1]
-                and machine_part[0] in ("'", '"')):
-            return machine_part[1:-1] in _NON_SPEAKING_CAUSES
+        return token in _NON_SPEAKING_CAUSES
+    if line.startswith("u1: case says failure_kind ") and marker in line:
+        token, failed_closed = _extract_machine_token(line.rsplit(marker, 1)[1])
+        if failed_closed or token in ("", "none", "unknown"):
+            return True
+        return token in _NON_SPEAKING_CAUSES
     return False
 
 
@@ -110,10 +130,9 @@ def classify_fire(prev_rows, record) -> str:
         if row.get("passed") is True:
             return True
         disagreements = row.get("disagreements")
-        if not isinstance(disagreements, list):
+        if type(disagreements) is not list or any(type(d) is not str for d in disagreements):
             return False
-        u1 = [d for d in disagreements
-              if type(d) is str and (d.startswith("u1:") or d.startswith("u1."))]
+        u1 = [d for d in disagreements if d.startswith("u1:") or d.startswith("u1.")]
         return bool(u1) and not any(_is_non_speaking_u1_disagreement(d) for d in u1)
 
     def billed_within_fire():
@@ -121,7 +140,7 @@ def classify_fire(prev_rows, record) -> str:
         for r in new:
             raw = r.get("spend_total_usd") if type(r) is dict else None
             spends.append(
-                float(raw) if (type(raw) is int or type(raw) is float) and math.isfinite(raw) else 0.0
+                float(raw) if (type(raw) is int or type(raw) is float) and math.isfinite(raw) and raw >= 0 else 0.0
             )
         if spends and spends[0] > 0.001:
             return True
