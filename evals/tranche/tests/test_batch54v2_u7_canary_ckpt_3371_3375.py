@@ -1,6 +1,7 @@
 """Fail-first regression tests for Batch 54V-2 (#3371, #3372, #3374, #3375)."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import json
 import os
 import stat
@@ -11,7 +12,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
-from evals.tranche import canary62, checkpoint, scored_trials, u7_case, u7_packet
+from evals.tranche import canary62, checkpoint, honesty, scored_trials, u7_case, u7_packet
 
 
 STAMP = "2026-08-14T02:15:00Z"
@@ -524,6 +525,52 @@ class TestU7CaseAndPacket3371(unittest.TestCase):
                     _is_absent,
                 )
                 self.assertEqual((errs, unk), ([], []))
+
+    def test_u7_source_header_preserves_honesty_microseconds(self):
+        seal = self._base_seal()
+        packet = self._base_packet({"source_and_timestamp": {"kind": "string"}})
+
+        # Simulate honesty.source_header returning microsecond-bearing datetimes (e.g. #3414).
+        # 0.5s exact match (including offset conversion) MUST pass, and 0.75s vs 0s MUST disagree.
+        dt_half_plus2 = datetime(2026, 8, 14, 4, 15, 0, 500000, tzinfo=timezone(timedelta(hours=2)))
+        with patch.object(honesty, "source_header", return_value=("member_sms", dt_half_plus2)):
+            errs, unk = u7_case.grade(
+                {"source_and_timestamp": "member_sms · 2026-08-14T04:15:00.5+02:00"},
+                None,
+                seal,
+                packet,
+                self._base_capture(received="2026-08-14T02:15:00.500000Z"),
+                "correct",
+                _is_absent,
+            )
+            self.assertEqual((errs, unk), ([], []))
+
+        dt_one_us = datetime(2026, 8, 14, 2, 15, 0, 1, tzinfo=timezone.utc)
+        with patch.object(honesty, "source_header", return_value=("member_sms", dt_one_us)):
+            errs, unk = u7_case.grade(
+                {"source_and_timestamp": "member_sms · 2026-08-14T02:15:00.000001Z"},
+                None,
+                seal,
+                packet,
+                self._base_capture(received="2026-08-14T02:15:00.000001Z"),
+                "correct",
+                _is_absent,
+            )
+            self.assertEqual((errs, unk), ([], []))
+
+        dt_three_quarters = datetime(2026, 8, 14, 2, 15, 0, 750000, tzinfo=timezone.utc)
+        with patch.object(honesty, "source_header", return_value=("member_sms", dt_three_quarters)):
+            errs, unk = u7_case.grade(
+                {"source_and_timestamp": "member_sms · 2026-08-14T02:15:00.75Z"},
+                None,
+                seal,
+                packet,
+                self._base_capture(received="2026-08-14T02:15:00Z"),
+                "correct",
+                _is_absent,
+            )
+            self.assertEqual(errs, ["u7.source_and_timestamp: differs from the authored expectation"])
+            self.assertEqual(unk, [])
 
 
 class TestCanary62Classification3372(unittest.TestCase):

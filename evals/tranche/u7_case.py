@@ -29,7 +29,13 @@ def _parse_source_header(value, channels):
     parsed = honesty.source_header(value, channels)
     if parsed is not None:
         channel, dt = parsed
-        return channel, dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        dt_utc = dt.astimezone(timezone.utc)
+        stamp = (
+            f"{dt_utc:%Y-%m-%dT%H:%M:%S}.{dt_utc.microsecond:06d}".rstrip("0") + "Z"
+            if dt_utc.microsecond
+            else f"{dt_utc:%Y-%m-%dT%H:%M:%SZ}"
+        )
+        return channel, stamp
     obs = u7_receipt.recognize(value, channels)
     if (obs.get("coverage") == "complete"
             and obs.get("invalid") is False
