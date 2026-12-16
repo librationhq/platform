@@ -1,7 +1,7 @@
 """Batch 55S/T fail-first zero-DB unit tests for #3509 and #3510.
 
 Pure stdlib + psycopg.pq enum (zero DB, zero sockets, fictional data only:
-`example.edu`, `+120155501xx`).
+`example.edu`, `555-01xx`).
 
 Witnesses:
   - #3509 [P1] (`packages/spine/notify/compose.py` & `living_audience.py`):
