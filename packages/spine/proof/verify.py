@@ -1077,13 +1077,12 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         # a UUID's text (door 4624's A2)
         k = (_printable(cp.get("checkpoint_id")) if type(cp) is dict
              else None)
-        has_id = k is not None and k != ""
         if defect:
             malformed.append(f"row #{i}" + (f" (checkpoint {_shown(k)})"
-                                            if has_id else "") + f" {defect}")
+                                            if k else "") + f" {defect}")
             if defect.startswith(("[row]", "[root_hash]")):
                 continue
-        rows.append((_shown(k) if has_id else f"#{i}", cp, defect))
+        rows.append((_shown(k) if k else f"#{i}", cp, defect))
     if malformed and len(malformed) == len(export["checkpoints"]):
         # one line, as the CLI's: the first three rows named, the rest counted
         return _fail("unusable", "no checkpoint row can be read — "

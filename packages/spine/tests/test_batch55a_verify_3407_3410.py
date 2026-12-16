@@ -1725,9 +1725,10 @@ class TestBatch55ASideKickR1Findings(_Batch55ABase):
             self.assertIsNone(in_tree_printable(bad_val), type(bad_val).__name__)
             self.assertIsNone(standalone.printable(bad_val), type(bad_val).__name__)
 
-        # End-to-end: bundles carrying integer checkpoint_id 0 and 42 verify GREEN
-        # with zero `malformed:` lines in BOTH verifiers!
-        for cp_id in (0, 42):
+        # End-to-end: bundles carrying integer checkpoint_id 42 and 0 verify GREEN
+        # with zero `malformed:` lines in BOTH verifiers; per EXPORT_FORMAT.md:412-414,
+        # truthy 42 renders `(checkpoint 42)` while falsy 0 omits the id (`#0`).
+        for cp_id, expected_tag in ((42, "(checkpoint 42)"), (0, "(checkpoint #0)")):
             with self.subTest(checkpoint_id=cp_id):
                 bundle = self._honest_bundle()
                 bundle["checkpoints"][0]["checkpoint_id"] = cp_id
@@ -1736,8 +1737,20 @@ class TestBatch55ASideKickR1Findings(_Batch55ABase):
                 self.assertTrue(st_ok, diag)
                 self.assertNotIn("malformed:", in_res.detail, diag)
                 self.assertNotIn("malformed:", st_verdict, diag)
-                self.assertIn(f"(checkpoint {cp_id})", in_res.detail, diag)
-                self.assertIn(f"(checkpoint {cp_id})", st_verdict, diag)
+                self.assertIn(expected_tag, in_res.detail, diag)
+                self.assertIn(expected_tag, st_verdict, diag)
+
+        # Malformed row with falsy checkpoint_id=0 omits `(checkpoint 0)` per EXPORT_FORMAT.md:412-414.
+        bundle_mal = self._honest_bundle()
+        bad_row = dict(bundle_mal["checkpoints"][0], checkpoint_id=0, tsa1_ref=None)
+        bundle_mal["checkpoints"].insert(0, bad_row)
+        in_m, st_ok_m, st_v_m, diag_m = self._verify_both(bundle_mal, head=_head_of(bundle_mal))
+        self.assertTrue(in_m.ok, diag_m)
+        self.assertTrue(st_ok_m, diag_m)
+        self.assertIn("malformed: checkpoint row #0 [tsa1_ref] null", in_m.detail, diag_m)
+        self.assertIn("malformed: checkpoint row #0 [tsa1_ref] null", st_v_m, diag_m)
+        self.assertNotIn("(checkpoint 0)", in_m.detail, diag_m)
+        self.assertNotIn("(checkpoint 0)", st_v_m, diag_m)
 
 
 if __name__ == "__main__":
