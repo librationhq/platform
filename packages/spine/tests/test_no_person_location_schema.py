@@ -50,6 +50,8 @@ from packages.spine.tests.sql_migration_lexer import (  # noqa: E402
     decode_bytea_escapes,
     extract_routine_bodies,
     is_fn_body_start,
+    is_fn_reset_clause_start,
+    is_fn_set_clause_start,
     norm_ident,
     normalize_ident,
     normalize_text,
@@ -1452,11 +1454,11 @@ def _check_invariant_4_stmt(
                         w = norm_ident(tk)
                         prev_dot = stmt[k - 1].kind == "PUNCT" and stmt[k - 1].value == "."
                         if depth == 0 and saw_params and not tk.quoted and not prev_dot:
-                            if w == "set":
+                            if w == "set" and is_fn_set_clause_start(stmt, k, just_skipped):
                                 k = skip_fn_set_clause(stmt, k)
                                 just_skipped = True
                                 continue
-                            if w == "reset":
+                            if w == "reset" and is_fn_reset_clause_start(stmt, k, just_skipped):
                                 k = skip_fn_reset_clause(stmt, k)
                                 just_skipped = True
                                 continue
@@ -2644,6 +2646,27 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
         ])
         self.assertTrue(any("[Inv2]" in v for v in res_mr_opclass["0001_a.sql"]), f"Got: {res_mr_opclass}")
         self.assertTrue(any("[Inv2]" in v for v in res_mr_opclass["0002_b.sql"]), f"Got: {res_mr_opclass}")
+
+    def test_prepush_r3_p0_1_returns_set_reset_header_blindness_fail_closed(self) -> None:
+        # [P0-1] RETURNS [SETOF] set|reset / SUPPORT set / TRANSFORM FOR TYPE set must not blind body extraction or Inv4
+        for sql, needle in (
+            ("CREATE FUNCTION spine.f() RETURNS set AS $$ CREATE TABLE spine.t (id uuid, gps_fix text); $$ LANGUAGE sql;", "[Inv1]"),
+            ("CREATE FUNCTION spine.f() RETURNS reset AS $$ CREATE TABLE spine.t (id uuid, p point); $$ LANGUAGE sql;", "[Inv2]"),
+            ("CREATE FUNCTION spine.f() RETURNS SETOF set AS $$ ALTER TABLE spine.events ADD COLUMN room_id text; $$ LANGUAGE sql;", "[Inv4]"),
+            ("CREATE FUNCTION spine.f() RETURNS SETOF reset AS $$ CREATE TABLE spine.t (id uuid, p point); $$ LANGUAGE sql;", "[Inv2]"),
+            ("CREATE FUNCTION spine.f() SUPPORT set AS $$ CREATE TABLE spine.t (id uuid, gps_fix text); $$ LANGUAGE sql;", "[Inv1]"),
+            ("CREATE FUNCTION spine.f() TRANSFORM FOR TYPE set AS $$ CREATE TABLE spine.t (id uuid, p point); $$ LANGUAGE sql;", "[Inv2]"),
+            ("DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS set AS $x$ BEGIN PERFORM a <-> b FROM spine.t; END $x$ LANGUAGE plpgsql; END $$;", "[Inv2]"),
+            ("CREATE TYPE spine.set AS (j jsonb); CREATE FUNCTION spine.f() RETURNS set AS $$ SELECT NULL::set $$ LANGUAGE sql;", "[Inv4]"),
+            ("CREATE TYPE spine.reset AS (j jsonb); CREATE FUNCTION spine.f() RETURNS SETOF reset AS $$ SELECT NULL::reset $$ LANGUAGE sql;", "[Inv4]"),
+        ):
+            self._assert_rejected(sql, needle)
+
+        for valid_sql in (
+            "CREATE FUNCTION spine.f() RETURNS set SET search_path = pg_catalog, spine AS $$ SELECT (1,)::set $$ LANGUAGE sql;",
+            "CREATE FUNCTION spine.f() RETURNS set SET search_path = pg_catalog, spine RESET work_mem AS $$ SELECT (1,)::set $$ LANGUAGE sql;",
+        ):
+            self._assert_allowed(valid_sql)
 
 
 if __name__ == "__main__":

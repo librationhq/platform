@@ -54,6 +54,8 @@ from packages.spine.tests.sql_migration_lexer import (  # noqa: E402
     Token,
     extract_routine_bodies,
     is_fn_body_start,
+    is_fn_reset_clause_start,
+    is_fn_set_clause_start,
     is_label_ident,
     norm_ident,
     normalize_text,
@@ -365,39 +367,6 @@ def _check_language_clause(sub: list[Token], idx: int, violations: list[str]) ->
         violations.append(f"L{sub[idx].line} [Inv3]: forbidden procedural language {bad_lang!r}")
 
 
-def _is_fn_set_clause_start(toks: list[Token], i: int) -> bool:
-    """True iff unquoted SET at `toks[i]` starts a PG18 FunctionSetResetClause."""
-    n = len(toks)
-    j = i + 1
-    if j >= n or toks[j].kind != "IDENT":
-        return False
-    w1 = norm_ident(toks[j]) if not toks[j].quoted else ""
-    if j + 1 < n and toks[j + 1].kind == "IDENT" and not toks[j + 1].quoted:
-        w2 = norm_ident(toks[j + 1])
-        if (w1, w2) in (
-            ("time", "zone"),
-            ("session", "authorization"),
-            ("transaction", "snapshot"),
-            ("xml", "option"),
-        ):
-            return True
-    if w1 in ("role", "schema", "catalog", "names") and j + 1 < n and toks[j + 1].kind in ("IDENT", "STRING"):
-        return True
-    k = j + 1
-    while k + 1 < n and toks[k].kind == "PUNCT" and toks[k].value == "." and toks[k + 1].kind == "IDENT":
-        k += 2
-    if k < n and (
-        (toks[k].kind == "OP" and toks[k].value == "=")
-        or (toks[k].kind == "IDENT" and not toks[k].quoted and norm_ident(toks[k]) == "to")
-    ):
-        return True
-    return (
-        k + 1 < n
-        and toks[k].kind == "IDENT" and not toks[k].quoted and norm_ident(toks[k]) == "from"
-        and toks[k + 1].kind == "IDENT" and not toks[k + 1].quoted and norm_ident(toks[k + 1]) == "current"
-    )
-
-
 def _is_expr_language_ident(sub: list[Token], idx: int) -> bool:
     """True iff unquoted `language` at `sub[idx]` after RETURN is an expression identifier."""
     if idx <= 0:
@@ -441,12 +410,12 @@ def _check_fn_post_body_language(sub: list[Token], fn_kw_idx: int, violations: l
                 just_skipped = False
                 i += 2
                 continue
-            if not prev_dot and w == "set" and _is_fn_set_clause_start(sub, i):
+            if not prev_dot and w == "set" and is_fn_set_clause_start(sub, i, just_skipped):
                 i = skip_fn_set_clause(sub, i)
                 just_skipped = True
                 continue
             if not in_return_body:
-                if not prev_dot and w == "reset":
+                if not prev_dot and w == "reset" and is_fn_reset_clause_start(sub, i, just_skipped):
                     i = skip_fn_reset_clause(sub, i)
                     just_skipped = True
                     continue
@@ -740,7 +709,7 @@ def _check_invariant_3_stmt(
                 elif depth == 0 and tk.kind == "IDENT" and not tk.quoted:
                     prev_dot = sub[idx - 1].kind == "PUNCT" and sub[idx - 1].value == "."
                     w = norm_ident(tk)
-                    if not prev_dot and w == "set" and _is_fn_set_clause_start(sub, idx):
+                    if not prev_dot and w == "set" and is_fn_set_clause_start(sub, idx):
                         idx = skip_fn_set_clause(sub, idx)
                         continue
                     if not prev_dot and w == "language":
@@ -771,8 +740,54 @@ def _check_invariant_3_stmt(
                 on_target = norm_ident(sub[on_idx + 1])
                 if on_target == "parameter":
                     violations.append(f"L{sub[on_idx].line} [Inv3]: forbidden {sh.upper()} ON PARAMETER")
-                elif sh == "grant" and on_target in ("foreign", "large", "language"):
+                elif sh == "grant" and on_target in ("foreign", "large", "language", "database", "tablespace"):
                     violations.append(f"L{sub[on_idx].line} [Inv3]: forbidden GRANT ON {on_target.upper()}")
+                elif sh == "grant" and on_target == "schema" and not allow_pinned_ddl:
+                    p_depth = 0
+                    for ptk in sub[1:on_idx]:
+                        if ptk.kind == "PUNCT" and ptk.value in "()":
+                            p_depth = p_depth + 1 if ptk.value == "(" else max(0, p_depth - 1)
+                        elif p_depth == 0 and ptk.kind == "IDENT" and not ptk.quoted and norm_ident(ptk) in ("create", "all"):
+                            violations.append(
+                                f"L{sub[0].line} [Inv3]: unpinned GRANT {norm_ident(ptk).upper()} ON SCHEMA"
+                            )
+                            break
+        elif sh == "alter":
+            if (
+                not allow_pinned_ddl
+                and len(sub) >= 4
+                and not sub[1].quoted and norm_ident(sub[1]) == "default"
+                and not sub[2].quoted and norm_ident(sub[2]) == "privileges"
+            ):
+                for g_idx in range(3, len(sub)):
+                    if sub[g_idx].kind == "IDENT" and not sub[g_idx].quoted and norm_ident(sub[g_idx]) == "grant":
+                        p_depth = 0
+                        on_i: int | None = None
+                        for idx in range(g_idx + 1, len(sub)):
+                            tk = sub[idx]
+                            if tk.kind == "PUNCT" and tk.value in "()":
+                                p_depth = p_depth + 1 if tk.value == "(" else max(0, p_depth - 1)
+                            elif p_depth == 0 and tk.kind == "IDENT" and not tk.quoted:
+                                w = norm_ident(tk)
+                                if w == "on":
+                                    on_i = idx
+                                    break
+                                if w == "to":
+                                    break
+                        if (
+                            on_i is not None
+                            and on_i + 1 < len(sub)
+                            and sub[on_i + 1].kind == "IDENT"
+                            and not sub[on_i + 1].quoted
+                            and norm_ident(sub[on_i + 1]) == "schemas"
+                        ):
+                            for ptk in sub[g_idx + 1 : on_i]:
+                                if ptk.kind == "IDENT" and not ptk.quoted and norm_ident(ptk) in ("create", "all"):
+                                    violations.append(
+                                        f"L{sub[0].line} [Inv3]: unpinned ALTER DEFAULT PRIVILEGES GRANT {norm_ident(ptk).upper()} ON SCHEMAS"
+                                    )
+                                    break
+                        break
         elif sh == "do":
             depth = 0
             for idx in range(1, len(sub)):
@@ -1772,6 +1787,50 @@ class NoPersonLocationSchemaInv3Tests(unittest.TestCase):
             "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql RETURN (SELECT 1);",
             "CREATE FUNCTION spine.f() RETURNS int BEGIN ATOMIC SELECT 1; END SET my.guc = language LANGUAGE sql;",
             "DO $$ DECLARE temp text; BEGIN SELECT 'x' INTO temp; END $$;",
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_prepush_r3_p0_1_and_p1_1_findings_fail_closed(self) -> None:
+        for sql in (
+            # [P0-1] RETURNS [SETOF] set|reset / SUPPORT set / TRANSFORM FOR TYPE set header blindness
+            (
+                "CREATE FUNCTION spine.f() RETURNS set AS $$ BEGIN "
+                "GRANT postgres TO spine_app; "
+                "ALTER TABLE spine.cards DISABLE ROW LEVEL SECURITY; "
+                "EXECUTE 'CREATE TABLE spine.x (id int, p p'||'oint, l'||'at double precision, l'||'on double precision, j jsonb)'; "
+                "END; $$ LANGUAGE plpgsql;"
+            ),
+            "CREATE FUNCTION spine.f() RETURNS set LANGUAGE plpython3u AS $$ return (1,) $$;",
+            "CREATE FUNCTION spine.f() RETURNS reset RETURN (1,)::reset LANGUAGE plpython3u;",
+            "CREATE FUNCTION spine.f() RETURNS reset AS $$ COPY spine.cards TO PROGRAM 'id'; $$ LANGUAGE sql;",
+            "CREATE FUNCTION spine.f() RETURNS SETOF set AS $$ COPY spine.cards TO PROGRAM 'id'; $$ LANGUAGE sql;",
+            "CREATE FUNCTION spine.f() RETURNS SETOF reset RETURN (1,)::reset LANGUAGE plpython3u;",
+            "CREATE FUNCTION spine.f() SUPPORT set LANGUAGE plpython3u AS $$ return 1 $$;",
+            "CREATE FUNCTION spine.f() TRANSFORM FOR TYPE set AS $$ COPY spine.cards TO PROGRAM 'id'; $$ LANGUAGE sql;",
+            "DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS set AS $x$ BEGIN EXECUTE 'SELECT 1'; END $x$ LANGUAGE plpgsql; END $$;",
+            "DO $$ BEGIN CREATE FUNCTION spine.f() RETURNS reset RETURN (1,)::reset LANGUAGE plpython3u; END $$;",
+            # [P1-1] Unpinned GRANT ON DATABASE / TABLESPACE and GRANT CREATE|ALL ON SCHEMA
+            "GRANT CREATE ON DATABASE postgres TO spine_app;",
+            "GRANT TEMP ON DATABASE postgres TO spine_app;",
+            "GRANT ALL ON DATABASE postgres TO spine_app;",
+            "GRANT CREATE ON TABLESPACE pg_default TO spine_app;",
+            "GRANT CREATE ON SCHEMA spine TO spine_app;",
+            "GRANT ALL ON SCHEMA spine TO spine_app;",
+            "GRANT USAGE, CREATE ON SCHEMA spine TO spine_app;",
+            "ALTER DEFAULT PRIVILEGES GRANT CREATE ON SCHEMAS TO spine_app;",
+            "ALTER DEFAULT PRIVILEGES GRANT ALL ON SCHEMAS TO spine_app;",
+            "DO $$ BEGIN GRANT CREATE ON DATABASE postgres TO spine_app; END $$;",
+            "DO $$ BEGIN GRANT CREATE ON SCHEMA spine TO spine_app; END $$;",
+        ):
+            self._assert_rejected(sql, "[Inv3]")
+
+        # Zero-FP positive controls: RETURNS set|reset with chained SET/RESET & GRANT USAGE ON SCHEMA
+        for valid_sql in (
+            "CREATE FUNCTION spine.f() RETURNS set SET search_path = pg_catalog, spine AS $$ SELECT (1,)::set $$ LANGUAGE sql;",
+            "CREATE FUNCTION spine.f() RETURNS set SET search_path = pg_catalog, spine RESET work_mem AS $$ SELECT (1,)::set $$ LANGUAGE sql;",
+            "CREATE FUNCTION spine.f(language text) RETURNS reset LANGUAGE sql RETURN language;",
+            "GRANT USAGE ON SCHEMA spine TO spine_app;",
+            "REVOKE CREATE ON SCHEMA public FROM PUBLIC;",
         ):
             self._assert_allowed(valid_sql)
 

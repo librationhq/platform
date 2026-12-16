@@ -472,7 +472,8 @@ def decode_bytea_escapes(text: str) -> str:
 # 3. Statement Splitting & Routine / DO Body Extraction Helpers
 # ---------------------------------------------------------------------------
 
-_FN_RETURN_PREV_KWS = frozenset({"returns", "setof", "type", "support", "to", "language", "reset"})
+_FN_TYPE_OR_OBJ_PREV_KWS = frozenset({"returns", "setof", "type", "support", "language"})
+_FN_RETURN_PREV_KWS = frozenset({"returns", "setof", "type", "support", "to", "language"})
 
 
 def norm_ident(tok: Token) -> str:
@@ -572,6 +573,60 @@ def is_label_ident(toks: list[Token], k: int) -> bool:
     )
 
 
+def is_fn_set_clause_start(toks: list[Token], i: int, just_skipped: bool = False) -> bool:
+    """True iff unquoted SET at `toks[i]` starts a PG18 FunctionSetResetClause."""
+    if (
+        not just_skipped
+        and i > 0
+        and toks[i - 1].kind == "IDENT"
+        and not toks[i - 1].quoted
+        and norm_ident(toks[i - 1]) in _FN_TYPE_OR_OBJ_PREV_KWS
+    ):
+        return False
+    n = len(toks)
+    j = i + 1
+    if j >= n or toks[j].kind != "IDENT":
+        return False
+    w1 = norm_ident(toks[j]) if not toks[j].quoted else ""
+    if j + 1 < n and toks[j + 1].kind == "IDENT" and not toks[j + 1].quoted:
+        w2 = norm_ident(toks[j + 1])
+        if (w1, w2) in (
+            ("time", "zone"),
+            ("session", "authorization"),
+            ("transaction", "snapshot"),
+            ("xml", "option"),
+        ):
+            return True
+    if w1 in ("role", "schema", "catalog", "names") and j + 1 < n and toks[j + 1].kind in ("IDENT", "STRING"):
+        return True
+    k = j + 1
+    while k + 1 < n and toks[k].kind == "PUNCT" and toks[k].value == "." and toks[k + 1].kind == "IDENT":
+        k += 2
+    if k < n and (
+        (toks[k].kind == "OP" and toks[k].value == "=")
+        or (toks[k].kind == "IDENT" and not toks[k].quoted and norm_ident(toks[k]) == "to")
+    ):
+        return True
+    return (
+        k + 1 < n
+        and toks[k].kind == "IDENT" and not toks[k].quoted and norm_ident(toks[k]) == "from"
+        and toks[k + 1].kind == "IDENT" and not toks[k + 1].quoted and norm_ident(toks[k + 1]) == "current"
+    )
+
+
+def is_fn_reset_clause_start(toks: list[Token], i: int, just_skipped: bool = False) -> bool:
+    """True iff unquoted RESET at `toks[i]` starts a PG18 VariableResetStmt clause."""
+    if (
+        not just_skipped
+        and i > 0
+        and toks[i - 1].kind == "IDENT"
+        and not toks[i - 1].quoted
+        and norm_ident(toks[i - 1]) in _FN_TYPE_OR_OBJ_PREV_KWS
+    ):
+        return False
+    return True
+
+
 def skip_fn_set_clause(toks: list[Token], i: int) -> int:
     """Given unquoted SET at `toks[i]` in a CREATE FUNCTION/PROCEDURE header, return index after the clause."""
     n = len(toks)
@@ -636,7 +691,7 @@ def skip_fn_set_clause(toks: list[Token], i: int) -> int:
             or (toks[j].kind == "IDENT" and not toks[j].quoted and norm_ident(toks[j]) == "default")
         ):
             return j + 1
-    return j
+    return i + 1
 
 
 def skip_fn_reset_clause(toks: list[Token], i: int) -> int:
@@ -698,11 +753,11 @@ def scan_create_fn_header(stmt: list[Token], fn_kw_idx: int) -> tuple[str, list[
         elif depth == 0 and t.kind == "IDENT" and not t.quoted:
             w = norm_ident(t)
             prev_dot = i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == "."
-            if saw_params and not prev_dot and w == "set":
+            if saw_params and not prev_dot and w == "set" and is_fn_set_clause_start(stmt, i, just_skipped):
                 i = skip_fn_set_clause(stmt, i)
                 just_skipped = True
                 continue
-            if saw_params and not prev_dot and w == "reset":
+            if saw_params and not prev_dot and w == "reset" and is_fn_reset_clause_start(stmt, i, just_skipped):
                 i = skip_fn_reset_clause(stmt, i)
                 just_skipped = True
                 continue
