@@ -151,7 +151,7 @@ def ct_eq(a: str, b: str) -> bool:
     it would put a 500 one codec change away. `surrogatepass` encodes EVERY
     str there is, so the promise is this function's own and holds whatever the
     transport ever decides to hand it."""
-    if not isinstance(a, str) or not isinstance(b, str):
+    if type(a) is not str or type(b) is not str:
         return False
     return hmac.compare_digest(a.encode("utf-8", "surrogatepass"),
                                b.encode("utf-8", "surrogatepass"))
@@ -238,7 +238,7 @@ def _assert_utf8_scalar_str(value: object, *, label: str = "value") -> str:
     from JSON `\\uD800`..`\\uDFFF` escapes) that cannot be encoded as UTF-8 by
     Starlette `RedirectResponse` or psycopg. Never echoes `value` in errors.
     """
-    if not isinstance(value, str):
+    if type(value) is not str:
         raise ValueError(f"{label} must be a string")
     try:
         value.encode("utf-8")
@@ -360,7 +360,7 @@ def _assert_public_host(host: str) -> str:
     """Refuse non-ASCII, non-canonical, loopback, private, link-local, metadata,
     non-canonical numeric, and local hosts; return the canonical lowercase ASCII host."""
     if (
-        not isinstance(host, str)
+        type(host) is not str
         or not host
         or not host.isascii()
         or "%" in host
@@ -434,6 +434,8 @@ def _assert_public_host(host: str) -> str:
 
 def _assert_clean_issuer_path(path: str) -> None:
     """Refuse `//`, `.`, `..`, and single/multi-encoded path traversal in OIDC issuer paths."""
+    if type(path) is not str:
+        raise ValueError("the identity provider issuer path must be a string")
     def _check_layer(candidate: str, *, allow_slash: bool) -> None:
         if "\\" in candidate:
             raise ValueError(
@@ -750,12 +752,14 @@ class _LoopbackHTTPConnection(http.client.HTTPConnection):
             )
         if (
             not os.environ.get("SPINE_OIDC_ALLOW_HTTP_LOOPBACK")
-            or self.host not in ("127.0.0.1", "::1", "localhost")
+            or type(self.host) is not str
+            or self.host.lower() not in ("127.0.0.1", "::1", "localhost")
         ):
             raise ValueError("an identity provider must be reached over https")
-        sys.audit("http.client.connect", self, self.host, self.port)
+        host_lower = self.host.lower()
+        sys.audit("http.client.connect", self, host_lower, self.port)
         endpoints = _resolve_pinned_endpoints(
-            self.host, self.port, allow_ip=_is_loopback_ip
+            host_lower, self.port, allow_ip=_is_loopback_ip
         )
         sock = _connect_pinned_endpoints(
             endpoints,
@@ -846,6 +850,8 @@ _MAX_JSON_DEPTH = 64
 
 def _check_json_depth(text: str, max_depth: int = _MAX_JSON_DEPTH) -> None:
     """Reject JSON nested deeper than `max_depth` in one O(N) pass before decoding."""
+    if type(text) is not str:
+        raise ValueError("JSON input must be exact str")
     depth = 0
     in_string = False
     escaped = False
@@ -868,7 +874,7 @@ def _check_json_depth(text: str, max_depth: int = _MAX_JSON_DEPTH) -> None:
                 depth -= 1
 
 
-def _loads_strict_json(raw: bytes | str) -> object:
+def _loads_strict_json(raw: bytes | bytearray | str) -> object:
     """Decode one RFC 8259 JSON value, refusing duplicate keys, non-finite numbers,
     excessive nesting depth, and lone UTF-16 surrogates.
 
@@ -882,10 +888,13 @@ def _loads_strict_json(raw: bytes | str) -> object:
     nested JSON inside `MAX_DOCUMENT_BYTES` is refused deterministically before
     `json.loads` allocates, with `RecursionError` also caught as defense in depth.
     """
-    if isinstance(raw, (bytes, bytearray)):
-        raw = raw.decode("utf-8")
-    else:
+    raw_type = type(raw)
+    if raw_type is bytes or raw_type is bytearray:
+        raw = bytes(raw).decode("utf-8")
+    elif raw_type is str:
         _assert_utf8_scalar_str(raw, label="JSON input")
+    else:
+        raise ValueError("JSON input must be exact bytes, bytearray, or str")
     _check_json_depth(raw)
     try:
         parsed = json.loads(
@@ -961,13 +970,14 @@ def discover(issuer: str) -> dict:
     _assert_clean_issuer_path(parts.path)
     base = issuer[:-1] if issuer.endswith("/") else issuer
     doc = _fetch(base + "/.well-known/openid-configuration")
-    if doc.get("issuer") != issuer:
+    doc_issuer = doc.get("issuer")
+    if type(doc_issuer) is not str or doc_issuer != issuer:
         raise IssuerMismatch(
             "the discovery document identifies a different issuer than the one "
             "this deployment is configured for")
     for required in ("authorization_endpoint", "token_endpoint", "jwks_uri"):
         endpoint = doc.get(required)
-        if not isinstance(endpoint, str):
+        if type(endpoint) is not str:
             raise ValueError(f"the discovery document has no {required}")
         _assert_reachable(endpoint)
     return doc
@@ -1013,7 +1023,9 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
     headers = {"Content-Type": "application/x-www-form-urlencoded",
                "Accept": "application/json"}
     methods = doc.get("token_endpoint_auth_methods_supported")
-    if not isinstance(methods, list) or "client_secret_basic" in methods:
+    if not isinstance(methods, list) or any(
+        type(m) is str and m == "client_secret_basic" for m in methods
+    ):
         blob = (f"{urllib.parse.quote(prov.client_id, safe='')}:"
                 f"{urllib.parse.quote(prov.client_secret, safe='')}")
         headers["Authorization"] = "Basic " + base64.b64encode(
@@ -1025,7 +1037,7 @@ def exchange_code(doc: dict, prov: Provider, *, code: str,
                     data=urllib.parse.urlencode(form).encode(),
                     headers=headers)
     token = answer.get("id_token")
-    if not isinstance(token, str) or not token:
+    if type(token) is not str or not token:
         raise ValueError("the token endpoint returned no id_token")
     return token
 
@@ -1040,6 +1052,8 @@ def fetch_jwks(doc: dict) -> list[dict]:
 
 # ── the verification (stdlib arithmetic; see the module docstring) ──────────
 def _b64d(txt: str) -> bytes:
+    if type(txt) is not str:
+        raise ValueError("base64url input must be exact str")
     return base64.urlsafe_b64decode(txt + "=" * (-len(txt) % 4))
 
 
@@ -1050,7 +1064,13 @@ def _rs256_ok(signing_input: bytes, signature: bytes, jwk: dict) -> bool:
     never scans the recovered bytes for structure, which is the property that
     makes a hand-written verifier safe (module docstring).
     """
-    if jwk.get("kty") != "RSA":
+    if (
+        type(signing_input) is not bytes
+        or type(signature) is not bytes
+        or not isinstance(jwk, dict)
+        or type(jwk.get("kty")) is not str
+        or jwk.get("kty") != "RSA"
+    ):
         return False
     try:
         n = int.from_bytes(_b64d(jwk["n"]), "big")
@@ -1080,12 +1100,14 @@ def _select_key(keys: list[dict], kid) -> dict | None:
     """The key the token says signed it. A token naming a `kid` the provider
     does not publish is refused rather than checked against everything —
     trying every key turns an unknown key into a guessing game."""
-    if isinstance(kid, str):
+    if type(kid) is str:
         for key in keys:
-            if key.get("kid") == kid:
+            if type(key.get("kid")) is str and key.get("kid") == kid:
                 return key
         return None
-    rsa = [k for k in keys if k.get("kty") == "RSA"]
+    if kid is not None:
+        return None
+    rsa = [k for k in keys if type(k.get("kty")) is str and k.get("kty") == "RSA"]
     return rsa[0] if len(rsa) == 1 else None
 
 
@@ -1119,7 +1141,12 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         would be looked up against a column that could hold one.
     """
     now = time.time() if now is None else now
-    if not isinstance(raw, str):
+    if (
+        type(raw) is not str
+        or not isinstance(prov, Provider)
+        or type(prov.issuer) is not str
+        or type(prov.client_id) is not str
+    ):
         return None
     parts = raw.split(".")
     if len(parts) != 3:
@@ -1132,14 +1159,16 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
         return None
     if not isinstance(header, dict) or not isinstance(claims, dict):
         return None
-    if header.get("alg") != "RS256":
+    alg = header.get("alg")
+    if type(alg) is not str or alg != "RS256":
         return None
     key = _select_key(keys, header.get("kid"))
     if key is None:
         return None
     if not _rs256_ok(f"{parts[0]}.{parts[1]}".encode("ascii"), signature, key):
         return None
-    if claims.get("iss") != prov.issuer:
+    iss = claims.get("iss")
+    if type(iss) is not str or iss != prov.issuer:
         return None
     raw_aud = claims.get("aud")
     if type(raw_aud) is str:
@@ -1211,7 +1240,7 @@ def validate_id_token(raw: str, *, prov: Provider, keys: list[dict],
     ):
         return None
     subject = claims.get("sub")
-    if not isinstance(subject, str) or not is_visible_single_line(subject):
+    if type(subject) is not str or not is_visible_single_line(subject):
         return None
     try:
         _assert_utf8_scalar_str(subject, label="subject")

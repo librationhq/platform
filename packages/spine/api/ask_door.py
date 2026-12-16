@@ -52,7 +52,7 @@ import html
 import logging
 import os
 from contextlib import contextmanager
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import psycopg
 from fastapi import APIRouter, Request
@@ -64,6 +64,11 @@ from packages.spine.api import receipt_door, session
 from packages.spine.intake.tripwire import tripwire_hit
 from packages.spine.reasons import has_visible_character
 from packages.spine.tenancy import assert_session_tenant
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+except ImportError:  # pragma: no cover - psycopg is a runtime dependency
+    _PgTransactionStatus = None
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -371,10 +376,87 @@ async def _words(request: Request) -> str:
     return _lines((fields.get("words") or [""])[0])
 
 
+def _configured_base_url() -> str:
+    """Canonical configured public base URL (`SPINE_PAGE_BASE_URL`), or `""`."""
+    raw = os.environ.get("SPINE_PAGE_BASE_URL", "").strip()
+    if not raw or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in raw):
+        return ""
+    try:
+        parsed = urlsplit(raw)
+        port = parsed.port
+    except ValueError:
+        return ""
+    if (
+        parsed.scheme not in ("http", "https")
+        or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.query
+        or parsed.fragment
+        or (port is not None and port < 1)
+    ):
+        return ""
+    return raw.rstrip("/")
+
+
+def _host_header_valid(host_value: str) -> bool:
+    """True only for a syntactically valid RFC 7230 `Host` header value."""
+    if (
+        not host_value
+        or not host_value.isascii()
+        or host_value.endswith(":")
+        or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in host_value)
+        or "@" in host_value
+        or "/" in host_value
+        or "\\" in host_value
+        or "?" in host_value
+        or "#" in host_value
+    ):
+        return False
+    try:
+        parsed = urlsplit(f"http://{host_value}")
+        port = parsed.port
+    except ValueError:
+        return False
+    return bool(
+        parsed.hostname
+        and parsed.username is None
+        and parsed.password is None
+        and not parsed.path
+        and not parsed.query
+        and not parsed.fragment
+        and (port is None or port >= 1)
+    )
+
+
+def _request_base_url(request: Request) -> str:
+    """Derive the display base URL for `/ask/{token}` without raising
+    `ValueError` on malformed `Host` headers (#3308). Falls back to canonical
+    `SPINE_PAGE_BASE_URL` when configured and valid, otherwise `""`."""
+    scope = getattr(request, "scope", None)
+    raw_headers = scope.get("headers") if isinstance(scope, dict) else None
+    if raw_headers:
+        hosts = [
+            val.decode("latin-1")
+            for key, val in raw_headers
+            if isinstance(key, bytes)
+            and key.lower() == b"host"
+            and isinstance(val, bytes)
+        ]
+        if len(hosts) > 1 or (
+            len(hosts) == 1 and not _host_header_valid(hosts[0])
+        ):
+            return _configured_base_url()
+    try:
+        return str(request.base_url).rstrip("/")
+    except (ValueError, KeyError):
+        return _configured_base_url()
+
+
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)
 async def ask_file(request: Request) -> HTMLResponse:
     words = await _words(request)
-    base = str(request.base_url).rstrip("/")
+    base = _request_base_url(request)
     return await run_in_threadpool(_file, words, base)
 
 
@@ -623,16 +705,54 @@ def _file(words: str, base: str) -> HTMLResponse:
     return _composed(guidance, *parts)
 
 
+@contextmanager
+def _read_snapshot(conn):
+    """Run multi-statement `/ask/{token}` reads inside ONE
+    `REPEATABLE READ, READ ONLY` snapshot transaction so `synthetic` cannot
+    flip between `fictional()` and `her_state()` (#3308).
+
+    Wraps real `TransactionStatus.IDLE` connections (both `autocommit=True`
+    and `autocommit=False`), preserves caller `INTRANS`, fails closed on
+    `INERROR`/`ACTIVE`/`UNKNOWN`/closed, and stays compatible with `MagicMock`
+    stubs whose `transaction_status` is not a real `TransactionStatus`."""
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError("ask door read refused: connection is closed")
+    if _PgTransactionStatus is None:
+        yield
+        return
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if not isinstance(tx_status, _PgTransactionStatus):
+        yield
+        return
+    if tx_status == _PgTransactionStatus.IDLE:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _PgTransactionStatus.INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        "ask door read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
 @router.get("/ask/{token}", response_class=HTMLResponse,
             include_in_schema=False)
 def ask_read(token: str) -> HTMLResponse:
     tenant_id = _tenant()
     is_synthetic = False
     try:
-        with _conn(tenant_id) as conn:
-            # (issue 1077) the fictional question first, whatever the link's
-            # shape: the refused page drafts, and on a campus that is not
-            # fictional no draft renders (ruling 201)
+        with _conn(tenant_id) as conn, _read_snapshot(conn):
+            # (issue 1077, #3308) the fictional question and `her_state` read
+            # ONE `REPEATABLE READ, READ ONLY` snapshot so a concurrent
+            # cutover (`synthetic -> false`) cannot split them into a DRAFT
+            # refused page on a non-fictional campus (ruling 201)
             if record_requests.fictional(conn, tenant_id) is not True:
                 return not_here()
             is_synthetic = True
