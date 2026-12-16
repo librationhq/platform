@@ -889,11 +889,46 @@ class Issue3468PrimaryEndpointAndAtomicEscalateTest(unittest.TestCase):
                 self.assertEqual(out["sent"], 0)
                 self.assertTrue(
                     any(
-                        "UPDATE spine.page_deliveries" in s
-                        and "GREATEST(clock_timestamp(), escalated_at)" in " ".join(s.split())
+                        "UPDATE spine.page_deliveries d" in s
+                        and "GREATEST(clock_timestamp(), d.escalated_at)" in " ".join(s.split())
+                        and "p.acked_at IS NULL" in " ".join(s.split())
                         for s, _ in conn.calls
                     )
                 )
+
+        # (c) R2-P1-1: if _lock_page sees a concurrent ACK (`acked_at` not None),
+        #     _deliver_due() must NOT update page_deliveries to manual_required
+        #     and must leave out["manual"] == 0.
+        def handler_acked(sql, _p):
+            if "FROM spine.page_deliveries d" in sql and "r.slot = 'backup'" in sql:
+                return [(PAGE_ID, 2, "")]
+            if "SELECT acked_at, stale_sealed_at FROM spine.pages" in sql:
+                return (FIXED_NOW, FIXED_NOW)  # concurrently acknowledged!
+            if "UPDATE spine.page_deliveries" in sql:
+                raise AssertionError(
+                    "must NOT transition an acknowledged page to manual_required"
+                )
+            if "FROM spine.oncall_roster r" in sql and "slot = 'primary'" in sql:
+                return None
+            return []
+
+        conn_acked = _ScriptedConn(handler_acked)
+        wire_acked = SimpleNamespace(wire="fake")
+        with mock.patch.object(
+            page_delivery, "_frozen", return_value=False
+        ), mock.patch.object(
+            page_delivery,
+            "_attempt",
+            side_effect=AssertionError("wire must not be called"),
+        ):
+            out_acked = page_delivery._deliver_due(
+                conn_acked, tenant_id=TENANT_A, wire=wire_acked, wire_name="fake"
+            )
+        self.assertEqual(out_acked["manual"], 0)
+        self.assertEqual(out_acked["sent"], 0)
+        self.assertFalse(
+            any("UPDATE spine.page_deliveries" in s for s, _ in conn_acked.calls)
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════════

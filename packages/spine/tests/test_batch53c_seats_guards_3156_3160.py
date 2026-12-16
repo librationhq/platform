@@ -560,11 +560,11 @@ class Issue3159OperationalSeatEligibilityTest(unittest.TestCase):
                 return (TENANT,)
             if compact.startswith("SELECT acked_at, stale_sealed_at FROM spine.pages"):
                 return (None, "2026-12-15T00:00:00+00:00")
-            if "FROM spine.event_staging" in compact:
-                return ("__rows__", [("backup",)])
             if compact.startswith("SELECT r.revision, r.endpoint FROM spine.pages p"):
                 # Departed or shield backup -> no eligible backup row returned.
                 return None
+            if compact.startswith("SELECT s.payload->>'cascade' FROM spine.event_staging"):
+                return ("__rows__", [("backup",)])
             if compact.startswith("INSERT INTO spine.page_deliveries"):
                 inserts.append((compact, params))
                 return (PAGE_ID,)

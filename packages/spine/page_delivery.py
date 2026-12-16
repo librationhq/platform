@@ -947,19 +947,24 @@ def _deliver_due(conn, *, tenant_id: str, wire, wire_name: str,
         if type(endpoint) is not str or not has_visible_character(endpoint):
             # #3468: never burn Backup Try 1 as permanent refused when the
             # bound backup row carries a blank/invisible endpoint; advance
-            # cleanly to manual_required under the page-first lock.
+            # cleanly to manual_required under the page-first lock only while
+            # the page remains unacknowledged (`acked_at IS NULL`).
             with conn.transaction(), conn.cursor() as cur:
-                if _lock_page(cur, tenant_id, page_id) is None:
+                page = _lock_page(cur, tenant_id, page_id)
+                if page is None or page[0] is not None:
                     continue
                 cur.execute(
-                    "UPDATE spine.page_deliveries "
+                    "UPDATE spine.page_deliveries d "
                     "SET phase = 'manual_required', "
                     "    manual_required_at = GREATEST(clock_timestamp(), "
-                    "                                  escalated_at) "
-                    "WHERE tenant_id = %s AND page_id = %s "
-                    "  AND phase = 'backup' "
-                    "RETURNING page_id",
-                    (tenant_id, page_id))
+                    "                                  d.escalated_at) "
+                    "FROM spine.pages p "
+                    "WHERE d.tenant_id = %s AND d.page_id = %s "
+                    "  AND d.phase = 'backup' "
+                    "  AND p.tenant_id = %s AND p.page_id = d.page_id "
+                    "  AND p.acked_at IS NULL "
+                    "RETURNING d.page_id",
+                    (tenant_id, page_id, tenant_id))
                 if cur.fetchone() is not None:
                     out["manual"] += 1
             continue
