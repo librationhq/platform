@@ -207,6 +207,7 @@ import json
 import logging
 from collections.abc import Callable
 
+import psycopg
 from psycopg import Cursor
 from psycopg.pq import TransactionStatus
 
@@ -247,6 +248,39 @@ class UnknownSuppressionReason(ValueError):
     The campus sweep catches only this known refusal shape and returns all
     candidate people on that notice as refused, without guessing a task.
     """
+
+
+class RestoreReachPartial(Exception):
+    """Some restore-reach tasks were processed/opened, and at least one
+    person's task transaction failed on a live connection (#3214).
+
+    `opened` carries the successfully processed/refused task dicts (the same
+    list shape `open_restore_reach_tasks` normally returns); `failed` counts
+    the isolated per-person failures; `failed_notices` lists distinct notice
+    UUIDs (zero PII, never `member_ref`). `worker._sweep()` translates this
+    to `worker._Partial` so committed progress is preserved beside the error.
+    """
+
+    def __init__(
+        self,
+        opened: list[dict],
+        sentence: str,
+        *,
+        failed: int = 0,
+        failed_notices: list[str] | None = None,
+    ):
+        super().__init__(sentence)
+        self.opened = opened
+        self.failed = failed
+        self.failed_notices = list(failed_notices or ())
+
+
+def _is_fatal_world_error(conn, exc: BaseException) -> bool:
+    """Return True iff `exc` signals a closed/broken DB connection or a fatal
+    non-DB environment error (`InterfaceError`, `OSError`, `MemoryError`)."""
+    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
+        return True
+    return isinstance(exc, (psycopg.InterfaceError, OSError, MemoryError))
 
 #: The bar canon sets: `gateway-accepted-or-better` (ARCHITECTURE.md:803),
 #: spelled in the rungs 0070/0089 actually built.
@@ -1255,6 +1289,9 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
     if not unreached:
         return []
     opened = []
+    failed_count = 0
+    failed_types: set[str] = set()
+    failed_notices: list[str] = []
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         # THE SEAL'S CARD, read from the notice rather than invented:
@@ -1278,70 +1315,96 @@ def open_restore_reach_tasks(conn, *, tenant_id: str,
                 # and the human who reads a sweep's result meets them.
                 opened.append({**u, "opened": False, "task_id": None})
                 continue
-            with conn.transaction():
-                cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
-                cur.execute(
-                    "SELECT notice_id FROM spine.notices "
-                    "WHERE tenant_id = %s AND notice_id = %s "
-                    "FOR NO KEY UPDATE", (tenant_id, u["notice_id"]))
-                cur.fetchone()
-                # Separate statement after the lock: a waiting statement's
-                # snapshot can predate the human's committed resolution.
-                cur.execute(
-                    "SELECT 1 FROM spine.restore_reach_tasks "
-                    "WHERE tenant_id = %s AND notice_id = %s "
-                    "AND member_ref = %s AND resolved_at IS NOT NULL LIMIT 1",
-                    (tenant_id, u["notice_id"], u["member_ref"]))
-                if cur.fetchone() is not None:
-                    continue
-                cur.execute(
-                    "INSERT INTO spine.restore_reach_tasks (tenant_id, "
-                    "notice_id, member_ref, reason, high_need) "
-                    "VALUES (%s,%s,%s,%s,%s) "
-                    "ON CONFLICT (tenant_id, notice_id, member_ref) "
-                    "WHERE resolved_at IS NULL DO NOTHING "
-                    "RETURNING task_id",
-                    (tenant_id, u["notice_id"], u["member_ref"],
-                     u["reason"], u["high_need"]))
-                row = cur.fetchone()
-                if row is not None:
-                    # THE SEAT THAT HOLDS IT (issues #1041/#560, DD-001):
-                    # named under the notice lock above, in a savepoint, so
-                    # a failure to name rolls back the holding alone and
-                    # the task and its seal still commit. Logged by notice
-                    # id, never a person; a later sweep names it.
-                    held = {}
-                    try:
-                        with conn.transaction():
-                            named = owed.hold(conn, cur, tenant_id=tenant_id,
-                                              task_id=str(row[0]),
-                                              notice_id=u["notice_id"])
-                        if named is not None:
-                            held = {k: named[k] for k in (
-                                "holder", "basis", "ack_window_minutes",
-                                "ack_deadline")}
-                    except Exception:  # noqa: BLE001 — never the task
-                        _LOG.warning("naming the seat that holds a follow-up "
-                                     "failed on notice %s", u["notice_id"])
+            try:
+                with conn.transaction():
+                    cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
                     cur.execute(
-                        "INSERT INTO spine.event_staging (tenant_id, "
-                        "card_id, literal, payload) VALUES "
-                        "(%s,%s,'restore_reach.opened',%s)",
-                        (tenant_id, cards[u["notice_id"]], json.dumps({
-                            "task_id": str(row[0]),
-                            "notice_id": u["notice_id"],
-                            "member_ref": u["member_ref"],
-                            "reason": u["reason"],
-                            "high_need": u["high_need"],
-                            **held,
-                            # the machine opened it; a NAMED HUMAN
-                            # enters when they resolve it, and that act
-                            # seals its own `restore_reach.resolved`
-                            # below (R4a, 0095) carrying THEIR handle.
-                            "_actor": {"type": "system_job",
-                                       "ref": "notify.restore_reach"}})))
+                        "SELECT notice_id FROM spine.notices "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "FOR NO KEY UPDATE", (tenant_id, u["notice_id"]))
+                    cur.fetchone()
+                    # Separate statement after the lock: a waiting statement's
+                    # snapshot can predate the human's committed resolution.
+                    cur.execute(
+                        "SELECT 1 FROM spine.restore_reach_tasks "
+                        "WHERE tenant_id = %s AND notice_id = %s "
+                        "AND member_ref = %s AND resolved_at IS NOT NULL LIMIT 1",
+                        (tenant_id, u["notice_id"], u["member_ref"]))
+                    if cur.fetchone() is not None:
+                        continue
+                    cur.execute(
+                        "INSERT INTO spine.restore_reach_tasks (tenant_id, "
+                        "notice_id, member_ref, reason, high_need) "
+                        "VALUES (%s,%s,%s,%s,%s) "
+                        "ON CONFLICT (tenant_id, notice_id, member_ref) "
+                        "WHERE resolved_at IS NULL DO NOTHING "
+                        "RETURNING task_id",
+                        (tenant_id, u["notice_id"], u["member_ref"],
+                         u["reason"], u["high_need"]))
+                    row = cur.fetchone()
+                    if row is not None:
+                        # THE SEAT THAT HOLDS IT (issues #1041/#560, DD-001):
+                        # named under the notice lock above, in a savepoint, so
+                        # a failure to name rolls back the holding alone and
+                        # the task and its seal still commit. Logged by notice
+                        # id, never a person; a later sweep names it.
+                        held = {}
+                        try:
+                            with conn.transaction():
+                                named = owed.hold(conn, cur, tenant_id=tenant_id,
+                                                  task_id=str(row[0]),
+                                                  notice_id=u["notice_id"])
+                            if named is not None:
+                                held = {k: named[k] for k in (
+                                    "holder", "basis", "ack_window_minutes",
+                                    "ack_deadline")}
+                        except Exception:  # noqa: BLE001 — never the task
+                            _LOG.warning("naming the seat that holds a follow-up "
+                                         "failed on notice %s", u["notice_id"])
+                        cur.execute(
+                            "INSERT INTO spine.event_staging (tenant_id, "
+                            "card_id, literal, payload) VALUES "
+                            "(%s,%s,'restore_reach.opened',%s)",
+                            (tenant_id, cards[u["notice_id"]], json.dumps({
+                                "task_id": str(row[0]),
+                                "notice_id": u["notice_id"],
+                                "member_ref": u["member_ref"],
+                                "reason": u["reason"],
+                                "high_need": u["high_need"],
+                                **held,
+                                # the machine opened it; a NAMED HUMAN
+                                # enters when they resolve it, and that act
+                                # seals its own `restore_reach.resolved`
+                                # below (R4a, 0095) carrying THEIR handle.
+                                "_actor": {"type": "system_job",
+                                           "ref": "notify.restore_reach"}})))
+            except Exception as exc:  # noqa: BLE001 — one person never starves the rest (#3214)
+                if _is_fatal_world_error(conn, exc):
+                    raise
+                failed_count += 1
+                failed_types.add(type(exc).__name__)
+                if u["notice_id"] not in failed_notices:
+                    failed_notices.append(u["notice_id"])
+                _LOG.error(
+                    "restore-reach task open failed on notice %s "
+                    "(error_type=%s); continuing",
+                    u["notice_id"], type(exc).__name__,
+                )
+                continue
             opened.append({**u, "opened": row is not None,
                            "task_id": str(row[0]) if row else None})
+    if failed_count:
+        sentence = (
+            f"{failed_count} restore-reach task(s) failed to open on "
+            f"{len(failed_notices)} notice(s) "
+            f"({', '.join(sorted(failed_types))})"
+        )
+        raise RestoreReachPartial(
+            opened,
+            sentence,
+            failed=failed_count,
+            failed_notices=failed_notices,
+        )
     return opened
 
 

@@ -1488,7 +1488,9 @@ class Batch40RetentionLivePgWitness(unittest.TestCase):
             "packages.spine.retention._backfill_clock_start",
             side_effect=boundary_for_poison,
         ):
-            res = retention.sweep_retention(app, tenant_id=t, now=T0 + timedelta(minutes=10))
+            with self.assertRaises(retention.RetentionSweepPartial) as cm:
+                retention.sweep_retention(app, tenant_id=t, now=T0 + timedelta(minutes=10))
+        res = cm.exception.report
 
         self.assertEqual(res.get("attached"), 2)
         self.assertEqual(res.get("failed_backfills"), 1)
