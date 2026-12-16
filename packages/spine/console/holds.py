@@ -89,6 +89,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime
 from typing import Literal
+import uuid
 
 try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
@@ -588,6 +589,11 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             # validating `card_id` first would turn an unset/mismatched session
             # tenant or bad connection state into a 404 (`LookupError`).
             assert_session_tenant(cur, tenant_id)
+            if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+                raise ValueError(
+                    "tenant_id must be a valid UUID "
+                    "(hyphenated, 32-hex, or braced)"
+                )
             try:
                 tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
             except ValueError:
@@ -598,6 +604,8 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             # STRICT POSTGRESQL UUID FORMS ONLY (#3168) — rejects `urn:uuid:`,
             # asymmetric braces, misplaced hyphens, whitespace, subclasses, and
             # arbitrary objects. Never reflects raw `card_id` into `LookupError`.
+            if type(card_id) is not str and type(card_id) is not uuid.UUID:
+                raise LookupError("card_not_found")
             try:
                 wanted = require_canonical_uuid(card_id, field="card_id")
             except ValueError:

@@ -47,6 +47,7 @@ test is measuring the role, not a policy that would bind anyone.
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import uuid
 
 import psycopg
 from pydantic import BaseModel, ConfigDict
@@ -99,6 +100,11 @@ def _refuse_a_busy_connection(conn, who: str) -> None:
 
 def _canonical_uuid(value: object, *, who: str, field: str) -> str:
     """Validate and canonicalize a UUID input without echoing raw input (#3438)."""
+    if type(value) is not str and type(value) is not uuid.UUID:
+        raise ValueError(
+            f"{who} {field} must be a valid UUID "
+            "(hyphenated, 32-hex, or braced)"
+        )
     try:
         return require_canonical_uuid(value, field=field)
     except ValueError:
@@ -158,6 +164,8 @@ def _validate_after_cursor(after) -> tuple[int, datetime, str]:
             "read_queue after.card_created_at overflows UTC datetime range"
         ) from None
     raw_card_id = getattr(after, "card_id", None)
+    if type(raw_card_id) is not str and type(raw_card_id) is not uuid.UUID:
+        raise ValueError("read_queue after.card_id must be a valid UUID string")
     try:
         canonical_card_id = require_canonical_uuid(
             raw_card_id, field="after.card_id"

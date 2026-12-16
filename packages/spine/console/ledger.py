@@ -892,6 +892,11 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
         # unset/mismatched session tenant or bad connection state into a 404
         # (`LookupError`) instead of failing closed on connection/tenancy.
         assert_session_tenant(cur, tenant_id)
+        if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            )
         try:
             tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         except ValueError:
@@ -902,6 +907,8 @@ def read_ledger(conn, *, tenant_id: str, card_id: str,
         # STRICT POSTGRESQL UUID FORMS ONLY (#3168) — rejects `urn:uuid:`,
         # asymmetric braces, misplaced hyphens, whitespace, subclasses, and
         # arbitrary objects. Never reflects raw `card_id` into `LookupError`.
+        if type(card_id) is not str and type(card_id) is not uuid.UUID:
+            raise LookupError("card_not_found")
         try:
             wanted = uuid.UUID(require_canonical_uuid(card_id, field="card_id"))
         except ValueError:
@@ -980,6 +987,11 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
     """
     with _read_snapshot(conn) as (cur, single_tx_snapshot):
         assert_session_tenant(cur, tenant_id)
+        if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            )
         try:
             tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         except ValueError:
@@ -1013,6 +1025,8 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
             )
         except OverflowError:
             raise ValueError("recorded_before overflows UTC datetime range") from None
+        if type(card_id) is not str and type(card_id) is not uuid.UUID:
+            raise LookupError("card_not_found")
         try:
             wanted = uuid.UUID(require_canonical_uuid(card_id, field="card_id"))
         except ValueError:

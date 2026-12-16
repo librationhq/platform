@@ -268,6 +268,39 @@ class _AlwaysTruthy:
         return True
 
 
+class _HostileReprObj:
+    """Arbitrary non-str object whose __repr__ explodes if ever invoked."""
+
+    def __repr__(self):
+        raise AssertionError("hostile __repr__ must never be invoked")
+
+
+class _HostileReprStr(str):
+    """str subclass matching a real UUID in __str__ but exploding in __repr__."""
+
+    def __repr__(self):
+        raise AssertionError("hostile str-subclass __repr__ must never be invoked")
+
+
+class _SpoofTwoHumanArtifact(dict):
+    """dict subclass spoofing a second human approval to clear an active cap hold."""
+
+    def get(self, key, default=None):
+        if key == "second_approver_ref":
+            return "provost-chen"
+        return super().get(key, default)
+
+    def __getitem__(self, key):
+        if key == "second_approver_ref":
+            return "provost-chen"
+        return super().__getitem__(key)
+
+    def __contains__(self, key):
+        if key == "second_approver_ref":
+            return True
+        return super().__contains__(key)
+
+
 # ── Offline test doubles ─────────────────────────────────────────────────────
 
 
@@ -1175,6 +1208,168 @@ class Issue3441SnapshotTenancyAndAtomicCteTests(unittest.TestCase):
         domain_holds_sql = [q for q, _ in c_holds.executed if "spine.current_tenant()" not in q]
         self.assertEqual(len(domain_holds_sql), 1)
         self.assertEqual(c_holds.tx_events, [])
+
+    def test_p2_1_hostile_repr_never_invoked_on_all_8_entry_points(self):
+        """[P2-1] HostileRepr objects and str subclasses must raise clean
+        ValueError / LookupError without ever invoking __repr__()."""
+        hostile_obj = _HostileReprObj()
+        hostile_t1 = _HostileReprStr(T1)
+        hostile_card = _HostileReprStr(CARD_1)
+
+        # 1. queue.read_queue (tenant_id + after.card_id)
+        for bad_t in (hostile_obj, hostile_t1):
+            with self.assertRaises(ValueError):
+                queue.read_queue(_QueueFakeConn(), tenant_id=bad_t)  # type: ignore[arg-type]
+        for bad_c in (hostile_obj, hostile_card):
+            with self.assertRaises(ValueError):
+                queue.read_queue(
+                    _QueueFakeConn(),
+                    tenant_id=T1,
+                    after=types.SimpleNamespace(
+                        intake_rank=1, card_created_at=BASE_AT, card_id=bad_c,
+                    ),
+                )
+
+        # 2. queue.read_evidence (tenant_id + card_id)
+        for bad_t in (hostile_obj, hostile_t1):
+            with self.assertRaises(ValueError):
+                queue.read_evidence(_QueueFakeConn(), tenant_id=bad_t, card_id=CARD_1)  # type: ignore[arg-type]
+        for bad_c in (hostile_obj, hostile_card):
+            with self.assertRaises(ValueError):
+                queue.read_evidence(_QueueFakeConn(), tenant_id=T1, card_id=bad_c)  # type: ignore[arg-type]
+
+        # 3. posture.read_send_posture (tenant_id)
+        for bad_t in (hostile_obj, hostile_t1):
+            with self.assertRaises(ValueError):
+                posture.read_send_posture(_PostureHoldsConn(), tenant_id=bad_t)  # type: ignore[arg-type]
+
+        # 4. posture.authorized_serious_event_scopes (tenant_id matching session via str)
+        with self.assertRaises(ValueError):
+            posture.authorized_serious_event_scopes(
+                _PostureHoldsConn(), tenant_id=hostile_t1, actor_ref="ops-lead",
+            )
+
+        # 5. posture.read_serious_event_posture (tenant_id matching session via str)
+        with self.assertRaises(ValueError):
+            posture.read_serious_event_posture(
+                _PostureHoldsConn(), tenant_id=hostile_t1, now=BASE_AT, actor_ref="ops-lead",
+            )
+
+        # 6. holds.read_holds (tenant_id + card_id)
+        with self.assertRaises(ValueError):
+            holds.read_holds(_PostureHoldsConn(), tenant_id=hostile_t1, card_id=CARD_1)
+        for bad_c in (hostile_obj, hostile_card):
+            with self.assertRaises(LookupError) as ctx:
+                holds.read_holds(_PostureHoldsConn(), tenant_id=T1, card_id=bad_c)  # type: ignore[arg-type]
+            self.assertEqual(ctx.exception.args, ("card_not_found",))
+
+        # 7. ledger.read_ledger (tenant_id + card_id)
+        with self.assertRaises(ValueError):
+            ledger.read_ledger(_LedgerFakeConn(), tenant_id=hostile_t1, card_id=CARD_1)
+        for bad_c in (hostile_obj, hostile_card):
+            with self.assertRaises(LookupError) as ctx:
+                ledger.read_ledger(_LedgerFakeConn(), tenant_id=T1, card_id=bad_c)  # type: ignore[arg-type]
+            self.assertEqual(ctx.exception.args, ("card_not_found",))
+
+        # 8. ledger.read_ledger_as_recorded (tenant_id + card_id)
+        with self.assertRaises(ValueError):
+            ledger.read_ledger_as_recorded(
+                _LedgerFakeConn(), tenant_id=hostile_t1, card_id=CARD_1, recorded_before=BASE_AT,
+            )
+        for bad_c in (hostile_obj, hostile_card):
+            with self.assertRaises(LookupError) as ctx:
+                ledger.read_ledger_as_recorded(
+                    _LedgerFakeConn(), tenant_id=T1, card_id=bad_c, recorded_before=BASE_AT,  # type: ignore[arg-type]
+                )
+            self.assertEqual(ctx.exception.args, ("card_not_found",))
+
+    def test_p2_2_spoofed_artifact_dict_subclass_cannot_clear_cap_hold(self):
+        """[P2-2] A dict subclass spoofing second_approver_ref must NOT clear
+        an active Gate-6 aggregate-cap hold in parse_aggregate_cap_hold()."""
+        raw = {
+            "held": True,
+            "cap": 100,
+            "combined_distinct": 150,
+            "window_seconds": 3600,
+            "held_at": "2026-12-16T10:00:00Z",
+        }
+        spoof_artifact = _SpoofTwoHumanArtifact({"rendered_body": "Fictional notice."})
+        got = notice_read.parse_aggregate_cap_hold(
+            raw,
+            approver_ref="dean-rivera",
+            artifact=spoof_artifact,
+            notice_state="approved",
+            outbox_state="pending",
+        )
+        self.assertIsNotNone(got)
+        assert got is not None
+        self.assertTrue(got.held)
+
+        # Positive control: genuine exact dict with distinct second_approver_ref clears hold.
+        real_two_human = {
+            "rendered_body": "Fictional notice.",
+            "second_approver_ref": "provost-chen",
+        }
+        self.assertIsNone(
+            notice_read.parse_aggregate_cap_hold(
+                raw,
+                approver_ref="dean-rivera",
+                artifact=real_two_human,
+                notice_state="approved",
+                outbox_state="pending",
+            )
+        )
+
+    def test_p2_3_read_serious_event_posture_validates_now_symmetrically_on_idle_and_intrans(self):
+        """[P2-3] Invalid `now` (e.g. naive datetime) must raise SeriousEventError
+        identically on IDLE and INTRANS regardless of seat authorization (closing
+        the IDLE seat-authorization oracle) and invoke utcoffset() strictly once."""
+        naive_now = datetime(2026, 12, 16, 10, 0, 0)
+
+        class _NoGrantCursor(_PostureHoldsCursor):
+            def execute(self, sql: str, params=None):
+                norm = " ".join(sql.split())
+                self._conn.executed.append((norm, params))
+                self._rows = []
+                self._one = None
+                if norm.startswith("SET TRANSACTION"):
+                    self._conn.set_tx.append(norm)
+                    return
+                if norm == "SELECT spine.current_tenant()":
+                    self._one = (self._conn.session_tenant,)
+                    self._rows = [self._one]
+                    return
+                # Unauthorized seat: zero roles returned
+                return
+
+        class _NoGrantConn(_PostureHoldsConn):
+            def cursor(self):
+                return _NoGrantCursor(self)
+
+        for status in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
+            for seat in ("unauth-seat", "invalid handle with spaces"):
+                with self.subTest(status=status, seat=seat):
+                    conn = _NoGrantConn(tx_status=status)
+                    with self.assertRaises(se.SeriousEventError):
+                        posture.read_serious_event_posture(
+                            conn, tenant_id=T1, now=naive_now, actor_ref=seat,
+                        )
+                    # Zero role/episode queries ran before rejecting invalid `now`!
+                    domain_sql = [
+                        q for q, _ in conn.executed
+                        if not q.startswith("SET TRANSACTION")
+                        and "spine.current_tenant()" not in q
+                    ]
+                    self.assertEqual(domain_sql, [])
+
+        # FlipTz on IDLE calls utcoffset() strictly ONCE (no 2nd call in active_serious_event_modes).
+        tz_once = _ExplodeSecondTz(timedelta(hours=2))
+        dt_once = datetime(2026, 12, 16, 12, 0, 0, tzinfo=tz_once)
+        c_idle = _PostureHoldsConn(tx_status=TransactionStatus.IDLE)
+        posture.read_serious_event_posture(
+            c_idle, tenant_id=T1, now=dt_once, actor_ref="ops-lead",
+        )
+        self.assertEqual(tz_once.calls, 1)
 
 
 if __name__ == "__main__":

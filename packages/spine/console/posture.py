@@ -70,6 +70,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from typing import Literal
+import uuid
 
 try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
@@ -103,6 +104,10 @@ def _tx_status_label(tx_status: object) -> str:
 
 def _canonical_tenant_id(tenant_id: object) -> str:
     """Validate and canonicalize `tenant_id` without reflecting raw input (#3441)."""
+    if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
     try:
         return require_canonical_uuid(tenant_id, field="tenant_id")
     except ValueError:
@@ -790,6 +795,7 @@ def read_serious_event_posture(
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             tid = _canonical_tenant_id(tenant_id)
+            now_utc = _serious_event.require_aware_utc(at)
             if actor_ref is not None:
                 if not roles.is_canonical_operator_handle(actor_ref):
                     seat_scope = _build_seat_scope(False, frozenset())
@@ -801,7 +807,6 @@ def read_serious_event_posture(
                         this_seat=seat_scope,
                     )
                 if not single_tx_snapshot:
-                    now_utc = _serious_event.require_aware_utc(at)
                     cur.execute(
                         _SERIOUS_EVENT_POSTURE_INTRANS_CTE,
                         {"t": tid, "h": actor_ref, "now": now_utc},
@@ -849,7 +854,7 @@ def read_serious_event_posture(
                             this_seat=seat_scope,
                         )
                     live = _serious_event.active_serious_event_modes(
-                        conn, tenant_id=tid, now=at,
+                        conn, tenant_id=tid, now=now_utc,
                     )
                     if not campus_wide_auth:
                         live = [
@@ -859,7 +864,7 @@ def read_serious_event_posture(
                         ]
             else:
                 live = _serious_event.active_serious_event_modes(
-                    conn, tenant_id=tid, now=at,
+                    conn, tenant_id=tid, now=now_utc,
                 )
     campus_wide = any(ep.scope_zone is None for ep in live)
     return SeriousEventPosture(

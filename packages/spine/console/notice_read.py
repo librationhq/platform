@@ -94,6 +94,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Literal
+import uuid
 
 from pydantic import BaseModel, ConfigDict
 
@@ -444,7 +445,11 @@ def parse_aggregate_cap_hold(
         return None
     if verified_harm_correction is True:
         return None
-    if is_two_human_approval(approver_ref, artifact):
+    if (
+        type(approver_ref) is str
+        and type(artifact) is dict
+        and is_two_human_approval(approver_ref, artifact)
+    ):
         return None
 
     safe_queued = (
@@ -717,6 +722,11 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
         # news failure that can actually happen here. `assert_session_tenant`
         # refuses loudly (naming the GUC) instead.
         assert_session_tenant(cur, tenant_id)
+        if type(tenant_id) is not str and type(tenant_id) is not uuid.UUID:
+            raise ValueError(
+                "tenant_id must be a valid UUID "
+                "(hyphenated, 32-hex, or braced)"
+            )
         try:
             tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         except ValueError:
@@ -728,6 +738,8 @@ def read_notices(conn, *, tenant_id: str, card_id: str) -> CardNotices:
         # hyphenated, 32-hex, `{braced}`, or `uuid.UUID` and rejects
         # `urn:uuid:`, misplaced hyphens, whitespace-padded strings, and
         # arbitrary objects. Never reflects raw `card_id` into `LookupError`.
+        if type(card_id) is not str and type(card_id) is not uuid.UUID:
+            raise LookupError("card_not_found")
         try:
             wanted = require_canonical_uuid(card_id, field="card_id")
         except ValueError:
