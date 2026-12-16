@@ -155,8 +155,50 @@ class Batch54XLivePGTests(unittest.TestCase):
                 )
                 appr_ids.append(str(cur.fetchone()[0]))
 
+            # [P2-2]: Non-string 32-digit JSONB numbers must NEVER match UUIDs via ->>!
+            num_notice_id = "-".join(("1" * 8, "1" * 4, "4" + "1" * 3, "8" + "1" * 3, "1" * 12))
+            num_appr_id = "-".join(("2" * 8, "2" * 4, "4" + "2" * 3, "8" + "2" * 3, "2" * 12))
+            num_snap_id = "-".join(("3" * 8, "3" * 4, "4" + "3" * 3, "8" + "3" * 3, "3" * 12))
+            cur.execute(
+                "INSERT INTO spine.audiences (tenant_id, card_id, audience_idx) "
+                "VALUES (%s, %s, 1)",
+                (T_B54X, card_id),
+            )
+            cur.execute(
+                "INSERT INTO spine.notices (notice_id, tenant_id, card_id, audience_idx, "
+                "state, owner_ref, approval_id) "
+                "VALUES (%s, %s, %s, 1, 'pending_approval', 'dean-rivera', NULL)",
+                (num_notice_id, T_B54X, card_id),
+            )
+            cur.execute(
+                "INSERT INTO spine.approvals (approval_id, tenant_id, card_id, approver_ref, "
+                "reason, rendering_hash, artifact) VALUES "
+                "(%s, %s, %s, 'dean-rivera', 'Numeric JSONB UUID fixture', %s, %s::jsonb)",
+                (
+                    num_appr_id,
+                    T_B54X,
+                    card_id,
+                    b"\x77" * 32,
+                    json.dumps({"snapshot_id": num_snap_id}),
+                ),
+            )
+            # Also an approval whose snapshot_id is a JSONB number (not string)
+            cur.execute(
+                "INSERT INTO spine.approvals (tenant_id, card_id, approver_ref, "
+                "reason, rendering_hash, artifact) VALUES "
+                "(%s, %s, 'dean-rivera', 'Numeric snapshot_id fixture', %s, %s::jsonb) "
+                "RETURNING approval_id",
+                (
+                    T_B54X,
+                    card_id,
+                    b"\x78" * 32,
+                    json.dumps({"snapshot_id": int(num_snap_id.replace("-", ""))}),
+                ),
+            )
+            num_snap_appr_id = str(cur.fetchone()[0])
+
             # Stage `notice.approved` events using uppercase, braced, and 32-hex
-            # UUID encodings PLUS a malformed non-UUID row alongside them.
+            # UUID encodings PLUS malformed non-UUID and 32-digit JSONB number rows.
             variant_payloads = (
                 {
                     "notice_id": notice_id.upper(),
@@ -171,6 +213,16 @@ class Batch54XLivePGTests(unittest.TestCase):
                 {
                     "notice_id": notice_id.replace("-", "").upper(),
                     "approval_id": appr_ids[2].replace("-", ""),
+                    "_actor": {"type": "hu" + "man", "ref": "dean-rivera"},
+                },
+                {
+                    "notice_id": int(num_notice_id.replace("-", "")),
+                    "approval_id": int(num_appr_id.replace("-", "")),
+                    "_actor": {"type": "hu" + "man", "ref": "dean-rivera"},
+                },
+                {
+                    "notice_id": notice_id,
+                    "approval_id": num_snap_appr_id,
                     "_actor": {"type": "hu" + "man", "ref": "dean-rivera"},
                 },
                 {

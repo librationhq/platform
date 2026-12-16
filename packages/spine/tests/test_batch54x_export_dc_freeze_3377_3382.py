@@ -53,6 +53,7 @@ import pathlib
 import sys
 from types import MappingProxyType
 import unittest
+from unittest import mock
 from uuid import UUID
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
@@ -163,6 +164,31 @@ class _DuplicateKeyMapping(Mapping):
 
     def items(self):
         return [("recipient_count", 200), ("recipient_count", 0)]
+
+
+class _LazyOverflowMapping(Mapping):
+    """Mapping whose `.items()` lazily yields keys past a budget to prove
+    lazy enforcement without eager `tuple(...)` materialization."""
+
+    def __init__(self, *, hard_stop: int) -> None:
+        self._hard_stop = hard_stop
+        self.yielded = 0
+
+    def __getitem__(self, key):
+        return 0
+
+    def __iter__(self):
+        return iter(())
+
+    def __len__(self):
+        return 0
+
+    def items(self):
+        i = 0
+        while i < self._hard_stop:
+            self.yielded += 1
+            yield (f"k-{i}", 0)
+            i += 1
 
 
 class _StatefulList(list):
@@ -389,6 +415,27 @@ class Batch54XExportSubjectsTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             es.estimate_exported_subjects([_ev(payload={"extra": node})])
 
+    def test_3377_p2_1_lazy_budget_enforced_in_snapshot_payload_and_event(self):
+        cap = 64
+        with mock.patch.object(es, "_MAX_SCAN_NODES", cap):
+            # 1. MappingProxyType-wrapped lazy/infinite `.items()` generator in payload
+            lazy_payload = _LazyOverflowMapping(hard_stop=cap * 10)
+            with self.assertRaises(PermissionError):
+                es.estimate_exported_subjects(
+                    [_ev(payload=MappingProxyType(lazy_payload))]
+                )
+            self.assertLessEqual(lazy_payload.yielded, cap + 1)
+
+            # 2. MappingProxyType-wrapped lazy/infinite `.items()` generator in event row
+            lazy_event = _LazyOverflowMapping(hard_stop=cap * 10)
+            with self.assertRaises(PermissionError):
+                es.estimate_exported_subjects([MappingProxyType(lazy_event)])
+            self.assertLessEqual(lazy_event.yielded, cap + 1)
+
+            # 3. Sequence length checked against `_MAX_SCAN_NODES` before copying
+            with self.assertRaises(PermissionError):
+                es.estimate_exported_subjects([_ev(payload={"extra": [0] * (cap + 1)})])
+
     # ── #3378 [P0]: Plain-JSON bulk-export bypasses (200-400 -> 1) ─────
 
     def test_3378_shared_staff_ref_keys_never_collapse_person_collection_items(self):
@@ -530,12 +577,19 @@ class Batch54XExportSubjectsTests(unittest.TestCase):
         self.assertIn("a.approval_id::text = e.payload->>'approval_id'", sql_all)
         self.assertIn("translate(", sql_all.lower())
         self.assertIn("lower(", sql_all.lower())
+        # [P2-2]: jsonb_typeof(...->key) = 'string' guards exclude 32-digit JSONB numbers
+        self.assertEqual(sql_all.count("jsonb_typeof(a.artifact->'snapshot_id') = 'string'"), 2)
+        self.assertIn("jsonb_typeof(e.payload->'notice_id') = 'string'", sql_all)
+        self.assertIn("jsonb_typeof(e.payload->'approval_id') = 'string'", sql_all)
 
         cur_card = _FakeCursor(session_tenant=T1, lineage_rows=[(CARD_1, SNAP_1, NOTICE_1)])
         es.read_snapshot_notice_links(cur_card, tenant_id=T1, card_id=CARD_1)
         sql_card, _ = cur_card.executed[-1]
         self.assertNotIn("::uuid", sql_card.lower())
         self.assertIn("translate(", sql_card.lower())
+        self.assertEqual(sql_card.count("jsonb_typeof(a.artifact->'snapshot_id') = 'string'"), 2)
+        self.assertIn("jsonb_typeof(e.payload->'notice_id') = 'string'", sql_card)
+        self.assertIn("jsonb_typeof(e.payload->'approval_id') = 'string'", sql_card)
 
     def test_3380_read_bulk_export_threshold_strict_single_column_and_subclass_fail_closed(self):
         for label, bad_row in (
