@@ -97,20 +97,6 @@ class _EvilUUID(UUID):
         return self._spoofed
 
 
-class _SpoofMeta(type):
-    """Metaclass whose `__eq__` returns True against `str` and `UUID`."""
-
-    def __eq__(cls, other):
-        return other is str or other is UUID or super().__eq__(other)
-
-    def __hash__(cls):
-        return hash(str)
-
-
-class _MetaSpoofStr(str, metaclass=_SpoofMeta):
-    pass
-
-
 class _HostileRepr:
     """Raises `RuntimeError` if `__repr__()` or `__str__()` is ever called."""
 
@@ -411,6 +397,16 @@ class Issue3417CrossTenantAndSplitUuidTests(unittest.TestCase):
         self.assertFalse(hasattr(confession_mod, "_canonical_uuid"))
 
     def test_cross_tenant_str_evil_uuid_and_meta_spoof_rejected_before_sql_across_all_10_entrypoints(self):
+        class _SpoofMeta(type):
+            """Metaclass whose `__eq__` returns True against `str` and `UUID`."""
+            __hash__ = type.__hash__
+
+            def __eq__(cls, other):
+                return other is str or other is UUID or super().__eq__(other)
+
+        class _MetaSpoofStr(str, metaclass=_SpoofMeta):
+            pass
+
         bad_tenants = [
             ("CrossTenantStr", _CrossTenantStr(TENANT_B, TENANT_A)),
             ("EvilUUID", _EvilUUID(TENANT_B, TENANT_A)),
@@ -449,6 +445,52 @@ class Issue3417CrossTenantAndSplitUuidTests(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         call(conn, bad_t)
                     self.assertEqual(conn.queries, [])
+
+    def test_forged_object_new_uuid_instances_rejected_with_value_error(self):
+        """[P1-1]: `object.__new__(UUID)` (uninitialized, negative, >= 2^128,
+        non-int, bool) must raise `ValueError` before any SQL or lock."""
+        uninit = object.__new__(UUID)
+        neg = object.__new__(UUID)
+        object.__setattr__(neg, "int", -1)
+        overflow = object.__new__(UUID)
+        object.__setattr__(overflow, "int", 1 << 128)
+        non_int = object.__new__(UUID)
+        object.__setattr__(non_int, "int", "boom")
+        bool_int = object.__new__(UUID)
+        object.__setattr__(bool_int, "int", True)
+
+        for label, bad_uuid in (
+            ("uninitialized", uninit),
+            ("negative", neg),
+            ("overflow_1_lshift_128", overflow),
+            ("non_int", non_int),
+            ("bool_int", bool_int),
+        ):
+            with self.subTest(case=label):
+                with self.assertRaises(ValueError):
+                    confession_mod._require_uuid(bad_uuid, field="tenant_id")
+                conn_a = _SpyConn(autocommit=True)
+                with self.assertRaises(ValueError):
+                    confession_mod.authorize_confession_send(
+                        conn_a,
+                        tenant_id=bad_uuid,
+                        card_id=CARD_ID,
+                        correction_event_id=CORR_EVENT_ID,
+                        expiry=FUTURE_EXPIRY,
+                        authorizer=AUTHORIZER,
+                    )
+                self.assertEqual(conn_a.queries, [])
+                conn_b = _SpyConn(autocommit=False)
+                with self.assertRaises(ValueError):
+                    correction_mod.correction_holds(
+                        conn_b, tenant_id=bad_uuid, card_id=CARD_ID
+                    )
+                self.assertEqual(conn_b.queries, [])
+        # Positive control: valid initialized exact UUID passes.
+        self.assertEqual(
+            confession_mod._require_uuid(UUID(TENANT_A), field="tenant_id"),
+            TENANT_A,
+        )
 
     def test_split_uuid_str_on_correction_event_id_never_acquires_advisory_lock(self):
         split_ev = _CrossTenantStr(CORR_EVENT_ID, DECOY_EVENT_ID)
@@ -572,6 +614,43 @@ class Issue3418FlipTzExpiryHardeningTests(unittest.TestCase):
                         expiry=bad,
                         authorizer=AUTHORIZER,
                     )
+
+    def test_boom_tz_raising_runtime_error_in_utcoffset_refused_as_value_error(self):
+        """[P1-3]: `tzinfo.utcoffset()` raising an arbitrary `Exception` must
+        return `None` from `_normalize_utc_expiry` and raise `ValueError` at
+        public entry points (never leaking unhandled `RuntimeError`)."""
+        class _BoomTz(tzinfo):
+            def utcoffset(self, dt):
+                raise RuntimeError("BOOM_TZ_UTCOFFSET")
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "BOOM"
+
+        boom_dt = datetime(2099, 6, 15, 12, 0, tzinfo=_BoomTz())
+        self.assertIsNone(confession_mod._normalize_utc_expiry(boom_dt))
+        with self.assertRaises(ValueError):
+            confession_mod.authorize_confession_send(
+                self._tenancy_only_conn(autocommit=True),
+                tenant_id=TENANT_A,
+                card_id=CARD_ID,
+                correction_event_id=CORR_EVENT_ID,
+                expiry=boom_dt,
+                authorizer=AUTHORIZER,
+            )
+        with self.assertRaises(ValueError):
+            confession_mod.compose_and_approve_confession(
+                self._tenancy_only_conn(autocommit=True),
+                tenant_id=TENANT_A,
+                card_id=CARD_ID,
+                confession_snapshot_id=SNAP_ID,
+                approver_ref="dean-rivera",
+                reason="wrong hall",
+                authorizer=AUTHORIZER,
+                expiry=boom_dt,
+            )
 
     def test_valid_future_offset_normalizes_to_exact_utc_datetime(self):
         ist = timezone(timedelta(hours=5, minutes=30))
@@ -732,6 +811,64 @@ class ConnectionHealthAndIntEnumFailOpenTests(unittest.TestCase):
         ):
             with self.assertRaises(ValueError):
                 fn(_NoInfoAcFalseConn())
+
+    def test_hostile_closed_broken_and_autocommit_subclasses_fail_closed(self):
+        """[P1-2]: non-exact `closed`/`broken` flags (`EvilInt(1)`,
+        `HostileBool`, `RaisingBool`) and non-exact `autocommit` values
+        (`EvilInt(0)`, `1`, `None`, `HostileBool`) fail closed with `ValueError`
+        and zero SQL executed."""
+        class _EvilInt(int):
+            pass
+
+        class _HostileBool:
+            def __bool__(self):
+                raise RuntimeError("HOSTILE_BOOL_TRIGGERED")
+
+            def __repr__(self):
+                raise RuntimeError("HOSTILE_REPR_TRIGGERED")
+
+        hostile_flags = [
+            ("closed_evil_int_1", {"closed": _EvilInt(1)}),
+            ("closed_hostile_bool", {"closed": _HostileBool()}),
+            ("broken_evil_int_1", {"broken": _EvilInt(1)}),
+            ("broken_hostile_bool", {"broken": _HostileBool()}),
+        ]
+        for label, kwargs in hostile_flags:
+            for ep_name, call in self._all_entrypoints():
+                with self.subTest(flag=label, entrypoint=ep_name):
+                    conn = _SpyConn(autocommit=True, **kwargs)
+                    with self.assertRaises(ValueError):
+                        call(conn)
+                    self.assertEqual(conn.queries, [])
+
+        bad_reader_autocommits = [
+            ("evil_int_0", _EvilInt(0)),
+            ("exact_int_1", 1),
+            ("none", None),
+            ("hostile_bool", _HostileBool()),
+            ("str_true", "true"),
+        ]
+        readers = [
+            ("confession_reach", lambda c: confession_mod.confession_reach(
+                c, tenant_id=TENANT_A, notice_id=CONF_NOTICE_ID)),
+            ("confession_told_first", lambda c: confession_mod.confession_told_first(
+                c, tenant_id=TENANT_A, notice_id=CONF_NOTICE_ID)),
+            ("correction_holds", lambda c: correction_mod.correction_holds(
+                c, tenant_id=TENANT_A, card_id=CARD_ID)),
+            ("active_correction_holds", lambda c: correction_mod.active_correction_holds(
+                c, tenant_id=TENANT_A, card_id=CARD_ID)),
+        ]
+        for ac_label, bad_ac in bad_reader_autocommits:
+            for r_name, call in readers:
+                with self.subTest(autocommit=ac_label, reader=r_name):
+                    conn = _SpyConn(
+                        autocommit=bad_ac,
+                        initial_status=pq.TransactionStatus.IDLE,
+                    )
+                    with self.assertRaises(ValueError):
+                        call(conn)
+                    self.assertEqual(conn.queries, [])
+                    self.assertIs(conn.info.transaction_status, pq.TransactionStatus.IDLE)
 
 
 class HostileReprSafetyTests(unittest.TestCase):
@@ -925,6 +1062,56 @@ class ProactivePayloadAndContainerHardeningTests(unittest.TestCase):
                         return [(TENANT_A,)], 1
                     if "FROM spine.events WHERE tenant_id = %s AND event_id = %s" in q:
                         return [("correction.issued", actor_type, actor_ref, payload, CARD_ID)], 1
+                    raise AssertionError(f"should refuse before SQL: {q}")
+
+                conn = _SpyConn(_handle, autocommit=True)
+                with mock.patch.object(confession_mod, "_refuse_under_freeze"):
+                    with self.assertRaises(ValueError):
+                        confession_mod._authorize_under_the_lease_record(
+                            conn,
+                            tenant_id=TENANT_A,
+                            card_id=CARD_ID,
+                            correction_event_id=CORR_EVENT_ID,
+                            expiry=FUTURE_EXPIRY,
+                            authorizer=AUTHORIZER,
+                            urgency="urgent",
+                        )
+
+    def test_authorize_under_lease_p2_5_hostile_literal_actor_type_subclass_and_hostile_bool_notice_id(self):
+        """[P2-5]: `literal=_HostileRepr()`, `actor_type` str-subclass spoofing
+        `'human'`, and `corrects_notice_id=_HostileBool()` all raise clean
+        `ValueError` without invoking `__repr__` or `__bool__`."""
+        class _EvilActorType(str):
+            pass
+
+        class _HostileBool:
+            def __bool__(self):
+                raise RuntimeError("HOSTILE_BOOL_IN_CORRECTS_NOTICE_ID")
+
+            def __repr__(self):
+                raise RuntimeError("HOSTILE_REPR_IN_CORRECTS_NOTICE_ID")
+
+        valid_payload = {
+            "harmed_recipients": ["m1@example.edu"],
+            "corrects_notice_id": ORIG_NOTICE_ID,
+            "reason": "wrong hall",
+        }
+        cases = [
+            ("hostile_repr_literal", _HostileRepr(), "human", "dean-rivera", valid_payload),
+            ("actor_type_str_subclass", "correction.issued", _EvilActorType("human"), "dean-rivera", valid_payload),
+            ("hostile_bool_corrects_notice_id", "correction.issued", "human", "dean-rivera", {
+                "harmed_recipients": ["m1@example.edu"],
+                "corrects_notice_id": _HostileBool(),
+                "reason": "wrong hall",
+            }),
+        ]
+        for label, literal, actor_type, actor_ref, payload in cases:
+            with self.subTest(case=label):
+                def _handle(q, _p):
+                    if q == "SELECT spine.current_tenant()":
+                        return [(TENANT_A,)], 1
+                    if "FROM spine.events WHERE tenant_id = %s AND event_id = %s" in q:
+                        return [(literal, actor_type, actor_ref, payload, CARD_ID)], 1
                     raise AssertionError(f"should refuse before SQL: {q}")
 
                 conn = _SpyConn(_handle, autocommit=True)

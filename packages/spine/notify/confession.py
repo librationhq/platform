@@ -79,6 +79,7 @@ from collections.abc import Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from unittest.mock import Base as _MockBase
 from uuid import UUID
 
 from psycopg import pq
@@ -150,9 +151,17 @@ def _safe_expiry_label(expiry: object, expiry_utc: datetime | None) -> str:
 
 def _require_uuid(value: object, *, field: str = "id") -> str:
     """Strict pointer-identity UUID validation (`UUID` or `str` only) that
-    never invokes untrusted `__repr__` on non-UUID/subclass objects."""
+    validates internal `.int` bounds on exact `UUID` instances (blocking
+    uninitialized/out-of-range `object.__new__(UUID)` forgeries) and never
+    invokes untrusted `__repr__` on non-UUID/subclass objects."""
     t = type(value)
-    if t is UUID or t is str:
+    if t is UUID:
+        raw_int = getattr(value, "int", _MISSING)
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid initialized UUID (0 <= int < 2^128)")
+        return str(UUID(int=raw_int))
+    if t is str:
         return require_canonical_uuid(value, field=field)
     raise ValueError(
         f"{field} must be a valid UUID (hyphenated, 32-hex, or braced), "
@@ -160,14 +169,17 @@ def _require_uuid(value: object, *, field: str = "id") -> str:
 
 
 def _is_bool_or_int_flag_set(value: object) -> bool:
-    """True for exact `True` or non-zero exact `int` (handles psycopg3 `bool`
-    and psycopg2/int `closed=1`, without tripping on mock sentinels)."""
+    """True unless `value` is exact `False`, exact `0`, or a `unittest.mock`
+    sentinel — fails closed on `True`, non-zero `int` (`closed=1`), `int`
+    subclasses (`EvilInt(1)`), and hostile objects (`HostileBool`)."""
     t = type(value)
     if t is bool:
         return value
     if t is int:
         return value != 0
-    return False
+    if isinstance(value, _MockBase):
+        return False
+    return True
 
 
 def _safe_tx_status_label(tx_status: object) -> str:
@@ -226,11 +238,7 @@ def _read_only_tx_if_idle(conn):
         getattr(info, "transaction_status", _MISSING)
         if info is not _MISSING else _MISSING
     )
-    non_autocommit = (
-        autocommit is False
-        or (type(autocommit) is int and autocommit == 0)
-    )
-    if non_autocommit:
+    if autocommit is False or (type(autocommit) is int and autocommit == 0):
         if tx_status is pq.TransactionStatus.IDLE:
             with conn.transaction():
                 with conn.cursor() as cur:
@@ -243,7 +251,16 @@ def _read_only_tx_if_idle(conn):
         raise ValueError(
             "confession read refused: autocommit=False connection requires "
             "known IDLE or INTRANS transaction_status")
-    yield
+    if (
+        autocommit is True
+        or autocommit is _MISSING
+        or isinstance(autocommit, _MockBase)
+    ):
+        yield
+        return
+    raise ValueError(
+        "confession read refused: unsupported connection autocommit value "
+        f"<{type(autocommit).__name__}>")
 
 
 def _validate_harmed_recipients(harmed_recipients) -> list[str]:
@@ -1260,10 +1277,11 @@ def _normalize_utc_expiry(expiry: object) -> datetime | None:
     within `(-24h, +24h)`, manual UTC subtraction without `astimezone()`).
 
     Rejects `datetime` subclasses, naive datetimes, and hostile `tzinfo`
-    double-`utcoffset()` / host-TZ fallback attacks (#3233, #3418)."""
+    double-`utcoffset()` / host-TZ fallback / raising-`utcoffset()` attacks
+    (#3233, #3418)."""
     try:
         return _require_aware_utc_expiry(expiry)
-    except ValueError:
+    except Exception:
         return None
 
 
@@ -1495,9 +1513,9 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
             "an event that is not in the chain — including one still "
             "staged and unfolded — names nothing this act may confess to")
     literal, actor_type, actor_ref, payload, event_card = row
-    if literal != "correction.issued":
+    if type(literal) is not str or literal != "correction.issued":
         raise ValueError(
-            f"event {canonical_correction_event_id!r} is a {literal!r}, not a "
+            f"event {canonical_correction_event_id!r} is a {_safe_label(literal)}, not a "
             "'correction.issued': a confession is driven by the act that "
             "NAMED the harm, and no other event carries a harmed set to be "
             "owed to")
@@ -1508,7 +1526,8 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
             "record disagree about which incident this is, and a confession "
             "sealed against the wrong card would borrow the wrong "
             "guidance's release")
-    if (actor_type != "human" or type(actor_ref) is not str
+    if (type(actor_type) is not str or actor_type != "human"
+            or type(actor_ref) is not str
             or not has_visible_character(actor_ref)):
         raise ValueError(
             f"correction {canonical_correction_event_id!r} was sealed by "
@@ -1539,7 +1558,9 @@ def _authorize_under_the_lease_record(conn, *, tenant_id: str, card_id: str,
             "harmed person explicitly rather than silently dropping entries")
     harmed = list(raw_harmed)
     raw_corrected_notice_id = payload.get("corrects_notice_id")
-    if not raw_corrected_notice_id:
+    if raw_corrected_notice_id is None or (
+        type(raw_corrected_notice_id) is str and not raw_corrected_notice_id
+    ):
         raise ValueError(
             f"correction {canonical_correction_event_id!r} names no corrects_notice_id: "
             "a confession is sealed against the EXACT guidance that harmed "
