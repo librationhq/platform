@@ -5,7 +5,9 @@
 # continues — the cheap direction. The lexicon is one input, not the whole
 # floor (SEC-4): the surface's affirmative control is pass 2's leg, and the
 # lexicon grows from missed-emergency eval cases as an adversarial corpus.
+import functools
 import re
+from types import MappingProxyType
 import unicodedata
 
 # v1.2 — the re-read's catch cured: v1.1 put BOTH boundaries on every
@@ -1627,7 +1629,8 @@ _RULE_FORWARDED_ES = frozenset(_THREAT_FORWARDED_ES)
 _RULE_RUN_ACTS_EN = frozenset(a for _n, a, _r in _THREAT_RUNS_EN)
 
 
-def _build_threat_double_tables():
+@functools.lru_cache(maxsize=1)
+def _threat_double_indexes():
     """Precompute O(1) 1-letter-skeleton lookup tables for double-letter threat
     words and double-letter Spanish attaching/imperative stems (#3265)."""
     words: set[str] = set()
@@ -1652,7 +1655,7 @@ def _build_threat_double_tables():
             f = _fold(nw)
             words.add(f)
             words.add(f + "s")
-    double_by_skel = {
+    by_skeleton = {
         _LEXICON_ANY_RUN.sub(r"\1", w): w
         for w in sorted(words)
         if _LEXICON_DOUBLE_PAIR.search(w)
@@ -1661,15 +1664,11 @@ def _build_threat_double_tables():
     for w in sorted(es_prefixes, key=len, reverse=True):
         s = _LEXICON_ANY_RUN.sub(r"\1", w)
         prefix_by_p2.setdefault(s[:2], []).append((s, w))
+    es_prefix_by_p2 = {k: tuple(v) for k, v in prefix_by_p2.items()}
     return (
-        double_by_skel,
-        {k: tuple(v) for k, v in prefix_by_p2.items()},
+        MappingProxyType(by_skeleton),
+        MappingProxyType(es_prefix_by_p2),
     )
-
-
-_THREAT_DOUBLE_BY_SKELETON, _THREAT_DOUBLE_ES_PREFIX_BY_P2 = (
-    _build_threat_double_tables()
-)
 
 
 def _which(m) -> int:
@@ -1707,8 +1706,9 @@ def _stretched(word: str) -> tuple:
             cands.append(one_no_tail)
     two = _LEXICON_STRETCH_RUN.sub(r"\1\1", word)
     cands.append(two)
+    by_skeleton, es_prefix_by_p2 = _threat_double_indexes()
     skel = _LEXICON_ANY_RUN.sub(r"\1", word)
-    target = _THREAT_DOUBLE_BY_SKELETON.get(skel)
+    target = by_skeleton.get(skel)
     if target is not None and _match_double_prefix_end(word, target) == len(word):
         cands.append(target)
     if len(skel) >= 2:
@@ -1719,7 +1719,7 @@ def _stretched(word: str) -> tuple:
             sub_skel = skel if at == 0 else _LEXICON_ANY_RUN.sub(r"\1", sub_word)
             if len(sub_skel) < 2:
                 continue
-            pref_list = _THREAT_DOUBLE_ES_PREFIX_BY_P2.get(sub_skel[:2])
+            pref_list = es_prefix_by_p2.get(sub_skel[:2])
             if not pref_list:
                 continue
             for p_skel, p_word in pref_list:
