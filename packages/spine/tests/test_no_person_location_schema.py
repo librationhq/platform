@@ -166,6 +166,7 @@ FORBIDDEN_SPATIAL_NET_PREFIXES: tuple[str, ...] = (
     "close_p", "close_l", "close_s", "dist_p", "dist_c", "dist_s", "dist_l",
     "inter_lb", "inter_sb", "inter_sl",
     "gist_box_", "gist_circle_", "gist_point_", "gist_poly_",
+    "gist_geometry_", "gist_geography_",
     "spgist_box_", "spgist_poly_", "spg_box_quad_", "spg_poly_quad_", "spg_inet_",
 )
 
@@ -246,6 +247,15 @@ _TABLE_CONSTRAINT_HEADS: frozenset[str] = frozenset(
 )
 _ALTER_OBJ_PREVS: frozenset[str] = frozenset(
     {"enable", "disable", "drop", "rename", "validate", "always", "replica", "user", "all"}
+)
+_TYPE_SYMBOL_OPTIONS: frozenset[str] = frozenset(
+    "subtype multirange_type_name subtype_opclass canonical subtype_diff "
+    "input output receive send typmod_in typmod_out analyze subscript "
+    "element like".split()
+)
+_AGG_OP_SYMBOL_OPTIONS: frozenset[str] = frozenset(
+    "sfunc stype finalfunc combinefunc serialfunc deserialfunc "
+    "msfunc minvfunc mstype mfinalfunc procedure function leftarg rightarg".split()
 )
 
 
@@ -449,19 +459,86 @@ def _collect_renames_from_stmt(stmt: list[Token]) -> list[tuple[str, str]]:
     return out
 
 
-def _parse_range_type_arg(stmt: list[Token], pos: int) -> str:
-    """Parse a `CREATE TYPE ... AS RANGE` type option value (identifier or PG18 Sconst string)."""
+def _parse_option_idents(stmt: list[Token], pos: int) -> tuple[list[str], bool]:
+    """Decode a DDL `option = value` target (IDENT/dotted or PG18 Sconst string).
+
+    Returns `(normalized_ident_parts, malformed)`. A string value that fails to lex
+    or contains no identifier fails closed with `malformed=True`.
+    """
     if pos >= len(stmt):
-        return ""
-    if stmt[pos].kind == "STRING":
+        return [], True
+    tok = stmt[pos]
+    if tok.kind == "STRING":
         try:
-            inner = [t for t in tokenize_sql(stmt[pos].value) if t.kind != "COMMENT"]
+            inner = [t for t in tokenize_sql(tok.value) if t.kind != "COMMENT"]
         except MigrationLexError:
-            return ""
-        _, name, _ = parse_dotted_target(inner, 0)
-        return name
-    _, name, _ = parse_dotted_target(stmt, pos)
-    return name
+            return [], True
+        idents = [normalize_ident(t.value) for t in inner if t.kind == "IDENT"]
+        if not idents:
+            return [], True
+        return idents, False
+    if tok.kind == "IDENT":
+        parts = [norm_ident(tok)]
+        p = pos + 1
+        while (
+            p + 1 < len(stmt)
+            and stmt[p].kind == "PUNCT"
+            and stmt[p].value == "."
+            and stmt[p + 1].kind == "IDENT"
+        ):
+            parts.append(norm_ident(stmt[p + 1]))
+            p += 2
+        return parts, False
+    return [], True
+
+
+def _parse_range_type_arg(stmt: list[Token], pos: int) -> str:
+    """Parse a `CREATE TYPE` type option value (identifier or PG18 Sconst string)."""
+    parts, _ = _parse_option_idents(stmt, pos)
+    return parts[-1] if parts else ""
+
+
+def _collect_ddl_option_symbols(stmt: list[Token]) -> list[tuple[str, list[str], bool, int]]:
+    """Extract `(opt_name, ident_parts, malformed, line)` from TYPE/AGGREGATE/OPERATOR option lists."""
+    out: list[tuple[str, list[str], bool, int]] = []
+    n = len(stmt)
+    for idx, tok in enumerate(stmt):
+        if tok.kind != "IDENT" or tok.quoted or (idx > 0 and stmt[idx - 1].kind == "PUNCT" and stmt[idx - 1].value == "."):
+            continue
+        kw = norm_ident(tok)
+        if kw not in ("create", "alter"):
+            continue
+        j = idx + 1
+        while j < n and norm_ident(stmt[j]) in _CREATE_MODS:
+            j += 1
+        target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
+        if target == "type":
+            allowed_opts = _TYPE_SYMBOL_OPTIONS
+        elif kw == "create" and target in ("aggregate", "operator"):
+            allowed_opts = _AGG_OP_SYMBOL_OPTIONS
+        else:
+            continue
+        _, _, tpos = parse_dotted_target(stmt, j + 1)
+        depth = 0
+        for k in range(tpos, n):
+            tk = stmt[k]
+            if tk.kind == "PUNCT" and tk.value == "(":
+                depth += 1
+            elif tk.kind == "PUNCT" and tk.value == ")":
+                depth = max(0, depth - 1)
+            elif (
+                depth == 1
+                and tk.kind == "IDENT"
+                and not tk.quoted
+                and k + 2 < n
+                and stmt[k + 1].kind == "OP"
+                and stmt[k + 1].value == "="
+            ):
+                opt = norm_ident(tk)
+                if opt in allowed_opts:
+                    parts, malformed = _parse_option_idents(stmt, k + 2)
+                    out.append((opt, parts, malformed, stmt[k + 2].line))
+    return out
 
 
 def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]]:
@@ -579,6 +656,29 @@ def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]
                                     k = next_k
                                     continue
                             k += 1
+                elif tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
+                    # Base type: CREATE TYPE name (input = ..., output = ..., element = ..., like = ...)
+                    depth = 0
+                    for k in range(tpos, n):
+                        tk = stmt[k]
+                        if tk.kind == "PUNCT" and tk.value == "(":
+                            depth += 1
+                        elif tk.kind == "PUNCT" and tk.value == ")":
+                            depth = max(0, depth - 1)
+                            if depth == 0:
+                                break
+                        elif (
+                            depth == 1
+                            and tk.kind == "IDENT"
+                            and not tk.quoted
+                            and k + 2 < n
+                            and stmt[k + 1].kind == "OP"
+                            and stmt[k + 1].value == "="
+                            and norm_ident(tk) in ("element", "like")
+                        ):
+                            ref_type = _parse_range_type_arg(stmt, k + 2)
+                            if ref_type:
+                                out.append((host_obj, ref_type, stmt[k + 2].line))
             elif target == "domain":
                 _, host_obj, tpos = parse_dotted_target(stmt, j + 1)
                 if not host_obj:
@@ -700,13 +800,35 @@ def _collect_view_names_from_stmt(stmt: list[Token]) -> list[str]:
     return out
 
 
+def _propagate_taint_set(
+    taint_set: set[str],
+    type_hosts: dict[str, set[str]],
+    start_obj: str,
+) -> None:
+    """Transitively add `start_obj`, its array `_<obj>`, and all dependent hosts into `taint_set`."""
+    if not start_obj:
+        return
+    worklist = [start_obj]
+    seen: set[str] = set()
+    while worklist:
+        cur = worklist.pop()
+        if cur in seen:
+            continue
+        seen.add(cur)
+        taint_set.add(cur)
+        taint_set.add(f"_{cur}")
+        for dep in type_hosts.get(cur, ()):
+            worklist.append(dep)
+
+
 @dataclasses.dataclass
 class SchemaAuditState:
-    """Cumulative cross-migration schema tracking state for Invariant 4."""
+    """Cumulative cross-migration schema tracking state for Invariants 2 & 4."""
 
     table_coloc: dict[str, set[str]]
     type_hosts: dict[str, set[str]]
     dynamic_j_row_types: set[str]
+    spatial_types: set[str] = dataclasses.field(default_factory=set)
 
     @classmethod
     def empty(cls, person_tables: frozenset[str] = BASELINE_PERSON_TABLES) -> SchemaAuditState:
@@ -714,6 +836,7 @@ class SchemaAuditState:
             table_coloc={tbl: {"person"} for tbl in person_tables},
             type_hosts={},
             dynamic_j_row_types=set(),
+            spatial_types=set(),
         )
 
     def clone(self) -> SchemaAuditState:
@@ -721,6 +844,7 @@ class SchemaAuditState:
             table_coloc={k: set(v) for k, v in self.table_coloc.items()},
             type_hosts={k: set(v) for k, v in self.type_hosts.items()},
             dynamic_j_row_types=set(self.dynamic_j_row_types),
+            spatial_types=set(self.spatial_types),
         )
 
     @property
@@ -746,10 +870,12 @@ def _advance_schema_state_stmt(stmt: list[Token], state: SchemaAuditState) -> No
                 discard,
             )
         if old_name in _J_ROW_TYPES or old_name in state.dynamic_j_row_types:
-            state.dynamic_j_row_types.add(new_name)
-            state.dynamic_j_row_types.add(f"_{new_name}")
+            _propagate_taint_set(state.dynamic_j_row_types, state.type_hosts, new_name)
+        if old_name in FORBIDDEN_BASE_TYPES or old_name in state.spatial_types:
+            _propagate_taint_set(state.spatial_types, state.type_hosts, new_name)
     for tbl, col_raw, col_line in _collect_table_columns_from_stmt(stmt):
         _record_table_col(state.table_coloc, state.type_hosts, tbl, col_raw, col_line, discard)
+    effective_j_rows = _J_ROW_TYPES | state.dynamic_j_row_types
     for host_obj, ref_type, ref_line in _collect_type_refs_from_stmt(stmt):
         base_type = ref_type.lstrip("_") if ref_type.startswith("_") else ref_type
         state.type_hosts.setdefault(ref_type, set()).add(host_obj)
@@ -765,9 +891,23 @@ def _advance_schema_state_stmt(stmt: list[Token], state: SchemaAuditState) -> No
                 "",
                 discard,
             )
+        if (
+            ref_type in _JSON_TYPES
+            or base_type in _JSON_TYPES
+            or ref_type in effective_j_rows
+            or base_type in effective_j_rows
+        ):
+            _propagate_taint_set(state.dynamic_j_row_types, state.type_hosts, host_obj)
+            effective_j_rows = _J_ROW_TYPES | state.dynamic_j_row_types
+        if (
+            ref_type in FORBIDDEN_BASE_TYPES
+            or base_type in FORBIDDEN_BASE_TYPES
+            or ref_type in state.spatial_types
+            or base_type in state.spatial_types
+        ):
+            _propagate_taint_set(state.spatial_types, state.type_hosts, host_obj)
     for view_name in _collect_view_names_from_stmt(stmt):
-        state.dynamic_j_row_types.add(view_name)
-        state.dynamic_j_row_types.add(f"_{view_name}")
+        _propagate_taint_set(state.dynamic_j_row_types, state.type_hosts, view_name)
 
 
 def _advance_schema_state_sql(sql: str, state: SchemaAuditState, depth: int = 0) -> None:
@@ -877,7 +1017,34 @@ def _is_unary_op_position(code_tokens: list[Token], idx: int) -> bool:
     return False
 
 
-def _check_invariant_2(code_tokens: list[Token], legacy_idents: frozenset[str], violations: list[str]) -> None:
+def _check_inv2_symbol(
+    name: str,
+    line: int,
+    legacy_idents: frozenset[str],
+    spatial_types: set[str],
+    context: str,
+    violations: list[str],
+) -> None:
+    if name in legacy_idents:
+        return
+    base = name.lstrip("_") if name.startswith("_") else name
+    if name in FORBIDDEN_BASE_TYPES or base in FORBIDDEN_BASE_TYPES:
+        violations.append(f"L{line} [Inv2]: forbidden spatial/network type {name!r}{context}")
+    elif name in spatial_types or base in spatial_types:
+        violations.append(f"L{line} [Inv2]: forbidden spatial/network-derived type {name!r}{context}")
+    elif (
+        name in FORBIDDEN_SPATIAL_NET_FUNCS
+        or any(name.startswith(p) for p in FORBIDDEN_SPATIAL_NET_PREFIXES)
+    ):
+        violations.append(f"L{line} [Inv2]: forbidden spatial/network function {name!r}{context}")
+
+
+def _check_invariant_2(
+    code_tokens: list[Token],
+    legacy_idents: frozenset[str],
+    spatial_types: set[str],
+    violations: list[str],
+) -> None:
     for idx, tok in enumerate(code_tokens):
         if tok.kind == "OP":
             if tok.value in FORBIDDEN_SPATIAL_NET_OPS:
@@ -887,13 +1054,24 @@ def _check_invariant_2(code_tokens: list[Token], legacy_idents: frozenset[str], 
             continue
         if tok.kind != "IDENT":
             continue
-        name = normalize_ident(tok.value)
-        if name in legacy_idents:
+        _check_inv2_symbol(normalize_ident(tok.value), tok.line, legacy_idents, spatial_types, "", violations)
+
+
+def _check_invariant_2_stmt(
+    stmt: list[Token],
+    legacy_idents: frozenset[str],
+    spatial_types: set[str],
+    violations: list[str],
+) -> None:
+    """Enforce Invariant 2 on PG18 `Sconst` / identifier option values in TYPE/AGGREGATE/OPERATOR DDL."""
+    for opt, parts, malformed, opt_line in _collect_ddl_option_symbols(stmt):
+        if malformed:
+            violations.append(f"L{opt_line} [Inv2]: malformed DDL option {opt!r} value (fail-closed)")
             continue
-        if name in FORBIDDEN_BASE_TYPES:
-            violations.append(f"L{tok.line} [Inv2]: forbidden spatial/network type {name!r}")
-        elif name in FORBIDDEN_SPATIAL_NET_FUNCS or any(name.startswith(p) for p in FORBIDDEN_SPATIAL_NET_PREFIXES):
-            violations.append(f"L{tok.line} [Inv2]: forbidden spatial/network function {name!r}")
+        for name in parts:
+            _check_inv2_symbol(
+                name, opt_line, legacy_idents, spatial_types, f" in option {opt!r}", violations
+            )
 
 
 def _is_type_cast_target(tokens: list[Token], k: int) -> bool:
@@ -980,6 +1158,7 @@ def _check_invariant_4_stmt(
     table_coloc: dict[str, set[str]],
     type_hosts: dict[str, set[str]],
     dynamic_j_row_types: set[str],
+    spatial_types: set[str],
     violations: list[str],
 ) -> None:
     if not stmt:
@@ -1001,14 +1180,16 @@ def _check_invariant_4_stmt(
                 violations,
             )
         if old_name in _J_ROW_TYPES or old_name in dynamic_j_row_types:
-            dynamic_j_row_types.add(new_name)
-            dynamic_j_row_types.add(f"_{new_name}")
+            _propagate_taint_set(dynamic_j_row_types, type_hosts, new_name)
+        if old_name in FORBIDDEN_BASE_TYPES or old_name in spatial_types:
+            _propagate_taint_set(spatial_types, type_hosts, new_name)
 
     # 4a'. Person-place column/attribute co-location across CREATE/ALTER TABLE and TYPE
     for tbl, col_raw, col_line in _collect_table_columns_from_stmt(stmt):
         _record_table_col(table_coloc, type_hosts, tbl, col_raw, col_line, violations)
 
-    # 4a''. Propagate person/place tags through composite/domain/range type references (forward & reverse)
+    # 4a''. Propagate person/place, JSONB/J-row, and spatial taint through type/column references
+    effective_j_rows = _J_ROW_TYPES | dynamic_j_row_types
     for host_obj, ref_type, ref_line in _collect_type_refs_from_stmt(stmt):
         base_type = ref_type.lstrip("_") if ref_type.startswith("_") else ref_type
         type_hosts.setdefault(ref_type, set()).add(host_obj)
@@ -1024,6 +1205,43 @@ def _check_invariant_4_stmt(
                 f"via composite type {ref_type!r}",
                 violations,
             )
+        if ref_type in _JSON_TYPES or base_type in _JSON_TYPES:
+            _propagate_taint_set(dynamic_j_row_types, type_hosts, host_obj)
+            effective_j_rows = _J_ROW_TYPES | dynamic_j_row_types
+            if not allow_pinned_jsonb:
+                violations.append(
+                    f"L{ref_line} [Inv4]: unpinned {ref_type!r} in type/column reference on {host_obj!r}"
+                )
+        elif ref_type in effective_j_rows or base_type in effective_j_rows:
+            _propagate_taint_set(dynamic_j_row_types, type_hosts, host_obj)
+            effective_j_rows = _J_ROW_TYPES | dynamic_j_row_types
+            if not allow_pinned_jsonb:
+                violations.append(
+                    f"L{ref_line} [Inv4]: unpinned J-row type {ref_type!r} in type/column reference on {host_obj!r}"
+                )
+        if (
+            ref_type in FORBIDDEN_BASE_TYPES
+            or base_type in FORBIDDEN_BASE_TYPES
+            or ref_type in spatial_types
+            or base_type in spatial_types
+        ):
+            if ref_type in spatial_types or base_type in spatial_types:
+                violations.append(
+                    f"L{ref_line} [Inv2]: forbidden spatial/network-derived type {ref_type!r} on {host_obj!r}"
+                )
+            _propagate_taint_set(spatial_types, type_hosts, host_obj)
+
+    # 4a'''. Enforce Inv4 JSONB/J-row ratchet on DDL Sconst/IDENT type options (AGGREGATE/OPERATOR)
+    if not allow_pinned_jsonb:
+        for opt, parts, _, opt_line in _collect_ddl_option_symbols(stmt):
+            if opt not in ("stype", "mstype", "leftarg", "rightarg") or not parts:
+                continue
+            ref = parts[-1]
+            base = ref.lstrip("_") if ref.startswith("_") else ref
+            if ref in _JSON_TYPES or base in _JSON_TYPES:
+                violations.append(f"L{opt_line} [Inv4]: unpinned {ref!r} in DDL option {opt!r}")
+            elif ref in effective_j_rows or base in effective_j_rows:
+                violations.append(f"L{opt_line} [Inv4]: unpinned J-row type {ref!r} in DDL option {opt!r}")
 
     # 4b. Unpinned %TYPE / %ROWTYPE indirection forbidden (can smuggle JSONB/J-row types)
     for i in range(1, len(stmt)):
@@ -1245,6 +1463,7 @@ def _walk_scope(
     table_coloc: dict[str, set[str]],
     type_hosts: dict[str, set[str]],
     dynamic_j_row_types: set[str],
+    spatial_types: set[str],
     violations: list[str],
 ) -> None:
     if depth > 4:
@@ -1253,7 +1472,7 @@ def _walk_scope(
     legacy = frozenset(({"family"} if "F" in flags else set()) | ({"box"} if "B" in flags else set()))
     _check_invariant_1(tokens, ("C" in flags) and is_top_level, violations)
     code_tokens = [t for t in tokens if t.kind != "COMMENT"]
-    _check_invariant_2(code_tokens, legacy, violations)
+    _check_invariant_2(code_tokens, legacy, spatial_types, violations)
     atomic_depth = 0
     for stmt in split_statements(code_tokens):
         for idx in range(len(stmt) - 1):
@@ -1263,6 +1482,7 @@ def _walk_scope(
             ):
                 atomic_depth += 1
         bodies = extract_routine_bodies(stmt)
+        _check_invariant_2_stmt(stmt, legacy, spatial_types, violations)
         _check_invariant_4_stmt(
             stmt,
             in_plpgsql_body=in_plpgsql_body and atomic_depth == 0,
@@ -1270,6 +1490,7 @@ def _walk_scope(
             table_coloc=table_coloc,
             type_hosts=type_hosts,
             dynamic_j_row_types=dynamic_j_row_types,
+            spatial_types=spatial_types,
             violations=violations,
         )
         if (
@@ -1295,6 +1516,7 @@ def _walk_scope(
                 table_coloc=table_coloc,
                 type_hosts=type_hosts,
                 dynamic_j_row_types=dynamic_j_row_types,
+                spatial_types=spatial_types,
                 violations=violations,
             )
 
@@ -1318,6 +1540,7 @@ def _audit_sql_with_state(filename: str, sql: str, state: SchemaAuditState) -> l
         table_coloc=state.table_coloc,
         type_hosts=state.type_hosts,
         dynamic_j_row_types=state.dynamic_j_row_types,
+        spatial_types=state.spatial_types,
         violations=violations,
     )
     return violations
@@ -2045,6 +2268,113 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
         # [P2-2] U+FFFC Object Replacement Character stripped in _INVISIBLE_FILLERS
         self._assert_rejected('ALTER TABLE spine.events ADD COLUMN "room\ufffc_id" text;', "[Inv4]")
         self._assert_rejected('CREATE TABLE spine.t (id uuid, "lat\ufffcitude" text);', "[Inv1]")
+
+    def test_sidekick_r2_sconst_type_options_and_taint_propagation(self) -> None:
+        # All 6 Side-Kick R2 witnesses (cross-migration and single-migration)
+        inv2_seq_witnesses = [
+            [
+                ("0001_a.sql", "CREATE TYPE spine.net_span AS RANGE (subtype = 'inet');"),
+                ("0002_b.sql", "CREATE TABLE spine.t (span spine.net_span);"),
+            ],
+            [
+                ("0001_a.sql", "CREATE TYPE spine.net_span AS RANGE (subtype = 'cidr');"),
+                ("0002_b.sql", "CREATE TABLE spine.t (span spine.net_span);"),
+            ],
+            [
+                ("0001_a.sql", "CREATE TYPE spine.net_span AS RANGE (subtype = 'pg_catalog.inet');"),
+            ],
+            [
+                ("0001_a.sql", "CREATE TYPE spine.pt_span AS RANGE (subtype = 'point');"),
+            ],
+        ]
+        for seq in inv2_seq_witnesses:
+            res = audit_migration_sequence(seq)
+            self.assertTrue(
+                res["0001_a.sql"] and any("[Inv2]" in v for v in res["0001_a.sql"]),
+                f"Expected [Inv2] on 0001_a.sql for {seq}, got: {res}",
+            )
+            if "0002_b.sql" in res:
+                self.assertTrue(
+                    res["0002_b.sql"] and any("[Inv2]" in v for v in res["0002_b.sql"]),
+                    f"Expected [Inv2] taint propagation on 0002_b.sql for {seq}, got: {res}",
+                )
+
+        inv4_seq_witnesses = [
+            [
+                ("0001_a.sql", "CREATE TYPE spine.bag_span AS RANGE (subtype = 'jsonb');"),
+                ("0002_b.sql", "CREATE TABLE spine.t (bag spine.bag_span);"),
+            ],
+            [
+                ("0001_a.sql", "CREATE TYPE spine.ev_span AS RANGE (subtype = 'spine.events');"),
+                ("0002_b.sql", "CREATE TABLE spine.t (ev spine.ev_span);"),
+            ],
+            # Multirange (explicit & default) + RENAME TO + SET SCHEMA cross-migration propagation
+            [
+                ("0001_a.sql", "CREATE TYPE spine.bag_span AS RANGE (subtype = 'pg_catalog.jsonb', multirange_type_name = 'spine.bag_mr');"),
+                ("0002_b.sql", "ALTER TYPE spine.bag_mr RENAME TO bag_mr2;"),
+                ("0003_c.sql", "CREATE TABLE spine.t (bag spine.bag_mr2);"),
+            ],
+            [
+                ("0001_a.sql", "CREATE TYPE spine.ev_range AS RANGE (subtype = '\"spine\".\"events\"');"),
+                ("0002_b.sql", "ALTER TYPE spine.ev_multirange SET SCHEMA public;"),
+                ("0003_c.sql", "CREATE TABLE public.t (ev public.ev_multirange);"),
+            ],
+            # Composite jsonb -> range -> table chain
+            [
+                ("0001_a.sql", "CREATE TYPE spine.j_wrap AS (j jsonb);"),
+                ("0002_b.sql", "CREATE TYPE spine.j_rng AS RANGE (subtype = 'spine.j_wrap');"),
+                ("0003_c.sql", "CREATE TABLE spine.t (jr spine.j_rng_multirange);"),
+            ],
+            # Base type element = 'jsonb' -> table chain
+            [
+                ("0001_a.sql", "CREATE TYPE spine.j_base (input = textin, output = textout, element = 'jsonb');"),
+                ("0002_b.sql", "CREATE TABLE spine.t (jb spine.j_base);"),
+            ],
+        ]
+        for seq in inv4_seq_witnesses:
+            res = audit_migration_sequence(seq)
+            self.assertTrue(
+                res["0001_a.sql"] and any("[Inv4]" in v for v in res["0001_a.sql"]),
+                f"Expected [Inv4] on 0001_a.sql for {seq}, got: {res}",
+            )
+            last_fn = seq[-1][0]
+            self.assertTrue(
+                res[last_fn] and any("[Inv4]" in v for v in res[last_fn]),
+                f"Expected [Inv4] propagation on {last_fn} for {seq}, got: {res}",
+            )
+
+        # Adjacent Sconst / escape / opclass / base-type / ALTER TYPE / AGGREGATE / OPERATOR variants
+        for sql in (
+            "CREATE TYPE spine.net_span AS RANGE (subtype = E'\\x69net');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = $$pg_catalog.inet$$);",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = U&'\\0069net');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = 'pg_catalog.\"in\u200bet\"');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = 'pg_catalog.in\u0435t');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = 'inet[]');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = '_inet');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = text, subtype_diff = 'network_sub');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = text, subtype_opclass = 'gist_geometry_ops_2d');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = text, subtype_opclass = 'inet_ops');",
+            "CREATE TYPE spine.b_type (input = textin, output = textout, like = 'inet');",
+            "CREATE TYPE spine.b_type (input = 'point_in', output = 'point_out');",
+            "ALTER TYPE spine.b_type SET (receive = 'point_recv');",
+            "CREATE TYPE spine.net_span AS RANGE (subtype = '');",
+            "CREATE AGGREGATE spine.bad_agg(text) (sfunc = 'inet_merge', stype = 'inet');",
+            "CREATE OPERATOR spine.@@# (procedure = 'network_sub', leftarg = 'inet', rightarg = 'inet');",
+        ):
+            self._assert_rejected(sql, "[Inv2]")
+
+        for sql in (
+            "CREATE TYPE spine.bag_span AS RANGE (subtype = E'\\x6asonb');",
+            "CREATE TYPE spine.bag_span AS RANGE (subtype = $$pg_catalog.jsonb$$);",
+            "CREATE TYPE spine.bag_span AS RANGE (subtype = 'pg_catalog.\"jsonb\"');",
+            "CREATE TYPE spine.bag_span AS RANGE (subtype = 'js\u043enb');",
+            "CREATE TYPE spine.bag_span AS RANGE (subtype = '_jsonb');",
+            "CREATE TYPE spine.b_type (input = textin, output = textout, like = 'jsonb');",
+            "CREATE AGGREGATE spine.bad_agg(text) (sfunc = 'textcat', stype = 'jsonb');",
+            "CREATE OPERATOR spine.=== (procedure = 'texteq', leftarg = 'jsonb', rightarg = 'text');",
+        ):
+            self._assert_rejected(sql, "[Inv4]")
 
 
 if __name__ == "__main__":
