@@ -68,11 +68,16 @@ import re
 import unicodedata
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 import psycopg
 from pydantic import BaseModel, ConfigDict
+
+_ONE_DAY = timedelta(days=1)
+_PgTransactionStatus = psycopg.pq.TransactionStatus
+_TX_IDLE = _PgTransactionStatus.IDLE
+_TX_INTRANS = _PgTransactionStatus.INTRANS
 
 # THE VERIFIER'S OWN CANONICALIZER, IMPORTED RATHER THAN RE-TYPED. It is
 # private by name and that is the point of naming it here: `store/fold.py`
@@ -440,6 +445,14 @@ def _canonical_seat_ref(raw: object) -> str | None:
     return parts[0] if parts is not None else None
 
 
+def _tx_status_label(tx_status: object) -> str:
+    if type(tx_status) is _PgTransactionStatus:
+        return tx_status.name
+    if tx_status is None:
+        return "None"
+    return f"invalid({type(tx_status).__name__})"
+
+
 @contextmanager
 def _read_snapshot(conn):
     """Run all ledger queries inside ONE atomic MVCC snapshot.
@@ -449,25 +462,27 @@ def _read_snapshot(conn):
     - `INTRANS`: joins the caller's open transaction and yields `(cur, False)`
       so callers fold W6-3 and `spine.events` into ONE CTE SQL statement
       (single MVCC snapshot even under `READ COMMITTED`).
-    - Any other status (`INERROR`, `UNKNOWN`, `ACTIVE`, or missing): fails
-      closed with `RuntimeError`.
+    - Any other status (`INERROR`, `UNKNOWN`, `ACTIVE`, closed, missing, or
+      non-`TransactionStatus` spoof): fails closed with `RuntimeError`.
     """
+    if getattr(conn, "closed", None) is True:
+        raise RuntimeError("ledger read refused: connection is closed")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
-    if tx_status == psycopg.pq.TransactionStatus.IDLE:
+    if type(tx_status) is _PgTransactionStatus and tx_status is _TX_IDLE:
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
                 )
                 yield cur, True
-    elif tx_status == psycopg.pq.TransactionStatus.INTRANS:
+    elif type(tx_status) is _PgTransactionStatus and tx_status is _TX_INTRANS:
         with conn.cursor() as cur:
             yield cur, False
     else:
         raise RuntimeError(
-            f"ledger read refused: connection transaction_status is "
-            f"{tx_status!r} (expected IDLE or INTRANS)"
+            "ledger read refused: connection transaction_status is "
+            f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
         )
 
 
@@ -972,12 +987,30 @@ def read_ledger_as_recorded(conn, *, tenant_id: str, card_id: str,
                 "tenant_id must be a valid UUID "
                 "(hyphenated, 32-hex, or braced)"
             ) from None
-        if (not isinstance(recorded_before, datetime)
-                or recorded_before.tzinfo is None
-                or recorded_before.utcoffset() is None):
+        if type(recorded_before) is not datetime or recorded_before.tzinfo is None:
             raise ValueError("recorded_before requires a timezone-aware timestamp")
         try:
-            cutoff = recorded_before.astimezone(timezone.utc)
+            offset = recorded_before.utcoffset()
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(
+                "recorded_before requires a timezone-aware timestamp"
+            ) from None
+        if type(offset) is not timedelta or not (-_ONE_DAY < offset < _ONE_DAY):
+            raise ValueError("recorded_before requires a timezone-aware timestamp")
+        try:
+            cutoff = (
+                datetime(
+                    recorded_before.year,
+                    recorded_before.month,
+                    recorded_before.day,
+                    recorded_before.hour,
+                    recorded_before.minute,
+                    recorded_before.second,
+                    recorded_before.microsecond,
+                    tzinfo=timezone.utc,
+                )
+                - offset
+            )
         except OverflowError:
             raise ValueError("recorded_before overflows UTC datetime range") from None
         try:

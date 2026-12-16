@@ -95,6 +95,7 @@ try:
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
 
@@ -394,52 +395,192 @@ ORDER BY n.created_at, n.notice_id
 """
 
 
+# Single atomic CTE for `INTRANS` callers (possibly `READ COMMITTED`) combining
+# `spine.cards`, `spine.audiences`, `_IN_FLIGHT_SQL` (notices/approvals/
+# impact_snapshots/outbox/delivery_projections), `spine.escalation_tasks`, and
+# both `spine.event_staging` reads into ONE MVCC snapshot (#3441).
+_HOLDS_INTRANS_CTE = f"""
+WITH card_row AS (
+    SELECT c.overlay, c.base
+    FROM spine.cards c
+    WHERE c.tenant_id = %(t)s AND c.card_id = %(c)s
+)
+SELECT
+    c.overlay,
+    c.base,
+    COALESCE((
+        SELECT jsonb_agg(
+            jsonb_build_object('audience_idx', a.audience_idx, 'status', a.status)
+            ORDER BY a.audience_idx
+        )
+        FROM spine.audiences a
+        WHERE a.tenant_id = %(t)s AND a.card_id = %(c)s
+          AND a.status = 'unserved'
+    ), '[]'::jsonb) AS unserved_json,
+    COALESCE((
+        SELECT jsonb_agg(
+            jsonb_build_object(
+                'notice_id', n.notice_id::text,
+                'audience_idx', n.audience_idx,
+                'state', n.state,
+                'approver_ref', a.approver_ref,
+                'artifact', a.artifact,
+                'verified_harm_correction',
+                    COALESCE(n.harm_correction AND s.harm_correction, FALSE),
+                'aggregate_cap_hold_raw', ob.aggregate_cap_hold_raw,
+                'outbox_state', ob.outbox_state,
+                'queued_count', COALESCE((
+                    SELECT count(*) FROM spine.delivery_projections d
+                    WHERE d.tenant_id = n.tenant_id
+                      AND d.notice_id = n.notice_id
+                      AND d.state = 'queued'
+                ), 0)
+            )
+            ORDER BY n.created_at, n.notice_id
+        )
+        FROM spine.notices n
+        LEFT JOIN spine.approvals a
+               ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id
+              AND a.card_id = n.card_id
+        LEFT JOIN spine.impact_snapshots s
+               ON s.tenant_id = n.tenant_id AND s.card_id = n.card_id
+              AND s.snapshot_id = {_SNAPSHOT_UUID}
+        {OUTBOX_CAP_HOLD_LATERAL}
+        WHERE n.tenant_id = %(t)s AND n.card_id = %(c)s
+          AND n.state = ANY(%(states)s)
+    ), '[]'::jsonb) AS in_flight_json,
+    COALESCE((
+        SELECT jsonb_agg(
+            jsonb_build_object(
+                'task_id', t.task_id::text,
+                'kind', t.kind,
+                'opened_at', t.opened_at
+            )
+            ORDER BY t.opened_at
+        )
+        FROM spine.escalation_tasks t
+        WHERE t.tenant_id = %(t)s AND t.card_id = %(c)s
+          AND t.resolved_at IS NULL
+    ), '[]'::jsonb) AS open_tasks_json,
+    EXISTS(
+        SELECT 1 FROM spine.event_staging a
+        JOIN spine.event_staging d
+          ON d.tenant_id = a.tenant_id AND d.card_id = a.card_id
+        WHERE a.tenant_id = %(t)s AND a.card_id = %(c)s
+          AND a.literal = 'redirect.contact_attempted'
+          AND a.payload->>'variant' = 'human_recorded'
+          AND d.literal = 'redirect.deflection_sealed'
+          AND d.payload->>'surface' = 'member_web'
+          AND d.staging_seq > a.staging_seq
+    ) AS rendered_late,
+    (
+        SELECT COUNT(*) FROM spine.event_staging e
+        WHERE e.tenant_id = %(t)s AND e.card_id = %(c)s
+          AND e.literal = 'redirect.contact_attempted'
+    ) AS attempt_count
+FROM card_row c
+"""
+
+
+def _tx_status_label(tx_status: object) -> str:
+    if _PgTransactionStatus is not None and type(tx_status) is _PgTransactionStatus:
+        return tx_status.name
+    if tx_status is None:
+        return "None"
+    return f"invalid({type(tx_status).__name__})"
+
+
 @contextmanager
 def _read_snapshot(conn):
     """Run all holds queries inside ONE atomic snapshot without leaking an open
-    transaction (#3172).
+    transaction (#3172, #3441).
 
+    Yields ``single_tx_snapshot: bool``:
     - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ READ ONLY``
-      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
-      ``IDLE`` on both normal return and exception (including ``LookupError``
-      and ``ValueError``).
-    - ``INTRANS`` (caller-owned transaction, e.g. ``disposition_read``) or
-      ``autocommit=True``: runs directly on ``conn`` without nesting ``BEGIN``
-      or ``SET TRANSACTION``.
-    - Offline test doubles without ``conn.info.transaction_status``: runs
-      directly on ``conn``.
-    - Any other live psycopg status (``INERROR``, ``ACTIVE``, ``UNKNOWN``):
-      fails closed with ``RuntimeError``.
+      transaction via ``conn.transaction()`` and yields ``True``, returning
+      ``conn`` cleanly to ``IDLE`` on both normal return and exception
+      (including ``LookupError`` and ``ValueError``).
+    - ``autocommit=True`` + ``IDLE`` or offline test doubles without
+      ``conn.info`` (``info is None``): runs directly on ``conn`` and yields
+      ``True``.
+    - ``INTRANS`` (caller-owned transaction, e.g. ``disposition_read`` or
+      ``READ COMMITTED`` callers): joins without nesting ``BEGIN`` or
+      ``SET TRANSACTION`` and yields ``False`` so direct holds queries execute
+      as ONE atomic CTE SQL statement.
+    - Closed connections, connections with ``conn.info`` present whose
+      ``transaction_status`` is missing/``None`` or not an exact
+      ``TransactionStatus`` enum member, or any other live status (``INERROR``,
+      ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
     """
+    if getattr(conn, "closed", None) is True:
+        raise RuntimeError("holds read refused: connection is closed")
     info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None)
-    if tx_status is None or _TX_IDLE is None:
-        yield
+    if info is None or _PgTransactionStatus is None:
+        yield True
         return
-    if tx_status == _TX_IDLE:
-        if getattr(conn, "autocommit", False):
-            yield
+    tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is _PgTransactionStatus and tx_status is _TX_IDLE:
+        if getattr(conn, "autocommit", None) is True:
+            yield True
             return
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
                     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
                 )
-            yield
+            yield True
         return
-    if tx_status == _TX_INTRANS:
-        yield
+    if type(tx_status) is _PgTransactionStatus and tx_status is _TX_INTRANS:
+        yield False
         return
     raise RuntimeError(
-        f"holds read refused: connection transaction_status is "
-        f"{tx_status!r} (expected IDLE or INTRANS)"
+        "holds read refused: connection transaction_status is "
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
     )
+
+
+def _project_in_flight_row(
+    *,
+    nid,
+    aud_idx,
+    nstate,
+    approver_ref,
+    artifact,
+    verified_harm_correction,
+    raw_hold,
+    outbox_state,
+    queued_count,
+    in_flight: list[NoticeHold],
+    cap_holds: list[AggregateCapHoldRow],
+) -> None:
+    in_flight.append(NoticeHold(
+        notice_id=str(nid), audience_idx=aud_idx, state=nstate))
+    if raw_hold is not None:
+        parsed = parse_aggregate_cap_hold(
+            raw_hold,
+            approver_ref=approver_ref,
+            artifact=artifact,
+            notice_state=nstate,
+            outbox_state=outbox_state,
+            queued_count=queued_count if type(queued_count) is int else 0,
+            verified_harm_correction=(verified_harm_correction is True),
+        )
+        if parsed is not None:
+            cap_holds.append(AggregateCapHoldRow(
+                notice_id=str(nid),
+                audience_idx=aud_idx,
+                state=nstate,
+                held_at=parsed.held_at,
+                cap=parsed.cap,
+                combined_count=parsed.combined_count,
+                window_seconds=parsed.window_seconds,
+            ))
 
 
 def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
     """The four clauses for one card. Raises `LookupError` when no card row
     is readable in this tenant — the caller turns that into ONE flat 404."""
-    with _read_snapshot(conn):
+    with _read_snapshot(conn) as single_tx_snapshot:
         with conn.cursor() as cur:
             # PROVE THE SESSION MAY SEE THIS TENANT BEFORE VALIDATING `card_id`
             # OR READING ANY ROW (#3168): the app connects as `postgres`
@@ -461,55 +602,101 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
                 wanted = require_canonical_uuid(card_id, field="card_id")
             except ValueError:
                 raise LookupError("card_not_found") from None
-            cur.execute(
-                "SELECT overlay, base FROM spine.cards "
-                "WHERE tenant_id = %s AND card_id = %s", (tenant_id, wanted))
-            card = cur.fetchone()
-            if card is None:
-                raise LookupError("card_not_found")
-            cur.execute(
-                "SELECT audience_idx, status FROM spine.audiences "
-                "WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' "
-                "ORDER BY audience_idx", (tenant_id, wanted))
-            unserved = [AudienceHold(audience_idx=i, status=s)
-                        for i, s in cur.fetchall()]
-            cur.execute(
-                _IN_FLIGHT_SQL,
-                {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
-            )
             in_flight: list[NoticeHold] = []
             cap_holds: list[AggregateCapHoldRow] = []
-            for (nid, aud_idx, nstate, approver_ref, artifact,
-                 verified_harm_correction, raw_hold, outbox_state,
-                 queued_count) in cur.fetchall():
-                in_flight.append(NoticeHold(
-                    notice_id=str(nid), audience_idx=aud_idx, state=nstate))
-                if raw_hold is not None:
-                    parsed = parse_aggregate_cap_hold(
-                        raw_hold,
+            if single_tx_snapshot:
+                cur.execute(
+                    "SELECT overlay, base FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s", (tenant_id, wanted))
+                card = cur.fetchone()
+                if card is None:
+                    raise LookupError("card_not_found")
+                cur.execute(
+                    "SELECT audience_idx, status FROM spine.audiences "
+                    "WHERE tenant_id = %s AND card_id = %s AND status = 'unserved' "
+                    "ORDER BY audience_idx", (tenant_id, wanted))
+                unserved = [AudienceHold(audience_idx=i, status=s)
+                            for i, s in cur.fetchall()]
+                cur.execute(
+                    _IN_FLIGHT_SQL,
+                    {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
+                )
+                for (nid, aud_idx, nstate, approver_ref, artifact,
+                     verified_harm_correction, raw_hold, outbox_state,
+                     queued_count) in cur.fetchall():
+                    _project_in_flight_row(
+                        nid=nid,
+                        aud_idx=aud_idx,
+                        nstate=nstate,
                         approver_ref=approver_ref,
                         artifact=artifact,
-                        notice_state=nstate,
+                        verified_harm_correction=verified_harm_correction,
+                        raw_hold=raw_hold,
                         outbox_state=outbox_state,
-                        queued_count=int(queued_count or 0),
-                        verified_harm_correction=bool(verified_harm_correction),
+                        queued_count=queued_count,
+                        in_flight=in_flight,
+                        cap_holds=cap_holds,
                     )
-                    if parsed is not None:
-                        cap_holds.append(AggregateCapHoldRow(
-                            notice_id=str(nid),
-                            audience_idx=aud_idx,
-                            state=nstate,
-                            held_at=parsed.held_at,
-                            cap=parsed.cap,
-                            combined_count=parsed.combined_count,
-                            window_seconds=parsed.window_seconds,
-                        ))
-            cur.execute(
-                "SELECT task_id, kind, opened_at FROM spine.escalation_tasks "
-                "WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL "
-                "ORDER BY opened_at", (tenant_id, wanted))
-            open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
-                          for t, k, o in cur.fetchall()]
+                cur.execute(
+                    "SELECT task_id, kind, opened_at FROM spine.escalation_tasks "
+                    "WHERE tenant_id = %s AND card_id = %s AND resolved_at IS NULL "
+                    "ORDER BY opened_at", (tenant_id, wanted))
+                open_tasks = [TaskHold(task_id=str(t), kind=k, opened_at=o)
+                              for t, k, o in cur.fetchall()]
+                cur.execute(
+                    "SELECT EXISTS(SELECT 1 FROM spine.event_staging a "
+                    "JOIN spine.event_staging d ON d.tenant_id = a.tenant_id "
+                    "AND d.card_id = a.card_id "
+                    "WHERE a.tenant_id = %s AND a.card_id = %s "
+                    "AND a.literal = 'redirect.contact_attempted' "
+                    "AND a.payload->>'variant' = 'human_recorded' "
+                    "AND d.literal = 'redirect.deflection_sealed' "
+                    "AND d.payload->>'surface' = 'member_web' "
+                    "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
+                rendered_late = cur.fetchone()[0]
+                cur.execute(
+                    "SELECT COUNT(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND literal = 'redirect.contact_attempted'", (tenant_id, wanted))
+                attempt_count = int(cur.fetchone()[0])
+            else:
+                cur.execute(
+                    _HOLDS_INTRANS_CTE,
+                    {"t": tenant_id, "c": wanted, "states": _IN_FLIGHT},
+                )
+                snap = cur.fetchone()
+                if snap is None:
+                    raise LookupError("card_not_found")
+                (overlay, base, unserved_json, in_flight_json,
+                 open_tasks_json, rendered_late, raw_attempt_count) = snap
+                card = (overlay, base)
+                unserved = [
+                    AudienceHold(audience_idx=row["audience_idx"], status=row["status"])
+                    for row in (unserved_json or ())
+                ]
+                for row in (in_flight_json or ()):
+                    _project_in_flight_row(
+                        nid=row["notice_id"],
+                        aud_idx=row["audience_idx"],
+                        nstate=row["state"],
+                        approver_ref=row.get("approver_ref"),
+                        artifact=row.get("artifact"),
+                        verified_harm_correction=row.get("verified_harm_correction"),
+                        raw_hold=row.get("aggregate_cap_hold_raw"),
+                        outbox_state=row.get("outbox_state"),
+                        queued_count=row.get("queued_count"),
+                        in_flight=in_flight,
+                        cap_holds=cap_holds,
+                    )
+                open_tasks = [
+                    TaskHold(
+                        task_id=str(row["task_id"]),
+                        kind=row["kind"],
+                        opened_at=row["opened_at"],
+                    )
+                    for row in (open_tasks_json or ())
+                ]
+                attempt_count = int(raw_attempt_count)
             waits = [RestHold(**w) for w in rest_holds(
                 cur, tenant_id=tenant_id, card_id=wanted)]
             asks = [RideBackHold(**a) for a in holds_rows(cur, tenant_id,
@@ -518,22 +705,6 @@ def read_holds(conn, *, tenant_id: str, card_id: str) -> CardHolds:
             web = None if texted else web_unrendered(cur, tenant_id, wanted)
             bare = (not texted and web is None
                     and bare_appeal(cur, tenant_id, wanted))
-            cur.execute(
-                "SELECT EXISTS(SELECT 1 FROM spine.event_staging a "
-                "JOIN spine.event_staging d ON d.tenant_id = a.tenant_id "
-                "AND d.card_id = a.card_id "
-                "WHERE a.tenant_id = %s AND a.card_id = %s "
-                "AND a.literal = 'redirect.contact_attempted' "
-                "AND a.payload->>'variant' = 'human_recorded' "
-                "AND d.literal = 'redirect.deflection_sealed' "
-                "AND d.payload->>'surface' = 'member_web' "
-                "AND d.staging_seq > a.staging_seq)", (tenant_id, wanted))
-            rendered_late = cur.fetchone()[0]
-            cur.execute(
-                "SELECT COUNT(*) FROM spine.event_staging "
-                "WHERE tenant_id = %s AND card_id = %s "
-                "AND literal = 'redirect.contact_attempted'", (tenant_id, wanted))
-            attempt_count = int(cur.fetchone()[0])
             alarm_waiting = waiting_alarm_holds(cur, tenant_id, wanted,
                                                 card[0], card[1])
         if card[1] == "reopened_for_correction":

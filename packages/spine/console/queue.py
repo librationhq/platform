@@ -46,16 +46,21 @@ test is measuring the role, not a policy that would bind anyone.
 """
 from __future__ import annotations
 
-from datetime import datetime
-import uuid
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 from pydantic import BaseModel, ConfigDict
+
+from packages.spine.reasons import require_canonical_uuid
 
 #: PostgreSQL integer bounds enforced before any SQL executes (#2530).
 _INT4_MIN = -(2**31)
 _INT4_MAX = 2**31 - 1
 _INT8_MAX = 2**63 - 1
+#: PostgreSQL timestamptz UTC offset ceiling (+-15:59, #3438).
+_PG_MAX_TZ_OFFSET = timedelta(hours=15, minutes=59)
+_PgTransactionStatus = psycopg.pq.TransactionStatus
+_TX_IDLE = _PgTransactionStatus.IDLE
 
 #: The read transaction's role. NOLOGIN — it is assumed, never connected
 #: as, so there is no second credential to manage or leak.
@@ -79,16 +84,32 @@ def _refuse_a_busy_connection(conn, who: str) -> None:
     own. Failing loudly at the seam beats failing quietly at the next
     write.
     """
+    if getattr(conn, "closed", None) is True:
+        raise RuntimeError(
+            f"{who} needs an IDLE connection: connection is closed"
+        )
     info = getattr(conn, "info", None)
-    if getattr(info, "transaction_status", None) != psycopg.pq.TransactionStatus.IDLE:
+    tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is not _PgTransactionStatus or tx_status is not _TX_IDLE:
         raise RuntimeError(
             f"{who} needs an IDLE connection: inside an open transaction "
             "its SET LOCAL ROLE and tenant context survive the call and "
             "silently replace the caller's own")
 
 
+def _canonical_uuid(value: object, *, who: str, field: str) -> str:
+    """Validate and canonicalize a UUID input without echoing raw input (#3438)."""
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{who} {field} must be a valid UUID "
+            "(hyphenated, 32-hex, or braced)"
+        ) from None
+
+
 def _validate_after_cursor(after) -> tuple[int, datetime, str]:
-    """Validate keyset cursor bounds and types before any SQL executes (#2530)."""
+    """Validate keyset cursor bounds and types before any SQL executes (#2530, #3438)."""
     intake_rank = getattr(after, "intake_rank", None)
     if (
         type(intake_rank) is not int
@@ -99,24 +120,53 @@ def _validate_after_cursor(after) -> tuple[int, datetime, str]:
             "read_queue after.intake_rank must be a signed 32-bit integer"
         )
     created_at = getattr(after, "card_created_at", None)
-    if (
-        not isinstance(created_at, datetime)
-        or created_at.tzinfo is None
-        or created_at.utcoffset() is None
-    ):
+    if type(created_at) is not datetime or created_at.tzinfo is None:
         raise ValueError(
             "read_queue after.card_created_at must be a timezone-aware datetime"
         )
-    raw_card_id = getattr(after, "card_id", None)
-    if not isinstance(raw_card_id, str):
-        raise ValueError("read_queue after.card_id must be a valid UUID string")
     try:
-        canonical_card_id = str(uuid.UUID(raw_card_id))
-    except (ValueError, AttributeError, TypeError):
+        offset = created_at.utcoffset()
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(
+            "read_queue after.card_created_at must be a timezone-aware datetime"
+        ) from None
+    if (
+        type(offset) is not timedelta
+        or offset < -_PG_MAX_TZ_OFFSET
+        or offset > _PG_MAX_TZ_OFFSET
+    ):
+        raise ValueError(
+            "read_queue after.card_created_at must carry a valid UTC offset "
+            "within +-15:59"
+        )
+    try:
+        normalized_created_at = (
+            datetime(
+                created_at.year,
+                created_at.month,
+                created_at.day,
+                created_at.hour,
+                created_at.minute,
+                created_at.second,
+                created_at.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
+    except OverflowError:
+        raise ValueError(
+            "read_queue after.card_created_at overflows UTC datetime range"
+        ) from None
+    raw_card_id = getattr(after, "card_id", None)
+    try:
+        canonical_card_id = require_canonical_uuid(
+            raw_card_id, field="after.card_id"
+        )
+    except ValueError:
         raise ValueError(
             "read_queue after.card_id must be a valid UUID string"
         ) from None
-    return (intake_rank, created_at, canonical_card_id)
+    return (intake_rank, normalized_created_at, canonical_card_id)
 
 #: The terminal filter MOVED INTO THE VIEW at 0024, and the move is
 #: worth 11x on an aged tenant (337 ms → 30 ms at 20 000 cards, 90%
@@ -349,6 +399,10 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
     this guard that recommendation would carry the defect onto the write
     path.
     """
+    _refuse_a_busy_connection(conn, "read_queue")
+    canonical_tenant_id = _canonical_uuid(
+        tenant_id, who="read_queue", field="tenant_id"
+    )
     # A door found `truncated=True` carrying no way to reach what it
     # named: the operator is told rows exist and handed nothing. `after`
     # is that way — pass back the LAST row of the page you have.
@@ -364,7 +418,6 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
             "a page with no rows cannot report how many it left behind"
         )
     key = (None, None, None) if after is None else _validate_after_cursor(after)
-    _refuse_a_busy_connection(conn, "read_queue")
     with conn.transaction():
         with conn.cursor() as cur:
             # THE PAGE IS ONE SNAPSHOT, and it was not. This function
@@ -411,7 +464,7 @@ def read_queue(conn, *, tenant_id: str, limit: int = 200,
                     "needs the app-role decision (Q-12)."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
-                        (tenant_id,))
+                        (canonical_tenant_id,))
             cur.execute(_SQL, (key[0], *key, limit))
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
@@ -479,6 +532,12 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
     be a second place to get it wrong.
     """
     _refuse_a_busy_connection(conn, "read_evidence")
+    canonical_tenant_id = _canonical_uuid(
+        tenant_id, who="read_evidence", field="tenant_id"
+    )
+    canonical_card_id = _canonical_uuid(
+        card_id, who="read_evidence", field="card_id"
+    )
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SET LOCAL TRANSACTION ISOLATION LEVEL "
@@ -496,12 +555,12 @@ def read_evidence(conn, *, tenant_id: str, card_id: str) -> list[EvidenceRow]:
                     "needs the app-role decision (Q-12)."
                 ) from exc
             cur.execute("SELECT set_config('app.tenant_id', %s, true)",
-                        (tenant_id,))
+                        (canonical_tenant_id,))
             cur.execute(
                 "SELECT step, model_id, model_version, confidence, "
                 "       latency_ms, created_at, evidence_withheld, claim, "
                 "       encode(prompt_hash, 'hex') AS prompt_hash "
                 "FROM console.card_evidence WHERE card_id = %s "
-                "ORDER BY step", (card_id,))
+                "ORDER BY step", (canonical_card_id,))
             cols = [d.name for d in cur.description]
             return [EvidenceRow(**dict(zip(cols, r))) for r in cur.fetchall()]
