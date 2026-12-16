@@ -44,11 +44,21 @@ import unicodedata
 import uuid
 from collections import UserString
 from collections.abc import Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
-from packages.spine.reasons import has_visible_character
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover — defensive fallback when psycopg is absent
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 #: Provisional rolling window duration (24 hours) until founder ratification
@@ -303,6 +313,126 @@ class ThawGrant:
     vetted_delivery_ids: frozenset[str] | None = None
 
 
+_MIN_PG_UTC_OFFSET = timedelta(hours=-15, minutes=-59)
+_MAX_PG_UTC_OFFSET = timedelta(hours=15, minutes=59)
+
+_EXACT_JSON_SCALARS = (type(None), bool, int, float, str)
+
+
+def _is_exact_json_value(
+    value, *, _seen: set[int] | None = None, _depth: int = 0
+) -> bool:
+    """Return True iff `value` is a cycle-free exact JSON value composed
+    exclusively of exact `NoneType`, `bool`, `int`, `float`, `str`, `list`,
+    and `dict` (with exact `str` keys) — never subclasses of any of those."""
+    t = type(value)
+    if t in _EXACT_JSON_SCALARS:
+        return True
+    if _depth > 64:
+        return False
+    if t is list:
+        seen = set() if _seen is None else _seen
+        oid = id(value)
+        if oid in seen:
+            return False
+        seen.add(oid)
+        try:
+            return all(
+                _is_exact_json_value(item, _seen=seen, _depth=_depth + 1)
+                for item in value
+            )
+        finally:
+            seen.remove(oid)
+    if t is dict:
+        seen = set() if _seen is None else _seen
+        oid = id(value)
+        if oid in seen:
+            return False
+        seen.add(oid)
+        try:
+            for k, v in value.items():
+                if type(k) is not str:
+                    return False
+                if not _is_exact_json_value(v, _seen=seen, _depth=_depth + 1):
+                    return False
+            return True
+        finally:
+            seen.remove(oid)
+    return False
+
+
+def _is_exact_json_object(value) -> bool:
+    return type(value) is dict and _is_exact_json_value(value)
+
+
+def _cursor_tx_status(cur):
+    conn = getattr(cur, "connection", None)
+    if conn is None or _TX_IDLE is None:
+        return None, None
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is None:
+        return conn, None
+    return conn, tx_status
+
+
+@contextmanager
+def _cursor_read_scope(cur):
+    """Run a cursor read helper safely without leaking `INTRANS` on an
+    `autocommit=False, IDLE` connection and failing closed on `INERROR` /
+    `ACTIVE` / `UNKNOWN` states before running any SQL."""
+    conn, tx_status = _cursor_tx_status(cur)
+    if tx_status is None:
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False):
+            yield
+            return
+        with conn.transaction():
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"aggregate_cap read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
+@contextmanager
+def _rollback_if_started_from_idle(cur):
+    """Guard a cursor write/lock helper: fail closed on `INERROR`/`ACTIVE`/
+    `UNKNOWN` before SQL, preserve caller-owned `INTRANS` transactions, and
+    roll back to `IDLE` if an `autocommit=False, IDLE` connection raises
+    after implicitly entering a transaction during tenancy verification."""
+    conn, tx_status = _cursor_tx_status(cur)
+    if tx_status is not None and tx_status not in (_TX_IDLE, _TX_INTRANS):
+        raise RuntimeError(
+            f"aggregate_cap refused: connection transaction_status is "
+            f"{tx_status!r} (expected IDLE or INTRANS)"
+        )
+    started_from_idle = (
+        conn is not None
+        and tx_status == _TX_IDLE
+        and not getattr(conn, "autocommit", False)
+    )
+    try:
+        yield
+    except BaseException:
+        if started_from_idle:
+            cur_status = getattr(
+                getattr(conn, "info", None), "transaction_status", None
+            )
+            if cur_status is not None and cur_status != _TX_IDLE:
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+        raise
+
+
 def should_stamp_aggregate_cap_hold(
     decision: AggregateCapDecision | None,
 ) -> bool:
@@ -318,29 +448,62 @@ def should_stamp_aggregate_cap_hold(
     claim/thaw contention (`combined_distinct <= cap`) refuses or admits
     without permanently bricking the notice once policy or contention clears.
     """
+    if type(decision) is not AggregateCapDecision:
+        return False
+    allowed = object.__getattribute__(decision, "allowed")
+    held_prior = object.__getattribute__(decision, "held_prior")
+    prior_distinct = object.__getattribute__(decision, "prior_distinct")
+    candidate_distinct = object.__getattribute__(decision, "candidate_distinct")
+    cap = object.__getattribute__(decision, "cap")
+    combined_distinct = object.__getattribute__(decision, "combined_distinct")
     return (
-        decision is not None
-        and not decision.allowed
-        and not decision.held_prior
-        and decision.prior_distinct > 0
-        and decision.candidate_distinct > 0
-        and decision.candidate_distinct <= decision.cap
-        and decision.combined_distinct > decision.prior_distinct
-        and decision.combined_distinct > decision.cap
+        allowed is False
+        and held_prior is False
+        and type(prior_distinct) is int
+        and type(candidate_distinct) is int
+        and type(cap) is int
+        and type(combined_distinct) is int
+        and prior_distinct > 0
+        and candidate_distinct > 0
+        and candidate_distinct <= cap
+        and combined_distinct > prior_distinct
+        and combined_distinct > cap
     )
 
 
 def _require_aware_utc(clock: datetime, *, label: str = "clock") -> datetime:
-    if not isinstance(clock, datetime) or clock.tzinfo is None or clock.utcoffset() is None:
+    if type(clock) is not datetime or clock.tzinfo is None:
         raise ValueError(
-            f"{label} must be a timezone-aware datetime (got {clock!r}): "
-            "refusing to evaluate a rolling window on a naive clock"
+            f"{label} must be an exact timezone-aware datetime (got {clock!r}): "
+            "refusing to evaluate a rolling window on a naive or subclassed clock"
+        )
+    offset = clock.utcoffset()
+    if type(offset) is not timedelta:
+        raise ValueError(
+            f"{label} must carry an exact timedelta UTC offset (got {offset!r}): "
+            "refusing to evaluate a rolling window on a naive or invalid tzinfo"
+        )
+    if offset < _MIN_PG_UTC_OFFSET or offset > _MAX_PG_UTC_OFFSET:
+        raise ValueError(
+            f"{label} UTC offset {offset!r} exceeds PostgreSQL's ±15:59 bounds"
         )
     try:
-        return clock.astimezone(timezone.utc)
+        return (
+            datetime(
+                clock.year,
+                clock.month,
+                clock.day,
+                clock.hour,
+                clock.minute,
+                clock.second,
+                clock.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
     except OverflowError as exc:
         raise ValueError(
-            f"{label} ({clock.isoformat()}) exceeds UTC datetime bounds"
+            f"{label} exceeds UTC datetime bounds"
         ) from exc
 
 
@@ -455,7 +618,7 @@ def _collect_members(members, *, label: str) -> set[str]:
 
 
 def _safe_nonneg_int(value, default: int) -> int:
-    if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+    if type(value) is int and value >= 0:
         return value
     return default
 
@@ -531,7 +694,7 @@ def parse_cap_policy(cap_value) -> tuple[int, int]:
     integer (not bool) at most `MAX_AGGREGATE_CAP_WINDOW_SECONDS`; when
     absent, returns `DEFAULT_AGGREGATE_CAP_WINDOW_SECONDS`.
     """
-    if not isinstance(cap_value, dict):
+    if not _is_exact_json_object(cap_value):
         raise ValueError(
             "the blast_radius_cap value is malformed — refusing to "
             "read a cap whose shape cannot be trusted"
@@ -570,7 +733,7 @@ def is_two_human_approval(approver_ref, artifact) -> bool:
     character fails closed (False).
     """
     first = _normalize_approver_ref(approver_ref)
-    if first is None or not isinstance(artifact, dict):
+    if first is None or not _is_exact_json_object(artifact):
         return False
 
     has_obj = "second_approval" in artifact
@@ -581,7 +744,7 @@ def is_two_human_approval(approver_ref, artifact) -> bool:
     second_from_obj: str | None = None
     if has_obj:
         second_obj = artifact["second_approval"]
-        if not isinstance(second_obj, dict):
+        if type(second_obj) is not dict:
             return False
         if "revoked_at" in second_obj and second_obj["revoked_at"] is not None:
             return False
@@ -655,20 +818,78 @@ def evaluate_windowed_aggregate_cap(
     )
     cutoff = _subtract_seconds_checked(now_utc, window_seconds, label="now")
 
+    if prior_hold is not None and not _is_exact_json_object(prior_hold):
+        raise ValueError(
+            f"prior_hold must be None or a plain JSON object dict "
+            f"(got {type(prior_hold).__name__})"
+        )
+
     candidate_set = _collect_members(candidate_members, label="candidate_members")
     candidate_count = len(candidate_set)
 
-    validated_priors: list[tuple[PriorDispatch, set[str]]] = []
+    if isinstance(prior_dispatches, _FORBIDDEN_MEMBER_CONTAINERS):
+        raise ValueError(
+            f"prior_dispatches must be an iterable of PriorDispatch, not "
+            f"{type(prior_dispatches).__name__}"
+        )
+    validated_priors: list[tuple[str, bool, datetime, set[str]]] = []
     for prior in prior_dispatches:
-        _require_exact_bool(prior.two_human, label="PriorDispatch.two_human")
-        p_recips = _collect_members(prior.recipients, label="PriorDispatch.recipients")
-        validated_priors.append((prior, p_recips))
+        if type(prior) is not PriorDispatch:
+            raise ValueError(
+                f"prior_dispatches entries must be exact PriorDispatch "
+                f"(got {type(prior).__name__})"
+            )
+        p_tenant = canonical_tenant_id(object.__getattribute__(prior, "tenant_id"))
+        p_notice_id = object.__getattribute__(prior, "notice_id")
+        if type(p_notice_id) is not str or not has_visible_character(p_notice_id):
+            raise ValueError(
+                f"PriorDispatch.notice_id must be a non-empty exact str "
+                f"(got {type(p_notice_id).__name__}: {p_notice_id!r})"
+            )
+        p_two_human = _require_exact_bool(
+            object.__getattribute__(prior, "two_human"),
+            label="PriorDispatch.two_human",
+        )
+        p_dispatched_utc = _require_aware_utc(
+            object.__getattribute__(prior, "dispatched_at"),
+            label="dispatched_at",
+        )
+        p_recips = _collect_members(
+            object.__getattribute__(prior, "recipients"),
+            label="PriorDispatch.recipients",
+        )
+        validated_priors.append(
+            (p_tenant, p_two_human, p_dispatched_utc, p_recips)
+        )
 
-    validated_in_flight: list[tuple[InFlightDispatch, set[str]]] = []
+    if isinstance(in_flight_dispatches, _FORBIDDEN_MEMBER_CONTAINERS):
+        raise ValueError(
+            f"in_flight_dispatches must be an iterable of InFlightDispatch, not "
+            f"{type(in_flight_dispatches).__name__}"
+        )
+    validated_in_flight: list[tuple[str, bool, set[str]]] = []
     for claim in in_flight_dispatches:
-        _require_exact_bool(claim.two_human, label="InFlightDispatch.two_human")
-        c_recips = _collect_members(claim.recipients, label="InFlightDispatch.recipients")
-        validated_in_flight.append((claim, c_recips))
+        if type(claim) is not InFlightDispatch:
+            raise ValueError(
+                f"in_flight_dispatches entries must be exact InFlightDispatch "
+                f"(got {type(claim).__name__})"
+            )
+        c_tenant = canonical_tenant_id(object.__getattribute__(claim, "tenant_id"))
+        c_notice_id = object.__getattribute__(claim, "notice_id")
+        if type(c_notice_id) is not str or not has_visible_character(c_notice_id):
+            raise ValueError(
+                f"InFlightDispatch.notice_id must be a non-empty exact str "
+                f"(got {type(c_notice_id).__name__}: {c_notice_id!r})"
+            )
+        c_two_human = _require_exact_bool(
+            object.__getattribute__(claim, "two_human"),
+            label="InFlightDispatch.two_human",
+        )
+        c_recips = _collect_members(
+            object.__getattribute__(claim, "recipients"),
+            label="InFlightDispatch.recipients",
+        )
+        validated_in_flight.append((c_tenant, c_two_human, c_recips))
 
     # A candidate notice approved by two DISTINCT humans satisfies E9.2, and
     # a Canon §5.6 `harm_correction=True` confession outranks comfort/cap holds
@@ -689,7 +910,7 @@ def evaluate_windowed_aggregate_cap(
 
     # Once a notice is held for exceeding the rolling-window aggregate cap,
     # it is NOT released merely by the window moving on (#655).
-    if isinstance(prior_hold, dict) and prior_hold.get("held") is True:
+    if prior_hold is not None and prior_hold.get("held") is True:
         held_cap = _safe_nonneg_int(prior_hold.get("cap"), cap)
         held_prior_distinct = _safe_nonneg_int(prior_hold.get("prior_distinct"), 0)
         held_combined = _safe_nonneg_int(
@@ -717,12 +938,11 @@ def evaluate_windowed_aggregate_cap(
         )
 
     prior_set: set[str] = set()
-    for prior, p_recips in validated_priors:
-        if canonical_tenant_id(prior.tenant_id) != canon_tenant:
+    for p_tenant, p_two_human, dispatched_utc, p_recips in validated_priors:
+        if p_tenant != canon_tenant:
             continue
-        if prior.two_human:
+        if p_two_human:
             continue
-        dispatched_utc = _require_aware_utc(prior.dispatched_at, label="dispatched_at")
         if dispatched_utc <= cutoff:
             continue
         if enforce_upper_bound and dispatched_utc > now_utc:
@@ -770,10 +990,10 @@ def evaluate_windowed_aggregate_cap(
         )
 
     in_flight_set = set(combined_set)
-    for claim, c_recips in validated_in_flight:
-        if canonical_tenant_id(claim.tenant_id) != canon_tenant:
+    for c_tenant, c_two_human, c_recips in validated_in_flight:
+        if c_tenant != canon_tenant:
             continue
-        if claim.two_human:
+        if c_two_human:
             continue
         in_flight_set.update(c_recips)
 
@@ -812,22 +1032,24 @@ def evaluate_windowed_aggregate_cap(
 def lock_tenant_aggregate_cap(cur, *, tenant_id: str) -> None:
     """Serialize per-tenant rolling-window cap accounting inside the active
     PostgreSQL transaction. Automatically released on commit or rollback."""
-    tenant_id = canonical_tenant_id(tenant_id)
-    assert_session_tenant(cur, tenant_id)
-    cur.execute(
-        "SELECT pg_advisory_xact_lock("
-        "hashtextextended(%s || %s, 0))",
-        (_LOCK_NAMESPACE, tenant_id),
-    )
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _rollback_if_started_from_idle(cur):
+        assert_session_tenant(cur, tenant_id)
+        cur.execute(
+            "SELECT pg_advisory_xact_lock("
+            "hashtextextended(%s || %s, 0))",
+            (_LOCK_NAMESPACE, tenant_id),
+        )
 
 
 def read_cap_policy(cur) -> tuple[int, int, int]:
     """Read `(cap, window_seconds, version)` from `spine.send_policy`."""
-    cur.execute(
-        "SELECT value, version FROM spine.send_policy "
-        "WHERE policy_key = 'blast_radius_cap'"
-    )
-    row = cur.fetchone()
+    with _cursor_read_scope(cur):
+        cur.execute(
+            "SELECT value, version FROM spine.send_policy "
+            "WHERE policy_key = 'blast_radius_cap'"
+        )
+        row = cur.fetchone()
     if row is None:
         raise ValueError(
             "the blast_radius_cap row is missing — refusing to authorize "
@@ -840,18 +1062,18 @@ def read_cap_policy(cur) -> tuple[int, int, int]:
 def _extract_reason_refs(traces) -> tuple[list[str], list[str]]:
     """Split snapshot `inclusion_traces` reason_refs into valid UUIDs and
     non-UUID synthetic refs (used by bare `seal_assessment` unit fixtures)."""
-    if not isinstance(traces, list):
+    if type(traces) is not list:
         return [], []
     valid_uuids: set[str] = set()
     non_uuids: set[str] = set()
     for entry in traces:
-        if not isinstance(entry, dict):
+        if type(entry) is not dict:
             continue
         refs = entry.get("reason_refs")
-        if not isinstance(refs, (list, tuple)):
+        if type(refs) not in (list, tuple):
             continue
         for ref in refs:
-            if not isinstance(ref, str) or not ref:
+            if type(ref) is not str or not ref:
                 continue
             try:
                 valid_uuids.add(str(uuid.UUID(ref)))
@@ -886,75 +1108,78 @@ def _resolve_notice_recipients(
     `queued`/`endpoint_suppressed` rows carrying `attempt_count > 0`) with no
     snapshot fallback.
     """
-    tenant_id = canonical_tenant_id(tenant_id)
-    notice_id = canonical_notice_id(notice_id)
-    assert_session_tenant(cur, tenant_id)
-    resolved: set[str] = {
-        r for r in known_projection_recipients if isinstance(r, str) and r
-    }
-    if exclude_queued:
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _cursor_read_scope(cur):
+        assert_session_tenant(cur, tenant_id)
+        notice_id = canonical_notice_id(notice_id)
+        queued_only = _require_exact_bool(queued_only, label="queued_only")
+        exclude_queued = _require_exact_bool(exclude_queued, label="exclude_queued")
+        resolved: set[str] = {
+            r for r in known_projection_recipients if type(r) is str and r
+        }
+        if exclude_queued:
+            cur.execute(
+                "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s::uuid "
+                "  AND (state = ANY(%s) "
+                "       OR (state IN ('queued', 'endpoint_suppressed') "
+                "           AND attempt_count > 0))",
+                (tenant_id, notice_id, list(DELIVERY_SENT_COUNTED_STATES)),
+            )
+            for (ref,) in cur.fetchall():
+                if type(ref) is str and ref:
+                    resolved.add(ref)
+            return tuple(sorted(resolved))
+
+        if queued_only:
+            cur.execute(
+                "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
+                "WHERE tenant_id = %s AND notice_id = %s::uuid "
+                "  AND state = 'queued'",
+                (tenant_id, notice_id),
+            )
+            for (ref,) in cur.fetchall():
+                if type(ref) is str and ref:
+                    resolved.add(ref)
+            return tuple(sorted(resolved))
+
         cur.execute(
-            "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
-            "WHERE tenant_id = %s AND notice_id = %s::uuid "
-            "  AND (state = ANY(%s) "
-            "       OR (state IN ('queued', 'endpoint_suppressed') "
-            "           AND attempt_count > 0))",
-            (tenant_id, notice_id, list(DELIVERY_SENT_COUNTED_STATES)),
+            "SELECT DISTINCT recipient_ref, "
+            "       (state = ANY(%s) OR attempt_count > 0) AS counted "
+            "FROM spine.delivery_projections "
+            "WHERE tenant_id = %s AND notice_id = %s::uuid",
+            (list(DELIVERY_COUNTED_STATES), tenant_id, notice_id),
         )
-        for (ref,) in cur.fetchall():
-            if isinstance(ref, str) and ref:
-                resolved.add(ref)
+        proj_rows = cur.fetchall()
+        if proj_rows:
+            for ref, counted in proj_rows:
+                if counted and type(ref) is str and ref:
+                    resolved.add(ref)
+            return tuple(sorted(resolved))
+
+        valid_uuids, non_uuids = _extract_reason_refs(traces)
+        if valid_uuids:
+            cur.execute(
+                "SELECT DISTINCT member_ref FROM spine.memberships "
+                "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
+                "UNION "
+                "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
+                "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
+                (tenant_id, valid_uuids, tenant_id, valid_uuids),
+            )
+            for (ref,) in cur.fetchall():
+                if type(ref) is str and ref:
+                    resolved.add(ref)
+
+        for ref in non_uuids:
+            resolved.add(f"ref:{ref}")
+
+        if type(recipient_count) is int and recipient_count > len(resolved):
+            shortfall = recipient_count - len(resolved)
+            for idx in range(shortfall):
+                resolved.add(f"unresolved:{notice_id}:{idx}")
+
         return tuple(sorted(resolved))
-
-    if queued_only:
-        cur.execute(
-            "SELECT DISTINCT recipient_ref FROM spine.delivery_projections "
-            "WHERE tenant_id = %s AND notice_id = %s::uuid "
-            "  AND state = 'queued'",
-            (tenant_id, notice_id),
-        )
-        for (ref,) in cur.fetchall():
-            if isinstance(ref, str) and ref:
-                resolved.add(ref)
-        return tuple(sorted(resolved))
-
-    cur.execute(
-        "SELECT DISTINCT recipient_ref, "
-        "       (state = ANY(%s) OR attempt_count > 0) AS counted "
-        "FROM spine.delivery_projections "
-        "WHERE tenant_id = %s AND notice_id = %s::uuid",
-        (list(DELIVERY_COUNTED_STATES), tenant_id, notice_id),
-    )
-    proj_rows = cur.fetchall()
-    if proj_rows:
-        for ref, counted in proj_rows:
-            if counted and isinstance(ref, str) and ref:
-                resolved.add(ref)
-        return tuple(sorted(resolved))
-
-    valid_uuids, non_uuids = _extract_reason_refs(traces)
-    if valid_uuids:
-        cur.execute(
-            "SELECT DISTINCT member_ref FROM spine.memberships "
-            "WHERE tenant_id = %s AND membership_id = ANY(%s::uuid[]) "
-            "UNION "
-            "SELECT DISTINCT member_ref FROM spine.declared_dependencies "
-            "WHERE tenant_id = %s AND dep_id = ANY(%s::uuid[])",
-            (tenant_id, valid_uuids, tenant_id, valid_uuids),
-        )
-        for (ref,) in cur.fetchall():
-            if isinstance(ref, str) and ref:
-                resolved.add(ref)
-
-    for ref in non_uuids:
-        resolved.add(f"ref:{ref}")
-
-    if isinstance(recipient_count, int) and recipient_count > len(resolved):
-        shortfall = recipient_count - len(resolved)
-        for idx in range(shortfall):
-            resolved.add(f"unresolved:{notice_id}:{idx}")
-
-    return tuple(sorted(resolved))
 
 
 def effective_window_clock(cur, window_clock: datetime | None) -> datetime:
@@ -968,8 +1193,9 @@ def effective_window_clock(cur, window_clock: datetime | None) -> datetime:
     """
     if window_clock is not None:
         return _require_aware_utc(window_clock, label="window_clock")
-    cur.execute("SELECT clock_timestamp()")
-    return _require_aware_utc(cur.fetchone()[0], label="database clock_timestamp()")
+    with _cursor_read_scope(cur):
+        cur.execute("SELECT clock_timestamp()")
+        return _require_aware_utc(cur.fetchone()[0], label="database clock_timestamp()")
 
 
 def _in_window_sql(
@@ -1011,6 +1237,11 @@ def _wire_attempt_lateral_sql(*, enforce_upper_bound: bool) -> str:
         "          AND es.card_id = n.card_id "
         "          AND es.payload->>'to' = 'sending' "
         "          AND es.payload->>'delivery_id' = d.delivery_id::text "
+        "          AND NOT EXISTS ("
+        "              SELECT 1 FROM spine.staging_quarantine sq "
+        "              WHERE sq.tenant_id = es.tenant_id "
+        "                AND sq.staging_row->>'staging_id' = es.staging_id::text"
+        "          ) "
         "        UNION ALL "
         f"        SELECT COALESCE({ev_attempted}, ev.recorded_at) AS ts "
         "        FROM spine.events ev "
@@ -1046,19 +1277,45 @@ def check_windowed_aggregate_cap(
     counted deliveries of that same notice already inside the rolling window,
     excluding already-delivered rows that aged out (`<= cutoff`).
     """
-    tenant_id = canonical_tenant_id(tenant_id)
-    notice_id = canonical_notice_id(notice_id)
-    if type(cap) is not int or cap < 0:
-        raise ValueError(f"invalid cap {cap!r}")
-    window_seconds = _validate_window_seconds(window_seconds)
-    include_live_claims = _require_exact_bool(
-        include_live_claims, label="include_live_claims"
-    )
-    thaw_only = _require_exact_bool(thaw_only, label="thaw_only")
-    dual_control_authorized = _require_exact_bool(
-        dual_control_authorized, label="dual_control_authorized"
-    )
-    assert_session_tenant(cur, tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _cursor_read_scope(cur):
+        assert_session_tenant(cur, tenant_id)
+        notice_id = canonical_notice_id(notice_id)
+        if type(cap) is not int or cap < 0:
+            raise ValueError(f"invalid cap {cap!r}")
+        window_seconds = _validate_window_seconds(window_seconds)
+        include_live_claims = _require_exact_bool(
+            include_live_claims, label="include_live_claims"
+        )
+        thaw_only = _require_exact_bool(thaw_only, label="thaw_only")
+        dual_control_authorized = _require_exact_bool(
+            dual_control_authorized, label="dual_control_authorized"
+        )
+        return _check_windowed_aggregate_cap_body(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            cap=cap,
+            window_seconds=window_seconds,
+            window_clock=window_clock,
+            include_live_claims=include_live_claims,
+            thaw_only=thaw_only,
+            dual_control_authorized=dual_control_authorized,
+        )
+
+
+def _check_windowed_aggregate_cap_body(
+    cur,
+    *,
+    tenant_id: str,
+    notice_id: str,
+    cap: int,
+    window_seconds: int,
+    window_clock: datetime | None,
+    include_live_claims: bool,
+    thaw_only: bool,
+    dual_control_authorized: bool,
+) -> tuple[AggregateCapDecision, datetime]:
     enforce_upper_bound = window_clock is not None
     now_utc = effective_window_clock(cur, window_clock)
     cutoff_utc = _subtract_seconds_checked(now_utc, window_seconds, label="window_clock")
@@ -1101,7 +1358,14 @@ def check_windowed_aggregate_cap(
         (tenant_id, notice_id),
     )
     hrow = cur.fetchone()
-    prior_hold = hrow[0] if hrow and isinstance(hrow[0], dict) else None
+    if hrow is None or hrow[0] is None:
+        prior_hold = None
+    elif _is_exact_json_object(hrow[0]):
+        prior_hold = hrow[0]
+    else:
+        raise ValueError(
+            f"malformed aggregate_cap_hold payload (got {type(hrow[0]).__name__})"
+        )
 
     cur.execute(
         f"SELECT n.approval_id, a.approver_ref, a.artifact, "
@@ -1160,7 +1424,7 @@ def check_windowed_aggregate_cap(
         if thaw_proj_rows:
             candidate_members = tuple(sorted({
                 row[0] for row in thaw_proj_rows
-                if row[1] and isinstance(row[0], str) and row[0]
+                if row[1] and type(row[0]) is str and row[0]
             }))
             if any(len(row) >= 4 for row in thaw_proj_rows):
                 vetted_queued_ids = frozenset(
@@ -1168,7 +1432,7 @@ def check_windowed_aggregate_cap(
                     for row in thaw_proj_rows
                     if len(row) >= 4
                     and row[3] is True
-                    and isinstance(row[2], str)
+                    and type(row[2]) is str
                     and row[2]
                 )
         else:
@@ -1204,7 +1468,7 @@ def check_windowed_aggregate_cap(
         )
         return decision, now_utc
 
-    if isinstance(prior_hold, dict) and prior_hold.get("held") is True:
+    if prior_hold is not None and prior_hold.get("held") is True:
         decision = evaluate_windowed_aggregate_cap(
             tenant_id=tenant_id,
             cap=cap,
@@ -1460,7 +1724,7 @@ def check_windowed_aggregate_cap(
                 tenant_id=tenant_id,
                 notice_id=canon_p_nid,
                 dispatched_at=p_at,
-                recipients=tuple(sorted(r for r in (p_refs or ()) if isinstance(r, str) and r)),
+                recipients=tuple(sorted(r for r in (p_refs or ()) if type(r) is str and r)),
                 two_human=False,
             )
         )
@@ -1563,115 +1827,125 @@ def stamp_aggregate_cap_hold(
     row (or `expected_state='pending'` when stamping a pending row), and never
     stamps an already-executed, acknowledged, or dead-lettered row.
     """
-    tenant_id = canonical_tenant_id(tenant_id)
-    assert_session_tenant(cur, tenant_id)
-    held_utc = _require_aware_utc(held_at, label="held_at")
-    body: dict[str, object] = {
-        "held": True,
-        "cap": decision.cap,
-        "window_seconds": decision.window_seconds,
-        "prior_distinct": decision.prior_distinct,
-        "candidate_distinct": decision.candidate_distinct,
-        "combined_distinct": decision.combined_distinct,
-        "held_at": held_utc.isoformat(),
-    }
-    if approval_id is not None:
-        body["approval_id"] = _canonical_uuid(str(approval_id), label="approval_id")
-    hold_payload = json.dumps(body)
-
-    if claimant is not None:
-        state_clause = (
-            "AND o.state = 'claimed' AND o.claimant = %(claimant)s "
-            "AND o.lease_expires_at > clock_timestamp()"
-        )
-    elif expected_state == "pending":
-        state_clause = "AND o.state = 'pending'"
-    elif expected_state == "queued_hold":
-        if notice_id is None:
-            raise ValueError("queued_hold requires notice_id")
-        state_clause = (
-            "AND o.state IN ('executed', 'acknowledged') "
-            "AND EXISTS ("
-            "    SELECT 1 FROM spine.delivery_projections d "
-            "    WHERE d.tenant_id = o.tenant_id "
-            "      AND d.notice_id = %(n)s::uuid "
-            "      AND d.state = 'queued'"
-            ")"
-        )
-    else:
-        state_clause = (
-            "AND (o.state = 'pending' "
-            "     OR (o.state = 'claimed' AND o.lease_expires_at > clock_timestamp()))"
-        )
-
-    params: dict[str, object] = {
-        "hold": hold_payload,
-        "t": tenant_id,
-        "claimant": claimant,
-    }
-    canon_nid: str | None = None
-    if notice_id is not None:
-        canon_nid = canonical_notice_id(str(notice_id))
-        params["n"] = canon_nid
-    if outbox_id is not None:
-        params["o"] = _canonical_uuid(str(outbox_id), label="outbox_id")
-        cur.execute(
-            f"UPDATE spine.outbox o "
-            f"SET payload_ref = o.payload_ref || "
-            f"    jsonb_build_object('aggregate_cap_hold', %(hold)s::jsonb) "
-            f"WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s::uuid "
-            f"  {state_clause}",
-            params,
-        )
-    elif canon_nid is not None:
-        cur.execute(
-            f"UPDATE spine.outbox o "
-            f"SET payload_ref = o.payload_ref || "
-            f"    jsonb_build_object('aggregate_cap_hold', %(hold)s::jsonb) "
-            f"WHERE o.tenant_id = %(t)s "
-            f"  AND o.side_effect_type = 'notice.dispatch' "
-            f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-            f"  {state_clause}",
-            params,
-        )
-        if expected_state == "queued_hold" and getattr(cur, "rowcount", 1) == 0:
-            cur.execute(
-                "SELECT EXISTS ("
-                "    SELECT 1 FROM spine.delivery_projections d "
-                "    WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid "
-                "      AND d.state = 'queued'"
-                "), ("
-                "    SELECT min(d.created_at) FROM spine.delivery_projections d "
-                "    WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid"
-                "), ("
-                f"    SELECT o.state FROM spine.outbox o "
-                f"    WHERE o.tenant_id = %(t)s "
-                f"      AND o.side_effect_type = 'notice.dispatch' "
-                f"      AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-                "    LIMIT 1"
-                ")",
-                {"t": tenant_id, "n": canon_nid},
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _rollback_if_started_from_idle(cur):
+        assert_session_tenant(cur, tenant_id)
+        if type(decision) is not AggregateCapDecision:
+            raise ValueError(
+                f"decision must be an exact AggregateCapDecision "
+                f"(got {type(decision).__name__})"
             )
-            qrow = cur.fetchone()
-            if qrow and qrow[0] and qrow[2] is None:
-                min_crt = qrow[1]
-                dispatched_iso = (
-                    _require_aware_utc(min_crt, label="min_created_at").isoformat()
-                    if isinstance(min_crt, datetime)
-                    else held_utc.isoformat()
-                )
-                anchor_payload = json.dumps({
-                    "notice_id": canon_nid,
-                    "dispatched_at": dispatched_iso,
-                    "aggregate_cap_hold": body,
-                })
+        held_utc = _require_aware_utc(held_at, label="held_at")
+        body: dict[str, object] = {
+            "held": True,
+            "cap": object.__getattribute__(decision, "cap"),
+            "window_seconds": object.__getattribute__(decision, "window_seconds"),
+            "prior_distinct": object.__getattribute__(decision, "prior_distinct"),
+            "candidate_distinct": object.__getattribute__(decision, "candidate_distinct"),
+            "combined_distinct": object.__getattribute__(decision, "combined_distinct"),
+            "held_at": held_utc.isoformat(),
+        }
+        if approval_id is not None:
+            body["approval_id"] = _canonical_uuid(approval_id, label="approval_id")
+        if claimant is not None and type(claimant) is not str:
+            raise ValueError(
+                f"claimant must be an exact str (got {type(claimant).__name__})"
+            )
+        hold_payload = json.dumps(body)
+
+        if claimant is not None:
+            state_clause = (
+                "AND o.state = 'claimed' AND o.claimant = %(claimant)s "
+                "AND o.lease_expires_at > clock_timestamp()"
+            )
+        elif expected_state == "pending":
+            state_clause = "AND o.state = 'pending'"
+        elif expected_state == "queued_hold":
+            if notice_id is None:
+                raise ValueError("queued_hold requires notice_id")
+            state_clause = (
+                "AND o.state IN ('executed', 'acknowledged') "
+                "AND EXISTS ("
+                "    SELECT 1 FROM spine.delivery_projections d "
+                "    WHERE d.tenant_id = o.tenant_id "
+                "      AND d.notice_id = %(n)s::uuid "
+                "      AND d.state = 'queued'"
+                ")"
+            )
+        else:
+            state_clause = (
+                "AND (o.state = 'pending' "
+                "     OR (o.state = 'claimed' AND o.lease_expires_at > clock_timestamp()))"
+            )
+
+        params: dict[str, object] = {
+            "hold": hold_payload,
+            "t": tenant_id,
+            "claimant": claimant,
+        }
+        canon_nid: str | None = None
+        if notice_id is not None:
+            canon_nid = canonical_notice_id(notice_id)
+            params["n"] = canon_nid
+        if outbox_id is not None:
+            params["o"] = _canonical_uuid(outbox_id, label="outbox_id")
+            cur.execute(
+                f"UPDATE spine.outbox o "
+                f"SET payload_ref = o.payload_ref || "
+                f"    jsonb_build_object('aggregate_cap_hold', %(hold)s::jsonb) "
+                f"WHERE o.tenant_id = %(t)s AND o.outbox_id = %(o)s::uuid "
+                f"  {state_clause}",
+                params,
+            )
+        elif canon_nid is not None:
+            cur.execute(
+                f"UPDATE spine.outbox o "
+                f"SET payload_ref = o.payload_ref || "
+                f"    jsonb_build_object('aggregate_cap_hold', %(hold)s::jsonb) "
+                f"WHERE o.tenant_id = %(t)s "
+                f"  AND o.side_effect_type = 'notice.dispatch' "
+                f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+                f"  {state_clause}",
+                params,
+            )
+            if expected_state == "queued_hold" and getattr(cur, "rowcount", 1) == 0:
                 cur.execute(
-                    "INSERT INTO spine.outbox "
-                    "(tenant_id, side_effect_type, payload_ref, state) "
-                    "VALUES (%(t)s, 'notice.dispatch', %(payload)s::jsonb, 'executed') "
-                    "ON CONFLICT DO NOTHING",
-                    {"t": tenant_id, "payload": anchor_payload},
+                    "SELECT EXISTS ("
+                    "    SELECT 1 FROM spine.delivery_projections d "
+                    "    WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid "
+                    "      AND d.state = 'queued'"
+                    "), ("
+                    "    SELECT min(d.created_at) FROM spine.delivery_projections d "
+                    "    WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid"
+                    "), ("
+                    f"    SELECT o.state FROM spine.outbox o "
+                    f"    WHERE o.tenant_id = %(t)s "
+                    f"      AND o.side_effect_type = 'notice.dispatch' "
+                    f"      AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+                    "    LIMIT 1"
+                    ")",
+                    {"t": tenant_id, "n": canon_nid},
                 )
+                qrow = cur.fetchone()
+                if qrow and qrow[0] and qrow[2] is None:
+                    min_crt = qrow[1]
+                    dispatched_iso = (
+                        _require_aware_utc(min_crt, label="min_created_at").isoformat()
+                        if type(min_crt) is datetime
+                        else held_utc.isoformat()
+                    )
+                    anchor_payload = json.dumps({
+                        "notice_id": canon_nid,
+                        "dispatched_at": dispatched_iso,
+                        "aggregate_cap_hold": body,
+                    })
+                    cur.execute(
+                        "INSERT INTO spine.outbox "
+                        "(tenant_id, side_effect_type, payload_ref, state) "
+                        "VALUES (%(t)s, 'notice.dispatch', %(payload)s::jsonb, 'executed') "
+                        "ON CONFLICT DO NOTHING",
+                        {"t": tenant_id, "payload": anchor_payload},
+                    )
 
 
 def stamp_notice_thaw(
@@ -1708,166 +1982,167 @@ def stamp_notice_thaw(
       * If an outbox row exists in a non-executed state (`pending`, `claimed`,
         `dead_letter`), fails closed with `EpochStale`.
     """
-    tenant_id = canonical_tenant_id(tenant_id)
-    notice_id = canonical_notice_id(notice_id)
-    window_seconds = _validate_window_seconds(window_seconds)
-    validated_lease = _validate_lease_id(lease_id, allow_none=True)
-    thawed_utc = _require_aware_utc(thawed_at, label="thawed_at")
-    vetted_ids_list: list[str] | None = None
-    if vetted_delivery_ids is not None:
-        raw_vetted = _collect_members(
-            vetted_delivery_ids, label="vetted_delivery_ids"
-        )
-        vetted_ids_list = sorted({
-            _canonical_uuid(did, label="delivery_id") for did in raw_vetted
-        })
-    assert_session_tenant(cur, tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _rollback_if_started_from_idle(cur):
+        assert_session_tenant(cur, tenant_id)
+        notice_id = canonical_notice_id(notice_id)
+        window_seconds = _validate_window_seconds(window_seconds)
+        validated_lease = _validate_lease_id(lease_id, allow_none=True)
+        thawed_utc = _require_aware_utc(thawed_at, label="thawed_at")
+        vetted_ids_list: list[str] | None = None
+        if vetted_delivery_ids is not None:
+            raw_vetted = _collect_members(
+                vetted_delivery_ids, label="vetted_delivery_ids"
+            )
+            vetted_ids_list = sorted({
+                _canonical_uuid(did, label="delivery_id") for did in raw_vetted
+            })
 
-    cur.execute(
-        "SELECT count(*) FILTER (WHERE d.state = 'queued'), "
-        "       min(d.created_at), "
-        "       COALESCE("
-        "           array_agg(d.delivery_id::text ORDER BY d.delivery_id) "
-        "           FILTER (WHERE d.state = 'queued'), "
-        "           ARRAY[]::text[]"
-        "       ) "
-        "FROM spine.delivery_projections d "
-        "WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
-        {"t": tenant_id, "n": notice_id},
-    )
-    prow = cur.fetchone()
-    if prow is None or not prow[0]:
-        return None
-    _queued_cnt = prow[0]
-    min_crt = prow[1]
-    if vetted_ids_list is None and len(prow) >= 3 and isinstance(prow[2], (list, tuple)):
-        vetted_ids_list = sorted({
-            _canonical_uuid(did, label="delivery_id")
-            for did in prow[2]
-            if type(did) is str and did
-        })
-    lease_token = validated_lease if validated_lease is not None else str(uuid.uuid4())
-    thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
-    thaw_cutoff_utc = _subtract_seconds_checked(
-        thawed_utc, thaw_lease_seconds, label="thawed_at"
-    )
-    thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
-
-    update_params: dict[str, object] = {
-        "t": tenant_id,
-        "n": notice_id,
-        "thaw_at": thawed_utc.isoformat(),
-        "thaw_cutoff": thaw_cutoff_utc,
-        "lease_id": lease_token,
-    }
-    if vetted_ids_list is not None:
-        update_params["vetted_ids"] = json.dumps(vetted_ids_list)
         cur.execute(
-            f"UPDATE spine.outbox o "
-            f"SET payload_ref = o.payload_ref || "
-            f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
-            f"                       'thaw_lease_id', %(lease_id)s::text, "
-            f"                       'thaw_vetted_ids', %(vetted_ids)s::jsonb) "
+            "SELECT count(*) FILTER (WHERE d.state = 'queued'), "
+            "       min(d.created_at), "
+            "       COALESCE("
+            "           array_agg(d.delivery_id::text ORDER BY d.delivery_id) "
+            "           FILTER (WHERE d.state = 'queued'), "
+            "           ARRAY[]::text[]"
+            "       ) "
+            "FROM spine.delivery_projections d "
+            "WHERE d.tenant_id = %(t)s AND d.notice_id = %(n)s::uuid",
+            {"t": tenant_id, "n": notice_id},
+        )
+        prow = cur.fetchone()
+        if prow is None or not prow[0]:
+            return None
+        _queued_cnt = prow[0]
+        min_crt = prow[1]
+        if vetted_ids_list is None and len(prow) >= 3 and isinstance(prow[2], (list, tuple)):
+            vetted_ids_list = sorted({
+                _canonical_uuid(did, label="delivery_id")
+                for did in prow[2]
+                if type(did) is str and did
+            })
+        lease_token = validated_lease if validated_lease is not None else str(uuid.uuid4())
+        thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
+        thaw_cutoff_utc = _subtract_seconds_checked(
+            thawed_utc, thaw_lease_seconds, label="thawed_at"
+        )
+        thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
+
+        update_params: dict[str, object] = {
+            "t": tenant_id,
+            "n": notice_id,
+            "thaw_at": thawed_utc.isoformat(),
+            "thaw_cutoff": thaw_cutoff_utc,
+            "lease_id": lease_token,
+        }
+        if vetted_ids_list is not None:
+            update_params["vetted_ids"] = json.dumps(vetted_ids_list)
+            cur.execute(
+                f"UPDATE spine.outbox o "
+                f"SET payload_ref = o.payload_ref || "
+                f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
+                f"                       'thaw_lease_id', %(lease_id)s::text, "
+                f"                       'thaw_vetted_ids', %(vetted_ids)s::jsonb) "
+                f"WHERE o.tenant_id = %(t)s "
+                f"  AND o.side_effect_type = 'notice.dispatch' "
+                f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+                f"  AND o.state IN ('executed', 'acknowledged') "
+                f"  AND NOT ("
+                f"      {thaw_ts} IS NOT NULL "
+                f"      AND {thaw_ts} > %(thaw_cutoff)s "
+                f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
+                f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
+                f"  ) "
+                f"  AND EXISTS ("
+                f"      SELECT 1 FROM spine.delivery_projections d "
+                f"      WHERE d.tenant_id = o.tenant_id "
+                f"        AND d.notice_id = %(n)s::uuid "
+                f"        AND d.state = 'queued'"
+                f"  )",
+                update_params,
+            )
+        else:
+            cur.execute(
+                f"UPDATE spine.outbox o "
+                f"SET payload_ref = o.payload_ref || "
+                f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
+                f"                       'thaw_lease_id', %(lease_id)s::text) "
+                f"WHERE o.tenant_id = %(t)s "
+                f"  AND o.side_effect_type = 'notice.dispatch' "
+                f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+                f"  AND o.state IN ('executed', 'acknowledged') "
+                f"  AND NOT ("
+                f"      {thaw_ts} IS NOT NULL "
+                f"      AND {thaw_ts} > %(thaw_cutoff)s "
+                f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
+                f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
+                f"  ) "
+                f"  AND EXISTS ("
+                f"      SELECT 1 FROM spine.delivery_projections d "
+                f"      WHERE d.tenant_id = o.tenant_id "
+                f"        AND d.notice_id = %(n)s::uuid "
+                f"        AND d.state = 'queued'"
+                f"  )",
+                update_params,
+            )
+        if getattr(cur, "rowcount", 1) >= 1:
+            return lease_token
+
+        cur.execute(
+            f"SELECT o.state, o.payload_ref->>'thaw_lease_id' "
+            f"FROM spine.outbox o "
             f"WHERE o.tenant_id = %(t)s "
             f"  AND o.side_effect_type = 'notice.dispatch' "
             f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-            f"  AND o.state IN ('executed', 'acknowledged') "
-            f"  AND NOT ("
-            f"      {thaw_ts} IS NOT NULL "
-            f"      AND {thaw_ts} > %(thaw_cutoff)s "
-            f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
-            f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
-            f"  ) "
-            f"  AND EXISTS ("
-            f"      SELECT 1 FROM spine.delivery_projections d "
-            f"      WHERE d.tenant_id = o.tenant_id "
-            f"        AND d.notice_id = %(n)s::uuid "
-            f"        AND d.state = 'queued'"
-            f"  )",
-            update_params,
+            f"LIMIT 1",
+            {"t": tenant_id, "n": notice_id},
         )
-    else:
+        orow = cur.fetchone()
+        if orow is not None:
+            o_state = orow[0]
+            holder_lease = orow[1] if len(orow) > 1 else None
+            if o_state not in ("executed", "acknowledged"):
+                raise EpochStale(
+                    f"notice {notice_id!r} cannot thaw: its dispatch outbox row "
+                    f"is {o_state!r}, not 'executed' or 'acknowledged'"
+                )
+            if holder_lease and holder_lease != lease_token:
+                raise EpochStale(
+                    f"notice {notice_id!r} cannot thaw: another worker holds an "
+                    "active thaw lease"
+                )
+            raise EpochStale(
+                f"notice {notice_id!r} could not record a durable thaw reservation"
+            )
+
+        # Outbox-less queued notice: anchor a durable `executed` rail row inside
+        # the per-tenant advisory lock so concurrent thaws serialize cleanly.
+        dispatched_iso = (
+            _require_aware_utc(min_crt, label="min_created_at").isoformat()
+            if type(min_crt) is datetime
+            else thawed_utc.isoformat()
+        )
+        anchor_obj: dict[str, object] = {
+            "notice_id": notice_id,
+            "dispatched_at": dispatched_iso,
+            "thaw_at": thawed_utc.isoformat(),
+            "thaw_lease_id": lease_token,
+        }
+        if vetted_ids_list is not None:
+            anchor_obj["thaw_vetted_ids"] = vetted_ids_list
+        anchor_payload = json.dumps(anchor_obj)
         cur.execute(
-            f"UPDATE spine.outbox o "
-            f"SET payload_ref = o.payload_ref || "
-            f"    jsonb_build_object('thaw_at', %(thaw_at)s::text, "
-            f"                       'thaw_lease_id', %(lease_id)s::text) "
-            f"WHERE o.tenant_id = %(t)s "
-            f"  AND o.side_effect_type = 'notice.dispatch' "
-            f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-            f"  AND o.state IN ('executed', 'acknowledged') "
-            f"  AND NOT ("
-            f"      {thaw_ts} IS NOT NULL "
-            f"      AND {thaw_ts} > %(thaw_cutoff)s "
-            f"      AND COALESCE(o.payload_ref->>'thaw_lease_id', '') <> '' "
-            f"      AND o.payload_ref->>'thaw_lease_id' <> %(lease_id)s"
-            f"  ) "
-            f"  AND EXISTS ("
-            f"      SELECT 1 FROM spine.delivery_projections d "
-            f"      WHERE d.tenant_id = o.tenant_id "
-            f"        AND d.notice_id = %(n)s::uuid "
-            f"        AND d.state = 'queued'"
-            f"  )",
-            update_params,
+            "INSERT INTO spine.outbox "
+            "(tenant_id, side_effect_type, payload_ref, state) "
+            "VALUES (%(t)s, 'notice.dispatch', %(payload)s::jsonb, 'executed') "
+            "ON CONFLICT DO NOTHING",
+            {"t": tenant_id, "payload": anchor_payload},
         )
-    if getattr(cur, "rowcount", 1) >= 1:
+        if getattr(cur, "rowcount", 1) != 1:
+            raise EpochStale(
+                f"notice {notice_id!r} failed to anchor durable thaw reservation"
+            )
         return lease_token
-
-    cur.execute(
-        f"SELECT o.state, o.payload_ref->>'thaw_lease_id' "
-        f"FROM spine.outbox o "
-        f"WHERE o.tenant_id = %(t)s "
-        f"  AND o.side_effect_type = 'notice.dispatch' "
-        f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-        f"LIMIT 1",
-        {"t": tenant_id, "n": notice_id},
-    )
-    orow = cur.fetchone()
-    if orow is not None:
-        o_state = orow[0]
-        holder_lease = orow[1] if len(orow) > 1 else None
-        if o_state not in ("executed", "acknowledged"):
-            raise EpochStale(
-                f"notice {notice_id!r} cannot thaw: its dispatch outbox row "
-                f"is {o_state!r}, not 'executed' or 'acknowledged'"
-            )
-        if holder_lease and holder_lease != lease_token:
-            raise EpochStale(
-                f"notice {notice_id!r} cannot thaw: another worker holds an "
-                "active thaw lease"
-            )
-        raise EpochStale(
-            f"notice {notice_id!r} could not record a durable thaw reservation"
-        )
-
-    # Outbox-less queued notice: anchor a durable `executed` rail row inside
-    # the per-tenant advisory lock so concurrent thaws serialize cleanly.
-    dispatched_iso = (
-        _require_aware_utc(min_crt, label="min_created_at").isoformat()
-        if isinstance(min_crt, datetime)
-        else thawed_utc.isoformat()
-    )
-    anchor_obj: dict[str, object] = {
-        "notice_id": notice_id,
-        "dispatched_at": dispatched_iso,
-        "thaw_at": thawed_utc.isoformat(),
-        "thaw_lease_id": lease_token,
-    }
-    if vetted_ids_list is not None:
-        anchor_obj["thaw_vetted_ids"] = vetted_ids_list
-    anchor_payload = json.dumps(anchor_obj)
-    cur.execute(
-        "INSERT INTO spine.outbox "
-        "(tenant_id, side_effect_type, payload_ref, state) "
-        "VALUES (%(t)s, 'notice.dispatch', %(payload)s::jsonb, 'executed') "
-        "ON CONFLICT DO NOTHING",
-        {"t": tenant_id, "payload": anchor_payload},
-    )
-    if getattr(cur, "rowcount", 1) != 1:
-        raise EpochStale(
-            f"notice {notice_id!r} failed to anchor durable thaw reservation"
-        )
-    return lease_token
 
 
 def clear_notice_thaw(
@@ -1884,19 +2159,20 @@ def clear_notice_thaw(
     Scoped strictly by `o.payload_ref->>'thaw_lease_id' = %(lease_id)s` so a
     worker can never clear another concurrent worker's active lease.
     """
-    tenant_id = canonical_tenant_id(tenant_id)
-    notice_id = canonical_notice_id(notice_id)
-    validated_lease = _validate_lease_id(lease_id, allow_none=False)
-    assert_session_tenant(cur, tenant_id)
-    cur.execute(
-        f"UPDATE spine.outbox o "
-        f"SET payload_ref = o.payload_ref - 'thaw_at' - 'thaw_lease_id' - 'thaw_vetted_ids' "
-        f"WHERE o.tenant_id = %(t)s "
-        f"  AND o.side_effect_type = 'notice.dispatch' "
-        f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-        f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s",
-        {"t": tenant_id, "n": notice_id, "lease_id": validated_lease},
-    )
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _rollback_if_started_from_idle(cur):
+        assert_session_tenant(cur, tenant_id)
+        notice_id = canonical_notice_id(notice_id)
+        validated_lease = _validate_lease_id(lease_id, allow_none=False)
+        cur.execute(
+            f"UPDATE spine.outbox o "
+            f"SET payload_ref = o.payload_ref - 'thaw_at' - 'thaw_lease_id' - 'thaw_vetted_ids' "
+            f"WHERE o.tenant_id = %(t)s "
+            f"  AND o.side_effect_type = 'notice.dispatch' "
+            f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+            f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s",
+            {"t": tenant_id, "n": notice_id, "lease_id": validated_lease},
+        )
 
 
 def renew_notice_thaw_cur(
@@ -1915,97 +2191,98 @@ def renew_notice_thaw_cur(
     `AggregateCapExceeded` instance (after stamping any warranted sticky hold
     inside the caller's transaction so the caller can commit before raising).
     """
-    tenant_id = canonical_tenant_id(tenant_id)
-    notice_id = canonical_notice_id(notice_id)
-    validated_lease = _validate_lease_id(lease_id, allow_none=False)
-    assert_session_tenant(cur, tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _rollback_if_started_from_idle(cur):
+        assert_session_tenant(cur, tenant_id)
+        notice_id = canonical_notice_id(notice_id)
+        validated_lease = _validate_lease_id(lease_id, allow_none=False)
 
-    try:
-        cap, window_seconds, _ = read_cap_policy(cur)
-    except ValueError as exc:
-        raise EpochStale(str(exc)) from None
+        try:
+            cap, window_seconds, _ = read_cap_policy(cur)
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
 
-    now_utc = effective_window_clock(cur, window_clock)
-    thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
-    thaw_cutoff_utc = _subtract_seconds_checked(
-        now_utc, thaw_lease_seconds, label="window_clock"
-    )
-    thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
-
-    cur.execute(
-        f"UPDATE spine.outbox o "
-        f"SET payload_ref = o.payload_ref || "
-        f"    jsonb_build_object('thaw_at', %(thaw_at)s::text) "
-        f"WHERE o.tenant_id = %(t)s "
-        f"  AND o.side_effect_type = 'notice.dispatch' "
-        f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
-        f"  AND o.state IN ('executed', 'acknowledged') "
-        f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s "
-        f"  AND NOT {_outbox_cap_held_sql('o')} "
-        f"  AND {thaw_ts} IS NOT NULL "
-        f"  AND {thaw_ts} > %(thaw_cutoff)s "
-        f"  AND jsonb_typeof(o.payload_ref->'thaw_vetted_ids') = 'array' "
-        f"  AND NOT EXISTS ("
-        f"      SELECT 1 FROM spine.delivery_projections d "
-        f"      WHERE d.tenant_id = o.tenant_id "
-        f"        AND d.notice_id = %(n)s::uuid "
-        f"        AND d.state = 'queued' "
-        f"        AND NOT (o.payload_ref->'thaw_vetted_ids' @> to_jsonb(d.delivery_id::text))"
-        f"  )",
-        {
-            "t": tenant_id,
-            "n": notice_id,
-            "lease_id": validated_lease,
-            "thaw_at": now_utc.isoformat(),
-            "thaw_cutoff": thaw_cutoff_utc,
-        },
-    )
-    if getattr(cur, "rowcount", 1) == 1:
-        return None
-
-    # Lease lapsed, was invalidated/held, or queued audience expanded with
-    # unvetted rows (#2619): re-verify under lock BEFORE handing the next row
-    # to the wire!
-    agg_decision, effective_now = check_windowed_aggregate_cap(
-        cur,
-        tenant_id=tenant_id,
-        notice_id=notice_id,
-        cap=cap,
-        window_seconds=window_seconds,
-        window_clock=window_clock,
-        include_live_claims=True,
-        thaw_only=True,
-    )
-    if not agg_decision.allowed:
-        if should_stamp_aggregate_cap_hold(agg_decision):
-            cur.execute(
-                "SELECT n.approval_id FROM spine.notices n "
-                "WHERE n.tenant_id = %s AND n.notice_id = %s::uuid",
-                (tenant_id, notice_id),
-            )
-            arow = cur.fetchone()
-            approval_id = str(arow[0]) if arow and arow[0] is not None else None
-            stamp_aggregate_cap_hold(
-                cur,
-                tenant_id=tenant_id,
-                notice_id=notice_id,
-                decision=agg_decision,
-                held_at=effective_now,
-                approval_id=approval_id,
-                expected_state="queued_hold",
-            )
-        return AggregateCapExceeded(
-            agg_decision.reason or "rolling-window aggregate cap exceeded",
-            decision=agg_decision,
+        now_utc = effective_window_clock(cur, window_clock)
+        thaw_lease_seconds = min(window_seconds, THAW_LEASE_SECONDS)
+        thaw_cutoff_utc = _subtract_seconds_checked(
+            now_utc, thaw_lease_seconds, label="window_clock"
         )
+        thaw_ts = _safe_jsonb_timestamptz("o.payload_ref->>'thaw_at'")
 
-    stamp_notice_thaw(
-        cur,
-        tenant_id=tenant_id,
-        notice_id=notice_id,
-        thawed_at=effective_now,
-        lease_id=validated_lease,
-        window_seconds=window_seconds,
-        vetted_delivery_ids=agg_decision.vetted_delivery_ids,
-    )
-    return None
+        cur.execute(
+            f"UPDATE spine.outbox o "
+            f"SET payload_ref = o.payload_ref || "
+            f"    jsonb_build_object('thaw_at', %(thaw_at)s::text) "
+            f"WHERE o.tenant_id = %(t)s "
+            f"  AND o.side_effect_type = 'notice.dispatch' "
+            f"  AND {_OUTBOX_NOTICE_UUID} = %(n)s::uuid "
+            f"  AND o.state IN ('executed', 'acknowledged') "
+            f"  AND o.payload_ref->>'thaw_lease_id' = %(lease_id)s "
+            f"  AND NOT {_outbox_cap_held_sql('o')} "
+            f"  AND {thaw_ts} IS NOT NULL "
+            f"  AND {thaw_ts} > %(thaw_cutoff)s "
+            f"  AND jsonb_typeof(o.payload_ref->'thaw_vetted_ids') = 'array' "
+            f"  AND NOT EXISTS ("
+            f"      SELECT 1 FROM spine.delivery_projections d "
+            f"      WHERE d.tenant_id = o.tenant_id "
+            f"        AND d.notice_id = %(n)s::uuid "
+            f"        AND d.state = 'queued' "
+            f"        AND NOT (o.payload_ref->'thaw_vetted_ids' @> to_jsonb(d.delivery_id::text))"
+            f"  )",
+            {
+                "t": tenant_id,
+                "n": notice_id,
+                "lease_id": validated_lease,
+                "thaw_at": now_utc.isoformat(),
+                "thaw_cutoff": thaw_cutoff_utc,
+            },
+        )
+        if getattr(cur, "rowcount", 1) == 1:
+            return None
+
+        # Lease lapsed, was invalidated/held, or queued audience expanded with
+        # unvetted rows (#2619): re-verify under lock BEFORE handing the next row
+        # to the wire!
+        agg_decision, effective_now = check_windowed_aggregate_cap(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            cap=cap,
+            window_seconds=window_seconds,
+            window_clock=window_clock,
+            include_live_claims=True,
+            thaw_only=True,
+        )
+        if not agg_decision.allowed:
+            if should_stamp_aggregate_cap_hold(agg_decision):
+                cur.execute(
+                    "SELECT n.approval_id FROM spine.notices n "
+                    "WHERE n.tenant_id = %s AND n.notice_id = %s::uuid",
+                    (tenant_id, notice_id),
+                )
+                arow = cur.fetchone()
+                approval_id = str(arow[0]) if arow and arow[0] is not None else None
+                stamp_aggregate_cap_hold(
+                    cur,
+                    tenant_id=tenant_id,
+                    notice_id=notice_id,
+                    decision=agg_decision,
+                    held_at=effective_now,
+                    approval_id=approval_id,
+                    expected_state="queued_hold",
+                )
+            return AggregateCapExceeded(
+                agg_decision.reason or "rolling-window aggregate cap exceeded",
+                decision=agg_decision,
+            )
+
+        stamp_notice_thaw(
+            cur,
+            tenant_id=tenant_id,
+            notice_id=notice_id,
+            thawed_at=effective_now,
+            lease_id=validated_lease,
+            window_seconds=window_seconds,
+            vetted_delivery_ids=agg_decision.vetted_delivery_ids,
+        )
+        return None
