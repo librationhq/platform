@@ -36,6 +36,7 @@ from datetime import datetime, timedelta, timezone, tzinfo
 import json
 import pathlib
 import sys
+import time
 import unittest
 from unittest.mock import MagicMock
 
@@ -165,6 +166,19 @@ class Defect3333AngleCFWSRouteAndBareTokenTests(unittest.TestCase):
                 '"victim@example.org" <other@example.org>',
                 ("victim@example.org", "other@example.org"),
             ),
+            # Attacker [P1-1] repros: unclosed `<` or unclosed `"` before/after `<...>`.
+            (
+                "Foo <bar victim@example.org <other@example.org>",
+                ("victim@example.org", "other@example.org"),
+            ),
+            (
+                '"Unclosed victim@example.org <other@example.org>',
+                ("victim@example.org", "other@example.org"),
+            ),
+            (
+                '<other@example.org> "unclosed victim@example.org',
+                ("victim@example.org", "other@example.org"),
+            ),
         ]
         for raw_em, expected in cases:
             with self.subTest(raw_em=raw_em):
@@ -173,6 +187,58 @@ class Defect3333AngleCFWSRouteAndBareTokenTests(unittest.TestCase):
                 for em in expected:
                     self.assertIn(("email", em), loose)
                 tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+
+        # Well-formed quoted local before `<...>` must not emit spurious tail token.
+        _, l_quoted = tk.extract_email_keys('"a > b"@example.org <other@example.org>')
+        self.assertIn(("email", "a > b@example.org"), l_quoted)
+        self.assertIn(("email", "other@example.org"), l_quoted)
+        self.assertNotIn(("email", "b@example.org"), l_quoted)
+
+    def test_comments_with_gt_inside_angle_and_quoted_local_domain_comments(self) -> None:
+        # Attacker [P1-2] repros: `>` inside CFWS comment & comments inside quoted-local domain.
+        cases = [
+            (
+                "Bob <first@example.org> <victim(a > b)@example.org>",
+                ("first@example.org", "victim@example.org"),
+            ),
+            (
+                '"Unclosed <victim(a > b)@example.org>',
+                ("victim@example.org",),
+            ),
+            (
+                '<"a > b"@example.(comment)org>',
+                ("a > b@example.org",),
+            ),
+            (
+                '<"alice smith"@example.(comment)org>',
+                ("alice smith@example.org",),
+            ),
+            (
+                '"alice smith"@example.(comment)org',
+                ("alice smith@example.org",),
+            ),
+        ]
+        for raw_em, expected in cases:
+            with self.subTest(raw_em=raw_em):
+                strict, loose = tk.extract_email_keys(raw_em)
+                self.assertEqual(strict, frozenset())
+                for em in expected:
+                    self.assertIn(("email", em), loose)
+                tk.IdentityKeySet.from_key_pairs([(strict, loose)])
+
+    def test_angle_and_comment_scanners_stay_linear_on_adversarial_inputs(self) -> None:
+        for payload in (
+            '<"' * 5000,
+            "(" * 5000,
+            "<(" * 5000,
+            'a@b ' + "<(" * 2500 + ">",
+        ):
+            with self.subTest(prefix=payload[:12]):
+                t0 = time.perf_counter()
+                tk._extract_all_angle_addrs_loose(payload)
+                tk._extract_bare_tokens_outside_angles_loose(payload)
+                elapsed_ms = (time.perf_counter() - t0) * 1000.0
+                self.assertLess(elapsed_ms, 50.0, f"ReDoS / superlinear scan: {elapsed_ms:.1f}ms")
 
     def test_w63_blocks_disclosure_for_3333_evasions(self) -> None:
         evasions = [
@@ -302,6 +368,15 @@ class Defect3336MailtoQuotedLocalEmbeddedEmailTests(unittest.TestCase):
                 'mailto:alice@example.org?cc="a#victim@example.org"@example.org',
                 ("alice@example.org", "victim@example.org"),
             ),
+            # Attacker [P1-3] repros: whitespace-separated embedded emails in quoted local-parts.
+            (
+                'mailto:"a\\"b victim@example.org"@example.org',
+                ("victim@example.org",),
+            ),
+            (
+                'mailto:"note victim@example.org"@attacker.example.org',
+                ("victim@example.org",),
+            ),
         ]
         for uri, expected_emails in cases:
             with self.subTest(uri=uri):
@@ -316,6 +391,7 @@ class Defect3336MailtoQuotedLocalEmbeddedEmailTests(unittest.TestCase):
             ('mailto:"alice,smith"@example.org', "alice,smith@example.org", "smith@example.org"),
             ('mailto:"alice;smith"@example.org', "alice;smith@example.org", "smith@example.org"),
             ('mailto:"alice#smith"@example.org', "alice#smith@example.org", "smith@example.org"),
+            ('mailto:"alice smith"@example.org', "alice smith@example.org", "smith@example.org"),
         ):
             with self.subTest(uri=uri):
                 strict, loose = tk.extract_uri_keys(uri)
