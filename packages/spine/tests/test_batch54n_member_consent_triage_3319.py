@@ -87,6 +87,14 @@ class _EvilIntSub(int):
     """Adversarial `int` subclass."""
 
 
+class _EvilBytesSub(bytes):
+    """Adversarial `bytes` subclass."""
+
+
+class _EvilListSub(list):
+    """Adversarial `list` subclass."""
+
+
 class _VirtualClock:
     def __init__(self) -> None:
         self.t = 1000.0
@@ -114,6 +122,7 @@ class _StrictConn:
         autocommit: bool = False,
         tx_status: TransactionStatus = TransactionStatus.IDLE,
         closed: bool = False,
+        broken: bool = False,
         synthetic: bool = True,
         frozen: tuple[bool, bool] = (False, False),
         card_base: str | None = "triage_review",
@@ -123,6 +132,7 @@ class _StrictConn:
         self.session_tenant = session_tenant
         self.autocommit = autocommit
         self.closed = closed
+        self.broken = broken
         self.info = SimpleNamespace(transaction_status=tx_status)
         self.synthetic = synthetic
         self.frozen = frozen
@@ -391,6 +401,12 @@ class ConsentCommandsHardeningTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 cc.stop_all(cur, T1, PHONE_1)
 
+        broken_conn = _StrictConn(session_tenant=T1, broken=True)
+        with broken_conn.cursor() as cur:
+            with self.assertRaisesRegex(RuntimeError, "broken"):
+                cc.stop_all(cur, T1, PHONE_1)
+        self.assertEqual(broken_conn.executed, [])
+
         conn_cur_closed = _StrictConn(session_tenant=T1)
         cur_closed = _StrictCursor(conn_cur_closed, closed=True)
         with self.assertRaises(RuntimeError):
@@ -658,6 +674,35 @@ class MemberSignInHardeningTest(unittest.TestCase):
                 budget=SendBudget(5.0, clock=_VirtualClock()),
             )
 
+        broken_conn = _StrictConn(session_tenant=T1, broken=True)
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ms.lane(
+                broken_conn,
+                tenant_id=T1,
+                adapter=_NoopAdapter(),
+                budget=SendBudget(5.0, clock=_VirtualClock()),
+            )
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ms._one(broken_conn, T1, SECRET.encode(), _NoopAdapter(), [], [])
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ms.request(
+                broken_conn,
+                tenant_id=T1,
+                challenge_hash=CHALLENGE_HASH,
+                endpoint=PHONE_1,
+            )
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ms._check(
+                broken_conn.cursor(),
+                T1,
+                ("queued", CHALLENGE_HASH, b"\x00" * 32, [], False),
+            )
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ms._settle(broken_conn.cursor(), T1, "stale", "")
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ms._done(broken_conn.cursor(), T1, SIGN_IN_ID, "stale")
+        self.assertEqual(broken_conn.executed, [])
+
         # MagicMock compatibility on lane() (non-fictional branch)
         mm_conn = mock.MagicMock()
         mm_cur = mm_conn.cursor.return_value.__enter__.return_value
@@ -671,6 +716,144 @@ class MemberSignInHardeningTest(unittest.TestCase):
             ),
             {"enclosure": "not_fictional"},
         )
+
+    def test_one_and_check_canonicalize_uuid_arrays_and_reject_hostile_elements(self):
+        # 1) _one rejects non-list `tried` and hostile UUID elements before _CLAIM
+        bad_tried_cases = (
+            ("str", SIGN_IN_ID),
+            ("tuple", (SIGN_IN_ID,)),
+            ("list_subclass", _EvilListSub([SIGN_IN_ID])),
+            ("urn_uuid", [f"urn:uuid:{SIGN_IN_ID}"]),
+            ("cross_tenant_str", [_CrossTenantStr(SIGN_IN_ID, T2)]),
+            ("uuid_subclass", [_EvilUuidSub(SIGN_IN_ID)]),
+            ("malformed", ["not-a-uuid"]),
+        )
+        for label, bad_tried in bad_tried_cases:
+            with self.subTest(tried=label):
+                conn = _StrictConn(session_tenant=T1, autocommit=False)
+                with self.assertRaises(ValueError):
+                    ms._one(conn, T1, SECRET.encode(), _NoopAdapter(), bad_tried, [])
+                self.assertEqual(
+                    [q for q, _ in conn.executed],
+                    ["SELECT spine.current_tenant()"],
+                )
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
+        # Canonical variant UUIDs in `tried` bind as exact lowercase str list
+        conn_ok = _StrictConn(session_tenant=T1, autocommit=False, sign_in_rows=[])
+        res = ms._one(
+            conn_ok,
+            T1,
+            SECRET.encode(),
+            _NoopAdapter(),
+            [SIGN_IN_ID.upper(), uuid.UUID(SIGN_IN_ID)],
+            [],
+        )
+        self.assertIsNone(res)
+        claim_calls = [
+            params for q, params in conn_ok.executed
+            if q.startswith("SELECT s.sign_in_id::text FROM spine.member_sign_ins")
+        ]
+        self.assertEqual(len(claim_calls), 1)
+        bound_tried = claim_calls[0][1]
+        self.assertEqual(bound_tried, [SIGN_IN_ID, SIGN_IN_ID])
+        for item in bound_tried:
+            self.assertIs(type(item), str)
+
+        # 2) _check rejects non-exact `mac` subclass and hostile `contact_ids`
+        mac = ms.handle_mac(SECRET.encode(), T1, PHONE_1)
+        conn_mac = _StrictConn(session_tenant=T1, autocommit=True)
+        with conn_mac.cursor() as cur:
+            with self.assertRaises(ValueError):
+                ms._check(
+                    cur,
+                    T1,
+                    ("queued", CHALLENGE_HASH, _EvilBytesSub(mac), [CONTACT_ID], False),
+                )
+        self.assertEqual(
+            [q for q, _ in conn_mac.executed],
+            ["SELECT spine.current_tenant()"],
+        )
+
+        bad_contact_cases = (
+            ("str", CONTACT_ID),
+            ("set", {CONTACT_ID}),
+            ("list_subclass", _EvilListSub([CONTACT_ID])),
+            ("urn_uuid", [f"urn:uuid:{CONTACT_ID}"]),
+            ("cross_tenant_str", [_CrossTenantStr(CONTACT_ID, T2)]),
+            ("uuid_subclass", [_EvilUuidSub(CONTACT_ID)]),
+            ("malformed", ["not-a-uuid"]),
+        )
+        for label, bad_cids in bad_contact_cases:
+            with self.subTest(contact_ids=label):
+                conn = _StrictConn(session_tenant=T1, autocommit=True)
+                with conn.cursor() as cur:
+                    with self.assertRaises(ValueError):
+                        ms._check(
+                            cur,
+                            T1,
+                            ("queued", CHALLENGE_HASH, mac, bad_cids, False),
+                        )
+                self.assertEqual(
+                    [q for q, _ in conn.executed],
+                    ["SELECT spine.current_tenant()"],
+                )
+
+        # Canonical variant UUIDs in `contact_ids` bind as exact lowercase str list
+        conn_c_ok = _StrictConn(session_tenant=T1, autocommit=True)
+        with conn_c_ok.cursor() as cur:
+            outcome, endpoint = ms._check(
+                cur,
+                T1,
+                (
+                    "queued",
+                    CHALLENGE_HASH,
+                    mac,
+                    [f"{{{CONTACT_ID.upper()}}}", uuid.UUID(CONTACT_ID)],
+                    False,
+                ),
+            )
+        self.assertIsNone(outcome)
+        self.assertEqual(endpoint, PHONE_1)
+        ep_calls = [
+            params for q, params in conn_c_ok.executed
+            if q.startswith("SELECT DISTINCT c.endpoint FROM spine.member_contacts")
+        ]
+        self.assertEqual(len(ep_calls), 1)
+        bound_cids = ep_calls[0][1]
+        self.assertEqual(bound_cids, [CONTACT_ID, CONTACT_ID])
+        for item in bound_cids:
+            self.assertIs(type(item), str)
+
+    def test_code_mac_requires_32_byte_challenge_hash_and_settle_allowlists_where(self):
+        # 1) code_mac rejects challenge_hash != 32 bytes (defeats domain boundary collision)
+        for bad_len in (0, 16, 31, 33, 64):
+            with self.subTest(challenge_len=bad_len):
+                with self.assertRaisesRegex(ValueError, "32"):
+                    ms.code_mac(SECRET.encode(), T1, b"x" * bad_len, "12345678")
+        # Exact 32-byte challenge_hash succeeds
+        digest = ms.code_mac(SECRET.encode(), T1.upper(), CHALLENGE_HASH, "12345678")
+        self.assertEqual(len(digest), 32)
+        self.assertEqual(
+            digest, ms.code_mac(SECRET.encode(), T1, CHALLENGE_HASH, "12345678")
+        )
+
+        # 2) _settle refuses non-allowlisted SQL predicates
+        for bad_where in (
+            "OR 1=1",
+            "AND true",
+            "; DROP TABLE spine.member_sign_ins --",
+            _EvilStrSub(""),
+        ):
+            with self.subTest(where=repr(bad_where)):
+                conn = _StrictConn(session_tenant=T1, autocommit=True)
+                with conn.cursor() as cur:
+                    with self.assertRaises(ValueError):
+                        ms._settle(cur, T1, "stale", bad_where)
+                self.assertEqual(
+                    [q for q, _ in conn.executed],
+                    ["SELECT spine.current_tenant()"],
+                )
 
 
 class TriageOrderHardeningTest(unittest.TestCase):
@@ -769,6 +952,10 @@ class TriageOrderHardeningTest(unittest.TestCase):
         conn_closed = _StrictConn(session_tenant=T1, closed=True)
         with self.assertRaises(RuntimeError):
             triage_order_mod.triage_order(conn_closed, tenant_id=T1)
+        conn_broken = _StrictConn(session_tenant=T1, broken=True)
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            triage_order_mod.triage_order(conn_broken, tenant_id=T1)
+        self.assertEqual(conn_broken.executed, [])
 
         # 4) MagicMock compatibility
         mm_conn = mock.MagicMock()
@@ -1018,6 +1205,18 @@ class TriageRatifyHardeningTest(unittest.TestCase):
                 actor_ref="dean-rivera",
                 reason="confirmed city sidewalk",
             )
+        c_broken = _StrictConn(session_tenant=T1, broken=True)
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ratify_mod.ratify(c_broken, **self._valid_ratify_kw())
+        with self.assertRaisesRegex(RuntimeError, "broken"):
+            ratify_mod.dispose_not_campus(
+                c_broken,
+                tenant_id=T1,
+                card_id=CARD_ID,
+                actor_ref="dean-rivera",
+                reason="confirmed city sidewalk",
+            )
+        self.assertEqual(c_broken.executed, [])
 
         # 4) MagicMock compatibility
         mm_conn = mock.MagicMock()

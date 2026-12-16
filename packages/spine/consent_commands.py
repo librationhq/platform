@@ -45,6 +45,8 @@ def _assert_cursor_ready(cur, *, action: str) -> None:
         return
     if getattr(conn, "closed", False) is True:
         raise RuntimeError(f"{action} refused: database connection is closed")
+    if getattr(conn, "broken", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is broken")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None) if info is not None else None
     if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):

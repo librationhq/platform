@@ -346,7 +346,31 @@ class Batch54nMemberConsentTriage3319PgTest(unittest.TestCase):
                     )
             self.assertEqual(wrong.info.transaction_status, TransactionStatus.IDLE)
 
-            # 7) INERROR fails closed with RuntimeError
+            # 7) Hostile tried / contact_ids / _settle where / code_mac len != 32 refused
+            with self.assertRaises(ValueError):
+                ms._one(
+                    app,
+                    T1_FICT,
+                    SECRET.encode(),
+                    _RecordingAdapter(),
+                    [f"urn:uuid:{T1_FICT}"],
+                    [],
+                )
+            self.assertEqual(app.info.transaction_status, TransactionStatus.IDLE)
+            with app.transaction(), app.cursor() as cur:
+                with self.assertRaises(ValueError):
+                    ms._check(
+                        cur,
+                        T1_FICT,
+                        ("queued", CHALLENGE_HASH, expected_mac, [f"urn:uuid:{T1_FICT}"], False),
+                    )
+                with self.assertRaises(ValueError):
+                    ms._settle(cur, T1_FICT, "stale", "OR 1=1")
+            self.assertEqual(app.info.transaction_status, TransactionStatus.IDLE)
+            with self.assertRaisesRegex(ValueError, "32"):
+                ms.code_mac(SECRET.encode(), T1_FICT, b"short", "12345678")
+
+            # 8) INERROR fails closed with RuntimeError
             err_conn = self._app_conn(T1_FICT, autocommit=False)
             self._enter_inerror(err_conn)
             with self.assertRaises(RuntimeError):
@@ -358,7 +382,7 @@ class Batch54nMemberConsentTriage3319PgTest(unittest.TestCase):
                 )
             err_conn.rollback()
 
-            # 8) End-to-end lane() on fictional campus sends once cleanly and returns IDLE
+            # 9) End-to-end lane() on fictional campus sends once cleanly and returns IDLE
             adapter = _RecordingAdapter()
             out_sent = ms.lane(
                 app,

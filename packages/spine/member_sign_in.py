@@ -61,12 +61,20 @@ _VALID_OUTCOMES = frozenset({
     "refused",
 })
 
+_SETTLE_WHERES = frozenset({
+    "",
+    "AND s.requested_at < now() - make_interval(mins => %(m)s)",
+    "AND cardinality(s.contact_ids) = 0",
+})
+
 
 def _assert_conn_ready(conn, *, action: str) -> None:
-    """Fail closed with `RuntimeError` when `conn` is closed or in
+    """Fail closed with `RuntimeError` when `conn` is closed, broken, or in
     `INERROR`/`ACTIVE`/`UNKNOWN` (#3319). `MagicMock`-compatible."""
     if getattr(conn, "closed", False) is True:
         raise RuntimeError(f"{action} refused: database connection is closed")
+    if getattr(conn, "broken", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is broken")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None) if info is not None else None
     if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
@@ -88,7 +96,7 @@ def _assert_cursor_ready(cur, *, action: str) -> None:
 
 
 def _is_non_autocommit_idle(conn) -> bool:
-    if getattr(conn, "closed", False) is True:
+    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
         return False
     if getattr(conn, "autocommit", None) is not False:
         return False
@@ -238,8 +246,8 @@ def code_mac(key: bytes, tenant_id: str, challenge_hash: bytes, code: str) -> by
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if type(key) is not bytes or not key:
         raise ValueError("key must be non-empty bytes")
-    if type(challenge_hash) is not bytes:
-        raise ValueError("challenge_hash must be exact bytes")
+    if type(challenge_hash) is not bytes or len(challenge_hash) != 32:
+        raise ValueError("challenge_hash must be 32 raw bytes")
     if type(code) is not str:
         raise ValueError("code must be an exact str")
     return hmac.new(key, _CODE + tenant_id.encode("ascii") + challenge_hash + code.encode("ascii"), hashlib.sha256).digest()
@@ -285,8 +293,8 @@ def _settle(cur, tenant_id: str, outcome: str, where: str) -> int:
     assert_session_tenant(cur, tenant_id)
     if type(outcome) is not str or outcome not in _VALID_OUTCOMES:
         raise ValueError("outcome must be a known member_sign_in outcome")
-    if type(where) is not str:
-        raise ValueError("where clause must be an exact str")
+    if type(where) is not str or where not in _SETTLE_WHERES:
+        raise ValueError("where clause must be an allowlisted member_sign_in predicate")
     cur.execute(
         "UPDATE spine.member_sign_ins SET state = 'done', outcome = %(o)s, contact_ids = NULL "
         "WHERE tenant_id = %(t)s AND sign_in_id IN (SELECT s.sign_in_id FROM spine.member_sign_ins s "
@@ -363,8 +371,14 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
     if not isinstance(row, tuple) or len(row) != 5:
         raise ValueError("member_sign_in._check requires a 5-tuple row")
     _state, _challenge, mac, contact_ids, stale = row
-    if not isinstance(mac, (bytes, bytearray, memoryview)):
-        raise ValueError("member_sign_in._check requires byte-like handle_mac")
+    if type(mac) not in (bytes, bytearray, memoryview):
+        raise ValueError("member_sign_in._check requires exact bytes/bytearray/memoryview handle_mac")
+    if contact_ids is not None and type(contact_ids) not in (list, tuple):
+        raise ValueError("member_sign_in._check requires contact_ids to be None, list, or tuple")
+    canon_contact_ids = [
+        require_canonical_uuid(cid, field="contact_id")
+        for cid in (contact_ids or ())
+    ]
     mac_bytes = bytes(mac)
     cur.execute("SELECT pg_advisory_xact_lock(hashtextextended('member_code:' || %s || ':sms:' || %s, 0))",
                 (tenant_id, mac_bytes.hex()))
@@ -373,7 +387,7 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
     if stale:
         return "stale", None
     cur.execute("SELECT DISTINCT c.endpoint FROM spine.member_contacts c WHERE c.tenant_id = %s "
-                "AND c.contact_id = ANY(%s)", (tenant_id, contact_ids or []))
+                "AND c.contact_id = ANY(%s::uuid[])", (tenant_id, canon_contact_ids))
     endpoints = cur.fetchall()
     if len(endpoints) != 1:
         return "not_on_file", None
@@ -439,7 +453,12 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
         assert_session_tenant(cur, tenant_id)
         if type(key) is not bytes or not key:
             raise ValueError("key must be non-empty bytes")
-        cur.execute(_CLAIM, (tenant_id, tried))
+        if type(tried) is not list:
+            raise ValueError("tried must be a list of sign_in_id UUIDs")
+        tried_ids = [
+            require_canonical_uuid(sid, field="sign_in_id") for sid in tried
+        ]
+        cur.execute(_CLAIM, (tenant_id, tried_ids))
         claimed = cur.fetchone()
         if claimed is None:
             return None
