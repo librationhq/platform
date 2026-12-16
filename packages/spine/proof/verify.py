@@ -234,6 +234,8 @@ def _find_string_defect(value) -> str | None:
                     defect = _string_defect(k)
                     if defect is not None:
                         return defect
+                elif isinstance(k, tuple):
+                    todo.append(k)
                 if isinstance(val, (str, dict, list, tuple)):
                     todo.append(val)
         elif isinstance(v, (list, tuple)):
@@ -477,31 +479,71 @@ def _too_deep(value) -> bool:
     return False
 
 
-_EXACT_SCALARS = frozenset((type(None), bool, int, float, str, bytes))
-_EXACT_CONTAINERS = frozenset((dict, list, tuple))
+_NONE_TYPE = type(None)
+#: Upper bound on expanded tree node count (counting shared DAG references at
+#: their full expansion) to prevent exponential amplification DoS in downstream
+#: tree walkers such as `json.dumps`.
+MAX_NODES = 1_000_000
+_TOO_LARGE = (
+    f"the bundle cannot be read (it expands to more than {MAX_NODES} values)"
+)
 _NON_EXACT_VALUE = (
     "the bundle cannot be read (TypeError: non-exact value type in export)"
 )
+_INT_STR_LIMIT_ERR = (
+    "the bundle cannot be read "
+    "(ValueError: integer exceeds string conversion limit)"
+)
+
+
+def _is_exact_scalar(t) -> bool:
+    """Strict pointer-identity (`is`) exact scalar type check so metaclasses
+    overriding `__hash__`/`__eq__` can never spoof membership."""
+    return (t is _NONE_TYPE or t is bool or t is int
+            or t is float or t is str or t is bytes)
+
+
+def _is_exact_container(t) -> bool:
+    """Strict pointer-identity (`is`) exact container type check."""
+    return t is dict or t is list or t is tuple
+
+
+def _int_str_defect(v: int) -> str | None:
+    """Reject exact integers that exceed Python's int-to-str digit limit."""
+    if v.bit_length() > 14_000:
+        try:
+            str(v)
+        except ValueError:
+            return _INT_STR_LIMIT_ERR
+    return None
 
 
 def _materialize_exact(value):
     """Iteratively validate that every container and scalar reachable from
     `value` has an exact built-in type (`dict`/`list`/`tuple`/`str`/`bytes`/
-    `int`/`float`/`bool`/`None` — never a subclass or custom object), is
-    acyclic, and nests at most `MAX_DEPTH` containers deep, returning a fresh
-    exact-type copy in O(V+E) time with zero recursion.
+    `int`/`float`/`bool`/`None` — never a subclass, custom object, or
+    metaclass spoof), is acyclic, nests at most `MAX_DEPTH` containers deep,
+    expands to at most `MAX_NODES` values, and carries no integer exceeding
+    Python's int-to-str limit, returning a fresh exact-type copy in O(V+E)
+    time with zero recursion.
 
     Returns `(materialized, None)` on success, or `(None, detail)` on refusal.
-    Never invokes any subclass dunder (`__iter__`, `__getitem__`, `__contains__`,
-    `__eq__`, `__ne__`, `__format__`, `__repr__`)."""
+    Never invokes any subclass or metaclass dunder (`__hash__`, `__eq__`,
+    `__ne__`, `__iter__`, `__getitem__`, `__contains__`, `__format__`,
+    `__repr__`)."""
     tv = type(value)
-    if tv in _EXACT_SCALARS:
+    if _is_exact_scalar(tv):
+        if tv is int:
+            int_err = _int_str_defect(value)
+            if int_err is not None:
+                return None, int_err
         return value, None
-    if tv not in _EXACT_CONTAINERS:
+    if not _is_exact_container(tv):
         return None, _NON_EXACT_VALUE
     stack = [(value, 1, False)]
     active: set[int] = set()
     height: dict[int, int] = {}
+    nodes: dict[int, int] = {}
     memo: dict[int, object] = {}
     while stack:
         v, depth, exiting = stack.pop()
@@ -510,48 +552,70 @@ def _materialize_exact(value):
         if exiting:
             active.remove(vid)
             max_child = 0
+            total_nodes = 1
             if tv is dict:
                 out_d = {}
                 for k, val in v.items():
-                    if type(k) in _EXACT_CONTAINERS:
-                        ch = height[id(k)]
+                    if _is_exact_container(type(k)):
+                        kid = id(k)
+                        ch = height[kid]
                         if ch > max_child:
                             max_child = ch
-                        mk = memo[id(k)]
+                        total_nodes += nodes[kid]
+                        mk = memo[kid]
                     else:
+                        total_nodes += 1
                         mk = k
-                    if type(val) in _EXACT_CONTAINERS:
-                        ch = height[id(val)]
+                    if total_nodes > MAX_NODES:
+                        return None, _TOO_LARGE
+                    if _is_exact_container(type(val)):
+                        valid = id(val)
+                        ch = height[valid]
                         if ch > max_child:
                             max_child = ch
-                        mval = memo[id(val)]
+                        total_nodes += nodes[valid]
+                        mval = memo[valid]
                     else:
+                        total_nodes += 1
                         mval = val
+                    if total_nodes > MAX_NODES:
+                        return None, _TOO_LARGE
                     out_d[mk] = mval
                 memo[vid] = out_d
             elif tv is list:
                 out_l = []
                 for item in v:
-                    if type(item) in _EXACT_CONTAINERS:
-                        ch = height[id(item)]
+                    if _is_exact_container(type(item)):
+                        iid = id(item)
+                        ch = height[iid]
                         if ch > max_child:
                             max_child = ch
-                        out_l.append(memo[id(item)])
+                        total_nodes += nodes[iid]
+                        out_l.append(memo[iid])
                     else:
+                        total_nodes += 1
                         out_l.append(item)
+                    if total_nodes > MAX_NODES:
+                        return None, _TOO_LARGE
                 memo[vid] = out_l
             else:
                 out_t = []
                 for item in v:
-                    if type(item) in _EXACT_CONTAINERS:
-                        ch = height[id(item)]
+                    if _is_exact_container(type(item)):
+                        iid = id(item)
+                        ch = height[iid]
                         if ch > max_child:
                             max_child = ch
-                        out_t.append(memo[id(item)])
+                        total_nodes += nodes[iid]
+                        out_t.append(memo[iid])
                     else:
+                        total_nodes += 1
                         out_t.append(item)
+                    if total_nodes > MAX_NODES:
+                        return None, _TOO_LARGE
                 memo[vid] = tuple(out_t)
             height[vid] = 1 + max_child
+            nodes[vid] = total_nodes
             continue
         if depth > MAX_DEPTH or vid in active:
             return None, _TOO_DEEP
@@ -564,22 +628,34 @@ def _materialize_exact(value):
         if tv is dict:
             for k, val in v.items():
                 tk = type(k)
-                if tk in _EXACT_CONTAINERS:
+                if _is_exact_container(tk):
                     stack.append((k, depth + 1, False))
-                elif tk not in _EXACT_SCALARS:
+                elif not _is_exact_scalar(tk):
                     return None, _NON_EXACT_VALUE
+                elif tk is int:
+                    int_err = _int_str_defect(k)
+                    if int_err is not None:
+                        return None, int_err
                 tval = type(val)
-                if tval in _EXACT_CONTAINERS:
+                if _is_exact_container(tval):
                     stack.append((val, depth + 1, False))
-                elif tval not in _EXACT_SCALARS:
+                elif not _is_exact_scalar(tval):
                     return None, _NON_EXACT_VALUE
+                elif tval is int:
+                    int_err = _int_str_defect(val)
+                    if int_err is not None:
+                        return None, int_err
         else:
             for item in v:
                 ti = type(item)
-                if ti in _EXACT_CONTAINERS:
+                if _is_exact_container(ti):
                     stack.append((item, depth + 1, False))
-                elif ti not in _EXACT_SCALARS:
+                elif not _is_exact_scalar(ti):
                     return None, _NON_EXACT_VALUE
+                elif ti is int:
+                    int_err = _int_str_defect(item)
+                    if int_err is not None:
+                        return None, int_err
     return memo[id(value)], None
 
 
@@ -735,10 +811,11 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         if type(expected_head["row_hash"]) is not bytes:
             return _fail("unusable", "the bundle cannot be read "
                          "(TypeError: expected_head['row_hash'] must be bytes)")
-        if type(expected_head["seq"]) not in (int, str):
+        t_seq = type(expected_head["seq"])
+        if t_seq is not int and t_seq is not str:
             return _fail("unusable", "the bundle cannot be read "
                          "(TypeError: expected_head['seq'] must be int or str)")
-        if type(expected_head["seq"]) is str:
+        if t_seq is str:
             head_str_defect = _string_defect(expected_head["seq"])
             if head_str_defect is not None:
                 return _fail("unusable", "the bundle cannot be read "

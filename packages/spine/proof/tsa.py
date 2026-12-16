@@ -87,7 +87,7 @@ def _read_bounded_regular_file(
         raise subprocess.CalledProcessError(
             1, cmd, stderr=f"{label} must be an exact Path or str"
         )
-    if not raw_path:
+    if not raw_path or "\x00" in raw_path:
         raise subprocess.CalledProcessError(
             1, cmd, stderr=f"{label} is not a readable file"
         )
@@ -96,7 +96,7 @@ def _read_bounded_regular_file(
         flags |= os.O_NOFOLLOW
     try:
         fd = os.open(raw_path, flags)
-    except OSError:
+    except (OSError, ValueError):
         raise subprocess.CalledProcessError(
             1, cmd, stderr=f"{label} is not a readable file"
         ) from None
@@ -145,6 +145,9 @@ def _anchor() -> str:
     before any openssl runs. The chartered act asks it BEFORE its egress
     (P-2d, door 4506 A1): it POSTed to DigiCert and wrote the reply, and
     only then found it had no CA to verify against."""
+    if CA_BUNDLE is not None and type(CA_BUNDLE) is not str:
+        raise subprocess.CalledProcessError(
+            1, "anchor", stderr="CA must be an exact str")
     ca = CA_BUNDLE or pinned_ca()
     if CA_BUNDLE:
         log.warning("tsa: CA OVERRIDE — verifying against %s, not the pin "
@@ -153,7 +156,8 @@ def _anchor() -> str:
         raise subprocess.CalledProcessError(
             1, "anchor", stderr="no pinned CA: set SPINE_TSA_CA or "
             "SPINE_LOCAL_TSA_DIR, or override with --ca")
-    if type(ca) is not str or not (os.path.isfile(ca) and os.access(ca, os.R_OK)):
+    if (type(ca) is not str or "\x00" in ca
+            or not (os.path.isfile(ca) and os.access(ca, os.R_OK))):
         raise subprocess.CalledProcessError(
             1, "anchor", stderr=f"CA {ca} is not a readable file")
     return ca
@@ -234,9 +238,9 @@ def verify(tsr: Path, digest_hex: str) -> str:
     token, a wrong digest, a broken chain, an algorithm other than sha256
     all refuse loudly on both paths (witnessed RED-first)."""
     ca = _anchor()
-    if type(digest_hex) is not str:
+    if type(digest_hex) is not str or "\x00" in digest_hex:
         raise subprocess.CalledProcessError(
-            1, "ts-verify", stderr="digest_hex must be exact str")
+            1, "ts-verify", stderr="digest_hex must be exact str without NUL")
     # Snapshot both `ca` and `tsr` ONCE as bounded regular files into a private
     # TemporaryDirectory before any OpenSSL subprocess runs, so swapping either
     # caller path between `ts -verify` and `_signed_imprint` (or between Path 1

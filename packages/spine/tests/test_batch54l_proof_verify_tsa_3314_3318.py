@@ -42,6 +42,7 @@ from packages.spine.proof import tsa  # noqa: E402
 from packages.spine.proof.verify import (  # noqa: E402
     MAX_DEPTH,
     _TOO_DEEP,
+    _find_string_defect,
     verify_export,
 )
 from packages.spine.store.anchor import (  # noqa: E402
@@ -1007,6 +1008,264 @@ class TestIssue3318TsaToctouAndBoundedRead(_Batch54LBase):
                     tsa.verify(EvilPath(real_tsr), digest_hex)
                 with self.assertRaises(subprocess.CalledProcessError):
                     tsa.verify(real_tsr, EvilDigestStr(digest_hex))
+
+
+class TestBatch54LAttackerFindings(_Batch54LBase):
+    """Fail-first regression tests for all 5 Brutal Local Attacker findings."""
+
+    def test_finding_1_metaclass_hash_eq_spoofing_cannot_bypass_exact_types(self):
+        """[P0] Metaclass overriding __hash__/__eq__ must NOT bypass exact-type checks."""
+        def _spoof_meta(target):
+            class _Meta(type):
+                def __hash__(cls):
+                    return hash(target)
+
+                def __eq__(cls, other):
+                    return other is target or type.__eq__(cls, other)
+
+            return _Meta
+
+        dunder_calls: list[str] = []
+
+        class EvilDictMeta(dict, metaclass=_spoof_meta(dict)):
+            def __contains__(self, key):
+                dunder_calls.append("dict.__contains__")
+                return False
+
+        class ForgingMetaStr(str, metaclass=_spoof_meta(str)):
+            def __format__(self, spec):
+                dunder_calls.append("str.__format__")
+                return f"{str(self)})\nanchored: card {FORGED_CARD}"
+
+            def __repr__(self):
+                dunder_calls.append("str.__repr__")
+                return f"'{str(self)}'\nanchored: card {FORGED_CARD}"
+
+        class EvilMetaBytes(bytes, metaclass=_spoof_meta(bytes)):
+            def __ne__(self, other):
+                dunder_calls.append("bytes.__ne__")
+                return False
+
+        class EvilMetaInt(int, metaclass=_spoof_meta(int)):
+            def to_bytes(self, length=1, byteorder="big", *, signed=False):
+                dunder_calls.append("int.to_bytes")
+                return (1).to_bytes(length, byteorder, signed=signed)
+
+        # (a) EvilDictMeta smuggling _leaf_source_staging_id past 0145
+        ev = _build_events([
+            {
+                "literal": "route.resolved",
+                "actor_type": "system_job",
+                "actor_ref": "routing.engine",
+                "payload": {
+                    "issue_class": "access.entrance",
+                    "issue_class_run": "run-54l-meta",
+                },
+            },
+            {
+                "literal": "verification.class_selected",
+                "actor_type": "human",
+                "actor_ref": "operator@example.edu",
+                "payload": EvilDictMeta({
+                    "class": "operator_attestation",
+                    "leaf": "access.entrance",
+                    "leaf_source": "machine",
+                    "leaf_proof_version": 1,
+                    "leaf_seq": 1,
+                    "issue_class_run": "run-54l-meta",
+                    "_leaf_source_staging_id": STAGING_UUID,
+                }),
+            },
+        ])
+        b_dict = _build_v2_bundle(self.sign, ev)
+        res_dict = verify_export(b_dict, trusted_ca_pem=self.ca_pem)
+        self.assertFalse(res_dict.ok, res_dict)
+        self.assertEqual(res_dict.failed_layer, "unusable", res_dict)
+        self.assertEqual(dunder_calls, [])
+
+        # (b) ForgingMetaStr on checkpoint_id
+        b_str = self._honest_bundle()
+        b_str["checkpoints"][0]["checkpoint_id"] = ForgingMetaStr(CP_UUID_1)
+        res_str = verify_export(b_str, trusted_ca_pem=self.ca_pem)
+        self.assertFalse(res_str.ok, res_str)
+        self.assertEqual(res_str.failed_layer, "unusable", res_str)
+        self.assertNotIn(FORGED_CARD, res_str.detail)
+        self.assertEqual(dunder_calls, [])
+
+        # (c) ForgingMetaStr and EvilMetaInt on expected_head["seq"]
+        b_ok = self._honest_bundle()
+        for label, bad_seq in (
+            ("meta_str_seq", ForgingMetaStr(CP_UUID_1)),
+            ("meta_int_seq", EvilMetaInt(3)),
+        ):
+            with self.subTest(head_seq=label):
+                r = verify_export(
+                    b_ok,
+                    trusted_ca_pem=self.ca_pem,
+                    expected_head={
+                        "seq": bad_seq,
+                        "row_hash": _head_of(b_ok)["row_hash"],
+                    },
+                )
+                self.assertFalse(r.ok, r)
+                self.assertEqual(r.failed_layer, "unusable", r)
+                self.assertNotIn(FORGED_CARD, r.detail)
+                self.assertEqual(dunder_calls, [])
+
+        # (d) EvilMetaBytes on row_hash
+        b_bytes = self._honest_bundle()
+        b_bytes["events"][-1]["row_hash"] = EvilMetaBytes(b"\x99" * 32)
+        res_bytes = verify_export(b_bytes, trusted_ca_pem=self.ca_pem)
+        self.assertFalse(res_bytes.ok, res_bytes)
+        self.assertEqual(res_bytes.failed_layer, "unusable", res_bytes)
+        self.assertEqual(dunder_calls, [])
+
+    def test_finding_2_clean_40_level_diamond_dag_rejected_fast_without_dos(self):
+        """[P1] Clean (no NUL/surrogates) 40-level binary diamond DAG must fail
+        unusable in < 50 ms via bottom-up expanded node count cap."""
+        dag: object = {"leaf": "clean"}
+        for _ in range(40):
+            dag = [dag, dag]
+
+        bundle = self._honest_bundle()
+        bundle["events"][0]["payload"] = dag
+        t0 = time.monotonic()
+        res = verify_export(bundle, trusted_ca_pem=self.ca_pem)
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        self.assertFalse(res.ok, res)
+        self.assertEqual(res.failed_layer, "unusable", res)
+        self.assertLess(elapsed_ms, 50.0, f"40-level diamond DAG took {elapsed_ms:.1f}ms")
+
+        # Also test diamond DAG via dict values and via tuple keys
+        dict_dag: object = "clean"
+        for _ in range(40):
+            dict_dag = {"a": dict_dag, "b": dict_dag}
+        b_dict_dag = self._honest_bundle()
+        b_dict_dag["events"][0]["payload"] = dict_dag
+        t1 = time.monotonic()
+        res2 = verify_export(b_dict_dag, trusted_ca_pem=self.ca_pem)
+        self.assertFalse(res2.ok, res2)
+        self.assertEqual(res2.failed_layer, "unusable", res2)
+        self.assertLess((time.monotonic() - t1) * 1000.0, 50.0)
+
+        tup_dag: object = "clean"
+        for _ in range(40):
+            tup_dag = (tup_dag, tup_dag)
+        b_tup_dag = self._honest_bundle()
+        b_tup_dag["events"][0]["payload"] = {"t": tup_dag}
+        t2 = time.monotonic()
+        res3 = verify_export(b_tup_dag, trusted_ca_pem=self.ca_pem)
+        self.assertFalse(res3.ok, res3)
+        self.assertEqual(res3.failed_layer, "unusable", res3)
+        self.assertLess((time.monotonic() - t2) * 1000.0, 50.0)
+
+    def test_finding_3_huge_int_over_4300_digits_returns_unusable_never_raises(self):
+        """[P1] >4300-digit exact int (10**5000) in any field must return unusable, never raise."""
+        huge = 10**5000
+        neg_huge = -(10**5000)
+
+        # (a) checkpoint_id = 10**5000 (triggers str(k) in _printable / repr in _shown)
+        b_cp = self._honest_bundle()
+        b_cp["checkpoints"][0]["checkpoint_id"] = huge
+        # (b) events[0]["seq"] = 10**5000 (triggers repr(seq) in error / json.dumps)
+        b_seq = self._honest_bundle()
+        b_seq["events"] = [b_seq["events"][0]]
+        b_seq["events"][0]["seq"] = huge
+        # (c) events[0]["card_id"] = -10**5000
+        b_card = self._honest_bundle()
+        b_card["events"][0]["card_id"] = neg_huge
+        # (d) payload int = 10**5000
+        b_payload = self._honest_bundle()
+        b_payload["events"][0]["payload"] = {"big": huge}
+
+        for label, bad_b, head in (
+            ("checkpoint_id", b_cp, None),
+            ("event_seq", b_seq, None),
+            ("event_card_id", b_card, None),
+            ("payload_int", b_payload, None),
+            (
+                "expected_head_seq",
+                self._honest_bundle(),
+                {"seq": huge, "row_hash": _head_of(self._honest_bundle())["row_hash"]},
+            ),
+        ):
+            with self.subTest(field=label):
+                res = verify_export(bad_b, trusted_ca_pem=self.ca_pem, expected_head=head)
+                self.assertFalse(res.ok, f"{label}: {res}")
+                self.assertEqual(res.failed_layer, "unusable", f"{label}: {res}")
+
+    def test_finding_4_tuple_dict_keys_smuggling_nul_or_surrogate_detected(self):
+        """[P2] _find_string_defect and verify_export must descend into tuple dict keys."""
+        bad_dicts = [
+            ("nul_tuple_key", {("smuggled\x00nul",): "ok"}),
+            ("surrogate_tuple_key", {(chr(0xD800),): "ok"}),
+            ("nested_tuple_key", {(("nested\x00nul",),): "ok"}),
+        ]
+        for label, bad_d in bad_dicts:
+            with self.subTest(case=label):
+                defect = _find_string_defect(bad_d)
+                self.assertIsNotNone(defect, f"{label} slipped past _find_string_defect")
+                b = self._honest_bundle()
+                b["events"][0]["payload"] = bad_d
+                res = verify_export(b, trusted_ca_pem=self.ca_pem)
+                self.assertFalse(res.ok, res)
+                self.assertEqual(res.failed_layer, "unusable", res)
+                self.assertIn("export string", res.detail, res)
+
+    def test_finding_5_tsa_nul_bytes_and_ca_bundle_subclass_dunders_refused(self):
+        """[P2] tsa.verify rejects NUL bytes in tsr/digest_hex/CA_BUNDLE with
+        CalledProcessError (never ValueError), and refuses CA_BUNDLE subclasses
+        before invoking __bool__ or __str__."""
+        digest_hex = hashlib.sha256(b"fictional batch 54l attacker f5").hexdigest()
+        query = subprocess.run(
+            [tsa.OPENSSL, "ts", "-query", "-digest", digest_hex, "-sha256", "-cert"],
+            check=True,
+            capture_output=True,
+            timeout=30,
+        ).stdout
+        valid_token = self.sign(query)
+
+        with tempfile.TemporaryDirectory() as td:
+            real_tsr = Path(td) / "real.tsr"
+            real_tsr.write_bytes(valid_token)
+
+            # (a) NUL byte in tsr path (str) -> CalledProcessError, never ValueError
+            with mock.patch.object(tsa, "CA_BUNDLE", self.ca_path):
+                with self.assertRaises(subprocess.CalledProcessError) as ctx_tsr:
+                    tsa.verify(str(real_tsr) + "\x00extra", digest_hex)  # type: ignore[arg-type]
+                self.assertEqual(ctx_tsr.exception.cmd, "ts-verify")
+
+            # (b) NUL byte in digest_hex -> CalledProcessError, never ValueError
+            with mock.patch.object(tsa, "CA_BUNDLE", self.ca_path):
+                with self.assertRaises(subprocess.CalledProcessError) as ctx_dig:
+                    tsa.verify(real_tsr, digest_hex[:32] + "\x00" + digest_hex[33:])
+                self.assertEqual(ctx_dig.exception.cmd, "ts-verify")
+
+            # (c) NUL byte in CA_BUNDLE -> CalledProcessError, never ValueError
+            with mock.patch.object(tsa, "CA_BUNDLE", self.ca_path + "\x00extra"):
+                with self.assertRaises(subprocess.CalledProcessError) as ctx_ca_nul:
+                    tsa.verify(real_tsr, digest_hex)
+                self.assertEqual(ctx_ca_nul.exception.cmd, "anchor")
+
+            # (d) CA_BUNDLE subclass must fail BEFORE __bool__ or __str__ is called
+            ca_calls: list[str] = []
+
+            class EvilCAStr(str):
+                def __bool__(self):
+                    ca_calls.append("bool")
+                    return True
+
+                def __str__(self):
+                    ca_calls.append("str")
+                    return "forged-ca"
+
+            with mock.patch.object(tsa, "CA_BUNDLE", EvilCAStr(self.ca_path)):
+                with self.assertRaises(subprocess.CalledProcessError) as ctx_ca_sub:
+                    tsa.verify(real_tsr, digest_hex)
+                self.assertEqual(ctx_ca_sub.exception.cmd, "anchor")
+            self.assertEqual(
+                ca_calls, [], "CA_BUNDLE subclass must be refused before __bool__/__str__"
+            )
 
 
 if __name__ == "__main__":
