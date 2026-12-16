@@ -20,7 +20,7 @@ Verifies against real PostgreSQL 18 with FORCE RLS and real transactions:
         `claim.reratified` carrying exact `supersedes_seq == seq1` (not `None`).
       * Live unquarantined unfolded staging row still yields `supersedes_seq=None`.
 
-Fictional data only (`example.edu`, `+120155501xx`).
+Fictional data only (`example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 

@@ -37,7 +37,7 @@ Covers:
       * Single-epoch consistency across `views` and `history` even when root
         `approval_epoch` is `unknown`.
 
-Fictional data only (`example.edu`, `+120155501xx`).
+Fictional data only (`example.edu`, `555-01xx`).
 """
 from __future__ import annotations
 
