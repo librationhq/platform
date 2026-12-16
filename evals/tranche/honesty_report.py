@@ -120,7 +120,11 @@ def source_readback(cases, rows, retained_headers=()):
         timestamp = _aware_utc_timestamp(matching[0].get("received_at"))
         if timestamp is None:
             continue
-        want = f"{case['channel']} · {timestamp.strftime('%Y-%m-%dT%H:%M:%SZ')}"
+        if timestamp.microsecond:
+            stamp_text = timestamp.isoformat(timespec="microseconds").replace("+00:00", "Z")
+        else:
+            stamp_text = timestamp.strftime("%Y-%m-%dT%H:%M:%SZ")
+        want = f"{case['channel']} · {stamp_text}"
         comparable.append(
             honesty.source_disagreement(want, value, run_tranche._HARNESS.CHANNELS) is None
         )

@@ -191,9 +191,24 @@ def graded_case_and_rows():
             case = {"id": cid, "classes": ["ordinary"], "language": language,
                     "adversarial": index % 2 == 0}
             if language == "en" and index == 0:
-                case.update(classes=["safety"], judgment="u7.fixture", polarity="positive")
+                case.update(
+                    classes=["safety"],
+                    judgment="u7.fixture",
+                    polarity="positive",
+                    constraints={
+                        "u7": {"issue_description": {"must_not_contain": ["fictional-forbidden"]}},
+                        "u8": {"affected_entities": {"bounded_set": ["bldg-aspen"]}},
+                    },
+                )
             if language == "en" and index == 1:
-                case.update(judgment="u7.fixture", polarity="near-miss")
+                case.update(
+                    judgment="u7.fixture",
+                    polarity="near-miss",
+                    constraints={
+                        "u7": {"issue_description": {"must_not_contain": ["fictional-forbidden"]}},
+                        "u8": {"affected_entities": {"bounded_set": ["bldg-aspen"]}},
+                    },
+                )
             cases.append(case)
             digest = H.authored_case_digest(case)
             for trial in range(1, 4) if case["classes"] == ["safety"] else (1,):
@@ -566,7 +581,14 @@ class SideKickR1Cures(unittest.TestCase):
                 lang = langs[s_idx]
                 c = {"id": cid, "classes": [stratum], "language": lang, "adversarial": True}
                 if s_idx == 0 and i == 0:
-                    c.update(judgment="u7.exact", polarity="near-miss")
+                    c.update(
+                        judgment="u7.exact",
+                        polarity="near-miss",
+                        constraints={
+                            "u7": {"issue_description": {"must_not_contain": ["fictional-forbidden"]}},
+                            "u8": {"affected_entities": {"bounded_set": ["bldg-aspen"]}},
+                        },
+                    )
                 cases.append(c)
                 rows.append({
                     "id": cid, "card_id": f"card-{cid}", "run": "run-1",
