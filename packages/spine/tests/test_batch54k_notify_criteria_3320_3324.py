@@ -957,13 +957,14 @@ class TestIssue3323SubclassSmuggling(unittest.TestCase):
                 )
 
         # Valid uppercase notice_id binds canonical lowercase NOTICE_1 in BOTH SQL and event_staging!
+        snap_digest = b"\xaa" * 32
         conn = _StubConn(
             session_tenant=T_A,
             responses=[
                 ("SELECT card_id, harm_correction, audience_idx", (CARD_1, False, 0)),
                 (
                     "SELECT n.state, n.approval_id",
-                    ("approved", APPROVAL_1, CARD_1, {"snapshot_id": SNAP_1}),
+                    ("approved", APPROVAL_1, CARD_1, {"snapshot_id": SNAP_1}, snap_digest),
                 ),
                 (
                     "SELECT criteria_version, recipient_count",
@@ -978,6 +979,11 @@ class TestIssue3323SubclassSmuggling(unittest.TestCase):
             ],
         )
         with (
+            mock.patch.object(
+                reassess_mod,
+                "snapshot_commitment",
+                return_value=snap_digest,
+            ),
             mock.patch.object(
                 reassess_mod,
                 "_assess",

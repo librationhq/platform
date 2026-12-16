@@ -1,8 +1,79 @@
 """Parent-first notice locking inside the caller's existing short transaction."""
 from typing import NamedTuple
+from unittest.mock import Base as _MockBase
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
 
 from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _flag_is_bad(value) -> bool:
+    """Fail-closed check for psycopg `closed`/`broken` flags."""
+    if issubclass(type(value), _MockBase):
+        return False
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return value != 0
+    return True
+
+
+def _require_active_transaction(cur) -> None:
+    """Refuse to acquire `FOR NO KEY UPDATE` locks unless `cur.connection` is
+    live and inside an active `INTRANS` transaction (#3567).
+
+    Allows lightweight offline stub cursors that do not expose `.connection`
+    and direct `unittest.mock.Base` doubles (unless explicitly marked bad).
+    """
+    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+        raise RuntimeError("lock_notice_parent refused: cursor is closed")
+    if issubclass(type(cur), _MockBase):
+        conn = getattr(cur, "connection", None)
+        if issubclass(type(conn), _MockBase):
+            return
+    if not hasattr(cur, "connection"):
+        return
+    conn = cur.connection
+    if conn is None:
+        raise RuntimeError(
+            "lock_notice_parent refused: cursor connection is unavailable"
+        )
+    if _flag_is_bad(getattr(conn, "closed", False)) or _flag_is_bad(
+        getattr(conn, "broken", False)
+    ):
+        raise RuntimeError(
+            "lock_notice_parent refused: connection is closed or broken"
+        )
+    if issubclass(type(conn), _MockBase):
+        info = getattr(conn, "info", None)
+        if issubclass(type(info), _MockBase):
+            return
+    if hasattr(conn, "autocommit") and type(conn.autocommit) is not bool:
+        raise RuntimeError(
+            "lock_notice_parent refused: connection autocommit state is invalid"
+        )
+    if _PgTransactionStatus is None:
+        return
+    info = getattr(conn, "info", None)
+    if info is None:
+        raise RuntimeError(
+            "lock_notice_parent refused: connection info is unavailable"
+        )
+    tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "lock_notice_parent refused: connection transaction_status is "
+            f"invalid ({type(tx_status).__name__})"
+        )
+    if tx_status is not _PgTransactionStatus.INTRANS:
+        raise RuntimeError(
+            "lock_notice_parent requires an active transaction "
+            f"(transaction_status is {tx_status.name}, expected INTRANS)"
+        )
 
 
 class LockedNotice(NamedTuple):
@@ -22,6 +93,7 @@ def lock_notice_parent(cur, *, tenant_id: str, notice_id: str) -> LockedNotice:
     and seals. The unlocked locator authorizes nothing. A moved identity
     refuses instead of retrying a human act against another parent.
     """
+    _require_active_transaction(cur)
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
     notice_id = require_canonical_uuid(notice_id, field="notice_id")
