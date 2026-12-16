@@ -290,23 +290,43 @@ def _paren_depth_at(stmt: list[Token], target_idx: int) -> int:
     return depth
 
 
+def _enclosing_substatement(stmt: list[Token], i: int) -> list[Token]:
+    sub_start = 0
+    depth = 0
+    for k in range(i):
+        tk = stmt[k]
+        if tk.kind == "PUNCT" and tk.value == "(":
+            depth += 1
+        elif tk.kind == "PUNCT" and tk.value == ")":
+            depth = max(0, depth - 1)
+        elif (
+            depth == 0
+            and tk.kind == "IDENT"
+            and not tk.quoted
+            and norm_ident(tk) in _PLPGSQL_SPLIT_KWS
+            and not is_label_ident(stmt, k)
+        ):
+            sub_start = k + 1
+    return strip_leading_labels(stmt[sub_start:])
+
+
 def _is_allowed_execute(stmt: list[Token], i: int, is_top_level: bool) -> bool:
     if _paren_depth_at(stmt, i) != 0:
         return False
-    stripped = strip_leading_labels(stmt)
-    head = norm_ident(stripped[0]) if stripped else ""
+    enclosing = _enclosing_substatement(stmt, i)
+    head = norm_ident(enclosing[0]) if enclosing else ""
     if is_top_level and head == "create":
         idx = 1
-        while idx < len(stripped) and not stripped[idx].quoted and norm_ident(stripped[idx]) in ("or", "replace", "constraint"):
+        while idx < len(enclosing) and not enclosing[idx].quoted and norm_ident(enclosing[idx]) in ("or", "replace", "constraint"):
             idx += 1
-        if idx < len(stripped) and not stripped[idx].quoted and norm_ident(stripped[idx]) == "trigger":
+        if idx < len(enclosing) and not enclosing[idx].quoted and norm_ident(enclosing[idx]) == "trigger":
             return (
                 i + 1 < len(stmt)
                 and not stmt[i + 1].quoted
                 and norm_ident(stmt[i + 1]) in ("function", "procedure")
             )
-    return _is_priv_stmt(stripped) and (
-        (i + 1 < len(stmt) and not stmt[i + 1].quoted and norm_ident(stmt[i + 1]) in ("on",))
+    return _is_priv_stmt(enclosing) and (
+        (i + 1 < len(stmt) and not stmt[i + 1].quoted and norm_ident(stmt[i + 1]) == "on")
         or (i + 1 < len(stmt) and stmt[i + 1].kind == "PUNCT" and stmt[i + 1].value == ",")
         or (i > 0 and not stmt[i - 1].quoted and norm_ident(stmt[i - 1]) in ("grant", "revoke"))
         or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == ",")
@@ -356,8 +376,48 @@ def _check_fn_header_set_clauses(sub: list[Token], fn_kw_idx: int, violations: l
         i += 1
 
 
+_DML_UPDATE_FORBIDDEN_BETWEEN: frozenset[str] = frozenset({
+    "set", "alter", "create", "returns", "return", "language", "begin",
+    "end", "then", "else", "loop", "declare", "select", "from", "where",
+    "reset", "discard", "role", "database", "system", "function",
+    "procedure", "security", "definer", "invoker", "volatile", "stable",
+    "immutable", "strict", "parallel", "atomic",
+})
+
+_DML_UPDATE_START_PRECEDING: frozenset[str] = frozenset({
+    "begin", "then", "else", "loop", "do", "instead", "also",
+})
+
+
+def _is_dml_update_set(stmt: list[Token], set_idx: int) -> bool:
+    """True ONLY when `stmt[set_idx]` is the `SET` clause of a genuine DML
+    `UPDATE [ONLY] [schema.]tbl [*] [[AS] alias] SET ...` or `ON CONFLICT ... DO UPDATE SET`."""
+    for back in range(1, min(8, set_idx) + 1):
+        i = set_idx - back
+        tk = stmt[i]
+        if tk.kind == "IDENT" and not tk.quoted and norm_ident(tk) == "update":
+            if i == 0:
+                return True
+            prev = stmt[i - 1]
+            if prev.kind == "PUNCT" and prev.value in (";", "("):
+                return True
+            if prev.kind == "IDENT" and not prev.quoted and norm_ident(prev) in _DML_UPDATE_START_PRECEDING:
+                return True
+            return False
+        if (tk.kind == "PUNCT" and tk.value == ".") or (tk.kind == "OP" and tk.value == "*"):
+            continue
+        if tk.kind == "IDENT":
+            if not tk.quoted and norm_ident(tk) in _DML_UPDATE_FORBIDDEN_BETWEEN:
+                return False
+            continue
+        return False
+    return False
+
+
 def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
     """True iff `pg_catalog.<ref>` at `stmt[i]` sits in a DDL/DML target clause."""
+    if i >= 1 and stmt[i - 1].kind == "IDENT" and not stmt[i - 1].quoted and norm_ident(stmt[i - 1]) == "references":
+        return True
     frame_start, bal = 0, 0
     for k in range(i - 1, -1, -1):
         tk = stmt[k]
@@ -412,8 +472,15 @@ def _is_pg_catalog_ddl_dml_target(stmt: list[Token], i: int) -> bool:
             return True
         if w == "into" and k >= 1 and not sub_toks[k - 1].quoted and norm_ident(sub_toks[k - 1]) in ("insert", "merge"):
             return True
-        if w == "from" and k >= 1 and not sub_toks[k - 1].quoted and norm_ident(sub_toks[k - 1]) == "delete":
-            return True
+        if w == "from":
+            if k >= 1 and not sub_toks[k - 1].quoted and norm_ident(sub_toks[k - 1]) == "delete":
+                return True
+            if (
+                sub_head == "create"
+                and any(not t.quoted and norm_ident(t) == "trigger" for t in sub_toks[:k])
+                and not any(not t.quoted and norm_ident(t) == "select" for t in sub_toks[:k])
+            ):
+                return True
         if w == "on":
             if sub_head in ("grant", "revoke", "comment", "security", "cluster"):
                 return True
@@ -530,29 +597,15 @@ def _check_invariant_3_stmt(
         sh = norm_ident(sub[0]) if not sub[0].quoted else ""
         if sh in _FORBIDDEN_STMT_HEADS:
             violations.append(f"L{sub[0].line} [Inv3]: forbidden statement {sh.upper()}")
-        elif sh == "set":
-            j = 1
-            if j < len(sub) and not sub[j].quoted and norm_ident(sub[j]) in ("local", "session"):
-                if (
-                    norm_ident(sub[j]) == "session"
-                    and j + 1 < len(sub)
-                    and not sub[j + 1].quoted
-                    and norm_ident(sub[j + 1]) == "authorization"
-                ):
-                    violations.append(f"L{sub[0].line} [Inv3]: forbidden SET SESSION AUTHORIZATION")
-                    continue
-                j += 1
-            if j < len(sub) and sub[j].kind == "IDENT":
-                target = norm_ident(sub[j])
-                if target == "role":
-                    violations.append(f"L{sub[0].line} [Inv3]: forbidden SET ROLE")
-                elif (
-                    target == "session"
-                    and j + 1 < len(sub)
-                    and not sub[j + 1].quoted
-                    and norm_ident(sub[j + 1]) == "authorization"
-                ):
-                    violations.append(f"L{sub[0].line} [Inv3]: forbidden SET SESSION AUTHORIZATION")
+        elif sh == "end":
+            # PG18 func_opt_list permits trailing options after `BEGIN ATOMIC ...; END`
+            depth = 0
+            for idx in range(1, len(sub)):
+                tk = sub[idx]
+                if tk.kind == "PUNCT" and tk.value in "()":
+                    depth = depth + 1 if tk.value == "(" else max(0, depth - 1)
+                elif depth == 0 and tk.kind == "IDENT" and not tk.quoted and norm_ident(tk) == "language":
+                    _check_language_clause(sub, idx, violations)
         elif sh == "do":
             depth = 0
             for idx in range(1, len(sub)):
@@ -570,6 +623,43 @@ def _check_invariant_3_stmt(
                 for idx in lang_indices:
                     _check_language_clause(sub, idx, violations)
                 _check_fn_header_set_clauses(sub, j, violations)
+
+    # 3a'. Statement-wide SET [LOCAL|SESSION] ROLE / SESSION AUTHORIZATION (catches
+    #      standalone SET, DO bodies, routine headers, and trailing `BEGIN ATOMIC ...; END SET ...`)
+    for i, tok in enumerate(stmt):
+        if (
+            tok.kind != "IDENT"
+            or tok.quoted
+            or norm_ident(tok) != "set"
+            or (i > 0 and stmt[i - 1].kind == "PUNCT" and stmt[i - 1].value == ".")
+        ):
+            continue
+        j = i + 1
+        has_scope = False
+        if j < n and stmt[j].kind == "IDENT" and not stmt[j].quoted and norm_ident(stmt[j]) in ("local", "session"):
+            if (
+                norm_ident(stmt[j]) == "session"
+                and j + 1 < n
+                and stmt[j + 1].kind == "IDENT"
+                and not stmt[j + 1].quoted
+                and norm_ident(stmt[j + 1]) == "authorization"
+            ):
+                violations.append(f"L{tok.line} [Inv3]: forbidden SET SESSION AUTHORIZATION")
+                continue
+            has_scope = True
+            j += 1
+        if j < n and stmt[j].kind == "IDENT":
+            target = norm_ident(stmt[j])
+            if target == "role" and (has_scope or not _is_dml_update_set(stmt, i)):
+                violations.append(f"L{tok.line} [Inv3]: forbidden SET ROLE")
+            elif (
+                target == "session"
+                and j + 1 < n
+                and stmt[j + 1].kind == "IDENT"
+                and not stmt[j + 1].quoted
+                and norm_ident(stmt[j + 1]) == "authorization"
+            ):
+                violations.append(f"L{tok.line} [Inv3]: forbidden SET SESSION AUTHORIZATION")
 
     # 3b. Escape-hatch symbols, EXPLAIN, set_config, GUCs, dynamic EXECUTE
     stripped_stmt = strip_leading_labels(stmt)
@@ -643,18 +733,23 @@ def _check_invariant_3_stmt(
             j = i + 1
             saw_foreign = False
             saw_materialized = False
+            saw_temp = False
             while j < n and not stmt[j].quoted and norm_ident(stmt[j]) in _CREATE_MODS:
                 mw = norm_ident(stmt[j])
                 if mw == "foreign":
                     saw_foreign = True
                 elif mw == "materialized":
                     saw_materialized = True
+                elif mw in ("temp", "temporary"):
+                    saw_temp = True
                 j += 1
             target = norm_ident(stmt[j]) if (j < n and not stmt[j].quoted) else ""
             if saw_foreign:
                 violations.append(f"L{tok.line} [Inv3]: forbidden CREATE FOREIGN {target.upper() or '<EOF>'}")
             elif saw_materialized:
                 violations.append(f"L{tok.line} [Inv3]: forbidden CREATE MATERIALIZED {target.upper() or '<EOF>'}")
+            elif saw_temp:
+                violations.append(f"L{tok.line} [Inv3]: forbidden CREATE TEMP {target.upper() or '<EOF>'}")
             elif target in _ALLOWED_CREATE:
                 pass
             elif target in _PINNABLE_CREATE:
@@ -727,13 +822,30 @@ def _check_invariant_3_stmt(
                                 and norm_ident(stmt[k + 1]) in ("trigger", "rule")
                             ):
                                 violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE DISABLE {norm_ident(stmt[k + 1]).upper()}")
+                            elif w == "enable" and k + 1 < n and not stmt[k + 1].quoted:
+                                nxt1 = norm_ident(stmt[k + 1])
+                                if nxt1 == "replica":
+                                    violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE ENABLE REPLICA")
+                                elif nxt1 == "trigger":
+                                    violations.append(
+                                        f"L{tk.line} [Inv3]: forbidden ALTER TABLE ENABLE TRIGGER (requires ENABLE ALWAYS TRIGGER)"
+                                    )
+                                elif nxt1 == "rule":
+                                    violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE ENABLE RULE")
+                                elif (
+                                    nxt1 == "always"
+                                    and k + 2 < n
+                                    and not stmt[k + 2].quoted
+                                    and norm_ident(stmt[k + 2]) == "rule"
+                                ):
+                                    violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE ENABLE ALWAYS RULE")
                             elif (
-                                w == "enable"
+                                w in ("attach", "detach")
                                 and k + 1 < n
                                 and not stmt[k + 1].quoted
-                                and norm_ident(stmt[k + 1]) == "replica"
+                                and norm_ident(stmt[k + 1]) == "partition"
                             ):
-                                violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE ENABLE REPLICA")
+                                violations.append(f"L{tk.line} [Inv3]: forbidden ALTER TABLE {w.upper()} PARTITION")
                             elif w == "of" and not allow_pinned_ddl:
                                 violations.append(f"L{tk.line} [Inv3]: unpinned ALTER TABLE OF")
             if target == "default" and i + 2 < n and not stmt[i + 2].quoted and norm_ident(stmt[i + 2]) == "privileges":
@@ -1326,6 +1438,52 @@ class NoPersonLocationSchemaInv3Tests(unittest.TestCase):
             "ALTER TABLE spine.cards ENABLE ROW LEVEL SECURITY;",
             "ALTER TABLE spine.cards FORCE ROW LEVEL SECURITY;",
             "ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER a_card_stays;",
+        ):
+            self._assert_allowed(valid_sql)
+
+    def test_sidekick_r1_5_findings_fail_closed(self) -> None:
+        for sql in (
+            # [P1-1] ALTER TABLE trigger/rule downgrade & partition attach/detach escape
+            "ALTER TABLE spine.cards ENABLE TRIGGER a_card_stays;",
+            "ALTER TABLE spine.cards ENABLE TRIGGER ALL;",
+            "ALTER TABLE spine.cards ENABLE TRIGGER USER;",
+            "DO $$ BEGIN ALTER TABLE spine.cards ENABLE TRIGGER a_card_stays; END $$;",
+            "ALTER TABLE spine.cards ENABLE RULE r1;",
+            "ALTER TABLE spine.cards ENABLE ALWAYS RULE r1;",
+            "ALTER TABLE spine.cards ENABLE REPLICA RULE r1;",
+            "ALTER TABLE spine.cards ATTACH PARTITION spine.cards_p1 DEFAULT;",
+            "ALTER TABLE spine.cards DETACH PARTITION spine.cards_p1 CONCURRENTLY;",
+            "DO $$ BEGIN ALTER TABLE spine.cards DETACH PARTITION spine.cards_p1; END $$;",
+            # [P1-2] CREATE [LOCAL|GLOBAL] TEMP|TEMPORARY TABLE shadowing
+            "CREATE TEMP TABLE cards (id int);",
+            "CREATE TEMPORARY TABLE pg_roles (rolsuper bool);",
+            "CREATE LOCAL TEMP TABLE events (id int);",
+            "CREATE GLOBAL TEMPORARY TABLE operators (id int);",
+            # [P1-3] Post-`BEGIN ATOMIC ...; END` function options (SET ROLE / SESSION AUTHORIZATION / GUC / RESET)
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET ROLE postgres;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET SESSION AUTHORIZATION postgres;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END IMMUTABLE SET ROLE postgres;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET work_mem = '1MB' SET SESSION AUTHORIZATION postgres;",
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET row_security = off;",
+            'CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END RESET "role";',
+            "CREATE FUNCTION spine.f() RETURNS int LANGUAGE sql BEGIN ATOMIC SELECT 1; END SET search_path = public;",
+            # [P2-1] pg_catalog DDL targets after REFERENCES and CONSTRAINT TRIGGER ... FROM
+            "ALTER TABLE spine.cards ADD CONSTRAINT fk FOREIGN KEY (card_id) REFERENCES pg_catalog.pg_roles(oid);",
+            "CREATE TABLE spine.t (id oid REFERENCES pg_catalog.pg_roles(oid));",
+            "CREATE CONSTRAINT TRIGGER t AFTER INSERT ON spine.cards FROM pg_catalog.pg_roles FOR EACH ROW EXECUTE FUNCTION spine.f();",
+            # [P2-2] Dynamic EXECUTE inside DO stays strictly blocked
+            "DO $$ BEGIN EXECUTE 'SELECT 1'; END $$;",
+            "DO $$ BEGIN GRANT SELECT ON spine.cards TO spine_app; EXECUTE 'SELECT 1'; END $$;",
+        ):
+            self._assert_rejected(sql, "[Inv3]")
+
+        # Positive no-FP checks: ENABLE ALWAYS TRIGGER, GRANT/REVOKE EXECUTE inside DO, WITH UPDATE ... SET role
+        for valid_sql in (
+            "ALTER TABLE spine.cards ENABLE ALWAYS TRIGGER a_card_stays;",
+            "DO $$ BEGIN GRANT EXECUTE ON FUNCTION spine.f() TO spine_app; END $$;",
+            "DO $$ BEGIN IF true THEN REVOKE EXECUTE ON FUNCTION spine.f() FROM PUBLIC; END IF; END $$;",
+            "WITH u AS (UPDATE spine.operator_roles SET role = 'operator' RETURNING 1) SELECT * FROM u;",
+            "UPDATE ONLY spine.operator_roles AS r SET role = 'operator' WHERE r.active;",
         ):
             self._assert_allowed(valid_sql)
 
