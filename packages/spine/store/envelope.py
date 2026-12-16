@@ -165,7 +165,11 @@ def _legal_hold_matches_slice(
         if type(person_ref) is not str:
             return True, "malformed_person_scope_fail_closed"
         hold_person = raw.strip()
-        slice_persons = {person_ref, person_ref.strip() or "anonymous"}
+        stripped_person = person_ref.strip()
+        slice_persons = {
+            person_ref,
+            stripped_person if _has_visible_character(stripped_person) else "anonymous",
+        }
         return (hold_person in slice_persons), "person"
     return True, "unknown_scope_kind_fail_closed"
 
