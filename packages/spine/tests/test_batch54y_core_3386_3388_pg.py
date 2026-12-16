@@ -186,7 +186,7 @@ class Batch54YCorePgTest(unittest.TestCase):
             cls.ontology = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO spine.releases (release_id, kind, ratified_by, ratified_at, note) "
-                "VALUES (%s, 'graph', 'founder (54Y)', '2026-12-16', 'fictional 54Y graph') "
+                "VALUES (%s, 'graph', 'founder (54Y)', '2020-01-01', 'fictional 54Y graph') "
                 "ON CONFLICT DO NOTHING",
                 (RELEASE_54Y,),
             )
@@ -344,8 +344,9 @@ class Batch54YCorePgTest(unittest.TestCase):
             )
             return cur.fetchone()[0]
 
-    def _delete_overflow(self, conn, overflow_id: str) -> None:
-        with conn.cursor() as cur:
+    def _delete_overflow(self, overflow_id: str) -> None:
+        """Test-only cleanup via superuser (spine_app has no DELETE on intake_overflow)."""
+        with self.su_conn.cursor() as cur:
             cur.execute(
                 "DELETE FROM spine.intake_overflow WHERE tenant_id = %s AND overflow_id = %s",
                 (T1, overflow_id),
@@ -524,6 +525,10 @@ class Batch54YCorePgTest(unittest.TestCase):
                             ride_back.askable(cur, T1.upper(), card_a.upper(), at=phase),
                             (False, "waiting_alarm"),
                         )
+                    # [P0-1]: attestation_refusal() must refuse waiting_alarm (never fall open).
+                    refusal_a = ride_back.attestation_refusal(cur, T1, card_a)
+                    self.assertIsNotNone(refusal_a)
+                    self.assertIn("waiting_alarm", refusal_a)
                     # Unrelated card with calm + drained overflow rows stays askable.
                     self.assertEqual(
                         ride_back.askable(cur, T1, card_b, at="approve"),
@@ -539,9 +544,9 @@ class Batch54YCorePgTest(unittest.TestCase):
                     )
                 self.assertIn("waiting_alarm", str(appr_ctx.exception))
             finally:
-                self._delete_overflow(conn, ov_a)
-                self._delete_overflow(conn, ov_b_calm)
-                self._delete_overflow(conn, ov_b_drained)
+                self._delete_overflow(ov_a)
+                self._delete_overflow(ov_b_calm)
+                self._delete_overflow(ov_b_drained)
 
             # 2. Pre-approved ask on card_c withdrawn by send_due() when waiting alarm lands.
             card_c, report_c = self._seed_ride_back_card(conn, phone=PHONE_4)
@@ -568,7 +573,7 @@ class Batch54YCorePgTest(unittest.TestCase):
                     )
                     self.assertEqual(cur.fetchone(), ("withdrawn", "not_askable:waiting_alarm"))
             finally:
-                self._delete_overflow(conn, ov_c)
+                self._delete_overflow(ov_c)
 
             # 3. Pre-approved ask on card_d withdrawn by housekeep() when waiting alarm lands.
             card_d, report_d = self._seed_ride_back_card(conn, phone=PHONE_5)
@@ -591,7 +596,7 @@ class Batch54YCorePgTest(unittest.TestCase):
                     )
                     self.assertEqual(cur.fetchone(), ("withdrawn", "not_askable:waiting_alarm"))
             finally:
-                self._delete_overflow(conn, ov_d)
+                self._delete_overflow(ov_d)
 
             # 4. Sent ask on card_e: waiting alarm refuses YES (stays work_done), preserves NO!
             card_e, report_e = self._seed_ride_back_card(conn, phone=PHONE_6)
@@ -644,7 +649,7 @@ class Batch54YCorePgTest(unittest.TestCase):
                     )
                     self.assertEqual(cur.fetchone(), ("active", "in_progress"))
             finally:
-                self._delete_overflow(conn, ov_e)
+                self._delete_overflow(ov_e)
 
     def test_pg_3387_door_busy_exclusive_advisory_lock_fails_closed_without_withdrawing(self):
         with _app_conn(T1) as conn:
@@ -665,9 +670,15 @@ class Batch54YCorePgTest(unittest.TestCase):
                         (f"{T1}:member_web",),
                     )
                 try:
+                    # [P1-3]: atomic single-statement probe works both on autocommit=True AND inside INTRANS.
                     with conn.cursor() as cur:
                         self.assertEqual(
                             ride_back.askable(cur, T1, card_f, at="send"),
+                            (False, "door_busy"),
+                        )
+                    with conn.transaction(), conn.cursor() as cur:
+                        self.assertEqual(
+                            ride_back.askable(cur, T1, card_f, at="approve"),
                             (False, "door_busy"),
                         )
                     adapter_busy = _CapturingSmsAdapter()
@@ -695,6 +706,36 @@ class Batch54YCorePgTest(unittest.TestCase):
             )
             self.assertGreaterEqual(out_ok.get("sent", 0), 1)
             self.assertEqual(len([m for m in adapter_ok.sent if m["client_ref"] == ask_f]), 1)
+
+            # [P0-1] live PG18: attestation_refusal() refuses door_busy on a card with no open ask.
+            card_g, _report_g = self._seed_ride_back_card(conn, phone="+12015550168")
+            with _app_conn(T1, autocommit=False) as door_conn2:
+                with door_conn2.cursor() as dcur:
+                    dcur.execute(
+                        "SELECT pg_advisory_xact_lock(hashtext(%s))",
+                        (f"{T1}:member_web",),
+                    )
+                try:
+                    with conn.transaction(), conn.cursor() as cur:
+                        refusal_g = ride_back.attestation_refusal(cur, T1, card_g)
+                    self.assertIsNotNone(refusal_g)
+                    self.assertIn("door_busy", refusal_g)
+                finally:
+                    door_conn2.rollback()
+
+            # [P0-2] live PG18: CrossTenantStr and wrong session tenant refused on ride_back entrypoints.
+            evil = _CrossTenantStr(T2, T1)
+            with conn.cursor() as cur:
+                with self.assertRaises(ValueError):
+                    ride_back.askable(cur, evil, card_g, at="approve")
+            with self.assertRaises(ValueError):
+                ride_back.approve(
+                    conn, tenant_id=evil, card_id=card_g, approver_ref="dean-rivera", reason="x"
+                )
+            with _app_conn(T2) as wrong_conn, wrong_conn.cursor() as wcur:
+                with self.assertRaises(ValueError) as wrong_ctx:
+                    ride_back.askable(wcur, T1, card_g, at="approve")
+                self.assertIn("session's tenant", str(wrong_ctx.exception))
 
 
 if __name__ == "__main__":

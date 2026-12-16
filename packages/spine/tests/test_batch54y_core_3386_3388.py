@@ -169,6 +169,41 @@ class _FlippingList(list):
         return iter(self._first if self._calls == 1 else self._second)
 
 
+class _FlippingPhase(str):
+    """str subclass masquerading as 'approve' at entry and 'answer' at consent."""
+
+    def __new__(cls):
+        obj = super().__new__(cls, "approve")
+        obj._eq_calls = 0
+        return obj
+
+    def __eq__(self, other: object) -> bool:
+        self._eq_calls += 1
+        if self._eq_calls == 1:
+            return other == "approve"
+        return other == "answer"
+
+
+class _SpoofTypeMeta(type):
+    """Metaclass whose __eq__ claims equality with list/tuple/set/frozenset."""
+
+    def __eq__(cls, other: object) -> bool:
+        return True
+
+    def __hash__(cls) -> int:
+        return hash(list)
+
+
+class _MetaSpoofSeq(metaclass=_SpoofTypeMeta):
+    """Non-builtin container whose type(obj) == list via metaclass __eq__."""
+
+    def __init__(self, items):
+        self._items = list(items)
+
+    def __iter__(self):
+        return iter(self._items)
+
+
 class _SubInt(int):
     pass
 
@@ -391,6 +426,9 @@ class _AskableFakeCursor:
         if compact.startswith("SELECT base, resolve, overlay, protect FROM spine.cards"):
             self._rows = [self.card_row] if self.card_row is not None else []
             return
+        if "pg_try_advisory_xact_lock_shared" in compact and "FROM spine.intake_overflow" in compact:
+            self._rows = [(None if not self.door_lock_ok else self.alarm_waits,)]
+            return
         if "pg_try_advisory_xact_lock_shared" in compact:
             self._rows = [(self.door_lock_ok,)]
             return
@@ -600,6 +638,79 @@ class CriteriaExpand3386OfflineTests(unittest.TestCase):
             expand_mod.expansion_rules(cur_rules, _SubStr(ONTOLOGY))
         self.assertEqual(cur_rules.executed, [])
 
+    def test_metaclass_eq_spoof_rejected_for_seeds_and_doubt_relations(self):
+        """[P1-2]: metaclass __eq__ spoofing built-in container types must fail identity checks."""
+        spoof_seeds = _MetaSpoofSeq(["space-aspen-3f"])
+        self.assertIn(type(spoof_seeds), (list, tuple, set, frozenset))
+        cur1 = _FakeExpandCursor(session_tenant=TENANT_A)
+        with self.assertRaises(ValueError):
+            expand_mod.expand(
+                cur1,
+                tenant_id=TENANT_A,
+                release_id=RELEASE,
+                ontology_release=ONTOLOGY,
+                seeds=spoof_seeds,
+                max_depth=1,
+            )
+
+        spoof_rels = _MetaSpoofSeq(["below"])
+        self.assertIn(type(spoof_rels), (tuple, list, set, frozenset))
+        cur2 = _FakeExpandCursor(session_tenant=TENANT_A)
+        with self.assertRaises(ValueError):
+            expand_mod.expand(
+                cur2,
+                tenant_id=TENANT_A,
+                release_id=RELEASE,
+                ontology_release=ONTOLOGY,
+                seeds=["space-aspen-3f"],
+                max_depth=1,
+                doubt=True,
+                doubt_relations=spoof_rels,
+            )
+
+    def test_set_seeds_deterministic_and_doubt_relations_deduplicated_in_thresholds(self):
+        """[P2-1]: set/frozenset seeds sort deterministically; duplicate relations deduplicate."""
+        edges = [
+            ("contains", "seed-a", "shared-dst", None),
+            ("contains", "seed-b", "shared-dst", None),
+            ("adjacent_to", "seed-a", "space-aspen-2f", "below"),
+        ]
+        cur_set = _FakeExpandCursor(
+            session_tenant=TENANT_A,
+            known_nodes={"seed-a", "seed-b", "shared-dst", "space-aspen-2f"},
+            edges=edges,
+        )
+        got_set = expand_mod.expand(
+            cur_set,
+            tenant_id=TENANT_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            seeds=frozenset({"seed-b", "seed-a"}),
+            max_depth=1,
+            doubt=True,
+            doubt_relations=("below", "below"),
+        )
+        shared = [r for r in got_set.reached if r.node == "shared-dst"][0]
+        self.assertEqual(shared.path, (("seed-a", "contains", "shared-dst"),))
+        self.assertEqual(got_set.thresholds["doubt_expansion"]["relations"], ["below"])
+
+        # Caller order is still preserved for list/tuple seeds.
+        cur_list = _FakeExpandCursor(
+            session_tenant=TENANT_A,
+            known_nodes={"seed-a", "seed-b", "shared-dst"},
+            edges=edges,
+        )
+        got_list = expand_mod.expand(
+            cur_list,
+            tenant_id=TENANT_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            seeds=["seed-b", "seed-a"],
+            max_depth=1,
+        )
+        shared_list = [r for r in got_list.reached if r.node == "shared-dst"][0]
+        self.assertEqual(shared_list.path, (("seed-b", "contains", "shared-dst"),))
+
     def test_expand_source_preserves_graph_only_and_no_edge_type_literals_laws(self):
         source = pathlib.Path(expand_mod.__file__).read_text()
         tree = ast.parse(source)
@@ -773,10 +884,15 @@ class RideBack3387OfflineTests(unittest.TestCase):
                         cur, TENANT_A.upper(), CARD_A.upper(), at=phase
                     )
                 self.assertEqual((ok, term), (False, "waiting_alarm"))
-                lock_calls = [p for sql, p in cur.executed if "pg_try_advisory_xact_lock_shared" in sql]
-                self.assertEqual(lock_calls, [(f"{TENANT_A}:member_web",)])
-                ov_calls = [p for sql, p in cur.executed if "FROM spine.intake_overflow" in sql]
-                self.assertEqual(ov_calls, [(TENANT_A, CARD_A)])
+                # [P1-3]: single atomic SQL probe holds xact lock across overflow check.
+                atomic_calls = [
+                    (sql, p) for sql, p in cur.executed
+                    if "pg_try_advisory_xact_lock_shared" in sql and "FROM spine.intake_overflow" in sql
+                ]
+                self.assertEqual(len(atomic_calls), 1)
+                self.assertEqual(atomic_calls[0][1], (f"{TENANT_A}:member_web", TENANT_A, CARD_A))
+                # [P0-2]: assert_session_tenant runs strictly first.
+                self.assertEqual(cur.executed[0][0], "SELECT spine.current_tenant()")
 
         # 2. Door lock busy -> (False, "door_busy")
         for phase in ("approve", "send", "answer", "withdraw"):
@@ -789,10 +905,11 @@ class RideBack3387OfflineTests(unittest.TestCase):
                 ):
                     ok, term = ride_back.askable(cur, TENANT_A, CARD_A, at=phase)
                 self.assertEqual((ok, term), (False, "door_busy"))
-                self.assertFalse(
-                    any("FROM spine.intake_overflow" in sql for sql, _ in cur.executed),
-                    "must fail closed immediately without querying overflow when door lock busy",
-                )
+                atomic_calls = [
+                    p for sql, p in cur.executed
+                    if "pg_try_advisory_xact_lock_shared" in sql and "FROM spine.intake_overflow" in sql
+                ]
+                self.assertEqual(atomic_calls, [(f"{TENANT_A}:member_web", TENANT_A, CARD_A)])
 
         # 3. Positive control: no waiting alarm & door lock acquired -> (True, None)
         cur_ok = _AskableFakeCursor(door_lock_ok=True, alarm_waits=False)
@@ -825,6 +942,91 @@ class RideBack3387OfflineTests(unittest.TestCase):
                 cur_bad, _CrossTenantStr(TENANT_B, TENANT_A), CARD_A, at="approve"
             )
         self.assertEqual(cur_bad.executed, [])
+
+        # 5. [P1-1]: FlippingPhase str subclass rejected by exact type(at) is str.
+        cur_phase = _AskableFakeCursor()
+        with self.assertRaises(ValueError):
+            ride_back.askable(cur_phase, TENANT_A, CARD_A, at=_FlippingPhase())
+
+        # 6. [P0-2]: askable() enforces session tenancy strictly BEFORE card_id/at/secondary checks.
+        cur_wrong = _AskableFakeCursor()
+        cur_wrong.execute = lambda sql, params=(): (
+            cur_wrong.executed.append((sql, tuple(params)))
+            or setattr(cur_wrong, "_rows", [(TENANT_B,)])
+        )
+        with self.assertRaises(ValueError) as wrong_ctx:
+            ride_back.askable(cur_wrong, TENANT_A, "not-a-uuid", at="bogus")
+        self.assertIn("session's tenant", str(wrong_ctx.exception))
+        self.assertEqual(cur_wrong.executed, [("SELECT spine.current_tenant()", ())])
+
+    def test_attestation_refusal_fails_closed_on_waiting_alarm_and_door_busy(self):
+        """[P0-1]: attestation_refusal() must never fall open on waiting_alarm or door_busy."""
+        for term in ("waiting_alarm", "door_busy"):
+            with self.subTest(term=term):
+                cur = mock.MagicMock()
+                with (
+                    mock.patch.object(ride_back, "_escalation_open", return_value=False),
+                    mock.patch.object(ride_back, "newest_ask", return_value=None),
+                    mock.patch.object(ride_back, "askable", return_value=(False, term)),
+                ):
+                    refusal = ride_back.attestation_refusal(cur, TENANT_A, CARD_A)
+                self.assertIsNotNone(refusal)
+                self.assertIn(term, refusal)
+
+        # Control: an ordinary non-askable reason (e.g. number_unmatched) still returns None.
+        cur_ok = mock.MagicMock()
+        with (
+            mock.patch.object(ride_back, "_escalation_open", return_value=False),
+            mock.patch.object(ride_back, "newest_ask", return_value=None),
+            mock.patch.object(ride_back, "askable", return_value=(False, "number_unmatched")),
+        ):
+            self.assertIsNone(ride_back.attestation_refusal(cur_ok, TENANT_A, CARD_A))
+
+    def test_ride_back_entrypoints_reject_cross_tenant_str_before_sql(self):
+        """[P0-2]: every ride_back entrypoint rejects CrossTenantStr before any SQL."""
+        evil = _CrossTenantStr(TENANT_B, TENANT_A)
+
+        class _NoSqlConn:
+            def cursor(self):
+                raise AssertionError("cursor must not open for CrossTenantStr")
+
+            def transaction(self):
+                raise AssertionError("transaction must not open for CrossTenantStr")
+
+            def execute(self, *_a, **_kw):
+                raise AssertionError("SQL must not run for CrossTenantStr")
+
+        conn = _NoSqlConn()
+        with self.assertRaises(ValueError):
+            ride_back.approve(
+                conn, tenant_id=evil, card_id=CARD_A, approver_ref="dean-rivera", reason="ok"
+            )
+        with self.assertRaises(ValueError):
+            ride_back.approve(
+                conn, tenant_id=TENANT_A, card_id=evil, approver_ref="dean-rivera", reason="ok"
+            )
+        with self.assertRaises(ValueError):
+            ride_back.answer(conn, tenant_id=evil, token=TOKEN_A, word="no")
+        with self.assertRaises(ValueError):
+            ride_back.page(conn, tenant_id=evil, token=TOKEN_A)
+        with self.assertRaises(ValueError):
+            ride_back.send_due(
+                conn, tenant_id=evil, adapter=mock.MagicMock(wire="fictional"), claimant="w", limit=1
+            )
+        with self.assertRaises(ValueError):
+            ride_back.housekeep(conn, tenant_id=evil)
+        with self.assertRaises(ValueError):
+            ride_back._asks_in(conn, evil, ("approved",))
+        with self.assertRaises(ValueError):
+            ride_back._count_answered_no(conn, evil, {})
+        with self.assertRaises(ValueError):
+            ride_back.terminal_close_candidates(conn, evil)
+        with self.assertRaises(ValueError):
+            ride_back.terminal_close_belt(conn, evil, None)
+        with self.assertRaises(ValueError):
+            ride_back.receivable(conn, evil, ASK_A)
+        with self.assertRaises(ValueError):
+            ride_back.attestation_refusal(conn, evil, CARD_A)
 
     def test_checked_and_withdraw_handle_waiting_alarm_vs_door_busy(self):
         ask = self._make_ask(state="approved")
@@ -1013,15 +1215,48 @@ class AlertPort3388OfflineTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     alert_port.FictionalLocalPort("/tmp/fictional-54y.sock", "recv-54y", bad_t)
 
-        # Invalid receiver_id / path refused cleanly at __init__.
-        for bad_recv in (_AlwaysEqStr("recv-54y"), _SubStr("recv-54y"), "", 123, None):
+        # Invalid receiver_id / path (including lone surrogates [P2-2]) refused cleanly at __init__.
+        for bad_recv in (
+            _AlwaysEqStr("recv-54y"),
+            _SubStr("recv-54y"),
+            "",
+            "recv-\ud800-54y",
+            "recv-\udfff-54y",
+            123,
+            None,
+        ):
             with self.subTest(bad_receiver_id=repr(bad_recv)):
                 with self.assertRaises(ValueError):
                     alert_port.FictionalLocalPort("/tmp/fictional-54y.sock", bad_recv, 1.0)
-        for bad_path in (_SubStr("/tmp/x.sock"), "", "/tmp/bad\x00.sock", None):
+        for bad_path in (
+            _SubStr("/tmp/x.sock"),
+            "",
+            "/tmp/bad\x00.sock",
+            "/tmp/bad\ud800.sock",
+            "/tmp/bad\udfff.sock",
+            None,
+        ):
             with self.subTest(bad_path=repr(bad_path)):
                 with self.assertRaises(ValueError):
                     alert_port.FictionalLocalPort(bad_path, "recv-54y", 1.0)
+
+        # Post-init mutated surrogate receiver_id or path fails closed in submit() & validate_receipt().
+        port_surr = alert_port.FictionalLocalPort("/tmp/fictional-54y.sock", "recv-54y", 1.0)
+        port_surr.receiver_id = "recv-\ud800-54y"
+        with mock.patch.object(alert_port.socket, "socket", side_effect=AssertionError("must not open socket")):
+            self.assertEqual(port_surr.submit(_sample_message()).kind, "unknown")
+        port_surr2 = alert_port.FictionalLocalPort("/tmp/fictional-54y.sock", "recv-54y", 1.0)
+        port_surr2.path = "/tmp/bad\ud800.sock"
+        with mock.patch.object(alert_port.socket, "socket", side_effect=AssertionError("must not open socket")):
+            self.assertEqual(port_surr2.submit(_sample_message()).kind, "unknown")
+        self.assertEqual(
+            alert_port.validate_receipt(
+                {"outcome": "accepted", "receipt": _valid_receipt(_sample_message(), receiver_id="recv-54y")},
+                _sample_message(),
+                "recv-\ud800-54y",
+            ).kind,
+            "unknown",
+        )
 
         # 2. Post-init mutated timeout / receiver_id / missing message keys fail closed (no OverflowError/KeyError).
         port = alert_port.FictionalLocalPort("/tmp/fictional-54y.sock", "recv-54y", 1.0)

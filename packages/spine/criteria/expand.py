@@ -300,23 +300,33 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
         raise ValueError("release_id must be an exact str")
     if type(ontology_release) is not str:
         raise ValueError("ontology_release must be an exact str")
-    if type(seeds) not in (list, tuple, set, frozenset):
+    seeds_type = type(seeds)
+    if not (seeds_type is list or seeds_type is tuple
+            or seeds_type is set or seeds_type is frozenset):
         raise ValueError(
             "seeds must be an exact list, tuple, set, or frozenset of str")
-    clean_seeds = tuple(seeds)
-    if not clean_seeds:
+    raw_seeds = tuple(seeds)
+    if not raw_seeds:
         raise ValueError(
             "no affected entities were given. An empty assessment that "
             "returns cleanly is the same silent zero an empty rule set "
             "would be — §5.5's `no_impact_beyond_repair` is an explicit "
             "RECORDED determination, never a default")
-    if any(type(s) is not str for s in clean_seeds):
+    if any(type(s) is not str for s in raw_seeds):
         raise ValueError("every seed must be an exact str")
+    clean_seeds = (
+        tuple(sorted(raw_seeds))
+        if (seeds_type is set or seeds_type is frozenset)
+        else raw_seeds
+    )
     clean_doubt_relations: tuple[str, ...] | None
     if doubt_relations is None:
         clean_doubt_relations = None
     else:
-        if type(doubt_relations) not in (tuple, list, set, frozenset):
+        doubt_relations_type = type(doubt_relations)
+        if not (doubt_relations_type is tuple or doubt_relations_type is list
+                or doubt_relations_type is set
+                or doubt_relations_type is frozenset):
             raise ValueError(
                 "doubt_relations must be None or an exact tuple, list, set, "
                 "or frozenset of str")
@@ -533,5 +543,5 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
             # to be refused as absent was the one silently satisfied.
             "doubt_expansion": {
                 "doubt": doubt,
-                "relations": (sorted(clean_doubt_relations)
+                "relations": (sorted(set(clean_doubt_relations))
                               if clean_doubt_relations is not None else None)}})

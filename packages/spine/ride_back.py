@@ -76,7 +76,7 @@ from packages.spine.pii import non_fictional_pii
 from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
-from packages.spine.route.apply import ActionRefused, _an_alarm_waits, commit_action
+from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.statespec.model import OVERLAY_LIVE
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.verification import (RIDE_BACK_CLASS, leaf_and_class,
@@ -163,6 +163,36 @@ _ASK = ("SELECT a.ask_id, a.card_id, a.report_id, a.approval_id, a.leaf, "
         "AND ")
 _ACTOR = {"type": "system_job", "ref": "worker.ride_back"}
 _log = logging.getLogger(__name__)
+#: Atomic single-statement `#690` waiting-alarm probe (#3387): acquires the
+#: non-blocking shared advisory xact lock on `f"{tenant_id}:member_web"` and,
+#: only if granted, checks `spine.intake_overflow` via migration 0155's
+#: leakproof generated `contested_report_id` index in the SAME statement.
+#: Holding both in one statement prevents xact-lock release between statements
+#: on `autocommit=True` callers while retaining the lock through commit inside
+#: explicit transactions.
+_WAITING_ALARM_PROBE_SQL = (
+    "SELECT CASE WHEN pg_try_advisory_xact_lock_shared(hashtext(%s)) "
+    "THEN EXISTS (SELECT 1 FROM spine.intake_overflow o "
+    "JOIN spine.reports r ON r.tenant_id = o.tenant_id "
+    "AND r.report_id = o.contested_report_id "
+    "WHERE o.tenant_id = %s AND o.drained_at IS NULL "
+    "AND o.priority = 'tripwire_lexicon' "
+    "AND o.contested_report_id IS NOT NULL "
+    "AND r.card_id = %s) "
+    "ELSE NULL END"
+)
+
+
+def _waiting_alarm_state(cur, tenant_id: str, card_id: str) -> bool | None:
+    """Return `None` if the web door holds the exclusive lock, `True` if a
+    tripwire alarm for any report on `card_id` waits in `spine.intake_overflow`,
+    or `False` otherwise."""
+    cur.execute(
+        _WAITING_ALARM_PROBE_SQL,
+        (f"{tenant_id}:member_web", tenant_id, card_id),
+    )
+    row = cur.fetchone()
+    return None if row is None else row[0]
 
 
 def _human(ref: str) -> dict:
@@ -239,10 +269,11 @@ def askable(cur, tenant_id: str, card_id: str, *,
     never the reporter's own click (PR-135 A2), and the housekeeping must
     leave a STOPped ask for the send to record `suppressed` (the errata's
     third phase). The caller holds the card lock where it matters."""
-    if at not in ("approve", "send", "answer", "withdraw"):
-        raise ValueError(f"no such phase {at!r}")
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
     card_id = require_canonical_uuid(card_id, field="card_id")
+    if type(at) is not str or at not in ("approve", "send", "answer", "withdraw"):
+        raise ValueError(f"no such phase {at!r}")
     if not _fictional(cur, tenant_id):
         return False, "not_fictional"
     try:
@@ -260,11 +291,10 @@ def askable(cur, tenant_id: str, card_id: str, *,
         return False, "overlay"
     # #690 + #3387: a queued 911/tripwire alarm in `spine.intake_overflow`
     # holds the card before the drain engages `overlay = 'engaged'`. Probe
-    # non-blocking under the canonical `{tenant_id}:member_web` shared
-    # advisory transaction lock (`route/apply.py::_an_alarm_waits`), failing
-    # closed when the door is writing (`door_busy`) or an alarm waits
-    # (`waiting_alarm`).
-    waits = _an_alarm_waits(cur, tenant_id, card_id)
+    # atomically in one statement under the canonical `{tenant_id}:member_web`
+    # shared advisory xact lock, failing closed when the door is writing
+    # (`door_busy`) or an alarm waits (`waiting_alarm`).
+    waits = _waiting_alarm_state(cur, tenant_id, card_id)
     if waits is None:
         return False, "door_busy"
     if waits:
@@ -306,6 +336,8 @@ def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
     (a shielded report), `approval_card_mismatch`, or `report_card_mismatch`.
     Nothing else of `askable()` is asked: an ask once sent stays answerable
     for its whole window while these hold (PR-149, as corrected by PR-151)."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    ask_id = require_canonical_uuid(ask_id, field="ask_id")
     cur.execute(
         "SELECT t.synthetic, a.state IN ('sent', 'outcome_ambiguous') "
         "AND a.window_ends_at > clock_timestamp(), c.base = 'active' "
@@ -504,6 +536,8 @@ def attestation_refusal(cur, tenant_id: str, card_id: str) -> str | None:
     """Why an operator may not attest this ride-back card now, or `None`.
     Called by `verification.attest_verification` under its card lock, only
     where the map verifies the leaf by `reporter_ride_back`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     if _escalation_open(cur, tenant_id, card_id):
         return (f"{RIDE_BACK_CLASS!r}: a named human answers the escalation "
                 f"first ({ESCALATION_KIND})")
@@ -517,8 +551,12 @@ def attestation_refusal(cur, tenant_id: str, card_id: str) -> str | None:
     current = ask is not None and not (
         (ask["state"], ask["answer"]) == ("answered", "no")
         or (ask["state"] == "withdrawn" and ask["why"] != "not_sent"))
-    if not current and askable(cur, tenant_id, card_id, at="approve")[0]:
-        return f"{RIDE_BACK_CLASS!r}: ask the reporter first"
+    if not current:
+        ok, term = askable(cur, tenant_id, card_id, at="approve")
+        if ok:
+            return f"{RIDE_BACK_CLASS!r}: ask the reporter first"
+        if term in ("door_busy", "waiting_alarm"):
+            return f"{RIDE_BACK_CLASS!r}: {term}"
     return None
 
 
@@ -533,6 +571,7 @@ def terminal_close_belt(conn, tenant_id: str, _card) -> bool:
     The engine already holds the card and has checked its terminal guard.
     Keep the campus row stable through the card move and proof staging.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if conn.info.transaction_status != TransactionStatus.INTRANS:
         raise RuntimeError("the ride-back terminal check requires the close transaction")
     with conn.cursor() as cur:
@@ -563,6 +602,7 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
     ask can only stop being the newest through an approval, and `approve`
     refuses on it; re-read under the card lock if a writer ever inserts an
     ask on a card whose newest ask is `lapsed`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
     if not _fictional(cur, tenant_id):
         return None
@@ -586,7 +626,9 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
     the refusing term or invalid/inactive operator, and the index's
     `UniqueViolation` when an ask is already open on the card (the one fence,
     the errata's A3)."""
-    if not isinstance(approver_ref, str) or not has_visible_character(approver_ref):
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
+    if type(approver_ref) is not str or not has_visible_character(approver_ref):
         raise ValueError(
             "a ride-back approval is a HUMAN act and carries an active "
             "operator's handle")
@@ -659,6 +701,7 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
     approved asks, oldest first, each isolated: T1 (the checks, then
     `sending`), the wire with no transaction open, T2 (the wire's answer).
     Returns counts only when non-zero, and error entries."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     report: dict = {}
     if not has_visible_character(getattr(adapter, "wire", None)):
         raise ValueError("the SMS seam declares no visible `wire`")
@@ -835,6 +878,7 @@ def housekeep(conn, *, tenant_id: str) -> dict:
     pass in its own catch and every ask in its own transaction. Passes, in
     the errata's order: NOT_SENT, RECOVER, LAPSE, WITHDRAW (4a unsent, 4b
     sent), COUNT. Returns counts only when non-zero, and error entries."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     report: dict = {}
     for code, step in (("not_sent", _not_sent), ("recover", _recover),
                        ("lapse", _lapse), ("withdraw", _withdraw),
@@ -850,6 +894,7 @@ def _asks_in(conn, tenant_id: str, states, extra: str = "") -> list[str]:
     # ponytail: every ask in these states, every beat, one transaction each
     # and no LIMIT — a pilot campus holds a handful open. A per-beat LIMIT
     # (the send's `limit`) and an index on (tenant_id, state) when it doesn't.
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
@@ -958,6 +1003,7 @@ def _count_answered_no(conn, tenant_id: str, report: dict) -> None:
     # ponytail: a correlated newest-ask read per active card, every beat;
     # a LATERAL over an index on (tenant_id, card_id, created_at DESC) when
     # a campus's active cards make the beat slow.
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -1026,6 +1072,7 @@ def page(conn, *, tenant_id: str, token: str) -> str | None:
     """`GET /n/{token}`'s miss branch: the page, when `receivable` holds;
     `None` otherwise, which the route answers with the unknown token's
     bytes. Reads only — no lock, nothing written."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     canonical_token = _canonical_page_token(token)
     if canonical_token is None:
         return None
@@ -1092,6 +1139,7 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
     whole `askable(at="answer")`. The seal's actor is `reporter-of:
     <report_id>`: the answer came through the per-ask link sent to the
     number that report came from; it does not claim who held the link."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if type(word) is not str or word not in BUTTONS:
         return False
     canonical_token = _canonical_page_token(token)

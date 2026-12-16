@@ -297,7 +297,9 @@ def validate_receipt(reply, message, receiver_id, *, _payload_sha256=None):
     """Transport success without all boundary identities is unknown."""
     if type(reply) is not dict or any(type(k) is not str for k in reply):
         return Outcome('unknown', 'invalid_receipt')
-    if type(receiver_id) is not str or type(message) is not dict:
+    if (type(receiver_id) is not str
+            or _LONE_SURROGATE_RE.search(receiver_id) is not None
+            or type(message) is not dict):
         return Outcome('unknown', 'invalid_receipt')
     msg_id = message.get('message_id')
     ep_id = message.get('episode_id')
@@ -373,9 +375,11 @@ def read_line(sock, deadline):
 class FictionalLocalPort:
     """Only AF_UNIX. Never consult proxies, URLs or ambient sender credentials."""
     def __init__(self, path, receiver_id, timeout):
-        if type(path) is not str or not path or '\x00' in path:
+        if (type(path) is not str or not path or '\x00' in path
+                or _LONE_SURROGATE_RE.search(path) is not None):
             raise ValueError('invalid_socket_path')
-        if type(receiver_id) is not str or not receiver_id:
+        if (type(receiver_id) is not str or not receiver_id
+                or _LONE_SURROGATE_RE.search(receiver_id) is not None):
             raise ValueError('invalid_receiver_id')
         if not _is_valid_timeout(timeout):
             raise ValueError('invalid_timeout')
@@ -386,7 +390,9 @@ class FictionalLocalPort:
         receiver_id = self.receiver_id
         timeout = self.timeout
         if (type(path) is not str or not path or '\x00' in path
+                or _LONE_SURROGATE_RE.search(path) is not None
                 or type(receiver_id) is not str or not receiver_id
+                or _LONE_SURROGATE_RE.search(receiver_id) is not None
                 or not _is_valid_timeout(timeout)):
             return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
         if type(message) is not dict:
