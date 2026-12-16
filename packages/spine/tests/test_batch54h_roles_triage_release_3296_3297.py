@@ -453,7 +453,14 @@ class Roles3296ExactTypeValidationTest(unittest.TestCase):
                 self.assertEqual(conn.domain_queries, [])
                 self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
-        for bad_zone in (_EvilZoneStr("zone-north"), 42, b"zone-north"):
+        for bad_zone in (
+            _EvilZoneStr("zone-north"),
+            42,
+            b"zone-north",
+            "zone\x00north",
+            "zone\ud800north",
+            "zone\udfffnorth",
+        ):
             with self.subTest(fn="holds", zone=repr(bad_zone)):
                 conn = _RecordingConn(session_tenant=T1, autocommit=False)
                 with self.assertRaises(ValueError):

@@ -144,6 +144,12 @@ def _require_zone(zone: str | None) -> str | None:
     if type(zone) is not str:
         raise ValueError(
             f"zone must be None or an exact str, got {type(zone).__name__}")
+    if "\x00" in zone:
+        raise ValueError("zone must not contain NUL bytes")
+    try:
+        zone.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise ValueError("zone must be valid UTF-8 (no lone surrogates)") from exc
     return zone
 
 
