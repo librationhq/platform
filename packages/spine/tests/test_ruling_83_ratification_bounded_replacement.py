@@ -100,13 +100,32 @@ PW = "meridian-sandbox"
 
 
 class _FailIfTouchedConn:
-    """Stub connection that fails immediately if validation touches the DB."""
+    """Stub connection that serves only `SELECT spine.current_tenant()` for
+    tenancy-first enforcement (#3319) and fails immediately if any card/event/
+    staging query or write executes before input validation completes."""
 
+    @contextlib.contextmanager
     def transaction(self):
-        raise AssertionError("ratify() opened a DB transaction before validating inputs")
+        yield
 
     def cursor(self):
-        raise AssertionError("ratify() opened a DB cursor before validating inputs")
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def execute(self, sql: str, params=()):
+        if " ".join(sql.split()) == "SELECT spine.current_tenant()":
+            return self
+        raise AssertionError(
+            f"ratify() executed non-tenancy SQL before validating inputs: {sql!r}"
+        )
+
+    def fetchone(self):
+        return (TENANT,)
 
 
 class Ruling83OfflineContract(unittest.TestCase):

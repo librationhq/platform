@@ -64,8 +64,59 @@ reports (`min` over the law-order position). That is not de-duplication
 """
 from __future__ import annotations
 
-from packages.spine.tenancy import assert_session_tenant
+from contextlib import contextmanager
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _PG_TX_IDLE = _PgTransactionStatus.IDLE
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _PG_TX_IDLE = None
+    _PG_TX_INTRANS = None
+
 from packages.spine.intake.intake import PRIORITY_ORDER
+from packages.spine.reasons import require_canonical_uuid
+from packages.spine.tenancy import assert_session_tenant
+
+_INT8_MAX = (1 << 63) - 1
+
+
+@contextmanager
+def _read_snapshot(conn, *, action: str):
+    """Run read queries cleanly without leaking `IDLE -> INTRANS` (#3319).
+
+    - Closed or `INERROR`/`ACTIVE`/`UNKNOWN`: fails closed with `RuntimeError`.
+    - `autocommit=False` + `IDLE`: wraps in a `REPEATABLE READ, READ ONLY`
+      `conn.transaction()` returning `conn` cleanly to `IDLE` on both return
+      and exception.
+    - `INTRANS` (caller-owned tx), `autocommit=True`, or offline test doubles /
+      `MagicMock`: runs directly on `conn`.
+    """
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
+        if tx_status == _PG_TX_IDLE:
+            if getattr(conn, "autocommit", None) is False:
+                with conn.transaction():
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                        )
+                    yield
+                return
+            yield
+            return
+        if tx_status == _PG_TX_INTRANS:
+            yield
+            return
+        raise RuntimeError(
+            f"{action} refused: connection transaction_status is "
+            f"{tx_status!r} (expected IDLE or INTRANS)"
+        )
+    yield
 
 #: THE RULE NOW LIVES IN ONE PLACE — `spine.card_triage_signals` and
 #: `spine.triage_rank` (migration 0018). It used to live only here, and
@@ -129,15 +180,21 @@ def triage_order(conn, *, tenant_id: str, limit: int = 100) -> list[dict]:
     # operator which SETTING to fix. The reasoning above is unchanged
     # and still right; only the refusal is shared now, so there is ONE
     # of it. An empty triage queue still reads as a quiet morning.
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-    with conn.cursor() as cur:
-        cur.execute(_ORDER_SQL, (tenant_id, limit))
-        return [{"card_id": str(card_id),
-                 "tier": PRIORITY_ORDER[rank - 1],   # array_position is 1-based
-                 # BOTH clauses, and reported so the operator can see
-                 # WHY: a door found `refused` computed and never
-                 # selected, so a card hoisted by §5.1a(iii) came back
-                 # `floored=False`.
-                 "floored": bool(degraded or refused)}
-                for card_id, rank, degraded, refused in cur.fetchall()]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, action="triage.order.triage_order"):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            if type(limit) is not int or limit < 1 or limit > _INT8_MAX:
+                raise ValueError(
+                    "triage_order limit must be an integer between 1 and "
+                    "2**63 - 1"
+                )
+            cur.execute(_ORDER_SQL, (tenant_id, limit))
+            return [{"card_id": str(card_id),
+                     "tier": PRIORITY_ORDER[rank - 1],   # array_position is 1-based
+                     # BOTH clauses, and reported so the operator can see
+                     # WHY: a door found `refused` computed and never
+                     # selected, so a card hoisted by §5.1a(iii) came back
+                     # `floored=False`.
+                     "floored": bool(degraded or refused)}
+                    for card_id, rank, degraded, refused in cur.fetchall()]

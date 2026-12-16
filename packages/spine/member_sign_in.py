@@ -22,18 +22,113 @@ founder's register of provisional settings.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import hashlib
 import hmac
 import logging
 import os
 import secrets
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _PG_TX_IDLE = _PgTransactionStatus.IDLE
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _PG_TX_IDLE = None
+    _PG_TX_INTRANS = None
+
 from packages.spine.notify.freeze import send_frozen
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.notify.provider import (SendAmbiguous, SendNotAttempted,
                                             SendRefused, opened)
 from packages.spine.record_requests import fictional
 from packages.spine.tenancy import assert_session_tenant
+
+_VALID_OUTCOMES = frozenset({
+    "frozen",
+    "stale",
+    "not_on_file",
+    "not_sent_departed",
+    "suppressed",
+    "throttled",
+    "sent",
+    "ambiguous",
+    "refused",
+})
+
+
+def _assert_conn_ready(conn, *, action: str) -> None:
+    """Fail closed with `RuntimeError` when `conn` is closed or in
+    `INERROR`/`ACTIVE`/`UNKNOWN` (#3319). `MagicMock`-compatible."""
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
+        if tx_status not in (_PG_TX_IDLE, _PG_TX_INTRANS):
+            raise RuntimeError(
+                f"{action} refused: connection transaction_status is "
+                f"{tx_status!r} (expected IDLE or INTRANS)"
+            )
+
+
+def _assert_cursor_ready(cur, *, action: str) -> None:
+    """Fail closed with `RuntimeError` when `cur` or its connection is closed
+    or in `INERROR`/`ACTIVE`/`UNKNOWN` (#3319). `MagicMock`-compatible."""
+    if getattr(cur, "closed", False) is True:
+        raise RuntimeError(f"{action} refused: database cursor is closed")
+    conn = getattr(cur, "connection", None)
+    if conn is not None:
+        _assert_conn_ready(conn, action=action)
+
+
+def _is_non_autocommit_idle(conn) -> bool:
+    if getattr(conn, "closed", False) is True:
+        return False
+    if getattr(conn, "autocommit", None) is not False:
+        return False
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    return (
+        _PgTransactionStatus is not None
+        and isinstance(tx_status, _PgTransactionStatus)
+        and tx_status == _PG_TX_IDLE
+    )
+
+
+@contextmanager
+def _read_snapshot(conn, *, action: str):
+    """Wrap `autocommit=False, IDLE` reads in `REPEATABLE READ, READ ONLY`
+    with zero `IDLE -> INTRANS` leak while preserving caller `INTRANS` and
+    `MagicMock` compatibility (#3319)."""
+    _assert_conn_ready(conn, action=action)
+    if _is_non_autocommit_idle(conn):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    yield
+
+
+@contextmanager
+def _write_tx(conn, *, action: str):
+    """Wrap `autocommit=False, IDLE` writes in `conn.transaction()` with zero
+    `IDLE -> INTRANS` leak while preserving caller `INTRANS`, `autocommit=True`,
+    and `MagicMock` compatibility (#3319)."""
+    _assert_conn_ready(conn, action=action)
+    if _is_non_autocommit_idle(conn):
+        with conn.transaction():
+            yield
+        return
+    yield
 
 #: PROVISIONAL (ruling 209): the code's digits, drawn from `secrets`.
 CODE_DIGITS = 8
@@ -131,11 +226,23 @@ def secret() -> bytes | None:
 
 
 def handle_mac(key: bytes, tenant_id: str, handle: str) -> bytes:
-    return hmac.new(key, _HANDLE + tenant_id.encode() + handle.encode("utf-8"), hashlib.sha256).digest()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    if type(key) is not bytes or not key:
+        raise ValueError("key must be non-empty bytes")
+    if type(handle) is not str:
+        raise ValueError("handle must be an exact str")
+    return hmac.new(key, _HANDLE + tenant_id.encode("ascii") + handle.encode("utf-8"), hashlib.sha256).digest()
 
 
 def code_mac(key: bytes, tenant_id: str, challenge_hash: bytes, code: str) -> bytes:
-    return hmac.new(key, _CODE + tenant_id.encode() + challenge_hash + code.encode(), hashlib.sha256).digest()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    if type(key) is not bytes or not key:
+        raise ValueError("key must be non-empty bytes")
+    if type(challenge_hash) is not bytes:
+        raise ValueError("challenge_hash must be exact bytes")
+    if type(code) is not str:
+        raise ValueError("code must be an exact str")
+    return hmac.new(key, _CODE + tenant_id.encode("ascii") + challenge_hash + code.encode("ascii"), hashlib.sha256).digest()
 
 
 # ── the request ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -152,10 +259,15 @@ _REQUEST = (
 
 
 def request(conn, *, tenant_id: str, challenge_hash: bytes, endpoint: str) -> None:
-    key = secret()
-    if key is None:
-        raise ValueError("SPINE_SESSION_SECRET is unset or has no visible character")
-    with conn.cursor() as cur:
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _write_tx(conn, action="member_sign_in.request"), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        key = secret()
+        if key is None:
+            raise ValueError("SPINE_SESSION_SECRET is unset or has no visible character")
+        if type(challenge_hash) is not bytes or len(challenge_hash) != 32:
+            raise ValueError("challenge_hash must be 32 raw bytes")
+        endpoint = require_visible_single_line(endpoint, field="endpoint")
         cur.execute(_REQUEST, {"t": tenant_id, "c": challenge_hash, "e": endpoint,
                                "h": handle_mac(key, tenant_id, endpoint)})
 
@@ -168,6 +280,13 @@ def _tally(report: dict, key: str, n: int = 1) -> None:
 
 def _settle(cur, tenant_id: str, outcome: str, where: str) -> int:
     """One statement: every queued row `where` holds is done as `outcome`. Rows another lane holds are skipped."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _assert_cursor_ready(cur, action="member_sign_in._settle")
+    assert_session_tenant(cur, tenant_id)
+    if type(outcome) is not str or outcome not in _VALID_OUTCOMES:
+        raise ValueError("outcome must be a known member_sign_in outcome")
+    if type(where) is not str:
+        raise ValueError("where clause must be an exact str")
     cur.execute(
         "UPDATE spine.member_sign_ins SET state = 'done', outcome = %(o)s, contact_ids = NULL "
         "WHERE tenant_id = %(t)s AND sign_in_id IN (SELECT s.sign_in_id FROM spine.member_sign_ins s "
@@ -178,13 +297,16 @@ def _settle(cur, tenant_id: str, outcome: str, where: str) -> int:
 
 def lane(conn, *, tenant_id: str, adapter, budget) -> dict:
     """THE MEMBER CODE ORGAN (`worker.beat`, last). Counts by outcome class only."""
-    if not fictional(conn, tenant_id):
-        return {"enclosure": "not_fictional"}
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, action="member_sign_in.lane"):
+        if not fictional(conn, tenant_id):
+            return {"enclosure": "not_fictional"}
     key = secret()
     if key is None:
         return {"unconfigured": "SPINE_SESSION_SECRET"}
     report: dict = {}
     with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
         if any(send_frozen(cur, tenant_id)):
             _tally(report, "frozen", _settle(cur, tenant_id, "frozen", ""))
             return report
@@ -221,20 +343,35 @@ _ROW = ("SELECT s.state, s.challenge_hash, s.handle_mac, s.contact_ids, "
 
 
 def _done(cur, tenant_id: str, sign_in_id: str, outcome: str, state: str = "queued") -> None:
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _assert_cursor_ready(cur, action="member_sign_in._done")
+    assert_session_tenant(cur, tenant_id)
+    sign_in_id = require_canonical_uuid(sign_in_id, field="sign_in_id")
+    if type(outcome) is not str or outcome not in _VALID_OUTCOMES:
+        raise ValueError("outcome must be a known member_sign_in outcome")
+    if type(state) is not str or state not in ("queued", "sending"):
+        raise ValueError("state must be 'queued' or 'sending'")
     cur.execute("UPDATE spine.member_sign_ins SET state = 'done', outcome = %s, contact_ids = NULL "
                 "WHERE tenant_id = %s AND sign_in_id = %s AND state = %s", (outcome, tenant_id, sign_in_id, state))
 
 
 def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
     """The checks, in their order, on a locked queued row: `(outcome, None)` or `(None, endpoint)`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _assert_cursor_ready(cur, action="member_sign_in._check")
+    assert_session_tenant(cur, tenant_id)
+    if not isinstance(row, tuple) or len(row) != 5:
+        raise ValueError("member_sign_in._check requires a 5-tuple row")
     _state, _challenge, mac, contact_ids, stale = row
+    if not isinstance(mac, (bytes, bytearray, memoryview)):
+        raise ValueError("member_sign_in._check requires byte-like handle_mac")
+    mac_bytes = bytes(mac)
     cur.execute("SELECT pg_advisory_xact_lock(hashtextextended('member_code:' || %s || ':sms:' || %s, 0))",
-                (tenant_id, mac.hex()))
+                (tenant_id, mac_bytes.hex()))
     if any(send_frozen(cur, tenant_id)):
         return "frozen", None
     if stale:
         return "stale", None
-    assert_session_tenant(cur, tenant_id)
     cur.execute("SELECT DISTINCT c.endpoint FROM spine.member_contacts c WHERE c.tenant_id = %s "
                 "AND c.contact_id = ANY(%s)", (tenant_id, contact_ids or []))
     endpoints = cur.fetchall()
@@ -281,7 +418,7 @@ def _check(cur, tenant_id: str, row) -> tuple[str | None, str | None]:
         "count(*) FILTER (WHERE s.sent_at > now() - make_interval(mins => %s)) FROM spine.member_sign_ins s "
         "WHERE s.tenant_id = %s AND s.kind = 'code' AND s.channel = 'sms' AND s.handle_mac = %s "
         "AND (s.state = 'sending' OR s.outcome IN ('sent', 'ambiguous'))",
-        (CAP_SHORT[1], CAP_LONG[1], tenant_id, mac))
+        (CAP_SHORT[1], CAP_LONG[1], tenant_id, mac_bytes))
     short, long_ = cur.fetchone()
     if short >= CAP_SHORT[0] or long_ >= CAP_LONG[0]:
         return "throttled", None
@@ -296,12 +433,17 @@ def _body(code: str) -> str:
 def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) -> str | None:
     """T1 (the checks, the code drawn, nothing written), the wire opened with no transaction open, T1 again (every
     check re-run; then `sending`), the wire written, T2 (its answer). Follows `ride_back._send_one`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _assert_conn_ready(conn, action="member_sign_in._one")
     with conn.transaction(), conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+        if type(key) is not bytes or not key:
+            raise ValueError("key must be non-empty bytes")
         cur.execute(_CLAIM, (tenant_id, tried))
         claimed = cur.fetchone()
         if claimed is None:
             return None
-        sign_in_id = claimed[0]
+        sign_in_id = require_canonical_uuid(claimed[0], field="sign_in_id")
         tried.append(sign_in_id)
         cur.execute(_ROW, (STALE_MINUTES, tenant_id, sign_in_id))
         row = cur.fetchone()
@@ -317,10 +459,12 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
         return "not_attempted"
     except SendRefused:
         with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             _done(cur, tenant_id, sign_in_id, "refused")
         return "refused"
     try:
         with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             cur.execute(_ROW, (STALE_MINUTES, tenant_id, sign_in_id))
             row = cur.fetchone()
             if row is None or row[0] != "queued":
@@ -345,6 +489,7 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
         else:
             outcome = "sent"
         with conn.transaction(), conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             _done(cur, tenant_id, sign_in_id, outcome, state="sending")
         return outcome
     finally:

@@ -16,8 +16,43 @@ row that is `opted_out`, and sends the Q-38 band anyway.
 """
 import re
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _PG_TX_IDLE = _PgTransactionStatus.IDLE
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _PG_TX_IDLE = None
+    _PG_TX_INTRANS = None
+
 from packages.spine.notify.send import record_endpoint_suppression
+from packages.spine.reasons import (
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _assert_cursor_ready(cur, *, action: str) -> None:
+    """Fail closed with `RuntimeError` when `cur` or its connection is closed
+    or in `INERROR`/`ACTIVE`/`UNKNOWN` (#3319). `MagicMock`-compatible: uses
+    `is True` for `closed` and `isinstance(..., _PgTransactionStatus)` for
+    transaction status."""
+    if getattr(cur, "closed", False) is True:
+        raise RuntimeError(f"{action} refused: database cursor is closed")
+    conn = getattr(cur, "connection", None)
+    if conn is None:
+        return
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
+        if tx_status not in (_PG_TX_IDLE, _PG_TX_INTRANS):
+            raise RuntimeError(
+                f"{action} refused: connection transaction_status is "
+                f"{tx_status!r} (expected IDLE or INTRANS)"
+            )
 
 #: Space, tab, CR, LF and no-break space, and nothing else: `str.split()` and
 #: `str.strip()` with no argument also take some 25 other characters.
@@ -54,7 +89,10 @@ def stop_all(cur, tenant_id: str, endpoint: str) -> None:
     already opted out is left alone, so a repeat writes nothing. The
     endpoint's own SMS suppression is recorded whether or not a member
     matched (Q-37, as STOP does); an email endpoint gets none."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _assert_cursor_ready(cur, action="consent_commands.stop_all")
     assert_session_tenant(cur, tenant_id)
+    endpoint = require_visible_single_line(endpoint, field="endpoint")
     cur.execute(
         "SELECT DISTINCT member_ref FROM spine.member_contacts WHERE "
         "tenant_id = %s AND channel = 'sms' AND endpoint = %s AND "
