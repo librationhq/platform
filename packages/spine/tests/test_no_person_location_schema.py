@@ -500,11 +500,22 @@ def _parse_option_idents(stmt: list[Token], pos: int) -> tuple[list[str], bool]:
 
 
 def _parse_range_type_arg(stmt: list[Token], pos: int) -> str:
-    """Parse a `CREATE TYPE` type option value (identifier or PG18 Sconst string)."""
-    parts, _ = _parse_option_idents(stmt, pos)
-    while parts and parts[-1] == "array":
-        parts.pop()
-    return parts[-1] if parts else ""
+    """Parse a `CREATE TYPE` type option value (identifier or PG18 Sconst string).
+
+    Uses `parse_dotted_target` so PG18's trailing `ARRAY` keyword stops naturally
+    while quoted type names like `spine."array"` are preserved intact.
+    """
+    if pos >= len(stmt):
+        return ""
+    if stmt[pos].kind == "STRING":
+        try:
+            inner = [t for t in tokenize_sql(stmt[pos].value) if t.kind != "COMMENT"]
+        except MigrationLexError:
+            return ""
+        _, name, _ = parse_dotted_target(inner, 0)
+        return name
+    _, name, _ = parse_dotted_target(stmt, pos)
+    return name
 
 
 def _collect_ddl_option_symbols(stmt: list[Token]) -> list[tuple[str, str, list[str], bool, int]]:
@@ -670,12 +681,12 @@ def _collect_type_refs_from_stmt(stmt: list[Token]) -> list[tuple[str, str, int]
                                 # PG18 makeMultirangeTypeName() uses case-sensitive strstr("range"),
                                 # so quoted mixed-case names like "MyRange" become "MyRange_multirange"
                                 # while lowercase "pl_range" becomes "pl_multirange": emit both when omitted.
-                                if mr_name:
-                                    out.append((mr_name, ref_type, ref_line))
-                                else:
-                                    out.append((f"{host_obj}_multirange", ref_type, ref_line))
-                                    if "range" in host_obj:
-                                        out.append((host_obj.replace("range", "multirange", 1), ref_type, ref_line))
+                                mrs = [mr_name] if mr_name else [f"{host_obj}_multirange"] + (
+                                    [host_obj.replace("range", "multirange", 1)] if "range" in host_obj else []
+                                )
+                                for mr in mrs:
+                                    out.append((mr, ref_type, ref_line))
+                                    out.append((mr, host_obj, ref_line))
                     elif tpos < n and stmt[tpos].kind == "PUNCT" and stmt[tpos].value == "(":
                         depth, expect_attr = 0, False
                         k = tpos
@@ -955,8 +966,6 @@ def _advance_schema_state_stmt(stmt: list[Token], state: SchemaAuditState) -> No
         if not host_obj or malformed:
             continue
         for name in parts:
-            if name == "array":
-                continue
             base = name.lstrip("_") if name.startswith("_") else name
             if (
                 name in FORBIDDEN_BASE_TYPES
@@ -1326,9 +1335,8 @@ def _check_invariant_4_stmt(
     for host_obj, opt, parts, malformed, opt_line in _collect_ddl_option_symbols(stmt):
         if malformed or not parts:
             continue
-        non_array = [p for p in parts if p != "array"]
         if host_obj:
-            for name in non_array:
+            for name in parts:
                 base = name.lstrip("_") if name.startswith("_") else name
                 if (
                     name in _JSON_TYPES
@@ -1345,7 +1353,7 @@ def _check_invariant_4_stmt(
                     if not allow_pinned_jsonb:
                         violations.append(f"L{opt_line} [Inv4]: unpinned J-row type {name!r} in TYPE option {opt!r}")
         elif not allow_pinned_jsonb and opt in ("stype", "mstype", "leftarg", "rightarg"):
-            for name in non_array:
+            for name in parts:
                 base = name.lstrip("_") if name.startswith("_") else name
                 if name in _JSON_TYPES or base in _JSON_TYPES:
                     violations.append(f"L{opt_line} [Inv4]: unpinned {name!r} in DDL option {opt!r}")
@@ -2619,6 +2627,22 @@ class NoPersonLocationSchemaGuardTests(unittest.TestCase):
             "CREATE OPERATOR CLASS spine.oc FOR TYPE spine.events USING btree AS OPERATOR 1 =;",
         ):
             self._assert_rejected(sql, "[Inv4]")
+
+        # [P2-1] Quoted type named spine."array" must not be stripped as SQL ARRAY suffix
+        for sql in (
+            'CREATE TYPE spine."array" AS (room_id text); CREATE TYPE spine.a_rng AS RANGE (subtype = spine."array"); ALTER TABLE spine.events ADD COLUMN r spine.a_rng;',
+            'CREATE TYPE spine."array" AS (room_id text); CREATE TYPE spine.a_rng AS RANGE (subtype = \'spine."array"\'); ALTER TABLE spine.events ADD COLUMN r spine.a_rng;',
+            'CREATE TYPE spine."array" AS (room_id text); CREATE TYPE spine.a_rng AS RANGE (subtype = \'spine."array" ARRAY\'); ALTER TABLE spine.events ADD COLUMN r spine.a_rng;',
+        ):
+            self._assert_rejected(sql, "[Inv4]")
+
+        # [P2-2] Range multirange inherits non-subtype option taint (e.g. subtype_opclass = 'inet_ops')
+        res_mr_opclass = audit_migration_sequence([
+            ("0001_a.sql", "CREATE TYPE spine.r AS RANGE (subtype = text, subtype_opclass = 'inet_ops');"),
+            ("0002_b.sql", "CREATE TABLE spine.t (x spine.r_multirange);"),
+        ])
+        self.assertTrue(any("[Inv2]" in v for v in res_mr_opclass["0001_a.sql"]), f"Got: {res_mr_opclass}")
+        self.assertTrue(any("[Inv2]" in v for v in res_mr_opclass["0002_b.sql"]), f"Got: {res_mr_opclass}")
 
 
 if __name__ == "__main__":
