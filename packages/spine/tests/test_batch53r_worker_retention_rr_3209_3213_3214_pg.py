@@ -217,8 +217,8 @@ class Batch53RLivePgWitness(unittest.TestCase):
             if high_need:
                 cur.execute(
                     "INSERT INTO spine.declared_dependencies "
-                    "(tenant_id, member_ref, target_ref, relation, placed_at) "
-                    "VALUES (%s, %s, 'space-b53r', 'depends_on', %s) RETURNING dep_id::text",
+                    "(tenant_id, member_ref, target_ref, target_kind, relation, placed_at) "
+                    "VALUES (%s, %s, 'space-b53r', 'space', 'depends on it', %s) RETURNING dep_id::text",
                     (tenant_id, member_ref, T0 - timedelta(days=5)),
                 )
             else:
