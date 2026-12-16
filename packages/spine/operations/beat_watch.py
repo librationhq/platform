@@ -21,15 +21,18 @@ import sqlite3
 import stat
 import sys
 import time
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import psycopg
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 from .alert_port import FictionalLocalPort, canonical, loads_strict_json, payload_digest
 
 SCHEMA = 1
 MAX_CONFIG_BYTES = 65536
 _SQLITE_SIDECARS = ('-journal', '-wal', '-shm')
+_EXACT_PATH_TYPE = type(Path())
+_MAX_STATEMENT_TIMEOUT_MS = 2_147_483_647
 
 
 class Refusal(Exception):
@@ -37,7 +40,23 @@ class Refusal(Exception):
         self.reason, self.code = reason, code
 
 
+def _is_clean_str(value, *, allow_empty=False):
+    if type(value) is not str:
+        return False
+    if not allow_empty and not value:
+        return False
+    if '\x00' in value:
+        return False
+    try:
+        value.encode('utf-8')
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def timestamp(value):
+    if type(value) is not str:
+        raise TypeError('timestamp_string_required')
     parsed = datetime.fromisoformat(value)
     if parsed.tzinfo is None:
         raise ValueError('timezone_required')
@@ -49,9 +68,72 @@ def utc_now():
 
 
 def label(value):
-    if not isinstance(value, str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,96}', value):
+    if type(value) is not str or not re.fullmatch(r'[A-Za-z0-9_.-]{1,96}', value):
         raise Refusal('invalid_identity_label')
     return value
+
+
+def _validate_canonical_tenant_id(value):
+    if type(value) is not str:
+        raise Refusal('invalid_source_context')
+    try:
+        canonical_id = require_canonical_uuid(value, field='tenant_id')
+    except ValueError:
+        raise Refusal('invalid_source_context') from None
+    if canonical_id != value:
+        raise Refusal('invalid_source_context')
+    return canonical_id
+
+
+def _statement_timeout_ms(timeout):
+    if type(timeout) not in (int, float):
+        raise Refusal('invalid_policy_duration')
+    try:
+        ms_float = float(timeout) * 1000.0
+        finite = math.isfinite(ms_float)
+    except OverflowError:
+        finite = False
+    if not finite or timeout <= 0:
+        raise Refusal('invalid_policy_duration')
+    ms = math.ceil(ms_float)
+    if type(ms) is not int or not 1 <= ms <= _MAX_STATEMENT_TIMEOUT_MS:
+        raise Refusal('invalid_policy_duration')
+    return ms
+
+
+def _validate_policy(policy):
+    if type(policy) is not Policy:
+        raise Refusal('configuration_missing_or_invalid')
+    label(getattr(policy, 'policy_id', None))
+    durations = {}
+    for name in ('poll_seconds', 'stale_seconds', 'corroboration_seconds',
+                 'startup_grace_seconds', 'clock_tolerance_seconds',
+                 'connect_timeout_seconds', 'statement_timeout_seconds',
+                 'io_timeout_seconds', 'retry_seconds'):
+        value = getattr(policy, name, None)
+        if type(value) not in (int, float):
+            raise Refusal('invalid_policy_duration')
+        try:
+            finite = math.isfinite(value)
+        except OverflowError:
+            finite = False
+        if not finite:
+            raise Refusal('invalid_policy_duration')
+        if value < 0 or (value == 0 and name not in ('startup_grace_seconds', 'clock_tolerance_seconds')):
+            raise Refusal('invalid_policy_duration')
+        durations[name] = value
+    if durations['corroboration_seconds'] > durations['stale_seconds']:
+        raise Refusal('invalid_corroboration_bound')
+    connect_timeout = durations['connect_timeout_seconds']
+    if type(connect_timeout) is not int or not 1 <= connect_timeout <= 60:
+        raise Refusal('invalid_connect_bound')
+    max_attempts = getattr(policy, 'max_attempts', None)
+    if type(max_attempts) is not int or not 1 <= max_attempts <= 100:
+        raise Refusal('invalid_attempt_bound')
+    if type(getattr(policy, 'alert_unavailable', None)) is not bool:
+        raise Refusal('invalid_unavailable_policy')
+    statement_timeout_ms = _statement_timeout_ms(durations['statement_timeout_seconds'])
+    return connect_timeout, statement_timeout_ms, float(durations['io_timeout_seconds'])
 
 
 @dataclass(frozen=True)
@@ -70,24 +152,15 @@ class Policy:
     alert_unavailable: bool
 
     def __post_init__(self):
-        label(self.policy_id)
-        for name in ('poll_seconds', 'stale_seconds', 'corroboration_seconds',
-                     'startup_grace_seconds', 'clock_tolerance_seconds',
-                     'connect_timeout_seconds', 'statement_timeout_seconds',
-                     'io_timeout_seconds', 'retry_seconds'):
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-                raise Refusal('invalid_policy_duration')
-            if value < 0 or (value == 0 and name not in ('startup_grace_seconds', 'clock_tolerance_seconds')):
-                raise Refusal('invalid_policy_duration')
-        if self.corroboration_seconds > self.stale_seconds:
-            raise Refusal('invalid_corroboration_bound')
-        if type(self.connect_timeout_seconds) is not int or not 1 <= self.connect_timeout_seconds <= 60:
-            raise Refusal('invalid_connect_bound')
-        if type(self.max_attempts) is not int or not 1 <= self.max_attempts <= 100:
-            raise Refusal('invalid_attempt_bound')
-        if type(self.alert_unavailable) is not bool:
-            raise Refusal('invalid_unavailable_policy')
+        _validate_policy(self)
+
+
+def _validate_probe_config(config):
+    if type(config) is not Config:
+        raise Refusal('configuration_missing_or_invalid')
+    tenant_id = _validate_canonical_tenant_id(getattr(config, 'tenant_id', None))
+    connect_timeout, statement_timeout_ms, io_timeout = _validate_policy(getattr(config, 'policy', None))
+    return tenant_id, connect_timeout, statement_timeout_ms, io_timeout
 
 
 @dataclass(frozen=True)
@@ -104,15 +177,17 @@ class Config:
     socket_path: str | None = None
 
     def __post_init__(self):
+        if type(self) is not Config:
+            raise Refusal('configuration_missing_or_invalid')
         label(self.observer_id)
         label(self.configured_generation)
+        _validate_canonical_tenant_id(self.tenant_id)
         try:
-            if str(UUID(self.tenant_id)) != self.tenant_id:
-                raise ValueError
             timestamp(self.expected_since)
         except (ValueError, TypeError, AttributeError):
             raise Refusal('invalid_source_context') from None
-        if type(self.enabled) is not bool or self.mode not in ('observation_only', 'fictional_local'):
+        if (type(self.enabled) is not bool or type(self.mode) is not str
+                or self.mode not in ('observation_only', 'fictional_local')):
             raise Refusal('explicit_mode_and_expectation_required')
         if type(self.state_dir) is not str:
             raise Refusal('absolute_state_directory_required')
@@ -121,10 +196,11 @@ class Config:
             refusal_reason='absolute_state_directory_required',
             refusal_code=2,
         )
+        _validate_policy(self.policy)
         if self.mode == 'fictional_local':
             label(self.receiver_id)
-            if (not isinstance(self.socket_path, str) or not Path(self.socket_path).is_absolute()
-                    or '://' in self.socket_path or len(self.socket_path.encode()) > 100):
+            if (not _is_clean_str(self.socket_path) or not Path(self.socket_path).is_absolute()
+                    or '://' in self.socket_path or len(self.socket_path.encode('utf-8')) > 100):
                 raise Refusal('fictional_local_socket_required')
         elif self.receiver_id is not None or self.socket_path is not None:
             raise Refusal('observation_only_has_no_sink')
@@ -174,13 +250,13 @@ def _read_regular_file(path, max_bytes=MAX_CONFIG_BYTES):
 
 
 def _normalize_state_dir(state_dir, *, refusal_reason='required_state_unavailable', refusal_code=3):
-    if isinstance(state_dir, Path):
+    if type(state_dir) is _EXACT_PATH_TYPE:
         raw = os.fspath(state_dir)
     elif type(state_dir) is str:
         raw = state_dir
     else:
         raise Refusal(refusal_reason, refusal_code)
-    if not raw or '\x00' in raw or not raw.startswith('/'):
+    if not _is_clean_str(raw) or not raw.startswith('/'):
         raise Refusal(refusal_reason, refusal_code)
     parts = raw.split('/')
     if any(part in ('.', '..') for part in parts):
@@ -397,8 +473,10 @@ class Journal:
                         type(self.identity.get('schema_version')) is not int or
                         self.identity.get('schema_version') != SCHEMA or
                         type(self.identity.get('observer_id')) is not str or
+                        type(config.observer_id) is not str or
                         self.identity.get('observer_id') != config.observer_id or
                         type(self.identity.get('tenant_id')) is not str or
+                        type(config.tenant_id) is not str or
                         self.identity.get('tenant_id') != config.tenant_id):
                     raise Refusal('journal_identity_mismatch', 3)
             except Exception:
@@ -415,6 +493,8 @@ class Journal:
         self.conn.execute('BEGIN IMMEDIATE')
         try:
             for kind, data in events:
+                if not _is_clean_str(kind):
+                    raise Refusal('invalid_event_kind', 5)
                 self.conn.execute('INSERT INTO events(kind,data) VALUES (?,?)', (kind, canonical(data)))
             self.conn.execute('COMMIT')
         except BaseException:
@@ -608,8 +688,12 @@ def source_connection(dsn):
     # A single numeric address avoids unbounded DNS and multi-host retries.
     # Never return/print the parsed secret-bearing DSN in an error or artifact.
     try:
+        if not _is_clean_str(dsn):
+            raise ValueError
         values = psycopg.conninfo.conninfo_to_dict(dsn)
         address = values.get('hostaddr', values.get('host'))
+        if type(address) is not str:
+            raise ValueError
         ipaddress.ip_address(address)
         if 'service' in values or ',' in values.get('host', ''):
             raise ValueError
@@ -619,25 +703,29 @@ def source_connection(dsn):
 
 
 def probe(config, dsn):
+    tenant_id, connect_timeout, statement_timeout_ms, io_timeout = _validate_probe_config(config)
+    hostaddr = source_connection(dsn)
     start = time.monotonic()
     sample = dict(outcome='source_unreadable', observed_tenant_id=None, mark=None, db_time=None,
                   wall_started_at=utc_now(), mono_start=start)
     try:
         # DSN values cannot override these explicit bounded/read-only options.
         options = ('-c default_transaction_read_only=on '
-                   f'-c statement_timeout={math.ceil(config.policy.statement_timeout_seconds * 1000)} '
-                   f'-c app.tenant_id={config.tenant_id}')
-        with ReadDeadlineConnection.connect(dsn, autocommit=True, hostaddr=source_connection(dsn),
-                             connect_timeout=config.policy.connect_timeout_seconds, options=options) as conn:
-            conn.io_seconds = config.policy.io_timeout_seconds
+                   f'-c statement_timeout={statement_timeout_ms} '
+                   f'-c app.tenant_id={tenant_id}')
+        with ReadDeadlineConnection.connect(dsn, autocommit=True, hostaddr=hostaddr,
+                             connect_timeout=connect_timeout, options=options) as conn:
+            conn.io_seconds = io_timeout
             with conn.cursor() as cur:
-                assert_session_tenant(cur, config.tenant_id)
+                assert_session_tenant(cur, tenant_id)
                 cur.execute('SELECT tenant_id::text,last_beat_at,clock_timestamp() '
-                            'FROM spine.tenants WHERE tenant_id=%s', (config.tenant_id,))
+                            'FROM spine.tenants WHERE tenant_id=%s', (tenant_id,))
                 row = cur.fetchone()
         if row is None:
             sample['outcome'] = 'tenant_not_readable'
         else:
+            if type(row[0]) is not str or require_canonical_uuid(row[0], field='observed_tenant_id') != tenant_id:
+                raise ValueError('observed_tenant_mismatch')
             sample.update(outcome='read', observed_tenant_id=row[0],
                           mark=row[1].isoformat() if row[1] else None, db_time=row[2].isoformat())
     except psycopg.Error:
@@ -771,7 +859,34 @@ def record_observation(journal, config, run_id, sample, timing):
     return updated
 
 
+def _validate_port_outcome(result):
+    kind = getattr(result, 'kind', None)
+    reason = getattr(result, 'reason', None)
+    receipt = getattr(result, 'receipt', None)
+    if type(kind) is not str or kind not in ('accepted', 'refused', 'unknown'):
+        raise Refusal('invalid_port_outcome', 5)
+    if not _is_clean_str(reason):
+        raise Refusal('invalid_port_outcome', 5)
+    if kind == 'accepted':
+        if type(receipt) is not dict or not receipt:
+            raise Refusal('invalid_port_outcome', 5)
+        clean_receipt = {}
+        for k, v in receipt.items():
+            if not _is_clean_str(k) or not _is_clean_str(v):
+                raise Refusal('invalid_port_outcome', 5)
+            clean_receipt[k] = v
+    else:
+        if receipt is not None:
+            raise Refusal('invalid_port_outcome', 5)
+        clean_receipt = None
+    return kind, reason, clean_receipt
+
+
 def dispatch_pending(journal, config, run_id, port, next_due):
+    if type(config) is not Config:
+        raise Refusal('configuration_missing_or_invalid')
+    if type(config.mode) is not str or type(config.enabled) is not bool:
+        raise Refusal('explicit_mode_and_expectation_required')
     if config.mode != 'fictional_local' or not config.enabled:
         return
     view = journal.export()
@@ -788,10 +903,9 @@ def dispatch_pending(journal, config, run_id, port, next_due):
         attempt = dict(attempt_id=str(uuid4()), message_id=mid, run_id=run_id, started_at=utc_now())
         journal.append([('attempt_start', attempt)])  # must persist before I/O
         result = port.submit(current['payload'])
-        if result.kind not in ('accepted', 'refused', 'unknown'):
-            raise Refusal('invalid_port_outcome', 5)
-        journal.append([('attempt_result', dict(attempt_id=attempt['attempt_id'], outcome=result.kind,
-                         reason=result.reason, receipt=result.receipt, finished_at=utc_now()))])
+        kind, reason, receipt = _validate_port_outcome(result)
+        journal.append([('attempt_result', dict(attempt_id=attempt['attempt_id'], outcome=kind,
+                         reason=reason, receipt=receipt, finished_at=utc_now()))])
         next_due[mid] = time.monotonic() + current['retry_seconds']
 
 
@@ -811,9 +925,10 @@ def _validate_run_bounds(samples, budget):
 
 def run(config, *, samples=None, budget=None, dsn=None):
     _validate_run_bounds(samples, budget)
-    if not dsn:
+    if dsn is None or (type(dsn) is str and not dsn):
         raise Refusal('source_connection_required')
     source_connection(dsn)
+    _validate_probe_config(config)
     with lifetime_lock(config):
         journal = Journal(config)
         try:
