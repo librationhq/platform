@@ -1052,18 +1052,35 @@ class DistressFloor2581Contract(unittest.TestCase):
                     stack.enter_context(
                         patch.object(notify_compose, "select_and_fill", side_effect=_fake_select_and_fill)
                     )
-                    notify_draft.assess_and_draft(
-                        conn,
-                        tenant_id=spelling,
-                        card_id=CARD_1,
-                        entities=["bldg-aspen"],
-                        owner_ref="seat-aspen-ops",
-                        now=FIXED_NOW,
-                        urgency="routine",
-                        safety_adjacent=False,
-                    )
-                self.assertEqual(conn.notices[0]["urgency"], "critical")
-                self.assertIs(conn.notices[0]["safety_adjacent"], True)
+                    if label == "urn_uuid":
+                        # #3400: assess_and_draft canonicalizes tenant_id via
+                        # require_canonical_uuid and refuses non-PostgreSQL
+                        # urn:uuid: spellings cleanly with ValueError.
+                        with self.assertRaises(ValueError):
+                            notify_draft.assess_and_draft(
+                                conn,
+                                tenant_id=spelling,
+                                card_id=CARD_1,
+                                entities=["bldg-aspen"],
+                                owner_ref="seat-aspen-ops",
+                                now=FIXED_NOW,
+                                urgency="routine",
+                                safety_adjacent=False,
+                            )
+                        self.assertEqual(conn.notices, [])
+                    else:
+                        notify_draft.assess_and_draft(
+                            conn,
+                            tenant_id=spelling,
+                            card_id=CARD_1,
+                            entities=["bldg-aspen"],
+                            owner_ref="seat-aspen-ops",
+                            now=FIXED_NOW,
+                            urgency="routine",
+                            safety_adjacent=False,
+                        )
+                        self.assertEqual(conn.notices[0]["urgency"], "critical")
+                        self.assertIs(conn.notices[0]["safety_adjacent"], True)
 
             # (c) route_card
             with self.subTest(entry="route_card", spelling=label):
