@@ -13,7 +13,10 @@ Kill table (every claim verified RED before migration 0162, GREEN after):
      - Rewriting live `prose` to non-empty JSON, re-keying identity columns,
        or resurrecting erased prose after shred -> refused (`23514`).
      - Lawful one-way erasure to `'{}'::jsonb` and idempotent re-shred -> allowed.
-     - DELETE / TRUNCATE -> refused (`42501` for `spine_app`, `23514` for owner).
+     - Non-superuser `spine_app` DELETE refused (`42501` without grant; `23514`
+       with grant, including under `session_replication_role = replica`);
+       superuser DELETE permitted (`member_record_redacted_on_deletion`);
+       TRUNCATE refused unconditionally (`23514`).
   2. `spine.report_media`:
      - AFTER INSERT (`report_media_after_insert_guard`, lowercase so it fires
        after `RI_ConstraintTrigger_c_*` with no wCTE escape hatch): non-`pending`
@@ -26,10 +29,13 @@ Kill table (every claim verified RED before migration 0162, GREEN after):
        (`quarantined -> cleared`, `cleared -> quarantined`, `* -> pending`)
        -> refused (`23514`).
      - Lawful one-way `pending -> cleared` and `pending -> quarantined` -> allowed.
-     - DELETE refused unconditionally; TRUNCATE refused for all non-superuser
-       roles (even when empty) and for superuser whenever >= 1 row exists
-       (including under `session_replication_role = replica`), while superuser
-       `TRUNCATE spine.reports CASCADE` succeeds on an empty `report_media`.
+     - Non-superuser `spine_app` DELETE refused (`23514`, including under
+       `session_replication_role = replica`); superuser DELETE permitted
+       (`member_record_redacted_on_deletion`); TRUNCATE refused for all
+       non-superuser roles (even when empty) and for superuser whenever >= 1
+       row exists (including under `session_replication_role = replica`), while
+       superuser `TRUNCATE spine.reports CASCADE` succeeds on an empty
+       `report_media`.
   3. `spine.intake_overflow`:
      - Non-finite timestamps (`not_before = 'infinity'`, `enqueued_at`,
        `drained_at`), non-object `payload`, non-object `_w6_3_shield` on INSERT
@@ -64,7 +70,9 @@ Kill table (every claim verified RED before migration 0162, GREEN after):
        -> refused (`23514`).
      - Lawful lifecycle `draft -> pushed -> linked -> status_synced ->
        sync_degraded -> status_synced -> closed` -> allowed.
-     - DELETE / TRUNCATE -> refused.
+     - Non-superuser `spine_app` DELETE refused (`23514`, including under
+       `session_replication_role = replica`); superuser DELETE permitted
+       (`case_lifecycle`); TRUNCATE refused unconditionally (`23514`).
   6. `spine.workorder_create_leases`:
      - Invisible `claimed_by` (`\t\n`, `\u200b`), non-finite timestamps,
        `expires_at <= claimed_at`, far-future `claimed_at`, pre-expired INSERT
@@ -75,7 +83,9 @@ Kill table (every claim verified RED before migration 0162, GREEN after):
      - Lawful renewal by same claimant and lawful re-acquisition after expiry
        (with `expires_at > now()`) by either a new claimant or the same
        claimant -> allowed.
-     - DELETE / TRUNCATE -> refused.
+     - Non-superuser `spine_app` DELETE refused (`23514`, including under
+       `session_replication_role = replica`); superuser DELETE permitted
+       (`ephemeral_operational`); TRUNCATE refused unconditionally (`23514`).
 """
 import contextlib
 import hashlib
@@ -453,7 +463,7 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 sqlstate="42501",
             )
 
-        # Owner DELETE and TRUNCATE refused by trigger
+        # TRUNCATE refused unconditionally; non-superuser spine_app DELETE refused (including under ENABLE ALWAYS replica mode); superuser DELETE permitted per field_purposes.toml
         with self._txn("owner") as cur:
             card_a, report_a = self._make_card_and_report(cur)
             run_id = self._make_ai_run(cur, card_a, [f"report:{report_a}"])
@@ -464,15 +474,33 @@ class SixTableTriggersLivePG(unittest.TestCase):
             )
             self._refused(
                 cur,
+                "TRUNCATE spine.ai_prose",
+                constraint="ai_prose_no_truncate",
+            )
+            cur.execute("GRANT DELETE ON spine.ai_prose TO spine_app")
+            cur.execute("SET LOCAL ROLE spine_app")
+            self._refused(
+                cur,
                 "DELETE FROM spine.ai_prose WHERE tenant_id = %s AND run_id = %s",
                 (T1, run_id),
                 constraint="ai_prose_guard",
             )
+            cur.execute("RESET ROLE")
+            cur.execute("SET LOCAL session_replication_role = replica")
+            cur.execute("SET LOCAL ROLE spine_app")
             self._refused(
                 cur,
-                "TRUNCATE spine.ai_prose",
-                constraint="ai_prose_no_truncate",
+                "DELETE FROM spine.ai_prose WHERE tenant_id = %s AND run_id = %s",
+                (T1, run_id),
+                constraint="ai_prose_guard",
             )
+            cur.execute("RESET ROLE")
+            cur.execute("SET LOCAL session_replication_role = origin")
+            cur.execute(
+                "DELETE FROM spine.ai_prose WHERE tenant_id = %s AND run_id = %s",
+                (T1, run_id),
+            )
+            self.assertEqual(cur.rowcount, 1)
 
     def test_02_report_media_guards_under_spine_app(self):
         good_hash = hashlib.sha256(b"fictional-photo-bytes").digest()
@@ -639,7 +667,8 @@ class SixTableTriggersLivePG(unittest.TestCase):
         with self._txn("owner") as cur:
             cur.execute("TRUNCATE spine.reports CASCADE")
 
-        # (b) superuser DELETE and TRUNCATE (direct + CASCADE, normal + replica mode) refused when >= 1 row exists
+        # (b) TRUNCATE (direct + CASCADE, normal + replica mode) refused when >= 1 row exists;
+        # non-superuser spine_app DELETE refused (normal + replica mode); superuser DELETE succeeds
         with self._txn("owner") as cur:
             _card, report_id = self._make_card_and_report(cur)
             cur.execute(
@@ -650,12 +679,6 @@ class SixTableTriggersLivePG(unittest.TestCase):
             mid = cur.fetchone()[0]
             self._refused(
                 cur,
-                "DELETE FROM spine.report_media WHERE tenant_id = %s AND media_id = %s",
-                (T1, mid),
-                constraint="report_media_guard",
-            )
-            self._refused(
-                cur,
                 "TRUNCATE spine.report_media",
                 constraint="report_media_no_truncate",
             )
@@ -664,6 +687,15 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "TRUNCATE spine.reports CASCADE",
                 constraint="report_media_no_truncate",
             )
+            cur.execute("GRANT DELETE ON spine.report_media TO spine_app")
+            cur.execute("SET LOCAL ROLE spine_app")
+            self._refused(
+                cur,
+                "DELETE FROM spine.report_media WHERE tenant_id = %s AND media_id = %s",
+                (T1, mid),
+                constraint="report_media_guard",
+            )
+            cur.execute("RESET ROLE")
             cur.execute("SET LOCAL session_replication_role = replica")
             self._refused(
                 cur,
@@ -675,6 +707,20 @@ class SixTableTriggersLivePG(unittest.TestCase):
                 "TRUNCATE spine.reports CASCADE",
                 constraint="report_media_no_truncate",
             )
+            cur.execute("SET LOCAL ROLE spine_app")
+            self._refused(
+                cur,
+                "DELETE FROM spine.report_media WHERE tenant_id = %s AND media_id = %s",
+                (T1, mid),
+                constraint="report_media_guard",
+            )
+            cur.execute("RESET ROLE")
+            cur.execute("SET LOCAL session_replication_role = origin")
+            cur.execute(
+                "DELETE FROM spine.report_media WHERE tenant_id = %s AND media_id = %s",
+                (T1, mid),
+            )
+            self.assertEqual(cur.rowcount, 1)
 
     def test_03_intake_overflow_guards_under_spine_app(self):
         payload = json.dumps({
@@ -1262,15 +1308,33 @@ class SixTableTriggersLivePG(unittest.TestCase):
             pid = cur.fetchone()[0]
             self._refused(
                 cur,
+                "TRUNCATE spine.workorder_projections",
+                constraint="workorder_projections_no_truncate",
+            )
+            cur.execute("GRANT DELETE ON spine.workorder_projections TO spine_app")
+            cur.execute("SET LOCAL ROLE spine_app")
+            self._refused(
+                cur,
                 "DELETE FROM spine.workorder_projections WHERE tenant_id = %s AND projection_id = %s",
                 (T1, pid),
                 constraint="workorder_projections_guard",
             )
+            cur.execute("RESET ROLE")
+            cur.execute("SET LOCAL session_replication_role = replica")
+            cur.execute("SET LOCAL ROLE spine_app")
             self._refused(
                 cur,
-                "TRUNCATE spine.workorder_projections",
-                constraint="workorder_projections_no_truncate",
+                "DELETE FROM spine.workorder_projections WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+                constraint="workorder_projections_guard",
             )
+            cur.execute("RESET ROLE")
+            cur.execute("SET LOCAL session_replication_role = origin")
+            cur.execute(
+                "DELETE FROM spine.workorder_projections WHERE tenant_id = %s AND projection_id = %s",
+                (T1, pid),
+            )
+            self.assertEqual(cur.rowcount, 1)
 
     def test_06_workorder_create_leases_guards_under_spine_app(self):
         # Seed pre-expired fixture rows as superuser, then drop privileges to spine_app in same txn
@@ -1450,15 +1514,33 @@ class SixTableTriggersLivePG(unittest.TestCase):
             )
             self._refused(
                 cur,
+                "TRUNCATE spine.workorder_create_leases",
+                constraint="workorder_create_leases_no_truncate",
+            )
+            cur.execute("GRANT DELETE ON spine.workorder_create_leases TO spine_app")
+            cur.execute("SET LOCAL ROLE spine_app")
+            self._refused(
+                cur,
                 "DELETE FROM spine.workorder_create_leases WHERE tenant_id = %s AND card_id = %s",
                 (T1, card_del),
                 constraint="workorder_create_leases_guard",
             )
+            cur.execute("RESET ROLE")
+            cur.execute("SET LOCAL session_replication_role = replica")
+            cur.execute("SET LOCAL ROLE spine_app")
             self._refused(
                 cur,
-                "TRUNCATE spine.workorder_create_leases",
-                constraint="workorder_create_leases_no_truncate",
+                "DELETE FROM spine.workorder_create_leases WHERE tenant_id = %s AND card_id = %s",
+                (T1, card_del),
+                constraint="workorder_create_leases_guard",
             )
+            cur.execute("RESET ROLE")
+            cur.execute("SET LOCAL session_replication_role = origin")
+            cur.execute(
+                "DELETE FROM spine.workorder_create_leases WHERE tenant_id = %s AND card_id = %s",
+                (T1, card_del),
+            )
+            self.assertEqual(cur.rowcount, 1)
 
     def test_07_all_fourteen_triggers_are_enable_always_and_search_path_pinned(self):
         with self._txn("owner") as cur:

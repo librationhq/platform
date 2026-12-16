@@ -26,8 +26,9 @@
 --        tenant_id, card_id, person_ref, created_at)`; permits updating
 --        `prose` ONLY to `'{}'::jsonb` (one-way erasure matching
 --        `envelope.shred_envelope`, including idempotent slice re-shredding,
---        while blocking rewrites and resurrection); unconditionally refuses
---        DELETE.
+--        while blocking rewrites and resurrection); non-superuser DELETE
+--        refused; superuser DELETE permitted per `db/field_purposes.toml`
+--        `retention_basis` (`member_record_redacted_on_deletion`).
 --      - BEFORE TRUNCATE (`ai_prose_no_truncate`): refused unconditionally.
 --
 --   2. `spine.report_media`:
@@ -41,7 +42,9 @@
 --      - BEFORE UPDATE OR DELETE (`report_media_guard`): freezes `(media_id,
 --        tenant_id, report_id, content_ref, commitment, created_at)`; permits
 --        `scan_state` to move once from `'pending'` to `'cleared'` or
---        `'quarantined'`; unconditionally refuses DELETE for every role.
+--        `'quarantined'`; non-superuser DELETE refused; superuser DELETE
+--        permitted per `db/field_purposes.toml` `retention_basis`
+--        (`member_record_redacted_on_deletion`).
 --      - BEFORE TRUNCATE (`report_media_no_truncate`): refused
 --        unconditionally for every non-superuser role and whenever row
 --        security is active or any `spine.report_media` row exists
@@ -95,7 +98,9 @@
 --        requires visible `external_ref IS NOT NULL` for `'linked'`,
 --        `'status_synced'`, and `'sync_degraded'`, and enforces finite
 --        monotonic `updated_at >= OLD.updated_at`.
---      - DELETE / TRUNCATE: refused unconditionally.
+--      - TRUNCATE: refused unconditionally.
+--      - DELETE: non-superuser DELETE refused; superuser DELETE permitted per
+--        `db/field_purposes.toml` `retention_basis` (`case_lifecycle`).
 --
 --   6. `spine.workorder_create_leases`:
 --      - INSERT: visible `claimed_by`, finite `claimed_at` and `expires_at`,
@@ -111,7 +116,9 @@
 --        (including `OLD.claimed_by`) to re-acquire with
 --        `NEW.claimed_at >= OLD.expires_at` and (for non-superusers)
 --        `NEW.expires_at > now()`.
---      - DELETE / TRUNCATE: refused unconditionally.
+--      - TRUNCATE: refused unconditionally.
+--      - DELETE: non-superuser DELETE refused; superuser DELETE permitted per
+--        `db/field_purposes.toml` `retention_basis` (`ephemeral_operational`).
 --
 -- No table, column, constraint, policy, view, or grant is dropped, replaced,
 -- or widened.
@@ -174,10 +181,26 @@ CREATE FUNCTION spine.guard_ai_prose() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
+DECLARE
+    is_super boolean;
 BEGIN
-    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+    IF TG_OP = 'TRUNCATE' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.ai_prose rows are never deleted or truncated (issue #2338)';
+            MESSAGE = TG_NAME || ': spine.ai_prose rows are never truncated (issue #2338)';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        is_super := COALESCE(
+            (SELECT r.rolsuper
+             FROM pg_catalog.pg_roles AS r
+             WHERE r.rolname = CURRENT_USER),
+            false
+        );
+        IF NOT is_super THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': non-superuser roles may not delete spine.ai_prose rows (issue #2338)';
+        END IF;
+        RETURN OLD;
     END IF;
 
     -- UPDATE: identity columns are frozen; prose may only be erased to '{}'.
@@ -252,8 +275,17 @@ DECLARE
     is_super boolean;
 BEGIN
     IF TG_OP = 'DELETE' THEN
-        RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.report_media rows are never deleted (issue #2338)';
+        is_super := COALESCE(
+            (SELECT r.rolsuper
+             FROM pg_catalog.pg_roles AS r
+             WHERE r.rolname = CURRENT_USER),
+            false
+        );
+        IF NOT is_super THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': non-superuser roles may not delete spine.report_media rows (issue #2338)';
+        END IF;
+        RETURN OLD;
     END IF;
 
     IF TG_OP = 'TRUNCATE' THEN
@@ -513,10 +545,26 @@ CREATE FUNCTION spine.guard_workorder_projections() RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = pg_catalog, pg_temp
 AS $$
+DECLARE
+    is_super boolean;
 BEGIN
-    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+    IF TG_OP = 'TRUNCATE' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.workorder_projections rows are never deleted or truncated (issue #2338)';
+            MESSAGE = TG_NAME || ': spine.workorder_projections rows are never truncated (issue #2338)';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        is_super := COALESCE(
+            (SELECT r.rolsuper
+             FROM pg_catalog.pg_roles AS r
+             WHERE r.rolname = CURRENT_USER),
+            false
+        );
+        IF NOT is_super THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': non-superuser roles may not delete spine.workorder_projections rows (issue #2338)';
+        END IF;
+        RETURN OLD;
     END IF;
 
     IF TG_OP = 'INSERT' THEN
@@ -632,9 +680,23 @@ AS $$
 DECLARE
     is_super boolean;
 BEGIN
-    IF TG_OP IN ('DELETE', 'TRUNCATE') THEN
+    IF TG_OP = 'TRUNCATE' THEN
         RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
-            MESSAGE = TG_NAME || ': spine.workorder_create_leases rows are never deleted or truncated (issue #2338)';
+            MESSAGE = TG_NAME || ': spine.workorder_create_leases rows are never truncated (issue #2338)';
+    END IF;
+
+    IF TG_OP = 'DELETE' THEN
+        is_super := COALESCE(
+            (SELECT r.rolsuper
+             FROM pg_catalog.pg_roles AS r
+             WHERE r.rolname = CURRENT_USER),
+            false
+        );
+        IF NOT is_super THEN
+            RAISE EXCEPTION USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME,
+                MESSAGE = TG_NAME || ': non-superuser roles may not delete spine.workorder_create_leases rows (issue #2338)';
+        END IF;
+        RETURN OLD;
     END IF;
 
     is_super := COALESCE(
