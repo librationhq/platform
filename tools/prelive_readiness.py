@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import builtins
 from collections import Counter
 from dataclasses import dataclass
 import errno
@@ -3605,84 +3606,248 @@ def check_gate_2_migrations_and_ledgers(repo_root: pathlib.Path, guard: WallGuar
 # ---------------------------------------------------------------------------
 
 _CARD_SHA_HEX_RE = re.compile(r"[0-9a-f]{64}\Z")
-_CARD_SHA_FORBIDDEN_IMPORTS = frozenset({"importlib", "builtins"})
-_CARD_SHA_FORBIDDEN_NAMES = frozenset({
-    "exec",
-    "eval",
-    "compile",
-    "setattr",
-    "delattr",
-    "globals",
-    "locals",
-    "vars",
+_CARD_MAX_AST_DEPTH = 64
+
+# Closed-positive AST node allowlist tailored to evals/run_evals.py.
+_CARD_ALLOWED_AST_NODES = frozenset({
+    ast.Module, ast.Import, ast.ImportFrom, ast.alias,
+    ast.FunctionDef, ast.arguments, ast.arg,
+    ast.Assign, ast.AnnAssign, ast.AugAssign,
+    ast.Return, ast.Raise, ast.Pass, ast.Break, ast.Continue,
+    ast.If, ast.For, ast.Try, ast.ExceptHandler, ast.Expr,
+    ast.BoolOp, ast.And, ast.Or,
+    ast.BinOp, ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.BitOr,
+    ast.UnaryOp, ast.Not, ast.UAdd, ast.USub,
+    ast.IfExp, ast.Compare, ast.Eq, ast.NotEq, ast.Lt, ast.LtE, ast.Gt, ast.GtE,
+    ast.Is, ast.IsNot, ast.In, ast.NotIn,
+    ast.Call, ast.keyword, ast.Attribute, ast.Subscript, ast.Slice,
+    ast.Name, ast.Load, ast.Store, ast.Constant,
+    ast.JoinedStr, ast.FormattedValue,
+    ast.Tuple, ast.List, ast.Set, ast.Dict,
+    ast.ListComp, ast.comprehension,
+})
+
+# Closed-positive import allowlists (exact modules imported by evals/run_evals.py).
+_CARD_ALLOWED_IMPORTS = frozenset({
+    "hashlib",
+    "os",
+    "re",
+    "shlex",
+    "subprocess",
+    "sys",
+})
+_CARD_ALLOWED_FROM_IMPORTS = frozenset({
+    ("__future__", "annotations"),
+})
+
+# Closed-positive module attribute allowlist (exact attributes used by evals/run_evals.py).
+_CARD_ALLOWED_MODULE_ATTRS: dict[str, frozenset[str]] = {
+    "hashlib": frozenset({"sha256"}),
+    "os": frozenset(),
+    "re": frozenset(),
+    "shlex": frozenset({"split"}),
+    "subprocess": frozenset({"run", "TimeoutExpired"}),
+    "sys": frozenset({"exit"}),
+}
+
+# Closed-positive non-module value attribute allowlist (no dunders, no .format/.format_map).
+_CARD_ALLOWED_VALUE_ATTRS = frozenset({
+    "encode",
+    "hexdigest",
+    "join",
+    "read",
+    "returncode",
+    "split",
+    "splitlines",
+    "stderr",
+    "stdout",
+    "strip",
+})
+
+# All Python builtins that may never be shadowed or bound in any scope.
+_CARD_ALL_BUILTINS = frozenset(dir(builtins)) | frozenset({
+    "help",
+    "license",
+    "credits",
+    "copyright",
+    "quit",
+    "exit",
     "__import__",
-    "__builtins__",
+    "__build_class__",
 })
-_CARD_SHA_FORBIDDEN_ATTRS = frozenset({
-    "__dict__",
-    "__globals__",
-    "__builtins__",
-    "modules",
+
+# Closed-positive builtin names allowed to be loaded by evals/run_evals.py.
+_CARD_ALLOWED_BUILTINS = frozenset({
+    "bool",
+    "bytes",
+    "dict",
+    "float",
+    "frozenset",
+    "int",
+    "len",
+    "list",
+    "open",
+    "print",
+    "set",
+    "str",
+    "tuple",
+    "Exception",
+    "FileNotFoundError",
+    "IndexError",
+    "SystemExit",
+    "__name__",
 })
+
+# Closed-positive static typing annotation allowlists (no Attribute, no arbitrary names).
+_CARD_ALLOWED_ANNOTATION_NAMES = frozenset({
+    "Any",
+    "None",
+    "bool",
+    "bytes",
+    "dict",
+    "float",
+    "frozenset",
+    "int",
+    "list",
+    "set",
+    "str",
+    "tuple",
+})
+_CARD_ALLOWED_ANNOTATION_CONTAINERS = frozenset({
+    "dict",
+    "frozenset",
+    "list",
+    "set",
+    "tuple",
+})
+_CARD_ALLOWED_ANNOTATION_STRS = _CARD_ALLOWED_ANNOTATION_NAMES | frozenset({"callable"})
 
 
 class _CardShaFormatError(ValueError):
     """Raised when CARD_SHA256 is a single static str literal that is not 64 lowercase hex chars."""
 
 
+def _is_dunder_ident(ident: str) -> bool:
+    return ident.startswith("__") and ident.endswith("__")
+
+
+def _is_forbidden_card_binding(ident: str, imported_module_names: set[str]) -> bool:
+    return (
+        _is_dunder_ident(ident)
+        or ident in _CARD_ALL_BUILTINS
+        or ident in imported_module_names
+    )
+
+
+def _iter_ast_with_parent(tree: ast.AST) -> tuple[list[ast.AST], dict[ast.AST, ast.AST]]:
+    """Iteratively walk an AST, building parent links and enforcing a max depth bound."""
+    nodes: list[ast.AST] = []
+    parent: dict[ast.AST, ast.AST] = {}
+    stack: list[tuple[ast.AST, int]] = [(tree, 0)]
+    while stack:
+        node, depth = stack.pop()
+        if depth > _CARD_MAX_AST_DEPTH:
+            raise ValueError("AST nesting depth exceeds maximum allowed")
+        nodes.append(node)
+        for child in ast.iter_child_nodes(node):
+            parent[child] = node
+            stack.append((child, depth + 1))
+    return nodes, parent
+
+
 def _is_static_str_expr(expr: ast.AST) -> bool:
-    if isinstance(expr, ast.Constant):
-        return type(expr.value) is str
-    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
-        return _is_static_str_expr(expr.left) and _is_static_str_expr(expr.right)
-    return False
+    stack: list[tuple[ast.AST, int]] = [(expr, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > _CARD_MAX_AST_DEPTH:
+            return False
+        if isinstance(cur, ast.Constant):
+            if type(cur.value) is not str:
+                return False
+        elif isinstance(cur, ast.BinOp) and isinstance(cur.op, ast.Add):
+            stack.append((cur.left, depth + 1))
+            stack.append((cur.right, depth + 1))
+        else:
+            return False
+    return True
 
 
 def _is_static_card_module_expr(expr: ast.AST) -> bool:
-    if isinstance(expr, ast.Constant):
-        return True
-    if isinstance(expr, (ast.List, ast.Tuple, ast.Set)):
-        return all(_is_static_card_module_expr(elt) for elt in expr.elts)
-    if isinstance(expr, ast.Dict):
-        return all(
-            key is not None
-            and _is_static_card_module_expr(key)
-            and _is_static_card_module_expr(val)
-            for key, val in zip(expr.keys, expr.values)
-        )
-    if isinstance(expr, ast.BinOp):
-        return (
-            isinstance(expr.op, ast.Add)
-            and _is_static_str_expr(expr.left)
-            and _is_static_str_expr(expr.right)
-        )
-    if isinstance(expr, ast.UnaryOp):
-        return (
-            isinstance(expr.op, (ast.UAdd, ast.USub))
-            and isinstance(expr.operand, ast.Constant)
-            and type(expr.operand.value) in (int, float)
-        )
-    return False
+    stack: list[tuple[ast.AST, int]] = [(expr, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > _CARD_MAX_AST_DEPTH:
+            return False
+        if isinstance(cur, ast.Constant):
+            continue
+        if isinstance(cur, (ast.List, ast.Tuple, ast.Set)):
+            for elt in cur.elts:
+                stack.append((elt, depth + 1))
+            continue
+        if isinstance(cur, ast.Dict):
+            for key, val in zip(cur.keys, cur.values):
+                if key is None:
+                    return False
+                stack.append((key, depth + 1))
+                stack.append((val, depth + 1))
+            continue
+        if isinstance(cur, ast.BinOp):
+            if not isinstance(cur.op, ast.Add) or not _is_static_str_expr(cur):
+                return False
+            continue
+        if isinstance(cur, ast.UnaryOp):
+            if not (
+                isinstance(cur.op, (ast.UAdd, ast.USub))
+                and isinstance(cur.operand, ast.Constant)
+                and type(cur.operand.value) in (int, float)
+            ):
+                return False
+            continue
+        return False
+    return True
 
 
 def _is_static_type_annotation(expr: ast.AST) -> bool:
-    if isinstance(expr, ast.Name):
-        return True
-    if isinstance(expr, ast.Constant):
-        return type(expr.value) in (str, type(None)) or expr.value is Ellipsis
-    if isinstance(expr, ast.Attribute):
-        return _is_static_type_annotation(expr.value)
-    if isinstance(expr, ast.Subscript):
-        return _is_static_type_annotation(expr.value) and _is_static_type_annotation(expr.slice)
-    if isinstance(expr, ast.Tuple):
-        return all(_is_static_type_annotation(elt) for elt in expr.elts)
-    if isinstance(expr, ast.BinOp):
-        return (
-            isinstance(expr.op, ast.BitOr)
-            and _is_static_type_annotation(expr.left)
-            and _is_static_type_annotation(expr.right)
-        )
-    return False
+    stack: list[tuple[ast.AST, int]] = [(expr, 0)]
+    while stack:
+        cur, depth = stack.pop()
+        if depth > _CARD_MAX_AST_DEPTH:
+            return False
+        if isinstance(cur, ast.Name):
+            if not isinstance(cur.ctx, ast.Load) or cur.id not in _CARD_ALLOWED_ANNOTATION_NAMES:
+                return False
+            continue
+        if isinstance(cur, ast.Constant):
+            if not (
+                cur.value is None
+                or (type(cur.value) is str and cur.value in _CARD_ALLOWED_ANNOTATION_STRS)
+            ):
+                return False
+            continue
+        if isinstance(cur, ast.Subscript):
+            if not (
+                isinstance(cur.ctx, ast.Load)
+                and isinstance(cur.value, ast.Name)
+                and isinstance(cur.value.ctx, ast.Load)
+                and cur.value.id in _CARD_ALLOWED_ANNOTATION_CONTAINERS
+            ):
+                return False
+            stack.append((cur.slice, depth + 1))
+            continue
+        if isinstance(cur, ast.Tuple):
+            if not isinstance(cur.ctx, ast.Load):
+                return False
+            for elt in cur.elts:
+                stack.append((elt, depth + 1))
+            continue
+        if isinstance(cur, ast.BinOp):
+            if not isinstance(cur.op, ast.BitOr):
+                return False
+            stack.append((cur.left, depth + 1))
+            stack.append((cur.right, depth + 1))
+            continue
+        return False
+    return True
 
 
 def _is_main_call_expr(expr: ast.AST) -> bool:
@@ -3737,51 +3902,138 @@ def _is_trailing_main_guard(stmt: ast.If) -> bool:
     return False
 
 
+def _collect_card_shallow_bindings(stmts: list[ast.stmt]) -> set[str]:
+    """Iteratively collect names bound directly within a single lexical scope."""
+    bound: set[str] = set()
+    stack: list[ast.AST] = list(stmts)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, ast.FunctionDef):
+            bound.add(node.name)
+            continue
+        if isinstance(node, ast.ListComp):
+            continue
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for alias in node.names:
+                bound.add(alias.asname or alias.name.split(".", 1)[0])
+            continue
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            bound.add(node.id)
+        elif isinstance(node, ast.ExceptHandler) and node.name is not None:
+            bound.add(node.name)
+        for child in ast.iter_child_nodes(node):
+            stack.append(child)
+    return bound
+
+
+def _collect_store_names_iter(target: ast.AST) -> set[str]:
+    names: set[str] = set()
+    stack: list[ast.AST] = [target]
+    while stack:
+        cur = stack.pop()
+        if isinstance(cur, ast.Name) and isinstance(cur.ctx, ast.Store):
+            names.add(cur.id)
+        for child in ast.iter_child_nodes(cur):
+            stack.append(child)
+    return names
+
+
+def _validate_card_scopes(tree: ast.Module) -> None:
+    """Iteratively validate every loaded Name resolves locally or to an approved builtin."""
+    module_bound = frozenset(_collect_card_shallow_bindings(tree.body))
+    stack: list[tuple[ast.AST, frozenset[str]]] = [
+        (stmt, module_bound) for stmt in tree.body
+    ]
+    while stack:
+        node, env = stack.pop()
+        if isinstance(node, ast.FunctionDef):
+            for default in node.args.defaults:
+                stack.append((default, env))
+            for kw_default in node.args.kw_defaults:
+                if kw_default is not None:
+                    stack.append((kw_default, env))
+            params = {
+                arg.arg
+                for arg in (
+                    *node.args.posonlyargs,
+                    *node.args.args,
+                    *node.args.kwonlyargs,
+                )
+            }
+            if node.args.vararg is not None:
+                params.add(node.args.vararg.arg)
+            if node.args.kwarg is not None:
+                params.add(node.args.kwarg.arg)
+            local_bound = _collect_card_shallow_bindings(node.body)
+            inner_env = env | params | local_bound
+            for stmt in node.body:
+                stack.append((stmt, inner_env))
+            continue
+        if isinstance(node, ast.AnnAssign):
+            stack.append((node.target, env))
+            if node.value is not None:
+                stack.append((node.value, env))
+            continue
+        if isinstance(node, ast.ListComp):
+            cur = set(env)
+            for idx, gen in enumerate(node.generators):
+                if gen.is_async:
+                    raise ValueError("async comprehension is disallowed")
+                stack.append((gen.iter, env if idx == 0 else frozenset(cur)))
+                cur.update(_collect_store_names_iter(gen.target))
+                cur_snap = frozenset(cur)
+                for cond in gen.ifs:
+                    stack.append((cond, cur_snap))
+            stack.append((node.elt, frozenset(cur)))
+            continue
+        if isinstance(node, ast.Name):
+            if isinstance(node.ctx, ast.Load):
+                if node.id not in env and node.id not in _CARD_ALLOWED_BUILTINS:
+                    raise ValueError(f"disallowed or unbound name: {node.id}")
+            continue
+        for child in ast.iter_child_nodes(node):
+            stack.append((child, env))
+
+
 def _extract_card_sha_from_source(src_bytes: bytes) -> str:
     """Closed-positive static AST extractor for evals/run_evals.py CARD_SHA256."""
     tree = ast.parse(src_bytes)
 
-    # Full-file AST security scan across all scopes (including function bodies).
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Global):
-            if "CARD_SHA256" in node.names:
-                raise ValueError("global CARD_SHA256 binding is disallowed")
-        elif isinstance(node, ast.NamedExpr):
-            if isinstance(node.target, ast.Name) and node.target.id == "CARD_SHA256":
-                raise ValueError("walrus CARD_SHA256 binding is disallowed")
-        elif isinstance(node, ast.Import):
-            for alias in node.names:
-                if alias.name == "*":
-                    raise ValueError("star import is disallowed")
-                if alias.name.split(".", 1)[0] in _CARD_SHA_FORBIDDEN_IMPORTS:
-                    raise ValueError("disallowed module import")
-        elif isinstance(node, ast.ImportFrom):
-            if node.module and node.module.split(".", 1)[0] in _CARD_SHA_FORBIDDEN_IMPORTS:
-                raise ValueError("disallowed module import")
-            for alias in node.names:
-                if alias.name == "*":
-                    raise ValueError("star import is disallowed")
-                if (
-                    alias.name.split(".", 1)[0] in _CARD_SHA_FORBIDDEN_IMPORTS
-                    or alias.name in _CARD_SHA_FORBIDDEN_NAMES
-                    or alias.name in _CARD_SHA_FORBIDDEN_ATTRS
-                ):
-                    raise ValueError("disallowed module import")
-        elif isinstance(node, ast.Name):
-            if node.id in _CARD_SHA_FORBIDDEN_NAMES:
-                raise ValueError("disallowed builtin/runtime name")
-        elif isinstance(node, ast.Attribute):
-            if node.attr in _CARD_SHA_FORBIDDEN_ATTRS:
-                raise ValueError("disallowed attribute access")
-            if node.attr == "CARD_SHA256" and isinstance(node.ctx, (ast.Store, ast.Del)):
-                raise ValueError("mutating CARD_SHA256 attribute is disallowed")
-        elif isinstance(node, ast.Delete):
-            for target in node.targets:
-                for sub in ast.walk(target):
-                    if isinstance(sub, ast.Name) and sub.id == "CARD_SHA256":
-                        raise ValueError("deleting CARD_SHA256 is disallowed")
+    # 0. Closed-positive AST node allowlist + parent map + max depth enforcement.
+    nodes, parent = _iter_ast_with_parent(tree)
+    for node in nodes:
+        if type(node) not in _CARD_ALLOWED_AST_NODES:
+            raise ValueError(f"disallowed AST node: {type(node).__name__}")
+        if isinstance(node, ast.keyword) and node.arg is None:
+            raise ValueError("keyword unpacking is disallowed")
+        if isinstance(node, ast.Dict) and any(k is None for k in node.keys):
+            raise ValueError("dict unpacking is disallowed")
+        if isinstance(node, ast.AnnAssign) and not _is_static_type_annotation(node.annotation):
+            raise ValueError("disallowed type annotation")
 
-    # Closed-positive top-level statement allowlist.
+    # 1. Closed-positive full-file import allowlist (imports must be top-level and unaliased).
+    imported_module_names: set[str] = set()
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            if parent.get(node) is not tree:
+                raise ValueError("non-top-level import is disallowed")
+            for alias in node.names:
+                if alias.name not in _CARD_ALLOWED_IMPORTS or alias.asname is not None:
+                    raise ValueError(f"disallowed import: {alias.name}")
+                imported_module_names.add(alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if parent.get(node) is not tree:
+                raise ValueError("non-top-level from-import is disallowed")
+            if node.level != 0 or not node.module:
+                raise ValueError("relative import is disallowed")
+            for alias in node.names:
+                if (
+                    (node.module, alias.name) not in _CARD_ALLOWED_FROM_IMPORTS
+                    or alias.asname is not None
+                ):
+                    raise ValueError(f"disallowed from-import: {node.module}.{alias.name}")
+
+    # 2. Closed-positive top-level statement allowlist.
     card_values: list[str] = []
     last_idx = len(tree.body) - 1
     for idx, stmt in enumerate(tree.body):
@@ -3793,39 +4045,9 @@ def _extract_card_sha_from_source(src_bytes: bytes) -> str:
             ):
                 continue
             raise ValueError("disallowed top-level expression statement")
-        if isinstance(stmt, ast.Import):
-            for alias in stmt.names:
-                root = alias.name.split(".", 1)[0]
-                bound = alias.asname or root
-                if (
-                    alias.name == "*"
-                    or bound == "CARD_SHA256"
-                    or alias.name == "CARD_SHA256"
-                    or root == "CARD_SHA256"
-                    or root in _CARD_SHA_FORBIDDEN_IMPORTS
-                ):
-                    raise ValueError("disallowed top-level import")
-            continue
-        if isinstance(stmt, ast.ImportFrom):
-            if stmt.level != 0 or not stmt.module:
-                raise ValueError("relative import is disallowed")
-            mod_root = stmt.module.split(".", 1)[0]
-            if mod_root in _CARD_SHA_FORBIDDEN_IMPORTS:
-                raise ValueError("disallowed top-level from-import")
-            for alias in stmt.names:
-                bound = alias.asname or alias.name.split(".", 1)[0]
-                if (
-                    alias.name == "*"
-                    or bound == "CARD_SHA256"
-                    or alias.name == "CARD_SHA256"
-                    or alias.name.split(".", 1)[0] in _CARD_SHA_FORBIDDEN_IMPORTS
-                ):
-                    raise ValueError("disallowed top-level from-import alias")
+        if isinstance(stmt, (ast.Import, ast.ImportFrom)):
             continue
         if isinstance(stmt, ast.Assign):
-            for sub in ast.walk(stmt):
-                if isinstance(sub, (ast.NamedExpr, ast.Call)):
-                    raise ValueError("disallowed call or walrus in top-level assignment")
             if not stmt.targets or not all(isinstance(t, ast.Name) for t in stmt.targets):
                 raise ValueError("top-level assignment must target simple names")
             if not _is_static_card_module_expr(stmt.value):
@@ -3839,9 +4061,6 @@ def _extract_card_sha_from_source(src_bytes: bytes) -> str:
                 card_values.append(stmt.value.value)
             continue
         if isinstance(stmt, ast.AnnAssign):
-            for sub in ast.walk(stmt):
-                if isinstance(sub, (ast.NamedExpr, ast.Call)):
-                    raise ValueError("disallowed call or walrus in top-level annotated assignment")
             if not isinstance(stmt.target, ast.Name):
                 raise ValueError("top-level annotated assignment must target a simple name")
             if not _is_static_type_annotation(stmt.annotation):
@@ -3887,6 +4106,53 @@ def _extract_card_sha_from_source(src_bytes: bytes) -> str:
             continue
         raise ValueError("disallowed top-level statement in evals/run_evals.py")
 
+    # 3. Full-file closed-positive binding, dunder, module-access, and attribute checks.
+    for node in nodes:
+        if isinstance(node, ast.FunctionDef):
+            if parent.get(node) is not tree:
+                raise ValueError("nested function definition is disallowed")
+            if node.decorator_list or getattr(node, "type_params", ()):
+                raise ValueError("decorated or generic function is disallowed")
+            if _is_forbidden_card_binding(node.name, imported_module_names):
+                raise ValueError(f"disallowed function name: {node.name}")
+        elif isinstance(node, ast.arg):
+            if _is_forbidden_card_binding(node.arg, imported_module_names):
+                raise ValueError(f"disallowed parameter name: {node.arg}")
+        elif isinstance(node, ast.ExceptHandler):
+            if node.name is not None and _is_forbidden_card_binding(
+                node.name, imported_module_names
+            ):
+                raise ValueError(f"disallowed exception binding name: {node.name}")
+        elif isinstance(node, ast.Name):
+            if not isinstance(node.ctx, ast.Load):
+                if _is_forbidden_card_binding(node.id, imported_module_names):
+                    raise ValueError(f"shadowing or binding {node.id} is disallowed")
+            else:
+                if _is_dunder_ident(node.id) and node.id != "__name__":
+                    raise ValueError(f"disallowed dunder access: {node.id}")
+                if node.id in imported_module_names:
+                    par = parent.get(node)
+                    if not (
+                        isinstance(par, ast.Attribute)
+                        and par.value is node
+                        and isinstance(par.ctx, ast.Load)
+                        and par.attr in _CARD_ALLOWED_MODULE_ATTRS[node.id]
+                    ):
+                        raise ValueError(f"disallowed access to imported module {node.id}")
+        elif isinstance(node, ast.Attribute):
+            if not isinstance(node.ctx, ast.Load):
+                raise ValueError(f"attribute mutation is disallowed: .{node.attr}")
+            if _is_dunder_ident(node.attr):
+                raise ValueError(f"dunder attribute access is disallowed: .{node.attr}")
+            if isinstance(node.value, ast.Name) and node.value.id in imported_module_names:
+                if node.attr not in _CARD_ALLOWED_MODULE_ATTRS[node.value.id]:
+                    raise ValueError(f"disallowed module attribute: {node.value.id}.{node.attr}")
+            elif node.attr not in _CARD_ALLOWED_VALUE_ATTRS:
+                raise ValueError(f"disallowed attribute access: .{node.attr}")
+
+    # 4. Full-file lexical scope resolution against closed-positive builtins.
+    _validate_card_scopes(tree)
+
     if len(card_values) != 1:
         raise ValueError("expected exactly one module-level CARD_SHA256 binding")
     val = card_values[0]
@@ -3907,7 +4173,7 @@ def _extract_card_sha_static(repo_root: pathlib.Path) -> tuple[str | None, str |
         return None, "evals/run_evals.py has invalid Python syntax"
     except _CardShaFormatError:
         return None, "evals/run_evals.py CARD_SHA256 must be a static 64-hex string literal"
-    except ValueError:
+    except (ValueError, RecursionError):
         return None, "evals/run_evals.py must carry one unique static CARD_SHA256 string literal"
     return val, None
 

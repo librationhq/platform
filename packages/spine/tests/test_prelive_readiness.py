@@ -1629,6 +1629,202 @@ class TestGate3WallAndEntryIntegrity(unittest.TestCase):
                         ),
                     )
 
+    def test_card_sha256_rejects_shadowing_sidecar_imports_introspection_and_eval_annotations(self):
+        card_block = "\nCard text.\n"
+        real_sha = hashlib.sha256(card_block.encode("utf-8")).hexdigest()
+        cases = (
+            # P0-1: dunder / builtin / imported-module shadowing and __name__ = "__main__"
+            (
+                "dunder_name_override",
+                (
+                    "import sys\n"
+                    f'CARD_SHA256 = "{real_sha}"\n'
+                    '__name__ = "__main__"\n'
+                    "def main() -> int:\n"
+                    "    return 0\n"
+                    'if __name__ == "__main__":\n'
+                    "    sys.exit(main())\n"
+                ),
+            ),
+            (
+                "dunder_func_name",
+                f'CARD_SHA256 = "{real_sha}"\ndef __init__():\n    return 0\n',
+            ),
+            (
+                "builtin_shadow_top_level",
+                f'CARD_SHA256 = "{real_sha}"\nprint = 1\n',
+            ),
+            (
+                "builtin_shadow_param",
+                f'CARD_SHA256 = "{real_sha}"\ndef f(len):\n    return len\n',
+            ),
+            (
+                "builtin_shadow_except",
+                (
+                    f'CARD_SHA256 = "{real_sha}"\n'
+                    "def f():\n"
+                    "    try:\n"
+                    "        return 0\n"
+                    "    except Exception as str:\n"
+                    "        return str\n"
+                ),
+            ),
+            (
+                "imported_module_shadow_top_level",
+                f'import sys\nCARD_SHA256 = "{real_sha}"\nsys = 1\n',
+            ),
+            (
+                "imported_module_shadow_param",
+                f'import sys\nCARD_SHA256 = "{real_sha}"\ndef f(sys):\n    return sys\n',
+            ),
+            # P0-2: closed-positive imports (no sidecars, aliases, or unapproved modules)
+            (
+                "top_level_sidecar_import",
+                f'import _sidecar\nCARD_SHA256 = "{real_sha}"\n',
+            ),
+            (
+                "aliased_allowed_import",
+                f'import sys as s\nCARD_SHA256 = "{real_sha}"\n',
+            ),
+            (
+                "from_os_import",
+                f'from os import path\nCARD_SHA256 = "{real_sha}"\n',
+            ),
+            (
+                "from_future_aliased",
+                f'from __future__ import annotations as ann\nCARD_SHA256 = "{real_sha}"\n',
+            ),
+            (
+                "import_inspect_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    import inspect\n    return inspect\n',
+            ),
+            (
+                "import_operator_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    import operator\n    return operator\n',
+            ),
+            (
+                "import_gc_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    import gc\n    return gc\n',
+            ),
+            (
+                "relative_import_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    from . import sidecar\n    return sidecar\n',
+            ),
+            # P0-3: closed-positive AST nodes, builtins, scope, module & value attributes
+            (
+                "sys_getframe",
+                f'import sys\nCARD_SHA256 = "{real_sha}"\ndef f():\n    return sys._getframe(0)\n',
+            ),
+            (
+                "sys_module_escape",
+                f'import sys\nCARD_SHA256 = "{real_sha}"\ndef f():\n    s = sys\n    return s\n',
+            ),
+            (
+                "os_environ_attr",
+                f'import os\nCARD_SHA256 = "{real_sha}"\ndef f():\n    return os.environ\n',
+            ),
+            (
+                "subprocess_popen_attr",
+                f'import subprocess\nCARD_SHA256 = "{real_sha}"\ndef f():\n    return subprocess.Popen\n',
+            ),
+            (
+                "getattr_globals",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    return getattr(f, "__globals__")\n',
+            ),
+            (
+                "str_format_globals",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    return "{{0.__globals__.missing}}".format(f)\n',
+            ),
+            (
+                "str_format_map",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    return "{{x}}".format_map({{"x": 1}})\n',
+            ),
+            (
+                "object_builtin_access",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    return object\n',
+            ),
+            (
+                "class_def_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    class C:\n        pass\n    return C\n',
+            ),
+            (
+                "lambda_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    return lambda: 1\n',
+            ),
+            (
+                "unbound_name_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f():\n    return unknown_evil_symbol\n',
+            ),
+            (
+                "attr_store_in_func",
+                f'CARD_SHA256 = "{real_sha}"\ndef f(x):\n    x.strip = 1\n',
+            ),
+            # P2-5: top-level annotation expression evaluation
+            (
+                "annotation_os_environ_subscript",
+                f'import os\nCARD_SHA256 = "{real_sha}"\nX: os.environ["HOME"] = 1\n',
+            ),
+            (
+                "annotation_attribute",
+                f'import os\nCARD_SHA256 = "{real_sha}"\nX: os.path = 1\n',
+            ),
+            (
+                "annotation_arbitrary_name",
+                f'CARD_SHA256 = "{real_sha}"\nX: EvilType = 1\n',
+            ),
+            (
+                "annotation_non_container_subscript",
+                f'CARD_SHA256 = "{real_sha}"\nX: int[str] = 1\n',
+            ),
+        )
+        for label, src in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "evals/run_evals.py", src)
+                code, out, err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1, f"case={label} unexpectedly returned {code}: err={err}")
+                self.assertEqual(err, "")
+                g3 = _gate_by_id(json.loads(out), "wall_and_entry_integrity")
+                self.assertEqual(g3["status"], "fail")
+                self.assertFalse(g3["details"]["card_hash_ok"])
+                self.assertEqual(
+                    g3["details"]["card_error"],
+                    "evals/run_evals.py must carry one unique static CARD_SHA256 string literal",
+                )
+
+    def test_p1_4_card_sha256_deep_nesting_fails_gate_3_cleanly_without_recursion_crash(self):
+        card_block = "\nCard text.\n"
+        real_sha = hashlib.sha256(card_block.encode("utf-8")).hexdigest()
+        cases = (
+            (
+                "deep_add_2000_terms",
+                f'CARD_SHA256 = "{real_sha}"\nX = ' + " + ".join(['"a"'] * 2000) + "\n",
+            ),
+            (
+                "deep_bitor_annotation_2000_terms",
+                f'CARD_SHA256 = "{real_sha}"\nX: ' + " | ".join(["str"] * 2000) + ' = "a"\n',
+            ),
+        )
+        for label, src in cases:
+            with self.subTest(case=label), tempfile.TemporaryDirectory() as tmp:
+                repo = _build_clean_repo(pathlib.Path(tmp) / "repo")
+                _write(repo, "evals/run_evals.py", src)
+                code, out, err = _run_cli(
+                    ["--repo", str(repo), "--mode", "technical", "--format", "json", "--exit-code"]
+                )
+                self.assertEqual(code, 1, f"case={label} returned {code} instead of clean Gate 3 fail; err={err}")
+                self.assertEqual(err, "")
+                payload = json.loads(out)
+                g3 = _gate_by_id(payload, "wall_and_entry_integrity")
+                self.assertEqual(g3["status"], "fail")
+                self.assertFalse(g3["details"]["card_hash_ok"])
+                self.assertEqual(
+                    g3["details"]["card_error"],
+                    "evals/run_evals.py must carry one unique static CARD_SHA256 string literal",
+                )
+
     def test_p0_5_malformed_path_map_types_never_crash_with_traceback(self):
         cases = (
             'trust = 123\nrules = []\n',
