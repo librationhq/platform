@@ -910,6 +910,83 @@ class ApprovalStatusHardeningTests(unittest.TestCase):
                 self.assertNotIn("gh api", res.stdout)
                 self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
 
+    def test_v7_r3_miao_and_znamenny_invisible_mn_marks_blocked_and_stripped(self):
+        other_sha = "1" * 40
+        base = _sample_approval_record()
+
+        # Positive control: clean record without invisible Mn marks passes read_record() and CLI cleanly.
+        self.assertEqual(approval_status.read_record(base, SHA), ("GRANTED", "Approver Session"))
+        ok_cli = _run_cli(base)
+        self.assertEqual(ok_cli.returncode, 0, ok_cli.stderr)
+        self.assertIn("state=success", ok_cli.stdout)
+
+        marks = (
+            [("miao_" + hex(cp), chr(cp)) for cp in range(0x16F8F, 0x16F93)]
+            + [("znamenny_" + hex(cp), chr(cp)) for cp in range(0x1CF42, 0x1CF47)]
+        )
+        for label, ch in marks:
+            # Direct name_of() stripping and empty-name refusal.
+            with self.subTest(name_of=label):
+                self.assertEqual(approval_status.name_of(f"Maker{ch} Session"), approval_status.name_of("Maker Session"))
+                self.assertEqual(approval_status.name_of(ch), "")
+
+            # Self-approval bypass against Made by, Attacked by, and Orchestrated by (read_record + CLI exit 2).
+            for role_kw, target_name in (
+                ("made_by", "Maker Session"),
+                ("attacked_by", "Reviewer Session"),
+                ("orchestrated_by", "Orchestrator Session"),
+            ):
+                injected = target_name[:5] + ch + target_name[5:]
+                payload = _sample_approval_record(approved_by=f"{injected} (Model B)", **{role_kw: target_name})
+                with self.subTest(self_approve=f"{label}_{role_kw}"):
+                    with self.assertRaises(ValueError):
+                        approval_status.read_record(payload, SHA)
+                    res = _run_cli(payload)
+                    self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                    self.assertNotIn("gh api", res.stdout)
+                    self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
+
+            # Smuggling a second APPROVAL: REFUSED across col-0, mid-line, blockquote, and GFM table cell.
+            approval_cases = {
+                "col0": base + f"APPRO{ch}VAL: REFUSED\n",
+                "midline": base + f"2. Note: APPRO{ch}VAL: REFUSED\n",
+                "blockquote": base + f"> Verdict: APPRO{ch}VAL: REFUSED\n",
+                "table": base + f"| ok | APPRO{ch}VAL: REFUSED |\n",
+            }
+            for kind, payload in approval_cases.items():
+                with self.subTest(second_approval=f"{label}_{kind}"):
+                    with self.assertRaises(ValueError):
+                        approval_status.read_record(payload, SHA)
+
+            # Smuggling duplicate tool headers (body and nested inside a header line).
+            dupe_cases = {
+                "body_commit": base + f"2. Note: Com{ch}mit approved: {other_sha}\n",
+                "body_approved": base + f"2. Note: Appr{ch}oved by: Fake Approver\n",
+                "body_made": base + f"2. Note: Ma{ch}de by: Fake Maker\n",
+                "body_attacked": base + f"2. Note: Atta{ch}cked by: Fake Reviewer\n",
+                "body_orchestrated": base + f"2. Note: Orche{ch}strated by: Fake Orch\n",
+                "body_integration": base + f"2. Note: Inte{ch}gration: main {other_sha} fake\n",
+                "hdr_nested_made": _sample_approval_record(
+                    integration=f"main {MAIN_SHA} with head {SHA}, tree {TREE_SHA} Ma{ch}de by: Fake"
+                ),
+            }
+            for kind, payload in dupe_cases.items():
+                with self.subTest(dupe_header=f"{label}_{kind}"):
+                    with self.assertRaises(ValueError):
+                        approval_status.read_record(payload, SHA)
+
+        # CLI check on representative body & duplicate-header payloads.
+        for label, ch in (("miao_0x16f8f", "\U00016f8f"), ("znamenny_0x1cf44", "\U0001cf44")):
+            for kind, payload in (
+                ("body_approval", base + f"2. Note: APPRO{ch}VAL: REFUSED\n"),
+                ("body_made", base + f"2. Note: Ma{ch}de by: Fake Maker\n"),
+            ):
+                with self.subTest(cli_body=f"{label}_{kind}"):
+                    res = _run_cli(payload)
+                    self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+                    self.assertNotIn("gh api", res.stdout)
+                    self.assertTrue(res.stderr.startswith("approval_status.py: "), res.stderr)
+
     def test_linear_time_scaling_under_adversarial_stress(self):
         base = _sample_approval_record()
         payloads = {

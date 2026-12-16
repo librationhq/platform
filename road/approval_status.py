@@ -81,6 +81,8 @@ _HEADER_FORBIDDEN_MD_RE = re.compile(r"\]\(|[*~\\]|__|(?:^|[^A-Za-z0-9])_|_(?:[^
 _ANSI_SGR_RE = re.compile(r"\x1b\[[0-9;]*m")
 _INVISIBLE_MN = frozenset(
     {"\u2d7f", "\u1039", "\u17d2", "\U0001107f", "\U00011a47", "\U00011a99", "\U00011f42"}
+    | {chr(cp) for cp in range(0x16F8F, 0x16F93)}
+    | {chr(cp) for cp in range(0x1CF42, 0x1CF47)}
     | {chr(cp) for cp in range(0x1DA9B, 0x1DAA0)}
     | {chr(cp) for cp in range(0x1DAA1, 0x1DAB0)}
 )
