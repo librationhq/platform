@@ -128,7 +128,16 @@ def _keys(body, names):
         _fail("invalid_body", "Request fields do not match this act.", 422)
 
 
-def _uuid(value):
+def _uuid(value, *, allow_uuid: bool = False):
+    if allow_uuid and type(value) is UUID:
+        try:
+            raw = str(value)
+            parsed = str(UUID(raw))
+        except (ValueError, AttributeError, TypeError):
+            _fail("invalid_body", "An identifier must be a UUID string.", 422)
+        if type(raw) is not str or parsed != raw:
+            _fail("invalid_body", "An identifier must be a UUID string.", 422)
+        return parsed
     if type(value) is not str:
         _fail("invalid_body", "An identifier must be a UUID string.", 422)
     try:
@@ -136,7 +145,7 @@ def _uuid(value):
         if parsed != value:
             _fail("invalid_body", "Identifiers must use canonical lowercase UUID spelling.", 422)
         return parsed
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError, TypeError):
         _fail("invalid_body", "An identifier must be a UUID string.", 422)
 
 
@@ -202,6 +211,17 @@ def _connection(conn):
         _fail("connection_contract", "This act requires READ COMMITTED.")
 
 
+def _entry_tenant(conn, tenant_id) -> str:
+    """Canonicalize `tenant_id`, verify the idle autocommit READ COMMITTED
+    connection contract, and enforce `assert_session_tenant` strictly BEFORE
+    any secondary argument validation or business SQL (#3425, #3426)."""
+    tid = _uuid(tenant_id, allow_uuid=True)
+    _connection(conn)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tid)
+    return tid
+
+
 def _has_shield_actor(cur, tenant_id, *operator_ids) -> bool:
     """True when any non-null `operator_id` in `operator_ids` maps to a seat in
     `roles.SHIELD_SEATS` on `tenant_id` (Ruling 140)."""
@@ -244,6 +264,7 @@ def _witnessed_operator(operator, tenant_id: str) -> tuple[str, str]:
 
 
 def _start(cur, tenant_id, operator=None, *, _actor_identity: tuple[str, str] | None = None):
+    tenant_id = _uuid(tenant_id, allow_uuid=True)
     if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
         _fail("connection_contract", "This act requires READ COMMITTED.")
     assert_session_tenant(cur, tenant_id)
@@ -335,9 +356,8 @@ def _request(body, tenant_id, operator, action, *, actor_id: str | None = None):
 
 def ratify_artifact(conn, *, tenant_id, operator, body):
     """Return (HTTP status, committed result); no worker/fake is called."""
-    tenant_id = _uuid(tenant_id)
+    tenant_id = _entry_tenant(conn, tenant_id)
     body = artifact_body(body)
-    _connection(conn)
     actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
     request = _request(body, tenant_id, None, "ratify", actor_id=actor_id)
     with conn.transaction(), conn.cursor() as cur:
@@ -375,9 +395,9 @@ def _revocation_reply(artifact_id, request_id, when, who, recorded):
 
 
 def revoke_artifact(conn, *, tenant_id, operator, artifact_id, body):
-    tenant_id, artifact_id = _uuid(tenant_id), _uuid(artifact_id)
+    tenant_id = _entry_tenant(conn, tenant_id)
+    artifact_id = _uuid(artifact_id)
     body = reason_body(body)
-    _connection(conn)
     actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
     request = _request({**body, "artifact_id": artifact_id}, tenant_id, None, "revoke", actor_id=actor_id)
     with conn.transaction(), conn.cursor() as cur:
@@ -449,8 +469,8 @@ _EFFECTIVE = {None: "valid", "artifact_revoked": "revoked",
 
 
 def read_artifact(conn, *, tenant_id, artifact_id):
-    tenant_id, artifact_id = _uuid(tenant_id), _uuid(artifact_id)
-    _connection(conn)
+    tenant_id = _entry_tenant(conn, tenant_id)
+    artifact_id = _uuid(artifact_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         row = _row(cur, artifact_id, tenant_id)
@@ -706,8 +726,8 @@ def load_authority(conn, *, tenant_id, artifact_id):
     fail. A valid active handle forged by a holder of arbitrary app SQL is NOT
     cryptographically distinguished from a route's stored declaration.
     """
-    tenant_id, artifact_id = _uuid(tenant_id), _uuid(artifact_id)
-    _connection(conn)
+    tenant_id = _entry_tenant(conn, tenant_id)
+    artifact_id = _uuid(artifact_id)
     with conn.transaction(), conn.cursor() as cur:
         _start(cur, tenant_id)
         cur.execute("LOCK TABLE spine.emergency_handoff_heads IN SHARE MODE")
@@ -864,7 +884,7 @@ def _episode(cur, tenant_id, episode_id):
 
 
 def read_handoffs(conn, *, tenant_id, scope="open", limit=50, cursor=None):
-    tenant_id = _uuid(tenant_id)
+    tenant_id = _entry_tenant(conn, tenant_id)
     if (type(scope) is not str or scope not in ("open", "all")
             or type(limit) is not int or not 1 <= limit <= 100):
         _fail("invalid_body", "Invalid handoff page selection.", 422)
@@ -884,7 +904,6 @@ def read_handoffs(conn, *, tenant_id, scope="open", limit=50, cursor=None):
             after = (when, _uuid(after["episode_id"]))
         except (ValueError, TypeError, KeyError, OverflowError):
             _fail("invalid_body", "Invalid handoff page cursor.", 422)
-    _connection(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         query = "SELECT episode_id,origin_at FROM spine.emergency_handoffs WHERE tenant_id=%s"
@@ -1025,8 +1044,8 @@ def _source_read(cur, tenant_id, card_id):
 
 
 def read_card_handoff(conn, *, tenant_id, card_id):
-    tenant_id, card_id = _uuid(tenant_id), _uuid(card_id)
-    _connection(conn)
+    tenant_id = _entry_tenant(conn, tenant_id)
+    card_id = _uuid(card_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         card = cur.execute("SELECT overlay FROM spine.cards WHERE tenant_id=%s AND card_id=%s",
@@ -1047,9 +1066,9 @@ def read_card_handoff(conn, *, tenant_id, card_id):
 
 
 def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
-    tenant_id, episode_id = _uuid(tenant_id), _uuid(episode_id)
+    tenant_id = _entry_tenant(conn, tenant_id)
+    episode_id = _uuid(episode_id)
     body = reason_body(body)
-    _connection(conn)
     actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
     with conn.transaction(), conn.cursor() as cur:
         if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
@@ -1994,15 +2013,13 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
         {sent: page rows `_page` inserted, unconfigured: episodes marked
         `unconfigured_contact`, stale: emergency pages sealed stale}.
     """
+    t = _entry_tenant(conn, tenant_id)
     if (type(claimant) is not str or not 1 <= len(claimant) <= 128
             or not is_visible_single_line(claimant)):
         _fail("invalid_body", "A visible single-line claimant is required.", 422)
-    if conn.isolation_level not in (None, psycopg.IsolationLevel.READ_COMMITTED):
-        _fail("connection_contract", "This act requires READ COMMITTED.")
-    _connection(conn)
     # ponytail: the version-1 constant, not a read of the row — the row is
     # immutable and every transaction's _start refuses one that differs.
-    t, n = str(tenant_id), SETTINGS["batch_limit"]
+    n = SETTINGS["batch_limit"]
     with conn.cursor() as cur:  # R1: the enclosure, before any nomination or write
         assert_session_tenant(cur, t)
         _fictional(cur, t)
