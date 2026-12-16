@@ -29,6 +29,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import urllib.request
@@ -58,6 +59,74 @@ OPENSSL = next(
 # is logged as one every time it is used.
 CA_BUNDLE: str | None = None
 log = logging.getLogger(__name__)
+#: Upper bound in bytes on a DER RFC-3161 TimeStampResp read from disk
+#: (matches `store/anchor.py`'s `_MAX_DER_TOKEN_BYTES`).
+_MAX_TSR_BYTES = 131072
+#: Upper bound in bytes on a pinned PEM CA bundle read from disk
+#: (matches `store/anchor.py`'s `_MAX_CA_PEM_BYTES`).
+_MAX_CA_PEM_BYTES = 1024 * 1024
+_EXACT_PATH_TYPE = type(Path())
+
+
+def _read_bounded_regular_file(
+    path: object,
+    *,
+    max_bytes: int,
+    nofollow: bool,
+    cmd: str,
+    label: str,
+) -> bytes:
+    """Read a regular file ONCE into memory using a non-blocking open, `fstat`
+    regular-file verification, optional `O_NOFOLLOW`, and a strict byte bound
+    (matching `store/anchor.py`'s `_validate_ca_file` pattern)."""
+    if type(path) is str:
+        raw_path = path
+    elif type(path) is _EXACT_PATH_TYPE:
+        raw_path = os.fspath(path)
+    else:
+        raise subprocess.CalledProcessError(
+            1, cmd, stderr=f"{label} must be an exact Path or str"
+        )
+    if not raw_path:
+        raise subprocess.CalledProcessError(
+            1, cmd, stderr=f"{label} is not a readable file"
+        )
+    flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)
+    if nofollow and hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        fd = os.open(raw_path, flags)
+    except OSError:
+        raise subprocess.CalledProcessError(
+            1, cmd, stderr=f"{label} is not a readable file"
+        ) from None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise subprocess.CalledProcessError(
+                1, cmd, stderr=f"{label} is not a readable file"
+            )
+        if st.st_size > max_bytes:
+            raise subprocess.CalledProcessError(
+                1, cmd, stderr=f"{label} exceeds {max_bytes} bytes"
+            )
+        with os.fdopen(fd, "rb") as f:
+            fd = -1
+            data = f.read(max_bytes + 1)
+    except subprocess.CalledProcessError:
+        raise
+    except OSError:
+        raise subprocess.CalledProcessError(
+            1, cmd, stderr=f"{label} is not a readable file"
+        ) from None
+    finally:
+        if fd >= 0:
+            os.close(fd)
+    if len(data) > max_bytes:
+        raise subprocess.CalledProcessError(
+            1, cmd, stderr=f"{label} exceeds {max_bytes} bytes"
+        )
+    return data
 
 
 def pinned_ca() -> str | None:
@@ -84,7 +153,7 @@ def _anchor() -> str:
         raise subprocess.CalledProcessError(
             1, "anchor", stderr="no pinned CA: set SPINE_TSA_CA or "
             "SPINE_LOCAL_TSA_DIR, or override with --ca")
-    if not (os.path.isfile(ca) and os.access(ca, os.R_OK)):
+    if type(ca) is not str or not (os.path.isfile(ca) and os.access(ca, os.R_OK)):
         raise subprocess.CalledProcessError(
             1, "anchor", stderr=f"CA {ca} is not a readable file")
     return ca
@@ -165,23 +234,49 @@ def verify(tsr: Path, digest_hex: str) -> str:
     token, a wrong digest, a broken chain, an algorithm other than sha256
     all refuse loudly on both paths (witnessed RED-first)."""
     ca = _anchor()
-    try:
-        r = subprocess.run(
-            [OPENSSL, "ts", "-verify", "-digest", digest_hex, "-sha256",
-             "-in", str(tsr), "-CAfile", ca],
-            check=True, capture_output=True, text=True)
-    except subprocess.CalledProcessError as e:
-        if "ess cert id not found" not in (e.stderr or ""):
-            raise
-    else:
-        if not _signed_imprint("-in", str(tsr))[0]:
-            raise subprocess.CalledProcessError(
-                1, "ts-verify", stderr="imprint algorithm not sha256")
-        return "path: ts-verify\n" + r.stdout + r.stderr
+    if type(digest_hex) is not str:
+        raise subprocess.CalledProcessError(
+            1, "ts-verify", stderr="digest_hex must be exact str")
+    # Snapshot both `ca` and `tsr` ONCE as bounded regular files into a private
+    # TemporaryDirectory before any OpenSSL subprocess runs, so swapping either
+    # caller path between `ts -verify` and `_signed_imprint` (or between Path 1
+    # and Path 2) can never bypass the P-2c `Hash Algorithm: sha256` guard.
+    ca_bytes = _read_bounded_regular_file(
+        ca,
+        max_bytes=_MAX_CA_PEM_BYTES,
+        nofollow=False,
+        cmd="anchor",
+        label=f"CA {ca}",
+    )
+    tsr_bytes = _read_bounded_regular_file(
+        tsr,
+        max_bytes=_MAX_TSR_BYTES,
+        nofollow=True,
+        cmd="ts-verify",
+        label="TSR",
+    )
     with tempfile.TemporaryDirectory() as td:
-        token = Path(td) / "token.der"
+        td_path = Path(td)
+        snap_tsr = td_path / "reply.tsr"
+        snap_ca = td_path / "ca.crt"
+        snap_tsr.write_bytes(tsr_bytes)
+        snap_ca.write_bytes(ca_bytes)
+        try:
+            r = subprocess.run(
+                [OPENSSL, "ts", "-verify", "-digest", digest_hex, "-sha256",
+                 "-in", str(snap_tsr), "-CAfile", str(snap_ca)],
+                check=True, capture_output=True, text=True)
+        except subprocess.CalledProcessError as e:
+            if "ess cert id not found" not in (e.stderr or ""):
+                raise
+        else:
+            if not _signed_imprint("-in", str(snap_tsr))[0]:
+                raise subprocess.CalledProcessError(
+                    1, "ts-verify", stderr="imprint algorithm not sha256")
+            return "path: ts-verify\n" + r.stdout + r.stderr
+        token = td_path / "token.der"
         subprocess.run(
-            [OPENSSL, "ts", "-reply", "-in", str(tsr), "-token_out",
+            [OPENSSL, "ts", "-reply", "-in", str(snap_tsr), "-token_out",
              "-out", str(token)], check=True, capture_output=True)
         # the pin ONLY: `-no-CApath -no-CAstore` keep openssl from adding
         # its default certificate directory and store beside `-CAfile` —
@@ -189,7 +284,7 @@ def verify(tsr: Path, digest_hex: str) -> str:
         # directory (`SSL_CERT_DIR`) passed here (P-2c)
         r = subprocess.run(
             [OPENSSL, "cms", "-verify", "-inform", "DER", "-in",
-             str(token), "-CAfile", ca, "-no-CApath", "-no-CAstore",
+             str(token), "-CAfile", str(snap_ca), "-no-CApath", "-no-CAstore",
              "-purpose", "timestampsign", "-out", "/dev/null"],
             check=True, capture_output=True, text=True)
         # read from the very bytes `cms -verify` just passed — `-token_in`

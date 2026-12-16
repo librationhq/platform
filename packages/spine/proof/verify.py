@@ -317,13 +317,13 @@ def _path_root(row_hash: bytes, path) -> bytes | None:
     (0x03); None when the path cannot be read. It is the CLI's
     `path_root`, in the same order. No leaf index and no tree size is read:
     the verdict rests on neither (the lead's D12(f))."""
-    if not isinstance(path, list):
+    if type(row_hash) is not bytes or type(path) is not list:
         return None
     h = hashlib.sha256(b"\x02" + row_hash).digest()
     for step in path:
-        if not (isinstance(step, list) and len(step) == 2
-                and step[0] in ("L", "R") and isinstance(step[1], str)
-                and len(step[1]) == 64
+        if not (type(step) is list and len(step) == 2
+                and type(step[0]) is str and step[0] in ("L", "R")
+                and type(step[1]) is str and len(step[1]) == 64
                 and all(c in "0123456789abcdef" for c in step[1])):
             return None
         sib = bytes.fromhex(step[1])
@@ -380,20 +380,22 @@ def _defect(cp) -> str | None:
     left it — bytes when it decoded, as it came when it did not. A `[row]` or
     `[root_hash]` defect leaves no root, so that row lies over no card's.
     The id is asked LAST (P-2c), and is never printed unless printable."""
-    if not isinstance(cp, dict):
+    if type(cp) is not dict:
         return "[row] not a JSON object"
     for k in ("root_hash", "tsa1_ref", "seq_from", "seq_to"):
         v = cp.get(k)
         if v is None:
             return f"[{k}] {'null' if k in cp else 'missing'}"
-        if k == "root_hash" and not isinstance(v, bytes):
+        if k == "root_hash" and type(v) is not bytes:
             return "[root_hash] not base64"
         if k == "tsa1_ref":
+            if type(v) is not str:
+                return "[tsa1_ref] not base64"
             try:
                 base64.b64decode(v, validate=True)
             except (TypeError, ValueError):  # binascii.Error is a ValueError
                 return "[tsa1_ref] not base64"
-        elif k.startswith("seq") and not isinstance(v, int):
+        elif k.startswith("seq") and type(v) is not int:
             return f"[{k}] not an integer"
         elif k.startswith("seq") and not 0 <= v < 2**64:
             return f"[{k}] out of range"
@@ -419,7 +421,7 @@ def _shown(k):
     """A card_id or checkpoint_id as `detail` prints it: bare when it is a
     UUID's text, else its repr, as the CLI's `shown` (door 4621's A5; door
     4624's A2)."""
-    return k if isinstance(k, str) and _UUID.fullmatch(k) else repr(k)
+    return k if type(k) is str and _UUID.fullmatch(k) else repr(k)
 
 
 #: the most arrays and objects an export may nest one inside another, its
@@ -473,6 +475,112 @@ def _too_deep(value) -> bool:
             if isinstance(c, (dict, list, tuple)):
                 stack.append((c, depth + 1, False))
     return False
+
+
+_EXACT_SCALARS = frozenset((type(None), bool, int, float, str, bytes))
+_EXACT_CONTAINERS = frozenset((dict, list, tuple))
+_NON_EXACT_VALUE = (
+    "the bundle cannot be read (TypeError: non-exact value type in export)"
+)
+
+
+def _materialize_exact(value):
+    """Iteratively validate that every container and scalar reachable from
+    `value` has an exact built-in type (`dict`/`list`/`tuple`/`str`/`bytes`/
+    `int`/`float`/`bool`/`None` — never a subclass or custom object), is
+    acyclic, and nests at most `MAX_DEPTH` containers deep, returning a fresh
+    exact-type copy in O(V+E) time with zero recursion.
+
+    Returns `(materialized, None)` on success, or `(None, detail)` on refusal.
+    Never invokes any subclass dunder (`__iter__`, `__getitem__`, `__contains__`,
+    `__eq__`, `__ne__`, `__format__`, `__repr__`)."""
+    tv = type(value)
+    if tv in _EXACT_SCALARS:
+        return value, None
+    if tv not in _EXACT_CONTAINERS:
+        return None, _NON_EXACT_VALUE
+    stack = [(value, 1, False)]
+    active: set[int] = set()
+    height: dict[int, int] = {}
+    memo: dict[int, object] = {}
+    while stack:
+        v, depth, exiting = stack.pop()
+        vid = id(v)
+        tv = type(v)
+        if exiting:
+            active.remove(vid)
+            max_child = 0
+            if tv is dict:
+                out_d = {}
+                for k, val in v.items():
+                    if type(k) in _EXACT_CONTAINERS:
+                        ch = height[id(k)]
+                        if ch > max_child:
+                            max_child = ch
+                        mk = memo[id(k)]
+                    else:
+                        mk = k
+                    if type(val) in _EXACT_CONTAINERS:
+                        ch = height[id(val)]
+                        if ch > max_child:
+                            max_child = ch
+                        mval = memo[id(val)]
+                    else:
+                        mval = val
+                    out_d[mk] = mval
+                memo[vid] = out_d
+            elif tv is list:
+                out_l = []
+                for item in v:
+                    if type(item) in _EXACT_CONTAINERS:
+                        ch = height[id(item)]
+                        if ch > max_child:
+                            max_child = ch
+                        out_l.append(memo[id(item)])
+                    else:
+                        out_l.append(item)
+                memo[vid] = out_l
+            else:
+                out_t = []
+                for item in v:
+                    if type(item) in _EXACT_CONTAINERS:
+                        ch = height[id(item)]
+                        if ch > max_child:
+                            max_child = ch
+                        out_t.append(memo[id(item)])
+                    else:
+                        out_t.append(item)
+                memo[vid] = tuple(out_t)
+            height[vid] = 1 + max_child
+            continue
+        if depth > MAX_DEPTH or vid in active:
+            return None, _TOO_DEEP
+        if vid in memo:
+            if depth + height[vid] - 1 > MAX_DEPTH:
+                return None, _TOO_DEEP
+            continue
+        active.add(vid)
+        stack.append((v, depth, True))
+        if tv is dict:
+            for k, val in v.items():
+                tk = type(k)
+                if tk in _EXACT_CONTAINERS:
+                    stack.append((k, depth + 1, False))
+                elif tk not in _EXACT_SCALARS:
+                    return None, _NON_EXACT_VALUE
+                tval = type(val)
+                if tval in _EXACT_CONTAINERS:
+                    stack.append((val, depth + 1, False))
+                elif tval not in _EXACT_SCALARS:
+                    return None, _NON_EXACT_VALUE
+        else:
+            for item in v:
+                ti = type(item)
+                if ti in _EXACT_CONTAINERS:
+                    stack.append((item, depth + 1, False))
+                elif ti not in _EXACT_SCALARS:
+                    return None, _NON_EXACT_VALUE
+    return memo[id(value)], None
 
 
 def _token_refusal(token_der: bytes, digest: bytes,
@@ -610,24 +718,93 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     the reckoning's BLOCKER). Pinning the head closes that gap; WITHOUT a
     pin the verdict still passes but its `detail` says the head is
     unpinned, because a self-contained bundle cannot prove its own head."""
-    if _too_deep(export):  # before any layer reads it (door 4624's A1)
-        return _fail("unusable", _TOO_DEEP)
+    if type(trusted_ca_pem) is not bytes:
+        return _fail("unusable", "the bundle cannot be read "
+                     "(TypeError: trusted_ca_pem must be exact bytes)")
+    if expected_head is not None:
+        if type(expected_head) is not dict:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: expected_head must be a dict)")
+        expected_head, head_err = _materialize_exact(expected_head)
+        if head_err is not None:
+            return _fail("unusable", head_err)
+        if "seq" not in expected_head or "row_hash" not in expected_head:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(KeyError: expected_head must carry 'seq' and "
+                         "'row_hash')")
+        if type(expected_head["row_hash"]) is not bytes:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: expected_head['row_hash'] must be bytes)")
+        if type(expected_head["seq"]) not in (int, str):
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: expected_head['seq'] must be int or str)")
+        if type(expected_head["seq"]) is str:
+            head_str_defect = _string_defect(expected_head["seq"])
+            if head_str_defect is not None:
+                return _fail("unusable", "the bundle cannot be read "
+                             f"(ValueError: expected_head string "
+                             f"{head_str_defect})")
+        expected_head = {
+            "seq": expected_head["seq"],
+            "row_hash": expected_head["row_hash"],
+        }
+    export, mat_err = _materialize_exact(export)  # exact types + depth/cycle
+    if mat_err is not None:
+        return _fail("unusable", mat_err)
     string_defect = _find_string_defect(export)
     if string_defect is not None:
         return _fail("unusable", "the bundle cannot be read "
                      f"(ValueError: export string {string_defect})")
+    if type(export) is not dict:
+        return _fail("unusable", "the bundle cannot be read "
+                     "(TypeError: export must be a dict)")
     # the version (2026-10-31): none is version 1, judged exactly as before;
     # 2 widens (e) by the tenant checkpoint; anything else is never read
-    v2 = isinstance(export, dict) and "format_version" in export
+    v2 = "format_version" in export
     if v2 and not (type(export["format_version"]) is int
                    and export["format_version"] == FORMAT_VERSION):
         return _fail("unusable", _UNKNOWN_VERSION)
+    for top_key in ("events", "card_merkle", "checkpoints"):
+        if top_key not in export:
+            return _fail("unusable", "the bundle cannot be read "
+                         f"(KeyError: {top_key!r})")
+        if type(export[top_key]) is not list:
+            return _fail("unusable", "the bundle cannot be read "
+                         f"(TypeError: {top_key!r} must be a list)")
+    for e in export["events"]:
+        if type(e) is not dict:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: event row must be a dict)")
     try:  # a seq the sort cannot order is the CLI's UNUSABLE (door 4624's
         # A4): it raised here
         events = sorted(export["events"], key=lambda e: e["seq"])
     except (KeyError, TypeError) as e:
         return _fail("unusable", "the bundle cannot be read "
                      f"({type(e).__name__}: {e})")
+    for e in events:
+        for bin_key in ("canonical_bytes", "prev_hash", "row_hash"):
+            if bin_key not in e:
+                return _fail("unusable", "the bundle cannot be read "
+                             f"(KeyError: {bin_key!r})")
+            val = e[bin_key]
+            if bin_key == "prev_hash":
+                if val is not None and type(val) is not bytes:
+                    return _fail("unusable", "the bundle cannot be read "
+                                 "(TypeError: event 'prev_hash' must be "
+                                 "bytes or None)")
+            elif type(val) is not bytes:
+                return _fail("unusable", "the bundle cannot be read "
+                             f"(TypeError: event {bin_key!r} must be bytes)")
+    for m in export["card_merkle"]:
+        if type(m) is not dict:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: card_merkle row must be a dict)")
+        if "leaf_hash" not in m:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(KeyError: 'leaf_hash')")
+        if type(m["leaf_hash"]) is not bytes:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(TypeError: card_merkle 'leaf_hash' must be bytes)")
     # every checkpoint ROW read on its own (P-1b): (name, row, defect) for
     # each one whose root reads; the malformed ones named
     rows, malformed = [], []
@@ -681,7 +858,12 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                     field != "actor_ref" or e[field] is not None):
                 return _fail("canonical", f"event seq {e['seq']!r}: "
                              f"[{field}] not a string")
-        if _canonical(envelope) != e["canonical_bytes"]:
+        try:
+            derived = _canonical(envelope)
+        except (TypeError, ValueError) as exc:
+            return _fail("unusable", "the bundle cannot be read "
+                         f"({type(exc).__name__}: {exc})")
+        if derived != e["canonical_bytes"]:
             return _fail("canonical", f"event seq {e['seq']!r}: canonical "
                          "bytes do not reflect the event's columns")
 
