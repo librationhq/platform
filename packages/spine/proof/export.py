@@ -113,33 +113,37 @@ def _dec(s: str | None) -> bytes | None:
     return None if s is None else base64.b64decode(s, validate=True)
 
 
-def _can_open_readonly_snapshot(conn) -> bool:
+def _can_open_readonly_snapshot(conn, *, caller: str = "proof export") -> bool:
     """Decide whether to open a `REPEATABLE READ READ ONLY` transaction.
 
     Matches `console/ledger.py`'s `_read_snapshot` contract:
+    - Closed or broken connections (`conn.closed is True` or `conn.broken is True`):
+      fail closed with `RuntimeError`.
     - `IDLE` (whether `autocommit` is `True` or `False`): returns `True` so all
       chain reads execute in ONE MVCC snapshot and `conn` returns cleanly to
       `IDLE` on both normal return and exception.
     - `INTRANS`: returns `False` to preserve the caller-owned transaction.
     - Minimal offline test doubles without `.info`: returns `False`.
-    - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, or `IDLE` without
+    - Any other status (`INERROR`, `ACTIVE`, `UNKNOWN`, `bool`, or `IDLE` without
       callable `conn.transaction`): fails closed with `RuntimeError`.
     """
+    if getattr(conn, "closed", False) is True or getattr(conn, "broken", False) is True:
+        raise RuntimeError(f"{caller} refused: connection is closed or broken")
     info = getattr(conn, "info", None)
     if info is None:
         return False
     status = getattr(info, "transaction_status", None)
-    if status == psycopg.pq.TransactionStatus.IDLE:
+    if type(status) is not bool and status == psycopg.pq.TransactionStatus.IDLE:
         if not callable(getattr(conn, "transaction", None)):
             raise RuntimeError(
-                "terminal seal verification refused: IDLE connection "
+                f"{caller} refused: IDLE connection "
                 "does not support conn.transaction()"
             )
         return True
-    if status == psycopg.pq.TransactionStatus.INTRANS:
+    if type(status) is not bool and status == psycopg.pq.TransactionStatus.INTRANS:
         return False
     raise RuntimeError(
-        f"terminal seal verification refused: connection "
+        f"{caller} refused: connection "
         f"transaction_status is {status!r} (expected IDLE or INTRANS)"
     )
 
@@ -245,7 +249,7 @@ def _read_chain_snapshot(
     `REPEATABLE READ READ ONLY` transaction whenever `conn` is `IDLE`
     (regardless of `autocommit`), preserving caller-owned `INTRANS`
     transactions and failing closed on abnormal states such as `INERROR`."""
-    if _can_open_readonly_snapshot(conn):
+    if _can_open_readonly_snapshot(conn, caller="terminal seal verification"):
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
@@ -325,9 +329,18 @@ def verify_export_for_terminal_seal(
 def _db_now_in_cursor(cur) -> datetime:
     cur.execute("SELECT clock_timestamp()")
     row = cur.fetchone()
-    if row is None or type(row[0]) is not datetime:
+    if (
+        not isinstance(row, (tuple, list))
+        or len(row) != 1
+        or type(row[0]) is not datetime
+    ):
         raise PermissionError("unable to read database clock for dual-control check")
-    return _dual_control.validate_clock(row[0])
+    try:
+        return _dual_control.validate_clock(row[0])
+    except (TypeError, ValueError) as exc:
+        raise PermissionError(
+            "unable to read database clock for dual-control check"
+        ) from exc
 
 
 def _validate_dual_control_args(
@@ -349,7 +362,14 @@ def _validate_dual_control_args(
             raise ValueError(
                 "dual_control_now must be an exact timezone-aware datetime"
             )
-        validated_now: datetime | None = _dual_control.validate_clock(dual_control_now)
+        try:
+            validated_now: datetime | None = _dual_control.validate_clock(
+                dual_control_now
+            )
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                "dual_control_now must be an exact timezone-aware datetime"
+            ) from exc
     else:
         validated_now = None
     if dual_control_request_id is not None:

@@ -13,11 +13,12 @@ self-verification tests live in `packages/spine/tests/test_p3_terminal_seal_veri
 from __future__ import annotations
 
 import ast
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 import hashlib
 import inspect
 import os
 import pathlib
+from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, patch
 from uuid import UUID
@@ -66,6 +67,7 @@ class _ExportFakeDB(_FakeDB):
         self.fake_checkpoints: dict[str, list[tuple]] = {}
         self.fake_snapshot_notice_links: dict[str, list[tuple[str, str, str]]] = {}
         self.clock_now: object = BASE_NOW + timedelta(seconds=30)
+        self.clock_raw_row: object = None
         self.clock_calls: list[tuple[int, bool]] = []
         self.readonly_snapshot_count: int = 0
         self.notice_link_queries: int = 0
@@ -175,7 +177,9 @@ class _ExportFakeCursor(_FakeCursor):
             self.conn.db.clock_calls.append(
                 (self.conn._tx_depth, bool(self.conn._held_locks))
             )
-            if self.conn.db.clock_now is None:
+            if self.conn.db.clock_raw_row is not None:
+                self._rows = [self.conn.db.clock_raw_row]
+            elif self.conn.db.clock_now is None:
                 self._rows = []
             else:
                 self._rows = [(self.conn.db.clock_now,)]
@@ -1325,6 +1329,109 @@ class ExportDualControlWiringTests(unittest.TestCase):
                 self.assertEqual(r_404.status_code, 404, r_404.text)
                 self.assertEqual(r_404.json()["detail"], console_api_mod._FLAT_MISS)
                 self.assertEqual(self.db.staged_events, [])
+
+    # ── 11. Local Attacker R1 cures ([P1] snapshot conn guards, [P2] clock/tz) ─
+
+    def test_attacker_p1_closed_broken_and_bool_transaction_status_refuse_fail_closed(self):
+        self.db.seed_events(T1, [_event_row(1, card_id=CARD_1, payload={})])
+
+        # (a) closed=True and broken=True refuse cleanly on export_card, plan_bulk_export,
+        #     export_card_scoped, AND verify_export_for_terminal_seal with caller-accurate text.
+        for attr in ("closed", "broken"):
+            with self.subTest(flag=attr):
+                bad_conn = self.db.open_session(T1)
+                setattr(bad_conn, attr, True)
+                with self.assertRaises(RuntimeError) as ctx_exp:
+                    export_mod.export_card(bad_conn, tenant_id=T1, card_id=CARD_1)
+                self.assertIn("proof export refused", str(ctx_exp.exception))
+                with self.assertRaises(RuntimeError):
+                    export_mod.plan_bulk_export(bad_conn, tenant_id=T1, card_id=CARD_1)
+                with self.assertRaises(RuntimeError):
+                    export_mod.export_card_scoped(bad_conn, tenant_id=T1, card_id=CARD_1)
+                with self.assertRaises(RuntimeError) as ctx_term:
+                    export_mod.verify_export_for_terminal_seal(
+                        bad_conn, tenant_id=T1, card_id=CARD_1
+                    )
+                self.assertIn("terminal seal verification refused", str(ctx_term.exception))
+
+        # (b) MagicMock without explicit closed/broken=True still works (not truthy-trapped).
+        mock_conn = MagicMock()
+        mock_conn.info = None
+        self.assertFalse(export_mod._can_open_readonly_snapshot(mock_conn))
+
+        # (c) bool False (which compares == TransactionStatus.IDLE == 0!) and bool True
+        #     MUST refuse with RuntimeError rather than silently bypassing as IDLE/INTRANS.
+        for bool_status in (False, True):
+            with self.subTest(transaction_status=bool_status):
+                conn_bool = self.db.open_session(T1)
+                conn_bool.info = SimpleNamespace(transaction_status=bool_status)
+                with self.assertRaises(RuntimeError) as ctx_b:
+                    export_mod.export_card(conn_bool, tenant_id=T1, card_id=CARD_1)
+                self.assertIn("proof export refused", str(ctx_b.exception))
+                with self.assertRaises(RuntimeError) as ctx_bt:
+                    export_mod.verify_export_for_terminal_seal(
+                        conn_bool, tenant_id=T1, card_id=CARD_1
+                    )
+                self.assertIn("terminal seal verification refused", str(ctx_bt.exception))
+
+    def test_attacker_p2_empty_clock_row_and_bad_tzinfo_fail_closed_cleanly(self):
+        class _BadTZ(tzinfo):
+            def utcoffset(self, dt):
+                return "not-a-timedelta"  # type: ignore[return-value]
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "BAD"
+
+        self.db.seed_events(
+            T1, [_event_row(1, card_id=CARD_1, payload={"recipient_count": 200})]
+        )
+        req = _grant_bulk_export(self.conn, card_id=CARD_1, subject_count=200)
+
+        # (a) BadTZ on dual_control_now raises ValueError eagerly (never uncaught TypeError)
+        bad_now = datetime(2026, 12, 15, 16, 0, 0, tzinfo=_BadTZ())
+        sql_before = len(self.db.executed_sql)
+        with self.assertRaises(ValueError):
+            export_mod.export_card(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                dual_control_request_id=req.request_id,
+                dual_control_now=bad_now,
+            )
+        with self.assertRaises(ValueError):
+            export_mod.export_card_scoped(
+                self.conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                dual_control_request_id=req.request_id,
+                dual_control_now=bad_now,
+            )
+        self.assertEqual(len(self.db.executed_sql), sql_before)
+
+        # (b) Empty tuple (), multi-column tuple, non-tuple, and BadTZ from clock_timestamp()
+        #     all raise PermissionError cleanly (never uncaught IndexError or TypeError).
+        try:
+            for bad_row in (
+                (),
+                (BASE_NOW, "extra"),
+                "not-a-row",
+                (bad_now,),
+            ):
+                with self.subTest(bad_row=repr(bad_row)):
+                    self.db.clock_raw_row = bad_row
+                    with self.assertRaises(PermissionError):
+                        export_mod.export_card(
+                            self.conn,
+                            tenant_id=T1,
+                            card_id=CARD_1,
+                            dual_control_request_id=req.request_id,
+                        )
+        finally:
+            self.db.clock_raw_row = None
+        self.assertEqual(self.db.requests[req.request_id]["state"], "countersigned")
 
 
 if __name__ == "__main__":
