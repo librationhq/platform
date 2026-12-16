@@ -180,17 +180,15 @@ from __future__ import annotations
 import json
 import math
 import re
-import uuid
 from typing import Any, NamedTuple
 
 from packages.spine.reasons import (FORBIDDEN_SINGLE_LINE_CHARS_RE,
                                     has_visible_character,
-                                    require_canonical_uuid,
                                     require_visible_single_line)
 from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
 from packages.spine.route.apply import _literal, commit_action
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import _try_pg_uuid, assert_session_tenant
 from packages.spine.triage.ratify import RATIFICATION_LITERALS
 
 #: The floor class, as 0005's CHECK spells it. The only class this act
@@ -501,26 +499,14 @@ def _materialize_json_object(payload: object) -> dict[str, Any]:
 
 def _canonical_uuid(value: object, *, field: str) -> str:
     """Validate an exact ``uuid.UUID`` or PostgreSQL-accepted ``str`` UUID and
-    return canonical lowercase hyphenated RFC-4122 text without reflecting raw
-    untrusted input."""
-    if type(value) is uuid.UUID:
-        try:
-            raw_int = object.__getattribute__(value, "int")
-        except AttributeError:
-            raise ValueError(
-                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
-            ) from None
-        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
-            raise ValueError(
-                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
-            )
-        return str(uuid.UUID(int=raw_int))
-    try:
-        return require_canonical_uuid(value, field=field)
-    except (ValueError, TypeError, OverflowError, AttributeError):
+    return canonical lowercase hyphenated RFC-4122 text without invoking
+    ``repr()`` or ``str()`` on untrusted input."""
+    canon = _try_pg_uuid(value)
+    if canon is None:
         raise ValueError(
             f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
-        ) from None
+        )
+    return canon
 
 
 def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
@@ -530,6 +516,11 @@ def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
     canonical_card_id = _canonical_uuid(card_id, field="card_id")
     clean_payload = _materialize_json_object(payload)
     has_leaf_proof = "leaf_proof_version" in clean_payload
+    if has_leaf_proof:
+        lpv = clean_payload["leaf_proof_version"]
+        if type(lpv) is not int or lpv != 1:
+            raise ValueError(
+                "leaf_proof_version must be exact int 1 when present")
     serialized = json.dumps(clean_payload, allow_nan=False)
     cur.execute(
         "INSERT INTO spine.event_staging "

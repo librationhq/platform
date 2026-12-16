@@ -107,12 +107,12 @@ def _canonical(value) -> str:
     if canon is not None:
         return canon
     if type(value) is str:
-        if any(ch.isspace() for ch in value):
+        if not value or any(ch.isspace() or not ch.isprintable() for ch in value):
             raise ValueError(
                 "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
             )
         try:
-            UUID(value)
+            UUID(value.lower())
         except (ValueError, TypeError):
             return value
         raise ValueError(
@@ -164,11 +164,14 @@ def assert_session_tenant(cur, tenant_id: str) -> None:
     if canon_session is not None:
         matched = canon_tenant is not None and canon_session == canon_tenant
     else:
-        matched = (
-            type(session_tenant) is str
-            and type(tenant_id) is str
-            and session_tenant == tenant_id
-        )
+        try:
+            matched = (
+                type(session_tenant) is str
+                and type(tenant_id) is str
+                and _canonical(session_tenant) == _canonical(tenant_id)
+            )
+        except ValueError:
+            matched = False
     if not matched:
         raise ValueError(
             "the session's tenant is not the tenant_id this work names: "

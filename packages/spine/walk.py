@@ -10,39 +10,25 @@ where the wire belongs, so the layers stay independently true.
 """
 from __future__ import annotations
 
-import uuid
 from collections.abc import Collection
 
-from packages.spine.reasons import require_canonical_uuid
 from packages.spine.route.apply import route_card
 from packages.spine.statespec.model import Base, CardState, actions
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import _try_pg_uuid, assert_session_tenant
 from packages.spine.understand.pipeline import (
     _READ_THE_GRAPH_RELEASE, _intake_distress_engaged, run_pipeline)
 
 
 def _canonical_uuid(value: object, *, field: str) -> str:
     """Validate an exact ``uuid.UUID`` or PostgreSQL-accepted ``str`` UUID and
-    return a fresh canonical lowercase RFC-4122 ``str`` without reflecting raw
-    untrusted input."""
-    if type(value) is uuid.UUID:
-        try:
-            raw_int = object.__getattribute__(value, "int")
-        except AttributeError:
-            raise ValueError(
-                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
-            ) from None
-        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
-            raise ValueError(
-                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
-            )
-        return str(uuid.UUID(int=raw_int))
-    try:
-        return require_canonical_uuid(value, field=field)
-    except (ValueError, TypeError, OverflowError, AttributeError):
+    return a fresh canonical lowercase RFC-4122 ``str`` without invoking
+    ``repr()`` or ``str()`` on untrusted input."""
+    canon = _try_pg_uuid(value)
+    if canon is None:
         raise ValueError(
             f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
-        ) from None
+        )
+    return canon
 
 
 def understand_and_route(conn, *, tenant_id: str, card_id: str, call,

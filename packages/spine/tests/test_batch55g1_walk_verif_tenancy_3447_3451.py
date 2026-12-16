@@ -666,5 +666,183 @@ class Issue3451TenancyCanonicalAndScrubbedErrorTest(unittest.TestCase):
         self.assertEqual(tenancy._canonical("not-a-uuid"), "not-a-uuid")
 
 
+class HostileRepr:
+    """Adversarial object whose `__repr__`, `__str__`, and `__eq__` all raise RuntimeError."""
+
+    def __repr__(self) -> str:
+        raise RuntimeError("HostileRepr.__repr__ must never be invoked")
+
+    def __str__(self) -> str:
+        raise RuntimeError("HostileRepr.__str__ must never be invoked")
+
+    def __eq__(self, _other: object) -> bool:
+        raise RuntimeError("HostileRepr.__eq__ must never be invoked")
+
+
+class Round1AttackerFindingsRegressionTest(unittest.TestCase):
+    """Fail-first regression witnesses for Brutal Local Attacker Round 1 (P1-1, P1-2, P2-1)."""
+
+    def test_p1_1_hostile_repr_raises_clean_value_error_across_walk_and_verification(self):
+        hostile = HostileRepr()
+
+        # 1. walk._advance_to_triaged (card_id and tenant_id)
+        conn_w = _WalkFakeConn(session_tenant=T_A)
+        with self.assertRaises(ValueError) as ctx_w:
+            walk._advance_to_triaged(conn_w, tenant_id=T_A, card_id=hostile)  # type: ignore[arg-type]
+        self.assertIn("card_id", str(ctx_w.exception))
+        self.assertEqual(conn_w.update_wire_params, [])
+
+        conn_w2 = _WalkFakeConn(session_tenant=T_A)
+        with self.assertRaises(ValueError):
+            walk._advance_to_triaged(conn_w2, tenant_id=hostile, card_id=CARD_A)  # type: ignore[arg-type]
+        self.assertEqual(conn_w2.update_wire_params, [])
+
+        # 2. verification.walk_facts (tenant_id and card_id)
+        cur_wf = _StageFakeCursor(session_tenant=T_A)
+        with self.assertRaises(ValueError) as ctx_wf_t:
+            verification.walk_facts(cur_wf, hostile, CARD_A)  # type: ignore[arg-type]
+        self.assertIn("tenant_id", str(ctx_wf_t.exception))
+        with self.assertRaises(ValueError) as ctx_wf_c:
+            verification.walk_facts(cur_wf, T_A, hostile)  # type: ignore[arg-type]
+        self.assertIn("card_id", str(ctx_wf_c.exception))
+        self.assertEqual(cur_wf.executed, [])
+
+        # 3. verification.stage_class_selection (tenant_id and card_id)
+        cur_sc = _StageFakeCursor(session_tenant=T_A)
+        with self.assertRaises(ValueError):
+            verification.stage_class_selection(cur_sc, hostile, CARD_A, {"class": "operator_attestation"})  # type: ignore[arg-type]
+        with self.assertRaises(ValueError) as ctx_sc_c:
+            verification.stage_class_selection(cur_sc, T_A, hostile, {"class": "operator_attestation"})  # type: ignore[arg-type]
+        self.assertIn("card_id", str(ctx_sc_c.exception))
+        self.assertFalse(any(s.startswith("INSERT") for s, _ in cur_sc.executed))
+
+        # 4. verification.attest_verification (card_id after active non-shield operator check)
+        class _AttestFakeCursor:
+            def __init__(self):
+                self._res = None
+                self.executed = []
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql, params=None):
+                norm = " ".join(sql.split())
+                self.executed.append((norm, params))
+                up = norm.upper()
+                if norm == "SELECT spine.current_tenant()":
+                    self._res = (T_A,)
+                elif up == "SHOW TRANSACTION_ISOLATION":
+                    self._res = ("read committed",)
+                elif "LOCK TABLE SPINE.OPERATOR_ROLES" in up:
+                    self._res = None
+                elif "FROM SPINE.OPERATORS" in up:
+                    self._res = (True,)
+                elif "FROM SPINE.OPERATOR_ROLES" in up:
+                    self._res = (False,)
+                else:
+                    raise AssertionError(f"Unexpected SQL: {norm}")
+
+            def fetchone(self):
+                return self._res
+
+        class _AttestFakeConn:
+            def __init__(self):
+                self.cur = _AttestFakeCursor()
+
+            def cursor(self):
+                return self.cur
+
+            @contextmanager
+            def transaction(self):
+                yield
+
+        conn_at = _AttestFakeConn()
+        with self.assertRaises(ValueError) as ctx_at:
+            verification.attest_verification(
+                conn_at,
+                tenant_id=T_A,
+                card_id=hostile,  # type: ignore[arg-type]
+                actor_ref="dean-rivera",
+                reason_code="effect_requires_instrumented_or_regulated_test",
+                evidence="Fictional test evidence.",
+            )
+        self.assertIn("card_id", str(ctx_at.exception))
+
+        # Also directly on walk._canonical_uuid & verification._canonical_uuid
+        with self.assertRaises(ValueError):
+            walk._canonical_uuid(hostile, field="tenant_id")
+        with self.assertRaises(ValueError):
+            verification._canonical_uuid(hostile, field="tenant_id")
+
+    def test_p1_2_stage_class_selection_rejects_spoofed_leaf_proof_version(self):
+        for bad_lpv in (True, False, 1.0, "1", None, 0, 2, {}):
+            with self.subTest(leaf_proof_version=repr(bad_lpv)):
+                cur = _StageFakeCursor(session_tenant=T_A)
+                with self.assertRaises(ValueError) as ctx:
+                    verification.stage_class_selection(
+                        cur,
+                        T_A,
+                        CARD_A,
+                        {"class": "operator_attestation", "leaf_proof_version": bad_lpv},
+                    )
+                self.assertIn("leaf_proof_version", str(ctx.exception))
+                self.assertFalse(any(s.startswith("INSERT") for s, _ in cur.executed))
+
+        # Exact int 1 succeeds and clamps causal created_at
+        cur_ok = _StageFakeCursor(session_tenant=T_A)
+        verification.stage_class_selection(
+            cur_ok,
+            T_A,
+            CARD_A,
+            {"class": "operator_attestation", "leaf_proof_version": 1},
+        )
+        self.assertTrue(any(s.startswith("INSERT") for s, _ in cur_ok.executed))
+        self.assertIs(cur_ok.executed[-1][1][5], True)
+
+    def test_p2_1_tenancy_canonical_and_else_branch_reject_case_variants_empty_and_invisibles(self):
+        bad_strings = (
+            ("upper_urn_uuid", f"URN:UUID:{T_A}"),
+            ("mixed_urn_uuid", f"Urn:Uuid:{T_A}"),
+            ("upper_uuid_prefix", f"UUID:{T_A}"),
+            ("upper_urn_prefix", f"URN:{T_A}"),
+            ("lower_urn_prefix", f"urn:{T_A}"),
+            ("empty_string", ""),
+            ("trailing_nul", f"{T_A}\x00"),
+            ("leading_zwsp", f"\u200b{T_A}"),
+            ("zwsp_only", "\u200b"),
+            ("nul_only", "\x00"),
+        )
+        for label, bad in bad_strings:
+            with self.subTest(bad_str=label):
+                with self.assertRaises(ValueError) as c_ctx:
+                    tenancy._canonical(bad)
+                self.assertNotIn(T_A, str(c_ctx.exception))
+                cur = _StageFakeCursor(session_tenant=T_A)
+                with self.assertRaises(ValueError):
+                    tenancy.assert_session_tenant(cur, bad)
+
+        # Degenerate else-branch pairs where both session_tenant and tenant_id are invalid
+        for label, bad in (
+            ("both_empty", ""),
+            ("both_urn_uuid", f"urn:uuid:{T_A}"),
+            ("both_upper_urn_uuid", f"URN:UUID:{T_A}"),
+            ("both_zwsp", "\u200b"),
+            ("both_nul", f"{T_A}\x00"),
+        ):
+            with self.subTest(degenerate_pair=label):
+                cur = _StageFakeCursor(session_tenant=bad)
+                with self.assertRaises(ValueError) as ctx:
+                    tenancy.assert_session_tenant(cur, bad)
+                self.assertTrue(spine_app._is_tenancy_violation(ctx.exception))
+
+        # Positive controls preserved: test_tenancy_guard.py:321 & offline sentinel stubs
+        self.assertEqual(tenancy._canonical("not-a-uuid"), "not-a-uuid")
+        cur_stub = _StageFakeCursor(session_tenant="tenant-a")
+        tenancy.assert_session_tenant(cur_stub, "tenant-a")
+
+
 if __name__ == "__main__":
     unittest.main()
