@@ -1,6 +1,6 @@
 """Fail-first offline regression suite for Batch 55R Disjoint (#3512 non-wall, #3513, #3515, #3516).
 
-Zero database, zero sleeps, fictional data only (`@example.edu`, `+120155501xx`).
+Zero database, zero sleeps, fictional data only (`@example.edu`, `555-01xx`).
 
 Covers:
   - #3512 [P0] (non-wall portions; full `_drive_queued`/`_turn_is_open` top-of-function
@@ -585,6 +585,169 @@ class TestIssue3512TenancyAndAutocommitSavepointDemotion(unittest.TestCase):
         self.assertTrue(has_rows)
         self.assertEqual(conn_due.info.transaction_status, TransactionStatus.IDLE)
 
+    def test_3512_r1_p0_run_send_autocommit_false_commits_mint_and_sending_without_savepoints(self) -> None:
+        art, good_hash, own = _valid_artifact()
+        wire_send_observations: list[dict] = []
+
+        class SpyHandle:
+            def __init__(self, conn: _TxTrackingConn):
+                self._conn = conn
+
+            def send(self) -> str:
+                wire_send_observations.append({
+                    "status": self._conn.info.transaction_status,
+                    "committed_sql": list(self._conn.committed_sql),
+                    "savepoints": self._conn.savepoints,
+                })
+                return "SM-55R-RUNSEND"
+
+            def close(self) -> None:
+                pass
+
+        class TwoPhaseWire:
+            wire = "fake"
+
+            def __init__(self, conn: _TxTrackingConn):
+                self._conn = conn
+
+            def open_send(self, **kw):
+                return SpyHandle(self._conn)
+
+        def handler(sql, params):
+            if sql.startswith("SELECT payload_ref FROM spine.outbox"):
+                return [({"notice_id": NOTICE_A},)]
+            if sql.startswith("SELECT n.card_id, s.inclusion_traces"):
+                return [(CARD_A, [{"reason_refs": [MEMBER_REF_A]}], "urgent", True, False)]
+            if "FROM spine.memberships" in sql:
+                return [("m-55r",)]
+            if sql.startswith("SELECT policy_key, value FROM spine.send_policy"):
+                return [
+                    ("fallback_cascade_window", {"minutes": 15}),
+                    ("quiet_hours", QUIET),
+                ]
+            if sql.startswith("SELECT timezone FROM spine.tenants"):
+                return [(TZ_LA,)]
+            if "FROM spine.member_contacts" in sql:
+                return [("m-55r", "sms", PHONE_FICTIONAL, False)]
+            if "FROM spine.channel_suppressions" in sql:
+                return []
+            if sql.startswith("UPDATE spine.notices SET state = 'dispatching'"):
+                return ([(NOW_UTC + timedelta(days=7),)], 1)
+            if sql.startswith("INSERT INTO spine.delivery_projections"):
+                return ([], 1)
+            if sql.startswith("INSERT INTO spine.event_staging"):
+                return ([], 1)
+            if sql.startswith("SELECT a.artifact, a.rendering_hash"):
+                return [(art, good_hash, "urgent", True, False, *own)]
+            if sql.startswith("SELECT inclusion_traces FROM spine.impact_snapshots"):
+                return [([{"reason_refs": [MEMBER_REF_A]}],)]
+            if sql.startswith("SELECT delivery_id, recipient_ref, endpoint"):
+                return [(DELIV_A, "m-55r", PHONE_FICTIONAL, PAGE_TOKEN_A, "sms", NOW_UTC)]
+            if sql.startswith("SELECT 1 FROM spine.notices n"):
+                return [(1,)]
+            if sql.startswith("UPDATE spine.delivery_projections SET state = %(to)s"):
+                return ([], 1)
+            if sql.startswith("SELECT count(*) FROM ("):
+                return [(0,)]
+            if sql.startswith("SELECT count(*) FROM spine.delivery_projections"):
+                return [(0,)]
+            if sql.startswith("UPDATE spine.notices n SET state = 'notice_active'"):
+                return ([], 1)
+            return []
+
+        conn = _TxTrackingConn(
+            session_tenant=TENANT_A,
+            autocommit=False,
+            status=TransactionStatus.IDLE,
+            handler=handler,
+        )
+        locked = LockedNotice(
+            card_id=CARD_A, audience_idx=1, harm_correction=False,
+            state="approved", approval_id=None, base="triaged", protect="protect_none",
+        )
+        with (
+            mock.patch.object(send_mod, "claim_for_send"),
+            mock.patch.object(send_mod, "prepare_proceed_to_wire", return_value=(None, {})),
+            mock.patch.object(send_mod, "proceed_to_wire_in_tx", return_value=None),
+            mock.patch.object(send_mod, "lock_notice_parent", return_value=locked),
+            mock.patch(
+                "packages.spine.notify.serious_event._active_mode_for_notice_on_cursor",
+                return_value=None,
+            ),
+        ):
+            res = send_mod.run_send(
+                conn,
+                tenant_id=TENANT_A,
+                outbox_id=OUTBOX_A,
+                claimant="worker-55r",
+                adapter=TwoPhaseWire(conn),
+                send_clock=NOW_UTC,
+            )
+
+        self.assertEqual(res["accepted"], 1)
+        self.assertEqual(len(wire_send_observations), 1)
+        obs = wire_send_observations[0]
+        self.assertEqual(
+            obs["status"],
+            TransactionStatus.IDLE,
+            "run_send() leaked INTRANS before wire_open.send()!",
+        )
+        self.assertEqual(
+            obs["savepoints"],
+            0,
+            "run_send() demoted mint or queued->sending into an uncommitted SAVEPOINT!",
+        )
+        self.assertTrue(
+            any("UPDATE spine.notices SET state = 'dispatching'" in s for s in obs["committed_sql"]),
+            "mint transaction was NOT durably committed before wire_open.send()!",
+        )
+        self.assertTrue(
+            any("UPDATE spine.delivery_projections SET state = %(to)s" in s for s in obs["committed_sql"]),
+            "queued->sending was NOT durably committed before wire_open.send()!",
+        )
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+        self.assertEqual(conn.savepoints, 0)
+
+    def test_3512_r1_p1_read_only_tx_if_idle_fails_closed_on_closed_broken_spoofed_and_missing_status(self) -> None:
+        class _FlipEq:
+            def __init__(self, target):
+                self._target = target
+
+            def __eq__(self, other: object) -> bool:
+                return other is self._target
+
+        bad_conns = [
+            ("closed=True", SimpleNamespace(closed=True, broken=False, autocommit=True, info=None)),
+            ("closed=1", SimpleNamespace(closed=1, broken=False, autocommit=True, info=None)),
+            ("broken=True", SimpleNamespace(closed=False, broken=True, autocommit=True, info=None)),
+            ("broken=1", SimpleNamespace(closed=False, broken=1, autocommit=True, info=None)),
+            ("INERROR", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.INERROR))),
+            ("UNKNOWN", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.UNKNOWN))),
+            ("ac=False,info=None", SimpleNamespace(closed=False, broken=False, autocommit=False, info=None)),
+            ("ac=False,status=None", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=None))),
+            ("ac=False,status=0", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=0))),
+            ("ac=False,status=False", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=False))),
+            ("ac=False,status=0.0", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=0.0))),
+            ("ac=False,status=3", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=3))),
+            ("ac=False,FlipEq(IDLE)", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=_FlipEq(TransactionStatus.IDLE)))),
+            ("ac=False,FlipEq(INERROR)", SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=_FlipEq(TransactionStatus.INERROR)))),
+        ]
+        for label, bad_conn in bad_conns:
+            with self.subTest(case=label):
+                with self.assertRaises(RuntimeError):
+                    with send_mod._read_only_tx_if_idle(bad_conn):
+                        pass
+
+        # MagicMock (used by FLOOR-TEST test_member_words_python.py) and closed=0/broken=0 stay admitted.
+        for ok_conn in (
+            mock.MagicMock(),
+            SimpleNamespace(closed=0, broken=0, autocommit=True, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE)),
+        ):
+            entered = False
+            with send_mod._read_only_tx_if_idle(ok_conn):
+                entered = True
+            self.assertTrue(entered)
+
 
 class TestIssue3513MetaclassIdentityAndMemoryview(unittest.TestCase):
     """#3513 [P1]: metaclass __eq__ defeats of type(...) in/not in (...), typed memoryview, fresh refs."""
@@ -929,6 +1092,26 @@ class TestIssue3516NulHostileReprUnsendableAndOverflow(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     send_mod.record_dlr(conn, tenant_id=TENANT_A, **kw)
 
+    def test_3516_r1_p2_dlr_row_enforces_tenancy_before_pg_str_validation(self) -> None:
+        for bad_session, expected_phrase in ((TENANT_B, "session's tenant"), (None, "app.tenant_id")):
+            with self.subTest(session=bad_session):
+                conn = _TxTrackingConn(
+                    session_tenant=bad_session,
+                    autocommit=False,
+                    status=TransactionStatus.IDLE,
+                    forbid_domain_sql=True,
+                )
+                with self.assertRaises(ValueError) as ctx:
+                    send_mod._dlr_row(
+                        conn,
+                        tenant_id=TENANT_A,
+                        provider_ref="SM\x001",
+                        channel="sms\x00",
+                    )
+                self.assertIn(expected_phrase, str(ctx.exception))
+                self.assertNotIn("NUL", str(ctx.exception))
+                self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
+
     def test_3516_verified_signed_words_and_move_never_trigger_hostile_repr(self) -> None:
         art, good_hash, own = _valid_artifact()
         # HostileRepr notice_id on LegacySeal, MalformedSeal, BrokenSeal, ForeignSeal
@@ -968,8 +1151,8 @@ class TestIssue3516NulHostileReprUnsendableAndOverflow(unittest.TestCase):
             {"channel": "push", "endpoint": PHONE_FICTIONAL, "source": "sms_stop"},
             {"channel": "sms\x00", "endpoint": PHONE_FICTIONAL, "source": "sms_stop"},
             {"channel": _EvilChannelStr("sms"), "endpoint": PHONE_FICTIONAL, "source": "sms_stop"},
-            {"channel": "sms", "endpoint": "+12015550155\x00", "source": "sms_stop"},
-            {"channel": "sms", "endpoint": "+12015550155\ud800", "source": "sms_stop"},
+            {"channel": "sms", "endpoint": PHONE_FICTIONAL + "\x00", "source": "sms_stop"},
+            {"channel": "sms", "endpoint": PHONE_FICTIONAL + "\ud800", "source": "sms_stop"},
             {"channel": "sms", "endpoint": _EvilChannelStr(PHONE_FICTIONAL), "source": "sms_stop"},
             {"channel": "sms", "endpoint": "", "source": "sms_stop"},
             {"channel": "email", "endpoint": EMAIL_FICTIONAL, "source": "complaint\x00"},

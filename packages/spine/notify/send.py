@@ -211,6 +211,14 @@ def wall_clock() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _is_exact_truthy_flag(value: object) -> bool:
+    """True iff `value` is exact `True` or a non-zero exact `int` (matching
+    psycopg2/3 `closed`/`broken` flags without invoking `bool()` on a
+    `MagicMock` or custom `__bool__` object)."""
+    t = type(value)
+    return (t is bool and value) or (t is int and value != 0)
+
+
 @contextmanager
 def _read_only_tx_if_idle(conn):
     """Wrap a pre-validation or read-only query in a short READ ONLY
@@ -219,23 +227,42 @@ def _read_only_tx_if_idle(conn):
     `conn` to `IDLE` instead of leaking `INTRANS` on error or demoting a
     subsequent `with conn.transaction():` into an uncommitted `SAVEPOINT`.
 
-    Leaves `autocommit=True` connections, already-`INTRANS` connections, and
-    minimal offline test doubles untouched."""
+    Fails closed on closed/broken connections, aborted `INERROR`/`UNKNOWN`
+    transactions, and `autocommit=False` connections whose transaction status
+    is missing or not a genuine `TransactionStatus` enum member. Leaves
+    `autocommit=True` connections, already-`INTRANS` connections, and minimal
+    offline test doubles untouched."""
+    if _is_exact_truthy_flag(getattr(conn, "closed", False)):
+        raise RuntimeError(
+            "connection is closed; open a live connection before calling notify.send"
+        )
+    if _is_exact_truthy_flag(getattr(conn, "broken", False)):
+        raise RuntimeError(
+            "connection is broken; reconnect before calling notify.send"
+        )
     autocommit = getattr(conn, "autocommit", True)
     info = getattr(conn, "info", None)
     status = getattr(info, "transaction_status", None) if info is not None else None
-    if status == TransactionStatus.INERROR:
+    if type(status) is TransactionStatus and (
+        status is TransactionStatus.INERROR or status is TransactionStatus.UNKNOWN
+    ):
         raise RuntimeError(
-            "connection is in an aborted transaction (INERROR); "
-            "roll back before calling notify.send"
+            f"connection is in an unusable transaction state ({status.name}); "
+            "roll back or reconnect before calling notify.send"
         )
-    if autocommit is False and status == TransactionStatus.IDLE:
-        with conn.transaction():
-            with conn.cursor() as cur:
-                cur.execute("SET TRANSACTION READ ONLY")
-            yield
-    else:
-        yield
+    if autocommit is False:
+        if info is None or type(status) is not TransactionStatus:
+            raise RuntimeError(
+                "autocommit=False connection has missing or non-TransactionStatus "
+                "transaction_status; refusing to run an unwrapped cursor"
+            )
+        if status is TransactionStatus.IDLE:
+            with conn.transaction():
+                with conn.cursor() as cur:
+                    cur.execute("SET TRANSACTION READ ONLY")
+                yield
+            return
+    yield
 
 
 def _assert_session_tenant_conn(conn, tenant_id: str) -> None:
@@ -1074,167 +1101,168 @@ def run_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
                 "dual_control_request_id"
             )
 
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
-                        "tenant_id = %s AND outbox_id = %s",
-                        (tenant_id, outbox_id))
-            notice_id = cur.fetchone()[0]["notice_id"]
-            cur.execute(
-                "SELECT n.card_id, s.inclusion_traces, n.urgency, "
-                "       n.safety_adjacent, n.harm_correction "
-                "FROM spine.notices n "
-                "JOIN spine.approvals a ON a.approval_id = n.approval_id "
-                "JOIN spine.impact_snapshots s "
-                # census R4: the approvals join above is held by a composite
-                # FK (0006); this one was not — the tenant leg is the belt
-                # that FK would be.
-                "  ON s.tenant_id = n.tenant_id "
-                "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
-                "WHERE n.tenant_id = %s AND n.notice_id = %s",
-                (tenant_id, notice_id))
-            row = cur.fetchone()
-            if row is None:
-                raise ValueError(
-                    f"notice {notice_id!r} has no approved signed snapshot — "
-                    "the fence should have refused this; refusing to send to "
-                    "an audience nobody signed")
-            card_id, traces, urgency, safety_adjacent, harm_correction = row
-            card_id = str(card_id)
-            # THE SIGNED AUDIENCE, through the shield: the two reads and the
-            # law beside them live in `_signed_audience` now (arc 5b), because
-            # the drive derives the same withdrawn set from the same sealed
-            # traces, and one law spelled twice is one edit from drifting.
-            signed_people, members, withdrawn = _signed_audience(
-                cur, tenant_id=tenant_id, traces=traces)
-            # THE COUNT BELT, over the SIGNED set: every person the human
-            # signed for is accounted for — messaged or recorded-withheld. A
-            # resolution that names fewer than the snapshot sealed is someone
-            # being silently dropped, and the send REFUSES.
-            if len(signed_people) != len(traces):
-                raise ValueError(
-                    f"the signed snapshot sealed {len(traces)} people and the "
-                    f"shield join resolved {len(signed_people)} — refusing to "
-                    "send an audience that does not match what the approver "
-                    "signed")
-            # **THE PLAN: policy rows (slates G/H, ratified 2026-08-07) +
-            # the campus's own clock (Q-31) + the notice's class (0075) →
-            # when each channel may fire.** Nothing here is defaulted: a
-            # missing policy row is a broken schema and fails loud on the
-            # KeyError, never quiet on a fallback number.
-            channels = ["sms"] + (["email"] if email_adapter is not None
-                                  else [])
-            cur.execute("SELECT policy_key, value FROM spine.send_policy "
-                        "WHERE policy_key IN ('fallback_cascade_window',"
-                        "'quiet_hours')")
-            policy = dict(cur.fetchall())
-            cur.execute("SELECT timezone FROM spine.tenants WHERE "
-                        "tenant_id = %s", (tenant_id,))
-            tenant_tz = cur.fetchone()[0]
-            # THE EMERGENCY CARVE-OUT'S BAND (Q-38), R1's VETO on it, and the
-            # 0086 law that the class comes OFF THE NOTICE ROW all live in
-            # `_consent_why` now — with the paragraphs that used to stand
-            # here — because the drive asks the same question again (D-24 /
-            # F-22) and one law spelled twice is one edit from drifting.
-            # `plan_channels` reads the same row-classing: `harm_correction`
-            # is passed so the confession is never held and never staggered.
-            effective_tz = _planning_timezone_for_notice(
-                tenant_tz,
-                urgency=urgency,
-                safety_adjacent=safety_adjacent,
-                harm_correction=harm_correction,
-            )
-            planning = dict(
-                urgency=urgency, safety_adjacent=safety_adjacent,
-                harm_correction=harm_correction,
-                tenant_timezone=effective_tz,
-                quiet_hours=policy["quiet_hours"],
-                cascade_window_minutes=int(
-                    policy["fallback_cascade_window"]["minutes"]))
-            from packages.spine.notify.serious_event import (
-                _active_mode_for_notice_on_cursor, plan_channels_under_mode)
-            live_se_mode = _active_mode_for_notice_on_cursor(
-                cur, tenant_id=tenant_id, notice_id=notice_id,
-                now_utc=send_clock.astimezone(timezone.utc))
-            se_audit = None
-            if live_se_mode is not None:
-                # D4: E9.2 blast_radius_cap is already enforced by `proceed_to_wire`
-                # against live `spine.send_policy`; pass `recipient_count=None` so a
-                # ratified cap above 150 can never strand an outbox row post-fence.
-                # D3: `_active_mode_for_notice_on_cursor` already proved spatial
-                # containment, so pass `notice_zone=live_se_mode.scope_zone`.
-                se_plan = plan_channels_under_mode(
-                    channels=channels, now=send_clock, mode=live_se_mode,
-                    tenant_id=tenant_id, notice_zone=live_se_mode.scope_zone,
-                    recipient_count=None, **planning)
-                plan = {pl.channel: pl for pl in se_plan.channels}
-                if se_plan.mode_applied:
-                    se_audit = se_plan.audit_metadata
-            else:
-                plan = {pl.channel: pl for pl in plan_channels(
-                    channels=channels, now=send_clock, **planning)}
-            if any(pl.refused for pl in plan.values()):
-                # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
-                # ruled the campus clock an ACTIVATION constraint, so a live
-                # tenant without one is an impossible state — and an
-                # impossible state gets a refusal that names itself, never a
-                # guessed clock. Only a notice that WOULD have been held can
-                # land here (urgent never consults the window), so no
-                # emergency is ever blocked. Nothing has been minted and the
-                # notice has not moved: after a human sets the clock,
-                # re-dispatch goes through the FENCE with a fresh outbox
-                # item, never around it.
-                raise ValueError(
-                    "this campus has no configured timezone, so the ratified "
-                    "quiet-hours window cannot be evaluated (Q-31 — the clock "
-                    "is an activation constraint): refusing to send a "
-                    f"holdable notice on a guessed clock. Refused: "
-                    f"{sorted(ch for ch, pl in plan.items() if pl.refused)}")
-            # THE CONSENT DECISION, per (person, channel), from the live
-            # contact belief and the live endpoint suppression — the mint's
-            # reads, spelled in `_consent_why` and nowhere else.
-            consent = _consent_why(
-                cur, tenant_id=tenant_id,
-                legs=[(m, ch, None) for m in members + withdrawn
-                      for ch in channels],
-                urgency=urgency, safety_adjacent=safety_adjacent,
-                harm_correction=harm_correction, withdrawn=set(withdrawn))
-            # **#905: THE FIRST CHANNEL SHE HAS FIRES AT THE PLAN'S BASE
-            # MOMENT, AND THE STAGGER COUNTS FROM IT.** The plan above is the
-            # notice's: it staggers the second channel behind the first (slate
-            # G), which spaces two messages to one person. A person whose SMS
-            # leg is withheld here (`no_endpoint`: no phone on file;
-            # `opted_out` on a class that honours it, Q-38/Q-37) has no first
-            # channel: that row is never driven, and her email was waiting 15
-            # minutes for a text that will never be sent. So each person's
-            # clocks are the planner's answer for the channels SHE can be sent
-            # on: the same function, the same hold, the same override classes,
-            # one call per distinct set. The notice-level call stays, for its
-            # refusal (above) and for the seal. A person with every channel is
-            # planned exactly as the notice is.
-            by_set = {}
-            her_plan = {}
-            for m in members + withdrawn:
-                sendable = tuple(ch for ch in channels
-                                 if consent[(m, ch)][1] is None)
-                if sendable not in by_set:
-                    by_set[sendable] = {pl.channel: pl for pl in plan_channels(
-                        channels=list(sendable), now=send_clock, **planning)}
-                her_plan[m] = by_set[sendable]
-            # The seal records the notice's plan (true of every person with
-            # every channel) and, only when some person's clock differs from
-            # it, that clock per channel and how many people it covers. With
-            # two channels a re-based leg can only be the email moved to the
-            # first position, so one clock per channel is the whole truth.
-            rebased = {}
-            for m, mine in her_plan.items():
-                for ch, pl in mine.items():
-                    if pl != plan[ch]:
-                        entry = rebased.setdefault(ch, {
-                            "deferred_until": (pl.deferred_until.isoformat()
-                                               if pl.deferred_until else None),
-                            "reason": pl.reason, "people": 0})
-                        entry["people"] += 1
+        with _read_only_tx_if_idle(conn):
+            with conn.cursor() as cur:
+                assert_session_tenant(cur, tenant_id)
+                cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
+                            "tenant_id = %s AND outbox_id = %s",
+                            (tenant_id, outbox_id))
+                notice_id = cur.fetchone()[0]["notice_id"]
+                cur.execute(
+                    "SELECT n.card_id, s.inclusion_traces, n.urgency, "
+                    "       n.safety_adjacent, n.harm_correction "
+                    "FROM spine.notices n "
+                    "JOIN spine.approvals a ON a.approval_id = n.approval_id "
+                    "JOIN spine.impact_snapshots s "
+                    # census R4: the approvals join above is held by a composite
+                    # FK (0006); this one was not — the tenant leg is the belt
+                    # that FK would be.
+                    "  ON s.tenant_id = n.tenant_id "
+                    "  AND s.snapshot_id = (a.artifact->>'snapshot_id')::uuid "
+                    "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                    (tenant_id, notice_id))
+                row = cur.fetchone()
+                if row is None:
+                    raise ValueError(
+                        f"notice {notice_id!r} has no approved signed snapshot — "
+                        "the fence should have refused this; refusing to send to "
+                        "an audience nobody signed")
+                card_id, traces, urgency, safety_adjacent, harm_correction = row
+                card_id = str(card_id)
+                # THE SIGNED AUDIENCE, through the shield: the two reads and the
+                # law beside them live in `_signed_audience` now (arc 5b), because
+                # the drive derives the same withdrawn set from the same sealed
+                # traces, and one law spelled twice is one edit from drifting.
+                signed_people, members, withdrawn = _signed_audience(
+                    cur, tenant_id=tenant_id, traces=traces)
+                # THE COUNT BELT, over the SIGNED set: every person the human
+                # signed for is accounted for — messaged or recorded-withheld. A
+                # resolution that names fewer than the snapshot sealed is someone
+                # being silently dropped, and the send REFUSES.
+                if len(signed_people) != len(traces):
+                    raise ValueError(
+                        f"the signed snapshot sealed {len(traces)} people and the "
+                        f"shield join resolved {len(signed_people)} — refusing to "
+                        "send an audience that does not match what the approver "
+                        "signed")
+                # **THE PLAN: policy rows (slates G/H, ratified 2026-08-07) +
+                # the campus's own clock (Q-31) + the notice's class (0075) →
+                # when each channel may fire.** Nothing here is defaulted: a
+                # missing policy row is a broken schema and fails loud on the
+                # KeyError, never quiet on a fallback number.
+                channels = ["sms"] + (["email"] if email_adapter is not None
+                                      else [])
+                cur.execute("SELECT policy_key, value FROM spine.send_policy "
+                            "WHERE policy_key IN ('fallback_cascade_window',"
+                            "'quiet_hours')")
+                policy = dict(cur.fetchall())
+                cur.execute("SELECT timezone FROM spine.tenants WHERE "
+                            "tenant_id = %s", (tenant_id,))
+                tenant_tz = cur.fetchone()[0]
+                # THE EMERGENCY CARVE-OUT'S BAND (Q-38), R1's VETO on it, and the
+                # 0086 law that the class comes OFF THE NOTICE ROW all live in
+                # `_consent_why` now — with the paragraphs that used to stand
+                # here — because the drive asks the same question again (D-24 /
+                # F-22) and one law spelled twice is one edit from drifting.
+                # `plan_channels` reads the same row-classing: `harm_correction`
+                # is passed so the confession is never held and never staggered.
+                effective_tz = _planning_timezone_for_notice(
+                    tenant_tz,
+                    urgency=urgency,
+                    safety_adjacent=safety_adjacent,
+                    harm_correction=harm_correction,
+                )
+                planning = dict(
+                    urgency=urgency, safety_adjacent=safety_adjacent,
+                    harm_correction=harm_correction,
+                    tenant_timezone=effective_tz,
+                    quiet_hours=policy["quiet_hours"],
+                    cascade_window_minutes=int(
+                        policy["fallback_cascade_window"]["minutes"]))
+                from packages.spine.notify.serious_event import (
+                    _active_mode_for_notice_on_cursor, plan_channels_under_mode)
+                live_se_mode = _active_mode_for_notice_on_cursor(
+                    cur, tenant_id=tenant_id, notice_id=notice_id,
+                    now_utc=send_clock.astimezone(timezone.utc))
+                se_audit = None
+                if live_se_mode is not None:
+                    # D4: E9.2 blast_radius_cap is already enforced by `proceed_to_wire`
+                    # against live `spine.send_policy`; pass `recipient_count=None` so a
+                    # ratified cap above 150 can never strand an outbox row post-fence.
+                    # D3: `_active_mode_for_notice_on_cursor` already proved spatial
+                    # containment, so pass `notice_zone=live_se_mode.scope_zone`.
+                    se_plan = plan_channels_under_mode(
+                        channels=channels, now=send_clock, mode=live_se_mode,
+                        tenant_id=tenant_id, notice_zone=live_se_mode.scope_zone,
+                        recipient_count=None, **planning)
+                    plan = {pl.channel: pl for pl in se_plan.channels}
+                    if se_plan.mode_applied:
+                        se_audit = se_plan.audit_metadata
+                else:
+                    plan = {pl.channel: pl for pl in plan_channels(
+                        channels=channels, now=send_clock, **planning)}
+                if any(pl.refused for pl in plan.values()):
+                    # **Q-31'S RUNTIME BACKSTOP, LOUD ON PURPOSE.** The founder
+                    # ruled the campus clock an ACTIVATION constraint, so a live
+                    # tenant without one is an impossible state — and an
+                    # impossible state gets a refusal that names itself, never a
+                    # guessed clock. Only a notice that WOULD have been held can
+                    # land here (urgent never consults the window), so no
+                    # emergency is ever blocked. Nothing has been minted and the
+                    # notice has not moved: after a human sets the clock,
+                    # re-dispatch goes through the FENCE with a fresh outbox
+                    # item, never around it.
+                    raise ValueError(
+                        "this campus has no configured timezone, so the ratified "
+                        "quiet-hours window cannot be evaluated (Q-31 — the clock "
+                        "is an activation constraint): refusing to send a "
+                        f"holdable notice on a guessed clock. Refused: "
+                        f"{sorted(ch for ch, pl in plan.items() if pl.refused)}")
+                # THE CONSENT DECISION, per (person, channel), from the live
+                # contact belief and the live endpoint suppression — the mint's
+                # reads, spelled in `_consent_why` and nowhere else.
+                consent = _consent_why(
+                    cur, tenant_id=tenant_id,
+                    legs=[(m, ch, None) for m in members + withdrawn
+                          for ch in channels],
+                    urgency=urgency, safety_adjacent=safety_adjacent,
+                    harm_correction=harm_correction, withdrawn=set(withdrawn))
+                # **#905: THE FIRST CHANNEL SHE HAS FIRES AT THE PLAN'S BASE
+                # MOMENT, AND THE STAGGER COUNTS FROM IT.** The plan above is the
+                # notice's: it staggers the second channel behind the first (slate
+                # G), which spaces two messages to one person. A person whose SMS
+                # leg is withheld here (`no_endpoint`: no phone on file;
+                # `opted_out` on a class that honours it, Q-38/Q-37) has no first
+                # channel: that row is never driven, and her email was waiting 15
+                # minutes for a text that will never be sent. So each person's
+                # clocks are the planner's answer for the channels SHE can be sent
+                # on: the same function, the same hold, the same override classes,
+                # one call per distinct set. The notice-level call stays, for its
+                # refusal (above) and for the seal. A person with every channel is
+                # planned exactly as the notice is.
+                by_set = {}
+                her_plan = {}
+                for m in members + withdrawn:
+                    sendable = tuple(ch for ch in channels
+                                     if consent[(m, ch)][1] is None)
+                    if sendable not in by_set:
+                        by_set[sendable] = {pl.channel: pl for pl in plan_channels(
+                            channels=list(sendable), now=send_clock, **planning)}
+                    her_plan[m] = by_set[sendable]
+                # The seal records the notice's plan (true of every person with
+                # every channel) and, only when some person's clock differs from
+                # it, that clock per channel and how many people it covers. With
+                # two channels a re-based leg can only be the email moved to the
+                # first position, so one clock per channel is the whole truth.
+                rebased = {}
+                for m, mine in her_plan.items():
+                    for ch, pl in mine.items():
+                        if pl != plan[ch]:
+                            entry = rebased.setdefault(ch, {
+                                "deferred_until": (pl.deferred_until.isoformat()
+                                                   if pl.deferred_until else None),
+                                "reason": pl.reason, "people": 0})
+                            entry["people"] += 1
 
         # ② the lawful fence + notice move + its seal + delivery mints, one transaction.
         cap_refusal = None
@@ -2957,11 +2985,11 @@ def _dlr_row(conn, *, tenant_id, provider_ref, channel):
     and email rows made both doors refuse her real bounce on every retry.
     Each door now answers only about its own channel's rows."""
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    channel = _require_exact_pg_str(channel, field="channel")
-    provider_ref = _require_exact_pg_str(provider_ref, field="provider_ref")
     with _read_only_tx_if_idle(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            channel = _require_exact_pg_str(channel, field="channel")
+            provider_ref = _require_exact_pg_str(provider_ref, field="provider_ref")
             cur.execute(
                 "SELECT d.delivery_id, n.card_id, d.notice_id, "
                 "       d.recipient_ref, d.channel, d.state, d.endpoint "
