@@ -724,18 +724,27 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
         self.assertIsInstance(ok, Assignment)
         self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
-        # 2. Tenancy-first (P1-2): unset GUC and wrong-tenant session MUST fail
-        #    tenancy BEFORE tenant_id canonicalization and secondary input
-        #    validation, returning strictly IDLE.
-        for label, sess_tid, phrase in (
-            ("unset_guc", None, "app.tenant_id"),
-            ("wrong_tenant_T2", T2, "session's tenant"),
+        # 2. Tenancy-first (P1-2 / #3595): unset GUC fails tenancy BEFORE
+        #    touching raw tenant_id; on a set wrong-tenant session, canonical
+        #    tenant_id fails tenancy mismatch and malformed/urn:uuid tenant_id
+        #    fails value-free canonical UUID validation without echoing raw
+        #    input — all strictly BEFORE secondary input validation, returning
+        #    strictly IDLE.
+        for label, sess_tid in (
+            ("unset_guc", None),
+            ("wrong_tenant_T2", T2),
         ):
             for tid_label, bad_tid in (
                 ("canonical_T1", T1),
                 ("urn_uuid_T1", f"urn:uuid:{T1}"),
                 ("malformed", "not-a-uuid"),
             ):
+                if sess_tid is None:
+                    phrase = "app.tenant_id"
+                elif tid_label == "canonical_T1":
+                    phrase = "session's tenant"
+                else:
+                    phrase = "valid UUID"
                 with self.subTest(tenancy=label, tid=tid_label):
                     c = self._app_conn(tenant_id=sess_tid, autocommit=False)
                     with c.cursor() as cur:
@@ -750,6 +759,8 @@ class Batch55E2ResolveLivePG18Test(unittest.TestCase):
                                 now=_EvilNow(2026, 8, 21, 9, 0, tzinfo=timezone.utc),
                             )
                     self.assertIn(phrase, str(caught.exception))
+                    if tid_label != "canonical_T1":
+                        self.assertNotIn(bad_tid, str(caught.exception))
                     self.assertEqual(c.info.transaction_status, TransactionStatus.IDLE)
 
     def test_pg18_3435_snapshot_discipline_idle_autocommit_intrans_and_inerror(self):

@@ -35,20 +35,30 @@ from __future__ import annotations
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
+import re
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
 try:
+    from psycopg import (
+        InterfaceError as _PgInterfaceError,
+        OperationalError as _PgOperationalError,
+    )
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _PG_TRANSPORT_ERRORS: tuple[type[BaseException], ...] = (
+        _PgOperationalError,
+        _PgInterfaceError,
+    )
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _PgTransactionStatus = None
+    _PG_TRANSPORT_ERRORS = ()
     _TX_IDLE = None
     _TX_INTRANS = None
 
 from packages.spine.reasons import require_canonical_uuid
-from packages.spine.tenancy import assert_session_tenant
+from packages.spine.tenancy import session_tenant
 
 #: The class gate's reading surface. Routing NEVER touches
 #: `spine.graph_*`; it holds no privilege on them (0031), so naming the
@@ -67,30 +77,53 @@ ROUTING_MARK = "routing_never"
 #: outer `READ COMMITTED` transaction (#3435).
 _MAX_CHAIN_HOPS = 10_000
 
+_MISSING = object()
+_NUL_OR_SURROGATE_RE = re.compile(r"[\x00\ud800-\udfff]")
 
-@contextmanager
-def _read_snapshot(cur):
-    """Run read-only graph queries in ONE consistent MVCC snapshot without
-    leaking an open transaction on `autocommit=False` connections (#3435).
 
-    Matches `proof/export.py::_can_open_readonly_snapshot` and
-    `console/ledger.py::_read_snapshot`:
-    - `IDLE` (whether `autocommit` is `False` or `True`): enters a
-      `REPEATABLE READ READ ONLY` transaction via `conn.transaction()`,
-      returning `conn` strictly to `IDLE` on both normal return and exception.
-    - `INTRANS` (caller-owned transaction, e.g., `route/apply.py::route_card`):
-      joins the caller's transaction without nesting `BEGIN` or
-      `SET TRANSACTION`.
-    - Minimal offline test doubles without `cur.connection` or without
-      `conn.info.transaction_status`: runs directly on `cur`.
-    - Any other live psycopg status (`INERROR`, `ACTIVE`, `UNKNOWN`, or `IDLE`
-      without callable `conn.transaction`): fails closed with `RuntimeError`.
+def _check_snapshot_connection(cur) -> tuple[str, object]:
+    """Validate cursor and connection health strictly BEFORE executing any SQL
+    or validating secondary inputs (#3435, #3594).
+
+    Returns ``(mode, conn)`` where ``mode`` is one of:
+      * ``"direct"`` — offline unconnected cursor double, minimal offline stub
+        without ``.info`` and not ``autocommit=False``, or stdlib-only mode.
+      * ``"idle"`` — open healthy ``IDLE`` connection with callable
+        ``conn.transaction()``.
+      * ``"intrans"`` — open healthy caller-owned ``INTRANS`` connection.
+
+    Fails closed with ``RuntimeError`` on closed cursors, closed or broken
+    connections (including any non-``False`` flag), explicit ``conn.info is
+    None``, ``autocommit=False`` without ``.info``, ``IDLE`` without callable
+    ``conn.transaction()``, or any non-``IDLE``/``INTRANS``/spoofed
+    ``transaction_status``.
     """
+    cur_closed = getattr(cur, "closed", _MISSING)
+    if cur_closed is not _MISSING and cur_closed is not False:
+        raise RuntimeError("routing read refused: cursor is closed")
     conn = getattr(cur, "connection", None)
-    info = getattr(conn, "info", None) if conn is not None else None
-    if info is None or _PgTransactionStatus is None:
-        yield
-        return
+    if conn is None:
+        return "direct", None
+    conn_closed = getattr(conn, "closed", _MISSING)
+    if conn_closed is not _MISSING and conn_closed is not False:
+        raise RuntimeError("routing read refused: database connection is closed")
+    conn_broken = getattr(conn, "broken", _MISSING)
+    if conn_broken is not _MISSING and conn_broken is not False:
+        raise RuntimeError("routing read refused: database connection is broken")
+    info = getattr(conn, "info", _MISSING)
+    if info is None:
+        raise RuntimeError(
+            "routing read refused: database connection info is unavailable"
+        )
+    if info is _MISSING:
+        autocommit = getattr(conn, "autocommit", _MISSING)
+        if autocommit is not _MISSING and autocommit is not True:
+            raise RuntimeError(
+                "routing read refused: database connection info is unavailable"
+            )
+        return "direct", conn
+    if _PgTransactionStatus is None:
+        return "direct", conn
     tx_status = getattr(info, "transaction_status", None)
     if type(tx_status) is _PgTransactionStatus and tx_status is _TX_IDLE:
         if not callable(getattr(conn, "transaction", None)):
@@ -98,15 +131,9 @@ def _read_snapshot(cur):
                 "routing read refused: IDLE connection does not support "
                 "conn.transaction()"
             )
-        with conn.transaction():
-            cur.execute(
-                "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
-            )
-            yield
-        return
+        return "idle", conn
     if type(tx_status) is _PgTransactionStatus and tx_status is _TX_INTRANS:
-        yield
-        return
+        return "intrans", conn
     status_label = (
         tx_status.name
         if type(tx_status) is _PgTransactionStatus
@@ -118,21 +145,110 @@ def _read_snapshot(cur):
     )
 
 
-def _assert_live_session_tenant(cur, tenant_id: str) -> None:
-    """Enforce `assert_session_tenant(cur, tenant_id)` on every cursor bound
-    to a database connection (every live psycopg cursor and connected double).
-    Legacy zero-DB cursor doubles without `.connection` do not emulate
-    `spine.current_tenant()`."""
-    if getattr(cur, "connection", None) is not None:
-        assert_session_tenant(cur, tenant_id)
+@contextmanager
+def _enter_read_snapshot(cur, mode: str, conn):
+    if mode == "idle":
+        with conn.transaction():
+            cur.execute(
+                "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+            )
+            yield
+        return
+    yield
+
+
+@contextmanager
+def _read_snapshot(cur):
+    """Run read-only graph queries in ONE consistent MVCC snapshot without
+    leaking an open transaction on `autocommit=False` connections (#3435,
+    #3594).
+
+    Matches `proof/export.py::_can_open_readonly_snapshot` and
+    `console/ledger.py::_read_snapshot`:
+    - Validates `cur.closed is False`, `conn.closed is False`,
+      `conn.broken is False`, and rejects explicit `conn.info is None`
+      (and `autocommit=False` without `.info`) with `RuntimeError`.
+    - `IDLE` (whether `autocommit` is `False` or `True`): enters a
+      `REPEATABLE READ READ ONLY` transaction via `conn.transaction()`,
+      returning `conn` strictly to `IDLE` on both normal return and exception.
+    - `INTRANS` (caller-owned transaction, e.g., `route/apply.py::route_card`):
+      joins the caller's transaction without nesting `BEGIN` or
+      `SET TRANSACTION`.
+    - Minimal offline test doubles without `cur.connection` (or without
+      `.info`/`.autocommit`): runs directly on `cur`.
+    - Any other live psycopg status (`INERROR`, `ACTIVE`, `UNKNOWN`, or `IDLE`
+      without callable `conn.transaction`): fails closed with `RuntimeError`.
+    """
+    mode, conn = _check_snapshot_connection(cur)
+    with _enter_read_snapshot(cur, mode, conn):
+        yield
+
+
+def _assert_live_session_tenant(cur, tenant_id: object) -> str:
+    """Enforce session tenancy on every cursor bound to a database connection
+    and return canonical lowercase hyphenated `tenant_id` (#3435, #3594, #3595).
+
+    Order on connected cursors (`cur.connection is not None`):
+      1. Read the session tenant via `tenancy.session_tenant(cur)` FIRST so
+         transport errors (`OperationalError`/`InterfaceError`) propagate
+         unmasked and unset/unreadable `app.tenant_id` refuses without ever
+         touching raw `tenant_id`.
+      2. Validate & canonicalize `tenant_id` via `_require_canonical_tenant_id`
+         (exact `str` or initialized `uuid.UUID`, value-free, zero `repr()`/
+         `str()`).
+      3. Compare canonical session tenant against canonical `tenant_id`.
+
+    Legacy zero-DB cursor doubles without `.connection` skip the GUC query and
+    validate/canonicalize `tenant_id` directly.
+    """
+    if getattr(cur, "connection", None) is None:
+        return _require_canonical_tenant_id(tenant_id)
+    try:
+        raw_session = session_tenant(cur)
+    except _PG_TRANSPORT_ERRORS:
+        raise
+    except ValueError:
+        raise
+    except Exception as exc:
+        raise ValueError(
+            "this session's `app.tenant_id` is not a readable tenant id "
+            f"({exc.__class__.__name__})"
+        ) from exc
+    try:
+        canonical_session = _require_canonical_tenant_id(raw_session)
+    except ValueError:
+        raise ValueError(
+            "this session's `app.tenant_id` is not a readable tenant id "
+            "(ValueError)"
+        ) from None
+    canonical_tid = _require_canonical_tenant_id(tenant_id)
+    if canonical_session != canonical_tid:
+        raise ValueError(
+            f"the session's tenant is {canonical_session!r} and this work is "
+            f"for {canonical_tid!r}: where row-level security binds it applies "
+            "the SESSION's, so the answer would be about a different "
+            "campus. Where it does not bind, a read carrying its own "
+            "tenant predicate succeeds against whatever tenant it was "
+            "handed — the campus this work names, read by a session with "
+            "no authority over it. The `console.*` definer views bind "
+            "either way and would answer about the SESSION's campus"
+        )
+    return canonical_tid
 
 
 def _require_canonical_tenant_id(tenant_id: object) -> str:
-    """Validate `tenant_id` as an exact `str` or exact `uuid.UUID` in a
-    PostgreSQL-accepted UUID form without reflecting raw input values or
-    invoking untrusted `__repr__` (#3435)."""
+    """Validate `tenant_id` as an exact `str` or initialized exact `uuid.UUID`
+    in a PostgreSQL-accepted UUID form without reflecting raw input values or
+    invoking untrusted `__repr__`/`__str__` (#3435, #3595)."""
     t_tid = type(tenant_id)
-    if t_tid is not str and t_tid is not UUID:
+    if t_tid is UUID:
+        raw_int = getattr(tenant_id, "int", _MISSING)
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(
+                "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+        return str(UUID(int=raw_int))
+    if t_tid is not str or not (32 <= len(tenant_id) <= 38):
         raise ValueError(
             "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
         )
@@ -144,12 +260,27 @@ def _require_canonical_tenant_id(tenant_id: object) -> str:
         ) from None
 
 
+def _require_clean_str(value: object, *, field: str) -> str:
+    """Validate an exact `str` containing no NUL bytes (`\\x00`) or lone
+    UTF-16 surrogates (`\\ud800-\\udfff`) without echoing raw input (#3595)."""
+    if type(value) is not str:
+        raise ValueError(
+            f"{field} must be an exact str, got {type(value).__name__}"
+        )
+    if _NUL_OR_SURROGATE_RE.search(value) is not None:
+        raise ValueError(
+            f"{field} must not contain NUL bytes or lone UTF-16 surrogates"
+        )
+    return value
+
+
 def _validate_entities(entities: object) -> tuple[str, ...]:
     """Validate `entities` as an exact built-in `list` or `tuple` of exact
-    `str` values and materialize once into an immutable `tuple[str, ...]`
-    (#3431). Uses identity checks (`is`) so metaclass `__eq__` spoofs,
-    `SplitEntityStr`, container subclasses, `str`/`bytes`/`dict`/`Mapping`/
-    sets, and generators are all rejected with `ValueError`."""
+    `str` values free of NUL bytes and lone UTF-16 surrogates, and materialize
+    once into an immutable `tuple[str, ...]` (#3431, #3595). Uses identity
+    checks (`is`) so metaclass `__eq__` spoofs, `SplitEntityStr`, container
+    subclasses, `str`/`bytes`/`dict`/`Mapping`/sets, and generators are all
+    rejected with `ValueError`."""
     t_entities = type(entities)
     if t_entities is not list and t_entities is not tuple:
         raise ValueError(
@@ -158,12 +289,7 @@ def _validate_entities(entities: object) -> tuple[str, ...]:
         )
     out: list[str] = []
     for item in entities:
-        if type(item) is not str:
-            raise ValueError(
-                f"every entity in entities must be an exact str, "
-                f"got {type(item).__name__}"
-            )
-        out.append(item)
+        out.append(_require_clean_str(item, field="every entity in entities"))
     return tuple(out)
 
 
@@ -188,7 +314,7 @@ def _snapshot_now(
         return now, None, None
     try:
         offset = now.utcoffset()
-    except (TypeError, OverflowError, ValueError) as exc:
+    except Exception as exc:
         raise ValueError(
             f"now.utcoffset() failed ({exc.__class__.__name__})"
         ) from None
@@ -274,11 +400,8 @@ class RoutingException:
 def routing_edge_types(cur, ontology_release: str) -> frozenset[str]:
     """The edge types routing may traverse, DERIVED from the ratified
     ontology. See the module docstring for why this is not a literal."""
-    if type(ontology_release) is not str:
-        raise ValueError(
-            f"ontology_release must be an exact str, "
-            f"got {type(ontology_release).__name__}"
-        )
+    mode, conn = _check_snapshot_connection(cur)
+    _require_clean_str(ontology_release, field="ontology_release")
     # **`graph.edge_expansion`, NOT `spine.ontology_types`.** A door
     # found routing reading base tables in a schema the routing role
     # holds no USAGE on: as `spine_routing_reader` this raised
@@ -287,7 +410,7 @@ def routing_edge_types(cur, ontology_release: str) -> frozenset[str]:
     # "class gate as a PRIVILEGE" was a true fact about a role NOTHING
     # ROUTES AS. Reading only `graph` is what makes the claim about the
     # code path instead of about a role in a catalog.
-    with _read_snapshot(cur):
+    with _enter_read_snapshot(cur, mode, conn):
         cur.execute(
             "SELECT edge_type FROM graph.edge_expansion "
             "WHERE release_id = %s AND expands = %s",
@@ -323,8 +446,7 @@ def _release_in_force(cur, tenant_id: str) -> tuple[str, str]:
     ratified the same day — where it is again a string, which is named
     as a residue in the ledger (Q-17) rather than hidden here."""
     with _read_snapshot(cur):
-        _assert_live_session_tenant(cur, tenant_id)
-        tenant_id = _require_canonical_tenant_id(tenant_id)
+        tenant_id = _assert_live_session_tenant(cur, tenant_id)
         return _select_release_in_force(cur, tenant_id)
 
 
@@ -338,27 +460,16 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
     internally can never be replayed to the same answer.
     """
     with _read_snapshot(cur):
-        # Tenancy-first (#3435): verify connection state and session tenancy
-        # strictly BEFORE tenant_id canonicalization, secondary argument
-        # validation, or any graph.* read.
-        _assert_live_session_tenant(cur, tenant_id)
-        tenant_id = _require_canonical_tenant_id(tenant_id)
+        # Tenancy-first (#3435, #3595): verify connection state and session
+        # tenancy (without touching raw `tenant_id` when GUC is unset/broken),
+        # then validate/canonicalize `tenant_id`, compare against session, and
+        # only then validate secondary arguments or read `graph.*`.
+        tenant_id = _assert_live_session_tenant(cur, tenant_id)
 
-        if type(issue_class) is not str:
-            raise ValueError(
-                f"issue_class must be an exact str, "
-                f"got {type(issue_class).__name__}"
-            )
+        _require_clean_str(issue_class, field="issue_class")
         entities_tuple = _validate_entities(entities)
-        if type(urgency) is not str:
-            raise ValueError(
-                f"urgency must be an exact str, got {type(urgency).__name__}"
-            )
-        if type(calendar_window) is not str:
-            raise ValueError(
-                f"calendar_window must be an exact str, "
-                f"got {type(calendar_window).__name__}"
-            )
+        _require_clean_str(urgency, field="urgency")
+        _require_clean_str(calendar_window, field="calendar_window")
         clean_now, _, _ = _snapshot_now(now)
 
         release_id, ontology = _select_release_in_force(cur, tenant_id)
@@ -376,6 +487,7 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
 
         found = _first_owner(cur, release_id, known, issue_class, walkable, path)
         owner = found
+        next_backup: dict[str, str] = {}
         # **THE CALENDAR WAS ACCEPTED AND IGNORED, WHICH IS A LIE IN A
         # SIGNATURE.** §5.2's inputs are `(issue_class, entities, urgency,
         # calendar)`; the seed models `scheduled_at` from each seat to a
@@ -383,8 +495,9 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
         # takes and does not read teaches every caller that it matters when
         # it does not — so it is used here or it comes out, and it is used.
         if owner is not None:
-            owner = _answering_in_window(cur, release_id, owner, calendar_window,
-                                         walkable, path)
+            owner, next_backup = _answering_in_window_with_backups(
+                cur, release_id, owner, calendar_window, walkable, path
+            )
         if owner is None:
             # **TWO CAUSES, TWO REASONS — a door's P1, and it was the grave
             # kind.** This used to return ONE reason string for both ways of
@@ -411,7 +524,7 @@ def resolve(cur, *, tenant_id: str, issue_class: str,
                 reached=tuple(reached), partial_path=tuple(path),
                 release_id=release_id, unknown_entities=tuple(unknown))
 
-        backups = _chain(cur, release_id, owner, "backup_to", walkable, path)
+        backups = _backups_from_walk(owner, next_backup, path)
         policies = _one_hop(cur, release_id, owner, "governed_by", walkable, path)
         ack, sla = _tightest_clocks(cur, release_id, policies, urgency)
         ack_deadline = _compute_ack_deadline(clean_now, ack)
@@ -491,7 +604,10 @@ def _compute_ack_deadline(now: datetime, ack: timedelta) -> datetime:
 
     utc_min = datetime.min.replace(tzinfo=timezone.utc)
     utc_max = datetime.max.replace(tzinfo=timezone.utc)
-    # Build UTC directly from the single `offset` reading — never call
+    # Apply `+ (delta - offset)` directly against `naive_utc` so valid
+    # Year-0001 positive-offset deadlines (where `naive_utc - offset` alone
+    # would underflow Year 0001, but `naive_utc + delta - offset` is a valid
+    # Year-0001 UTC instant) are never truncated early (#3595), and never call
     # `now.astimezone(timezone.utc)` (which would re-invoke `utcoffset()`).
     naive_utc = datetime(
         clean_now.year,
@@ -503,18 +619,18 @@ def _compute_ack_deadline(now: datetime, ack: timedelta) -> datetime:
         clean_now.microsecond,
         tzinfo=timezone.utc,
     )
-    try:
-        now_utc = naive_utc - offset
-    except OverflowError:
-        if offset > timedelta(0):
-            return _min_ack_deadline_for_tz(out_tz)
-        return _max_ack_deadline_for_tz(out_tz)
 
     for delta in (ack, _UNGOVERNED_ACK):
         try:
-            cand_utc = now_utc + delta
+            net_delta = delta - offset
         except OverflowError:
             if delta < timedelta(0):
+                return _min_ack_deadline_for_tz(out_tz)
+            continue
+        try:
+            cand_utc = naive_utc + net_delta
+        except OverflowError:
+            if net_delta < timedelta(0):
                 return _min_ack_deadline_for_tz(out_tz)
             continue
         if cand_utc < utc_min:
@@ -523,15 +639,10 @@ def _compute_ack_deadline(now: datetime, ack: timedelta) -> datetime:
             continue
         try:
             candidate = cand_utc.astimezone(out_tz)
-        except OverflowError:
-            if cand_utc < now_utc:
-                return _min_ack_deadline_for_tz(out_tz)
-            continue
-        try:
             candidate.astimezone(timezone.utc)
             return candidate
         except OverflowError:
-            if cand_utc < now_utc:
+            if cand_utc.year == 1:
                 return _min_ack_deadline_for_tz(out_tz)
             continue
     return _max_ack_deadline_for_tz(out_tz)
@@ -552,10 +663,7 @@ def _first_owner(cur, release_id, entities, issue_class, walkable, path):
     """The first entity, in the caller's order, with a `route_to` edge
     whose `issue_class` matches — or whose `issue_class` is absent, which
     the release uses to mean "any class of this entity"."""
-    if type(issue_class) is not str:
-        raise ValueError(
-            f"issue_class must be an exact str, got {type(issue_class).__name__}"
-        )
+    _require_clean_str(issue_class, field="issue_class")
     if "route_to" not in walkable:
         return None
     for entity in entities:
@@ -568,6 +676,90 @@ def _first_owner(cur, release_id, entities, issue_class, walkable, path):
                 path.append((entity, "route_to", dst))
                 return dst
     return None
+
+
+def _walk_backup_chain(
+    cur, release_id: str, seat: str, walkable
+) -> tuple[list[str], dict[str, str]]:
+    """Walk the deterministic `backup_to` functional chain from `seat` ONCE,
+    returning `(chain, next_backup)` where `next_backup` also preserves any
+    cycle-closing edge so downstream backup derivation needs ZERO second
+    `graph.edges` queries even under caller-owned `READ COMMITTED` (#3594)."""
+    chain: list[str] = []
+    next_backup: dict[str, str] = {}
+    seen = {seat}
+    node = seat
+    while True:
+        if len(chain) > _MAX_CHAIN_HOPS:
+            raise RuntimeError(
+                f"the 'backup_to' walk from {seat!r} exceeded {_MAX_CHAIN_HOPS} "
+                "hops without repeating a node — the cycle guard is not holding"
+            )
+        chain.append(node)
+        if "backup_to" not in walkable:
+            break
+        cur.execute(
+            "SELECT dst_node FROM graph.edges WHERE release_id = %s "
+            "AND src_node = %s AND edge_type = 'backup_to' "
+            "ORDER BY dst_node LIMIT 1", (release_id, node))
+        row = cur.fetchone()
+        if row is None:
+            break
+        nxt = row[0]
+        next_backup[node] = nxt
+        if nxt in seen:
+            break
+        seen.add(nxt)
+        node = nxt
+    return chain, next_backup
+
+
+def _backups_from_walk(
+    owner: str, next_backup: dict[str, str], path: list[tuple[str, str, str]]
+) -> list[str]:
+    """Derive the simple-path backup chain starting from `owner` out of the
+    already-walked `next_backup` map, recording each hop on `path` without
+    re-querying `graph.edges` (#3594)."""
+    out: list[str] = []
+    seen = {owner}
+    node = owner
+    while node in next_backup:
+        nxt = next_backup[node]
+        if nxt in seen:
+            break
+        path.append((node, "backup_to", nxt))
+        out.append(nxt)
+        seen.add(nxt)
+        node = nxt
+    return out
+
+
+def _answering_in_window_with_backups(
+    cur, release_id, seat, window, walkable, path
+) -> tuple[str | None, dict[str, str]]:
+    """Select the answering seat along `seat`'s backup chain and return both
+    the winning seat and the walked `next_backup` map so `resolve()` never
+    re-queries `backup_to` (#3594)."""
+    _require_clean_str(window, field="calendar_window")
+    chain, next_backup = _walk_backup_chain(cur, release_id, seat, walkable)
+
+    # Cache `_rota()` per seat ONCE so Pass 1 and Pass 2 never observe
+    # conflicting rota rows for the same seat even under an outer
+    # `READ COMMITTED` transaction (#3435).
+    rotas: dict[str, set[str]] = {}
+    for want_explicit in (True, False):
+        for i, candidate in enumerate(chain):
+            if candidate not in rotas:
+                rotas[candidate] = _rota(cur, release_id, candidate)
+            declared = rotas[candidate]
+            if want_explicit and window not in declared:
+                continue
+            if not want_explicit and declared:
+                continue
+            for j in range(i):
+                path.append((chain[j], "backup_to", chain[j + 1]))
+            return candidate, next_backup
+    return None, next_backup
 
 
 def _answering_in_window(cur, release_id, seat, window, walkable, path):
@@ -588,64 +780,10 @@ def _answering_in_window(cur, release_id, seat, window, walkable, path):
     a routing decision that cheerfully assigns a closed desk is a card
     nobody picks up until morning.
     """
-    if type(window) is not str:
-        raise ValueError(
-            f"calendar_window must be an exact str, got {type(window).__name__}"
-        )
-    # **AN EXPLICIT ROTA BEATS SILENCE, and a door had to measure that.**
-    # The first version returned the first seat that was "available",
-    # and an UNSCHEDULED seat counts as available in every window — so at
-    # 2 a.m. an entrance report stopped at `seat-access-coordinator`, an
-    # administrative day role with no rota at all, and never reached
-    # `seat-facilities-oncall`, the desk the release seeds FOR NIGHTS.
-    # The section's own stated purpose is that "a routing decision that
-    # cheerfully assigns a closed desk is a card nobody picks up until
-    # morning", and it was doing exactly that.
-    #
-    # The semantic is unchanged and still recorded: silence means "no
-    # rota declared", not "never on duty" — the opposite reading would
-    # remove every unscheduled seat from routing the moment one rota
-    # appeared elsewhere in a release. What changes is the ORDER: a seat
-    # that DECLARES this window is preferred over one that merely fails
-    # to exclude itself. Only if the whole chain declares nothing does
-    # silence win, which is the honest fallback rather than the default.
-    chain, seen, node = [], {seat}, seat
-    while True:
-        if len(chain) > _MAX_CHAIN_HOPS:
-            raise RuntimeError(
-                f"the 'backup_to' walk from {seat!r} exceeded {_MAX_CHAIN_HOPS} "
-                "hops without repeating a node — the cycle guard is not holding"
-            )
-        chain.append(node)
-        if "backup_to" not in walkable:
-            break
-        cur.execute(
-            "SELECT dst_node FROM graph.edges WHERE release_id = %s "
-            "AND src_node = %s AND edge_type = 'backup_to' "
-            "ORDER BY dst_node LIMIT 1", (release_id, node))
-        row = cur.fetchone()
-        if row is None or row[0] in seen:
-            break
-        seen.add(row[0])
-        node = row[0]
-
-    # Cache `_rota()` per seat ONCE so Pass 1 and Pass 2 never observe
-    # conflicting rota rows for the same seat even under an outer
-    # `READ COMMITTED` transaction (#3435).
-    rotas: dict[str, set[str]] = {}
-    for want_explicit in (True, False):
-        for i, candidate in enumerate(chain):
-            if candidate not in rotas:
-                rotas[candidate] = _rota(cur, release_id, candidate)
-            declared = rotas[candidate]
-            if want_explicit and window not in declared:
-                continue
-            if not want_explicit and declared:
-                continue
-            for j in range(i):
-                path.append((chain[j], "backup_to", chain[j + 1]))
-            return candidate
-    return None
+    owner, _ = _answering_in_window_with_backups(
+        cur, release_id, seat, window, walkable, path
+    )
+    return owner
 
 
 def _rota(cur, release_id, seat):
@@ -744,10 +882,7 @@ def _tightest_clocks(cur, release_id, policies, urgency):
     apply, each clock axis takes its minimum across all of them so a looser
     policy can never hide a tighter safety clock regardless of `dst_node`
     order."""
-    if type(urgency) is not str:
-        raise ValueError(
-            f"urgency must be an exact str, got {type(urgency).__name__}"
-        )
+    _require_clean_str(urgency, field="urgency")
     if policies is None:
         policy_list: tuple[str, ...] = ()
     elif isinstance(policies, str):
@@ -767,10 +902,7 @@ def _clocks(cur, release_id, policy, urgency):
     # re-created one function after I applied it.** A door found it.
     # Removed rather than used: the window selects WHO answers, and the
     # policy sets the clocks for whoever that is.
-    if type(urgency) is not str:
-        raise ValueError(
-            f"urgency must be an exact str, got {type(urgency).__name__}"
-        )
+    _require_clean_str(urgency, field="urgency")
     if policy is None:
         return _UNGOVERNED_ACK, _UNGOVERNED_SLA
     cur.execute("SELECT attrs FROM graph.nodes WHERE release_id = %s "
