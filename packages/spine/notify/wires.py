@@ -55,7 +55,14 @@ _MISSING = object()
 
 
 def _finite_real(value) -> bool:
-    return (type(value) is int or type(value) is float) and math.isfinite(value)
+    if type(value) is float:
+        return math.isfinite(value)
+    if type(value) is int:
+        try:
+            return math.isfinite(float(value))
+        except OverflowError:
+            return False
+    return False
 
 
 def _port(value: str) -> int | None:
@@ -76,7 +83,7 @@ def assemble_wires(env) -> tuple[object | None, str]:
         raise SystemExit(BAD_ENV)
     try:
         raw_port = env.get(PORT_VARIABLE, _MISSING)
-    except (AttributeError, KeyError, TypeError):
+    except Exception:
         raise SystemExit(BAD_ENV) from None
     if raw_port is _MISSING:
         return None, UNCONFIGURED
@@ -96,15 +103,18 @@ def assemble_wires(env) -> tuple[object | None, str]:
         and budget_seconds + total < unknown_seconds
     ):
         raise SystemExit(TOO_SLOW)
+    connect_seconds = twilio_shape.SMS_CONNECT_SECONDS
+    if not (_finite_real(connect_seconds) and connect_seconds > 0):
+        raise SystemExit(BAD_WIRE)
     try:
         sms = twilio_shape.TwilioShapedSms(
             port=port,
             account=FAKE_ACCOUNT,
             secret=FAKE_CREDENTIAL,
             sender=FAKE_SENDER,
-            connect_seconds=twilio_shape.SMS_CONNECT_SECONDS,
+            connect_seconds=connect_seconds,
             total_seconds=total,
         )
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError):
         raise SystemExit(BAD_WIRE) from None
     return sms, WIRED

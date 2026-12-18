@@ -73,10 +73,12 @@ try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
+    _TX_STATUS_MEMBERS = tuple((m, m.name) for m in _PgTransactionStatus)
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
+    _TX_STATUS_MEMBERS = ()
 
 from packages.spine.reasons import (
     has_visible_character,
@@ -113,33 +115,39 @@ def _flag_is_set(value) -> bool:
     return True
 
 
-def _require_healthy_conn(conn, *, action: str) -> None:
-    """Fail closed on None, closed/broken connections, explicit ``info=None``,
-    or unhealthy (``INERROR``, ``ACTIVE``, ``UNKNOWN``, or spoofed)
-    ``transaction_status``, while preserving compatibility with minimal offline
-    test stubs that omit ``closed``/``broken``/``info`` (#3611)."""
+def _require_healthy_conn(conn, *, action: str):
+    """Fail closed on None, closed/broken connections, non-bool ``autocommit``,
+    explicit ``info=None``, or missing/unhealthy (``INERROR``, ``ACTIVE``,
+    ``UNKNOWN``, forged, or spoofed) ``transaction_status``, returning the
+    single-read ``(tx_status, autocommit)`` pair so callers never double-read
+    ``conn.info`` (#3611)."""
     if conn is None:
         raise RuntimeError(f"{action} refused: connection is None")
     if _flag_is_set(getattr(conn, "closed", False)):
         raise RuntimeError(f"{action} refused: connection is closed")
     if _flag_is_set(getattr(conn, "broken", False)):
         raise RuntimeError(f"{action} refused: connection is broken")
+    autocommit = getattr(conn, "autocommit", _MISSING)
+    if autocommit is not _MISSING and type(autocommit) is not bool:
+        raise RuntimeError(
+            f"{action} refused: connection autocommit must be bool, "
+            f"got {type(autocommit).__name__}"
+        )
     info = getattr(conn, "info", _MISSING)
     if info is None:
         raise RuntimeError(f"{action} refused: connection info is unavailable")
     if info is _MISSING or _TX_IDLE is None:
-        return
+        return _MISSING, autocommit
     tx_status = getattr(info, "transaction_status", _MISSING)
     if tx_status is _TX_IDLE or tx_status is _TX_INTRANS:
-        return
+        return tx_status, autocommit
     if tx_status is _MISSING:
         raise RuntimeError(
             f"{action} refused: connection info has no transaction_status"
         )
-    label = (
-        tx_status.name
-        if (_PgTransactionStatus is not None and type(tx_status) is _PgTransactionStatus)
-        else type(tx_status).__name__
+    label = next(
+        (name for member, name in _TX_STATUS_MEMBERS if tx_status is member),
+        type(tx_status).__name__,
     )
     raise RuntimeError(
         f"{action} refused: connection transaction_status is "
@@ -152,7 +160,12 @@ def _write_transaction(conn):
     """Enter ``conn.transaction()`` after failing closed on closed, broken, or
     unhealthy (``INERROR``, ``ACTIVE``, ``UNKNOWN``) connections (#3611)."""
     _require_healthy_conn(conn, action="assign write")
-    with conn.transaction():
+    tx_fn = getattr(conn, "transaction", None)
+    if not callable(tx_fn):
+        raise RuntimeError(
+            "assign write refused: connection has no callable transaction()"
+        )
+    with tx_fn():
         yield
 
 
@@ -161,18 +174,20 @@ def _read_only_tx(conn):
     """Wrap read-only queries on `autocommit=False, IDLE` connections inside
     `with conn.transaction(): SET TRANSACTION READ ONLY` so no read or
     pre-validation refusal leaks `IDLE -> INTRANS`."""
-    _require_healthy_conn(conn, action="assign read")
-    info = getattr(conn, "info", _MISSING)
-    if info is _MISSING or _TX_IDLE is None:
+    tx_status, autocommit = _require_healthy_conn(conn, action="assign read")
+    if tx_status is _MISSING:
         yield
         return
-    tx_status = getattr(info, "transaction_status", _MISSING)
     if tx_status is _TX_IDLE:
-        autocommit = getattr(conn, "autocommit", False)
-        if autocommit is True or (type(autocommit) is int and autocommit == 1):
+        if autocommit is True:
             yield
             return
-        with conn.transaction():
+        tx_fn = getattr(conn, "transaction", None)
+        if not callable(tx_fn):
+            raise RuntimeError(
+                "assign read refused: connection has no callable transaction()"
+            )
+        with tx_fn():
             with conn.cursor() as cur:
                 cur.execute("SET TRANSACTION READ ONLY")
             yield

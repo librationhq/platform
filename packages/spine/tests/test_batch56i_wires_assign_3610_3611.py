@@ -140,6 +140,34 @@ class _MetaSpoofInt(int, metaclass=_MetaEqEverything):
     pass
 
 
+class _MetaSpoofFloat(float, metaclass=_MetaEqEverything):
+    pass
+
+
+class _AlwaysEq:
+    def __eq__(self, other):
+        return True
+
+    def __ne__(self, other):
+        return False
+
+
+class _ExplodingGetEnv(Mapping):
+    """Mapping whose .get() raises RuntimeError."""
+
+    def __getitem__(self, key):
+        raise RuntimeError("boom-getitem")
+
+    def get(self, key, default=None):
+        raise RuntimeError("boom-get")
+
+    def __iter__(self):
+        return iter(())
+
+    def __len__(self):
+        return 0
+
+
 class _VirtualMappingNoGet:
     pass
 
@@ -345,6 +373,68 @@ class Issue3610NotifyWiresTests(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 wires.assemble_wires({wires.PORT_VARIABLE: "47123"})
 
+    def test_p1_2_huge_int_overflow_and_metaclass_spoof_on_connect_seconds(self):
+        huge = 10 ** 400
+        # Huge exact int on SEND_UNKNOWN_SECONDS / SEND_BUDGET_SECONDS / SMS_TOTAL_SECONDS -> SystemExit(TOO_SLOW)
+        for mod, attr in (
+            (send_mod, "SEND_UNKNOWN_SECONDS"),
+            (budget_mod, "SEND_BUDGET_SECONDS"),
+            (twilio_shape, "SMS_TOTAL_SECONDS"),
+        ):
+            with self.subTest(huge_attr=attr):
+                with (
+                    mock.patch.object(mod, attr, huge),
+                    mock.patch.object(
+                        twilio_shape,
+                        "TwilioShapedSms",
+                        side_effect=AssertionError("TwilioShapedSms must not boot"),
+                    ),
+                ):
+                    with self.assertRaises(SystemExit) as caught:
+                        wires.assemble_wires({wires.PORT_VARIABLE: "47123"})
+                    self.assertEqual(str(caught.exception), wires.TOO_SLOW)
+
+        # Huge exact int & metaclass __eq__ spoofs on SMS_CONNECT_SECONDS -> SystemExit(BAD_WIRE)
+        for label, bad_connect in (
+            ("huge_int", huge),
+            ("meta_spoof_int", _MetaSpoofInt(5)),
+            ("meta_spoof_float", _MetaSpoofFloat(5.0)),
+            ("bool_true", True),
+            ("nan", float("nan")),
+            ("inf", float("inf")),
+            ("non_positive", 0),
+        ):
+            with self.subTest(bad_connect=label):
+                with (
+                    mock.patch.object(twilio_shape, "SMS_CONNECT_SECONDS", bad_connect),
+                    mock.patch.object(
+                        twilio_shape,
+                        "TwilioShapedSms",
+                        side_effect=AssertionError("TwilioShapedSms must not boot"),
+                    ),
+                ):
+                    with self.assertRaises(SystemExit) as caught:
+                        wires.assemble_wires({wires.PORT_VARIABLE: "47123"})
+                    self.assertEqual(str(caught.exception), wires.BAD_WIRE)
+
+        # OverflowError from TwilioShapedSms constructor -> SystemExit(BAD_WIRE)
+        with mock.patch.object(
+            twilio_shape, "TwilioShapedSms", side_effect=OverflowError("too big")
+        ):
+            with self.assertRaises(SystemExit) as caught:
+                wires.assemble_wires({wires.PORT_VARIABLE: "47123"})
+            self.assertEqual(str(caught.exception), wires.BAD_WIRE)
+
+    def test_p2_2_env_get_runtime_error_converted_to_system_exit(self):
+        with mock.patch.object(
+            twilio_shape,
+            "TwilioShapedSms",
+            side_effect=AssertionError("TwilioShapedSms must not boot"),
+        ):
+            with self.assertRaises(SystemExit) as caught:
+                wires.assemble_wires(_ExplodingGetEnv())
+            self.assertEqual(str(caught.exception), wires.BAD_ENV)
+
 
 class Issue3611AssignStoreTests(unittest.TestCase):
     """#3611 [P1]: packages/spine/assign/store.py clock, conn preflight, and _LOCK_SQL hardening."""
@@ -544,6 +634,130 @@ class Issue3611AssignStoreTests(unittest.TestCase):
                 if isinstance(node, ast.Constant) and node.value == "human"
             )
             self.assertEqual(count, expected, f"{rel} AST 'human' constant count drifted")
+
+    def test_p1_1_forged_transaction_status_enum_raises_runtime_error_not_attribute_error(self):
+        for raw in (0, 1, 2, 3, 99):
+            forged = int.__new__(TransactionStatus, raw)
+            for fn_label, call in (
+                ("assign_card", lambda c: assign_store.assign_card(
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignee_ref="ops.a",
+                    assigned_by="disp.a", ack_deadline=DEADLINE, now=NOW)),
+                ("acknowledge", lambda c: assign_store.acknowledge(
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                    now=NOW)),
+                ("reassign", lambda c: assign_store.reassign(
+                    c, tenant_id=T_SESSION, card_id=CARD_1, new_assignee_ref="ops.b",
+                    by="disp.a", reason="coverage", ack_deadline=DEADLINE, now=NOW)),
+                ("acknowledge_on_behalf", lambda c: assign_store.acknowledge_on_behalf(
+                    c, tenant_id=T_SESSION, card_id=CARD_1, assignment_id=ASSIGN_1,
+                    by="disp.a", reason="radioed in", now=NOW)),
+                ("stale_assignments", lambda c: assign_store.stale_assignments(
+                    c, tenant_id=T_SESSION, now=NOW)),
+            ):
+                with self.subTest(forged_val=raw, fn=fn_label):
+                    conn = _HealthProbeConn(tx_status=forged)
+                    with self.assertRaises(RuntimeError):
+                        call(conn)
+                    self.assertEqual(conn.tx_entered, 0)
+                    self.assertEqual(conn.executed, [])
+
+    def test_p2_1_read_only_tx_single_info_read_strict_bool_autocommit_and_callable_tx(self):
+        # 1. TOCTOU flip on conn.info: must be read strictly ONCE (never flips IDLE -> INTRANS)
+        class _FlippingInfoConn(_TenancyOnlyStubConn):
+            def __init__(self):
+                super().__init__()
+                self.autocommit = False
+                self.info_reads = 0
+                self.read_only_seen = False
+
+            @property
+            def info(self):
+                self.info_reads += 1
+                if self.info_reads == 1:
+                    return SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+                return SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+            def cursor(self):
+                conn = self
+
+                class _Cur:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        return False
+
+                    def execute(self, sql, params=()):
+                        compact = _norm(sql)
+                        conn.executed.append((compact, tuple(params)))
+                        if compact == "SET TRANSACTION READ ONLY":
+                            conn.read_only_seen = True
+                            self._rows = []
+                        elif "spine.current_tenant()" in compact.lower():
+                            self._rows = [(conn.session_tenant,)]
+                        else:
+                            self._rows = []
+
+                    def fetchone(self):
+                        return self._rows[0] if self._rows else None
+
+                    def fetchall(self):
+                        return list(self._rows)
+
+                return _Cur()
+
+        flip_conn = _FlippingInfoConn()
+        self.assertEqual(assign_store.stale_assignments(flip_conn, tenant_id=T_SESSION, now=NOW), [])
+        self.assertEqual(flip_conn.info_reads, 1, "conn.info must be read strictly once")
+        self.assertTrue(flip_conn.read_only_seen, "IDLE autocommit=False must still run SET TRANSACTION READ ONLY")
+
+        # 2. Hostile non-bool autocommit rejected with RuntimeError (never coerced or repr'd)
+        for label, bad_ac in (
+            ("str_yes", "yes"),
+            ("none", None),
+            ("int_2", 2),
+            ("int_0", 0),
+            ("int_1", 1),
+            ("always_eq", _AlwaysEq()),
+            ("hostile_repr", _HostileRepr()),
+        ):
+            with self.subTest(bad_autocommit=label):
+                conn_r = _HealthProbeConn(tx_status=TransactionStatus.IDLE, autocommit=bad_ac)
+                with self.assertRaises(RuntimeError):
+                    assign_store.stale_assignments(conn_r, tenant_id=T_SESSION, now=NOW)
+                self.assertEqual(conn_r.tx_entered, 0)
+                self.assertEqual(conn_r.executed, [])
+
+                conn_w = _HealthProbeConn(tx_status=TransactionStatus.IDLE, autocommit=bad_ac)
+                with self.assertRaises(RuntimeError):
+                    assign_store.assign_card(
+                        conn_w, tenant_id=T_SESSION, card_id=CARD_1, assignee_ref="ops.a",
+                        assigned_by="disp.a", ack_deadline=DEADLINE, now=NOW,
+                    )
+                self.assertEqual(conn_w.tx_entered, 0)
+                self.assertEqual(conn_w.executed, [])
+
+        # 3. Missing or non-callable conn.transaction raises RuntimeError (never AttributeError/TypeError)
+        class _NoTxConn:
+            def __init__(self, *, autocommit=False, tx_attr="MISSING"):
+                self.closed = False
+                self.broken = False
+                self.autocommit = autocommit
+                self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+                if tx_attr != "MISSING":
+                    self.transaction = tx_attr
+
+        for tx_label, tx_attr in (("missing", "MISSING"), ("none", None), ("str", "not-callable")):
+            with self.subTest(tx_attr=tx_label):
+                c_write = _NoTxConn(autocommit=True, tx_attr=tx_attr)
+                with self.assertRaises(RuntimeError):
+                    assign_store.assign_card(
+                        c_write, tenant_id=T_SESSION, card_id=CARD_1, assignee_ref="ops.a",
+                        assigned_by="disp.a", ack_deadline=DEADLINE, now=NOW,
+                    )
+                c_read = _NoTxConn(autocommit=False, tx_attr=tx_attr)
+                with self.assertRaises(RuntimeError):
+                    assign_store.stale_assignments(c_read, tenant_id=T_SESSION, now=NOW)
 
 
 if __name__ == "__main__":
