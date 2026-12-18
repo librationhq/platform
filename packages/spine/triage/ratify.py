@@ -43,10 +43,25 @@ may follow later if a read ever needs one.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _PG_TX_IDLE = _PgTransactionStatus.IDLE
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _PG_TX_IDLE = None
+    _PG_TX_INTRANS = None
+
 from packages.spine.notify.correction import active_correction_holds
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import (
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.apply import ActionRefused, _action, commit_action
 from packages.spine.statespec.model import REFINEMENT, Base, CardState
+from packages.spine.tenancy import assert_session_tenant
 
 #: U4's ratified vocabulary (`understand/contracts.py`) — restated at this
 #: boundary for the reason every sibling restates its column's: a value the
@@ -55,19 +70,68 @@ from packages.spine.statespec.model import REFINEMENT, Base, CardState
 URGENCIES = ("routine", "elevated", "urgent", "critical")
 
 
-def _named(actor_ref: str, act: str) -> None:
-    if not has_visible_character(actor_ref):
-        raise ValueError(
+def _assert_conn_ready(conn, *, action: str) -> None:
+    """Fail closed with `RuntimeError` when `conn` is closed or in
+    `INERROR`/`ACTIVE`/`UNKNOWN` (#3319). `MagicMock`-compatible."""
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is closed")
+    if getattr(conn, "broken", False) is True:
+        raise RuntimeError(f"{action} refused: database connection is broken")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if _PgTransactionStatus is not None and isinstance(tx_status, _PgTransactionStatus):
+        if tx_status not in (_PG_TX_IDLE, _PG_TX_INTRANS):
+            raise RuntimeError(
+                f"{action} refused: connection transaction_status is "
+                f"{tx_status!r} (expected IDLE or INTRANS)"
+            )
+
+
+@contextmanager
+def _read_snapshot(conn, *, action: str):
+    """Wrap `autocommit=False, IDLE` pre-reads in `REPEATABLE READ, READ ONLY`
+    with zero `IDLE -> INTRANS` leak while preserving caller `INTRANS` and
+    `MagicMock` compatibility (#3319)."""
+    _assert_conn_ready(conn, action=action)
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if (
+        _PgTransactionStatus is not None
+        and isinstance(tx_status, _PgTransactionStatus)
+        and tx_status == _PG_TX_IDLE
+        and getattr(conn, "autocommit", None) is False
+    ):
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    yield
+
+
+def _named(actor_ref: str, act: str) -> str:
+    return require_visible_single_line(
+        actor_ref,
+        empty_message=(
             f"{act} needs a named human: E6.1's ladder ends at 'ratified — "
             "a named human owned it', and an unnamed ratification owns "
-            "nothing")
+            "nothing"
+        ),
+        field="actor_ref",
+    )
 
 
-def _reasoned(reason: str, act: str) -> None:
-    if not has_visible_character(reason):
-        raise ValueError(
+def _reasoned(reason: str, act: str) -> str:
+    return require_visible_single_line(
+        reason,
+        empty_message=(
             f"{act} needs a recorded reason: a blank string is not a reason "
-            "— it is the absence of one wearing the shape of a field")
+            "— it is the absence of one wearing the shape of a field"
+        ),
+        field="reason",
+    )
 
 
 def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
@@ -167,40 +231,8 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     guarantee under concurrency; EXPORT_FORMAT.md says exactly that to the
     reader who has to apply it.
     """
-    _named(actor_ref, "a ratification")
-    _reasoned(reason, "a ratification")
-    if urgency not in URGENCIES:
-        raise ValueError(
-            f"{urgency!r} is not one of U4's ratified bands {URGENCIES!r} — "
-            "an urgency outside the closed vocabulary sets no clock and "
-            "names no band the rest of the machine can read")
-    if not has_visible_character(entity_ref):
-        raise ValueError(
-            "a ratification names the ONE entity the report is about: §5.1's "
-            "U3 resolves exactly one on the confident path, and routing "
-            "traverses from it — an unnamed entity reaches no owner")
-    if not has_visible_character(issue_class):
-        raise ValueError(
-            "a ratification names the issue class: it is what routing "
-            "matches a duty seat against, and a blank one owns nobody")
-    payload = {
-        "issue_class": issue_class,
-        "entities": [entity_ref],
-        "urgency": urgency,
-        "safety_adjacent": bool(safety_adjacent),
-        # AS TYPED. No `.strip()` anywhere on this path, edge to store: a
-        # padded visible reason is lawful and is sealed byte-for-byte the
-        # way the operator wrote it. `reasons.py`'s own law — "refuse or
-        # accept, never silently mutate" — and a guard that quietly
-        # deleted characters out of a sentence about to be sealed would be
-        # the same false record by a politer route.
-        "ratification_reason": reason,
-        # THE ACTOR IS A NAMED HUMAN, never a system job — the whole point
-        # of this act. `route/apply.py` seals `system_job` everywhere the
-        # graph decided; here a person did, and the record must be able to
-        # tell those two apart forever.
-        "_actor": {"type": "human", "ref": actor_ref},
-    }
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _assert_conn_ready(conn, action="triage.ratify.ratify")
     # WHICH base this card is standing in — READ, then re-asserted by the
     # CAS. `commit_action` takes ONE base (it builds `Base(base_now)` and
     # puts that value in the WHERE clause), so a tuple would be a type
@@ -271,6 +303,55 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     # reader meets it, and witnessed in `test_triage_exits.py`.
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            actor_ref = _named(actor_ref, "a ratification")
+            reason = _reasoned(reason, "a ratification")
+            if type(urgency) is not str or urgency not in URGENCIES:
+                raise ValueError(
+                    "urgency must be one of U4's ratified bands "
+                    f"{URGENCIES!r} — an urgency outside the closed vocabulary "
+                    "sets no clock and names no band the rest of the machine "
+                    "can read")
+            if type(safety_adjacent) is not bool:
+                raise ValueError(
+                    "safety_adjacent must be an explicit boolean (True or False)")
+            entity_ref = require_visible_single_line(
+                entity_ref,
+                empty_message=(
+                    "a ratification names the ONE entity the report is about: "
+                    "§5.1's U3 resolves exactly one on the confident path, and "
+                    "routing traverses from it — an unnamed entity reaches no "
+                    "owner"
+                ),
+                field="entity_ref",
+            )
+            issue_class = require_visible_single_line(
+                issue_class,
+                empty_message=(
+                    "a ratification names the issue class: it is what routing "
+                    "matches a duty seat against, and a blank one owns nobody"
+                ),
+                field="issue_class",
+            )
+            payload = {
+                "issue_class": issue_class,
+                "entities": [entity_ref],
+                "urgency": urgency,
+                "safety_adjacent": safety_adjacent,
+                # AS TYPED. No `.strip()` anywhere on this path, edge to store: a
+                # padded visible reason is lawful and is sealed byte-for-byte the
+                # way the operator wrote it. `reasons.py`'s own law — "refuse or
+                # accept, never silently mutate" — and a guard that quietly
+                # deleted characters out of a sentence about to be sealed would be
+                # the same false record by a politer route.
+                "ratification_reason": reason,
+                # THE ACTOR IS A NAMED HUMAN, never a system job — the whole point
+                # of this act. `route/apply.py` seals `system_job` everywhere the
+                # graph decided; here a person did, and the record must be able to
+                # tell those two apart forever.
+                "_actor": {"type": "human", "ref": actor_ref},
+            }
             cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
                         "AND card_id = %s FOR UPDATE", (tenant_id, card_id))
             row = cur.fetchone()
@@ -408,12 +489,16 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
     never had a CHECK — as `ActionRefused`, a `ValueError`; the console
     keeps the overlay's and the escalation's own sentences (`_a_refusal`).
     """
-    _named(actor_ref, "a disposition")
-    _reasoned(reason, "a disposition")
-    with conn.cursor() as cur:
-        cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
-                    "AND card_id = %s", (tenant_id, card_id))
-        row = cur.fetchone()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, action="triage.ratify.dispose_not_campus"):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            actor_ref = _named(actor_ref, "a disposition")
+            reason = _reasoned(reason, "a disposition")
+            cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
+                        "AND card_id = %s", (tenant_id, card_id))
+            row = cur.fetchone()
     if row is None:
         raise ValueError(
             f"card {card_id!r} is not readable in this campus — there is "
