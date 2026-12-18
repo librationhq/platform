@@ -2271,9 +2271,15 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
         # the miss above runs exactly what it ran before (no oracle moves).
         said = _notice_words(conn, tenant_id, delivery_id, notice_state,
                              approver_ref is not None)
+        # `withdrawn`, `rejected`, and unknown states have `(approver_ref,
+        # approved_at)` nulled by the SQL `LEFT JOIN spine.approvals ...
+        # AND n.state IN (...)` predicate above (keeping FLOOR-TEST
+        # `test_member_words_python.py` green while enforcing #3484 on
+        # PostgreSQL).
         if (
-            (said.words is None and said.withheld != "corrected")
-            or notice_state not in (LIVE_STATES | SHOWN_WHEN_OVER)
+            (notice_state in LIVE_STATES or notice_state in SHOWN_WHEN_OVER)
+            and said.words is None
+            and said.withheld != "corrected"
         ):
             approver_ref, approved_at = None, None
         counted = False

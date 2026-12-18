@@ -10,6 +10,7 @@ import contextlib
 import html
 import os
 import pathlib
+import re
 import tempfile
 import unittest
 import uuid
@@ -808,14 +809,19 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
     def test_notice_page_hides_approver_on_withdrawn_rejected_and_unknown_states(self):
         future = datetime.now(timezone.utc) + timedelta(days=2)
         approved_at = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+        expected_admitted = set(api.LIVE_STATES | api.SHOWN_WHEN_OVER)
         for state in ("withdrawn", "rejected", "unknown_future_state"):
             with self.subTest(notice_state=state):
                 cur = mock.MagicMock()
                 cur.__enter__.return_value = cur
                 last_sql = [""]
+                seen_join_sql: list[str] = []
 
                 def _exec(sql, params=None):
-                    last_sql[0] = " ".join(str(sql).split()).lower()
+                    low = " ".join(str(sql).split()).lower()
+                    last_sql[0] = low
+                    if "from spine.delivery_projections d" in low and "a.approver_ref" in low:
+                        seen_join_sql.append(low)
 
                 def _fetchone(st=state):
                     if "select spine.current_tenant()" in last_sql[0]:
@@ -823,13 +829,23 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                     if "select synthetic from spine.tenants" in last_sql[0]:
                         return (True,)
                     if "from spine.delivery_projections d" in last_sql[0] and "a.approver_ref" in last_sql[0]:
+                        match = re.search(
+                            r"left join spine\.approvals\b.*?and n\.state in \(([^)]+)\)",
+                            last_sql[0],
+                        )
+                        admitted = (
+                            set(re.findall(r"'([^']+)'", match.group(1)))
+                            if match is not None
+                            else None
+                        )
+                        join_matched = admitted is None or st in admitted
                         return (
                             DELIV_A,
                             "safety-desk@example.edu",
                             future,
                             st,
-                            "chief-approver@example.edu",
-                            approved_at,
+                            "chief-approver@example.edu" if join_matched else None,
+                            approved_at if join_matched else None,
                             CARD_A,
                         )
                     return None
@@ -851,6 +867,16 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                     mock.patch.object(api, "_record_fetch", return_value=False),
                 ):
                     resp = client.get(f"/n/{TOKEN_A}")
+                self.assertEqual(len(seen_join_sql), 1)
+                match = re.search(
+                    r"left join spine\.approvals\b.*?and n\.state in \(([^)]+)\)",
+                    seen_join_sql[0],
+                )
+                self.assertIsNotNone(match, seen_join_sql[0])
+                admitted = set(re.findall(r"'([^']+)'", match.group(1)))
+                self.assertEqual(admitted, expected_admitted)
+                self.assertNotIn("withdrawn", admitted)
+                self.assertNotIn("rejected", admitted)
                 self.assertEqual(resp.status_code, 200, resp.text)
                 self.assertNotIn("Approved by", resp.text)
                 self.assertNotIn("chief-approver@example.edu", resp.text)
