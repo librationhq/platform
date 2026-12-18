@@ -134,11 +134,11 @@ def _check_snapshot_connection(cur) -> tuple[str, object]:
         return "idle", conn
     if type(tx_status) is _PgTransactionStatus and tx_status is _TX_INTRANS:
         return "intrans", conn
-    status_label = (
-        tx_status.name
-        if type(tx_status) is _PgTransactionStatus
-        else type(tx_status).__name__
-    )
+    status_label = type(tx_status).__name__
+    for member in _PgTransactionStatus:
+        if tx_status is member:
+            status_label = member.name
+            break
     raise RuntimeError(
         f"routing read refused: connection transaction_status is "
         f"{status_label} (expected IDLE or INTRANS)"

@@ -316,7 +316,8 @@ class Batch56GRouteResolveLivePG18Test(unittest.TestCase):
                     routing_edge_types(cur_err, bad_ont)
         c_err.rollback()
 
-        # 4. Terminated backend propagates OperationalError unmasked (not ValueError)
+        # 4. Terminated backend propagates OperationalError unmasked (not ValueError):
+        #    (a) autocommit=True (IDLE -> conn.transaction() path)
         c_kill = self._app_conn(tenant_id=T1, autocommit=True)
         with c_kill.cursor() as cur_kill:
             cur_kill.execute("SELECT pg_backend_pid()")
@@ -333,6 +334,40 @@ class Batch56GRouteResolveLivePG18Test(unittest.TestCase):
                     calendar_window="business_hours",
                     now=NOW,
                 )
+
+        #    (b) caller-owned INTRANS (autocommit=False, SELECT 1 -> INTRANS):
+        #        bypasses conn.transaction() BEGIN and executes
+        #        SELECT spine.current_tenant() directly inside
+        #        _assert_live_session_tenant(), proving unmasked
+        #        psycopg.OperationalError propagation on live PG18 for both
+        #        resolve() and _release_in_force().
+        for entry in ("resolve", "_release_in_force"):
+            with self.subTest(intrans_terminated=entry):
+                c_kill_tx = self._app_conn(tenant_id=T1, autocommit=False)
+                with c_kill_tx.cursor() as cur_kill_tx:
+                    cur_kill_tx.execute("SELECT 1, pg_backend_pid()")
+                    _, victim_tx_pid = cur_kill_tx.fetchone()
+                    self.assertEqual(
+                        c_kill_tx.info.transaction_status,
+                        TransactionStatus.INTRANS,
+                    )
+                    with self.su.cursor() as scur:
+                        scur.execute(
+                            "SELECT pg_terminate_backend(%s)", (victim_tx_pid,)
+                        )
+                    with self.assertRaises(psycopg.OperationalError):
+                        if entry == "resolve":
+                            resolve(
+                                cur_kill_tx,
+                                tenant_id=T1,
+                                issue_class=CLASS,
+                                entities=[self.ASSET_MAIN],
+                                urgency="critical",
+                                calendar_window="business_hours",
+                                now=NOW,
+                            )
+                        else:
+                            _release_in_force(cur_kill_tx, T1)
 
     def test_pg18_3594_intrans_rc_concurrent_backup_insert_not_observed_mid_resolve(
         self,

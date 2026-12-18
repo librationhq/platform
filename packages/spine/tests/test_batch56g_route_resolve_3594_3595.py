@@ -550,6 +550,42 @@ class Issue3594ConnectionContractAndSingleBackupWalkTest(unittest.TestCase):
             with _read_snapshot(cur_bare):
                 pass
 
+    def test_forged_transaction_status_instances_fail_closed_with_runtime_error(self):
+        """Forged `int.__new__(TransactionStatus, v)` lacks `_name_` and must
+        fail closed with `RuntimeError` (never uncaught `AttributeError`) across
+        all entry points with zero SQL."""
+        for raw_val in (0, 2, 999):
+            with self.subTest(forged_val=raw_val):
+                forged = int.__new__(TransactionStatus, raw_val)
+                conn = _FakeConn56G(initial_status=forged)
+                with conn.cursor() as cur:
+                    with self.assertRaises(RuntimeError) as caught_res:
+                        self._call_resolve(cur)
+                    self.assertIn("TransactionStatus", str(caught_res.exception))
+                    with self.assertRaises(RuntimeError):
+                        _release_in_force(cur, TENANT_A)
+                    with self.assertRaises(RuntimeError):
+                        routing_edge_types(cur, ONT)
+                    with self.assertRaises(RuntimeError):
+                        with _read_snapshot(cur):
+                            pass
+                self.assertEqual(conn.executed, [])
+
+        # Control: genuine non-IDLE/INTRANS enum members still report their member name
+        for member in (
+            TransactionStatus.INERROR,
+            TransactionStatus.ACTIVE,
+            TransactionStatus.UNKNOWN,
+        ):
+            with self.subTest(member=member.name):
+                conn = _FakeConn56G(initial_status=member)
+                with conn.cursor() as cur:
+                    with self.assertRaises(RuntimeError) as caught:
+                        with _read_snapshot(cur):
+                            pass
+                self.assertIn(member.name, str(caught.exception))
+                self.assertEqual(conn.executed, [])
+
     def test_routing_edge_types_checks_snapshot_health_before_ontology_validation(self):
         bad_onts = (None, 123, _AlwaysEqStr(ONT), "ont\x00bad", "ont\ud800bad")
         unhealthy_conns = (
