@@ -26,21 +26,32 @@ decoration.
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import contextmanager
 import dataclasses
 import json
 import math
 
-from packages.spine.reasons import has_visible_character
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.resolve import Assignment, RoutingException, resolve
 from packages.spine.statespec.model import (
     Aud, Base, CardState, INTERNAL_ACTIONS, NOTICE_IN_FLIGHT, Notice,
     NoticeObj, OVERLAY_LIVE, Overlay, Protect, Resolve, REFINEMENT,
     TERMINALS, actions, live_notice, obligations_met)
 from packages.spine.store.fold import HUMAN_ACT_LITERALS
-from packages.spine.tenancy import (
-    _canonical as _canonical_tenant_id,
-    assert_session_tenant,
-)
+from packages.spine.tenancy import assert_session_tenant
 
 _HUMAN_ACTOR = "human"
 _ACTOR_TYPES = frozenset({_HUMAN_ACTOR, "ai_run", "system_job"})
@@ -80,7 +91,8 @@ def _intake_distress_engaged(cur, tenant_id: str, card_id: str,
     probe `_an_alarm_waits` immediately before the committing write (#842,
     #2581). Kept in `route/apply.py` so routing never imports `understand`
     (§5.2) (#2471, #2581)."""
-    tenant_id = _canonical_tenant_id(tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     if not lock:
         if check_door:
             cur.execute(
@@ -204,6 +216,8 @@ def _real_state(cur, tenant_id, card_id) -> CardState | None:
     audiences by tuple position, the store by `audience_idx`), and the
     escalation axis as the column OR an open task — U11e's `_real_state`
     reading, whose open-task half 0115's CHECK cannot see."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     cur.execute("SELECT base, resolve, protect, overlay, prior_terminal, "
                 "stale_pending FROM spine.cards WHERE tenant_id = %s "
                 "AND card_id = %s FOR NO KEY UPDATE", (tenant_id, card_id))
@@ -302,6 +316,8 @@ def alarm_waits_for(cur, tenant_id, card_id) -> bool:
     committed rows. The act calls it under the door's lock
     (`_an_alarm_waits`); the seat's holds read calls it with no lock
     (`waiting_alarm_holds`)."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     cur.execute(_ALARM_WAITS_SQL, (tenant_id, card_id))
     return cur.fetchone()[0]
 
@@ -315,6 +331,8 @@ def waiting_alarm_holds(cur, tenant_id, card_id, overlay, base) -> bool:
     rows only: for the moment a door has written her row and not committed
     it (milliseconds), the read cannot see it, while the act, which asks for
     the door's lock, answers busy."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     return (card_can_hold(overlay, base)
             and alarm_waits_for(cur, tenant_id, card_id))
 
@@ -381,7 +399,8 @@ def _an_alarm_waits(cur, tenant_id, card_id) -> bool | None:
     """Under the card's lock, inside the act's transaction: whether an alarm
     for a report on this card waits in the web door's queue. None when the
     door's channel lock cannot be had at once (a door is writing now)."""
-    tenant_id = _canonical_tenant_id(tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     cur.execute("SELECT pg_try_advisory_xact_lock_shared(hashtext(%s))",
                 (f"{tenant_id}:member_web",))
     if not cur.fetchone()[0]:
@@ -569,6 +588,7 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
     the same hole. `triage/ratify.py` is that writer today, and it is
     the only one.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if type(action_name) is not str:
         raise ValueError(
             f"action_name must be exact str, got {type(action_name).__name__}")
@@ -592,6 +612,7 @@ def commit_action(conn, tenant_id, card_id, action_name, payload,
             # the card is READ WHOLE now — slots and notices are sets — so
             # the session must be able to see this tenant (tenancy.py).
             assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
             before = _real_state(cur, tenant_id, card_id)
             expected = (expect_base if expect_resolve is None
                         else (expect_base, expect_resolve))
@@ -957,6 +978,8 @@ def _write(cur, tenant_id, card_id, action_name, before, after,
            implicated_refs, added):
     """Write `after` over `before`: the five scalar axes in one statement,
     then each appended owed slot."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     # `implicated_refs=None` means DO NOT TOUCH — the COALESCE keeps one
     # static statement. The only caller passing a value is the elevated
     # refusal (0038): the scope rides the same transaction as the state
@@ -991,17 +1014,87 @@ def _actor(ref: str) -> dict:
     return {"_actor": {"type": "system_job", "ref": ref}}
 
 
+@contextmanager
+def _read_snapshot(conn):
+    """Run a read inside ONE atomic snapshot without leaking an open
+    transaction (#3315).
+
+    - ``closed`` or ``broken`` truthy exact ``bool``/``int`` (e.g. ``True``,
+      ``1``): fails closed with ``RuntimeError``.
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on both normal return and exception.
+    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True`` + ``IDLE``:
+      runs directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles where ``tx_status`` is ``None`` or a
+      ``unittest.mock`` object: runs directly on ``conn``.
+    - Any other ``transaction_status`` value (including ``INERROR``, ``ACTIVE``,
+      ``UNKNOWN``, raw ``bool``/``int``/``str``, or unknown types): fails
+      closed with ``RuntimeError``.
+    """
+    closed = getattr(conn, "closed", False)
+    closed_type = type(closed)
+    if (closed_type is bool or closed_type is int) and closed:
+        raise RuntimeError(
+            "elevated-card read refused: connection is closed"
+        )
+    broken = getattr(conn, "broken", False)
+    broken_type = type(broken)
+    if (broken_type is bool or broken_type is int) and broken:
+        raise RuntimeError(
+            "elevated-card read refused: connection is broken"
+        )
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if tx_status is None or type(tx_status).__module__ == "unittest.mock":
+        yield
+        return
+    if (
+        _PgTransactionStatus is None
+        or type(tx_status) is bool
+        or not isinstance(tx_status, _PgTransactionStatus)
+    ):
+        raise RuntimeError(
+            f"elevated-card read refused: connection transaction_status is "
+            f"{tx_status!r} (expected psycopg TransactionStatus IDLE or INTRANS)"
+        )
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False) is True:
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"elevated-card read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
+
+
 def _card_is_elevated(conn, tenant_id, card_id) -> bool:
     """CARD-scoped, the same aggregation the queue uses. 0016 was
     written against the mixed-scope defect — a card judged by its
     representative row while a sibling report was elevated — and that
     defect must not be rebuilt here: a card's shield is `bool_or` over
     ALL its reports."""
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT bool_or(shield_level = 'elevated') FROM spine.reports "
-            "WHERE tenant_id = %s AND card_id = %s", (tenant_id, card_id))
-        row = cur.fetchone()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            cur.execute(
+                "SELECT bool_or(shield_level = 'elevated') FROM spine.reports "
+                "WHERE tenant_id = %s AND card_id = %s",
+                (tenant_id, card_id),
+            )
+            row = cur.fetchone()
     return bool(row and row[0])
 
 
@@ -1055,6 +1148,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     # same transaction that resolves and commits the route, closing inter-tx
     # TOCTOU between callers (`walk._advance_to_triaged`, `worker._route_ratified`,
     # or direct callers) and `route_card` (#2471).
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if type(issue_class) is not str:
         raise ValueError(
             f"route_card issue_class must be exact str, got "
@@ -1074,7 +1168,7 @@ def route_card(conn, *, tenant_id: str, card_id: str, issue_class: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
-            tenant_id = _canonical_tenant_id(tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
             # Lock `spine.cards FOR UPDATE` and check non-door distress first,
             # then run read-only `resolve()` (and `_card_is_elevated()`) BEFORE
             # probing the shared `member_web` door lock (#842, #2581) so 911
@@ -1228,26 +1322,43 @@ def override(conn, *, tenant_id: str, card_id: str, owner_ref: str,
     route seal" would find this payload and refuse a card whose leaf is
     two rows back.
     """
-    if not has_visible_character(reason):
-        raise ValueError(
-            "an override needs a recorded reason: §5.2 says the override "
-            "IS recorded with one, and a blank string is not a reason — it "
-            "is the absence of one wearing the shape of a field")
-    if not has_visible_character(actor_ref):
-        raise ValueError(
-            "an override needs a named human: 'a human can always "
-            "override' is only a governance fact if the record says WHICH")
-    if not has_visible_character(owner_ref):
-        raise ValueError(
-            "an override places the card ON a named desk: a blank owner_ref "
-            "would seal a placement owned by nobody into an unrepairable "
-            "record — the same absence-wearing-a-field's-shape this function "
-            "already refuses in a reason")
-    payload = {
-        "owner_ref": owner_ref,
-        "override_reason": reason,
-        "overrides": "routing_exception",
-        "_actor": {"type": _HUMAN_ACTOR, "ref": actor_ref},
-    }
-    commit_action(conn, tenant_id, card_id, "manual_route", payload,
-            expect_base="routing_exception")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with conn.transaction():
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+        card_id = require_canonical_uuid(card_id, field="card_id")
+        require_visible_single_line(
+            reason,
+            empty_message=(
+                "an override needs a recorded reason: §5.2 says the override "
+                "IS recorded with one, and a blank string is not a reason — it "
+                "is the absence of one wearing the shape of a field"
+            ),
+            field="reason",
+        )
+        require_visible_single_line(
+            actor_ref,
+            empty_message=(
+                "an override needs a named human: 'a human can always "
+                "override' is only a governance fact if the record says WHICH"
+            ),
+            field="actor_ref",
+        )
+        require_visible_single_line(
+            owner_ref,
+            empty_message=(
+                "an override places the card ON a named desk: a blank owner_ref "
+                "would seal a placement owned by nobody into an unrepairable "
+                "record — the same absence-wearing-a-field's-shape this function "
+                "already refuses in a reason"
+            ),
+            field="owner_ref",
+        )
+        payload = {
+            "owner_ref": owner_ref,
+            "override_reason": reason,
+            "overrides": "routing_exception",
+            "_actor": {"type": _HUMAN_ACTOR, "ref": actor_ref},
+        }
+        commit_action(conn, tenant_id, card_id, "manual_route", payload,
+                expect_base="routing_exception")

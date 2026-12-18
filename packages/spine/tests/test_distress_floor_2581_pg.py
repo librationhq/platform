@@ -915,17 +915,35 @@ class DistressFloor2581LivePg(unittest.TestCase):
                     )
                     # 3. route_card
                     cb = []
-                    routed = route_card(
-                        hex_conn,
-                        tenant_id=spelling,
-                        card_id=c_route,
-                        issue_class="access.entrance",
-                        entities=["entr-aspen-west"],
-                        urgency="routine",
-                        calendar_window="business_hours",
-                        now=FIXED_NOW,
-                        on_distress=lambda: cb.append(True),
-                    )
+                    if label == "urn_uuid":
+                        # #3315: route_card canonicalizes tenant_id via
+                        # require_canonical_uuid and refuses urn:uuid: cleanly
+                        # with ValueError (never raw 22P02 or lock-key drift).
+                        routed = None
+                        with self.assertRaises(ValueError):
+                            route_card(
+                                hex_conn,
+                                tenant_id=spelling,
+                                card_id=c_route,
+                                issue_class="access.entrance",
+                                entities=["entr-aspen-west"],
+                                urgency="routine",
+                                calendar_window="business_hours",
+                                now=FIXED_NOW,
+                                on_distress=lambda: cb.append(True),
+                            )
+                    else:
+                        routed = route_card(
+                            hex_conn,
+                            tenant_id=spelling,
+                            card_id=c_route,
+                            issue_class="access.entrance",
+                            entities=["entr-aspen-west"],
+                            urgency="routine",
+                            calendar_window="business_hours",
+                            now=FIXED_NOW,
+                            on_distress=lambda: cb.append(True),
+                        )
                     # 4. _seal_pipeline
                     sealed_distress = P._seal_pipeline(
                         hex_conn,
@@ -954,12 +972,13 @@ class DistressFloor2581LivePg(unittest.TestCase):
                         (T_HEX, drafted["notice_id"]),
                     )
                     u_d, sa_d, tid_d = cur.fetchone()
-                    cur.execute(
-                        "SELECT payload FROM spine.event_staging "
-                        "WHERE tenant_id = %s AND card_id = %s AND literal = 'route.resolved'",
-                        (T_HEX, c_route),
-                    )
-                    route_payload = cur.fetchone()[0]
+                    if routed is not None:
+                        cur.execute(
+                            "SELECT payload FROM spine.event_staging "
+                            "WHERE tenant_id = %s AND card_id = %s AND literal = 'route.resolved'",
+                            (T_HEX, c_route),
+                        )
+                        route_payload = cur.fetchone()[0]
                     cur.execute(
                         "SELECT payload FROM spine.event_staging "
                         "WHERE tenant_id = %s AND card_id = %s AND literal = 'understand.pipeline_completed'",
@@ -970,9 +989,12 @@ class DistressFloor2581LivePg(unittest.TestCase):
                 if nid is not None:
                     self.assertEqual((u_c, sa_c, tid_c), ("critical", True, "ordinary.critical"))
                 self.assertEqual((u_d, sa_d, tid_d), ("critical", True, "ordinary.critical"))
-                self.assertIsInstance(routed, Assignment)
-                self.assertEqual(cb, [True])
-                self.assertIs(route_payload.get("intake_distress"), True)
+                if routed is not None:
+                    self.assertIsInstance(routed, Assignment)
+                    self.assertEqual(cb, [True])
+                    self.assertIs(route_payload.get("intake_distress"), True)
+                else:
+                    self.assertEqual(cb, [])
                 self.assertIs(sealed_distress, True)
                 self.assertIs(seal_payload.get("clarify_responder_only"), True)
                 self.assertEqual(self._advisory_locks_held(hex_conn), 0)
