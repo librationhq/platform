@@ -2272,10 +2272,9 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
         said = _notice_words(conn, tenant_id, delivery_id, notice_state,
                              approver_ref is not None)
         # `withdrawn`, `rejected`, and unknown states have `(approver_ref,
-        # approved_at)` nulled by the SQL `LEFT JOIN spine.approvals ...
-        # AND n.state IN (...)` predicate above (keeping FLOOR-TEST
-        # `test_member_words_python.py` green while enforcing #3484 on
-        # PostgreSQL).
+        # approved_at)` nulled by the SQL approvals-join `AND n.state IN (...)`
+        # predicate above (keeping FLOOR-TEST `test_member_words_python.py`
+        # green while enforcing #3484 on PostgreSQL).
         if (
             (notice_state in LIVE_STATES or notice_state in SHOWN_WHEN_OVER)
             and said.words is None
