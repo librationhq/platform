@@ -152,7 +152,8 @@ from packages.spine.reasons import (
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.tenancy import assert_session_tenant
 
-_ACTOR_TYPES = ("human", "ai_run", "system_job")
+_HUMAN_ACTOR = "human"
+_ACTOR_TYPES = (_HUMAN_ACTOR, "ai_run", "system_job")
 _ONE_DAY = timedelta(days=1)
 
 
@@ -313,7 +314,7 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
-                actor_type: str = "human", require_due: bool = False,
+                actor_type: str = _HUMAN_ACTOR, require_due: bool = False,
                 due_before=None) -> dict:
     tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
     _inspect_conn_status(conn)
