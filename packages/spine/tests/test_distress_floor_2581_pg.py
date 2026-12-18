@@ -697,7 +697,10 @@ class DistressFloor2581LivePg(unittest.TestCase):
                 }
             ),
         )
-        self._q(
+        # Fixture setup only: 0162's intake_overflow_guard forbids non-superuser
+        # inserts of pre-drained rows; runtime distress-floor reads stay on spine_app.
+        self._admin_q(
+            T1,
             "INSERT INTO spine.intake_overflow (tenant_id, payload, priority, drained_at) "
             "VALUES (%s, %s, 'tripwire_lexicon', now())",
             T1,

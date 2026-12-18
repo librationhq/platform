@@ -130,6 +130,14 @@ class _FakeCursor:
         if "FROM spine.checkpoints" in q:
             self._rows = list(self._conn.checkpoint_rows)
             return
+        if q.startswith(
+            "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
+        ):
+            self._rows = [({"cap": 150},)]
+            return
+        if "FROM spine.impact_snapshots" in q:
+            self._rows = [(0, False)]
+            return
         raise AssertionError(f"unexpected SQL executed: {q}")
 
     def fetchone(self):
@@ -525,28 +533,32 @@ class TestVerifyExportForTerminalSeal(unittest.TestCase):
         self.assertFalse(verdict_red.ok)
         self.assertEqual(proved_red, set())
 
-    def test_export_card_and_export_card_scoped_signatures_and_behavior_untouched(self):
+    def test_export_card_and_export_card_scoped_have_zero_bypass_knobs_and_snapshot_read(self):
         sig_full = inspect.signature(proof_export.export_card)
         sig_scoped = inspect.signature(proof_export.export_card_scoped)
-        self.assertEqual(
-            list(sig_full.parameters.keys()),
-            ["conn", "tenant_id", "card_id"],
-        )
-        self.assertEqual(
-            list(sig_scoped.parameters.keys()),
-            ["conn", "tenant_id", "card_id"],
-        )
+        expected_params = [
+            "conn",
+            "tenant_id",
+            "card_id",
+            "dual_control_request_id",
+            "dual_control_now",
+            "dual_control_zone",
+            "executed_by_ref",
+        ]
+        self.assertEqual(list(sig_full.parameters.keys()), expected_params)
+        self.assertEqual(list(sig_scoped.parameters.keys()), expected_params)
 
-        # export_card still reads directly with zero send_policy / impact_snapshots
-        # queries and without opening a REPEATABLE READ transaction.
+        # Under-cap export_card reads inside ONE REPEATABLE READ READ ONLY snapshot
+        # and returns IDLE without dual-control consumption.
         conn = _FakeConn(autocommit=True, tx_status=TransactionStatus.IDLE)
         bundle = proof_export.export_card(conn, tenant_id=TENANT, card_id=CARD)
         self.assertEqual(bundle["format_version"], FORMAT_VERSION)
         self.assertEqual(len(bundle["events"]), 1)
         self.assertEqual(len(bundle["card_merkle"]), 1)
         self.assertEqual(len(bundle["checkpoints"]), 1)
-        self.assertEqual(conn.tx_entered, 0)
-        self.assertEqual(conn.readonly_snapshot_set, 0)
+        self.assertEqual(conn.tx_entered, 1)
+        self.assertEqual(conn.readonly_snapshot_set, 1)
+        self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
 
     def test_worker_module_wires_terminal_to_verify_export_for_terminal_seal(self):
         self.assertIs(

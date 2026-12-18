@@ -789,13 +789,23 @@ class Issue3242ReadHandoffsScopeTest(unittest.TestCase):
     """#3242 [P2]: read_handoffs() must require exact type(scope) is str."""
 
     def test_stateful_str_subclass_scope_rejected_before_db(self):
-        conn = _MiniConn(lambda sql, params: (_ for _ in ()).throw(
-            AssertionError(f"DB must not be queried for str-subclass scope: {sql}")))
+        def handler(sql, params):
+            if sql == "SHOW transaction_isolation":
+                return ("read committed",)
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_ID,)
+            raise AssertionError(f"Business SQL must not be queried for str-subclass scope: {sql}")
+
+        conn = _MiniConn(handler)
         with self.assertRaises(handoff.HandoffRefused) as caught:
             handoff.read_handoffs(conn, tenant_id=TENANT_ID, scope=_FlipScopeStr())
         self.assertEqual(caught.exception.code, "invalid_body")
         self.assertEqual(caught.exception.status, 422)
-        self.assertEqual(conn.queries, [])
+        self.assertEqual(
+            [sql for sql, _ in conn.queries],
+            ["SHOW transaction_isolation", "SELECT spine.current_tenant()"],
+        )
+        self.assertEqual(conn.writes, [])
 
     def test_exact_str_open_and_all_scopes_work(self):
         def handler(sql, params):

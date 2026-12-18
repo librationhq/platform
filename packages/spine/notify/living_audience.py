@@ -110,6 +110,11 @@ class _Unobservable(Exception):
 def exceeds_guard(*, changed: int, baseline: int) -> bool:
     """Row 6 in integers, strict: equality never parks. With nobody
     approved (baseline 0), any change parks."""
+    if (type(changed) is not int or type(baseline) is not int
+            or changed < 0 or baseline < 0):
+        raise ValueError(
+            "changed and baseline must be non-negative integers"
+        )
     return changed * _Q > baseline * _P or changed > _ABSOLUTE
 
 

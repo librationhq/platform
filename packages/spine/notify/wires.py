@@ -48,6 +48,8 @@ TOO_SLOW = ("worker: the SMS wire's total deadline plus the beat's send budget i
 
 
 def _port(value: str) -> int | None:
+    if type(value) is not str:
+        return None
     if not (0 < len(value) <= 5 and value.isascii() and value.isdigit()):
         return None
     port = int(value)
