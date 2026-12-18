@@ -341,12 +341,20 @@ class Batch54YCorePgTest(unittest.TestCase):
         })
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO spine.intake_overflow (tenant_id, payload, priority, drained_at) "
-                "VALUES (%s, %s::jsonb, %s, CASE WHEN %s THEN clock_timestamp() ELSE NULL END) "
+                "INSERT INTO spine.intake_overflow (tenant_id, payload, priority) "
+                "VALUES (%s, %s::jsonb, %s) "
                 "RETURNING overflow_id::text",
-                (T1, payload, priority, drained),
+                (T1, payload, priority),
             )
-            return cur.fetchone()[0]
+            overflow_id = cur.fetchone()[0]
+            if drained:
+                # 0162 forbids spine_app from inserting pre-drained rows; drain via UPDATE.
+                cur.execute(
+                    "UPDATE spine.intake_overflow SET drained_at = clock_timestamp() "
+                    "WHERE tenant_id = %s AND overflow_id = %s",
+                    (T1, overflow_id),
+                )
+            return overflow_id
 
     def _delete_overflow(self, overflow_id: str) -> None:
         """Test-only cleanup via superuser (spine_app has no DELETE on intake_overflow)."""
