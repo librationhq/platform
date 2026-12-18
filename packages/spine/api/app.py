@@ -44,6 +44,7 @@ from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_serializer, model_validator)
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Match
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
@@ -314,11 +315,9 @@ def _report_form_available(request: Request) -> bool:
 def _head_response(request: Request, response: Response) -> Response:
     if request.method != "HEAD":
         return response
-    return Response(
-        b"",
-        status_code=response.status_code,
-        headers=dict(response.headers),
-    )
+    head = Response(b"", status_code=response.status_code)
+    head.raw_headers = list(response.raw_headers)
+    return head
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -1053,6 +1052,8 @@ def _is_form_urlencoded_utf8(headers) -> bool:
         return False
     raw = values[0]
     if type(raw) is not str or not raw.isascii():
+        return False
+    if any((ord(c) < 0x20 and c != "\t") or ord(c) == 0x7F for c in raw):
         return False
     parts = raw.split(";")
     media = str.strip(parts[0], " \t").lower()
@@ -2271,9 +2272,8 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
         said = _notice_words(conn, tenant_id, delivery_id, notice_state,
                              approver_ref is not None)
         if (
-            (notice_state in LIVE_STATES or notice_state in SHOWN_WHEN_OVER)
-            and said.words is None
-            and said.withheld != "corrected"
+            (said.words is None and said.withheld != "corrected")
+            or notice_state not in (LIVE_STATES | SHOWN_WHEN_OVER)
         ):
             approver_ref, approved_at = None, None
         counted = False
@@ -3000,6 +3000,51 @@ CONSOLE_DIST = pathlib.Path(__file__).resolve().parents[3] / "web" / "dist"
 _MACHINE_PREFIXES = ("api", "webhooks")
 
 
+def _prior_partial_methods(
+    routes, scope, current_route, stop_endpoint
+) -> tuple[object | None, list[str]]:
+    """Collect allowed HTTP methods from routes registered ahead of
+    `console_spa` that partially matched `scope` (`Match.PARTIAL`), so a
+    `HEAD` request to an existing non-`HEAD` route returns 405 + `Allow`
+    instead of falling through to the SPA catch-all (#3456)."""
+    first_endpoint = None
+    allowed: list[str] = []
+    for route in routes:
+        if route is current_route or getattr(route, "endpoint", None) is stop_endpoint:
+            break
+        candidates = (
+            route.effective_route_contexts()
+            if callable(getattr(route, "effective_route_contexts", None))
+            else (route,)
+        )
+        for candidate in candidates:
+            if (
+                candidate is current_route
+                or getattr(candidate, "endpoint", None) is stop_endpoint
+            ):
+                return first_endpoint, allowed
+            match, child_scope = candidate.matches(scope)
+            if match != Match.PARTIAL:
+                continue
+            target_route = getattr(candidate, "starlette_route", None) or candidate
+            methods = getattr(target_route, "methods", None) or getattr(
+                candidate, "methods", None
+            )
+            if not methods:
+                continue
+            if first_endpoint is None:
+                first_endpoint = child_scope.get("endpoint") or getattr(
+                    target_route, "endpoint", None
+                )
+            ordered = (
+                sorted(methods) if isinstance(methods, (set, frozenset)) else methods
+            )
+            for method in ordered:
+                if method not in allowed:
+                    allowed.append(method)
+    return first_endpoint, allowed
+
+
 def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
     """Serve `web/dist` from this process: the hashed assets, then the SPA
     shell for every client-routed path.
@@ -3038,7 +3083,7 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         methods=["GET", "HEAD"],
         include_in_schema=False,
     )
-    def console_spa(spa_path: str) -> FileResponse:
+    def console_spa(spa_path: str, request: Request) -> FileResponse:
         """The SPA shell for a client-routed path — `/console`,
         `/emergency-help`, and deep links like `/console/cards/{id}` that
         TanStack Router resolves in the browser. Typed into the address bar
@@ -3049,6 +3094,23 @@ def mount_console(target: FastAPI, dist: pathlib.Path) -> None:
         would describe every path in the world as an endpoint, and D-003's
         generated-TS seam reads that document.
         """
+        # #3456: Because `console_spa` accepts HEAD, Starlette dispatches
+        # `HEAD` on earlier routes that do not declare `HEAD` (e.g. `@app.get`
+        # / `@app.post`) here as `Match.FULL` instead of stopping at their
+        # `Match.PARTIAL`. Scan earlier routes first and restore 405 + `Allow`.
+        if request.method == "HEAD":
+            first_endpoint, allowed = _prior_partial_methods(
+                request.app.routes,
+                request.scope,
+                request.scope.get("route"),
+                console_spa,
+            )
+            if allowed:
+                request.scope["endpoint"] = first_endpoint
+                raise HTTPException(
+                    status_code=405,
+                    headers={"Allow": ", ".join(allowed)},
+                )
         # `{spa_path:path}` arrives WITHOUT its leading slash, so the first
         # NON-EMPTY segment is the whole test — and it is `==`-then-prefix
         # rather than `startswith("api/")` so bare `/api` is refused too.

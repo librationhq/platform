@@ -12,8 +12,11 @@ triggers, FKs, and FORCE RLS policies):
      - Subsequent legitimate `_record_fetch(conn, T1, DELIV_A, CARD_A)` returns
        `True`, increments `fetch_count` to `1`, and stages `delivery.page_fetched`
        onto `CARD_A`.
-     - A page-less delivery (`page_token IS NULL`) returns `False`, leaves
-       `fetch_count == 0`, and stages 0 `delivery.page_fetched` rows.
+     - An unknown `delivery_id` returns `False`, leaves existing deliveries
+       untouched, and stages 0 `delivery.page_fetched` rows. (Live PG18
+       enforces `page_token NOT NULL` via migration `0073`, while the offline
+       SQL witness in `test_post3325_api_app_55h_55l.py` pins
+       `AND d.page_token IS NOT NULL` as defense-in-depth.)
   2. #3484 (`notice_page`, `_notice_html`):
      - Under restricted `spine_app`, `GET /n/{token}` for same-card non-`ride_back`
        approvals that fail `verified_signed_words()` (`BrokenSeal`, `ForeignSeal`,
@@ -124,7 +127,7 @@ class Post3325ApiApp55H55LLivePg(npc._Witness, unittest.TestCase):
         snap_id: str,
         art: dict,
         *,
-        digest: str | None = None,
+        digest: bytes | None = None,
     ) -> str:
         with self.conn.cursor() as cur:
             cur.execute(
@@ -144,10 +147,12 @@ class Post3325ApiApp55H55LLivePg(npc._Witness, unittest.TestCase):
             )
             return cur.fetchone()[0]
 
-    def test_3482_record_fetch_rejects_cross_card_and_null_page_token_under_spine_app(self):
+    def test_3482_record_fetch_rejects_cross_card_and_missing_under_spine_app(self):
         """#3482: _record_fetch must reject mismatched (DELIV_A, CARD_B) and
-        page_token IS NULL under live PG18 spine_app without burning CARD_A's
-        one-shot fetch_count == 1 seal or forging events onto CARD_B."""
+        missing delivery_id under live PG18 spine_app without burning CARD_A's
+        one-shot fetch_count == 1 seal or forging events onto CARD_B. (Live PG18
+        enforces page_token NOT NULL via migration 0073; the offline SQL witness
+        pins AND d.page_token IS NOT NULL as defense-in-depth.)"""
         card_a, notice_a = self._drafted("pg-3482-card-a")
         card_b, _notice_b = self._drafted("pg-3482-card-b")
         self.assertNotEqual(card_a, card_b)
@@ -225,7 +230,7 @@ class Post3325ApiApp55H55LLivePg(npc._Witness, unittest.TestCase):
             cur.execute(NEWEST_SNAPSHOT, (T1, card_b, False))
             snap_b = str(cur.fetchone()[0])
         art_b = rendering_artifact(self.conn, tenant_id=T1, snapshot_id=snap_b, notice_id=notice_broken)
-        appr_broken = self._insert_approval(card_b, snap_b, art_b, digest="0" * 64)
+        appr_broken = self._insert_approval(card_b, snap_b, art_b, digest=b"\x00" * 32)
         with self.conn.cursor() as cur:
             cur.execute(
                 "UPDATE spine.notices SET state = 'notice_active', approval_id = %s, "
@@ -359,13 +364,27 @@ class Post3325ApiApp55H55LLivePg(npc._Witness, unittest.TestCase):
 
         self.client.cookies.clear()
         with mock.patch.object(app_mod, "_conn", self._spine_app_conn):
-            for label, tok in (
-                ("BrokenSeal", tok_broken),
-                ("ForeignSeal", tok_foreign),
-                ("LegacySeal", tok_legacy),
-                ("MalformedSeal", tok_mal),
-                *terminal_tokens,
+            for label, tok, expected_cls in (
+                ("BrokenSeal", tok_broken, "(seal)"),
+                ("ForeignSeal", tok_foreign, "(belt)"),
+                ("LegacySeal", tok_legacy, "(legacy)"),
+                ("MalformedSeal", tok_mal, "(malformed)"),
             ):
+                with self.subTest(case=label):
+                    with self.assertLogs(APP_LOG, level="ERROR") as log_cm:
+                        resp = self.client.get(f"/n/{tok}")
+                    self.assertTrue(
+                        any(f"were withheld {expected_cls}" in msg for msg in log_cm.output),
+                        f"{label}: expected {expected_cls} in {log_cm.output!r}",
+                    )
+                    self.assertEqual(resp.status_code, 200, resp.text)
+                    body = html.unescape(resp.text)
+                    self.assertNotIn("Approved by", body)
+                    self.assertNotIn(APPROVER, body)
+                    self.assertIn(NO_APPROVAL_LINE, body)
+                    self.assertIn(CANNOT_DRAFT, body)
+
+            for label, tok in terminal_tokens:
                 with self.subTest(case=label):
                     resp = self.client.get(f"/n/{tok}")
                     self.assertEqual(resp.status_code, 200, resp.text)

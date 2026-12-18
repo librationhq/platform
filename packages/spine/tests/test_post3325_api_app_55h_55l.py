@@ -17,8 +17,9 @@ from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import PlainTextResponse, Response
 from fastapi.testclient import TestClient
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from packages.spine.api import app as api
@@ -71,6 +72,7 @@ def _asgi_request(
     headers: list[tuple[bytes, bytes]] | None = None,
     *,
     root_path: str = "",
+    req_body: bytes = b"",
 ) -> tuple[int, dict[str, str], bytes]:
     """Drive an ASGI app directly and capture exact status, headers, and raw body bytes."""
     scope = {
@@ -90,7 +92,7 @@ def _asgi_request(
     sent: list[dict] = []
 
     async def receive():
-        return {"type": "http.request", "body": b"", "more_body": False}
+        return {"type": "http.request", "body": req_body, "more_body": False}
 
     async def send(message):
         sent.append(message)
@@ -172,6 +174,33 @@ class Issue3454ReportContestEmailAndSmsKeywordTest(unittest.TestCase):
                         headers=headers,
                     )
                 self.assertEqual(resp.status_code, 415, resp.text)
+                handler.assert_not_called()
+
+    def test_report_contest_rejects_c0_and_del_control_chars_in_content_type(self):
+        bad_cts = (
+            ("vt_before_charset", "application/x-www-form-urlencoded;\x0bcharset=latin-1"),
+            ("nul_in_param", "application/x-www-form-urlencoded; charset=utf-8\x00"),
+            ("del_in_param", "application/x-www-form-urlencoded; charset=utf-8\x7f"),
+            ("ff_in_media", "application/x-www-form-urlencoded\x0c"),
+            ("us_in_param", "application/x-www-form-urlencoded; foo=bar\x1f"),
+            ("cr_in_param", "application/x-www-form-urlencoded;\rcharset=utf-8"),
+            ("lf_in_param", "application/x-www-form-urlencoded;\ncharset=utf-8"),
+        )
+        for label, bad_ct in bad_cts:
+            with self.subTest(helper_case=label):
+                hdrs = Headers(raw=[(b"content-type", bad_ct.encode("latin-1"))])
+                self.assertFalse(api._is_form_urlencoded_utf8(hdrs))
+        for label, bad_ct in bad_cts[:3]:
+            with self.subTest(asgi_case=label):
+                with mock.patch.object(api, "_contest_from_page") as handler:
+                    status, _hdrs, _body = _asgi_request(
+                        api.app,
+                        "POST",
+                        "/r/fictional-receipt",
+                        headers=[(b"content-type", bad_ct.encode("latin-1"))],
+                        req_body=b"why=Help+please",
+                    )
+                self.assertEqual(status, 415)
                 handler.assert_not_called()
 
     def test_report_contest_rejects_invalid_utf8_without_ufffd_corruption(self):
@@ -419,24 +448,13 @@ class Issue3456HeadSpaAndErrorBodiesTest(unittest.TestCase):
             self.assertTrue(hdrs["content-type"].startswith("application/json"))
             self.assertEqual(body, b"")
 
-            # browser_http_error 405 (member HTML) on an unmounted app -> empty ASGI body, keeps Allow.
-            no_spa = FastAPI(
-                exception_handlers={
-                    StarletteHTTPException: api.browser_http_error,
-                    Exception: api.browser_server_error,
-                }
-            )
-
-            @no_spa.post("/only-post")
-            def no_spa_only_post():
-                return {"ok": True}
-
+            # browser_http_error 405 (member HTML) on mounted target -> empty ASGI body, keeps Allow.
             status, hdrs, body = _asgi_request(
-                no_spa, "HEAD", "/only-post", [(b"accept", b"text/html")]
+                target, "HEAD", "/only-post", [(b"accept", b"text/html")]
             )
             self.assertEqual(status, 405)
             self.assertTrue(hdrs["content-type"].startswith("text/html"))
-            self.assertIn("POST", hdrs.get("allow", ""))
+            self.assertEqual(hdrs.get("allow"), "POST")
             self.assertEqual(body, b"")
 
             # browser_server_error 500 (member HTML) -> empty ASGI body.
@@ -464,6 +482,74 @@ class Issue3456HeadSpaAndErrorBodiesTest(unittest.TestCase):
             self.assertTrue(hdrs["content-type"].startswith("text/html"))
             self.assertNotIn("allow", hdrs)
             self.assertEqual(body, b"")
+
+    def test_head_on_mounted_real_app_does_not_shadow_existing_routes(self):
+        with tempfile.TemporaryDirectory(prefix="spine-3456-real-") as tmp:
+            dist = pathlib.Path(tmp)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text(SHELL, encoding="utf-8")
+
+            saved_routes = list(api.app.router.routes)
+            saved_schema = api.app.openapi_schema
+            try:
+                api.app.router.routes[:] = [
+                    r for r in saved_routes
+                    if getattr(r, "path", None) != "/{spa_path:path}"
+                    and getattr(r, "name", None) != "console-assets"
+                ]
+                api.mount_console(api.app, dist)
+                api.app.openapi_schema = None
+
+                for path, expected_allow in (
+                    ("/healthz", "GET"),
+                    ("/api/reports", "POST"),
+                    ("/api/console/queue", "GET"),
+                    ("/webhooks/email/events", "POST"),
+                    ("/r/bogus", "GET, POST"),
+                    (f"/n/{TOKEN_A}", "GET"),
+                    ("/stop-email/bogus", "GET, POST"),
+                    ("/ask/bogus", "GET"),
+                ):
+                    with self.subTest(route_head=path):
+                        status, hdrs, body = _asgi_request(
+                            api.app, "HEAD", path, [(b"accept", b"text/html")]
+                        )
+                        self.assertEqual(status, 405, f"HEAD {path} got {status}")
+                        self.assertEqual(hdrs.get("allow"), expected_allow, path)
+                        self.assertEqual(body, b"", path)
+
+                for spa_path in ("/", "/console", "/emergency-help"):
+                    with self.subTest(spa_head=spa_path):
+                        status, hdrs, body = _asgi_request(
+                            api.app, "HEAD", spa_path, [(b"accept", b"text/html")]
+                        )
+                        self.assertEqual(status, 200, spa_path)
+                        self.assertTrue(
+                            hdrs["content-type"].startswith("text/html"), hdrs
+                        )
+                        self.assertEqual(body, b"", spa_path)
+            finally:
+                api.app.router.routes[:] = saved_routes
+                api.app.openapi_schema = saved_schema
+
+    def test_head_response_preserves_multi_valued_headers_verbatim(self):
+        orig = Response(b"fictional body bytes", status_code=405, media_type="text/plain")
+        orig.headers.append("set-cookie", "a=1; HttpOnly; Path=/")
+        orig.headers.append("set-cookie", "b=2; HttpOnly; Path=/")
+        orig.headers.append("vary", "Accept")
+        orig.headers.append("vary", "Accept-Encoding")
+        req = Request({"type": "http", "method": "HEAD", "path": "/", "headers": []})
+        head = api._head_response(req, orig)
+        self.assertEqual(head.status_code, 405)
+        self.assertEqual(head.body, b"")
+        self.assertEqual(head.raw_headers, orig.raw_headers)
+        cookies = [v for k, v in head.raw_headers if k.lower() == b"set-cookie"]
+        varies = [v for k, v in head.raw_headers if k.lower() == b"vary"]
+        self.assertEqual(
+            cookies,
+            [b"a=1; HttpOnly; Path=/", b"b=2; HttpOnly; Path=/"],
+        )
+        self.assertEqual(varies, [b"Accept", b"Accept-Encoding"])
 
 
 class Issue3457BadSpineTenantIdFailClosedTest(unittest.TestCase):
@@ -688,7 +774,7 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                         NOTICE_A,
                         False,
                         {"rendered_body": "Fictional notice"},
-                        "0" * 64,
+                        b"\x00" * 32,
                         "rel-1",
                         "tpl-1",
                         {},
@@ -712,6 +798,57 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                     mock.patch.object(api, "_conn", return_value=conn),
                     mock.patch.object(api, "_record_fetch", return_value=False),
                     mock.patch.object(api, "verified_signed_words", side_effect=exc_cls("fictional")),
+                ):
+                    resp = client.get(f"/n/{TOKEN_A}")
+                self.assertEqual(resp.status_code, 200, resp.text)
+                self.assertNotIn("Approved by", resp.text)
+                self.assertNotIn("chief-approver@example.edu", resp.text)
+                self.assertIn("carries no recorded approval", resp.text)
+
+    def test_notice_page_hides_approver_on_withdrawn_rejected_and_unknown_states(self):
+        future = datetime.now(timezone.utc) + timedelta(days=2)
+        approved_at = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+        for state in ("withdrawn", "rejected", "unknown_future_state"):
+            with self.subTest(notice_state=state):
+                cur = mock.MagicMock()
+                cur.__enter__.return_value = cur
+                last_sql = [""]
+
+                def _exec(sql, params=None):
+                    last_sql[0] = " ".join(str(sql).split()).lower()
+
+                def _fetchone(st=state):
+                    if "select spine.current_tenant()" in last_sql[0]:
+                        return (TENANT_A,)
+                    if "select synthetic from spine.tenants" in last_sql[0]:
+                        return (True,)
+                    if "from spine.delivery_projections d" in last_sql[0] and "a.approver_ref" in last_sql[0]:
+                        return (
+                            DELIV_A,
+                            "safety-desk@example.edu",
+                            future,
+                            st,
+                            "chief-approver@example.edu",
+                            approved_at,
+                            CARD_A,
+                        )
+                    return None
+
+                cur.execute.side_effect = _exec
+                cur.fetchone.side_effect = _fetchone
+
+                conn = mock.MagicMock()
+                conn.__enter__.return_value = conn
+                conn.cursor.return_value = cur
+                conn.transaction.return_value = contextlib.nullcontext()
+                conn.info = None
+
+                client = TestClient(api.app, base_url=BASE_URL, raise_server_exceptions=False)
+                self.addCleanup(client.close)
+                with (
+                    mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
+                    mock.patch.object(api, "_conn", return_value=conn),
+                    mock.patch.object(api, "_record_fetch", return_value=False),
                 ):
                     resp = client.get(f"/n/{TOKEN_A}")
                 self.assertEqual(resp.status_code, 200, resp.text)

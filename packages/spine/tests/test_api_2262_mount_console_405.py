@@ -182,6 +182,26 @@ class MountConsole405RegressionTest(unittest.TestCase):
         self.assertIn("GET", member_405.headers.get("allow", ""))
         self.assertIn("<h1>This page does not support that action</h1>", member_405.text)
 
+        # #3456: HEAD on existing routes must NOT be shadowed by console_spa's
+        # GET/HEAD catch-all; each returns 405 + expected Allow + empty body.
+        for path, expected_allow in (
+            ("/healthz", "GET"),
+            ("/api/reports", "POST"),
+            ("/api/console/queue", "GET"),
+            ("/webhooks/email/events", "POST"),
+            ("/ask", "GET, POST"),
+            ("/ask/report", "GET, POST"),
+            ("/ask/fictional-token", "GET"),
+            ("/r/fictional-status-link", "GET, POST"),
+            ("/n/00000000-0000-4000-8000-000000002262", "GET"),
+            ("/stop-email/fictional-token", "GET, POST"),
+        ):
+            with self.subTest(method="HEAD", path=path):
+                reply = self.client.head(path, headers=HTML)
+                self.assertEqual(reply.status_code, 405, f"HEAD {path}")
+                self.assertEqual(reply.headers.get("allow"), expected_allow, path)
+                self.assertEqual(reply.content, b"", path)
+
     def test_machine_get_misses_still_return_flat_json_404(self):
         for headers in (JSON, HTML):
             for path in ("/api", "/api/nonexistent", "/webhooks", "/webhooks/nonexistent"):
