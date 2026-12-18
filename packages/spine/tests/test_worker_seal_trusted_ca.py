@@ -258,6 +258,12 @@ class _StubCursor:
             cid = self._conn.add_checkpoint(tid, sf, st, bytes(rh), tsa1)
             self._rows = [(cid,)]
             return
+        if q.startswith("SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"):
+            self._rows = [({"cap": 150},)]
+            return
+        if "FROM spine.impact_snapshots" in q:
+            self._rows = [(0, False)]
+            return
         if q.startswith("SELECT card_id::text, base FROM spine.cards"):
             tid = params[0]
             self._rows = [

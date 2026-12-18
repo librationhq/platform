@@ -18,7 +18,8 @@
 import hashlib
 import json
 
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
+from packages.spine.tenancy import assert_session_tenant
 
 ROUTING_SOURCE_LITERALS = ("route.resolved", "route.exception")
 
@@ -358,10 +359,12 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
     supplied is a new authority (who may attribute an act after the
     fact, and on whose word) and that is a ruling, still his.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     folded = 0
     quarantined = 0
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "INSERT INTO spine.chain_state (tenant_id) VALUES (%s) "
                 "ON CONFLICT (tenant_id) DO NOTHING", (tenant_id,))
@@ -610,7 +613,7 @@ def fold_staging(conn, *, tenant_id: str) -> dict:
                                 and "leaf_proof_version" in sealed):
                             event_id = staging_id
                         envelope = {
-                            "tenant_id": str(tenant_id), "seq": seq,
+                            "tenant_id": tenant_id, "seq": seq,
                             "card_id": str(card_id) if card_id else None,
                             "literal": literal, "actor": actor,
                             "payload": sealed,

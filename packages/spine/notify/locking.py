@@ -1,6 +1,7 @@
 """Parent-first notice locking inside the caller's existing short transaction."""
 from typing import NamedTuple
 
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -21,7 +22,9 @@ def lock_notice_parent(cur, *, tenant_id: str, notice_id: str) -> LockedNotice:
     and seals. The unlocked locator authorizes nothing. A moved identity
     refuses instead of retrying a human act against another parent.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
+    notice_id = require_canonical_uuid(notice_id, field="notice_id")
     cur.execute("SELECT card_id, audience_idx, harm_correction FROM spine.notices "
                 "WHERE tenant_id = %s AND notice_id = %s", (tenant_id, notice_id))
     locator = cur.fetchone()

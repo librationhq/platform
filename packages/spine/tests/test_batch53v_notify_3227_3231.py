@@ -349,6 +349,7 @@ class Issue3227ConsentReachabilityFailClosedTest(unittest.TestCase):
 
         # Direct cursor helper also returns no_endpoint_channels == frozenset(channels)
         cur = mock.MagicMock()
+        cur.fetchone.return_value = (T_A,)
         cur.fetchall.side_effect = [[("m-nophone@example.edu", True)], []]
         suppressed, revoked, no_ep = se._read_consent_and_reachability_on_cursor(
             cur,
@@ -1236,6 +1237,7 @@ class Round1SideKickFindingsTest(unittest.TestCase):
 
         # Partially unresolved: 2 trace entries, DB resolves only 1 member -> MUST fail closed
         cur = mock.MagicMock()
+        cur.fetchone.return_value = (T_A,)
         cur.fetchall.return_value = [("m-1@example.edu", True)]
         with self.assertRaises(se.SeriousEventRefused):
             se._read_consent_and_reachability_on_cursor(

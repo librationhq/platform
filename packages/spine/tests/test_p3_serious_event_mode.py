@@ -1530,6 +1530,7 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         marks SMS suppressed.
         """
         cur = mock.MagicMock()
+        cur.fetchone.return_value = (T_A,)
         # 1) members query; 2) member_contacts; 3) channel_suppressions
         cur.fetchall.side_effect = [
             [("m-stopped",), ("m-no-sms",), ("m-null-sms",)],

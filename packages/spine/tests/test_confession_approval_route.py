@@ -133,23 +133,36 @@ class ConfessionExpiryBoundary(unittest.TestCase):
             expiry=expiry, authorizer=SELECTOR,
         )
 
+    def _tenant_only_conn(self):
+        conn = MagicMock(autocommit=True)
+        conn.info.transaction_status = pq.TransactionStatus.IDLE
+        cur = conn.cursor.return_value.__enter__.return_value
+        cur.fetchone.side_effect = [(TENANT,)]
+        return conn, cur
+
     def test_window_must_be_representable_in_utc_before_connection_use(self):
-        conn = MagicMock(spec=[])
+        conn, cur = self._tenant_only_conn()
         expiry = datetime.max.replace(tzinfo=timezone(-timedelta(hours=1)))
         with self.assertRaisesRegex(ValueError, "expiry"):
             self.authorize(conn, expiry)
-        self.assertEqual(conn.mock_calls, [])
+        self.assertEqual(
+            [c.args[0] for c in cur.execute.call_args_list],
+            ["SELECT spine.current_tenant()"],
+        )
 
     def test_timezone_without_an_offset_is_naive_before_connection_use(self):
         class UnspecifiedOffset(tzinfo):
             def utcoffset(self, dt):
                 return None
 
-        conn = MagicMock(spec=[])
+        conn, cur = self._tenant_only_conn()
         expiry = datetime.fromisoformat(WINDOW).replace(tzinfo=UnspecifiedOffset())
         with self.assertRaisesRegex(ValueError, "expiry"):
             self.authorize(conn, expiry)
-        self.assertEqual(conn.mock_calls, [])
+        self.assertEqual(
+            [c.args[0] for c in cur.execute.call_args_list],
+            ["SELECT spine.current_tenant()"],
+        )
 
     def test_authorization_carries_the_same_instant_in_utc(self):
         conn = MagicMock(autocommit=True)

@@ -339,7 +339,12 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                         actor_ref=bad_actor,
                         reason=VALID_REASON,
                     )
-                self.assertEqual(conn.state["queries"], [])
+                # Issue #3293: tenancy runs first; invalid actor_ref fails before
+                # any operator/role lookup or write.
+                self.assertEqual(
+                    [q[0] for q in conn.state["queries"]],
+                    ["SELECT spine.current_tenant()"],
+                )
                 self.assertEqual(conn.state["writes"], [])
 
     def test_store_refuses_invalid_reason_before_touching_db(self):
@@ -415,7 +420,12 @@ class EscalationShieldSeparationOfflineTest(unittest.TestCase):
                     actor_ref=MyStr("dean-rivera"),
                     reason=VALID_REASON,
                 )
-            self.assertEqual(conn.state["queries"], [])
+            # Issue #3293: tenancy runs first; invalid actor_ref fails before
+            # any operator/role lookup or write.
+            self.assertEqual(
+                [q[0] for q in conn.state["queries"]],
+                ["SELECT spine.current_tenant()"],
+            )
             self.assertEqual(conn.state["writes"], [])
 
     def test_store_admits_active_non_shield_operator_and_preserves_zwsp_in_visible_line(self):

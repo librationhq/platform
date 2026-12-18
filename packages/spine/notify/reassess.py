@@ -94,7 +94,7 @@ from packages.spine.criteria.people import assert_active_card
 from packages.spine.notify.draft import CRITERIA_VERSION, _assess
 from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.notify.locking import lock_notice_parent
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -107,6 +107,8 @@ def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
     collision. Supersession/revocation changes today's set, not whom an earlier
     approval named. Failure text intentionally contains no person or reason ID.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
     refusal = "approved audience identity evidence is unavailable or inconsistent"
     if (type(count) is not int or count < 0 or type(traces) is not list
             or len(traces) != count):
@@ -124,7 +126,7 @@ def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
             if type(ref) is not str:
                 raise ValueError(refusal)
             try:
-                normalized.append(str(UUID(ref)))
+                normalized.append(require_canonical_uuid(ref, field="reason_ref"))
             except ValueError:
                 raise ValueError(refusal) from None
         reasons.append(normalized)
@@ -178,8 +180,14 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
     """The ruled second assessment. Returns `{classification, snapshot_id,
     recipient_count, previous_count}` where classification ∈
     `rides | retouch | invalidated`."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        card_id = require_canonical_uuid(card_id, field="card_id")
+        notice_id = require_canonical_uuid(notice_id, field="notice_id")
+        if type(criteria_version) is not str:
+            raise ValueError(
+                "criteria_version must be an exact plain-text string")
         # the notice↔card BINDING is verified, not trusted (door F5: a
         # caller pairing card X with card Y's notice CAS'd Y's notice and
         # recorded the event on X).
@@ -242,7 +250,8 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                 or type(artifact.get("snapshot_id")) is not str):
             raise ValueError(refusal)
         try:
-            snapshot_id = str(UUID(artifact["snapshot_id"]))
+            snapshot_id = require_canonical_uuid(
+                artifact["snapshot_id"], field="snapshot_id")
         except ValueError:
             raise ValueError(refusal) from None
         # Snapshot ID is validated before SQL casts, and both bindings are
@@ -256,6 +265,8 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
         if snapshot is None or str(snapshot[3]) != str(card_id) or snapshot[4]:
             raise ValueError(refusal)
         approved_criteria, previous_count, approved_traces = snapshot[:3]
+        if type(approved_criteria) is not str:
+            raise ValueError(refusal)
     if state == "notice_active":
         raise ValueError(
             "the notice is ACTIVE: its second look is the corrected-REVISION "
@@ -358,7 +369,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                 "INSERT INTO spine.event_staging (tenant_id, card_id, "
                 "literal, payload) VALUES (%s,%s,'impact.reassessed',%s)",
                 (tenant_id, card_id, json.dumps({
-                    "notice_id": str(notice_id),
+                    "notice_id": notice_id,
                     "classification": classification, "cause": cause,
                     "previous_count": previous_count,
                     "recipient_count": new_count,

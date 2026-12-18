@@ -430,23 +430,33 @@ class Issue2519WireAndProviderRefTest(unittest.TestCase):
     )
 
     def test_beat_rejects_invalid_wire_name_before_any_db_or_wire_action(self):
+        # Issue #3293: `beat()` validates tenancy via `assert_session_tenant`
+        # before `_wire_name(wire)`, then rejects invalid `wire.wire` before
+        # any enclosure/roster read, escalation, transaction, or wire open.
         for bad in self.BAD_WIRES:
             with self.subTest(wire=repr(bad)):
-                conn = _NoTouchConn()
+                conn = _ScriptedConn(ones=[(TENANT,)])
                 wire = _BadWire(bad)
                 with self.assertRaises(ValueError):
                     page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
-                self.assertEqual(conn.cursor_calls, 0)
-                self.assertEqual(conn.transaction_calls, 0)
+                self.assertEqual(
+                    [sql for sql, _ in conn.cur.calls],
+                    ["SELECT spine.current_tenant()"],
+                )
+                self.assertEqual(conn.transactions, 0)
                 self.assertEqual(wire.opened, 0)
                 self.assertEqual(wire.sent, 0)
 
         with self.subTest(wire="missing_attr"):
-            conn = _NoTouchConn()
+            conn = _ScriptedConn(ones=[(TENANT,)])
             wire = _BadWire(None, omit_attr=True)
             with self.assertRaises(ValueError):
                 page_delivery.beat(conn, tenant_id=TENANT, wire=wire)
-            self.assertEqual(conn.cursor_calls, 0)
+            self.assertEqual(
+                [sql for sql, _ in conn.cur.calls],
+                ["SELECT spine.current_tenant()"],
+            )
+            self.assertEqual(conn.transactions, 0)
             self.assertEqual(wire.opened, 0)
 
     def test_deliver_due_rejects_invalid_or_none_wire_before_db_or_open(self):
