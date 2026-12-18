@@ -85,6 +85,7 @@ already written, and this is where it became a guard.
 """
 from __future__ import annotations
 
+import hmac
 import json
 from datetime import datetime
 from uuid import UUID
@@ -94,6 +95,7 @@ from packages.spine.criteria.people import assert_active_card
 from packages.spine.notify.draft import CRITERIA_VERSION, _assess
 from packages.spine.notify.lifecycle import complete_protect
 from packages.spine.notify.locking import lock_notice_parent
+from packages.spine.notify.token import snapshot_commitment
 from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
@@ -160,9 +162,12 @@ def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
 def _candidate_people(assessed) -> set[str]:
     """Use only the actual independently sealed assessment's deduped people."""
     refusal = "candidate audience identity evidence is unavailable or inconsistent"
+    if type(assessed) is not dict:
+        raise ValueError(refusal)
     count = assessed.get("recipient_count")
     people = getattr(assessed.get("audience"), "people", None)
-    if (type(count) is not int or count < 0 or type(people) not in (tuple, list)
+    if (type(count) is not int or count < 0
+            or (type(people) is not tuple and type(people) is not list)
             or len(people) != count):
         raise ValueError(refusal)
     members = [getattr(person, "member_ref", None) for person in people]
@@ -231,9 +236,11 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                 "founder's open fork, recorded in fix_plan, not a remedy "
                 "this guard may promise")
         cur.execute(
-            "SELECT n.state, n.approval_id, a.card_id, a.artifact "
+            "SELECT n.state, n.approval_id, a.card_id, a.artifact, a.snapshot_digest "
             "FROM spine.notices n LEFT JOIN spine.approvals a "
             "ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "AND a.snapshot_digest IS NOT NULL "
+            "AND NOT (COALESCE(a.artifact, '{}'::jsonb) ? 'ride_back') "
             "WHERE n.tenant_id = %s AND n.notice_id = %s",
             (tenant_id, notice_id))
         row = cur.fetchone()
@@ -244,10 +251,18 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                 f"notice {notice_id!r} is {state!r} with no approved baseline — "
                 "reassessment diffs against an APPROVAL; run assess_and_draft "
                 "for a first look")
-        state, baseline_approval, approval_card, artifact = row
+        state, baseline_approval, approval_card, artifact, approval_digest = row
         refusal = "approved baseline binding is unavailable or inconsistent"
-        if (str(approval_card) != str(card_id) or type(artifact) is not dict
-                or type(artifact.get("snapshot_id")) is not str):
+        if (approval_card is None
+                or str(approval_card) != str(card_id)
+                or type(artifact) is not dict
+                or "ride_back" in artifact
+                or type(artifact.get("snapshot_id")) is not str
+                or (type(approval_digest) is not bytes
+                    and type(approval_digest) is not memoryview)):
+            raise ValueError(refusal)
+        expected_digest = bytes(approval_digest)
+        if not expected_digest:
             raise ValueError(refusal)
         try:
             snapshot_id = require_canonical_uuid(
@@ -265,8 +280,18 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
         if snapshot is None or str(snapshot[3]) != str(card_id) or snapshot[4]:
             raise ValueError(refusal)
         approved_criteria, previous_count, approved_traces = snapshot[:3]
-        if type(approved_criteria) is not str:
+        if (type(approved_criteria) is not str
+                or type(previous_count) is not int
+                or previous_count < 0):
             raise ValueError(refusal)
+    try:
+        actual_digest = snapshot_commitment(
+            conn, tenant_id=tenant_id, snapshot_id=snapshot_id)
+    except ValueError:
+        raise ValueError(refusal) from None
+    if (type(actual_digest) is not bytes
+            or not hmac.compare_digest(actual_digest, expected_digest)):
+        raise ValueError(refusal)
     if state == "notice_active":
         raise ValueError(
             "the notice is ACTIVE: its second look is the corrected-REVISION "

@@ -52,12 +52,25 @@ public vocabulary outside any `except` block, so no library exception travels on
 """
 from __future__ import annotations
 
+import math
 import socket
 import time
 from dataclasses import dataclass
 
 #: The only address this transport connects to.
 LOOPBACK = "127.0.0.1"
+
+#: Upper bound on socket timeouts (seconds): well below C `time_t` / `poll()`
+#: overflow ceilings across all platforms while far above any real RPC deadline.
+_MAX_TIMEOUT_SECONDS = 86_400
+
+
+def _valid_timeout(value) -> bool:
+    if type(value) is int:
+        return 0 < value <= _MAX_TIMEOUT_SECONDS
+    if type(value) is float:
+        return math.isfinite(value) and 0 < value <= _MAX_TIMEOUT_SECONDS
+    return False
 
 #: The most a provider's answer may hold, head and body together. A larger one is ambiguous: something answered
 #: that is not the provider's small JSON.
@@ -328,13 +341,19 @@ class Connection:
     def exchange(self, request: bytes) -> Reply:
         """Write `request` (complete bytes) and return the one final answer, or raise `NotSent` (the time ran out
         before the first byte) or `Unknown` (bytes may have left; no complete answer)."""
+        if type(request) is not bytes:
+            raise NotSent(NOT_BUILT)
         sock = self._sock
         left = _remaining(self._deadline)
-        if left <= 0:
+        if not (math.isfinite(left) and left > 0):
             raise NotSent(NOT_REACHED)  # no time left to write: still nothing written
         try:
             # Since Python 3.5 a socket timeout bounds the WHOLE `sendall`, not each piece of it.
+            # Set the timeout strictly BEFORE `sendall`: any failure here occurs with zero bytes written.
             sock.settimeout(left)
+        except (OSError, OverflowError, ValueError):
+            raise NotSent(NOT_REACHED) from None
+        try:
             sock.sendall(request)
         except TimeoutError:
             raise Unknown(DEADLINE) from None
@@ -348,13 +367,21 @@ class Connection:
 
 def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Connection:
     """Connect to `LOOPBACK:port`, writing nothing, or raise `NotSent`. The whole call's deadline starts here."""
-    deadline = time.monotonic() + total_seconds
+    if type(port) is not int or not (1 <= port <= 65535):
+        raise NotSent(NOT_REACHED)
+    if not (_valid_timeout(connect_seconds) and _valid_timeout(total_seconds)):
+        raise NotSent(NOT_REACHED)
+    deadline = time.monotonic() + float(total_seconds)
+    connect_limit = float(connect_seconds)
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        timeout = min(connect_limit, _remaining(deadline))
+        if timeout <= 0:
+            raise NotSent(NOT_REACHED)
         try:
-            sock.settimeout(min(connect_seconds, _remaining(deadline)))
+            sock.settimeout(timeout)
             sock.connect((LOOPBACK, port))
-        except OSError:
+        except (OSError, OverflowError, ValueError):
             raise NotSent(NOT_REACHED) from None
         if _remaining(deadline) <= 0:
             raise NotSent(NOT_REACHED)  # connected too late to write: still nothing written
@@ -367,6 +394,8 @@ def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Conne
 def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds: float) -> Reply:
     """Send `request` (complete bytes) to `LOOPBACK:port` and return the one final answer, or raise `NotSent`
     (nothing written) or `Unknown` (bytes may have left; no complete answer). `connect`, then `exchange`, in one."""
+    if type(request) is not bytes:
+        raise NotSent(NOT_BUILT)
     connection = connect(port, connect_seconds=connect_seconds, total_seconds=total_seconds)
     try:
         return connection.exchange(request)
