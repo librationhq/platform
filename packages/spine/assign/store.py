@@ -59,11 +59,13 @@ found this exact shape one layer up; it is not rebuilt here.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 import contextlib
 import json
 
 from dataclasses import dataclass, fields
 from datetime import datetime, timedelta, timezone
+from types import MappingProxyType
 
 import psycopg
 
@@ -72,6 +74,7 @@ try:
     _TX_IDLE = _PgTransactionStatus.IDLE
     _TX_INTRANS = _PgTransactionStatus.INTRANS
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
     _TX_IDLE = None
     _TX_INTRANS = None
 
@@ -85,7 +88,7 @@ from packages.spine.tenancy import assert_session_tenant
 
 from packages.spine.statespec.model import TERMINALS
 
-_LOCK_SQL: dict[str, str] = {
+_LOCK_SQL: Mapping[str, str] = MappingProxyType({
     "FOR SHARE": (
         "SELECT base, resolve FROM spine.cards "
         "WHERE tenant_id = %s AND card_id = %s FOR SHARE"
@@ -94,7 +97,63 @@ _LOCK_SQL: dict[str, str] = {
         "SELECT base, resolve FROM spine.cards "
         "WHERE tenant_id = %s AND card_id = %s FOR UPDATE"
     ),
-}
+})
+
+_MISSING = object()
+_MIN_REAL_WORLD_CLOCK = datetime(2000, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+_MAX_REAL_WORLD_CLOCK = datetime(2100, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
+
+
+def _flag_is_set(value) -> bool:
+    """Fail closed unless a connection flag is exact False or exact int 0."""
+    if value is False:
+        return False
+    if type(value) is int and value == 0:
+        return False
+    return True
+
+
+def _require_healthy_conn(conn, *, action: str) -> None:
+    """Fail closed on None, closed/broken connections, explicit ``info=None``,
+    or unhealthy (``INERROR``, ``ACTIVE``, ``UNKNOWN``, or spoofed)
+    ``transaction_status``, while preserving compatibility with minimal offline
+    test stubs that omit ``closed``/``broken``/``info`` (#3611)."""
+    if conn is None:
+        raise RuntimeError(f"{action} refused: connection is None")
+    if _flag_is_set(getattr(conn, "closed", False)):
+        raise RuntimeError(f"{action} refused: connection is closed")
+    if _flag_is_set(getattr(conn, "broken", False)):
+        raise RuntimeError(f"{action} refused: connection is broken")
+    info = getattr(conn, "info", _MISSING)
+    if info is None:
+        raise RuntimeError(f"{action} refused: connection info is unavailable")
+    if info is _MISSING or _TX_IDLE is None:
+        return
+    tx_status = getattr(info, "transaction_status", _MISSING)
+    if tx_status is _TX_IDLE or tx_status is _TX_INTRANS:
+        return
+    if tx_status is _MISSING:
+        raise RuntimeError(
+            f"{action} refused: connection info has no transaction_status"
+        )
+    label = (
+        tx_status.name
+        if (_PgTransactionStatus is not None and type(tx_status) is _PgTransactionStatus)
+        else type(tx_status).__name__
+    )
+    raise RuntimeError(
+        f"{action} refused: connection transaction_status is "
+        f"{label} (expected IDLE or INTRANS)"
+    )
+
+
+@contextlib.contextmanager
+def _write_transaction(conn):
+    """Enter ``conn.transaction()`` after failing closed on closed, broken, or
+    unhealthy (``INERROR``, ``ACTIVE``, ``UNKNOWN``) connections (#3611)."""
+    _require_healthy_conn(conn, action="assign write")
+    with conn.transaction():
+        yield
 
 
 @contextlib.contextmanager
@@ -102,13 +161,15 @@ def _read_only_tx(conn):
     """Wrap read-only queries on `autocommit=False, IDLE` connections inside
     `with conn.transaction(): SET TRANSACTION READ ONLY` so no read or
     pre-validation refusal leaks `IDLE -> INTRANS`."""
-    info = getattr(conn, "info", None)
-    tx_status = getattr(info, "transaction_status", None)
-    if tx_status is None or _TX_IDLE is None:
+    _require_healthy_conn(conn, action="assign read")
+    info = getattr(conn, "info", _MISSING)
+    if info is _MISSING or _TX_IDLE is None:
         yield
         return
-    if tx_status == _TX_IDLE:
-        if getattr(conn, "autocommit", False):
+    tx_status = getattr(info, "transaction_status", _MISSING)
+    if tx_status is _TX_IDLE:
+        autocommit = getattr(conn, "autocommit", False)
+        if autocommit is True or (type(autocommit) is int and autocommit == 1):
             yield
             return
         with conn.transaction():
@@ -116,13 +177,9 @@ def _read_only_tx(conn):
                 cur.execute("SET TRANSACTION READ ONLY")
             yield
         return
-    if tx_status == _TX_INTRANS:
+    if tx_status is _TX_INTRANS:
         yield
         return
-    raise RuntimeError(
-        f"assign read refused: connection transaction_status is "
-        f"{tx_status!r} (expected IDLE or INTRANS)"
-    )
 
 #: §5.9 confines the assignment sub-machine to the resolve track's
 #: `acknowledged → in_progress` segment. **THAT CANNOT BE ENFORCED IN
@@ -229,7 +286,7 @@ def _stage(cur, tenant_id: str, card_id: str, literal: str,
         (tenant_id, card_id, literal, json.dumps(payload)))
 
 
-def _require_an_instant(now, what: str) -> datetime:
+def _require_an_instant(now, what: str, *, bounded: bool = False) -> datetime:
     """A naive datetime is compared in the SESSION's timezone, which
     silently moves the verdict by hours — a door measured a card three
     hours in the FUTURE reported stale under `America/Chicago`, and a
@@ -249,7 +306,7 @@ def _require_an_instant(now, what: str) -> datetime:
         raise TypeError(
             f"{what} must be a timezone-AWARE datetime with a valid UTC offset"
         ) from exc
-    except (OverflowError, ValueError) as exc:
+    except Exception as exc:
         raise ValueError(
             f"{what} has an invalid or out-of-bounds UTC offset"
         ) from exc
@@ -261,7 +318,7 @@ def _require_an_instant(now, what: str) -> datetime:
     if not (-timedelta(days=1) < offset < timedelta(days=1)):
         raise ValueError(f"{what} UTC offset must be strictly within (-24h, +24h)")
     try:
-        return (
+        utc = (
             datetime(
                 now.year,
                 now.month,
@@ -276,6 +333,12 @@ def _require_an_instant(now, what: str) -> datetime:
         )
     except OverflowError as exc:
         raise ValueError(f"{what} exceeds UTC datetime bounds") from exc
+    if bounded and not (_MIN_REAL_WORLD_CLOCK <= utc < _MAX_REAL_WORLD_CLOCK):
+        raise ValueError(
+            f"{what} must fall within migration 0049 real-world clock bounds "
+            "[2000-01-01T00:00:00Z, 2100-01-01T00:00:00Z)"
+        )
+    return utc
 
 
 def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
@@ -322,13 +385,13 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
         "is `reassign`'s own ruled act — a named human with a typed "
         "reason (the 4AM council, 2026-08-29) — not a write that "
         "quietly wins")
-    with conn.transaction():
+    with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             card_id = require_canonical_uuid(card_id, field="card_id")
-            now = _require_an_instant(now, "assign_card's clock")
+            now = _require_an_instant(now, "assign_card's clock", bounded=True)
             ack_deadline = _require_an_instant(
-                ack_deadline, "assign_card's ack_deadline")
+                ack_deadline, "assign_card's ack_deadline", bounded=True)
             assignee_ref = require_visible_single_line(
                 assignee_ref, field="assignee_ref")
             assigned_by = require_visible_single_line(
@@ -553,13 +616,13 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, assignment_id: str,
     HEAD. The engine's CAS still re-asserts both axes at the write.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.transaction():
+    with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             card_id = require_canonical_uuid(card_id, field="card_id")
             assignment_id = require_canonical_uuid(
                 assignment_id, field="assignment_id")
-            now = _require_an_instant(now, "acknowledge's clock")
+            now = _require_an_instant(now, "acknowledge's clock", bounded=True)
             base_now, resolve_now = _refuse_a_terminal_card(
                 cur, tenant_id, card_id, "acknowledgment", lock="FOR UPDATE")
             cur.execute(
@@ -689,13 +752,13 @@ def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
     the locked room would be the same room with a second door.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.transaction():
+    with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             card_id = require_canonical_uuid(card_id, field="card_id")
-            now = _require_an_instant(now, "reassign's clock")
+            now = _require_an_instant(now, "reassign's clock", bounded=True)
             ack_deadline = _require_an_instant(
-                ack_deadline, "reassign's ack_deadline")
+                ack_deadline, "reassign's ack_deadline", bounded=True)
             by = require_visible_single_line(
                 by,
                 empty_message=(
@@ -798,13 +861,14 @@ def acknowledge_on_behalf(conn, *, tenant_id: str, card_id: str,
     would deadlock it.
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.transaction():
+    with _write_transaction(conn):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             card_id = require_canonical_uuid(card_id, field="card_id")
             assignment_id = require_canonical_uuid(
                 assignment_id, field="assignment_id")
-            now = _require_an_instant(now, "the on-behalf close's clock")
+            now = _require_an_instant(
+                now, "the on-behalf close's clock", bounded=True)
             by = require_visible_single_line(
                 by,
                 empty_message=(

@@ -28,9 +28,12 @@ the beat's budget refuses the boot, so a second worker can never steal its live 
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
+import math
+
 from packages.spine.notify import budget as _budget
+from packages.spine.notify import send as _send
 from packages.spine.notify import twilio_shape
-from packages.spine.notify.send import SEND_UNKNOWN_SECONDS
 
 #: The one variable this module reads. Engineering's name, not the activation sheet's.
 PORT_VARIABLE = "SPINE_SMS_FAKE_PORT"
@@ -45,12 +48,22 @@ NOT_A_PORT = (f"worker: {PORT_VARIABLE} is set but is not a port: it must name t
               "decimal digits and nothing else (no host, no address, no sign, no blank); refusing to boot")
 TOO_SLOW = ("worker: the SMS wire's total deadline plus the beat's send budget is not under SEND_UNKNOWN_SECONDS, "
             "so another worker's sweep could call a live send unknown; refusing to boot")
+BAD_ENV = "worker: wires environment must be a mapping; refusing to boot"
+BAD_WIRE = "worker: the SMS wire configuration is invalid; refusing to boot"
+
+_MISSING = object()
+
+
+def _finite_real(value) -> bool:
+    return (type(value) is int or type(value) is float) and math.isfinite(value)
 
 
 def _port(value: str) -> int | None:
     if type(value) is not str:
         return None
     if not (0 < len(value) <= 5 and value.isascii() and value.isdigit()):
+        return None
+    if value[0] == "0":
         return None
     port = int(value)
     return port if 1 <= port <= 65535 else None
@@ -59,14 +72,39 @@ def _port(value: str) -> int | None:
 def assemble_wires(env) -> tuple[object | None, str]:
     """`(sms adapter or None, the boot line that says so)`. Raises `SystemExit` naming `PORT_VARIABLE` when it is
     set to anything but a port, and when the budget's inequality would not hold."""
-    if PORT_VARIABLE not in env:
+    if not isinstance(env, Mapping):
+        raise SystemExit(BAD_ENV)
+    try:
+        raw_port = env.get(PORT_VARIABLE, _MISSING)
+    except (AttributeError, KeyError, TypeError):
+        raise SystemExit(BAD_ENV) from None
+    if raw_port is _MISSING:
         return None, UNCONFIGURED
-    port = _port(env[PORT_VARIABLE])
+    port = _port(raw_port)
     if port is None:
         raise SystemExit(NOT_A_PORT)
+    budget_seconds = _budget.SEND_BUDGET_SECONDS
     total = twilio_shape.SMS_TOTAL_SECONDS
-    if not _budget.SEND_BUDGET_SECONDS + total < SEND_UNKNOWN_SECONDS:
+    unknown_seconds = _send.SEND_UNKNOWN_SECONDS
+    if not (
+        _finite_real(budget_seconds)
+        and _finite_real(total)
+        and _finite_real(unknown_seconds)
+        and budget_seconds >= 0
+        and total > 0
+        and unknown_seconds > 0
+        and budget_seconds + total < unknown_seconds
+    ):
         raise SystemExit(TOO_SLOW)
-    sms = twilio_shape.TwilioShapedSms(port=port, account=FAKE_ACCOUNT, secret=FAKE_CREDENTIAL, sender=FAKE_SENDER,
-                                       connect_seconds=twilio_shape.SMS_CONNECT_SECONDS, total_seconds=total)
+    try:
+        sms = twilio_shape.TwilioShapedSms(
+            port=port,
+            account=FAKE_ACCOUNT,
+            secret=FAKE_CREDENTIAL,
+            sender=FAKE_SENDER,
+            connect_seconds=twilio_shape.SMS_CONNECT_SECONDS,
+            total_seconds=total,
+        )
+    except (ValueError, TypeError):
+        raise SystemExit(BAD_WIRE) from None
     return sms, WIRED
