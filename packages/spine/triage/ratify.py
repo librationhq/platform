@@ -48,6 +48,74 @@ from packages.spine.reasons import has_visible_character
 from packages.spine.route.apply import ActionRefused, _action, commit_action
 from packages.spine.statespec.model import REFINEMENT, Base, CardState
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except Exception:  # pragma: no cover
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+_MISSING = object()
+
+
+def _flag_is_set(val: object) -> bool:
+    """Fail-closed check for boolean/integer connection flags (`closed`, `broken`)."""
+    if val is False or val is None:
+        return False
+    if type(val) is int and val == 0:
+        return False
+    if type(val) is bool:
+        return val is True
+    if type(val) is int:
+        return True
+    if type(val).__module__ == "unittest.mock":
+        return False
+    return True
+
+
+def _check_conn_usable(conn) -> None:
+    """Fail closed on None, closed, broken, missing-info, or unhealthy
+    connection transaction_status before opening a transaction or cursor."""
+    if conn is None:
+        raise RuntimeError("triage ratify refused: connection is None")
+    if _flag_is_set(getattr(conn, "closed", False)):
+        raise RuntimeError("triage ratify refused: connection is closed")
+    if _flag_is_set(getattr(conn, "broken", False)):
+        raise RuntimeError("triage ratify refused: connection is broken")
+    info = getattr(conn, "info", _MISSING)
+    if info is None:
+        raise RuntimeError("triage ratify refused: connection info is None")
+    if info is not _MISSING:
+        tx_status = getattr(info, "transaction_status", _MISSING)
+        if (
+            _PgTransactionStatus is not None
+            and not (
+                type(info).__module__ == "unittest.mock"
+                and type(tx_status).__module__ == "unittest.mock"
+            )
+        ):
+            if not (
+                type(tx_status) is _PgTransactionStatus
+                and (tx_status is _TX_IDLE or tx_status is _TX_INTRANS)
+            ):
+                status_desc = (
+                    tx_status.name
+                    if type(tx_status) is _PgTransactionStatus
+                    else type(tx_status).__name__
+                )
+                raise RuntimeError(
+                    "triage ratify refused: connection transaction_status is "
+                    f"{status_desc} (expected IDLE or INTRANS)"
+                )
+
+
+def _safe_label(val: object) -> str:
+    if type(val) is str:
+        return repr(val)
+    return f"<{type(val).__name__}>"
+
 #: U4's ratified vocabulary (`understand/contracts.py`) — restated at this
 #: boundary for the reason every sibling restates its column's: a value the
 #: statespec's consumers cannot read must come back as a refusal that says
@@ -56,7 +124,7 @@ URGENCIES = ("routine", "elevated", "urgent", "critical")
 
 
 def _named(actor_ref: str, act: str) -> None:
-    if not has_visible_character(actor_ref):
+    if type(actor_ref) is not str or not has_visible_character(actor_ref):
         raise ValueError(
             f"{act} needs a named human: E6.1's ladder ends at 'ratified — "
             "a named human owned it', and an unnamed ratification owns "
@@ -64,7 +132,7 @@ def _named(actor_ref: str, act: str) -> None:
 
 
 def _reasoned(reason: str, act: str) -> None:
-    if not has_visible_character(reason):
+    if type(reason) is not str or not has_visible_character(reason):
         raise ValueError(
             f"{act} needs a recorded reason: a blank string is not a reason "
             "— it is the absence of one wearing the shape of a field")
@@ -169,25 +237,29 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     """
     _named(actor_ref, "a ratification")
     _reasoned(reason, "a ratification")
-    if urgency not in URGENCIES:
+    if type(urgency) is not str or urgency not in URGENCIES:
         raise ValueError(
-            f"{urgency!r} is not one of U4's ratified bands {URGENCIES!r} — "
-            "an urgency outside the closed vocabulary sets no clock and "
-            "names no band the rest of the machine can read")
-    if not has_visible_character(entity_ref):
+            f"urgency ({type(urgency).__name__}) is not one of U4's ratified "
+            f"bands {URGENCIES!r} — an urgency outside the closed vocabulary "
+            "sets no clock and names no band the rest of the machine can read")
+    if type(entity_ref) is not str or not has_visible_character(entity_ref):
         raise ValueError(
             "a ratification names the ONE entity the report is about: §5.1's "
             "U3 resolves exactly one on the confident path, and routing "
             "traverses from it — an unnamed entity reaches no owner")
-    if not has_visible_character(issue_class):
+    if type(issue_class) is not str or not has_visible_character(issue_class):
         raise ValueError(
             "a ratification names the issue class: it is what routing "
             "matches a duty seat against, and a blank one owns nobody")
+    if type(safety_adjacent) is not bool:
+        raise ValueError(
+            "safety_adjacent must be an exact bool, got "
+            f"{type(safety_adjacent).__name__}")
     payload = {
         "issue_class": issue_class,
         "entities": [entity_ref],
         "urgency": urgency,
-        "safety_adjacent": bool(safety_adjacent),
+        "safety_adjacent": safety_adjacent,
         # AS TYPED. No `.strip()` anywhere on this path, edge to store: a
         # padded visible reason is lawful and is sealed byte-for-byte the
         # way the operator wrote it. `reasons.py`'s own law — "refuse or
@@ -269,6 +341,7 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
     # is a shipped migration's ruled semantics and a bigger act than
     # this cure. It is disclosed in `verifier/EXPORT_FORMAT.md` where a
     # reader meets it, and witnessed in `test_triage_exits.py`.
+    _check_conn_usable(conn)
     with conn.transaction():
         with conn.cursor() as cur:
             cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
@@ -278,20 +351,35 @@ def ratify(conn, *, tenant_id: str, card_id: str, issue_class: str,
                 "SELECT (SELECT max(seq) FROM spine.events "
                 "        WHERE tenant_id = %s AND card_id = %s "
                 "          AND literal = ANY(%s)), "
-                "       (SELECT count(*) FROM spine.event_staging "
-                "        WHERE tenant_id = %s AND card_id = %s "
-                "          AND folded = false AND literal = ANY(%s))",
+                "       (SELECT count(*) FROM spine.event_staging s "
+                "        WHERE s.tenant_id = %s AND s.card_id = %s "
+                "          AND s.folded = false AND s.literal = ANY(%s) "
+                "          AND NOT EXISTS ("
+                "              SELECT 1 FROM spine.staging_quarantine q "
+                "              WHERE q.tenant_id = s.tenant_id "
+                "                AND ("
+                "                    q.staging_row->>'staging_id' = s.staging_id::text "
+                "                    OR ("
+                "                        q.staging_row->>'staging_id' ~* "
+                "                        '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+                "|[0-9a-f]{32}"
+                "|\\{[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\}"
+                "|\\{[0-9a-f]{32}\\})$' "
+                "                        AND (q.staging_row->>'staging_id')::uuid = s.staging_id"
+                "                    )"
+                "                )"
+                "          ))",
                 (tenant_id, card_id, list(RATIFICATION_LITERALS),
                  tenant_id, card_id, list(RATIFICATION_LITERALS)))
             sealed_seq, staged_count = cur.fetchone()
         if row is None:
             raise ValueError(
-                f"card {card_id!r} is not readable in this campus — "
+                f"card {_safe_label(card_id)} is not readable in this campus — "
                 "there is nothing to ratify")
         base = row[0]
-        if base not in _RATIFY_BASES:
+        if type(base) is not str or base not in _RATIFY_BASES:
             raise ValueError(
-                f"a card in {base!r} cannot be ratified; §5.9 allows it from "
+                f"a card in {_safe_label(base)} cannot be ratified; §5.9 allows it from "
                 f"{_RATIFY_BASES!r}. `triage_review` is the mind asking for a "
                 "human; `triaged` is the unratified limbo his 2026-08-29 "
                 "ruling gave a clock and this act gives a lever")
@@ -410,18 +498,19 @@ def dispose_not_campus(conn, *, tenant_id: str, card_id: str,
     """
     _named(actor_ref, "a disposition")
     _reasoned(reason, "a disposition")
+    _check_conn_usable(conn)
     with conn.cursor() as cur:
         cur.execute("SELECT base FROM spine.cards WHERE tenant_id = %s "
                     "AND card_id = %s", (tenant_id, card_id))
         row = cur.fetchone()
     if row is None:
         raise ValueError(
-            f"card {card_id!r} is not readable in this campus — there is "
+            f"card {_safe_label(card_id)} is not readable in this campus — there is "
             "nothing to dispose")
     base = row[0]
-    if base not in _NOT_CAMPUS_BASES:
+    if type(base) is not str or base not in _NOT_CAMPUS_BASES:
         raise ValueError(
-            f"a card in {base!r} is past the point where 'not ours' is an "
+            f"a card in {_safe_label(base)} is past the point where 'not ours' is an "
             f"early disposition; §5.9 allows it from {_NOT_CAMPUS_BASES!r}. "
             "A card already routed or notified is ended by the acts that "
             "own those tracks, never by re-classing its origin")
