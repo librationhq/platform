@@ -2087,10 +2087,17 @@ class TestRound2SideKickCures(unittest.TestCase):
             def __exit__(self, exc_type, exc, tb):
                 return False
 
+        try:
+            from psycopg.pq import TransactionStatus as _TxStatus
+            _idle_status = _TxStatus.IDLE
+        except ImportError:
+            _idle_status = 0
+
         class _Conn:
             autocommit = True
             closed = False
-            info = type("_Info", (), {"transaction_status": 0})()
+            broken = False
+            info = type("_Info", (), {"transaction_status": _idle_status})()
 
             def transaction(self):
                 return _Tx()
