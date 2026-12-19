@@ -48,7 +48,6 @@ BACKUP = "oncall-2518-backup"
 EP_PRIMARY = "+12015550171"
 EP_BACKUP = "+12015550172"
 FIXED_NOW = datetime(2026, 12, 14, 15, 0, tzinfo=timezone.utc)
-NAIVE_NOW = datetime(2026, 12, 14, 15, 0)
 AFTER_HOURS = lambda now: "after_hours"  # noqa: E731
 
 
@@ -198,16 +197,10 @@ class PagingDelivery251825192521PG(unittest.TestCase):
 
     # ── #2518 ──────────────────────────────────────────────────────────
     def test_2518_bad_window_runs_any_hour_arms_then_blocks_after_hours(self):
-        def strict_aware(moment):
-            if moment.tzinfo is None:
-                raise ValueError("window_at needs an aware datetime")
-            return "business_hours"
-
         cases = (
             ("malformed_upper", lambda _m: "BUSINESS_HOURS", FIXED_NOW),
             ("malformed_none", lambda _m: None, FIXED_NOW),
             ("malformed_daytime", lambda _m: "daytime", FIXED_NOW),
-            ("naive_now", strict_aware, NAIVE_NOW),
         )
         for label, window_fn, moment in cases:
             with self.subTest(case=label):

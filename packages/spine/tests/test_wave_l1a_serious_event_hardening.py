@@ -648,6 +648,9 @@ class WaveL1aIssue2700OverflowAndExpiryOrderTest(unittest.TestCase):
                     payload = json.loads(params[2])
                     staged_mode_ids.append(payload["mode_id"])
 
+            def fetchone(self):
+                return ("read committed",)
+
             def fetchall(self):
                 return [row_late, row_tie_b, row_tie_a]
 

@@ -197,14 +197,16 @@ def _fail(layer, detail):
 
 def _string_defect(s: str) -> str | None:
     """Why `s` is not valid portable RFC-8259 UTF-8 / PostgreSQL text, or
-    None. Rejects NUL bytes (`\\x00`, forbidden in PostgreSQL text/jsonb)
-    and UTF-16 surrogates (`0xD800..0xDFFF`, invalid in RFC 8259 UTF-8 JSON
-    and rejected by strict UTF-8 / non-Python verifiers). Calls unbound `str`
-    methods so `str` subclasses cannot spoof `__contains__` or `encode`."""
-    if str.__contains__(s, "\x00"):
+    None. Rejects non-exact `str` subclasses, NUL bytes (`\\x00`, forbidden
+    in PostgreSQL text/jsonb), and UTF-16 surrogates (`0xD800..0xDFFF`,
+    invalid in RFC 8259 UTF-8 JSON and rejected by strict UTF-8 / non-Python
+    verifiers)."""
+    if type(s) is not str:
+        return "non-exact str type"
+    if "\x00" in s:
         return "contains NUL byte (\\u0000)"
     try:
-        str.encode(s, "utf-8")
+        s.encode("utf-8")
     except UnicodeEncodeError:
         return "contains lone UTF-16 surrogate"
     return None
@@ -212,68 +214,96 @@ def _string_defect(s: str) -> str | None:
 
 def _find_string_defect(value) -> str | None:
     """Iteratively scan `value` (dicts, lists, tuples, strings — both dict
-    keys and values; skipping `bytes`) for NUL bytes or UTF-16 surrogates.
-    Tracks container ids so cyclic references and shared-reference DAGs
-    complete in O(V+E) time, and uses unbound container iterators so
-    subclasses cannot hide elements."""
+    keys including tuple keys and values; skipping `bytes`) for non-exact
+    subclasses, NUL bytes, or UTF-16 surrogates. Tracks container ids so
+    cyclic references and shared-reference DAGs complete in O(V+E) time."""
     todo = [value]
     seen: set[int] = set()
     while todo:
         v = todo.pop()
-        if isinstance(v, str):
+        tv = type(v)
+        if tv is str:
             defect = _string_defect(v)
             if defect is not None:
                 return defect
-        elif isinstance(v, dict):
+        elif tv is dict:
             vid = id(v)
             if vid in seen:
                 continue
             seen.add(vid)
-            for k, val in dict.items(v):
-                if isinstance(k, str):
+            for k, val in v.items():
+                tk = type(k)
+                if tk is str:
                     defect = _string_defect(k)
                     if defect is not None:
                         return defect
-                elif isinstance(k, tuple):
+                elif tk is tuple:
                     todo.append(k)
-                if isinstance(val, (str, dict, list, tuple)):
+                elif issubclass(tk, (str, dict, list, tuple)):
+                    return "non-exact subclass in dict key"
+                tval = type(val)
+                if tval is str or tval is dict or tval is list or tval is tuple:
                     todo.append(val)
-        elif isinstance(v, (list, tuple)):
+                elif issubclass(tval, (str, dict, list, tuple)):
+                    return "non-exact subclass in dict value"
+        elif tv is list or tv is tuple:
             vid = id(v)
             if vid in seen:
                 continue
             seen.add(vid)
-            items = list.__iter__(v) if isinstance(v, list) else tuple.__iter__(v)
-            for item in items:
-                if isinstance(item, (str, dict, list, tuple)):
+            for item in v:
+                ti = type(item)
+                if ti is str or ti is dict or ti is list or ti is tuple:
                     todo.append(item)
+                elif issubclass(ti, (str, dict, list, tuple)):
+                    return "non-exact subclass in sequence"
+        elif issubclass(tv, (str, dict, list, tuple)):
+            return "non-exact subclass"
     return None
 
 
 # ── the hashing, re-implemented so the verifier depends on no producer ──
 def _canonical(envelope: dict) -> bytes:
     # MUST match store/fold.py byte-for-byte, on purpose re-stated here.
-    defect = _find_string_defect(envelope)
+    materialized, mat_err = _materialize_exact(envelope, allow_bytes=False)
+    if mat_err is not None:
+        raise ValueError(f"canonical envelope {mat_err}")
+    defect = _find_string_defect(materialized)
     if defect is not None:
         raise ValueError(f"canonical envelope string {defect}")
-    return json.dumps(envelope, sort_keys=True, separators=(",", ":"),
-                      ensure_ascii=True).encode()
+    return json.dumps(materialized, sort_keys=True, separators=(",", ":"),
+                      ensure_ascii=True, allow_nan=False).encode()
 
 
 def _leaf(row_hash: bytes) -> bytes:
+    if type(row_hash) is not bytes:
+        raise TypeError("row_hash must be exact bytes")
+    if len(row_hash) != 32:
+        raise ValueError("row_hash must be 32 bytes")
     return hashlib.sha256(b"\x00" + row_hash).digest()
 
 
 def _node(left: bytes, right: bytes) -> bytes:
+    if type(left) is not bytes or type(right) is not bytes:
+        raise TypeError("Merkle node children must be exact bytes")
+    if len(left) != 32 or len(right) != 32:
+        raise ValueError("Merkle node children must be 32 bytes")
     return hashlib.sha256(b"\x01" + left + right).digest()
 
 
 def _merkle_root(leaves: list[bytes]) -> bytes:
+    if type(leaves) is not list and type(leaves) is not tuple:
+        raise TypeError("leaves must be a list or tuple")
     n = len(leaves)
     if n == 0:
         # Match the producer's floor (merkle.py) — fail closed with a
         # message, never recurse into a stack overflow.
         raise ValueError("a Merkle root over no leaves is not a checkpoint")
+    for lf in leaves:
+        if type(lf) is not bytes:
+            raise TypeError("each Merkle leaf must be exact bytes")
+        if len(lf) != 32:
+            raise ValueError("each Merkle leaf must be 32 bytes")
     if n == 1:
         return leaves[0]
     k = 1
@@ -286,6 +316,16 @@ def _tenant_root(row_hashes: list[bytes]) -> bytes:
     # MUST match store/anchor.py.tenant_root byte-for-byte, re-stated here:
     # the tenant tree's own domain bytes, 0x02 leaf and 0x03 node, so it is
     # never a card's (0x00, 0x01) — one-event tenant included.
+    if type(row_hashes) is not list and type(row_hashes) is not tuple:
+        raise TypeError("row_hashes must be a list or tuple")
+    if not row_hashes:
+        raise ValueError("a tenant root over no row hashes is not a checkpoint")
+    for h in row_hashes:
+        if type(h) is not bytes:
+            raise TypeError("each row_hash must be exact bytes")
+        if len(h) != 32:
+            raise ValueError("each row_hash must be 32 bytes")
+
     def tree(leaves):
         n = len(leaves)
         if n == 1:
@@ -303,6 +343,14 @@ def _checkpoint_digest(root: bytes, seq_from: int, seq_to: int) -> bytes:
     # here so the verifier trusts no producer (D-141). The token signs the
     # root BOUND TO its seq range, so a bundle that relabels the range — or
     # claims a head it does not carry — makes the token refuse.
+    if type(root) is not bytes:
+        raise TypeError("root must be exact bytes")
+    if len(root) != 32:
+        raise ValueError("root must be 32 bytes")
+    if type(seq_from) is not int or type(seq_to) is not int:
+        raise TypeError("seq_from and seq_to must be exact int")
+    if not (0 <= seq_from < 2**64) or not (0 <= seq_to < 2**64):
+        raise ValueError("seq_from and seq_to must be in [0, 2**64)")
     return hashlib.sha256(
         root + seq_from.to_bytes(8, "big") + seq_to.to_bytes(8, "big")).digest()
 
@@ -319,7 +367,7 @@ def _path_root(row_hash: bytes, path) -> bytes | None:
     (0x03); None when the path cannot be read. It is the CLI's
     `path_root`, in the same order. No leaf index and no tree size is read:
     the verdict rests on neither (the lead's D12(f))."""
-    if type(row_hash) is not bytes or type(path) is not list:
+    if type(row_hash) is not bytes or len(row_hash) != 32 or type(path) is not list:
         return None
     h = hashlib.sha256(b"\x02" + row_hash).digest()
     for step in path:
@@ -409,8 +457,14 @@ def _defect(cp) -> str | None:
 
 def _printable(k):
     """`k` as the verdict may print it — None when it is not printable
-    one-line text (a newline in it would draw a line of its own)."""
-    return k if k is not None and str(k).isprintable() else None
+    one-line exact `str` text or an exact printable `int` (a newline or
+    subclass override in it would draw a line of its own)."""
+    tk = type(k)
+    if tk is str:
+        return k if k.isprintable() else None
+    if tk is int:
+        return k if _int_str_defect(k) is None else None
+    return None
 
 
 # a UUID's text, RFC 4122's 8-4-4-4-12 hex digits: the one card_id `detail`
@@ -420,10 +474,30 @@ _UUID = re.compile(r"[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}")
 
 
 def _shown(k):
-    """A card_id or checkpoint_id as `detail` prints it: bare when it is a
-    UUID's text, else its repr, as the CLI's `shown` (door 4621's A5; door
-    4624's A2)."""
-    return k if type(k) is str and _UUID.fullmatch(k) else repr(k)
+    """A card_id or checkpoint_id as `detail` prints it: bare when it is an
+    exact `str` matching a UUID's text, else a safe exact-type representation,
+    as the CLI's `shown` (door 4621's A5; door 4624's A2)."""
+    tk = type(k)
+    if tk is str:
+        return k if _UUID.fullmatch(k) else repr(k)
+    if tk is int:
+        return "<int>" if _int_str_defect(k) is not None else repr(k)
+    if tk is bool or tk is _NONE_TYPE or tk is float:
+        return repr(k)
+    name = tk.__name__
+    safe = name if type(name) is str and name.isascii() and name.isidentifier() else "object"
+    return f"<{safe}>"
+
+
+def _repr_seq(seq) -> str:
+    t_seq = type(seq)
+    if t_seq is int:
+        return "<int>" if _int_str_defect(seq) is not None else repr(seq)
+    if t_seq is str:
+        return repr(seq)
+    if t_seq is bool or t_seq is _NONE_TYPE or t_seq is float:
+        return repr(seq)
+    return _shown(seq)
 
 
 #: the most arrays and objects an export may nest one inside another, its
@@ -438,28 +512,38 @@ _TOO_DEEP = (f"the bundle cannot be read (it nests more than {MAX_DEPTH} "
 
 def _too_deep(value) -> bool:
     """Whether `value` nests more than MAX_DEPTH arrays, tuples and objects
-    (or contains a reference cycle) — iterative post-order DFS in O(V+E)
-    time, never a recursion, safe on cycles and shared-reference DAGs; the
-    CLI's `too_deep`."""
-    if not isinstance(value, (dict, list, tuple)):
-        return False
+    (or contains a reference cycle or a container subclass) — iterative
+    post-order DFS in O(V+E) time, never a recursion, safe on cycles and
+    shared-reference DAGs; the CLI's `too_deep`."""
+    tv0 = type(value)
+    if not _is_exact_container(tv0):
+        return issubclass(tv0, (dict, list, tuple))
     stack = [(value, 1, False)]
     active: set[int] = set()
     height: dict[int, int] = {}
     while stack:
         v, depth, exiting = stack.pop()
         vid = id(v)
+        tv = type(v)
         if exiting:
             active.remove(vid)
-            children = (dict.values(v) if isinstance(v, dict) else
-                        list.__iter__(v) if isinstance(v, list) else
-                        tuple.__iter__(v))
             max_child = 0
-            for c in children:
-                if isinstance(c, (dict, list, tuple)):
-                    ch = height[id(c)]
-                    if ch > max_child:
-                        max_child = ch
+            if tv is dict:
+                for k, c in v.items():
+                    if _is_exact_container(type(k)):
+                        ch = height[id(k)]
+                        if ch > max_child:
+                            max_child = ch
+                    if _is_exact_container(type(c)):
+                        ch = height[id(c)]
+                        if ch > max_child:
+                            max_child = ch
+            else:
+                for c in v:
+                    if _is_exact_container(type(c)):
+                        ch = height[id(c)]
+                        if ch > max_child:
+                            max_child = ch
             height[vid] = 1 + max_child
             continue
         if depth > MAX_DEPTH or vid in active:
@@ -470,12 +554,25 @@ def _too_deep(value) -> bool:
             continue
         active.add(vid)
         stack.append((v, depth, True))
-        children = (dict.values(v) if isinstance(v, dict) else
-                    list.__iter__(v) if isinstance(v, list) else
-                    tuple.__iter__(v))
-        for c in children:
-            if isinstance(c, (dict, list, tuple)):
-                stack.append((c, depth + 1, False))
+        if tv is dict:
+            for k, c in v.items():
+                tk = type(k)
+                if _is_exact_container(tk):
+                    stack.append((k, depth + 1, False))
+                elif issubclass(tk, (dict, list, tuple)):
+                    return True
+                tc = type(c)
+                if _is_exact_container(tc):
+                    stack.append((c, depth + 1, False))
+                elif issubclass(tc, (dict, list, tuple)):
+                    return True
+        else:
+            for c in v:
+                tc = type(c)
+                if _is_exact_container(tc):
+                    stack.append((c, depth + 1, False))
+                elif issubclass(tc, (dict, list, tuple)):
+                    return True
     return False
 
 
@@ -494,13 +591,17 @@ _INT_STR_LIMIT_ERR = (
     "the bundle cannot be read "
     "(ValueError: integer exceeds string conversion limit)"
 )
+_NON_FINITE_FLOAT_ERR = (
+    "the bundle cannot be read "
+    "(ValueError: non-finite float in export)"
+)
 
 
-def _is_exact_scalar(t) -> bool:
+def _is_exact_scalar(t, *, allow_bytes: bool = True) -> bool:
     """Strict pointer-identity (`is`) exact scalar type check so metaclasses
     overriding `__hash__`/`__eq__` can never spoof membership."""
     return (t is _NONE_TYPE or t is bool or t is int
-            or t is float or t is str or t is bytes)
+            or t is float or t is str or (allow_bytes and t is bytes))
 
 
 def _is_exact_container(t) -> bool:
@@ -518,25 +619,36 @@ def _int_str_defect(v: int) -> str | None:
     return None
 
 
-def _materialize_exact(value):
+def _float_defect(v: float) -> str | None:
+    """Reject exact NaN / +/-Infinity floats (invalid in RFC 8259 JSON)."""
+    if v != v or v == float("inf") or v == float("-inf"):
+        return _NON_FINITE_FLOAT_ERR
+    return None
+
+
+def _materialize_exact(value, *, allow_bytes: bool = True):
     """Iteratively validate that every container and scalar reachable from
     `value` has an exact built-in type (`dict`/`list`/`tuple`/`str`/`bytes`/
     `int`/`float`/`bool`/`None` — never a subclass, custom object, or
     metaclass spoof), is acyclic, nests at most `MAX_DEPTH` containers deep,
-    expands to at most `MAX_NODES` values, and carries no integer exceeding
-    Python's int-to-str limit, returning a fresh exact-type copy in O(V+E)
-    time with zero recursion.
+    expands to at most `MAX_NODES` values, carries only finite floats, and
+    carries no integer exceeding Python's int-to-str limit, returning a fresh
+    exact-type copy in O(V+E) time with zero recursion.
 
     Returns `(materialized, None)` on success, or `(None, detail)` on refusal.
     Never invokes any subclass or metaclass dunder (`__hash__`, `__eq__`,
     `__ne__`, `__iter__`, `__getitem__`, `__contains__`, `__format__`,
     `__repr__`)."""
     tv = type(value)
-    if _is_exact_scalar(tv):
+    if _is_exact_scalar(tv, allow_bytes=allow_bytes):
         if tv is int:
             int_err = _int_str_defect(value)
             if int_err is not None:
                 return None, int_err
+        elif tv is float:
+            flt_err = _float_defect(value)
+            if flt_err is not None:
+                return None, flt_err
         return value, None
     if not _is_exact_container(tv):
         return None, _NON_EXACT_VALUE
@@ -630,32 +742,44 @@ def _materialize_exact(value):
                 tk = type(k)
                 if _is_exact_container(tk):
                     stack.append((k, depth + 1, False))
-                elif not _is_exact_scalar(tk):
+                elif not _is_exact_scalar(tk, allow_bytes=allow_bytes):
                     return None, _NON_EXACT_VALUE
                 elif tk is int:
                     int_err = _int_str_defect(k)
                     if int_err is not None:
                         return None, int_err
+                elif tk is float:
+                    flt_err = _float_defect(k)
+                    if flt_err is not None:
+                        return None, flt_err
                 tval = type(val)
                 if _is_exact_container(tval):
                     stack.append((val, depth + 1, False))
-                elif not _is_exact_scalar(tval):
+                elif not _is_exact_scalar(tval, allow_bytes=allow_bytes):
                     return None, _NON_EXACT_VALUE
                 elif tval is int:
                     int_err = _int_str_defect(val)
                     if int_err is not None:
                         return None, int_err
+                elif tval is float:
+                    flt_err = _float_defect(val)
+                    if flt_err is not None:
+                        return None, flt_err
         else:
             for item in v:
                 ti = type(item)
                 if _is_exact_container(ti):
                     stack.append((item, depth + 1, False))
-                elif not _is_exact_scalar(ti):
+                elif not _is_exact_scalar(ti, allow_bytes=allow_bytes):
                     return None, _NON_EXACT_VALUE
                 elif ti is int:
                     int_err = _int_str_defect(item)
                     if int_err is not None:
                         return None, int_err
+                elif ti is float:
+                    flt_err = _float_defect(item)
+                    if flt_err is not None:
+                        return None, flt_err
     return memo[id(value)], None
 
 
@@ -666,6 +790,12 @@ def _token_refusal(token_der: bytes, digest: bytes,
     does. `-digest` compares the imprint's bytes, never its algorithm, so
     the VERIFIED token's own `Hash Algorithm:` line — the line right before
     its first `Message data:`, the CLI's read — must say sha256 (P-2c)."""
+    if type(token_der) is not bytes or not token_der:
+        return "ts-verify failed"
+    if type(digest) is not bytes or len(digest) != 32:
+        return "ts-verify failed"
+    if type(ca_pem) is not bytes or not ca_pem:
+        return "ts-verify failed"
     with tempfile.TemporaryDirectory() as d:
         tp = os.path.join(d, "token.tsr")
         cp = os.path.join(d, "ca.crt")
@@ -699,6 +829,8 @@ def _gen_time(token_der: bytes) -> datetime | None:
     fill that unsigned status text with a `Time stamp:` line of its own —
     door 4483 B1 planted `Jan  1 00:00:00 2001 GMT` there, and this reader's
     first version reported it for a genuine token."""
+    if type(token_der) is not bytes or not token_der:
+        return None
     with tempfile.TemporaryDirectory() as d:
         tp = os.path.join(d, "token.tsr")
         with open(tp, "wb") as f:
@@ -720,64 +852,111 @@ def _gen_time(token_der: bytes) -> datetime | None:
 
 
 def _verify_leaf_sources(events):
-    """Check signed routing links and ratification precedence in chain order."""
+    """Check signed routing links and ratification precedence across events."""
+    if type(events) is not list and type(events) is not tuple:
+        return "events must be a list", []
     routes, verified, legacy = {}, [], []
     first_ratifications = {}
+    seen_int_seqs: set[int] = set()
+    seen_str_seqs: set[str] = set()
     selection_classes = ("operator_attestation", "reporter_ride_back")
+    # Pass 1: validate event metadata shapes and seqs, reject duplicate seqs
+    # regardless of input order, and index earliest ratifications + routes.
     for event in events:
-        seq = event["seq"]
-        tenant, card = event["tenant_id"], event["card_id"]
-        literal = event["literal"]
-        # The producer refuses machine fallback when a ratification
-        # row exists, even if that row supplies no usable leaf.
-        if type(seq) is int and literal in ("claim.ratified", "claim.reratified"):
-            first_ratifications.setdefault((tenant, card), seq)
-        payload = event["payload"]
+        if type(event) is not dict:
+            return "event row must be a JSON object", []
+        seq = event.get("seq")
+        t_seq = type(seq)
+        tenant, card = event.get("tenant_id"), event.get("card_id")
+        literal = event.get("literal")
+        actor_type = event.get("actor_type")
+        if (type(literal) is not str or type(tenant) is not str
+                or (card is not None and type(card) is not str)):
+            return f"event seq {_repr_seq(seq)}: invalid event metadata types", []
+        if t_seq is int:
+            if seq < 1 or _int_str_defect(seq) is not None:
+                return f"event seq {_repr_seq(seq)}: seq must be a positive integer", []
+            if seq in seen_int_seqs:
+                return f"event seq {_repr_seq(seq)}: duplicate event seq", []
+            seen_int_seqs.add(seq)
+        elif t_seq is str:
+            if seq in seen_str_seqs:
+                return f"event seq {_repr_seq(seq)}: duplicate event seq", []
+            seen_str_seqs.add(seq)
+        else:
+            return f"event seq {_repr_seq(seq)}: seq must be a positive integer", []
+        if literal in ("claim.ratified", "claim.reratified"):
+            if t_seq is not int:
+                return f"event seq {_repr_seq(seq)}: {literal} seq must be a positive integer", []
+            # The producer refuses machine fallback when a ratification
+            # row exists, even if that row supplies no usable leaf.
+            prev_rat = first_ratifications.get((tenant, card))
+            if prev_rat is None or seq < prev_rat:
+                first_ratifications[(tenant, card)] = seq
+        payload = event.get("payload")
+        if (type(payload) is dict
+                and literal in ("route.resolved", "route.exception")
+                and type(actor_type) is str and actor_type == "system_job"
+                and t_seq is int):
+            routes[(tenant, card, seq)] = payload
+    # Pass 2: validate verification selections and confirmations against indexed
+    # ratifications and routes.
+    for event in events:
+        seq = event.get("seq")
+        tenant, card = event.get("tenant_id"), event.get("card_id")
+        literal = event.get("literal")
+        actor_type = event.get("actor_type")
+        payload = event.get("payload")
         if literal in ("verification.class_selected", "verification.confirmed"):
-            if not isinstance(payload, dict):
-                return f"event seq {seq!r}: {literal} payload must be a JSON object", []
+            if type(payload) is not dict:
+                return f"event seq {_repr_seq(seq)}: {literal} payload must be a JSON object", []
             if literal == "verification.confirmed":
                 if "_class_selection_staging_id" in payload:
-                    return (f"event seq {seq!r}: leaked _class_selection_staging_id "
+                    return (f"event seq {_repr_seq(seq)}: leaked _class_selection_staging_id "
                             "on verification.confirmed"), []
                 continue
             if "_leaf_source_staging_id" in payload:
-                return (f"event seq {seq!r}: leaked _leaf_source_staging_id "
+                return (f"event seq {_repr_seq(seq)}: leaked _leaf_source_staging_id "
                         "on verification.class_selected"), []
-        if not isinstance(payload, dict):
-            continue
-        if (literal in ("route.resolved", "route.exception")
-                and event["actor_type"] == "system_job" and type(seq) is int):
-            routes[(tenant, card, seq)] = payload
         if literal != "verification.class_selected":
             continue
         selection = payload.get("class")
-        machine = selection in selection_classes and payload.get("leaf_source") == "machine"
+        leaf_source = payload.get("leaf_source")
+        machine = (type(selection) is str and selection in selection_classes
+                   and type(leaf_source) is str and leaf_source == "machine")
         if "leaf_proof_version" not in payload:
             if machine:
-                legacy.append(f"legacy source: {selection} seq {seq!r} has no recorded routing link")
+                legacy.append(f"legacy source: {selection} seq {_repr_seq(seq)} has no recorded routing link")
             continue
         version = payload["leaf_proof_version"]
         if type(version) is not int or version != 1:
-            return f"event seq {seq!r}: unknown leaf proof version", []
+            return f"event seq {_repr_seq(seq)}: unknown leaf proof version", []
         source_seq = payload.get("leaf_seq")
         run = payload.get("issue_class_run")
         leaf = payload.get("leaf")
-        if (not machine or event["actor_type"] != "human" or card is None
-                or type(seq) is not int or type(source_seq) is not int
+        if (not machine or type(actor_type) is not str or actor_type != "human"
+                or card is None
+                or type(seq) is not int or seq < 1 or _int_str_defect(seq) is not None
+                or type(source_seq) is not int or _int_str_defect(source_seq) is not None
                 or not 0 < source_seq < seq
-                or not isinstance(leaf, str) or not leaf
-                or not isinstance(run, str) or not run):
-            return f"event seq {seq!r}: invalid machine selection or routing link", []
+                or type(leaf) is not str or not leaf
+                or type(run) is not str or not run):
+            return f"event seq {_repr_seq(seq)}: invalid machine selection or routing link", []
         ratification = first_ratifications.get((tenant, card))
-        if ratification is not None and ratification < seq:
-            return (f"event seq {seq}: earlier ratification seq {ratification} "
-                    "takes precedence over machine selection", [])
+        if ratification is not None and ratification <= seq:
+            return (f"event seq {_repr_seq(seq)}: earlier ratification seq "
+                    f"{_repr_seq(ratification)} takes precedence over machine selection", [])
         route = routes.get((tenant, card, source_seq))
-        if (route is None or route.get("issue_class") != leaf
-                or route.get("issue_class_run") != run):
-            return f"event seq {seq}: routing seq {source_seq} does not supply this leaf and run", []
-        verified.append(f"verified source: {selection} seq {seq} uses routing seq {source_seq}")
+        route_leaf = route.get("issue_class") if route is not None else None
+        route_run = route.get("issue_class_run") if route is not None else None
+        if (route is None or type(route_leaf) is not str or route_leaf != leaf
+                or type(route_run) is not str or route_run != run):
+            return (f"event seq {_repr_seq(seq)}: routing seq {_repr_seq(source_seq)} "
+                    "does not supply this leaf and run"), []
+        verified.append(
+            f"verified source: {selection} seq {_repr_seq(seq)} "
+            f"uses routing seq {_repr_seq(source_seq)}"
+        )
     return None, verified + legacy if verified else verified
 
 
@@ -811,10 +990,17 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         if type(expected_head["row_hash"]) is not bytes:
             return _fail("unusable", "the bundle cannot be read "
                          "(TypeError: expected_head['row_hash'] must be bytes)")
+        if len(expected_head["row_hash"]) != 32:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(ValueError: expected_head['row_hash'] must be "
+                         "32 bytes)")
         t_seq = type(expected_head["seq"])
         if t_seq is not int and t_seq is not str:
             return _fail("unusable", "the bundle cannot be read "
                          "(TypeError: expected_head['seq'] must be int or str)")
+        if t_seq is int and expected_head["seq"] < 1:
+            return _fail("unusable", "the bundle cannot be read "
+                         "(ValueError: expected_head['seq'] must be >= 1)")
         if t_seq is str:
             head_str_defect = _string_defect(expected_head["seq"])
             if head_str_defect is not None:
@@ -889,7 +1075,7 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
         defect = _defect(cp)
         # its id only when printable one-line text (P-2c), and bare only as
         # a UUID's text (door 4624's A2)
-        k = (_printable(cp.get("checkpoint_id")) if isinstance(cp, dict)
+        k = (_printable(cp.get("checkpoint_id")) if type(cp) is dict
              else None)
         if defect:
             malformed.append(f"row #{i}" + (f" (checkpoint {_shown(k)})"
@@ -945,26 +1131,63 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
                          "bytes do not reflect the event's columns")
 
     # (b) CHAIN — row_hash = sha256(prev ‖ canonical), prev linkage,
-    #     genesis-rooted.
+    #     genesis-rooted, and strictly increasing positive event `seq` (#3407).
     #     Version 2's card-scoped route (2026-10-31, the lead's D12): an
     #     event whose predecessor the bundle does not carry passes only
     #     when it carries a `tenant_path` reaching a verified tenant
     #     checkpoint (`_scoped_anchor`), and every path a bundle carries
     #     must verify; a bundle carrying one never gets the full-chain
     #     verdict. Version 1 never gets the route.
-    prev, gapped = b"", []
-    for e in events:
+    all_hashes: set[bytes] = {e["row_hash"] for e in events}
+    prev, prev_seq, gapped = b"", None, []
+    seen_prevs: set[bytes] = set()
+    for idx, e in enumerate(events):
+        seq = e["seq"]
+        t_seq = type(seq)
+        if t_seq is int:
+            if seq < 1:
+                return _fail("chain", f"event seq {seq!r}: seq must be a "
+                             "positive integer (>= 1)")
+        elif t_seq is not str:
+            return _fail("chain", f"event seq {seq!r}: seq must be a "
+                         "positive integer")
+        if prev_seq is not None and not (prev_seq < seq):
+            return _fail("chain", f"event seq {seq!r}: duplicate or "
+                         f"non-increasing seq (previous seq {prev_seq!r})")
+        prior_seq = prev_seq
+        prev_seq = seq
         got_prev = e["prev_hash"] if e["prev_hash"] is not None else b""
+        if got_prev != b"" and len(got_prev) != 32:
+            return _fail("chain", f"event seq {seq!r}: prev_hash must be "
+                         "32 bytes")
         if got_prev != prev:
             if not (v2 and "tenant_path" in e):
-                return _fail("chain", f"event seq {e['seq']!r}: prev_hash is "
+                return _fail("chain", f"event seq {seq!r}: prev_hash is "
                              "not the prior row's row_hash (export must be "
                              "genesis-rooted)")
+            if idx == 0 and t_seq is int and seq == 1:
+                return _fail("chain", f"event seq {seq!r}: seq 1 cannot "
+                             "have a non-empty prev_hash")
+            if idx > 0 and got_prev == b"":
+                return _fail("chain", f"event seq {seq!r}: non-initial "
+                             "event cannot have empty prev_hash")
+            if (prior_seq is not None and type(prior_seq) is int
+                    and t_seq is int and seq == prior_seq + 1):
+                return _fail("chain", f"event seq {seq!r}: consecutive "
+                             f"seqs {prior_seq} and {seq} cannot have a "
+                             "hash-chain gap")
+            if got_prev in all_hashes:
+                return _fail("chain", f"event seq {seq!r}: prev_hash "
+                             "references a non-adjacent event in the bundle")
             gapped.append(e)
+        if got_prev in seen_prevs:
+            return _fail("chain", f"event seq {seq!r}: duplicate prev_hash "
+                         "in chain")
+        seen_prevs.add(got_prev)
         # got_prev is prev on every linked event, so this is the check as
         # it was; on a gapped one it binds the bytes the path is over
         if hashlib.sha256(got_prev + e["canonical_bytes"]).digest() != e["row_hash"]:
-            return _fail("chain", f"event seq {e['seq']!r}: row_hash is not "
+            return _fail("chain", f"event seq {seq!r}: row_hash is not "
                          "sha256(prev ‖ canonical)")
         prev = e["row_hash"]
     scoped = None
@@ -988,14 +1211,15 @@ def verify_export(export: dict, *, trusted_ca_pem: bytes,
     if expected_head is not None:
         seq, pin = events[-1]["seq"], expected_head["seq"]
         if seq == pin and events[-1]["row_hash"] != expected_head["row_hash"]:
-            return _fail("truncation", f"the chain head is seq {pin!r}, the "
+            return _fail("truncation", f"the chain head is seq {_repr_seq(pin)}, the "
                          "pinned seq, but its row_hash is not the pinned "
                          "row_hash — the head, or an earlier event with the "
                          "chain re-derived after it, was rewritten")
+        if type(seq) is not int or type(pin) is not int:
+            return _fail("truncation", f"the chain head is seq {_repr_seq(seq)}, "
+                         f"not the pinned head seq {_repr_seq(pin)} (not an integer)")
         if seq != pin:
             return _fail("truncation", f"the chain head is seq {seq!r}, " + (
-                f"not the pinned head seq {pin!r} (not an integer)"
-                if type(seq) is not int or type(pin) is not int else
                 f"short of the pinned head seq {pin} — the events after seq "
                 f"{seq} are missing (a dropped tail)" if seq < pin else
                 f"past the pinned head seq {pin} — the bundle runs beyond the "

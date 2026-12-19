@@ -226,6 +226,9 @@ class _StrictCursor:
         if "pg_advisory_xact_lock" in q:
             self._rows = [(None,)]
             return self
+        if q == "SELECT clock_timestamp()":
+            self._rows = [(FIXED_TS,)]
+            return self
         if "FROM spine.card_triage_signals" in q:
             self._rows = list(conn.order_rows)
             return self
@@ -444,7 +447,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
             CHALLENGE_HASH,
             ms.handle_mac(SECRET.encode(), T1, PHONE_1),
             [CONTACT_ID],
-            False,
+            FIXED_TS,
         )
         for label, bad_tid in bad_tenants:
             with self.subTest(case=label):
@@ -474,8 +477,8 @@ class MemberSignInHardeningTest(unittest.TestCase):
             ("unset_tenant", None, "app.tenant_id"),
         ):
             for row_label, row in (
-                ("stale_true", ("queued", CHALLENGE_HASH, mac, [CONTACT_ID], True)),
-                ("frozen_and_stale_false", ("queued", CHALLENGE_HASH, mac, [CONTACT_ID], False)),
+                ("stale_ts", ("queued", CHALLENGE_HASH, mac, [CONTACT_ID], FIXED_TS)),
+                ("frozen_and_fresh", ("queued", CHALLENGE_HASH, mac, [CONTACT_ID], FIXED_TS)),
                 ("malformed_row", None),
             ):
                 with self.subTest(session=label, row=row_label):
@@ -495,7 +498,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
 
     def test_check_binds_canonical_exact_str_into_advisory_lock_and_queries(self):
         mac = ms.handle_mac(SECRET.encode(), T1, PHONE_1)
-        row = ("queued", CHALLENGE_HASH, mac, [CONTACT_ID], False)
+        row = ("queued", CHALLENGE_HASH, mac, [CONTACT_ID], FIXED_TS)
         conn = _StrictConn(session_tenant=T1, autocommit=True)
         with conn.cursor() as cur:
             outcome, endpoint = ms._check(cur, T1.upper(), row)
@@ -663,7 +666,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
                         conn, tenant_id=T1, challenge_hash=CHALLENGE_HASH, endpoint=PHONE_1
                     )
                 with self.assertRaises(RuntimeError):
-                    ms._check(conn.cursor(), T1, ("queued", CHALLENGE_HASH, b"\x00" * 32, [], False))
+                    ms._check(conn.cursor(), T1, ("queued", CHALLENGE_HASH, b"\x00" * 32, [], FIXED_TS))
 
         closed_conn = _StrictConn(session_tenant=T1, closed=True)
         with self.assertRaises(RuntimeError):
@@ -695,7 +698,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
             ms._check(
                 broken_conn.cursor(),
                 T1,
-                ("queued", CHALLENGE_HASH, b"\x00" * 32, [], False),
+                ("queued", CHALLENGE_HASH, b"\x00" * 32, [], FIXED_TS),
             )
         with self.assertRaisesRegex(RuntimeError, "broken"):
             ms._settle(broken_conn.cursor(), T1, "stale", "")
@@ -768,7 +771,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
                 ms._check(
                     cur,
                     T1,
-                    ("queued", CHALLENGE_HASH, _EvilBytesSub(mac), [CONTACT_ID], False),
+                    ("queued", CHALLENGE_HASH, _EvilBytesSub(mac), [CONTACT_ID], FIXED_TS),
                 )
         self.assertEqual(
             [q for q, _ in conn_mac.executed],
@@ -792,7 +795,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
                         ms._check(
                             cur,
                             T1,
-                            ("queued", CHALLENGE_HASH, mac, bad_cids, False),
+                            ("queued", CHALLENGE_HASH, mac, bad_cids, FIXED_TS),
                         )
                 self.assertEqual(
                     [q for q, _ in conn.executed],
@@ -810,7 +813,7 @@ class MemberSignInHardeningTest(unittest.TestCase):
                     CHALLENGE_HASH,
                     mac,
                     [f"{{{CONTACT_ID.upper()}}}", uuid.UUID(CONTACT_ID)],
-                    False,
+                    FIXED_TS,
                 ),
             )
         self.assertIsNone(outcome)

@@ -92,8 +92,18 @@ class MountConsole405RegressionTest(unittest.TestCase):
             ("POST", "/ask/nonexistent/sub"),
             ("PUT", "/ask/nonexistent/sub"),
             ("DELETE", "/ask/nonexistent/sub"),
-            ("HEAD", "/ask/nonexistent/sub"),
             ("OPTIONS", "/ask/nonexistent/sub"),
+        )
+        # #3456: `/ask/` is not in `_MACHINE_PREFIXES` so `HEAD /ask/nonexistent/sub`
+        # matches `console_spa` (200, empty body, no Allow, DoorPolicy headers),
+        # matching `GET /ask/nonexistent/sub`.
+        head_ask = self.client.head("/ask/nonexistent/sub", headers=HTML)
+        self.assertEqual(head_ask.status_code, 200)
+        self.assertNotIn("allow", head_ask.headers)
+        self.assertEqual(head_ask.content, b"")
+        self.assertEqual(
+            {k: head_ask.headers.get(k) for k in ask_door.HEADERS},
+            dict(ask_door.HEADERS),
         )
         for headers_name, headers in (("json", JSON), ("html", HTML), ("none", {})):
             for method, path in cases:
@@ -126,15 +136,15 @@ class MountConsole405RegressionTest(unittest.TestCase):
                     reply = self.client.request(method, path, headers=JSON)
                     self._assert_flat_json_404(reply, method, f"{method} {path} (json)")
 
-        for accept_name, headers, expected_ct in (
-            ("html", HTML, "text/html"),
-            ("json", JSON, "application/json"),
-        ):
+        # #3456: `console_spa` accepts GET and HEAD so live SPA paths return
+        # 200 with empty body on HEAD (matching GET) without a spurious 405/Allow.
+        for accept_name, headers in (("html", HTML), ("json", JSON)):
             with self.subTest(method="HEAD", accept=accept_name):
                 reply = self.client.head("/no-such-page", headers=headers)
-                self.assertEqual(reply.status_code, 404)
+                self.assertEqual(reply.status_code, 200)
                 self.assertNotIn("allow", reply.headers)
-                self.assertTrue(reply.headers["content-type"].startswith(expected_ct))
+                self.assertTrue(reply.headers["content-type"].startswith("text/html"))
+                self.assertEqual(reply.content, b"")
 
     def test_valid_spa_get_routes_and_static_assets_still_serve_200(self):
         for path in ("/", "/console", "/queue", "/cards/fictional-123", "/n/"):
@@ -171,6 +181,26 @@ class MountConsole405RegressionTest(unittest.TestCase):
         self.assertEqual(member_405.status_code, 405)
         self.assertIn("GET", member_405.headers.get("allow", ""))
         self.assertIn("<h1>This page does not support that action</h1>", member_405.text)
+
+        # #3456: HEAD on existing routes must NOT be shadowed by console_spa's
+        # GET/HEAD catch-all; each returns 405 + expected Allow + empty body.
+        for path, expected_allow in (
+            ("/healthz", "GET"),
+            ("/api/reports", "POST"),
+            ("/api/console/queue", "GET"),
+            ("/webhooks/email/events", "POST"),
+            ("/ask", "GET, POST"),
+            ("/ask/report", "GET, POST"),
+            ("/ask/fictional-token", "GET"),
+            ("/r/fictional-status-link", "GET, POST"),
+            ("/n/00000000-0000-4000-8000-000000002262", "GET"),
+            ("/stop-email/fictional-token", "GET, POST"),
+        ):
+            with self.subTest(method="HEAD", path=path):
+                reply = self.client.head(path, headers=HTML)
+                self.assertEqual(reply.status_code, 405, f"HEAD {path}")
+                self.assertEqual(reply.headers.get("allow"), expected_allow, path)
+                self.assertEqual(reply.content, b"", path)
 
     def test_machine_get_misses_still_return_flat_json_404(self):
         for headers in (JSON, HTML):

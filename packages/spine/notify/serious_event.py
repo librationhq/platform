@@ -62,6 +62,7 @@ import unicodedata
 import uuid
 from dataclasses import InitVar, dataclass
 from datetime import datetime, time, timedelta, timezone
+from types import MappingProxyType
 from typing import Iterable, Mapping, Sequence
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
@@ -69,6 +70,10 @@ try:
     from psycopg.errors import CheckViolation, UniqueViolation
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _PG_TX_IDLE = _PgTransactionStatus.IDLE
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
+    _PG_TX_ACTIVE = _PgTransactionStatus.ACTIVE
+    _PG_TX_INERROR = _PgTransactionStatus.INERROR
+    _PG_TX_UNKNOWN = _PgTransactionStatus.UNKNOWN
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     class CheckViolation(Exception):
         pass
@@ -76,7 +81,12 @@ except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
     class UniqueViolation(Exception):
         pass
 
+    _PgTransactionStatus = None
     _PG_TX_IDLE = None
+    _PG_TX_INTRANS = None
+    _PG_TX_ACTIVE = None
+    _PG_TX_INERROR = None
+    _PG_TX_UNKNOWN = None
 
 from packages.spine import roles
 from packages.spine.notify.cascade import (
@@ -195,8 +205,10 @@ _NON_VISIBLE_EXTRA = _NON_VISIBLE_EXTRA_0154 | frozenset(
     }
 )
 
-#: System actor for automatic serious-event mode expiry seals.
-_SYSTEM_ACTOR = {"type": "system_job", "ref": "notify.serious_event"}
+#: System actor for automatic serious-event mode expiry seals (frozen).
+_SYSTEM_ACTOR: Mapping[str, str] = MappingProxyType(
+    {"type": "system_job", "ref": "notify.serious_event"}
+)
 
 
 def _human_actor(actor_ref: str) -> dict[str, str]:
@@ -230,10 +242,145 @@ _FLAT_MISS_SERIOUS_EVENT = (
 )
 
 
-#: Private sentinel authenticating internal hydration of already-persisted
-#: `0154`-valid `spine.serious_event_modes` rows without bypassing dataclass
-#: construction via `object.__new__` / `object.__setattr__`.
+#: Private sentinels authenticating validated dataclass construction and
+#: internal hydration of already-persisted `0154`-valid rows without allowing
+#: `object.__new__` forgery or `object.__setattr__` tampering (#3623).
 _PERSISTED_HYDRATION_TOKEN = object()
+_EPISODE_SEAL_STRICT = object()
+_EPISODE_SEAL_PERSISTED = object()
+_NOTICE_ITEM_SEAL = object()
+_MISSING = object()
+_UTC_MAX = datetime.max.replace(tzinfo=timezone.utc)
+
+
+def _validate_episode_invariants(
+    ep: SeriousEventEpisode,
+    *,
+    persisted: bool,
+    require_normalized: bool,
+) -> tuple[str, str, datetime, datetime, str | None, datetime | None]:
+    try:
+        raw_tid = ep.tenant_id
+        raw_mid = ep.mode_id
+        raw_activated_by = ep.activated_by
+        raw_reason = ep.reason
+        raw_scope_zone = ep.scope_zone
+        raw_activated_at = ep.activated_at
+        raw_ttl = ep.ttl_minutes
+        raw_expires_at = ep.expires_at
+        raw_ended_at = ep.ended_at
+        raw_ended_reason = ep.ended_reason
+        raw_ended_by = ep.ended_by
+        raw_end_reason_text = ep.end_reason_text
+        raw_supersedes = ep.supersedes_mode_id
+    except AttributeError:
+        raise SeriousEventError(
+            "SeriousEventEpisode is missing required attributes"
+        ) from None
+
+    tid = _validate_uuid(raw_tid, name="tenant_id")
+    mid = _validate_uuid(raw_mid, name="mode_id")
+    if require_normalized and (raw_tid != tid or raw_mid != mid):
+        raise SeriousEventError(
+            "SeriousEventEpisode tenant_id and mode_id must be canonical lowercase UUIDs"
+        )
+    _validate_actor_ref(raw_activated_by)
+    validate_serious_event_reason(raw_reason, allow_legacy_fillers=persisted)
+    validate_scope_zone(raw_scope_zone, allow_legacy_reserved=persisted)
+    act_utc = require_aware_utc(raw_activated_at, name="activated_at")
+    ttl = validate_ttl_minutes(raw_ttl)
+    exp_utc = require_aware_utc(raw_expires_at, name="expires_at")
+    expected_exp = _add_minutes_checked(act_utc, ttl)
+    if exp_utc != expected_exp:
+        raise SeriousEventError(
+            f"expires_at ({exp_utc.isoformat()}) must equal activated_at + "
+            f"ttl_minutes ({expected_exp.isoformat()})"
+        )
+    if require_normalized and (
+        raw_activated_at.tzinfo is not timezone.utc
+        or raw_expires_at.tzinfo is not timezone.utc
+    ):
+        raise SeriousEventError(
+            "SeriousEventEpisode timestamps must be normalized UTC datetimes"
+        )
+    sup_id: str | None = None
+    if raw_supersedes is not None:
+        sup_id = _validate_uuid(raw_supersedes, name="supersedes_mode_id")
+        if sup_id == mid:
+            raise SeriousEventError("supersedes_mode_id must not equal mode_id")
+        if require_normalized and raw_supersedes != sup_id:
+            raise SeriousEventError(
+                "SeriousEventEpisode supersedes_mode_id must be a canonical lowercase UUID"
+            )
+    if (raw_ended_at is None) != (raw_ended_reason is None):
+        raise SeriousEventError(
+            "ended_at and ended_reason must both be None or both be set"
+        )
+    end_utc: datetime | None = None
+    if raw_ended_at is not None:
+        end_utc = require_aware_utc(raw_ended_at, name="ended_at")
+        if require_normalized and raw_ended_at.tzinfo is not timezone.utc:
+            raise SeriousEventError(
+                "SeriousEventEpisode ended_at must be a normalized UTC datetime"
+            )
+        if type(raw_ended_reason) is not str or raw_ended_reason not in VALID_ENDED_REASONS:
+            raise SeriousEventError(
+                f"unknown ended_reason (got {type(raw_ended_reason).__name__}); "
+                f"expected one of {sorted(VALID_ENDED_REASONS)}"
+            )
+        if end_utc < act_utc or end_utc > exp_utc:
+            raise SeriousEventError(
+                f"ended_at ({end_utc.isoformat()}) must lie within "
+                f"[{act_utc.isoformat()}, {exp_utc.isoformat()}]"
+            )
+        if raw_ended_reason == "expired":
+            if end_utc != exp_utc:
+                raise SeriousEventError(
+                    "ended_reason='expired' requires ended_at == expires_at"
+                )
+            if raw_ended_by is not None or raw_end_reason_text is not None:
+                raise SeriousEventError(
+                    "ended_reason='expired' requires ended_by and end_reason_text to be None"
+                )
+        else:
+            if end_utc >= exp_utc:
+                raise SeriousEventError(
+                    f"ended_reason={raw_ended_reason!r} requires ended_at < expires_at"
+                )
+            if raw_ended_by is None or raw_end_reason_text is None:
+                raise SeriousEventError(
+                    f"ended_reason={raw_ended_reason!r} requires ended_by and end_reason_text"
+                )
+            _validate_actor_ref(raw_ended_by)
+            validate_serious_event_reason(
+                raw_end_reason_text, allow_legacy_fillers=persisted
+            )
+    else:
+        if raw_ended_by is not None or raw_end_reason_text is not None:
+            raise SeriousEventError(
+                "live episode must have ended_by=None and end_reason_text=None"
+            )
+    return tid, mid, act_utc, exp_utc, sup_id, end_utc
+
+
+def _assert_valid_episode(ep: object, *, name: str = "mode") -> SeriousEventEpisode:
+    """Verify `ep` is an exact, sealed, invariant-intact `SeriousEventEpisode`
+    (defeating `object.__new__` forgery and `object.__setattr__` tampering, #3623)."""
+    if type(ep) is not SeriousEventEpisode:
+        raise SeriousEventError(
+            f"{name} must be an exact SeriousEventEpisode, got {type(ep).__name__}"
+        )
+    seal = getattr(ep, "_se_seal", None)
+    if seal is not _EPISODE_SEAL_STRICT and seal is not _EPISODE_SEAL_PERSISTED:
+        raise SeriousEventError(
+            f"{name} must be a validated SeriousEventEpisode"
+        )
+    _validate_episode_invariants(
+        ep,
+        persisted=(seal is _EPISODE_SEAL_PERSISTED),
+        require_normalized=True,
+    )
+    return ep
 
 
 @dataclass(frozen=True)
@@ -255,75 +402,27 @@ class SeriousEventEpisode:
     supersedes_mode_id: str | None = None
     _persisted_token: InitVar[object] = None
 
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        raise TypeError("SeriousEventEpisode cannot be subclassed")
+
     def __post_init__(self, _persisted_token: object = None) -> None:
         persisted = _persisted_token is _PERSISTED_HYDRATION_TOKEN
-        tid = _validate_uuid(self.tenant_id, name="tenant_id")
-        mid = _validate_uuid(self.mode_id, name="mode_id")
+        tid, mid, act_utc, exp_utc, sup_id, end_utc = _validate_episode_invariants(
+            self, persisted=persisted, require_normalized=False
+        )
         object.__setattr__(self, "tenant_id", tid)
         object.__setattr__(self, "mode_id", mid)
-        _validate_actor_ref(self.activated_by)
-        validate_serious_event_reason(self.reason, allow_legacy_fillers=persisted)
-        validate_scope_zone(self.scope_zone, allow_legacy_reserved=persisted)
-        act_utc = require_aware_utc(self.activated_at, name="activated_at")
-        ttl = validate_ttl_minutes(self.ttl_minutes)
-        exp_utc = require_aware_utc(self.expires_at, name="expires_at")
-        expected_exp = _add_minutes_checked(act_utc, ttl)
-        if exp_utc != expected_exp:
-            raise SeriousEventError(
-                f"expires_at ({exp_utc.isoformat()}) must equal activated_at + "
-                f"ttl_minutes ({expected_exp.isoformat()})"
-            )
         object.__setattr__(self, "activated_at", act_utc)
         object.__setattr__(self, "expires_at", exp_utc)
-        if self.supersedes_mode_id is not None:
-            sup_id = _validate_uuid(self.supersedes_mode_id, name="supersedes_mode_id")
-            if sup_id == mid:
-                raise SeriousEventError("supersedes_mode_id must not equal mode_id")
+        if sup_id is not None:
             object.__setattr__(self, "supersedes_mode_id", sup_id)
-        if (self.ended_at is None) != (self.ended_reason is None):
-            raise SeriousEventError(
-                "ended_at and ended_reason must both be None or both be set"
-            )
-        if self.ended_at is not None:
-            end_utc = require_aware_utc(self.ended_at, name="ended_at")
+        if end_utc is not None:
             object.__setattr__(self, "ended_at", end_utc)
-            if type(self.ended_reason) is not str or self.ended_reason not in VALID_ENDED_REASONS:
-                raise SeriousEventError(
-                    f"unknown ended_reason {self.ended_reason!r}; expected one of "
-                    f"{sorted(VALID_ENDED_REASONS)}"
-                )
-            if end_utc < act_utc or end_utc > exp_utc:
-                raise SeriousEventError(
-                    f"ended_at ({end_utc.isoformat()}) must lie within "
-                    f"[{act_utc.isoformat()}, {exp_utc.isoformat()}]"
-                )
-            if self.ended_reason == "expired":
-                if end_utc != exp_utc:
-                    raise SeriousEventError(
-                        "ended_reason='expired' requires ended_at == expires_at"
-                    )
-                if self.ended_by is not None or self.end_reason_text is not None:
-                    raise SeriousEventError(
-                        "ended_reason='expired' requires ended_by and end_reason_text to be None"
-                    )
-            else:
-                if end_utc >= exp_utc:
-                    raise SeriousEventError(
-                        f"ended_reason={self.ended_reason!r} requires ended_at < expires_at"
-                    )
-                if self.ended_by is None or self.end_reason_text is None:
-                    raise SeriousEventError(
-                        f"ended_reason={self.ended_reason!r} requires ended_by and end_reason_text"
-                    )
-                _validate_actor_ref(self.ended_by)
-                validate_serious_event_reason(
-                    self.end_reason_text, allow_legacy_fillers=persisted
-                )
-        else:
-            if self.ended_by is not None or self.end_reason_text is not None:
-                raise SeriousEventError(
-                    "live episode must have ended_by=None and end_reason_text=None"
-                )
+        object.__setattr__(
+            self,
+            "_se_seal",
+            _EPISODE_SEAL_PERSISTED if persisted else _EPISODE_SEAL_STRICT,
+        )
 
     @classmethod
     def _from_persisted(
@@ -367,11 +466,10 @@ class SeriousEventEpisode:
     def is_live_at(self, now: datetime) -> bool:
         """True iff this episode has not ended and `activated_at <= now < expires_at`."""
         now_utc = require_aware_utc(now)
+        _assert_valid_episode(self, name="episode")
         if self.ended_at is not None:
             return False
-        act_utc = require_aware_utc(self.activated_at, name="activated_at")
-        exp_utc = require_aware_utc(self.expires_at, name="expires_at")
-        return act_utc <= now_utc < exp_utc
+        return self.activated_at <= now_utc < self.expires_at
 
 
 @dataclass(frozen=True)
@@ -387,6 +485,12 @@ class NoticeScheduleItem:
     recipient_count: int | None = None
     claim_serious_event: bool = False
     outbox_id: str | None = None
+
+    def __init_subclass__(cls, **kwargs: object) -> None:
+        raise TypeError("NoticeScheduleItem cannot be subclassed")
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "_nsi_seal", _NOTICE_ITEM_SEAL)
 
 
 @dataclass(frozen=True)
@@ -431,7 +535,7 @@ def require_aware_utc(ts: datetime, *, name: str = "now") -> datetime:
         )
     try:
         offset = ts.utcoffset()
-    except (TypeError, ValueError, OverflowError) as exc:
+    except Exception as exc:
         raise SeriousEventError(
             f"{name} must carry a valid UTC offset strictly within (-24h, +24h)"
         ) from exc
@@ -594,11 +698,33 @@ def _validate_actor_ref(actor_ref: object) -> str:
 
 def _validate_uuid(value: object, *, name: str) -> str:
     if type(value) is not str:
-        raise SeriousEventError(f"{name} must be a UUID string")
+        raise SeriousEventError(
+            f"{name} must be a UUID string, got {type(value).__name__}"
+        )
     try:
         return require_canonical_uuid(value, field=name)
-    except ValueError as exc:
-        raise SeriousEventError(f"{name} is not a valid UUID: {value!r}") from exc
+    except ValueError:
+        raise SeriousEventError(
+            f"{name} must be a valid canonical UUID string"
+        ) from None
+
+
+def _coerce_db_uuid(value: object, *, name: str) -> str:
+    """Coerce a database-returned UUID column (`uuid.UUID` or `str`) safely,
+    verifying `.int` bounds against forged `object.__new__(uuid.UUID)` (#3623)."""
+    t = type(value)
+    if t is uuid.UUID:
+        raw_int = getattr(value, "int", None)
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise SeriousEventError(
+                f"{name} must be a valid initialized UUID (0 <= int < 2^128)"
+            )
+        return str(uuid.UUID(int=raw_int))
+    if t is str:
+        return _validate_uuid(value, name=name)
+    raise SeriousEventError(
+        f"{name} must be a UUID or UUID string, got {t.__name__}"
+    )
 
 
 def _require_bool(value: object, *, name: str) -> bool:
@@ -648,7 +774,8 @@ def _validate_channels(channels: object) -> tuple[str, ...]:
     for ch in channels:
         if type(ch) is not str or ch not in VALID_CHANNELS:
             raise SeriousEventError(
-                f"invalid channel {ch!r}; expected one of {sorted(VALID_CHANNELS)}"
+                f"invalid channel (got {type(ch).__name__}); expected one of "
+                f"{sorted(VALID_CHANNELS)}"
             )
         if ch in seen:
             raise SeriousEventError(f"duplicate channel {ch!r} in channels")
@@ -677,7 +804,7 @@ def _validate_channel_set(
     for ch in channel_set:
         if type(ch) is not str or ch not in VALID_CHANNELS:
             raise SeriousEventError(
-                f"invalid channel {ch!r} in {name}; expected one of "
+                f"invalid channel in {name} (got {type(ch).__name__}); expected one of "
                 f"{sorted(VALID_CHANNELS)}"
             )
         out.add(ch)
@@ -946,18 +1073,15 @@ def is_mode_active_for_notice(
     zone = validate_scope_zone(notice_zone)
     if mode is None:
         return False
-    if type(mode) is not SeriousEventEpisode:
-        raise SeriousEventError(
-            f"mode must be None or an exact SeriousEventEpisode, got {type(mode).__name__}"
-        )
-    if _canonical(mode.tenant_id) != _canonical(tid):
+    ep = _assert_valid_episode(mode, name="mode")
+    if _canonical(ep.tenant_id) != _canonical(tid):
         return False
-    if not mode.is_live_at(now_utc):
+    if not ep.is_live_at(now_utc):
         return False
-    if mode.scope_zone is not None:
-        if mode.scope_zone.casefold() in RESERVED_SCOPE_ZONES:
+    if ep.scope_zone is not None:
+        if ep.scope_zone.casefold() in RESERVED_SCOPE_ZONES:
             return False
-        if zone != mode.scope_zone:
+        if zone != ep.scope_zone:
             return False
     return True
 
@@ -983,11 +1107,8 @@ def _live_modes_ordered(
     else:
         candidates = tuple(mode)
     live_raw: list[SeriousEventEpisode] = []
-    for ep in candidates:
-        if type(ep) is not SeriousEventEpisode:
-            raise SeriousEventError(
-                f"mode entry must be an exact SeriousEventEpisode, got {type(ep).__name__}"
-            )
+    for raw_ep in candidates:
+        ep = _assert_valid_episode(raw_ep, name="mode entry")
         if (
             ep.scope_zone is not None
             and ep.scope_zone.casefold() in RESERVED_SCOPE_ZONES
@@ -999,7 +1120,7 @@ def _live_modes_ordered(
         key=lambda ep: (
             ep.scope_zone is not None,
             "" if ep.scope_zone is None else ep.scope_zone,
-            -ep.activated_at.astimezone(timezone.utc).timestamp(),
+            _UTC_MAX - ep.activated_at,
             _canonical(ep.mode_id),
         )
     )
@@ -1404,8 +1525,26 @@ def schedule_pending_notices(
             raise SeriousEventError(
                 f"schedule item must be an exact NoticeScheduleItem, got {type(item).__name__}"
             )
+        if getattr(item, "_nsi_seal", None) is not _NOTICE_ITEM_SEAL:
+            raise SeriousEventError(
+                "schedule item must be an initialized NoticeScheduleItem"
+            )
+        try:
+            raw_notice_id = item.notice_id
+            raw_outbox_id = item.outbox_id
+            raw_recipient_count = item.recipient_count
+            raw_created_at = item.created_at
+            raw_notice_zone = item.notice_zone
+            raw_urgency = item.urgency
+            raw_safety_adjacent = item.safety_adjacent
+            raw_harm_correction = item.harm_correction
+            raw_claim_serious_event = item.claim_serious_event
+        except AttributeError:
+            raise SeriousEventError(
+                "schedule item is missing required NoticeScheduleItem attributes"
+            ) from None
         checked_nid = _validate_schedule_item_id(
-            item.notice_id, name="item.notice_id"
+            raw_notice_id, name="item.notice_id"
         )
         try:
             dedup_key = require_canonical_uuid(checked_nid, field="item.notice_id")
@@ -1413,12 +1552,12 @@ def schedule_pending_notices(
             dedup_key = checked_nid
         if dedup_key in seen_notice_ids:
             raise SeriousEventError(
-                f"duplicate item.notice_id {item.notice_id!r} in schedule batch"
+                f"duplicate item.notice_id {checked_nid!r} in schedule batch"
             )
         seen_notice_ids.add(dedup_key)
-        if item.outbox_id is not None:
+        if raw_outbox_id is not None:
             checked_oid = _validate_schedule_item_id(
-                item.outbox_id, name="item.outbox_id"
+                raw_outbox_id, name="item.outbox_id"
             )
             try:
                 oid_dedup_key = require_canonical_uuid(
@@ -1428,22 +1567,22 @@ def schedule_pending_notices(
                 oid_dedup_key = checked_oid
             if oid_dedup_key in seen_outbox_ids:
                 raise SeriousEventError(
-                    f"duplicate item.outbox_id {item.outbox_id!r} in schedule batch"
+                    f"duplicate item.outbox_id {checked_oid!r} in schedule batch"
                 )
             seen_outbox_ids.add(oid_dedup_key)
-        if item.recipient_count is not None:
-            if type(item.recipient_count) is not int or item.recipient_count < 0:
+        if raw_recipient_count is not None:
+            if type(raw_recipient_count) is not int or raw_recipient_count < 0:
                 raise SeriousEventError(
                     "item.recipient_count must be a non-negative exact int or None, "
-                    f"got {type(item.recipient_count).__name__}: {item.recipient_count!r}"
+                    f"got {type(raw_recipient_count).__name__}"
                 )
-        created_utc = require_aware_utc(item.created_at, name="item.created_at")
-        validate_scope_zone(item.notice_zone)
+        created_utc = require_aware_utc(raw_created_at, name="item.created_at")
+        validate_scope_zone(raw_notice_zone)
         lane = classify_notice_lane(
-            urgency=item.urgency,
-            safety_adjacent=item.safety_adjacent,
-            harm_correction=item.harm_correction,
-            claim_serious_event=item.claim_serious_event,
+            urgency=raw_urgency,
+            safety_adjacent=raw_safety_adjacent,
+            harm_correction=raw_harm_correction,
+            claim_serious_event=raw_claim_serious_event,
         )
         classified.append((item, lane, created_utc))
 
@@ -1581,56 +1720,163 @@ def _translate_check_violation(exc: CheckViolation) -> SeriousEventError:
     return SeriousEventRefused(msg)
 
 
-def _require_idle_autocommit_connection(conn, *, caller: str) -> None:
-    """Enforce an open, idle autocommit connection before issuing
-    `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY` (#2683).
+def _is_exact_tx_idle(status: object) -> bool:
+    if _PgTransactionStatus is not None:
+        return type(status) is _PgTransactionStatus and status is _PG_TX_IDLE
+    return type(status) is int and status == 0
+
+
+def _is_exact_tx_intrans(status: object) -> bool:
+    if _PgTransactionStatus is not None:
+        return type(status) is _PgTransactionStatus and status is _PG_TX_INTRANS
+    return type(status) is int and status == 2
+
+
+def _safe_tx_status_label(status: object) -> str:
+    """Safe diagnostic label without calling `repr()`, `str()`, or
+    `Enum.__repr__` (immune to `HostileRepr` and forged `int.__new__(TransactionStatus, 0)`)."""
+    if _PgTransactionStatus is not None:
+        if status is _PG_TX_IDLE:
+            return "IDLE"
+        if status is _PG_TX_INTRANS:
+            return "INTRANS"
+        if status is _PG_TX_ACTIVE:
+            return "ACTIVE"
+        if status is _PG_TX_INERROR:
+            return "INERROR"
+        if status is _PG_TX_UNKNOWN:
+            return "UNKNOWN"
+    if status is _MISSING:
+        return "<missing>"
+    if status is None:
+        return "None"
+    return f"<{type(status).__name__}>"
+
+
+def _check_connection_health(
+    conn,
+    *,
+    caller: str,
+    require_idle_autocommit: bool = False,
+    require_transaction: bool = False,
+) -> tuple[str, object, object]:
+    """Single-read fail-closed connection-health preflight shared across
+    readers, authority checks, write mutators, and snapshot entries (#3624).
+
+    Reads `closed`, `broken`, `autocommit`, `info`, and `transaction_status`
+    at most ONCE (eliminating double-read TOCTOU) and returns
+    `(state, autocommit, status)`:
+      - `state == "idle"`: healthy open connection at exact `TransactionStatus.IDLE`
+      - `state == "intrans"`: healthy open connection at exact `TransactionStatus.INTRANS`
+      - `state == "minimal_stub"`: minimal offline test double lacking both
+        `.info` and `.autocommit` (never admitted when `require_idle_autocommit`)
     """
-    if getattr(conn, "closed", False) is True:
+    if conn is None:
+        raise SeriousEventError(f"{caller} requires an open database connection")
+    closed = getattr(conn, "closed", _MISSING)
+    if closed is not _MISSING and closed is not False:
         raise SeriousEventError(f"{caller} requires an open connection")
-    autocommit = getattr(conn, "autocommit", None)
-    if autocommit is not True:
+    broken = getattr(conn, "broken", _MISSING)
+    if broken is not _MISSING and broken is not False:
+        raise SeriousEventError(f"{caller} refused: database connection is broken")
+    autocommit = getattr(conn, "autocommit", _MISSING)
+    if autocommit is not _MISSING and type(autocommit) is not bool:
         raise SeriousEventError(
-            f"{caller} requires an IDLE autocommit connection before setting "
-            f"REPEATABLE READ, READ ONLY (got autocommit={autocommit!r})"
+            f"{caller} requires a boolean autocommit flag, got {type(autocommit).__name__}"
         )
-    info = getattr(conn, "info", None)
-    status = getattr(info, "transaction_status", None) if info is not None else None
-    if _PG_TX_IDLE is not None:
-        is_idle = not isinstance(status, bool) and status == _PG_TX_IDLE
+    info = getattr(conn, "info", _MISSING)
+    if info is None:
+        raise SeriousEventError(
+            f"{caller} refused: database connection info is unavailable"
+        )
+    if info is _MISSING:
+        if autocommit is _MISSING:
+            state = "minimal_stub"
+            status: object = _MISSING
+        else:
+            raise SeriousEventError(
+                f"{caller} refused: database connection info is unavailable"
+            )
     else:
-        is_idle = (
-            (not isinstance(status, bool) and status == 0)
-            or getattr(status, "name", None) == "IDLE"
-        )
-    if not is_idle:
+        if type(autocommit) is not bool:
+            ac_label = (
+                "missing"
+                if autocommit is _MISSING
+                else type(autocommit).__name__
+            )
+            raise SeriousEventError(
+                f"{caller} requires a boolean autocommit flag when connection "
+                f"info is present (got {ac_label})"
+            )
+        status = getattr(info, "transaction_status", _MISSING)
+        if _is_exact_tx_idle(status):
+            state = "idle"
+        elif _is_exact_tx_intrans(status):
+            state = "intrans"
+        else:
+            raise SeriousEventError(
+                f"{caller} refused: unhealthy connection transaction_status="
+                f"{_safe_tx_status_label(status)} (expected IDLE or INTRANS)"
+            )
+
+    if require_idle_autocommit:
+        if autocommit is not True:
+            ac_label = "missing" if autocommit is _MISSING else type(autocommit).__name__
+            raise SeriousEventError(
+                f"{caller} requires an IDLE autocommit connection before setting "
+                f"REPEATABLE READ, READ ONLY (got autocommit of type {ac_label})"
+            )
+        if state != "idle":
+            raise SeriousEventError(
+                f"{caller} requires an IDLE autocommit connection before setting "
+                f"REPEATABLE READ, READ ONLY (got transaction_status="
+                f"{_safe_tx_status_label(status)})"
+            )
+
+    if not callable(getattr(conn, "cursor", None)):
         raise SeriousEventError(
-            f"{caller} requires an IDLE autocommit connection before setting "
-            f"REPEATABLE READ, READ ONLY (got transaction_status={status!r})"
+            f"{caller} requires a connection with a callable cursor() method"
         )
+    if (require_transaction or require_idle_autocommit) and not callable(
+        getattr(conn, "transaction", None)
+    ):
+        raise SeriousEventError(
+            f"{caller} requires a connection with a callable transaction() method"
+        )
+    return state, autocommit, status
 
 
-def _is_idle_connection(conn) -> bool:
-    """True iff `conn` is an open connection whose transaction status is IDLE
-    (regardless of `autocommit`), so `_check()` wraps its lock-acquiring
-    queries in `with conn.transaction():` and commits/rolls back cleanly
-    without leaking `INTRANS` + `LOCK TABLE spine.operator_roles IN SHARE MODE`
-    (#3133)."""
-    if getattr(conn, "closed", False) is True:
-        return False
-    info = getattr(conn, "info", None)
-    status = getattr(info, "transaction_status", None) if info is not None else None
-    if _PG_TX_IDLE is not None:
-        return not isinstance(status, bool) and status == _PG_TX_IDLE
-    return (
-        (not isinstance(status, bool) and status == 0)
-        or getattr(status, "name", None) == "IDLE"
+def _require_idle_autocommit_connection(conn, *, caller: str) -> None:
+    """Enforce an open, healthy, idle autocommit connection before issuing
+    `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY` (#2683, #3624).
+    """
+    _check_connection_health(
+        conn,
+        caller=caller,
+        require_idle_autocommit=True,
+        require_transaction=True,
     )
 
 
+def _is_idle_connection(conn) -> bool:
+    """True iff `conn` is a healthy open connection whose transaction status
+    is exact IDLE (regardless of `autocommit`, #3133, #3624)."""
+    if conn is None:
+        return False
+    if getattr(conn, "closed", False) is not False:
+        return False
+    if getattr(conn, "broken", False) is not False:
+        return False
+    info = getattr(conn, "info", None)
+    if info is None:
+        return False
+    return _is_exact_tx_idle(getattr(info, "transaction_status", _MISSING))
+
+
 def _is_non_autocommit_idle(conn) -> bool:
-    """True iff `conn` is an open, IDLE connection with `autocommit=False`, so
-    bare read helpers wrap in a read-only `conn.transaction()` and never leak
-    dirty `INTRANS` (#3230)."""
+    """True iff `conn` is a healthy open IDLE connection with `autocommit=False`,
+    so bare read helpers wrap in a read-only `conn.transaction()` and never
+    leak dirty `INTRANS` (#3230, #3624)."""
     return getattr(conn, "autocommit", None) is False and _is_idle_connection(conn)
 
 
@@ -1643,6 +1889,9 @@ def _require_serious_event_authority(
     allow_legacy_reserved: bool = False,
 ) -> str:
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    state, _autocommit, _status = _check_connection_health(
+        conn, caller="require_serious_event_authority"
+    )
 
     def _check() -> str:
         with conn.cursor() as cur:
@@ -1661,7 +1910,11 @@ def _require_serious_event_authority(
             f"for {scope_desc}"
         )
 
-    if _is_idle_connection(conn):
+    if state == "idle":
+        if not callable(getattr(conn, "transaction", None)):
+            raise SeriousEventError(
+                "require_serious_event_authority requires a connection with a callable transaction() method"
+            )
         with conn.transaction():
             return _check()
     return _check()
@@ -1740,7 +1993,7 @@ def _stage_serious_event_proof(
     *,
     tenant_id: str,
     literal: str,
-    actor: dict[str, str],
+    actor: Mapping[str, str],
     payload: dict[str, object],
 ) -> None:
     """Stage a system-scoped (`card_id=NULL`) `degrade.*` proof-chain event in
@@ -1750,7 +2003,7 @@ def _stage_serious_event_proof(
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
         "VALUES (%s, NULL, %s, %s)",
-        (tenant_id, literal, json.dumps({**payload, "_actor": actor})),
+        (tenant_id, literal, json.dumps({**payload, "_actor": dict(actor)})),
     )
 
 
@@ -1765,19 +2018,23 @@ _EPISODE_COLS = (
 
 def _row_to_episode(row) -> SeriousEventEpisode:
     return SeriousEventEpisode._from_persisted(
-        tenant_id=str(row[0]),
-        mode_id=str(row[1]),
+        tenant_id=_coerce_db_uuid(row[0], name="tenant_id"),
+        mode_id=_coerce_db_uuid(row[1], name="mode_id"),
         activated_by=row[2],
         reason=row[3],
         scope_zone=row[4],
         activated_at=row[5],
-        ttl_minutes=int(row[6]),
+        ttl_minutes=row[6],
         expires_at=row[7],
         ended_at=row[8],
         ended_reason=row[9],
         ended_by=row[10],
         end_reason_text=row[11],
-        supersedes_mode_id=str(row[12]) if row[12] is not None else None,
+        supersedes_mode_id=(
+            _coerce_db_uuid(row[12], name="supersedes_mode_id")
+            if row[12] is not None
+            else None
+        ),
     )
 
 
@@ -1806,6 +2063,9 @@ def activate_serious_event_mode(
     scope is still live (`now < expires_at`), this refuses loudly.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    _check_connection_health(
+        conn, caller="activate_serious_event_mode", require_transaction=True
+    )
     zone: str | None = None
 
     try:
@@ -1921,6 +2181,9 @@ def renew_serious_event_mode(
     cumulative duration from the root activation.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    _check_connection_health(
+        conn, caller="renew_serious_event_mode", require_transaction=True
+    )
     mid = ""
 
     try:
@@ -2108,6 +2371,9 @@ def stand_down_serious_event_mode(
     stage its `degrade.exited` proof event atomically.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    _check_connection_health(
+        conn, caller="stand_down_serious_event_mode", require_transaction=True
+    )
 
     try:
         with conn.transaction(), conn.cursor() as cur:
@@ -2213,21 +2479,32 @@ def expire_serious_event_modes(
     and stage `degrade.exited` proof events in the same transaction.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    _check_connection_health(
+        conn, caller="expire_serious_event_modes", require_transaction=True
+    )
 
     try:
         with conn.transaction(), conn.cursor() as cur:
             assert_session_tenant(cur, tid)
             cur.execute("SHOW transaction_isolation")
             fetch_one = getattr(cur, "fetchone", None)
-            if callable(fetch_one):
-                iso_row = fetch_one()
-                isolation = iso_row[0] if iso_row else None
-                if isolation != "read committed":
-                    raise ValueError(
-                        "expire_serious_event_modes requires READ COMMITTED "
-                        f"isolation (got {isolation!r}) so concurrent renewals "
-                        "or stand-downs cannot hide behind a stale snapshot"
-                    )
+            if not callable(fetch_one):
+                raise ValueError(
+                    "expire_serious_event_modes requires READ COMMITTED "
+                    "isolation (cursor cannot verify transaction_isolation)"
+                )
+            iso_row = fetch_one()
+            isolation = (
+                iso_row[0]
+                if (type(iso_row) is tuple or type(iso_row) is list) and len(iso_row) >= 1
+                else None
+            )
+            if type(isolation) is not str or isolation != "read committed":
+                raise ValueError(
+                    "expire_serious_event_modes requires READ COMMITTED "
+                    f"isolation (got {type(isolation).__name__}) so concurrent "
+                    "renewals or stand-downs cannot hide behind a stale snapshot"
+                )
             now_utc = require_aware_utc(now)
             cur.execute(
                 "UPDATE spine.serious_event_modes "
@@ -2683,6 +2960,9 @@ def active_serious_event_modes(
     at `now`, ordered with campus-wide (`scope_zone is None`) first.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    state, autocommit, _status = _check_connection_health(
+        conn, caller="active_serious_event_modes"
+    )
 
     def _read(cur) -> list[SeriousEventEpisode]:
         assert_session_tenant(cur, tid)
@@ -2697,7 +2977,11 @@ def active_serious_event_modes(
         )
         return [_row_to_episode(row) for row in cur.fetchall()]
 
-    if _is_non_autocommit_idle(conn):
+    if state == "idle" and autocommit is False:
+        if not callable(getattr(conn, "transaction", None)):
+            raise SeriousEventError(
+                "active_serious_event_modes requires a connection with a callable transaction() method"
+            )
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SET TRANSACTION READ ONLY")
             return _read(cur)
@@ -2721,6 +3005,9 @@ def active_serious_event_mode(
     is `None`, only a live campus-wide episode matches.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    state, autocommit, _status = _check_connection_health(
+        conn, caller="active_serious_event_mode"
+    )
 
     def _read(cur) -> SeriousEventEpisode | None:
         assert_session_tenant(cur, tid)
@@ -2748,7 +3035,11 @@ def active_serious_event_mode(
         row = cur.fetchone()
         return _row_to_episode(row) if row is not None else None
 
-    if _is_non_autocommit_idle(conn):
+    if state == "idle" and autocommit is False:
+        if not callable(getattr(conn, "transaction", None)):
+            raise SeriousEventError(
+                "active_serious_event_mode requires a connection with a callable transaction() method"
+            )
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SET TRANSACTION READ ONLY")
             return _read(cur)
@@ -2766,6 +3057,9 @@ def list_serious_event_episodes(
     `tenant_id`, newest first.
     """
     tid = _validate_uuid(tenant_id, name="tenant_id")
+    state, autocommit, _status = _check_connection_health(
+        conn, caller="list_serious_event_episodes"
+    )
 
     def _read(cur) -> list[SeriousEventEpisode]:
         assert_session_tenant(cur, tid)
@@ -2780,7 +3074,11 @@ def list_serious_event_episodes(
         )
         return [_row_to_episode(row) for row in cur.fetchall()]
 
-    if _is_non_autocommit_idle(conn):
+    if state == "idle" and autocommit is False:
+        if not callable(getattr(conn, "transaction", None)):
+            raise SeriousEventError(
+                "list_serious_event_episodes requires a connection with a callable transaction() method"
+            )
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SET TRANSACTION READ ONLY")
             return _read(cur)
@@ -2824,10 +3122,10 @@ def _extract_trace_reason_ref_groups(traces: object) -> list[tuple[str, ...]]:
                 )
             try:
                 canon = require_canonical_uuid(ref, field="reason_ref")
-            except ValueError as exc:
+            except ValueError:
                 raise SeriousEventRefused(
                     "malformed UUID in inclusion_traces reason_refs"
-                ) from exc
+                ) from None
             if canon not in seen_in_entry:
                 seen_in_entry.add(canon)
                 entry_refs.append(canon)
