@@ -81,6 +81,8 @@ import time
 import psycopg
 
 from packages.spine.intake import damper
+from packages.spine.reasons import require_canonical_uuid
+from packages.spine.tenancy import assert_session_tenant
 
 # ponytail: the tick interval is NOT a rate limit and must never be
 # mistaken for one — the WINDOW is, and it is enforced per row under the
@@ -107,34 +109,45 @@ def _queued_channels(conn, *, tenant_id: str) -> list[str]:
     not appear, because `sweep_unchanneled` has already carried them to
     the dead-letter where they belong.
     """
-    with conn.cursor() as cur:
-        cur.execute(
-            # `damper.ACTIVE`: a done row keeps its channel (ruling 160)
-            # and is not waiting, so it names no channel to drain.
-            "SELECT DISTINCT source_channel FROM spine.intake_overflow "
-            "WHERE tenant_id = %s AND source_channel IS NOT NULL AND "
-            + damper.ACTIVE, (tenant_id,))
-        return sorted(r[0] for r in cur.fetchall())
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with damper._read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                # `damper.ACTIVE`: a done row keeps its channel (ruling 160)
+                # and is not waiting, so it names no channel to drain.
+                "SELECT DISTINCT source_channel FROM spine.intake_overflow "
+                "WHERE tenant_id = %s AND source_channel IS NOT NULL AND "
+                + damper.ACTIVE, (tenant_id,))
+            return sorted(r[0] for r in cur.fetchall())
 
 
 def _still_queued(conn, *, tenant_id: str, channel: str) -> bool:
-    with conn.cursor() as cur:
-        cur.execute(
-            # `not_before` matters here too: without it a channel
-            # holding only DEFERRED rows looked "still queued", so the
-            # tick retried its full budget — taking the arrival lock
-            # each time — and drained nothing.
-            # …and `damper.ACTIVE`, or a channel whose rows are all DONE
-            # (ruling 160: kept, marked, scrubbed) would look queued forever.
-            "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
-            "AND source_channel = %s AND " + damper.ACTIVE + " "
-            "AND (not_before IS NULL OR not_before <= now()) LIMIT 1",
-            (tenant_id, channel))
-        return cur.fetchone() is not None
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with damper._read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            damper._require_storable_text(channel, field="channel")
+            cur.execute(
+                # `not_before` matters here too: without it a channel
+                # holding only DEFERRED rows looked "still queued", so the
+                # tick retried its full budget — taking the arrival lock
+                # each time — and drained nothing.
+                # …and `damper.ACTIVE`, or a channel whose rows are all DONE
+                # (ruling 160: kept, marked, scrubbed) would look queued forever.
+                "SELECT 1 FROM spine.intake_overflow WHERE tenant_id = %s "
+                "AND source_channel = %s AND " + damper.ACTIVE + " "
+                "AND (not_before IS NULL OR not_before <= now()) LIMIT 1",
+                (tenant_id, channel))
+            return cur.fetchone() is not None
 
 
 def drain_tick(conn, *, tenant_id: str) -> dict:
     """One standing pass. Never lands more than each window admits."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with damper._read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
     # Rows that name no usable channel are dead-lettered FIRST and
     # OUTSIDE the rate path: they cannot land, so they can consume no
     # channel's headroom, and charging them against one is what let a
@@ -193,6 +206,7 @@ def drain_tick(conn, *, tenant_id: str) -> dict:
 
 
 def _connect(dsn: str, tenant_id: str):
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     conn = psycopg.connect(dsn, autocommit=True)
     try:
         with conn.cursor() as cur:
@@ -233,6 +247,7 @@ def run_forever(dsn: str, *, tenant_id: str,
     process. A supervisor restarting a dead worker is recoverable; a
     worker that wedges quietly is not.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     conn = None
     while True:
         try:
