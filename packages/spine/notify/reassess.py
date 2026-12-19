@@ -106,6 +106,9 @@ from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 
+_UNSET = object()
+
+
 def _is_mock(value) -> bool:
     return issubclass(type(value), _MockBase)
 
@@ -140,16 +143,19 @@ def _require_conn_healthy(conn, *, op: str) -> None:
         or _flag_is_bad(getattr(conn, "broken", False))
     ):
         raise RuntimeError(f"{op} refused: connection is closed or broken")
-    if hasattr(conn, "autocommit"):
-        autocommit = conn.autocommit
-        if not _is_mock(autocommit) and type(autocommit) is not bool:
-            raise RuntimeError(
-                f"{op} refused: connection autocommit state is invalid"
-            )
-    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+    autocommit = getattr(conn, "autocommit", _UNSET)
+    if (
+        autocommit is not _UNSET
+        and not _is_mock(autocommit)
+        and type(autocommit) is not bool
+    ):
+        raise RuntimeError(
+            f"{op} refused: connection autocommit state is invalid"
+        )
+    info = getattr(conn, "info", _UNSET)
+    if info is _UNSET and autocommit is _UNSET:
         return
-    info = getattr(conn, "info", None)
-    if info is None:
+    if info is _UNSET or info is None:
         raise RuntimeError(f"{op} refused: connection info is unavailable")
     tx_status = getattr(info, "transaction_status", None)
     if _is_mock(tx_status):
@@ -177,9 +183,10 @@ def _require_cursor_healthy(cur, *, op: str) -> None:
     unhealthy connection (#3634, #3637)."""
     if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
         raise RuntimeError(f"{op} refused: cursor is closed")
-    if not hasattr(cur, "connection"):
+    conn = getattr(cur, "connection", _UNSET)
+    if conn is _UNSET:
         return
-    _require_conn_healthy(cur.connection, op=op)
+    _require_conn_healthy(conn, op=op)
 
 
 def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
@@ -393,6 +400,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
                        entities=entities, now=now,
                        criteria_version=criteria_version)
+    _require_conn_healthy(conn, op="reassess_notice")
     candidate_refusal = (
         "candidate audience identity evidence is unavailable or inconsistent"
     )
@@ -415,7 +423,6 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
         cause = (f"criteria changed {approved_criteria!r} → "
                  f"{criteria_version!r}")
     else:
-        _require_conn_healthy(conn, op="reassess_notice")
         with conn.cursor() as cur:
             _require_cursor_healthy(cur, op="reassess_notice")
             assert_session_tenant(cur, tenant_id)
@@ -437,6 +444,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
             classification = "retouch"
             cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
 
+    _require_conn_healthy(conn, op="reassess_notice")
     with conn.transaction():
         with conn.cursor() as cur:
             # PR-67: every recorded result must still name its standing ceremony.

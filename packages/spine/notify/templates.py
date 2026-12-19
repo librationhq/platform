@@ -214,8 +214,6 @@ def _check_conn_health(conn):
         raise RuntimeError(
             "template read refused: connection is closed or broken"
         )
-    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
-        return None, _UNSET
     autocommit = getattr(conn, "autocommit", _UNSET)
     if autocommit is not _UNSET and not _is_mock(autocommit):
         if not (
@@ -227,8 +225,10 @@ def _check_conn_health(conn):
                 "template read refused: connection autocommit state is invalid "
                 f"({type(autocommit).__name__})"
             )
-    info = getattr(conn, "info", None)
-    if info is None:
+    info = getattr(conn, "info", _UNSET)
+    if info is _UNSET and autocommit is _UNSET:
+        return None, _UNSET
+    if info is _UNSET or info is None:
         raise RuntimeError(
             "template read refused: connection info is unavailable"
         )
@@ -259,10 +259,10 @@ def _check_conn_health(conn):
 
 
 @contextmanager
-def _read_snapshot(conn, *, atomic_on_autocommit: bool = False):
+def _read_snapshot(conn, *, atomic_on_autocommit: bool = False, _health=None):
     """Run template reads in a bounded ``REPEATABLE READ, READ ONLY`` snapshot
     without leaking an open transaction (#3322, #3566, #3637)."""
-    status, autocommit = _check_conn_health(conn)
+    status, autocommit = _check_conn_health(conn) if _health is None else _health
     if status is None or _PgTransactionStatus is None:
         yield
         return
@@ -430,9 +430,9 @@ def _campus(conn, *, tenant_id: str, entities) -> str:
     signature under a notice must never be the thing that could not be
     resolved.
     """
-    _check_conn_health(conn)
+    health = _check_conn_health(conn)
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn):
+    with _read_snapshot(conn, _health=health):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute("SELECT display_name FROM spine.tenants "
@@ -463,9 +463,9 @@ def _place(conn, *, tenant_id: str, entities) -> str:
     and `node_type = ANY(NAMEABLE)` excludes `member_ref` and the other nine
     furniture types by an allow-list `test_prompts` holds TOTAL.
     """
-    _check_conn_health(conn)
+    health = _check_conn_health(conn)
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn, atomic_on_autocommit=True):
+    with _read_snapshot(conn, atomic_on_autocommit=True, _health=health):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
         if isinstance(entities, (str, bytes, bytearray)) or not isinstance(
@@ -534,9 +534,9 @@ def select_and_fill(conn, *, tenant_id: str, entities: list[str],
     without one. A caller cannot add a value, cannot omit one, and cannot
     name the template.
     """
-    _check_conn_health(conn)
+    health = _check_conn_health(conn)
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn, atomic_on_autocommit=True):
+    with _read_snapshot(conn, atomic_on_autocommit=True, _health=health):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
         if urgency is not None and (
@@ -778,9 +778,9 @@ def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
     property of the code rather than a fact about what happens to be wired
     today.
     """
-    _check_conn_health(conn)
+    health = _check_conn_health(conn)
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with _read_snapshot(conn):
+    with _read_snapshot(conn, _health=health):
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             notice_id = require_canonical_uuid(notice_id, field="notice_id")

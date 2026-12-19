@@ -118,31 +118,38 @@ def _conn_is_closed_or_broken(conn) -> bool:
     )
 
 
-def _require_conn_alive(conn) -> None:
+def _require_conn_alive(conn):
     """Fail closed with `_DeadConnectionError` (`RuntimeError`) when `conn` is
-    closed, broken, detached (`info is None`), or in a failed/unknown state."""
+    closed, broken, detached (`info is None`), or in a failed/unknown state.
+
+    Returns `(status, autocommit)` from a single read of each attribute so
+    callers never re-read `conn.info`, `conn.autocommit`, or
+    `info.transaction_status` (#3635, #3637)."""
     if conn is None or _conn_is_closed_or_broken(conn):
         raise _DeadConnectionError(
             "last-inch operation refused: connection is closed or broken"
         )
-    if hasattr(conn, "autocommit"):
-        autocommit = conn.autocommit
-        if not _is_mock(autocommit) and type(autocommit) is not bool:
-            raise _DeadConnectionError(
-                "last-inch operation refused: connection autocommit state is invalid"
-            )
-    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
-        return
-    info = getattr(conn, "info", None)
-    if info is None:
+    autocommit = getattr(conn, "autocommit", _UNSET)
+    if (
+        autocommit is not _UNSET
+        and not _is_mock(autocommit)
+        and type(autocommit) is not bool
+    ):
+        raise _DeadConnectionError(
+            "last-inch operation refused: connection autocommit state is invalid"
+        )
+    info = getattr(conn, "info", _UNSET)
+    if info is _UNSET and autocommit is _UNSET:
+        return None, _UNSET
+    if info is _UNSET or info is None:
         raise _DeadConnectionError(
             "last-inch operation refused: connection info is unavailable"
         )
     tx_status = getattr(info, "transaction_status", None)
     if _is_mock(tx_status):
-        return
+        return None, autocommit
     if _PgTransactionStatus is None:
-        return
+        return None, autocommit
     status = _exact_tx_status(tx_status)
     if status is None:
         raise _DeadConnectionError(
@@ -157,6 +164,7 @@ def _require_conn_alive(conn) -> None:
             "last-inch operation refused: connection transaction_status "
             f"is {status.name} (expected IDLE or INTRANS)"
         )
+    return status, autocommit
 
 
 def _require_cursor_alive(cur, *, op: str = "last-inch operation") -> None:
@@ -164,86 +172,66 @@ def _require_cursor_alive(cur, *, op: str = "last-inch operation") -> None:
     to an unhealthy connection (#3635, #3637)."""
     if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
         raise _DeadConnectionError(f"{op} refused: cursor is closed")
-    if not hasattr(cur, "connection"):
+    cur_conn = getattr(cur, "connection", _UNSET)
+    if cur_conn is _UNSET:
         return
-    _require_conn_alive(cur.connection)
+    _require_conn_alive(cur_conn)
 
 
-def _require_hold_tx(conn, cur) -> None:
-    """Enforce live connection, open cursor bound to `conn`, and active
-    `INTRANS` transaction before `hold()` validates inputs or runs SQL (#3635)."""
-    _require_conn_alive(conn)
-    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
-        raise _DeadConnectionError(
-            "owed.hold refused: cursor is closed or unavailable"
-        )
-    if hasattr(cur, "connection"):
-        cur_conn = cur.connection
-        if cur_conn is None:
-            raise _DeadConnectionError(
-                "owed.hold refused: cursor connection is unavailable"
-            )
-        if not (_is_mock(cur_conn) and _is_mock(conn)) and cur_conn is not conn:
-            raise _DeadConnectionError(
-                "owed.hold refused: cursor does not belong to connection"
-            )
-    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
-        return
-    info = getattr(conn, "info", None)
-    if info is None:
-        raise _DeadConnectionError(
-            "owed.hold refused: connection info is unavailable"
-        )
-    tx_status = getattr(info, "transaction_status", None)
-    if _is_mock(tx_status):
-        return
-    if _PgTransactionStatus is None:
-        return
-    status = _exact_tx_status(tx_status)
-    if status is None:
-        raise _DeadConnectionError(
-            "owed.hold refused: connection transaction_status is invalid"
-        )
-    if status is not _PgTransactionStatus.INTRANS:
+def _require_intrans_status(status) -> None:
+    if (
+        status is not None
+        and _PgTransactionStatus is not None
+        and status is not _PgTransactionStatus.INTRANS
+    ):
         raise _DeadConnectionError(
             "owed.hold requires an active transaction "
             f"(transaction_status is {status.name}, expected INTRANS)"
         )
 
 
+def _require_hold_tx(conn, cur) -> None:
+    """Enforce live connection, open cursor bound to `conn`, and active
+    `INTRANS` transaction before `hold()` validates inputs or runs SQL (#3635)."""
+    status, _ = _require_conn_alive(conn)
+    _require_intrans_status(status)
+    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+        raise _DeadConnectionError(
+            "owed.hold refused: cursor is closed or unavailable"
+        )
+    cur_conn = getattr(cur, "connection", _UNSET)
+    if cur_conn is not _UNSET:
+        if cur_conn is None:
+            raise _DeadConnectionError(
+                "owed.hold refused: cursor connection is unavailable"
+            )
+        if cur_conn is not conn:
+            if not (_is_mock(cur_conn) and _is_mock(conn)):
+                raise _DeadConnectionError(
+                    "owed.hold refused: cursor does not belong to connection"
+                )
+            cur_status, _ = _require_conn_alive(cur_conn)
+            _require_intrans_status(cur_status)
+
+
+def _check_idle_autocommit(status, autocommit) -> None:
+    if status is None and autocommit is _UNSET:
+        return
+    if autocommit is _UNSET or (not _is_mock(autocommit) and autocommit is not True):
+        raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
+    if (
+        status is not None
+        and _PgTransactionStatus is not None
+        and status is not _PgTransactionStatus.IDLE
+    ):
+        raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
+
+
 def _require_idle_autocommit(conn) -> None:
     """Enforce `hold_unheld()`'s idle AUTOCOMMIT contract before executing SQL
     so bare cursors never leak `IDLE -> INTRANS` or poison `INERROR`."""
-    _require_conn_alive(conn)
-    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
-        return
-    autocommit = getattr(conn, "autocommit", _UNSET)
-    if autocommit is _UNSET or (not _is_mock(autocommit) and autocommit is not True):
-        raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
-    info = getattr(conn, "info", None)
-    if info is None:
-        raise _DeadConnectionError(
-            "hold_unheld refused: connection info is unavailable"
-        )
-    tx_status = getattr(info, "transaction_status", None)
-    if _is_mock(tx_status):
-        return
-    if _PgTransactionStatus is None:
-        return
-    status = _exact_tx_status(tx_status)
-    if status is None:
-        raise _DeadConnectionError(
-            "hold_unheld refused: connection transaction_status is invalid"
-        )
-    if (
-        status is not _PgTransactionStatus.IDLE
-        and status is not _PgTransactionStatus.INTRANS
-    ):
-        raise _DeadConnectionError(
-            f"hold_unheld refused: connection transaction_status is {status.name}"
-        )
-    if status is not _PgTransactionStatus.IDLE:
-        raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
+    status, autocommit = _require_conn_alive(conn)
+    _check_idle_autocommit(status, autocommit)
 
 
 def _is_fatal_db_exception(conn, cur, exc: BaseException | None) -> bool:
@@ -270,7 +258,11 @@ def _is_fatal_db_exception(conn, cur, exc: BaseException | None) -> bool:
     try:
         _require_conn_alive(conn)
         if cur is not None:
-            _require_cursor_alive(cur)
+            if _flag_is_bad(getattr(cur, "closed", False)):
+                return True
+            cur_conn = getattr(cur, "connection", _UNSET)
+            if cur_conn is not _UNSET and cur_conn is not conn:
+                _require_conn_alive(cur_conn)
     except _DeadConnectionError:
         return True
     return False
@@ -281,6 +273,7 @@ def _checked_cursor(conn, closed_flag: list[bool]):
     """Open a cursor and record whether it was already closed when an exception
     escaped, before `cur.__exit__()` closes it normally."""
     with conn.cursor() as cur:
+        _require_cursor_alive(cur, op="hold_unheld")
         try:
             yield cur
         except Exception:
@@ -368,7 +361,11 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
     fallback and leaves the caller's transaction usable."""
     _require_conn_alive(conn)
     if cur is not None:
-        _require_cursor_alive(cur, op="ack_window")
+        if _flag_is_bad(getattr(cur, "closed", False)):
+            raise _DeadConnectionError("ack_window refused: cursor is closed")
+        cur_conn = getattr(cur, "connection", _UNSET)
+        if cur_conn is not _UNSET and cur_conn is not conn:
+            _require_conn_alive(cur_conn)
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
     if urgency is not None and type(urgency) is not str:
         return fallback
@@ -535,10 +532,11 @@ def hold_unheld(conn, *, tenant_id: str,
     it. Still nobody over a live `none` row: nothing is written. A failure
     on one follow-up is logged by notice id and the rest go on; this never
     raises into the beat. Requires an idle AUTOCOMMIT connection."""
-    _require_conn_alive(conn)
+    status, autocommit = _require_conn_alive(conn)
     tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
-    _require_idle_autocommit(conn)
+    _check_idle_autocommit(status, autocommit)
     with conn.cursor() as cur:
+        _require_cursor_alive(cur, op="hold_unheld")
         # a set from a tenant-scoped table: the session must see this
         # campus, or an empty answer would read as nothing unheld
         assert_session_tenant(cur, tenant_id)

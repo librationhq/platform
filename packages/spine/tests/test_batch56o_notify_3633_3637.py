@@ -10,25 +10,34 @@ for wire transport):
       `TimeoutError` (preserving buffered `201+sid` and close-delimited EOF)
       and guards `settimeout()` against `OverflowError`/`ValueError` and
       non-finite deadlines; empty `b""` request rejected with `NotSent(NOT_BUILT)`
-      before opening any socket; `Connection._deadline` validated finite +
-      `<= _MAX_TIMEOUT_SECONDS` + single-use `_used` latch.
+      before opening any socket; `connect()` validates finite monotonic
+      `deadline` and `_remaining()` and closes `sock` on any `Connection(...)`
+      failure; `Connection.exchange()` snapshots `self._deadline` once before
+      `sendall` so post-`sendall` mutation cannot leak `ValueError`;
+      `Connection._deadline` validated finite + `<= _MAX_TIMEOUT_SECONDS` +
+      single-use `_used` latch.
   - #3634 (`notify/reassess.py`):
-      Fail-closed connection/cursor health validation (`closed`, `broken`,
-      `info is None`, `autocommit`, `INERROR`/`ACTIVE`/`UNKNOWN`, forged
-      `int.__new__(TransactionStatus, ...)`, leaf-only `_MockBase`) at entry to
-      `reassess_notice()` and `_approved_people()` BEFORE
-      `assert_session_tenant()`; `reassess_notice()` validates exact `dict`
-      `assessed`, exact `int` `recipient_count >= 0`, and canonical UUID
+      Fail-closed single-read connection/cursor health validation (`closed`,
+      `broken`, `info is None`, `autocommit`, `INERROR`/`ACTIVE`/`UNKNOWN`,
+      forged `int.__new__(TransactionStatus, ...)`, leaf-only `_MockBase`) at
+      entry to `reassess_notice()` and `_approved_people()` BEFORE
+      `assert_session_tenant()`, unconditionally after `_assess()` (including on
+      the `criteria_version != approved_criteria` branch), and again immediately
+      before `with conn.transaction():`; `reassess_notice()` validates exact
+      `dict` `assessed`, exact `int` `recipient_count >= 0`, and canonical UUID
       `snapshot_id` strictly before `assessed["recipient_count"]` or the
       criteria-change branch.
   - #3635 (`notify/owed.py`):
       `_is_fatal_db_exception(conn, cur, exc)` walks `__cause__` and
       `__context__` with cycle guard for `_FATAL_DB_ERRORS` and checks
       connection/cursor health transitions (`closed`, `broken`, `info is None`,
-      `UNKNOWN`/`INERROR`/`ACTIVE`); `_require_conn_alive()` checks
-      `hasattr(conn, "info") or hasattr(conn, "autocommit")` with pointer
+      `UNKNOWN`/`INERROR`/`ACTIVE`); `_require_conn_alive()` uses single-read
+      `getattr(..., _UNSET)` and returns `(status, autocommit)` with pointer
       identity `TransactionStatus`; `hold()` enforces alive conn, open cursor,
-      `cur.connection is conn`, and `INTRANS` before UUID validation or SQL;
+      `cur.connection is conn` (and validates distinct mock `cur.connection`
+      with the same alive + `INTRANS` checks), and `INTRANS` before UUID
+      validation or SQL; `hold_unheld()` validates cursor health before
+      `assert_session_tenant()` and before yielding inside `_checked_cursor()`;
       `resolve_holder()` enforces cursor/conn health; `_INSERT` carries
       anti-fork and single-root predicates on `spine.last_inch_holders`.
   - #3636 (`notify/templates.py`):
@@ -558,6 +567,83 @@ class TestIssue3633WireTransportHardening(unittest.TestCase):
         self.assertEqual(caught_reuse.exception.reason, wt.NOT_BUILT)
         self.assertEqual(fail_sock.sendall.call_count, 1)
 
+    def test_3633_connect_rejects_nonfinite_clock_without_socket_leak_and_exchange_snapshots_deadline(self):
+        # 1. Non-finite monotonic clock on initial deadline must refuse without leaking a socket.
+        for bad_now in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(initial_monotonic=repr(bad_now)):
+                fake_sock = mock.MagicMock()
+                with (
+                    mock.patch.object(wt.time, "monotonic", return_value=bad_now),
+                    mock.patch.object(wt.socket, "socket", return_value=fake_sock) as sock_spy,
+                ):
+                    with self.assertRaises(wt.NotSent) as caught:
+                        open_wire(8080, connect_seconds=0.5, total_seconds=1.0)
+                self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
+                fake_sock.connect.assert_not_called()
+                self.assertEqual(fake_sock.close.call_count, sock_spy.call_count)
+
+        # 2. Non-finite monotonic clock on pre-connect or post-connect _remaining closes sock and raises NotSent.
+        for label, ticks, expect_connect in (
+            ("pre-connect nan", [100.0, float("nan")], False),
+            ("pre-connect inf", [100.0, float("-inf")], False),
+            ("post-connect nan", [100.0, 100.1, float("nan")], True),
+            ("post-connect -inf", [100.0, 100.1, float("inf")], True),
+        ):
+            with self.subTest(clock_sequence=label):
+                fake_sock = mock.MagicMock()
+                with (
+                    mock.patch.object(wt.time, "monotonic", side_effect=ticks),
+                    mock.patch.object(wt.socket, "socket", return_value=fake_sock),
+                ):
+                    with self.assertRaises(wt.NotSent) as caught:
+                        open_wire(8080, connect_seconds=0.5, total_seconds=1.0)
+                self.assertEqual(caught.exception.reason, wt.NOT_REACHED)
+                if not expect_connect:
+                    fake_sock.connect.assert_not_called()
+                fake_sock.close.assert_called_once()
+
+        # 3. Failure in Connection(...) inside connect() closes sock instead of leaking it.
+        with self.subTest(case="connection_ctor_failure"):
+            fake_sock_ctor = mock.MagicMock()
+            with (
+                mock.patch.object(wt.time, "monotonic", side_effect=[100.0, 100.1, 100.2]),
+                mock.patch.object(wt.socket, "socket", return_value=fake_sock_ctor),
+                mock.patch.object(wt, "Connection", side_effect=wt.NotSent(wt.NOT_REACHED)),
+            ):
+                with self.assertRaises(wt.NotSent) as caught_ctor:
+                    open_wire(8080, connect_seconds=0.5, total_seconds=1.0)
+            self.assertEqual(caught_ctor.exception.reason, wt.NOT_REACHED)
+            fake_sock_ctor.close.assert_called_once()
+
+        # 4. Mutating conn._deadline inside sendall uses snapshotted float without raising ValueError.
+        for corrupted in ("corrupted", float("nan"), None):
+            with self.subTest(mutated_deadline=repr(corrupted)):
+                c_sock, p_sock = socket.socketpair()
+                self.addCleanup(c_sock.close)
+                self.addCleanup(p_sock.close)
+                p_sock.sendall(b"HTTP/1.1 201 Created\r\nContent-Length: 2\r\n\r\n{}")
+                p_sock.shutdown(socket.SHUT_WR)
+                holder: list[wt.Connection] = []
+
+                class _MutatingSock:
+                    def settimeout(self, val):
+                        c_sock.settimeout(val)
+
+                    def sendall(self, data: bytes):
+                        holder[0]._deadline = corrupted  # type: ignore[assignment]
+                        c_sock.sendall(data)
+
+                    def recv(self, n: int) -> bytes:
+                        return c_sock.recv(n)
+
+                    def close(self) -> None:
+                        c_sock.close()
+
+                conn = wt.Connection(_MutatingSock(), time.monotonic() + 5.0)
+                holder.append(conn)
+                reply = conn.exchange(b"POST / HTTP/1.1\r\n\r\n")
+                self.assertEqual((reply.status, reply.body), (201, b"{}"))
+
 
 class TestIssue3634ReassessHardening(unittest.TestCase):
     """#3634: reassess.py health checks before assert_session_tenant + strict assessed validation."""
@@ -686,6 +772,107 @@ class TestIssue3634ReassessHardening(unittest.TestCase):
                         any("event_staging" in q or "UPDATE spine.notices" in q for _, q, _ in conn.log),
                         conn.log,
                     )
+
+    def test_3634_reassess_notice_checks_conn_health_after_assess_and_before_transaction(self):
+        snap_digest = b"\xaa" * 32
+        mutations = (
+            ("INERROR", lambda c: setattr(c, "_tx_status", TransactionStatus.INERROR)),
+            ("UNKNOWN", lambda c: setattr(c, "_tx_status", TransactionStatus.UNKNOWN)),
+            ("ACTIVE", lambda c: setattr(c, "_tx_status", TransactionStatus.ACTIVE)),
+            ("closed=True", lambda c: setattr(c, "closed", True)),
+            ("broken=True", lambda c: setattr(c, "broken", True)),
+            ("info=None", lambda c: setattr(c, "_info_override", None)),
+        )
+        # 1. criteria_version != approved_criteria: _assess mutating conn fails BEFORE conn.transaction().
+        for label, mutate in mutations:
+            with self.subTest(branch="criteria_changed", mutation=label):
+                conn = _StubConn(
+                    session_tenant=T_A,
+                    responses=[
+                        ("SELECT card_id, harm_correction, audience_idx", (CARD_1, False, 0)),
+                        (
+                            "SELECT n.state, n.approval_id",
+                            ("approved", APPROVAL_1, CARD_1, {"snapshot_id": SNAP_1}, snap_digest),
+                        ),
+                        (
+                            "SELECT criteria_version, recipient_count",
+                            ("criteria/v1", 0, [], CARD_1, False),
+                        ),
+                    ],
+                )
+
+                def _poison_assess(*_a, _c=conn, _m=mutate, **_k):
+                    _m(_c)
+                    return {"recipient_count": 0, "snapshot_id": SNAP_1}
+
+                with (
+                    mock.patch.object(reassess_mod, "snapshot_commitment", return_value=snap_digest),
+                    mock.patch.object(reassess_mod, "_assess", side_effect=_poison_assess),
+                ):
+                    with self.assertRaises(RuntimeError):
+                        reassess_mod.reassess_notice(
+                            conn,
+                            tenant_id=T_A,
+                            card_id=CARD_1,
+                            notice_id=NOTICE_1,
+                            entities=["space-1"],
+                            now=NOW,
+                            criteria_version="criteria/v2",
+                        )
+                self.assertEqual(conn.tx_started, 0)
+                self.assertFalse(
+                    any("event_staging" in q or "UPDATE spine.notices" in q for _, q, _ in conn.log),
+                    conn.log,
+                )
+
+        # 2. Same criteria_version: conn mutated after _approved_people fails BEFORE conn.transaction().
+        for label, mutate in mutations:
+            with self.subTest(branch="pre_transaction", mutation=label):
+                conn = _StubConn(
+                    session_tenant=T_A,
+                    responses=[
+                        ("SELECT card_id, harm_correction, audience_idx", (CARD_1, False, 0)),
+                        (
+                            "SELECT n.state, n.approval_id",
+                            ("approved", APPROVAL_1, CARD_1, {"snapshot_id": SNAP_1}, snap_digest),
+                        ),
+                        (
+                            "SELECT criteria_version, recipient_count",
+                            ("criteria/v1", 0, [], CARD_1, False),
+                        ),
+                    ],
+                )
+                good_assessed = {
+                    "recipient_count": 0,
+                    "snapshot_id": SNAP_1,
+                    "audience": SimpleNamespace(people=()),
+                }
+
+                def _poison_after_approved(*_a, _c=conn, _m=mutate, **_k):
+                    _m(_c)
+                    return set()
+
+                with (
+                    mock.patch.object(reassess_mod, "snapshot_commitment", return_value=snap_digest),
+                    mock.patch.object(reassess_mod, "_assess", return_value=good_assessed),
+                    mock.patch.object(reassess_mod, "assert_active_card"),
+                    mock.patch.object(reassess_mod, "_approved_people", side_effect=_poison_after_approved),
+                ):
+                    with self.assertRaises(RuntimeError):
+                        reassess_mod.reassess_notice(
+                            conn,
+                            tenant_id=T_A,
+                            card_id=CARD_1,
+                            notice_id=NOTICE_1,
+                            entities=["space-1"],
+                            now=NOW,
+                            criteria_version="criteria/v1",
+                        )
+                self.assertEqual(conn.tx_started, 0)
+                self.assertFalse(
+                    any("event_staging" in q or "UPDATE spine.notices" in q for _, q, _ in conn.log),
+                    conn.log,
+                )
 
 
 class TestIssue3635OwedHardening(unittest.TestCase):
@@ -874,6 +1061,45 @@ class TestIssue3635OwedHardening(unittest.TestCase):
         self.assertIn("%(from)s::uuid IS NULL AND NOT EXISTS", sql)
         # Preserve attack_r2 mutant target verbatim.
         self.assertIn("(SELECT min(p.ack_deadline) FROM spine.last_inch_holders p", owed_mod._INSERT)
+
+    def test_3635_hold_unheld_refuses_closed_cursor_before_sql(self):
+        # 1. Closed cursor on initial assert_session_tenant step -> _DeadConnectionError, zero SQL.
+        with self.subTest(closed_cursor_stage="initial_tenant"):
+            conn_first = _StubConn(autocommit=True, cursor_closed=True)
+            with self.assertRaises(owed_mod._DeadConnectionError):
+                owed_mod.hold_unheld(conn_first, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(conn_first.log, [])
+
+        # 2. Closed cursor on _UNHELD fetch inside _checked_cursor -> _DeadConnectionError, zero _UNHELD SQL.
+        class _NthClosedCursorConn(_StubConn):
+            def __init__(self, close_on_call: int, **kwargs):
+                super().__init__(**kwargs)
+                self._close_on_call = close_on_call
+                self._cursor_calls = 0
+
+            def cursor(self):
+                self._cursor_calls += 1
+                return _ConnCursor(self, closed=(self._cursor_calls == self._close_on_call))
+
+        with self.subTest(closed_cursor_stage="unheld_query"):
+            conn_second = _NthClosedCursorConn(2, autocommit=True)
+            with self.assertRaises(owed_mod._DeadConnectionError):
+                owed_mod.hold_unheld(conn_second, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual([q for _, q, _ in conn_second.log], ["SELECT spine.current_tenant()"])
+
+        # 3. Closed cursor on per-task loop inside _checked_cursor -> _DeadConnectionError, zero lock SQL.
+        with self.subTest(closed_cursor_stage="task_loop"):
+            conn_third = _NthClosedCursorConn(
+                3,
+                autocommit=True,
+                responses=[
+                    ("SELECT t.task_id, t.notice_id FROM spine.restore_reach_tasks t", [(TASK_1, NOTICE_1)]),
+                ],
+            )
+            with self.assertRaises(owed_mod._DeadConnectionError):
+                owed_mod.hold_unheld(conn_third, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertFalse(any("FOR NO KEY UPDATE" in q for _, q, _ in conn_third.log))
+            self.assertFalse(any("SET TRANSACTION" in q for _, q, _ in conn_third.log))
 
 
 class TestIssue3636TemplatesHardening(unittest.TestCase):
@@ -1123,6 +1349,279 @@ class TestIssue3637MockBaseAndTemplatesHealthOrder(unittest.TestCase):
         mock_cur.connection = mock_idle
         with self.assertRaises(RuntimeError):
             owed_mod.hold(mock_idle, mock_cur, tenant_id=T_A, task_id=TASK_1, notice_id=NOTICE_1)
+
+        # Distinct MagicMock conn and cur: cur.connection bad leaves MUST fail closed BEFORE UUID/SQL!
+        for label, configure_cur_conn in (
+            ("cur.connection.closed=True", lambda cc: setattr(cc, "closed", True)),
+            ("cur.connection.broken=True", lambda cc: setattr(cc, "broken", True)),
+            ("cur.connection.info=None", lambda cc: setattr(cc, "info", None)),
+            (
+                "cur.connection.info.transaction_status=INERROR",
+                lambda cc: setattr(cc.info, "transaction_status", TransactionStatus.INERROR),
+            ),
+            (
+                "cur.connection.info.transaction_status=ACTIVE",
+                lambda cc: setattr(cc.info, "transaction_status", TransactionStatus.ACTIVE),
+            ),
+            (
+                "cur.connection.info.transaction_status=UNKNOWN",
+                lambda cc: setattr(cc.info, "transaction_status", TransactionStatus.UNKNOWN),
+            ),
+            (
+                "cur.connection.info.transaction_status=IDLE",
+                lambda cc: setattr(cc.info, "transaction_status", TransactionStatus.IDLE),
+            ),
+            (
+                "cur.connection.info.transaction_status=forged(99)",
+                lambda cc: setattr(cc.info, "transaction_status", forged_99),
+            ),
+            ("cur.connection.autocommit=HostileBool", lambda cc: setattr(cc, "autocommit", _HostileBool())),
+        ):
+            with self.subTest(distinct_mock_cur_conn=label):
+                m_conn = mock.MagicMock()
+                m_cur = mock.MagicMock()
+                configure_cur_conn(m_cur.connection)
+                with self.assertRaises(RuntimeError):
+                    owed_mod.hold(
+                        m_conn,
+                        m_cur,
+                        tenant_id="not-a-uuid",
+                        task_id="bad-task",
+                        notice_id="bad-notice",
+                    )
+                m_cur.execute.assert_not_called()
+
+    def test_3634_3635_3637_single_read_health_helpers_defeat_toctou_flip_properties(self):
+        class _FlipInfoConn:
+            closed = False
+            broken = False
+
+            def __init__(
+                self,
+                *,
+                autocommit: bool = False,
+                first=TransactionStatus.INERROR,
+                second=TransactionStatus.INTRANS,
+            ):
+                self.autocommit = autocommit
+                self._first = first
+                self._second = second
+                self.reads = 0
+
+            @property
+            def info(self):
+                self.reads += 1
+                st = self._first if self.reads == 1 else self._second
+                return SimpleNamespace(transaction_status=st)
+
+            def cursor(self):
+                raise AssertionError("cursor must never be opened on unhealthy conn")
+
+        class _FlipCur:
+            closed = False
+
+            def __init__(self):
+                self.reads = 0
+                self._closed_conn = _StubConn(closed=True)
+
+            @property
+            def connection(self):
+                self.reads += 1
+                if self.reads == 1:
+                    return self._closed_conn
+                raise AttributeError("connection vanished on second read")
+
+            def execute(self, *_a, **_k):
+                raise AssertionError("execute must never run on _FlipCur")
+
+        class _FlipAcConn:
+            closed = False
+            broken = False
+            info = SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+            def __init__(self):
+                self.reads = 0
+
+            @property
+            def autocommit(self):
+                self.reads += 1
+                if self.reads == 1:
+                    return 123
+                raise AttributeError("autocommit vanished on second read")
+
+            def cursor(self):
+                raise AssertionError("cursor must never be opened on _FlipAcConn")
+
+        class _FlipAcOnlyConn:
+            closed = False
+            broken = False
+
+            def __init__(self):
+                self.reads = 0
+
+            @property
+            def autocommit(self):
+                self.reads += 1
+                if self.reads == 1:
+                    return 123
+                raise AttributeError("autocommit vanished on second read")
+
+            def cursor(self):
+                raise AssertionError("cursor must never be opened on _FlipAcOnlyConn")
+
+        class _AttachedCur:
+            closed = False
+
+            def __init__(self, conn):
+                self.connection = conn
+
+            def execute(self, *_a, **_k):
+                raise AssertionError("execute must never run on unhealthy conn")
+
+        # 1. reassess.py
+        with self.subTest(module="reassess", case="FlipInfoConn"):
+            c_r_info = _FlipInfoConn()
+            with self.assertRaises(RuntimeError):
+                reassess_mod.reassess_notice(
+                    c_r_info,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    notice_id=NOTICE_1,
+                    entities=["space-1"],
+                    now=NOW,
+                )
+            self.assertEqual(c_r_info.reads, 1)
+
+        with self.subTest(module="reassess", case="FlipAcConn"):
+            c_r_ac = _FlipAcConn()
+            with self.assertRaises(RuntimeError):
+                reassess_mod.reassess_notice(
+                    c_r_ac,
+                    tenant_id=T_A,
+                    card_id=CARD_1,
+                    notice_id=NOTICE_1,
+                    entities=["space-1"],
+                    now=NOW,
+                )
+            self.assertEqual(c_r_ac.reads, 1)
+
+        with self.subTest(module="reassess", case="FlipCur"):
+            cur_r = _FlipCur()
+            with self.assertRaises(RuntimeError):
+                reassess_mod._approved_people(cur_r, tenant_id=T_A, traces=[], count=0)
+            self.assertEqual(cur_r.reads, 1)
+
+        # 2. locking.py
+        with self.subTest(module="locking", case="FlipCur"):
+            cur_l = _FlipCur()
+            with self.assertRaises(RuntimeError):
+                locking_mod.lock_notice_parent(cur_l, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(cur_l.reads, 1)
+
+        with self.subTest(module="locking", case="FlipInfoConn"):
+            c_l_info = _FlipInfoConn()
+            with self.assertRaises(RuntimeError):
+                locking_mod.lock_notice_parent(_AttachedCur(c_l_info), tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(c_l_info.reads, 1)
+
+        with self.subTest(module="locking", case="FlipAcConn"):
+            c_l_ac = _FlipAcConn()
+            with self.assertRaises(RuntimeError):
+                locking_mod.lock_notice_parent(_AttachedCur(c_l_ac), tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(c_l_ac.reads, 1)
+
+        # 3. owed.py (including _require_hold_tx & _require_idle_autocommit single-read reuse)
+        with self.subTest(module="owed.hold", case="FlipInfoConn_INERROR"):
+            c_o_info = _FlipInfoConn()
+            with self.assertRaises(RuntimeError):
+                owed_mod.hold(c_o_info, _AttachedCur(c_o_info), tenant_id=T_A, task_id=TASK_1, notice_id=NOTICE_1)
+            self.assertEqual(c_o_info.reads, 1)
+
+        with self.subTest(module="owed.hold", case="FlipInfoConn_IDLE_to_INTRANS"):
+            c_o_idle_to_intrans = _FlipInfoConn(first=TransactionStatus.IDLE, second=TransactionStatus.INTRANS)
+            with self.assertRaises(RuntimeError):
+                owed_mod.hold(
+                    c_o_idle_to_intrans,
+                    _AttachedCur(c_o_idle_to_intrans),
+                    tenant_id=T_A,
+                    task_id=TASK_1,
+                    notice_id=NOTICE_1,
+                )
+            self.assertEqual(c_o_idle_to_intrans.reads, 1)
+
+        with self.subTest(module="owed.hold", case="FlipAcConn"):
+            c_o_ac = _FlipAcConn()
+            with self.assertRaises(RuntimeError):
+                owed_mod.hold(c_o_ac, _AttachedCur(c_o_ac), tenant_id=T_A, task_id=TASK_1, notice_id=NOTICE_1)
+            self.assertEqual(c_o_ac.reads, 1)
+
+        with self.subTest(module="owed.hold", case="FlipCur"):
+            cur_o_hold = _FlipCur()
+            healthy_intrans = _StubConn(autocommit=False, tx_status=TransactionStatus.INTRANS)
+            with self.assertRaises(RuntimeError):
+                owed_mod.hold(healthy_intrans, cur_o_hold, tenant_id=T_A, task_id=TASK_1, notice_id=NOTICE_1)
+            self.assertEqual(cur_o_hold.reads, 1)
+
+        with self.subTest(module="owed.resolve_holder", case="FlipCur"):
+            cur_o_res = _FlipCur()
+            with self.assertRaises(RuntimeError):
+                owed_mod.resolve_holder(cur_o_res, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(cur_o_res.reads, 1)
+
+        with self.subTest(module="owed.hold_unheld", case="FlipInfoConn_INERROR"):
+            c_o_hu_err = _FlipInfoConn(autocommit=True, first=TransactionStatus.INERROR, second=TransactionStatus.IDLE)
+            with self.assertRaises(RuntimeError):
+                owed_mod.hold_unheld(c_o_hu_err, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(c_o_hu_err.reads, 1)
+
+        with self.subTest(module="owed.hold_unheld", case="FlipInfoConn_INTRANS_to_IDLE"):
+            c_o_hu_tx = _FlipInfoConn(autocommit=True, first=TransactionStatus.INTRANS, second=TransactionStatus.IDLE)
+            with self.assertRaises(ValueError):
+                owed_mod.hold_unheld(c_o_hu_tx, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(c_o_hu_tx.reads, 1)
+
+        with self.subTest(module="owed.hold_unheld", case="FlipAcConn"):
+            c_o_hu_ac = _FlipAcConn()
+            with self.assertRaises(RuntimeError):
+                owed_mod.hold_unheld(c_o_hu_ac, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(c_o_hu_ac.reads, 1)
+
+        # 4. templates.py
+        with self.subTest(module="templates.release_in_force", case="FlipInfoConn"):
+            c_t_info = _FlipInfoConn()
+            with self.assertRaises(RuntimeError):
+                templates_mod.release_in_force(c_t_info)
+            self.assertEqual(c_t_info.reads, 1)
+
+        with self.subTest(module="templates.release_in_force", case="FlipAcConn"):
+            c_t_ac = _FlipAcConn()
+            with self.assertRaises(RuntimeError):
+                templates_mod.release_in_force(c_t_ac)
+            self.assertEqual(c_t_ac.reads, 1)
+
+        with self.subTest(module="templates.release_in_force", case="FlipAcOnlyConn"):
+            c_t_ac_only = _FlipAcOnlyConn()
+            with self.assertRaises(RuntimeError):
+                templates_mod.release_in_force(c_t_ac_only)
+            self.assertEqual(c_t_ac_only.reads, 1)
+
+        with self.subTest(module="templates.render_body", case="FlipInfoConn"):
+            c_t_rb = _FlipInfoConn()
+            with self.assertRaises(RuntimeError):
+                templates_mod.render_body(c_t_rb, tenant_id=T_A, notice_id=NOTICE_1)
+            self.assertEqual(c_t_rb.reads, 1)
+
+        with self.subTest(module="templates.select_and_fill", case="FlipAcConn"):
+            c_t_sf = _FlipAcConn()
+            with self.assertRaises(RuntimeError):
+                templates_mod.select_and_fill(
+                    c_t_sf,
+                    tenant_id=T_A,
+                    entities=["space-1"],
+                    urgency="routine",
+                    harm_correction=False,
+                )
+            self.assertEqual(c_t_sf.reads, 1)
 
     def test_3637_templates_checks_connection_health_before_tenant_uuid_validation(self):
         bad_states = (

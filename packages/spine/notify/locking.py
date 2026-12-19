@@ -11,6 +11,9 @@ from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 
+_UNSET = object()
+
+
 def _is_mock(value) -> bool:
     return issubclass(type(value), _MockBase)
 
@@ -47,9 +50,9 @@ def _require_active_transaction(cur) -> None:
     """
     if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
         raise RuntimeError("lock_notice_parent refused: cursor is closed")
-    if not hasattr(cur, "connection"):
+    conn = getattr(cur, "connection", _UNSET)
+    if conn is _UNSET:
         return
-    conn = cur.connection
     if conn is None:
         raise RuntimeError(
             "lock_notice_parent refused: cursor connection is unavailable"
@@ -60,16 +63,19 @@ def _require_active_transaction(cur) -> None:
         raise RuntimeError(
             "lock_notice_parent refused: connection is closed or broken"
         )
-    if hasattr(conn, "autocommit"):
-        autocommit = conn.autocommit
-        if not _is_mock(autocommit) and type(autocommit) is not bool:
-            raise RuntimeError(
-                "lock_notice_parent refused: connection autocommit state is invalid"
-            )
-    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+    autocommit = getattr(conn, "autocommit", _UNSET)
+    if (
+        autocommit is not _UNSET
+        and not _is_mock(autocommit)
+        and type(autocommit) is not bool
+    ):
+        raise RuntimeError(
+            "lock_notice_parent refused: connection autocommit state is invalid"
+        )
+    info = getattr(conn, "info", _UNSET)
+    if info is _UNSET and autocommit is _UNSET:
         return
-    info = getattr(conn, "info", None)
-    if info is None:
+    if info is _UNSET or info is None:
         raise RuntimeError(
             "lock_notice_parent refused: connection info is unavailable"
         )

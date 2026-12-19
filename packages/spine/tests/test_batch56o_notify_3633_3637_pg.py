@@ -42,7 +42,6 @@ from __future__ import annotations
 import pathlib
 import sys
 import unittest
-import uuid
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
@@ -245,6 +244,20 @@ class Batch56oNotifyPgTest(unittest.TestCase):
                 owed_mod.resolve_holder(cur, tenant_id=T1, notice_id=notice_id)
         non_ac.rollback()
 
+        # 4b. Closed cursor on live INTRANS -> RuntimeError for hold() and resolve_holder(), zero rows.
+        with self.app.transaction():
+            closed_cur = self.app.cursor()
+            closed_cur.close()
+            with self.assertRaises(RuntimeError):
+                owed_mod.hold(self.app, closed_cur, tenant_id=T1, task_id=task_id, notice_id=notice_id)
+            with self.assertRaises(RuntimeError):
+                owed_mod.resolve_holder(closed_cur, tenant_id=T1, notice_id=notice_id)
+        pre_count = self.app.execute(
+            "SELECT count(*) FROM spine.last_inch_holders WHERE tenant_id = %s AND task_id = %s",
+            (T1, task_id),
+        ).fetchone()[0]
+        self.assertEqual(pre_count, 0)
+
         # 5. Root h1 -> end h1 -> second root (from_holding=None) REFUSED -> h2(from=h1) -> end h2
         #    -> fork from h1 REFUSED -> h3(from=h2) SUCCEEDS!
         with self.app.transaction(), self.app.cursor() as cur:
@@ -314,8 +327,9 @@ class Batch56oNotifyPgTest(unittest.TestCase):
                 reassess_mod._approved_people(cur, tenant_id=T1, traces=[], count=0)
         non_ac.rollback()
 
-        # 2. Closed connection fails closed with RuntimeError.
+        # 2. Closed connection and closed cursor fail closed with RuntimeError.
         dead = _app_conn(T1, autocommit=True)
+        dead_cur = dead.cursor()
         dead.close()
         with self.assertRaises(RuntimeError):
             reassess_mod.reassess_notice(
@@ -326,6 +340,12 @@ class Batch56oNotifyPgTest(unittest.TestCase):
                 entities=[SPACE_NODE],
                 now=NOW,
             )
+        with self.assertRaises(RuntimeError):
+            reassess_mod._approved_people(dead_cur, tenant_id=T1, traces=[], count=0)
+        closed_cur = self.app.cursor()
+        closed_cur.close()
+        with self.assertRaises(RuntimeError):
+            reassess_mod._approved_people(closed_cur, tenant_id=T1, traces=[], count=0)
 
         # 3. Invalid _assess() return on criteria-change branch stages ZERO rows and keeps notice approved.
         events_before = self.app.execute(
@@ -393,12 +413,24 @@ class Batch56oNotifyPgTest(unittest.TestCase):
         ):
             with self.assertRaises(RuntimeError):
                 fn(non_ac)
+        with non_ac.cursor() as err_cur:
+            with self.assertRaises(RuntimeError):
+                locking_mod.lock_notice_parent(err_cur, tenant_id=T1, notice_id=notice_id)
         non_ac.rollback()
 
         dead = _app_conn(T1, autocommit=True)
+        dead_cur = dead.cursor()
         dead.close()
-        with self.assertRaises(RuntimeError):
-            templates_mod.render_body(dead, tenant_id="not-a-uuid", notice_id=notice_id)
+        for fn in (
+            lambda c: templates_mod._campus(c, tenant_id="not-a-uuid", entities=[]),
+            lambda c: templates_mod._place(c, tenant_id="not-a-uuid", entities=[SPACE_NODE]),
+            lambda c: templates_mod.select_and_fill(
+                c, tenant_id="not-a-uuid", entities=[SPACE_NODE], urgency="routine", harm_correction=False
+            ),
+            lambda c: templates_mod.render_body(c, tenant_id="not-a-uuid", notice_id=notice_id),
+        ):
+            with self.assertRaises(RuntimeError):
+                fn(dead)
 
         # 2. render_body with PII slot key + non-text value in live JSONB never echoes PII.
         with self.su_conn.cursor() as cur:
@@ -412,10 +444,16 @@ class Batch56oNotifyPgTest(unittest.TestCase):
         self.assertNotIn(SECRET_PII, str(caught.exception))
         self.assertIn(notice_id, str(caught.exception))
 
-        # 3. locking.lock_notice_parent succeeds in INTRANS and fails closed on IDLE.
+        # 3. locking.lock_notice_parent succeeds in INTRANS and fails closed on IDLE, INERROR (above), and closed.
         with self.app.cursor() as cur:
             with self.assertRaises(RuntimeError):
                 locking_mod.lock_notice_parent(cur, tenant_id=T1, notice_id=notice_id)
+        with self.assertRaises(RuntimeError):
+            locking_mod.lock_notice_parent(dead_cur, tenant_id=T1, notice_id=notice_id)
+        closed_cur = self.app.cursor()
+        closed_cur.close()
+        with self.assertRaises(RuntimeError):
+            locking_mod.lock_notice_parent(closed_cur, tenant_id=T1, notice_id=notice_id)
         with self.app.transaction(), self.app.cursor() as cur:
             locked = locking_mod.lock_notice_parent(cur, tenant_id=T1, notice_id=notice_id)
         self.assertEqual(locked.card_id, card_id)

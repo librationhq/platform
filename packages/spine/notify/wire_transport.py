@@ -143,6 +143,17 @@ def _remaining(deadline: float) -> float:
     return deadline - time.monotonic()
 
 
+def _remaining_checked(deadline: float) -> float:
+    """Return finite positive seconds left before `deadline`, or raise `NotSent(NOT_REACHED)`."""
+    try:
+        rem = _remaining(deadline)
+    except (OverflowError, TypeError, ValueError):
+        raise NotSent(NOT_REACHED) from None
+    if not (type(rem) in (int, float) and math.isfinite(rem) and rem > 0):
+        raise NotSent(NOT_REACHED)
+    return float(rem)
+
+
 class _Reader:
     """The reply's bytes as they arrive, read only within the time left. `clock` is the monotonic clock; a test
     may hand in its own."""
@@ -165,10 +176,11 @@ class _Reader:
             return False
         if self.drained:
             raise Unknown(self._drain_error or DEADLINE)
-        if not _valid_deadline(self.deadline):
+        raw_deadline = self.deadline
+        if not _valid_deadline(raw_deadline):
             raise Unknown(DEADLINE)
         try:
-            left = float(self.deadline) - float(self.clock())
+            left = float(raw_deadline) - float(self.clock())
         except (OverflowError, TypeError, ValueError):
             raise Unknown(DEADLINE) from None
         if not math.isfinite(left):
@@ -372,11 +384,13 @@ class Connection:
             raise NotSent(NOT_BUILT)
         if type(request) is not bytes or not request:
             raise NotSent(NOT_BUILT)
-        if not _valid_deadline(self._deadline):
+        raw_deadline = self._deadline
+        if not _valid_deadline(raw_deadline):
             raise NotSent(NOT_REACHED)
         sock = self._sock
         try:
-            left = _remaining(float(self._deadline))
+            deadline = float(raw_deadline)
+            left = _remaining(deadline)
         except (OverflowError, TypeError, ValueError):
             raise NotSent(NOT_REACHED) from None
         if not (
@@ -398,7 +412,7 @@ class Connection:
             raise Unknown(DEADLINE) from None
         except OSError:
             raise Unknown(WRITE_FAILED) from None
-        return _reply(_Reader(sock, float(self._deadline)))
+        return _reply(_Reader(sock, deadline))
 
     def close(self) -> None:
         self._sock.close()
@@ -410,27 +424,33 @@ def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Conne
         raise NotSent(NOT_REACHED)
     if not (_valid_timeout(connect_seconds) and _valid_timeout(total_seconds)):
         raise NotSent(NOT_REACHED)
-    deadline = time.monotonic() + float(total_seconds)
+    try:
+        now = time.monotonic()
+        if type(now) not in (int, float) or not math.isfinite(now):
+            raise NotSent(NOT_REACHED)
+        deadline = float(now) + float(total_seconds)
+    except (OverflowError, TypeError, ValueError):
+        raise NotSent(NOT_REACHED) from None
+    if not math.isfinite(deadline):
+        raise NotSent(NOT_REACHED)
     connect_limit = float(connect_seconds)
     try:
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     except OSError:
         raise NotSent(NOT_REACHED) from None
     try:
-        timeout = min(connect_limit, _remaining(deadline))
-        if timeout <= 0:
-            raise NotSent(NOT_REACHED)
+        rem = _remaining_checked(deadline)
+        timeout = min(connect_limit, rem)
         try:
             sock.settimeout(timeout)
             sock.connect((LOOPBACK, port))
         except (OSError, OverflowError, ValueError):
             raise NotSent(NOT_REACHED) from None
-        if _remaining(deadline) <= 0:
-            raise NotSent(NOT_REACHED)  # connected too late to write: still nothing written
+        _remaining_checked(deadline)  # connected too late to write: still nothing written
+        return Connection(sock, deadline)
     except BaseException:
         sock.close()
         raise
-    return Connection(sock, deadline)
 
 
 def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds: float) -> Reply:
