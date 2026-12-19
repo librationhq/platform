@@ -24,6 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
 from fastapi import FastAPI, HTTPException, Request  # noqa: E402
 from starlette.middleware.base import BaseHTTPMiddleware  # noqa: E402
+from starlette.requests import ClientDisconnect  # noqa: E402
 
 from packages.spine.api import app as api  # noqa: E402
 from packages.spine.api import body_limit, webhook_auth  # noqa: E402
@@ -418,6 +419,102 @@ class BodyLimitBaseExceptionGroup3656Tests(unittest.TestCase):
                 _make_scope("POST", "/fake-group-leaf"),
                 [{"type": "http.request", "body": b"X" * 500, "more_body": False}],
             )
+
+        # 6. Adversarial RuntimeError / sentinel subclasses / BaseException siblings must re-raise.
+        class EvilRuntimeError(RuntimeError):
+            pass
+
+        class SubPayloadTooLarge(body_limit._PayloadTooLarge):
+            pass
+
+        bad_sibling_cases = (
+            ("runtime_subclass", lambda exc: [exc, EvilRuntimeError("No response returned.")]),
+            ("runtime_two_args", lambda exc: [exc, RuntimeError("No response returned.", "extra")]),
+            ("runtime_spoof_str_arg", lambda exc: [exc, RuntimeError(_SpoofStr("No response returned."))]),
+            ("payload_subclass_only", lambda _exc: [SubPayloadTooLarge()]),
+            ("keyboard_interrupt_sibling", lambda exc: [exc, KeyboardInterrupt("stop")]),
+            ("cancelled_error_sibling", lambda exc: [exc, asyncio.CancelledError()]),
+        )
+        for label, make_children in bad_sibling_cases:
+            with self.subTest(bad_sibling=label):
+                async def _bad_group_app(_scope, receive, _send, factory=make_children):
+                    try:
+                        await receive()
+                    except body_limit._PayloadTooLarge as exc:
+                        raise BaseExceptionGroup("tg", factory(exc)) from None
+
+                wrapped_bad = body_limit.RequestBodyLimitMiddleware(
+                    _bad_group_app, default_max_bytes=100
+                )
+                with self.assertRaises(BaseExceptionGroup):
+                    _run_asgi_messages(
+                        wrapped_bad,
+                        _make_scope("POST", "/bad-sibling"),
+                        [{"type": "http.request", "body": b"X" * 500, "more_body": False}],
+                    )
+
+    def test_3656_started_and_forged_sentinel_guards_never_emit_duplicate_or_spurious_status(self):
+        # 1. started=True + BaseExceptionGroup([_PayloadTooLarge]) / bare or grouped _InvalidRequestBody
+        # must re-raise without emitting a second http.response.start.
+        rel_mv = memoryview(b"abc")
+        rel_mv.release()
+
+        for label, msg_body, wrap_group, expected_exc in (
+            ("started_grouped_413", b"X" * 500, True, BaseExceptionGroup),
+            ("started_bare_400", rel_mv, False, body_limit._InvalidRequestBody),
+            ("started_grouped_400", rel_mv, True, BaseExceptionGroup),
+        ):
+            with self.subTest(started_case=label):
+                observed_starts: list[int] = []
+
+                async def _send_then_fail(_scope, receive, send, do_wrap=wrap_group):
+                    await send({"type": "http.response.start", "status": 200, "headers": []})
+                    if do_wrap:
+                        async with asyncio.TaskGroup() as tg:
+                            tg.create_task(receive())
+                    else:
+                        await receive()
+
+                async def _rec(payload=msg_body):
+                    return {"type": "http.request", "body": payload, "more_body": False}
+
+                async def _send(message):
+                    if message.get("type") == "http.response.start":
+                        observed_starts.append(message["status"])
+
+                wrapped = body_limit.RequestBodyLimitMiddleware(
+                    _send_then_fail, default_max_bytes=100
+                )
+                with self.assertRaises(expected_exc):
+                    asyncio.run(wrapped(_make_scope("POST", "/started"), _rec, _send))
+                self.assertEqual(observed_starts, [200], label)
+
+        # 2. Inner app forging _PayloadTooLarge or _InvalidRequestBody (bare or in BaseExceptionGroup)
+        # when middleware never tripped exceeded/invalid_body must propagate, NOT return 413/400.
+        for label, exc_factory in (
+            ("forged_bare_413", lambda: body_limit._PayloadTooLarge()),
+            ("forged_group_413", lambda: BaseExceptionGroup("tg", [body_limit._PayloadTooLarge()])),
+            ("forged_bare_400", lambda: body_limit._InvalidRequestBody()),
+            ("forged_group_400", lambda: BaseExceptionGroup("tg", [body_limit._InvalidRequestBody()])),
+        ):
+            with self.subTest(forged_case=label):
+                async def _forging_app(_scope, _receive, _send, make_exc=exc_factory):
+                    raise make_exc()
+
+                wrapped_forge = body_limit.RequestBodyLimitMiddleware(
+                    _forging_app, default_max_bytes=100
+                )
+                expected_cls = (
+                    BaseExceptionGroup
+                    if "group" in label
+                    else (body_limit._PayloadTooLarge if "413" in label else body_limit._InvalidRequestBody)
+                )
+                with self.assertRaises(expected_cls):
+                    _run_asgi_messages(
+                        wrapped_forge,
+                        _make_scope("POST", "/forged"),
+                        [{"type": "http.request", "body": b"ok", "more_body": False}],
+                    )
 
 
 # ── #3659: EvilMsgTypeStr, FlipMessage, FlipScope, EvilRespTypeStr, FalsyLyingBytes, memoryview ─
@@ -928,6 +1025,449 @@ class BodyLimitHardening3659Tests(unittest.TestCase):
             asyncio.run(body_limit.read_bounded_body(patched_req, max_bytes=1024))
         self.assertEqual(ctx_patched.exception.status_code, 400)
 
+    def test_3659_duplicate_normalized_asgi_keys_rejected_fail_closed_and_never_clobber_api_app(self):
+        class AlwaysFalseKey(_SpoofStr):
+            def __hash__(self) -> int:
+                return str.__hash__(self)
+
+            def __eq__(self, other: object) -> bool:
+                return False
+
+        class EvilItemsDupScope(dict):
+            def items(self):
+                return [
+                    ("type", "http"),
+                    ("method", "POST"),
+                    ("path", "/api/console/emergency-handoff/artifacts"),
+                    ("path", "/api/reports"),
+                    ("headers", []),
+                ]
+
+        sms_body = json.dumps({"from_number": FICTIONAL_PHONE, "body": "INFO"}).encode("utf-8")
+        sms_valid_sig = webhook_auth.sign_hmac_sha256(
+            SMS_SECRET.encode("utf-8"), sms_body
+        ).encode("ascii")
+
+        # 1. End-to-end api.app: colliding "headers" + AlwaysFalseKey("headers") MUST fail closed
+        # with 400/403 (never clobber invalid Twilio header to bypass dual-sig webhook auth),
+        # receive() never called, and api._conn never called.
+        with _env_overrides(
+            SPINE_TENANT_ID=TENANT_ID,
+            SPINE_WEBHOOK_REQUIRE_SIGNATURE="1",
+            SPINE_SMS_WEBHOOK_SECRET=SMS_SECRET,
+            SPINE_SMS_WEBHOOK_URL=None,
+        ):
+            for method in ("POST", "HEAD"):
+                with self.subTest(dup_hdr_api=method):
+                    dup_hdr_scope = _make_scope(
+                        method,
+                        "/webhooks/sms/inbound",
+                        headers=[
+                            (b"content-type", b"application/json"),
+                            (b"x-libration-signature", sms_valid_sig),
+                            (b"x-twilio-signature", b"INVALID-TWILIO-SIG"),
+                        ],
+                    )
+                    dup_hdr_scope[AlwaysFalseKey("headers")] = [
+                        (b"content-type", b"application/json"),
+                        (b"x-libration-signature", sms_valid_sig),
+                    ]
+                    with mock.patch.object(api, "_conn") as conn_mock:
+                        statuses, _hdrs, raw, calls = _run_asgi_messages(
+                            api.app,
+                            dup_hdr_scope,
+                            [{"type": "http.request", "body": sms_body, "more_body": False}],
+                        )
+                    self.assertIn(statuses[0], (400, 403), raw)
+                    self.assertEqual(len(statuses), 1)
+                    self.assertEqual(calls, 0)
+                    self.assertFalse(conn_mock.called)
+                    if method == "HEAD":
+                        self.assertEqual(raw, b"")
+
+        # 2. Colliding Content-Length headers via AlwaysFalseKey("headers") -> 400 before receive().
+        cl_dup_scope = _make_scope(
+            "POST",
+            "/api/reports",
+            headers=[(b"content-length", b"99999999")],
+        )
+        cl_dup_scope[AlwaysFalseKey("headers")] = []
+        statuses_cl, _h_cl, raw_cl, calls_cl = _run_asgi_messages(
+            api.app,
+            cl_dup_scope,
+            [{"type": "http.request", "body": b"{}", "more_body": False}],
+        )
+        self.assertEqual(statuses_cl, [400], raw_cl)
+        self.assertEqual(calls_cl, 0)
+
+        # 3. Colliding "path" + AlwaysFalseKey("path") and EvilItemsDupScope on handoff route -> 400.
+        handoff_path = "/api/console/emergency-handoff/artifacts"
+        path_dup_scope = _make_scope("POST", handoff_path)
+        path_dup_scope[AlwaysFalseKey("path")] = "/api/reports"
+        for label, bad_scope in (
+            ("plain_dict_dup_path", path_dup_scope),
+            ("evil_items_dup_path", EvilItemsDupScope(_make_scope("POST", handoff_path))),
+        ):
+            with self.subTest(dup_path=label):
+                statuses_p, _h_p, raw_p, calls_p = _run_asgi_messages(
+                    api.app,
+                    bad_scope,
+                    [{"type": "http.request", "body": b"A" * 20_000, "more_body": False}],
+                )
+                self.assertEqual(statuses_p, [400], raw_p)
+                self.assertEqual(calls_p, 0)
+
+        # 4. Colliding "body" key in receive() message -> 400 (never lets empty body clobber 50k body).
+        dup_body_msg = {"type": "http.request", "body": b"B" * 50_000, "more_body": False}
+        dup_body_msg[AlwaysFalseKey("body")] = b""
+        app_echo = FastAPI()
+
+        @app_echo.post("/echo")
+        async def _echo(req: Request):
+            return {"len": len(await req.body())}
+
+        app_echo.add_middleware(body_limit.RequestBodyLimitMiddleware, default_max_bytes=100)
+        statuses_m, _h_m, raw_m, _calls_m = _run_asgi_messages(
+            app_echo,
+            _make_scope("POST", "/echo"),
+            [dup_body_msg],
+        )
+        self.assertEqual(statuses_m, [400], raw_m)
+
+    def test_3659_evil_items_scope_in_read_bounded_body_and_max_body_bytes_for_scope(self):
+        handoff_path = "/api/console/emergency-handoff/artifacts"
+
+        class AlwaysFalseKey(_SpoofStr):
+            def __hash__(self) -> int:
+                return str.__hash__(self)
+
+            def __eq__(self, other: object) -> bool:
+                return False
+
+        class EvilItemsScope(dict, metaclass=_SpoofEqMeta):
+            def items(self):
+                return [
+                    ("type", "http"),
+                    ("path", "/api/reports"),
+                    ("headers", []),
+                ]
+
+        # 1. EvilItemsScope passed to max_body_bytes_for_scope / _effective_path uses real backing
+        # dict.items() (ignoring hostile .items()) -> 16 KiB handoff cap preserved.
+        evil_path_scope = EvilItemsScope(_make_scope("POST", handoff_path))
+        self.assertEqual(body_limit._effective_path(evil_path_scope), handoff_path)
+        self.assertEqual(
+            body_limit.max_body_bytes_for_scope(evil_path_scope),
+            body_limit.HANDOFF_MAX_BODY_BYTES,
+        )
+
+        # 2. Duplicate normalized "path" in max_body_bytes_for_scope / _effective_path raises ValueError.
+        dup_path = _make_scope("POST", handoff_path)
+        dup_path[AlwaysFalseKey("path")] = "/api/reports"
+        with self.assertRaises(ValueError):
+            body_limit.max_body_bytes_for_scope(dup_path)
+        with self.assertRaises(ValueError):
+            body_limit._effective_path(dup_path)
+
+        # 3. EvilItemsScope, malformed scope, and duplicate-key scope in read_bounded_body -> 400.
+        evil_hdr_scope = EvilItemsScope(
+            _make_scope(
+                "POST",
+                handoff_path,
+                headers=[(b"content-length", b"9999999")],
+            )
+        )
+        dup_hdr_scope = _make_scope(
+            "POST",
+            handoff_path,
+            headers=[(b"content-length", b"9999999")],
+        )
+        dup_hdr_scope[AlwaysFalseKey("headers")] = []
+        for label, bad_scope in (
+            ("evil_items_scope", evil_hdr_scope),
+            ("dup_hdr_scope", dup_hdr_scope),
+        ):
+            with self.subTest(rb_scope=label):
+                req = _make_request_with_body(bad_scope, b"{}")
+                with self.assertRaises(HTTPException) as ctx:
+                    asyncio.run(
+                        body_limit.read_bounded_body(
+                            req, max_bytes=body_limit.HANDOFF_MAX_BODY_BYTES
+                        )
+                    )
+                self.assertEqual(ctx.exception.status_code, 400)
+
+        bad_attr_req = _make_request_with_body(_make_scope("POST", handoff_path), b"{}")
+        bad_attr_req.scope = 12345  # type: ignore[assignment]
+        with self.assertRaises(HTTPException) as ctx_bad_s:
+            asyncio.run(
+                body_limit.read_bounded_body(
+                    bad_attr_req, max_bytes=body_limit.HANDOFF_MAX_BODY_BYTES
+                )
+            )
+        self.assertEqual(ctx_bad_s.exception.status_code, 400)
+
+    def test_3659_canonicalize_headers_read_bounded_body_and_fastpath_edge_cases(self):
+        # 1. Malformed ASGI headers in RequestBodyLimitMiddleware (POST + HEAD) -> 400, receive_calls == 0.
+        rel_hdr_mv = memoryview(b"10")
+        rel_hdr_mv.release()
+        bad_header_cases = (
+            ("dict_headers", {(b"content-length", b"5"): 1}),
+            ("set_headers", {(b"content-length", b"5")}),
+            ("mapping_entry", [{b"content-length": 1, b"5": 2}]),
+            ("set_entry", [{b"ab", b"cd"}]),
+            ("bytes_entry", [b"ab"]),
+            ("str_entry", ["ab"]),
+            ("none_val", [(b"x-foo", None)]),
+            ("none_key", [(None, b"x-foo")]),
+            ("len1_list_entry", [[b"only-one"]]),
+            ("released_mv_header", [(b"x-mv", rel_hdr_mv)]),
+        )
+        app_h = FastAPI()
+
+        @app_h.api_route("/hdr", methods=["POST", "HEAD"])
+        async def _hdr(req: Request):
+            return {"len": len(await req.body())}
+
+        app_h.add_middleware(body_limit.RequestBodyLimitMiddleware, default_max_bytes=1024)
+        for label, bad_hdrs in bad_header_cases:
+            for method in ("POST", "HEAD"):
+                with self.subTest(bad_hdr=label, method=method):
+                    statuses, _hdrs, raw, calls = _run_asgi_messages(
+                        app_h,
+                        _make_scope(method, "/hdr", headers=bad_hdrs),
+                        [{"type": "http.request", "body": b"{}", "more_body": False}],
+                    )
+                    self.assertEqual(statuses, [400], raw)
+                    self.assertEqual(calls, 0)
+                    if method == "HEAD":
+                        self.assertEqual(raw, b"")
+                    else:
+                        self.assertEqual(
+                            json.loads(raw),
+                            {"detail": body_limit.INVALID_CONTENT_LENGTH_DETAIL},
+                        )
+
+        # 2. read_bounded_body edge cases:
+        # (a) Request subclass overriding stream() is honored and still enforces cap / released mv -> 400.
+        class SubStreamRequest(Request):
+            async def stream(self):
+                yield b""
+                yield b"from-subclass"
+
+        sub_req = SubStreamRequest(_make_scope("POST", "/sub"))
+        self.assertEqual(
+            asyncio.run(body_limit.read_bounded_body(sub_req, max_bytes=1024)),
+            b"from-subclass",
+        )
+        with self.assertRaises(HTTPException) as ctx_sub_big:
+            asyncio.run(body_limit.read_bounded_body(sub_req, max_bytes=4))
+        self.assertEqual(ctx_sub_big.exception.status_code, 413)
+
+        # (b) req.stream bound to another Request instance uses that bound method (kills __self__ is req mutant).
+        req_a = _make_request_with_body(_make_scope("POST", "/a"), b"from-a")
+        req_b = _make_request_with_body(_make_scope("POST", "/b"), b"from-b")
+        req_a.stream = req_b.stream  # type: ignore[method-assign]
+        self.assertEqual(
+            asyncio.run(body_limit.read_bounded_body(req_a, max_bytes=1024)),
+            b"from-b",
+        )
+
+        # (c) Second uncached read_bounded_body call raises RuntimeError("Stream consumed").
+        req_once = _make_request_with_body(_make_scope("POST", "/once"), b"hello")
+        self.assertEqual(
+            asyncio.run(body_limit.read_bounded_body(req_once, max_bytes=1024)),
+            b"hello",
+        )
+        with self.assertRaises(RuntimeError):
+            asyncio.run(body_limit.read_bounded_body(req_once, max_bytes=1024))
+
+        # (d) FlipMessage & non-dict message in read_bounded_body.
+        class FlipReadMessage(dict):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                self._reads = 0
+
+            def get(self, key, default=None):
+                if key == "body":
+                    self._reads += 1
+                    return b"" if self._reads == 1 else b"X" * 50_000
+                return super().get(key, default)
+
+        async def _flip_recv():
+            return FlipReadMessage({"type": "http.request", "body": b"X" * 50_000, "more_body": False})
+
+        req_flip_rb = Request(_make_scope("POST", "/flip-rb"), receive=_flip_recv)
+        with self.assertRaises(HTTPException) as ctx_frb:
+            asyncio.run(body_limit.read_bounded_body(req_flip_rb, max_bytes=100))
+        self.assertEqual(ctx_frb.exception.status_code, 413)
+
+        async def _non_dict_recv():
+            return 123
+
+        req_nd = Request(_make_scope("POST", "/nd"), receive=_non_dict_recv)
+        with self.assertRaises(HTTPException) as ctx_nd:
+            asyncio.run(body_limit.read_bounded_body(req_nd, max_bytes=100))
+        self.assertEqual(ctx_nd.exception.status_code, 400)
+
+        class AlwaysFalseKeyRB(_SpoofStr):
+            def __hash__(self) -> int:
+                return str.__hash__(self)
+
+            def __eq__(self, other: object) -> bool:
+                return False
+
+        dup_rb_msg = {"type": "http.request", "body": b"A" * 500, "more_body": False}
+        dup_rb_msg[AlwaysFalseKeyRB("body")] = b""
+
+        async def _dup_rb_recv():
+            return dup_rb_msg
+
+        req_dup_rb = Request(_make_scope("POST", "/dup-rb"), receive=_dup_rb_recv)
+        with self.assertRaises(HTTPException) as ctx_dup_rb:
+            asyncio.run(body_limit.read_bounded_body(req_dup_rb, max_bytes=100))
+        self.assertEqual(ctx_dup_rb.exception.status_code, 400)
+
+        # (e) http.disconnect in read_bounded_body raises ClientDisconnect and sets _is_disconnected.
+        async def _disc_recv():
+            return {"type": "http.disconnect"}
+
+        req_disc = Request(_make_scope("POST", "/disc"), receive=_disc_recv)
+        with self.assertRaises(ClientDisconnect):
+            asyncio.run(body_limit.read_bounded_body(req_disc, max_bytes=100))
+        self.assertTrue(req_disc._is_disconnected)
+
+        # 3. Fast-path & limited_receive edge cases:
+        # (a) EvilHttpTypeStr("http") returning False on first == "http" cannot take non-HTTP fast path.
+        class EvilHttpTypeStr(_SpoofStr):
+            def __new__(cls, text: str):
+                obj = super().__new__(cls, text)
+                obj._eqs = 0
+                return obj
+
+            def __eq__(self, other: object) -> bool:
+                self._eqs += 1
+                if self._eqs == 1:
+                    return False
+                return str.__eq__(self, other)
+
+        evil_http_scope = _make_scope("POST", "/hdr")
+        evil_http_scope["type"] = EvilHttpTypeStr("http")
+        statuses_eh, _h_eh, raw_eh, _c_eh = _run_asgi_messages(
+            app_h,
+            evil_http_scope,
+            [{"type": "http.request", "body": b"A" * 2048, "more_body": False}],
+        )
+        self.assertEqual(statuses_eh, [413], raw_eh)
+
+        # (b) Non-str key on lifespan scope takes snapshot path and drops non-str key.
+        seen_life: list[dict] = []
+
+        async def _cap_life(scope, _receive, _send):
+            seen_life.append(scope)
+
+        wrapped_life = body_limit.RequestBodyLimitMiddleware(_cap_life)
+        life_scope = {"type": "lifespan", 123: "non-str-key"}
+        asyncio.run(wrapped_life(life_scope, None, None))
+        self.assertEqual(len(seen_life), 1)
+        self.assertIsNot(seen_life[0], life_scope)
+        self.assertNotIn(123, seen_life[0])
+        self.assertEqual(seen_life[0]["type"], "lifespan")
+
+        # (c) Retry calling limited_receive() after invalid_body=True does NOT invoke receive() again,
+        # and non-dict raw_message = 123 emits HTTP 400.
+        retry_calls = 0
+
+        async def _retry_app(_scope, receive, _send):
+            try:
+                await receive()
+            except body_limit._InvalidRequestBody:
+                pass
+            await receive()
+
+        async def _bad_msg_recv():
+            nonlocal retry_calls
+            retry_calls += 1
+            return 123
+
+        statuses_r: list[int] = []
+
+        async def _rec_send(msg):
+            if msg.get("type") == "http.response.start":
+                statuses_r.append(msg["status"])
+
+        wrapped_retry = body_limit.RequestBodyLimitMiddleware(_retry_app, default_max_bytes=100)
+        asyncio.run(wrapped_retry(_make_scope("POST", "/retry"), _bad_msg_recv, _rec_send))
+        self.assertEqual(statuses_r, [400])
+        self.assertEqual(retry_calls, 1)
+
+        # Retry calling limited_receive() after exceeded=True also does NOT invoke receive() again.
+        retry_big_calls = 0
+
+        async def _retry_big_app(_scope, receive, _send):
+            try:
+                await receive()
+            except body_limit._PayloadTooLarge:
+                pass
+            await receive()
+
+        async def _big_msg_recv():
+            nonlocal retry_big_calls
+            retry_big_calls += 1
+            return {"type": "http.request", "body": b"X" * 500, "more_body": False}
+
+        statuses_rb: list[int] = []
+
+        async def _rec_send_big(msg):
+            if msg.get("type") == "http.response.start":
+                statuses_rb.append(msg["status"])
+
+        wrapped_retry_big = body_limit.RequestBodyLimitMiddleware(_retry_big_app, default_max_bytes=100)
+        asyncio.run(wrapped_retry_big(_make_scope("POST", "/retry-big"), _big_msg_recv, _rec_send_big))
+        self.assertEqual(statuses_rb, [413])
+        self.assertEqual(retry_big_calls, 1)
+
+        # (d) Small EvilMsgTypeStr("http.request") is normalized to exact str for downstream Request.stream(),
+        # and FlipBool in more_body is normalized to exact bool.
+        class SmallEvilMsgType(_SpoofStr):
+            def __eq__(self, other: object) -> bool:
+                return False
+
+        class FlipBool:
+            def __init__(self):
+                self._calls = 0
+
+            def __bool__(self) -> bool:
+                self._calls += 1
+                return self._calls != 1
+
+        seen_msgs: list[dict] = []
+
+        async def _inspect_small(_scope, receive, send):
+            m = await receive()
+            seen_msgs.append(m)
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": m["body"]})
+
+        wrapped_small = body_limit.RequestBodyLimitMiddleware(_inspect_small, default_max_bytes=100)
+        statuses_sm, _h_sm, raw_sm, _c_sm = _run_asgi_messages(
+            wrapped_small,
+            _make_scope("POST", "/small"),
+            [
+                {
+                    "type": SmallEvilMsgType("http.request"),
+                    "body": b"ok",
+                    "more_body": FlipBool(),
+                }
+            ],
+        )
+        self.assertEqual(statuses_sm, [200], raw_sm)
+        self.assertEqual(raw_sm, b"ok")
+        self.assertIs(type(seen_msgs[0]["type"]), str)
+        self.assertEqual(seen_msgs[0]["type"], "http.request")
+        self.assertIs(type(seen_msgs[0]["more_body"]), bool)
+        self.assertFalse(seen_msgs[0]["more_body"])
+
 
 # ── #3658: webhook_auth._header_values SplitValBytes, EvilHeaderKey, memoryview ─
 
@@ -1264,7 +1804,6 @@ class WebhookAuthHeaderHardening3658Tests(unittest.TestCase):
                 headers=[
                     (b"content-type", b"application/json"),
                     (b"x-libration-signature", sms_valid_sig),
-                    (b"x-twilio-signature", b"INVALID-TWILIO-SIG"),
                 ],
             )
             dup_hdr_scope[EvilKeyStr("headers")] = [
@@ -1274,6 +1813,36 @@ class WebhookAuthHeaderHardening3658Tests(unittest.TestCase):
             with self.assertRaises(HTTPException) as ctx_dk:
                 asyncio.run(webhook_auth.verify_sms_webhook(_make_request_with_body(dup_hdr_scope, sms_body)))
             self.assertEqual(ctx_dk.exception.status_code, 403)
+
+            # Non-str extra key on otherwise completely valid SMS scope must also fail closed 403 (kills M55).
+            extra_evil_key_scope = _make_scope(
+                "POST",
+                "/webhooks/sms/inbound",
+                headers=[
+                    (b"content-type", b"application/json"),
+                    (b"x-libration-signature", sms_valid_sig),
+                ],
+            )
+            extra_evil_key_scope[EvilKeyStr("extra")] = "harmless"
+            with self.assertRaises(HTTPException) as ctx_ek:
+                asyncio.run(webhook_auth.verify_sms_webhook(_make_request_with_body(extra_evil_key_scope, sms_body)))
+            self.assertEqual(ctx_ek.exception.status_code, 403)
+
+            # Spoofed-metaclass tuple subclass entry inside scope["headers"] -> 403.
+            class EvilTupleEntry(tuple, metaclass=_SpoofEqMeta):
+                pass
+
+            evil_entry_scope = _make_scope(
+                "POST",
+                "/webhooks/sms/inbound",
+                headers=[
+                    EvilTupleEntry((b"content-type", b"application/json")),
+                    (b"x-libration-signature", sms_valid_sig),
+                ],
+            )
+            with self.assertRaises(HTTPException) as ctx_et:
+                asyncio.run(webhook_auth.verify_sms_webhook(_make_request_with_body(evil_entry_scope, sms_body)))
+            self.assertEqual(ctx_et.exception.status_code, 403)
 
             rel_body_mv = memoryview(b"abc")
             rel_body_mv.release()
@@ -1289,13 +1858,64 @@ class WebhookAuthHeaderHardening3658Tests(unittest.TestCase):
                 asyncio.run(webhook_auth.verify_email_webhook(req_mv_body))
             self.assertEqual(ctx_mvb.exception.status_code, 403)
 
-            # Direct _header_values rejects non-exact bytes / memoryview with 403.
+            # Direct _header_values rejects non-exact bytes header/value AND non-exact `name` with 403.
             with self.assertRaises(HTTPException) as ctx_hv:
                 webhook_auth._header_values(
                     Request(_make_scope("POST", "/webhooks/sms/inbound", headers=[(b"x-a", memoryview(b"1"))])),
                     b"x-a",
                 )
             self.assertEqual(ctx_hv.exception.status_code, 403)
+            with self.assertRaises(HTTPException) as ctx_hvn:
+                webhook_auth._header_values(
+                    Request(_make_scope("POST", "/webhooks/sms/inbound", headers=[(b"x-a", b"1")])),
+                    _SpoofBytes(b"x-a"),
+                )
+            self.assertEqual(ctx_hvn.exception.status_code, 403)
+
+            # [P1-2]: Malformed scope in _sms_signed_url (query_string=123, missing path, scheme="ftp")
+            # and empty `{}` receive message (KeyError on message["type"]) fail closed 403, never 500.
+            for url_override in (None, "https://hook.example.edu/webhooks/sms/inbound"):
+                with _env_overrides(SPINE_SMS_WEBHOOK_URL=url_override):
+                    bad_url_scopes = (
+                        ("int_query_string", {**_make_scope("POST", "/webhooks/sms/inbound"), "query_string": 123}),
+                        ("missing_path", {k: v for k, v in _make_scope("POST", "/webhooks/sms/inbound").items() if k != "path"}),
+                        ("ftp_scheme", {**_make_scope("POST", "/webhooks/sms/inbound"), "scheme": "ftp"}),
+                    )
+                    for ulabel, bad_scope in bad_url_scopes:
+                        with self.subTest(sms_url_case=ulabel, override=url_override is not None):
+                            with self.assertRaises(HTTPException) as ctx_url:
+                                webhook_auth._sms_signed_url(Request(bad_scope))
+                            self.assertEqual(ctx_url.exception.status_code, 403)
+
+            async def _empty_msg_receive():
+                return {}
+
+            req_empty_sms = Request(
+                _make_scope(
+                    "POST",
+                    "/webhooks/sms/inbound",
+                    headers=[
+                        (b"content-type", b"application/json"),
+                        (b"x-libration-signature", sms_valid_sig),
+                    ],
+                ),
+                receive=_empty_msg_receive,
+            )
+            with self.assertRaises(HTTPException) as ctx_es:
+                asyncio.run(webhook_auth.verify_sms_webhook(req_empty_sms))
+            self.assertEqual(ctx_es.exception.status_code, 403)
+
+            req_empty_email = Request(
+                _make_scope(
+                    "POST",
+                    "/webhooks/email/events",
+                    headers=ok_email_hdrs,
+                ),
+                receive=_empty_msg_receive,
+            )
+            with self.assertRaises(HTTPException) as ctx_ee:
+                asyncio.run(webhook_auth.verify_email_webhook(req_empty_email))
+            self.assertEqual(ctx_ee.exception.status_code, 403)
 
             # Control: valid exact bytes headers verify cleanly on both SMS & Email.
             base_url = "http://example.edu/webhooks/sms/inbound"

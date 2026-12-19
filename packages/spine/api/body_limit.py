@@ -124,23 +124,34 @@ def _exact_bytes(value: object) -> bytes:
     raise TypeError("request body chunk must be bytes")
 
 
-def _snapshot_asgi_dict(mapping: object) -> dict[str, object]:
+def _snapshot_asgi_dict(
+    mapping: object,
+    *,
+    use_dict_items: bool = False,
+) -> dict[str, object]:
     """Snapshot an ASGI mapping once into a fresh exact `dict` with exact `str`
-    keys so hostile `dict` subclasses, in-place mutation, or flipping keys
-    cannot diverge between security checks and downstream routing/streaming."""
+    keys so hostile `dict` subclasses, in-place mutation, or colliding
+    normalized keys cannot diverge between security checks and downstream
+    routing/streaming."""
     if type(mapping) is dict and all(type(k) is str for k in mapping):
         return dict.copy(mapping)
-    raw_items = (
-        dict.items(mapping)
-        if type(mapping) is dict
-        else mapping.items()  # type: ignore[union-attr]
-    )
+    if type(mapping) is dict or (
+        use_dict_items and issubclass(type(mapping), dict)
+    ):
+        raw_items = dict.items(mapping)
+    else:
+        raw_items = mapping.items()  # type: ignore[union-attr]
     out: dict[str, object] = {}
     for raw_key, value in raw_items:
         if type(raw_key) is str:
-            out[raw_key] = value
+            key = raw_key
         elif issubclass(type(raw_key), str):
-            out[_exact_str(raw_key)] = value
+            key = _exact_str(raw_key)
+        else:
+            continue
+        if key in out:
+            raise ValueError("duplicate ASGI key")
+        out[key] = value
     return out
 
 
@@ -190,7 +201,7 @@ def _strip_root_prefix(path: str, root: str) -> str:
 
 def _effective_path(scope: dict) -> str:
     if type(scope) is not dict or not all(type(k) is str for k in scope):
-        scope = _snapshot_asgi_dict(scope)
+        scope = _snapshot_asgi_dict(scope, use_dict_items=True)
     path = _exact_str(scope.get("path"))
     if "app_root_path" in scope and scope["app_root_path"] is not None:
         raw_root = scope["app_root_path"]
@@ -201,7 +212,7 @@ def _effective_path(scope: dict) -> str:
 
 def _candidate_effective_paths(scope: dict) -> tuple[str, ...]:
     if type(scope) is not dict or not all(type(k) is str for k in scope):
-        scope = _snapshot_asgi_dict(scope)
+        scope = _snapshot_asgi_dict(scope, use_dict_items=True)
     path = _exact_str(scope.get("path"))
     root_path = _exact_str(scope.get("root_path"))
     primary = _strip_root_prefix(path, root_path)
@@ -252,7 +263,8 @@ def check_content_length(
     match = _CONTENT_LENGTH_RE.match(values[0])
     if match is None:
         return (400, INVALID_CONTENT_LENGTH_DETAIL)
-    digits = match.group(1).lstrip(b"0") or b"0"
+    stripped_digits = match.group(1).lstrip(b"0")
+    digits = stripped_digits if stripped_digits else b"0"
     if len(digits) > 18 or int(digits) > cap:
         return (413, TOO_LARGE_DETAIL)
     return None
@@ -287,11 +299,16 @@ async def read_bounded_body(req: Request, *, max_bytes: int) -> bytes:
     cap = _require_non_negative_int(max_bytes, name="max_bytes")
     try:
         raw_scope = req.scope
-        scope_for_headers = (
-            raw_scope
-            if type(raw_scope) is dict and all(type(k) is str for k in raw_scope)
-            else _snapshot_asgi_dict(raw_scope)
+    except (AttributeError, TypeError, ValueError):
+        raise HTTPException(
+            status_code=400, detail=INVALID_CONTENT_LENGTH_DETAIL
+        ) from None
+    if type(raw_scope) is not dict:
+        raise HTTPException(
+            status_code=400, detail=INVALID_CONTENT_LENGTH_DETAIL
         )
+    try:
+        scope_for_headers = _snapshot_asgi_dict(raw_scope)
     except (AttributeError, TypeError, ValueError):
         raise HTTPException(
             status_code=400, detail=INVALID_CONTENT_LENGTH_DETAIL
@@ -408,7 +425,24 @@ class RequestBodyLimitMiddleware:
             await self.app(scope, receive, send)
             return
 
-        snap_scope = _snapshot_asgi_dict(scope)
+        try:
+            snap_scope = _snapshot_asgi_dict(scope)
+        except (AttributeError, TypeError, ValueError):
+            if issubclass(type(scope), dict):
+                is_http = False
+                head_only = False
+                for raw_k, raw_v in dict.items(scope):
+                    exact_k = _exact_str(raw_k)
+                    if exact_k == "type" and _exact_str(raw_v) == "http":
+                        is_http = True
+                    elif exact_k == "method" and _exact_str(raw_v).upper() == "HEAD":
+                        head_only = True
+                if is_http:
+                    await _send_json_error(
+                        send, 400, INVALID_CONTENT_LENGTH_DETAIL, head_only=head_only,
+                    )
+                    return
+            raise
         scope_type = _exact_str(snap_scope.get("type"))
         if "type" in snap_scope:
             snap_scope["type"] = scope_type

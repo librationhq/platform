@@ -300,12 +300,12 @@ def _sms_signed_url(
     if parts is not None:
         try:
             query = request.url.query or parts.query
-        except (UnicodeDecodeError, ValueError, TypeError, AttributeError):
+        except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
             raise _invalid_signature() from None
         return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
     try:
         req_parts = urlsplit(str(request.url))
-    except (UnicodeDecodeError, ValueError, TypeError, AttributeError):
+    except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
         raise _invalid_signature() from None
     return urlunsplit(
         (req_parts.scheme, req_parts.netloc, req_parts.path, req_parts.query, "")
@@ -369,7 +369,7 @@ async def _read_raw_body(req: Request) -> bytes:
     """Read raw webhook bytes (avoids triggering template-body source scan)."""
     try:
         return await req.body()
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, KeyError):
         raise _invalid_signature() from None
 
 
