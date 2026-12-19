@@ -59,18 +59,70 @@ found this exact shape one layer up; it is not rebuilt here.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 
 from dataclasses import dataclass, fields
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 
-from packages.spine.reasons import has_visible_character
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
+from packages.spine.reasons import (
+    has_visible_character,
+    require_canonical_uuid,
+    require_visible_single_line,
+)
 from packages.spine.route.apply import commit_action
 from packages.spine.tenancy import assert_session_tenant
-from datetime import datetime
 
 from packages.spine.statespec.model import TERMINALS
+
+_LOCK_SQL: dict[str, str] = {
+    "FOR SHARE": (
+        "SELECT base, resolve FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s FOR SHARE"
+    ),
+    "FOR UPDATE": (
+        "SELECT base, resolve FROM spine.cards "
+        "WHERE tenant_id = %s AND card_id = %s FOR UPDATE"
+    ),
+}
+
+
+@contextlib.contextmanager
+def _read_only_tx(conn):
+    """Wrap read-only queries on `autocommit=False, IDLE` connections inside
+    `with conn.transaction(): SET TRANSACTION READ ONLY` so no read or
+    pre-validation refusal leaks `IDLE -> INTRANS`."""
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is None or _TX_IDLE is None:
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False):
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("SET TRANSACTION READ ONLY")
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"assign read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
 
 #: §5.9 confines the assignment sub-machine to the resolve track's
 #: `acknowledged → in_progress` segment. **THAT CANNOT BE ENFORCED IN
@@ -115,9 +167,9 @@ def _refuse_a_terminal_card(cur, tenant_id: str, card_id: str, act: str,
     and as the strongest it will need (both acks ask `FOR UPDATE`)
     — a second, stronger read later in the same transaction is a lock
     UPGRADE, and a door drove that shape into a deadlock (2026-09-01)."""
-    assert lock in ("FOR SHARE", "FOR UPDATE"), lock
-    cur.execute("SELECT base, resolve FROM spine.cards WHERE tenant_id = %s "
-                f"AND card_id = %s {lock}", (tenant_id, card_id))
+    if type(lock) is not str or lock not in _LOCK_SQL:
+        raise ValueError(f"unsupported card lock mode: {lock!r}")
+    cur.execute(_LOCK_SQL[lock], (tenant_id, card_id))
     row = cur.fetchone()
     if row is None:
         raise ValueError(
@@ -186,12 +238,44 @@ def _require_an_instant(now, what: str) -> datetime:
     `'infinity'` makes every row stale. §5.4 is titled "clocks that
     cannot rot silently"; 0049 bounded all five clocks ON THE ROW and
     left the one they are compared against unbounded."""
-    if not isinstance(now, datetime) or now.tzinfo is None:
+    if type(now) is not datetime or now.tzinfo is None:
         raise TypeError(
             f"{what} must be a timezone-AWARE datetime: a naive one is "
             "read in whatever timezone the session happens to carry, "
             "and the comparison silently changes answer")
-    return now
+    try:
+        offset = datetime.utcoffset(now)
+    except TypeError as exc:
+        raise TypeError(
+            f"{what} must be a timezone-AWARE datetime with a valid UTC offset"
+        ) from exc
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(
+            f"{what} has an invalid or out-of-bounds UTC offset"
+        ) from exc
+    if type(offset) is not timedelta:
+        raise TypeError(
+            f"{what} must be a timezone-AWARE datetime: a naive one is "
+            "read in whatever timezone the session happens to carry, "
+            "and the comparison silently changes answer")
+    if not (-timedelta(days=1) < offset < timedelta(days=1)):
+        raise ValueError(f"{what} UTC offset must be strictly within (-24h, +24h)")
+    try:
+        return (
+            datetime(
+                now.year,
+                now.month,
+                now.day,
+                now.hour,
+                now.minute,
+                now.second,
+                now.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
+    except OverflowError as exc:
+        raise ValueError(f"{what} exceeds UTC datetime bounds") from exc
 
 
 def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
@@ -231,7 +315,7 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
     the reassignment edge, the already-carries refusal names `reassign`
     as the lawful exit instead of declaring there is none.
     """
-    _require_an_instant(now, "assign_card's clock")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     already = (
         "this card already carries an assignment: §5.4's sub-machine "
         "hands each card's work to one seat at a time, so re-assigning "
@@ -240,6 +324,15 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
         "quietly wins")
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            now = _require_an_instant(now, "assign_card's clock")
+            ack_deadline = _require_an_instant(
+                ack_deadline, "assign_card's ack_deadline")
+            assignee_ref = require_visible_single_line(
+                assignee_ref, field="assignee_ref")
+            assigned_by = require_visible_single_line(
+                assigned_by, field="assigned_by")
             _refuse_a_terminal_card(cur, tenant_id, card_id, "assignment")
             _require_operator_exists(cur, tenant_id, assignee_ref)
             # leg 1: upgrade 0007's unassigned row in place (its design:
@@ -302,7 +395,7 @@ def assign_card(conn, *, tenant_id: str, card_id: str, assignee_ref: str,
             _stage(cur, tenant_id, card_id, "assign.assigned", {
                 "assignment_id": str(row[0]),
                 "assignee": assignee_ref, "by": assigned_by,
-                "ack_deadline": ack_deadline.isoformat(),
+                "ack_deadline": datetime.isoformat(ack_deadline),
                 "_actor": {"type": "human", "ref": assigned_by}})
             return str(row[0])
 
@@ -459,18 +552,23 @@ def acknowledge(conn, *, tenant_id: str, card_id: str, assignment_id: str,
     this commits, then meets the moved row and refuses exactly as on
     HEAD. The engine's CAS still re-asserts both axes at the write.
     """
-    _require_an_instant(now, "acknowledge's clock")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            assignment_id = require_canonical_uuid(
+                assignment_id, field="assignment_id")
+            now = _require_an_instant(now, "acknowledge's clock")
             base_now, resolve_now = _refuse_a_terminal_card(
                 cur, tenant_id, card_id, "acknowledgment", lock="FOR UPDATE")
             cur.execute(
                 _ACK_THE_NAMED_ROW.format(closer="assignee_ref"),
-                (now, now, tenant_id, card_id, str(assignment_id)))
+                (now, now, tenant_id, card_id, assignment_id))
             acked = cur.fetchone()
             if acked is None:
                 _refuse_the_missing_ack(cur, tenant_id, card_id,
-                                        str(assignment_id), "acknowledgment")
+                                        assignment_id, "acknowledgment")
             # the ack's seal (R-2): the assignee's own statement, in
             # the same transaction as the state it makes true.
             _stage(cur, tenant_id, card_id, "assign.acknowledged", {
@@ -590,19 +688,32 @@ def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
     and the new seat is validated like any assign — a reassignment into
     the locked room would be the same room with a second door.
     """
-    _require_an_instant(now, "reassign's clock")
-    if not has_visible_character(by):
-        raise ValueError(
-            "a reassignment needs a named human — closing one person's "
-            "assignment and opening another's under no name is the "
-            "anonymous gravity the console refuses")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "a reassignment needs a typed reason: the old assignee's "
-            "closure is part of the record, and a closure nobody can "
-            "explain is one nobody can answer for")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            now = _require_an_instant(now, "reassign's clock")
+            ack_deadline = _require_an_instant(
+                ack_deadline, "reassign's ack_deadline")
+            by = require_visible_single_line(
+                by,
+                empty_message=(
+                    "a reassignment needs a named human — closing one person's "
+                    "assignment and opening another's under no name is the "
+                    "anonymous gravity the console refuses"),
+                field="by",
+            )
+            reason = require_visible_single_line(
+                reason,
+                empty_message=(
+                    "a reassignment needs a typed reason: the old assignee's "
+                    "closure is part of the record, and a closure nobody can "
+                    "explain is one nobody can answer for"),
+                field="reason",
+            )
+            new_assignee_ref = require_visible_single_line(
+                new_assignee_ref, field="new_assignee_ref")
             _refuse_a_terminal_card(cur, tenant_id, card_id,
                                     "reassignment")
             _require_operator_exists(cur, tenant_id, new_assignee_ref)
@@ -651,7 +762,7 @@ def reassign(conn, *, tenant_id: str, card_id: str, new_assignee_ref: str,
             _stage(cur, tenant_id, card_id, "assign.assigned", {
                 "assignment_id": str(new_row[0]),
                 "assignee": new_assignee_ref, "by": by,
-                "ack_deadline": ack_deadline.isoformat(),
+                "ack_deadline": datetime.isoformat(ack_deadline),
                 "_actor": {"type": "human", "ref": by}})
             return str(new_row[0])
 
@@ -686,29 +797,40 @@ def acknowledge_on_behalf(conn, *, tenant_id: str, card_id: str,
     engine's own lock, and a sibling press holding the same share lock
     would deadlock it.
     """
-    _require_an_instant(now, "the on-behalf close's clock")
-    if not has_visible_character(by):
-        raise ValueError(
-            "an on-behalf close needs the dispatcher's own name — it is "
-            "that person's act, and an act under no name is the "
-            "anonymous gravity the console refuses")
-    if not has_visible_character(reason):
-        raise ValueError(
-            "an on-behalf close needs a typed reason: it closes another "
-            "person's clock, and the absent assignee deserves a record "
-            "of why somebody answered for them")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = require_canonical_uuid(card_id, field="card_id")
+            assignment_id = require_canonical_uuid(
+                assignment_id, field="assignment_id")
+            now = _require_an_instant(now, "the on-behalf close's clock")
+            by = require_visible_single_line(
+                by,
+                empty_message=(
+                    "an on-behalf close needs the dispatcher's own name — it is "
+                    "that person's act, and an act under no name is the "
+                    "anonymous gravity the console refuses"),
+                field="by",
+            )
+            reason = require_visible_single_line(
+                reason,
+                empty_message=(
+                    "an on-behalf close needs a typed reason: it closes another "
+                    "person's clock, and the absent assignee deserves a record "
+                    "of why somebody answered for them"),
+                field="reason",
+            )
             base_now, resolve_now = _refuse_a_terminal_card(
                 cur, tenant_id, card_id, "the on-behalf acknowledgment",
                 lock="FOR UPDATE")
             cur.execute(
                 _ACK_THE_NAMED_ROW.format(closer="%s"),
-                (now, by, now, tenant_id, card_id, str(assignment_id)))
+                (now, by, now, tenant_id, card_id, assignment_id))
             acked = cur.fetchone()
             if acked is None:
                 _refuse_the_missing_ack(cur, tenant_id, card_id,
-                                        str(assignment_id),
+                                        assignment_id,
                                         "the on-behalf acknowledgment")
             _stage(cur, tenant_id, card_id,
                    "assign.acknowledged_on_behalf", {
@@ -755,22 +877,24 @@ def stale_assignments(conn, *, tenant_id: str, now) -> list[Stale]:
     proven where it lives (that CHECK has its own two-sided witness)
     and not restated here.
     """
-    _require_an_instant(now, "the stale sweep's clock")
-    with conn.cursor() as cur:
-        # THE SAME SHAPE, THIRD INSTANCE: with no tenant context RLS
-        # matches nothing, this returns zero stale assignments, and
-        # §5.4's promise that *delay never becomes a quiet veto* is
-        # broken by an unset session variable.
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT card_id, assigned_at, ack_deadline "
-            "FROM spine.assignment_states "
-            "WHERE tenant_id = %s AND state = 'assigned' "
-            "  AND escalated_at IS NULL "
-            "  AND ack_deadline < %s "
-            "ORDER BY ack_deadline",
-            (tenant_id, now))
-        return [Stale(str(c), a, d) for c, a, d in cur.fetchall()]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_only_tx(conn):
+        with conn.cursor() as cur:
+            # THE SAME SHAPE, THIRD INSTANCE: with no tenant context RLS
+            # matches nothing, this returns zero stale assignments, and
+            # §5.4's promise that *delay never becomes a quiet veto* is
+            # broken by an unset session variable.
+            assert_session_tenant(cur, tenant_id)
+            now = _require_an_instant(now, "the stale sweep's clock")
+            cur.execute(
+                "SELECT card_id, assigned_at, ack_deadline "
+                "FROM spine.assignment_states "
+                "WHERE tenant_id = %s AND state = 'assigned' "
+                "  AND escalated_at IS NULL "
+                "  AND ack_deadline < %s "
+                "ORDER BY ack_deadline",
+                (tenant_id, now))
+            return [Stale(str(c), a, d) for c, a, d in cur.fetchall()]
 
 
 #: Exported so a witness can assert the detector's shape from the type

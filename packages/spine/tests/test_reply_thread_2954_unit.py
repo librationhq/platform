@@ -123,11 +123,15 @@ class ReplyThread2954ChannelAndEndpointTest(unittest.TestCase):
                         endpoint=PHONE_SMS,
                         channel=bad,  # type: ignore[arg-type]
                     )
-                self.assertEqual(cur.executed, [], "must execute zero SQL on bad channel")
+                self.assertEqual(
+                    cur.executed,
+                    [("SELECT spine.current_tenant()", None)],
+                    "must execute only session-tenant check and zero domain SQL on bad channel (#3294)",
+                )
                 self.assertEqual(
                     cur.connection.transactions,
-                    0,
-                    "must open zero DB transactions on bad channel",
+                    1,
+                    "must run tenancy check inside a single guarded transaction (#3294)",
                 )
                 self.assertNotIn(EMAIL_FICTIONAL, str(ctx.exception))
 
@@ -149,11 +153,15 @@ class ReplyThread2954ChannelAndEndpointTest(unittest.TestCase):
                         endpoint=bad,  # type: ignore[arg-type]
                         channel="sms",
                     )
-                self.assertEqual(cur.executed, [], "must execute zero SQL on non-str endpoint")
+                self.assertEqual(
+                    cur.executed,
+                    [("SELECT spine.current_tenant()", None)],
+                    "must execute only session-tenant check and zero domain SQL on non-str endpoint (#3294)",
+                )
                 self.assertEqual(
                     cur.connection.transactions,
-                    0,
-                    "must open zero DB transactions on non-str endpoint",
+                    1,
+                    "must run tenancy check inside a single guarded transaction (#3294)",
                 )
                 self.assertNotIn(PHONE_SMS, str(ctx.exception))
 
@@ -201,11 +209,15 @@ class ReplyThread2954ChannelAndEndpointTest(unittest.TestCase):
                     logger.setLevel(old_level)
 
                 self.assertEqual(got, [])
-                self.assertEqual(cur.executed, [], "must execute zero SQL on invalid endpoint")
+                self.assertEqual(
+                    cur.executed,
+                    [("SELECT spine.current_tenant()", None)],
+                    "must execute only session-tenant check and zero domain SQL on invalid endpoint (#3294)",
+                )
                 self.assertEqual(
                     cur.connection.transactions,
-                    0,
-                    "must open zero DB transactions on invalid endpoint",
+                    1,
+                    "must run tenancy check inside a single guarded transaction (#3294)",
                 )
                 self.assertEqual(len(records), 1)
                 msg = records[0].getMessage()

@@ -55,26 +55,30 @@ unwitnessed reader (a receipt link's holder, an `/ask/{token}` holder) seals
 MD-4's reasoning for its own `access.member_view` (the member-record access
 convention), whose `scope` convention this keeps.
 """
+import contextvars
 import json
 import logging
+import math
 import os
 import re
 from datetime import datetime, timezone
+from types import MappingProxyType
 from uuid import UUID
 
 import psycopg
 from pydantic import BaseModel
 
 from packages.spine.pii import non_fictional_pii
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 MEMBER_VIEW = "access.member_view"
 EXPORT = "access.export_generated"
 AUDIENCE = "access.audience_viewed"
 #: The keys each literal adds to the common payload (D8).
-_EXTRA = {MEMBER_VIEW: frozenset(), EXPORT: frozenset({"tenant", "events",
+_EXTRA = MappingProxyType({MEMBER_VIEW: frozenset(), EXPORT: frozenset({"tenant", "events",
                                                        "as_of"}),
-          AUDIENCE: frozenset({"by", "approval_context"})}
+          AUDIENCE: frozenset({"by", "approval_context"})})
 _COMMON = frozenset({"scope", "route", "purpose", "seat", "subjects",
                      "count", "at"})
 #: Response keys that name a subject, and the kind each one is filed under.
@@ -82,11 +86,12 @@ _COMMON = frozenset({"scope", "route", "purpose", "seat", "subjects",
 #: `task_id` and `notice_id` UUIDs instead so schema-valid member refs
 #: (`^[!-~]{1,64}$`, including 10-digit IDs, slashes, leading underscores, or
 #: `555-01xx` tokens) are never sealed verbatim, omitted, or tripped by PII.
-_KINDS = {"card_id": "card", "report_id": "report", "task_id": "task",
+_KINDS = MappingProxyType({"card_id": "card", "report_id": "report", "task_id": "task",
           "appeal_id": "appeal", "notice_id": "notice", "page_id": "page",
           "assignment_id": "assignment", "episode_id": "episode",
           "artifact_id": "artifact", "quarantine_id": "quarantine",
-          "seal_ref": "record_request"}
+          "seal_ref": "record_request"})
+_KNOWN_KINDS = frozenset(_KINDS.values())
 #: An id: no space, no `@`, no `+`, so words and contacts are refused.
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
 #: A directory operator handle (`0092`'s `operators_handle_is_a_name` CHECK).
@@ -102,7 +107,7 @@ NO_PERSON_DATA = "no_person_data"
 #: the return expression). The census test derives the served set from the
 #: resolved route table and refuses undeclared routes or stale entries.
 #: The console build adds the two optional static registrations below.
-_SEAL = {
+_SEAL = MappingProxyType({
     "GET /api/console/escalations": (
         MEMBER_VIEW, "console.escalations",
         "work the unreached people's restore-reach tasks"),
@@ -137,17 +142,17 @@ _SEAL = {
         MEMBER_VIEW, "receipt_door", "serve the reporter's status after a contest form submission"),
     "GET /ask/{token}": (
         MEMBER_VIEW, "ask_door", "the asker reads her record request's status"),
-}
-_OWN = {
+})
+_OWN = MappingProxyType({
     "GET /n/{token}": (
         "its first counted fetch seals the ratified `delivery.page_fetched` "
         "(api/app.py:1424-1470; Q-27/Q-28, fix_plan.md:18916-18922); a "
         "per-fetch seal on a shareable link would override that band"),
-}
+})
 _C = "packages/spine/api/console_api.py"
 _A = "packages/spine/api/app.py"
 _S = "packages/spine/api/session.py"
-_NONE = {
+_NONE = MappingProxyType({
     "GET /openapi.json": "framework schema page; no store read",
     "GET /docs": "framework schema page; no store read",
     "GET /docs/oauth2-redirect": "framework schema page; no store read",
@@ -296,20 +301,26 @@ _NONE = {
         "fixed confirmation words and new report receipt link "
         "(api/ask_door.py:489-507)",
     "GET /healthz": f"LivenessOut: a fixed word ({_A}:1788)",
-}
+})
 # These registrations exist only when the application ships web/dist.
 # The shell and its bundled assets are files from that build.
-_CONSOLE_STATIC = {
+_CONSOLE_STATIC = MappingProxyType({
     "MOUNT /assets": f"StaticFiles serves the built assets directory ({_A}:mount_console)",
     "GET /{spa_path:path}": f"FileResponse serves the built index.html ({_A}:mount_console)",
-}
+})
 
-ROUTES = {**{k: PERSON_DATA for k in _SEAL},
+ROUTES = MappingProxyType({**{k: PERSON_DATA for k in _SEAL},
           **{k: OWN_RATIFIED_SEAL for k in _OWN},
           **{k: NO_PERSON_DATA for k in _NONE},
-          **{k: NO_PERSON_DATA for k in _CONSOLE_STATIC}}
+          **{k: NO_PERSON_DATA for k in _CONSOLE_STATIC}})
 
 _log = logging.getLogger(__name__)
+#: Internal per-call-frame handoff so `seal()` can enforce
+#: `assert_session_tenant(cur, tenant_id)` before route/seat/payload checks
+#: and still delegate to `stage()` without executing a duplicate tenancy query.
+_VERIFIED_TENANT_CHECK: contextvars.ContextVar[tuple[object, str] | None] = (
+    contextvars.ContextVar("_VERIFIED_TENANT_CHECK", default=None)
+)
 
 
 class Refused(Exception):
@@ -318,73 +329,308 @@ class Refused(Exception):
     `ValueError`, so the export's flat-404 handler cannot swallow it."""
 
 
+def _canonical_uuid_value(value: object, *, field: str) -> str:
+    t = type(value)
+    if t is UUID:
+        try:
+            return _canonical_exact_uuid_obj(value)
+        except Refused:
+            raise ValueError(f"{field} must be a valid UUID") from None
+    if t is not str:
+        raise ValueError(f"{field} must be a valid UUID")
+    return require_canonical_uuid(value, field=field)
+
+
+def _canonical_tenant_id(tenant_id: object) -> str:
+    try:
+        return _canonical_uuid_value(tenant_id, field="tenant_id")
+    except ValueError:
+        raise Refused("the access record requires its bound tenant") from None
+
+
+def _canonical_card_id(card_id: object) -> str:
+    try:
+        return _canonical_uuid_value(card_id, field="card_id")
+    except ValueError:
+        raise Refused("an access seal card_id must be a valid UUID") from None
+
+
+def _db_outage_cause(exc: BaseException) -> psycopg.Error | None:
+    """Return the underlying `psycopg.Error` when `assert_session_tenant()`
+    wrapped a DB outage / connection / transaction error (anything other than
+    a malformed `app.tenant_id` UUID `InvalidTextRepresentation`), else None."""
+    seen: set[int] = set()
+    cur_exc = exc.__cause__
+    while cur_exc is not None and id(cur_exc) not in seen:
+        seen.add(id(cur_exc))
+        if isinstance(cur_exc, psycopg.Error):
+            if isinstance(cur_exc, psycopg.errors.InvalidTextRepresentation):
+                return None
+            return cur_exc
+        cur_exc = cur_exc.__cause__
+    return None
+
+
+def _assert_bound_tenant(cur, tenant_id: str) -> None:
+    try:
+        assert_session_tenant(cur, tenant_id)
+    except ValueError as exc:
+        db_err = _db_outage_cause(exc)
+        if db_err is not None:
+            raise db_err from None
+        raise Refused("the access record requires its bound tenant") from None
+
+
+def _canonical_exact_uuid_obj(value: UUID) -> str:
+    # Caller enforces `type(value) is UUID`; stdlib `uuid.UUID` uses C
+    # `__slots__` with `object.__getattribute__`, so `value.int` reads the slot
+    # directly with no subclass hook and no reflective dunder call.
+    try:
+        v_int = value.int
+    except AttributeError:
+        raise Refused("a subject UUID is malformed") from None
+    if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+        raise Refused("a subject UUID is malformed")
+    return str(UUID(int=v_int))
+
+
 def subjects_of(served) -> dict[str, list[str]]:
     """The served objects' ids by kind, read from a response (a model, a
     dict or a list of them)."""
     found: dict[str, set[str]] = {}
-    stack = [served]
+    active: set[int] = set()
+    visited: set[int] = set()
+    # Keep dumped BaseModel dicts alive for the walk so CPython cannot reuse
+    # their memory addresses while `visited` tracks completed container ids.
+    dumped_keepalive: list[object] = []
+    stack: list[tuple[bool, object]] = [(False, served)]
     while stack:
-        node = stack.pop()
-        if isinstance(node, BaseModel):
-            node = node.model_dump(mode="json")
-        if isinstance(node, dict):
-            for key, value in node.items():
-                if key in _KINDS and isinstance(value, (str, UUID)):
-                    ref = str(value)
-                    if _ID.fullmatch(ref):
-                        found.setdefault(_KINDS[key], set()).add(ref)
-                elif isinstance(value, (BaseModel, dict, list, tuple)):
-                    stack.append(value)
-        elif isinstance(node, (list, tuple)):
-            stack.extend(node)
+        is_exit, node = stack.pop()
+        if is_exit:
+            active.remove(node)  # type: ignore[arg-type]
+            visited.add(node)  # type: ignore[arg-type]
+            continue
+        t_node = type(node)
+        if issubclass(t_node, BaseModel):
+            if issubclass(t_node, (dict, list, tuple)):
+                raise Refused("subjects must be read from exact response containers")
+            nid = id(node)
+            if nid in visited:
+                continue
+            if nid in active:
+                raise Refused("subjects response contains a circular reference")
+            try:
+                dumped = BaseModel.model_dump(node, mode="json")
+            except Exception:
+                raise Refused("subjects could not be read from response model") from None
+            dumped_keepalive.append(dumped)
+            active.add(nid)
+            stack.append((True, nid))
+            node = dumped
+            t_node = type(node)
+        if t_node is dict:
+            nid = id(node)
+            if nid in visited:
+                continue
+            if nid in active:
+                raise Refused("subjects response contains a circular reference")
+            active.add(nid)
+            stack.append((True, nid))
+            for key, value in dict.items(node):
+                t_key = type(key)
+                if t_key is not str and issubclass(t_key, str):
+                    raise Refused("subjects response keys must be exact strings")
+                t_val = type(value)
+                if t_key is str and key in _KINDS:
+                    if t_val is str:
+                        if _ID.fullmatch(value):
+                            found.setdefault(_KINDS[key], set()).add(value)
+                        continue
+                    if t_val is UUID:
+                        ref = _canonical_exact_uuid_obj(value)
+                        if _ID.fullmatch(ref):
+                            found.setdefault(_KINDS[key], set()).add(ref)
+                        continue
+                    if issubclass(t_val, (str, UUID)):
+                        raise Refused("a subject is not id-shaped")
+                if issubclass(t_val, (BaseModel, dict, list, tuple)):
+                    stack.append((False, value))
+        elif t_node is list or t_node is tuple:
+            nid = id(node)
+            if nid in visited:
+                continue
+            if nid in active:
+                raise Refused("subjects response contains a circular reference")
+            active.add(nid)
+            stack.append((True, nid))
+            items = list.__iter__(node) if t_node is list else tuple.__iter__(node)
+            for item in items:
+                stack.append((False, item))
+        elif issubclass(t_node, (dict, list, tuple)):
+            raise Refused("subjects must be read from exact response containers")
     return {k: sorted(v) for k, v in sorted(found.items())}
+
+
+_MAX_JSON_DEPTH = 16
+_MAX_JSON_NODES = 4096
+
+
+def _require_valid_utf8_text(value: str) -> str:
+    if "\x00" in value:
+        raise Refused("the seal payload carries invalid UTF-8 text")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise Refused("the seal payload carries invalid UTF-8 text") from None
+    return value
+
+
+def _materialize_json(value: object) -> object:
+    """Recursively validate and copy ``value`` into fresh exact built-in JSON
+    types (``dict`` with exact ``str`` keys, ``list``, exact ``str``, exact
+    ``int``, exact finite ``float``, ``bool``, ``None``), refusing subclasses,
+    NUL bytes, lone UTF-16 surrogates, non-finite floats (``NaN``/``Inf``),
+    circular references, and excessive depth or node count with ``Refused``."""
+    nodes = 0
+    active: set[int] = set()
+
+    def _walk(node: object, depth: int) -> object:
+        nonlocal nodes
+        nodes += 1
+        if nodes > _MAX_JSON_NODES or depth > _MAX_JSON_DEPTH:
+            raise Refused("the seal payload exceeds structural bounds")
+        t = type(node)
+        if node is None or t is bool or t is int:
+            return node
+        if t is str:
+            return _require_valid_utf8_text(node)
+        if t is float:
+            if not math.isfinite(node):
+                raise Refused("the seal payload carries a non-finite number")
+            return node
+        if t is list or t is tuple:
+            nid = id(node)
+            if nid in active:
+                raise Refused("the seal payload contains a circular reference")
+            active.add(nid)
+            try:
+                items = list.__iter__(node) if t is list else tuple.__iter__(node)
+                return [_walk(item, depth + 1) for item in items]
+            finally:
+                active.remove(nid)
+        if t is dict:
+            nid = id(node)
+            if nid in active:
+                raise Refused("the seal payload contains a circular reference")
+            active.add(nid)
+            try:
+                out: dict[str, object] = {}
+                for k, v in dict.items(node):
+                    if type(k) is not str:
+                        raise Refused("the seal payload keys must be exact strings")
+                    _require_valid_utf8_text(k)
+                    out[k] = _walk(v, depth + 1)
+                return out
+            finally:
+                active.remove(nid)
+        raise Refused("the seal payload is not JSON-serializable")
+
+    return _walk(value, 0)
+
+
+def _has_pii_in_materialized(node: object) -> bool:
+    """Scan every exact ``str`` key and leaf in an already-materialized JSON
+    tree with ``non_fictional_pii`` (preserving raw Unicode for #2738 folding)."""
+    stack = [node]
+    while stack:
+        cur_node = stack.pop()
+        t = type(cur_node)
+        if t is str:
+            if non_fictional_pii(cur_node):
+                return True
+        elif t is list:
+            stack.extend(cur_node)
+        elif t is dict:
+            for k, v in cur_node.items():
+                if non_fictional_pii(k):
+                    return True
+                stack.append(v)
+    return False
 
 
 def stage(cur, *, tenant_id: str, literal: str, card_id: str | None,
           payload: dict, actor: dict) -> None:
     """Validate, then stage exactly one access row on `cur` (the house form,
     `appeal.py::_stage`)."""
-    if literal not in _EXTRA:
+    tenant_id = _canonical_tenant_id(tenant_id)
+    verified = _VERIFIED_TENANT_CHECK.get()
+    if verified is not None and verified[0] is cur and verified[1] == tenant_id:
+        _VERIFIED_TENANT_CHECK.set(None)
+    else:
+        _assert_bound_tenant(cur, tenant_id)
+    if type(literal) is not str or literal not in _EXTRA:
         raise Refused("not a registered access literal this writer seals")
     if (card_id is None) != (literal == MEMBER_VIEW):
         raise Refused("only access.member_view is card-free, and it always is")
-    if not (isinstance(payload.get("scope"), str) and payload["scope"]):
+    if card_id is not None:
+        card_id = _canonical_card_id(card_id)
+    if type(payload) is not dict:
+        raise Refused("the payload keys are not the access seal's keys")
+    if type(actor) is not dict:
+        raise Refused("an access seal actor must be a dict")
+    payload = _materialize_json(payload)
+    actor = _materialize_json(actor)
+    if not (type(payload.get("scope")) is str and payload["scope"]):
         raise Refused("an access seal names its scope")
     if set(payload) != _COMMON | _EXTRA[literal]:
         raise Refused("the payload keys are not the access seal's keys")
     seat = payload["seat"]
-    if seat is not None and not (isinstance(seat, str)
+    if seat is not None and not (type(seat) is str
                                  and _HANDLE.fullmatch(seat)):
         raise Refused("an access seal seat must be a valid operator handle")
     subjects = payload["subjects"]
-    if not isinstance(subjects, dict) or not set(subjects) <= set(
-            _KINDS.values()):
+    if (type(subjects) is not dict
+            or not set(subjects) <= _KNOWN_KINDS):
         raise Refused("subjects are ids filed by a known kind")
     for ids in subjects.values():
+        if type(ids) is not list:
+            raise Refused("a subject is not id-shaped")
         for value in ids:
-            if not (isinstance(value, str) and _ID.fullmatch(value)):
+            if not (type(value) is str and _ID.fullmatch(value)):
                 raise Refused("a subject is not id-shaped")
     # 0092 admits any ^[!-~]{1,64}$ operator handle (including numeric campus
     # seat IDs such as 10-digit runs starting 2-9 that false-positive against
     # pii.PHONE). Scan all non-seat fields and any mismatched actor ref in
-    # full, while still refusing real emails in the seat handle itself.
+    # full (both raw materialized leaves and ensure_ascii=False JSON so
+    # Unicode confusables never hide behind \uXXXX escapes), while still
+    # refusing real emails in the seat handle itself.
     non_seat_payload = {k: v for k, v in payload.items() if k != "seat"}
     non_seat_actor = (
         {k: v for k, v in actor.items() if k != "ref"}
-        if (isinstance(seat, str)
+        if (type(seat) is str
             and actor.get("type") == "human"
             and actor.get("ref") == seat)
         else actor)
-    if non_fictional_pii(json.dumps({**non_seat_payload,
-                                     "_actor": non_seat_actor})):
+    if (_has_pii_in_materialized(non_seat_payload)
+            or _has_pii_in_materialized(non_seat_actor)):
         raise Refused("the seal carries non-fictional person-data")
-    if isinstance(seat, str) and "email" in non_fictional_pii(seat):
-        raise Refused("the seal carries non-fictional person-data")
-    body = json.dumps({**payload, "_actor": actor})
     try:
-        assert_session_tenant(cur, tenant_id)
-    except ValueError:
-        raise Refused("the access record requires its bound tenant") from None
+        non_seat_json = json.dumps(
+            {**non_seat_payload, "_actor": non_seat_actor},
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+        body = json.dumps(
+            {**payload, "_actor": actor},
+            ensure_ascii=False,
+            allow_nan=False,
+        )
+    except (TypeError, ValueError):
+        raise Refused("the seal payload is not JSON-serializable") from None
+    if non_fictional_pii(non_seat_json):
+        raise Refused("the seal carries non-fictional person-data")
+    if type(seat) is str and "email" in non_fictional_pii(seat):
+        raise Refused("the seal carries non-fictional person-data")
     cur.execute(
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
         "payload) VALUES (%s, %s, %s, %s)",
@@ -397,24 +643,71 @@ def seal(cur, route: str, *, tenant_id: str, seat, served=None,
     """Stage `route`'s one access row. `seat` is the `WitnessedOperator`
     from `require_operator`, or None where no person is proven (D7).
     `subjects` adds ids the response does not itself carry."""
-    if ROUTES.get(route) != PERSON_DATA:
+    tenant_id = _canonical_tenant_id(tenant_id)
+    _assert_bound_tenant(cur, tenant_id)
+    if type(route) is not str or ROUTES.get(route) != PERSON_DATA:
         raise Refused("that route is not classified as a person-data read")
     literal, scope, purpose = _SEAL[route]
     found = subjects_of(served)
-    for kind, ids in (subjects or {}).items():
-        found[kind] = sorted(set(found.get(kind, ())) | set(ids))
-    handle = seat.handle if seat is not None else None
-    if literal == EXPORT and not handle:
+    if subjects is not None:
+        if type(subjects) is not dict:
+            raise Refused("subjects are ids filed by a known kind")
+        for kind, ids in dict.items(subjects):
+            if type(kind) is not str or kind not in _KNOWN_KINDS:
+                raise Refused("subjects are ids filed by a known kind")
+            t_ids = type(ids)
+            if t_ids is list:
+                iter_fn = list.__iter__
+            elif t_ids is tuple:
+                iter_fn = tuple.__iter__
+            elif t_ids is set:
+                iter_fn = set.__iter__
+            elif t_ids is frozenset:
+                iter_fn = frozenset.__iter__
+            else:
+                raise Refused("a subject is not id-shaped")
+            clean_ids: list[str] = []
+            for item in iter_fn(ids):
+                if type(item) is not str or not _ID.fullmatch(item):
+                    raise Refused("a subject is not id-shaped")
+                clean_ids.append(item)
+            found[kind] = sorted(set(found.get(kind, ())) | set(clean_ids))
+    extra_clean: dict[str, object] = {}
+    if extra is not None:
+        if type(extra) is not dict:
+            raise Refused("the payload keys are not the access seal's keys")
+        extra_keys: set[str] = set()
+        for k, v in dict.items(extra):
+            if type(k) is not str:
+                raise Refused("the payload keys are not the access seal's keys")
+            extra_keys.add(k)
+            extra_clean[k] = v
+        if not (extra_keys <= _EXTRA[literal]):
+            raise Refused("the payload keys are not the access seal's keys")
+    if seat is None:
+        handle = None
+    else:
+        try:
+            handle = seat.handle
+        except Exception:
+            raise Refused("an access seal seat must be a witnessed operator") from None
+        if type(handle) is not str or not _HANDLE.fullmatch(handle):
+            raise Refused("an access seal seat must be a valid operator handle")
+    if literal == EXPORT and handle is None:
         raise Refused("an export seal requires the witnessed seat")
     actor = ({"type": "human", "ref": handle} if handle is not None
              else {"type": "system_job", "ref": scope})
-    stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,
-          actor=actor, payload={
-              "scope": scope, "route": route, "purpose": purpose,
-              "seat": handle, "subjects": found,
-              "count": sum(len(ids) for ids in found.values()),
-              "at": datetime.now(timezone.utc).isoformat(),
-              **(extra or {})})
+    tok = _VERIFIED_TENANT_CHECK.set((cur, tenant_id))
+    try:
+        stage(cur, tenant_id=tenant_id, literal=literal, card_id=card_id,
+              actor=actor, payload={
+                  "scope": scope, "route": route, "purpose": purpose,
+                  "seat": handle, "subjects": found,
+                  "count": sum(len(ids) for ids in found.values()),
+                  "at": datetime.now(timezone.utc).isoformat(),
+                  **extra_clean})
+    finally:
+        _VERIFIED_TENANT_CHECK.reset(tok)
 
 
 def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
@@ -422,6 +715,10 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
     renders whatever happens here, and a failure is logged by exception
     class and route template only."""
     try:
+        try:
+            tenant_id = _canonical_tenant_id(tenant_id)
+        except Refused:
+            raise ValueError("the access record requires its bound tenant") from None
         with psycopg.connect(os.environ["SPINE_DATABASE_URL"],
                              autocommit=True) as conn:
             with conn.cursor() as cur:
@@ -430,5 +727,9 @@ def seal_page(route: str, *, tenant_id: str, subjects: dict) -> None:
                 seal(cur, route, tenant_id=tenant_id, seat=None,
                      subjects=subjects)
     except Exception as exc:  # noqa: BLE001 — the page is never withheld
+        safe_route = (
+            route if type(route) is str and route in ROUTES
+            else "<unregistered-route>"
+        )
         _log.warning("access seal failed (%s) on %s", type(exc).__name__,
-                     route)
+                     safe_route)

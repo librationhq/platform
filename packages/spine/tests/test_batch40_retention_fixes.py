@@ -1123,7 +1123,9 @@ class Issue2938BackfillIsolationTest(unittest.TestCase):
             + _base_handlers()
         )
         with patch("packages.spine.retention.shred_envelope") as mock_shred:
-            res = retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+            with self.assertRaises(retention.RetentionSweepPartial) as cm:
+                retention.sweep_retention(conn, tenant_id=T1, now=due_t)
+        res = cm.exception.report
 
         # Both healthy reports backfilled; poisoned REP_2 isolated with zero PII; Phase 2 shredded!
         self.assertEqual(inserted_subjects, [f"report:{REP_1}", f"report:{REP_3}"])

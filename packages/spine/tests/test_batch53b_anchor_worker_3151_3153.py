@@ -380,10 +380,28 @@ class Anchor3153ValidateCaPemCanonicalSizeTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             local_tsa_signer(tsa_copy, load_pin=True)
 
-        # 4. checkpoint_tenant and checkpoint_card fail BEFORE calling sign() or touching DB.
+        # 4. checkpoint_tenant and checkpoint_card fail BEFORE calling sign() or querying tables
+        #    (after #3267's tenancy-first `SELECT spine.current_tenant()` check).
         class _NeverTouchedConn:
             def cursor(self):
-                raise AssertionError("DB must not be queried when trusted_ca_pem is oversized")
+                class _TenancyOnlyCur:
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *exc):
+                        return False
+
+                    def execute(self, sql, params=()):
+                        if "spine.current_tenant()" in sql.lower():
+                            return
+                        raise AssertionError(
+                            "DB tables must not be queried when trusted_ca_pem is oversized"
+                        )
+
+                    def fetchone(self):
+                        return (T_53B,)
+
+                return _TenancyOnlyCur()
 
             def transaction(self):
                 raise AssertionError("DB tx must not open when trusted_ca_pem is oversized")

@@ -136,15 +136,65 @@ from __future__ import annotations
 
 import json
 import logging
+from datetime import datetime, timedelta, timezone
 
 from packages.spine.notify.locking import lock_notice_parent
+from packages.spine.notify.token import (
+    _inspect_conn_status,
+    _inspect_cursor_health,
+    _read_only_tx_if_idle,
+    _require_canonical_uuid_safe,
+)
 from packages.spine.reasons import (
     normalize_db_uuid,
-    require_canonical_uuid,
     require_visible_single_line,
 )
 from packages.spine.route.apply import ActionRefused, commit_action
 from packages.spine.tenancy import assert_session_tenant
+
+_HUMAN_ACTOR = "human"
+_ACTOR_TYPES = (_HUMAN_ACTOR, "ai_run", "system_job")
+_ONE_DAY = timedelta(days=1)
+
+
+def _require_aware_utc_clock(value: object, *, field: str) -> datetime:
+    """Require an exact timezone-aware `datetime` whose `tzinfo.utcoffset()`
+    returns an exact `timedelta` strictly within `(-24h, +24h)`, read ONCE,
+    and return a fresh plain UTC `datetime` without calling `astimezone()`."""
+    if type(value) is not datetime:
+        raise ValueError(
+            f"{field} must be an exact timezone-aware datetime, got "
+            f"{type(value).__name__!r}"
+        )
+    if value.tzinfo is None:
+        raise ValueError(f"{field} must be timezone-aware")
+    try:
+        offset = value.utcoffset()
+    except Exception as exc:
+        raise ValueError(
+            f"{field} tzinfo.utcoffset() failed ({type(exc).__name__})"
+        ) from exc
+    if type(offset) is not timedelta or not (-_ONE_DAY < offset < _ONE_DAY):
+        raise ValueError(
+            f"{field} carries an invalid UTC offset "
+            f"({type(offset).__name__!r})"
+        )
+    try:
+        return (
+            datetime(
+                value.year,
+                value.month,
+                value.day,
+                value.hour,
+                value.minute,
+                value.second,
+                value.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
+    except OverflowError as exc:
+        raise ValueError(f"{field} overflows UTC datetime range") from exc
 
 # 0002's ratified actor vocabulary is ('human','ai_run','system_job') —
 # a CHECK on the sealed chain itself. The first version wrote
@@ -249,9 +299,14 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
     withdrawn) serves nobody yet can take the LAST notice out of flight —
     the act that makes the law true over obligations already ended.
     """
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    _inspect_cursor_health(cur)
+    assert_session_tenant(cur, tenant_id)
+    canonical_card_id = _require_canonical_uuid_safe(card_id, field="card_id")
     try:
-        commit_action(cur.connection, tenant_id, card_id, "protect_complete",
-                      None, belt=lambda s: len(s.audiences) > 0)
+        commit_action(cur.connection, tenant_id, canonical_card_id,
+                      "protect_complete", None,
+                      belt=lambda s: len(s.audiences) > 0)
     except ActionRefused:
         return False
     return True
@@ -259,29 +314,48 @@ def complete_protect(cur, *, tenant_id: str, card_id) -> bool:
 
 def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 reason: str, act: str,
-                actor_type: str = "human", require_due: bool = False,
+                actor_type: str = _HUMAN_ACTOR, require_due: bool = False,
                 due_before=None) -> dict:
-    literal, from_states, to_state, rows_may_exist, supersedes_approval = \
-        _ACTS[act]
-    require_visible_single_line(
-        actor_ref,
-        empty_message=(
-            f"a notice is {act}d by a NAMED human — an ending signed by "
-            "nobody is a false record of who was in the loop"),
-        field="actor_ref",
-    )
-    require_visible_single_line(
-        reason,
-        empty_message=(
-            f"{act} carries its reason: an ending nobody can explain is "
-            "an ending nobody can appeal"),
-        field="reason",
-    )
-    canonical_notice_id = require_canonical_uuid(
-        notice_id, field="notice_id")
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    _inspect_conn_status(conn)
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if type(act) is not str:
+                raise ValueError(
+                    f"unknown notice ending act: {type(act).__name__!r}")
+            if act not in _ACTS:
+                raise ValueError(f"unknown notice ending act: {act!r}")
+            if type(actor_type) is not str:
+                raise ValueError(
+                    "actor_type must be an exact str in "
+                    f"{_ACTOR_TYPES}, got {type(actor_type).__name__!r}")
+            if actor_type not in _ACTOR_TYPES:
+                raise ValueError(
+                    f"actor_type {actor_type!r} is not one of {_ACTOR_TYPES}")
+            literal, from_states, to_state, rows_may_exist, supersedes_approval = \
+                _ACTS[act]
+            require_visible_single_line(
+                actor_ref,
+                empty_message=(
+                    f"a notice is {act}d by a NAMED human — an ending signed by "
+                    "nobody is a false record of who was in the loop"),
+                field="actor_ref",
+            )
+            require_visible_single_line(
+                reason,
+                empty_message=(
+                    f"{act} carries its reason: an ending nobody can explain is "
+                    "an ending nobody can appeal"),
+                field="reason",
+            )
+            canonical_notice_id = _require_canonical_uuid_safe(
+                notice_id, field="notice_id")
+            canonical_due_before = (
+                _require_aware_utc_clock(due_before, field="due_before")
+                if require_due and due_before is not None
+                else None
+            )
             # PR-38: retain the parent before taking any child write lock.
             # The locator is revalidated; the CAS still owns lawful state
             # refusal and the missing notice still raises LookupError.
@@ -301,12 +375,13 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                 # for a dispatching notice, because the activation and the
                 # wire handoff it races read that clock too.
                 + (("AND expiry IS NOT NULL AND expiry < %s "
-                    if due_before is not None else
+                    if canonical_due_before is not None else
                     "AND expiry IS NOT NULL AND expiry <= clock_timestamp() ")
                    if require_due else "")
                 + "RETURNING notice_id, card_id, approval_id, expiry",
                 (to_state, tenant_id, canonical_notice_id, list(from_states))
-                + ((due_before,) if require_due and due_before is not None
+                + ((canonical_due_before,)
+                   if require_due and canonical_due_before is not None
                    else ()))
             row = cur.fetchone()
             if row is None:
@@ -322,13 +397,13 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                     # cannot see. The CAS (below) still owns the wrong-state
                     # refusal, which stays a ValueError.
                     raise LookupError(
-                        f"no notice {notice_id!r} is readable in this tenant")
+                        f"no notice {canonical_notice_id!r} is readable in this tenant")
                 if require_due and got[0] in from_states:
                     raise ValueError(
-                        f"notice {notice_id!r} has no due expiry on the "
+                        f"notice {canonical_notice_id!r} has no due expiry on the "
                         "sweeper's clock")
                 raise ValueError(
-                    f"notice {notice_id!r} cannot be {act}d: it is "
+                    f"notice {canonical_notice_id!r} cannot be {act}d: it is "
                     f"{got[0]!r} and {act} moves only "
                     f"from {'/'.join(from_states)} — the statespec's own "
                     "edge, not a preference")
@@ -359,7 +434,7 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
                             (tenant_id, canonical_notice_id))
                 if cur.fetchone()[0] != 0:
                     raise ValueError(
-                        f"notice {notice_id!r} has delivery rows: {act} "
+                        f"notice {canonical_notice_id!r} has delivery rows: {act} "
                         "is a draft-side terminal and cannot end a "
                         "notice that reached people — the audience "
                         "obligation is never terminated by it")
@@ -616,8 +691,14 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     `activated` when supplied and logged as what it is, never counted as an
     error. Every other refusal is still an error.
     """
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        canonical_now = (
+            _require_aware_utc_clock(now, field="now")
+            if now is not None
+            else None
+        )
         cur.execute(
             "SELECT notice_id, state, expiry FROM spine.notices "
             "WHERE tenant_id = %(t)s AND expiry IS NOT NULL AND ("
@@ -625,46 +706,47 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
             "     IS NULL THEN expiry <= clock_timestamp() "
             "     ELSE expiry < %(now)s::timestamptz END) "
             "  OR (state = 'dispatching' AND expiry <= clock_timestamp())) "
-            "ORDER BY expiry, notice_id", {"t": tenant_id, "now": now})
+            "ORDER BY expiry, notice_id", {"t": tenant_id, "now": canonical_now})
         due = cur.fetchall()
     expired = []
     for notice_id, state, expiry in due:
         dispatching = state == "dispatching"
+        canonical_notice_id = normalize_db_uuid(notice_id)
         try:
             expired.append(_end_notice(
-                conn, tenant_id=tenant_id, notice_id=str(notice_id),
+                conn, tenant_id=tenant_id, notice_id=canonical_notice_id,
                 actor_ref="notify.expiry_sweeper",
                 reason=(f"the notice's own expiry {expiry.isoformat()} passed "
                         "— a human set this clock at dispatch and the sweeper "
                         "enforces it"),
                 act="dispatch_expire" if dispatching else "expire",
                 actor_type="system_job", require_due=True,
-                due_before=None if dispatching else now))
+                due_before=None if dispatching else canonical_now))
         except Exception as exc:
             # A second sweeper may have read the same due row before this
             # one's parent lock was acquired. Once the winner commits, the
             # losing CAS sees a terminal. That is an idempotent race, not a
             # malformed notice or an operator refusal.
             if isinstance(exc, ValueError):
-                with conn.cursor() as cur:
+                with _read_only_tx_if_idle(conn), conn.cursor() as cur:
                     cur.execute("SELECT state FROM spine.notices WHERE "
                                 "tenant_id = %s AND notice_id = %s",
-                                (tenant_id, notice_id))
+                                (tenant_id, canonical_notice_id))
                     latest = cur.fetchone()
                 if latest and latest[0] in ("expired", "dispatch_expired"):
                     continue
                 if dispatching and latest and latest[0] == "notice_active":
                     _LOG.info("notice %s became active before its end "
                               "reached it; it ends on its own clock at a "
-                              "later sweep", notice_id)
+                              "later sweep", canonical_notice_id)
                     if activated is not None:
-                        activated.append({"notice_id": str(notice_id),
+                        activated.append({"notice_id": canonical_notice_id,
                                           "state": "notice_active"})
                     continue
             # A malformed notice cannot starve the rest of this campus.
-            _LOG.exception("expiry refused notice %s; continuing", notice_id)
+            _LOG.exception("expiry refused notice %s; continuing", canonical_notice_id)
             if errors is not None:
-                errors.append({"notice_id": str(notice_id),
+                errors.append({"notice_id": canonical_notice_id,
                                "code": type(exc).__name__})
     return expired
 
@@ -704,7 +786,10 @@ def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
     The statespec has no rail axis, so this is a store-side clause beside
     `resolve_pending_proof`'s guard (the `belt=` precedent): it refuses
     more than the model, never less."""
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    _inspect_cursor_health(cur)
     assert_session_tenant(cur, tenant_id)
+    canonical_card_id = _require_canonical_uuid_safe(card_id, field="card_id")
     cur.execute(
         "SELECT n.notice_id::text, n.state FROM spine.notices n "
         "WHERE n.tenant_id = %s AND n.card_id = %s AND n.state = ANY(%s) "
@@ -720,8 +805,8 @@ def rest_holds(cur, *, tenant_id: str, card_id) -> list[dict]:
         "    AND o.payload_ref->>'notice_id' = n.notice_id::text "
         "    AND o.state IN ('pending', 'claimed')) "
         "ORDER BY n.created_at, n.notice_id",
-        (tenant_id, card_id, sorted(_REST_REASON), tenant_id, tenant_id,
-         tenant_id))
+        (tenant_id, canonical_card_id, sorted(_REST_REASON),
+         tenant_id, tenant_id, tenant_id))
     return [{"notice_id": n, "state": s, "reason": _REST_REASON[s]}
             for n, s in cur.fetchall()]
 
@@ -748,7 +833,9 @@ def complete_recalls(conn, *, tenant_id: str) -> int:
     needs them apart (a `superseded` state is a migration); a claim whose
     dispatcher died is never released (dispatch.py's named no-reaper gap),
     so its recall stays in flight and says so."""
-    with conn.cursor() as cur:
+    tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
+    _inspect_conn_status(conn)
+    with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "UPDATE spine.outbox o SET state = 'dead_letter', "

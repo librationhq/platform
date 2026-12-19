@@ -69,6 +69,9 @@ _SYSTEM_ACTOR_TYPE = "system_job"
 #: Shield roles that `0137` requires to be campus-wide (`zone IS NULL`).
 SHIELD_ROLES: frozenset[str] = frozenset({"shield_officer", "shield_backup"})
 
+#: Operational roles that Ruling 140 keeps strictly disjoint from shield seats.
+OPERATIONAL_ROLES: frozenset[str] = frozenset({"approver", "on_call"})
+
 #: Domain separation tag for length-prefixed SHA-256 commitments.
 COMMITMENT_DOMAIN = "libration.dual_control.v1"
 
@@ -107,6 +110,7 @@ MAX_TTL_SECONDS = 86400
 MAX_REASON_LENGTH = 1024
 MAX_TARGET_REF_LENGTH = 256
 MAX_PAYLOAD_DEPTH = 32
+MAX_PAYLOAD_NODES = 10_000
 
 _ZONE_RE = re.compile(r"^[!-~]{1,64}$")
 _CAPABILITY_RE = re.compile(r"^[a-z0-9_.:-]{1,64}$")
@@ -212,12 +216,13 @@ def _assert_no_forbidden_chars(text: str, *, field_name: str) -> None:
 def canonicalize_actor_ref(actor_ref: str, *, field_name: str = "actor_ref") -> str:
     """Canonicalize an operator reference for strict identity comparison.
 
-    Rejects control, format, bidi, Braille-blank, Hangul-filler, variation
-    selector, and ANY leading, trailing, or internal whitespace characters
-    before AND after NFKC normalization, requires at least one visible
-    character, and casefolds.
+    Rejects `str` subclasses, control, format, bidi, Braille-blank,
+    Hangul-filler, variation selector, and ANY leading, trailing, or internal
+    whitespace characters before NFKC, after NFKC, and after Unicode §3.13
+    `toNFKC_Casefold`, requires at least one visible character, and enforces
+    `MAX_TARGET_REF_LENGTH` after casefold expansion.
     """
-    if not isinstance(actor_ref, str):
+    if type(actor_ref) is not str:
         raise ValueError(f"{field_name} must be a non-empty string")
     _assert_no_forbidden_chars(actor_ref, field_name=field_name)
     if any(ch.isspace() for ch in actor_ref):
@@ -230,7 +235,15 @@ def canonicalize_actor_ref(actor_ref: str, *, field_name: str = "actor_ref") -> 
         raise ValueError(f"{field_name} must contain a visible character")
     if len(normalized) > MAX_TARGET_REF_LENGTH:
         raise ValueError(f"{field_name} exceeds maximum length")
-    return normalized.casefold()
+    folded = unicodedata.normalize("NFKC", normalized.casefold())
+    _assert_no_forbidden_chars(folded, field_name=field_name)
+    if any(ch.isspace() for ch in folded):
+        raise ValueError(f"{field_name} must not contain whitespace")
+    if not has_visible_character(folded):
+        raise ValueError(f"{field_name} must contain a visible character")
+    if len(folded) > MAX_TARGET_REF_LENGTH:
+        raise ValueError(f"{field_name} exceeds maximum length")
+    return folded
 
 
 def validate_visible_reason(
@@ -243,7 +256,7 @@ def validate_visible_reason(
 
     Returns the original string unmodified when valid (never silently rewrites).
     """
-    if not isinstance(reason, str):
+    if type(reason) is not str:
         raise ValueError(f"{field_name} must be a non-empty string")
     _assert_no_forbidden_chars(reason, field_name=field_name)
     if not has_visible_character(reason):
@@ -254,19 +267,19 @@ def validate_visible_reason(
 
 
 def validate_tenant_id(tenant_id: str) -> str:
-    if not isinstance(tenant_id, str):
+    if type(tenant_id) is not str:
         raise ValueError("tenant_id must be a UUID string")
     return require_canonical_uuid(tenant_id, field="tenant_id")
 
 
 def validate_request_id(request_id: str) -> str:
-    if not isinstance(request_id, str):
+    if type(request_id) is not str:
         raise ValueError("request_id must be a UUID string")
     return require_canonical_uuid(request_id, field="request_id")
 
 
 def validate_power_kind(power_kind: str) -> str:
-    if not isinstance(power_kind, str) or power_kind not in GRAVEST_POWERS:
+    if type(power_kind) is not str or power_kind not in GRAVEST_POWERS:
         raise ValueError(
             "power_kind must be one of the four gravest powers: "
             + ", ".join(sorted(GRAVEST_POWERS))
@@ -275,7 +288,7 @@ def validate_power_kind(power_kind: str) -> str:
 
 
 def validate_target_ref(target_ref: str) -> str:
-    if not isinstance(target_ref, str):
+    if type(target_ref) is not str:
         raise ValueError("target_ref must be a non-empty string")
     _assert_no_forbidden_chars(target_ref, field_name="target_ref")
     if any(ch.isspace() for ch in target_ref):
@@ -290,7 +303,7 @@ def validate_target_ref(target_ref: str) -> str:
 def validate_zone(zone: str | None) -> str | None:
     if zone is None:
         return None
-    if not isinstance(zone, str):
+    if type(zone) is not str:
         raise ValueError("zone must be None or a non-empty ASCII name")
     _assert_no_forbidden_chars(zone, field_name="zone")
     if not _ZONE_RE.fullmatch(zone):
@@ -308,34 +321,80 @@ def validate_ttl_seconds(ttl_seconds: int) -> int:
     return ttl_seconds
 
 
+def _validate_bool(value: bool, *, field_name: str) -> bool:
+    if type(value) is not bool:
+        raise ValueError(f"{field_name} must be a boolean")
+    return value
+
+
 def validate_clock(now: datetime) -> datetime:
-    if not isinstance(now, datetime) or now.tzinfo is None or now.utcoffset() is None:
+    if type(now) is not datetime or now.tzinfo is None:
         raise ValueError("now must be a timezone-aware datetime")
     try:
-        return now.astimezone(timezone.utc)
+        offset = now.utcoffset()
+    except (OverflowError, TypeError, ValueError) as exc:
+        raise ValueError("now must be a timezone-aware datetime") from exc
+    if (
+        offset is None
+        or type(offset) is not timedelta
+        or not (-timedelta(days=1) < offset < timedelta(days=1))
+    ):
+        raise ValueError("now must be a timezone-aware datetime")
+    try:
+        naive_utc = (
+            datetime(
+                now.year,
+                now.month,
+                now.day,
+                now.hour,
+                now.minute,
+                now.second,
+                now.microsecond,
+            )
+            - offset
+        )
     except OverflowError as exc:
         raise ValueError("now overflows UTC datetime range") from exc
+    utc = naive_utc.replace(tzinfo=timezone.utc)
+    if type(utc) is not datetime or utc.tzinfo is not timezone.utc:
+        raise ValueError("now must be a timezone-aware datetime")
+    return utc
 
 
 def _normalize_digest_bytes(value: bytes | bytearray | memoryview | str, *, field_name: str) -> bytes:
-    if isinstance(value, (bytes, bytearray, memoryview)):
+    if type(value) in (bytes, bytearray, memoryview):
         raw = bytes(value)
         if len(raw) != 32:
             raise ValueError(f"{field_name} must be exactly 32 bytes")
         return raw
-    if isinstance(value, str):
+    if type(value) is str:
         if not _HEX64_RE.fullmatch(value):
             raise ValueError(f"{field_name} must be 32 bytes or 64 hex characters")
         return bytes.fromhex(value)
     raise ValueError(f"{field_name} must be 32 bytes or 64 hex characters")
 
 
-def _validate_json_value(value: Any, *, _depth: int = 0) -> Any:
+def _validate_json_value(
+    value: Any,
+    *,
+    _depth: int = 0,
+    _budget: list[int] | None = None,
+    _active: set[int] | None = None,
+) -> Any:
+    if _budget is None:
+        _budget = [MAX_PAYLOAD_NODES]
+    if _active is None:
+        _active = set()
+    _budget[0] -= 1
+    if _budget[0] < 0:
+        raise ValueError(
+            f"action_payload exceeds maximum node count ({MAX_PAYLOAD_NODES})"
+        )
     if _depth > MAX_PAYLOAD_DEPTH:
         raise ValueError(
             f"action_payload nesting depth exceeds maximum ({MAX_PAYLOAD_DEPTH})"
         )
-    if value is None or isinstance(value, (bool, int)):
+    if value is None or type(value) is bool or type(value) is int:
         return value
     if isinstance(value, float):
         raise ValueError(
@@ -343,36 +402,101 @@ def _validate_json_value(value: Any, *, _depth: int = 0) -> Any:
             "jsonb numeric normalization breaks commitment round-trip); use an "
             "exact int or decimal str instead"
         )
-    if isinstance(value, str):
+    if type(value) is str:
         _assert_no_forbidden_chars(value, field_name="action_payload")
         return value
-    if isinstance(value, (list, tuple)):
-        return [_validate_json_value(item, _depth=_depth + 1) for item in value]
-    if isinstance(value, Mapping):
-        out: dict[str, Any] = {}
-        for k, v in value.items():
-            if not isinstance(k, str):
-                raise ValueError("action_payload keys must be strings")
-            _assert_no_forbidden_chars(k, field_name="action_payload")
-            out[k] = _validate_json_value(v, _depth=_depth + 1)
-        return out
+    if type(value) is list or type(value) is tuple:
+        obj_id = id(value)
+        if obj_id in _active:
+            raise ValueError("action_payload contains a circular reference")
+        _active.add(obj_id)
+        try:
+            return [
+                _validate_json_value(
+                    item,
+                    _depth=_depth + 1,
+                    _budget=_budget,
+                    _active=_active,
+                )
+                for item in value
+            ]
+        finally:
+            _active.discard(obj_id)
+    if type(value) is dict or type(value) is MappingProxyType:
+        obj_id = id(value)
+        if obj_id in _active:
+            raise ValueError("action_payload contains a circular reference")
+        _active.add(obj_id)
+        try:
+            out: dict[str, Any] = {}
+            for k, v in value.items():
+                if type(k) is not str:
+                    raise ValueError("action_payload keys must be strings")
+                _assert_no_forbidden_chars(k, field_name="action_payload")
+                out[k] = _validate_json_value(
+                    v,
+                    _depth=_depth + 1,
+                    _budget=_budget,
+                    _active=_active,
+                )
+            return out
+        finally:
+            _active.discard(obj_id)
     raise ValueError(
         f"action_payload contains unsupported type {type(value).__name__}"
     )
 
 
-def canonical_payload_json(action_payload: Mapping[str, Any]) -> str:
-    """Serialize an action payload to deterministic sorted-key compact JSON."""
-    if not isinstance(action_payload, Mapping):
+def _materialize_action_payload(
+    action_payload: Mapping[str, Any],
+) -> tuple[dict[str, Any], str]:
+    """Validate and freeze `action_payload` in ONE pass into `(plain_dict, canonical_json)`."""
+    if type(action_payload) is not dict and type(action_payload) is not MappingProxyType:
         raise ValueError("action_payload must be a mapping")
     cleaned = _validate_json_value(action_payload, _depth=0)
-    return json.dumps(
+    payload_json = json.dumps(
         cleaned,
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=True,
         allow_nan=False,
     )
+    return cleaned, payload_json
+
+
+def canonical_payload_json(action_payload: Mapping[str, Any]) -> str:
+    """Serialize an action payload to deterministic sorted-key compact JSON."""
+    return _materialize_action_payload(action_payload)[1]
+
+
+def _compute_commitment_from_canonical(
+    *,
+    tenant_id: str,
+    power_kind: str,
+    target_ref: str,
+    validated_zone: str | None,
+    payload_json: str,
+) -> bytes:
+    zone_part = (
+        b"zone:" + validated_zone.encode("utf-8")
+        if validated_zone is not None
+        else b"campus"
+    )
+    payload_bytes = payload_json.encode("utf-8")
+    parts = (
+        COMMITMENT_DOMAIN.encode("utf-8"),
+        tenant_id.encode("utf-8"),
+        power_kind.encode("utf-8"),
+        target_ref.encode("utf-8"),
+        zone_part,
+        payload_bytes,
+    )
+    digest = hashlib.sha256()
+    digest.update(len(parts).to_bytes(2, "big"))
+    for part in parts:
+        digest.update(len(part).to_bytes(8, "big"))
+        digest.update(part)
+    return digest.digest()
 
 
 def compute_action_commitment(
@@ -394,26 +518,14 @@ def compute_action_commitment(
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     validated_zone = _check_zone_for_power(power_kind, zone)
-    zone_part = (
-        b"zone:" + validated_zone.encode("utf-8")
-        if validated_zone is not None
-        else b"campus"
+    _cleaned, payload_json = _materialize_action_payload(action_payload)
+    return _compute_commitment_from_canonical(
+        tenant_id=tenant_id,
+        power_kind=power_kind,
+        target_ref=target_ref,
+        validated_zone=validated_zone,
+        payload_json=payload_json,
     )
-    payload_bytes = canonical_payload_json(action_payload).encode("utf-8")
-    parts = (
-        COMMITMENT_DOMAIN.encode("utf-8"),
-        tenant_id.encode("utf-8"),
-        power_kind.encode("utf-8"),
-        target_ref.encode("utf-8"),
-        zone_part,
-        payload_bytes,
-    )
-    digest = hashlib.sha256()
-    digest.update(len(parts).to_bytes(2, "big"))
-    for part in parts:
-        digest.update(len(part).to_bytes(8, "big"))
-        digest.update(part)
-    return digest.digest()
 
 
 # ── Internal DB & authorization helpers ────────────────────────────────
@@ -438,7 +550,7 @@ def _assert_conn_isolation_attr(conn) -> None:
             and conn_iso == psycopg.IsolationLevel.READ_COMMITTED
         )
         is_rc_str = (
-            isinstance(conn_iso, str)
+            type(conn_iso) is str
             and conn_iso.lower() == "read committed"
         )
         if not (is_rc_enum or is_rc_str):
@@ -527,8 +639,8 @@ def _stage_dual_control_event(
     if reason is not None:
         payload["reason"] = reason
     cur.execute(
-        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload) "
-        "VALUES (%s, NULL, %s, %s::jsonb)",
+        "INSERT INTO spine.event_staging (tenant_id, card_id, literal, payload, created_at) "
+        "VALUES (%s, NULL, %s, %s::jsonb, clock_timestamp())",
         (
             tenant_id,
             DUAL_CONTROL_EVENT_LITERAL,
@@ -562,43 +674,30 @@ def _resolve_executor_actor(
       honestly as a `system_job` (e.g. `dispatch-fence`, `dispatch-hold`,
       `export-worker`).
     """
+    _validate_bool(require_human, field_name="require_human")
+    _validate_bool(lock_roles, field_name="lock_roles")
     canonical_ref = canonicalize_actor_ref(executor, field_name="executed_by_ref")
     as_uuid = _parse_optional_uuid(canonical_ref)
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if as_uuid is not None:
-            cur.execute(
-                "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid) "
-                "FOR SHARE",
-                (tenant_id, canonical_ref, as_uuid),
-            )
-        else:
-            cur.execute(
-                "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND lower(handle) = %s "
-                "FOR SHARE",
-                (tenant_id, canonical_ref),
-            )
-        rows = cur.fetchall()
-    if len(rows) > 1:
-        raise PermissionError("ambiguous executed_by_ref matches multiple operator seats")
-    if len(rows) == 1:
-        if not rows[0][2]:
-            raise PermissionError(
-                "executed_by_ref seat is inactive and cannot execute a dual-control authorization"
-            )
-        handle = str(rows[0][1])
-        if power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
-            if lock_roles:
-                _lock_operator_roles_share(conn, tenant_id=tenant_id)
-            with conn.cursor() as cur:
-                if roles.is_shield_seat(cur, tenant_id, handle):
-                    raise roles.ShieldSeatRefused()
-        return (_HUMAN_ACTOR_TYPE, handle)
-    if require_human:
-        raise PermissionError("actor_ref seat is not registered in this tenant")
-    return (_SYSTEM_ACTOR_TYPE, executor)
+    locked_rows = _lock_operators_for_share(
+        conn,
+        tenant_id=tenant_id,
+        handles_lower=(canonical_ref,),
+        operator_ids=(as_uuid,) if as_uuid is not None else (),
+    )
+    actor_type, actor_ref = _resolve_executor_from_locked_rows(
+        locked_rows,
+        executor=executor,
+        canonical_ref=canonical_ref,
+        as_uuid=as_uuid,
+        require_human=require_human,
+    )
+    if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
+        if lock_roles:
+            _lock_operator_roles_share(conn, tenant_id=tenant_id)
+        with conn.cursor() as cur:
+            if roles.is_shield_seat(cur, tenant_id, actor_ref):
+                raise roles.ShieldSeatRefused()
+    return (actor_type, actor_ref)
 
 
 def _row_to_request(row: tuple[Any, ...]) -> DualControlRequest:
@@ -612,7 +711,7 @@ def _row_to_request(row: tuple[Any, ...]) -> DualControlRequest:
         revoked_at,
     ) = row
     payload_obj = (
-        json.loads(action_payload) if isinstance(action_payload, str)
+        json.loads(action_payload) if type(action_payload) is str
         else dict(action_payload)
     )
     return DualControlRequest(
@@ -677,8 +776,8 @@ def _resolve_active_operator(
     actor_ref: str,
     field_name: str = "actor_ref",
 ) -> tuple[str, str]:
-    """Resolve an active operator in `spine.operators` (locking `FOR SHARE`)
-    without checking roles.
+    """Resolve an active operator in `spine.operators` (locking `ORDER BY
+    operator_id ASC FOR SHARE`) without checking roles.
 
     Matches by canonical handle OR operator UUID so handle-vs-UUID tricks map
     to the exact same underlying `(operator_id, handle)` identity.
@@ -686,35 +785,18 @@ def _resolve_active_operator(
     tenant_id = validate_tenant_id(tenant_id)
     canonical_ref = canonicalize_actor_ref(actor_ref, field_name=field_name)
     as_uuid = _parse_optional_uuid(canonical_ref)
-
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        if as_uuid is not None:
-            cur.execute(
-                "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND (lower(handle) = %s OR operator_id = %s::uuid) "
-                "FOR SHARE",
-                (tenant_id, canonical_ref, as_uuid),
-            )
-        else:
-            cur.execute(
-                "SELECT operator_id, handle, active FROM spine.operators "
-                "WHERE tenant_id = %s AND lower(handle) = %s "
-                "FOR SHARE",
-                (tenant_id, canonical_ref),
-            )
-        rows = cur.fetchall()
-
-    if not rows:
-        raise PermissionError(f"{field_name} seat is not registered in this tenant")
-    if len(rows) > 1:
-        raise PermissionError(f"ambiguous {field_name} reference matches multiple seats")
-    operator_id, handle, active = rows[0]
-    if not active:
-        raise PermissionError(
-            f"{field_name} seat is inactive and cannot participate in dual-control"
-        )
-    return (str(operator_id), str(handle))
+    locked_rows = _lock_operators_for_share(
+        conn,
+        tenant_id=tenant_id,
+        handles_lower=(canonical_ref,),
+        operator_ids=(as_uuid,) if as_uuid is not None else (),
+    )
+    matched = _match_locked_operator_rows(
+        locked_rows,
+        canonical_ref=canonical_ref,
+        as_uuid=as_uuid,
+    )
+    return _validate_locked_operator_rows(matched, field_name=field_name)
 
 
 def _assert_operator_role_authorized(
@@ -762,6 +844,7 @@ def _resolve_authorized_operator(
 ) -> tuple[str, str]:
     """Resolve an active operator in `spine.operators` (`FOR SHARE`) and verify
     role authority under `LOCK TABLE spine.operator_roles IN SHARE MODE`."""
+    _validate_bool(lock_roles, field_name="lock_roles")
     operator_id, handle = _resolve_active_operator(
         conn,
         tenant_id=tenant_id,
@@ -788,11 +871,11 @@ def _is_global_send_freeze_target(
     action_payload: Mapping[str, Any] | None,
 ) -> bool:
     """True when a dual-control request targets platform-wide `global_send_freeze`."""
-    if isinstance(target_ref, str) and target_ref.lower() == _GLOBAL_SEND_FREEZE_TARGET_REF:
+    if type(target_ref) is str and target_ref.lower() == _GLOBAL_SEND_FREEZE_TARGET_REF:
         return True
-    if isinstance(action_payload, Mapping):
+    if type(action_payload) is dict or type(action_payload) is MappingProxyType:
         pk = action_payload.get("policy_key")
-        if isinstance(pk, str) and pk.lower() == "global_send_freeze":
+        if type(pk) is str and pk.lower() == "global_send_freeze":
             return True
     return False
 
@@ -871,6 +954,137 @@ def _match_locked_operator_rows(
     return [r for r in locked_rows if r[1].lower() == canonical_ref]
 
 
+def _validate_persisted_signer_row(
+    locked_rows: list[tuple[str, str, bool]],
+    *,
+    expected_operator_id: str,
+    expected_handle: str,
+    field_name: str,
+) -> tuple[str, str]:
+    """Re-verify a persisted signer by exact `operator_id` + exact `handle` + `active=true`.
+
+    Avoids `lower(handle)` lookups on persisted signers so a deactivated
+    case-variant seat (e.g. `'Alice'` alongside `'alice'` under `0092`'s
+    case-sensitive `UNIQUE (tenant_id, handle)`) never bricks live grants.
+    """
+    canon_expected_id = validate_request_id(expected_operator_id)
+    matches = [
+        r for r in locked_rows
+        if validate_request_id(r[0]) == canon_expected_id
+    ]
+    if not matches:
+        raise PermissionError(f"{field_name} seat is not registered in this tenant")
+    if len(matches) > 1:
+        raise PermissionError(f"ambiguous {field_name} reference matches multiple seats")
+    operator_id, handle, active = matches[0]
+    if handle != expected_handle:
+        raise PermissionError("operator directory identity changed after signing")
+    if not active:
+        raise PermissionError(
+            f"{field_name} seat is inactive and cannot participate in dual-control"
+        )
+    return (str(operator_id), str(handle))
+
+
+def _resolve_executor_from_locked_rows(
+    locked_rows: list[tuple[str, str, bool]],
+    *,
+    executor: str,
+    canonical_ref: str,
+    as_uuid: str | None,
+    require_human: bool,
+) -> tuple[str, str]:
+    """Resolve `(actor_type, actor_ref)` from already-locked `spine.operators` rows."""
+    _validate_bool(require_human, field_name="require_human")
+    rows = _match_locked_operator_rows(
+        locked_rows, canonical_ref=canonical_ref, as_uuid=as_uuid
+    )
+    if len(rows) > 1:
+        raise PermissionError("ambiguous executed_by_ref matches multiple operator seats")
+    if len(rows) == 1:
+        if not rows[0][2]:
+            raise PermissionError(
+                "executed_by_ref seat is inactive and cannot execute a dual-control authorization"
+            )
+        return (_HUMAN_ACTOR_TYPE, str(rows[0][1]))
+    if require_human:
+        raise PermissionError("actor_ref seat is not registered in this tenant")
+    return (_SYSTEM_ACTOR_TYPE, executor)
+
+
+def _extract_grantee_lock_target(
+    action_payload: Mapping[str, Any],
+) -> tuple[str | None, str | None]:
+    g_ref = action_payload.get("grantee_ref")
+    if type(g_ref) is not str:
+        return (None, None)
+    try:
+        canon_grantee = canonicalize_actor_ref(g_ref, field_name="grantee_ref")
+    except ValueError:
+        return (None, None)
+    return (canon_grantee, _parse_optional_uuid(canon_grantee))
+
+
+def _collect_and_lock_record_operators(
+    conn,
+    *,
+    tenant_id: str,
+    record: DualControlRequest,
+    executor: str | None = None,
+) -> tuple[
+    list[tuple[str, str, bool]],
+    str | None,
+    str | None,
+    list[tuple[str, str, bool]],
+]:
+    """Acquire ONE canonical `ORDER BY operator_id ASC FOR SHARE` lock across
+    persisted signers (by exact `operator_id` only), optional `executor`, and
+    optional `grantee_ref`, strictly BEFORE `LOCK TABLE spine.operator_roles`."""
+    handles_to_lock: list[str] = []
+    ids_to_lock: list[str] = []
+
+    first_uid = _parse_optional_uuid(record.first_operator_id)
+    if first_uid is not None:
+        ids_to_lock.append(first_uid)
+    if record.second_operator_id is not None:
+        second_uid = _parse_optional_uuid(record.second_operator_id)
+        if second_uid is not None:
+            ids_to_lock.append(second_uid)
+
+    canon_exec: str | None = None
+    exec_uuid: str | None = None
+    if executor is not None:
+        canon_exec = canonicalize_actor_ref(executor, field_name="executed_by_ref")
+        handles_to_lock.append(canon_exec)
+        exec_uuid = _parse_optional_uuid(canon_exec)
+        if exec_uuid is not None:
+            ids_to_lock.append(exec_uuid)
+
+    canon_grantee: str | None = None
+    grantee_uuid: str | None = None
+    if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+        canon_grantee, grantee_uuid = _extract_grantee_lock_target(record.action_payload)
+        if canon_grantee is not None:
+            handles_to_lock.append(canon_grantee)
+        if grantee_uuid is not None:
+            ids_to_lock.append(grantee_uuid)
+
+    locked_rows = _lock_operators_for_share(
+        conn,
+        tenant_id=tenant_id,
+        handles_lower=handles_to_lock,
+        operator_ids=ids_to_lock,
+    )
+    prelocked_grantee_rows = (
+        _match_locked_operator_rows(
+            locked_rows, canonical_ref=canon_grantee, as_uuid=grantee_uuid
+        )
+        if canon_grantee is not None
+        else []
+    )
+    return locked_rows, canon_exec, exec_uuid, prelocked_grantee_rows
+
+
 def _verify_capability_grant_policy(
     conn,
     *,
@@ -880,15 +1094,21 @@ def _verify_capability_grant_policy(
     signer_operator_ids: tuple[str, ...],
     prelocked_grantee_rows: list[tuple[str, str, bool]] | None = None,
 ) -> None:
-    """Enforce D5 & R2-F3 invariants for `privileged_capability_grant`:
+    """Enforce D5, R2-F3, Ruling 140, and `0137` invariants for `privileged_capability_grant`:
     - `action_payload` must explicitly declare `zone` matching the request `zone`
       (prevents zoned approvers escalating to campus-wide or another zone)
     - `capability_name` in `SHIELD_ROLES` must have `zone is None` (`0137` parity)
     - `grantee_ref` must resolve to an active same-tenant `spine.operators` row
     - Neither signer may self-grant (`grantee_operator_id not in signer_operator_ids`)
+    - Under `LOCK TABLE spine.operator_roles IN SHARE MODE`:
+      (a) Operational roles (`approver`, `on_call`) cannot be granted to a shield seat (Ruling 140)
+      (b) Shield roles (`shield_officer`, `shield_backup`) cannot be granted to a seat
+          that already holds an operational role (`approver`, `on_call`, any zone) (Ruling 140)
+      (c) Shield roles (`shield_officer`, `shield_backup`) are refused unless
+          `spine.tenants.synthetic IS TRUE` (`0137:40-43, 114-122`)
     """
     capability_name = action_payload.get("capability_name")
-    if not isinstance(capability_name, str) or not _CAPABILITY_RE.fullmatch(capability_name):
+    if type(capability_name) is not str or not _CAPABILITY_RE.fullmatch(capability_name):
         raise ValueError("privileged_capability_grant requires a valid capability_name")
     if "zone" not in action_payload:
         raise ValueError("privileged_capability_grant action_payload must declare zone")
@@ -902,16 +1122,16 @@ def _verify_capability_grant_policy(
             f"{capability_name} is a campus-wide shield role and does not accept a zone scope"
         )
     grantee_ref = action_payload.get("grantee_ref")
-    if not isinstance(grantee_ref, str):
+    if type(grantee_ref) is not str:
         raise ValueError("privileged_capability_grant requires a valid grantee_ref")
     if prelocked_grantee_rows is not None:
         canonicalize_actor_ref(grantee_ref, field_name="grantee_ref")
-        grantee_operator_id, _grantee_handle = _validate_locked_operator_rows(
+        grantee_operator_id, grantee_handle = _validate_locked_operator_rows(
             prelocked_grantee_rows,
             field_name="grantee_ref",
         )
     else:
-        grantee_operator_id, _grantee_handle = _resolve_active_operator(
+        grantee_operator_id, grantee_handle = _resolve_active_operator(
             conn,
             tenant_id=tenant_id,
             actor_ref=grantee_ref,
@@ -923,6 +1143,38 @@ def _verify_capability_grant_policy(
             raise PermissionError(
                 "an operator cannot initiate or countersign a privileged capability grant for themselves"
             )
+    if capability_name in OPERATIONAL_ROLES:
+        with conn.cursor() as cur:
+            if roles.is_shield_seat(cur, tenant_id, grantee_handle):
+                raise roles.ShieldSeatRefused()
+    elif capability_name in SHIELD_ROLES:
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT EXISTS ("
+                "SELECT 1 FROM spine.operator_roles r "
+                "WHERE r.tenant_id = %s AND r.handle = %s "
+                "AND r.role IN ('approver', 'on_call')"
+                ")",
+                (tenant_id, grantee_handle),
+            )
+            if bool(cur.fetchone()[0]):
+                raise roles.ShieldSeatRefused(
+                    "an operational seat stands inside the dispatch and approval "
+                    "chain and cannot be granted a shield role (ruling 140)"
+                )
+            cur.execute(
+                "SELECT t.synthetic FROM spine.tenants t "
+                "WHERE t.tenant_id = %s FOR SHARE",
+                (tenant_id,),
+            )
+            trow = cur.fetchone()
+            if trow is None or trow[0] is not True:
+                raise PermissionError(
+                    "a shield seat outside the fictional enclosure is the "
+                    "founder's to create (ruling 140); the build refuses "
+                    "to authorize a shield capability grant on a non-synthetic tenant"
+                )
 
 
 def _assert_distinct_actors(
@@ -958,9 +1210,12 @@ def _verify_countersigned_record(
     zone: str | None,
     now_utc: datetime,
     lock_roles: bool = True,
+    prelocked_operator_rows: list[tuple[str, str, bool]] | None = None,
+    prelocked_grantee_rows: list[tuple[str, str, bool]] | None = None,
 ) -> None:
     # D1: Re-validate persisted text fields against invisible / bidi smuggling
     # so pre-existing or forged rows can never be consumed.
+    _validate_bool(lock_roles, field_name="lock_roles")
     validate_target_ref(record.target_ref)
     validate_visible_reason(record.reason, field_name="reason")
 
@@ -1018,27 +1273,31 @@ def _verify_countersigned_record(
         act_name="authorize",
     )
 
-    # Re-verify BOTH signers remain active and authorized right now.
-    # Strict acyclic lock order: acquire ALL `spine.operators FOR SHARE` row
-    # locks (first, second, grantee, and optional executor) BEFORE acquiring
-    # `LOCK TABLE spine.operator_roles IN SHARE MODE`.
-    first_op_id, first_handle = _resolve_active_operator(
-        conn,
-        tenant_id=tenant_id,
-        actor_ref=record.first_actor_ref,
+    # Re-verify BOTH persisted signers by exact `operator_id` + `handle` +
+    # `active=true` from ONE ordered `spine.operators ORDER BY operator_id ASC
+    # FOR SHARE` lock acquired strictly BEFORE `LOCK TABLE spine.operator_roles`.
+    if prelocked_operator_rows is None:
+        locked_rows, _ce, _eu, prelocked_grantee_rows = _collect_and_lock_record_operators(
+            conn,
+            tenant_id=tenant_id,
+            record=record,
+            executor=None,
+        )
+    else:
+        locked_rows = prelocked_operator_rows
+
+    first_op_id, first_handle = _validate_persisted_signer_row(
+        locked_rows,
+        expected_operator_id=record.first_operator_id,
+        expected_handle=record.first_actor_ref,
         field_name="first_actor_ref",
     )
-    second_op_id, second_handle = _resolve_active_operator(
-        conn,
-        tenant_id=tenant_id,
-        actor_ref=record.second_actor_ref,
+    second_op_id, second_handle = _validate_persisted_signer_row(
+        locked_rows,
+        expected_operator_id=record.second_operator_id,
+        expected_handle=record.second_actor_ref,
         field_name="second_actor_ref",
     )
-    if (
-        validate_request_id(first_op_id) != validate_request_id(record.first_operator_id)
-        or validate_request_id(second_op_id) != validate_request_id(record.second_operator_id)
-    ):
-        raise PermissionError("operator directory identity changed after signing")
     _assert_distinct_actors(
         first_actor_ref=first_handle,
         first_operator_id=first_op_id,
@@ -1046,6 +1305,8 @@ def _verify_countersigned_record(
         second_operator_id=second_op_id,
         act_name="authorize",
     )
+    if lock_roles:
+        _lock_operator_roles_share(conn, tenant_id=tenant_id)
     if power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
         _verify_capability_grant_policy(
             conn,
@@ -1053,9 +1314,8 @@ def _verify_countersigned_record(
             action_payload=record.action_payload,
             zone=record.zone,
             signer_operator_ids=(first_op_id, second_op_id),
+            prelocked_grantee_rows=prelocked_grantee_rows,
         )
-    if lock_roles:
-        _lock_operator_roles_share(conn, tenant_id=tenant_id)
     _assert_operator_role_authorized(
         conn,
         tenant_id=tenant_id,
@@ -1096,39 +1356,60 @@ def initiate_dual_control(
     reason = validate_visible_reason(reason, field_name="reason")
     ttl_seconds = validate_ttl_seconds(ttl_seconds)
     now_utc = validate_clock(now)
-    payload_json = canonical_payload_json(action_payload)
-    commitment = compute_action_commitment(
+    # Materialize and freeze `action_payload` ONCE (closes 4-read Mapping TOCTOU)
+    # and pass the single frozen dict/JSON to commitment, global-freeze detection,
+    # capability-grant policy validation, and DB persistence.
+    cleaned_payload, payload_json = _materialize_action_payload(action_payload)
+    commitment = _compute_commitment_from_canonical(
         tenant_id=tenant_id,
         power_kind=power_kind,
         target_ref=target_ref,
-        action_payload=action_payload,
-        zone=zone,
+        validated_zone=zone,
+        payload_json=payload_json,
     )
     try:
         expires_at = now_utc + timedelta(seconds=ttl_seconds)
     except OverflowError as exc:
         raise ValueError("now + ttl_seconds overflows datetime range") from exc
     _assert_connection_contract(conn)
-    if _is_global_send_freeze_target(target_ref, action_payload):
+    if _is_global_send_freeze_target(target_ref, cleaned_payload):
         _require_platform_role_for_global_freeze(conn, action="initiate_dual_control")
+
+    canon_first = canonicalize_actor_ref(first_actor_ref, field_name="first_actor_ref")
+    first_uuid = _parse_optional_uuid(canon_first)
+    handles_to_lock: list[str] = [canon_first]
+    ids_to_lock: list[str] = [first_uuid] if first_uuid is not None else []
+    canon_grantee: str | None = None
+    grantee_uuid: str | None = None
+    if power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+        canon_grantee, grantee_uuid = _extract_grantee_lock_target(cleaned_payload)
+        if canon_grantee is not None:
+            handles_to_lock.append(canon_grantee)
+        if grantee_uuid is not None:
+            ids_to_lock.append(grantee_uuid)
 
     with conn.transaction():
         with conn.cursor() as cur:
             _assert_tx_read_committed(cur)
-        first_operator_id, first_handle = _resolve_active_operator(
+        locked_op_rows = _lock_operators_for_share(
             conn,
             tenant_id=tenant_id,
-            actor_ref=first_actor_ref,
+            handles_lower=handles_to_lock,
+            operator_ids=ids_to_lock,
+        )
+        first_operator_id, first_handle = _validate_locked_operator_rows(
+            _match_locked_operator_rows(
+                locked_op_rows, canonical_ref=canon_first, as_uuid=first_uuid
+            ),
             field_name="first_actor_ref",
         )
-        if power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
-            _verify_capability_grant_policy(
-                conn,
-                tenant_id=tenant_id,
-                action_payload=action_payload,
-                zone=zone,
-                signer_operator_ids=(first_operator_id,),
+        prelocked_grantee_rows = (
+            _match_locked_operator_rows(
+                locked_op_rows, canonical_ref=canon_grantee, as_uuid=grantee_uuid
             )
+            if canon_grantee is not None
+            else []
+        )
         _lock_operator_roles_share(conn, tenant_id=tenant_id)
         _assert_operator_role_authorized(
             conn,
@@ -1137,6 +1418,15 @@ def initiate_dual_control(
             power_kind=power_kind,
             zone=zone,
         )
+        if power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
+            _verify_capability_grant_policy(
+                conn,
+                tenant_id=tenant_id,
+                action_payload=cleaned_payload,
+                zone=zone,
+                signer_operator_ids=(first_operator_id,),
+                prelocked_grantee_rows=prelocked_grantee_rows,
+            )
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             cur.execute(
@@ -1237,38 +1527,22 @@ def countersign_dual_control(
         )
         second_uuid = _parse_optional_uuid(canon_second)
         handles_to_lock: list[str] = [canon_second]
-        ids_to_lock: list[str] = [record.first_operator_id]
+        ids_to_lock: list[str] = []
+        first_uid = _parse_optional_uuid(record.first_operator_id)
+        if first_uid is not None:
+            ids_to_lock.append(first_uid)
         if second_uuid is not None:
             ids_to_lock.append(second_uuid)
-        try:
-            canon_first: str | None = canonicalize_actor_ref(
-                record.first_actor_ref, field_name="first_actor_ref"
-            )
-        except ValueError:
-            canon_first = None
-        first_ref_uuid = (
-            _parse_optional_uuid(canon_first) if canon_first is not None else None
-        )
-        if canon_first is not None:
-            handles_to_lock.append(canon_first)
-        if first_ref_uuid is not None:
-            ids_to_lock.append(first_ref_uuid)
         canon_grantee: str | None = None
         grantee_ref_uuid: str | None = None
         if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
-            g_ref = record.action_payload.get("grantee_ref")
-            if isinstance(g_ref, str):
-                try:
-                    canon_grantee = canonicalize_actor_ref(
-                        g_ref, field_name="grantee_ref"
-                    )
-                except ValueError:
-                    canon_grantee = None
-                if canon_grantee is not None:
-                    handles_to_lock.append(canon_grantee)
-                    grantee_ref_uuid = _parse_optional_uuid(canon_grantee)
-                    if grantee_ref_uuid is not None:
-                        ids_to_lock.append(grantee_ref_uuid)
+            canon_grantee, grantee_ref_uuid = _extract_grantee_lock_target(
+                record.action_payload
+            )
+            if canon_grantee is not None:
+                handles_to_lock.append(canon_grantee)
+            if grantee_ref_uuid is not None:
+                ids_to_lock.append(grantee_ref_uuid)
 
         locked_op_rows = _lock_operators_for_share(
             conn,
@@ -1281,13 +1555,6 @@ def countersign_dual_control(
                 locked_op_rows, canonical_ref=canon_second, as_uuid=second_uuid
             ),
             field_name="second_actor_ref",
-        )
-        prelocked_first_rows = (
-            _match_locked_operator_rows(
-                locked_op_rows, canonical_ref=canon_first, as_uuid=first_ref_uuid
-            )
-            if canon_first is not None
-            else []
         )
         prelocked_grantee_rows = (
             _match_locked_operator_rows(
@@ -1348,8 +1615,11 @@ def countersign_dual_control(
 
         def _validate_prelocked_first_and_grantee() -> None:
             canonicalize_actor_ref(record.first_actor_ref, field_name="first_actor_ref")
-            first_op_id, first_handle = _validate_locked_operator_rows(
-                prelocked_first_rows, field_name="first_actor_ref"
+            first_op_id, first_handle = _validate_persisted_signer_row(
+                locked_op_rows,
+                expected_operator_id=record.first_operator_id,
+                expected_handle=record.first_actor_ref,
+                field_name="first_actor_ref",
             )
             _assert_operator_role_authorized(
                 conn,
@@ -1358,12 +1628,6 @@ def countersign_dual_control(
                 power_kind=record.power_kind,
                 zone=record.zone,
             )
-            if validate_request_id(first_op_id) != validate_request_id(
-                record.first_operator_id
-            ):
-                raise PermissionError(
-                    "initiating operator identity changed after initiation"
-                )
             if record.power_kind == POWER_PRIVILEGED_CAPABILITY_GRANT:
                 _verify_capability_grant_policy(
                     conn,
@@ -1676,23 +1940,31 @@ def _require_dual_control_in_tx(
     power_kind: str,
     target_ref: str,
     action_payload: Mapping[str, Any],
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
 ) -> DualControlRequest:
     """Read-only verification of a countersigned grant INSIDE a caller's open
-    `READ COMMITTED` transaction (no consumption)."""
+    `READ COMMITTED` transaction (acquires `FOR SHARE` on the request row so
+    concurrent revocation/consumption blocks until the guarded tx ends).
+
+    When `now is None`, evaluates `SELECT clock_timestamp()` STRICTLY AFTER
+    acquiring `dual_control_requests FOR SHARE`, `spine.operators ORDER BY
+    operator_id ASC FOR SHARE`, and `LOCK TABLE spine.operator_roles IN SHARE
+    MODE`, so grants expiring across lock waits fail closed.
+    """
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
-    now_utc = validate_clock(now)
-    expected_commitment = compute_action_commitment(
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
+    cleaned_payload, payload_json = _materialize_action_payload(action_payload)
+    expected_commitment = _compute_commitment_from_canonical(
         tenant_id=tenant_id,
         power_kind=power_kind,
         target_ref=target_ref,
-        action_payload=action_payload,
-        zone=zone,
+        validated_zone=zone,
+        payload_json=payload_json,
     )
     _assert_in_transaction_contract(conn)
 
@@ -1700,19 +1972,30 @@ def _require_dual_control_in_tx(
         assert_session_tenant(cur, tenant_id)
         cur.execute(
             "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
-            "WHERE tenant_id = %s AND request_id = %s",
+            "WHERE tenant_id = %s AND request_id = %s FOR SHARE",
             (tenant_id, request_id),
         )
         row = cur.fetchone()
     if row is None:
         raise ValueError("dual-control request not found in this tenant")
     record = _row_to_request(row)
-    if _is_global_send_freeze_target(target_ref, action_payload) or _is_global_send_freeze_target(
+    if _is_global_send_freeze_target(target_ref, cleaned_payload) or _is_global_send_freeze_target(
         record.target_ref, record.action_payload
     ):
         _require_platform_role_for_global_freeze(
             conn, action="_require_dual_control_in_tx"
         )
+    locked_op_rows, _ce, _eu, prelocked_grantee_rows = _collect_and_lock_record_operators(
+        conn,
+        tenant_id=tenant_id,
+        record=record,
+        executor=None,
+    )
+    _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    if now_utc is None:
+        with conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            now_utc = validate_clock(cur.fetchone()[0])
     _verify_countersigned_record(
         conn,
         record=record,
@@ -1722,7 +2005,9 @@ def _require_dual_control_in_tx(
         expected_commitment=expected_commitment,
         zone=zone,
         now_utc=now_utc,
-        lock_roles=True,
+        lock_roles=False,
+        prelocked_operator_rows=locked_op_rows,
+        prelocked_grantee_rows=prelocked_grantee_rows,
     )
     return record
 
@@ -1736,29 +2021,36 @@ def _require_dual_control_with_executor(
     target_ref: str,
     action_payload: Mapping[str, Any],
     executed_by_ref: str,
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
     require_human_executor: bool = False,
 ) -> DualControlRequest:
     """Read-only (`consume=False`) verification of BOTH a countersigned grant
     AND its executing actor inside ONE `READ COMMITTED` transaction, preserving
-    the strict acyclic lock order `dual_control_requests -> operators -> operator_roles`."""
+    the strict acyclic lock order `dual_control_requests -> operators -> operator_roles`.
+
+    When `now is None`, evaluates `SELECT clock_timestamp()` STRICTLY AFTER
+    acquiring all three locks inside the transaction (and AFTER checking
+    `_assert_connection_contract(conn)`, keeping `autocommit=False, IDLE` safe).
+    """
+    _validate_bool(require_human_executor, field_name="require_human_executor")
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
     executor = validate_target_ref(executed_by_ref)
-    now_utc = validate_clock(now)
-    expected_commitment = compute_action_commitment(
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
+    cleaned_payload, payload_json = _materialize_action_payload(action_payload)
+    expected_commitment = _compute_commitment_from_canonical(
         tenant_id=tenant_id,
         power_kind=power_kind,
         target_ref=target_ref,
-        action_payload=action_payload,
-        zone=zone,
+        validated_zone=zone,
+        payload_json=payload_json,
     )
     _assert_connection_contract(conn)
-    if _is_global_send_freeze_target(target_ref, action_payload):
+    if _is_global_send_freeze_target(target_ref, cleaned_payload):
         _require_platform_role_for_global_freeze(
             conn, action="_require_dual_control_with_executor"
         )
@@ -1769,7 +2061,7 @@ def _require_dual_control_with_executor(
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
-                "WHERE tenant_id = %s AND request_id = %s",
+                "WHERE tenant_id = %s AND request_id = %s FOR SHARE",
                 (tenant_id, request_id),
             )
             row = cur.fetchone()
@@ -1780,14 +2072,27 @@ def _require_dual_control_with_executor(
             _require_platform_role_for_global_freeze(
                 conn, action="_require_dual_control_with_executor"
             )
-        actor_type, actor_ref = _resolve_executor_actor(
-            conn,
-            tenant_id=tenant_id,
-            executor=executor,
-            power_kind=None,
-            require_human=require_human_executor,
-            lock_roles=False,
+        locked_op_rows, canon_exec, exec_uuid, prelocked_grantee_rows = (
+            _collect_and_lock_record_operators(
+                conn,
+                tenant_id=tenant_id,
+                record=record,
+                executor=executor,
+            )
         )
+        assert canon_exec is not None
+        actor_type, actor_ref = _resolve_executor_from_locked_rows(
+            locked_op_rows,
+            executor=executor,
+            canonical_ref=canon_exec,
+            as_uuid=exec_uuid,
+            require_human=require_human_executor,
+        )
+        _lock_operator_roles_share(conn, tenant_id=tenant_id)
+        if now_utc is None:
+            with conn.cursor() as cur:
+                cur.execute("SELECT clock_timestamp()")
+                now_utc = validate_clock(cur.fetchone()[0])
         _verify_countersigned_record(
             conn,
             record=record,
@@ -1797,7 +2102,9 @@ def _require_dual_control_with_executor(
             expected_commitment=expected_commitment,
             zone=zone,
             now_utc=now_utc,
-            lock_roles=True,
+            lock_roles=False,
+            prelocked_operator_rows=locked_op_rows,
+            prelocked_grantee_rows=prelocked_grantee_rows,
         )
         if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
             with conn.cursor() as cur:
@@ -1824,15 +2131,16 @@ def require_dual_control(
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
     now_utc = validate_clock(now)
-    expected_commitment = compute_action_commitment(
+    cleaned_payload, payload_json = _materialize_action_payload(action_payload)
+    expected_commitment = _compute_commitment_from_canonical(
         tenant_id=tenant_id,
         power_kind=power_kind,
         target_ref=target_ref,
-        action_payload=action_payload,
-        zone=zone,
+        validated_zone=zone,
+        payload_json=payload_json,
     )
     _assert_connection_contract(conn)
-    if _is_global_send_freeze_target(target_ref, action_payload):
+    if _is_global_send_freeze_target(target_ref, cleaned_payload):
         _require_platform_role_for_global_freeze(conn, action="require_dual_control")
 
     with conn.transaction():
@@ -1841,7 +2149,7 @@ def require_dual_control(
             assert_session_tenant(cur, tenant_id)
             cur.execute(
                 "SELECT " + _SELECT_COLUMNS + " FROM spine.dual_control_requests "
-                "WHERE tenant_id = %s AND request_id = %s",
+                "WHERE tenant_id = %s AND request_id = %s FOR SHARE",
                 (tenant_id, request_id),
             )
             row = cur.fetchone()
@@ -1850,6 +2158,15 @@ def require_dual_control(
         record = _row_to_request(row)
         if _is_global_send_freeze_target(record.target_ref, record.action_payload):
             _require_platform_role_for_global_freeze(conn, action="require_dual_control")
+        locked_op_rows, _ce, _eu, prelocked_grantee_rows = (
+            _collect_and_lock_record_operators(
+                conn,
+                tenant_id=tenant_id,
+                record=record,
+                executor=None,
+            )
+        )
+        _lock_operator_roles_share(conn, tenant_id=tenant_id)
         _verify_countersigned_record(
             conn,
             record=record,
@@ -1859,7 +2176,9 @@ def require_dual_control(
             expected_commitment=expected_commitment,
             zone=zone,
             now_utc=now_utc,
-            lock_roles=True,
+            lock_roles=False,
+            prelocked_operator_rows=locked_op_rows,
+            prelocked_grantee_rows=prelocked_grantee_rows,
         )
     return record
 
@@ -1897,7 +2216,7 @@ def _consume_dual_control_in_tx(
     target_ref: str,
     action_payload: Mapping[str, Any],
     executed_by_ref: str,
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
     require_human_executor: bool = False,
 ) -> DualControlRequest:
@@ -1905,25 +2224,32 @@ def _consume_dual_control_in_tx(
     `with conn.transaction():` block so consumption, `spine.event_staging`, and
     the guarded domain action commit or roll back atomically together.
 
+    When `now is None`, evaluates `SELECT clock_timestamp()` STRICTLY AFTER
+    acquiring `dual_control_requests FOR UPDATE`, `spine.operators ORDER BY
+    operator_id ASC FOR SHARE`, and `LOCK TABLE spine.operator_roles IN SHARE
+    MODE`, so grants that expire during lock waits are refused fail-closed.
+
     The wired door MUST call `_assert_connection_contract(conn)` before opening
     `with conn.transaction():` and then call this helper inside that transaction.
     """
+    _validate_bool(require_human_executor, field_name="require_human_executor")
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
     executor = validate_target_ref(executed_by_ref)
-    now_utc = validate_clock(now)
-    expected_commitment = compute_action_commitment(
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
+    cleaned_payload, payload_json = _materialize_action_payload(action_payload)
+    expected_commitment = _compute_commitment_from_canonical(
         tenant_id=tenant_id,
         power_kind=power_kind,
         target_ref=target_ref,
-        action_payload=action_payload,
-        zone=zone,
+        validated_zone=zone,
+        payload_json=payload_json,
     )
     _assert_in_transaction_contract(conn)
-    if _is_global_send_freeze_target(target_ref, action_payload):
+    if _is_global_send_freeze_target(target_ref, cleaned_payload):
         _require_platform_role_for_global_freeze(conn, action="consume_dual_control")
 
     with conn.cursor() as cur:
@@ -1939,18 +2265,30 @@ def _consume_dual_control_in_tx(
     record = _row_to_request(row)
     if _is_global_send_freeze_target(record.target_ref, record.action_payload):
         _require_platform_role_for_global_freeze(conn, action="consume_dual_control")
-    # Lock executor row in `spine.operators FOR SHARE` BEFORE taking
-    # `LOCK TABLE spine.operator_roles IN SHARE MODE` inside
-    # `_verify_countersigned_record` so every mutator follows one strict
-    # acyclic lock order: `dual_control_requests -> operators -> operator_roles`.
-    actor_type, actor_ref = _resolve_executor_actor(
-        conn,
-        tenant_id=tenant_id,
-        executor=executor,
-        power_kind=None,
-        require_human=require_human_executor,
-        lock_roles=False,
+    # Strict acyclic lock order: `dual_control_requests FOR UPDATE` ->
+    # ONE `spine.operators ORDER BY operator_id ASC FOR SHARE` ->
+    # `LOCK TABLE spine.operator_roles IN SHARE MODE` -> post-lock `clock_timestamp()`.
+    locked_op_rows, canon_exec, exec_uuid, prelocked_grantee_rows = (
+        _collect_and_lock_record_operators(
+            conn,
+            tenant_id=tenant_id,
+            record=record,
+            executor=executor,
+        )
     )
+    assert canon_exec is not None
+    actor_type, actor_ref = _resolve_executor_from_locked_rows(
+        locked_op_rows,
+        executor=executor,
+        canonical_ref=canon_exec,
+        as_uuid=exec_uuid,
+        require_human=require_human_executor,
+    )
+    _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    if now_utc is None:
+        with conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            now_utc = validate_clock(cur.fetchone()[0])
     _verify_countersigned_record(
         conn,
         record=record,
@@ -1960,7 +2298,9 @@ def _consume_dual_control_in_tx(
         expected_commitment=expected_commitment,
         zone=zone,
         now_utc=now_utc,
-        lock_roles=True,
+        lock_roles=False,
+        prelocked_operator_rows=locked_op_rows,
+        prelocked_grantee_rows=prelocked_grantee_rows,
     )
     if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
         with conn.cursor() as cur:
@@ -2001,27 +2341,23 @@ def consume_dual_control(
     target_ref: str,
     action_payload: Mapping[str, Any],
     executed_by_ref: str,
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
+    require_human_executor: bool = False,
 ) -> DualControlRequest:
     """Atomically verify and consume a countersigned dual-control authorization (single-use)."""
+    _validate_bool(require_human_executor, field_name="require_human_executor")
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
     power_kind = validate_power_kind(power_kind)
     target_ref = validate_target_ref(target_ref)
     zone = _check_zone_for_power(power_kind, zone)
     executor = validate_target_ref(executed_by_ref)
-    now_utc = validate_clock(now)
-    # Validate payload commitment before opening a transaction
-    compute_action_commitment(
-        tenant_id=tenant_id,
-        power_kind=power_kind,
-        target_ref=target_ref,
-        action_payload=action_payload,
-        zone=zone,
-    )
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
+    # Materialize payload ONCE before opening a transaction
+    cleaned_payload, _payload_json = _materialize_action_payload(action_payload)
     _assert_connection_contract(conn)
-    if _is_global_send_freeze_target(target_ref, action_payload):
+    if _is_global_send_freeze_target(target_ref, cleaned_payload):
         _require_platform_role_for_global_freeze(conn, action="consume_dual_control")
 
     with conn.transaction():
@@ -2031,10 +2367,11 @@ def consume_dual_control(
             request_id=request_id,
             power_kind=power_kind,
             target_ref=target_ref,
-            action_payload=action_payload,
+            action_payload=cleaned_payload,
             executed_by_ref=executor,
             now=now_utc,
             zone=zone,
+            require_human_executor=require_human_executor,
         )
 
 
@@ -2077,7 +2414,7 @@ def _load_and_validate_consumed_over_cap_record(
     request_id: str,
     target_ref: str,
     expected_commitment: bytes,
-    now_utc: datetime,
+    now_utc: datetime | None,
 ) -> DualControlRequest:
     """Load one consumed `over_cap_send` request and validate all row-level
     shape, commitment, causal-timestamp, expiry, and distinct-actor invariants
@@ -2122,10 +2459,11 @@ def _load_and_validate_consumed_over_cap_record(
     validate_visible_reason(record.second_reason, field_name="second_reason")
     if record.countersigned_at is None or record.consumed_at is None:
         raise ValueError("dual-control consumed request is missing timestamps")
-    if now_utc < record.consumed_at or now_utc < record.countersigned_at:
-        raise ValueError("dual-control verification timestamp precedes consumption")
-    if now_utc >= record.expires_at:
-        raise PermissionError("dual-control request has expired")
+    if now_utc is not None:
+        if now_utc < record.consumed_at or now_utc < record.countersigned_at:
+            raise ValueError("dual-control verification timestamp precedes consumption")
+        if now_utc >= record.expires_at:
+            raise PermissionError("dual-control request has expired")
     if record.second_actor_ref is None or record.second_operator_id is None:
         raise PermissionError("dual-control request is missing countersigner identity")
 
@@ -2146,7 +2484,7 @@ def _verify_consumed_over_cap_send_body(
     request_id: str,
     target_ref: str,
     expected_commitment: bytes,
-    now_utc: datetime,
+    now_utc: datetime | None,
 ) -> DualControlRequest:
     record = _load_and_validate_consumed_over_cap_record(
         conn,
@@ -2156,23 +2494,35 @@ def _verify_consumed_over_cap_send_body(
         expected_commitment=expected_commitment,
         now_utc=now_utc,
     )
-    first_op_id, first_handle = _resolve_active_operator(
+    assert record.second_actor_ref is not None and record.second_operator_id is not None
+    locked_rows = _lock_operators_for_share(
         conn,
         tenant_id=tenant_id,
-        actor_ref=record.first_actor_ref,
+        handles_lower=(),
+        operator_ids=(record.first_operator_id, record.second_operator_id),
+    )
+    _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    if now_utc is None:
+        with conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            now_utc = validate_clock(cur.fetchone()[0])
+        assert record.consumed_at is not None and record.countersigned_at is not None
+        if now_utc < record.consumed_at or now_utc < record.countersigned_at:
+            raise ValueError("dual-control verification timestamp precedes consumption")
+        if now_utc >= record.expires_at:
+            raise PermissionError("dual-control request has expired")
+    first_op_id, first_handle = _validate_persisted_signer_row(
+        locked_rows,
+        expected_operator_id=record.first_operator_id,
+        expected_handle=record.first_actor_ref,
         field_name="first_actor_ref",
     )
-    second_op_id, second_handle = _resolve_active_operator(
-        conn,
-        tenant_id=tenant_id,
-        actor_ref=record.second_actor_ref,
+    second_op_id, second_handle = _validate_persisted_signer_row(
+        locked_rows,
+        expected_operator_id=record.second_operator_id,
+        expected_handle=record.second_actor_ref,
         field_name="second_actor_ref",
     )
-    if (
-        validate_request_id(first_op_id) != validate_request_id(record.first_operator_id)
-        or validate_request_id(second_op_id) != validate_request_id(record.second_operator_id)
-    ):
-        raise PermissionError("operator directory identity changed after signing")
     _assert_distinct_actors(
         first_actor_ref=first_handle,
         first_operator_id=first_op_id,
@@ -2180,7 +2530,6 @@ def _verify_consumed_over_cap_send_body(
         second_operator_id=second_op_id,
         act_name="authorize",
     )
-    _lock_operator_roles_share(conn, tenant_id=tenant_id)
     _assert_operator_role_authorized(
         conn,
         tenant_id=tenant_id,
@@ -2206,19 +2555,18 @@ def _verify_any_consumed_over_cap_send_in_tx(
     notice_id: str,
     recipient_count: int,
     artifact_hash: bytes | bytearray | memoryview | str,
-    now: datetime,
+    now: datetime | None = None,
 ) -> DualControlRequest:
     """Two-phase multi-candidate sibling of `_verify_consumed_over_cap_send_in_tx`.
 
-    Preserves the strict canonical lock order (`spine.operators FOR SHARE` in
-    ascending `operator_id` order BEFORE a single `LOCK TABLE
-    spine.operator_roles IN SHARE MODE`) across all candidate consumed grants,
-    so a candidate whose active signer lost its `approver` role never leaves
-    `spine.operator_roles` locked before a later candidate acquires
-    `spine.operators FOR SHARE` (prevents 40P01 AB-BA deadlocks).
+    Preserves the strict canonical lock order (ONE `spine.operators ORDER BY
+    operator_id ASC FOR SHARE` query across all candidate persisted signers by
+    exact `operator_id`, strictly BEFORE a single `LOCK TABLE
+    spine.operator_roles IN SHARE MODE`), preventing both 40P01 AB-BA deadlocks
+    and case-variant seat bricking.
     """
     tenant_id = validate_tenant_id(tenant_id)
-    now_utc = validate_clock(now)
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
     target_ref, payload = build_over_cap_send_payload(
         notice_id=notice_id,
         recipient_count=recipient_count,
@@ -2256,67 +2604,55 @@ def _verify_any_consumed_over_cap_send_in_tx(
             raise last_exc
         raise PermissionError("no consumed over_cap_send dual-control candidates")
 
-    # Phase 1b: acquire `spine.operators FOR SHARE` across ALL distinct signers
-    # in canonical ascending `operator_id` order, strictly BEFORE taking
+    # Phase 1b: acquire ONE ordered `spine.operators ORDER BY operator_id ASC
+    # FOR SHARE` lock across ALL persisted signer UUIDs strictly BEFORE taking
     # `LOCK TABLE spine.operator_roles IN SHARE MODE`.
-    distinct_signers: dict[tuple[str, str], tuple[str, str]] = {}
+    all_signer_ids: list[str] = []
     for rec in shape_ok:
-        for actor_ref, op_id_raw, fname in (
-            (rec.first_actor_ref, rec.first_operator_id, "first_actor_ref"),
-            (rec.second_actor_ref, rec.second_operator_id, "second_actor_ref"),
-        ):
-            assert actor_ref is not None and op_id_raw is not None
-            canon_op_id = validate_request_id(op_id_raw)
-            canon_ref = canonicalize_actor_ref(actor_ref, field_name=fname)
-            key = (canon_op_id, canon_ref)
-            if key not in distinct_signers:
-                distinct_signers[key] = (actor_ref, fname)
+        assert rec.second_operator_id is not None
+        all_signer_ids.append(validate_request_id(rec.first_operator_id))
+        all_signer_ids.append(validate_request_id(rec.second_operator_id))
+    locked_rows = _lock_operators_for_share(
+        conn,
+        tenant_id=tenant_id,
+        handles_lower=(),
+        operator_ids=all_signer_ids,
+    )
 
-    resolved_ops: dict[tuple[str, str], tuple[str, str] | Exception] = {}
-    for key in sorted(distinct_signers):
-        actor_ref, fname = distinct_signers[key]
-        try:
-            resolved_ops[key] = _resolve_active_operator(
-                conn,
-                tenant_id=tenant_id,
-                actor_ref=actor_ref,
-                field_name=fname,
-            )
-        except (ValueError, PermissionError) as exc:
-            resolved_ops[key] = exc
+    # Phase 2: acquire `LOCK TABLE spine.operator_roles IN SHARE MODE` ONCE,
+    # strictly after `spine.operators FOR SHARE`, then evaluate post-lock
+    # `clock_timestamp()` (if `now is None`) and verify signers/roles in
+    # original candidate priority order.
+    _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    if now_utc is None:
+        with conn.cursor() as cur:
+            cur.execute("SELECT clock_timestamp()")
+            now_utc = validate_clock(cur.fetchone()[0])
 
-    phase2_candidates: list[tuple[DualControlRequest, str, str]] = []
     for rec in shape_ok:
-        assert rec.second_actor_ref is not None and rec.second_operator_id is not None
-        first_op_expected = validate_request_id(rec.first_operator_id)
-        second_op_expected = validate_request_id(rec.second_operator_id)
-        first_key = (
-            first_op_expected,
-            canonicalize_actor_ref(rec.first_actor_ref, field_name="first_actor_ref"),
+        assert (
+            rec.second_actor_ref is not None
+            and rec.second_operator_id is not None
+            and rec.consumed_at is not None
+            and rec.countersigned_at is not None
         )
-        second_key = (
-            second_op_expected,
-            canonicalize_actor_ref(rec.second_actor_ref, field_name="second_actor_ref"),
-        )
-        first_res = resolved_ops[first_key]
-        if isinstance(first_res, Exception):
-            last_exc = first_res
-            continue
-        second_res = resolved_ops[second_key]
-        if isinstance(second_res, Exception):
-            last_exc = second_res
-            continue
-        first_op_id, first_handle = first_res
-        second_op_id, second_handle = second_res
-        if (
-            validate_request_id(first_op_id) != first_op_expected
-            or validate_request_id(second_op_id) != second_op_expected
-        ):
-            last_exc = PermissionError(
-                "operator directory identity changed after signing"
-            )
-            continue
         try:
+            if now_utc < rec.consumed_at or now_utc < rec.countersigned_at:
+                raise ValueError("dual-control verification timestamp precedes consumption")
+            if now_utc >= rec.expires_at:
+                raise PermissionError("dual-control request has expired")
+            first_op_id, first_handle = _validate_persisted_signer_row(
+                locked_rows,
+                expected_operator_id=rec.first_operator_id,
+                expected_handle=rec.first_actor_ref,
+                field_name="first_actor_ref",
+            )
+            second_op_id, second_handle = _validate_persisted_signer_row(
+                locked_rows,
+                expected_operator_id=rec.second_operator_id,
+                expected_handle=rec.second_actor_ref,
+                field_name="second_actor_ref",
+            )
             _assert_distinct_actors(
                 first_actor_ref=first_handle,
                 first_operator_id=first_op_id,
@@ -2324,21 +2660,6 @@ def _verify_any_consumed_over_cap_send_in_tx(
                 second_operator_id=second_op_id,
                 act_name="authorize",
             )
-        except (ValueError, PermissionError) as exc:
-            last_exc = exc
-            continue
-        phase2_candidates.append((rec, first_handle, second_handle))
-
-    if not phase2_candidates:
-        assert last_exc is not None
-        raise last_exc
-
-    # Phase 2: acquire `LOCK TABLE spine.operator_roles IN SHARE MODE` ONCE,
-    # strictly after all `spine.operators FOR SHARE` locks, and verify roles in
-    # original candidate priority order.
-    _lock_operator_roles_share(conn, tenant_id=tenant_id)
-    for rec, first_handle, second_handle in phase2_candidates:
-        try:
             _assert_operator_role_authorized(
                 conn,
                 tenant_id=tenant_id,
@@ -2368,13 +2689,13 @@ def _verify_consumed_over_cap_send_in_tx(
     notice_id: str,
     recipient_count: int,
     artifact_hash: bytes | bytearray | memoryview | str,
-    now: datetime,
+    now: datetime | None = None,
 ) -> DualControlRequest:
     """In-transaction sibling of `verify_consumed_over_cap_send` for doors
     already inside `with conn.transaction():` (e.g. `dispatch.verify_hold_epoch`)."""
     tenant_id = validate_tenant_id(tenant_id)
     request_id = validate_request_id(request_id)
-    now_utc = validate_clock(now)
+    now_utc: datetime | None = validate_clock(now) if now is not None else None
     target_ref, payload = build_over_cap_send_payload(
         notice_id=notice_id,
         recipient_count=recipient_count,
@@ -2491,10 +2812,11 @@ def authorize_over_cap_send(
     recipient_count: int,
     artifact_hash: bytes | bytearray | memoryview | str,
     executed_by_ref: str,
-    now: datetime,
+    now: datetime | None = None,
     zone: str | None = None,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_over_cap_send_payload(
         notice_id=notice_id,
         recipient_count=recipient_count,
@@ -2584,6 +2906,7 @@ def authorize_structural_graph_edit(
     now: datetime,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_structural_graph_edit_payload(
         graph_id=graph_id,
         release_hash=release_hash,
@@ -2678,6 +3001,7 @@ def authorize_bulk_person_export(
     now: datetime,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_bulk_person_export_payload(
         export_scope=export_scope,
         subject_count=subject_count,
@@ -2722,7 +3046,7 @@ def build_privileged_capability_grant_payload(
     handle/capability names can never collide.
     """
     canonical_grantee = canonicalize_actor_ref(grantee_ref, field_name="grantee_ref")
-    if not isinstance(capability_name, str):
+    if type(capability_name) is not str:
         raise ValueError("capability_name must be a non-empty string")
     _assert_no_forbidden_chars(capability_name, field_name="capability_name")
     if not _CAPABILITY_RE.fullmatch(capability_name):
@@ -2795,6 +3119,7 @@ def authorize_privileged_capability_grant(
     now: datetime,
     consume: bool = True,
 ) -> DualControlRequest:
+    _validate_bool(consume, field_name="consume")
     target_ref, payload = build_privileged_capability_grant_payload(
         grantee_ref=grantee_ref,
         capability_name=capability_name,

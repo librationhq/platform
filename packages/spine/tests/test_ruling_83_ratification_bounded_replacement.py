@@ -32,10 +32,12 @@ Kill table (each claim and the mutation that turns its witness red):
      `extra="forbid"`, widening `urgency` from U4's closed `Literal` to `str`,
      defaulting `safety_adjacent`, or stripping whitespace from `reason` fails
      `Ruling83OfflineContract.test_ratify_request_model_forbids_backdating_and_body_actor`.
-  3. Empty/invisible judgment refused before DB access:
+  3. Empty/invisible judgment refused before card/event/staging DB access:
      Accepting blank/zero-width `actor_ref`, `reason`, `entity_ref`, or
      `issue_class`, accepting an urgency outside U4's closed vocabulary, or
-     opening a DB transaction/cursor prior to validation fails
+     executing any non-tenancy SQL prior to validation (`_FailIfTouchedConn`
+     permits only `SELECT spine.current_tenant()` for tenancy-first `#3319`)
+     fails
      `Ruling83OfflineContract.test_ratify_refuses_blank_invisible_or_invalid_inputs_before_db`.
   4. In-triage bounded current replacement end-to-end via
      `POST /api/console/cards/{card_id}/ratify`:
@@ -100,13 +102,32 @@ PW = "meridian-sandbox"
 
 
 class _FailIfTouchedConn:
-    """Stub connection that fails immediately if validation touches the DB."""
+    """Stub connection that serves only `SELECT spine.current_tenant()` for
+    tenancy-first enforcement (#3319) and fails immediately if any card/event/
+    staging query or write executes before input validation completes."""
 
+    @contextlib.contextmanager
     def transaction(self):
-        raise AssertionError("ratify() opened a DB transaction before validating inputs")
+        yield
 
     def cursor(self):
-        raise AssertionError("ratify() opened a DB cursor before validating inputs")
+        return self
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def execute(self, sql: str, params=()):
+        if " ".join(sql.split()) == "SELECT spine.current_tenant()":
+            return self
+        raise AssertionError(
+            f"ratify() executed non-tenancy SQL before validating inputs: {sql!r}"
+        )
+
+    def fetchone(self):
+        return (TENANT,)
 
 
 class Ruling83OfflineContract(unittest.TestCase):

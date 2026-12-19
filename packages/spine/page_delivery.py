@@ -135,12 +135,14 @@ from __future__ import annotations
 
 import contextlib
 import json
+import math
 import re
 import time
 import uuid
 from datetime import timedelta
 
 import psycopg
+from psycopg.pq import TransactionStatus as _PgTransactionStatus
 
 from packages.spine.appeal import _NON_CONTESTED_ACTS
 from packages.spine.escalation import APPEAL_KIND
@@ -154,9 +156,57 @@ from packages.spine.paging import (
 )
 from packages.spine.reasons import (
     has_visible_character,
+    require_canonical_uuid,
     require_visible_single_line,
 )
 from packages.spine.tenancy import assert_session_tenant
+
+_TX_IDLE = _PgTransactionStatus.IDLE
+_TX_INTRANS = _PgTransactionStatus.INTRANS
+
+
+@contextlib.contextmanager
+def _read_snapshot(conn):
+    """Run pre-loop selection queries inside ONE atomic snapshot without
+    leaking an uncommitted ``INTRANS`` that would downgrade subsequent
+    per-page ``conn.transaction()`` calls into uncommitted savepoints (#3291).
+
+    - ``closed is True`` or live psycopg status outside ``IDLE``/``INTRANS``
+      (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
+    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
+      ``IDLE`` on success, empty result, or exception.
+    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
+      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Offline test doubles (including ``MagicMock``) whose
+      ``conn.info.transaction_status`` is not a real
+      ``psycopg.pq.TransactionStatus``: runs directly on ``conn``.
+    """
+    if getattr(conn, "closed", False) is True:
+        raise RuntimeError("page delivery read refused: connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if not isinstance(tx_status, _PgTransactionStatus):
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False) is True:
+            yield
+            return
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        "page delivery read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
 
 #: PROVISIONAL (ruling 72; exchange/PROVISIONAL_SETTINGS.md, PS-117): the
 #: span after which a send with no recorded answer is declared unknown.
@@ -207,7 +257,12 @@ class Judgment:
 
     def judge(self, wire_seconds: float, answered: bool) -> None:
         """One try's wire time, and whether it got a yes or a no."""
-        if not answered and wire_seconds >= WIRE_BOUND:
+        if answered is True:
+            return
+        if (type(wire_seconds) not in (int, float)
+                or not math.isfinite(wire_seconds)
+                or wire_seconds < 0
+                or wire_seconds >= WIRE_BOUND):
             self.found = True
 
 
@@ -288,10 +343,11 @@ def beat(conn, *, tenant_id: str, wire, now=None, judgment=None) -> dict:
 
     ponytail: `now` is accepted; PG-1 reads only
     the database clock."""
-    wire_name = _wire_name(wire) if wire is not None else None
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     _connection(conn)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+    wire_name = _wire_name(wire) if wire is not None else None
     with conn.cursor() as cur:
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s", (tenant_id,))
@@ -377,17 +433,19 @@ def escalate_due(conn, *, tenant_id: str, out=None) -> dict:
     """Every unanswered page with a stale seal and no escalation row moves
     to `backup` or `manual_required`, each page in its own transaction.
     The seal's `cascade` decides whether; the newest roster decides who."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     out = _counts() if out is None else out
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT p.page_id FROM spine.pages p "
-            "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
-            "  AND p.stale_sealed_at IS NOT NULL "
-            "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
-            "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
-            "ORDER BY p.stale_sealed_at, p.page_id", (tenant_id, tenant_id))
-        due = [r[0] for r in cur.fetchall()]
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT p.page_id FROM spine.pages p "
+                "WHERE p.tenant_id = %s AND p.acked_at IS NULL "
+                "  AND p.stale_sealed_at IS NOT NULL "
+                "  AND NOT EXISTS (SELECT 1 FROM spine.page_deliveries d "
+                "    WHERE d.tenant_id = %s AND d.page_id = p.page_id) "
+                "ORDER BY p.stale_sealed_at, p.page_id", (tenant_id, tenant_id))
+            due = [r[0] for r in cur.fetchall()]
     for page_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
@@ -525,19 +583,21 @@ def expire_backups(conn, *, tenant_id: str, out=None) -> dict:
     """A backup whose deadline passed unanswered moves to
     `manual_required`, stamped at the stored deadline, each page in its
     own transaction."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     out = _counts() if out is None else out
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT d.page_id FROM spine.page_deliveries d "
-            "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
-            "  AND p.page_id = d.page_id "
-            "WHERE d.tenant_id = %s AND p.tenant_id = %s "
-            "  AND d.phase = 'backup' "
-            "  AND d.backup_deadline <= clock_timestamp() "
-            "  AND p.acked_at IS NULL "
-            "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
-        due = [r[0] for r in cur.fetchall()]
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT d.page_id FROM spine.page_deliveries d "
+                "JOIN spine.pages p ON p.tenant_id = d.tenant_id "
+                "  AND p.page_id = d.page_id "
+                "WHERE d.tenant_id = %s AND p.tenant_id = %s "
+                "  AND d.phase = 'backup' "
+                "  AND d.backup_deadline <= clock_timestamp() "
+                "  AND p.acked_at IS NULL "
+                "ORDER BY d.backup_deadline, d.page_id", (tenant_id, tenant_id))
+            due = [r[0] for r in cur.fetchall()]
     for page_id in due:
         try:
             with conn.transaction(), conn.cursor() as cur:
@@ -574,45 +634,49 @@ def record_manual_fallback(conn, *, tenant_id: str, page_id: str,
     the caller's witnessed handle, never a body field.
 
     Every refusal writes nothing. It raises:
-    - `ValueError` when `actor_ref` (or `reached_ref`, when provided) is not
-      an exact `str`, has no visible character, or carries C0/C1/DEL control
-      characters, Unicode line/paragraph separators, 0109 bidi controls, or
-      lone UTF-16 surrogates, before it reads anything;
+    - `ValueError` when `tenant_id` is not a canonical UUID, before touching
+      the database;
     - the tenancy guard's `ValueError` when this session's tenant is
-      unreadable, unset, or not `tenant_id`;
+      unreadable, unset, or not `tenant_id`, before secondary input checks;
+    - `ValueError` (never `ManualFallbackRefused`) when `actor_ref` (or
+      `reached_ref`, when provided) is not an exact `str`, has no visible
+      character, or carries C0/C1/DEL control characters, Unicode
+      line/paragraph separators, 0109 bidi controls, or lone UTF-16
+      surrogates, or when `page_id` is not a valid UUID;
     - `ManualFallbackRefused` (a `ValueError`) when the page has no
       escalation row, is not yet manual-due, is answered, or already
       has a record. The one-record key decides the last, at the INSERT,
       so a record that committed while this call waited on the page's row
       lock is refused here too, never let out as a key error;
     - the database's own error, unchanged, for an argument psycopg can
-      send but the schema refuses: an outcome outside the three, a
+      send but the schema refuses: an outcome outside the three, or a
       `reached_ref` out of shape or given with another outcome (or missing
-      with `reached`), or a `page_id` that is not a uuid. The route's model
-      and path type refuse each of these first;
-    - psycopg's or Python's own error for a `page_id` or `outcome` that is
-      text psycopg cannot send, raised in the client at the statement that
-      carries it, before that statement is sent: `psycopg.DataError` for
-      text with a NUL character, and `UnicodeEncodeError` for text that is
-      not valid Unicode, such as a lone surrogate. `UnicodeEncodeError` is a
-      `ValueError` but never `ManualFallbackRefused`. A `page_id` meets it
-      at the locked read; `outcome` at the record's INSERT;
+      with `reached`). The route's model and path type refuse each of these
+      first;
+    - psycopg's or Python's own error for an `outcome` that is text psycopg
+      cannot send, raised in the client at the record's INSERT:
+      `psycopg.DataError` for text with a NUL character, and
+      `UnicodeEncodeError` for text that is not valid Unicode, such as a lone
+      surrogate (`UnicodeEncodeError` is a `ValueError` but never
+      `ManualFallbackRefused`);
     - psycopg's own error when the connection or the server fails (a lost
       connection, a cancelled statement), as for any database call;
     - Python's or psycopg's own error for any other argument not of its
       annotated type that psycopg cannot send, raised at the statement that
       carries it."""
-    require_visible_single_line(
-        actor_ref,
-        empty_message=(
-            "recording the manual path needs a named human: an unnamed "
-            "record is the anonymous gravity the console refuses"),
-        field="actor_ref",
-    )
-    if reached_ref is not None:
-        require_visible_single_line(reached_ref, field="reached_ref")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        require_visible_single_line(
+            actor_ref,
+            empty_message=(
+                "recording the manual path needs a named human: an unnamed "
+                "record is the anonymous gravity the console refuses"),
+            field="actor_ref",
+        )
+        if reached_ref is not None:
+            require_visible_single_line(reached_ref, field="reached_ref")
+        page_id = require_canonical_uuid(page_id, field="page_id")
         if _lock_page(cur, tenant_id, page_id) is None:
             raise ManualFallbackRefused(
                 "this page is not waiting for a manual-path record")
@@ -688,6 +752,7 @@ def deliver_due(conn, *, tenant_id: str, wire, out=None, judgment=None) -> dict:
     `_attempt`. Returns the four counts, plus `frozen` and `held` once a
     freeze is read. Every try asks `judgment` first (ONE FINDING PER ROUND);
     None makes one for this call."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     wire_name = _wire_name(wire)
     return _deliver_due(conn, tenant_id=tenant_id, wire=wire,
                         wire_name=wire_name, out=out, judgment=judgment)

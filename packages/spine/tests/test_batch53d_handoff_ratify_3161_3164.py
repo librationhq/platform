@@ -791,12 +791,39 @@ class DisposeNotCampusHarmCorrectionActionRefusedTest(unittest.TestCase):
         self.assertEqual(caught.exception.holds, ("harm_correction",))
 
 
-class _UntouchedConn:
-    """Raises AssertionError if ANY attribute/method is accessed — proves
-    `sweep()` validates `claimant` before touching the connection or DB."""
+class _TenancyOnlySweepConn:
+    """Serves ONLY the tenancy-first entry checks (SHOW transaction_isolation
+    and SELECT spine.current_tenant()) and raises AssertionError on any
+    business SQL, write, or transaction — proves `sweep()` validates `claimant`
+    before any enclosure read, clock read, nomination, or pass work (#3164, #3426)."""
 
-    def __getattr__(self, name):
-        raise AssertionError(f"sweep() touched conn.{name} before validating claimant")
+    def __init__(self, tenant_id: str = TENANT_ID):
+        self.closed = False
+        self.autocommit = True
+        self.isolation_level = psycopg.IsolationLevel.READ_COMMITTED
+        self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+        self._tenant_id = tenant_id
+        self.queries: list[str] = []
+
+    def cursor(self):
+        return nullcontext(self)
+
+    def execute(self, sql: str, params=()):
+        q = " ".join(sql.split())
+        self.queries.append(q)
+        if q == "SHOW transaction_isolation":
+            self._rows = [("read committed",)]
+            return self
+        if q == "SELECT spine.current_tenant()":
+            self._rows = [(self._tenant_id,)]
+            return self
+        raise AssertionError(f"sweep() ran business SQL before validating claimant: {q}")
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+    def transaction(self):
+        raise AssertionError("sweep() opened a transaction before validating claimant")
 
 
 class _StrSubclass(str):
@@ -830,36 +857,49 @@ class HandoffSweepClaimantValidationTest(unittest.TestCase):
         ]
         for label, claimant in bad_claimants:
             with self.subTest(claimant=label):
+                conn = _TenancyOnlySweepConn(TENANT_ID)
                 with self.assertRaises(handoff.HandoffRefused) as caught:
                     handoff.sweep(
-                        _UntouchedConn(),
+                        conn,
                         tenant_id=TENANT_ID,
                         fake=None,
                         claimant=claimant,
                     )
                 self.assertEqual(caught.exception.code, "invalid_body")
                 self.assertEqual(caught.exception.status, 422)
+                self.assertEqual(
+                    conn.queries,
+                    ["SHOW transaction_isolation", "SELECT spine.current_tenant()"],
+                )
                 if isinstance(claimant, str) and len(claimant) > 3:
                     self.assertNotIn(claimant, str(caught.exception))
 
     def test_sweep_admits_valid_single_line_claimant_up_to_128_chars_to_connection_check(self):
-        closed_conn = SimpleNamespace(
-            closed=True,
-            autocommit=True,
-            isolation_level=psycopg.IsolationLevel.READ_COMMITTED,
-            info=SimpleNamespace(transaction_status=TransactionStatus.IDLE),
-        )
+        class _NonFictionalSweepConn(_TenancyOnlySweepConn):
+            def execute(self, sql: str, params=()):
+                q = " ".join(sql.split())
+                if q.startswith("SELECT synthetic FROM spine.tenants"):
+                    self.queries.append(q)
+                    self._rows = [(False,)]
+                    return self
+                return super().execute(sql, params)
+
         for claimant in ("w", "spine.worker:4242", "w" * 128):
             with self.subTest(claimant_len=len(claimant)):
+                conn = _NonFictionalSweepConn(TENANT_ID)
                 with self.assertRaises(handoff.HandoffRefused) as caught:
                     handoff.sweep(
-                        closed_conn,
+                        conn,
                         tenant_id=TENANT_ID,
                         fake=None,
                         claimant=claimant,
                     )
-                # Reached _connection(conn), proving claimant validation passed!
-                self.assertEqual(caught.exception.code, "connection_contract")
+                # Reached _fictional(cur, t), proving claimant validation passed!
+                self.assertEqual(caught.exception.code, "not_fictional")
+                self.assertTrue(
+                    any(q.startswith("SELECT synthetic FROM spine.tenants") for q in conn.queries),
+                    conn.queries,
+                )
 
 
 if __name__ == "__main__":

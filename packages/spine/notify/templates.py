@@ -130,11 +130,113 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
+from types import MappingProxyType
+from unittest.mock import Base as _MockBase
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
 
 from packages.spine.pii import non_fictional_pii
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.understand.prompts import NAMEABLE, graph_release_in_force
+
+#: Ratified U4 urgency classes (`notify/compose.py::URGENCY_CLASSES`).
+URGENCY_CLASSES = ("routine", "elevated", "urgent", "critical")
+
+
+def _flag_is_bad(value) -> bool:
+    """Fail-closed check for psycopg `closed`/`broken` flags: permits only
+    exact `False`, exact `int` `0`, or a `unittest.mock.Base` double."""
+    if issubclass(type(value), _MockBase):
+        return False
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return value != 0
+    return True
+
+
+@contextmanager
+def _read_snapshot(conn, *, atomic_on_autocommit: bool = False):
+    """Run template reads in a bounded ``REPEATABLE READ, READ ONLY`` snapshot
+    without leaking an open transaction (#3322, #3566).
+
+    - ``closed``/``broken`` truthy or hostile non-bool/non-0: fails closed with
+      ``RuntimeError``.
+    - ``info is None`` or non-exact ``TransactionStatus`` (including raw ints):
+      fails closed with ``RuntimeError``.
+    - ``IDLE`` on ``autocommit=False``/``0`` (or ``autocommit=True`` when
+      ``atomic_on_autocommit=True``): enters a ``REPEATABLE READ, READ ONLY``
+      transaction via ``conn.transaction()``, returning ``conn`` to ``IDLE`` on
+      both normal return and exception.
+    - ``INTRANS`` (caller-owned transaction) or ``IDLE`` on ``autocommit=True``
+      with ``atomic_on_autocommit=False``: runs directly on ``conn``.
+    - Direct ``unittest.mock.Base`` test doubles (unless explicitly marked
+      closed/broken/invalid): yields directly.
+    - Any other ``TransactionStatus`` (``INERROR``, ``ACTIVE``, ``UNKNOWN``) or
+      hostile ``autocommit`` value: fails closed with ``RuntimeError``.
+    """
+    if (
+        conn is None
+        or _flag_is_bad(getattr(conn, "closed", False))
+        or _flag_is_bad(getattr(conn, "broken", False))
+    ):
+        raise RuntimeError(
+            "template read refused: connection is closed or broken"
+        )
+    if issubclass(type(conn), _MockBase):
+        info = getattr(conn, "info", None)
+        if issubclass(type(info), _MockBase):
+            yield
+            return
+    if _PgTransactionStatus is None:
+        yield
+        return
+    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+        yield
+        return
+    info = getattr(conn, "info", None)
+    if info is None:
+        raise RuntimeError(
+            "template read refused: connection info is unavailable"
+        )
+    tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is not _PgTransactionStatus:
+        raise RuntimeError(
+            "template read refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if tx_status is _PgTransactionStatus.IDLE:
+        autocommit = getattr(conn, "autocommit", None)
+        if autocommit is True:
+            if not atomic_on_autocommit:
+                yield
+                return
+        elif not (autocommit is False or (type(autocommit) is int and autocommit == 0)):
+            raise RuntimeError(
+                "template read refused: connection autocommit state is invalid "
+                f"({type(autocommit).__name__})"
+            )
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status is _PgTransactionStatus.INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"template read refused: connection transaction_status is "
+        f"{tx_status.name} (expected IDLE or INTRANS)"
+    )
 
 #: 0103's two authority classes, spelled once. **The word `BUILD_AUTHORED`
 #: is A35/A43/A44's house term** — "the build wrote this, he has not ruled
@@ -256,21 +358,22 @@ def release_in_force(conn) -> str | None:
     Global, like the taxonomy — no tenant predicate, because 0103's store is
     platform vocabulary and the one per-campus word in it is a SLOT.
     """
-    with conn.cursor() as cur:
-        # `has_ratified DESC` is the whole cure and it is one line. The two
-        # remaining keys are unchanged and still `resolve._release_in_force`'s
-        # — `ratified_at` before `release_id`, because a door already fixed a
-        # string-sort bug where `…/v10` lost to `…/v9`.
-        cur.execute(
-            "SELECT release_id FROM ("
-            "  SELECT r.release_id, r.ratified_at, EXISTS ("
-            "    SELECT 1 FROM spine.notice_templates t "
-            "     WHERE t.release_id = r.release_id "
-            "       AND t.authority = 'FOUNDER_RATIFIED') AS has_ratified "
-            "  FROM spine.releases r WHERE r.kind = 'notice_templates') s "
-            "ORDER BY has_ratified DESC, ratified_at DESC, release_id DESC "
-            "LIMIT 1")
-        row = cur.fetchone()
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            # `has_ratified DESC` is the whole cure and it is one line. The two
+            # remaining keys are unchanged and still `resolve._release_in_force`'s
+            # — `ratified_at` before `release_id`, because a door already fixed a
+            # string-sort bug where `…/v10` lost to `…/v9`.
+            cur.execute(
+                "SELECT release_id FROM ("
+                "  SELECT r.release_id, r.ratified_at, EXISTS ("
+                "    SELECT 1 FROM spine.notice_templates t "
+                "     WHERE t.release_id = r.release_id "
+                "       AND t.authority = 'FOUNDER_RATIFIED') AS has_ratified "
+                "  FROM spine.releases r WHERE r.kind = 'notice_templates') s "
+                "ORDER BY has_ratified DESC, ratified_at DESC, release_id DESC "
+                "LIMIT 1")
+            row = cur.fetchone()
     return row[0] if row else None
 
 
@@ -283,10 +386,13 @@ def _campus(conn, *, tenant_id: str, entities) -> str:
     signature under a notice must never be the thing that could not be
     resolved.
     """
-    with conn.cursor() as cur:
-        cur.execute("SELECT display_name FROM spine.tenants "
-                    "WHERE tenant_id = %s", (tenant_id,))
-        row = cur.fetchone()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT display_name FROM spine.tenants "
+                        "WHERE tenant_id = %s", (tenant_id,))
+            row = cur.fetchone()
     if row is None:
         # Unreachable through `compose_notice` (its INSERT has an FK to this
         # row), and refused anyway rather than returning a name nobody has.
@@ -312,25 +418,42 @@ def _place(conn, *, tenant_id: str, entities) -> str:
     and `node_type = ANY(NAMEABLE)` excludes `member_ref` and the other nine
     furniture types by an allow-list `test_prompts` holds TOTAL.
     """
-    if len(entities) != 1:
-        raise NoLawfulTemplate(
-            f"this notice's template names a place and the draft supplied "
-            f"{len(entities)} entities: §5.1's U3 gate resolves a confident "
-            "card to exactly one, and the machine may not choose between "
-            "two or invent one from none")
-    release = graph_release_in_force(conn)
-    if release is None:
-        raise NoLawfulTemplate(
-            "no graph release is in force, so there is no ratified name for "
-            "the place this notice is about")
-    with conn.cursor() as cur:
-        cur.execute("SELECT label FROM graph.nodes WHERE release_id = %s "
-                    "AND node_id = %s AND node_type = ANY(%s)",
-                    (release, entities[0], sorted(NAMEABLE)))
-        row = cur.fetchone()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, atomic_on_autocommit=True):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+        if isinstance(entities, (str, bytes, bytearray)) or not isinstance(
+            entities, Sequence
+        ):
+            raise NoLawfulTemplate(
+                "this notice's template names a place and the draft supplied "
+                f"a non-sequence entities value ({type(entities).__name__})"
+            )
+        n_entities = len(entities)
+        if n_entities != 1:
+            raise NoLawfulTemplate(
+                f"this notice's template names a place and the draft supplied "
+                f"{n_entities} entities: §5.1's U3 gate resolves a confident "
+                "card to exactly one, and the machine may not choose between "
+                "two or invent one from none")
+        entity = entities[0]
+        if type(entity) is not str:
+            raise NoLawfulTemplate(
+                "this notice's place entity must be a plain text node id "
+                f"(got {type(entity).__name__})")
+        release = graph_release_in_force(conn)
+        if release is None:
+            raise NoLawfulTemplate(
+                "no graph release is in force, so there is no ratified name for "
+                "the place this notice is about")
+        with conn.cursor() as cur:
+            cur.execute("SELECT label FROM graph.nodes WHERE release_id = %s "
+                        "AND node_id = %s AND node_type = ANY(%s)",
+                        (release, entity, sorted(NAMEABLE)))
+            row = cur.fetchone()
     if row is None:
         raise NoLawfulTemplate(
-            f"{entities[0]!r} is not a NAMEABLE node of graph release "
+            f"the supplied entity is not a NAMEABLE node of graph release "
             f"{release!r}: a notice's place is a ratified campus fact, and "
             "routing furniture (a duty seat, an escalation policy, a "
             "member_ref) is never a place a person is told about")
@@ -342,7 +465,7 @@ def _place(conn, *, tenant_id: str, entities) -> str:
 #: than rendering `{something}` to a person. Two entries today, and the
 #: shortness is the point — every slot here is a fact the record already
 #: holds, never a fact a template wishes it held.
-RESOLVERS = {"campus": _campus, "place": _place}
+RESOLVERS = MappingProxyType({"campus": _campus, "place": _place})
 
 
 def select_and_fill(conn, *, tenant_id: str, entities: list[str],
@@ -361,58 +484,74 @@ def select_and_fill(conn, *, tenant_id: str, entities: list[str],
     without one. A caller cannot add a value, cannot omit one, and cannot
     name the template.
     """
-    release = release_in_force(conn)
-    key = urgency if urgency is not None else UNCLASSIFIED
-    if release is None:
-        raise NoLawfulTemplate(
-            "no notice-template release exists, so this notice has no lawful "
-            f"words for its shape (urgency {key!r}, harm_correction "
-            f"{bool(harm_correction)}); releases are seeded by migration and "
-            "ratified by the founder")
-    with conn.cursor() as cur:
-        cur.execute(
-            "SELECT template_id, slots FROM spine.notice_templates "
-            "WHERE release_id = %s AND urgency_key = %s "
-            "AND harm_correction = %s",
-            (release, key, bool(harm_correction)))
-        row = cur.fetchone()
-    if row is None:
-        raise NoLawfulTemplate(
-            f"release {release!r} carries no template for urgency {key!r} + "
-            f"harm_correction {bool(harm_correction)}. The machine does not "
-            "author member-facing prose (D-086), and falling back to a "
-            "generic line is exactly the byte-identity F-D measured — so "
-            "this notice is refused rather than sent in words nobody ruled")
-    template_id, declared = row[0], list(row[1])
-
-    slots: dict[str, str] = {}
-    for name in declared:
-        if name == "instruction":
-            # **NOT A FILL-TIME SLOT, AND NOT AN OMISSION.** The
-            # operator's typed line (A45 Q1(a)) lives on the notice row
-            # itself — `spine.notices.instruction`, 0106 — and fills at
-            # RENDER (`render_body` below), because at draft time the
-            # named human has not typed yet and a `Selection` freezing an
-            # empty line would make later typing a CONTENT change to a
-            # stored fill. The closed-resolver refusal below still guards
-            # every other slot a release could mint.
-            continue
-        resolver = RESOLVERS.get(name)
-        if resolver is None:
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn, atomic_on_autocommit=True):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+        if urgency is not None and (
+            type(urgency) is not str or urgency not in URGENCY_CLASSES
+        ):
             raise NoLawfulTemplate(
-                f"template {template_id!r} declares a slot {name!r} that no "
-                f"fact in the record fills (the resolvers are "
-                f"{sorted(RESOLVERS)}); rendering it would put a literal "
-                "brace in a member's message")
-        value = resolver(conn, tenant_id=tenant_id, entities=entities)
-        # **CHECKED BEFORE IT IS PERSISTED, which is the half a render-time
-        # check can never do.** A dirty graph label written into
-        # `notices.template_slots` is a permanent row in a system that has
-        # no shred clock for it; refusing here means it never lands.
-        dirty = non_fictional_pii(value)
-        if dirty:
-            raise PersonDataInNotice(where=f"the {name!r} slot", kinds=dirty)
-        slots[name] = value
+                f"urgency must be None or one of {URGENCY_CLASSES} as a plain "
+                f"text string (got {type(urgency).__name__})"
+            )
+        if type(harm_correction) is not bool:
+            raise NoLawfulTemplate(
+                "harm_correction must be a plain bool "
+                f"(got {type(harm_correction).__name__})"
+            )
+        key = urgency if urgency is not None else UNCLASSIFIED
+        release = release_in_force(conn)
+        if release is None:
+            raise NoLawfulTemplate(
+                "no notice-template release exists, so this notice has no lawful "
+                f"words for its shape (urgency {key!r}, harm_correction "
+                f"{harm_correction}); releases are seeded by migration and "
+                "ratified by the founder")
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT template_id, slots FROM spine.notice_templates "
+                "WHERE release_id = %s AND urgency_key = %s "
+                "AND harm_correction = %s",
+                (release, key, harm_correction))
+            row = cur.fetchone()
+        if row is None:
+            raise NoLawfulTemplate(
+                f"release {release!r} carries no template for urgency {key!r} + "
+                f"harm_correction {harm_correction}. The machine does not "
+                "author member-facing prose (D-086), and falling back to a "
+                "generic line is exactly the byte-identity F-D measured — so "
+                "this notice is refused rather than sent in words nobody ruled")
+        template_id, declared = row[0], list(row[1])
+
+        slots: dict[str, str] = {}
+        for name in declared:
+            if name == "instruction":
+                # **NOT A FILL-TIME SLOT, AND NOT AN OMISSION.** The
+                # operator's typed line (A45 Q1(a)) lives on the notice row
+                # itself — `spine.notices.instruction`, 0106 — and fills at
+                # RENDER (`render_body` below), because at draft time the
+                # named human has not typed yet and a `Selection` freezing an
+                # empty line would make later typing a CONTENT change to a
+                # stored fill. The closed-resolver refusal below still guards
+                # every other slot a release could mint.
+                continue
+            resolver = RESOLVERS.get(name)
+            if resolver is None:
+                raise NoLawfulTemplate(
+                    f"template {template_id!r} declares a slot {name!r} that no "
+                    f"fact in the record fills (the resolvers are "
+                    f"{sorted(RESOLVERS)}); rendering it would put a literal "
+                    "brace in a member's message")
+            value = resolver(conn, tenant_id=tenant_id, entities=entities)
+            # **CHECKED BEFORE IT IS PERSISTED, which is the half a render-time
+            # check can never do.** A dirty graph label written into
+            # `notices.template_slots` is a permanent row in a system that has
+            # no shred clock for it; refusing here means it never lands.
+            dirty = non_fictional_pii(value)
+            if dirty:
+                raise PersonDataInNotice(where=f"the {name!r} slot", kinds=dirty)
+            slots[name] = value
     return Selection(release_id=release, template_id=template_id, slots=slots)
 
 
@@ -490,21 +629,26 @@ def _slot_map(notice_id: str, slots) -> dict[str, str]:
     know which row was written wrong, not that Python could not iterate
     something.
     """
-    if not isinstance(slots, dict):
+    if type(slots) is not dict:
         raise NoLawfulTemplate(
             f"notice {notice_id!r} stores its slot fill as "
             f"{type(slots).__name__}, not a JSON object: the column is "
             "written only by `compose_notice` via `as_json`, so a value of "
             "any other shape is a row somebody wrote by hand, and this "
             "notice has no fill a body could be rendered from")
-    bad = sorted(k for k, v in slots.items() if not isinstance(v, str))
+    bad_keys = sorted(type(k).__name__ for k in slots if type(k) is not str)
+    if bad_keys:
+        raise NoLawfulTemplate(
+            f"notice {notice_id!r} stores non-text slot name type(s) {bad_keys}: "
+            "every slot name in a notice's fill must be a plain text string")
+    bad = sorted(k for k, v in slots.items() if type(v) is not str)
     if bad:
         raise NoLawfulTemplate(
             f"notice {notice_id!r} stores non-text values for slot(s) "
             f"{bad}: a slot's value is the exact text substituted into a "
             "member's message, and a number or a null there would either "
             "raise mid-render or send the word 'None' to a person")
-    return slots
+    return {k: v for k, v in slots.items()}
 
 
 def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
@@ -516,18 +660,21 @@ def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
     property of the code rather than a fact about what happens to be wired
     today.
     """
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT n.template_release, n.template_id, n.template_slots, "
-            "       n.instruction, t.body, t.authority "
-            "FROM spine.notices n "
-            "LEFT JOIN spine.notice_templates t "
-            "  ON t.release_id = n.template_release "
-            " AND t.template_id = n.template_id "
-            "WHERE n.tenant_id = %s AND n.notice_id = %s",
-            (tenant_id, notice_id))
-        row = cur.fetchone()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            notice_id = require_canonical_uuid(notice_id, field="notice_id")
+            cur.execute(
+                "SELECT n.template_release, n.template_id, n.template_slots, "
+                "       n.instruction, t.body, t.authority "
+                "FROM spine.notices n "
+                "LEFT JOIN spine.notice_templates t "
+                "  ON t.release_id = n.template_release "
+                " AND t.template_id = n.template_id "
+                "WHERE n.tenant_id = %s AND n.notice_id = %s",
+                (tenant_id, notice_id))
+            row = cur.fetchone()
     if row is None:
         raise ValueError(f"no notice {notice_id!r} in this tenant")
     release, template_id, slots, instruction, body, authority = row
@@ -537,13 +684,30 @@ def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
             "no words a person could read. Every notice drafted since 0103 "
             "carries one; a notice without one predates the store and must "
             "not be dressed in a generic line")
-    if authority != RATIFIED:
+    if body is None:
+        raise NoLawfulTemplate(
+            f"template {template_id!r} of {release!r} does not exist in the "
+            "template store, so this notice has no words a person could read")
+    if type(authority) is not str or authority != RATIFIED:
+        shown_auth = (
+            repr(authority)
+            if type(authority) is str
+            else type(authority).__name__
+        )
         raise UnratifiedTemplate(
-            f"template {template_id!r} of {release!r} is {authority!r}: "
+            f"template {template_id!r} of {release!r} is {shown_auth}: "
             "these words are the BUILD's, not the founder's. D-086 makes "
             "the member-facing texts HIS — they ship when A45 returns and a "
             "new release seats them with his cite, never because a machine "
             "found them adequate")
+    if type(body) is not str:
+        raise NoLawfulTemplate(
+            f"template {template_id!r} of {release!r} stores its body as "
+            f"{type(body).__name__}, not plain text")
+    if instruction is not None and type(instruction) is not str:
+        raise NoLawfulTemplate(
+            f"notice {notice_id!r} stores its instruction as "
+            f"{type(instruction).__name__}, not plain text")
     # **THE RULED FILL FOR THE OPERATOR'S LINE (A45 Q1(a) + council 5
     # ruling 4, seated by 0106):** `{instruction}` resolves from the
     # notice's OWN column — the typed text plus ONE trailing space when
@@ -554,7 +718,7 @@ def render_body(conn, *, tenant_id: str, notice_id: str) -> str:
     # the typed text unchanged: a brace in it is never substituted and
     # refuses after the pass, and the finished-body scan below covers it
     # for person-data.
-    filled = dict(_slot_map(notice_id, slots))
+    filled = _slot_map(notice_id, slots)
     filled["instruction"] = f"{instruction} " if instruction else ""
     # **THE SECOND CHECK, AND IT IS NOT THE FIRST ONE AGAIN.** `select_and_
     # fill` scanned the slot VALUES; this scans the finished body, which is

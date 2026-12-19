@@ -258,11 +258,15 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                     json.dumps([{"reason_refs": [membership_id]}]),
                 ),
             )
-            cur.execute(
-                "UPDATE spine.cards SET base = 'active', resolve = 'work_done', "
-                "protect = 'protect_complete' WHERE tenant_id = %s AND card_id = %s",
-                (T1, card_id),
-            )
+        # Fixture setup only: 0160 forbids non-superuser shortcut jumps across resolve/protect.
+        with self.su_conn.transaction():
+            with self.su_conn.cursor() as su_cur:
+                su_cur.execute("SELECT set_config('app.tenant_id', %s, true)", (T1,))
+                su_cur.execute(
+                    "UPDATE spine.cards SET base = 'active', resolve = 'work_done', "
+                    "protect = 'protect_complete' WHERE tenant_id = %s AND card_id = %s",
+                    (T1, card_id),
+                )
         return card_id, report_id
 
     def _approve_and_send(self, conn, card_id: str) -> tuple[str, str]:
@@ -542,41 +546,6 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                 )
                 shield_op_id = cur.fetchone()[0]
 
-            # 1. Anchored elevated appeal held by shield-officer
-            card_id, rep_id = self._seed_report_card(
-                conn, shield_level="elevated", implicated_refs=None
-            )
-            anchored = appeal.open_appeal(
-                conn, tenant_id=T1, by=None,
-                words="Fictional elevated anchored contest for NFKC parity.",
-                report_id=rep_id,
-            )
-            anchored_aid = anchored["appeal_id"]
-            self.assertEqual(anchored["held_by"], "shield-officer")
-
-            # 2. Un-anchored appeal whose card is later elevated & taken over by shield-officer
-            unanchored_by = f"nfkc-reporter-{uuid.uuid4().hex[:8]}@example.edu"
-            unanchored = appeal.open_appeal(
-                conn, tenant_id=T1, by=unanchored_by,
-                words="Fictional un-anchored contest for NFKC parity.",
-            )
-            unanchored_aid = unanchored["appeal_id"]
-            unanchored_card = unanchored["card_id"]
-            with conn.cursor() as cur:
-                cur.execute(
-                    "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
-                    "reporter_ref, verification_tier, shield_level, content_text, "
-                    "provenance, intake_priority, received_at) "
-                    "VALUES (%s, %s, 'member_web', 'reporter@example.edu', "
-                    "'unverified', 'elevated', 'Fictional retro-elevated report.', "
-                    "'{}'::jsonb, 'normal', clock_timestamp())",
-                    (T1, unanchored_card),
-                )
-            appeal.take_over_appeal(
-                conn, tenant_id=T1, appeal_id=unanchored_aid,
-                by="shield-officer", reason="Fictional shield take-over.",
-            )
-
             obfuscated_variants = [
                 ["shield\u00a0-officer"],
                 ["shield\u2060-officer"],
@@ -589,8 +558,53 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                 ["\uff5b" + _to_fullwidth(shield_op_id) + "\uff5d"],
             ]
 
-            for refs in obfuscated_variants:
+            # Seed fresh anchored & un-anchored cards per variant with distinct
+            # content-keyed words so each obfuscated ref is verified in isolation
+            # from implicated_refs IS NULL without triggering cross-identity
+            # `_same_words` card reuse (0160 makes implicated_refs unconditionally
+            # monotonic across all roles).
+            seen_unanchored_cards: set[str] = set()
+            for idx, refs in enumerate(obfuscated_variants):
+                variant_tag = f"v{idx}-{uuid.uuid4().hex[:8]}"
                 with self.subTest(implicated_refs=refs):
+                    # 1. Anchored elevated appeal held by shield-officer
+                    card_id, rep_id = self._seed_report_card(
+                        conn, shield_level="elevated", implicated_refs=None
+                    )
+                    anchored = appeal.open_appeal(
+                        conn, tenant_id=T1, by=None,
+                        words=f"Fictional elevated anchored contest {variant_tag} for NFKC parity.",
+                        report_id=rep_id,
+                    )
+                    anchored_aid = anchored["appeal_id"]
+                    self.assertEqual(anchored["held_by"], "shield-officer")
+
+                    # 2. Un-anchored appeal whose card is later elevated & taken over by shield-officer
+                    unanchored_by = f"nfkc-reporter-{variant_tag}@example.edu"
+                    unanchored = appeal.open_appeal(
+                        conn, tenant_id=T1, by=unanchored_by,
+                        words=f"Fictional un-anchored contest {variant_tag} for NFKC parity.",
+                    )
+                    self.assertFalse(unanchored["collapsed"])
+                    unanchored_aid = unanchored["appeal_id"]
+                    unanchored_card = unanchored["card_id"]
+                    self.assertNotIn(unanchored_card, seen_unanchored_cards)
+                    seen_unanchored_cards.add(unanchored_card)
+                    with conn.cursor() as cur:
+                        cur.execute(
+                            "INSERT INTO spine.reports (tenant_id, card_id, source_channel, "
+                            "reporter_ref, verification_tier, shield_level, content_text, "
+                            "provenance, intake_priority, received_at) "
+                            "VALUES (%s, %s, 'member_web', 'reporter@example.edu', "
+                            "'unverified', 'elevated', 'Fictional retro-elevated report.', "
+                            "'{}'::jsonb, 'normal', clock_timestamp())",
+                            (T1, unanchored_card),
+                        )
+                    appeal.take_over_appeal(
+                        conn, tenant_id=T1, appeal_id=unanchored_aid,
+                        by="shield-officer", reason="Fictional shield take-over.",
+                    )
+
                     with conn.cursor() as cur:
                         cur.execute(
                             "UPDATE spine.cards SET implicated_refs = %s "
@@ -624,7 +638,7 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
                     # Verify calm collapse returns held_by=None for both anchored & un-anchored
                     c_anch = appeal.open_appeal(
                         conn, tenant_id=T1, by=None,
-                        words="Fictional calm repeat anchored NFKC.",
+                        words=f"Fictional calm repeat anchored NFKC {variant_tag}.",
                         report_id=rep_id,
                     )
                     self.assertTrue(c_anch["collapsed"])
@@ -633,7 +647,7 @@ class Batch53NAppealRideBackPgTest(unittest.TestCase):
 
                     c_unanch = appeal.open_appeal(
                         conn, tenant_id=T1, by=unanchored_by,
-                        words="Fictional calm repeat un-anchored NFKC.",
+                        words=f"Fictional calm repeat un-anchored NFKC {variant_tag}.",
                     )
                     self.assertTrue(c_unanch["collapsed"])
                     self.assertEqual(c_unanch["appeal_id"], unanchored_aid)

@@ -278,6 +278,7 @@ from packages.spine.intake.damper import WORLD
 from packages.spine.escalation import (AppealClockPartial,
                                        sweep_appeal_clocks, sweep_stale)
 from packages.spine.paging import sweep_pages
+from packages.spine.notify.aggregate_cap import _UUID_REGEX
 from packages.spine.notify.budget import SEND_BUDGET_SECONDS, SendBudget
 from packages.spine.notify.wires import assemble_wires
 from packages.spine.notify.compose import OFF_SPAN
@@ -293,7 +294,8 @@ from packages.spine.notify.lifecycle import (complete_recalls,
 from packages.spine.notify.correction import (BACK_TO_TRIAGE, DISPATCHED,
                                               active_correction_holds,
                                               correction_holds)
-from packages.spine.notify.restore_reach import open_restore_reach_tasks
+from packages.spine.notify.restore_reach import (RestoreReachPartial,
+                                                 open_restore_reach_tasks)
 from packages.spine.notify.send import (SEND_UNKNOWN_SECONDS, NotFictional,
                                         Unsendable, _any_fictional_only,
                                         _enclosure, _require_fictional,
@@ -805,12 +807,28 @@ def _expire(conn, *, tenant_id: str) -> dict:
     try:
         asks = ride_back.housekeep(conn, tenant_id=tenant_id)
     except Exception as exc:  # noqa: BLE001 — the asks, never the notices
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True):
+            raise
         asks = {"errors": [{"code": "housekeeping",
                             "error": type(exc).__name__}]}
     failures, activated = [], []
-    ended = expire_due_notices(conn, tenant_id=tenant_id,
-                               now=datetime.now(timezone.utc), errors=failures,
-                               activated=activated)
+    try:
+        ended = expire_due_notices(conn, tenant_id=tenant_id,
+                                   now=datetime.now(timezone.utc), errors=failures,
+                                   activated=activated)
+    except Exception as exc:  # noqa: BLE001 — preserve committed ride_back (#3214)
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True
+                or not (asks or activated or failures)):
+            raise
+        report = {
+            "expired": 0,
+            **({"activated_before_end": len(activated)} if activated else {}),
+            **({"expiry_refused": len(failures)} if failures else {}),
+            **({"ride_back": asks} if asks else {}),
+        }
+        raise _Partial(report, f"{type(exc).__name__}: {exc}") from exc
     # COUNT ONLY: each entry names a notice and its ending, and the record
     # already carries every one (`notice.expired`, sealed). γ-D2's
     # log-shape question is RULED and this is its answer (C3-4).
@@ -824,6 +842,18 @@ def _expire(conn, *, tenant_id: str) -> dict:
 
 
 # ── organ 3: dispatch ────────────────────────────────────────────────────
+#: Canonical regex-guarded UUID casts for `_arm_approved()` (#3213):
+#: trims spaces/tabs/CR/LF and matches `aggregate_cap._UUID_REGEX`
+#: (hyphenated or 32-hex, optional balanced `{...}`, case-insensitive) before
+#: `::uuid` so non-canonical outbox/approval spellings match without `22P02`.
+_ARM_SNAPSHOT_UUID = (
+    f"(CASE WHEN btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n') ~* '{_UUID_REGEX}' "
+    "THEN btrim(ap.artifact->>'snapshot_id', E' \\t\\r\\n')::uuid END)"
+)
+_ARM_OUTBOX_NOTICE_UUID = (
+    f"(CASE WHEN btrim(o.payload_ref->>'notice_id', E' \\t\\r\\n') ~* '{_UUID_REGEX}' "
+    "THEN btrim(o.payload_ref->>'notice_id', E' \\t\\r\\n')::uuid END)"
+)
 def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
     """Put every ORDINARY approved-and-unarmed notice on §5.7's rail — never
     a confession. Returns how many were armed.
@@ -909,15 +939,23 @@ def _arm_approved(conn, *, tenant_id: str, fictional_only: bool = False) -> int:
             "FROM spine.notices n "
             "JOIN spine.cards c ON c.tenant_id = n.tenant_id "
             "  AND c.card_id = n.card_id "
+            "JOIN spine.approvals ap ON ap.tenant_id = n.tenant_id "
+            "  AND ap.approval_id = n.approval_id "
+            "  AND ap.card_id = n.card_id "
+            "  AND NOT (COALESCE(ap.artifact, '{}'::jsonb) ? 'ride_back') "
+            "LEFT JOIN spine.impact_snapshots s ON s.tenant_id = n.tenant_id "
+            "  AND s.card_id = n.card_id "
+            f"  AND s.snapshot_id = {_ARM_SNAPSHOT_UUID} "
             "WHERE n.tenant_id = %s AND c.tenant_id = %s "
             "  AND n.state = 'approved' "
             "  AND NOT n.harm_correction "
+            "  AND n.correction_event_id IS NULL "
+            "  AND NOT COALESCE(s.harm_correction, FALSE) "
             "  AND c.base <> ALL(%s) "
             "  AND NOT EXISTS (SELECT 1 FROM spine.outbox o "
             "                  WHERE o.tenant_id = n.tenant_id "
             "                    AND o.side_effect_type = 'notice.dispatch' "
-            "                    AND o.payload_ref->>'notice_id' = "
-            "                        n.notice_id::text)",
+            f"                    AND {_ARM_OUTBOX_NOTICE_UUID} = n.notice_id)",
             (tenant_id, tenant_id, sorted(OFF_SPAN)))
         armed = cur.rowcount
         if fictional_only:
@@ -1025,6 +1063,11 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         return _enclosure_stop()
     se_batch = prioritize_pending_dispatches(
         conn, tenant_id=tenant_id, now=send_clock)
+    suppressed_dup_ids = {
+        it.outbox_id.lower()
+        for it in (getattr(se_batch, "suppressed_duplicates", ()) or ())
+        if isinstance(it.outbox_id, str)
+    }
     if se_batch.mode_applied:
         scheduled_ids = [
             it.outbox_id for it in se_batch.scheduled
@@ -1036,13 +1079,20 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         }
         scheduled_set = set(scheduled_ids)
         # Keep any orphan/malformed pending outbox item behind scheduled rows
-        # so the fence still refuses it honestly instead of hiding it.
+        # so the fence still refuses it honestly instead of hiding it, while
+        # excluding deferred ordinary rows and suppressed duplicate outbox rows
+        # (#3228, #3428).
         pending_ids = scheduled_ids + [
             oid for oid in _pending_items(conn, tenant_id=tenant_id)
-            if oid not in scheduled_set and oid not in deferred_ids
+            if oid not in scheduled_set
+            and oid not in deferred_ids
+            and oid.lower() not in suppressed_dup_ids
         ]
     else:
-        pending_ids = _pending_items(conn, tenant_id=tenant_id)
+        pending_ids = [
+            oid for oid in _pending_items(conn, tenant_id=tenant_id)
+            if oid.lower() not in suppressed_dup_ids
+        ]
     for outbox_id in pending_ids:
         # THE BUDGET (#502): an item not begun once the beat's budget is
         # spent stays `pending`, and the next beat's fence re-validates it.
@@ -1677,10 +1727,13 @@ def _record_request_clock(conn, *, tenant_id: str) -> dict:
 
 def _retention_clock(conn, *, tenant_id: str, now: datetime) -> dict:
     """The institutional retention clock and shredder organ (issue #854):
-    `retention.sweep_retention`, a module-level seam like its siblings so the
-    beat's in-memory witnesses stub it by name."""
+    `retention.sweep_retention`, with its partial report kept beside its
+    refusal so committed progress and errors both survive in `beat()` (#3209)."""
     from packages.spine import retention  # ponytail: local; the import block is a hot file
-    return retention.sweep_retention(conn, tenant_id=tenant_id, now=now)
+    try:
+        return retention.sweep_retention(conn, tenant_id=tenant_id, now=now)
+    except retention.RetentionSweepPartial as exc:
+        raise _Partial(exc.report, str(exc)) from exc
 
 
 def _seal(conn, *, tenant_id: str, sign,
@@ -2610,10 +2663,44 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
     try:
         living = observe_standing_notices(conn, tenant_id=tenant_id, now=now)
     except Exception as exc:  # noqa: BLE001 — the comparison, never the reach
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True):
+            raise
         living = {"errors": [{"notice_id": None, "error": type(exc).__name__}]}
     unreadable = []
-    tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id,
-                                     errors=unreadable)
+    living_report = (
+        {"living_audience": living}
+        if any(living.get(k) for k in ("recorded", "parked", "unobservable",
+                                       "errors", "enclosed"))
+        else {}
+    )
+    try:
+        tasks = open_restore_reach_tasks(conn, tenant_id=tenant_id,
+                                         errors=unreadable)
+    except RestoreReachPartial as exc:
+        out = {
+            "opened": sum(1 for t in exc.opened if t.get("opened")),
+            "standing": sum(1 for t in exc.opened
+                            if not t.get("opened") and not t["refused"]),
+            "refused": sum(1 for t in exc.opened if t["refused"]),
+            "failed": exc.failed,
+            **({"unreadable_notices": len(unreadable)} if unreadable else {}),
+            **living_report,
+        }
+        raise _Partial(out, str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 — preserve committed living_audience (#3214)
+        if (getattr(conn, "closed", False) is True
+                or getattr(conn, "broken", False) is True
+                or not (living_report or unreadable)):
+            raise
+        out = {
+            "opened": 0,
+            "standing": 0,
+            "refused": 0,
+            **({"unreadable_notices": len(unreadable)} if unreadable else {}),
+            **living_report,
+        }
+        raise _Partial(out, f"{type(exc).__name__}: {exc}") from exc
     # `t["refused"]` rather than `.get` since F-09: `derive_unreached` sets
     # the key on EVERY row, so a missing one is now a real defect and should
     # raise here instead of silently counting as "not refused".
@@ -2623,9 +2710,7 @@ def _sweep(conn, *, tenant_id: str, now: datetime) -> dict:
            "refused": sum(1 for t in tasks if t["refused"])}
     if unreadable:
         out["unreadable_notices"] = len(unreadable)
-    if any(living.get(k) for k in ("recorded", "parked", "unobservable",
-                                   "errors", "enclosed")):
-        out["living_audience"] = living
+    out.update(living_report)
     return out
 
 

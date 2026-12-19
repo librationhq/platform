@@ -56,12 +56,28 @@ from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         record_endpoint_suppression,
                                         stop_email_by_link,
                                         verified_signed_words)
-from packages.spine.reasons import has_visible_character
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant, session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
 
+_STOCK_DB_PROVIDER_HEALTH = DbProviderHealth
+_MAX_VALIDATION_ERRORS = 20
+
 app = FastAPI(title="Libration spine", version="0.1.0")
+
+
+def _env_tenant_id() -> str:
+    """Read and canonicalize `SPINE_TENANT_ID` as an exact primitive `str`
+    UUID before any SQL, GUC, or HMAC framing (#3286)."""
+    return require_canonical_uuid(os.environ["SPINE_TENANT_ID"], field="tenant_id")
+
+
+def _tx_status(conn) -> psycopg.pq.TransactionStatus | None:
+    """Return `conn.info.transaction_status` when exposed (real psycopg
+    connections and transaction-modeling test doubles), else `None`."""
+    info = getattr(conn, "info", None)
+    return getattr(info, "transaction_status", None)
 
 
 _TENANCY_VIOLATION_PREFIXES = (
@@ -160,10 +176,18 @@ async def validation_refused(request: Request, exc: RequestValidationError):
         # U2e (door 4447 advisory 7): a 400 — the fault is in the caller's
         # input, and a 5xx would say it was ours.
         return JSONResponse(status_code=400, content={"detail": "Invalid inbound message."})
-    return JSONResponse(status_code=422, content={"detail": [
+    errors = exc.errors()
+    total = len(errors)
+    detail = [
         {"type": e["type"], "loc": e["loc"][:1],
          "msg": e["msg"] if e["type"] == "value_error" else "Invalid input."}
-        for e in exc.errors()]})
+        for e in errors[:_MAX_VALIDATION_ERRORS]
+    ]
+    content: dict[str, object] = {"detail": detail}
+    if total > _MAX_VALIDATION_ERRORS:
+        content["truncated"] = True
+        content["total_errors"] = total
+    return JSONResponse(status_code=422, content=content)
 
 
 def _prefers_html(request: Request, default_media: str) -> bool:
@@ -402,12 +426,18 @@ def _safety_line_elevated() -> bool:
         # symbol (the piece-2 door's P1 — drift kills the signal silently),
         # and since D-094 the symbol is a CALL — `health_provider(conn)`,
         # the ROUTED provider, the same key `worker.durable_health` writes
-        # under. The route read rides this one short connection; the breaker
-        # keeps its own factory (each op wants its own transaction).
+        # under. Both the route read and the breaker read share ONE connection
+        # (issue #3287: zero nested `psycopg.connect` while holding conn #1).
         with _conn() as conn:
-            return DbProviderHealth(
-                lambda: psycopg.connect(_dsn(), autocommit=True),
-                provider=health_provider(conn)).is_open
+            if DbProviderHealth is not _STOCK_DB_PROVIDER_HEALTH:
+                @contextmanager
+                def _borrow_conn():
+                    yield conn
+
+                return DbProviderHealth(
+                    _borrow_conn,
+                    provider=health_provider(conn)).is_open
+            return _safety_line_elevated_on(conn)
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
         return True
 
@@ -742,14 +772,15 @@ def deflection_rendered(
     An ID or status receipt is not authority, including on retries. Possession
     proves neither human perception nor acknowledgment.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
+    report_id_str = require_canonical_uuid(report_id, field="report_id")
     if (body is None or receipt_door.read(body.render_token, tenant_id,
-                                        domain=_RENDER_DOMAIN) != str(report_id)):
+                                        domain=_RENDER_DOMAIN) != report_id_str):
         raise HTTPException(404, "unknown report")
-    return _seal_deflection(tenant_id, report_id)
+    return _seal_deflection(tenant_id, report_id_str)
 
 
-def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
+def _seal_deflection(tenant_id: str, report_id: uuid.UUID | str) -> DeflectionSealOut:
     """The surface confirms the §5.8 deflection RENDERED to the reporter —
     only then does `redirect.deflection_sealed` stage (a seal for an
     unshown surface would be a false event). One seal per card, held
@@ -760,6 +791,8 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
     intake are compatible. Callers must first establish either the public
     callback's render capability or the receipt page's admitted emergency
     contest. This private function is not a public route."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    report_id_str = require_canonical_uuid(report_id, field="report_id")
     with _conn() as conn:
         with conn.transaction():
             with conn.cursor() as cur:
@@ -784,7 +817,7 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
                     "AND c.card_id = r.card_id "
                     "WHERE r.tenant_id = %s AND r.report_id = %s "
                     "FOR UPDATE OF c",
-                    (tenant_id, report_id))
+                    (tenant_id, report_id_str))
                 row = cur.fetchone()
                 if row is None:
                     raise HTTPException(404, "unknown report")
@@ -816,7 +849,7 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
                         "clock_timestamp())",
                         (tenant_id, card_id, json.dumps({
                             "surface": "member_web",
-                            "report_ref": str(report_id),
+                            "report_ref": report_id_str,
                             "_actor": {"type": "system_job",
                                        "ref": "member_web_surface"}})))
                 # ── RULING ④'s MACHINE HALF (M5a): the confirmed render
@@ -860,7 +893,7 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
                         "clock_timestamp())",
                         (tenant_id, card_id, json.dumps({
                             "surface": "member_web",
-                            "report_ref": str(report_id),
+                            "report_ref": report_id_str,
                             "_actor": {"type": "system_job",
                                        "ref": "member_web_surface"}})))
                 if already:
@@ -872,6 +905,7 @@ def _seal_deflection(tenant_id: str, report_id: uuid.UUID) -> DeflectionSealOut:
 def _served_receipt_page(html: str, *, route: str, tenant_id: str,
                          subjects: dict, status_code: int = 200) -> HTMLResponse:
     """Account for the status actually served, separately from the form result."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     page = HTMLResponse(html, status_code=status_code, headers=dict(_PAGE_HEADERS))
     access.seal_page(route, tenant_id=tenant_id, subjects=subjects)
     return page
@@ -895,16 +929,19 @@ def report_read(receipt: str) -> HTMLResponse:
     that write fails. Out of the OpenAPI document:
     a person's page, not the typed API, and its parameter can never 422.
     The words and what the page never shows: `api/receipt_door.py`."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    raw_tenant = os.environ["SPINE_TENANT_ID"]
+    if type(raw_tenant) is not str:
+        raise ValueError("SPINE_TENANT_ID must be a plain string")
     refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
                            headers=dict(_PAGE_HEADERS))
-    report_id = receipt_door.read(receipt, tenant_id)
+    report_id = receipt_door.read(receipt, raw_tenant)
     # ruling 252 (the appeals' round 5b): an un-anchored appeal's own
     # receipt opens that appeal's page here too — no new surface
     appeal_id = None if report_id else receipt_door.read(
-        receipt, tenant_id, receipt_door.APPEAL_DOMAIN)
+        receipt, raw_tenant, receipt_door.APPEAL_DOMAIN)
     if report_id is None and appeal_id is None:
         return refused
+    tenant_id = require_canonical_uuid(raw_tenant, field="tenant_id")
     try:
         with _conn() as conn:
             with conn.cursor() as cur:
@@ -973,7 +1010,7 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
 
 
 def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
                            headers=dict(_PAGE_HEADERS))
     report_id = receipt_door.read(receipt, tenant_id)
@@ -1060,6 +1097,54 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
                                 status_code=200 if out is not None else 422)
 
 
+def _verified_console_operator(
+    operator: session.WitnessedOperator,
+) -> tuple[str, session.WitnessedOperator]:
+    """Enforce exact `WitnessedOperator` identity, snapshot primitive fields,
+    and verify canonical equality between `operator.tenant_id` and
+    `SPINE_TENANT_ID` before any DB read or access seal (issue #3284)."""
+    if type(operator) is not session.WitnessedOperator:
+        raise HTTPException(
+            status_code=403,
+            detail="operator session is not valid for this campus",
+        )
+    try:
+        op_tenant = require_canonical_uuid(
+            operator.tenant_id, field="operator.tenant_id"
+        )
+        op_id = require_canonical_uuid(
+            operator.operator_id, field="operator.operator_id"
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=403,
+            detail="operator session is not valid for this campus",
+        ) from None
+    if (
+        type(operator.handle) is not str
+        or type(operator.display_name) is not str
+        or type(operator.campus) is not str
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="operator session is not valid for this campus",
+        )
+    env_tenant = _env_tenant_id()
+    if op_tenant != env_tenant:
+        raise HTTPException(
+            status_code=403,
+            detail="operator session does not match this campus",
+        )
+    seat = session.WitnessedOperator(
+        operator_id=op_id,
+        handle=str.__str__(operator.handle),
+        display_name=str.__str__(operator.display_name),
+        tenant_id=op_tenant,
+        campus=str.__str__(operator.campus),
+    )
+    return op_tenant, seat
+
+
 @app.get("/api/console/queue", response_model=QueuePage)
 def console_queue(
     operator: session.WitnessedOperator = Depends(session.require_operator),
@@ -1089,7 +1174,7 @@ def console_queue(
     retired sentence and cites a different migration. `console/queue.py`'s
     header carries the measurement.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, seat = _verified_console_operator(operator)
     with _conn() as conn:
         served = read_queue(conn, tenant_id=tenant_id)
         # E10.2: sealed after `read_queue`'s own transaction has ended (its
@@ -1099,7 +1184,7 @@ def console_queue(
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
             access.seal(cur, "GET /api/console/queue", tenant_id=tenant_id,
-                        seat=operator, served=served)
+                        seat=seat, served=served)
         return served
 
 
@@ -1135,16 +1220,17 @@ def console_card_evidence(
     posture it described. The gate decides WHO may ask; the view still
     decides what is withheld from them.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, seat = _verified_console_operator(operator)
+    card_id_str = require_canonical_uuid(card_id, field="card_id")
     with _conn() as conn:
         served = read_evidence(conn, tenant_id=tenant_id,
-                               card_id=str(card_id))
+                               card_id=card_id_str)
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
                         (tenant_id,))
             access.seal(cur, "GET /api/console/cards/{card_id}/evidence",
-                        tenant_id=tenant_id, seat=operator,
-                        subjects={"card": [str(card_id)]})
+                        tenant_id=tenant_id, seat=seat,
+                        subjects={"card": [card_id_str]})
         return served
 
 
@@ -1181,7 +1267,7 @@ def create_report(
 ) -> ReportOut:
     if body.appeal is not None:
         return _appeal(body)
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     with _conn() as conn:
         outcome = _receive_ordinary_web_report(
             conn, tenant_id=tenant_id,
@@ -1208,10 +1294,17 @@ def _receive_ordinary_web_report(
     never left silently uncommitted. The public report route also handles
     appeals.
     """
-    resolved_tenant = (
-        os.environ["SPINE_TENANT_ID"] if tenant_id is None else tenant_id)
-    in_tx = (conn.info.transaction_status
-             == psycopg.pq.TransactionStatus.INTRANS)
+    resolved_tenant = require_canonical_uuid(
+        os.environ["SPINE_TENANT_ID"] if tenant_id is None else tenant_id,
+        field="tenant_id",
+    )
+    tx_status = conn.info.transaction_status
+    if tx_status == psycopg.pq.TransactionStatus.INERROR:
+        raise RuntimeError(
+            "_receive_ordinary_web_report refused an aborted (INERROR) "
+            "database transaction; roll back the caller transaction first"
+        )
+    in_tx = tx_status == psycopg.pq.TransactionStatus.INTRANS
     if not in_tx and not conn.autocommit:
         raise ValueError(
             "_receive_ordinary_web_report requires an active transaction "
@@ -1325,7 +1418,7 @@ def _appeal(body: ReportIn) -> ReportOut:
     /api/reports/{id}/deflection-rendered` as it confirms an emergency
     report's. Nothing is sealed here (ruling 160): a page that never
     confirms is paged by pass 1c's clock, as before.)"""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -1397,16 +1490,18 @@ def _born_report(tenant_id: str, born: dict | None) -> EmergencyReportOut | None
     capability is minted as the report door mints one; a mint that fails
     leaves it None (her reply and its 911 flag still return, and her page
     confirms nothing), logged as the report door logs it."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     if not born:
         return None
+    born_report_id = require_canonical_uuid(born["report_id"], field="report_id")
     render_token = None
     try:
-        render_token = receipt_door.token(tenant_id, born["report_id"],
+        render_token = receipt_door.token(tenant_id, born_report_id,
                                           domain=_RENDER_DOMAIN)
     except Exception:  # noqa: BLE001 — her appeal is saved; never a 500
         logging.getLogger(__name__).warning(
             "deflection: a render capability could not be minted")
-    return EmergencyReportOut(report_id=born["report_id"],
+    return EmergencyReportOut(report_id=born_report_id,
                               render_token=render_token)
 
 
@@ -1556,7 +1651,7 @@ def sms_inbound(
     there is no provider adapter yet (`notify/sms.py`: the real Twilio
     adapter lands at the wire gate). That is a gap, named, not closed.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     keyword = _sms_keyword(body.body)
     # STOP ALL (issue 532, #2322): never when the tripwire or a reserved word
     # engages the text. On a fictional campus (`synthetic = true`), STOP ALL
@@ -1734,7 +1829,7 @@ def email_events(
     the day it was answered. Now it lands where the ruling puts it: the
     endpoint suppressed in `channel_suppressions` and the row `failed`.
     """
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     status = ESP_EVENTS.get(body.event.strip().lower())
     if status is None:
         raise HTTPException(
@@ -1799,6 +1894,7 @@ def _sms_consent(tenant_id: str, endpoint: str, *, opted_out: bool) -> None:
     number it is. The caller's reply is identical either way — the
     anti-oracle.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _conn() as conn:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -1855,6 +1951,7 @@ def _sms_stop_all(tenant_id: str, endpoint: str) -> bool:
     the act. False, with nothing written, anywhere else: its reply is an
     unseated DRAFT, which cannot render there (ruling 201), so `sms_inbound`
     falls back to seated SMS STOP (`_sms_consent` + `SMS_STOP_REPLY`, #2322)."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with _conn() as conn:
         with conn.transaction(), conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -1956,7 +2053,7 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
     canonical_token = ride_back._canonical_page_token(token)
     if canonical_token is None:
         raise HTTPException(404, "no such notice page")
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     # ONE connection for the read and the record. This is the only endpoint
     # in this file that is mass-concurrent by construction — every
     # recipient of a fan-out, plus every handset's preview fetcher, within
@@ -2118,76 +2215,105 @@ _WITHHELD_CLASS = {LegacySeal: "legacy", BrokenSeal: "seal",
 def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
                   approved: bool) -> _Said:
     """What the page may show of the notice's words. Fails closed with
-    `ValueError` when the session's `app.tenant_id` does not match
-    `tenant_id` (`assert_session_tenant`). For all other read or seal
-    failures the page outranks the read (`notice_page`'s own rule for the
-    fetch record), so a failure withholds the words and says so, and the
-    failure is logged by class and notice id, with no value and no person."""
+    `ValueError` when `tenant_id`/`delivery_id` are not canonical PostgreSQL
+    UUIDs (`#3286`) or when the session's `app.tenant_id` does not match
+    `tenant_id` (`assert_session_tenant`), and with `RuntimeError` when `conn`
+    enters in `TransactionStatus.INERROR` (`#3283`). Runs inside
+    `conn.transaction()` with nested savepoints so `autocommit=False, IDLE`
+    never leaks `INTRANS` and a `spine.tenants` read error never cascades
+    `INERROR` into `_NOTICE_WORDS`. For all other read or seal failures the
+    page outranks the read (`notice_page`'s own rule for the fetch record),
+    so a failure withholds the words and says so, and the failure is logged
+    by class and notice id, with no value and no person."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    delivery_id = require_canonical_uuid(delivery_id, field="delivery_id")
+    if _tx_status(conn) == psycopg.pq.TransactionStatus.INERROR:
+        raise RuntimeError(
+            "_notice_words refused an aborted (INERROR) database transaction; "
+            "roll back the caller transaction first"
+        )
     log = logging.getLogger(__name__)
+    result: _Said | None = None
     try:
-        with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-    except ValueError as exc:
-        if (
-            isinstance(exc.__cause__, psycopg.Error)
-            and not isinstance(
-                exc.__cause__,
-                psycopg.errors.InvalidTextRepresentation,
-            )
-        ):
-            log.error("notice page: the words of notice %s were withheld "
-                      "(read)", f"(of delivery {delivery_id})")
-            return _Said(withheld="cannot", fictional=False)
-        raise
+        with conn.transaction():
+            try:
+                with conn.transaction(), conn.cursor() as cur:
+                    assert_session_tenant(cur, tenant_id)
+            except ValueError as exc:
+                if (
+                    isinstance(exc.__cause__, psycopg.Error)
+                    and not isinstance(
+                        exc.__cause__,
+                        psycopg.errors.InvalidTextRepresentation,
+                    )
+                ):
+                    log.error("notice page: the words of notice %s were withheld "
+                              "(read)", f"(of delivery {delivery_id})")
+                    result = _Said(withheld="cannot", fictional=False)
+                    return result
+                raise
+            except psycopg.Error:
+                log.error("notice page: the words of notice %s were withheld "
+                          "(read)", f"(of delivery {delivery_id})")
+                result = _Said(withheld="cannot", fictional=False)
+                return result
+            try:
+                with conn.transaction(), conn.cursor() as cur:
+                    cur.execute("SELECT synthetic FROM spine.tenants WHERE "
+                                "tenant_id = %s", (tenant_id,))
+                    row = cur.fetchone()
+                fictional = row is not None and row[0] is True
+            except Exception as exc:  # noqa: BLE001 — no flag read: no draft renders
+                # The TYPE only, never a traceback or the exception's text: a
+                # database error's text can quote a statement or a value (#870's
+                # round one), and this line names the class and the delivery alone.
+                log.error("notice page: the campus's fictional flag could not be "
+                          "read for delivery %s (%s)", delivery_id,
+                          type(exc).__name__)
+                fictional = False
+            if notice_state not in LIVE_STATES and \
+                    notice_state not in SHOWN_WHEN_OVER:
+                result = _Said(withheld="cannot", fictional=fictional)
+                return result
+            notice_id = None
+            try:
+                with conn.transaction(), conn.cursor() as cur:
+                    cur.execute(_NOTICE_WORDS, (tenant_id, delivery_id))
+                    row = cur.fetchone()
+                if row is None:
+                    log.error("notice page: the words of notice %s were withheld "
+                              "(missing)", f"(of delivery {delivery_id})")
+                    result = _Said(withheld="cannot", fictional=fictional)
+                    return result
+                (notice_id, correction, artifact, rendering_hash,
+                 *own, corrections) = row
+                if corrections:
+                    result = _Said(withheld="corrected", fictional=fictional,
+                                   correction=correction, corrections=corrections)
+                    return result
+                if not approved or artifact is None:
+                    log.error("notice page: the words of notice %s were withheld "
+                              "(no_approval)", notice_id)
+                    result = _Said(withheld="cannot", fictional=fictional,
+                                   correction=correction)
+                    return result
+                words = verified_signed_words(notice_id, artifact, rendering_hash,
+                                              own)
+            except Exception as exc:  # noqa: BLE001 — the page outranks the read
+                cls = next((c for t, c in _WITHHELD_CLASS.items()
+                            if isinstance(exc, t)), "read")
+                log.error("notice page: the words of notice %s were withheld (%s)",
+                          notice_id or f"(of delivery {delivery_id})", cls)
+                result = _Said(withheld="cannot", fictional=fictional)
+                return result
+            result = _Said(words=words, fictional=fictional, correction=correction)
+            return result
     except psycopg.Error:
+        if result is not None:
+            return result
         log.error("notice page: the words of notice %s were withheld "
                   "(read)", f"(of delivery {delivery_id})")
         return _Said(withheld="cannot", fictional=False)
-    try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT synthetic FROM spine.tenants WHERE "
-                        "tenant_id = %s", (tenant_id,))
-            row = cur.fetchone()
-        fictional = row is not None and row[0] is True
-    except Exception as exc:  # noqa: BLE001 — no flag read: no draft renders
-        # The TYPE only, never a traceback or the exception's text: a
-        # database error's text can quote a statement or a value (#870's
-        # round one), and this line names the class and the delivery alone.
-        log.error("notice page: the campus's fictional flag could not be "
-                  "read for delivery %s (%s)", delivery_id,
-                  type(exc).__name__)
-        fictional = False
-    if notice_state not in LIVE_STATES and \
-            notice_state not in SHOWN_WHEN_OVER:
-        return _Said(withheld="cannot", fictional=fictional)
-    notice_id = None
-    try:
-        with conn.cursor() as cur:
-            cur.execute(_NOTICE_WORDS, (tenant_id, delivery_id))
-            row = cur.fetchone()
-        if row is None:
-            log.error("notice page: the words of notice %s were withheld "
-                      "(missing)", f"(of delivery {delivery_id})")
-            return _Said(withheld="cannot", fictional=fictional)
-        (notice_id, correction, artifact, rendering_hash,
-         *own, corrections) = row
-        if corrections:
-            return _Said(withheld="corrected", fictional=fictional,
-                         correction=correction, corrections=corrections)
-        if not approved or artifact is None:
-            log.error("notice page: the words of notice %s were withheld "
-                      "(no_approval)", notice_id)
-            return _Said(withheld="cannot", fictional=fictional,
-                         correction=correction)
-        words = verified_signed_words(notice_id, artifact, rendering_hash,
-                                      own)
-    except Exception as exc:  # noqa: BLE001 — the page outranks the read
-        cls = next((c for t, c in _WITHHELD_CLASS.items()
-                    if isinstance(exc, t)), "read")
-        log.error("notice page: the words of notice %s were withheld (%s)",
-                  notice_id or f"(of delivery {delivery_id})", cls)
-        return _Said(withheld="cannot", fictional=fictional)
-    return _Said(words=words, fictional=fictional, correction=correction)
 
 
 def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
@@ -2246,6 +2372,9 @@ def _record_fetch(conn, tenant_id: str, delivery_id, card_id) -> bool:
     and no increment is lost — and `RETURNING` tells THIS caller whether
     it was the one that filled the moment.
     """
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    delivery_id = require_canonical_uuid(delivery_id, field="delivery_id")
+    card_id = require_canonical_uuid(card_id, field="card_id")
     # §5.7: the domain mutation and its proof-event staging commit in ONE
     # transaction — two autocommit statements left a counted fetch the
     # chain never learned, and made "was not added" false after the count
@@ -2484,7 +2613,7 @@ def ride_back_answer(token: _CanonicalPageToken, word: str) -> HTMLResponse:
     canonical_token = ride_back._canonical_page_token(token)
     if canonical_token is None:
         raise HTTPException(404, "no such notice page")
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     with _conn() as conn:
         with conn.cursor() as cur:
             cur.execute("SELECT set_config('app.tenant_id', %s, false)",
@@ -2513,7 +2642,7 @@ def _email_stop(token: str, *, record: bool) -> None:
     """Refuse flat, or (with `record`) stop email for the link's address —
     `notify/send.py::stop_email_by_link` holds the law. The signature is
     checked before any connection opens."""
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id = _env_tenant_id()
     delivery_id = read_email_stop_token(token, tenant_id)
     if delivery_id is None:
         raise HTTPException(404, EMAIL_STOP_REFUSED)

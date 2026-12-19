@@ -51,8 +51,20 @@ import uuid
 from collections.abc import Mapping
 from datetime import timedelta
 
-from packages.spine.reasons import is_visible_single_line
+from packages.spine.reasons import (
+    is_visible_single_line,
+    normalize_db_uuid,
+    require_canonical_uuid,
+)
 from packages.spine.tenancy import assert_session_tenant
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _TX_IDLE = None
+    _TX_INTRANS = None
 
 log = logging.getLogger(__name__)
 
@@ -140,31 +152,69 @@ def _require_exact_match(value: object) -> str:
     return value
 
 
+def _require_canonical_tenant_id(value: object) -> str:
+    """Validate `tenant_id` as a strict PostgreSQL UUID input (exact `str` or
+    exact `uuid.UUID`) without echoing the rejected value (#3294)."""
+    try:
+        return require_canonical_uuid(value, field="tenant_id")
+    except ValueError:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _assert_usable_tx_status(conn: object) -> None:
+    """Fail closed when a live psycopg connection is in INERROR/ACTIVE/UNKNOWN
+    so `thread()` never masks a broken connection or leaves `IDLE -> INTRANS`."""
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if tx_status is not None and _TX_IDLE is not None:
+        if tx_status not in (_TX_IDLE, _TX_INTRANS):
+            raise RuntimeError(
+                "reply_thread refused: connection transaction_status is "
+                f"{tx_status!r} (expected IDLE or INTRANS)"
+            )
+
+
 def thread(cur, *, tenant_id: str, endpoint: str, channel: str) -> list[dict]:
     """The non-elevated, active/delivered SMS deliveries accepted to
     `endpoint` inside `WINDOW` (and not future-dated), each
-    `{"delivery_id", "notice_id", "card_id", "match"}`; `[]` on any DB
-    failure or non-visible/control `str` endpoint (logged without PII).
-    Refuses non-`'sms'` channels and non-`str` endpoints loudly with
-    `ValueError` before touching the DB."""
-    _require_sms_channel(channel)
-    if type(endpoint) is not str:
-        raise ValueError("reply_thread endpoint must be a string")
-    if not is_visible_single_line(endpoint):
-        log.warning("reply thread skipped: invalid_endpoint")
-        return []
+    `{"delivery_id", "notice_id", "card_id", "match"}`; `[]` on any
+    post-guard DB failure or non-visible/control `str` endpoint (logged
+    without PII).
+
+    Canonicalizes `tenant_id` first (refusing `str`/`UUID` subclasses and
+    `urn:uuid:` before SQL), enforces `assert_session_tenant(cur, tenant_id)`
+    strictly before channel/endpoint validation, refuses `INERROR` connections,
+    and runs inside `cur.connection.transaction()` so `autocommit=False, IDLE`
+    never leaks `INTRANS` and caller-owned `INTRANS` is preserved via savepoint.
+    """
+    tenant_id = _require_canonical_tenant_id(tenant_id)
+    _assert_usable_tx_status(cur.connection)
+    validated = False
     try:
         with cur.connection.transaction():
             assert_session_tenant(cur, tenant_id)
+            _require_sms_channel(channel)
+            if type(endpoint) is not str:
+                raise ValueError("reply_thread endpoint must be a string")
+            if not is_visible_single_line(endpoint):
+                log.warning("reply thread skipped: invalid_endpoint")
+                return []
+            validated = True
             cur.execute(_THREAD_SQL, (tenant_id, tenant_id, tenant_id,
                                       channel, endpoint,
                                       list(THREADABLE_STATES), WINDOW))
             rows = cur.fetchall()
     except Exception as exc:
+        if not validated:
+            raise
         log.warning("reply thread skipped: %s", type(exc).__name__)
         return []
-    return [{"delivery_id": str(d), "notice_id": str(n),
-             "card_id": None if c is None else str(c), "match": _EXACT_MATCH}
+    return [{"delivery_id": normalize_db_uuid(d),
+             "notice_id": normalize_db_uuid(n),
+             "card_id": None if c is None else normalize_db_uuid(c),
+             "match": _EXACT_MATCH}
             for d, n, c in rows]
 
 
@@ -175,7 +225,7 @@ def provenance(threads: list[dict], *, channel: str) -> dict:
     (normalized to lowercase hyphenated text), and `match == 'exact'`
     loudly with `ValueError`."""
     _require_sms_channel(channel)
-    if not isinstance(threads, (list, tuple)):
+    if type(threads) not in (list, tuple):
         raise ValueError("reply_thread threads must be a list or tuple")
     if not threads:
         return {}

@@ -412,8 +412,10 @@ class Notify25412543LinesUuidsPgTest(unittest.TestCase):
                         (T1, card_id),
                     )
                     approved_ev = cur.fetchone()[0]
-                    # Move card to resolved so reopen_for_correction can reopen it.
-                    cur.execute(
+                # Fixture setup only: move card to resolved so reopen_for_correction can reopen it
+                # (0160's cards_monotonic_state_guard forbids non-superuser shortcut jumps).
+                with self.conn.cursor() as acur:
+                    acur.execute(
                         "UPDATE spine.cards SET base = 'resolved', resolve = 'verified_resolved', "
                         "protect = 'protect_complete' WHERE tenant_id = %s AND card_id = %s",
                         (T1, card_id),
@@ -628,8 +630,9 @@ class Notify25412543LinesUuidsPgTest(unittest.TestCase):
             actor_ref=OTHER,
             reason="ordinary notice ended",
         )
-        with app_conn.cursor() as cur:
-            cur.execute(
+        # Fixture setup only: 0160 forbids non-superuser shortcut jumps to resolved.
+        with self.conn.cursor() as acur:
+            acur.execute(
                 "UPDATE spine.cards SET base = 'resolved', resolve = 'verified_resolved', "
                 "protect = 'protect_complete' WHERE tenant_id = %s AND card_id = %s",
                 (T1, card_id),

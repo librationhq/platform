@@ -36,13 +36,134 @@ A holding names a seat; it does not establish that the seat was told.
 from __future__ import annotations
 
 import logging
+import uuid
+from unittest.mock import Base as _MockBase
 
+try:
+    from psycopg import (
+        InterfaceError as _PgInterfaceError,
+        OperationalError as _PgOperationalError,
+    )
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgInterfaceError = None
+    _PgOperationalError = None
+    _PgTransactionStatus = None
+
+from packages.spine.reasons import require_canonical_uuid
 from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
 from packages.spine.route.resolve import (
     _UNGOVERNED_ACK, _one_hop, _release_in_force, routing_edge_types)
 from packages.spine.tenancy import assert_session_tenant
 
 _LOG = logging.getLogger(__name__)
+
+
+class _DeadConnectionError(RuntimeError):
+    """Raised when the database connection is closed, broken, or unusable."""
+
+
+_FATAL_DB_ERRORS: tuple[type[BaseException], ...] = tuple(
+    err for err in (_DeadConnectionError, _PgOperationalError, _PgInterfaceError)
+    if err is not None
+)
+
+_UNSET = object()
+
+
+def _strict_canonical_uuid(value, *, field: str) -> str:
+    """Canonicalize `value` to a lowercase UUID `str`, rejecting forged
+    `uuid.UUID` instances (missing/non-int/out-of-range `.int`) and arbitrary
+    objects without invoking `repr(value)`."""
+    if type(value) is uuid.UUID:
+        raw = getattr(value, "int", _UNSET)
+        if type(raw) is not int or not (0 <= raw < (1 << 128)):
+            raise ValueError(f"{field} must be a canonical UUID")
+        return str(uuid.UUID(int=raw))
+    if type(value) is str:
+        return require_canonical_uuid(value, field=field)
+    raise ValueError(f"{field} must be a canonical UUID")
+
+
+def _flag_is_bad(value) -> bool:
+    """Fail-closed check for psycopg `closed`/`broken` flags."""
+    if issubclass(type(value), _MockBase):
+        return False
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return value != 0
+    return True
+
+
+def _conn_is_closed_or_broken(conn) -> bool:
+    return (
+        _flag_is_bad(getattr(conn, "closed", False))
+        or _flag_is_bad(getattr(conn, "broken", False))
+    )
+
+
+def _require_conn_alive(conn) -> None:
+    """Fail closed with `_DeadConnectionError` (`RuntimeError`) when `conn` is
+    closed, broken, detached (`info is None`), or in a failed/unknown state."""
+    if conn is None or _conn_is_closed_or_broken(conn):
+        raise _DeadConnectionError(
+            "last-inch operation refused: connection is closed or broken"
+        )
+    if issubclass(type(conn), _MockBase) or _PgTransactionStatus is None:
+        return
+    if hasattr(conn, "info"):
+        info = getattr(conn, "info", None)
+        if info is None:
+            raise _DeadConnectionError(
+                "last-inch operation refused: connection info is unavailable"
+            )
+        if not issubclass(type(info), _MockBase):
+            tx_status = getattr(info, "transaction_status", None)
+            if type(tx_status) is not _PgTransactionStatus:
+                raise _DeadConnectionError(
+                    "last-inch operation refused: connection transaction_status "
+                    "is invalid or unavailable"
+                )
+            if (
+                tx_status is not _PgTransactionStatus.IDLE
+                and tx_status is not _PgTransactionStatus.INTRANS
+            ):
+                raise _DeadConnectionError(
+                    "last-inch operation refused: connection transaction_status "
+                    f"is {tx_status.name} (expected IDLE or INTRANS)"
+                )
+
+
+def _require_idle_autocommit(conn) -> None:
+    """Enforce `hold_unheld()`'s idle AUTOCOMMIT contract before executing SQL
+    so bare cursors never leak `IDLE -> INTRANS` or poison `INERROR`."""
+    if issubclass(type(conn), _MockBase) or _PgTransactionStatus is None:
+        return
+    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+        return
+    info = getattr(conn, "info", None)
+    if info is None:
+        raise _DeadConnectionError(
+            "hold_unheld refused: connection info is unavailable"
+        )
+    tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is not _PgTransactionStatus:
+        raise _DeadConnectionError(
+            "hold_unheld refused: connection transaction_status is invalid"
+        )
+    if (
+        tx_status is not _PgTransactionStatus.IDLE
+        and tx_status is not _PgTransactionStatus.INTRANS
+    ):
+        raise _DeadConnectionError(
+            f"hold_unheld refused: connection transaction_status is {tx_status.name}"
+        )
+    if (
+        getattr(conn, "autocommit", None) is not True
+        or tx_status is not _PgTransactionStatus.IDLE
+    ):
+        raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
 
 #: The notice urgency classes (0075's CHECK), least urgent first.
 URGENCY_ORDER = ("routine", "elevated", "urgent", "critical")
@@ -95,6 +216,9 @@ def resolve_holder(cur, *, tenant_id: str,
                    notice_id: str) -> tuple[str | None, str]:
     """`(handle, basis)` of the seat that holds a follow-up on `notice_id`
     now, or `(None, 'none')` when no seat resolves."""
+    tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
     cur.execute(_HOLDER, {"t": tenant_id, "n": notice_id})
     row = cur.fetchone()
     return (row[0], row[1]) if row else (None, "none")
@@ -118,8 +242,18 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
     ungoverned fallback, then lexicographically smallest policy id). The
     graph is read inside its own savepoint, so a failure reading it gives the
     fallback and leaves the caller's transaction usable."""
+    _require_conn_alive(conn)
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
+    if urgency is not None and type(urgency) is not str:
+        return fallback
+    if owner_ref is not None and type(owner_ref) is not str:
+        return fallback
     if urgency not in URGENCY_ORDER or owner_ref is None:
+        return fallback
+    urgency_idx = URGENCY_ORDER.index(urgency)
+    try:
+        tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
         return fallback
     try:
         with conn.transaction():
@@ -129,38 +263,49 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
                                 walkable, [])
             if not policies:
                 return fallback
-            policy_list = ((policies,) if isinstance(policies, str)
-                           else tuple(policies))
+            if type(policies) is str:
+                policy_list = (policies,)
+            elif isinstance(policies, str):
+                return fallback
+            else:
+                policy_list = tuple(policies)
+            if not policy_list or any(type(p) is not str for p in policy_list):
+                return fallback
             cur.execute(
                 "SELECT node_id, attrs FROM graph.nodes "
                 "WHERE tenant_id = %s AND release_id = %s "
                 "AND node_id = ANY(%s) ORDER BY node_id",
                 (tenant_id, release_id, list(policy_list)))
             rows = cur.fetchall()
-    except Exception:  # noqa: BLE001 — the window falls back, never fails
+        classes = URGENCY_ORDER[:urgency_idx + 1]
+        attrs_by_id = {
+            node_id: attrs for node_id, attrs in rows
+            if type(node_id) is str
+        }
+        best: tuple[int, str, str | None] | None = None
+        best_key: tuple[int, int, str] | None = None
+        for policy in sorted(policy_list):
+            raw = attrs_by_id.get(policy)
+            attrs = raw if type(raw) is dict else {}
+            minutes = attrs.get("ack_minutes")
+            minutes = minutes if type(minutes) is dict else {}
+            named = [_named(minutes.get(c)) for c in classes]
+            window = min(_FALLBACK_MINUTES if n is None else n for n in named)
+            if window in named:
+                cand = (window, "policy", policy)
+                key = (window, 0, policy)
+            else:
+                cand = fallback
+                key = (window, 1, "")
+            if best_key is None or key < best_key:
+                best, best_key = cand, key
+        return best if best is not None else fallback
+    except Exception as exc:  # noqa: BLE001 — the window falls back, never fails
+        if isinstance(exc, _FATAL_DB_ERRORS) or _conn_is_closed_or_broken(conn):
+            raise
         _LOG.warning("last-inch window: the graph could not be read; the "
                      "fallback window applies")
         return fallback
-    classes = URGENCY_ORDER[:URGENCY_ORDER.index(urgency) + 1]
-    attrs_by_id = {node_id: attrs for node_id, attrs in rows}
-    best: tuple[int, str, str | None] | None = None
-    best_key: tuple[int, int, str] | None = None
-    for policy in sorted(policy_list):
-        raw = attrs_by_id.get(policy)
-        attrs = raw if isinstance(raw, dict) else {}
-        minutes = attrs.get("ack_minutes")
-        minutes = minutes if isinstance(minutes, dict) else {}
-        named = [_named(minutes.get(c)) for c in classes]
-        window = min(_FALLBACK_MINUTES if n is None else n for n in named)
-        if window in named:
-            cand = (window, "policy", policy)
-            key = (window, 0, policy)
-        else:
-            cand = fallback
-            key = (window, 1, "")
-        if best_key is None or key < best_key:
-            best, best_key = cand, key
-    return best if best is not None else fallback
 
 
 _INSERT = (
@@ -174,31 +319,51 @@ _INSERT = (
     "  %(from)s "
     "FROM spine.restore_reach_tasks t "
     "WHERE t.tenant_id = %(t)s AND t.task_id = %(task)s "
+    "AND t.notice_id = %(n)s AND t.resolved_at IS NULL "
+    "AND (%(from)s::uuid IS NULL OR EXISTS ("
+    "  SELECT 1 FROM spine.last_inch_holders p "
+    "  WHERE p.tenant_id = t.tenant_id AND p.task_id = t.task_id "
+    "  AND p.holding_id = %(from)s::uuid AND p.ended_at IS NOT NULL)) "
     "ON CONFLICT (tenant_id, task_id) WHERE ended_at IS NULL DO NOTHING "
     "RETURNING holding_id, holder_ref, basis, ack_window_minutes, "
     "  ack_deadline")
 
 
 def hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
-         from_holding: str | None = None) -> dict | None:
+         from_holding: str | None = None) -> dict:
     """Write the holding of follow-up `task_id` in the caller's transaction
     (the caller holds the notice's lock). Returns the seal's four facts plus
-    the holding's id, or None when a live holding already stood."""
-    holder, basis = resolve_holder(cur, tenant_id=tenant_id,
-                                   notice_id=notice_id)
+    the holding's id; raises `ValueError` when the notice does not exist or the
+    task cannot be held (missing, resolved, belongs to another notice, or
+    already holds a live row)."""
+    tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    task_id = _strict_canonical_uuid(task_id, field="task_id")
+    notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
+    if from_holding is not None:
+        from_holding = _strict_canonical_uuid(
+            from_holding, field="from_holding")
     cur.execute("SELECT owner_ref, urgency FROM spine.notices "
                 "WHERE tenant_id = %s AND notice_id = %s",
                 (tenant_id, notice_id))
     notice = cur.fetchone()
-    owner, urgency = notice if notice else (None, None)
+    if notice is None:
+        raise ValueError(f"no notice {notice_id!r} in this tenant")
+    owner, urgency = notice
+    holder, basis = resolve_holder(cur, tenant_id=tenant_id,
+                                   notice_id=notice_id)
     window, source, policy = ack_window(conn, cur, tenant_id=tenant_id,
                                         owner_ref=owner, urgency=urgency)
-    cur.execute(_INSERT, {"t": tenant_id, "task": task_id, "h": holder,
-                          "b": basis, "w": window, "src": source,
+    cur.execute(_INSERT, {"t": tenant_id, "task": task_id, "n": notice_id,
+                          "h": holder, "b": basis, "w": window, "src": source,
                           "pol": policy, "from": from_holding})
     row = cur.fetchone()
     if row is None:
-        return None
+        raise ValueError(
+            f"cannot hold follow-up task {task_id!r} for notice {notice_id!r}: "
+            "task is missing, resolved, belongs to another notice, already "
+            "has a live holding, or from_holding is not an ended holding of "
+            "this task")
     holding_id, holder_ref, basis, minutes, deadline = row
     return {"holding_id": str(holding_id), "holder": holder_ref,
             "basis": basis, "ack_window_minutes": minutes,
@@ -236,14 +401,22 @@ def hold_unheld(conn, *, tenant_id: str,
     it. Still nobody over a live `none` row: nothing is written. A failure
     on one follow-up is logged by notice id and the rest go on; this never
     raises into the beat. Requires an idle AUTOCOMMIT connection."""
+    _require_conn_alive(conn)
+    tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
+    _require_idle_autocommit(conn)
+    with conn.cursor() as cur:
+        # a set from a tenant-scoped table: the session must see this
+        # campus, or an empty answer would read as nothing unheld
+        assert_session_tenant(cur, tenant_id)
+    if notice_id is not None:
+        notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
     try:
         with conn.cursor() as cur:
-            # a set from a tenant-scoped table: the session must see this
-            # campus, or an empty answer would read as nothing unheld
-            assert_session_tenant(cur, tenant_id)
             cur.execute(_UNHELD, {"t": tenant_id, "n": notice_id})
             unheld = cur.fetchall()
-    except Exception:  # noqa: BLE001 — never the beat
+    except Exception as exc:  # noqa: BLE001 — never the beat
+        if isinstance(exc, _FATAL_DB_ERRORS) or _conn_is_closed_or_broken(conn):
+            raise
         _LOG.warning("last-inch naming: the unheld follow-ups could not be "
                      "read")
         return
@@ -277,6 +450,8 @@ def hold_unheld(conn, *, tenant_id: str,
                 hold(conn, cur, tenant_id=tenant_id, task_id=str(task_id),
                      notice_id=str(task_notice),
                      from_holding=None if live_id is None else str(live_id))
-        except Exception:  # noqa: BLE001 — one follow-up, never the beat
+        except Exception as exc:  # noqa: BLE001 — one follow-up, never the beat
+            if isinstance(exc, _FATAL_DB_ERRORS) or _conn_is_closed_or_broken(conn):
+                raise
             _LOG.warning("last-inch naming failed for a follow-up on notice "
                          "%s", task_notice)

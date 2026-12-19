@@ -430,6 +430,7 @@ class WaveL1aIssue2687DeclarationRevokedTest(unittest.TestCase):
         # 1) Single-member lookup: m-revoked has opted_out=False in member_contacts,
         #    yet its signed declaration is revoked -> ALL channels suppressed + declaration_revoked=True!
         cur_single = mock.MagicMock()
+        cur_single.fetchone.return_value = (T_A,)
         cur_single.fetchall.side_effect = [
             [("m-revoked", False)],
         ]
@@ -443,14 +444,16 @@ class WaveL1aIssue2687DeclarationRevokedTest(unittest.TestCase):
         self.assertEqual(suppressed_single, frozenset({"sms", "email"}))
 
         # 2) Full-audience lookup (member_ref=None): 100% revoked declarations -> ALL channels suppressed!
+        ref2 = "00000000-0000-4000-8000-000000000778"
         cur_all = mock.MagicMock()
+        cur_all.fetchone.return_value = (T_A,)
         cur_all.fetchall.side_effect = [
             [("m-revoked-1", False), ("m-revoked-2", False)],
         ]
         suppressed_all = se._read_suppressed_channels_on_cursor(
             cur_all,
             tenant_id=T_A,
-            traces=traces,
+            traces=[{"reason_refs": [ref]}, {"reason_refs": [ref2]}],
             channels=("sms", "email"),
             member_ref=None,
         )
@@ -993,6 +996,7 @@ class WaveL1aIssue2807ScheduleValidationAndOverflowTest(unittest.TestCase):
             )
         self.assertEqual([it.outbox_id for it in batch.scheduled], [o_unheld_1])
         self.assertEqual(batch.deferred_ordinary, ())
+        self.assertEqual([it.outbox_id for it in batch.suppressed_duplicates], [o_unheld_2])
         self.assertIn("o_sib.state <> 'dead_letter'", captured_sql[0])
 
 
@@ -1193,6 +1197,23 @@ class WaveL1aRound2AttackerCuresTest(unittest.TestCase):
             autocommit = True
             closed = False
             info = SimpleNamespace(transaction_status=_tx_idle())
+
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        if " ".join(str(sql).split()) != "SELECT spine.current_tenant()":
+                            raise AssertionError(f"unexpected SQL before member_ref validation: {sql}")
+
+                    def fetchone(self_c):
+                        return (T_A,)
+
+                return _Cur()
 
             def transaction(self):
                 nonlocal tx_opened

@@ -18,10 +18,11 @@ application byte; then one `sendall`. A failure before that `sendall` begins is 
 never left. From the `sendall` on, any failure is `Unknown`, because the provider may have read some or all of it.
 
 **ONE DEADLINE, OVER WAITING AND OVER WORK.** Every blocking call (the connect, the write, each read) is given the
-time left on a monotonic clock as its socket timeout, and the connect is also held to `connect_seconds`. The parse
-checks the same time between header lines, between interim answers and between chunks, so no parsing can run on
-after the deadline either. There is no watchdog thread: a second mechanism no test can tell from the first is not
-kept.
+time left on a monotonic clock as its socket timeout, and the connect is also held to `connect_seconds`. Every read
+past `deadline` performs at most one non-blocking drain (`_drain()`), and all parsing over already-buffered or
+already-drained bytes is strictly bounded O(N) by `REPLY_LIMIT`, `HEAD_FIELDS`, `HEAD_LINE`, and `CHUNK_LINE` so a
+complete answer already in hand is never dropped as ambiguous (#3321). There is no watchdog thread: a second mechanism
+no test can tell from the first is not kept.
 
 **EVERY PIECE OF PARSING IS LINEAR IN THE BYTES IT READS, AND NO PATTERN TOUCHES A REPLY BYTE.** Round one's
 reviewer measured a lazy regular expression over a header value taking 11 s on one 64 KiB line, after the last read
@@ -51,12 +52,25 @@ public vocabulary outside any `except` block, so no library exception travels on
 """
 from __future__ import annotations
 
+import math
 import socket
 import time
 from dataclasses import dataclass
 
 #: The only address this transport connects to.
 LOOPBACK = "127.0.0.1"
+
+#: Upper bound on socket timeouts (seconds): well below C `time_t` / `poll()`
+#: overflow ceilings across all platforms while far above any real RPC deadline.
+_MAX_TIMEOUT_SECONDS = 86_400
+
+
+def _valid_timeout(value) -> bool:
+    if type(value) is int:
+        return 0 < value <= _MAX_TIMEOUT_SECONDS
+    if type(value) is float:
+        return math.isfinite(value) and 0 < value <= _MAX_TIMEOUT_SECONDS
+    return False
 
 #: The most a provider's answer may hold, head and body together. A larger one is ambiguous: something answered
 #: that is not the provider's small JSON.
@@ -128,14 +142,6 @@ class _Reader:
         self.eof = False      # the far end closed
         self.drained = False  # the one read after the time was spent has been made
         self._drain_error: str | None = None
-
-    def tick(self) -> None:
-        """Between pieces of parsing: no more parsing once the time is spent, except to finish parsing bytes
-        already taken by the one non-blocking drain (bounded structurally by HEAD_FIELDS and REPLY_LIMIT)."""
-        if self.drained:
-            return
-        if self.clock() >= self.deadline:
-            raise Unknown(DEADLINE)
 
     def _take(self, chunk: bytes) -> None:
         if len(self.buf) + len(chunk) > REPLY_LIMIT:
@@ -251,7 +257,6 @@ def _head(r: _Reader, raw: bytes) -> tuple[int, dict[bytes, list[bytes]]]:
     status = _status(lines[0])
     fields: dict[bytes, list[bytes]] = {}
     for line in lines[1:]:
-        r.tick()
         name, value = _field(line)
         fields.setdefault(name, []).append(value)
     return status, fields
@@ -281,7 +286,6 @@ def _body(r: _Reader, status: int, fields: dict, pos: int) -> bytes:
 def _chunked(r: _Reader, pos: int) -> bytes:
     body = bytearray()
     while True:
-        r.tick()
         eol = r.find(b"\r\n", pos)
         line = bytes(r.buf[pos:eol])
         if len(line) > CHUNK_LINE:
@@ -309,7 +313,6 @@ def _trailers(r: _Reader, pos: int, body: bytearray) -> bytes:
         pos = eol + 2
         if not line:
             return bytes(body)
-        r.tick()  # before each trailer line is parsed; the empty line that ends them costs nothing
         count += 1
         if count > HEAD_FIELDS or len(line) > HEAD_LINE:
             raise Unknown(MALFORMED)
@@ -319,12 +322,6 @@ def _trailers(r: _Reader, pos: int, body: bytearray) -> bytes:
 def _reply(r: _Reader) -> Reply:
     pos = 0
     while True:
-        # #3121: do not tick before the initial `r.find(..., 0)` so a complete
-        # reply already sitting in the kernel receive buffer when the clock
-        # crosses `deadline` right after `sendall()` is still drained once
-        # (`r.more()` -> `r._drain()`), matching the time-spent contract above.
-        if pos > 0:
-            r.tick()
         end = r.find(b"\r\n\r\n", pos)
         status, fields = _head(r, bytes(r.buf[pos:end]))
         pos = end + 4
@@ -344,13 +341,19 @@ class Connection:
     def exchange(self, request: bytes) -> Reply:
         """Write `request` (complete bytes) and return the one final answer, or raise `NotSent` (the time ran out
         before the first byte) or `Unknown` (bytes may have left; no complete answer)."""
+        if type(request) is not bytes:
+            raise NotSent(NOT_BUILT)
         sock = self._sock
         left = _remaining(self._deadline)
-        if left <= 0:
+        if not (math.isfinite(left) and left > 0):
             raise NotSent(NOT_REACHED)  # no time left to write: still nothing written
         try:
             # Since Python 3.5 a socket timeout bounds the WHOLE `sendall`, not each piece of it.
+            # Set the timeout strictly BEFORE `sendall`: any failure here occurs with zero bytes written.
             sock.settimeout(left)
+        except (OSError, OverflowError, ValueError):
+            raise NotSent(NOT_REACHED) from None
+        try:
             sock.sendall(request)
         except TimeoutError:
             raise Unknown(DEADLINE) from None
@@ -364,13 +367,21 @@ class Connection:
 
 def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Connection:
     """Connect to `LOOPBACK:port`, writing nothing, or raise `NotSent`. The whole call's deadline starts here."""
-    deadline = time.monotonic() + total_seconds
+    if type(port) is not int or not (1 <= port <= 65535):
+        raise NotSent(NOT_REACHED)
+    if not (_valid_timeout(connect_seconds) and _valid_timeout(total_seconds)):
+        raise NotSent(NOT_REACHED)
+    deadline = time.monotonic() + float(total_seconds)
+    connect_limit = float(connect_seconds)
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
+        timeout = min(connect_limit, _remaining(deadline))
+        if timeout <= 0:
+            raise NotSent(NOT_REACHED)
         try:
-            sock.settimeout(min(connect_seconds, _remaining(deadline)))
+            sock.settimeout(timeout)
             sock.connect((LOOPBACK, port))
-        except OSError:
+        except (OSError, OverflowError, ValueError):
             raise NotSent(NOT_REACHED) from None
         if _remaining(deadline) <= 0:
             raise NotSent(NOT_REACHED)  # connected too late to write: still nothing written
@@ -383,6 +394,8 @@ def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Conne
 def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds: float) -> Reply:
     """Send `request` (complete bytes) to `LOOPBACK:port` and return the one final answer, or raise `NotSent`
     (nothing written) or `Unknown` (bytes may have left; no complete answer). `connect`, then `exchange`, in one."""
+    if type(request) is not bytes:
+        raise NotSent(NOT_BUILT)
     connection = connect(port, connect_seconds=connect_seconds, total_seconds=total_seconds)
     try:
         return connection.exchange(request)
