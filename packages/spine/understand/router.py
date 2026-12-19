@@ -39,7 +39,8 @@ from decimal import Decimal
 import math
 import os
 from collections import namedtuple
-from typing import Callable
+from types import MappingProxyType
+from typing import Callable, Mapping
 
 from packages.spine.understand.client import (
     _require_positive_int,
@@ -53,7 +54,7 @@ from packages.spine.understand.provider import (make_anthropic_call,
 #: shape); adding a row is adding an egress destination — a reviewed act.
 ProviderSpec = namedtuple("ProviderSpec", "host port path wire key_env")
 
-PROVIDERS: dict[str, ProviderSpec] = {
+PROVIDERS: Mapping[str, ProviderSpec] = MappingProxyType({
     "anthropic": ProviderSpec(
         "api.anthropic.com", 443, "/v1/messages",
         "anthropic", "ANTHROPIC_API_KEY"),
@@ -72,7 +73,7 @@ PROVIDERS: dict[str, ProviderSpec] = {
     "fireworks": ProviderSpec(
         "api.fireworks.ai", 443, "/inference/v1/chat/completions",
         "openai_compat", "FIREWORKS_API_KEY"),
-}
+})
 
 #: The route in force for a step — the ratified row's three wire facts.
 Route = namedtuple("Route", "provider model_id model_version")
@@ -125,7 +126,7 @@ def route_in_force(conn, step: str | None) -> Route:
             raise NoRatifiedRoute(
                 f"no FOUNDER_RATIFIED route is in force for {which}{seeded}")
     route = Route(*row)
-    if route.provider not in PROVIDERS:
+    if type(route.provider) is not str or route.provider not in PROVIDERS:
         raise UnknownProvider(
             f"the ratified route for {step or 'the wildcard'} names provider "
             f"{route.provider!r}, which is not in the egress allowlist — the "
@@ -178,6 +179,11 @@ def price_in_force(conn, provider: str,
     read `input_tokens`/`prompt_tokens` only, and `ai_runs` carries no
     cached count), so the cached rate is SEATED here and applied nowhere —
     it waits for the wire's report and the column that seals it."""
+    if type(provider) is not str or provider not in PROVIDERS:
+        raise UnknownProvider(
+            f"provider {provider!r} is not in the egress allowlist — the "
+            "allowlist is code, and a row cannot widen it"
+        )
     with conn.cursor() as cur:
         cur.execute("SELECT usd_per_mtok_in, usd_per_mtok_cached_in, "
                     "usd_per_mtok_out "
@@ -220,13 +226,12 @@ def build_call(*, provider: str, model: str, first_progress_seconds: float,
     overrides exist so every witness points at a local fake — the
     REGISTRY hosts stay the only real egress destinations.
     """
-    try:
-        spec = PROVIDERS[provider]
-    except KeyError:
+    if type(provider) is not str or provider not in PROVIDERS:
         raise ValueError(
             f"unknown provider {provider!r} — the egress allowlist is "
-            "code, and this name is not in it") from None
-    if host is not None and host not in ("127.0.0.1", "localhost"):
+            "code, and this name is not in it")
+    spec = PROVIDERS[provider]
+    if host is not None and (type(host) is not str or host not in ("127.0.0.1", "localhost")):
         raise ValueError(
             "build_call's host override is FOR WITNESSES ONLY (loopback) — "
             "the registry is the egress allowlist, and a non-loopback "

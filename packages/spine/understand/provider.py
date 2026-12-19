@@ -32,9 +32,12 @@ from packages.spine.understand.client import (ANTHROPIC, OPENAI_COMPAT,
                                                _StrictJSONError,
                                                _loads_strict,
                                                _require_bool,
+                                               _require_host,
+                                               _require_origin_path,
                                                _require_port,
                                                _require_positive_int,
                                                _require_positive_timeout,
+                                               _require_str_headers,
                                                stream_call)
 from packages.spine.understand.contracts import Abstained
 from packages.spine.understand.runs import Prompt
@@ -69,6 +72,18 @@ _PATH = "/v1/messages"
 _VERSION = "2023-06-01"
 
 
+def _optional_obj(parent: dict, key: str, *, context: str) -> dict:
+    val = parent.get(key)
+    if val is None:
+        return {}
+    if type(val) is not dict:
+        raise ValueError(
+            f"malformed Anthropic {context}.{key}: expected object, "
+            f"got {type(val).__name__}"
+        )
+    return val
+
+
 def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                                           str | None]:
     """The model's text and its token usage, read out of the streamed
@@ -76,7 +91,9 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
     the ones that matter); a missing usage field stays `None` and seals as
     NULL rather than a fabricated zero."""
     text: list[str] = []
-    tokens_in: int | None = None
+    in_base: int | None = None
+    in_cache_create: int | None = None
+    in_cache_read: int | None = None
     tokens_out: int | None = None
     model_served: str | None = None
     for raw in events:
@@ -90,7 +107,7 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
             continue
         kind = obj.get("type")
         if kind == "content_block_delta":
-            delta = obj.get("delta") or {}
+            delta = _optional_obj(obj, "delta", context="content_block_delta")
             if delta.get("type") == "text_delta":
                 piece = delta.get("text")
                 # ONLY a real string is the model's text. A hostile or
@@ -100,22 +117,53 @@ def _assemble(events: list[str]) -> tuple[str, int | None, int | None,
                 if isinstance(piece, str):
                     text.append(piece)
         elif kind == "message_start":
-            msg = obj.get("message") or {}
-            usage = msg.get("usage") or {}
+            msg = _optional_obj(obj, "message", context="message_start")
+            usage = _optional_obj(msg, "usage", context="message_start.message")
             ti = usage.get("input_tokens")
+            tcc = usage.get("cache_creation_input_tokens")
+            tcr = usage.get("cache_read_input_tokens")
             to = usage.get("output_tokens")
-            if isinstance(ti, int) and not isinstance(ti, bool) and ti >= 0:
-                tokens_in = ti
-            if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
-                tokens_out = to
+            if type(ti) is int and ti >= 0:
+                in_base = ti if in_base is None else max(in_base, ti)
+            if type(tcc) is int and tcc >= 0:
+                in_cache_create = (
+                    tcc if in_cache_create is None
+                    else max(in_cache_create, tcc)
+                )
+            if type(tcr) is int and tcr >= 0:
+                in_cache_read = (
+                    tcr if in_cache_read is None
+                    else max(in_cache_read, tcr)
+                )
+            if type(to) is int and to >= 0:
+                tokens_out = to if tokens_out is None else max(tokens_out, to)
             served = msg.get("model")
             if isinstance(served, str) and served:
                 model_served = served    # Q-40: the provider's own echo
         elif kind == "message_delta":
-            usage = obj.get("usage") or {}
+            usage = _optional_obj(obj, "usage", context="message_delta")
+            ti = usage.get("input_tokens")
+            tcc = usage.get("cache_creation_input_tokens")
+            tcr = usage.get("cache_read_input_tokens")
             to = usage.get("output_tokens")
-            if isinstance(to, int) and not isinstance(to, bool) and to >= 0:
-                tokens_out = to
+            if type(ti) is int and ti >= 0:
+                in_base = ti if in_base is None else max(in_base, ti)
+            if type(tcc) is int and tcc >= 0:
+                in_cache_create = (
+                    tcc if in_cache_create is None
+                    else max(in_cache_create, tcc)
+                )
+            if type(tcr) is int and tcr >= 0:
+                in_cache_read = (
+                    tcr if in_cache_read is None
+                    else max(in_cache_read, tcr)
+                )
+            if type(to) is int and to >= 0:
+                tokens_out = to if tokens_out is None else max(tokens_out, to)
+    if in_base is None and in_cache_create is None and in_cache_read is None:
+        tokens_in: int | None = None
+    else:
+        tokens_in = (in_base or 0) + (in_cache_create or 0) + (in_cache_read or 0)
     return "".join(text), tokens_in, tokens_out, model_served
 
 
@@ -158,7 +206,7 @@ def make_anthropic_call(*, model: str, api_key: str,
     invented floor. `host`/`port`/`tls` default to the live endpoint and
     are overridden to point every witness at a local fake.
     """
-    if not api_key:
+    if type(api_key) is not str or not api_key:
         raise ValueError(
             "make_anthropic_call needs an API key — a live model call the "
             "founder has not funded must not be constructible; set "
@@ -170,13 +218,16 @@ def make_anthropic_call(*, model: str, api_key: str,
         "hard_timeout_seconds", hard_timeout_seconds
     )
     max_tokens = _require_positive_int("max_tokens", max_tokens)
+    _require_host("host", host)
     _require_port("port", port)
+    _require_origin_path("path", _PATH)
     _require_bool("tls", tls)
     headers = {
         "x-api-key": api_key,
         "anthropic-version": _VERSION,
         "content-type": "application/json",
     }
+    _require_str_headers(headers)
 
     def call(step: str, prompt, on_progress):
         system, user = _turns(prompt)
@@ -295,7 +346,7 @@ def make_openai_compat_call(*, model: str, api_key: str,
     Sampling params are deliberately NOT sent: K3 locks them, and the
     minimal body is the safest surface against every host's quirks.
     """
-    if not api_key:
+    if type(api_key) is not str or not api_key:
         raise ValueError(
             "make_openai_compat_call needs an API key — a live model call "
             "the founder has not funded must not be constructible; set the "
@@ -309,12 +360,15 @@ def make_openai_compat_call(*, model: str, api_key: str,
     max_completion_tokens = _require_positive_int(
         "max_completion_tokens", max_completion_tokens
     )
+    _require_host("host", host)
     _require_port("port", port)
+    _require_origin_path("path", path)
     _require_bool("tls", tls)
     headers = {
         "authorization": f"Bearer {api_key}",
         "content-type": "application/json",
     }
+    _require_str_headers(headers)
 
     def call(step: str, prompt, on_progress):
         system, user = _turns(prompt)

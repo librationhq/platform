@@ -78,8 +78,10 @@ finished" must be answered by whoever knows.
 from __future__ import annotations
 
 import http.client
+import ipaddress
 import json
 import math
+import re
 from collections import namedtuple
 import socket
 import threading
@@ -168,20 +170,102 @@ def _require_bool(name: str, value: bool) -> bool:
     return value
 
 
+#: RFC 9110 §5.6.2 HTTP header field-name token grammar.
+_HEADER_NAME_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
+
+#: Hop-by-hop, framing, host, and content-coding headers that callers may
+#: never smuggle or spoof via `stream_call(..., headers=...)`.
+_FORBIDDEN_HEADERS = frozenset({
+    "content-length",
+    "transfer-encoding",
+    "host",
+    "accept-encoding",
+    "connection",
+    "te",
+    "upgrade",
+    "proxy-connection",
+    "keep-alive",
+    "trailer",
+    "expect",
+})
+
+
+def _require_host(name: str, value: str) -> str:
+    if type(value) is not str or not value:
+        raise ValueError(
+            f"{name} must be a non-empty exact str, got {type(value).__name__}"
+        )
+    if any(ord(ch) <= 0x20 or ord(ch) >= 0x7F for ch in value):
+        raise ValueError(
+            f"{name} must contain only printable ASCII without whitespace or controls"
+        )
+    if value.startswith("[") and value.endswith("]"):
+        if "%" in value:
+            raise ValueError(f"{name} must not contain an IPv6 zone/scope ID")
+        try:
+            addr = ipaddress.IPv6Address(value[1:-1])
+        except ValueError:
+            raise ValueError(f"{name} is not a valid IPv6 literal") from None
+        if addr.scope_id is not None:
+            raise ValueError(f"{name} must not contain an IPv6 zone/scope ID")
+        return value
+    if any(ch in "/\\?#@%:[ ]" for ch in value):
+        raise ValueError(
+            f"{name} must be a bare hostname or IP address without URI delimiters or port"
+        )
+    return value
+
+
+def _require_origin_path(name: str, value: str) -> str:
+    if type(value) is not str:
+        raise ValueError(
+            f"{name} must be an exact str, got {type(value).__name__}"
+        )
+    if not value.startswith("/") or value.startswith("//"):
+        raise ValueError(
+            f"{name} must be an origin-form path starting with a single '/', "
+            f"got {value!r}"
+        )
+    if any(
+        ord(ch) <= 0x20 or ord(ch) >= 0x7F or ch in ("\\", "#")
+        for ch in value
+    ):
+        raise ValueError(
+            f"{name} must be an ASCII origin-form path without whitespace, "
+            f"controls, fragments, or backslashes, got {value!r}"
+        )
+    return value
+
+
 def _require_str_headers(headers: dict) -> dict[str, str]:
-    if not isinstance(headers, dict):
+    if type(headers) is not dict:
         raise ValueError(
             f"headers must be a dict of str->str, got {type(headers).__name__}"
         )
     cleaned: dict[str, str] = {}
+    seen_lower: set[str] = set()
     for k, v in headers.items():
-        if not isinstance(k, str) or not isinstance(v, str):
+        if type(k) is not str or type(v) is not str:
             raise ValueError(
-                "headers keys and values must be str, got "
+                "headers keys and values must be exact str, got "
                 f"({type(k).__name__}, {type(v).__name__})"
             )
-        if k.lower() != "accept":
-            cleaned[k] = v
+        if _HEADER_NAME_RE.fullmatch(k) is None:
+            raise ValueError(f"invalid HTTP header name {k!r}")
+        if any(
+            ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ord(ch) > 0xFF
+            for ch in v
+        ):
+            raise ValueError(f"invalid HTTP header value for {k!r}")
+        lower = k.lower()
+        if lower in _FORBIDDEN_HEADERS:
+            raise ValueError(f"forbidden HTTP header {k!r}")
+        if lower in seen_lower:
+            raise ValueError(f"duplicate HTTP header {k!r}")
+        seen_lower.add(lower)
+        if lower == "accept":
+            continue
+        cleaned[k] = v
     cleaned["accept"] = "text/event-stream"
     return cleaned
 
@@ -624,21 +708,21 @@ def openai_error_of(data: str):
         return None
     if not isinstance(frame, dict):
         return None
-    err = frame.get("error")
-    if err:
-        # TRUTHY, not key-presence: `"error": null` on a healthy
-        # chunk must not fabricate a failure, and a REAL error must
-        # be caught whatever `object` the frame carries — both
-        # directions door-measured on this build.
+    if "error" in frame and frame["error"] is not None:
+        # Presence + non-null, matching `anthropic_error_of`: `"error": null`
+        # on a healthy chunk must not fabricate a failure, while falsy
+        # non-null error payloads (`{}`, `""`, `0`, `[]`, `False`) must
+        # never be silently ignored.
+        err = frame["error"]
         err = err if isinstance(err, dict) else {}
         return (str(err.get("type", "error")), str(err.get("message", "")))
     choices = frame.get("choices")
-    if isinstance(choices, list):
-        for choice in choices:
-            if isinstance(choice, dict) and \
-                    choice.get("finish_reason") == "content_filter":
-                return ("content_filter",
-                        "the provider filtered the completion")
+    if isinstance(choices, list) and choices:
+        first = choices[0]
+        if isinstance(first, dict) and \
+                first.get("finish_reason") == "content_filter":
+            return ("content_filter",
+                    "the provider filtered the completion")
     return None
 
 
@@ -669,6 +753,17 @@ CallResult = namedtuple("CallResult",
 #: "provider did not say", never as agreement.
 
 
+def _require_adapter(adapter: Adapter) -> Adapter:
+    if type(adapter) is not Adapter:
+        raise ValueError(
+            f"adapter must be an Adapter, got {type(adapter).__name__}"
+        )
+    for slot in ("is_terminal", "is_progress", "error_of"):
+        if not callable(getattr(adapter, slot)):
+            raise ValueError(f"adapter.{slot} must be callable")
+    return adapter
+
+
 def stream_call(*, host: str, port: int, path: str, headers: dict,
                 body: dict, on_progress, first_progress_seconds: float,
                 hard_timeout_seconds: float, adapter: Adapter,
@@ -681,8 +776,15 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
     what makes §5.1's first-progress budget a statement about the
     PROVIDER rather than about total latency.
     """
+    _require_host("host", host)
     _require_port("port", port)
+    _require_origin_path("path", path)
     _require_bool("tls", tls)
+    _require_adapter(adapter)
+    if not callable(on_progress):
+        raise ValueError(
+            f"on_progress must be callable, got {type(on_progress).__name__}"
+        )
     req_headers = _require_str_headers(headers)
     first_progress_seconds = _require_positive_timeout(
         "first_progress_seconds", first_progress_seconds
@@ -754,7 +856,15 @@ def stream_call(*, host: str, port: int, path: str, headers: dict,
             line = line.strip()
             if not line.startswith(b"data:"):
                 continue
-            data = line[5:].strip().decode("utf-8", "replace")
+            try:
+                data = line[5:].strip().decode("utf-8", "strict")
+            except UnicodeDecodeError as exc:
+                if dog.cause is not None:
+                    raise CallAborted(dog.cause) from exc
+                raise ProviderStreamError(
+                    "invalid_utf8",
+                    f"non-UTF-8 SSE frame: {exc.reason}",
+                ) from exc
             chunks.append(data)
             # THE PROVIDER SAYS WHAT COUNTS AS PROGRESS, TOO. This fired
             # on the first `data:` line whatever it was — the same guess

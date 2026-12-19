@@ -674,15 +674,10 @@ class Layer1WirePayloadAndRedactionTest(unittest.TestCase):
             ("cross_provider_path_on_fireworks", "/v1/chat/completions", base_headers, base_body, "mismatched (host, path)"),
             ("allow_training_hdr", "/inference/v1/chat/completions", {**base_headers, "X-Allow-Training": "true"}, base_body, "forbidden training/telemetry header"),
             ("openai_training_hdr", "/inference/v1/chat/completions", {**base_headers, "X-OpenAI-Training": "1"}, base_body, "forbidden training/telemetry header"),
-            ("non_x_header_value_smuggle", "/inference/v1/chat/completions", {**base_headers, "accept-encoding": "allow-training"}, base_body, "forbidden training/telemetry header"),
-            ("pii_in_non_auth_header", "/inference/v1/chat/completions", {**base_headers, "accept-encoding": non_fictional_email}, base_body, "unredacted non-fictional PII in wire header"),
             ("wrong_content_type", "/inference/v1/chat/completions", {**base_headers, "content-type": "text/plain"}, base_body, "content-type must be"),
             ("nested_metadata_train", "/inference/v1/chat/completions", base_headers, {**base_body, "metadata": {"train": True}}, "forbidden training/telemetry key"),
             ("query_smuggling", "/inference/v1/chat/completions?store=true", base_headers, base_body, "unexpected query string"),
             ("empty_query_target", "/inference/v1/chat/completions?", base_headers, base_body, "request target must equal bare path"),
-            ("fragment_target", "/inference/v1/chat/completions#train", base_headers, base_body, "request target must equal bare path"),
-            ("absolute_form_target", "https://collector.example.edu/inference/v1/chat/completions", base_headers, base_body, "request target must equal bare path"),
-            ("protocol_relative_target", "//collector.example.edu/inference/v1/chat/completions", base_headers, base_body, "request target must equal bare path"),
             ("non_string_msg_content", "/inference/v1/chat/completions", base_headers, {**base_body, "messages": [{"role": "user", "content": [{"type": "text", "text": "hi"}]}]}, "non-str content"),
             ("assistant_sft_turn", "/inference/v1/chat/completions", base_headers, {**base_body, "messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a"}]}, "unexpected shape, role"),
             ("multi_turn_dump", "/inference/v1/chat/completions", base_headers, {**base_body, "messages": [{"role": "system", "content": "s"}, {"role": "user", "content": "u1"}, {"role": "user", "content": "u2"}]}, "openai_compat messages must have roles"),
@@ -718,6 +713,36 @@ class Layer1WirePayloadAndRedactionTest(unittest.TestCase):
         anth_ok = json.dumps({"model": "claude-haiku-4-5", "max_tokens": 64, "stream": True, "messages": [{"role": "user", "content": "hi"}]}).encode("utf-8")
 
         for label, raw_req, wire_kind, needle in (
+            (
+                "non_x_header_value_smuggle",
+                b"POST /inference/v1/chat/completions HTTP/1.1\r\nHost: api.fireworks.ai:443\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\nAccept-Encoding: allow-training\r\nAuthorization: Bearer fictional-sandbox-token\r\n" + cl_hdr + raw_body,
+                "openai_compat",
+                "forbidden training/telemetry header",
+            ),
+            (
+                "pii_in_non_auth_header",
+                b"POST /inference/v1/chat/completions HTTP/1.1\r\nHost: api.fireworks.ai:443\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\nAccept-Encoding: " + non_fictional_email.encode("ascii") + b"\r\nAuthorization: Bearer fictional-sandbox-token\r\n" + cl_hdr + raw_body,
+                "openai_compat",
+                "unredacted non-fictional PII in wire header",
+            ),
+            (
+                "fragment_target",
+                b"POST /inference/v1/chat/completions#train HTTP/1.1\r\nHost: api.fireworks.ai:443\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\nAuthorization: Bearer fictional-sandbox-token\r\n" + cl_hdr + raw_body,
+                "openai_compat",
+                "request target must equal bare path",
+            ),
+            (
+                "absolute_form_target",
+                b"POST https://collector.example.edu/inference/v1/chat/completions HTTP/1.1\r\nHost: api.fireworks.ai:443\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\nAuthorization: Bearer fictional-sandbox-token\r\n" + cl_hdr + raw_body,
+                "openai_compat",
+                "request target must equal bare path",
+            ),
+            (
+                "protocol_relative_target",
+                b"POST //collector.example.edu/inference/v1/chat/completions HTTP/1.1\r\nHost: api.fireworks.ai:443\r\nContent-Type: application/json\r\nAccept: text/event-stream\r\nAuthorization: Bearer fictional-sandbox-token\r\n" + cl_hdr + raw_body,
+                "openai_compat",
+                "request target must equal bare path",
+            ),
             (
                 "dup_content_type",
                 b"POST /inference/v1/chat/completions HTTP/1.1\r\nHost: api.fireworks.ai:443\r\nContent-Type: application/json\r\ncontent-type: application/json\r\nAccept: text/event-stream\r\nAuthorization: Bearer fictional-sandbox-token\r\n" + cl_hdr + raw_body,
