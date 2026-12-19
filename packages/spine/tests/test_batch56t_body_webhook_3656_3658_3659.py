@@ -1357,10 +1357,21 @@ class BodyLimitHardening3659Tests(unittest.TestCase):
                     return True
                 return str.__ne__(self, other)
 
+        async def _inner_echo(scope, receive, send):
+            chunks = []
+            while True:
+                msg = await receive()
+                chunks.append(msg.get("body", b""))
+                if not msg.get("more_body", False):
+                    break
+            await send({"type": "http.response.start", "status": 200, "headers": []})
+            await send({"type": "http.response.body", "body": b"ok", "more_body": False})
+
+        direct_mw = body_limit.RequestBodyLimitMiddleware(_inner_echo, default_max_bytes=1024)
         evil_http_scope = _make_scope("POST", "/hdr")
         evil_http_scope["type"] = EvilHttpTypeStr("http")
         statuses_eh, _h_eh, raw_eh, _c_eh = _run_asgi_messages(
-            app_h,
+            direct_mw,
             evil_http_scope,
             [{"type": "http.request", "body": b"A" * 2048, "more_body": False}],
         )
