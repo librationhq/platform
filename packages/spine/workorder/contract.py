@@ -530,11 +530,11 @@ def idempotency_key(tenant_id: str, card_id: str, generation: int = 0) -> str:
     (every retry of THIS create collapses at the vendor), unique across
     lifecycles (a re-draft after close is a NEW correlation, which is
     what a vendor must see)."""
-    if type(tenant_id) is not str or not is_name_shaped(tenant_id) or ":" in tenant_id:
+    if type(tenant_id) is not str or not _NAME.match(tenant_id) or ":" in tenant_id:
         raise ValueError(
             "tenant_id must be a non-empty name-shaped exact str without ':'"
         )
-    if type(card_id) is not str or not is_name_shaped(card_id) or ":" in card_id:
+    if type(card_id) is not str or not _NAME.match(card_id) or ":" in card_id:
         raise ValueError(
             "card_id must be a non-empty name-shaped exact str without ':'"
         )
