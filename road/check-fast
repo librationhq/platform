@@ -50,6 +50,7 @@ ROAD_TEST_WALL_CLASSES = frozenset({
     "WALL-LAW",
     "WALL-FOUNDER",
     "WALL-WORDS",
+    "FLOOR-TEST",
     "UNKNOWN",
 })
 ROAD_TEST_PREFIXES = ("road", ".github", "evals")
@@ -70,6 +71,10 @@ ROAD_TEST_EXTRA_FILES = frozenset({
     "tools/runner_observation.py",
     "tools/runner_shadow.py",
     "db/apply_harness.py",
+    "db/bootstrap.py",
+    "db/__init__.py",
+    "dockerfile",
+    "routine_operations.md",
     "packages/spine/tests/db_util.py",
     "packages/spine/tests/test_pii.py",
     "packages/spine/tests/test_fictional_register.py",
@@ -89,7 +94,8 @@ def road_tests(tree):
     written, runs with the road's tests; #959)."""
     folder = os.path.join(tree, "road")
     return sorted("road/" + n for n in os.listdir(folder) if n.startswith("test_") and n.endswith(".py")
-                  and n[5:-3].replace("_", "a").isalnum())
+                  and n[5:-3].replace("_", "a").isalnum()
+                  and os.path.isfile(os.path.join(folder, n)))
 
 
 def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
@@ -127,7 +133,9 @@ def needs_road_tests(changes, *, event_name=None, force=False, tree=None):
         if not norm or not norm.strip():
             return True
         try:
-            folded = tier.fold(norm)
+            folded = "/".join(tier._folded_norm(norm))
+            if not folded:
+                return True
             klass = tier.measure(cleaned, path_map)[0]
         except Exception:
             return True

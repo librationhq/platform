@@ -71,19 +71,36 @@ def identity(path=None):
         return "", False
 
 
+def _login(status):
+    actor = status.get("creator")
+    if not isinstance(actor, dict):
+        return ""
+    raw = actor.get("login")
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    return raw
+
+
 def counting(statuses, who, commit, context=CONTEXT):
     """The statuses that count, newest first. statuses: GitHub's list for a commit, newest first; who: what
     `identity()` gave. One counts when it has the context (`attack`, or road/approval_status.py's `approval`), was
-    set on `commit` itself (forty hex digits, and its url ends with them), was not set by a workflow's own token,
-    and its creator is the named login, or, with none named, when the unbound mode is allowed."""
+    set on `commit` itself (forty hex digits, and its url ends with them), has a non-empty creator login that was
+    not set by a workflow's own token, and its creator is the named login, or, with none named, when the unbound
+    mode is allowed."""
     creator, unbound_allowed = who
     if (not creator and not unbound_allowed) or not re.fullmatch(r"[0-9a-f]{40}", commit):
         return []
-    login = lambda s: str((s.get("creator") or {}).get("login") or "")  # noqa: E731
-    return [s for s in statuses if isinstance(s, dict) and s.get("context") == context
-            and str(s.get("url", "")).endswith("/" + commit)
-            and login(s).casefold() != WORKFLOW_TOKEN
-            and (not creator or login(s) == creator)]
+    out = []
+    for s in statuses:
+        if not isinstance(s, dict) or s.get("context") != context or not str(s.get("url", "")).endswith("/" + commit):
+            continue
+        who_login = _login(s)
+        if not who_login or who_login.strip().casefold() == WORKFLOW_TOKEN:
+            continue
+        if creator and who_login != creator:
+            continue
+        out.append(s)
+    return out
 
 
 def newest(statuses, who, commit, context=CONTEXT):
