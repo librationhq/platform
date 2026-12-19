@@ -22,6 +22,7 @@ import unittest
 MAX_EVENT = 256 * 1024
 MAX_SPOOL = 32 * 1024 * 1024
 MAX_PLAN = 256 * 1024
+MAX_WORKERS = 16
 _MAX_NUMBER = 2**31 - 1
 _SOURCE = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*[.]py")
 _BOOTSTRAP = "import runpy, sys; runpy.run_path(sys.argv.pop(1), run_name='__main__')"
@@ -299,6 +300,14 @@ def _assertion(tree, error):
 
 
 def prepare(directory, lanes, started_at):
+    lanes = list(lanes)
+    if not lanes or len(lanes) > MAX_WORKERS:
+        raise ValueError(f"lanes must contain between 1 and {MAX_WORKERS} workers")
+    seen_workers = set()
+    for worker, _modules in lanes:
+        if type(worker) is not int or not (1 <= worker <= MAX_WORKERS) or worker in seen_workers:
+            raise ValueError(f"worker IDs must be unique integers in 1..{MAX_WORKERS}")
+        seen_workers.add(worker)
     path = Path(os.path.abspath(os.fspath(directory)))
     if os.path.islink(os.fspath(path)):
         raise FileExistsError(errno.EEXIST, "receipt directory is a symlink", os.fspath(path))
@@ -577,7 +586,12 @@ def run(path, args, *, active=None, loader_base=unittest.TestLoader, dir_fd=None
 
             def loadTestsFromName(self, name, module=None):
                 target = getattr(self, "_receipt_name", lambda value: value)(name)
-                with activity(target, "load"):
+                activity_module = (
+                    _requested_module(tree, target)
+                    or (module is not None and _requested_module(tree, getattr(module, "__name__", "")))
+                    or target
+                )
+                with activity(activity_module, "load"):
                     try:
                         tests = super().loadTestsFromName(name, module)
                     except Exception:
