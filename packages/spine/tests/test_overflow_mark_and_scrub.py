@@ -476,8 +476,9 @@ class OverflowMarkAndScrubTest(_Fixture):
             cur.execute("UPDATE spine.intake_overflow SET drained_at = now()"
                         " WHERE overflow_id = %s", (their_id,))
             self.assertEqual(cur.rowcount, 0)
-        self.assertEqual(damper.drain_overflow(
-            self.app, tenant_id=T2, source_channel="member_web"), [])
+        with self.assertRaises(ValueError):
+            damper.drain_overflow(
+                self.app, tenant_id=T2, source_channel="member_web")
         self.assertEqual(self._row(their_id)["payload"]["content_text"],
                          theirs)
 
