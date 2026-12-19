@@ -756,24 +756,336 @@ class Issue3624ConnectionHealthAndIsolationFailClosedTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
                     _run_with_cursor(_BadIsoCur())
 
-        # 4) Exact str "read committed" succeeds cleanly
-        class _GoodIsoCur:
-            def __enter__(self):
-                return self
+        # 4) Exact tuple or list containing exact str "read committed" succeeds cleanly
+        for good_row in (("read committed",), ["read committed"]):
+            class _GoodIsoCur:
+                def __enter__(self):
+                    return self
 
-            def __exit__(self, *a):
-                return False
+                def __exit__(self, *a):
+                    return False
 
-            def execute(self, sql, params=None):
+                def execute(self, sql, params=None):
+                    pass
+
+                def fetchone(self, _r=good_row):
+                    return _r
+
+                def fetchall(self):
+                    return []
+
+            with self.subTest(good_iso_row_type=type(good_row).__name__):
+                self.assertEqual(_run_with_cursor(_GoodIsoCur()), [])
+
+    def test_3624_single_read_toctou_missing_autocommit_non_callable_cursor_tx_and_spoof_tuple(self):
+        # [P1-1] Single-read TOCTOU: flipping autocommit/info/transaction_status on 2nd read
+        class _ToctouInfo:
+            def __init__(self, first_status=None):
+                self.reads = 0
+                self._first_status = _tx_idle() if first_status is None else first_status
+
+            @property
+            def transaction_status(self):
+                self.reads += 1
+                if self.reads == 1:
+                    return self._first_status
+                return _tx_inerror()
+
+        class _ToctouConn:
+            closed = False
+            broken = False
+
+            def __init__(self, first_ac: bool, second_ac: bool, *, first_status=None):
+                self._ac_reads = 0
+                self._info_reads = 0
+                self._first_ac = first_ac
+                self._second_ac = second_ac
+                self._info_obj = _ToctouInfo(first_status=first_status)
+                self.tx_entries = 0
+
+            @property
+            def autocommit(self):
+                self._ac_reads += 1
+                return self._first_ac if self._ac_reads == 1 else self._second_ac
+
+            @property
+            def info(self):
+                self._info_reads += 1
+                return self._info_obj if self._info_reads == 1 else None
+
+            def transaction(self):
+                outer = self
+
+                class _Tx:
+                    def __enter__(self_tx):
+                        outer.tx_entries += 1
+                        return self_tx
+
+                    def __exit__(self_tx, *a):
+                        return False
+
+                return _Tx()
+
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        pass
+
+                    def fetchone(self_c):
+                        return None
+
+                    def fetchall(self_c):
+                        return []
+
+                return _Cur()
+
+        # 1a) _require_idle_autocommit_connection reads autocommit, info, transaction_status ONCE
+        # on BOTH happy path (IDLE) and error path (INTRANS -> never re-reads info/status!)
+        c_snap = _ToctouConn(True, False)
+        se._require_idle_autocommit_connection(c_snap, caller="test_snap")
+        self.assertEqual(c_snap._ac_reads, 1)
+        self.assertEqual(c_snap._info_reads, 1)
+        self.assertEqual(c_snap._info_obj.reads, 1)
+
+        c_intrans = _ToctouConn(True, False, first_status=_tx_intrans())
+        with self.assertRaises(se.SeriousEventError) as ctx_intrans:
+            se._require_idle_autocommit_connection(c_intrans, caller="test_snap_intrans")
+        self.assertEqual(c_intrans._ac_reads, 1)
+        self.assertEqual(c_intrans._info_reads, 1)
+        self.assertEqual(c_intrans._info_obj.reads, 1)
+        self.assertNotIn("INERROR", str(ctx_intrans.exception))
+        if _PG_TX_STATUS is not None:
+            self.assertIn("INTRANS", str(ctx_intrans.exception))
+
+        # 1b) All 3 readers read autocommit ONCE (so False->True flip still wraps in tx!)
+        for name, fn in (
+            ("active_serious_event_modes", lambda c: se.active_serious_event_modes(c, tenant_id=T_A, now=NOW)),
+            ("active_serious_event_mode", lambda c: se.active_serious_event_mode(c, tenant_id=T_A, now=NOW)),
+            ("list_serious_event_episodes", lambda c: se.list_serious_event_episodes(c, tenant_id=T_A, limit=5)),
+        ):
+            with self.subTest(toctou_reader=name):
+                c_rd = _ToctouConn(False, True)
+                with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+                    fn(c_rd)
+                self.assertEqual(c_rd._ac_reads, 1)
+                self.assertEqual(c_rd._info_reads, 1)
+                self.assertEqual(c_rd._info_obj.reads, 1)
+                self.assertEqual(c_rd.tx_entries, 1)
+
+        # [P1-2] Connection with .info (IDLE) present but missing .autocommit fails closed
+        class _InfoNoAutocommitConn:
+            closed = False
+            broken = False
+            info = SimpleNamespace(transaction_status=_tx_idle())
+
+            def cursor(self):
+                raise AssertionError("cursor must not be called when autocommit is missing")
+
+            def transaction(self):
+                raise AssertionError("transaction must not be called when autocommit is missing")
+
+        for name, fn in (
+            ("active_serious_event_modes", lambda c: se.active_serious_event_modes(c, tenant_id=T_A, now=NOW)),
+            ("active_serious_event_mode", lambda c: se.active_serious_event_mode(c, tenant_id=T_A, now=NOW)),
+            ("list_serious_event_episodes", lambda c: se.list_serious_event_episodes(c, tenant_id=T_A, limit=5)),
+            ("require_serious_event_authority", lambda c: se.require_serious_event_authority(c, tenant_id=T_A, actor_ref="dean-rivera")),
+            ("activate_serious_event_mode", lambda c: se.activate_serious_event_mode(c, tenant_id=T_A, actor_ref="dean-rivera", reason="Emergency", now=NOW)),
+        ):
+            with self.subTest(missing_autocommit=name):
+                with self.assertRaises(se.SeriousEventError):
+                    fn(_InfoNoAutocommitConn())
+
+        # [P1-3] Missing/non-callable .cursor and .transaction raise SeriousEventError (never AttributeError/TypeError)
+        no_cursor = SimpleNamespace(
+            autocommit=True,
+            closed=False,
+            broken=False,
+            info=SimpleNamespace(transaction_status=_tx_idle()),
+            transaction=lambda: None,
+        )
+        bad_cursor = SimpleNamespace(
+            autocommit=True,
+            closed=False,
+            broken=False,
+            info=SimpleNamespace(transaction_status=_tx_idle()),
+            cursor="not-callable",
+            transaction=lambda: None,
+        )
+        def _boom_cursor():
+            raise AssertionError("cursor must not be called when transaction() is missing/non-callable")
+
+        no_tx_ac_false = SimpleNamespace(
+            autocommit=False,
+            closed=False,
+            broken=False,
+            info=SimpleNamespace(transaction_status=_tx_idle()),
+            cursor=_boom_cursor,
+        )
+        bad_tx_ac_true = SimpleNamespace(
+            autocommit=True,
+            closed=False,
+            broken=False,
+            info=SimpleNamespace(transaction_status=_tx_idle()),
+            cursor=_boom_cursor,
+            transaction="not-callable",
+        )
+        for label, bad_c in (("no_cursor", no_cursor), ("bad_cursor", bad_cursor)):
+            for fn_name, fn in (
+                ("active_serious_event_modes", lambda c: se.active_serious_event_modes(c, tenant_id=T_A, now=NOW)),
+                ("active_serious_event_mode", lambda c: se.active_serious_event_mode(c, tenant_id=T_A, now=NOW)),
+                ("list_serious_event_episodes", lambda c: se.list_serious_event_episodes(c, tenant_id=T_A, limit=5)),
+                ("require_serious_event_authority", lambda c: se.require_serious_event_authority(c, tenant_id=T_A, actor_ref="dean-rivera")),
+                ("activate_serious_event_mode", lambda c: se.activate_serious_event_mode(c, tenant_id=T_A, actor_ref="dean-rivera", reason="Emergency", now=NOW)),
+                ("renew_serious_event_mode", lambda c: se.renew_serious_event_mode(c, tenant_id=T_A, mode_id=MODE_1, actor_ref="dean-rivera", reason="Renew", now=NOW)),
+                ("stand_down_serious_event_mode", lambda c: se.stand_down_serious_event_mode(c, tenant_id=T_A, mode_id=MODE_1, actor_ref="dean-rivera", reason="Clear", now=NOW)),
+                ("expire_serious_event_modes", lambda c: se.expire_serious_event_modes(c, tenant_id=T_A, now=NOW)),
+                ("evaluate_notice_dispatch_posture", lambda c: se.evaluate_notice_dispatch_posture(c, tenant_id=T_A, notice_id=NOTICE_1, now=NOW)),
+                ("order_pending_outbox_items", lambda c: se.order_pending_outbox_items(c, tenant_id=T_A, now=NOW)),
+            ):
+                with self.subTest(missing_cursor=label, entry=fn_name):
+                    with self.assertRaises(se.SeriousEventError):
+                        fn(bad_c)
+
+        for fn_name, fn in (
+            ("active_serious_event_modes", lambda c: se.active_serious_event_modes(c, tenant_id=T_A, now=NOW)),
+            ("active_serious_event_mode", lambda c: se.active_serious_event_mode(c, tenant_id=T_A, now=NOW)),
+            ("list_serious_event_episodes", lambda c: se.list_serious_event_episodes(c, tenant_id=T_A, limit=5)),
+            ("require_serious_event_authority", lambda c: se.require_serious_event_authority(c, tenant_id=T_A, actor_ref="dean-rivera")),
+        ):
+            with self.subTest(missing_tx_ac_false=fn_name):
+                with self.assertRaises(se.SeriousEventError):
+                    fn(no_tx_ac_false)
+
+        for fn_name, fn in (
+            ("activate_serious_event_mode", lambda c: se.activate_serious_event_mode(c, tenant_id=T_A, actor_ref="dean-rivera", reason="Emergency", now=NOW)),
+            ("renew_serious_event_mode", lambda c: se.renew_serious_event_mode(c, tenant_id=T_A, mode_id=MODE_1, actor_ref="dean-rivera", reason="Renew", now=NOW)),
+            ("stand_down_serious_event_mode", lambda c: se.stand_down_serious_event_mode(c, tenant_id=T_A, mode_id=MODE_1, actor_ref="dean-rivera", reason="Clear", now=NOW)),
+            ("expire_serious_event_modes", lambda c: se.expire_serious_event_modes(c, tenant_id=T_A, now=NOW)),
+            ("evaluate_notice_dispatch_posture", lambda c: se.evaluate_notice_dispatch_posture(c, tenant_id=T_A, notice_id=NOTICE_1, now=NOW)),
+            ("order_pending_outbox_items", lambda c: se.order_pending_outbox_items(c, tenant_id=T_A, now=NOW)),
+            ("require_serious_event_authority", lambda c: se.require_serious_event_authority(c, tenant_id=T_A, actor_ref="dean-rivera")),
+        ):
+            with self.subTest(bad_tx_ac_true=fn_name):
+                with self.assertRaises(se.SeriousEventError):
+                    fn(bad_tx_ac_true)
+
+        # Preserve autocommit=True, IDLE test doubles lacking .transaction on all 3 bare readers
+        class _IdleAutocommitNoTxConn:
+            autocommit = True
+            closed = False
+            broken = False
+            info = SimpleNamespace(transaction_status=_tx_idle())
+
+            def cursor(self):
+                class _Cur:
+                    def __enter__(self_c):
+                        return self_c
+
+                    def __exit__(self_c, *a):
+                        return False
+
+                    def execute(self_c, sql, params=None):
+                        pass
+
+                    def fetchone(self_c):
+                        return None
+
+                    def fetchall(self_c):
+                        return []
+
+                return _Cur()
+
+        with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+            self.assertEqual(
+                se.list_serious_event_episodes(_IdleAutocommitNoTxConn(), tenant_id=T_A, limit=5),
+                [],
+            )
+            self.assertEqual(
+                se.active_serious_event_modes(_IdleAutocommitNoTxConn(), tenant_id=T_A, now=NOW),
+                [],
+            )
+            self.assertIsNone(
+                se.active_serious_event_mode(_IdleAutocommitNoTxConn(), tenant_id=T_A, now=NOW)
+            )
+
+        # [P1-4] SpoofTuple, HostileTuple, SpoofList & HostileList in expire_serious_event_modes isolation check
+        class _SpoofTuple(tuple):
+            def __getitem__(self, idx):
+                return "read committed"
+
+        class _HostileTuple(tuple):
+            def __getitem__(self, idx):
+                raise RuntimeError("hostile_tuple_getitem")
+
+        class _SpoofList(list):
+            def __getitem__(self, idx):
+                return "read committed"
+
+        class _HostileList(list):
+            def __getitem__(self, idx):
+                raise RuntimeError("hostile_list_getitem")
+
+        for label, bad_row in (
+            ("spoof_tuple", _SpoofTuple(("repeatable read",))),
+            ("hostile_tuple", _HostileTuple(("repeatable read",))),
+            ("spoof_list", _SpoofList(["repeatable read"])),
+            ("hostile_list", _HostileList(["repeatable read"])),
+        ):
+            class _RowCur:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *a):
+                    return False
+
+                def execute(self, sql, params=None):
+                    if "UPDATE" in str(sql):
+                        raise AssertionError("UPDATE must not execute on spoofed isolation row")
+
+                def fetchone(self, _r=bad_row):
+                    return _r
+
+            class _RowConn:
+                autocommit = True
+                closed = False
+                broken = False
+                info = SimpleNamespace(transaction_status=_tx_idle())
+
+                def transaction(self):
+                    class _Tx:
+                        def __enter__(self_tx):
+                            return self_tx
+
+                        def __exit__(self_tx, *a):
+                            return False
+
+                    return _Tx()
+
+                def cursor(self):
+                    return _RowCur()
+
+            with self.subTest(isolation_row_type=label):
+                with mock.patch("packages.spine.notify.serious_event.assert_session_tenant"):
+                    with self.assertRaisesRegex(ValueError, "READ COMMITTED"):
+                        se.expire_serious_event_modes(_RowConn(), tenant_id=T_A, now=NOW)
+
+    def test_3623_init_subclass_refused_on_episode_and_notice_item(self):
+        with self.assertRaises(TypeError):
+            class _SubEp(se.SeriousEventEpisode):
                 pass
-
-            def fetchone(self):
-                return ("read committed",)
-
-            def fetchall(self):
-                return []
-
-        self.assertEqual(_run_with_cursor(_GoodIsoCur()), [])
+        with self.assertRaises(TypeError):
+            type("_DynSubEp", (se.SeriousEventEpisode,), {})
+        with self.assertRaises(TypeError):
+            class _SubItem(se.NoticeScheduleItem):
+                pass
+        with self.assertRaises(TypeError):
+            type("_DynSubItem", (se.NoticeScheduleItem,), {})
 
 
 if __name__ == "__main__":
