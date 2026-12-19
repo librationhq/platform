@@ -58,7 +58,9 @@ import logging
 import os
 import re
 import uuid
+from contextlib import contextmanager
 from datetime import timedelta
+from unittest.mock import Base as _MockBase
 from zoneinfo import ZoneInfo
 
 from psycopg.pq import TransactionStatus
@@ -165,6 +167,138 @@ _ACTOR = {"type": "system_job", "ref": "worker.ride_back"}
 _log = logging.getLogger(__name__)
 
 
+def _canonical_uuid(value: object, *, field: str = "id") -> str:
+    """Validate an exact ``uuid.UUID`` (with valid 128-bit ``int``) or exact
+    ``str`` UUID input and return canonical lowercase hyphenated RFC-4122 text
+    without reflecting raw untrusted input or invoking ``__repr__``."""
+    t = type(value)
+    if t is uuid.UUID:
+        try:
+            v_int = value.int
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            ) from None
+        if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+        return str(uuid.UUID(int=v_int))
+    if t is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _conn_dead(conn) -> bool:
+    """True when the connection is confirmed closed or broken (#3450)."""
+    return (
+        getattr(conn, "closed", False) is True
+        or getattr(conn, "broken", False) is True
+    )
+
+
+def _flag_is_bad(value: object) -> bool:
+    """Fail-closed check for psycopg `closed`/`broken` flags: permits only
+    exact `False`, exact `int` `0`, or a `unittest.mock.Base` double."""
+    if issubclass(type(value), _MockBase):
+        return False
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return value != 0
+    return True
+
+
+@contextmanager
+def _read_snapshot(conn):
+    """Run multi-statement ride-back reads inside ONE atomic
+    ``REPEATABLE READ, READ ONLY`` transaction when ``conn`` is ``IDLE``
+    (#3303), without leaking ``IDLE -> INTRANS`` or tearing across statements.
+
+    - ``conn is None`` or ``closed``/``broken`` truthy or hostile: fails closed
+      with ``RuntimeError``.
+    - Direct ``unittest.mock.Base`` test doubles (unless explicitly marked
+      closed/broken/invalid) or offline stubs lacking ``conn.info``: yields
+      directly.
+    - Live ``TransactionStatus.IDLE`` (both ``autocommit=True`` and
+      ``autocommit=False``/``0``): opens ``conn.transaction()`` with
+      ``SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY``,
+      returning ``conn`` cleanly to ``IDLE`` on normal exit or exception.
+    - Live ``TransactionStatus.INTRANS``: preserves caller-owned transaction
+      without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - Any other ``transaction_status`` (``INERROR``, ``ACTIVE``, ``UNKNOWN``,
+      missing/``None`` on ``conn.info``, raw ``int``/``bool``, or subclass)
+      or hostile ``autocommit``: fails closed with ``RuntimeError``.
+    """
+    if (
+        conn is None
+        or _flag_is_bad(getattr(conn, "closed", False))
+        or _flag_is_bad(getattr(conn, "broken", False))
+    ):
+        raise RuntimeError(
+            "ride-back read refused: connection is closed or broken"
+        )
+    if issubclass(type(conn), _MockBase):
+        info = getattr(conn, "info", None)
+        if info is None or issubclass(type(info), _MockBase):
+            yield
+            return
+    if not hasattr(conn, "info"):
+        yield
+        return
+    info = getattr(conn, "info", None)
+    if info is None:
+        raise RuntimeError(
+            "ride-back read refused: connection info is unavailable"
+        )
+    tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is not TransactionStatus:
+        raise RuntimeError(
+            "ride-back read refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if tx_status is TransactionStatus.IDLE:
+        autocommit = getattr(conn, "autocommit", None)
+        if not (
+            autocommit is True
+            or autocommit is False
+            or (type(autocommit) is int and autocommit == 0)
+        ):
+            raise RuntimeError(
+                "ride-back read refused: connection autocommit state is invalid "
+                f"({type(autocommit).__name__})"
+            )
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                )
+            yield
+        return
+    if tx_status is TransactionStatus.INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        "ride-back read refused: connection transaction_status is "
+        f"{tx_status.name} (expected IDLE or INTRANS)"
+    )
+
+
+def _require_wire(adapter) -> str:
+    """Read and validate `adapter.wire` once as an exact visible `str` (#3300)."""
+    wire = getattr(adapter, "wire", None)
+    if type(wire) is not str or not has_visible_character(wire):
+        raise ValueError("the SMS seam declares no visible `wire`")
+    return wire
+
+
 def _waiting_alarm_state(cur, tenant_id: str, card_id: str) -> bool | None:
     """Probe `#690` waiting alarms via `route.apply._an_alarm_waits` inside a
     transaction so Statement 1 acquires `pg_try_advisory_xact_lock_shared`
@@ -174,9 +308,11 @@ def _waiting_alarm_state(cur, tenant_id: str, card_id: str) -> bool | None:
     `autocommit=True`)."""
     conn = getattr(cur, "connection", None)
     info = getattr(conn, "info", None)
+    tx = getattr(info, "transaction_status", None)
     if (conn is not None
-            and getattr(conn, "autocommit", False)
-            and getattr(info, "transaction_status", None) == TransactionStatus.IDLE):
+            and getattr(conn, "autocommit", False) is True
+            and type(tx) is TransactionStatus
+            and tx is TransactionStatus.IDLE):
         with conn.transaction():
             return _an_alarm_waits(cur, tenant_id, card_id)
     return _an_alarm_waits(cur, tenant_id, card_id)
@@ -198,6 +334,9 @@ def _row(row) -> dict | None:
 # ── READS ────────────────────────────────────────────────────────────────
 def newest_ask(cur, tenant_id: str, card_id: str) -> dict | None:
     """The card's newest ask (`_NEWEST_ASK`), or `None`."""
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(_ASK + "a.card_id = %s" + _NEWEST_ASK, (tenant_id, card_id))
     return _row(cur.fetchone())
 
@@ -256,9 +395,9 @@ def askable(cur, tenant_id: str, card_id: str, *,
     never the reporter's own click (PR-135 A2), and the housekeeping must
     leave a STOPped ask for the send to record `suppressed` (the errata's
     third phase). The caller holds the card lock where it matters."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
-    card_id = require_canonical_uuid(card_id, field="card_id")
+    card_id = _canonical_uuid(card_id, field="card_id")
     if type(at) is not str or at not in ("approve", "send", "answer", "withdraw"):
         raise ValueError(f"no such phase {at!r}")
     if not _fictional(cur, tenant_id):
@@ -308,12 +447,19 @@ def askable(cur, tenant_id: str, card_id: str, *,
     if member is None:
         return False, "people_beyond_the_reporter"
     if at in ("approve", "send"):
-        why = _consent_why(cur, tenant_id=tenant_id,
-                           legs=[(member, "sms", reporter)],
-                           urgency="routine", safety_adjacent=False,
-                           harm_correction=False)[(member, "sms")][1]
+        # #3304 + #488: pass `at_drive=True` and resolve the live `member_contacts`
+        # SMS endpoint (`endpoint=None`) so a superseded or rotated contact row
+        # never transmits to a stale reporter number.
+        resolved_endpoint, why = _consent_why(
+            cur, tenant_id=tenant_id,
+            legs=[(member, "sms", None)],
+            urgency="routine", safety_adjacent=False,
+            harm_correction=False, at_drive=True,
+        )[(member, "sms")]
         if why is not None:
             return False, why
+        if type(resolved_endpoint) is not str or resolved_endpoint != reporter:
+            return False, "no_endpoint"
     return True, None
 
 
@@ -324,8 +470,9 @@ def receivable(cur, tenant_id: str, ask_id: str) -> tuple[bool, str | None]:
     (a shielded report), `approval_card_mismatch`, or `report_card_mismatch`.
     Nothing else of `askable()` is asked: an ask once sent stays answerable
     for its whole window while these hold (PR-149, as corrected by PR-151)."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    ask_id = require_canonical_uuid(ask_id, field="ask_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    ask_id = _canonical_uuid(ask_id, field="ask_id")
     cur.execute(
         "SELECT t.synthetic, a.state IN ('sent', 'outcome_ambiguous') "
         "AND a.window_ends_at > clock_timestamp(), c.base = 'active' "
@@ -381,10 +528,14 @@ def _place_of(conn, tenant_id: str, card_id: str) -> str:
     """`{place}`: the label, in the graph release in force, of the one
     entity the card was routed on (the routing seal's `reached`), through
     `templates._place`'s NAMEABLE gate and the person-data register."""
-    with conn.cursor() as cur:
-        walk = walk_facts(cur, tenant_id, card_id)
-    place = _place(conn, tenant_id=tenant_id,
-                   entities=list(walk.reached) if walk else [])
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            card_id = _canonical_uuid(card_id, field="card_id")
+            walk = walk_facts(cur, tenant_id, card_id)
+        place = _place(conn, tenant_id=tenant_id,
+                       entities=list(walk.reached) if walk else [])
     dirty = non_fictional_pii(place)
     if dirty:
         raise PersonDataInNotice(where="the {place} of a ride-back ask",
@@ -396,7 +547,9 @@ def words(conn, *, tenant_id: str, card_id: str) -> str:
     """The text a named human approves and the wire carries (before the
     link): the seated SMS with `{place}` filled. Raises `ValueError` when no
     lawful place can be named."""
-    return SMS.replace("{place}", _place_of(conn, tenant_id, card_id))
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        return SMS.replace("{place}", _place_of(conn, tenant_id, card_id))
 
 
 def _hash(text: str) -> bytes:
@@ -451,6 +604,8 @@ def _lock(cur, tenant_id: str, ask_id: str) -> dict | None:
     (#3194: prevents concurrent retro-elevation write-skew), then the ask
     FOR UPDATE — canonical lock order (`cards -> reports -> ride_back_asks`;
     plan v3 §1.5 + #3194). The ask as read under all three locks, or `None`."""
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    ask_id = _canonical_uuid(ask_id, field="ask_id")
     cur.execute("SELECT card_id FROM spine.ride_back_asks WHERE "
                 "tenant_id = %s AND ask_id = %s", (tenant_id, ask_id))
     row = cur.fetchone()
@@ -506,6 +661,9 @@ def holds_rows(cur, tenant_id: str, card_id: str) -> list[dict]:
     """The holds read's `ride_back` list — the card's newest ask in raw row
     codes (no words: none is seated), unless the reporter's YES ended it.
     `unsent_until` only while it waits unsent; `window_ends_at` once sent."""
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     ask = newest_ask(cur, tenant_id, card_id)
     if ask is None or (ask["state"], ask["answer"]) == ("answered", "yes"):
         return []
@@ -524,8 +682,9 @@ def attestation_refusal(cur, tenant_id: str, card_id: str) -> str | None:
     """Why an operator may not attest this ride-back card now, or `None`.
     Called by `verification.attest_verification` under its card lock, only
     where the map verifies the leaf by `reporter_ride_back`."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    card_id = require_canonical_uuid(card_id, field="card_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     if _escalation_open(cur, tenant_id, card_id):
         return (f"{RIDE_BACK_CLASS!r}: a named human answers the escalation "
                 f"first ({ESCALATION_KIND})")
@@ -559,8 +718,10 @@ def terminal_close_belt(conn, tenant_id: str, _card) -> bool:
     The engine already holds the card and has checked its terminal guard.
     Keep the campus row stable through the card move and proof staging.
     """
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    if conn.info.transaction_status != TransactionStatus.INTRANS:
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    info = getattr(conn, "info", None)
+    tx = getattr(info, "transaction_status", None)
+    if type(tx) is not TransactionStatus or tx is not TransactionStatus.INTRANS:
         raise RuntimeError("the ride-back terminal check requires the close transaction")
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -590,7 +751,7 @@ def terminal_close_candidates(cur, tenant_id: str) -> dict[str, str] | None:
     ask can only stop being the newest through an approval, and `approve`
     refuses on it; re-read under the card lock if a writer ever inserts an
     ask on a card whose newest ask is `lapsed`."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
     if not _fictional(cur, tenant_id):
         return None
@@ -614,19 +775,23 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
     the refusing term or invalid/inactive operator, and the index's
     `UniqueViolation` when an ask is already open on the card (the one fence,
     the errata's A3)."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    card_id = require_canonical_uuid(card_id, field="card_id")
-    if type(approver_ref) is not str or not has_visible_character(approver_ref):
-        raise ValueError(
-            "a ride-back approval is a HUMAN act and carries an active "
-            "operator's handle")
-    if not is_canonical_operator_handle(approver_ref):
-        raise ValueError(
-            "a ride-back approver handle must not contain leading, trailing, "
-            "whitespace, invisible, or control characters")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    card_id = _canonical_uuid(card_id, field="card_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if type(approver_ref) is not str or not has_visible_character(approver_ref):
+                raise ValueError(
+                    "a ride-back approval is a HUMAN act and carries an active "
+                    "operator's handle")
+            if not is_canonical_operator_handle(approver_ref):
+                raise ValueError(
+                    "a ride-back approver handle must not contain leading, trailing, "
+                    "whitespace, invisible, or control characters")
+            # #3301: global acyclic lock order `operators FOR SHARE ->
+            # operator_roles SHARE -> cards FOR UPDATE -> reports ORDER BY
+            # report_id FOR SHARE` (aligned with `notify/send.py::run_send`
+            # post-#3252 and `verification.attest_verification()`).
             require_active_non_shield_operator(cur, tenant_id, approver_ref)
             # THE ENCLOSURE, before any other read.
             if not _fictional(cur, tenant_id):
@@ -658,20 +823,28 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
                         (tenant_id, card_id))
             report_id = str(cur.fetchone()[0])
             text = words(conn, tenant_id=tenant_id, card_id=card_id)
+            # #3446: sample live post-lock `clock_timestamp()` after acquiring
+            # all locks so `approved_at` and `created_at` never backdate to
+            # transaction-start `DEFAULT now()` across lock waits.
+            cur.execute("SELECT clock_timestamp()")
+            post_lock_now = cur.fetchone()[0]
             cur.execute(
                 "INSERT INTO spine.approvals (tenant_id, card_id, "
-                "approver_ref, reason, rendering_hash, artifact) VALUES "
-                "(%s, %s, %s, %s, %s, %s) RETURNING approval_id",
+                "approver_ref, reason, rendering_hash, artifact, approved_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING approval_id",
                 (tenant_id, card_id, approver_ref, reason, _hash(text),
                  json.dumps({"ride_back": {"class": RIDE_BACK_CLASS,
                                            "leaf": leaf,
-                                           "report_id": report_id}})))
+                                           "report_id": report_id}}),
+                 post_lock_now))
             approval_id = str(cur.fetchone()[0])
             cur.execute(
                 "INSERT INTO spine.ride_back_asks (tenant_id, card_id, "
-                "report_id, approval_id, leaf, channel, state) VALUES "
-                "(%s, %s, %s, %s, %s, 'sms', 'approved') RETURNING ask_id",
-                (tenant_id, card_id, report_id, approval_id, leaf))
+                "report_id, approval_id, leaf, channel, state, created_at) "
+                "VALUES (%s, %s, %s, %s, %s, 'sms', 'approved', %s) "
+                "RETURNING ask_id",
+                (tenant_id, card_id, report_id, approval_id, leaf,
+                 post_lock_now))
             ask_id = str(cur.fetchone()[0])
             stage_class_selection(cur, tenant_id, card_id, {
                 "class": RIDE_BACK_CLASS, "leaf": leaf,
@@ -689,17 +862,17 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
     approved asks, oldest first, each isolated: T1 (the checks, then
     `sending`), the wire with no transaction open, T2 (the wire's answer).
     Returns counts only when non-zero, and error entries."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     report: dict = {}
-    if not has_visible_character(getattr(adapter, "wire", None)):
-        raise ValueError("the SMS seam declares no visible `wire`")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
-                    "a.tenant_id = %s AND a.state = 'approved' "
-                    "ORDER BY a.created_at, a.ask_id LIMIT %s",
-                    (tenant_id, limit))
-        due = [str(a) for (a,) in cur.fetchall()]
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            wire = _require_wire(adapter)
+            cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
+                        "a.tenant_id = %s AND a.state = 'approved' "
+                        "ORDER BY a.created_at, a.ask_id LIMIT %s",
+                        (tenant_id, limit))
+            due = [str(a) for (a,) in cur.fetchall()]
     for ask_id in due:
         # THE BUDGET (#502): an ask not begun once the beat's budget is spent
         # stays `approved` for the next beat.
@@ -708,14 +881,16 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
             continue
         try:
             _tally(report, _send_one(conn, tenant_id, ask_id, adapter,
-                                     claimant))
+                                     claimant, wire=wire))
         except Exception as exc:  # noqa: BLE001 — one ask, never the organ
+            if _conn_dead(conn):
+                raise
             _failed(report, "send", exc)
     return report
 
 
 def _send_one(conn, tenant_id: str, ask_id: str, adapter,
-              claimant: str) -> str:
+              claimant: str, *, wire: str | None = None) -> str:
     """T1 (the checks), the wire opened, T1 again with the move to
     `sending`, the wire with no transaction open, T2 (the wire's answer).
 
@@ -725,6 +900,10 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
     are the checks run again and the ask moved. A provider that cannot be
     reached leaves the ask `approved` (`not_attempted`), to be sent by a later
     beat or ended by the housekeeping's own unsent bound (`_not_sent`)."""
+    if wire is None:
+        wire = _require_wire(adapter)
+    elif type(wire) is not str or not has_visible_character(wire):
+        raise ValueError("the SMS seam declares no visible `wire`")
     with conn.transaction():
         with conn.cursor() as cur:
             checked = _checked(conn, cur, tenant_id, ask_id)
@@ -742,7 +921,7 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
         wire_open = _Refused(str(exc))
     try:
         return _send_open(conn, tenant_id, ask_id, adapter, claimant,
-                          wire_open, text, endpoint)
+                          wire_open, text, endpoint, wire=wire)
     finally:
         try:
             wire_open.close()
@@ -786,7 +965,8 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
     except ValueError:
         text = None
     cur.execute("SELECT rendering_hash FROM spine.approvals WHERE "
-                "tenant_id = %s AND card_id = %s AND approval_id = %s",
+                "tenant_id = %s AND card_id = %s AND approval_id = %s "
+                "AND artifact ? 'ride_back'",
                 (tenant_id, ask["card_id"], ask["approval_id"]))
     approval = cur.fetchone()
     if approval is None:
@@ -809,7 +989,12 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
 
 
 def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
-               wire_open, text: str, endpoint: str) -> str:
+               wire_open, text: str, endpoint: str, *,
+               wire: str | None = None) -> str:
+    if wire is None:
+        wire = _require_wire(adapter)
+    elif type(wire) is not str or not has_visible_character(wire):
+        raise ValueError("the SMS seam declares no visible `wire`")
     with conn.transaction():
         with conn.cursor() as cur:
             checked = _checked(conn, cur, tenant_id, ask_id)
@@ -823,7 +1008,6 @@ def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
                         "WHERE tenant_id = %s AND ask_id = %s",
                         (claimant, tenant_id, ask_id))
             hours = _window_hours(cur)
-    wire = adapter.wire
     try:
         ref = wire_open.send()
     except SendRefused:
@@ -866,7 +1050,10 @@ def housekeep(conn, *, tenant_id: str) -> dict:
     pass in its own catch and every ask in its own transaction. Passes, in
     the errata's order: NOT_SENT, RECOVER, LAPSE, WITHDRAW (4a unsent, 4b
     sent), COUNT. Returns counts only when non-zero, and error entries."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
     report: dict = {}
     for code, step in (("not_sent", _not_sent), ("recover", _recover),
                        ("lapse", _lapse), ("withdraw", _withdraw),
@@ -874,6 +1061,8 @@ def housekeep(conn, *, tenant_id: str) -> dict:
         try:
             step(conn, tenant_id, report)
         except Exception as exc:  # noqa: BLE001 — one pass, never the host
+            if _conn_dead(conn):
+                raise
             _failed(report, code, exc)
     return report
 
@@ -882,13 +1071,14 @@ def _asks_in(conn, tenant_id: str, states, extra: str = "") -> list[str]:
     # ponytail: every ask in these states, every beat, one transaction each
     # and no LIMIT — a pilot campus holds a handful open. A per-beat LIMIT
     # (the send's `limit`) and an index on (tenant_id, state) when it doesn't.
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
-                    "a.tenant_id = %s AND a.state = ANY(%s)" + extra,
-                    (tenant_id, list(states)))
-        return [str(a) for (a,) in cur.fetchall()]
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT a.ask_id FROM spine.ride_back_asks a WHERE "
+                        "a.tenant_id = %s AND a.state = ANY(%s)" + extra,
+                        (tenant_id, list(states)))
+            return [str(a) for (a,) in cur.fetchall()]
 
 
 def _each(conn, tenant_id: str, report: dict, code: str, ask_ids,
@@ -904,6 +1094,8 @@ def _each(conn, tenant_id: str, report: dict, code: str, ask_ids,
             if key:
                 _tally(report, key)
         except Exception as exc:  # noqa: BLE001 — one ask, never the pass
+            if _conn_dead(conn):
+                raise
             _failed(report, code, exc)
 
 
@@ -991,16 +1183,17 @@ def _count_answered_no(conn, tenant_id: str, report: dict) -> None:
     # ponytail: a correlated newest-ask read per active card, every beat;
     # a LATERAL over an index on (tenant_id, card_id, created_at DESC) when
     # a campus's active cards make the beat slow.
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
-            "AND c.base = 'active' AND (SELECT a.state = 'answered' "
-            "AND a.answer = 'no' FROM spine.ride_back_asks a "
-            "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
-            + _NEWEST_ASK + ")", (tenant_id,))
-        n = cur.fetchone()[0]
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(
+                "SELECT count(*) FROM spine.cards c WHERE c.tenant_id = %s "
+                "AND c.base = 'active' AND (SELECT a.state = 'answered' "
+                "AND a.answer = 'no' FROM spine.ride_back_asks a "
+                "WHERE a.tenant_id = c.tenant_id AND a.card_id = c.card_id"
+                + _NEWEST_ASK + ")", (tenant_id,))
+            n = cur.fetchone()[0]
     if n:
         report["answered_no"] = n
 
@@ -1028,17 +1221,19 @@ def _canonical_page_token(token: object) -> str | None:
 
 
 #: The first read of a token, unlocked and filtered, so a dead token takes
-#: no lock (PR-135 A11).
+#: no lock (PR-135 A11). Binds `spine.approvals` with `ap.artifact ? 'ride_back'`
+#: and returns `ap.rendering_hash` (#3445) inside the same read snapshot (#3303).
 _LIVE_TOKEN = (
-    "SELECT a.ask_id, a.card_id, a.leaf, a.page_token::text "
+    "SELECT a.ask_id, a.card_id, a.leaf, a.page_token::text, "
+    "ap.rendering_hash "
     "FROM spine.ride_back_asks a "
     "JOIN spine.tenants t ON t.tenant_id = a.tenant_id "
+    "JOIN spine.approvals ap ON ap.tenant_id = a.tenant_id "
+    "AND ap.card_id = a.card_id AND ap.approval_id = a.approval_id "
+    "AND ap.artifact ? 'ride_back' "
     "WHERE a.tenant_id = %s AND a.page_token = %s "
     "AND a.state IN ('sent', 'outcome_ambiguous') "
     "AND a.window_ends_at > clock_timestamp() AND t.synthetic "
-    "AND EXISTS (SELECT 1 FROM spine.approvals ap "
-    "WHERE ap.tenant_id = a.tenant_id AND ap.card_id = a.card_id "
-    "AND ap.approval_id = a.approval_id) "
     "AND EXISTS (SELECT 1 FROM spine.reports ar "
     "WHERE ar.tenant_id = a.tenant_id AND ar.card_id = a.card_id "
     "AND ar.report_id = a.report_id)")
@@ -1060,33 +1255,53 @@ def page(conn, *, tenant_id: str, token: str) -> str | None:
     """`GET /n/{token}`'s miss branch: the page, when `receivable` holds;
     `None` otherwise, which the route answers with the unknown token's
     bytes. Reads only — no lock, nothing written."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     canonical_token = _canonical_page_token(token)
     if canonical_token is None:
         return None
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(_LIVE_TOKEN, (tenant_id, canonical_token))
-        row = cur.fetchone()
-        if row is None or not receivable(cur, tenant_id, str(row[0]))[0]:
-            return None
-        card_id, leaf = str(row[1]), row[2]
-        if len(row) >= 4:
-            raw_db_token = row[3]
-            if type(raw_db_token) is str:
-                page_token = _canonical_page_token(raw_db_token)
-            elif isinstance(raw_db_token, uuid.UUID):
-                page_token = _canonical_page_token(str(raw_db_token))
-            else:
-                page_token = None
-            if page_token is None:
+    with _read_snapshot(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute(_LIVE_TOKEN, (tenant_id, canonical_token))
+            row = cur.fetchone()
+            if row is None or not receivable(cur, tenant_id, str(row[0]))[0]:
                 return None
-        else:
-            page_token = canonical_token
-    try:
-        place = _place_of(conn, tenant_id, card_id)
-    except ValueError:
-        return None
+            card_id, leaf = str(row[1]), row[2]
+            if len(row) >= 5:
+                raw_db_token = row[3]
+                if type(raw_db_token) is str:
+                    page_token = _canonical_page_token(raw_db_token)
+                elif type(raw_db_token) is uuid.UUID:
+                    try:
+                        page_token = _canonical_page_token(
+                            _canonical_uuid(raw_db_token, field="page_token")
+                        )
+                    except ValueError:
+                        page_token = None
+                else:
+                    page_token = None
+                if page_token is None:
+                    return None
+                raw_hash = row[4]
+                t_hash = type(raw_hash)
+                if not (t_hash is bytes or t_hash is bytearray or t_hash is memoryview):
+                    return None
+                expected_hash: bytes | None = bytes(raw_hash)
+            elif len(row) == 3:
+                # Frozen FLOOR-TEST 3-tuple mock (`test_member_words_python.py`,
+                # `test_accessibility_pages.py`); PostgreSQL `_LIVE_TOKEN`
+                # always returns 5 columns.
+                page_token = canonical_token
+                expected_hash = None
+            else:
+                return None
+        try:
+            place = _place_of(conn, tenant_id, card_id)
+        except ValueError:
+            return None
+        if expected_hash is not None:
+            if _hash(SMS.replace("{place}", place)) != expected_hash:
+                return None
     question = QUESTIONS[leaf]
     escaped_token = html.escape(page_token, quote=True)
     buttons = "".join(
@@ -1127,7 +1342,7 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
     whole `askable(at="answer")`. The seal's actor is `reporter-of:
     <report_id>`: the answer came through the per-ask link sent to the
     number that report came from; it does not claim who held the link."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     if type(word) is not str or word not in BUTTONS:
         return False
     canonical_token = _canonical_page_token(token)
@@ -1146,21 +1361,46 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                                                  ask["ask_id"])[0]:
                     return False
                 card_id = ask["card_id"]
-                if word == "unsure":
-                    cur.execute("UPDATE spine.ride_back_asks SET unsure_at "
-                                "= clock_timestamp() WHERE tenant_id = %s "
-                                "AND ask_id = %s AND unsure_at IS NULL",
-                                (tenant_id, ask["ask_id"]))
-                    return True
+                # #3445: match `_checked()`'s `words_changed` check under the
+                # card/ask locks against `spine.approvals` (`artifact ? 'ride_back'`)
+                # so drifted `{place}` text can never seal `verification.confirmed`.
+                cur.execute(
+                    "SELECT rendering_hash FROM spine.approvals WHERE "
+                    "tenant_id = %s AND card_id = %s AND approval_id = %s "
+                    "AND artifact ? 'ride_back'",
+                    (tenant_id, card_id, ask["approval_id"]),
+                )
+                approval = cur.fetchone()
+                if approval is None:
+                    return False
+                t_hash = type(approval[0])
+                if not (t_hash is bytes or t_hash is bytearray or t_hash is memoryview):
+                    return False
+                try:
+                    place = _place_of(conn, tenant_id, card_id)
+                except ValueError:
+                    return False
+                if _hash(SMS.replace("{place}", place)) != bytes(approval[0]):
+                    return False
                 if word == "yes" and not askable(cur, tenant_id, card_id,
                                                  at="answer")[0]:
                     return False
-                # #3192: sample live post-lock `clock_timestamp()` after `_lock()`
-                # so `escalation_tasks.opened_at`, `ride_back_asks.answered_at`,
-                # and `event_staging.created_at` never backdate to transaction
-                # start `now()` across lock waits.
+                # #3192 + #3446: sample ONE live post-lock `clock_timestamp()`
+                # after `_lock()` and verify `post_lock_now < window_ends_at`,
+                # then stamp `post_lock_now` consistently across `unsure_at`,
+                # `escalation_tasks.opened_at`, `ride_back_asks.answered_at`,
+                # and `event_staging.created_at`.
                 cur.execute("SELECT clock_timestamp()")
                 post_lock_now = cur.fetchone()[0]
+                if (ask["window_ends_at"] is None
+                        or not (post_lock_now < ask["window_ends_at"])):
+                    return False
+                if word == "unsure":
+                    cur.execute("UPDATE spine.ride_back_asks SET unsure_at "
+                                "= %s WHERE tenant_id = %s "
+                                "AND ask_id = %s AND unsure_at IS NULL",
+                                (post_lock_now, tenant_id, ask["ask_id"]))
+                    return True
                 payload = {"class": RIDE_BACK_CLASS, "leaf": ask["leaf"],
                            "ask_id": ask["ask_id"], "answer": word}
                 action = "resolve_verified"

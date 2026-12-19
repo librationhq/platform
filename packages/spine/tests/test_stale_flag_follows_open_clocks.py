@@ -335,9 +335,23 @@ class StaleFlagFollowsOpenClocks(la._Campus, unittest.TestCase):
     def _ride_back_card(self):
         """A card at `(active, work_done)` whose reporter already said No
         once and holds a live link to say it again (the second No opens
-        `ride_back_negatives`): fixture rows in existing tables, as
-        `test_verification.py::_fixture_ask` writes them."""
+        `ride_back_negatives`): fixture rows in existing tables, with a
+        routed place and matching ride-back approval hash (#3445)."""
+        from packages.spine import ride_back
         card = self._card("active", resolve="work_done", report=True)
+        self.conn.execute(
+            "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
+            "payload) VALUES (%s, %s, 'route.resolved', %s)",
+            (CAMPUS, card, json.dumps({
+                "reached": [PLACES[0]],
+                "unknown_entities": [],
+                "graph_release": loop.RELEASE,
+                "_actor": {"type": "system_job", "ref": "route.apply"},
+            })),
+        )
+        words_hash = ride_back._hash(
+            ride_back.words(self.conn, tenant_id=CAMPUS, card_id=card)
+        )
         report = str(self.conn.execute(
             "SELECT report_id FROM spine.reports WHERE tenant_id = %s AND "
             "card_id = %s", (CAMPUS, card)).fetchone()[0])
@@ -350,7 +364,7 @@ class StaleFlagFollowsOpenClocks(la._Campus, unittest.TestCase):
                 "approver_ref, reason, rendering_hash, artifact) VALUES "
                 "(%s,%s,%s,%s,%s,%s) RETURNING approval_id",
                 (CAMPUS, card, loop.SEAT, "a fixture approval of the ask",
-                 b"fixture", json.dumps({"fixture": "issue 1095"}))
+                 words_hash, json.dumps({"ride_back": {"fixture": "issue 1095"}}))
             ).fetchone()[0])
             row = {"tenant_id": CAMPUS, "card_id": card,
                    "report_id": report, "approval_id": approval,

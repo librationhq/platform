@@ -956,10 +956,15 @@ class Issue3192RideBackPostLockClockOfflineTest(unittest.TestCase):
         self.assertIn("clock_timestamp()", conn_clk.cur.calls[0][0])
         self.assertNotIn("now()", conn_clk.cur.calls[0][0])
 
-        conn_rec = _SeqConn(lambda _sql, _p: (True, True, True, False, True, True))
+        conn_rec = _SeqConn(
+            lambda sql, _p: (TENANT,)
+            if sql == "SELECT spine.current_tenant()"
+            else (True, True, True, False, True, True)
+        )
         self.assertEqual(ride_back.receivable(conn_rec.cur, TENANT, ASK_ID), (True, None))
-        self.assertIn("clock_timestamp()", conn_rec.cur.calls[0][0])
-        self.assertNotIn("now()", conn_rec.cur.calls[0][0])
+        rec_sql = next(q for q, _ in conn_rec.cur.calls if "FROM spine.ride_back_asks" in q)
+        self.assertIn("clock_timestamp()", rec_sql)
+        self.assertNotIn("now()", rec_sql)
 
     def test_send_open_recover_and_lapse_use_clock_timestamp_not_now(self):
         # _send_open T1 & T2
@@ -1041,25 +1046,35 @@ class Issue3192RideBackPostLockClockOfflineTest(unittest.TestCase):
             "wire": "fictional_sms", "page_token": TOKEN,
         }
 
-        # 1. unsure -> unsure_at = clock_timestamp()
+        approved_place = "Aspen Hall west entrance"
+        approved_hash = ride_back._hash(ride_back.SMS.replace("{place}", approved_place))
+
+        # 1. unsure -> single post-lock clock_timestamp() stamped on unsure_at (#3446)
         def handler_unsure(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT,)
             if "FROM spine.ride_back_asks a JOIN spine.tenants" in sql:
-                return (ASK_ID, CARD_ID, "access.entrance", TOKEN)
+                return (ASK_ID, CARD_ID, "access.entrance", TOKEN, approved_hash)
+            if "SELECT rendering_hash FROM spine.approvals" in sql:
+                return (approved_hash,)
+            if sql == "SELECT clock_timestamp()":
+                return (POST_LOCK,)
             return None
 
         conn_u = _SeqConn(handler_unsure)
         with (
             mock.patch.object(ride_back, "_lock", return_value=ask),
             mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+            mock.patch.object(ride_back, "_place_of", return_value=approved_place),
         ):
             self.assertTrue(
                 ride_back.answer(conn_u, tenant_id=TENANT, token=TOKEN, word="unsure")
             )
-        unsure_sql = next(q for q, _ in conn_u.cur.calls if "SET unsure_at" in q)
-        self.assertIn("clock_timestamp()", unsure_sql)
+        unsure_sql, unsure_params = next(
+            (q, p) for q, p in conn_u.cur.calls if "SET unsure_at" in q
+        )
         self.assertNotIn("now()", unsure_sql)
+        self.assertIn(POST_LOCK, unsure_params)
 
         # 2. second No -> post-lock clock_timestamp() passed to open_task(opened_at=),
         #    answered_at, AND commit_action(staged_at=)
@@ -1067,7 +1082,9 @@ class Issue3192RideBackPostLockClockOfflineTest(unittest.TestCase):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT,)
             if "FROM spine.ride_back_asks a JOIN spine.tenants" in sql:
-                return (ASK_ID, CARD_ID, "access.entrance", TOKEN)
+                return (ASK_ID, CARD_ID, "access.entrance", TOKEN, approved_hash)
+            if "SELECT rendering_hash FROM spine.approvals" in sql:
+                return (approved_hash,)
             if sql == "SELECT clock_timestamp()":
                 return (POST_LOCK,)
             if "SELECT count(*) FROM spine.ride_back_asks" in sql:
@@ -1085,6 +1102,7 @@ class Issue3192RideBackPostLockClockOfflineTest(unittest.TestCase):
         with (
             mock.patch.object(ride_back, "_lock", return_value=ask),
             mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+            mock.patch.object(ride_back, "_place_of", return_value=approved_place),
             mock.patch.object(ride_back, "commit_action", side_effect=fake_commit),
         ):
             self.assertTrue(
@@ -1198,6 +1216,8 @@ class Issue3194RideBackReportsForShareOfflineTest(unittest.TestCase):
                 else:
                     order.append("reports_select_id")
                 return (REPORT_ID,)
+            if sql == "SELECT clock_timestamp()":
+                return (POST_LOCK,)
             if sql.startswith("INSERT INTO spine.approvals"):
                 return (APPROVAL_ID,)
             if sql.startswith("INSERT INTO spine.ride_back_asks"):

@@ -929,7 +929,7 @@ class RideBack3387OfflineTests(unittest.TestCase):
             mock.patch.object(
                 ride_back,
                 "_consent_why",
-                return_value={("member-54y-1", "sms"): ("ok", None)},
+                return_value={("member-54y-1", "sms"): (PHONE_A, None)},
             ),
         ):
             self.assertEqual(
@@ -966,6 +966,7 @@ class RideBack3387OfflineTests(unittest.TestCase):
         for term in ("waiting_alarm", "door_busy"):
             with self.subTest(term=term):
                 cur = mock.MagicMock()
+                cur.fetchone.return_value = (TENANT_A,)
                 with (
                     mock.patch.object(ride_back, "_escalation_open", return_value=False),
                     mock.patch.object(ride_back, "newest_ask", return_value=None),
@@ -977,6 +978,7 @@ class RideBack3387OfflineTests(unittest.TestCase):
 
         # Control: an ordinary non-askable reason (e.g. number_unmatched) still returns None.
         cur_ok = mock.MagicMock()
+        cur_ok.fetchone.return_value = (TENANT_A,)
         with (
             mock.patch.object(ride_back, "_escalation_open", return_value=False),
             mock.patch.object(ride_back, "newest_ask", return_value=None),
@@ -1137,14 +1139,19 @@ class RideBack3387OfflineTests(unittest.TestCase):
 
     def test_answer_yes_refused_on_waiting_alarm_while_no_remains_receivable(self):
         live_ask = self._make_ask(state="sent")
+        digest = ride_back._hash(ride_back.SMS.replace("{place}", PLACE))
         conn = mock.MagicMock()
         cur = conn.cursor.return_value.__enter__.return_value
-        cur.fetchone.return_value = (ASK_A, CARD_A, "access.entrance", TOKEN_A)
+        cur.fetchone.side_effect = [
+            (ASK_A, CARD_A, "access.entrance", TOKEN_A, digest),
+            (digest,),
+        ]
 
         with (
             mock.patch.object(ride_back, "assert_session_tenant"),
             mock.patch.object(ride_back, "_lock", return_value=dict(live_ask)),
             mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+            mock.patch.object(ride_back, "_place_of", return_value=PLACE),
             mock.patch.object(ride_back, "askable", return_value=(False, "waiting_alarm")),
             mock.patch.object(ride_back, "commit_action") as commit_mock,
         ):
@@ -1156,7 +1163,8 @@ class RideBack3387OfflineTests(unittest.TestCase):
         # NO only asks receivable, never askable, so a reporter can still report work failed!
         cur2 = conn.cursor.return_value.__enter__.return_value
         cur2.fetchone.side_effect = [
-            (ASK_A, CARD_A, "access.entrance", TOKEN_A),
+            (ASK_A, CARD_A, "access.entrance", TOKEN_A, digest),
+            (digest,),
             (NOW,),
             (0,),
         ]
@@ -1164,6 +1172,7 @@ class RideBack3387OfflineTests(unittest.TestCase):
             mock.patch.object(ride_back, "assert_session_tenant"),
             mock.patch.object(ride_back, "_lock", return_value=dict(live_ask)),
             mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+            mock.patch.object(ride_back, "_place_of", return_value=PLACE),
             mock.patch.object(ride_back, "askable", side_effect=AssertionError("NO must not call askable")),
             mock.patch.object(ride_back, "commit_action") as commit_no,
         ):
