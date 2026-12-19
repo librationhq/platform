@@ -928,6 +928,16 @@ const CONSOLE_POPULATED_READS: Record<string, unknown> = {
     at: null,
     last_beat_at: null,
   },
+  '/api/console/beat-alarm': {
+    page_id: null,
+    raised_at: null,
+    delivery: null,
+    seat_ref: null,
+    hold_scope: null,
+    acknowledged_by: null,
+    acknowledged_at: null,
+    observer_looked_at: null,
+  },
   '/api/console/queue': {
     rows: [],
     total: 0,
