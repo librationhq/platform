@@ -677,8 +677,7 @@ class AppealPageClockSafety(unittest.TestCase):
         c_esc = _Conn(
             ones=[
                 (None, "2026-12-06T00:00:00Z"),  # _lock_page
-                (APPEAL_KIND, aid, False),       # page_meta
-                None,                            # eligible backup -> None
+                None,                            # eligible backup -> None (single-snapshot #3468)
                 (pid,),                          # INSERT manual_required
             ],
             alls=[[("backup",)]],
@@ -686,7 +685,7 @@ class AppealPageClockSafety(unittest.TestCase):
         with mock.patch.object(page_delivery, "assert_session_tenant"):
             self.assertEqual(page_delivery._escalate_one(c_esc, tenant, pid),
                              "manual")
-        self.assertIn("spine.appeals ap", c_esc.calls[3][0])
+        self.assertIn("spine.appeals ap", c_esc.calls[2][0])
 
     def test_direct_to_backup_stale_cascade_and_blank_backup_endpoint_fallback(
             self):
