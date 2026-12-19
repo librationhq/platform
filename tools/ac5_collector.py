@@ -21,6 +21,7 @@ from typing import Callable, Iterable
 
 from fastapi.testclient import TestClient
 
+from packages.spine.roles import SHIELD_SEATS_CORRELATED
 from packages.spine.tenancy import assert_session_tenant
 from packages.spine.triage.ratify import _RATIFY_BASES
 from packages.spine.understand.client import CallResult, ProviderHTTPError
@@ -439,17 +440,32 @@ LEFT JOIN LATERAL (
                                              'not_dispatched','card_deadline']
                AND (deg.payload->>'gated_at_u1' = 'true'
                     OR jsonb_array_length(deg.payload->'steps_degraded') >= 4)))
+      AND NOT EXISTS (
+          SELECT 1 FROM spine.staging_quarantine q_deg
+          WHERE q_deg.tenant_id = deg.tenant_id
+            AND q_deg.staging_row->>'staging_id' = deg.staging_id::text
+      )
     ORDER BY deg.staging_seq ASC
     LIMIT 1
 ) d ON a.output->>'cause' <> 'refusal'
 WHERE a.tenant_id = %s AND a.card_id = %s AND a.run_id = %s AND a.step = 'u1'
   AND a.input_refs @> jsonb_build_array('report:' || %s::text)
-  AND a.output->>'cause' IN ('refusal', 'breaker_open', 'first_progress', 'hard_timeout', 'transport_error')
+  AND a.output->>'cause' IN (
+      'refusal', 'breaker_open', 'first_progress', 'hard_timeout',
+      'transport_error', 'not_dispatched', 'card_deadline'
+  )
   AND s.literal = 'understand.abstained' AND s.payload->>'step' = a.step
   AND s.payload->>'cause' = a.output->>'cause'
   AND s.payload->>'ai_run_id' = a.run_id::text
   AND s.payload->'_actor'->>'type' = 'ai_run' AND s.payload->'_actor'->>'ref' = a.run_id::text
+  AND NOT EXISTS (
+      SELECT 1 FROM spine.staging_quarantine q
+      WHERE q.tenant_id = s.tenant_id
+        AND q.staging_row->>'staging_id' = s.staging_id::text
+  )
   AND (a.output->>'cause' = 'refusal' OR d.staging_id IS NOT NULL)
+ORDER BY s.staging_seq ASC
+LIMIT 1
 """
 
 # Read committed base records independently of the public console projection.
@@ -461,7 +477,13 @@ SELECT DISTINCT ON (r.report_id) r.report_id::text,
        s.staging_id::text
 FROM spine.reports r
 JOIN spine.event_staging s ON (s.tenant_id, s.card_id) = (r.tenant_id, r.card_id)
-WHERE r.tenant_id = %s AND r.card_id = ANY(%s::uuid[]) AND r.report_id = ANY(%s::uuid[]) AND (
+WHERE r.tenant_id = %s AND r.card_id = ANY(%s::uuid[]) AND r.report_id = ANY(%s::uuid[])
+  AND NOT EXISTS (
+      SELECT 1 FROM spine.staging_quarantine q
+      WHERE q.tenant_id = s.tenant_id
+        AND q.staging_row->>'staging_id' = s.staging_id::text
+  )
+  AND (
     (s.literal = 'understand.abstained' AND s.payload->>'cause' = 'refusal'
      AND s.payload->'_actor'->>'type' = 'ai_run'
      AND s.payload->'_actor'->>'ref' = s.payload->>'ai_run_id'
@@ -478,8 +500,17 @@ WHERE r.tenant_id = %s AND r.card_id = ANY(%s::uuid[]) AND r.report_id = ANY(%s:
                                             'not_dispatched','card_deadline']
                  AND (s.payload->>'gated_at_u1' = 'true'
                       OR jsonb_array_length(s.payload->'steps_degraded') >= 4)))))
-ORDER BY r.report_id, (s.literal = 'understand.abstained') DESC, s.created_at, s.staging_id
+ORDER BY r.report_id, (s.literal = 'understand.abstained') DESC, s.staging_seq ASC
 """
+
+# Ruling 140 / AC-16: shield seats stand outside the operational dispatch and
+# card-retirement chain, so rehearsal runs must pick an active non-shield seat.
+_OPERATOR_SEAT_SQL = (
+    "SELECT o.operator_id::text FROM spine.operators o "
+    "WHERE o.tenant_id = %s AND o.active "
+    "AND o.handle NOT IN (" + SHIELD_SEATS_CORRELATED + ") "
+    "ORDER BY o.operator_id LIMIT 1"
+)
 
 
 def collect_database_run(
@@ -502,14 +533,13 @@ def collect_database_run(
         cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s", (tenant_id,))
         if cur.fetchone() != (True,):
             raise ValueError("AC-5 collection requires a fictional test tenant")
-        cur.execute(
-            "SELECT operator_id::text FROM spine.operators "
-            "WHERE tenant_id = %s AND active ORDER BY operator_id LIMIT 1",
-            (tenant_id,),
-        )
+        cur.execute(_OPERATOR_SEAT_SQL, (tenant_id,))
         seat = cur.fetchone()
         if seat is None:
-            raise ValueError("AC-5 collection requires an existing active operator seat on the fictional test tenant")
+            raise ValueError(
+                "AC-5 collection requires an existing active non-shield operator seat "
+                "on the fictional test tenant"
+            )
         operator_id = seat[0]
 
     def drive(receipt, call, health):
