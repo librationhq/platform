@@ -95,15 +95,85 @@ requests; paging it is owed when a campus holds more.
 from __future__ import annotations
 
 import base64
+from contextlib import contextmanager
 import hashlib
 import hmac
 import json
 import secrets
 import uuid
 
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+    _TX_IDLE = _PgTransactionStatus.IDLE
+    _TX_INTRANS = _PgTransactionStatus.INTRANS
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
+    _TX_IDLE = None
+    _TX_INTRANS = None
+
 from packages.spine import roles
 from packages.spine.intake.damper import content_key
+from packages.spine.reasons import (
+    has_visible_character, require_canonical_uuid)
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _ensure_conn_healthy(conn) -> None:
+    """Fail closed with `RuntimeError` when a real psycopg connection is
+    closed, broken, or in an unusable transaction state (`INERROR`, `ACTIVE`,
+    `UNKNOWN`), while remaining compatible with offline test doubles and
+    `MagicMock` connections (#3306)."""
+    if (getattr(conn, "closed", False) is True
+            or getattr(conn, "broken", False) is True):
+        raise RuntimeError(
+            "record_requests database connection is closed or broken")
+    if _PgTransactionStatus is None:
+        return
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if isinstance(tx_status, _PgTransactionStatus) and tx_status not in (
+        _TX_IDLE,
+        _TX_INTRANS,
+    ):
+        raise RuntimeError(
+            f"record_requests operation refused: connection transaction_status "
+            f"is {tx_status!r} (expected IDLE or INTRANS)"
+        )
+
+
+@contextmanager
+def _read_tx(conn, *, repeatable_read: bool = True):
+    """Run read-only record_requests queries without leaking an
+    `IDLE -> INTRANS` transaction on `autocommit=False` connections (#3306)."""
+    _ensure_conn_healthy(conn)
+    if _PgTransactionStatus is None:
+        yield
+        return
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None)
+    if not isinstance(tx_status, _PgTransactionStatus):
+        yield
+        return
+    if tx_status == _TX_IDLE:
+        if getattr(conn, "autocommit", False) is True:
+            yield
+            return
+        with conn.transaction():
+            if repeatable_read:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SET TRANSACTION ISOLATION LEVEL "
+                        "REPEATABLE READ READ ONLY"
+                    )
+            yield
+        return
+    if tx_status == _TX_INTRANS:
+        yield
+        return
+    raise RuntimeError(
+        f"record_requests read refused: connection transaction_status is "
+        f"{tx_status!r} (expected IDLE or INTRANS)"
+    )
 
 #: The clock's policy row (the migration's arm, the appeal clock's shape).
 CLOCK_KEY = "record_request_answer_escalation"
@@ -168,7 +238,7 @@ def hash_of(token: str) -> bytes | None:
 def ref(request_id) -> str:
     """The short reference: the first 8 hex of the request id. A lookup key
     for a seat, never proof of who she is."""
-    return uuid.UUID(str(request_id)).hex[:8]
+    return uuid.UUID(require_canonical_uuid(request_id, field="request_id")).hex[:8]
 
 
 #: The commitments' construction, named in what they carry.
@@ -176,11 +246,40 @@ COMMITMENT_ALG = "hmac-sha256-v1"
 _DOMAIN = b"libration:record-request"
 
 
+def _validate_storable_text(value: object, *, field: str) -> str:
+    """Refuse non-exact-`str`, NUL (`\\x00`), or lone UTF-16 surrogate values
+    before PostgreSQL text/JSONB binds."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be an exact str")
+    if "\x00" in value:
+        raise ValueError(f"{field} contains an unsupported null character")
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError(f"{field} is not encodable as UTF-8") from None
+    return value
+
+
+def _require_ascii_label(value: object, *, field: str) -> str:
+    """Require a non-empty, non-whitespace-only ASCII exact `str` carrying no
+    NUL bytes for HMAC domain/purpose/kind labels."""
+    if (type(value) is not str
+            or not has_visible_character(value)
+            or "\x00" in value
+            or not value.isascii()):
+        raise ValueError(
+            f"{field} must be a non-empty ASCII exact str with no NUL bytes")
+    return value
+
+
 def _commit(salt: bytes, tenant_id, purpose: str, request_id) -> bytes:
+    canon_tenant = require_canonical_uuid(tenant_id, field="tenant_id")
+    canon_request = require_canonical_uuid(request_id, field="request_id")
+    purpose = _require_ascii_label(purpose, field="purpose")
     message = b"\x00".join((
         _DOMAIN, purpose.encode("ascii"),
-        str(uuid.UUID(str(tenant_id))).encode("ascii"),
-        str(uuid.UUID(str(request_id))).encode("ascii")))
+        canon_tenant.encode("ascii"),
+        canon_request.encode("ascii")))
     return hmac.new(salt, message, hashlib.sha256).digest()
 
 
@@ -202,6 +301,7 @@ def page_subject(salt: bytes, tenant_id, kind: str, request_id) -> str:
     whose 122 free bits are the commitment's first, never the request id
     (a page's subject rides `page.sent`, `page.stale` and
     `page.acknowledged`, and the dispatch list)."""
+    kind = _require_ascii_label(kind, field="kind")
     digest = _commit(salt, tenant_id, f"page:{kind}", request_id)
     return str(uuid.UUID(bytes=digest[:16], version=4))
 
@@ -219,7 +319,7 @@ def _seal(cur, tenant_id: str, payload: dict, seat: str) -> None:
         "INSERT INTO spine.event_staging (tenant_id, card_id, literal, "
         "payload) VALUES (%s, NULL, 'access.door_answered', %s)",
         (tenant_id, json.dumps({"scope": "record_request", **payload,
-                                "_actor": _human(seat)})))
+                                "_actor": _human(seat)}, allow_nan=False)))
 
 
 def _sealed_ref(salt: bytes | None, tenant_id, request_id) -> str:
@@ -230,11 +330,13 @@ def _sealed_ref(salt: bytes | None, tenant_id, request_id) -> str:
 
 
 def fictional(conn, tenant_id: str) -> bool:
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
-                    (tenant_id,))
-        row = cur.fetchone()
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
+                        (tenant_id,))
+            row = cur.fetchone()
     return bool(row and row[0])
 
 
@@ -253,7 +355,11 @@ def _seats(conn, tenant_id: str) -> tuple[list[str], list[str]]:
 
 def anyone_can_read(conn, tenant_id: str) -> bool:
     """Whether any active seat holds a shield role on this campus."""
-    officers, backups = _seats(conn, tenant_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+        officers, backups = _seats(conn, tenant_id)
     return bool(officers or backups)
 
 
@@ -312,12 +418,17 @@ def file_request(conn, *, tenant_id: str, words: str,
     words inside the fold window join the open request; past the hourly
     mark a flood episode opens or is joined. One campus's filings take its
     advisory lock, so two of them never open two episodes."""
-    token, digest = new_token()
-    request_id = str(uuid.uuid4())
-    salt = secrets.token_bytes(32)
-    key = content_key(words)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _ensure_conn_healthy(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _validate_storable_text(words, field="words")
+        if type(tripwire) is not bool:
+            raise ValueError("tripwire must be a bool")
+        token, digest = new_token()
+        request_id = str(uuid.uuid4())
+        salt = secrets.token_bytes(32)
+        key = content_key(words)
         cur.execute(_LOCK, (tenant_id,))
         # Read the filing instant AFTER acquiring the campus lock (matching
         # `close_flood`'s D2 rule): a filing that waited on the lock while a
@@ -343,7 +454,7 @@ def file_request(conn, *, tenant_id: str, words: str,
         episode = cur.fetchone()
         opens = False
         if episode is not None:
-            flood_of = episode[0]
+            flood_of = str(episode[0])
         else:
             # every un-flooded request filed since the later of one hour ago
             # and the campus's latest closed flood counts, grouped or not:
@@ -368,7 +479,7 @@ def file_request(conn, *, tenant_id: str, words: str,
             "flood_of, flood_opens, seal_salt) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
             (tenant_id, request_id, digest, words, key, tripwire, at,
-             parent[0] if parent else None, flood_of, opens, salt))
+             str(parent[0]) if parent else None, flood_of, opens, salt))
     return token, request_id
 
 
@@ -388,26 +499,28 @@ def her_state_with_tie(
     on this fictional campus, or None for every link that opens nothing.
     `seal_ref` is the request's hiding HMAC commitment while unscrubbed, and
     None after the scrub so no post-scrub read ties a seal to her request."""
-    digest = hash_of(token)
-    if digest is None:
-        return None
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(_HER_STATE, (tenant_id, digest))
-        row = cur.fetchone()
-    if row is None:
-        return None
-    request_id, final, interim, moved, routed_to, salt = row
-    said = final or interim
-    if said is None:
-        officers, backups = _seats(conn, tenant_id)
-        if not (officers or backups):
-            said = "no_seat"
-        elif moved and routed_to == "shield_backup" and backups:
-            said = "escalated"
-        else:
-            said = "waiting"
-    return ref(request_id), said, _tie(salt, tenant_id, request_id)
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            digest = hash_of(token)
+            if digest is None:
+                return None
+            cur.execute(_HER_STATE, (tenant_id, digest))
+            row = cur.fetchone()
+        if row is None:
+            return None
+        request_id, final, interim, moved, routed_to, salt = row
+        said = final or interim
+        if said is None:
+            officers, backups = _seats(conn, tenant_id)
+            if not (officers or backups):
+                said = "no_seat"
+            elif moved and routed_to == "shield_backup" and backups:
+                said = "escalated"
+            else:
+                said = "waiting"
+        return ref(request_id), said, _tie(salt, tenant_id, request_id)
 
 
 def her_state(
@@ -423,6 +536,8 @@ def her_state(
     When `with_tie` is true, returns `(short reference, what her page says,
     seal_ref or None)`."""
     got = her_state_with_tie(conn, tenant_id=tenant_id, token=token)
+    if type(with_tie) is not bool:
+        raise ValueError("with_tie must be a bool")
     if got is None or with_tie:
         return got
     return got[0], got[1]
@@ -431,9 +546,14 @@ def her_state(
 # ── the seat's side ─────────────────────────────────────────────────────────
 def shield_role(conn, *, tenant_id: str, handle: str) -> str | None:
     """The shield role this seat holds on this campus, or None."""
-    for role in SHIELD_ROLES:
-        if roles.holds(conn, tenant_id=tenant_id, handle=handle, role=role):
-            return role
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+        _validate_storable_text(handle, field="handle")
+        for role in SHIELD_ROLES:
+            if roles.holds(conn, tenant_id=tenant_id, handle=handle, role=role):
+                return role
     return None
 
 
@@ -506,34 +626,38 @@ def list_requests(conn, *, tenant_id: str, seat: str) -> dict:
     needs one). Each request carries its TIE to its seals (`seal_ref`) and
     the episode its tie (`flood_ref`) while its salt is held, and None after
     the scrub: never the salt itself."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(_LIST, (tenant_id, LIST_LIMIT))
-        rows = cur.fetchall()
-        items = []
-        for row in rows:
-            head, folded = row[:-1], row[-1]
-            cur.execute(_MEMBERS, (tenant_id, head[0], FOLDED_LISTED))
-            items.append({**_item(tenant_id, head),
-                          "folded_count": int(folded),
-                          "folded": [_item(tenant_id, m)
-                                     for m in cur.fetchall()]})
-        cur.execute(
-            "SELECT o.request_id, o.created_at, "
-            "  (SELECT count(*) FROM spine.record_requests m "
-            "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id), "
-            "  (SELECT count(*) FROM spine.record_requests m "
-            "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id "
-            "   AND " + _UNANSWERED + "), o.seal_salt "
-            "FROM spine.record_requests o WHERE o.tenant_id = %(t)s "
-            "AND o.flood_opens AND o.flood_closed_at IS NULL",
-            {"t": tenant_id, "s": seat})
-        floods = [{"flood_id": str(f), "reference": ref(f),
-                   "flood_ref": (flood_ref(s, tenant_id, f) if s else None),
-                   "opened_at": c.isoformat(), "marked": int(m),
-                   "unanswered": int(u)} for f, c, m, u, s in cur.fetchall()]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            _validate_storable_text(seat, field="seat")
+            cur.execute(_LIST, (tenant_id, LIST_LIMIT))
+            rows = cur.fetchall()
+            items = []
+            for row in rows:
+                head, folded = row[:-1], row[-1]
+                cur.execute(_MEMBERS, (tenant_id, str(head[0]), FOLDED_LISTED))
+                items.append({**_item(tenant_id, head),
+                              "folded_count": int(folded),
+                              "folded": [_item(tenant_id, m)
+                                         for m in cur.fetchall()]})
+            cur.execute(
+                "SELECT o.request_id, o.created_at, "
+                "  (SELECT count(*) FROM spine.record_requests m "
+                "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id), "
+                "  (SELECT count(*) FROM spine.record_requests m "
+                "   WHERE m.tenant_id = o.tenant_id AND m.flood_of = o.request_id "
+                "   AND " + _UNANSWERED + "), o.seal_salt "
+                "FROM spine.record_requests o WHERE o.tenant_id = %(t)s "
+                "AND o.flood_opens AND o.flood_closed_at IS NULL",
+                {"t": tenant_id, "s": seat})
+            floods = [{"flood_id": str(f), "reference": ref(f),
+                       "flood_ref": (flood_ref(s, tenant_id, f) if s else None),
+                       "opened_at": c.isoformat(), "marked": int(m),
+                       "unanswered": int(u)} for f, c, m, u, s in cur.fetchall()]
+        second_seat = _second_seat(conn, tenant_id, seat)
     return {"requests": items, "floods": floods,
-            "second_seat": _second_seat(conn, tenant_id, seat)}
+            "second_seat": second_seat}
 
 
 def answer(conn, *, tenant_id: str, request_id: str, seat: str,
@@ -542,10 +666,14 @@ def answer(conn, *, tenant_id: str, request_id: str, seat: str,
     holds a shield role). The officer who passed it on never answers it;
     the interim class is given once and only before a final one; a final
     class is given once. Sealed in the seat's own name."""
-    if answer_class not in ANSWER_CLASSES:
-        raise ValueError("an answer is one of the four classes")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _ensure_conn_healthy(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        if type(answer_class) is not str or answer_class not in ANSWER_CLASSES:
+            raise ValueError("an answer is one of the four classes")
+        _validate_storable_text(seat, field="seat")
+        request_id = require_canonical_uuid(request_id, field="request_id")
         _assert_read_committed(cur, action="record_requests.answer")
         backups = _locked_backup_seats(cur, tenant_id)
         cur.execute(
@@ -587,10 +715,14 @@ def pass_to_backup(conn, *, tenant_id: str, request_id: str, seat: str,
     seat holds `shield_officer`), with a reason from a closed set: it never
     returns to her. Once, and only before a final answer. Sealed in her
     own name."""
-    if reason not in PASS_REASONS:
-        raise ValueError("a pass names one of its closed reasons")
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _ensure_conn_healthy(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        if type(reason) is not str or reason not in PASS_REASONS:
+            raise ValueError("a pass names one of its closed reasons")
+        _validate_storable_text(seat, field="seat")
+        request_id = require_canonical_uuid(request_id, field="request_id")
         _assert_read_committed(cur, action="record_requests.pass_to_backup")
         backups = _locked_backup_seats(cur, tenant_id)
         cur.execute(
@@ -630,8 +762,14 @@ def close_flood(conn, *, tenant_id: str, flood_id: str, seat: str,
     Closed without it, each marked request is paged on its own clock
     (`paging.sweep_pages`). Takes the campus's lock first, as a filing does.
     Returns how many requests it answered."""
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    _ensure_conn_healthy(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _validate_storable_text(seat, field="seat")
+        if type(answer_all) is not bool:
+            raise ValueError("answer_all must be a bool")
+        flood_id = require_canonical_uuid(flood_id, field="flood_id")
         # a filing decides whether an episode is open under this same lock
         cur.execute(_LOCK, (tenant_id,))
         # THE MOMENT IT STAMPS IS READ AFTER THE LOCK (round three, D2):
@@ -699,19 +837,22 @@ def sweep(conn, *, tenant_id: str) -> dict:
     committed first wins); then her words, and the salt with them, are
     removed wherever their time is up. On the DATABASE's clock.
     Returns only the counts that moved, so an idle beat logs nothing."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        minutes, version = _clock_row(cur)
-        cur.execute(
-            "SELECT request_id FROM spine.record_requests "
-            "WHERE tenant_id = %s "
-            "AND final_class IS NULL AND interim_class IS NULL "
-            "AND escalated_at IS NULL "
-            "AND created_at <= now() - make_interval(mins => %s::integer) "
-            "ORDER BY created_at, request_id", (tenant_id, minutes))
-        due = [r for (r,) in cur.fetchall()]
+    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    with _read_tx(conn):
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+            minutes, version = _clock_row(cur)
+            cur.execute(
+                "SELECT request_id FROM spine.record_requests "
+                "WHERE tenant_id = %s "
+                "AND final_class IS NULL AND interim_class IS NULL "
+                "AND escalated_at IS NULL "
+                "AND created_at <= now() - make_interval(mins => %s::integer) "
+                "ORDER BY created_at, request_id", (tenant_id, minutes))
+            due = [str(r) for (r,) in cur.fetchall()]
     escalated = 0
     for request_id in due:
+        _ensure_conn_healthy(conn)
         with conn.transaction(), conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             _assert_read_committed(cur, action="record_requests.sweep")
@@ -726,6 +867,7 @@ def sweep(conn, *, tenant_id: str) -> dict:
                 "RETURNING 1", (minutes, version, backup, tenant_id,
                                 request_id))
             escalated += cur.fetchone() is not None
+    _ensure_conn_healthy(conn)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
