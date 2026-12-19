@@ -1024,6 +1024,134 @@ class Test3310OperatorTenantAndSubclassGate(unittest.TestCase):
                         opened.assert_not_called()
                         sealed.assert_not_called()
 
+    def test_operator_gate_rejects_hollow_partial_and_tampered_pydantic_extra(self):
+        roster_body = oncall_roster.RosterIn(
+            primary_ref="duty-desk", primary_endpoint=DIALABLE_ENDPOINT
+        )
+        fb_body = oncall_roster.ManualFallbackIn(outcome="attempted")
+        ans_body = record_requests_api.AnswerIn(answer_class="proofing_needed")
+        pass_body = record_requests_api.PassIn(reason="conflict_of_interest")
+        flood_body = record_requests_api.FloodCloseIn(
+            answer_all_not_a_record_request=False
+        )
+
+        class _FlipExtra(dict):
+            def __init__(self):
+                super().__init__(handle="ops-seat")
+                self._reads = 0
+
+            def __bool__(self) -> bool:
+                return False
+
+            def __eq__(self, other: object) -> bool:
+                return other is None
+
+            def __getitem__(self, key):
+                self._reads += 1
+                if key == "handle" and self._reads > 1:
+                    return "forged-admin"
+                return super().__getitem__(key)
+
+        hollow = object.__new__(session.WitnessedOperator)
+        corrupted = self._operator()
+        corrupted.__pydantic_extra__ = 123
+        partial = session.WitnessedOperator.model_construct(tenant_id=TENANT_A)
+        flip_op = session.WitnessedOperator.model_construct(
+            operator_id=OPERATOR_ID,
+            display_name="Fictional Seat",
+            tenant_id=TENANT_A,
+            campus="Fictional Campus",
+        )
+        flip_op.__pydantic_extra__ = _FlipExtra()
+
+        bad_operators = (
+            ("hollow_new", hollow),
+            ("corrupted_extra_123", corrupted),
+            ("partial_model_construct", partial),
+            ("flip_extra_dict", flip_op),
+        )
+        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}):
+            for label, op in bad_operators:
+                for route_name, call in (
+                    ("put_roster", lambda o=op: oncall_roster.put_roster(roster_body, operator=o)),
+                    ("get_roster", lambda o=op: oncall_roster.get_roster(operator=o)),
+                    ("manual_required", lambda o=op: oncall_roster.manual_required(operator=o)),
+                    (
+                        "record_manual_fallback",
+                        lambda o=op: oncall_roster.record_manual_fallback(PAGE_ID, fb_body, operator=o),
+                    ),
+                ):
+                    with self.subTest(label=label, route=route_name):
+                        with mock.patch.object(oncall_roster, "_conn") as opened:
+                            with self.assertRaises(HTTPException) as ctx:
+                                call()
+                        self.assertEqual(ctx.exception.status_code, 403)
+                        opened.assert_not_called()
+
+                with self.subTest(label=label, route="_seat"):
+                    with mock.patch.object(record_requests_api.rr, "shield_role") as sr:
+                        with self.assertRaises(HTTPException) as ctx:
+                            record_requests_api._seat(mock.MagicMock(), op)
+                    self.assertEqual(ctx.exception.status_code, 403)
+                    sr.assert_not_called()
+
+                for route_name, call in (
+                    ("read_requests", lambda o=op: record_requests_api.read_requests(operator=o)),
+                    (
+                        "answer_request",
+                        lambda o=op: record_requests_api.answer_request(REQ_ID, ans_body, operator=o),
+                    ),
+                    (
+                        "pass_request",
+                        lambda o=op: record_requests_api.pass_request(REQ_ID, pass_body, operator=o),
+                    ),
+                    (
+                        "close_flood",
+                        lambda o=op: record_requests_api.close_flood(FLOOD_ID, flood_body, operator=o),
+                    ),
+                ):
+                    with self.subTest(label=label, route=route_name):
+                        with (
+                            mock.patch.object(record_requests_api, "_conn") as opened,
+                            mock.patch.object(record_requests_api.access, "seal") as sealed,
+                        ):
+                            with self.assertRaises(HTTPException) as ctx:
+                                call()
+                        self.assertEqual(ctx.exception.status_code, 403)
+                        opened.assert_not_called()
+                        sealed.assert_not_called()
+
+    def test_seat_and_operator_gate_reject_hostile_repr_non_str_tenant_with_403(self):
+        class _HostileRepr:
+            def __repr__(self) -> str:
+                raise RuntimeError("repr must never be invoked")
+
+        valid_op = self._operator()
+        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}):
+            with mock.patch.object(record_requests_api.rr, "shield_role") as sr:
+                with self.assertRaises(HTTPException) as ctx:
+                    record_requests_api._seat(
+                        mock.MagicMock(), valid_op, tenant_id=_HostileRepr()
+                    )
+            self.assertEqual(ctx.exception.status_code, 403)
+            sr.assert_not_called()
+
+        # Non-exact-str or hostile-repr SPINE_TENANT_ID returned from os.environ.get
+        for label, bad_env in (
+            ("hostile_repr_env", _HostileRepr()),
+            ("str_sub_env", _PlainStrSub(TENANT_A)),
+            ("missing_env", None),
+        ):
+            for mod_name, fn in (
+                ("oncall_roster", oncall_roster._require_campus_operator),
+                ("record_requests_api", record_requests_api._require_campus_operator),
+            ):
+                with self.subTest(case=label, mod=mod_name):
+                    with mock.patch.object(os.environ, "get", return_value=bad_env):
+                        with self.assertRaises(HTTPException) as ctx:
+                            fn(valid_op)
+                    self.assertEqual(ctx.exception.status_code, 403)
+
 
 # ── 4. #3308 [P1] ask_door malformed Host + single snapshot ask_read ───────
 
@@ -1346,6 +1474,129 @@ class Test3308AskDoorHostGuardAndSnapshot(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
             self.assertEqual(
                 ask_door._request_base_url(valid_req), "https://campus.example.edu"
+            )
+
+    def test_ask_file_and_request_base_url_defend_against_bad_app_root_path_and_scheme_smuggling(self):
+        fake_token = "F" * 43
+        # [P1-1]: POST /ask with app_root_path=None or 123 + emergency words MUST return
+        # HTTP 200 with Floor-1 911 deflection (NEVER 500 AttributeError).
+        for bad_arp in (None, 123):
+            with self.subTest(app_root_path=bad_arp):
+                scope = {
+                    "type": "http",
+                    "asgi": {"version": "3.0"},
+                    "http_version": "1.1",
+                    "method": "POST",
+                    "scheme": "https",
+                    "path": "/ask",
+                    "raw_path": b"/ask",
+                    "query_string": b"",
+                    "headers": [
+                        (b"content-type", b"application/x-www-form-urlencoded"),
+                        (b"host", b"campus.example.edu"),
+                    ],
+                    "server": ("127.0.0.1", 8000),
+                    "app_root_path": bad_arp,
+                }
+                sent = False
+
+                async def receive():
+                    nonlocal sent
+                    if not sent:
+                        sent = True
+                        return {
+                            "type": "http.request",
+                            "body": b"words=There+is+smoke+and+fire+in+the+hall.",
+                            "more_body": False,
+                        }
+                    return {"type": "http.request", "body": b"", "more_body": False}
+
+                req = Request(scope, receive)
+                with (
+                    mock.patch.dict(
+                        os.environ,
+                        {"SPINE_TENANT_ID": TENANT_A, "SPINE_PAGE_BASE_URL": ""},
+                    ),
+                    mock.patch.object(ask_door, "_conn"),
+                    mock.patch.object(
+                        ask_door.record_requests, "fictional", return_value=True
+                    ),
+                    mock.patch.object(
+                        ask_door.record_requests,
+                        "file_request",
+                        return_value=(fake_token, str(REQ_ID)),
+                    ),
+                ):
+                    resp = asyncio.run(ask_door.ask_file(req))
+                text = resp.body.decode("utf-8")
+                self.assertEqual(resp.status_code, 200)
+                self.assertIn("911", text)
+                self.assertIn(receipt_door.DEFLECTION_HEADING, text)
+                self.assertIn(
+                    f'<a href="/ask/{fake_token}">/ask/{fake_token}</a>', text
+                )
+
+        # [P2-2]: Smuggled scheme, whitespace/query/fragment/backslash/subclass root_path
+        # or app_root_path must fall back cleanly to _configured_base_url().
+        bad_scopes = (
+            ("scheme_fragment_smuggle", {"scheme": "https://evil.example.com#"}),
+            ("scheme_str_subclass", {"scheme": _PlainStrSub("https")}),
+            ("root_path_space", {"root_path": "/sub path"}),
+            ("root_path_query", {"root_path": "/sub?q=1"}),
+            ("root_path_fragment", {"root_path": "/sub#frag"}),
+            ("root_path_backslash", {"root_path": "/sub\\x"}),
+            ("root_path_subclass", {"root_path": _PlainStrSub("/sub")}),
+            ("app_root_path_none", {"app_root_path": None}),
+            ("app_root_path_int", {"app_root_path": 123}),
+            ("app_root_path_subclass", {"app_root_path": _PlainStrSub("/app")}),
+            ("app_root_path_space", {"app_root_path": "/app path"}),
+        )
+        for label, overrides in bad_scopes:
+            base_scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "POST",
+                "scheme": "https",
+                "path": "/ask",
+                "raw_path": b"/ask",
+                "query_string": b"",
+                "headers": [(b"host", b"campus.example.edu")],
+                "server": ("127.0.0.1", 8000),
+            }
+            base_scope.update(overrides)
+            req = Request(base_scope)
+            with self.subTest(case=label, configured=False):
+                with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+                    self.assertEqual(ask_door._request_base_url(req), "")
+            with self.subTest(case=label, configured=True):
+                with mock.patch.dict(
+                    os.environ,
+                    {"SPINE_PAGE_BASE_URL": "https://campus.example.edu/"},
+                ):
+                    self.assertEqual(
+                        ask_door._request_base_url(req),
+                        "https://campus.example.edu",
+                    )
+
+        # Positive control: valid app_root_path and scheme return canonical URL.
+        good_req = Request({
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "https",
+            "path": "/campus/ask",
+            "raw_path": b"/campus/ask",
+            "query_string": b"",
+            "headers": [(b"host", b"campus.example.edu")],
+            "server": ("127.0.0.1", 8000),
+            "app_root_path": "/campus",
+        })
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(
+                ask_door._request_base_url(good_req),
+                "https://campus.example.edu/campus",
             )
 
     def test_ask_read_wraps_fictional_and_her_state_in_one_repeatable_read_snapshot(self):

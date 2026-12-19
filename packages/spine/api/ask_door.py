@@ -392,9 +392,12 @@ _STRICT_HOST_HEADER_RE = re.compile(
 )
 
 
-def _configured_base_url() -> str:
-    """Canonical configured public base URL (`SPINE_PAGE_BASE_URL`), or `""`."""
-    raw = os.environ.get("SPINE_PAGE_BASE_URL")
+def _validate_base_url(raw: object, *, trim_ascii_spaces: bool = False) -> str:
+    """Validate and normalize one canonical HTTP(S) base URL, or return `""`.
+
+    Refuses non-exact `str`, lone UTF-16 surrogates, backslashes, C0/DEL/C1
+    controls, Unicode line/paragraph separators, whitespace, `?`/`#`, userinfo,
+    non-`http`/`https` schemes, and non-canonical hosts or ports."""
     if type(raw) is not str:
         return ""
     try:
@@ -406,18 +409,20 @@ def _configured_base_url() -> str:
         for ch in raw
     ):
         return ""
-    lo, hi = 0, len(raw)
-    while lo < hi and raw[lo] == " ":
-        lo += 1
-    while hi > lo and raw[hi - 1] == " ":
-        hi -= 1
-    trimmed = raw[lo:hi]
-    if not trimmed or any(ch.isspace() for ch in trimmed):
+    candidate = raw
+    if trim_ascii_spaces:
+        lo, hi = 0, len(raw)
+        while lo < hi and raw[lo] == " ":
+            lo += 1
+        while hi > lo and raw[hi - 1] == " ":
+            hi -= 1
+        candidate = raw[lo:hi]
+    if not candidate or any(ch.isspace() for ch in candidate):
         return ""
-    if "?" in trimmed or "#" in trimmed:
+    if "?" in candidate or "#" in candidate:
         return ""
     try:
-        parsed = urlsplit(trimmed)
+        parsed = urlsplit(candidate)
         port = parsed.port
     except ValueError:
         return ""
@@ -432,7 +437,14 @@ def _configured_base_url() -> str:
         or (port is not None and port < 1)
     ):
         return ""
-    return trimmed.rstrip("/")
+    return candidate.rstrip("/")
+
+
+def _configured_base_url() -> str:
+    """Canonical configured public base URL (`SPINE_PAGE_BASE_URL`), or `""`."""
+    return _validate_base_url(
+        os.environ.get("SPINE_PAGE_BASE_URL"), trim_ascii_spaces=True
+    )
 
 
 def _host_header_valid(host_value: str) -> bool:
@@ -464,6 +476,32 @@ def _request_base_url(request: Request) -> str:
     scope = getattr(request, "scope", None)
     if type(scope) is not dict:
         return _configured_base_url()
+    scheme = scope.get("scheme", "http")
+    if type(scheme) is not str or scheme not in ("http", "https"):
+        return _configured_base_url()
+    rp = (
+        scope["app_root_path"]
+        if "app_root_path" in scope
+        else scope.get("root_path", "")
+    )
+    if (
+        type(rp) is not str
+        or "\\" in rp
+        or "?" in rp
+        or "#" in rp
+        or any(
+            ord(ch) < 0x20
+            or 0x7F <= ord(ch) <= 0x9F
+            or ch in ("\u2028", "\u2029")
+            or ch.isspace()
+            for ch in rp
+        )
+    ):
+        return _configured_base_url()
+    try:
+        rp.encode("utf-8")
+    except UnicodeEncodeError:
+        return _configured_base_url()
     raw_headers = scope.get("headers")
     if type(raw_headers) is not list and type(raw_headers) is not tuple:
         return _configured_base_url()
@@ -481,18 +519,13 @@ def _request_base_url(request: Request) -> str:
     if len(hosts) != 1 or not _host_header_valid(hosts[0]):
         return _configured_base_url()
     try:
-        base = str(request.base_url).rstrip("/")
-        if type(base) is not str:
-            return _configured_base_url()
-        base.encode("utf-8")
-    except (ValueError, KeyError, TypeError, UnicodeEncodeError):
+        raw_base = str(request.base_url)
+    except (AttributeError, ValueError, KeyError, TypeError, UnicodeEncodeError):
         return _configured_base_url()
-    if not base.startswith(("http://", "https://")) or any(
-        ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ch in ("\u2028", "\u2029")
-        for ch in base
-    ):
+    validated = _validate_base_url(raw_base)
+    if not validated:
         return _configured_base_url()
-    return base
+    return validated
 
 
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)

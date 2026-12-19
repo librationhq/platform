@@ -170,13 +170,26 @@ def _require_campus_operator(operator: WitnessedOperator) -> str:
             status_code=403,
             detail="this seat does not belong to this campus",
         )
-    op_handle = operator.handle
-    op_display_name = operator.display_name
-    op_campus = operator.campus
-    op_tenant_raw = operator.tenant_id
-    op_id_raw = operator.operator_id
+    try:
+        if operator.__pydantic_extra__ is not None:
+            raise HTTPException(
+                status_code=403,
+                detail="this seat does not belong to this campus",
+            )
+        op_handle = operator.handle
+        op_display_name = operator.display_name
+        op_campus = operator.campus
+        op_tenant_raw = operator.tenant_id
+        op_id_raw = operator.operator_id
+    except (AttributeError, TypeError):
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        ) from None
+    raw_env = os.environ.get("SPINE_TENANT_ID")
     if (
-        type(op_handle) is not str
+        type(raw_env) is not str
+        or type(op_handle) is not str
         or type(op_display_name) is not str
         or type(op_campus) is not str
         or type(op_tenant_raw) is not str
@@ -193,7 +206,7 @@ def _require_campus_operator(operator: WitnessedOperator) -> str:
         op_display_name.encode("utf-8")
         op_campus.encode("utf-8")
         configured = require_canonical_uuid(
-            os.environ["SPINE_TENANT_ID"], field="SPINE_TENANT_ID"
+            raw_env, field="SPINE_TENANT_ID"
         )
         op_tenant = require_canonical_uuid(
             op_tenant_raw, field="operator.tenant_id"
