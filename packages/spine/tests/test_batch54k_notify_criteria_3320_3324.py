@@ -496,7 +496,7 @@ class TestIssue3320TenancyAndUuidCanonicalization(unittest.TestCase):
                 self.assertEqual(conn.log, [])
 
             with self.subTest(fn="hold", case=label):
-                conn = _StubConn(session_tenant=T_A)
+                conn = _StubConn(session_tenant=T_A, tx_status_name="INTRANS")
                 with conn.cursor() as cur:
                     with self.assertRaises(ValueError):
                         owed_mod.hold(
@@ -517,7 +517,10 @@ class TestIssue3320TenancyAndUuidCanonicalization(unittest.TestCase):
         # Tenancy-first on resolve_holder, hold, hold_unheld before secondary UUIDs.
         for fn_name in ("resolve_holder", "hold", "hold_unheld"):
             with self.subTest(tenancy_first=fn_name):
-                conn = _StubConn(session_tenant=T_B)
+                conn = _StubConn(
+                    session_tenant=T_B,
+                    tx_status_name="INTRANS" if fn_name == "hold" else "IDLE",
+                )
                 with self.assertRaisesRegex(ValueError, "different campus"):
                     if fn_name == "resolve_holder":
                         with conn.cursor() as cur:
@@ -543,7 +546,7 @@ class TestIssue3320TenancyAndUuidCanonicalization(unittest.TestCase):
                 )
 
         # Secondary UUIDs rejected BEFORE domain SQL in hold / resolve_holder / hold_unheld.
-        conn_h = _StubConn(session_tenant=T_A)
+        conn_h = _StubConn(session_tenant=T_A, tx_status_name="INTRANS")
         with conn_h.cursor() as cur:
             with self.assertRaises(ValueError):
                 owed_mod.hold(
@@ -555,7 +558,7 @@ class TestIssue3320TenancyAndUuidCanonicalization(unittest.TestCase):
                 )
         self.assertEqual([q for _, q, _ in conn_h.log], ["SELECT spine.current_tenant()"])
 
-        conn_fh = _StubConn(session_tenant=T_A)
+        conn_fh = _StubConn(session_tenant=T_A, tx_status_name="INTRANS")
         with conn_fh.cursor() as cur:
             with self.assertRaises(ValueError):
                 owed_mod.hold(
@@ -1080,6 +1083,7 @@ class TestIssue3324OwedHoldInvariants(unittest.TestCase):
     def test_3324_hold_refuses_missing_notice_loudly(self):
         conn = _StubConn(
             session_tenant=T_A,
+            tx_status_name="INTRANS",
             responses=[("SELECT owner_ref, urgency FROM spine.notices", None)],
         )
         with conn.cursor() as cur:
@@ -1097,6 +1101,7 @@ class TestIssue3324OwedHoldInvariants(unittest.TestCase):
 
         conn = _StubConn(
             session_tenant=T_A,
+            tx_status_name="INTRANS",
             responses=[
                 ("SELECT owner_ref, urgency FROM spine.notices", ("ops-lead", "urgent")),
                 ("WITH seat AS", ("ops-lead", "notice_owner")),
@@ -1125,6 +1130,7 @@ class TestIssue3324OwedHoldInvariants(unittest.TestCase):
         deadline_dt = NOW + timedelta(minutes=15)
         conn = _StubConn(
             session_tenant=T_A,
+            tx_status_name="INTRANS",
             responses=[
                 ("SELECT owner_ref, urgency FROM spine.notices", ("ops-lead", "urgent")),
                 ("WITH seat AS", ("ops-lead", "notice_owner")),

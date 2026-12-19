@@ -88,7 +88,13 @@ from __future__ import annotations
 import hmac
 import json
 from datetime import datetime
+from unittest.mock import Base as _MockBase
 from uuid import UUID
+
+try:
+    from psycopg.pq import TransactionStatus as _PgTransactionStatus
+except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
 
 from packages.spine.criteria.people import assert_active_card
 
@@ -100,6 +106,88 @@ from packages.spine.reasons import has_visible_character, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 
+_UNSET = object()
+
+
+def _is_mock(value) -> bool:
+    return issubclass(type(value), _MockBase)
+
+
+def _flag_is_bad(value) -> bool:
+    """Fail-closed check for psycopg `closed`/`broken` flags."""
+    if _is_mock(value):
+        return False
+    if type(value) is bool:
+        return value
+    if type(value) is int:
+        return value != 0
+    return True
+
+
+def _exact_tx_status(value):
+    """Return the matching `TransactionStatus` member by identity, or `None`."""
+    if _PgTransactionStatus is None:
+        return None
+    for member in _PgTransactionStatus:
+        if value is member:
+            return member
+    return None
+
+
+def _require_conn_healthy(conn, *, op: str) -> None:
+    """Fail closed with `RuntimeError` when `conn` is closed, broken, detached,
+    or in a failed/active/unknown transaction state (#3634, #3637)."""
+    if (
+        conn is None
+        or _flag_is_bad(getattr(conn, "closed", False))
+        or _flag_is_bad(getattr(conn, "broken", False))
+    ):
+        raise RuntimeError(f"{op} refused: connection is closed or broken")
+    autocommit = getattr(conn, "autocommit", _UNSET)
+    if (
+        autocommit is not _UNSET
+        and not _is_mock(autocommit)
+        and type(autocommit) is not bool
+    ):
+        raise RuntimeError(
+            f"{op} refused: connection autocommit state is invalid"
+        )
+    info = getattr(conn, "info", _UNSET)
+    if info is _UNSET and autocommit is _UNSET:
+        return
+    if info is _UNSET or info is None:
+        raise RuntimeError(f"{op} refused: connection info is unavailable")
+    tx_status = getattr(info, "transaction_status", None)
+    if _is_mock(tx_status):
+        return
+    if _PgTransactionStatus is None:
+        return
+    status = _exact_tx_status(tx_status)
+    if status is None:
+        raise RuntimeError(
+            f"{op} refused: connection transaction_status is invalid "
+            f"({type(tx_status).__name__})"
+        )
+    if (
+        status is not _PgTransactionStatus.IDLE
+        and status is not _PgTransactionStatus.INTRANS
+    ):
+        raise RuntimeError(
+            f"{op} refused: connection transaction_status is "
+            f"{status.name} (expected IDLE or INTRANS)"
+        )
+
+
+def _require_cursor_healthy(cur, *, op: str) -> None:
+    """Fail closed with `RuntimeError` when `cur` is closed or attached to an
+    unhealthy connection (#3634, #3637)."""
+    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+        raise RuntimeError(f"{op} refused: cursor is closed")
+    conn = getattr(cur, "connection", _UNSET)
+    if conn is _UNSET:
+        return
+    _require_conn_healthy(conn, op=op)
+
 
 def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
     """Recover complete historical identities inside the caller's card context.
@@ -109,6 +197,7 @@ def _approved_people(cur, *, tenant_id: str, traces, count) -> set[str]:
     collision. Supersession/revocation changes today's set, not whom an earlier
     approval named. Failure text intentionally contains no person or reason ID.
     """
+    _require_cursor_healthy(cur, op="_approved_people")
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
     refusal = "approved audience identity evidence is unavailable or inconsistent"
@@ -185,8 +274,10 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
     """The ruled second assessment. Returns `{classification, snapshot_id,
     recipient_count, previous_count}` where classification ∈
     `rides | retouch | invalidated`."""
+    _require_conn_healthy(conn, op="reassess_notice")
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     with conn.cursor() as cur:
+        _require_cursor_healthy(cur, op="reassess_notice")
         assert_session_tenant(cur, tenant_id)
         card_id = require_canonical_uuid(card_id, field="card_id")
         notice_id = require_canonical_uuid(notice_id, field="notice_id")
@@ -309,7 +400,22 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
     assessed = _assess(conn, tenant_id=tenant_id, card_id=card_id,
                        entities=entities, now=now,
                        criteria_version=criteria_version)
-    new_count = assessed["recipient_count"]
+    _require_conn_healthy(conn, op="reassess_notice")
+    candidate_refusal = (
+        "candidate audience identity evidence is unavailable or inconsistent"
+    )
+    if type(assessed) is not dict:
+        raise ValueError(candidate_refusal)
+    new_count = assessed.get("recipient_count")
+    raw_new_snapshot_id = assessed.get("snapshot_id")
+    if (type(new_count) is not int or new_count < 0
+            or type(raw_new_snapshot_id) is not str):
+        raise ValueError(candidate_refusal)
+    try:
+        new_snapshot_id = require_canonical_uuid(
+            raw_new_snapshot_id, field="snapshot_id")
+    except ValueError:
+        raise ValueError(candidate_refusal) from None
 
     if criteria_version != approved_criteria:
         # Binding is required; identity evidence and delta arithmetic are not.
@@ -318,6 +424,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                  f"{criteria_version!r}")
     else:
         with conn.cursor() as cur:
+            _require_cursor_healthy(cur, op="reassess_notice")
             assert_session_tenant(cur, tenant_id)
             assert_active_card(cur, tenant_id, card_id)
             approved = _approved_people(cur, tenant_id=tenant_id,
@@ -337,6 +444,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
             classification = "retouch"
             cause = f"+{delta} beyond band (max(10%, 20) of {previous_count})"
 
+    _require_conn_healthy(conn, op="reassess_notice")
     with conn.transaction():
         with conn.cursor() as cur:
             # PR-67: every recorded result must still name its standing ceremony.
@@ -387,7 +495,7 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                     (tenant_id, card_id,
                      json.dumps({"previous": previous_count,
                                  "current": new_count,
-                                 "snapshot_id": assessed["snapshot_id"]}),
+                                 "snapshot_id": new_snapshot_id}),
                      cause))
             # the second look is IN the record whatever it concluded.
             cur.execute(
@@ -398,10 +506,10 @@ def reassess_notice(conn, *, tenant_id: str, card_id: str, notice_id: str,
                     "classification": classification, "cause": cause,
                     "previous_count": previous_count,
                     "recipient_count": new_count,
-                    "snapshot_id": assessed["snapshot_id"],
+                    "snapshot_id": new_snapshot_id,
                     "_actor": {"type": "system_job",
                                "ref": "notify.reassess"}})))
 
     return {"classification": classification,
-            "snapshot_id": assessed["snapshot_id"],
+            "snapshot_id": new_snapshot_id,
             "recipient_count": new_count, "previous_count": previous_count}
