@@ -365,6 +365,59 @@ class TrancheResumeDraftCredit(TestCase):
                 self.assertNotIn("grading_evidence", summary)
         self.assert_no_work()
 
+    def test_saved_legacy_pass_cannot_substantiate_constraints_only_u8_case(self):
+        klass = "u8.over_inclusive"
+        case = self.qualified_case("fictional-constraints-only-u8", None, klass)
+        case["expect_model"] = {}
+        case["constraints"] = {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}}
+        runner._HARNESS.validate_all([case])
+        self.assertTrue(runner._HARNESS.countable(case))
+        self.select(case)
+        self.previous_rows_only([saved(case["id"], klass=klass)])
+        summary = self.run_record()
+        self.assertEqual((summary["passed"], summary.get("unverified", 0)), (0, 1))
+        self.assertEqual(summary["results"][0]["resume_assessment"], {
+            "state": "unverified",
+            "reason": runner.INSUFFICIENT_OBSERVATIONS,
+        })
+        self.assertNotIn("resume_provenance", summary["results"][0])
+        self.assertNotIn("grading_evidence", summary)
+        self.assert_no_work()
+
+        # Also cannot substantiate constraints even when a U6 carried draft is present.
+        with_u6 = self.qualified_case("fictional-u6-and-constraints", "Which gallery door?", "u6.clarification_required")
+        with_u6["constraints"] = {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west"]}}}
+        runner._HARNESS.validate_all([with_u6])
+        self.output.unlink(missing_ok=True)
+        self.select(with_u6)
+        self.previous_rows_only([saved(with_u6["id"], klass="u6.clarification_required", carried=[
+            "u6.drafted_question: carried: want 'Which gallery door?' · got 'Which entrance?'",
+        ])])
+        summary_u6 = self.run_record()
+        self.assertEqual((summary_u6["passed"], summary_u6.get("unverified", 0)), (0, 1))
+        self.assertEqual(summary_u6["results"][0]["resume_assessment"], {
+            "state": "unverified",
+            "reason": runner.INSUFFICIENT_OBSERVATIONS,
+        })
+        self.assert_no_work()
+
+        # Freshly graded pass on the constraints-only case binds via digest and resumes cleanly,
+        # while a later change to constraints invalidates the bound pass.
+        self.output.unlink(missing_ok=True)
+        self.select(case)
+        self.fresh({})
+        self.walk.return_value = {"claims": {"u8": {"affected_entities": ["entr-aspen-west"]}}, "route": "continue"}
+        fresh_summary = self.run_record()
+        self.assertEqual((fresh_summary["passed"], fresh_summary.get("unverified", 0)), (1, 0))
+        resumed_same = self.run_record()
+        self.assertEqual((resumed_same["passed"], resumed_same.get("unverified", 0)), (1, 0))
+        self.walk.assert_called_once()
+        widened = {**case, "constraints": {"u8": {"affected_entities": {"bounded_set": ["entr-aspen-west", "bldg-aspen"]}}}}
+        self.select(widened)
+        resumed_changed = self.run_record()
+        self.assertEqual((resumed_changed["passed"], resumed_changed.get("unverified", 0)), (0, 1))
+        self.assertEqual(resumed_changed["results"][0]["resume_assessment"]["reason"], runner.UNBOUND_CASE)
+
     def test_fresh_route_grade_does_not_compare_the_degraded_list(self):
         klass = "u6.nothing_missing"
         case = self.qualified_case("fictional-fresh-route-degraded", None, klass)

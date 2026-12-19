@@ -91,13 +91,8 @@ class ACreditedZeroToleranceCaseMustBeAbleToFail(unittest.TestCase):
                 self.assertTrue(any(f.startswith(f"ZERO-TOLERANCE stratum {case['classes'][0]} failed")
                                     for f in report["failures"]), report["failures"])
 
-    @unittest.expectedFailure
     def test_a_credited_zero_tolerance_U8_case_fails_a_mind_that_includes_everything(self):
-        """EXPECTED_FAILURE: #1279, a credited zero-tolerance U8 case asserts its radius (the harness gains a bounded-set U8 assertion and the case states its bounds), or the case stops counting toward the stratum until it can.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/corpus_harness.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/corpus/worst_case_v0.json
-
-        Every case the law holds at 100% on U8 must be able to fail on U8. Driven with the widest radius there
+        """Every case the law holds at 100% on U8 must be able to fail on U8. Driven with the widest radius there
         is: every place on the fictional campus list and every person on campus, for one door opener."""
         for case in self.credited:
             with self.subTest(case=case["id"]):
