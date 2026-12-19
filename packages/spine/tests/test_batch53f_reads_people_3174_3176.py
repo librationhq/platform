@@ -58,6 +58,7 @@ from packages.spine.console import (  # noqa: E402
     quarantine_read,
 )
 from packages.spine.criteria import people  # noqa: E402
+from packages.spine.criteria.expand import Expansion, Reached  # noqa: E402
 from packages.spine.intake import damper  # noqa: E402
 from packages.spine.reasons import require_canonical_uuid  # noqa: E402
 
@@ -415,12 +416,13 @@ class Issue3174ConsoleReadersTest(unittest.TestCase):
 # ── Issue #3175: criteria/people.py strict UUID & zero reflection ────────────
 class Issue3175CriteriaPeopleTest(unittest.TestCase):
     def _expansion(self):
-        step = SimpleNamespace(
+        step = Reached(
             node="space-a",
+            depth=1,
             path=(("space-a", "contains", "space-a"),),
             under_doubt=False,
         )
-        return SimpleNamespace(
+        return Expansion(
             reached=(step,),
             release_id="meridian-ridge-graph/v1",
             ontology_release="synthetic-campus-ontology/v0",
