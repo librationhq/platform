@@ -106,3 +106,18 @@
     font-size: var(--fs-btn-m);
   }
 }
+
+/* DESIGN §7.5. Keep the full hold times with a stationary arc. */
+@media (prefers-reduced-motion: reduce) {
+  /* !important overrides the animated clip-path from holdfill. */
+  .console .signhold.holding .holdring[data-safety-motion] {
+    clip-path: inset(0 calc(100% - 2 * var(--r-md)) 0 0) !important;
+  }
+
+  /* The 1ms transition duration can still mix themes for a frame. */
+  .console *:not([data-safety-motion]),
+  .console *:not([data-safety-motion])::before,
+  .console *:not([data-safety-motion])::after {
+    transition-property: none;
+  }
+}
