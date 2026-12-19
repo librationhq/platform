@@ -1005,10 +1005,67 @@ class RideBack3387OfflineTests(unittest.TestCase):
             ride_back.approve(
                 conn, tenant_id=evil, card_id=CARD_A, approver_ref="dean-rivera", reason="ok"
             )
+        # Ruling 140 (#3302): approve() validates tenant_id before SQL, and validates
+        # card_id strictly after session tenancy + active non-shield operator checks
+        # with zero card/tenant/write SQL.
+        class _ActiveOpConn:
+            def __init__(self):
+                self.executed: list[str] = []
+
+            @contextmanager
+            def transaction(self):
+                yield
+
+            def cursor(self):
+                conn_ref = self
+
+                class _Cur:
+                    def __init__(self):
+                        self._one = None
+
+                    def __enter__(self):
+                        return self
+
+                    def __exit__(self, *_a):
+                        return False
+
+                    def execute(self, sql, _params=None):
+                        compact = " ".join(sql.split())
+                        conn_ref.executed.append(compact)
+                        upper = compact.upper()
+                        if compact == "SELECT spine.current_tenant()":
+                            self._one = (TENANT_A,)
+                        elif upper == "SHOW TRANSACTION_ISOLATION":
+                            self._one = ("read committed",)
+                        elif "FROM SPINE.OPERATORS" in upper:
+                            self._one = (True,)
+                        elif "LOCK TABLE SPINE.OPERATOR_ROLES" in upper:
+                            self._one = None
+                        elif "FROM SPINE.OPERATOR_ROLES" in upper:
+                            self._one = (False,)
+                        else:
+                            raise AssertionError(
+                                f"card/tenant/write SQL must not run for CrossTenantStr card_id: {compact}"
+                            )
+
+                    def fetchone(self):
+                        return self._one
+
+                return _Cur()
+
+        op_conn = _ActiveOpConn()
         with self.assertRaises(ValueError):
             ride_back.approve(
-                conn, tenant_id=TENANT_A, card_id=evil, approver_ref="dean-rivera", reason="ok"
+                op_conn, tenant_id=TENANT_A, card_id=evil, approver_ref="dean-rivera", reason="ok"
             )
+        self.assertTrue(
+            any("FROM spine.operators" in q for q in op_conn.executed),
+            op_conn.executed,
+        )
+        self.assertFalse(
+            any("spine.cards" in q or "spine.tenants" in q for q in op_conn.executed),
+            op_conn.executed,
+        )
         with self.assertRaises(ValueError):
             ride_back.answer(conn, tenant_id=evil, token=TOKEN_A, word="no")
         with self.assertRaises(ValueError):
@@ -1033,8 +1090,9 @@ class RideBack3387OfflineTests(unittest.TestCase):
             ride_back.attestation_refusal(conn, evil, CARD_A)
 
     def test_waiting_alarm_state_wraps_autocommit_idle_in_transaction_and_reuses_intrans(self):
-        """Round 3 [P1-1]: autocommit=True+IDLE opens conn.transaction() around two-statement
-        _an_alarm_waits; INTRANS and autocommit=False reuse caller's transaction directly."""
+        """Round 3 [P1-1] + #3662: both autocommit=True+IDLE and autocommit=False+IDLE
+        open conn.transaction() around two-statement _an_alarm_waits (preventing
+        implicit INTRANS + advisory xact lock leaks); INTRANS reuses caller's transaction."""
 
         def _make_cursor(autocommit: bool, status: TransactionStatus):
             events: list[str] = []
@@ -1078,10 +1136,11 @@ class RideBack3387OfflineTests(unittest.TestCase):
         self.assertTrue(ride_back._waiting_alarm_state(cur_in, TENANT_A, CARD_A))
         self.assertEqual(ev_in, ["lock_stmt", "overflow_stmt"])
 
-        # 3. autocommit=False & IDLE -> lets driver begin caller's implicit tx (no extra tx).
+        # 3. autocommit=False & IDLE -> wraps both statements inside conn.transaction() (#3662)
+        #    so no implicit INTRANS or shared advisory xact lock leaks back to caller.
         cur_noauto, ev_noauto = _make_cursor(False, TransactionStatus.IDLE)
         self.assertTrue(ride_back._waiting_alarm_state(cur_noauto, TENANT_A, CARD_A))
-        self.assertEqual(ev_noauto, ["lock_stmt", "overflow_stmt"])
+        self.assertEqual(ev_noauto, ["tx_enter", "lock_stmt", "overflow_stmt", "tx_exit"])
 
     def test_checked_and_withdraw_handle_waiting_alarm_vs_door_busy(self):
         ask = self._make_ask(state="approved")

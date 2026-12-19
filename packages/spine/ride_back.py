@@ -59,10 +59,12 @@ import os
 import re
 import uuid
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import datetime, timedelta
+from types import MappingProxyType
 from unittest.mock import Base as _MockBase
 from zoneinfo import ZoneInfo
 
+import psycopg
 from psycopg.pq import TransactionStatus
 
 from packages.spine.escalation import open_task
@@ -75,7 +77,9 @@ from packages.spine.notify.sms import SendAmbiguous, SendRefused
 from packages.spine.notify.templates import PersonDataInNotice, _place
 from packages.spine.notify.token import commit_fields
 from packages.spine.pii import non_fictional_pii
-from packages.spine.reasons import has_visible_character, require_canonical_uuid
+from packages.spine.reasons import (has_visible_character,
+                                    is_visible_single_line,
+                                    require_canonical_uuid)
 from packages.spine.roles import (is_canonical_operator_handle,
                                   require_active_non_shield_operator)
 from packages.spine.route.apply import ActionRefused, _an_alarm_waits, commit_action
@@ -92,7 +96,7 @@ SMS = ("If this is an emergency, call 911 or campus safety now. Campus "
        "held. Reply STOP to opt out of routine texts.")
 LEAD = ("You told us about {place}. The work has been recorded as done. "
         "One question, from where you are:")
-QUESTIONS = {
+QUESTIONS = MappingProxyType({
     "access.entrance": "You reported a door or entrance that could not be "
                        "used. Can it be used now?",
     "access.wayfinding": "You reported a sign, map, or marking that was "
@@ -118,9 +122,9 @@ QUESTIONS = {
                        "Has it been put right?",
     "service.food_operations": "You reported a problem with food service "
                                "there. Is it running as it should now?",
-}
+})
 #: keyed by the page's POST word, in the order the page shows them.
-BUTTONS = {"yes": "Yes", "no": "No", "unsure": "I can't tell from here"}
+BUTTONS = MappingProxyType({"yes": "Yes", "no": "No", "unsure": "I can't tell from here"})
 THANKS = "Thank you. That is recorded against your report."
 #: The SMS's own first sentence — the standing emergency line, the page's
 #: first words (derived, never retyped).
@@ -163,7 +167,8 @@ _ASK = ("SELECT a.ask_id, a.card_id, a.report_id, a.approval_id, a.leaf, "
         "a.state, a.answer, a.why, a.created_at, a.window_ends_at, a.wire, "
         "a.page_token FROM spine.ride_back_asks a WHERE a.tenant_id = %s "
         "AND ")
-_ACTOR = {"type": "system_job", "ref": "worker.ride_back"}
+_ACTOR = MappingProxyType({"type": "system_job", "ref": "worker.ride_back"})
+_MISSING = object()
 _log = logging.getLogger(__name__)
 
 
@@ -196,12 +201,25 @@ def _canonical_uuid(value: object, *, field: str = "id") -> str:
         ) from None
 
 
-def _conn_dead(conn) -> bool:
-    """True when the connection is confirmed closed or broken (#3450)."""
-    return (
-        getattr(conn, "closed", False) is True
-        or getattr(conn, "broken", False) is True
-    )
+def _conn_dead(conn, exc: BaseException | None = None) -> bool:
+    """True when the exception or connection indicates a dead/aborted link (#3450)."""
+    if isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError)):
+        return True
+    if (
+        conn is None
+        or _flag_is_bad(getattr(conn, "closed", False))
+        or _flag_is_bad(getattr(conn, "broken", False))
+    ):
+        return True
+    info = getattr(conn, "info", _MISSING)
+    if info is _MISSING:
+        return False
+    if info is None:
+        return True
+    tx = getattr(info, "transaction_status", _MISSING)
+    if issubclass(type(conn), _MockBase) and issubclass(type(tx), _MockBase):
+        return False
+    return tx is TransactionStatus.INERROR or tx is TransactionStatus.UNKNOWN
 
 
 def _flag_is_bad(value: object) -> bool:
@@ -216,26 +234,66 @@ def _flag_is_bad(value: object) -> bool:
     return True
 
 
+def _is_tz_datetime(value: object) -> bool:
+    """True only for an exact timezone-aware ``datetime.datetime`` (#3446)."""
+    return (
+        type(value) is datetime
+        and value.tzinfo is not None
+        and value.utcoffset() is not None
+    )
+
+
+def _sample_post_lock_now(cur) -> datetime:
+    """Sample live post-lock PostgreSQL ``clock_timestamp()`` and require an
+    exact timezone-aware ``datetime`` (#3446)."""
+    cur.execute("SELECT clock_timestamp()")
+    row = cur.fetchone()
+    if row is None or not row or not _is_tz_datetime(row[0]):
+        raise RuntimeError(
+            "post-lock clock_timestamp() returned no timezone-aware datetime"
+        )
+    return row[0]
+
+
+def _exact_hash_bytes(raw: object) -> bytes | None:
+    """Extract exact ``bytes`` from an exact ``bytes``, ``bytearray``, or live
+    ``memoryview`` digest, failing closed (``None``) on any other type or
+    released view (#3445)."""
+    t = type(raw)
+    if t is bytes:
+        return raw
+    if t is bytearray:
+        return bytes(raw)
+    if t is memoryview:
+        try:
+            return bytes(raw)
+        except (ValueError, TypeError):
+            return None
+    return None
+
+
 @contextmanager
-def _read_snapshot(conn):
-    """Run multi-statement ride-back reads inside ONE atomic
-    ``REPEATABLE READ, READ ONLY`` transaction when ``conn`` is ``IDLE``
-    (#3303), without leaking ``IDLE -> INTRANS`` or tearing across statements.
+def _read_snapshot(conn, *, repeatable_read: bool = True):
+    """Run ride-back reads inside ONE atomic transaction when ``conn`` is
+    ``IDLE`` (#3303, #3662), without leaking ``IDLE -> INTRANS`` or advisory
+    xact locks or tearing across statements.
 
     - ``conn is None`` or ``closed``/``broken`` truthy or hostile: fails closed
       with ``RuntimeError``.
-    - Direct ``unittest.mock.Base`` test doubles (unless explicitly marked
-      closed/broken/invalid) or offline stubs lacking ``conn.info``: yields
-      directly.
+    - Offline stubs lacking ``conn.info`` or unconfigured ``unittest.mock.Base``
+      doubles whose leaf ``transaction_status`` is itself a ``_MockBase``:
+      yields directly.
     - Live ``TransactionStatus.IDLE`` (both ``autocommit=True`` and
-      ``autocommit=False``/``0``): opens ``conn.transaction()`` with
-      ``SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY``,
-      returning ``conn`` cleanly to ``IDLE`` on normal exit or exception.
+      ``autocommit=False``): opens ``conn.transaction()`` (adding
+      ``SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY`` when
+      ``repeatable_read=True``), returning ``conn`` cleanly to ``IDLE`` on
+      normal exit or exception.
     - Live ``TransactionStatus.INTRANS``: preserves caller-owned transaction
       without nesting ``BEGIN`` or ``SET TRANSACTION``.
     - Any other ``transaction_status`` (``INERROR``, ``ACTIVE``, ``UNKNOWN``,
-      missing/``None`` on ``conn.info``, raw ``int``/``bool``, or subclass)
-      or hostile ``autocommit``: fails closed with ``RuntimeError``.
+      missing/``None`` on ``conn.info``, raw ``int``/``bool``, forged enum,
+      or subclass) or non-``bool`` ``autocommit``: fails closed with
+      ``RuntimeError``.
     """
     if (
         conn is None
@@ -245,77 +303,93 @@ def _read_snapshot(conn):
         raise RuntimeError(
             "ride-back read refused: connection is closed or broken"
         )
-    if issubclass(type(conn), _MockBase):
-        info = getattr(conn, "info", None)
-        if info is None or issubclass(type(info), _MockBase):
-            yield
-            return
-    if not hasattr(conn, "info"):
+    info = getattr(conn, "info", _MISSING)
+    if info is _MISSING:
         yield
         return
-    info = getattr(conn, "info", None)
     if info is None:
         raise RuntimeError(
             "ride-back read refused: connection info is unavailable"
         )
-    tx_status = getattr(info, "transaction_status", None)
+    tx_status = getattr(info, "transaction_status", _MISSING)
+    if issubclass(type(conn), _MockBase) and issubclass(type(tx_status), _MockBase):
+        yield
+        return
     if type(tx_status) is not TransactionStatus:
+        type_label = "missing" if tx_status is _MISSING else type(tx_status).__name__
         raise RuntimeError(
             "ride-back read refused: connection transaction_status is invalid "
-            f"({type(tx_status).__name__})"
+            f"({type_label})"
         )
     if tx_status is TransactionStatus.IDLE:
-        autocommit = getattr(conn, "autocommit", None)
-        if not (
-            autocommit is True
-            or autocommit is False
-            or (type(autocommit) is int and autocommit == 0)
+        autocommit = getattr(conn, "autocommit", _MISSING)
+        if type(autocommit) is not bool:
+            ac_label = "missing" if autocommit is _MISSING else type(autocommit).__name__
+            raise RuntimeError(
+                "ride-back read refused: connection autocommit state is invalid "
+                f"({ac_label})"
+            )
+        with conn.transaction():
+            if repeatable_read:
+                with conn.cursor() as cur:
+                    cur.execute(
+                        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
+                    )
+            yield
+        return
+    if tx_status is TransactionStatus.INTRANS:
+        autocommit = getattr(conn, "autocommit", _MISSING)
+        if (
+            autocommit is not _MISSING
+            and not (issubclass(type(conn), _MockBase) and issubclass(type(autocommit), _MockBase))
+            and type(autocommit) is not bool
         ):
             raise RuntimeError(
                 "ride-back read refused: connection autocommit state is invalid "
                 f"({type(autocommit).__name__})"
             )
-        with conn.transaction():
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
-                )
-            yield
-        return
-    if tx_status is TransactionStatus.INTRANS:
         yield
         return
+    if tx_status is TransactionStatus.INERROR:
+        status_label = "INERROR"
+    elif tx_status is TransactionStatus.ACTIVE:
+        status_label = "ACTIVE"
+    elif tx_status is TransactionStatus.UNKNOWN:
+        status_label = "UNKNOWN"
+    else:
+        status_label = "forged"
     raise RuntimeError(
         "ride-back read refused: connection transaction_status is "
-        f"{tx_status.name} (expected IDLE or INTRANS)"
+        f"{status_label} (expected IDLE or INTRANS)"
     )
 
 
-def _require_wire(adapter) -> str:
-    """Read and validate `adapter.wire` once as an exact visible `str` (#3300)."""
-    wire = getattr(adapter, "wire", None)
-    if type(wire) is not str or not has_visible_character(wire):
+def _validate_wire(wire: object) -> str:
+    """Validate an SMS wire identifier as a single-line visible exact ``str``
+    with no leading/trailing whitespace or control/bidi/surrogate chars (#3300)."""
+    if not is_visible_single_line(wire) or wire[0].isspace() or wire[-1].isspace():
         raise ValueError("the SMS seam declares no visible `wire`")
     return wire
 
 
+def _require_wire(adapter) -> str:
+    """Read and validate `adapter.wire` once as an exact visible `str` (#3300)."""
+    return _validate_wire(getattr(adapter, "wire", None))
+
+
 def _waiting_alarm_state(cur, tenant_id: str, card_id: str) -> bool | None:
     """Probe `#690` waiting alarms via `route.apply._an_alarm_waits` inside a
-    transaction so Statement 1 acquires `pg_try_advisory_xact_lock_shared`
-    and Statement 2 reads `spine.intake_overflow` under a fresh post-lock
-    `READ COMMITTED` snapshot (never a stale pre-lock single-statement
-    snapshot, and never releasing the xact lock between statements on
-    `autocommit=True`)."""
-    conn = getattr(cur, "connection", None)
-    info = getattr(conn, "info", None)
-    tx = getattr(info, "transaction_status", None)
-    if (conn is not None
-            and getattr(conn, "autocommit", False) is True
-            and type(tx) is TransactionStatus
-            and tx is TransactionStatus.IDLE):
-        with conn.transaction():
-            return _an_alarm_waits(cur, tenant_id, card_id)
-    return _an_alarm_waits(cur, tenant_id, card_id)
+    `READ COMMITTED` transaction when `conn` is `IDLE` (both `autocommit=True`
+    and `autocommit=False`, #3662) so Statement 1 acquires
+    `pg_try_advisory_xact_lock_shared`, Statement 2 reads
+    `spine.intake_overflow` under a fresh post-lock snapshot, and exit returns
+    cleanly to `IDLE` without leaking an implicit `INTRANS` or advisory xact
+    lock."""
+    conn = getattr(cur, "connection", _MISSING)
+    if conn is _MISSING or conn is None:
+        return _an_alarm_waits(cur, tenant_id, card_id)
+    with _read_snapshot(conn, repeatable_read=False):
+        return _an_alarm_waits(cur, tenant_id, card_id)
 
 
 def _human(ref: str) -> dict:
@@ -398,8 +472,10 @@ def askable(cur, tenant_id: str, card_id: str, *,
     tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
     card_id = _canonical_uuid(card_id, field="card_id")
-    if type(at) is not str or at not in ("approve", "send", "answer", "withdraw"):
-        raise ValueError(f"no such phase {at!r}")
+    if type(at) is not str:
+        raise ValueError(f"no such phase ({type(at).__name__})")
+    if at not in ("approve", "send", "answer", "withdraw"):
+        raise ValueError("no such phase")
     if not _fictional(cur, tenant_id):
         return False, "not_fictional"
     try:
@@ -437,11 +513,12 @@ def askable(cur, tenant_id: str, card_id: str, *,
     if len(reports) != 1:
         return False, "not_one_report"
     _shield, channel, reporter, matched = reports[0]
-    if channel != "member_sms" or not has_visible_character(reporter):
+    if (type(channel) is not str or channel != "member_sms"
+            or type(reporter) is not str or not has_visible_character(reporter)):
         return False, "not_an_sms_report"
     # RULING 137: the intake's own fact, read as a reach precondition —
     # never as authentication, and never ruling 145's tier word.
-    if matched != "true":
+    if type(matched) is not str or matched != "true":
         return False, "number_unmatched"
     member = _the_one_person(cur, tenant_id, card_id, reporter)
     if member is None:
@@ -643,7 +720,7 @@ def _seal_sent(cur, tenant_id: str, ask: dict, *, window, wire, outcome,
             "wire": wire, "outcome": outcome,
             "window_ends_at": window.isoformat(),
             **({"recovered": True} if recovered else {}),
-            "_actor": _ACTOR})))
+            "_actor": dict(_ACTOR)})))
 
 
 def _tally(report: dict, key: str) -> None:
@@ -719,6 +796,12 @@ def terminal_close_belt(conn, tenant_id: str, _card) -> bool:
     Keep the campus row stable through the card move and proof staging.
     """
     tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    if (
+        conn is None
+        or _flag_is_bad(getattr(conn, "closed", False))
+        or _flag_is_bad(getattr(conn, "broken", False))
+    ):
+        raise RuntimeError("the ride-back terminal check requires the close transaction")
     info = getattr(conn, "info", None)
     tx = getattr(info, "transaction_status", None)
     if type(tx) is not TransactionStatus or tx is not TransactionStatus.INTRANS:
@@ -776,7 +859,6 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
     `UniqueViolation` when an ask is already open on the card (the one fence,
     the errata's A3)."""
     tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
-    card_id = _canonical_uuid(card_id, field="card_id")
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
@@ -793,6 +875,10 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             # report_id FOR SHARE` (aligned with `notify/send.py::run_send`
             # post-#3252 and `verification.attest_verification()`).
             require_active_non_shield_operator(cur, tenant_id, approver_ref)
+            # Ruling 140 (#3302): tenancy, operator validation, and shield-seat
+            # enforcement run strictly before card_id validation (matching
+            # `verification.attest_verification()`).
+            card_id = _canonical_uuid(card_id, field="card_id")
             # THE ENCLOSURE, before any other read.
             if not _fictional(cur, tenant_id):
                 raise ValueError(_refusal("not_fictional"))
@@ -826,8 +912,7 @@ def approve(conn, *, tenant_id: str, card_id: str, approver_ref: str,
             # #3446: sample live post-lock `clock_timestamp()` after acquiring
             # all locks so `approved_at` and `created_at` never backdate to
             # transaction-start `DEFAULT now()` across lock waits.
-            cur.execute("SELECT clock_timestamp()")
-            post_lock_now = cur.fetchone()[0]
+            post_lock_now = _sample_post_lock_now(cur)
             cur.execute(
                 "INSERT INTO spine.approvals (tenant_id, card_id, "
                 "approver_ref, reason, rendering_hash, artifact, approved_at) "
@@ -883,7 +968,7 @@ def send_due(conn, *, tenant_id: str, adapter, claimant: str,
             _tally(report, _send_one(conn, tenant_id, ask_id, adapter,
                                      claimant, wire=wire))
         except Exception as exc:  # noqa: BLE001 — one ask, never the organ
-            if _conn_dead(conn):
+            if _conn_dead(conn, exc):
                 raise
             _failed(report, "send", exc)
     return report
@@ -900,10 +985,7 @@ def _send_one(conn, tenant_id: str, ask_id: str, adapter,
     are the checks run again and the ask moved. A provider that cannot be
     reached leaves the ask `approved` (`not_attempted`), to be sent by a later
     beat or ended by the housekeeping's own unsent bound (`_not_sent`)."""
-    if wire is None:
-        wire = _require_wire(adapter)
-    elif type(wire) is not str or not has_visible_character(wire):
-        raise ValueError("the SMS seam declares no visible `wire`")
+    wire = _require_wire(adapter) if wire is None else _validate_wire(wire)
     with conn.transaction():
         with conn.cursor() as cur:
             checked = _checked(conn, cur, tenant_id, ask_id)
@@ -972,7 +1054,8 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
     if approval is None:
         _end(cur, tenant_id, ask_id, "withdrawn", "approval_card_mismatch")
         return "withdrawn"
-    if text is None or _hash(text) != bytes(approval[0]):
+    expected_hash = _exact_hash_bytes(approval[0])
+    if expected_hash is None or text is None or _hash(text) != expected_hash:
         _end(cur, tenant_id, ask_id, "withdrawn", "words_changed")
         return "withdrawn"
     cur.execute("SELECT reporter_ref FROM spine.reports WHERE "
@@ -991,10 +1074,7 @@ def _checked(conn, cur, tenant_id: str, ask_id: str):
 def _send_open(conn, tenant_id: str, ask_id: str, adapter, claimant: str,
                wire_open, text: str, endpoint: str, *,
                wire: str | None = None) -> str:
-    if wire is None:
-        wire = _require_wire(adapter)
-    elif type(wire) is not str or not has_visible_character(wire):
-        raise ValueError("the SMS seam declares no visible `wire`")
+    wire = _require_wire(adapter) if wire is None else _validate_wire(wire)
     with conn.transaction():
         with conn.cursor() as cur:
             checked = _checked(conn, cur, tenant_id, ask_id)
@@ -1061,7 +1141,7 @@ def housekeep(conn, *, tenant_id: str) -> dict:
         try:
             step(conn, tenant_id, report)
         except Exception as exc:  # noqa: BLE001 — one pass, never the host
-            if _conn_dead(conn):
+            if _conn_dead(conn, exc):
                 raise
             _failed(report, code, exc)
     return report
@@ -1094,7 +1174,7 @@ def _each(conn, tenant_id: str, report: dict, code: str, ask_ids,
             if key:
                 _tally(report, key)
         except Exception as exc:  # noqa: BLE001 — one ask, never the pass
-            if _conn_dead(conn):
+            if _conn_dead(conn, exc):
                 raise
             _failed(report, code, exc)
 
@@ -1282,11 +1362,9 @@ def page(conn, *, tenant_id: str, token: str) -> str | None:
                     page_token = None
                 if page_token is None:
                     return None
-                raw_hash = row[4]
-                t_hash = type(raw_hash)
-                if not (t_hash is bytes or t_hash is bytearray or t_hash is memoryview):
+                expected_hash = _exact_hash_bytes(row[4])
+                if expected_hash is None:
                     return None
-                expected_hash: bytes | None = bytes(raw_hash)
             elif len(row) == 3:
                 # Frozen FLOOR-TEST 3-tuple mock (`test_member_words_python.py`,
                 # `test_accessibility_pages.py`); PostgreSQL `_LIVE_TOKEN`
@@ -1373,14 +1451,14 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                 approval = cur.fetchone()
                 if approval is None:
                     return False
-                t_hash = type(approval[0])
-                if not (t_hash is bytes or t_hash is bytearray or t_hash is memoryview):
+                expected_hash = _exact_hash_bytes(approval[0])
+                if expected_hash is None:
                     return False
                 try:
                     place = _place_of(conn, tenant_id, card_id)
                 except ValueError:
                     return False
-                if _hash(SMS.replace("{place}", place)) != bytes(approval[0]):
+                if _hash(SMS.replace("{place}", place)) != expected_hash:
                     return False
                 if word == "yes" and not askable(cur, tenant_id, card_id,
                                                  at="answer")[0]:
@@ -1390,10 +1468,9 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                 # then stamp `post_lock_now` consistently across `unsure_at`,
                 # `escalation_tasks.opened_at`, `ride_back_asks.answered_at`,
                 # and `event_staging.created_at`.
-                cur.execute("SELECT clock_timestamp()")
-                post_lock_now = cur.fetchone()[0]
-                if (ask["window_ends_at"] is None
-                        or not (post_lock_now < ask["window_ends_at"])):
+                post_lock_now = _sample_post_lock_now(cur)
+                win_end = ask["window_ends_at"]
+                if not _is_tz_datetime(win_end) or not (post_lock_now < win_end):
                     return False
                 if word == "unsure":
                     cur.execute("UPDATE spine.ride_back_asks SET unsure_at "

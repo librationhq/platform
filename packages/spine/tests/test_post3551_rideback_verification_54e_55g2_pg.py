@@ -1,7 +1,7 @@
 """Live PG18 (`spine_app` + `FORCE ROW LEVEL SECURITY`) regression witnesses
 for Post-#3551 ride_back.py + verification.py Hardening (Batch 54E + 55G-2).
 
-Closes #3301, #3304, #3445, #3446, #3448, #3450; Refs #3300, #3302, #3303:
+Closes #3301, #3304, #3445, #3446, #3448, #3450, #3662; Refs #3300, #3302, #3303:
   1. #3301 [P1]: Global acyclic lock order (`operators FOR SHARE ->
      operator_roles SHARE -> cards FOR UPDATE -> reports ORDER BY report_id
      FOR SHARE`) across `verification.attest_verification()` and
@@ -38,6 +38,11 @@ Closes #3301, #3304, #3445, #3446, #3448, #3450; Refs #3300, #3302, #3303:
      `REPEATABLE READ, READ ONLY` transaction returning cleanly to `IDLE`
      (no `IDLE -> INTRANS` leak, no cross-statement tearing), while preserving
      caller-owned `INTRANS`.
+  10. Closes #3662 [P1]: `ride_back._waiting_alarm_state()` wraps `IDLE`
+      connections (both `autocommit=False` and `autocommit=True`) in a clean
+      transaction returning to `IDLE` with zero leaked `INTRANS` or
+      `{tenant_id}:member_web` shared advisory xact lock, while preserving
+      caller-owned `INTRANS`.
 
 Fictional data only (`example.edu`, `555-01xx`, synthetic UUIDs/handles).
 """
@@ -129,12 +134,29 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         db_util.start_db()
+        cls.addClassCleanup(db_util.stop_db)
         cls.su_conn = _su_conn(T1, autocommit=True)
+        cls.addClassCleanup(cls.su_conn.close)
         with cls.su_conn.cursor() as cur:
             cur.execute("SELECT timezone FROM spine.tenants WHERE tenant_id = %s", (T1,))
             cls._orig_tz = cur.fetchone()[0]
             cur.execute("SELECT value FROM spine.send_policy WHERE policy_key = 'quiet_hours'")
             cls._orig_quiet = cur.fetchone()[0]
+
+        def _restore_tenant_policy():
+            with cls.su_conn.cursor() as cur:
+                cur.execute(
+                    "UPDATE spine.tenants SET synthetic = true, timezone = %s "
+                    "WHERE tenant_id = %s",
+                    (cls._orig_tz, T1),
+                )
+                cur.execute(
+                    "UPDATE spine.send_policy SET value = %s WHERE policy_key = 'quiet_hours'",
+                    (json.dumps(cls._orig_quiet),),
+                )
+
+        cls.addClassCleanup(_restore_tenant_policy)
+        with cls.su_conn.cursor() as cur:
             cur.execute("SELECT now() AT TIME ZONE 'UTC'")
             db_now = cur.fetchone()[0]
             q_start = (db_now + timedelta(hours=3)).strftime("%H:%M")
@@ -159,22 +181,6 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             )
             role_row = cur.fetchone()
             assert role_row == ("spine_app", False, False), f"expected spine_app, got {role_row}"
-
-    @classmethod
-    def tearDownClass(cls):
-        try:
-            with cls.su_conn.cursor() as cur:
-                cur.execute(
-                    "UPDATE spine.tenants SET timezone = %s WHERE tenant_id = %s",
-                    (cls._orig_tz, T1),
-                )
-                cur.execute(
-                    "UPDATE spine.send_policy SET value = %s WHERE policy_key = 'quiet_hours'",
-                    (json.dumps(cls._orig_quiet),),
-                )
-        finally:
-            cls.su_conn.close()
-            db_util.stop_db()
 
     def _seed_ride_back_card(self, conn, *, phone: str) -> tuple[str, str, str]:
         """Seed one askable SMS ride-back card; returns `(card_id, report_id, member_ref)`."""
@@ -294,6 +300,8 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
         conn_t1 = _app_conn(T1, autocommit=True)
         conn_t2 = _app_conn(T1, autocommit=False)
         conn_t3 = _su_conn(T1, autocommit=False)
+        th3 = None
+        th1 = None
         try:
             pid_t1 = int(conn_t1.execute("SELECT pg_backend_pid()").fetchone()[0])
             pid_t3 = int(conn_t3.execute("SELECT pg_backend_pid()").fetchone()[0])
@@ -349,15 +357,28 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             self.assertNotIn("err", t1_out, f"T1 deadlocked or failed: {t1_out}")
             self.assertEqual(t1_out["res"]["state"], "approved")
         finally:
-            conn_t1.close()
-            conn_t2.close()
-            conn_t3.close()
+            try:
+                try:
+                    if not conn_t2.closed:
+                        conn_t2.rollback()
+                finally:
+                    conn_t2.close()
+            finally:
+                if th3 is not None:
+                    th3.join(5)
+                if th1 is not None:
+                    th1.join(5)
+                try:
+                    conn_t3.close()
+                finally:
+                    conn_t1.close()
 
         # (b) Hold FOR UPDATE on spine.reports in a retro-elevation writer; attest_verification
         #     MUST block on reports FOR SHARE, then after commit observe shield_level='elevated'
         #     (so askable() returns 'elevated', attestation_refusal returns None, and weakening succeeds).
         elev_conn = _su_conn(T1, autocommit=False)
         attest_conn = _app_conn(T1, autocommit=True)
+        th = None
         try:
             attest_pid = int(attest_conn.execute("SELECT pg_backend_pid()").fetchone()[0])
             out: dict = {}
@@ -394,8 +415,16 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             self.assertNotIn("err", out, f"attest_verification failed: {out}")
             self.assertEqual(out["res"]["resolve"], "verified_resolved")
         finally:
-            elev_conn.close()
-            attest_conn.close()
+            try:
+                try:
+                    if not elev_conn.closed:
+                        elev_conn.rollback()
+                finally:
+                    elev_conn.close()
+            finally:
+                if th is not None:
+                    th.join(5)
+                attest_conn.close()
 
     # ── 2. #3304: superseded & rotated member_contacts refused (#488) ────────
     def test_pg_3304_superseded_and_rotated_contacts_refused_and_suppressed(self):
@@ -566,6 +595,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
         #     must all be >= lock-release clock_timestamp() (never backdated to tx start!).
         blocker = _app_conn(T1, autocommit=False)
         approver = _app_conn(T1, autocommit=True)
+        th = None
         try:
             ap_pid = int(approver.execute("SELECT pg_backend_pid()").fetchone()[0])
             ap_out: dict = {}
@@ -614,8 +644,16 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             self.assertGreaterEqual(approved_at, release_ts)
             self.assertGreaterEqual(staged_at, release_ts)
         finally:
-            blocker.close()
-            approver.close()
+            try:
+                try:
+                    if not blocker.closed:
+                        blocker.rollback()
+                finally:
+                    blocker.close()
+            finally:
+                if th is not None:
+                    th.join(5)
+                approver.close()
 
         # (b) verification.stage_class_selection() inside attest_verification() blocked on card lock:
         #     verification.class_selected.created_at >= release_ts!
@@ -627,6 +665,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             )
         blocker2 = _app_conn(T1, autocommit=False)
         attester = _app_conn(T1, autocommit=True)
+        th2 = None
         try:
             att_pid = int(attester.execute("SELECT pg_backend_pid()").fetchone()[0])
             att_out: dict = {}
@@ -665,8 +704,16 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             ).fetchone()[0]
             self.assertGreaterEqual(sel_at, release_ts2)
         finally:
-            blocker2.close()
-            attester.close()
+            try:
+                try:
+                    if not blocker2.closed:
+                        blocker2.rollback()
+                finally:
+                    blocker2.close()
+            finally:
+                if th2 is not None:
+                    th2.join(5)
+                attester.close()
 
         # (c) ride_back.answer() verifies post_lock_now < window_ends_at under lock
         #     and stamps unsure_at < window_ends_at cleanly when live.
@@ -711,6 +758,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 tok_r = cur.fetchone()[0]
             blk_r = _app_conn(T1, autocommit=False)
             ans_r = _app_conn(T1, autocommit=True)
+            th_r = None
             try:
                 ans_pid = int(ans_r.execute("SELECT pg_backend_pid()").fetchone()[0])
                 ans_out: dict = {}
@@ -755,8 +803,16 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                         ride_back.answer(ans_r, tenant_id=T1, token=tok_e, word="yes")
                     )
             finally:
-                blk_r.close()
-                ans_r.close()
+                try:
+                    try:
+                        if not blk_r.closed:
+                            blk_r.rollback()
+                    finally:
+                        blk_r.close()
+                finally:
+                    if th_r is not None:
+                        th_r.join(5)
+                    ans_r.close()
 
     # ── 5. #3448: terminal_close_belt() live PG18 status checks ──────────────
     def test_pg_3448_terminal_close_belt_requires_intrans_and_enforces_fictional(self):
@@ -765,6 +821,21 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 ride_back.terminal_close_belt(conn, T1, None)
             with conn.transaction():
                 self.assertTrue(ride_back.terminal_close_belt(conn, T1.upper(), None))
+            with self.su_conn.cursor() as su_cur:
+                su_cur.execute(
+                    "UPDATE spine.tenants SET synthetic = false WHERE tenant_id = %s",
+                    (T1,),
+                )
+            try:
+                with conn.transaction():
+                    with self.assertRaises(ride_back.TerminalCloseRefused):
+                        ride_back.terminal_close_belt(conn, T1, None)
+            finally:
+                with self.su_conn.cursor() as su_cur:
+                    su_cur.execute(
+                        "UPDATE spine.tenants SET synthetic = true WHERE tenant_id = %s",
+                        (T1,),
+                    )
 
     # ── 6. #3450: terminated backend propagates immediately ──────────────────
     def test_pg_3450_terminated_backend_propagates_from_send_due_and_housekeep(self):
@@ -789,8 +860,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
 
                 def su_kill(self):
                     with _su_conn(T1) as su:
-                        su.execute("SELECT pg_terminate_backend(%s)", (pid1,))
-                    time.sleep(0.05)
+                        su.execute("SELECT pg_terminate_backend(%s, 5000)", (pid1,))
 
             with self.assertRaises(psycopg.Error):
                 ride_back.send_due(
@@ -813,8 +883,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 if not killed["done"]:
                     killed["done"] = True
                     with _su_conn(T1) as su:
-                        su.execute("SELECT pg_terminate_backend(%s)", (pid2,))
-                    time.sleep(0.05)
+                        su.execute("SELECT pg_terminate_backend(%s, 5000)", (pid2,))
                     return ids or [str(uuid.uuid4())]
                 return ids
 
@@ -1004,6 +1073,46 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             (T1,),
         ).fetchone()[0]
         self.assertEqual(quarantined, 0)
+
+    # ── 10. Closes #3662: _waiting_alarm_state IDLE wrap & zero lock leak ────
+    def test_pg_3662_waiting_alarm_state_leaves_idle_and_releases_advisory_lock(self):
+        with _app_conn(T1) as setup_conn:
+            card_id, _, _ = self._seed_ride_back_card(setup_conn, phone="+12015550125")
+
+        # (a) Both autocommit=False and autocommit=True on IDLE wrap both statements
+        #     in a clean transaction, returning to IDLE and releasing the shared
+        #     {tenant_id}:member_web advisory xact lock!
+        for ac in (False, True):
+            with self.subTest(autocommit=ac):
+                with _app_conn(T1, autocommit=ac) as c:
+                    self.assertIs(c.info.transaction_status, TransactionStatus.IDLE)
+                    with c.cursor() as cur:
+                        self.assertIs(
+                            ride_back._waiting_alarm_state(cur, T1, card_id),
+                            False,
+                        )
+                    self.assertIs(c.info.transaction_status, TransactionStatus.IDLE)
+                    # Verify zero leaked {tenant_id}:member_web shared advisory xact lock:
+                    # a second connection must immediately acquire the exclusive xact lock.
+                    with _app_conn(T1, autocommit=False) as probe:
+                        with probe.transaction(), probe.cursor() as pcur:
+                            pcur.execute(
+                                "SELECT pg_try_advisory_xact_lock(hashtext(%s))",
+                                (f"{T1}:member_web",),
+                            )
+                            self.assertIs(pcur.fetchone()[0], True)
+
+        # (b) Caller-owned INTRANS is preserved cleanly without nesting BEGIN.
+        with _app_conn(T1, autocommit=False) as c_in:
+            with c_in.transaction():
+                self.assertIs(c_in.info.transaction_status, TransactionStatus.INTRANS)
+                with c_in.cursor() as cur:
+                    self.assertIs(
+                        ride_back._waiting_alarm_state(cur, T1, card_id),
+                        False,
+                    )
+                self.assertIs(c_in.info.transaction_status, TransactionStatus.INTRANS)
+            self.assertIs(c_in.info.transaction_status, TransactionStatus.IDLE)
 
 
 if __name__ == "__main__":
