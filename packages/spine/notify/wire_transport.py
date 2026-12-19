@@ -72,6 +72,17 @@ def _valid_timeout(value) -> bool:
         return math.isfinite(value) and 0 < value <= _MAX_TIMEOUT_SECONDS
     return False
 
+
+def _valid_deadline(value) -> bool:
+    if type(value) is int:
+        try:
+            return math.isfinite(float(value))
+        except OverflowError:
+            return False
+    if type(value) is float:
+        return math.isfinite(value)
+    return False
+
 #: The most a provider's answer may hold, head and body together. A larger one is ambiguous: something answered
 #: that is not the provider's small JSON.
 REPLY_LIMIT = 64 * 1024
@@ -152,13 +163,25 @@ class _Reader:
         """Read once more within the time left. True when bytes were added; False at the far end's close."""
         if self.eof:
             return False
-        left = self.deadline - self.clock()
+        if self.drained:
+            raise Unknown(self._drain_error or DEADLINE)
+        if not _valid_deadline(self.deadline):
+            raise Unknown(DEADLINE)
+        try:
+            left = float(self.deadline) - float(self.clock())
+        except (OverflowError, TypeError, ValueError):
+            raise Unknown(DEADLINE) from None
+        if not math.isfinite(left):
+            raise Unknown(DEADLINE)
         if left <= 0:
             return self._drain()
+        timeout = min(left, float(_MAX_TIMEOUT_SECONDS))
         try:
-            self.sock.settimeout(left)
+            self.sock.settimeout(timeout)
             chunk = self.sock.recv(65536)
         except TimeoutError:
+            return self._drain()
+        except (OverflowError, ValueError):
             raise Unknown(DEADLINE) from None
         except OSError:
             raise Unknown(ENDED) from None  # a reset is never the far end's close
@@ -336,30 +359,46 @@ class Connection:
     where it was. The one deadline started before the connect and runs on through the exchange."""
 
     def __init__(self, sock, deadline: float):
-        self._sock, self._deadline = sock, deadline
+        if not _valid_deadline(deadline):
+            raise NotSent(NOT_REACHED)
+        self._sock = sock
+        self._deadline = float(deadline)
+        self._used = False
 
     def exchange(self, request: bytes) -> Reply:
         """Write `request` (complete bytes) and return the one final answer, or raise `NotSent` (the time ran out
         before the first byte) or `Unknown` (bytes may have left; no complete answer)."""
-        if type(request) is not bytes:
+        if self._used:
             raise NotSent(NOT_BUILT)
+        if type(request) is not bytes or not request:
+            raise NotSent(NOT_BUILT)
+        if not _valid_deadline(self._deadline):
+            raise NotSent(NOT_REACHED)
         sock = self._sock
-        left = _remaining(self._deadline)
-        if not (math.isfinite(left) and left > 0):
-            raise NotSent(NOT_REACHED)  # no time left to write: still nothing written
+        try:
+            left = _remaining(float(self._deadline))
+        except (OverflowError, TypeError, ValueError):
+            raise NotSent(NOT_REACHED) from None
+        if not (
+            type(left) in (int, float)
+            and math.isfinite(left)
+            and 0 < left <= _MAX_TIMEOUT_SECONDS
+        ):
+            raise NotSent(NOT_REACHED)  # no time left or unbounded deadline: still nothing written
         try:
             # Since Python 3.5 a socket timeout bounds the WHOLE `sendall`, not each piece of it.
             # Set the timeout strictly BEFORE `sendall`: any failure here occurs with zero bytes written.
-            sock.settimeout(left)
+            sock.settimeout(float(left))
         except (OSError, OverflowError, ValueError):
             raise NotSent(NOT_REACHED) from None
+        self._used = True
         try:
             sock.sendall(request)
         except TimeoutError:
             raise Unknown(DEADLINE) from None
         except OSError:
             raise Unknown(WRITE_FAILED) from None
-        return _reply(_Reader(sock, self._deadline))
+        return _reply(_Reader(sock, float(self._deadline)))
 
     def close(self) -> None:
         self._sock.close()
@@ -373,7 +412,10 @@ def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Conne
         raise NotSent(NOT_REACHED)
     deadline = time.monotonic() + float(total_seconds)
     connect_limit = float(connect_seconds)
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    except OSError:
+        raise NotSent(NOT_REACHED) from None
     try:
         timeout = min(connect_limit, _remaining(deadline))
         if timeout <= 0:
@@ -394,7 +436,7 @@ def connect(port: int, *, connect_seconds: float, total_seconds: float) -> Conne
 def exchange(port: int, request: bytes, *, connect_seconds: float, total_seconds: float) -> Reply:
     """Send `request` (complete bytes) to `LOOPBACK:port` and return the one final answer, or raise `NotSent`
     (nothing written) or `Unknown` (bytes may have left; no complete answer). `connect`, then `exchange`, in one."""
-    if type(request) is not bytes:
+    if type(request) is not bytes or not request:
         raise NotSent(NOT_BUILT)
     connection = connect(port, connect_seconds=connect_seconds, total_seconds=total_seconds)
     try:

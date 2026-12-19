@@ -35,6 +35,7 @@ A holding names a seat; it does not establish that the seat was told.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 import logging
 import uuid
 from unittest.mock import Base as _MockBase
@@ -85,15 +86,29 @@ def _strict_canonical_uuid(value, *, field: str) -> str:
     raise ValueError(f"{field} must be a canonical UUID")
 
 
+def _is_mock(value) -> bool:
+    return issubclass(type(value), _MockBase)
+
+
 def _flag_is_bad(value) -> bool:
     """Fail-closed check for psycopg `closed`/`broken` flags."""
-    if issubclass(type(value), _MockBase):
+    if _is_mock(value):
         return False
     if type(value) is bool:
         return value
     if type(value) is int:
         return value != 0
     return True
+
+
+def _exact_tx_status(value):
+    """Return the matching `TransactionStatus` member by identity, or `None`."""
+    if _PgTransactionStatus is None:
+        return None
+    for member in _PgTransactionStatus:
+        if value is member:
+            return member
+    return None
 
 
 def _conn_is_closed_or_broken(conn) -> bool:
@@ -110,60 +125,168 @@ def _require_conn_alive(conn) -> None:
         raise _DeadConnectionError(
             "last-inch operation refused: connection is closed or broken"
         )
-    if issubclass(type(conn), _MockBase) or _PgTransactionStatus is None:
-        return
-    if hasattr(conn, "info"):
-        info = getattr(conn, "info", None)
-        if info is None:
+    if hasattr(conn, "autocommit"):
+        autocommit = conn.autocommit
+        if not _is_mock(autocommit) and type(autocommit) is not bool:
             raise _DeadConnectionError(
-                "last-inch operation refused: connection info is unavailable"
+                "last-inch operation refused: connection autocommit state is invalid"
             )
-        if not issubclass(type(info), _MockBase):
-            tx_status = getattr(info, "transaction_status", None)
-            if type(tx_status) is not _PgTransactionStatus:
-                raise _DeadConnectionError(
-                    "last-inch operation refused: connection transaction_status "
-                    "is invalid or unavailable"
-                )
-            if (
-                tx_status is not _PgTransactionStatus.IDLE
-                and tx_status is not _PgTransactionStatus.INTRANS
-            ):
-                raise _DeadConnectionError(
-                    "last-inch operation refused: connection transaction_status "
-                    f"is {tx_status.name} (expected IDLE or INTRANS)"
-                )
+    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+        return
+    info = getattr(conn, "info", None)
+    if info is None:
+        raise _DeadConnectionError(
+            "last-inch operation refused: connection info is unavailable"
+        )
+    tx_status = getattr(info, "transaction_status", None)
+    if _is_mock(tx_status):
+        return
+    if _PgTransactionStatus is None:
+        return
+    status = _exact_tx_status(tx_status)
+    if status is None:
+        raise _DeadConnectionError(
+            "last-inch operation refused: connection transaction_status "
+            "is invalid or unavailable"
+        )
+    if (
+        status is not _PgTransactionStatus.IDLE
+        and status is not _PgTransactionStatus.INTRANS
+    ):
+        raise _DeadConnectionError(
+            "last-inch operation refused: connection transaction_status "
+            f"is {status.name} (expected IDLE or INTRANS)"
+        )
+
+
+def _require_cursor_alive(cur, *, op: str = "last-inch operation") -> None:
+    """Fail closed with `_DeadConnectionError` when `cur` is closed or attached
+    to an unhealthy connection (#3635, #3637)."""
+    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+        raise _DeadConnectionError(f"{op} refused: cursor is closed")
+    if not hasattr(cur, "connection"):
+        return
+    _require_conn_alive(cur.connection)
+
+
+def _require_hold_tx(conn, cur) -> None:
+    """Enforce live connection, open cursor bound to `conn`, and active
+    `INTRANS` transaction before `hold()` validates inputs or runs SQL (#3635)."""
+    _require_conn_alive(conn)
+    if cur is None or _flag_is_bad(getattr(cur, "closed", False)):
+        raise _DeadConnectionError(
+            "owed.hold refused: cursor is closed or unavailable"
+        )
+    if hasattr(cur, "connection"):
+        cur_conn = cur.connection
+        if cur_conn is None:
+            raise _DeadConnectionError(
+                "owed.hold refused: cursor connection is unavailable"
+            )
+        if not (_is_mock(cur_conn) and _is_mock(conn)) and cur_conn is not conn:
+            raise _DeadConnectionError(
+                "owed.hold refused: cursor does not belong to connection"
+            )
+    if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
+        return
+    info = getattr(conn, "info", None)
+    if info is None:
+        raise _DeadConnectionError(
+            "owed.hold refused: connection info is unavailable"
+        )
+    tx_status = getattr(info, "transaction_status", None)
+    if _is_mock(tx_status):
+        return
+    if _PgTransactionStatus is None:
+        return
+    status = _exact_tx_status(tx_status)
+    if status is None:
+        raise _DeadConnectionError(
+            "owed.hold refused: connection transaction_status is invalid"
+        )
+    if status is not _PgTransactionStatus.INTRANS:
+        raise _DeadConnectionError(
+            "owed.hold requires an active transaction "
+            f"(transaction_status is {status.name}, expected INTRANS)"
+        )
 
 
 def _require_idle_autocommit(conn) -> None:
     """Enforce `hold_unheld()`'s idle AUTOCOMMIT contract before executing SQL
     so bare cursors never leak `IDLE -> INTRANS` or poison `INERROR`."""
-    if issubclass(type(conn), _MockBase) or _PgTransactionStatus is None:
-        return
+    _require_conn_alive(conn)
     if not (hasattr(conn, "info") or hasattr(conn, "autocommit")):
         return
+    autocommit = getattr(conn, "autocommit", _UNSET)
+    if autocommit is _UNSET or (not _is_mock(autocommit) and autocommit is not True):
+        raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
     info = getattr(conn, "info", None)
     if info is None:
         raise _DeadConnectionError(
             "hold_unheld refused: connection info is unavailable"
         )
     tx_status = getattr(info, "transaction_status", None)
-    if type(tx_status) is not _PgTransactionStatus:
+    if _is_mock(tx_status):
+        return
+    if _PgTransactionStatus is None:
+        return
+    status = _exact_tx_status(tx_status)
+    if status is None:
         raise _DeadConnectionError(
             "hold_unheld refused: connection transaction_status is invalid"
         )
     if (
-        tx_status is not _PgTransactionStatus.IDLE
-        and tx_status is not _PgTransactionStatus.INTRANS
+        status is not _PgTransactionStatus.IDLE
+        and status is not _PgTransactionStatus.INTRANS
     ):
         raise _DeadConnectionError(
-            f"hold_unheld refused: connection transaction_status is {tx_status.name}"
+            f"hold_unheld refused: connection transaction_status is {status.name}"
         )
-    if (
-        getattr(conn, "autocommit", None) is not True
-        or tx_status is not _PgTransactionStatus.IDLE
-    ):
+    if status is not _PgTransactionStatus.IDLE:
         raise ValueError("hold_unheld requires an idle AUTOCOMMIT connection")
+
+
+def _is_fatal_db_exception(conn, cur, exc: BaseException | None) -> bool:
+    """Return True if `exc` (or any `__cause__`/`__context__` node in its chain,
+    cycle-guarded) is a fatal DB error OR if `conn`/`cur` transitioned to an
+    unhealthy state (`closed`, `broken`, `info is None`, `UNKNOWN`/`INERROR`/
+    `ACTIVE`, or forged `TransactionStatus`) (#3635)."""
+    seen: set[int] = set()
+    stack: list[BaseException] = [exc] if exc is not None else []
+    while stack:
+        node = stack.pop()
+        nid = id(node)
+        if nid in seen:
+            continue
+        seen.add(nid)
+        if isinstance(node, _FATAL_DB_ERRORS):
+            return True
+        cause = getattr(node, "__cause__", None)
+        if isinstance(cause, BaseException) and id(cause) not in seen:
+            stack.append(cause)
+        context = getattr(node, "__context__", None)
+        if isinstance(context, BaseException) and id(context) not in seen:
+            stack.append(context)
+    try:
+        _require_conn_alive(conn)
+        if cur is not None:
+            _require_cursor_alive(cur)
+    except _DeadConnectionError:
+        return True
+    return False
+
+
+@contextmanager
+def _checked_cursor(conn, closed_flag: list[bool]):
+    """Open a cursor and record whether it was already closed when an exception
+    escaped, before `cur.__exit__()` closes it normally."""
+    with conn.cursor() as cur:
+        try:
+            yield cur
+        except Exception:
+            if _flag_is_bad(getattr(cur, "closed", False)):
+                closed_flag[0] = True
+            raise
 
 #: The notice urgency classes (0075's CHECK), least urgent first.
 URGENCY_ORDER = ("routine", "elevated", "urgent", "critical")
@@ -216,6 +339,7 @@ def resolve_holder(cur, *, tenant_id: str,
                    notice_id: str) -> tuple[str | None, str]:
     """`(handle, basis)` of the seat that holds a follow-up on `notice_id`
     now, or `(None, 'none')` when no seat resolves."""
+    _require_cursor_alive(cur, op="resolve_holder")
     tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
     notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
@@ -243,6 +367,8 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
     graph is read inside its own savepoint, so a failure reading it gives the
     fallback and leaves the caller's transaction usable."""
     _require_conn_alive(conn)
+    if cur is not None:
+        _require_cursor_alive(cur, op="ack_window")
     fallback = (_FALLBACK_MINUTES, "ungoverned", None)
     if urgency is not None and type(urgency) is not str:
         return fallback
@@ -301,7 +427,7 @@ def ack_window(conn, cur, *, tenant_id: str, owner_ref: str | None,
                 best, best_key = cand, key
         return best if best is not None else fallback
     except Exception as exc:  # noqa: BLE001 — the window falls back, never fails
-        if isinstance(exc, _FATAL_DB_ERRORS) or _conn_is_closed_or_broken(conn):
+        if _is_fatal_db_exception(conn, cur, exc):
             raise
         _LOG.warning("last-inch window: the graph could not be read; the "
                      "fallback window applies")
@@ -320,10 +446,17 @@ _INSERT = (
     "FROM spine.restore_reach_tasks t "
     "WHERE t.tenant_id = %(t)s AND t.task_id = %(task)s "
     "AND t.notice_id = %(n)s AND t.resolved_at IS NULL "
-    "AND (%(from)s::uuid IS NULL OR EXISTS ("
+    "AND ((%(from)s::uuid IS NULL AND NOT EXISTS ("
+    "  SELECT 1 FROM spine.last_inch_holders p "
+    "  WHERE p.tenant_id = t.tenant_id AND p.task_id = t.task_id)) "
+    "OR EXISTS ("
     "  SELECT 1 FROM spine.last_inch_holders p "
     "  WHERE p.tenant_id = t.tenant_id AND p.task_id = t.task_id "
-    "  AND p.holding_id = %(from)s::uuid AND p.ended_at IS NOT NULL)) "
+    "  AND p.holding_id = %(from)s::uuid AND p.ended_at IS NOT NULL "
+    "  AND NOT EXISTS ("
+    "    SELECT 1 FROM spine.last_inch_holders s "
+    "    WHERE s.tenant_id = p.tenant_id AND s.task_id = p.task_id "
+    "    AND s.from_holding = p.holding_id))) "
     "ON CONFLICT (tenant_id, task_id) WHERE ended_at IS NULL DO NOTHING "
     "RETURNING holding_id, holder_ref, basis, ack_window_minutes, "
     "  ack_deadline")
@@ -336,6 +469,7 @@ def hold(conn, cur, *, tenant_id: str, task_id: str, notice_id: str,
     the holding's id; raises `ValueError` when the notice does not exist or the
     task cannot be held (missing, resolved, belongs to another notice, or
     already holds a live row)."""
+    _require_hold_tx(conn, cur)
     tenant_id = _strict_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
     task_id = _strict_canonical_uuid(task_id, field="task_id")
@@ -410,19 +544,21 @@ def hold_unheld(conn, *, tenant_id: str,
         assert_session_tenant(cur, tenant_id)
     if notice_id is not None:
         notice_id = _strict_canonical_uuid(notice_id, field="notice_id")
+    unheld_cur_closed = [False]
     try:
-        with conn.cursor() as cur:
+        with _checked_cursor(conn, unheld_cur_closed) as cur:
             cur.execute(_UNHELD, {"t": tenant_id, "n": notice_id})
             unheld = cur.fetchall()
     except Exception as exc:  # noqa: BLE001 — never the beat
-        if isinstance(exc, _FATAL_DB_ERRORS) or _conn_is_closed_or_broken(conn):
+        if unheld_cur_closed[0] or _is_fatal_db_exception(conn, None, exc):
             raise
         _LOG.warning("last-inch naming: the unheld follow-ups could not be "
                      "read")
         return
     for task_id, task_notice in unheld:
+        loop_cur_closed = [False]
         try:
-            with conn.transaction(), conn.cursor() as cur:
+            with conn.transaction(), _checked_cursor(conn, loop_cur_closed) as cur:
                 cur.execute("SET TRANSACTION ISOLATION LEVEL READ COMMITTED")
                 cur.execute(
                     "SELECT notice_id FROM spine.notices "
@@ -451,7 +587,7 @@ def hold_unheld(conn, *, tenant_id: str,
                      notice_id=str(task_notice),
                      from_holding=None if live_id is None else str(live_id))
         except Exception as exc:  # noqa: BLE001 — one follow-up, never the beat
-            if isinstance(exc, _FATAL_DB_ERRORS) or _conn_is_closed_or_broken(conn):
+            if loop_cur_closed[0] or _is_fatal_db_exception(conn, None, exc):
                 raise
             _LOG.warning("last-inch naming failed for a follow-up on notice "
                          "%s", task_notice)

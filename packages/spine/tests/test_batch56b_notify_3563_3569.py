@@ -420,7 +420,7 @@ class TestIssue3563OwedHardening(unittest.TestCase):
                     owed_mod.hold_unheld(conn_hu_n, tenant_id=T_A, notice_id=bad_tid)
                 self.assertEqual([q for _, q, _ in conn_hu_n.log], ["SELECT spine.current_tenant()"])
 
-                conn_hold = _StubConn(autocommit=True)
+                conn_hold = _StubConn(autocommit=True, tx_status=TransactionStatus.INTRANS)
                 with conn_hold.cursor() as cur:
                     with self.assertRaises(ValueError):
                         owed_mod.hold(
