@@ -60,10 +60,6 @@
 .console .sebox .actrow > .wnote {
   max-width: 240px;
 }
-/* Keep the activation consequence in view when the signing button gains focus. */
-.console .sebox > .seform > .actrow > .signhold:focus-visible {
-  scroll-margin-block-end: max(32px, 8em);
-}
 .console .confirmstep > button {
   margin: 0;
   max-width: 100%;
