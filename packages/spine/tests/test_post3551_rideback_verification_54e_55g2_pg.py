@@ -448,7 +448,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
                 # Simulate race where _the_one_person returned member_sup before contact vanished:
                 with self.su_conn.cursor() as su_cur:
                     su_cur.execute(
-                        "UPDATE spine.member_contacts SET superseded_at = clock_timestamp() "
+                        "UPDATE spine.member_contacts SET superseded_at = now() "
                         "WHERE tenant_id = %s AND member_ref = %s AND channel = 'sms'",
                         (T1, member_sup),
                     )
@@ -467,7 +467,7 @@ class Post3551RideBackVerificationPgTest(unittest.TestCase):
             # the new live endpoint != reporter and refuses with no_endpoint!
             with self.su_conn.cursor() as su_cur:
                 su_cur.execute(
-                    "UPDATE spine.member_contacts SET superseded_at = clock_timestamp() "
+                    "UPDATE spine.member_contacts SET superseded_at = now() "
                     "WHERE tenant_id = %s AND member_ref = %s AND channel = 'sms'",
                     (T1, member_rot),
                 )

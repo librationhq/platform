@@ -51,7 +51,7 @@ import sys
 import unittest
 import uuid
 from contextlib import contextmanager, nullcontext
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from enum import IntEnum
 from types import MappingProxyType, SimpleNamespace
 from unittest import mock
@@ -2042,6 +2042,54 @@ class Round2CureAndIssue3662OfflineTest(unittest.TestCase):
         )
         self.assertEqual(len(captured), 1)
         self.assertEqual(captured[0]["_actor"], {"type": "system_job", "ref": "worker.ride_back"})
+
+    def test_r2_p2_conn_dead_matches_snapshot_and_fliptz_normalizes_utc_once(self):
+        # P2-1 (#3450): _conn_dead() treats ACTIVE, raw int, and forged IntEnum
+        # identically to _read_snapshot() while keeping IDLE/INTRANS healthy.
+        for label, tx, expected in (
+            ("IDLE", TransactionStatus.IDLE, False),
+            ("INTRANS", TransactionStatus.INTRANS, False),
+            ("ACTIVE", TransactionStatus.ACTIVE, True),
+            ("INERROR", TransactionStatus.INERROR, True),
+            ("UNKNOWN", TransactionStatus.UNKNOWN, True),
+            ("raw_int_3", 3, True),
+            ("raw_int_0", 0, True),
+            ("forged_3", int.__new__(TransactionStatus, 3), True),
+            ("forged_0", int.__new__(TransactionStatus, 0), True),
+        ):
+            with self.subTest(conn_dead_tx=label):
+                fake = SimpleNamespace(
+                    closed=False,
+                    broken=False,
+                    info=SimpleNamespace(transaction_status=tx),
+                )
+                self.assertIs(ride_back._conn_dead(fake, ValueError("x")), expected)
+
+        # P2-2 (#3446): single-read UTC normalization defeats flipping tzinfo.
+        class _FlipTz(tzinfo):
+            def __init__(self, first_offset: timedelta | None):
+                self._calls = 0
+                self._first = first_offset
+
+            def utcoffset(self, dt):
+                self._calls += 1
+                return self._first if self._calls == 1 else None
+
+            def dst(self, dt):
+                return timedelta(0)
+
+            def tzname(self, dt):
+                return "FLIP"
+
+        flip_tz = _FlipTz(timedelta(hours=2))
+        flip_dt = datetime(2026, 12, 19, 12, 0, 5, tzinfo=flip_tz)
+        norm = ride_back._as_utc_datetime(flip_dt)
+        self.assertEqual(flip_tz._calls, 1)
+        self.assertEqual(norm, datetime(2026, 12, 19, 10, 0, 5, tzinfo=timezone.utc))
+        self.assertIs(norm.tzinfo, timezone.utc)
+        self.assertIsInstance(norm < WINDOW_END, bool)
+        self.assertIsNone(ride_back._as_utc_datetime(datetime(2026, 12, 19, 10, 0, 5)))
+        self.assertIsNone(ride_back._as_utc_datetime(datetime(2026, 12, 19, 10, 0, 5, tzinfo=_FlipTz(None))))
 
 
 # ═══════════════════════════════════════════════════════════════════════════

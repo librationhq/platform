@@ -59,7 +59,7 @@ import os
 import re
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
 from unittest.mock import Base as _MockBase
 from zoneinfo import ZoneInfo
@@ -219,7 +219,10 @@ def _conn_dead(conn, exc: BaseException | None = None) -> bool:
     tx = getattr(info, "transaction_status", _MISSING)
     if issubclass(type(conn), _MockBase) and issubclass(type(tx), _MockBase):
         return False
-    return tx is TransactionStatus.INERROR or tx is TransactionStatus.UNKNOWN
+    return (
+        type(tx) is not TransactionStatus
+        or (tx is not TransactionStatus.IDLE and tx is not TransactionStatus.INTRANS)
+    )
 
 
 def _flag_is_bad(value: object) -> bool:
@@ -234,25 +237,37 @@ def _flag_is_bad(value: object) -> bool:
     return True
 
 
+def _as_utc_datetime(value: object) -> datetime | None:
+    """Validate and normalize an exact timezone-aware ``datetime.datetime`` to
+    UTC in a single ``utcoffset()`` read, preventing flipping ``tzinfo``
+    objects from turning naive during comparison (#3446)."""
+    if type(value) is not datetime or value.tzinfo is None:
+        return None
+    try:
+        offset = value.utcoffset()
+        if type(offset) is not timedelta:
+            return None
+        return value.replace(tzinfo=timezone.utc) - offset
+    except (OverflowError, TypeError, ValueError):
+        return None
+
+
 def _is_tz_datetime(value: object) -> bool:
     """True only for an exact timezone-aware ``datetime.datetime`` (#3446)."""
-    return (
-        type(value) is datetime
-        and value.tzinfo is not None
-        and value.utcoffset() is not None
-    )
+    return _as_utc_datetime(value) is not None
 
 
 def _sample_post_lock_now(cur) -> datetime:
     """Sample live post-lock PostgreSQL ``clock_timestamp()`` and require an
-    exact timezone-aware ``datetime`` (#3446)."""
+    exact timezone-aware ``datetime`` normalized to UTC (#3446)."""
     cur.execute("SELECT clock_timestamp()")
     row = cur.fetchone()
-    if row is None or not row or not _is_tz_datetime(row[0]):
+    sampled = _as_utc_datetime(row[0]) if (row is not None and row) else None
+    if sampled is None:
         raise RuntimeError(
             "post-lock clock_timestamp() returned no timezone-aware datetime"
         )
-    return row[0]
+    return sampled
 
 
 def _exact_hash_bytes(raw: object) -> bytes | None:
@@ -1469,8 +1484,8 @@ def answer(conn, *, tenant_id: str, token: str, word: str) -> bool:
                 # `escalation_tasks.opened_at`, `ride_back_asks.answered_at`,
                 # and `event_staging.created_at`.
                 post_lock_now = _sample_post_lock_now(cur)
-                win_end = ask["window_ends_at"]
-                if not _is_tz_datetime(win_end) or not (post_lock_now < win_end):
+                win_end = _as_utc_datetime(ask["window_ends_at"])
+                if win_end is None or not (post_lock_now < win_end):
                     return False
                 if word == "unsure":
                     cur.execute("UPDATE spine.ride_back_asks SET unsure_at "
