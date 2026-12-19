@@ -834,6 +834,126 @@ class Issue3627OidcCallbackHardeningTests(unittest.TestCase):
         self.assertTrue(session._is_https(_make_request(scheme="HTTPS")))
         self.assertFalse(session._is_https(_make_request(scheme="http")))
 
+    def test_p1_1_malformed_uuid_errors_never_reflect_raw_untrusted_string_values(self):
+        """[P1-1]: Malformed exact-`str` inputs must NEVER be echoed via `got {value!r}`."""
+        secret_leak = "fictional-bearer-secret-alpha\r\nX-Injected: 1"
+        raw_cookie = session.mint_token(OPERATOR_ID, TENANT_A)
+
+        for label, bad_val in (("secret_crlf", secret_leak), ("raw_session_cookie", raw_cookie)):
+            with mock.patch.object(session, "_conn", side_effect=_forbid_db):
+                calls = (
+                    (
+                        "_require_exact_uuid_str",
+                        lambda v=bad_val: session._require_exact_uuid_str(v, field="session_id"),
+                    ),
+                    (
+                        "_session_is_open",
+                        lambda v=bad_val: session._session_is_open(v),
+                    ),
+                    (
+                        "_revocable_prior_session.tenant_id",
+                        lambda v=bad_val: session._revocable_prior_session(None, tenant_id=v),
+                    ),
+                    (
+                        "_revocable_prior_session.new_session_id",
+                        lambda v=bad_val: session._revocable_prior_session(
+                            None, tenant_id=TENANT_A, new_session_id=v
+                        ),
+                    ),
+                )
+                for seam, fn in calls:
+                    with self.subTest(payload=label, seam=seam):
+                        with self.assertRaises(ValueError) as ctx:
+                            fn()
+                        self.assertNotIn(bad_val, str(ctx.exception))
+                        self.assertNotIn("fictional-bearer-secret-alpha", str(ctx.exception))
+                        self.assertIsNone(ctx.exception.__cause__)
+                        self.assertTrue(ctx.exception.__suppress_context__)
+
+                with self.subTest(payload=label, seam="_env_tenant_id"):
+                    with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": bad_val}):
+                        with self.assertRaises(ValueError) as ctx:
+                            session._env_tenant_id()
+                    self.assertNotIn(bad_val, str(ctx.exception))
+                    self.assertNotIn("fictional-bearer-secret-alpha", str(ctx.exception))
+                    self.assertIsNone(ctx.exception.__cause__)
+                    self.assertTrue(ctx.exception.__suppress_context__)
+
+    def test_p2_1_corrupted_hollow_operator_and_invalid_seat_text_fields_refused_401(self):
+        """[P2-1]: Corrupted hollow `WitnessedOperator` (non-mapping/hostile
+        `__pydantic_extra__`) and empty/invisible/control/surrogate seat text
+        fields refuse flat HTTP 401 with zero `SESSION_COOKIE`."""
+        prior_tok = session.mint_token(OPERATOR_ID, TENANT_A)
+
+        hollow_int = object.__new__(session.WitnessedOperator)
+        object.__setattr__(hollow_int, "__pydantic_extra__", 123)
+
+        class _HostileExtra:
+            def __contains__(self, _key: object) -> bool:
+                raise RuntimeError("hostile __pydantic_extra__ leaked")
+
+            def __getitem__(self, _key: object) -> object:
+                raise RuntimeError("hostile __pydantic_extra__ leaked")
+
+        hollow_hostile = object.__new__(session.WitnessedOperator)
+        object.__setattr__(hollow_hostile, "__pydantic_extra__", _HostileExtra())
+
+        for label, bad_op in (
+            ("hollow_non_mapping_pydantic_extra", hollow_int),
+            ("hollow_hostile_pydantic_extra", hollow_hostile),
+        ):
+            with self.subTest(case=label):
+                with self.assertLogs(SESSION_LOG, "WARNING") as logged:
+                    resp = self._call_callback_http(
+                        resolved_operator=bad_op,
+                        prior_cookie=prior_tok,
+                        conn_patch=_forbid_db,
+                    )
+                self.assertEqual(resp.status_code, 401, f"{label}: {resp.text}")
+                self.assertEqual(resp.json()["detail"], session._oidc_refused().detail)
+                set_cookies = resp.headers.get_list("set-cookie")
+                self.assertFalse(
+                    any(c.startswith(f"{session.SESSION_COOKIE}=") for c in set_cookies),
+                    f"{label} emitted SESSION_COOKIE: {set_cookies}",
+                )
+                joined = "\n".join(rec.getMessage() for rec in logged.records)
+                self.assertNotIn("hostile __pydantic_extra__ leaked", joined)
+
+        bad_texts = (
+            ("empty", ""),
+            ("spaces_only", "   "),
+            ("zwsp", "\u200b"),
+            ("nul_byte", "ops\x00evil"),
+            ("newline", "ops\nevil"),
+            ("lone_surrogate", "ops\ud800evil"),
+            ("bidi_override", "ops\u202eevil"),
+        )
+        for field_name in ("handle", "display_name", "campus"):
+            for txt_label, bad_text in bad_texts:
+                kwargs = {
+                    "operator_id": OPERATOR_ID,
+                    "tenant_id": TENANT_A,
+                    "handle": "ops-fictional",
+                    "display_name": "Fictional Ops",
+                    "campus": "Meridian Ridge",
+                }
+                kwargs[field_name] = bad_text
+                bad_op = session.WitnessedOperator.model_construct(**kwargs)
+                with self.subTest(field=field_name, case=txt_label):
+                    with self.assertLogs(SESSION_LOG, "WARNING"):
+                        resp = self._call_callback_http(
+                            resolved_operator=bad_op,
+                            prior_cookie=prior_tok,
+                            conn_patch=_forbid_db,
+                        )
+                    self.assertEqual(resp.status_code, 401, f"{field_name}/{txt_label}: {resp.text}")
+                    self.assertEqual(resp.json()["detail"], session._oidc_refused().detail)
+                    set_cookies = resp.headers.get_list("set-cookie")
+                    self.assertFalse(
+                        any(c.startswith(f"{session.SESSION_COOKIE}=") for c in set_cookies),
+                        f"{field_name}/{txt_label} emitted SESSION_COOKIE: {set_cookies}",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()

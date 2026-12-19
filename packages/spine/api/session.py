@@ -247,10 +247,16 @@ def _require_exact_uuid_str(value: object, *, field: str) -> str:
     lowercase hyphenated text. Rejects `uuid.UUID` (including uninitialized or
     forged `object.__new__(uuid.UUID)`), subclasses, and non-`str` values
     BEFORE calling `require_canonical_uuid` so hostile `__repr__` or `.int`
-    cannot raise or smuggle non-UUID strings into SQL (#3625, #3627)."""
+    cannot raise or smuggle non-UUID strings into SQL, and never reflects raw
+    untrusted string values in raised `ValueError` messages (#3625, #3627)."""
     if type(value) is not str:
         raise ValueError(f"{field} must be a plain UUID string")
-    return require_canonical_uuid(value, field=field)
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
 
 
 def _optional_exact_uuid_str(value: object, *, field: str) -> str | None:
@@ -271,7 +277,7 @@ def _env_tenant_id() -> str:
     raw = os.environ["SPINE_TENANT_ID"]
     if type(raw) is not str:
         raise ValueError("SPINE_TENANT_ID must be a plain UUID string")
-    return require_canonical_uuid(raw, field="tenant_id")
+    return _require_exact_uuid_str(raw, field="tenant_id")
 
 
 # ponytail: the same `_conn` idiom as `console_api.py` and `app.py`. Not lifted
@@ -1149,12 +1155,12 @@ def oidc_callback(
         op_id = _require_exact_uuid_str(raw_op_id, field="operator_id")
         op_tenant = _require_exact_uuid_str(raw_op_tenant, field="tenant_id")
         if (
-            type(raw_handle) is not str
-            or type(raw_display_name) is not str
-            or type(raw_campus) is not str
+            not is_visible_single_line(raw_handle)
+            or not is_visible_single_line(raw_display_name)
+            or not is_visible_single_line(raw_campus)
         ):
             operator_invalid = True
-    except (AttributeError, ValueError):
+    except Exception:  # noqa: BLE001 — fail closed on corrupted hollow WitnessedOperator
         operator_invalid = True
     if operator_invalid:
         _LOG.warning("an OIDC subject lookup returned malformed operator fields "

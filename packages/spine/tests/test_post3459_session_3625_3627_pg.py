@@ -151,6 +151,7 @@ class Post3459Session36253627LivePgTest(unittest.TestCase):
 
         cls.su_conn = psycopg.connect(db_util.DSN, autocommit=True)
         cls.addClassCleanup(cls.su_conn.close)
+        cls.addClassCleanup(cls._drop_login)
 
         with cls.su_conn.cursor() as cur:
             cur.execute(f"DROP ROLE IF EXISTS {APP_LOGIN}")
@@ -203,7 +204,6 @@ class Post3459Session36253627LivePgTest(unittest.TestCase):
             )
             cls.op_t2 = cur.fetchone()[0]
 
-        cls.addClassCleanup(cls._drop_login)
         cls.app_dsn = db_util.DSN.replace("postgres:test@", f"{APP_LOGIN}:{APP_PASSWORD}@")
         os.environ["SPINE_DATABASE_URL"] = cls.app_dsn
         os.environ["SPINE_TENANT_ID"] = T1
@@ -223,7 +223,7 @@ class Post3459Session36253627LivePgTest(unittest.TestCase):
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity "
                     "WHERE usename = %s",
                     (APP_LOGIN,),
                 )
@@ -541,6 +541,15 @@ class Post3459Session36253627LivePgTest(unittest.TestCase):
         )
         for label, bad_op in bad_ops:
             with self.subTest(case=label):
+                refused_opens = 0
+
+                @contextlib.contextmanager
+                def _counted_refuse_conn():
+                    nonlocal refused_opens
+                    refused_opens += 1
+                    with _good_app_conn() as conn:
+                        yield conn
+
                 state_ref = f"fictional-pg-state-{label}"
                 flow_ref = session._mint_flow(state_ref, f"fictional-pg-nonce-{label}")
                 self.http.cookies.clear()
@@ -551,7 +560,7 @@ class Post3459Session36253627LivePgTest(unittest.TestCase):
                     mock.patch.object(oidc, "fetch_jwks", return_value=[]),
                     mock.patch.object(oidc, "validate_id_token", return_value=SUBJECT_T1),
                     mock.patch.object(session, "_resolve_by_subject", return_value=bad_op),
-                    mock.patch.object(session, "_conn", _good_app_conn),
+                    mock.patch.object(session, "_conn", _counted_refuse_conn),
                 ):
                     resp_ref = self.http.get(
                         f"/api/console/session/oidc/callback?code=fictional-code&state={state_ref}",
@@ -565,6 +574,11 @@ class Post3459Session36253627LivePgTest(unittest.TestCase):
                     )
                 self.http.cookies.clear()
                 self.assertEqual(resp_ref.status_code, 401, f"{label}: {resp_ref.text}")
+                self.assertEqual(
+                    refused_opens,
+                    0,
+                    f"{label} unexpectedly opened {refused_opens} DB connections on refused operator",
+                )
                 set_cookies = resp_ref.headers.get_list("set-cookie")
                 self.assertFalse(
                     any(c.startswith(f"{session.SESSION_COOKIE}=") for c in set_cookies),
