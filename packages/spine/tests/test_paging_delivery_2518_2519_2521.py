@@ -253,6 +253,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 (hn_page, FIXED_NOW),       # _high_need_arm _page INSERT
                 (1,),                       # _no_seat_arm FOR SHARE check
                 (req_page, FIXED_NOW),      # _no_seat_arm _page INSERT
+                None,                       # _observer_silent_arm
             ],
             alls=[
                 [(stale_pid, "escalation_task", stale_subject,
@@ -312,7 +313,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
                 self.assertIn("SET stale_sealed_at = now()", sqls)
                 self.assertIn("FROM spine.restore_reach_tasks", sqls)
                 self.assertIn("FROM spine.record_requests", sqls)
-                self.assertEqual(conn.transactions, 3)
+                self.assertEqual(conn.transactions, 4)
                 # ZERO after-hours arms ran.
                 self.assertNotIn("FROM spine.escalation_tasks", sqls)
                 self.assertNotIn("FROM spine.appeal_clocks", sqls)
@@ -337,7 +338,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
         self.assertIn("SET stale_sealed_at = now()", sqls)
         self.assertIn("FROM spine.restore_reach_tasks", sqls)
         self.assertIn("FROM spine.record_requests", sqls)
-        self.assertEqual(conn.transactions, 3)
+        self.assertEqual(conn.transactions, 4)
         self.assertNotIn("FROM spine.escalation_tasks", sqls)
         self.assertNotIn("FROM spine.appeal_clocks", sqls)
         self.assertNotIn("FROM spine.staging_quarantine", sqls)
@@ -350,6 +351,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
             ones=[
                 ({"minutes": 15},),  # _ack_minutes
                 (ONCALL, "seam"),    # oncall_contacts
+                None,                # _observer_silent_arm
             ],
             alls=[
                 [],  # stale
@@ -376,6 +378,7 @@ class Issue2518WindowRegimeTest(unittest.TestCase):
             ones=[
                 ({"minutes": 15},),  # _ack_minutes
                 (ONCALL, "seam"),    # oncall_contacts
+                None,                # _observer_silent_arm
             ],
             alls=[
                 [],  # stale

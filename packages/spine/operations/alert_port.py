@@ -303,7 +303,11 @@ def validate_receipt(reply, message, receiver_id, *, _payload_sha256=None):
         return Outcome('unknown', 'invalid_receipt')
     msg_id = message.get('message_id')
     ep_id = message.get('episode_id')
-    if type(msg_id) is not str or type(ep_id) is not str:
+    msg_kind = message.get('kind')
+    is_page = type(msg_kind) is str and msg_kind == 'page'
+    if type(msg_id) is not str:
+        return Outcome('unknown', 'invalid_receipt')
+    if type(ep_id) is not str and not (ep_id is None and is_page):
         return Outcome('unknown', 'invalid_receipt')
     outcome = reply.get('outcome')
     if type(outcome) is not str:
@@ -335,8 +339,13 @@ def validate_receipt(reply, message, receiver_id, *, _payload_sha256=None):
         episode_id=ep_id,
         payload_sha256=digest,
     )
-    if any(type(receipt.get(k)) is not str or receipt.get(k) != v for k, v in expected.items()):
-        return Outcome('unknown', 'receipt_identity_mismatch')
+    for k, v in expected.items():
+        actual = receipt.get(k)
+        if k == 'episode_id' and v is None and is_page:
+            if actual is not None:
+                return Outcome('unknown', 'receipt_identity_mismatch')
+        elif type(actual) is not str or actual != v:
+            return Outcome('unknown', 'receipt_identity_mismatch')
     if set(receipt) != RECEIPT_KEYS:
         return Outcome('unknown', 'invalid_receipt')
     receipt_id = receipt.get('receipt_id')
@@ -385,43 +394,149 @@ class FictionalLocalPort:
             raise ValueError('invalid_timeout')
         self.path, self.receiver_id, self.timeout = path, receiver_id, timeout
 
-    def submit(self, message):
+    def open(self):
+        """Connect to the local Unix socket, writing nothing. Raises OSError or
+        ValueError on invalid port settings or connection failure."""
         path = self.path
         receiver_id = self.receiver_id
         timeout = self.timeout
         if (type(path) is not str or not path or '\x00' in path
-                or _LONE_SURROGATE_RE.search(path) is not None
-                or type(receiver_id) is not str or not receiver_id
-                or _LONE_SURROGATE_RE.search(receiver_id) is not None
-                or not _is_valid_timeout(timeout)):
-            return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
-        if type(message) is not dict:
-            return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
-        msg_id = message.get('message_id')
-        ep_id = message.get('episode_id')
-        if type(msg_id) is not str or type(ep_id) is not str:
-            return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
+                or _LONE_SURROGATE_RE.search(path) is not None):
+            raise ValueError('invalid_socket_path')
+        if (type(receiver_id) is not str or not receiver_id
+                or _LONE_SURROGATE_RE.search(receiver_id) is not None):
+            raise ValueError('invalid_receiver_id')
+        if not _is_valid_timeout(timeout):
+            raise ValueError('invalid_timeout')
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         try:
+            sock.settimeout(float(timeout))
+            sock.connect(path)
+            return sock
+        except BaseException:
+            sock.close()
+            raise
+
+    def submit(self, message, *, sock=None):
+        try:
+            path = self.path
+            receiver_id = self.receiver_id
+            timeout = self.timeout
+            if (type(path) is not str or not path or '\x00' in path
+                    or _LONE_SURROGATE_RE.search(path) is not None
+                    or type(receiver_id) is not str or not receiver_id
+                    or _LONE_SURROGATE_RE.search(receiver_id) is not None
+                    or not _is_valid_timeout(timeout)):
+                return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
+            if type(message) is not dict:
+                return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
+            msg_id = message.get('message_id')
+            ep_id = message.get('episode_id')
+            msg_kind = message.get('kind')
+            is_page = type(msg_kind) is str and msg_kind == 'page'
+            if type(msg_id) is not str:
+                return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
+            if type(ep_id) is not str and not (ep_id is None and is_page):
+                return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
             wire_text = canonical(message)
             wire_bytes = wire_text.encode('utf-8')
             if len(wire_bytes) + 1 > MAX_BYTES:
                 return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
             digest = hashlib.sha256(wire_bytes).hexdigest()
             deadline = time.monotonic() + float(timeout)
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
-                sock.settimeout(float(timeout))
-                sock.connect(path)
+            if sock is None:
+                sock = self.open()
+            with sock:
+                sock_ref = sock
+                sock = None
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     raise TimeoutError
-                sock.settimeout(remaining)
-                sock.sendall(wire_bytes + b'\n')
-                reply = read_line(sock, deadline)
+                sock_ref.settimeout(remaining)
+                sock_ref.sendall(wire_bytes + b'\n')
+                reply = read_line(sock_ref, deadline)
+            summary = {'message_id': msg_id, 'episode_id': ep_id}
+            if is_page:
+                summary['kind'] = 'page'
             return validate_receipt(
                 reply,
-                {'message_id': msg_id, 'episode_id': ep_id},
+                summary,
                 receiver_id,
                 _payload_sha256=digest,
             )
         except (OSError, ValueError, TypeError, KeyError, TimeoutError, OverflowError, RecursionError):
             return Outcome('unknown', 'local_boundary_unavailable_or_invalid')
+        finally:
+            if sock is not None:
+                sock.close()
+
+
+class _OpenFictionalSmsSend:
+    """One open send over `FictionalLocalPort` with its Unix socket connected and nothing written."""
+    def __init__(self, port, sock, message):
+        self._port, self._sock, self._message = port, sock, message
+
+    def send(self):
+        # ponytail: local, so this typed port needs the seam's exceptions only when a page is sent.
+        from packages.spine.notify.provider import SendAmbiguous, SendRefused
+        sock = self._sock
+        self._sock = None
+        if sock is None:
+            raise SendAmbiguous('local_boundary_unavailable_or_invalid')
+        result = self._port.submit(self._message, sock=sock)
+        if result.kind == 'accepted':
+            return result.receipt['receipt_id']
+        if result.kind == 'refused':
+            raise SendRefused(result.reason)
+        raise SendAmbiguous(result.reason)
+
+    def close(self):
+        if self._sock is not None:
+            self._sock.close()
+            self._sock = None
+
+
+class FictionalSmsSeam:
+    """The SMS seam's shape (`notify/sms.py`: a `wire` name, `open_send`, and
+    `send(*, endpoint, body, client_ref)`) over the same fictional Unix
+    socket. A fake by its declared name (ruling 71), never a provider's.
+    `open_send` connects before `page_delivery._attempt` writes an intent row
+    (#502 slice 2), raising `SendNotAttempted` when the socket cannot be
+    reached so every owed page stays owed. The receiver records the exact
+    frame; `accepted` returns its receipt id as the ref, `refused` raises
+    SendRefused, `unknown` SendAmbiguous, so `page_delivery._attempt` settles
+    each as it settles any seam."""
+    wire = 'fake_local_receiver'
+
+    def __init__(self, port):
+        self.port = port
+
+    def _message(self, *, endpoint, body, client_ref):
+        return dict(boundary=BOUNDARY, kind='page', message_id=client_ref,
+                    episode_id=None, endpoint=endpoint, body=body)
+
+    def open_send(self, *, endpoint, body, client_ref):
+        """Connect to the fictional Unix socket without writing bytes.
+        Raises `SendNotAttempted` when unreachable or unserializable."""
+        from packages.spine.notify.provider import SendNotAttempted
+        if type(client_ref) is not str:
+            raise SendNotAttempted('local_boundary_not_built')
+        message = self._message(endpoint=endpoint, body=body, client_ref=client_ref)
+        try:
+            wire_bytes = canonical(message).encode('utf-8')
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            raise SendNotAttempted('local_boundary_not_built') from None
+        if len(wire_bytes) + 1 > MAX_BYTES:
+            raise SendNotAttempted('local_boundary_not_built')
+        try:
+            sock = self.port.open()
+        except (OSError, ValueError):
+            raise SendNotAttempted('local_boundary_unreachable') from None
+        return _OpenFictionalSmsSend(self.port, sock, message)
+
+    def send(self, *, endpoint, body, client_ref):
+        open_conn = self.open_send(endpoint=endpoint, body=body, client_ref=client_ref)
+        try:
+            return open_conn.send()
+        finally:
+            open_conn.close()

@@ -4125,6 +4125,21 @@ purpose = "Heartbeat timestamp recording the worker's latest completed sweep for
 data_class = "structural"
 retention_basis = "ephemeral_operational"
 
+[spine.tenants.observer_run_id]
+purpose = "UUID identifying the independent beat-watch observer run that last wrote a campus liveness mark."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.tenants.observer_looked_at]
+purpose = "Database-clock timestamp recording when the independent beat-watch observer last inspected this campus."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
+[spine.tenants.observer_look_again_by]
+purpose = "Observer-set deadline past which the worker page lane raises one observer_silent page; NULL after clean exit."
+data_class = "structural"
+retention_basis = "ephemeral_operational"
+
 # ── spine.verification_map ─────────────────────────────────────────
 [spine.verification_map.release_id]
 purpose = "Verification release identifier pinning default verification classes per condition leaf."
