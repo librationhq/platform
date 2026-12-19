@@ -30,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from types import MappingProxyType
+import unicodedata
 from uuid import UUID
 
 from packages.spine.reasons import is_visible_single_line, require_canonical_uuid
@@ -43,6 +44,18 @@ _FOLLOW: Mapping[str, str] = MappingProxyType({"fwd": "fwd", "rev": "rev"})
 
 _MISSING = object()
 _EMPTY_THRESHOLDS: Mapping[str, object] = MappingProxyType({})
+_FORBIDDEN_IDENTIFIER_CATEGORIES: frozenset[str] = frozenset({
+    "Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp",
+})
+_INVISIBLE_IDENTIFIER_CHARS: frozenset[str] = frozenset({
+    "\U00013441", "\U00013442",
+    "\U00016fe4", "\U0001bc9d", "\U0001d159",
+    "\u034f", "\u115f", "\u1160", "\u3164", "\uffa0",
+    "\u17b4", "\u17b5", "\u180b", "\u180c", "\u180d", "\u180e", "\u180f",
+    "\u2800",
+    *(chr(cp) for cp in range(0xFE00, 0xFE10)),
+    *(chr(cp) for cp in range(0xE0100, 0xE01F0)),
+})
 
 
 class _FrozenSequence(tuple):
@@ -65,26 +78,68 @@ class _FrozenSequence(tuple):
     __hash__ = None  # type: ignore[assignment]
 
 
-def _assert_immutable_threshold_value(value: object, *, _depth: int = 0) -> None:
+def _clone_immutable_threshold_value(
+    value: object, *, _depth: int = 0
+) -> object:
+    """Snapshot and deep-clone immutable threshold values into brand-new
+    anonymous backing dicts so no retained dict or `FlipDict`/`NonDictMap`
+    can mutate or flip an `Expansion.thresholds` view (`#3663`)."""
     if _depth > 8:
         raise ValueError("Expansion.thresholds nesting exceeds limit")
     t = type(value)
     if t is MappingProxyType:
-        for k, v in value.items():
+        try:
+            copied = value.copy()
+        except Exception:
+            raise ValueError(
+                "Expansion.thresholds must wrap a plain dict"
+            ) from None
+        if type(copied) is not dict:
+            raise ValueError("Expansion.thresholds must wrap a plain dict")
+        cloned: dict[str, object] = {}
+        for k, v in dict.items(copied):
             if type(k) is not str:
                 raise ValueError("Expansion.thresholds keys must be exact str")
-            _assert_immutable_threshold_value(v, _depth=_depth + 1)
-        return
-    if t is _FrozenSequence or t is tuple or t is frozenset:
-        for item in value:
-            _assert_immutable_threshold_value(item, _depth=_depth + 1)
-        return
+            cloned[k] = _clone_immutable_threshold_value(v, _depth=_depth + 1)
+        return MappingProxyType(cloned)
+    if t is _FrozenSequence:
+        return _FrozenSequence(
+            _clone_immutable_threshold_value(item, _depth=_depth + 1)
+            for item in tuple.__iter__(value)
+        )
+    if t is tuple:
+        return tuple(
+            _clone_immutable_threshold_value(item, _depth=_depth + 1)
+            for item in tuple.__iter__(value)
+        )
     if value is None or t is bool or t is int or t is float or t is str:
-        return
+        return value
     raise ValueError(
         "Expansion.thresholds must be an immutable MappingProxyType of "
         "immutable threshold values"
     )
+
+
+class _ExpansionMeta(type):
+    """Clone `MappingProxyType` `thresholds` into anonymous backing dicts
+    before dataclass initialization so no retained backing dict can mutate
+    an `Expansion` and zero reflective attribute writes are needed (`#3663`)."""
+
+    def __call__(cls, *args, **kwargs):
+        if "thresholds" in kwargs:
+            raw = kwargs["thresholds"]
+            if type(raw) is MappingProxyType:
+                kwargs = dict(kwargs)
+                kwargs["thresholds"] = _clone_immutable_threshold_value(raw)
+        elif len(args) > 9:
+            raw = args[9]
+            if type(raw) is MappingProxyType:
+                args = (
+                    *args[:9],
+                    _clone_immutable_threshold_value(raw),
+                    *args[10:],
+                )
+        return super().__call__(*args, **kwargs)
 
 
 def _require_canonical_tenant_id(tenant_id: object) -> str:
@@ -112,9 +167,10 @@ def _require_canonical_tenant_id(tenant_id: object) -> str:
 
 def _require_identifier(value: object, *, field: str) -> str:
     """Validate an exact non-empty single-line visible `str` without NUL,
-    C0/DEL/C1 controls, line/paragraph separators, bidi overrides, lone UTF-16
-    surrogates, or leading/trailing ASCII/Unicode whitespace — never echoing
-    the raw value in errors (`#3663`)."""
+    C0/DEL/C1 controls, format/invisible/blank-filler chars, line/paragraph
+    separators, bidi overrides, lone UTF-16 surrogates, lone combining marks,
+    or leading/trailing ASCII/Unicode whitespace — never echoing the raw value
+    in errors (`#3663`)."""
     if type(value) is not str:
         raise ValueError(f"{field} must be an exact str")
     if not is_visible_single_line(value):
@@ -125,6 +181,25 @@ def _require_identifier(value: object, *, field: str) -> str:
     if value[0].isspace() or value[-1].isspace():
         raise ValueError(
             f"{field} must not have leading or trailing whitespace"
+        )
+    has_base_visible = False
+    for ch in value:
+        cat = unicodedata.category(ch)
+        if (
+            not ch.isprintable()
+            or ch in _INVISIBLE_IDENTIFIER_CHARS
+            or cat in _FORBIDDEN_IDENTIFIER_CATEGORIES
+        ):
+            raise ValueError(
+                f"{field} must not hold invisible, format, or control "
+                "characters"
+            )
+        if not ch.isspace() and not cat.startswith("M"):
+            has_base_visible = True
+    if not has_base_visible:
+        raise ValueError(
+            f"{field} must include at least one non-combining visible "
+            "character"
         )
     return value
 
@@ -187,7 +262,7 @@ _KNOWN_MARKS = frozenset(
 
 
 @dataclass(frozen=True)
-class Expansion:
+class Expansion(metaclass=_ExpansionMeta):
     """The reached set AND the honesty about its edges.
 
     **`truncated_at_depth` and `unfollowed` ride WITH the result**, not
@@ -265,7 +340,14 @@ class Expansion:
             raise ValueError(
                 "Expansion.thresholds must be an immutable MappingProxyType"
             )
-        _assert_immutable_threshold_value(self.thresholds)
+        _clone_immutable_threshold_value(self.thresholds)
+        if "depth_bound" in self.thresholds:
+            db = self.thresholds["depth_bound"]
+            if type(db) is not int or db < 0:
+                raise ValueError(
+                    "Expansion.thresholds['depth_bound'] must be a "
+                    "non-negative exact int"
+                )
 
     @property
     def nodes(self) -> tuple[str, ...]:
@@ -431,6 +513,8 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     else:
         doubt_relations_type = type(doubt_relations)
         if doubt_relations_type is tuple:
+            raw_rels = tuple(tuple.__iter__(doubt_relations))
+        elif doubt_relations_type is _FrozenSequence:
             raw_rels = tuple(tuple.__iter__(doubt_relations))
         elif doubt_relations_type is list:
             raw_rels = tuple(list.__iter__(doubt_relations))

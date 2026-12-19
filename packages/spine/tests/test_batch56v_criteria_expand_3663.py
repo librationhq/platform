@@ -33,6 +33,7 @@ Fictional data only (synthetic UUIDs and campus fixture identifiers).
 from __future__ import annotations
 
 import ast
+from collections.abc import Mapping
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 import json
@@ -119,6 +120,32 @@ _BAD_IDENTIFIERS = (
     ("trailing_ideographic_space", "valid-id\u3000"),
     ("leading_thin_space", "\u2009valid-id"),
     ("trailing_narrow_nbsp", "valid-id\u202f"),
+    # [P1-1] Invisible blank fillers, lone combining marks, embedded/padded format chars
+    ("braille_blank_only", "\u2800"),
+    ("hangul_filler_only", "\u3164"),
+    ("hangul_choseong_filler", "\u115f"),
+    ("hangul_jungseong_filler", "\u1160"),
+    ("halfwidth_hangul_filler", "\uffa0"),
+    ("cgj_only", "\u034f"),
+    ("khmer_inherent_aq", "\u17b4"),
+    ("khmer_inherent_aa", "\u17b5"),
+    ("mongolian_fvs1", "\u180b"),
+    ("egyptian_full_blank", "\U00013441"),
+    ("egyptian_half_blank", "\U00013442"),
+    ("khitan_filler", "\U00016fe4"),
+    ("duployan_selector", "\U0001bc9d"),
+    ("musical_null_notehead", "\U0001d159"),
+    ("variation_selector_1", "\ufe00"),
+    ("variation_selector_supp", "\U000e0100"),
+    ("lone_combining_acute", "\u0301"),
+    ("leading_zwsp", "\u200bvalid-id"),
+    ("trailing_zwsp", "valid-id\u200b"),
+    ("embedded_zwsp", "valid\u200bid"),
+    ("leading_bom", "\ufeffvalid-id"),
+    ("embedded_soft_hyphen", "valid\u00adid"),
+    ("leading_braille_blank", "\u2800valid-id"),
+    ("trailing_hangul_filler", "valid-id\u3164"),
+    ("embedded_lrm", "valid\u200eid"),
 )
 
 
@@ -139,6 +166,128 @@ class _SpoofProxyMeta(type):
 
 class _SpoofProxy(dict, metaclass=_SpoofProxyMeta):
     pass
+
+
+class _SpoofNonDict(metaclass=_SpoofProxyMeta):
+    def items(self):
+        return [("a", 1)]
+
+    def __iter__(self):
+        return iter(("a",))
+
+    def __getitem__(self, key):
+        return 1
+
+
+class _SubStr(str):
+    pass
+
+
+class _SubInt(int):
+    pass
+
+
+class _SubDict(dict):
+    pass
+
+
+class _SubList(list):
+    pass
+
+
+class _SubTuple(tuple):
+    pass
+
+
+class _EvilFrozenSeq(expand_mod._FrozenSequence):
+    pass
+
+
+class _FlipDict(dict):
+    """Dict subclass whose items() / __getitem__() flip after the first read."""
+
+    def __init__(self, first: dict, second: dict):
+        super().__init__(first)
+        self._first = dict(first)
+        self._second = dict(second)
+        self._calls = 0
+
+    def items(self):
+        self._calls += 1
+        return (self._first if self._calls == 1 else self._second).items()
+
+    def __getitem__(self, key):
+        self._calls += 1
+        return (self._first if self._calls == 1 else self._second)[key]
+
+
+class _CopySelfDict(dict):
+    """Dict subclass whose copy() returns a non-plain dict subclass."""
+
+    def copy(self):
+        return _CopySelfDict(super().copy())
+
+
+class _FlipLCMap2(dict):
+    """Dict subclass that flips depth_bound on a 2nd __getitem__ read and returns
+    a dict subclass if copy() is invoked directly."""
+
+    def __init__(self, depth: int):
+        super().__init__(
+            {
+                "depth_bound": depth,
+                "doubt_expansion": {"doubt": False, "relations": None},
+            }
+        )
+        self._reads = 0
+
+    def __getitem__(self, key):
+        if key == "depth_bound":
+            self._reads += 1
+            return super().__getitem__(key) if self._reads == 1 else 999
+        return super().__getitem__(key)
+
+    def copy(self):
+        return _FlipLCMap2(super().__getitem__("depth_bound"))
+
+
+class _FlipLCMapSpoofGetitem(dict):
+    """Dict subclass storing depth_bound=999 in its C table while spoofing
+    __getitem__ to return 2 on the first read (inherits C dict.copy)."""
+
+    def __init__(self):
+        super().__init__(
+            {
+                "depth_bound": 999,
+                "doubt_expansion": {"doubt": False, "relations": None},
+            }
+        )
+        self._reads = 0
+
+    def __getitem__(self, key):
+        if key == "depth_bound":
+            self._reads += 1
+            return 2 if self._reads == 1 else 999
+        return super().__getitem__(key)
+
+
+class _NonDictMapNoCopy(Mapping):
+    def __init__(self, data: dict):
+        self._data = dict(data)
+
+    def __getitem__(self, key):
+        return self._data[key]
+
+    def __iter__(self):
+        return iter(self._data)
+
+    def __len__(self):
+        return len(self._data)
+
+
+class _NonDictMapBadCopy(_NonDictMapNoCopy):
+    def copy(self):
+        return _NonDictMapNoCopy(self._data)
 
 
 class _FakeGraphCursor:
@@ -392,6 +541,14 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
         # Floor contract (test_criteria_expand.py:682-684 & 3386:597,695):
         self.assertEqual(rels, ["below"])
         self.assertEqual(["below"], rels)
+        # [P1-5 E4] Explicit __ne__ symmetry and non-sequence comparison:
+        self.assertFalse(rels != ["below"])
+        self.assertFalse(["below"] != rels)
+        self.assertTrue(rels != ["above"])
+        self.assertTrue(rels != "below")
+        # [P1-5 E5] Unhashable (consistent with list equality):
+        with self.assertRaises(TypeError):
+            hash(rels)
         self.assertIs(type(rels[0]), str)
         self.assertEqual(json.dumps(rels), '["below"]')
         # C-level immutability: direct mutation AND list.append both refused.
@@ -440,6 +597,9 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
 
         bad_thresholds = (
             ("plain_dict", {"depth_bound": 1}),
+            ("none_thresholds", None),
+            ("int_thresholds", 123),
+            ("tuple_thresholds", ("a",)),
             ("nested_mutable_dict", MappingProxyType({"doubt_expansion": {"doubt": False}})),
             (
                 "nested_mutable_list",
@@ -452,7 +612,23 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
                 ),
             ),
             ("nested_mutable_set", MappingProxyType({"tags": {"a"}})),
+            ("nested_frozenset", MappingProxyType({"tags": frozenset({"a"})})),
             ("non_str_key", MappingProxyType({1: "bad"})),
+            ("substr_key", MappingProxyType({_SubStr("k"): 1})),
+            ("substr_val", MappingProxyType({"k": _SubStr("v")})),
+            ("subint_val", MappingProxyType({"k": _SubInt(1)})),
+            (
+                "mutable_in_frozen_seq",
+                MappingProxyType({"r": expand_mod._FrozenSequence([["mutable"]])}),
+            ),
+            ("mutable_in_tuple", MappingProxyType({"r": ({"mutable": 1},)})),
+            ("depth_bound_bool_true", MappingProxyType({"depth_bound": True})),
+            ("depth_bound_bool_false", MappingProxyType({"depth_bound": False})),
+            ("depth_bound_negative", MappingProxyType({"depth_bound": -1})),
+            ("depth_bound_str", MappingProxyType({"depth_bound": "2"})),
+            ("non_dict_map_no_copy", MappingProxyType(_NonDictMapNoCopy({"depth_bound": 1}))),
+            ("non_dict_map_bad_copy", MappingProxyType(_NonDictMapBadCopy({"depth_bound": 1}))),
+            ("copy_self_dict", MappingProxyType(_CopySelfDict({"depth_bound": 1}))),
             ("metaclass_eq_spoof", spoof),
         )
         for label, bad in bad_thresholds:
@@ -464,13 +640,54 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
                         thresholds=bad,  # type: ignore[arg-type]
                     )
 
-        # Positive control: deeply immutable MappingProxyType succeeds.
+        # [P1-5 E6] 10-deep nested MappingProxyType exceeds nesting limit.
+        deep_proxy: object = 1
+        for _ in range(10):
+            deep_proxy = MappingProxyType({"a": deep_proxy})
+        with self.assertRaises(ValueError):
+            expand_mod.Expansion(
+                reached=(),
+                truncated_at_depth=False,
+                thresholds=deep_proxy,  # type: ignore[arg-type]
+            )
+
+        # [P1-3] Retained backing dict (keyword AND positional arg 9) and FlipDict
+        # cannot mutate Expansion.thresholds after construction.
+        inner_backing = {"doubt": False, "relations": None}
+        outer_backing = {"depth_bound": 2, "doubt_expansion": MappingProxyType(inner_backing)}
+        exp_kw = expand_mod.Expansion(
+            reached=(),
+            truncated_at_depth=False,
+            thresholds=MappingProxyType(outer_backing),
+        )
+        exp_pos = expand_mod.Expansion(
+            (), False, (), (), (), (), (), "", "", MappingProxyType(outer_backing)
+        )
+        outer_backing["depth_bound"] = 999
+        inner_backing["doubt"] = True
+        self.assertEqual(exp_kw.thresholds["depth_bound"], 2)
+        self.assertFalse(exp_kw.thresholds["doubt_expansion"]["doubt"])
+        self.assertEqual(exp_pos.thresholds["depth_bound"], 2)
+        self.assertFalse(exp_pos.thresholds["doubt_expansion"]["doubt"])
+
+        flip_backing = _FlipDict({"depth_bound": 2}, {"depth_bound": -5})
+        exp_flip = expand_mod.Expansion(
+            reached=(),
+            truncated_at_depth=False,
+            thresholds=MappingProxyType(flip_backing),
+        )
+        self.assertEqual(exp_flip.thresholds["depth_bound"], 2)
+        self.assertEqual(exp_flip.thresholds["depth_bound"], 2)
+
+        # [P1-5 E8/E11] Positive controls: tuple & float inside immutable MappingProxyType.
         ok = expand_mod.Expansion(
             reached=(),
             truncated_at_depth=False,
             thresholds=MappingProxyType(
                 {
                     "depth_bound": 1,
+                    "ceiling_ratio": 0.1,
+                    "tags": ("a", "b"),
                     "doubt_expansion": MappingProxyType(
                         {"doubt": False, "relations": None}
                     ),
@@ -478,6 +695,52 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
             ),
         )
         self.assertEqual(ok.thresholds["depth_bound"], 1)
+        self.assertEqual(ok.thresholds["ceiling_ratio"], 0.1)
+        self.assertEqual(ok.thresholds["tags"], ("a", "b"))
+
+    def test_expand_replays_its_own_frozen_sequence_and_refuses_subclass(self):
+        """[P1-2] §5.6 replay passes Expansion.thresholds['doubt_expansion']['relations']
+        directly back into expand(); exact _FrozenSequence succeeds, subclass refuses."""
+        first = expand_mod.expand(
+            _FakeGraphCursor(),
+            tenant_id=TENANT_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            seeds=["space-aspen-3f"],
+            max_depth=2,
+            doubt=True,
+            doubt_relations=("below",),
+        )
+        frozen_rels = first.thresholds["doubt_expansion"]["relations"]
+        self.assertIs(type(frozen_rels), expand_mod._FrozenSequence)
+
+        replayed = expand_mod.expand(
+            _FakeGraphCursor(),
+            tenant_id=TENANT_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            seeds=["space-aspen-3f"],
+            max_depth=2,
+            doubt=True,
+            doubt_relations=frozen_rels,
+        )
+        self.assertEqual(replayed.reached, first.reached)
+        self.assertEqual(replayed.thresholds, first.thresholds)
+
+        # Subclass of _FrozenSequence must stay rejected before graph SQL.
+        cur_bad = _FakeGraphCursor()
+        with self.assertRaises(ValueError):
+            expand_mod.expand(
+                cur_bad,
+                tenant_id=TENANT_A,
+                release_id=RELEASE,
+                ontology_release=ONTOLOGY,
+                seeds=["space-aspen-3f"],
+                max_depth=1,
+                doubt=True,
+                doubt_relations=_EvilFrozenSeq(("below",)),
+            )
+        self.assertFalse(any("graph." in sql for sql, _ in cur_bad.executed))
 
     # ── Option A cross-module compatibility: people.py & living_candidate.py
 
@@ -572,6 +835,128 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
 
         # Direct validator checks still accept MappingProxyType and reject unlawful shapes.
         people_mod._assert_lawful_threshold("doubt_expansion", exp.thresholds["doubt_expansion"])
+        # [P1-5 P9/P10] MappingProxyType declared absence & half-declaration:
+        people_mod._assert_lawful_threshold(
+            "magnitude_seeds", MappingProxyType(people_mod.NO_MAGNITUDE_SEEDS)
+        )
+        with self.assertRaises(ValueError) as half_decl:
+            people_mod._assert_lawful_threshold(
+                "magnitude_seeds", MappingProxyType({"consumed": False})
+            )
+        self.assertIn("half-declaration", str(half_decl.exception))
+
+        # [P1-5 P8] Non-dict metaclass __eq__ spoof rejected by both validators:
+        spoof_non_dict = _SpoofNonDict()
+        self.assertEqual(type(spoof_non_dict), MappingProxyType)
+        with self.assertRaises(ValueError):
+            people_mod._assert_no_free_prose("spoof", spoof_non_dict)
+        with self.assertRaises(ValueError):
+            people_mod._assert_lawful_threshold("spoof", spoof_non_dict)
+
+        # [P1-5 P11] MappingProxyType(NO_MAGNITUDE_SEEDS) in registry_thresholds seals cleanly:
+        people_mod.seal_assessment(
+            conn,
+            audience=deduped,
+            criteria_version="criteria/v1",
+            registry_thresholds={
+                "magnitude_seeds": MappingProxyType(people_mod.NO_MAGNITUDE_SEEDS),
+                "doubt_expansion_ceiling": MappingProxyType(people_mod.NO_DOUBT_EXPANSION_CEILING),
+            },
+        )
+        sealed_proxy_reg = json.loads(conn.sealed_thresholds_json[-1])
+        self.assertFalse(sealed_proxy_reg["magnitude_seeds"]["consumed"])
+
+        # [P1-4 / P1-5 P3/P5/P6] MappingProxyType nested inside dict, list, tuple,
+        # SubDict, SubList, and SubTuple thaws & seals cleanly (zero TypeError).
+        nested_cases = (
+            ("in_dict", {"nested": {"inner": MappingProxyType({"k": 1})}}),
+            ("in_list", {"nested": [MappingProxyType({"k": 1})]}),
+            ("in_tuple", {"nested": (MappingProxyType({"k": 1}),)}),
+            ("in_subdict", {"nested": _SubDict({"inner": MappingProxyType({"k": 1})})}),
+            ("in_sublist", {"nested": _SubList([MappingProxyType({"k": 1})])}),
+            ("in_subtuple", {"nested": _SubTuple((MappingProxyType({"k": 1}),))}),
+        )
+        for label, extra_t in nested_cases:
+            with self.subTest(nested_proxy=label):
+                sub_aud = people_mod.Audience(
+                    recipients=deduped.recipients,
+                    people=deduped.people,
+                    freshness_threshold_seconds=deduped.freshness_threshold_seconds,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_A,
+                    release_id=RELEASE,
+                    ontology_release=ONTOLOGY,
+                    rules_applied=exp.rules_applied,
+                    thresholds={
+                        "depth_bound": 2,
+                        "doubt_expansion": {"doubt": False, "relations": None},
+                        **extra_t,
+                    },
+                )
+                people_mod.seal_assessment(
+                    conn,
+                    audience=sub_aud,
+                    criteria_version="criteria/v1",
+                    registry_thresholds={
+                        "magnitude_seeds": people_mod.NO_MAGNITUDE_SEEDS,
+                        "doubt_expansion_ceiling": people_mod.NO_DOUBT_EXPANSION_CEILING,
+                    },
+                )
+
+        # [P1-5 P1] Cyclic MappingProxyType raises ValueError (never RecursionError).
+        cyc: dict[str, object] = {}
+        cyc["self"] = MappingProxyType(cyc)
+        cyc_aud = people_mod.Audience(
+            recipients=deduped.recipients,
+            people=deduped.people,
+            freshness_threshold_seconds=deduped.freshness_threshold_seconds,
+            tenant_id=TENANT_A,
+            card_id=CARD_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            rules_applied=exp.rules_applied,
+            thresholds={
+                "depth_bound": 2,
+                "doubt_expansion": {"doubt": False, "relations": None},
+                "cyclic": MappingProxyType(cyc),
+            },
+        )
+        with self.assertRaises(ValueError):
+            people_mod.seal_assessment(
+                conn,
+                audience=cyc_aud,
+                criteria_version="criteria/v1",
+                registry_thresholds={
+                    "magnitude_seeds": people_mod.NO_MAGNITUDE_SEEDS,
+                    "doubt_expansion_ceiling": people_mod.NO_DOUBT_EXPANSION_CEILING,
+                },
+            )
+
+        # NonDictMap inside MappingProxyType in Audience.thresholds raises ValueError.
+        nondict_aud = people_mod.Audience(
+            recipients=deduped.recipients,
+            people=deduped.people,
+            freshness_threshold_seconds=deduped.freshness_threshold_seconds,
+            tenant_id=TENANT_A,
+            card_id=CARD_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            rules_applied=exp.rules_applied,
+            thresholds=MappingProxyType(
+                _NonDictMapNoCopy({"depth_bound": 2})
+            ),  # type: ignore[arg-type]
+        )
+        with self.assertRaises(ValueError):
+            people_mod.seal_assessment(
+                conn,
+                audience=nondict_aud,
+                criteria_version="criteria/v1",
+                registry_thresholds={
+                    "magnitude_seeds": people_mod.NO_MAGNITUDE_SEEDS,
+                    "doubt_expansion_ceiling": people_mod.NO_DOUBT_EXPANSION_CEILING,
+                },
+            )
+
         with self.assertRaises(ValueError) as bad_nest:
             deep: object = 1
             for _ in range(8):
@@ -643,6 +1028,50 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
             ),
             ("spoof_outer", spoof_outer),
             ("spoof_inner", spoof_inner),
+            ("flip_lc_map_2", MappingProxyType(_FlipLCMap2(2))),
+            ("flip_lc_map_spoof_getitem", MappingProxyType(_FlipLCMapSpoofGetitem())),
+            (
+                "non_dict_outer",
+                MappingProxyType(
+                    _NonDictMapNoCopy(
+                        {
+                            "depth_bound": 2,
+                            "doubt_expansion": {"doubt": False, "relations": None},
+                        }
+                    )
+                ),
+            ),
+            (
+                "non_dict_inner",
+                MappingProxyType(
+                    {
+                        "depth_bound": 2,
+                        "doubt_expansion": MappingProxyType(
+                            _NonDictMapNoCopy({"doubt": False, "relations": None})
+                        ),
+                    }
+                ),
+            ),
+            (
+                "substr_key_outer",
+                MappingProxyType(
+                    {
+                        _SubStr("depth_bound"): 2,
+                        "doubt_expansion": MappingProxyType({"doubt": False, "relations": None}),
+                    }
+                ),
+            ),
+            (
+                "substr_key_inner",
+                MappingProxyType(
+                    {
+                        "depth_bound": 2,
+                        "doubt_expansion": MappingProxyType(
+                            {_SubStr("doubt"): False, "relations": None}
+                        ),
+                    }
+                ),
+            ),
         )
         for label, bad_t in bad_cases:
             with self.subTest(case=label):
@@ -731,6 +1160,18 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
                     expand_mod.expansion_rules(cur, bad)
                 self.assertEqual(cur.executed, [])
 
+        # Positive control: lawful base character with combining mark is still accepted.
+        cur_ok = _FakeGraphCursor(known_nodes={"cafe\u0301-hall"})
+        got_ok = expand_mod.expand(
+            cur_ok,
+            tenant_id=TENANT_A,
+            release_id=RELEASE,
+            ontology_release=ONTOLOGY,
+            seeds=["cafe\u0301-hall"],
+            max_depth=0,
+        )
+        self.assertEqual(got_ok.nodes, ("cafe\u0301-hall",))
+
     def test_tenancy_first_ordering_preserved_over_bad_strings(self):
         cur = _FakeGraphCursor(session_tenant=TENANT_B)
         with self.assertRaises(ValueError) as caught:
@@ -810,8 +1251,18 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
             expand_mod.expansion_rules(cur_unknown, ONTOLOGY)
         self.assertNotIn(canary_edge, str(ctx_mark.exception))
 
-        # 5. HostileRepr / uninitialized UUID / raw PII string in tenant_id
-        for bad_tid in ("secret-canary-tenant-pii", _HostileRepr(), uuid.UUID.__new__(uuid.UUID)):
+        # 5. HostileRepr / uninitialized UUID / out-of-range tampered UUID.int / PII str
+        tampered_uuids = []
+        for bad_int in (-1, 1 << 128, True):
+            u = uuid.UUID.__new__(uuid.UUID)
+            u.__setstate__({"int": bad_int})
+            tampered_uuids.append(u)
+        for bad_tid in (
+            "secret-canary-tenant-pii",
+            _HostileRepr(),
+            uuid.UUID.__new__(uuid.UUID),
+            *tampered_uuids,
+        ):
             with self.subTest(bad_tid=type(bad_tid).__name__):
                 cur = _FakeGraphCursor()
                 with self.assertRaises(ValueError) as ctx_tid:
@@ -824,6 +1275,7 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
                         max_depth=1,
                     )
                 self.assertEqual(cur.executed, [])
+                self.assertIn("tenant_id must be a valid UUID", str(ctx_tid.exception))
                 self.assertNotIn("secret-canary-tenant-pii", str(ctx_tid.exception))
 
         # 6. HostileRepr & canary strings with NUL/whitespace in other fields

@@ -57,13 +57,29 @@ def _thaw_threshold_value(value, _depth: int = 0):
     if _depth > 6:
         return value
     t = type(value)
-    if t is MappingProxyType or t is dict:
+    if t is MappingProxyType:
+        try:
+            copied = value.copy()
+        except Exception:
+            raise ValueError(
+                "threshold mapping proxy must wrap a plain dict"
+            ) from None
+        if type(copied) is not dict:
+            raise ValueError("threshold mapping proxy must wrap a plain dict")
         return {k: _thaw_threshold_value(v, _depth + 1)
-                for k, v in value.items()}
-    if t is _FrozenSequence or t is list:
-        return [_thaw_threshold_value(item, _depth + 1) for item in value]
-    if t is tuple:
-        return tuple(_thaw_threshold_value(item, _depth + 1) for item in value)
+                for k, v in dict.items(copied)}
+    if isinstance(value, dict):
+        return {k: _thaw_threshold_value(v, _depth + 1)
+                for k, v in dict.items(value)}
+    if t is _FrozenSequence:
+        return [_thaw_threshold_value(item, _depth + 1)
+                for item in tuple.__iter__(value)]
+    if isinstance(value, list):
+        return [_thaw_threshold_value(item, _depth + 1)
+                for item in list.__iter__(value)]
+    if isinstance(value, tuple):
+        return tuple(_thaw_threshold_value(item, _depth + 1)
+                     for item in tuple.__iter__(value))
     return value
 
 
@@ -511,9 +527,14 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         # here would silently seal an assessment with no bounds
         # recorded, which is the exact defect §5.6 names. Direct access
         # fails at the mistake instead of at the immutable row.
-        thresholds={
-            k: _thaw_threshold_value(v)
-            for k, v in dict(expansion.thresholds).items()})
+        thresholds=(
+            _thaw_threshold_value(expansion.thresholds)
+            if (type(expansion.thresholds) is MappingProxyType
+                or isinstance(expansion.thresholds, dict))
+            else {
+                k: _thaw_threshold_value(v, 1)
+                for k, v in dict(expansion.thresholds).items()
+            }))
 
 
 def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
@@ -1170,10 +1191,15 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # below is of the LAW's names, not of the implementation's — a new
     # threshold consumed by a step arrives here without an edit, while a
     # threshold the LAW names and nobody supplies is refused.
-    thresholds = {
-        k: _thaw_threshold_value(v)
-        for k, v in dict(audience.thresholds).items()
-    }
+    thresholds = (
+        _thaw_threshold_value(audience.thresholds)
+        if (type(audience.thresholds) is MappingProxyType
+            or isinstance(audience.thresholds, dict))
+        else {
+            k: _thaw_threshold_value(v, 1)
+            for k, v in dict(audience.thresholds).items()
+        }
+    )
     # **THE TYPED FIELD WINS, AND A CURE OF MINE HAD IT BACKWARDS.**
     # A door found the comment here promising "adds only what it alone
     # knows" while the code called `update()`, and I switched to
@@ -1261,8 +1287,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # seal would crash instead of handling a refusal. `assert_active_card`
     # was cured of exactly this shape.
     prose = sum(len(v.get(k, "")) for v in thresholds.values()
-                if (isinstance(v, dict) or type(v) is MappingProxyType)
-                and "ratified_value" in v
+                if isinstance(v, dict) and "ratified_value" in v
                 for k in ("ratified_value", "why")
                 if isinstance(v.get(k), str))
     # **AND THE THIRD LIMB, BECAUSE THE ROW BOUND DID NOT BOUND THE
