@@ -53,6 +53,7 @@ send by email, reach a real provider, or seat a sentence.
 from __future__ import annotations
 
 import html
+import inspect
 import json
 import logging
 import os
@@ -201,23 +202,40 @@ def _canonical_uuid(value: object, *, field: str = "id") -> str:
         ) from None
 
 
+def _read_attr_exact(obj: object, name: str):
+    """Read ``obj.<name>`` once without swallowing ``AttributeError`` raised
+    by a ``@property``/descriptor or ``__getattr__`` hook, returning
+    ``_MISSING`` only when ``name`` genuinely does not exist on ``obj``."""
+    if inspect.getattr_static(obj, name, _MISSING) is not _MISSING:
+        return getattr(obj, name)
+    if inspect.getattr_static(type(obj), "__getattr__", _MISSING) is not _MISSING:
+        return getattr(obj, name)
+    return _MISSING
+
+
 def _conn_dead(conn, exc: BaseException | None = None) -> bool:
     """True when the exception or connection indicates a dead/aborted link (#3450)."""
     if isinstance(exc, (psycopg.OperationalError, psycopg.InterfaceError)):
         return True
-    if (
-        conn is None
-        or _flag_is_bad(getattr(conn, "closed", False))
-        or _flag_is_bad(getattr(conn, "broken", False))
-    ):
+    if conn is None:
         return True
-    info = getattr(conn, "info", _MISSING)
-    if info is _MISSING:
-        return False
-    if info is None:
+    conn_is_mock = issubclass(type(conn), _MockBase)
+    try:
+        closed = _read_attr_exact(conn, "closed")
+        if closed is not _MISSING and _flag_is_bad(closed, allow_mock=conn_is_mock):
+            return True
+        broken = _read_attr_exact(conn, "broken")
+        if broken is not _MISSING and _flag_is_bad(broken, allow_mock=conn_is_mock):
+            return True
+        info = _read_attr_exact(conn, "info")
+        if info is _MISSING:
+            return False
+        if info is None:
+            return True
+        tx = _read_attr_exact(info, "transaction_status")
+    except Exception:  # noqa: BLE001 — fail closed when connection state cannot be read
         return True
-    tx = getattr(info, "transaction_status", _MISSING)
-    if issubclass(type(conn), _MockBase) and issubclass(type(tx), _MockBase):
+    if conn_is_mock and issubclass(type(tx), _MockBase):
         return False
     return (
         type(tx) is not TransactionStatus
@@ -225,10 +243,11 @@ def _conn_dead(conn, exc: BaseException | None = None) -> bool:
     )
 
 
-def _flag_is_bad(value: object) -> bool:
+def _flag_is_bad(value: object, *, allow_mock: bool = False) -> bool:
     """Fail-closed check for psycopg `closed`/`broken` flags: permits only
-    exact `False`, exact `int` `0`, or a `unittest.mock.Base` double."""
-    if issubclass(type(value), _MockBase):
+    exact `False`, exact `int` `0`, or a `unittest.mock.Base` leaf when
+    `allow_mock=True` (mock connection)."""
+    if allow_mock and issubclass(type(value), _MockBase):
         return False
     if type(value) is bool:
         return value
@@ -248,7 +267,7 @@ def _as_utc_datetime(value: object) -> datetime | None:
         if type(offset) is not timedelta:
             return None
         return value.replace(tzinfo=timezone.utc) - offset
-    except (OverflowError, TypeError, ValueError):
+    except Exception:  # noqa: BLE001 — fail closed on any hostile tzinfo.utcoffset() error
         return None
 
 
@@ -310,15 +329,37 @@ def _read_snapshot(conn, *, repeatable_read: bool = True):
       or subclass) or non-``bool`` ``autocommit``: fails closed with
       ``RuntimeError``.
     """
-    if (
-        conn is None
-        or _flag_is_bad(getattr(conn, "closed", False))
-        or _flag_is_bad(getattr(conn, "broken", False))
-    ):
+    if conn is None:
         raise RuntimeError(
             "ride-back read refused: connection is closed or broken"
         )
-    info = getattr(conn, "info", _MISSING)
+    conn_is_mock = issubclass(type(conn), _MockBase)
+    try:
+        closed = _read_attr_exact(conn, "closed")
+    except Exception:  # noqa: BLE001 — fail closed if closed property errors
+        raise RuntimeError(
+            "ride-back read refused: connection is closed or broken"
+        ) from None
+    if closed is not _MISSING and _flag_is_bad(closed, allow_mock=conn_is_mock):
+        raise RuntimeError(
+            "ride-back read refused: connection is closed or broken"
+        )
+    try:
+        broken = _read_attr_exact(conn, "broken")
+    except Exception:  # noqa: BLE001 — fail closed if broken property errors
+        raise RuntimeError(
+            "ride-back read refused: connection is closed or broken"
+        ) from None
+    if broken is not _MISSING and _flag_is_bad(broken, allow_mock=conn_is_mock):
+        raise RuntimeError(
+            "ride-back read refused: connection is closed or broken"
+        )
+    try:
+        info = _read_attr_exact(conn, "info")
+    except Exception:  # noqa: BLE001 — fail closed if info property errors
+        raise RuntimeError(
+            "ride-back read refused: connection info could not be read"
+        ) from None
     if info is _MISSING:
         yield
         return
@@ -326,8 +367,13 @@ def _read_snapshot(conn, *, repeatable_read: bool = True):
         raise RuntimeError(
             "ride-back read refused: connection info is unavailable"
         )
-    tx_status = getattr(info, "transaction_status", _MISSING)
-    if issubclass(type(conn), _MockBase) and issubclass(type(tx_status), _MockBase):
+    try:
+        tx_status = _read_attr_exact(info, "transaction_status")
+    except Exception:  # noqa: BLE001 — fail closed if transaction_status property errors
+        raise RuntimeError(
+            "ride-back read refused: connection transaction_status could not be read"
+        ) from None
+    if conn_is_mock and issubclass(type(tx_status), _MockBase):
         yield
         return
     if type(tx_status) is not TransactionStatus:
@@ -337,7 +383,12 @@ def _read_snapshot(conn, *, repeatable_read: bool = True):
             f"({type_label})"
         )
     if tx_status is TransactionStatus.IDLE:
-        autocommit = getattr(conn, "autocommit", _MISSING)
+        try:
+            autocommit = _read_attr_exact(conn, "autocommit")
+        except Exception:  # noqa: BLE001 — fail closed if autocommit property errors
+            raise RuntimeError(
+                "ride-back read refused: connection autocommit state could not be read"
+            ) from None
         if type(autocommit) is not bool:
             ac_label = "missing" if autocommit is _MISSING else type(autocommit).__name__
             raise RuntimeError(
@@ -353,10 +404,15 @@ def _read_snapshot(conn, *, repeatable_read: bool = True):
             yield
         return
     if tx_status is TransactionStatus.INTRANS:
-        autocommit = getattr(conn, "autocommit", _MISSING)
+        try:
+            autocommit = _read_attr_exact(conn, "autocommit")
+        except Exception:  # noqa: BLE001 — fail closed if autocommit property errors
+            raise RuntimeError(
+                "ride-back read refused: connection autocommit state could not be read"
+            ) from None
         if (
             autocommit is not _MISSING
-            and not (issubclass(type(conn), _MockBase) and issubclass(type(autocommit), _MockBase))
+            and not (conn_is_mock and issubclass(type(autocommit), _MockBase))
             and type(autocommit) is not bool
         ):
             raise RuntimeError(
@@ -400,8 +456,13 @@ def _waiting_alarm_state(cur, tenant_id: str, card_id: str) -> bool | None:
     `spine.intake_overflow` under a fresh post-lock snapshot, and exit returns
     cleanly to `IDLE` without leaking an implicit `INTRANS` or advisory xact
     lock."""
-    conn = getattr(cur, "connection", _MISSING)
-    if conn is _MISSING or conn is None:
+    try:
+        conn = _read_attr_exact(cur, "connection")
+    except Exception:  # noqa: BLE001 — fail closed if cursor connection property errors
+        raise RuntimeError(
+            "ride-back read refused: cursor connection could not be read"
+        ) from None
+    if conn is _MISSING:
         return _an_alarm_waits(cur, tenant_id, card_id)
     with _read_snapshot(conn, repeatable_read=False):
         return _an_alarm_waits(cur, tenant_id, card_id)
@@ -811,14 +872,36 @@ def terminal_close_belt(conn, tenant_id: str, _card) -> bool:
     Keep the campus row stable through the card move and proof staging.
     """
     tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
-    if (
-        conn is None
-        or _flag_is_bad(getattr(conn, "closed", False))
-        or _flag_is_bad(getattr(conn, "broken", False))
-    ):
+    if conn is None:
         raise RuntimeError("the ride-back terminal check requires the close transaction")
-    info = getattr(conn, "info", None)
-    tx = getattr(info, "transaction_status", None)
+    conn_is_mock = issubclass(type(conn), _MockBase)
+    try:
+        closed = _read_attr_exact(conn, "closed")
+    except Exception:  # noqa: BLE001 — fail closed if closed property errors
+        raise RuntimeError(
+            "the ride-back terminal check requires the close transaction"
+        ) from None
+    if closed is not _MISSING and _flag_is_bad(closed, allow_mock=conn_is_mock):
+        raise RuntimeError("the ride-back terminal check requires the close transaction")
+    try:
+        broken = _read_attr_exact(conn, "broken")
+    except Exception:  # noqa: BLE001 — fail closed if broken property errors
+        raise RuntimeError(
+            "the ride-back terminal check requires the close transaction"
+        ) from None
+    if broken is not _MISSING and _flag_is_bad(broken, allow_mock=conn_is_mock):
+        raise RuntimeError("the ride-back terminal check requires the close transaction")
+    try:
+        info = _read_attr_exact(conn, "info")
+        tx = (
+            _read_attr_exact(info, "transaction_status")
+            if info is not _MISSING and info is not None
+            else _MISSING
+        )
+    except Exception:  # noqa: BLE001 — fail closed if info/transaction_status property errors
+        raise RuntimeError(
+            "the ride-back terminal check requires the close transaction"
+        ) from None
     if type(tx) is not TransactionStatus or tx is not TransactionStatus.INTRANS:
         raise RuntimeError("the ride-back terminal check requires the close transaction")
     with conn.cursor() as cur:
@@ -1380,10 +1463,10 @@ def page(conn, *, tenant_id: str, token: str) -> str | None:
                 expected_hash = _exact_hash_bytes(row[4])
                 if expected_hash is None:
                     return None
-            elif len(row) == 3:
+            elif len(row) == 3 and issubclass(type(conn), _MockBase):
                 # Frozen FLOOR-TEST 3-tuple mock (`test_member_words_python.py`,
                 # `test_accessibility_pages.py`); PostgreSQL `_LIVE_TOKEN`
-                # always returns 5 columns.
+                # always returns 5 columns, so non-mock connections fail closed.
                 page_token = canonical_token
                 expected_hash = None
             else:

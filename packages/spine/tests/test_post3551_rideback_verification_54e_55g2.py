@@ -609,15 +609,26 @@ class Issue3445RenderingHashAndRideBackArtifactOfflineTest(unittest.TestCase):
                 ):
                     self.assertIsNone(ride_back.page(conn_bad, tenant_id=TENANT_A, token=TOKEN_A))
 
-        # 4. Frozen 3-tuple FLOOR-TEST mock still renders cleanly
-        conn_floor = make_conn((ASK_A, CARD_A, "access.entrance"))
+        # 4. Frozen 3-tuple FLOOR-TEST _MockBase still renders cleanly, while
+        #    non-_MockBase connections returning 3-tuples fail closed (#3445).
+        conn_floor_mock = mock.MagicMock()
+        cur_floor_mock = conn_floor_mock.cursor.return_value.__enter__.return_value
+        cur_floor_mock.fetchone.return_value = (ASK_A, CARD_A, "access.entrance")
+        with (
+            mock.patch.object(ride_back, "assert_session_tenant"),
+            mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+            mock.patch.object(ride_back, "_place_of", return_value=PLACE_A),
+        ):
+            floor_html = ride_back.page(conn_floor_mock, tenant_id=TENANT_A, token=TOKEN_A)
+        self.assertIsNotNone(floor_html)
+        self.assertIn(f"formaction='/n/{TOKEN_A}/yes'", floor_html)
+
+        conn_non_mock_3 = make_conn((ASK_A, CARD_A, "access.entrance"))
         with (
             mock.patch.object(ride_back, "receivable", return_value=(True, None)),
             mock.patch.object(ride_back, "_place_of", return_value=PLACE_A),
         ):
-            floor_html = ride_back.page(conn_floor, tenant_id=TENANT_A, token=TOKEN_A)
-        self.assertIsNotNone(floor_html)
-        self.assertIn(f"formaction='/n/{TOKEN_A}/yes'", floor_html)
+            self.assertIsNone(ride_back.page(conn_non_mock_3, tenant_id=TENANT_A, token=TOKEN_A))
 
     def test_answer_verifies_rendering_hash_and_ride_back_artifact_under_lock(self):
         _, digest_a = _approved_text_and_hash(PLACE_A)
@@ -2093,7 +2104,291 @@ class Round2CureAndIssue3662OfflineTest(unittest.TestCase):
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 11. Standing AST `"human"` count invariant (`test_human_act_actor.py`)
+# 11. Side-Kick Round 1 Pre-Merge Attack Cures (5 Findings — Fail-First)
+# ═══════════════════════════════════════════════════════════════════════════
+class SideKickRound1CureOfflineTest(unittest.TestCase):
+    """Fail-first witnesses for Side-Kick PR #3677 Round 1 findings #1-#5."""
+
+    def test_sk_f1_mock_flag_rejected_on_non_mock_connection_across_all_three_guards(self):
+        for flag_name in ("closed", "broken"):
+            kwargs = {
+                "closed": False,
+                "broken": False,
+                "autocommit": False,
+                "info": SimpleNamespace(transaction_status=TransactionStatus.INTRANS),
+            }
+            kwargs[flag_name] = mock.MagicMock()
+            non_mock_conn = SimpleNamespace(**kwargs)
+            with self.subTest(flag=flag_name):
+                with self.assertRaises(RuntimeError):
+                    with ride_back._read_snapshot(non_mock_conn):
+                        pass
+                with self.assertRaises(RuntimeError):
+                    ride_back.terminal_close_belt(non_mock_conn, TENANT_A, None)
+                self.assertTrue(ride_back._conn_dead(non_mock_conn))
+
+        # Direct _flag_is_bad defaults to allow_mock=False
+        self.assertTrue(ride_back._flag_is_bad(mock.MagicMock()))
+        self.assertFalse(ride_back._flag_is_bad(mock.MagicMock(), allow_mock=True))
+
+        # Positive control: genuine MagicMock connection remains compatible
+        m_conn = mock.MagicMock()
+        entered = {"ok": False}
+        with ride_back._read_snapshot(m_conn):
+            entered["ok"] = True
+        self.assertTrue(entered["ok"])
+        self.assertFalse(ride_back._conn_dead(m_conn))
+
+    def test_sk_f2_property_attribute_error_and_runtime_error_fail_closed_across_all_three_guards(self):
+        for exc_cls in (AttributeError, RuntimeError):
+            # 1. conn.closed / conn.broken / conn.info raising AttributeError or RuntimeError
+            for prop_name in ("closed", "broken", "info"):
+                with self.subTest(prop=prop_name, exc=exc_cls.__name__):
+                    class _ExplodingConn:
+                        closed = False
+                        broken = False
+                        autocommit = False
+                        info = SimpleNamespace(transaction_status=TransactionStatus.INTRANS)
+
+                    def _boom(_self, _exc=exc_cls):
+                        raise _exc("SECRET_DEAD_LINK")
+
+                    setattr(_ExplodingConn, prop_name, property(_boom))
+                    bad_conn = _ExplodingConn()
+
+                    with self.assertRaises(RuntimeError) as ctx_rs:
+                        with ride_back._read_snapshot(bad_conn):
+                            pass
+                    self.assertNotIn("SECRET_DEAD_LINK", str(ctx_rs.exception))
+
+                    with self.assertRaises(RuntimeError) as ctx_tcb:
+                        ride_back.terminal_close_belt(bad_conn, TENANT_A, None)
+                    self.assertNotIn("SECRET_DEAD_LINK", str(ctx_tcb.exception))
+
+                    self.assertTrue(ride_back._conn_dead(bad_conn))
+
+            # 2. info.transaction_status raising AttributeError or RuntimeError
+            with self.subTest(prop="transaction_status", exc=exc_cls.__name__):
+                class _ExplodingInfo:
+                    @property
+                    def transaction_status(self):
+                        raise exc_cls("SECRET_TX_STATUS")
+
+                bad_info_conn = SimpleNamespace(
+                    closed=False,
+                    broken=False,
+                    autocommit=False,
+                    info=_ExplodingInfo(),
+                )
+                with self.assertRaises(RuntimeError) as ctx_rs:
+                    with ride_back._read_snapshot(bad_info_conn):
+                        pass
+                self.assertNotIn("SECRET_TX_STATUS", str(ctx_rs.exception))
+
+                with self.assertRaises(RuntimeError) as ctx_tcb:
+                    ride_back.terminal_close_belt(bad_info_conn, TENANT_A, None)
+                self.assertNotIn("SECRET_TX_STATUS", str(ctx_tcb.exception))
+
+                self.assertTrue(ride_back._conn_dead(bad_info_conn))
+
+            # 3. conn.autocommit raising AttributeError or RuntimeError on BOTH IDLE and INTRANS
+            for tx_st in (TransactionStatus.IDLE, TransactionStatus.INTRANS):
+                with self.subTest(prop="autocommit", tx=tx_st.name, exc=exc_cls.__name__):
+                    class _ExplodingAutocommitConn:
+                        closed = False
+                        broken = False
+                        info = SimpleNamespace(transaction_status=tx_st)
+
+                        @property
+                        def autocommit(self):
+                            raise exc_cls("SECRET_AUTOCOMMIT")
+
+                    with self.assertRaises(RuntimeError) as ctx_ac:
+                        with ride_back._read_snapshot(_ExplodingAutocommitConn()):
+                            pass
+                    self.assertNotIn("SECRET_AUTOCOMMIT", str(ctx_ac.exception))
+
+        # Positive control: legitimate __getattr__ proxy (like _ParkingConn) delegates cleanly
+        class _ProxyConn:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+        inner_idle = _ScriptedConn(
+            lambda sql, _p, _s: None,
+            with_info=True,
+            autocommit=False,
+            status=TransactionStatus.IDLE,
+        )
+        proxy_idle = _ProxyConn(inner_idle)
+        with ride_back._read_snapshot(proxy_idle):
+            self.assertIs(proxy_idle.info.transaction_status, TransactionStatus.INTRANS)
+        self.assertIs(proxy_idle.info.transaction_status, TransactionStatus.IDLE)
+        self.assertEqual(inner_idle.state["tx_enters"], 1)
+        self.assertFalse(ride_back._conn_dead(proxy_idle))
+
+        # Positive control: minimal offline stub without info yields cleanly
+        minimal = SimpleNamespace(closed=False, broken=False)
+        with ride_back._read_snapshot(minimal):
+            pass
+        self.assertFalse(ride_back._conn_dead(minimal))
+
+    def test_sk_f3_waiting_alarm_state_fails_closed_on_explicit_none_or_raising_connection(self):
+        class _NoSqlCursor:
+            def execute(self, sql, _params=()):
+                raise AssertionError(f"SQL must not run: {sql}")
+
+        # 1. Explicit cur.connection = None -> RuntimeError, zero SQL
+        cur_none = _NoSqlCursor()
+        cur_none.connection = None
+        with self.assertRaises(RuntimeError):
+            ride_back._waiting_alarm_state(cur_none, TENANT_A, CARD_A)
+
+        # 2. @property def connection raising AttributeError or RuntimeError -> RuntimeError, zero SQL
+        for exc_cls in (AttributeError, RuntimeError):
+            with self.subTest(exc=exc_cls.__name__):
+                class _BadPropCur(_NoSqlCursor):
+                    @property
+                    def connection(self):
+                        raise exc_cls("SECRET_CURSOR_CONN")
+
+                with self.assertRaises(RuntimeError) as ctx:
+                    ride_back._waiting_alarm_state(_BadPropCur(), TENANT_A, CARD_A)
+                self.assertNotIn("SECRET_CURSOR_CONN", str(ctx.exception))
+
+        # 3. Positive control: cursor with NO connection attribute runs _an_alarm_waits cleanly
+        class _BareCur:
+            def __init__(self):
+                self._one = None
+                self.seen: list[str] = []
+
+            def execute(self, sql, _params=()):
+                self.seen.append(sql)
+                if "pg_try_advisory_xact_lock_shared" in sql:
+                    self._one = (True,)
+                elif "FROM spine.intake_overflow" in sql:
+                    self._one = (False,)
+                else:
+                    raise AssertionError(f"Unexpected SQL: {sql}")
+
+            def fetchone(self):
+                return self._one
+
+        bare = _BareCur()
+        self.assertIs(ride_back._waiting_alarm_state(bare, TENANT_A, CARD_A), False)
+        self.assertEqual(len(bare.seen), 2)
+
+        # 4. Positive control: __getattr__ cursor wrapper delegates .connection and wraps IDLE
+        class _ProxyCur:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+        inner_conn = _ScriptedConn(
+            lambda sql, _p, _s: (True,) if "pg_try_advisory_xact_lock_shared" in sql else (False,),
+            with_info=True,
+            autocommit=False,
+            status=TransactionStatus.IDLE,
+        )
+        proxy_cur = _ProxyCur(inner_conn.cursor())
+        self.assertIs(ride_back._waiting_alarm_state(proxy_cur, TENANT_A, CARD_A), False)
+        self.assertEqual(inner_conn.state["tx_enters"], 1)
+        self.assertIs(inner_conn.info.transaction_status, TransactionStatus.IDLE)
+
+    def test_sk_f4_page_3tuple_fallback_refused_on_non_mock_connections(self):
+        # Non-_MockBase connection returning a 3-tuple MUST fail closed (None),
+        # never skipping #3445 rendering_hash verification!
+        def handler_3tuple(sql, _p, _s):
+            if sql.startswith("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"):
+                return None
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if "FROM spine.ride_back_asks a" in sql:
+                return (ASK_A, CARD_A, "access.entrance")
+            raise AssertionError(f"Unexpected SQL: {sql}")
+
+        for with_info in (False, True):
+            with self.subTest(with_info=with_info):
+                conn = _ScriptedConn(
+                    handler_3tuple,
+                    with_info=with_info,
+                    autocommit=False,
+                    status=TransactionStatus.IDLE,
+                )
+                with (
+                    mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+                    mock.patch.object(ride_back, "_place_of", return_value=PLACE_A),
+                ):
+                    self.assertIsNone(ride_back.page(conn, tenant_id=TENANT_A, token=TOKEN_A))
+
+        # Positive control: _MockBase (MagicMock) returning 3-tuple still works for FLOOR-TESTs
+        m_conn = mock.MagicMock()
+        m_conn.cursor.return_value.__enter__.return_value.fetchone.return_value = (
+            ASK_A,
+            CARD_A,
+            "access.entrance",
+        )
+        with (
+            mock.patch.object(ride_back, "assert_session_tenant"),
+            mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+            mock.patch.object(ride_back, "_place_of", return_value=PLACE_A),
+        ):
+            rendered = ride_back.page(m_conn, tenant_id=TENANT_A, token=TOKEN_A)
+        self.assertIsNotNone(rendered)
+        self.assertIn(f"formaction='/n/{TOKEN_A}/yes'", rendered)
+
+    def test_sk_f5_as_utc_datetime_catches_arbitrary_utcoffset_exceptions(self):
+        _, digest_a = _approved_text_and_hash(PLACE_A)
+        for exc_cls in (RuntimeError, KeyError, ZeroDivisionError):
+            class _RaisingTz(tzinfo):
+                def utcoffset(self, _dt, _exc=exc_cls):
+                    raise _exc("boom")
+
+                def dst(self, _dt):
+                    return timedelta(0)
+
+                def tzname(self, _dt):
+                    return "BOOM"
+
+            bad_dt = datetime(2026, 12, 19, 10, 0, 5, tzinfo=_RaisingTz())
+            with self.subTest(exc=exc_cls.__name__):
+                self.assertIsNone(ride_back._as_utc_datetime(bad_dt))
+                self.assertFalse(ride_back._is_tz_datetime(bad_dt))
+
+                # answer() with raising tzinfo on window_ends_at fails closed (False, zero writes)
+                ask = _make_ask(state="sent", window_ends_at=bad_dt)
+
+                def handler_ans(sql, _p, _s):
+                    if sql == "SELECT spine.current_tenant()":
+                        return (TENANT_A,)
+                    if "FROM spine.ride_back_asks a" in sql:
+                        return (ASK_A, CARD_A, "access.entrance", TOKEN_A, digest_a)
+                    if "SELECT rendering_hash FROM spine.approvals" in sql:
+                        return (digest_a,)
+                    if sql == "SELECT clock_timestamp()":
+                        return (POST_LOCK,)
+                    raise AssertionError(f"Unexpected SQL: {sql}")
+
+                conn = _ScriptedConn(handler_ans)
+                with (
+                    mock.patch.object(ride_back, "_lock", return_value=ask),
+                    mock.patch.object(ride_back, "receivable", return_value=(True, None)),
+                    mock.patch.object(ride_back, "_place_of", return_value=PLACE_A),
+                    mock.patch.object(ride_back, "commit_action") as m_commit,
+                ):
+                    self.assertFalse(
+                        ride_back.answer(conn, tenant_id=TENANT_A, token=TOKEN_A, word="unsure")
+                    )
+                self.assertEqual(conn.state["writes"], [])
+                m_commit.assert_not_called()
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 12. Standing AST `"human"` count invariant (`test_human_act_actor.py`)
 # ═══════════════════════════════════════════════════════════════════════════
 class HumanActorAstCountInvariantTest(unittest.TestCase):
     def test_ride_back_and_verification_preserve_exact_ast_human_counts(self):
