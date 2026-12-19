@@ -1351,6 +1351,12 @@ class BodyLimitHardening3659Tests(unittest.TestCase):
                     return False
                 return str.__eq__(self, other)
 
+            def __ne__(self, other: object) -> bool:
+                self._eqs += 1
+                if self._eqs == 1:
+                    return True
+                return str.__ne__(self, other)
+
         evil_http_scope = _make_scope("POST", "/hdr")
         evil_http_scope["type"] = EvilHttpTypeStr("http")
         statuses_eh, _h_eh, raw_eh, _c_eh = _run_asgi_messages(
