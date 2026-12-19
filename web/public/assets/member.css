@@ -1,0 +1,441 @@
+/* Private rendering study for standalone member responses. */
+* { box-sizing: border-box; }
+html {
+  --sky: #060e21;
+  --tide: #112458;
+  --bay: #315eb1;
+  --reef: #51d7ee;
+  --ice: #cbfffb;
+  --ochre: #d16b71;
+  --spark: #ff9e58ba;
+  --dawn: #ffdaab;
+  --frost: #fffbed;
+  --arc: #dcfcff45;
+  --ink: #f5fbff;
+  --muted: #c7daed;
+  --link: #a7efff;
+  --call: #ffcfb9;
+  --ring: #91faff;
+  --pane: #0b1a30cf;
+  --well: #040d1eda;
+  --ridge: #92edff9e;
+  --flare: #ff8d5399;
+  --shade: #0009248c;
+  --wash: #479eff55;
+  --rim: #d4f4ff45;
+  --shine: #ffffff8a;
+  --edge: #adc6db;
+  --warning: #411924dd;
+  --ready: #cbfafa;
+  --on-ready: #01344a;
+  --pad: clamp(1rem, 5vw, 2.75rem);
+  --radius: clamp(1.875rem, 5vw, 3.125rem);
+
+  @media (prefers-color-scheme: light) {
+    --sky: #fff9ef;
+    --tide: #6e91af;
+    --bay: #8ac1d2;
+    --reef: #b6ebdd;
+    --ice: #f4fffc;
+    --ochre: #ff9679;
+    --spark: #f37a23d6;
+    --dawn: #ffb67c;
+    --frost: #fffeee;
+    --arc: #ffffffad;
+    --ink: #0b253b;
+    --muted: #354c60;
+    --link: #0d4d72;
+    --call: #8c2715;
+    --ring: #034d91;
+    --pane: #f9fffedd;
+    --well: #fcffffd9;
+    --ridge: #72cedeab;
+    --flare: #ff8d57b8;
+    --shade: #11374640;
+    --wash: #3482b655;
+    --rim: #7da8c066;
+    --shine: #fffffffa;
+    --edge: #385978;
+    --warning: #fff1eb;
+    --ready: #073f5b;
+    --on-ready: white;
+  }
+
+  isolation: isolate;
+  min-height: 100vh;
+  padding-inline: clamp(.5rem, 2.8vw, 2rem);
+  background: var(--sky);
+  color: var(--ink);
+  color-scheme: light dark;
+  overflow-wrap: anywhere;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+
+  /* The two fixed surfaces meet along a crescent. The bright line on
+     each surface has a second, much finer reflection. */
+  &::before, &::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    background:
+      radial-gradient(ellipse 4.5% 1.3% at 15% 60%, var(--frost), transparent),
+      radial-gradient(ellipse 9% 6% at 15% 60%, var(--dawn), transparent),
+      radial-gradient(ellipse 16% 38% at -4% 66%, var(--sky), transparent),
+      radial-gradient(ellipse 23% 21% at 5% 68%, var(--ochre), transparent),
+      radial-gradient(ellipse 26% 51% at 103% 8%, var(--tide), transparent),
+      radial-gradient(ellipse 13% 43% at 86% 0, var(--sky), transparent),
+      radial-gradient(ellipse 45% 12% at 22% 94%, var(--tide), transparent),
+      radial-gradient(ellipse 68% 95% at 76% 102%,
+        var(--sky) 21%, var(--tide) 58%, var(--bay) 80%, var(--reef) 96%, var(--ice) 99.7%, var(--frost) 100%, transparent 107%),
+      radial-gradient(ellipse 79% 71% at 33% -8%,
+        var(--sky) 56%, var(--tide) 82%, var(--ochre) 97%, var(--dawn) 99.6%, var(--frost) 100%, transparent 104%),
+      radial-gradient(ellipse 56% 81% at 0 4%, var(--sky) 26%, var(--tide) 77%, transparent),
+      radial-gradient(ellipse 65% 52% at 95% 2%, var(--bay), transparent 79%),
+      radial-gradient(ellipse 60% 80% at -15% 101%, var(--tide) 20%, var(--bay) 65%, var(--reef) 87%, var(--sky));
+  }
+
+  &::after {
+    --line: transparent calc(100% - .95px), var(--arc) 100%, transparent calc(100% + .75px);
+    background:
+      radial-gradient(ellipse 68.2% 95.2% at 76% 102%, var(--line)),
+      radial-gradient(ellipse 66% 92% at 76% 102%, var(--line)),
+      radial-gradient(ellipse 64% 89% at 76% 102%, var(--line)),
+      radial-gradient(ellipse 58% 76% at 73% 94%, var(--line)),
+      radial-gradient(ellipse 79% 72% at 33% -8%, var(--line)),
+      radial-gradient(ellipse 76% 69% at 33% -8%, var(--line)),
+      radial-gradient(ellipse 68% 64% at 30% -6%, var(--line));
+    mask-image: linear-gradient(120deg, transparent, black 28%, #0004 61%, black);
+  }
+
+  font: 100%/1.5 system-ui, -apple-system, sans-serif;
+  padding-block: clamp(1rem, 5vh, 3.25rem);
+  --rule: color-mix(in srgb, var(--muted) 32%, transparent);
+
+  body {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: clamp(1.5rem, 4vh, 2.5rem) var(--pad);
+    container-type: inline-size;
+    position: relative;
+    border: 1px solid var(--rim);
+    border-radius: var(--radius);
+    corner-shape: superellipse(1.22);
+    background-color: var(--pane);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+    border-block-color: var(--shine);
+    border-inline-start-color: var(--ridge);
+    box-shadow:
+      inset 2px 2px 3px -2px var(--ice),
+      inset -2px -2px 3px -2px var(--frost),
+      inset 0 0 9px -3px var(--shine),
+      inset 4px 18px 35px -28px var(--ridge),
+      inset -8px 6px 14px -11px var(--flare),
+      inset -49px 69px 54px -86px var(--flare),
+      inset 65px -10px 75px -70px var(--wash),
+      inset 19px -65px 64px -66px var(--wash),
+      inset 4px -9px 11px -10px var(--ridge),
+      0 7px 15px -9px var(--shade),
+      0 28px 68px -25px var(--shade);
+  }
+
+  p { margin: .8rem 0; text-wrap: pretty; }
+  p:last-child { margin-bottom: 0; }
+  small {
+    display: inline-block;
+    max-width: 100%;
+    font-size: .875rem;
+    line-height: 1.4;
+    font-weight: 450;
+    letter-spacing: .012em;
+    color: var(--muted);
+  }
+  h1, legend {
+    font-weight: 390;
+    line-height: 1.12;
+    letter-spacing: -.014em;
+    text-wrap: balance;
+  }
+  h1 { margin: 0 0 .42em; font-size: clamp(2rem, 6.25vw, 3rem); }
+  h1 + p:has(> small:only-child) { margin-top: -.375rem; }
+  b { font-variant-numeric: tabular-nums; }
+  body > p:first-child, main > p:last-child, body:has(> h1:first-child) > p:last-child {
+    font-weight: 620;
+    color: var(--call);
+    text-wrap: balance;
+    margin: 1.25rem 0 0;
+    padding-top: 1rem;
+    border-top: 1px solid var(--rule);
+  }
+  body > p:first-child {
+    text-align: center;
+    margin: 0 0 1.5rem;
+    padding: 0 0 1rem;
+    border: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  body > p:first-child + p, h1 + p:not(:has(small, strong)), ul + p {
+    font-size: clamp(1.05rem, 1.6vw, 1.1875rem);
+    line-height: 1.45;
+    font-weight: 475;
+  }
+  #contests, span#words, main > p:nth-last-child(3) { font-weight: 620; }
+  ul { padding-inline-start: 1.25rem; margin-block: .75rem 1.25rem; }
+  main > p:has(strong) {
+    color: var(--call);
+    padding: .875rem 1rem;
+    border-radius: 1rem;
+    background-color: var(--warning);
+  }
+  main > p:nth-last-child(2) {
+    margin-top: 1.25rem;
+    padding: 1rem 1.125rem;
+    border-radius: 1.25rem;
+    background-color: var(--well);
+    color: var(--muted);
+  }
+  /* The original single quotation and its spacing are protected. */
+  main > blockquote { margin: 1rem 0; overflow: hidden; }
+  main > blockquote > p {
+    margin: 0;
+    /* Leave room for hanging spaces at a preserved line ending. */
+    padding-inline-end: .5em;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    text-wrap-style: auto;
+  }
+
+  fieldset { margin: 0; border: 0; padding: 0; min-inline-size: 0; }
+  legend {
+    padding: 0;
+    margin: 0 0 .85rem;
+    font-size: clamp(1.4rem, 3.6vw, 2rem);
+    line-height: 1.24;
+  }
+  label {
+    font-size: clamp(1.0625rem, 2vw, 1.25rem);
+    font-weight: 510;
+    line-height: 1.35;
+    letter-spacing: -.004em;
+  }
+  textarea {
+    display: inline-block;
+    vertical-align: top;
+    width: 100%;
+    margin: .675rem 0 0;
+    font: inherit;
+    font-size: 1.0625rem;
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--edge);
+    border-radius: calc(var(--radius) * .5);
+    border-end-end-radius: 8px;
+    color: var(--ink);
+    background-color: var(--well);
+    box-shadow: inset 0 5px 20px #00182c24, inset 0 1px 2px #03273f30, 0 1px var(--shine);
+    resize: vertical;
+    -webkit-text-fill-color: currentColor;
+  }
+  a {
+    display: inline-block;
+    max-width: 100%;
+    min-height: 44px;
+    align-content: center;
+    padding: .4rem .25rem;
+    border-radius: .625rem;
+    font-weight: 560;
+    color: var(--link);
+    text-underline-offset: .2em;
+    text-decoration-thickness: 1px;
+    text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
+  }
+  a[href^="/ask/"] {
+    background-color: var(--well);
+    padding: .75rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: 1rem;
+  }
+  button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: .45em;
+    min-height: 3rem;
+    max-width: 100%;
+    border: 1px solid var(--rim);
+    border-radius: 2em;
+    padding: .75em min(1.45em, 6vw);
+    vertical-align: middle;
+    font: inherit;
+    font-weight: 585;
+    line-height: 1.35;
+    cursor: pointer;
+    color: var(--on-ready);
+    background-color: var(--ready);
+    box-shadow: inset 0 2px 3px #ffffff72,
+      inset 0 18px 20px -8px color-mix(in srgb, var(--ready), white 10%),
+      inset 0 -8px 11px -6px var(--wash),
+      0 5px 19px -9px var(--wash);
+  }
+  button + small, label + small { margin-inline-start: .5em; }
+  form:has(textarea) button { margin-top: .875rem; }
+  form:has(textarea) button::after {
+    content: "";
+    flex: none;
+    background: currentColor;
+    width: 18px;
+    height: 18px;
+    clip-path: path("M1 8H13L8 3L9.5 1.5L17 9L9.5 16.5L8 15L13 10H1Z");
+  }
+  fieldset button { margin: .25rem .25rem .25rem 0; min-width: min(6rem, 100%); }
+
+  :is(body:has(textarea) > h1, main > h1) {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: .18em;
+
+    &::after {
+      content: "";
+      flex: none;
+      width: clamp(4.75rem, 17vw, 11rem);
+      margin: -.4em calc(-1 * var(--pad)) -.2em 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle, var(--ridge) .6px, transparent .95px),
+        radial-gradient(circle at 65.5% 54.1%, var(--frost) 1.4px, var(--spark) 2.6px, transparent 8px),
+        radial-gradient(ellipse 98% 89% at 100% 118%, transparent 58%, var(--wash) 68%, var(--ridge) 77%, var(--ice) 79%, var(--frost) 80%, var(--dawn) 81%, var(--flare) 85%, transparent 93%),
+        radial-gradient(ellipse 90% 82% at 100% 119%, transparent 83%, var(--ridge) 84%, transparent 85%),
+        radial-gradient(ellipse 81% 69% at 100% 106%, transparent 84%, var(--ridge) 85%, transparent 86%);
+      background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
+      /* The point and underlying arc share a coordinate system. */
+      --layer: 120% 120%;
+      background-size: 5px 5px, var(--layer), var(--layer), var(--layer), var(--layer);
+      background-position: 0 0, 50% 50%, 50% 50%, 50% 50%, 50% 50%;
+      mask-image: radial-gradient(ellipse 92% 49% at 97% 50%, black 32%, transparent);
+    }
+  }
+
+  form { margin-top: 1.5rem; border-top: 1px solid var(--rule); padding-top: 1.25rem; }
+  h1 + p + p:has(+ p + form > #words) {
+    font-weight: 585;
+    padding-inline-start: .875rem;
+    border-inline-start: 3px solid var(--edge);
+  }
+  body > p:last-child:has(> small:only-child) { margin-top: .875rem; }
+  main > p:nth-last-child(3) { text-wrap: balance; }
+  @media (max-width: 32rem) {
+    form { margin-top: 1rem; padding-top: .875rem; }
+    body > p:first-child { text-align: start; }
+  }
+
+  /* Balance only the phone instruction, with enough room for the digits. */
+  @container (min-width: 14em) {
+    body > h1 + p + p:has(> small):has(+ p > b, + p + p:last-child) {
+      text-wrap: balance;
+    }
+  }
+
+  /* Repeated draft marks stay with their own sentence. At reading
+     widths the inner marks share a margin, leaving the prose clear. */
+  @container (min-width: 34em) {
+    p:has(> small) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      column-gap: 1.5em;
+    }
+    p > small, p > a { justify-self: start; }
+    form > small { float: inline-end; margin-top: .25rem; }
+    form:has(textarea) button + small { margin-top: calc(2.375rem - .5lh); }
+    form:has(input[type=hidden]) button + small { margin-top: calc(1.5rem - .5lh); }
+  }
+  @container (width < 34em) {
+    p > small { display: block; margin-top: .125rem; }
+    label { display: block; }
+    form > small { margin-inline-start: 0; }
+    form > button + small { display: block; margin-top: .4rem; }
+  }
+
+  :is([tabindex], button, a, textarea):focus {
+    outline: 3px solid var(--ring);
+    outline-offset: 3px;
+    scroll-margin-block: 2rem;
+  }
+
+  a:hover { text-decoration-thickness: 2px; }
+
+  button:enabled:hover {
+    border-color: currentColor;
+    box-shadow: inset 0 1px var(--shine), inset 0 0 12px var(--rim), 0 0 20px var(--rim);
+  }
+
+  button:enabled:active {
+    box-shadow: inset 0 3px 6px #08203740, 0 1px var(--shine);
+  }
+
+  textarea:focus {
+    box-shadow: inset 0 4px 12px #00182c1c, 0 0 28px var(--rim);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    button, textarea { transition: box-shadow 160ms ease-out; }
+    body:has(textarea) > h1::after { transition: background-position 380ms cubic-bezier(.24,.75,.26,1); }
+    body:has(textarea:focus) > h1::after {
+      --spark: #ff8a34;
+      background-position: 5px -5px, 29% 42%, 29% 42%, 53% 27%, 30% 44%;
+    }
+  }
+  @media (max-width: 32rem) {
+    --pad: min(1.1rem, 4.8vw);
+    padding-block: .625rem 1.25rem;
+    body { padding-block: 1.1rem; }
+    body > p:first-child { margin-bottom: 1rem; padding-block-end: .75rem; }
+    h1 { font-size: clamp(1.875rem, 9vw, 2.4rem); }
+    textarea { padding: .75rem; line-height: 1.4; }
+    button, fieldset button { width: 100%; margin-inline: 0; }
+    main > p:nth-last-child(2) { padding: .8rem; }
+  }
+  @media (max-width: 32rem) and (max-height: 42rem) {
+    padding-top: .5rem;
+    body { padding-block: .875rem; line-height: 1.42; }
+    body > p:first-child { padding-bottom: .5rem; margin-bottom: .625rem; }
+    form { margin-top: .625rem; padding-top: .625rem; }
+    p { margin-block: .5rem; }
+    h1 { margin-bottom: .32em; }
+    textarea { padding-block: .375rem; margin-top: .5rem; }
+    textarea[rows="5"] { height: calc(3lh + .75rem + 2px); }
+    form:has(textarea) button { margin-top: .625rem; }
+  }
+  @container (max-width: 16em) {
+    :is(body:has(textarea) > h1, main > h1)::after { content: none; }
+    button { padding-inline: .45em; gap: .25em; }
+    form:has(textarea) button::after { content: none; }
+  }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+    --ink: CanvasText;
+    --muted: CanvasText;
+    --link: LinkText;
+    --ring: CanvasText;
+    --call: CanvasText;
+    --pane: Canvas;
+    --sky: Canvas;
+    --well: Canvas;
+    --warning: Canvas;
+    --edge: CanvasText;
+    --rim: CanvasText;
+    --rule: CanvasText;
+    --ready: ButtonFace;
+    --on-ready: ButtonText;
+    &::before, &::after, :is(body:has(textarea) > h1, main > h1)::after { content: none; }
+    body { border-color: CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; }
+    :is(body, textarea, textarea:focus, button, button:enabled:hover, button:enabled:active) { box-shadow: none; }
+    button { border-color: ButtonText; }
+    a { text-decoration-color: currentColor; }
+    @media (forced-colors: active) { --ring: Highlight; }
+  }
+}
