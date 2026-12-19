@@ -955,6 +955,20 @@ _LATEST_ELIGIBLE_ROSTER_EXISTS = (
     "LIMIT 1"
 )
 
+#: Bound backup seat eligibility for a page already escalated into
+#: `spine.page_deliveries(phase = 'backup', roster_revision = %(rev)s)`:
+#: `page_delivery._deliver_due` delivers strictly to `(%(rev)s, 'backup')`
+#: and never falls back to `latest_primary` (`#3159`).
+_BOUND_BACKUP_ELIGIBLE_EXISTS = (
+    "SELECT 1 FROM spine.oncall_roster ro "
+    "WHERE ro.tenant_id = %(t)s "
+    "  AND ro.revision = %(rev)s "
+    "  AND ro.slot = 'backup' "
+    "  AND btrim(ro.endpoint) <> '' "
+    "  AND " + _ELIGIBLE_ROSTER_SEAT_SQL + " "
+    "LIMIT 1"
+)
+
 #: Single atomic CTE for `INTRANS` callers (possibly `READ COMMITTED`),
 #: folding every table `read_beat_alarm` reads into ONE MVCC snapshot so
 #: concurrent delivery and freeze flips cannot tear `BeatAlarm` (#1188).
@@ -977,7 +991,7 @@ _BEAT_ALARM_INTRANS_CTE = (
     "    a.try_no DESC, a.attempt_id DESC LIMIT 1"
     "), "
     "delivery_row AS ("
-    "  SELECT d.phase FROM spine.page_deliveries d "
+    "  SELECT d.phase, d.roster_revision FROM spine.page_deliveries d "
     "  WHERE d.tenant_id = %(t)s "
     "    AND d.page_id = (SELECT page_id FROM page_row) LIMIT 1"
     "), "
@@ -986,7 +1000,7 @@ _BEAT_ALARM_INTRANS_CTE = (
     "  WHERE tenant_id = %(t)s AND slot = 'primary' "
     "  ORDER BY revision DESC LIMIT 1"
     "), "
-    "eligible_seat AS ("
+    "latest_eligible_seat AS ("
     "  SELECT EXISTS ("
     "    SELECT 1 FROM spine.oncall_roster ro "
     "    JOIN latest_primary lp ON ro.revision = lp.revision "
@@ -995,6 +1009,23 @@ _BEAT_ALARM_INTRANS_CTE = (
     "           OR (ro.slot = 'backup' AND btrim(ro.endpoint) <> '')) "
     "      AND " + _ELIGIBLE_ROSTER_SEAT_SQL +
     "  ) AS has_seat"
+    "), "
+    "bound_backup_eligible AS ("
+    "  SELECT EXISTS ("
+    "    SELECT 1 FROM spine.oncall_roster ro "
+    "    WHERE ro.tenant_id = %(t)s "
+    "      AND ro.revision = (SELECT roster_revision FROM delivery_row) "
+    "      AND ro.slot = 'backup' "
+    "      AND btrim(ro.endpoint) <> '' "
+    "      AND " + _ELIGIBLE_ROSTER_SEAT_SQL +
+    "  ) AS has_seat"
+    "), "
+    "eligible_seat AS ("
+    "  SELECT CASE "
+    "    WHEN (SELECT phase FROM delivery_row) = 'backup' "
+    "      THEN (SELECT has_seat FROM bound_backup_eligible) "
+    "    ELSE (SELECT has_seat FROM latest_eligible_seat) "
+    "  END AS has_seat"
     "), "
     "fence_row AS ("
     "  SELECT " + _FENCE +
@@ -1055,7 +1086,6 @@ def read_beat_alarm(conn, *, tenant_id: str) -> BeatAlarm:
     last look. Read-only, from one REPEATABLE READ, READ ONLY snapshot on IDLE
     connections (including `autocommit=True` callers such as `console_api`),
     or one atomic CTE statement on `INTRANS` caller-owned transactions."""
-    tid = _canonical_tenant_id(tenant_id)
     if getattr(conn, "closed", None) is True:
         raise RuntimeError("posture read refused: connection is closed")
     info = getattr(conn, "info", None)
@@ -1071,6 +1101,7 @@ def read_beat_alarm(conn, *, tenant_id: str) -> BeatAlarm:
                 "posture read refused: connection transaction_status is "
                 f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
             )
+    tid = _canonical_tenant_id(tenant_id)
 
     def _run_tx(cur) -> BeatAlarm:
         assert_session_tenant(cur, tid)
@@ -1098,19 +1129,32 @@ def read_beat_alarm(conn, *, tenant_id: str) -> BeatAlarm:
             {"t": tid, "p": page_id})
         attempt = cur.fetchone()
         delivery_phase = None
+        bound_revision = None
         seat_set = False
         frozen_globally = False
         frozen_for_campus = False
         if attempt is None and acked_at is None:
             cur.execute(
-                "SELECT phase FROM spine.page_deliveries "
+                "SELECT phase, roster_revision FROM spine.page_deliveries "
                 "WHERE tenant_id = %(t)s AND page_id = %(p)s LIMIT 1",
                 {"t": tid, "p": page_id})
             delivery_row = cur.fetchone()
-            delivery_phase = delivery_row[0] if delivery_row is not None else None
+            if delivery_row is not None:
+                delivery_phase = delivery_row[0]
+                bound_revision = delivery_row[1] if len(delivery_row) > 1 else None
             if delivery_phase != "manual_required":
-                cur.execute(_LATEST_ELIGIBLE_ROSTER_EXISTS, {"t": tid})
-                seat_set = cur.fetchone() is not None
+                if delivery_phase == "backup":
+                    if bound_revision is not None:
+                        cur.execute(
+                            _BOUND_BACKUP_ELIGIBLE_EXISTS,
+                            {"t": tid, "rev": bound_revision},
+                        )
+                        seat_set = cur.fetchone() is not None
+                    else:
+                        seat_set = False
+                else:
+                    cur.execute(_LATEST_ELIGIBLE_ROSTER_EXISTS, {"t": tid})
+                    seat_set = cur.fetchone() is not None
                 cur.execute(f"SELECT {_FENCE}", {"t": tid})
                 frozen_globally, frozen_for_campus = cur.fetchone()
         return _build_beat_alarm(

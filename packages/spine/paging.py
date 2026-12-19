@@ -701,11 +701,13 @@ def _appeal_page_recipient(cur, *, tenant_id: str, appeal_id: str,
 def page_stopped_beat(conn, *, tenant_id: str, episode_id: str,
                       reason: str, opened_at: str) -> dict:
     """Raise one card-free page for this fictional stop through the normal lane."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    episode_id = require_canonical_uuid(episode_id, field="episode_id")
     with _read_snapshot(conn):
+        tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            episode_id = require_canonical_uuid(episode_id, field="episode_id")
+            reason = require_visible_single_line(reason, field="reason")
+            opened_at = require_visible_single_line(opened_at, field="opened_at")
             cur.execute("SELECT synthetic FROM spine.tenants WHERE tenant_id = %s",
                         (tenant_id,))
             tenant = cur.fetchone()

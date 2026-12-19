@@ -555,7 +555,9 @@ const ALARM_DELIVERY: Record<string, (seat: string | null) => string> = {
 /** DRAFT (A6) operator sentence for the alarm page, built only from its row
  *  and its newest attempt. */
 function alarmSentence(a: BeatAlarm): string {
-  const said = a.delivery && ALARM_DELIVERY[a.delivery]
+  const said = a.delivery && Object.hasOwn(ALARM_DELIVERY, a.delivery)
+    ? ALARM_DELIVERY[a.delivery]
+    : undefined
   const delivery = said
     ? said(a.seat_ref)
     : a.delivery == null && a.acknowledged_by
@@ -1141,7 +1143,7 @@ function ThisSeat(
         <BeatAlarmRows
           reading={reading}
           show={Boolean(posture || unread)}
-          refreshKey={String(freezeMoves)}
+          refreshKey={`${freezeMoves}:${acted}`}
         />
         {posture && (
           <>

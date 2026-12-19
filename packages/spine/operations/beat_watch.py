@@ -434,9 +434,9 @@ def _defer_sigint():
             signal.signal(sig, previous[sig])
         if to_unblock:
             signal.pthread_sigmask(signal.SIG_UNBLOCK, to_unblock)
-    if deferred:
-        signum, frame = deferred[-1]
-        previous[signum](signum, frame)
+        if deferred:
+            signum, frame = deferred[-1]
+            previous[signum](signum, frame)
 
 
 class Journal:
