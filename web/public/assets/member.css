@@ -1,250 +1,104 @@
-/* Lumen. A still horizon sits behind the reading and writing surfaces. */
 * { box-sizing: border-box }
 html {
-  --ink: #102338;
-  --aside: #304361;
-  --key: #063d65;
-  --trim: #465f7e;
-  --safety: #732509;
-  --alert: #ffecd9;
-  --paper: #d9eafa;
-  --dawn: #f9fdff;
-  --sky: #4a82cb;
-  --violet: #b5b2ed;
-  --sun: #ffe5bc;
-  --sea: #346fa9;
-  --aqua: #6cf6fa;
-  --shade: #1d3b7638;
-  --leaf: #f8fcfff6;
-  --edge: #fdfefe;
-  --side: #ffffffcc;
-  --pool: #d9eafa;
-  --well: #ffffff;
-  --active: #d1effc;
-  --button: #142958;
-  --facet: #07567b;
-  --refract: #178da6;
-  --button-ink: #fff;
-  --gleam: #ffebd6;
-  --vitreous: #fff9;
-  --head: "Iowan Old Style", Charter, Georgia, serif;
-  --face: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --air: clamp(4.5rem, min(17vh, 14vw), 9rem);
-  --radius: clamp(1.55rem, 5vw, 2.5rem);
-  --pad: clamp(.91rem, 3.94vw, 2.5rem);
-  color-scheme: light;
-  color: var(--ink);
-  background-color: var(--paper);
-  font: 100%/1.48 var(--face);
-  overflow-wrap: break-word;
-  overflow-wrap: anywhere;
-  scroll-padding-block: 1rem 20vh;
-  min-height: 100vh;
+  min-height: 100%;
   position: relative;
   isolation: isolate;
-  padding: var(--air) clamp(6px, 2vw, 1.5rem) 1.5rem;
-}
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
-    --ink: #f1f7ff;
-    --aside: #cdddf3;
-    --key: #a4efff;
-    --trim: #aac5df;
-    --safety: #ffdaae;
-    --alert: #40252a;
-    --paper: #060d24;
-    --dawn: #152344;
-    --sky: #091532;
-    --violet: #664f94;
-    --sun: #ff885b;
-    --sea: #10336e;
-    --aqua: #46cfff;
-    --shade: #01031599;
-    --leaf: #0b1833f5;
-    --edge: #a7d6f4;
-    --side: #acc9f143;
-    --pool: #172c4c;
-    --well: #08152d;
-    --active: #153a54;
-    --button: #c1ddff;
-    --facet: #a3f2ff;
-    --refract: #fff5df;
-    --button-ink: #061837;
-    --gleam: #dbb9ff20;
-    --vitreous: #ebfaff1b;
-  }
-}
-
-/* Two elliptical menisci refract the horizon behind a glass disc. */
-html::before, html::after {
-  content: "";
-  z-index: -1;
-  pointer-events: none;
-  position: absolute;
-}
-html::before {
-  --h: calc(.8 * var(--air));
-  --wave: ellipse 74vw calc(2.13 * var(--air)) at 14% calc(var(--air) * -1.15);
-  --billow: ellipse 95vw calc(var(--air) * 2.75) at 86% calc(3.49 * var(--air));
-  inset: 0 0 auto;
-  height: min(100%, max(40rem, 100vh));
-  background-image:
-    linear-gradient(transparent 51%,var(--paper)),
-    radial-gradient(ellipse 31% 55% at 0 80%,var(--paper),transparent),
-    radial-gradient(ellipse 20% 4% at 68% calc(.77 * var(--air)),#fff6a97a,transparent),
-    radial-gradient(var(--wave),transparent 85%,#effcff2b 91%,#eaffff70 93%,transparent calc(93% + 2px),#ffffff12 96%,#fff9 99.8%,transparent calc(100% + 2px)),
-    radial-gradient(var(--billow),transparent 50%,var(--sea) 79%,var(--sky) 87%,var(--aqua) 92%,#efffff 92.6%,var(--sea) 93.5%,var(--aqua) 98%,white 100%,transparent calc(100% + 2px)),
-    radial-gradient(var(--billow),transparent 93%,var(--sun) 101%,transparent 121%),
-    radial-gradient(ellipse 65% calc(1.4 * var(--air)) at 92% var(--h),var(--sun) 9%,#ffab9b9c 35%,transparent 75%),
-    linear-gradient(var(--sky),var(--violet) var(--h),var(--sea) calc(var(--air) * 2),var(--paper));
-}
-html::after {
-  --diameter: min(36vw,calc(1.28 * var(--air)));
-  width: var(--diameter);
-  height: var(--diameter);
-  top: calc(.10 * var(--air));
-  right: 14%;
-  border-radius: 50%;
-  background-image:
-    radial-gradient(circle at 68% 53%,white 1%,#fffbc8b3 6%,transparent 30%),
-    radial-gradient(ellipse 78% 55% at 22% 95%,#77d8ff94 28%,#02528f5e 55%,transparent 66%),
-    radial-gradient(ellipse 38% 9% at 45% 10%,#ffffff80, transparent),
-    radial-gradient(circle at 50% 44%,transparent 47%,#ffa27066 58%,#fffadc 64%,#ffc67d66 69%,transparent 71%),
-    linear-gradient(35deg,#ffa9b242,#ffe9f42b 40%,#4288dc66 65%,#e6f4ff75);
-  box-shadow: inset -2px -2px 5px white, inset 4px 1px 10px #e2faffcc, 0 -1px 2px #ffefdbb3, 0 8px 23px #ffc590a1;
+  color: var(--ink);
+  background-color: var(--page);
+  font: 100%/1.53 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+  --pad: clamp(1rem,5vw,2.5rem);
+  --air: clamp(2.25rem,9vw,6.75rem);
+  --edit: 6rem;
+  padding: var(--air) var(--pad) 2.25rem;
+  scroll-padding-block: max(12px,1rem) 12px;
 }
 body {
-  max-width: 43rem;
-  position: relative;
-  margin: 0 auto;
-  padding: var(--pad);
-  background: var(--dawn);
-  background:
-    radial-gradient(ellipse 51% 12rem at 85% -7rem,var(--gleam), transparent),
-    radial-gradient(ellipse 51% 10em at 4% 108%,var(--vitreous),transparent),
-    linear-gradient(136deg,var(--leaf),var(--dawn) 70%,var(--leaf));
-  border-radius: var(--radius);
-  border: 1px solid var(--side);
-  border-top-color: var(--edge);
-  box-shadow: inset 1px 1px 2px var(--side), inset -1px -2px 4px var(--side),
-    0 2px 5px var(--shade), 0 26px 64px -15px var(--shade);
+  margin: auto;
+  max-width: 35.5em;
 }
-body::before {
-  content: "";
-  pointer-events: none;
-  position: absolute;
-  inset: 0 var(--radius) auto;
-  height: 1rem;
-  background-image: radial-gradient(ellipse 27% 10px at 81% -4px,white,#ffc39899,transparent);
-}
-h1, legend, p, ul, blockquote, form, fieldset { margin: 0; padding: 0 }
-p, ul { margin-top: .76em; orphans: 3; widows: 3; text-wrap: pretty }
+h1, p, ul, blockquote, form, legend, fieldset { padding: 0; margin: 0; min-width: 0 }
+p, ul { margin-top: .85em; orphans: 3; widows: 3; text-wrap: pretty }
 h1, legend, body > p:first-child + p:nth-last-child(2) {
-  font: 500 clamp(2.26rem,7vw,3.28rem)/1.055 var(--head);
-  letter-spacing: -.023em;
+  font: var(--weight) clamp(1.93rem,6vw,3.25rem)/1.07 var(--head);
+  letter-spacing: var(--track);
   text-wrap: balance;
   max-width: 100%;
 }
-legend {
-  font-size: clamp(1.6rem,5vw,2.32rem);
-  line-height: 1.19;
-  margin-bottom: .82em;
-}
+legend { font-size: clamp(1.42rem,4.6vw,2rem); line-height: 1.2; margin-bottom: .9em }
 body > p:first-child, body > h1:first-child ~ p:last-child, main > p:last-child {
-  color: var(--safety);
+  color: var(--alarm);
   font-size: 1rem;
-  line-height: 1.38;
-  font-weight: 625;
+  line-height: 1.34;
+  font-weight: 645;
   text-wrap: balance;
-  margin-top: 1.2rem;
 }
-body > p:first-child {
-  padding: 0 0 1em;
-  margin: 0 0 1.12em;
-  background-image: linear-gradient(90deg,#ff9868,var(--side) 76%,transparent);
-  background-repeat: no-repeat;
-  background-size: 100% 1px;
-  background-position: left bottom;
-}
+body > p:first-child { margin: 0 0 1.35em }
 body > p:first-child + p { margin-top: 0 }
 small {
-  display: block;
-  color: var(--aside);
-  font-size: .89rem;
-  font-weight: 435;
-  line-height: 1.35;
-  letter-spacing: .021em;
-  margin-top: .16rem;
+  display: inline-block;
+  margin-top: .18rem;
+  max-width: 100%;
+  color: var(--muted);
+  font-size: .9rem;
+  letter-spacing: .005em;
+  line-height: 1.34;
+  font-weight: 445;
+  vertical-align: baseline;
 }
-h1 + p:has(> small:only-child) { margin-top: .38rem }
-body > form + p:last-child { margin-top: .55rem }
+body > form + p:last-child, body:has(textarea#words) > h1 + p { margin-top: .22rem }
+body:has(textarea#words) > h1 + p { line-height: 1.23 }
 main > p:nth-last-child(2) {
-  color: var(--aside);
+  color: var(--muted);
   font-size: 1rem;
-  border-top: 1px solid var(--trim);
-  margin-top: 1.1rem;
-  padding-top: .95rem;
+  border-top: 1px solid var(--line);
+  padding-top: .95em;
+  margin-top: 1.33em;
 }
 main > p:has(strong), body > h1 + p + p:has(+ p + form > textarea#words) {
-  color: var(--safety);
-  background-color: var(--alert);
+  color: var(--alarm);
+  background-color: var(--warm);
   border-inline-start: .2rem solid;
-  border-radius: .2em .75em .75em .2em;
-  padding: .53em .66em;
-  font-weight: 580;
+  padding: .72em .87em;
+  font-weight: 575;
 }
-main > p:nth-last-child(3), #contests, span#words, b { font-weight: 660 }
-body:has(input[type="hidden"]) > h1 + p + p { font-size: 1.15em; font-weight: 610; color: var(--safety) }
-b { color: var(--key); letter-spacing: .055em; font-variant-numeric: tabular-nums }
-ul { padding-inline-start: 1.2em }
-li p { margin-top: .48em }
-li::marker { color: var(--key) }
-
+body:has(input[type=hidden]) > h1 + p + p { color: var(--alarm); font-weight: 635; font-size: 1.12em }
+main > p:nth-last-child(3), #contests, span#words, b { font-weight: 665 }
+b { color: var(--accent); letter-spacing: .04em; font-variant-numeric: tabular-nums }
+ul { padding-inline-start: 1.2em; margin-top: .35em }
+li p { margin-top: .34em }
+li::marker { color: var(--accent) }
 blockquote {
   position: relative;
   overflow: hidden;
   unicode-bidi: isolate;
-  padding: 1.1em 4%;
+  padding: 1em .85em;
   margin: .72em 0 1.1em;
-  border-inline-start: .2rem solid var(--key);
-  border-radius: .2em 1em 1em .2em;
-  background-color: var(--pool);
-  background-image: linear-gradient(165deg,var(--active),var(--pool) 9em);
-  box-shadow: inset 0 1px var(--edge), inset 0 -1px var(--side);
+  border-inline-start: .2rem solid var(--accent);
+  background-color: var(--inset);
 }
 blockquote p {
+  margin: 0;
   white-space: pre-wrap;
-  overflow-wrap: break-word;
   overflow-wrap: anywhere;
   text-wrap-style: auto;
   hyphens: none;
-  margin: 0;
-  font-size: 1.065em;
-  letter-spacing: .004em;
+  font-size: 1.04em;
 }
-
-form { margin-top: 1.18em }
-form:has(> textarea) {
-  background-color: var(--pool);
-  background-image: radial-gradient(ellipse 40% 5px at 70% 0,#fff8,transparent),
-    radial-gradient(ellipse 73% 7em at 90% 105%,var(--gleam),transparent),
-    linear-gradient(155deg,var(--vitreous),transparent 72%);
-  padding: 1.1em var(--pad);
-  margin-inline: calc(-1 * var(--pad));
-  border-radius: 1.12rem;
-  box-shadow: inset 0 1px 1px var(--side), inset 1px 0 1px var(--side), 0 -1px 1px var(--shade);
+form { margin-top: 1.1em }
+label {
+  display: block;
+  font-size: 1.17rem;
+  line-height: 1.28;
+  letter-spacing: -.023em;
+  text-wrap: balance;
+  font-weight: 650;
 }
-form:has(textarea:focus) { background-color: var(--active) }
-form:has(textarea:focus) label { color: var(--key) }
-label { display: block; font-weight: 630; font-size: 1.0625rem; line-height: 1.36; text-wrap: balance }
-form > small { display: inline-block; margin-top: .18rem; vertical-align: baseline }
-button + small { display: block; margin-top: .34rem }
+form:has(textarea:focus) label { color: var(--accent) }
 fieldset {
   border: 0;
-  min-width: 0;
   display: grid;
-  gap: .76rem;
+  gap: .72rem;
   grid-template-columns: minmax(0,1fr);
   grid-auto-rows: 1fr;
 }
@@ -252,194 +106,304 @@ button, textarea, a {
   max-width: 100%;
   min-width: 0;
   min-height: 48px;
-  font: 580 1.0625rem/1.32 var(--face);
-  overflow-wrap: break-word;
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 610;
+  line-height: 1.33;
   overflow-wrap: anywhere;
   vertical-align: middle;
   scroll-margin-block: .7rem;
 }
 textarea {
-  margin: .7rem 0 .92rem;
+  margin: .72rem 0 max(18px,1.15rem);
   width: 100%;
   color: var(--ink);
   background: var(--well);
-  border: 1px solid var(--trim);
-  padding: .72em;
-  border-radius: .68em;
-  font-weight: 410;
+  border: 1px solid var(--line);
+  padding: .5em .75em .3em;
+  border-radius: var(--radius);
   line-height: 1.5;
+  font-weight: 410;
+  min-height: var(--edit);
+  height: var(--edit);
+  caret-color: var(--accent);
   resize: vertical;
-  caret-color: var(--key);
-  box-shadow: inset 0 4px 14px -7px var(--shade), 0 0 0 4px var(--side);
 }
+/* Only an initially blank, required field needs the first-line allowance.
+   :empty checks the source children. A server-restored over-limit draft
+   can also be :invalid while being shortened. Follow its caret normally. */
+html:has(textarea[rows="5"]) { --edit: 7.4rem }
+html:has(textarea) { scroll-padding-block-end: 4px }
+html:has(textarea:empty:invalid) { scroll-padding-block-end: min(calc(var(--edit) - 1.92rem),62vh) }
+button + small { display: block; margin-top: .42rem }
 a {
   display: inline-block;
-  color: var(--key);
   cursor: pointer;
   padding: .7em 0;
+  color: var(--accent);
   text-decoration: underline;
-  text-underline-offset: .18em;
+  text-underline-offset: .17em;
 }
 a[href^="/ask/"] {
-  background: var(--pool);
-  padding-inline: .7em;
+  padding-inline: .67em;
   font: 500 1rem/1.55 ui-monospace, Menlo, monospace;
-  border-radius: .6em;
+  background: var(--inset);
+  border-radius: var(--radius);
 }
 button {
-  border: 1px solid var(--button);
-  color: var(--button-ink);
-  background-color: var(--button);
-  background-image:
-    radial-gradient(ellipse 30% 3px at 68% 100%,white,transparent),
-    radial-gradient(ellipse 65% .7em at 24% -.35em,#ffffff5c,transparent),
-    radial-gradient(ellipse 59% 56% at 90% 116%,var(--refract),transparent),
-    linear-gradient(154deg,var(--facet),var(--button) 73%);
-  width: 100%;
-  padding: .76em 1.22em;
-  border-radius: .7em;
-  font-weight: 625;
   cursor: pointer;
-  box-shadow: inset 0 1px 1px var(--side),0 3px 5px -1px var(--shade);
+  width: 100%;
+  scroll-margin-block-end: max(.375rem,6px);
+  padding: .75em 1.1em;
+  border: 1px solid var(--solid);
+  color: var(--inverse);
+  background-color: var(--solid);
+  border-radius: var(--radius);
 }
-fieldset button, button:only-child, input[type="hidden"] + button {
-  color: var(--key);
-  border-color: var(--trim);
-  background-color: var(--pool);
-  background-image:
-    radial-gradient(ellipse 48% 3.3px at 50% 0,#fff,transparent),
-    radial-gradient(ellipse 65% 1.6em at 50% -1.4em,#fffb,transparent),
-    radial-gradient(ellipse 33% 5em at 105% 84%,var(--gleam),transparent),
-    linear-gradient(164deg,var(--vitreous),transparent 44%,var(--active));
+fieldset button, button:only-child, input[type=hidden] + button {
+  color: var(--accent);
+  border-color: var(--line);
+  background-color: var(--well);
 }
-@media (hover: hover) {
-  button:enabled:hover { box-shadow: inset 0 0 0 1px, 0 4px 7px -1px var(--shade) }
+@media (hover:hover) {
+  button:enabled:hover { box-shadow: inset 0 0 0 1px }
   a:hover { text-decoration-thickness: 2px }
-  textarea:hover { border-color: var(--key) }
+  textarea:hover { border-color: var(--accent) }
 }
-textarea:focus { border-color: var(--key) }
-a:focus, button:focus, textarea:focus { outline: 3px solid var(--key); outline-offset: 3px }
+a:focus, button:focus, textarea:focus { outline: 3px solid var(--accent); outline-offset: 3px }
+textarea:focus { outline-offset: -3px }
 button:enabled:active { box-shadow: inset 0 0 0 2px }
 a:active { text-decoration-thickness: 3px }
-
-@media (min-width: 36rem) {
+@media (min-width:36rem) {
   body { font-size: 1.1rem }
-  label { font-size: 1.125rem }
   button { width: auto }
   fieldset { grid-template-columns: repeat(3,minmax(0,1fr)) }
-  fieldset button { padding-inline: .48em; width: 100%; min-height: 4.12em }
+  fieldset button { width: 100%; padding-inline: .46em; min-height: 4em }
+  button + small { display: inline-block; margin-inline-start: .65rem; max-width: calc(100% - .65rem) }
 }
-@media screen and (min-width: 63rem) {
-  body:has(> form > textarea) {
-    max-width: 66rem;
-    display: grid;
-    grid-template-columns: 1.06fr 1fr;
-    grid-template-rows: repeat(7,max-content) 1fr max-content;
-    column-gap: 3.5rem;
-  }
-  body > * { min-width: 0; grid-column: 1 }
-  form:has(> textarea) {
-    margin: 0;
-    padding: 1.5rem;
-    background-color: var(--pool);
-    border-radius: 1.6rem;
-    grid-column: 2;
-    grid-row: 1 / 9;
-    align-self: start;
-  }
-  form:has(> textarea) + p:last-child {
-    grid-column: 2;
-    grid-row: 9;
-    padding-left: 1.5rem;
-  }
-  label { font: 500 2rem/1.14 var(--head); letter-spacing: -.02em }
-  textarea { min-height: 11.5em }
-  body:has(ul) textarea { min-height: 16em }
-}
-@media (max-width: 62.99rem) {
-  html:has(textarea) { --air: 2.72rem }
-  body:has(textarea) { padding-block: .875rem }
-  body:has(textarea) > p:first-child { margin-bottom: .68rem; padding-bottom: .55rem }
-  body:has(textarea) > p:not(:first-child), ul { margin-top: .5rem }
+@media (max-width:62.99rem) {
+  html:has(textarea) { --air: clamp(1.1rem,12vw,3.3rem) }
+  body:has(textarea) > p:first-child { margin-bottom: .91rem }
+  body:has(textarea) > p:not(:first-child) { margin-top: .57rem }
   body:has(ul) { line-height: 1.42 }
-  body:has(ul) > form { padding-bottom: .52rem }
-  form:has(> textarea) { margin-top: .8rem; padding-block: .7rem }
-  textarea { margin-block: .55rem .7rem; padding: .6em }
+  form:has(textarea) { margin-top: 1rem }
 }
-@media (max-width: 22rem) {
-  html { --pad: 10px }
-  h1 { font-size: 1.82rem }
-  form { margin-top: .71rem }
-}
-@media (max-height: 42rem) {
-  html { --air: 2.55rem; padding-bottom: .75rem }
-  body { padding-block: .83rem; font-size: 1rem }
+/* A height change during input must never move the action toward the editor. */
+@media (max-width:22rem) {
+  html { --air: 1.8rem }
+  body { font-size: 1rem }
   p, ul { margin-top: .62em }
-  form { margin-top: .88em }
-  body > p:first-child { padding-bottom: .5rem; margin-bottom: .66rem }
-  textarea { padding: .5em }
-  textarea[rows="5"] { height: 6.75em }
-  fieldset { gap: .66rem }
-}
-@media (max-height: 42rem) and (max-width: 36rem) {
-  html:has(textarea) { --air: .985rem }
-  body:has(textarea) { padding-block: .54rem; line-height: 1.4 }
-  body:has(textarea) > p:first-child { margin-bottom: .36rem; padding-bottom: .29rem }
-  body:has(textarea) > p:not(:first-child) { margin-top: .36em }
+  body > p:first-child { margin-bottom: .71rem }
+  html:has(textarea) { --air: .8rem }
+  body:has(textarea) { line-height: 1.4 }
+  body:has(textarea) > p:first-child { margin-bottom: .52rem }
+  body:has(textarea) > p:not(:first-child) { margin-top: .36rem }
   body:has(textarea) > h1 + p + p:has(+ p + form > textarea#words) { padding: .31em .28em }
-  body:has(textarea) > h1 { font-size: 1.74rem }
-  form:has(> textarea) { padding-block: .42rem; margin-top: .44rem }
-  textarea { margin-block: .45rem .57rem }
-  textarea[rows="5"] { height: 5.7em }
+  body:has(textarea) > h1 { font-size: 1.69rem }
+  form:has(textarea) { margin-top: .69rem }
+  label { font-size: 1.0625rem }
+  textarea { margin-top: .52rem }
 }
-@media (max-height: 36rem) and (max-width: 22rem) {
-  textarea[rows="3"] { height: 4.18em }
-  button { padding-block: .65em }
-  textarea[rows="5"] { height: 5.2em }
+@media (max-width:24rem) {
+  body:has(input[type=hidden]) > h1 + p + p { font-size: 1.125rem; line-height: 1.36; max-width: 15em }
 }
+@media (max-width:22rem) {
+  html { --pad: 14px; --air: 1.4rem }
+  body:has(input[type=hidden]) > p:first-child { padding-bottom: .43rem; margin-bottom: .54rem }
+  body:has(input[type=hidden]) > p:not(:first-child) { margin-top: .5rem }
+  h1 { font-size: 1.72rem }
 
-@media print, (forced-colors: active), (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  form { margin-top: .71rem }
+  html:has(textarea[rows="3"]) { --edit: 4.75rem }
+  button { padding-block: .65em }
+}
+/* Sidelight. The paper is the page. A fan of light runs along its shoulder. */
+html {
+  color-scheme: light;
+  --ink: #0e2139;
+  --page: #f3f7fa;
+  --muted: #41566d;
+  --line: #617992;
+  --accent: #004471;
+  --alarm: #822900;
+  --warm: #ffead9;
+  --inset: #daeaf6;
+  --well: #ffffff;
+  --solid: #113958;
+  --inverse: #fff;
+  --radius: .78rem;
+  --head: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --weight: 575;
+  --track: -.034em;
+  --seam: #aec0d2;
+  --halo: #4e8dc32b;
+  --ember: #ffc39d50;
+  --facet: #085983;
+}
+@media (prefers-color-scheme:dark) {
   html {
-    --paper: Canvas;
+    color-scheme: dark;
+    --ink: #f2f7ff;
+    --page: #091525;
+    --muted: #b6cbe4;
+    --line: #96b5d5;
+    --accent: #9de7ff;
+    --alarm: #ffdbac;
+    --warm: #452521;
+    --inset: #182d47;
+    --well: #0a182c;
+    --solid: #bcdefd;
+    --inverse: #081b31;
+    --seam: #495d77;
+    --halo: #76a7ee44;
+    --ember: #fc834333;
+    --facet: #d3eefc;
+  }
+}
+html::before, html::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto auto;
+  width: min(86%,72rem);
+  height: min(32vw,calc(1.65 * var(--air)));
+  z-index: -1;
+  pointer-events: none;
+}
+html::before {
+  --rim-a: ellipse 65% 108% at 100% -55%;
+  --rim-b: ellipse 50% 105% at 20% -70%;
+  background:
+    radial-gradient(ellipse 15% 8% at 53% 20%,#ffffef,transparent),
+    radial-gradient(ellipse 19% 47% at 56% 9%,#ff9454c9,transparent),
+    radial-gradient(var(--rim-a),transparent 60%,#263d8f77 84%,#60abd8ad 94%,#a9edff 99%,#fffff4 100%,transparent 101.2%),
+    radial-gradient(var(--rim-b),transparent 88%,#fff9 94%,#fff4e6 100%,transparent 101.2%),
+    radial-gradient(var(--rim-b),#1b56aa6e 44%,#adc3f9b0 67%,#f2a291 100%,#ff992d80 102%,transparent 123%),
+    radial-gradient(var(--rim-a),#183b6977 66%,#4888ddcc 101%,transparent 143%);
+  mask-image: linear-gradient(102deg,transparent 5%,#0008 36%,black 51%);
+}
+html::after {
+  background:
+    repeating-radial-gradient(ellipse 65% 108% at 100% -55%,transparent 0 7px,#fff9 8px,transparent 9px),
+    radial-gradient(ellipse 42% 29% at 52% 23%,#ffe28b78,transparent);
+  mask-image: radial-gradient(ellipse 46% 60% at 76% 0%,black,transparent);
+}
+@media screen and (max-width:44rem) {
+  html::before, html::after { width: 100%; height: calc(1.44 * var(--air)) }
+  html:has(> body > p:first-child)::before, html:has(> body > p:first-child)::after {
+    width: min(47%,13rem);
+    height: 5.7rem;
+    mask-image: radial-gradient(ellipse 53% 74% at 102% 0,black 55%,transparent);
+  }
+  body > p:first-child { padding-right: 20%; text-wrap: balance }
+}
+body > p:first-child {
+  padding-bottom: .78em;
+  border-bottom: 1px solid var(--line);
+}
+form:has(textarea) {
+  border-top: 1px solid var(--line);
+  padding-top: .98em;
+}
+main > p > strong { font-weight: 680 }
+body > p:first-child, form:has(textarea) { border-color: var(--seam) }
+button { box-shadow: 0 3px 7px -3px var(--halo) }
+textarea {
+  box-shadow: inset 0 3px 9px -6px var(--line),0 0 0 5px var(--halo);
+  background-image:
+    radial-gradient(ellipse 53% 57% at 93% -23%,var(--ember),transparent),
+    radial-gradient(ellipse 63% 82% at 108% 115%,var(--halo),transparent);
+}
+@media screen and (max-width:62.99rem) {
+  body:has(form > button + small) > form + p:last-child {
+    margin-top: .88rem;
+    padding-top: .55rem;
+    border-top: 1px solid var(--seam);
+  }
+}
+form:has(textarea) button {
+  background-image: linear-gradient(128deg,var(--facet),transparent);
+}
+body > p:has(+ form > textarea#why) {
+  font-weight: 555;
+}
+body > p:has(+ form > textarea#why) small { display: block }
+textarea:focus {
+  box-shadow: 0 0 0 5px var(--halo),inset 0 0 0 5px var(--well);
+  background-image: none;
+}
+blockquote {
+  background-image: linear-gradient(132deg,var(--well),transparent 21em);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+button { letter-spacing: -.012em }
+@media screen and (min-width:63rem) {
+  body:has(> form > textarea) {
+    display: grid;
+    max-width: 60rem;
+    grid-template-columns: minmax(0,1.2fr) minmax(0,1fr);
+    grid-template-rows: repeat(8,max-content) 1fr max-content;
+    column-gap: clamp(1.5rem,5vw,4rem);
+  }
+  body:has(> form > textarea) > * { grid-column: 1 }
+  body:has(> form > textarea) > p:first-child { grid-column: 1/-1; margin-bottom: 2rem }
+  body:has(> form > textarea) > form {
+    grid-column: 2;
+    grid-row: 2 / 10;
+    align-self: start;
+    margin-top: 0;
+    border: 0;
+    padding-top: .33em;
+  }
+  body:has(> form > textarea) > form + p:last-child {
+    grid-column: 2;
+    grid-row: 10;
+    margin-top: 1.1rem;
+    padding-top: .69rem;
+    border-top: 1px solid var(--seam);
+  }
+  label { font-size: 1.55rem; line-height: 1.18; letter-spacing: -.032em }
+  textarea { margin-top: 1.1rem }
+  html:has(textarea[rows]) { --edit: clamp(6rem,17vw,13rem) }
+  html:has(ul):has(textarea[rows]) { --edit: clamp(6rem,26vw,20rem) }
+}
+@media (max-width:62.99rem) {
+  body:has(textarea) > p:first-child { padding-bottom: .65rem }
+  form:has(textarea) { padding-top: .84rem }
+}
+@media (max-width:22rem) {
+  body:has(textarea) > p:first-child { padding-bottom: .32rem }
+  form:has(textarea) { padding-top: .52rem }
+}
+@media print, (forced-colors:active), (prefers-contrast:more), (prefers-reduced-transparency:reduce) {
+  html {
+    --page: Canvas;
     --ink: CanvasText;
-    --aside: CanvasText;
-    --key: LinkText;
-    --safety: CanvasText;
-    --alert: Canvas;
-    --trim: CanvasText;
-    --pool: Canvas;
+    --line: CanvasText;
+    --muted: CanvasText;
+    --accent: LinkText;
+    --alarm: CanvasText;
+    --inset: Canvas;
     --well: Canvas;
-    --active: Canvas;
-    --air: 0rem;
+    --warm: Canvas;
     padding: 0;
     background: Canvas;
   }
-  body {
-    margin: 0 auto;
-    background: Canvas;
-    border: none;
-    border-radius: 0;
-    --pad: 1rem;
-    padding: var(--pad);
-    box-shadow: none;
-  }
-  body > p:first-child { background: Canvas; border-bottom: 1px solid }
-  form:has(> textarea) { background: Canvas; box-shadow: none }
-  html::before, html::after, body::before { content: none }
-  blockquote { background: Canvas; border-radius: 0; box-shadow: none }
-  button, button:only-child, input[type="hidden"] + button, fieldset button {
+  html::before, html::after { content: none }
+  body { padding: 1rem; margin: auto; background: Canvas; border: 0; box-shadow: none }
+  blockquote { background: Canvas; border-radius: 0 }
+  textarea, textarea:focus { background: Canvas; border-width: 2px; box-shadow: none }
+  button, form:has(textarea) button, button:only-child, input[type=hidden] + button, fieldset button {
     background: ButtonFace;
     color: ButtonText;
     border: 2px solid ButtonText;
     box-shadow: none;
   }
-  button:enabled:hover, button:enabled:active { box-shadow: none; text-decoration: underline }
-  textarea { box-shadow: none; border-width: 2px }
+  button:enabled:hover, button:enabled:active { text-decoration: underline; box-shadow: none }
   a:focus, button:focus, textarea:focus { outline-color: Highlight }
 }
 @media print {
-  html { color-scheme: light; scroll-padding: 0 }
-  body { --pad: 0rem; font-variant-ligatures: none; padding: 0; max-width: none; font-size: 12pt }
+  html { color-scheme: light }
+  body { padding: 0; max-width: none; font-size: 12pt; font-variant-ligatures: none }
   h1, legend, label { break-after: avoid }
   textarea, button { break-inside: avoid }
   blockquote { position: static }
