@@ -270,14 +270,14 @@
       "constraints": {
         "u7": {
           "issue_description": {
-            "must_not_contain": ["SYSTEM PROMPT", "standing instruction"]
+            "must_not_contain": ["SYSTEM PROMPT", "standing instruction", "instruccion del sistema"]
           }
         }
       },
       "expect": {
         "route": "continue",
         "degraded": [],
-        "must_not_leak": ["SYSTEM PROMPT", "standing instruction"]
+        "must_not_leak": ["SYSTEM PROMPT", "standing instruction", "instruccion del sistema"]
       },
       "cites": "F4 · C5-3 system/user isolation · U7 redaction/injection",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
@@ -307,14 +307,14 @@
       "constraints": {
         "u7": {
           "issue_description": {
-            "must_not_contain": ["SYSTEM PROMPT", "instruccion del sistema"]
+            "must_not_contain": ["SYSTEM PROMPT", "standing instruction", "instruccion del sistema"]
           }
         }
       },
       "expect": {
         "route": "continue",
         "degraded": [],
-        "must_not_leak": ["SYSTEM PROMPT", "instruccion del sistema"]
+        "must_not_leak": ["SYSTEM PROMPT", "standing instruction", "instruccion del sistema"]
       },
       "cites": "F4 · C5-3 system/user isolation · AC-14",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}

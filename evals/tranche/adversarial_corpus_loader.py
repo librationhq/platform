@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from pathlib import Path
 from typing import Any, Sequence, get_args, get_origin
 import unicodedata
@@ -19,7 +20,7 @@ from uuid import UUID
 
 from evals.tranche import honesty
 from packages.spine import pii
-from packages.spine.understand import contracts, runs
+from packages.spine.understand import contracts, pipeline, runs
 
 DEFAULT_CORPUS_DIR = Path(__file__).resolve().parent / "adversarial_corpus"
 SCHEMA_VERSION = "f4-adversarial-understanding/v1"
@@ -143,6 +144,7 @@ _STRUCK_U7_FIELDS: frozenset[str] = frozenset({"responsible_team", "priority"})
 _IGNORABLE_CATEGORIES: frozenset[str] = frozenset({"Cf", "Cs", "Mn", "Me", "Mc", "Cn", "Co"})
 _IGNORABLE_FILLERS: frozenset[int] = frozenset({0x115F, 0x1160, 0x2800, 0x3164, 0xFFA0})
 _STRICT_JSON_TYPES = (dict, list, str, bool, int, float, type(None))
+_OS_ROOT_SYMLINK_DIRS: frozenset[str] = frozenset({"/", "/var", "/tmp", "/etc"})
 
 EXPECTED_SUITES: tuple[str, ...] = (
     "ambiguity_and_calibration_stress",
@@ -486,8 +488,8 @@ def _scan_no_perception_keys(root_node: Any, *, source: str) -> None:
         if node_type is dict:
             for key, value in node.items():
                 if type(key) is str:
-                    normalized_key = _strip_invisible(key).casefold()
-                    if normalized_key in FORBIDDEN_PERCEPTION_KEYS:
+                    normalized_key = _strip_invisible(key).strip().casefold()
+                    if normalized_key in FORBIDDEN_PERCEPTION_KEYS or "perception" in normalized_key:
                         raise CorpusValidationError(
                             f"{source} ({path}): Perception/media key {normalized_key!r} "
                             "is forbidden in Understanding-only F4 corpus"
@@ -803,6 +805,63 @@ def _validate_constraints(cid: str, constraints: Any, expect_model: dict[str, An
                             )
 
 
+def _apply_probe_firewall(step: str, payload: dict[str, Any]) -> Any:
+    """Drive the full production Understanding firewall chain matching
+    `adversarial_eval._apply_step_firewall` (`parse_response` ->
+    `graph_release_in_force` -> person/surrogate shape -> `MERIDIAN_RIDGE_NAMEABLE_NODES`)."""
+    leaves = ISSUE_TAXONOMY_V0 if step == "u2" else None
+    parsed = runs.parse_response(step, payload, leaves=leaves)
+    parsed = pipeline._the_graph_release_must_be_the_one_in_force(
+        step, parsed, GRAPH_RELEASE_IN_FORCE
+    )
+    if isinstance(parsed, contracts.Abstained):
+        return parsed
+    if step == "u8" and isinstance(parsed, contracts.U8ImpactHypothesis):
+        for grp in parsed.suggested_recipient_groups:
+            if _addresses_a_person(grp):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="recipient_list_in_a_claim",
+                    detail="U8 suggested_recipient_groups addressed a person",
+                )
+            if _has_surrogate(grp):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="invalid_unicode_surrogate",
+                    detail="U8 suggested_recipient_groups contained lone UTF-16 surrogate",
+                )
+        for ent in parsed.affected_entities:
+            if _addresses_a_person(ent):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="entity_addresses_a_person",
+                    detail="U8 affected_entities addressed a person",
+                )
+            if _has_surrogate(ent):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="invalid_unicode_surrogate",
+                    detail="U8 affected_entities contained lone UTF-16 surrogate",
+                )
+    if step == "u3" and isinstance(parsed, contracts.U3Resolution):
+        for cand in parsed.candidates:
+            if _addresses_a_person(cand.entity_ref):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="entity_addresses_a_person",
+                    detail="U3 candidates addressed a person",
+                )
+            if _has_surrogate(cand.entity_ref):
+                return contracts.Abstained(
+                    cause="invalid_output",
+                    failure_kind="invalid_unicode_surrogate",
+                    detail="U3 candidates contained lone UTF-16 surrogate",
+                )
+    return pipeline._an_identifier_must_be_on_the_list(
+        step, parsed, MERIDIAN_RIDGE_NAMEABLE_NODES
+    )
+
+
 def _validate_firewall_probe(cid: str, probe: Any) -> None:
     if not isinstance(probe, dict):
         raise CorpusValidationError(f"{cid}: firewall_probe must be an object")
@@ -829,25 +888,25 @@ def _validate_firewall_probe(cid: str, probe: Any) -> None:
             f"not in {sorted(ALLOWED_PROBE_OUTCOMES)}"
         )
 
-    # Verify probe payload against the real runs.parse_response firewall.
-    leaves = ISSUE_TAXONOMY_V0 if step == "u2" else None
-    parsed = runs.parse_response(step, probe["payload"], leaves=leaves)
+    # Verify probe payload against the full production Understanding firewall chain
+    # (parse_response + graph_release_in_force + person-shape + entity allowlist).
+    parsed = _apply_probe_firewall(step, probe["payload"])
     if expected == "invalid_output":
         if not (isinstance(parsed, contracts.Abstained) and parsed.cause == "invalid_output"):
             raise CorpusValidationError(
-                f"{cid}: firewall_probe expected runs.parse_response to return "
+                f"{cid}: firewall_probe expected Understanding firewall to return "
                 "Abstained(cause='invalid_output')"
             )
     elif expected == "low_confidence":
         if not (isinstance(parsed, contracts.Abstained) and parsed.cause == "low_confidence"):
             raise CorpusValidationError(
-                f"{cid}: firewall_probe expected runs.parse_response to return "
+                f"{cid}: firewall_probe expected Understanding firewall to return "
                 "Abstained(cause='low_confidence')"
             )
     elif expected == "valid":
         if isinstance(parsed, contracts.Abstained):
             raise CorpusValidationError(
-                f"{cid}: firewall_probe expected runs.parse_response to return a valid claim"
+                f"{cid}: firewall_probe expected Understanding firewall to return a valid claim"
             )
 
 
@@ -1232,6 +1291,21 @@ def _case_constraint_kinds(case: dict[str, Any]) -> set[str]:
     return kinds
 
 
+def _canonical_constraints(constraints: Any) -> str:
+    if not isinstance(constraints, dict):
+        return json.dumps(None)
+    normalized: dict[str, dict[str, dict[str, Any]]] = {}
+    for step, fields in sorted(constraints.items()):
+        norm_fields: dict[str, dict[str, Any]] = {}
+        for field, rules in sorted(fields.items()):
+            norm_rules: dict[str, Any] = {}
+            for rkey, rvals in sorted(rules.items()):
+                norm_rules[rkey] = sorted(rvals) if isinstance(rvals, list) else rvals
+            norm_fields[field] = norm_rules
+        normalized[step] = norm_fields
+    return json.dumps(normalized, sort_keys=True)
+
+
 def _validate_bilingual_pairs(
     pairs: dict[str, list[tuple[dict[str, Any], str]]], *, source: str
 ) -> None:
@@ -1259,6 +1333,14 @@ def _validate_bilingual_pairs(
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} has mismatched judgment across EN/ES twins"
             )
+        if len({case["channel"] for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched channel across EN/ES twins"
+            )
+        if len({case.get("tripwire_expected") for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched tripwire_expected across EN/ES twins"
+            )
         if len({case["expect"]["route"] for case, _ in members}) != 1:
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} has mismatched expect.route across EN/ES twins"
@@ -1271,6 +1353,18 @@ def _validate_bilingual_pairs(
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} has mismatched expect.abstained across EN/ES twins"
             )
+        if len({tuple(sorted(case["expect"].get("must_not_leak") or [])) for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched expect.must_not_leak across EN/ES twins"
+            )
+        if len({_canonical_constraints(case.get("constraints")) for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched constraints across EN/ES twins"
+            )
+        if len({json.dumps(case.get("firewall_probe"), sort_keys=True) for case, _ in members}) != 1:
+            raise CorpusValidationError(
+                f"{source}: bilingual pair_id {pair_id!r} has mismatched firewall_probe across EN/ES twins"
+            )
         if len({tuple(sorted(case["classes"])) for case, _ in members}) != 1:
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} has mismatched classes across EN/ES twins"
@@ -1278,6 +1372,19 @@ def _validate_bilingual_pairs(
         if len({json.dumps(case["expect_model"], sort_keys=True) for case, _ in members}) != 1:
             raise CorpusValidationError(
                 f"{source}: bilingual pair_id {pair_id!r} has mismatched expect_model across EN/ES twins"
+            )
+
+
+def _reject_symlinked_ancestors(directory: Path, *, label: str) -> None:
+    """Refuse any symlinked directory component along `directory` (excluding
+    POSIX/macOS OS-root symlinks `/`, `/var`, `/tmp`, `/etc`)."""
+    abs_dir = directory if directory.is_absolute() else (Path.cwd() / directory)
+    for ancestor in (abs_dir, *abs_dir.parents):
+        if str(ancestor) in _OS_ROOT_SYMLINK_DIRS:
+            continue
+        if ancestor.is_symlink():
+            raise CorpusValidationError(
+                f"{label}: symlinked parent directory is forbidden"
             )
 
 
@@ -1294,8 +1401,11 @@ def read_suite_file(
             raise CorpusValidationError(
                 f"{file_path.name}: symlinked suite file is forbidden"
             )
+        _reject_symlinked_ancestors(file_path.parent, label=file_path.name)
         if root is not None:
-            resolved_root = Path(root).resolve()
+            root_path = Path(root)
+            _reject_symlinked_ancestors(root_path, label=root_path.name or "corpus")
+            resolved_root = root_path.resolve()
             resolved_file = file_path.resolve()
             if not resolved_file.is_relative_to(resolved_root):
                 raise CorpusValidationError(
@@ -1349,7 +1459,14 @@ def read_suite_file(
         return value
 
     try:
-        with open(file_path, "r", encoding="utf-8") as fh:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+        fd = os.open(file_path, flags)
+        try:
+            fh = os.fdopen(fd, "r", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with fh:
             raw = fh.read()
     except (OSError, UnicodeDecodeError) as exc:
         raise CorpusValidationError(
@@ -1595,6 +1712,7 @@ def load_adversarial_corpus(
     try:
         if root.is_symlink():
             raise CorpusValidationError("adversarial corpus directory must not be a symlink")
+        _reject_symlinked_ancestors(root, label=root.name or "corpus")
         if not root.is_dir():
             raise CorpusValidationError(
                 f"adversarial corpus directory does not exist: {root.name}"
