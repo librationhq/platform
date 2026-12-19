@@ -60,17 +60,25 @@
 .console .sebox .actrow > .wnote {
   max-width: 240px;
 }
+/* Keep the activation consequence in view when the signing button gains focus. */
+.console .sebox > .seform > .actrow > .signhold:focus-visible {
+  scroll-margin-block-end: max(32px, 8em);
+}
 .console .confirmstep > button {
   margin: 0;
   max-width: 100%;
   min-height: 44px;
 }
 
-/* Match the existing §5.1 act and lateral move in the other confirmations. */
-.console [aria-label="Record requests"] .confirmstep small {
+/* Use the same caption across confirmations, outside the filled button. */
+.console [aria-label="Record requests"] .confirmstep small,
+.console .sebox > .seform .confirmstep > small,
+.console [aria-label="Open appeals"] .confirmstep > small {
   font: 500 var(--fs-meta) / 1.6 var(--ui);
   color: var(--ink-soft);
 }
+
+/* Match the existing §5.1 act and lateral move in the other confirmations. */
 .console [aria-label="Record requests"] .confirmstep button {
   border-radius: var(--r-md);
 }
