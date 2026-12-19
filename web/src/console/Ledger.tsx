@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 
 import { sentence } from './lexicon'
 import { useConsoleRead } from './session'
+import { visibleOrFallback } from './visibleText'
 
 // THE LEDGER — SCREEN 4, the sealed-record read surface (DESIGN.md §5.7).
 //
@@ -341,8 +342,12 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
         if (r.ok) return r.json().catch(() => null)
         // One guarded reason reader for both existing authenticated reads.
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
-        throw new Error(detail || `the read failed (${r.status})`)
+        try {
+          const detail = typeof body?.detail === 'string' ? body.detail : null
+          throw new Error(detail || `the read failed (${r.status})`)
+        } catch (err) {
+          throw new Error(visibleOrFallback((err as Error).message, `the read failed (${r.status})`))
+        }
       })
       .then((body) => {
         if (!live || generation.current !== request) return

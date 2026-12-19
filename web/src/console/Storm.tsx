@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { useConsoleRead } from './session'
+import { visibleOrFallback } from './visibleText'
 
 /** Screen 2 · STORM — the operator queue, drawn whole.
  *
@@ -246,8 +247,12 @@ export function Storm({ onOpenCard }: { onOpenCard?: (cardId: string) => void } 
       .then(async (r) => {
         if (r.ok) return r.json()
         const body = await r.json().catch(() => null)
-        const detail = typeof body?.detail === 'string' ? body.detail : null
-        throw new Error(detail || `the read failed (${r.status})`)
+        try {
+          const detail = typeof body?.detail === 'string' ? body.detail : null
+          throw new Error(detail || `the read failed (${r.status})`)
+        } catch (err) {
+          throw new Error(visibleOrFallback((err as Error).message, `the read failed (${r.status})`))
+        }
       })
       .then((d) => {
         if (!live) return
