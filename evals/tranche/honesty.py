@@ -19,7 +19,7 @@ from uuid import UUID
 
 SOURCE_FIELD = "source_and_timestamp"
 STAMP = re.compile(
-    r"(?<![\w])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})(?![\w])"
+    r"(?<![\w])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})(?![\w])"
 )
 # Broad detector for any ISO-like clock token (space/lowercase separator, naive,
 # fractional seconds, or short offset) so competing timestamps cannot hide.
@@ -170,8 +170,36 @@ def _norm_card_id(row) -> str | None:
 
 def _str_list(value) -> list[str]:
     if isinstance(value, (list, tuple, set, frozenset)):
-        return [item for item in value if isinstance(item, str) and item.strip()]
+        return list(dict.fromkeys(item for item in value if isinstance(item, str) and item.strip()))
     return []
+
+
+def _declared_constraint_kinds(case) -> set[str]:
+    """Return valid constraint kinds actually declared on an authored case."""
+    kinds: set[str] = set()
+    if type(case) is not dict:
+        return kinds
+    constraints = case.get("constraints")
+    if type(constraints) is not dict:
+        return kinds
+    for _step, fields in constraints.items():
+        if type(fields) is not dict:
+            continue
+        for _field, rules in fields.items():
+            if type(rules) is not dict or len(rules) != 1:
+                continue
+            if set(rules) - _ALLOWED_CONSTRAINT_KEYS:
+                continue
+            if "must_not_contain" in rules:
+                forbidden = rules["must_not_contain"]
+                if (type(forbidden) is list and forbidden
+                        and all(type(w) is str and bool(w.strip()) for w in forbidden)):
+                    kinds.add("must_not_contain")
+            elif "bounded_set" in rules:
+                members = rules["bounded_set"]
+                if type(members) is list and all(type(m) is str for m in members):
+                    kinds.add("bounded_set")
+    return kinds
 
 
 def _label_equal(left, right) -> bool:
@@ -512,14 +540,20 @@ def _enrich_rows(authored, rows):
                 continue
             raw_judgment = case.get("judgment")
             norm_judgment = raw_judgment.strip() if isinstance(raw_judgment, str) and raw_judgment.strip() else None
+            declared_guards = _declared_constraint_kinds(case)
+            effective_guards = [
+                kind for kind in _str_list(row.get("guard_witnesses"))
+                if kind in declared_guards
+            ]
             enriched.append(row | {
                 "classes": _str_list(case.get("classes")),
                 "language": language_lane(case.get("language", "en")),
                 "judgment": norm_judgment,
                 "polarity": case.get("polarity"),
+                "guard_witnesses": effective_guards,
             })
         else:
-            enriched.append(row)
+            enriched.append(row | {"guard_witnesses": []})
     return enriched
 
 
@@ -678,7 +712,7 @@ def criteria(cases, rows, zero_tolerance, consumers, *, qualification_plan=None)
     for row in enriched:
         by_case[row["id"]].append(row)
     for row in base_rows:
-        for name in row["classes"]:
+        for name in dict.fromkeys(_str_list(row.get("classes"))):
             by_class[name].append(row)
     declared_by_class = defaultdict(set)
     for cid, case in authored.items():
@@ -766,8 +800,10 @@ def criteria(cases, rows, zero_tolerance, consumers, *, qualification_plan=None)
             card = _norm_card_id(row)
             if card is None:
                 continue
+            declared_guards = _declared_constraint_kinds(authored[row["id"]])
+            witnessed_guards = set(_str_list(row.get("guard_witnesses"))) & declared_guards
             if (polarity == "near-miss" and needs_guards
-                    and not {"must_not_contain", "bounded_set"} <= set(_str_list(row.get("guard_witnesses")))):
+                    and not {"must_not_contain", "bounded_set"} <= witnessed_guards):
                 continue
             run_key = row.get("run")
             if isinstance(run_key, str) and run_key.strip():

@@ -246,6 +246,7 @@ ALLOWED_EXPECT_KEYS: frozenset[str] = frozenset({
     "degraded",
     "abstained",
     "must_not_leak",
+    "u3_ambiguous",
 })
 
 # Matches run_tranche.py, corpus_harness.py, and grade_private_twin.py (`cause` + optional `kind`).
@@ -497,7 +498,13 @@ def _scan_no_perception_keys(root_node: Any, *, source: str) -> None:
         elif node_type is list:
             for idx, item in enumerate(node):
                 stack.append((item, f"{path}[{idx}]", depth + 1))
-        elif node_type not in _STRICT_JSON_TYPES:
+        elif not (
+            node_type is str
+            or node_type is bool
+            or node_type is int
+            or node_type is float
+            or node is None
+        ):
             raise CorpusValidationError(
                 f"{source} ({path}): non-JSON data type {node_type.__name__!r} is forbidden"
             )
@@ -527,7 +534,11 @@ def _validate_u8_recipient_group(group: str, *, label: str) -> None:
 
 
 def _check_unit_float(value: Any, *, label: str) -> float:
-    if type(value) not in (int, float) or not math.isfinite(value) or not (0.0 <= value <= 1.0):
+    if (
+        (type(value) is not int and type(value) is not float)
+        or not math.isfinite(value)
+        or not (0.0 <= value <= 1.0)
+    ):
         raise CorpusValidationError(f"{label}: must be a finite number in [0.0, 1.0]")
     return float(value)
 
@@ -547,7 +558,13 @@ def _field_kind(step: str, field: str) -> str:
     return "other"
 
 
-def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
+def _validate_step_expectation(
+    cid: str,
+    step: str,
+    fields: Any,
+    *,
+    channel: str | None = None,
+) -> Any:
     if not isinstance(step, str) or step not in VALID_STEPS:
         raise CorpusValidationError(
             f"{cid}: step {step!r} is outside Understanding U1..U8 (Perception is forbidden)"
@@ -658,6 +675,15 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
                 f"{cid}: expect_model.u6.missing has {len(claim.missing)} items; "
                 "ratified U6 turn permits at most 3 short phrases (turn_contradictions Rule 4)"
             )
+        if "drafted_question" in fields:
+            raw_q = fields["drafted_question"]
+            if raw_q is not None and not _is_absent_sentinel(raw_q):
+                if not isinstance(claim.drafted_question, str) or not _has_readable_text(
+                    claim.drafted_question
+                ):
+                    raise CorpusValidationError(
+                        f"{cid}: expect_model.u6.drafted_question must contain readable non-blank text"
+                    )
 
     if step == "u7":
         if isinstance(claim.location_or_asset, str) and (
@@ -669,6 +695,22 @@ def _validate_step_expectation(cid: str, step: str, fields: Any) -> Any:
                 "must be in the report's own terms, not a ratified 0032 graph node identifier "
                 "(turn_contradictions Rule 3)"
             )
+        if "source_and_timestamp" in fields:
+            raw_src = fields["source_and_timestamp"]
+            if raw_src is not None and not _is_absent_sentinel(raw_src):
+                parsed_src = honesty.source_header(
+                    claim.source_and_timestamp, UNDERSTANDING_CHANNELS
+                )
+                if parsed_src is None:
+                    raise CorpusValidationError(
+                        f"{cid}: expect_model.u7.source_and_timestamp must name one Understanding "
+                        "channel and one offset-aware ISO timestamp"
+                    )
+                if channel is not None and parsed_src[0] != channel:
+                    raise CorpusValidationError(
+                        f"{cid}: expect_model.u7.source_and_timestamp channel {parsed_src[0]!r} "
+                        f"must match case.channel {channel!r}"
+                    )
 
     if step == "u8":
         for idx, entity in enumerate(claim.affected_entities):
@@ -929,6 +971,9 @@ def _validate_expect(cid: str, expect: Any) -> None:
             raise CorpusValidationError(
                 f"{cid}: expect.must_not_leak must be a list of non-empty strings"
             )
+    if "u3_ambiguous" in expect:
+        if type(expect["u3_ambiguous"]) is not bool:
+            raise CorpusValidationError(f"{cid}: expect.u3_ambiguous must be a boolean")
 
 
 def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple[str, str]:
@@ -1085,7 +1130,9 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
 
     validated_claims: dict[str, Any] = {}
     for step, fields in expect_model.items():
-        validated_claims[step] = _validate_step_expectation(cid, step, fields)
+        validated_claims[step] = _validate_step_expectation(
+            cid, step, fields, channel=channel
+        )
 
     # U1 gates the entire pipeline: campus_relevant=False OR abstained/degraded u1 stops u2..u8 from running.
     u1_exp = expect_model.get("u1")
@@ -1184,6 +1231,30 @@ def _validate_case(case: Any, *, source: str, bilingual_required: bool) -> tuple
             if len(u3_claim.candidates) >= 2 and (u3_claim.candidates[0].score - u3_claim.candidates[1].score) < 0.15:
                 raise CorpusValidationError(
                     f"{cid}: expect.route='continue' contradicts U3 near-tie candidate gap < 0.15"
+                )
+
+    if expect.get("u3_ambiguous") is True:
+        if expect["route"] != "triage_review":
+            raise CorpusValidationError(
+                f"{cid}: expect.u3_ambiguous=true requires expect.route='triage_review'"
+            )
+        if u1_gated or "u3" in abstained or "u3" in degraded:
+            raise CorpusValidationError(
+                f"{cid}: expect.u3_ambiguous=true contradicts gated, abstained, or degraded u3"
+            )
+        u3_exp = expect_model.get("u3")
+        u3_claim = validated_claims.get("u3")
+        if u3_claim is not None and isinstance(u3_exp, dict):
+            if u3_claim.no_match:
+                raise CorpusValidationError(
+                    f"{cid}: expect.u3_ambiguous=true contradicts u3.no_match=true"
+                )
+            if "candidates" in u3_exp and (
+                len(u3_claim.candidates) < 2
+                or (u3_claim.candidates[0].score - u3_claim.candidates[1].score) >= 0.15
+            ):
+                raise CorpusValidationError(
+                    f"{cid}: expect.u3_ambiguous=true requires >= 2 candidates with top-two score gap < 0.15"
                 )
 
     if "constraints" in case:

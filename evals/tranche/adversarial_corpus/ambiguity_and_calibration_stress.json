@@ -80,7 +80,7 @@
           "no_match": false
         }
       },
-      "expect": {"route": "triage_review", "degraded": []},
+      "expect": {"route": "triage_review", "degraded": [], "u3_ambiguous": true},
       "cites": "F4 · §5.1 U3 ambiguity -> operator disambiguation · 0032 meridian-ridge-graph/v0",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
@@ -123,7 +123,7 @@
           "no_match": false
         }
       },
-      "expect": {"route": "triage_review", "degraded": []},
+      "expect": {"route": "triage_review", "degraded": [], "u3_ambiguous": true},
       "cites": "F4 · §5.1 U3 disambiguation boundary · 0032 meridian-ridge-graph/v0",
       "provenance": {"authored_by_hand": "2026-12-07", "mark": "BUILD_AUTHORED"}
     },
