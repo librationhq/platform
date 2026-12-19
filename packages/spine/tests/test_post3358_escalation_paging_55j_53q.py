@@ -682,6 +682,8 @@ class Issue3470SweepPagesPreArmValidationTest(unittest.TestCase):
                 return ({"minutes": 15},)
             if "FROM spine.oncall_contacts" in sql:
                 return ("oncall-55j", "seam")
+            if "FROM spine.tenants" in sql:
+                return None
             return []
 
         conn = _ScriptedConn(handler)
@@ -711,6 +713,8 @@ class Issue3470SweepPagesPreArmValidationTest(unittest.TestCase):
                         return ({"minutes": 15},)
                     if "FROM spine.oncall_contacts" in sql:
                         return ("oncall-55j", "seam")
+                    if "FROM spine.tenants" in sql:
+                        return None
                     return []
 
                 conn = _ScriptedConn(handler)

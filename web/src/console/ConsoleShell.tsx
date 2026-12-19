@@ -522,6 +522,199 @@ function since(iso: string | null): string {
   return `${Math.floor(hours / 24)}d ago`
 }
 
+// THE STOPPED-BEAT ALARM (0163), as `posture.py::BeatAlarm` serves it from
+// the gated `/api/console/beat-alarm`: facts the observer and the page lane
+// wrote. The rail decides no staleness and computes no threshold: the
+// observer decided the stop when it wrote the page. It reads at mount while
+// a seat stands (ruling 213, issue 534) and re-reads when the freeze switch
+// moves, so `held_by_send_freeze` never goes stale beside `Sends`.
+type BeatAlarm = {
+  page_id: string | null
+  raised_at: string | null
+  delivery: string | null
+  seat_ref: string | null
+  hold_scope?: string | null
+  acknowledged_by: string | null
+  acknowledged_at: string | null
+  observer_looked_at: string | null
+}
+
+// DRAFT (A6): operator words, unseated, listed for seating.
+const ALARM_DELIVERY: Record<string, (seat: string | null) => string> = {
+  handed_to_wire: (seat) => `handed to the wire for seat ${seat}`,
+  refused: (seat) => `the wire refused it for seat ${seat}`,
+  unknown: (seat) => `delivery to seat ${seat} is unknown`,
+  in_flight: (seat) => `being sent to seat ${seat}`,
+  held_by_send_freeze: () => 'held by the send freeze',
+  manual_required: () => 'manual follow-up required',
+  no_seat_set: () => 'not sent: no on-call seat is set',
+  not_yet_delivered: () => 'not sent yet: no delivery pass has reached it, or no seam is set',
+  no_delivery_attempt: () => 'no delivery attempt recorded',
+}
+
+/** DRAFT (A6) operator sentence for the alarm page, built only from its row
+ *  and its newest attempt. */
+function alarmSentence(a: BeatAlarm): string {
+  const said = a.delivery && Object.hasOwn(ALARM_DELIVERY, a.delivery)
+    ? ALARM_DELIVERY[a.delivery]
+    : undefined
+  const delivery = said
+    ? said(a.seat_ref)
+    : a.delivery == null && a.acknowledged_by
+      ? 'no delivery attempt recorded'
+      : 'delivery not read'
+  const ack = a.acknowledged_by
+    ? `acknowledged by ${a.acknowledged_by}`
+    : 'not yet acknowledged'
+  return `Stopped-beat page raised ${since(a.raised_at)}; ${delivery}; ${ack}.`
+}
+
+const BEAT_ALARM_KEYS = [
+  'page_id',
+  'raised_at',
+  'delivery',
+  'seat_ref',
+  'acknowledged_by',
+  'acknowledged_at',
+  'observer_looked_at',
+] as const
+
+const SEAT_REQUIRED_DELIVERIES = new Set([
+  'handed_to_wire',
+  'refused',
+  'unknown',
+  'in_flight',
+])
+
+function isNullableString(v: unknown): v is string | null {
+  return v === null || typeof v === 'string'
+}
+
+function isNonEmptyString(v: unknown): v is string {
+  return typeof v === 'string' && v.trim().length > 0
+}
+
+function isValidTimestamp(v: unknown): v is string {
+  return isNonEmptyString(v) && since(v) !== ''
+}
+
+function isBeatAlarm(v: unknown): v is BeatAlarm {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  for (const k of BEAT_ALARM_KEYS) {
+    if (!Object.hasOwn(o, k) || !isNullableString(o[k])) return false
+  }
+  const hasHoldScope = Object.hasOwn(o, 'hold_scope')
+  if (hasHoldScope && !isNullableString(o.hold_scope)) return false
+  if (o.observer_looked_at !== null && !isValidTimestamp(o.observer_looked_at)) {
+    return false
+  }
+  if (o.page_id === null) {
+    return (
+      o.raised_at === null &&
+      o.delivery === null &&
+      o.seat_ref === null &&
+      o.acknowledged_by === null &&
+      o.acknowledged_at === null &&
+      (!hasHoldScope || o.hold_scope === null)
+    )
+  }
+  if (!isNonEmptyString(o.page_id) || !isValidTimestamp(o.raised_at)) {
+    return false
+  }
+  const hasAckBy = o.acknowledged_by !== null
+  const hasAckAt = o.acknowledged_at !== null
+  if (hasAckBy !== hasAckAt) return false
+  if (hasAckBy && (!isNonEmptyString(o.acknowledged_by) || !isValidTimestamp(o.acknowledged_at))) {
+    return false
+  }
+  if (o.delivery === null) {
+    return hasAckBy && o.seat_ref === null
+  }
+  if (typeof o.delivery !== 'string' || !Object.hasOwn(ALARM_DELIVERY, o.delivery)) {
+    return false
+  }
+  if (SEAT_REQUIRED_DELIVERIES.has(o.delivery)) {
+    if (!isNonEmptyString(o.seat_ref)) return false
+  } else if (o.seat_ref !== null) {
+    return false
+  }
+  if (hasHoldScope && o.hold_scope !== null) {
+    if (o.delivery !== 'held_by_send_freeze') return false
+    if (o.hold_scope !== 'platform' && o.hold_scope !== 'campus') return false
+  }
+  return true
+}
+
+/** A read that failed, was refused or answered a malformed body says so in the
+ *  `Sends` row's own form (DON'T 6): "no alarm row" must only ever mean the
+ *  read answered with a valid BeatAlarm contract and no page exists. Gated by
+ *  `reading` + `useConsoleRead()` per ruling 213 (issue 534), and re-read on
+ *  freeze moves (`refreshKey`) and Dispatch acts (`useActed('dispatch')`). */
+function BeatAlarmRows({ reading, refreshKey, show = true }: {
+  reading: boolean; refreshKey?: string; show?: boolean
+}) {
+  const [alarm, setAlarm] = useState<BeatAlarm | null>(null)
+  const [unread, setUnread] = useState(false)
+  const read = useConsoleRead()
+  const [dispatchActed] = useActed('dispatch')
+  useEffect(() => {
+    if (!reading) {
+      setAlarm(null)
+      setUnread(false)
+      return
+    }
+    let live = true
+    read('/api/console/beat-alarm')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
+      .then((a) => {
+        if (!live) return
+        if (isBeatAlarm(a)) {
+          setUnread(false)
+          setAlarm(a)
+        } else {
+          setAlarm(null)
+          setUnread(true)
+        }
+      })
+      .catch(() => {
+        if (!live) return
+        setAlarm(null)
+        setUnread(true)
+      })
+    return () => { live = false }
+  }, [reading, read, refreshKey, dispatchActed])
+  if (!show) return null
+  if (unread) {
+    return (
+      <div className="kv">
+        {/* DRAFT (A6): the key word. */}
+        <span className="k">Beat alarm</span>
+        <span className="v warn">could not read</span>
+      </div>
+    )
+  }
+  if (!alarm) return null
+  return (
+    <>
+      {typeof alarm.page_id === 'string' && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Beat alarm</span>
+          <span className="v" title={alarm.acknowledged_at || alarm.raised_at || undefined}>{alarmSentence(alarm)}</span>
+        </div>
+      )}
+      {typeof alarm.observer_looked_at === 'string' && since(alarm.observer_looked_at) && (
+        <div className="kv">
+          {/* DRAFT (A6): the key word. */}
+          <span className="k">Observer looked</span>
+          <span className="v mono">{since(alarm.observer_looked_at)}</span>
+        </div>
+      )}
+    </>
+  )
+}
+
 /** THE HOLD THAT THROWS THE GRAVEST SWITCH (§5.8's motion, L504-507).
  *
  *  **3000ms, NOT THE 900ms SIGN-HOLD, AND THE DIFFERENCE IS THE DRAWING'S.**
@@ -812,6 +1005,7 @@ function ThisSeat(
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
   const [readRefused, setReadRefused] = useState<string | null>(null)
+  const [freezeMoves, setFreezeMoves] = useState(0)
   const read = useConsoleRead()
   const [acted, markActed] = useActed('send-posture')
 
@@ -995,6 +1189,15 @@ function ThisSeat(
                   )
                 : <span className="v">no heartbeat recorded</span>}
             </div>
+          </>
+        )}
+        <BeatAlarmRows
+          reading={reading}
+          show={Boolean(posture || unread)}
+          refreshKey={`${freezeMoves}:${acted}`}
+        />
+        {posture && (
+          <>
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
                 readouts, because the `Sends` row is where §5.8 says the
                 switch is reached from — and the strip it flips is in the
@@ -1009,7 +1212,10 @@ function ThisSeat(
             <FreezeSwitch
               posture={posture}
               seat={seat}
-              onMoved={setPosture}
+              onMoved={(next) => {
+                setPosture(next)
+                setFreezeMoves((n) => n + 1)
+              }}
               onSettled={markActed}
             />
           </>

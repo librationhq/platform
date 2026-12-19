@@ -90,7 +90,10 @@ from packages.spine.notify.serious_event import (
     SeriousEventError,
     validate_scope_zone,
 )
-from packages.spine.reasons import require_canonical_uuid
+from packages.spine.reasons import (
+    SQL_INVISIBLE_CHARS_REGEX,
+    require_canonical_uuid,
+)
 from packages.spine.tenancy import assert_session_tenant
 
 
@@ -137,7 +140,7 @@ def _read_snapshot(conn):
       ``TransactionStatus`` enum member, or any other live status (``INERROR``,
       ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
     """
-    if getattr(conn, "closed", None) is True:
+    if getattr(conn, "closed", None) is True or getattr(conn, "broken", None) is True:
         raise RuntimeError("posture read refused: connection is closed")
     info = getattr(conn, "info", None)
     if info is None or _PgTransactionStatus is None:
@@ -886,3 +889,350 @@ def read_serious_event_posture(
         ],
         this_seat=seat_scope,
     )
+
+
+class BeatAlarm(BaseModel):
+    """The stopped-beat alarm, as the rail may say it (0163). FACTS ONLY,
+    read from what the observer and the page lane wrote: when a `stopped_beat`
+    page was raised (an unanswered one first, then the newest, so an answered
+    page never hides one still standing), how far its delivery got, who
+    answered it, and when the observer last looked. **This read never decides how
+    long is too long**: the observer decided the stop, by its own policy,
+    when it wrote the page; this model has no threshold, no age and no
+    verdict. Every field is `None` when there is nothing to say.
+
+    `delivery` names the newest attempt's state, or, with no attempt on an
+    unacknowledged page, why none was made as far as the database can tell, in
+    the pass's own gate order: `manual_required` (automated SMS was suppressed
+    or closed out into `spine.page_deliveries.phase = 'manual_required'`),
+    `no_seat_set` (no `#3159`-eligible active non-shield operational seat on
+    the latest on-call roster revision), `held_by_send_freeze`, or
+    `not_yet_delivered` (no pass has reached it; a missing seam is not a
+    database fact, so it reads the same). An already-acknowledged page with no
+    attempt reports `"no_delivery_attempt"` rather than attributing current
+    roster or freeze state to a closed page.
+    `handed_to_wire` means the (fake) wire took it, never that anyone read
+    it (ruling 302)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    page_id: str | None = None
+    raised_at: datetime | None = None
+    delivery: Literal["handed_to_wire", "refused", "unknown", "in_flight",
+                      "held_by_send_freeze", "manual_required", "no_seat_set",
+                      "not_yet_delivered", "no_delivery_attempt"] | None = None
+    seat_ref: str | None = None
+    hold_scope: Literal["platform", "campus"] | None = None
+    acknowledged_by: str | None = None
+    acknowledged_at: datetime | None = None
+    observer_looked_at: datetime | None = None
+
+
+_DELIVERY = {"accepted": "handed_to_wire", "refused": "refused",
+             "unknown": "unknown", "submitting": "in_flight"}
+
+#: Issue #3159 operational seat eligibility over `spine.oncall_roster ro`:
+#: active operator of this campus (`spine.operators.active = true`) who does
+#: NOT hold any Ruling-140 shield role (`roles.SHIELD_SEATS`).
+_ELIGIBLE_ROSTER_SEAT_SQL = (
+    "EXISTS (SELECT 1 FROM spine.operators o "
+    "WHERE o.tenant_id = %(t)s AND o.handle = ro.seat_ref AND o.active) "
+    "AND ro.seat_ref NOT IN (" + roles.SHIELD_SEATS + ")"
+)
+
+#: Issue #3468 visible endpoint predicate matching
+#: `reasons.has_visible_character` and `page_delivery._deliver_due`
+#: (rejects empty strings, whitespace, control, and invisible Unicode chars,
+#: unlike 1-argument PostgreSQL `btrim()`).
+_VISIBLE_ENDPOINT_SQL = (
+    "regexp_replace(ro.endpoint, %(inv)s, '', 'g') <> ''"
+)
+
+#: Latest on-call roster revision (anchored by `slot = 'primary'`, matching
+#: `page_delivery._roster`) has an operational primary or backup seat with a
+#: visible, routable endpoint (`#3159`, `#3468`).
+_LATEST_ELIGIBLE_ROSTER_EXISTS = (
+    "WITH latest_primary AS ("
+    "  SELECT revision FROM spine.oncall_roster "
+    "  WHERE tenant_id = %(t)s AND slot = 'primary' "
+    "  ORDER BY revision DESC LIMIT 1"
+    ") "
+    "SELECT 1 FROM spine.oncall_roster ro "
+    "JOIN latest_primary lp ON ro.revision = lp.revision "
+    "WHERE ro.tenant_id = %(t)s "
+    "  AND ro.slot IN ('primary', 'backup') "
+    "  AND " + _VISIBLE_ENDPOINT_SQL + " "
+    "  AND " + _ELIGIBLE_ROSTER_SEAT_SQL + " "
+    "LIMIT 1"
+)
+
+#: Bound backup seat eligibility for a page already escalated into
+#: `spine.page_deliveries(phase = 'backup', roster_revision = %(rev)s)`:
+#: `page_delivery._deliver_due` delivers strictly to `(%(rev)s, 'backup')`
+#: and never falls back to `latest_primary` (`#3159`, `#3468`).
+_BOUND_BACKUP_ELIGIBLE_EXISTS = (
+    "SELECT 1 FROM spine.oncall_roster ro "
+    "WHERE ro.tenant_id = %(t)s "
+    "  AND ro.revision = %(rev)s "
+    "  AND ro.slot = 'backup' "
+    "  AND " + _VISIBLE_ENDPOINT_SQL + " "
+    "  AND " + _ELIGIBLE_ROSTER_SEAT_SQL + " "
+    "LIMIT 1"
+)
+
+#: Single atomic CTE for `INTRANS` callers (possibly `READ COMMITTED`),
+#: folding every table `read_beat_alarm` reads into ONE MVCC snapshot so
+#: concurrent delivery and freeze flips cannot tear `BeatAlarm` (#1188).
+_BEAT_ALARM_INTRANS_CTE = (
+    "WITH tenant_row AS ("
+    "  SELECT observer_looked_at FROM spine.tenants WHERE tenant_id = %(t)s"
+    "), "
+    "page_row AS ("
+    "  SELECT page_id, sent_at, acked_by, acked_at FROM spine.pages "
+    "  WHERE tenant_id = %(t)s AND subject_kind = 'stopped_beat' "
+    "  ORDER BY acked_at IS NOT NULL, sent_at DESC, page_id DESC LIMIT 1"
+    "), "
+    "attempt_row AS ("
+    "  SELECT a.state, r.seat_ref FROM spine.page_delivery_attempts a "
+    "  JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+    "    AND r.revision = a.roster_revision AND r.slot = a.slot "
+    "  WHERE a.tenant_id = %(t)s AND r.tenant_id = %(t)s "
+    "    AND a.page_id = (SELECT page_id FROM page_row) "
+    "  ORDER BY a.created_at DESC, (a.slot = 'backup') DESC, "
+    "    a.try_no DESC, a.attempt_id DESC LIMIT 1"
+    "), "
+    "delivery_row AS ("
+    "  SELECT CASE "
+    "    WHEN d.phase = 'backup' AND d.backup_deadline <= clock_timestamp() "
+    "      THEN 'manual_required' "
+    "    ELSE d.phase "
+    "  END AS phase, d.roster_revision "
+    "  FROM spine.page_deliveries d "
+    "  WHERE d.tenant_id = %(t)s "
+    "    AND d.page_id = (SELECT page_id FROM page_row) LIMIT 1"
+    "), "
+    "latest_primary AS ("
+    "  SELECT revision FROM spine.oncall_roster "
+    "  WHERE tenant_id = %(t)s AND slot = 'primary' "
+    "  ORDER BY revision DESC LIMIT 1"
+    "), "
+    "latest_eligible_seat AS ("
+    "  SELECT EXISTS ("
+    "    SELECT 1 FROM spine.oncall_roster ro "
+    "    JOIN latest_primary lp ON ro.revision = lp.revision "
+    "    WHERE ro.tenant_id = %(t)s "
+    "      AND ro.slot IN ('primary', 'backup') "
+    "      AND " + _VISIBLE_ENDPOINT_SQL + " "
+    "      AND " + _ELIGIBLE_ROSTER_SEAT_SQL +
+    "  ) AS has_seat"
+    "), "
+    "bound_backup_eligible AS ("
+    "  SELECT EXISTS ("
+    "    SELECT 1 FROM spine.oncall_roster ro "
+    "    WHERE ro.tenant_id = %(t)s "
+    "      AND ro.revision = (SELECT roster_revision FROM delivery_row) "
+    "      AND ro.slot = 'backup' "
+    "      AND " + _VISIBLE_ENDPOINT_SQL + " "
+    "      AND " + _ELIGIBLE_ROSTER_SEAT_SQL +
+    "  ) AS has_seat"
+    "), "
+    "eligible_seat AS ("
+    "  SELECT CASE "
+    "    WHEN (SELECT phase FROM delivery_row) = 'backup' "
+    "      THEN (SELECT has_seat FROM bound_backup_eligible) "
+    "    ELSE (SELECT has_seat FROM latest_eligible_seat) "
+    "  END AS has_seat"
+    "), "
+    "fence_row AS ("
+    "  SELECT " + _FENCE +
+    ") "
+    "SELECT "
+    "  (SELECT observer_looked_at FROM tenant_row) AS observer_looked_at, "
+    "  (SELECT page_id FROM page_row) AS page_id, "
+    "  (SELECT sent_at FROM page_row) AS sent_at, "
+    "  (SELECT acked_by FROM page_row) AS acked_by, "
+    "  (SELECT acked_at FROM page_row) AS acked_at, "
+    "  (SELECT state FROM attempt_row) AS attempt_state, "
+    "  (SELECT seat_ref FROM attempt_row) AS attempt_seat_ref, "
+    "  (SELECT phase FROM delivery_row) AS delivery_phase, "
+    "  (SELECT has_seat FROM eligible_seat) AS has_eligible_seat, "
+    "  (SELECT frozen_globally FROM fence_row) AS frozen_globally, "
+    "  (SELECT frozen_for_campus FROM fence_row) AS frozen_for_campus"
+)
+
+
+def _build_beat_alarm(
+    *,
+    observer_looked_at,
+    page,
+    attempt,
+    delivery_phase: str | None = None,
+    seat_set: bool = False,
+    frozen_globally: bool = False,
+    frozen_for_campus: bool = False,
+) -> BeatAlarm:
+    alarm = BeatAlarm(observer_looked_at=observer_looked_at)
+    if page is None:
+        return alarm
+    page_id, sent_at, acked_by, acked_at = page
+    update: dict[str, object] = {
+        "page_id": str(page_id),
+        "raised_at": sent_at,
+        "acknowledged_by": acked_by,
+        "acknowledged_at": acked_at,
+    }
+    if attempt is not None:
+        update.update(delivery=_DELIVERY[attempt[0]], seat_ref=attempt[1])
+    elif acked_at is not None:
+        update["delivery"] = "no_delivery_attempt"
+    elif delivery_phase == "manual_required":
+        update["delivery"] = "manual_required"
+    elif not seat_set:
+        update["delivery"] = "no_seat_set"
+    elif frozen_globally or frozen_for_campus:
+        update["delivery"] = "held_by_send_freeze"
+        update["hold_scope"] = "platform" if frozen_globally else "campus"
+    else:
+        update["delivery"] = "not_yet_delivered"
+    return alarm.model_copy(update=update)
+
+
+def read_beat_alarm(conn, *, tenant_id: str) -> BeatAlarm:
+    """The standing stopped-beat page, its newest attempt, and the observer's
+    last look. Read-only, from one REPEATABLE READ, READ ONLY snapshot on IDLE
+    connections (including `autocommit=True` callers such as `console_api`),
+    or one atomic CTE statement on `INTRANS` caller-owned transactions."""
+    if getattr(conn, "closed", None) is True or getattr(conn, "broken", None) is True:
+        raise RuntimeError("posture read refused: connection is closed")
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    use_tx = True
+    if info is not None and _PgTransactionStatus is not None:
+        if type(tx_status) is _PgTransactionStatus and tx_status is _TX_IDLE:
+            use_tx = True
+        elif type(tx_status) is _PgTransactionStatus and tx_status is _TX_INTRANS:
+            use_tx = False
+        else:
+            raise RuntimeError(
+                "posture read refused: connection transaction_status is "
+                f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
+            )
+    tid = _canonical_tenant_id(tenant_id)
+
+    def _run_tx(cur) -> BeatAlarm:
+        assert_session_tenant(cur, tid)
+        cur.execute("SELECT observer_looked_at FROM spine.tenants "
+                    "WHERE tenant_id = %(t)s", {"t": tid})
+        row = cur.fetchone()
+        observer_looked_at = row[0] if row else None
+        cur.execute(
+            "SELECT page_id, sent_at, acked_by, acked_at FROM spine.pages "
+            "WHERE tenant_id = %(t)s AND subject_kind = 'stopped_beat' "
+            "ORDER BY acked_at IS NOT NULL, sent_at DESC, page_id DESC LIMIT 1",
+            {"t": tid})
+        page = cur.fetchone()
+        if page is None:
+            return _build_beat_alarm(
+                observer_looked_at=observer_looked_at, page=None, attempt=None)
+        page_id, _sent_at, _acked_by, acked_at = page
+        cur.execute(
+            "SELECT a.state, r.seat_ref FROM spine.page_delivery_attempts a "
+            "JOIN spine.oncall_roster r ON r.tenant_id = a.tenant_id "
+            "  AND r.revision = a.roster_revision AND r.slot = a.slot "
+            "WHERE a.tenant_id = %(t)s AND r.tenant_id = %(t)s "
+            "  AND a.page_id = %(p)s ORDER BY a.created_at DESC, "
+            "  (a.slot = 'backup') DESC, a.try_no DESC, a.attempt_id DESC LIMIT 1",
+            {"t": tid, "p": page_id})
+        attempt = cur.fetchone()
+        delivery_phase = None
+        bound_revision = None
+        seat_set = False
+        frozen_globally = False
+        frozen_for_campus = False
+        if attempt is None and acked_at is None:
+            cur.execute(
+                "SELECT CASE "
+                "  WHEN phase = 'backup' AND backup_deadline <= clock_timestamp() "
+                "    THEN 'manual_required' "
+                "  ELSE phase "
+                "END, roster_revision "
+                "FROM spine.page_deliveries "
+                "WHERE tenant_id = %(t)s AND page_id = %(p)s LIMIT 1",
+                {"t": tid, "p": page_id})
+            delivery_row = cur.fetchone()
+            if delivery_row is not None:
+                delivery_phase = delivery_row[0]
+                bound_revision = delivery_row[1] if len(delivery_row) > 1 else None
+            if delivery_phase != "manual_required":
+                if delivery_phase == "backup":
+                    if bound_revision is not None:
+                        cur.execute(
+                            _BOUND_BACKUP_ELIGIBLE_EXISTS,
+                            {
+                                "t": tid,
+                                "rev": bound_revision,
+                                "inv": SQL_INVISIBLE_CHARS_REGEX,
+                            },
+                        )
+                        seat_set = cur.fetchone() is not None
+                    else:
+                        seat_set = False
+                else:
+                    cur.execute(
+                        _LATEST_ELIGIBLE_ROSTER_EXISTS,
+                        {"t": tid, "inv": SQL_INVISIBLE_CHARS_REGEX},
+                    )
+                    seat_set = cur.fetchone() is not None
+                cur.execute(f"SELECT {_FENCE}", {"t": tid})
+                frozen_globally, frozen_for_campus = cur.fetchone()
+        return _build_beat_alarm(
+            observer_looked_at=observer_looked_at,
+            page=page,
+            attempt=attempt,
+            delivery_phase=delivery_phase,
+            seat_set=seat_set,
+            frozen_globally=bool(frozen_globally),
+            frozen_for_campus=bool(frozen_for_campus),
+        )
+
+    if use_tx:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+                return _run_tx(cur)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tid)
+        cur.execute(
+            _BEAT_ALARM_INTRANS_CTE,
+            {"t": tid, "inv": SQL_INVISIBLE_CHARS_REGEX},
+        )
+        row = cur.fetchone()
+        if row is None:
+            return BeatAlarm()
+        (
+            observer_looked_at,
+            page_id,
+            sent_at,
+            acked_by,
+            acked_at,
+            attempt_state,
+            attempt_seat_ref,
+            delivery_phase,
+            has_eligible_seat,
+            frozen_globally,
+            frozen_for_campus,
+        ) = row
+        page = (page_id, sent_at, acked_by, acked_at) if page_id is not None else None
+        attempt = (
+            (attempt_state, attempt_seat_ref) if attempt_state is not None else None
+        )
+        return _build_beat_alarm(
+            observer_looked_at=observer_looked_at,
+            page=page,
+            attempt=attempt,
+            delivery_phase=delivery_phase,
+            seat_set=bool(has_eligible_seat),
+            frozen_globally=bool(frozen_globally),
+            frozen_for_campus=bool(frozen_for_campus),
+        )
