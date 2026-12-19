@@ -71,8 +71,7 @@ html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 
-  /* The two fixed surfaces meet along a crescent. The bright line on
-     each surface has a second, much finer reflection. */
+  /* One luminous curve, feathered at the horizon. */
   &::before, &::after {
     content: "";
     position: fixed;
@@ -80,36 +79,23 @@ html {
     z-index: -1;
     pointer-events: none;
   }
-
   &::before {
     background:
-      radial-gradient(ellipse 4.5% 1.3% at 15% 60%, var(--frost), transparent),
-      radial-gradient(ellipse 9% 6% at 15% 60%, var(--dawn), transparent),
-      radial-gradient(ellipse 16% 38% at -4% 66%, var(--sky), transparent),
-      radial-gradient(ellipse 23% 21% at 5% 68%, var(--ochre), transparent),
-      radial-gradient(ellipse 26% 51% at 103% 8%, var(--tide), transparent),
-      radial-gradient(ellipse 13% 43% at 86% 0, var(--sky), transparent),
-      radial-gradient(ellipse 45% 12% at 22% 94%, var(--tide), transparent),
-      radial-gradient(ellipse 68% 95% at 76% 102%,
-        var(--sky) 21%, var(--tide) 58%, var(--bay) 80%, var(--reef) 96%, var(--ice) 99.7%, var(--frost) 100%, transparent 107%),
-      radial-gradient(ellipse 79% 71% at 33% -8%,
-        var(--sky) 56%, var(--tide) 82%, var(--ochre) 97%, var(--dawn) 99.6%, var(--frost) 100%, transparent 104%),
-      radial-gradient(ellipse 56% 81% at 0 4%, var(--sky) 26%, var(--tide) 77%, transparent),
-      radial-gradient(ellipse 65% 52% at 95% 2%, var(--bay), transparent 79%),
-      radial-gradient(ellipse 60% 80% at -15% 101%, var(--tide) 20%, var(--bay) 65%, var(--reef) 87%, var(--sky));
+      radial-gradient(ellipse 41% 52% at 6% 83%, var(--sky) 26%, transparent),
+      radial-gradient(ellipse 37% 42% at 97% 98%, var(--sky) 10%, transparent),
+      radial-gradient(ellipse 20% 44% at 104% 60%, var(--tide), transparent),
+      radial-gradient(ellipse 74% 91% at 92% 116%,
+        var(--sky) 18%, var(--tide) 59%, var(--bay) 82%, var(--reef) 94%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 100.5%, color-mix(in srgb, var(--ochre) 67%, var(--tide)) 103%, transparent 117%),
+      radial-gradient(ellipse 47% 39% at 12% 21%, color-mix(in srgb, var(--ochre) 34%, transparent), transparent),
+      radial-gradient(ellipse 68% 79% at 68% 2%, var(--sky) 20%, var(--tide) 79%, var(--sky));
+    opacity: .85;
   }
-
   &::after {
-    --line: transparent calc(100% - .95px), var(--arc) 100%, transparent calc(100% + .75px);
+    --line: transparent calc(100% - .9px), var(--arc) 100%, transparent calc(100% + .8px);
     background:
-      radial-gradient(ellipse 68.2% 95.2% at 76% 102%, var(--line)),
-      radial-gradient(ellipse 66% 92% at 76% 102%, var(--line)),
-      radial-gradient(ellipse 64% 89% at 76% 102%, var(--line)),
-      radial-gradient(ellipse 58% 76% at 73% 94%, var(--line)),
-      radial-gradient(ellipse 79% 72% at 33% -8%, var(--line)),
-      radial-gradient(ellipse 76% 69% at 33% -8%, var(--line)),
-      radial-gradient(ellipse 68% 64% at 30% -6%, var(--line));
-    mask-image: linear-gradient(120deg, transparent, black 28%, #0004 61%, black);
+      radial-gradient(ellipse 72% 88% at 92% 116%, var(--line)),
+      radial-gradient(ellipse 71.5% 87% at 92% 116%, var(--line));
+    mask-image: linear-gradient(55deg, transparent, black 20%, #0004 44%, black);
   }
 
   font: 100%/1.5 system-ui, -apple-system, sans-serif;
@@ -128,20 +114,14 @@ html {
     background-color: var(--pane);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
-    border-block-color: var(--shine);
-    border-inline-start-color: var(--ridge);
+    border-top-color: var(--ridge);
     box-shadow:
-      inset 2px 2px 3px -2px var(--ice),
-      inset -2px -2px 3px -2px var(--frost),
-      inset 0 0 9px -3px var(--shine),
-      inset 4px 18px 35px -28px var(--ridge),
-      inset -8px 6px 14px -11px var(--flare),
-      inset -49px 69px 54px -86px var(--flare),
-      inset 65px -10px 75px -70px var(--wash),
-      inset 19px -65px 64px -66px var(--wash),
-      inset 4px -9px 11px -10px var(--ridge),
-      0 7px 15px -9px var(--shade),
-      0 28px 68px -25px var(--shade);
+      inset 0 1px 1px var(--shine),
+      inset -40px 50px 70px -76px var(--flare),
+      inset 45px -25px 65px -65px var(--wash),
+      inset 0 -20px 36px -33px var(--ridge),
+      0 15px 30px -17px var(--shade),
+      0 45px 72px -33px var(--shade);
   }
 
   p { margin: .8rem 0; text-wrap: pretty; }
@@ -156,7 +136,7 @@ html {
     color: var(--muted);
   }
   h1, legend {
-    font-weight: 390;
+    font-weight: 415;
     line-height: 1.12;
     letter-spacing: -.014em;
     text-wrap: balance;
@@ -236,7 +216,8 @@ html {
     border-end-end-radius: 8px;
     color: var(--ink);
     background-color: var(--well);
-    box-shadow: inset 0 5px 20px #00182c24, inset 0 1px 2px #03273f30, 0 1px var(--shine);
+    box-shadow: inset 0 2px 3px #00092830, inset 0 10px 24px -9px #00182c3d,
+      0 1px var(--shine), 0 3px 9px -6px var(--wash);
     resize: vertical;
     -webkit-text-fill-color: currentColor;
   }
@@ -276,9 +257,10 @@ html {
     cursor: pointer;
     color: var(--on-ready);
     background-color: var(--ready);
-    box-shadow: inset 0 2px 3px #ffffff72,
+    box-shadow: inset 0 1px 1px #ffffffad,
       inset 0 18px 20px -8px color-mix(in srgb, var(--ready), white 10%),
-      inset 0 -8px 11px -6px var(--wash),
+      inset 0 -5px 10px -4px var(--wash),
+      0 2px 3px -2px var(--shade),
       0 5px 19px -9px var(--wash);
   }
   button + small, label + small { margin-inline-start: .5em; }
@@ -293,30 +275,26 @@ html {
   }
   fieldset button { margin: .25rem .25rem .25rem 0; min-width: min(6rem, 100%); }
 
+  /* The text owns the height. Only the glint moves on writing focus. */
   :is(body:has(textarea) > h1, main > h1) {
     display: flex;
-    align-items: stretch;
+    align-items: center;
     justify-content: space-between;
-    gap: .18em;
+    gap: .12em;
 
     &::after {
       content: "";
       flex: none;
-      width: clamp(4.75rem, 17vw, 11rem);
-      margin: -.4em calc(-1 * var(--pad)) -.2em 0;
+      width: clamp(4.75rem, 15vw, 11rem);
+      height: 70px;
+      margin: -19px calc(-1 * var(--pad)) -19px 0;
       pointer-events: none;
       background:
-        radial-gradient(circle, var(--ridge) .6px, transparent .95px),
-        radial-gradient(circle at 65.5% 54.1%, var(--frost) 1.4px, var(--spark) 2.6px, transparent 8px),
-        radial-gradient(ellipse 98% 89% at 100% 118%, transparent 58%, var(--wash) 68%, var(--ridge) 77%, var(--ice) 79%, var(--frost) 80%, var(--dawn) 81%, var(--flare) 85%, transparent 93%),
-        radial-gradient(ellipse 90% 82% at 100% 119%, transparent 83%, var(--ridge) 84%, transparent 85%),
-        radial-gradient(ellipse 81% 69% at 100% 106%, transparent 84%, var(--ridge) 85%, transparent 86%);
-      background-repeat: repeat, no-repeat, no-repeat, no-repeat, no-repeat;
-      /* The point and underlying arc share a coordinate system. */
-      --layer: 120% 120%;
-      background-size: 5px 5px, var(--layer), var(--layer), var(--layer), var(--layer);
-      background-position: 0 0, 50% 50%, 50% 50%, 50% 50%, 50% 50%;
-      mask-image: radial-gradient(ellipse 92% 49% at 97% 50%, black 32%, transparent);
+        radial-gradient(circle, var(--frost) 1.35px, var(--spark) 2.25px, transparent 7px) right 22px top 21px / 18px 18px no-repeat,
+        radial-gradient(ellipse 110px 67px at 100% 94px, transparent 86%, var(--wash) 91%, var(--ridge) 98%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 101%, transparent 108%),
+        radial-gradient(ellipse 110px 67px at 100% 88px, transparent 98.5%, var(--ridge) 100%, transparent 101.5%),
+        radial-gradient(circle, var(--rim) .6px, transparent .85px) right / 5px 5px;
+      mask-image: radial-gradient(ellipse 69px 35px at 100% 50%, black 48%, transparent);
     }
   }
 
@@ -327,7 +305,11 @@ html {
     border-inline-start: 3px solid var(--edge);
   }
   body > p:last-child:has(> small:only-child) { margin-top: .875rem; }
-  main > p:nth-last-child(3) { text-wrap: balance; }
+  main > p:nth-last-child(3) { text-wrap: wrap; font-variant-numeric: tabular-nums; }
+  /* Keep the expiry date and time on separate lines on short measures. */
+  @container (width < 19em) {
+    main > p:nth-last-child(3) { max-inline-size: 20ch; }
+  }
   @media (max-width: 32rem) {
     form { margin-top: 1rem; padding-top: .875rem; }
     body > p:first-child { text-align: start; }
@@ -371,23 +353,23 @@ html {
 
   button:enabled:hover {
     border-color: currentColor;
-    box-shadow: inset 0 1px var(--shine), inset 0 0 12px var(--rim), 0 0 20px var(--rim);
+    box-shadow: inset 0 1px var(--shine), inset 0 -2px 9px var(--rim), 0 4px 15px -3px var(--rim);
   }
 
   button:enabled:active {
-    box-shadow: inset 0 3px 6px #08203740, 0 1px var(--shine);
+    box-shadow: inset 0 4px 8px -2px #03213675, inset 0 1px 2px #03213640, 0 1px var(--shine);
   }
 
   textarea:focus {
-    box-shadow: inset 0 4px 12px #00182c1c, 0 0 28px var(--rim);
+    box-shadow: inset 0 1px 2px #00182c22, 0 0 20px -1px var(--rim);
   }
 
   @media (prefers-reduced-motion: no-preference) {
     button, textarea { transition: box-shadow 160ms ease-out; }
-    body:has(textarea) > h1::after { transition: background-position 380ms cubic-bezier(.24,.75,.26,1); }
+    button:enabled:active { transition-duration: 70ms; }
+    body:has(textarea) > h1::after { transition: background-position 200ms ease-out; }
     body:has(textarea:focus) > h1::after {
-      --spark: #ff8a34;
-      background-position: 5px -5px, 29% 42%, 29% 42%, 53% 27%, 30% 44%;
+      background-position: right 16px top 20px, 0 0, 0 0, right;
     }
   }
   @media (max-width: 32rem) {
@@ -403,6 +385,7 @@ html {
   @media (max-width: 32rem) and (max-height: 42rem) {
     padding-top: .5rem;
     body { padding-block: .875rem; line-height: 1.42; }
+    body:has(> main):not(:has(blockquote)) { line-height: 1.5; }
     body > p:first-child { padding-bottom: .5rem; margin-bottom: .625rem; }
     form { margin-top: .625rem; padding-top: .625rem; }
     p { margin-block: .5rem; }
