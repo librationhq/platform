@@ -162,22 +162,14 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
             f"FAIL:\n{text}")
         self.assertIn("the attempt that yielded left a seal", text)
 
-    @unittest.expectedFailure
     def test_c_W4_catches_a_ONCE_GUARD_READ_BEFORE_A_LOCK_TAKEN_NOWAIT(self):
-        """OPEN, under a condition nobody has said we support: a record step
-        that takes the card NOWAIT (the product waits up to its 250 ms lock
-        timeout). W4 needs a pass of worker 1 that waited behind worker 0
-        and then went on; a worker that never waits gives none, and the run
-        ends "cannot judge". Here the card is taken NOWAIT and the
-        once-only guard reads the stored digest BEFORE the lock (G4): worker
-        1 reads before worker 0 commits and, the moment the card is free,
-        records the delta a second time. Main's W4 passes this product; this
-        head ends it "cannot judge". A pass of worker 1 whose reads run while
-        worker 0 is held and whose lock is taken only after worker 0's pass
-        has ended records twice with or without a wait, so W4 would FAIL it.
-        EXPECTED_FAILURE: #933, W4 gives a once-only guard read before the lock its FAIL even when the second worker never waits (a pass whose reads run while the first is held and whose lock follows the first's commit)
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/locking.py
+        """CURED (#933): a record step that takes the card NOWAIT (the product
+        waits up to its 250 ms lock timeout) and reads the once-only guard's
+        stored digest BEFORE the lock (G4): worker 1 reads before worker 0
+        commits and, the moment the card is free, records the delta a second
+        time. W4 now runs a third pass of worker 1 whose pre-lock reads execute
+        while worker 0 is still held and whose lock follows worker 0's commit,
+        so W4 FAILs this product even when worker 1 never waits.
         """
         source = textwrap.dedent(inspect.getsource(living_audience._observe))
         moves = (
