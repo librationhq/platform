@@ -682,7 +682,7 @@ SHA256 = r'[0-9a-f]{64}'
 def _coerce_exact_str(value: object) -> str:
     if type(value) is str:
         return value
-    if isinstance(value, str):
+    if issubclass(type(value), str):
         return str.__str__(value)
     try:
         rendered = str(value)
@@ -691,7 +691,7 @@ def _coerce_exact_str(value: object) -> str:
             name = type(value).__name__
         except Exception:
             return '<error>'
-        if isinstance(name, str):
+        if issubclass(type(name), str):
             raw_name = str.__str__(name)
             if raw_name:
                 return f'<{raw_name}>'
@@ -733,7 +733,7 @@ def format_oserror(exc: OSError) -> str:
         detail = exc.strerror
     except Exception:
         detail = None
-    if isinstance(detail, str):
+    if issubclass(type(detail), str):
         raw = str.__str__(detail)
         if raw:
             return shown(raw)
@@ -1221,7 +1221,10 @@ def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str
 
 
 def _get_ambient_str(environ: Mapping[str, str], key: str) -> str | None:
-    val = environ.get(key, _MISSING)
+    try:
+        val = environ.get(key, _MISSING)
+    except Exception:
+        raise ValueError(f'ambient {key} cannot be read from environment') from None
     if val is _MISSING:
         return None
     if type(val) is not str:

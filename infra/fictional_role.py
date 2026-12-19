@@ -59,23 +59,39 @@ def _validate_database_name(database: object) -> str:
     return database
 
 
+def _is_mock(obj: object) -> bool:
+    return issubclass(type(obj), _NonCallableMock)
+
+
 def _validate_connection_idle(conn: object) -> None:
     if conn is None:
         raise Refused("enable_fictional_role requires an open idle connection")
-    is_mock = isinstance(conn, _NonCallableMock)
-    closed = getattr(conn, "closed", _UNSET)
-    if closed is not False and not (is_mock and isinstance(closed, _NonCallableMock)):
+    is_mock = _is_mock(conn)
+    try:
+        closed = getattr(conn, "closed", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role requires an open connection") from None
+    if closed is not False and not (is_mock and _is_mock(closed)):
         raise Refused("enable_fictional_role requires an open connection")
-    broken = getattr(conn, "broken", _UNSET)
-    if broken is not False and not (is_mock and isinstance(broken, _NonCallableMock)):
+    try:
+        broken = getattr(conn, "broken", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role requires a healthy connection") from None
+    if broken is not False and not (is_mock and _is_mock(broken)):
         raise Refused("enable_fictional_role requires a healthy connection")
-    info = getattr(conn, "info", _UNSET)
+    try:
+        info = getattr(conn, "info", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role must start on an idle connection") from None
     if info is _UNSET or info is None:
         raise Refused("enable_fictional_role must start on an idle connection")
-    status = getattr(info, "transaction_status", _UNSET)
+    try:
+        status = getattr(info, "transaction_status", _UNSET)
+    except Exception:
+        raise Refused("enable_fictional_role must start on an idle connection") from None
     if status is psycopg.pq.TransactionStatus.IDLE:
         return
-    if is_mock and isinstance(info, _NonCallableMock) and isinstance(status, _NonCallableMock):
+    if is_mock and _is_mock(info) and _is_mock(status):
         return
     raise Refused("enable_fictional_role must start on an idle connection")
 
@@ -115,26 +131,31 @@ def enable_fictional_role(conn, *, database):
                AND datname <> current_database()
                AND has_database_privilege('spine_app', oid, 'CONNECT')
         """).fetchone()[0]
-        if reachable_other_dbs:
+        if reachable_other_dbs is not None:
             if type(reachable_other_dbs) is str:
-                formatted_dbs = _migrate.shown(reachable_other_dbs)
-            elif isinstance(reachable_other_dbs, (list, tuple)):
-                items = tuple(reachable_other_dbs)
-                if not all(type(name) is str for name in items):
+                if reachable_other_dbs:
+                    formatted_dbs = _migrate.shown(reachable_other_dbs)
                     raise Refused(
-                        "spine_app must not hold CONNECT on other databases "
-                        "(unreadable database list returned by server)"
+                        f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
+                        "revoke CONNECT from PUBLIC and spine_app on those databases first"
                     )
-                formatted_dbs = ", ".join(_migrate.shown(name) for name in items)
+            elif type(reachable_other_dbs) is list or type(reachable_other_dbs) is tuple:
+                if reachable_other_dbs:
+                    if not all(type(name) is str for name in reachable_other_dbs):
+                        raise Refused(
+                            "spine_app must not hold CONNECT on other databases "
+                            "(unreadable database list returned by server)"
+                        )
+                    formatted_dbs = ", ".join(_migrate.shown(name) for name in reachable_other_dbs)
+                    raise Refused(
+                        f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
+                        "revoke CONNECT from PUBLIC and spine_app on those databases first"
+                    )
             else:
                 raise Refused(
                     "spine_app must not hold CONNECT on other databases "
                     "(unreadable database list returned by server)"
                 )
-            raise Refused(
-                f"spine_app must not hold CONNECT on other databases ({formatted_dbs}); "
-                "revoke CONNECT from PUBLIC and spine_app on those databases first"
-            )
         conn.execute("LOCK TABLE spine.tenants IN ACCESS EXCLUSIVE MODE")
         if not conn.execute("""
             SELECT relrowsecurity AND relforcerowsecurity

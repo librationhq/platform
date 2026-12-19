@@ -1279,6 +1279,156 @@ class TestIssue3653ShownSubclassHostileExcAndReleaseBundleImport(unittest.TestCa
             with self.assertRaises(ValueError):
                 release_bundle.build(ROOT, corpus, 'fiction-1', exploding)  # type: ignore[arg-type]
 
+    def test_r2_mock_spoof_str_class_spoof_hostile_props_and_virtual_mapping(self):
+        # 1. [P1] @property __class__ -> NonCallableMock must NOT bypass _validate_connection_idle()
+        with self.subTest(case='mock_class_spoof_fictional_role'):
+            class _SpoofMockConn:
+                @property
+                def __class__(self):
+                    return mock.NonCallableMock
+
+                closed = True
+                broken = True
+                executed: list[str]
+
+                def __init__(self):
+                    self.executed = []
+                    self.info = _SpoofMockInfo()
+
+                def transaction(self):
+                    return contextlib.nullcontext()
+
+                def execute(self, sql, params=None):
+                    self.executed.append(sql)
+                    raise AssertionError('DDL must never execute on spoofed mock conn')
+
+            class _SpoofMockInfo:
+                @property
+                def __class__(self):
+                    return mock.NonCallableMock
+
+                transaction_status = fictional_role.psycopg.pq.TransactionStatus.INTRANS
+
+            conn = _SpoofMockConn()
+            with self.assertRaises(fictional_role.Refused):
+                fictional_role.enable_fictional_role(conn, database='fictional_db')
+            self.assertEqual(conn.executed, [])
+
+        # 2. [P1] @property __class__ -> str must NOT crash _coerce_exact_str / shown / format_oserror
+        with self.subTest(case='str_class_spoof_shown_and_format_oserror'):
+            class _SpoofStr:
+                @property
+                def __class__(self):
+                    return str
+
+                def __str__(self) -> str:
+                    return 'spoofed-ok'
+
+            rendered = infra_migrate.shown(_SpoofStr())
+            self.assertIs(type(rendered), str)
+            self.assertEqual(rendered, 'spoofed-ok')
+
+            class _HostileMetaSpoofStrName(type):
+                @property
+                def __name__(cls):
+                    return _SpoofStr()
+
+            class _ExplodingWithSpoofName(metaclass=_HostileMetaSpoofStrName):
+                def __str__(self) -> str:
+                    raise RuntimeError('boom')
+
+            rendered_meta = infra_migrate.shown(_ExplodingWithSpoofName())
+            self.assertIs(type(rendered_meta), str)
+            self.assertEqual(rendered_meta, '<error>')
+
+            err = OSError(errno.EIO, _SpoofStr())
+            formatted = infra_migrate.format_oserror(err)
+            self.assertIs(type(formatted), str)
+            self.assertEqual(formatted, 'I/O error')
+
+        # 3. [P2] Hostile connection properties & list/tuple subclass reachable_other_dbs -> Refused
+        with self.subTest(case='hostile_conn_properties_refused'):
+            for attr in ('closed', 'broken', 'info'):
+                class _BadPropConn:
+                    closed = False
+                    broken = False
+                    info = SimpleNamespace(transaction_status=fictional_role.psycopg.pq.TransactionStatus.IDLE)
+
+                setattr(_BadPropConn, attr, property(lambda self: (_ for _ in ()).throw(RuntimeError('boom'))))
+                with self.assertRaises(fictional_role.Refused):
+                    fictional_role.enable_fictional_role(_BadPropConn(), database='fictional_db')
+
+            class _BadStatusInfo:
+                @property
+                def transaction_status(self):
+                    raise RuntimeError('status boom')
+
+            bad_status_conn = SimpleNamespace(closed=False, broken=False, info=_BadStatusInfo())
+            with self.assertRaises(fictional_role.Refused):
+                fictional_role.enable_fictional_role(bad_status_conn, database='fictional_db')
+
+        with self.subTest(case='crashing_list_subclass_reachable_other_dbs'):
+            class _EvilList(list):
+                def __bool__(self) -> bool:
+                    raise RuntimeError('evil bool')
+
+                def __iter__(self):
+                    raise RuntimeError('evil iter')
+
+            class _StubFetch:
+                def __init__(self, row):
+                    self._row = row
+
+                def fetchone(self):
+                    return self._row
+
+            class _StubConn:
+                closed = False
+                broken = False
+                info = SimpleNamespace(transaction_status=fictional_role.psycopg.pq.TransactionStatus.IDLE)
+
+                def __init__(self):
+                    self._step = 0
+
+                def transaction(self):
+                    return contextlib.nullcontext()
+
+                def execute(self, sql, params=None):
+                    self._step += 1
+                    if self._step in (1, 2):
+                        return _StubFetch((True,))
+                    if self._step == 3:
+                        return _StubFetch((_EvilList(['other_db']),))
+                    raise AssertionError(f'unexpected step {self._step}')
+
+            with self.assertRaises(fictional_role.Refused):
+                fictional_role.enable_fictional_role(_StubConn(), database='fictional_db')
+
+        # 4. [P2] Virtual/malformed Mapping without .get() or crashing .get() -> ValueError
+        with self.subTest(case='virtual_mapping_missing_or_crashing_get'):
+            class _VirtualMappingNoGet:
+                pass
+
+            Mapping.register(_VirtualMappingNoGet)
+
+            class _CrashingGetMapping(Mapping):
+                def __getitem__(self, key):
+                    raise KeyError(key)
+
+                def __iter__(self):
+                    return iter(())
+
+                def __len__(self):
+                    return 0
+
+                def get(self, key, default=None):
+                    raise TypeError('crashing get')
+
+            dsn = 'postgresql://spine_owner@db.example.edu/fictional_db?sslmode=verify-full'
+            for bad_env in (_VirtualMappingNoGet(), _CrashingGetMapping()):
+                with self.assertRaises(ValueError):
+                    infra_migrate.prepare_pg_env(dsn, bad_env)  # type: ignore[arg-type]
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
