@@ -1041,16 +1041,25 @@ class Issue3435TenancySnapshotAndTearsTest(unittest.TestCase):
                                 _release_in_force(cur, bad_tid)
                     self.assertEqual(conn.executed, [])
 
-        # 2. Unset GUC / wrong tenant + bad tenant_id & hostile secondary args -> tenancy first
-        for label, sess_tid, want_phrase in (
-            ("unset_guc", None, "app.tenant_id"),
-            ("wrong_tenant", TENANT_B, "session's tenant"),
+        # 2. Unset GUC fails tenancy BEFORE touching raw tenant_id; on a set
+        #    wrong-tenant session, canonical tenant_id fails tenancy mismatch
+        #    and malformed/urn:uuid tenant_id fails value-free UUID validation
+        #    (#3595) — all strictly BEFORE secondary input validation.
+        for label, sess_tid in (
+            ("unset_guc", None),
+            ("wrong_tenant", TENANT_B),
         ):
             for tid_case, tid_val in (
                 ("canonical_T1", TENANT_A),
                 ("urn_uuid_T1", f"urn:uuid:{TENANT_A}"),
                 ("malformed", "not-a-uuid"),
             ):
+                if sess_tid is None:
+                    want_phrase = "app.tenant_id"
+                elif tid_case == "canonical_T1":
+                    want_phrase = "session's tenant"
+                else:
+                    want_phrase = "valid UUID"
                 with self.subTest(case=label, tenant=tid_case):
                     conn = _FakeGraphConn(tenant_id=sess_tid, autocommit=False)
                     with conn.cursor() as cur:
@@ -1065,6 +1074,8 @@ class Issue3435TenancySnapshotAndTearsTest(unittest.TestCase):
                                 now=_EvilNow(2026, 8, 3, 9, 0, tzinfo=timezone.utc),
                             )
                     self.assertIn(want_phrase, str(caught.exception))
+                    if tid_case != "canonical_T1":
+                        self.assertNotIn(tid_val, str(caught.exception))
                     self.assertEqual(conn.info.transaction_status, TransactionStatus.IDLE)
                     self.assertTrue(conn.saw_repeatable_read_ro)
                     self.assertEqual(conn.tx_rollbacks, 1)
@@ -1077,6 +1088,8 @@ class Issue3435TenancySnapshotAndTearsTest(unittest.TestCase):
                         with self.assertRaises(ValueError) as caught_rel:
                             _release_in_force(cur, tid_val)
                     self.assertIn(want_phrase, str(caught_rel.exception))
+                    if tid_case != "canonical_T1":
+                        self.assertNotIn(tid_val, str(caught_rel.exception))
                     self.assertEqual(conn_rel.info.transaction_status, TransactionStatus.IDLE)
                     self.assertFalse(
                         any("from graph." in sql.lower() for sql, _ in conn_rel.executed)
