@@ -170,13 +170,21 @@ class _StrictAuthorityConn:
         self.autocommit = True
         self.closed = False
         self.info = SimpleNamespace(transaction_status=_tx_idle())
+        self._tx_depth = 0
 
     def transaction(self):
+        conn = self
+
         class _Tx:
             def __enter__(self_tx):
+                conn._tx_depth += 1
+                conn.info.transaction_status = _tx_intrans()
                 return self_tx
 
             def __exit__(self_tx, exc_type, exc, tb):
+                conn._tx_depth -= 1
+                if conn._tx_depth == 0:
+                    conn.info.transaction_status = _tx_idle()
                 return False
 
         return _Tx()

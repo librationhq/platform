@@ -153,34 +153,48 @@ def _require_zone(zone: str | None) -> str | None:
     return zone
 
 
+def _is_truthy_bool_or_int(val: object) -> bool:
+    """True when `val` is a truthy exact ``bool`` or ``int`` (e.g. ``True`` or
+    psycopg2-style ``1``), while remaining compatible with minimal fakes and
+    ``MagicMock`` doubles."""
+    return (type(val) is bool or type(val) is int) and bool(val)
+
+
 @contextmanager
 def _read_snapshot(conn):
-    """Run a role read without leaking an open transaction (#3296).
+    """Run a role read in one atomic snapshot without leaking an open
+    transaction (#3296, #3486).
 
-    - ``autocommit=False`` + ``IDLE``: enters a ``REPEATABLE READ, READ ONLY``
-      transaction via ``conn.transaction()``, returning ``conn`` cleanly to
-      ``IDLE`` on both normal return and exception.
-    - ``INTRANS`` (caller-owned transaction) or ``autocommit=True``: runs
-      directly on ``conn`` without nesting ``BEGIN`` or ``SET TRANSACTION``.
+    - ``IDLE`` (both ``autocommit=False`` and ``autocommit=True``): enters a
+      ``REPEATABLE READ, READ ONLY`` transaction via ``conn.transaction()``,
+      returning ``conn`` cleanly to ``IDLE`` on both normal return and
+      exception.
+    - ``INTRANS`` (caller-owned transaction): runs directly on ``conn``
+      without nesting ``BEGIN`` or ``SET TRANSACTION``.
     - Offline test doubles/mocks without a live ``TransactionStatus`` enum:
       runs directly on ``conn``.
-    - Closed connections or any other live psycopg status (``INERROR``,
-      ``ACTIVE``, ``UNKNOWN``): fails closed with ``RuntimeError``.
+    - Closed/broken connections or any other live psycopg status
+      (``INERROR``, ``ACTIVE``, ``UNKNOWN``): fails closed with
+      ``RuntimeError``.
     """
-    if getattr(conn, "closed", False) is True:
+    if _is_truthy_bool_or_int(getattr(conn, "closed", False)):
         raise RuntimeError("roles read refused: connection is closed")
+    if _is_truthy_bool_or_int(getattr(conn, "broken", False)):
+        raise RuntimeError("roles read refused: connection is broken")
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None)
+    if type(tx_status) is int and tx_status not in (0, 2):
+        raise RuntimeError(
+            f"roles read refused: connection transaction_status is "
+            f"{tx_status!r} (expected IDLE or INTRANS)"
+        )
     if (
         _PgTransactionStatus is None
         or not isinstance(tx_status, _PgTransactionStatus)
     ):
         yield
         return
-    if tx_status == _TX_IDLE:
-        if getattr(conn, "autocommit", False) is True:
-            yield
-            return
+    if tx_status is _TX_IDLE:
         with conn.transaction():
             with conn.cursor() as cur:
                 cur.execute(
@@ -188,7 +202,7 @@ def _read_snapshot(conn):
                 )
             yield
         return
-    if tx_status == _TX_INTRANS:
+    if tx_status is _TX_INTRANS:
         yield
         return
     raise RuntimeError(
@@ -239,6 +253,14 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
     """
     tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
+    if type(lock_row) is not bool:
+        raise ValueError(
+            f"lock_row must be an exact bool, got {type(lock_row).__name__}"
+        )
+    if type(lock_roles) is not bool:
+        raise ValueError(
+            f"lock_roles must be an exact bool, got {type(lock_roles).__name__}"
+        )
     handle = _require_handle(handle)
     if lock_row or lock_roles:
         cur.execute("SHOW transaction_isolation")
@@ -271,7 +293,7 @@ def require_active_non_shield_operator(cur, tenant_id: str, handle: str, *,
 
 def _known(role: str) -> str:
     if type(role) is not str or role not in _ROLES:
-        raise ValueError(f"{role!r} is not one of the four roles {_ROLES}: "
+        raise ValueError(f"role is not one of the four roles {_ROLES}: "
                          "an unknown role is refused, never answered as "
                          "nobody holding it")
     return role
