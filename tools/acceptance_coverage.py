@@ -2,7 +2,7 @@
 
 Two-stage architecture:
   Stage 1 — Pure-AST + token static scanner (zero in-process importlib):
-    Scans <tree>/packages/spine/tests/test_*.py for "# acceptance-floor: AC-N
+    Scans <tree>/packages/spine/tests/test*.py for "# acceptance-floor: AC-N
     functional|measurement" comments immediately before unittest test methods
     (or their decorator blocks). Rejects malformed/orphan markers, duplicate or
     shadowed class/method definitions, static skip/expectedFailure decorators,
@@ -39,15 +39,19 @@ import argparse
 import ast
 from dataclasses import dataclass
 import dis
+import errno
 import hashlib
 import importlib
 import inspect
 import io
 import json
+import math
 import os
 from pathlib import Path
 import re
+import secrets
 import select
+import stat
 import subprocess
 import sys
 import tempfile
@@ -62,7 +66,7 @@ ISSUES = dict(enumerate((576, 587, 588, 589, 577, 581, 590, 591,
                          582, 583, 584, 592, 593, 594, 595, 596), 1))
 MARKER_CANDIDATE = re.compile(r"^#\s*acceptance-floor\b", re.IGNORECASE)
 MARKER = re.compile(r"^# acceptance-floor: AC-([1-9]\d*) (functional|measurement)$")
-SUITE_GLOB = "test_*.py"
+SUITE_GLOB = "test*.py"
 TEST_PREFIX = unittest.TestLoader.testMethodPrefix
 STATIC_SKIP_DECORATORS = frozenset({"skip", "skipIf", "skipUnless", "expectedFailure"})
 STATIC_SKIP_NAMES = frozenset({"skipTest", "SkipTest"})
@@ -348,8 +352,144 @@ def scan_tree(tree: Path) -> list[AnnotatedMethod]:
     return annotated
 
 
+_SYMLINK_OPEN_ERRNOS = frozenset({
+    errno.ELOOP,
+    errno.ENOTDIR,
+    getattr(errno, "EMLINK", errno.ELOOP),
+})
+
+
+def _open_parent_dir_fd(path: Path, *, create_parents: bool = False) -> tuple[int, str]:
+    raw_str = os.fspath(path)
+    if not raw_str:
+        raise ValueError("Path must not be empty")
+    raw = Path(raw_str)
+    is_abs = raw.is_absolute()
+    parts = list(raw.parts[1:] if is_abs else raw.parts)
+    if not parts:
+        raise ValueError(f"Path has no target filename: {path}")
+    basename = parts[-1]
+    if basename in ("", ".", ".."):
+        raise ValueError(f"Refusing non-file path target: {path}")
+    parent_parts = parts[:-1]
+    if create_parents and ".." in parent_parts:
+        raise ValueError(f"Refusing parent traversal ('..') when creating directories: {path}")
+
+    dir_access = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+    dir_flags = dir_access | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    cur_fd = os.open("/" if is_abs else ".", dir_access | getattr(os, "O_DIRECTORY", 0))
+    try:
+        for idx, part in enumerate(parent_parts):
+            if part == ".":
+                continue
+            try:
+                next_fd = os.open(part, dir_flags, dir_fd=cur_fd)
+            except FileNotFoundError:
+                if not create_parents:
+                    raise
+                try:
+                    os.mkdir(part, 0o777, dir_fd=cur_fd)
+                except FileExistsError:
+                    pass
+                try:
+                    next_fd = os.open(part, dir_flags, dir_fd=cur_fd)
+                except OSError as exc:
+                    if exc.errno in _SYMLINK_OPEN_ERRNOS:
+                        raise ValueError(f"Refusing symlink or non-directory ancestor: {path}") from exc
+                    raise
+            except OSError as exc:
+                if (
+                    exc.errno in _SYMLINK_OPEN_ERRNOS
+                    and sys.platform == "darwin"
+                    and is_abs
+                    and idx == 0
+                    and part in {"var", "tmp", "etc"}
+                ):
+                    try:
+                        link_target = os.readlink(part, dir_fd=cur_fd)
+                    except OSError:
+                        link_target = ""
+                    if link_target == f"private/{part}":
+                        priv_fd = os.open("private", dir_flags, dir_fd=cur_fd)
+                        try:
+                            next_fd = os.open(part, dir_flags, dir_fd=priv_fd)
+                        finally:
+                            os.close(priv_fd)
+                    else:
+                        raise ValueError(f"Refusing symlink path component: {path}") from exc
+                elif exc.errno in _SYMLINK_OPEN_ERRNOS:
+                    raise ValueError(f"Refusing symlink or non-directory ancestor: {path}") from exc
+                else:
+                    raise
+            if not stat.S_ISDIR(os.fstat(next_fd).st_mode):
+                os.close(next_fd)
+                raise ValueError(f"Refusing non-directory ancestor: {path}")
+            os.close(cur_fd)
+            cur_fd = next_fd
+        return cur_fd, basename
+    except BaseException:
+        os.close(cur_fd)
+        raise
+
+
+def _read_text_no_symlink(path: Path) -> str:
+    parent_fd, basename = _open_parent_dir_fd(Path(path), create_parents=False)
+    try:
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
+        try:
+            fd = os.open(basename, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            if exc.errno in _SYMLINK_OPEN_ERRNOS:
+                raise ValueError(f"Refusing symlink target: {path}") from exc
+            raise
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise ValueError(f"Refusing non-regular file: {path}")
+            with os.fdopen(fd, "r", encoding="utf-8") as handle:
+                fd = -1
+                return handle.read()
+        finally:
+            if fd >= 0:
+                os.close(fd)
+    finally:
+        os.close(parent_fd)
+
+
+def _reject_json_constant(token: str) -> object:
+    raise ValueError(f"Non-standard JSON constant is forbidden: {token}")
+
+
+def _parse_finite_float(token: str) -> float:
+    value = float(token)
+    if not math.isfinite(value):
+        raise ValueError(f"Non-finite JSON float is forbidden: {token}")
+    return value
+
+
+def _unique_object_pairs(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    obj: dict[str, object] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"Duplicate JSON object key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _loads_strict_json(raw: str) -> object:
+    return json.loads(
+        raw,
+        object_pairs_hook=_unique_object_pairs,
+        parse_constant=_reject_json_constant,
+        parse_float=_parse_finite_float,
+    )
+
+
 def open_issues(path: Path) -> set[int]:
-    rows = json.loads(path.read_text(encoding="utf-8"))
+    rows = _loads_strict_json(_read_text_no_symlink(path))
     if not isinstance(rows, list):
         raise ValueError("Issue snapshot must be a JSON list of number/state objects")
     issues: dict[int, str] = {}
@@ -816,7 +956,7 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
         detail = f": {stderr_text}" if stderr_text else ""
         raise ValueError(f"Execution proof subprocess failed (rc={rc}){detail}")
     try:
-        proof = json.loads(raw.decode("utf-8"))
+        proof = _loads_strict_json(raw.decode("utf-8"))
     except json.JSONDecodeError as error:
         raise ValueError(f"Execution proof subprocess emitted invalid JSON: {error}") from error
     validate_proof(proof, annotated)
@@ -825,7 +965,7 @@ def run_execution_proof(tree: Path, annotated: list[AnnotatedMethod]) -> dict:
 
 def load_and_validate_proof(path: Path, annotated: list[AnnotatedMethod]) -> dict:
     try:
-        proof = json.loads(path.read_text(encoding="utf-8"))
+        proof = _loads_strict_json(_read_text_no_symlink(path))
     except json.JSONDecodeError as error:
         raise ValueError(f"Execution proof file is not valid JSON: {error}") from error
     validate_proof(proof, annotated)
@@ -833,20 +973,63 @@ def load_and_validate_proof(path: Path, annotated: list[AnnotatedMethod]) -> dic
 
 
 def _atomic_write_json(path: Path, payload: dict) -> None:
-    target = Path(path).resolve()
-    target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(prefix=".proof-", suffix=".tmp", dir=str(target.parent))
+    parent_fd, basename = _open_parent_dir_fd(Path(path), create_parents=True)
+    tmp_name: str | None = None
     try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, indent=2, sort_keys=True)
-            handle.write("\n")
-        os.replace(tmp_name, target)
-    except BaseException:
         try:
-            os.unlink(tmp_name)
-        except OSError:
-            pass
+            st = os.lstat(basename, dir_fd=parent_fd)
+        except FileNotFoundError:
+            st = None
+        if st is not None:
+            if stat.S_ISLNK(st.st_mode):
+                raise ValueError(f"Refusing symlink target: {path}")
+            if not stat.S_ISREG(st.st_mode):
+                raise ValueError(f"Refusing non-regular target: {path}")
+
+        data = (json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n").encode("utf-8")
+        tmp_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        tmp_fd = -1
+        for _ in range(16):
+            candidate = f".{basename}.{secrets.token_hex(8)}.tmp"
+            try:
+                tmp_fd = os.open(candidate, tmp_flags, 0o600, dir_fd=parent_fd)
+                tmp_name = candidate
+                break
+            except FileExistsError:
+                continue
+        if tmp_fd < 0 or tmp_name is None:
+            raise OSError("Unable to allocate unique temporary proof file")
+        try:
+            with os.fdopen(tmp_fd, "wb") as handle:
+                tmp_fd = -1
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+        finally:
+            if tmp_fd >= 0:
+                os.close(tmp_fd)
+
+        try:
+            st_after = os.lstat(basename, dir_fd=parent_fd)
+        except FileNotFoundError:
+            st_after = None
+        if st_after is not None:
+            if stat.S_ISLNK(st_after.st_mode):
+                raise ValueError(f"Refusing symlink target: {path}")
+            if not stat.S_ISREG(st_after.st_mode):
+                raise ValueError(f"Refusing non-regular target: {path}")
+
+        os.replace(tmp_name, basename, src_dir_fd=parent_fd, dst_dir_fd=parent_fd)
+        tmp_name = None
+    except BaseException:
+        if tmp_name is not None:
+            try:
+                os.unlink(tmp_name, dir_fd=parent_fd)
+            except OSError:
+                pass
         raise
+    finally:
+        os.close(parent_fd)
 
 
 def main(argv: list[str] | None = None) -> int:

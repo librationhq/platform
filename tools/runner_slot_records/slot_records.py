@@ -2,10 +2,14 @@
 """Check recorded one-slot job adjacency under separately verified trial scope."""
 
 import argparse
+import errno
 from hashlib import sha256
 import json
+import math
+import os
 from pathlib import Path
 import re
+import stat
 import sys
 from types import ModuleType
 
@@ -35,16 +39,118 @@ def no_identity(value):
     return value is None or (type(value) is int and value == 0)
 
 
+_SYMLINK_OPEN_ERRNOS = frozenset({
+    errno.ELOOP,
+    errno.ENOTDIR,
+    getattr(errno, "EMLINK", errno.ELOOP),
+})
+
+
+def _open_parent_dir_fd(path):
+    raw_str = os.fspath(path)
+    require(bool(raw_str), "empty evidence path")
+    raw = Path(raw_str)
+    is_abs = raw.is_absolute()
+    parts = list(raw.parts[1:] if is_abs else raw.parts)
+    require(bool(parts), "empty evidence path")
+    basename = parts[-1]
+    require(basename not in ("", ".", ".."), "evidence path must name a file")
+    parent_parts = parts[:-1]
+
+    dir_access = getattr(os, "O_SEARCH", getattr(os, "O_PATH", os.O_RDONLY))
+    dir_flags = dir_access | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        cur_fd = os.open("/" if is_abs else ".", dir_access | getattr(os, "O_DIRECTORY", 0))
+    except OSError as exc:
+        raise Refusal("evidence directory could not be opened safely") from exc
+    try:
+        for idx, part in enumerate(parent_parts):
+            if part == ".":
+                continue
+            try:
+                next_fd = os.open(part, dir_flags, dir_fd=cur_fd)
+            except OSError as exc:
+                if (
+                    exc.errno in _SYMLINK_OPEN_ERRNOS
+                    and sys.platform == "darwin"
+                    and is_abs
+                    and idx == 0
+                    and part in {"var", "tmp", "etc"}
+                ):
+                    try:
+                        link_target = os.readlink(part, dir_fd=cur_fd)
+                    except OSError:
+                        link_target = ""
+                    if link_target == f"private/{part}":
+                        try:
+                            priv_fd = os.open("private", dir_flags, dir_fd=cur_fd)
+                            try:
+                                next_fd = os.open(part, dir_flags, dir_fd=priv_fd)
+                            finally:
+                                os.close(priv_fd)
+                        except OSError as inner:
+                            raise Refusal("symlinked evidence path is not allowed") from inner
+                    else:
+                        raise Refusal("symlinked evidence path is not allowed") from exc
+                elif exc.errno in _SYMLINK_OPEN_ERRNOS:
+                    raise Refusal("symlinked evidence path is not allowed") from exc
+                else:
+                    raise Refusal("evidence path could not be opened safely") from exc
+            if not stat.S_ISDIR(os.fstat(next_fd).st_mode):
+                os.close(next_fd)
+                raise Refusal("symlinked evidence path is not allowed")
+            os.close(cur_fd)
+            cur_fd = next_fd
+        return cur_fd, basename
+    except BaseException:
+        os.close(cur_fd)
+        raise
+
+
 def read(path):
     def unique(pairs):
         fields = dict(pairs)
         require(len(fields) == len(pairs), "duplicate JSON field")
         return fields
 
-    with path.open("rb") as file:
-        data = file.read(4_194_305)
+    def reject_constant(token):
+        raise Refusal(f"non-standard JSON constant: {token}")
+
+    def parse_finite_float(token):
+        value = float(token)
+        require(math.isfinite(value), f"non-finite JSON float: {token}")
+        return value
+
+    parent_fd, basename = _open_parent_dir_fd(Path(path))
+    try:
+        flags = (
+            os.O_RDONLY
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
+        try:
+            fd = os.open(basename, flags, dir_fd=parent_fd)
+        except OSError as exc:
+            if exc.errno in _SYMLINK_OPEN_ERRNOS:
+                raise Refusal("symlinked evidence path is not allowed") from exc
+            raise Refusal("evidence path could not be opened safely") from exc
+        try:
+            require(stat.S_ISREG(os.fstat(fd).st_mode), "evidence path must be a regular file")
+            with os.fdopen(fd, "rb") as file:
+                fd = -1
+                data = file.read(4_194_305)
+        finally:
+            if fd >= 0:
+                os.close(fd)
+    finally:
+        os.close(parent_fd)
     require(len(data) <= 4_194_304, "receipt exceeds the controlled cohort size")
-    return json.loads(data, object_pairs_hook=unique)
+    return json.loads(
+        data,
+        object_pairs_hook=unique,
+        parse_constant=reject_constant,
+        parse_float=parse_finite_float,
+    )
 
 
 def load_reader(path):
