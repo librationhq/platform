@@ -1,405 +1,442 @@
-/* Private rendering study for standalone member responses. */
-* { box-sizing: border-box; }
 html {
   --sky: #060e21;
   --tide: #112458;
   --bay: #315eb1;
   --reef: #51d7ee;
   --ice: #cbfffb;
-  --ochre: #d16b71;
+  --ochre: #92545e;
+  --blush: #d16b7157;
+  --rule: #daebff52;
   --spark: #ff9e58ba;
   --dawn: #ffdaab;
   --frost: #fffbed;
-  --arc: #dcfcff45;
+  --arc: #dcfcff42;
   --ink: #f5fbff;
-  --muted: #c7daed;
-  --link: #a7efff;
-  --call: #ffcfb9;
-  --ring: #91faff;
-  --pane: #0b1a30cf;
+  --muted: #daebff;
+  --link: #bcf7ff;
+  --call: #ffdac4;
+  --ring: #a8eaff;
+  --pane: #04102dc6;
   --well: #040d1eda;
-  --ridge: #92edff9e;
-  --flare: #ff8d5399;
+  --ridge: #aabfffad;
+  --flare: #ff7c6099;
   --shade: #0009248c;
-  --wash: #479eff55;
-  --rim: #d4f4ff45;
+  --wash: #6297ff62;
+  --rim: #e4eaff50;
   --shine: #ffffff8a;
   --edge: #adc6db;
   --warning: #411924dd;
   --ready: #cbfafa;
   --on-ready: #01344a;
-  --pad: clamp(1rem, 5vw, 2.75rem);
+  --pad: 1rem;
   --radius: clamp(1.875rem, 5vw, 3.125rem);
+}
 
-  @media (prefers-color-scheme: light) {
+@supports (padding: clamp(1rem, 5vw, 2.75rem)) {
+  html { --pad: clamp(1rem, 5vw, 2.75rem); }
+  @media (max-width: 32rem) { html { --pad: min(1.1rem, 4.8vw); } }
+}
+
+@media (prefers-color-scheme: light) {
+  html {
     --sky: #fff9ef;
     --tide: #6e91af;
     --bay: #8ac1d2;
     --reef: #b6ebdd;
     --ice: #f4fffc;
-    --ochre: #ff9679;
+    --ochre: #cf948b;
+    --blush: #ff967957;
+    --rule: #26395552;
     --spark: #f37a23d6;
     --dawn: #ffb67c;
     --frost: #fffeee;
     --arc: #ffffffad;
     --ink: #0b253b;
-    --muted: #354c60;
-    --link: #0d4d72;
-    --call: #8c2715;
-    --ring: #034d91;
-    --pane: #f9fffedd;
+    --muted: #263955;
+    --link: #0b4263;
+    --call: #731e0c;
+    --ring: #0e487a;
+    --pane: #f7fbffca;
     --well: #fcffffd9;
     --ridge: #72cedeab;
     --flare: #ff8d57b8;
     --shade: #11374640;
-    --wash: #3482b655;
-    --rim: #7da8c066;
+    --wash: #5481d87a;
+    --rim: #6383ae59;
     --shine: #fffffffa;
     --edge: #385978;
     --warning: #fff1eb;
     --ready: #073f5b;
     --on-ready: white;
   }
+}
 
+* { box-sizing: border-box; }
+html {
   isolation: isolate;
   min-height: 100vh;
-  padding-inline: clamp(.5rem, 2.8vw, 2rem);
+  padding: clamp(1rem, 5vh, 3.25rem) clamp(.5rem, 2.8vw, 2rem);
   background: var(--sky);
   color: var(--ink);
   color-scheme: light dark;
+  font: 100%/1.5 system-ui, -apple-system, sans-serif;
+  overflow-wrap: break-word;
   overflow-wrap: anywhere;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+}
 
-  /* One luminous curve, feathered at the horizon. */
-  &::before, &::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-  }
-  &::before {
-    background:
-      radial-gradient(ellipse 41% 52% at 6% 83%, var(--sky) 26%, transparent),
-      radial-gradient(ellipse 37% 42% at 97% 98%, var(--sky) 10%, transparent),
-      radial-gradient(ellipse 20% 44% at 104% 60%, var(--tide), transparent),
-      radial-gradient(ellipse 74% 91% at 92% 116%,
-        var(--sky) 18%, var(--tide) 59%, var(--bay) 82%, var(--reef) 94%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 100.5%, color-mix(in srgb, var(--ochre) 67%, var(--tide)) 103%, transparent 117%),
-      radial-gradient(ellipse 47% 39% at 12% 21%, color-mix(in srgb, var(--ochre) 34%, transparent), transparent),
-      radial-gradient(ellipse 68% 79% at 68% 2%, var(--sky) 20%, var(--tide) 79%, var(--sky));
-    opacity: .85;
-  }
-  &::after {
-    --line: transparent calc(100% - .9px), var(--arc) 100%, transparent calc(100% + .8px);
-    background:
-      radial-gradient(ellipse 72% 88% at 92% 116%, var(--line)),
-      radial-gradient(ellipse 71.5% 87% at 92% 116%, var(--line));
-    mask-image: linear-gradient(55deg, transparent, black 20%, #0004 44%, black);
-  }
+/* One luminous curve, feathered at the horizon. */
+html::before, html::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+html::before {
+  background:
+    radial-gradient(ellipse 41% 52% at 6% 83%, var(--sky) 26%, transparent),
+    radial-gradient(ellipse 37% 42% at 97% 98%, var(--sky) 10%, transparent),
+    radial-gradient(ellipse 20% 44% at 104% 60%, var(--tide), transparent),
+    radial-gradient(ellipse 74% 91% at 92% 116%,
+      var(--sky) 18%, var(--tide) 59%, var(--bay) 82%, var(--reef) 94%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 100.5%, var(--ochre) 103%, transparent 117%),
+    radial-gradient(ellipse 47% 39% at 12% 21%, var(--blush), transparent),
+    radial-gradient(ellipse 68% 79% at 68% 2%, var(--sky) 20%, var(--tide) 79%, var(--sky));
+  opacity: .85;
+}
+html::after {
+  --line: transparent calc(100% - .9px), var(--arc) 100%, transparent calc(100% + .8px);
+  background:
+    radial-gradient(ellipse 72% 88% at 92% 116%, var(--line)),
+    radial-gradient(ellipse 71.5% 87% at 92% 116%, var(--line));
+  mask-image: linear-gradient(55deg, transparent, black 20%, #0004 44%, black);
+}
 
-  font: 100%/1.5 system-ui, -apple-system, sans-serif;
-  padding-block: clamp(1rem, 5vh, 3.25rem);
-  --rule: color-mix(in srgb, var(--muted) 32%, transparent);
+body {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 1.5rem var(--pad);
+  padding: clamp(1.5rem, 4vh, 2.5rem) var(--pad);
+  container-type: inline-size;
+  position: relative;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  corner-shape: superellipse(1.22);
+  background-color: var(--sky);
+  box-shadow:
+    inset 10px 24px 30px -38px var(--rim),
+    inset -38px -26px 63px -61px var(--wash),
+    inset -10px 41px 58px -68px var(--flare),
+    0 6px 10px -7px var(--shade),
+    0 32px 63px -24px var(--shade);
+}
 
+/* Solid by default. Reflections never cover the writing surface. */
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   body {
-    max-width: 46rem;
-    margin: 0 auto;
-    padding: clamp(1.5rem, 4vh, 2.5rem) var(--pad);
-    container-type: inline-size;
-    position: relative;
-    border: 1px solid var(--rim);
-    border-radius: var(--radius);
-    corner-shape: superellipse(1.22);
     background-color: var(--pane);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    border-top-color: var(--ridge);
-    box-shadow:
-      inset 0 1px 1px var(--shine),
-      inset -40px 50px 70px -76px var(--flare),
-      inset 45px -25px 65px -65px var(--wash),
-      inset 0 -20px 36px -33px var(--ridge),
-      0 15px 30px -17px var(--shade),
-      0 45px 72px -33px var(--shade);
+    -webkit-backdrop-filter: blur(19px);
+    backdrop-filter: blur(19px);
   }
-
-  p { margin: .8rem 0; text-wrap: pretty; }
-  p:last-child { margin-bottom: 0; }
-  small {
-    display: inline-block;
-    max-width: 100%;
-    font-size: .875rem;
-    line-height: 1.4;
-    font-weight: 450;
-    letter-spacing: .012em;
-    color: var(--muted);
-  }
-  h1, legend {
-    font-weight: 415;
-    line-height: 1.12;
-    letter-spacing: -.014em;
-    text-wrap: balance;
-  }
-  h1 { margin: 0 0 .42em; font-size: clamp(2rem, 6.25vw, 3rem); }
-  h1 + p:has(> small:only-child) { margin-top: -.375rem; }
-  b { font-variant-numeric: tabular-nums; }
-  body > p:first-child, main > p:last-child, body:has(> h1:first-child) > p:last-child {
-    font-weight: 620;
-    color: var(--call);
-    text-wrap: balance;
-    margin: 1.25rem 0 0;
-    padding-top: 1rem;
-    border-top: 1px solid var(--rule);
-  }
-  body > p:first-child {
-    text-align: center;
-    margin: 0 0 1.5rem;
-    padding: 0 0 1rem;
-    border: 0;
-    border-bottom: 1px solid var(--rule);
-  }
-  body > p:first-child + p, h1 + p:not(:has(small, strong)), ul + p {
-    font-size: clamp(1.05rem, 1.6vw, 1.1875rem);
-    line-height: 1.45;
-    font-weight: 475;
-  }
-  #contests, span#words, main > p:nth-last-child(3) { font-weight: 620; }
-  ul { padding-inline-start: 1.25rem; margin-block: .75rem 1.25rem; }
-  main > p:has(strong) {
-    color: var(--call);
-    padding: .875rem 1rem;
-    border-radius: 1rem;
-    background-color: var(--warning);
-  }
-  main > p:nth-last-child(2) {
-    margin-top: 1.25rem;
-    padding: 1rem 1.125rem;
-    border-radius: 1.25rem;
-    background-color: var(--well);
-    color: var(--muted);
-  }
-  /* The original single quotation and its spacing are protected. */
-  main > blockquote { margin: 1rem 0; overflow: hidden; }
-  main > blockquote > p {
-    margin: 0;
-    /* Leave room for hanging spaces at a preserved line ending. */
-    padding-inline-end: .5em;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    text-wrap-style: auto;
-  }
-
-  fieldset { margin: 0; border: 0; padding: 0; min-inline-size: 0; }
-  legend {
-    padding: 0;
-    margin: 0 0 .85rem;
-    font-size: clamp(1.4rem, 3.6vw, 2rem);
-    line-height: 1.24;
-  }
-  label {
-    font-size: clamp(1.0625rem, 2vw, 1.25rem);
-    font-weight: 510;
-    line-height: 1.35;
-    letter-spacing: -.004em;
-  }
-  textarea {
-    display: inline-block;
-    vertical-align: top;
-    width: 100%;
-    margin: .675rem 0 0;
-    font: inherit;
-    font-size: 1.0625rem;
-    padding: 1rem 1.125rem;
-    border: 1px solid var(--edge);
-    border-radius: calc(var(--radius) * .5);
-    border-end-end-radius: 8px;
-    color: var(--ink);
-    background-color: var(--well);
-    box-shadow: inset 0 2px 3px #00092830, inset 0 10px 24px -9px #00182c3d,
-      0 1px var(--shine), 0 3px 9px -6px var(--wash);
-    resize: vertical;
-    -webkit-text-fill-color: currentColor;
-  }
-  a {
-    display: inline-block;
-    max-width: 100%;
-    min-height: 44px;
-    align-content: center;
-    padding: .4rem .25rem;
-    border-radius: .625rem;
-    font-weight: 560;
-    color: var(--link);
-    text-underline-offset: .2em;
-    text-decoration-thickness: 1px;
-    text-decoration-color: color-mix(in srgb, currentColor 65%, transparent);
-  }
-  a[href^="/ask/"] {
-    background-color: var(--well);
-    padding: .75rem 1rem;
-    border: 1px solid var(--rule);
-    border-radius: 1rem;
-  }
-  button {
-    display: inline-flex;
-    justify-content: center;
-    align-items: center;
-    gap: .45em;
-    min-height: 3rem;
-    max-width: 100%;
-    border: 1px solid var(--rim);
-    border-radius: 2em;
-    padding: .75em min(1.45em, 6vw);
-    vertical-align: middle;
-    font: inherit;
-    font-weight: 585;
-    line-height: 1.35;
-    cursor: pointer;
-    color: var(--on-ready);
-    background-color: var(--ready);
-    box-shadow: inset 0 1px 1px #ffffffad,
-      inset 0 18px 20px -8px color-mix(in srgb, var(--ready), white 10%),
-      inset 0 -5px 10px -4px var(--wash),
-      0 2px 3px -2px var(--shade),
-      0 5px 19px -9px var(--wash);
-  }
-  button + small, label + small { margin-inline-start: .5em; }
-  form:has(textarea) button { margin-top: .875rem; }
-  form:has(textarea) button::after {
+}
+@supports (mask: linear-gradient(black, transparent)) {
+  body { border-color: transparent; }
+  body::before {
     content: "";
-    flex: none;
-    background: currentColor;
-    width: 18px;
-    height: 18px;
-    clip-path: path("M1 8H13L8 3L9.5 1.5L17 9L9.5 16.5L8 15L13 10H1Z");
+    position: absolute;
+    pointer-events: none;
+    inset: -1px;
+    border-radius: inherit;
+    corner-shape: inherit;
+    border: 1px solid var(--ice);
+    border-right-color: var(--dawn);
+    border-bottom-color: var(--ridge);
+    mask: linear-gradient(134deg,
+      black 1%, #0004 13%, #0001 23%, #0004 57%, #000d 65%, #0001 77%, black 98%);
   }
-  fieldset button { margin: .25rem .25rem .25rem 0; min-width: min(6rem, 100%); }
+}
 
-  /* The text owns the height. Only the glint moves on writing focus. */
+p { margin: .8rem 0; text-wrap: pretty; }
+p:last-child { margin-bottom: 0; }
+small {
+  display: inline-block;
+  max-width: 100%;
+  font-size: .875rem;
+  line-height: 1.4;
+  font-weight: 450;
+  letter-spacing: .012em;
+  color: var(--muted);
+}
+h1, legend {
+  font-weight: 415;
+  line-height: 1.12;
+  letter-spacing: -.014em;
+  text-wrap: balance;
+}
+h1 { margin: 0 0 .42em; font-size: clamp(2rem, 6.25vw, 3rem); }
+h1 + p:has(> small:only-child) { margin-top: -.375rem; }
+b { font-variant-numeric: tabular-nums; }
+body > p:first-child, main > p:last-child, body > h1:first-child ~ p:last-child {
+  font-weight: 620;
+  color: var(--call);
+  text-wrap: balance;
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: 1px solid var(--rule);
+}
+body > p:first-child {
+  text-align: center;
+  margin: 0 0 1.5rem;
+  padding: 0 0 1rem;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+}
+body > p:first-child + p, ul + p, h1 + p:not(:has(small, strong)) {
+  font-size: clamp(1.05rem, 1.6vw, 1.1875rem);
+  line-height: 1.45;
+  font-weight: 475;
+}
+#contests, span#words, main > p:nth-last-child(3) { font-weight: 620; }
+ul { padding-inline-start: 1.25rem; margin-block: .75rem 1.25rem; }
+main > p:has(strong) {
+  color: var(--call);
+  padding: .875rem 1rem;
+  border-radius: 1rem;
+  background-color: var(--warning);
+}
+main > p:nth-last-child(2) {
+  margin-top: 1.25rem;
+  padding: 1rem 1.125rem;
+  border-radius: 1.25rem;
+  background-color: var(--well);
+  color: var(--muted);
+}
+/* The original single quotation and its spacing are protected. */
+main > blockquote { margin: 1rem 0; overflow: hidden; }
+main > blockquote > p {
+  margin: 0;
+  /* Leave room for hanging spaces at a preserved line ending. */
+  padding-right: .5em;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  overflow-wrap: anywhere;
+  text-wrap-style: auto;
+}
+
+fieldset { margin: 0; border: 0; padding: 0; min-width: 0; }
+legend {
+  padding: 0;
+  margin: 0 0 .85rem;
+  font-size: clamp(1.4rem, 3.6vw, 2rem);
+  line-height: 1.24;
+}
+label {
+  font-size: clamp(1.0625rem, 2vw, 1.25rem);
+  font-weight: 510;
+  line-height: 1.35;
+  letter-spacing: -.004em;
+}
+textarea {
+  display: inline-block;
+  vertical-align: top;
+  width: 100%;
+  margin: .675rem 0 0;
+  font: inherit;
+  font-size: 1.0625rem;
+  padding: 1rem 1.125rem;
+  border: 1px solid var(--edge);
+  border-radius: calc(var(--radius) * .5);
+  border-end-end-radius: 8px;
+  color: var(--ink);
+  background-color: var(--well);
+  box-shadow: inset 0 2px 4px #142c491e, inset 0 12px 22px -13px #19385232, 0 1px var(--rim);
+  resize: vertical;
+  -webkit-text-fill-color: currentColor;
+}
+a {
+  display: inline-block;
+  max-width: 100%;
+  min-height: 44px;
+  align-content: center;
+  padding: .4rem .25rem;
+  border-radius: .625rem;
+  font-weight: 560;
+  color: var(--link);
+  text-underline-offset: .2em;
+  text-decoration-thickness: 1px;
+}
+a[href^="/ask/"] {
+  background-color: var(--well);
+  padding: .75rem 1rem;
+  border: 1px solid var(--rule);
+  border-radius: 1rem;
+}
+button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: .45em;
+  min-height: 3rem;
+  min-height: max(44px, 3rem);
+  max-width: 100%;
+  border: 1px solid var(--rim);
+  border-radius: 2em;
+  padding: .75em;
+  padding: .75em min(1.45em, 6vw);
+  vertical-align: middle;
+  font: inherit;
+  font-weight: 585;
+  line-height: 1.35;
+  cursor: pointer;
+  color: var(--on-ready);
+  background-color: var(--ready);
+  box-shadow: inset 0 1px 1px #ffffffad,
+    inset 0 18px 20px -8px #ffffff19,
+    inset 0 -5px 10px -4px var(--wash),
+    0 2px 3px -2px var(--shade),
+    0 5px 19px -9px var(--wash);
+}
+
+textarea ~ button { margin-top: .875rem; }
+fieldset button { margin: .25rem .25rem .25rem 0; min-width: min(6rem, 100%); }
+
+form { margin-top: 1.5rem; border-top: 1px solid var(--rule); padding-top: 1.25rem; }
+h1 + p + p:has(+ p + form > #words) {
+  font-weight: 585;
+  padding-inline-start: .875rem;
+  border-inline-start: 3px solid var(--edge);
+}
+body > p:last-child:has(> small:only-child) { margin-top: .875rem; }
+main > p:nth-last-child(3) { text-wrap: wrap; font-variant-numeric: tabular-nums; }
+/* Keep the expiry date and time on separate lines on short measures. */
+@container (width < 19em) {
+  main > p:nth-last-child(3) { max-inline-size: 20ch; }
+}
+
+/* Balance only the phone instruction, with enough room for the digits. */
+@container (min-width: 14em) {
+  body > h1 + p + p:has(> small):has(+ p > b, + p + p:last-child) {
+    text-wrap: balance;
+  }
+}
+
+/* Keep draft labels in flow. Move them to the margin only when they fit. */
+p > small { display: block; margin-top: .125rem; }
+label { display: block; }
+form > button + small { display: block; margin-top: .4rem; }
+
+@container (min-width: 34em) {
+  p:has(> small) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 1.5em;
+  }
+  p > small, p > a { justify-self: start; }
+  p > small { margin-top: 0; }
+  label { display: inline; }
+  form > small { float: right; margin: .25rem 0 0 .5em; }
+  textarea ~ button + small { margin-top: calc(2.375rem - .7em); }
+  input ~ button + small { margin-top: calc(1.5rem - .7em); }
+}
+
+/* The heading and text take priority when space is scarce. */
+@supports (mask-image: linear-gradient(black, transparent)) {
   :is(body:has(textarea) > h1, main > h1) {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: .12em;
+  }
+  :is(body:has(textarea) > h1, main > h1)::after {
+    content: "";
+    flex: none;
+    width: clamp(4.75rem, 15vw, 11rem);
+    height: 70px;
+    margin: -19px calc(-1 * var(--pad)) -19px 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle, var(--frost) 1.35px, var(--spark) 2.25px, transparent 7px) right 23px top 24px / 18px 18px no-repeat,
+      radial-gradient(ellipse 86px 96px at 100% 122px, transparent 84%, var(--wash) 91%, var(--reef) 97.5%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 101%, var(--flare) 104%, transparent 115%),
+      radial-gradient(ellipse 96px 96px at 100% 128px, transparent 98.5%, var(--ridge) 100%, transparent 100.8%),
+      radial-gradient(circle, var(--ridge) .45px, transparent .85px) right / 5.5px 5.5px;
+    mask-image: radial-gradient(ellipse 77px 30px at 100% 50%, black 48%, transparent);
+  }
+}
 
-    &::after {
+@supports (clip-path: path("M0 0H1V1Z")) {
+  @container (width > 16em) {
+    textarea ~ button::after {
       content: "";
       flex: none;
-      width: clamp(4.75rem, 15vw, 11rem);
-      height: 70px;
-      margin: -19px calc(-1 * var(--pad)) -19px 0;
-      pointer-events: none;
-      background:
-        radial-gradient(circle, var(--frost) 1.35px, var(--spark) 2.25px, transparent 7px) right 22px top 21px / 18px 18px no-repeat,
-        radial-gradient(ellipse 110px 67px at 100% 94px, transparent 86%, var(--wash) 91%, var(--ridge) 98%, var(--ice) 99%, var(--frost) 100%, var(--dawn) 101%, transparent 108%),
-        radial-gradient(ellipse 110px 67px at 100% 88px, transparent 98.5%, var(--ridge) 100%, transparent 101.5%),
-        radial-gradient(circle, var(--rim) .6px, transparent .85px) right / 5px 5px;
-      mask-image: radial-gradient(ellipse 69px 35px at 100% 50%, black 48%, transparent);
+      background: currentColor;
+      width: 18px;
+      height: 18px;
+      clip-path: path("M1 8H13L8 3L9.5 1.5L17 9L9.5 16.5L8 15L13 10H1Z");
     }
   }
+}
 
-  form { margin-top: 1.5rem; border-top: 1px solid var(--rule); padding-top: 1.25rem; }
-  h1 + p + p:has(+ p + form > #words) {
-    font-weight: 585;
-    padding-inline-start: .875rem;
-    border-inline-start: 3px solid var(--edge);
-  }
-  body > p:last-child:has(> small:only-child) { margin-top: .875rem; }
-  main > p:nth-last-child(3) { text-wrap: wrap; font-variant-numeric: tabular-nums; }
-  /* Keep the expiry date and time on separate lines on short measures. */
-  @container (width < 19em) {
-    main > p:nth-last-child(3) { max-inline-size: 20ch; }
-  }
-  @media (max-width: 32rem) {
-    form { margin-top: 1rem; padding-top: .875rem; }
-    body > p:first-child { text-align: start; }
-  }
+[tabindex]:focus, button:focus, a:focus, textarea:focus {
+  outline: 3px solid var(--ring);
+  outline-offset: 3px;
+  scroll-margin-block: 2rem;
+}
 
-  /* Balance only the phone instruction, with enough room for the digits. */
-  @container (min-width: 14em) {
-    body > h1 + p + p:has(> small):has(+ p > b, + p + p:last-child) {
-      text-wrap: balance;
-    }
-  }
+a:hover { text-decoration-thickness: 2px; }
 
-  /* Repeated draft marks stay with their own sentence. At reading
-     widths the inner marks share a margin, leaving the prose clear. */
-  @container (min-width: 34em) {
-    p:has(> small) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: baseline;
-      column-gap: 1.5em;
-    }
-    p > small, p > a { justify-self: start; }
-    form > small { float: inline-end; margin-top: .25rem; }
-    form:has(textarea) button + small { margin-top: calc(2.375rem - .5lh); }
-    form:has(input[type=hidden]) button + small { margin-top: calc(1.5rem - .5lh); }
-  }
-  @container (width < 34em) {
-    p > small { display: block; margin-top: .125rem; }
-    label { display: block; }
-    form > small { margin-inline-start: 0; }
-    form > button + small { display: block; margin-top: .4rem; }
-  }
+button:enabled:hover {
+  border-color: currentColor;
+  box-shadow: inset 0 1px var(--shine), inset 0 -2px 9px var(--rim), 0 4px 15px -3px var(--rim);
+}
 
-  :is([tabindex], button, a, textarea):focus {
-    outline: 3px solid var(--ring);
-    outline-offset: 3px;
-    scroll-margin-block: 2rem;
-  }
+button:enabled:active {
+  box-shadow: inset 0 4px 8px -2px #03213675, inset 0 1px 2px #03213640, 0 1px var(--shine);
+}
 
-  a:hover { text-decoration-thickness: 2px; }
+textarea:focus {
+  box-shadow: inset 0 4px 12px #00182c1c, 0 3px 13px -6px var(--rim);
+}
 
-  button:enabled:hover {
-    border-color: currentColor;
-    box-shadow: inset 0 1px var(--shine), inset 0 -2px 9px var(--rim), 0 4px 15px -3px var(--rim);
+@media (prefers-reduced-motion: no-preference) {
+  button, textarea { transition: box-shadow 160ms ease-out; }
+  button:enabled:active { transition-duration: 70ms; }
+  body:has(textarea) > h1::after { transition: background-position 240ms cubic-bezier(.2,.7,.35,1); }
+  body:has(textarea:focus) > h1::after {
+    background-position: right 17px top 21.5px, 0 0, 0 0, right;
   }
+}
 
-  button:enabled:active {
-    box-shadow: inset 0 4px 8px -2px #03213675, inset 0 1px 2px #03213640, 0 1px var(--shine);
-  }
+@media (max-width: 32rem) {
+  html { padding-top: .625rem; padding-bottom: 1.25rem; }
+  form { margin-top: 1rem; padding-top: .875rem; }
+  body { padding: 1.1rem var(--pad); }
+  body > p:first-child { text-align: start; margin-bottom: 1rem; padding-bottom: .75rem; }
+  h1 { font-size: clamp(1.875rem, 9vw, 2.4rem); }
+  textarea { padding: .75rem; line-height: 1.4; }
+  button, fieldset button { width: 100%; margin-left: 0; margin-right: 0; }
+  main > p:nth-last-child(2) { padding: .8rem; }
+}
+@media (max-width: 32rem) and (max-height: 42rem) {
+  html { padding-top: .5rem; }
+  body { padding: .875rem var(--pad); line-height: 1.42; }
+  body:has(> main):not(:has(blockquote)) { line-height: 1.5; }
+  body > p:first-child { padding-bottom: .5rem; margin-bottom: .625rem; }
+  form { margin-top: .625rem; padding-top: .625rem; }
+  p { margin: .5rem 0; }
+  h1 { margin-bottom: .32em; }
+  textarea { padding: .375rem .75rem; margin-top: .5rem; }
+  textarea[rows="5"] { height: calc(4.2em + .75rem + 2px); }
+  textarea ~ button { margin-top: .625rem; }
+}
+@container (max-width: 16em) {
+  :is(body:has(textarea) > h1, main > h1)::after { content: none; }
+  button { padding-inline: .45em; gap: .25em; }
+}
 
-  textarea:focus {
-    box-shadow: inset 0 1px 2px #00182c22, 0 0 20px -1px var(--rim);
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    button, textarea { transition: box-shadow 160ms ease-out; }
-    button:enabled:active { transition-duration: 70ms; }
-    body:has(textarea) > h1::after { transition: background-position 200ms ease-out; }
-    body:has(textarea:focus) > h1::after {
-      background-position: right 16px top 20px, 0 0, 0 0, right;
-    }
-  }
-  @media (max-width: 32rem) {
-    --pad: min(1.1rem, 4.8vw);
-    padding-block: .625rem 1.25rem;
-    body { padding-block: 1.1rem; }
-    body > p:first-child { margin-bottom: 1rem; padding-block-end: .75rem; }
-    h1 { font-size: clamp(1.875rem, 9vw, 2.4rem); }
-    textarea { padding: .75rem; line-height: 1.4; }
-    button, fieldset button { width: 100%; margin-inline: 0; }
-    main > p:nth-last-child(2) { padding: .8rem; }
-  }
-  @media (max-width: 32rem) and (max-height: 42rem) {
-    padding-top: .5rem;
-    body { padding-block: .875rem; line-height: 1.42; }
-    body:has(> main):not(:has(blockquote)) { line-height: 1.5; }
-    body > p:first-child { padding-bottom: .5rem; margin-bottom: .625rem; }
-    form { margin-top: .625rem; padding-top: .625rem; }
-    p { margin-block: .5rem; }
-    h1 { margin-bottom: .32em; }
-    textarea { padding-block: .375rem; margin-top: .5rem; }
-    textarea[rows="5"] { height: calc(3lh + .75rem + 2px); }
-    form:has(textarea) button { margin-top: .625rem; }
-  }
-  @container (max-width: 16em) {
-    :is(body:has(textarea) > h1, main > h1)::after { content: none; }
-    button { padding-inline: .45em; gap: .25em; }
-    form:has(textarea) button::after { content: none; }
-  }
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+@media print, (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  html {
     --ink: CanvasText;
     --muted: CanvasText;
     --link: LinkText;
@@ -414,11 +451,20 @@ html {
     --rule: CanvasText;
     --ready: ButtonFace;
     --on-ready: ButtonText;
-    &::before, &::after, :is(body:has(textarea) > h1, main > h1)::after { content: none; }
-    body { border-color: CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; }
-    :is(body, textarea, textarea:focus, button, button:enabled:hover, button:enabled:active) { box-shadow: none; }
-    button { border-color: ButtonText; }
-    a { text-decoration-color: currentColor; }
-    @media (forced-colors: active) { --ring: Highlight; }
   }
+  html::before, html::after, body::before { content: none; }
+  :is(body:has(textarea) > h1, main > h1)::after { content: none; }
+  body { border-color: CanvasText; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  body, textarea, textarea:focus, button, button:enabled:hover, button:enabled:active { box-shadow: none; }
+  button { border-color: ButtonText; }
+}
+@media (forced-colors: active) {
+  html { --ring: Highlight; }
+}
+@media print {
+  html { color-scheme: light; padding: 0; min-height: auto; }
+  body { border: 0; padding: 0; max-width: none; }
+  h1, legend { break-after: avoid; }
+  blockquote, button, textarea { break-inside: avoid; }
+  textarea ~ button::after { content: none; }
 }
