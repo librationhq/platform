@@ -21,18 +21,58 @@ import shutil
 import sys
 import tempfile
 
-sys.dont_write_bytecode = True
-_SPEC = importlib.util.spec_from_file_location('migrate', Path(__file__).resolve().with_name('migrate.py'))
-migrate = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = migrate  # a dataclass reads its module
-_SPEC.loader.exec_module(migrate)
+def _load_migrate():
+    if __package__:
+        from . import migrate as _mod
+        return _mod
+    migrate_path = Path(__file__).resolve().with_name('migrate.py')
+    for mod_name in ('infra.migrate', '_libration_infra_migrate'):
+        if mod_name in sys.modules:
+            existing = sys.modules[mod_name]
+            existing_file = getattr(existing, '__file__', None)
+            if type(existing_file) is str and Path(existing_file).resolve() == migrate_path:
+                return existing
+    spec = importlib.util.spec_from_file_location('_libration_infra_migrate', migrate_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    try:
+        spec.loader.exec_module(mod)
+    except BaseException:
+        sys.modules.pop(spec.name, None)
+        raise
+    return mod
+
+
+migrate = _load_migrate()
+
+
+def _as_path(value: object, *, label: str) -> Path:
+    if type(value) is str:
+        raw = value
+    elif isinstance(value, os.PathLike):
+        try:
+            raw = os.fspath(value)
+        except (TypeError, ValueError):
+            raise ValueError(f'{label} must be a valid path') from None
+        if type(raw) is not str:
+            raise ValueError(f'{label} must be a valid path')
+    else:
+        raise ValueError(f'{label} must be a valid path')
+    if not raw or '\x00' in raw:
+        raise ValueError(f'{label} must be a valid path')
+    return Path(raw)
 
 
 def build(source: Path, migrations: Path | None, version: str, out: Path) -> tuple[str, int]:
     """Write the bundle under a staging name beside --out, then rename it into place: a refusal leaves no --out."""
-    if not re.fullmatch(migrate.RELEASE_VERSION, version):
+    if type(version) is not str or not re.fullmatch(migrate.RELEASE_VERSION, version):
         raise ValueError('the version must be 1 to 64 of 0-9, A-Z, a-z, ".", "_", "-", '
                          'beginning with a letter or digit')
+    source = _as_path(source, label='--source')
+    out = _as_path(out, label='--out')
+    if migrations is not None:
+        migrations = _as_path(migrations, label='--migrations')
     if out.is_symlink() or (out.exists() and (not out.is_dir() or any(out.iterdir()))):
         raise ValueError('--out already exists and is not empty')
     files = {}
@@ -79,10 +119,10 @@ def main(argv=None) -> int:
         sha, count = build(args.source, args.migrations, args.version, args.out)
         print(f'release-bundle: built {migrate.shown(args.version)} manifest {sha} ({count} migrations)')
     except (ValueError, UnicodeError) as exc:
-        print(f'release-bundle: REFUSED: {migrate.shown(str(exc))}', file=sys.stderr)
+        print(f'release-bundle: REFUSED: {migrate.format_exception(exc)}', file=sys.stderr)
         return 1
     except OSError as exc:
-        print(f'release-bundle: REFUSED: {migrate.shown(exc.strerror or "I/O error")}', file=sys.stderr)
+        print(f'release-bundle: REFUSED: {migrate.format_oserror(exc)}', file=sys.stderr)
         return 1
     return 0
 

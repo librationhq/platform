@@ -11,7 +11,7 @@ serializes cooperating release runners, not arbitrary owner/superuser SQL.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, MappingView, Sequence, Set as AbstractSet
 from dataclasses import dataclass
 import errno
 import hashlib
@@ -29,8 +29,14 @@ PLACEHOLDER = '(computed by the apply harness at apply time)'
 # Stable, database-local, two-int advisory key; every release uses this key.
 LOCK = '1279873618, 1296648018'
 # Outside reviewed routine bodies, these controls belong to the runner.
-PARSING_CONTROLS = {b'STANDARD_CONFORMING_STRINGS', b'CLIENT_ENCODING',
-                    b'BACKSLASH_QUOTE', b'SET_CONFIG'}
+PARSING_CONTROLS = frozenset({
+    b'STANDARD_CONFORMING_STRINGS', b'CLIENT_ENCODING',
+    b'BACKSLASH_QUOTE', b'SET_CONFIG',
+})
+_MIGRATION_NAME_RE = re.compile(r'[0-9]{4}_[a-z0-9_]+\.sql')
+_MIGRATION_VERSION_RE = re.compile(r'[0-9]{4}')
+_SHA256_RE = re.compile(r'[0-9a-f]{64}')
+_MISSING = object()
 
 
 @dataclass(frozen=True)
@@ -54,6 +60,8 @@ def statements(source: bytes):
     The accepted dialect keeps standard_conforming_strings on. SQL-standard
     unquoted BEGIN ATOMIC routine bodies are outside this narrow envelope.
     """
+    if type(source) is not bytes:
+        raise ValueError('SQL source must be bytes')
     source.decode('utf-8', errors='strict')
     if b'\x00' in source:
         raise ValueError('NUL in SQL')
@@ -137,18 +145,44 @@ def statements(source: bytes):
     if tokens: raise ValueError('SQL statement missing terminal semicolon')
 
 
+def _snapshot_bundle_files(bundle_files: Mapping[str, bytes]) -> dict[str, bytes]:
+    """Single-pass snapshot of bundle_files into a plain dict[str, bytes] with exact str/bytes types."""
+    if not isinstance(bundle_files, Mapping):
+        raise ValueError('verified bundle files must be a mapping')
+    snapshot: dict[str, bytes] = {}
+    for item in bundle_files.items():
+        if type(item) is not tuple or len(item) != 2:
+            raise ValueError('verified bundle files must yield (str, bytes) pairs')
+        rel, body = item
+        if type(rel) is not str:
+            raise ValueError('verified bundle file keys must be str')
+        if type(body) is not bytes:
+            raise ValueError(f'verified bundle bytes invalid for {shown(rel)}')
+        if rel in snapshot:
+            raise ValueError(f'duplicate verified bundle key: {shown(rel)}')
+        snapshot[rel] = body
+    return snapshot
+
+
 class CapturedCorpus(list):
     """Immutable list[Migration] carrying the verified BUNDLE_FILES bytes from check_release()."""
 
     __slots__ = ('bundle_files',)
 
     def __init__(self, migrations: Sequence[Migration], bundle_files: Mapping[str, bytes]):
-        super().__init__(migrations)
-        self.bundle_files = MappingProxyType(dict(bundle_files))
+        if isinstance(migrations, CapturedCorpus) and type(migrations) is not CapturedCorpus:
+            raise TypeError('CapturedCorpus cannot wrap a CapturedCorpus subclass')
+        snapped = tuple(migrations)
+        if not all(type(m) is Migration for m in snapped):
+            raise TypeError('CapturedCorpus requires Migration items')
+        super().__init__(snapped)
+        super().__setattr__('bundle_files', MappingProxyType(_snapshot_bundle_files(bundle_files)))
 
     def _immutable(self, *args, **kwargs):
         raise TypeError('verified release corpus is immutable')
 
+    __setattr__ = _immutable
+    __delattr__ = _immutable
     __setitem__ = _immutable
     __delitem__ = _immutable
     append = _immutable
@@ -172,7 +206,9 @@ class CheckedRelease(tuple):
     __slots__ = ()
 
     def __new__(cls, version: str, sha: str, migrations: CapturedCorpus):
-        if not isinstance(migrations, CapturedCorpus):
+        if type(version) is not str or type(sha) is not str:
+            raise TypeError('CheckedRelease requires str version and sha')
+        if type(migrations) is not CapturedCorpus:
             raise TypeError('CheckedRelease requires a CapturedCorpus')
         return super().__new__(cls, (version, sha, migrations))
 
@@ -193,40 +229,63 @@ class CheckedRelease(tuple):
         return self[2].bundle_files
 
 
+def _validate_migration_envelope(name: str, source: bytes) -> int:
+    """Validate one migration's BEGIN; ... COMMIT; SQL envelope and return the final COMMIT; byte offset."""
+    parts = list(statements(source))
+    if len(parts) < 3 or parts[0][2] != [b'BEGIN'] or parts[-1][2] != [b'COMMIT']:
+        raise ValueError(f'{name}: expected one BEGIN; ... COMMIT; envelope')
+    tenant_local = [b'SET', b'LOCAL', b'APP', b'.', b'TENANT_ID', b'=', b'LITERAL']
+    for _, _, tokens in parts[1:-1]:
+        # The complete historical corpus has precisely this top-level SET
+        # form (0001 and 0092). RESET/DISCARD could restore hostile defaults
+        # without spelling any of the parsing controls above.
+        if (tokens[0] in {b'RESET', b'DISCARD'} or
+            (tokens[0] == b'SET' and tokens != tenant_local)):
+            raise ValueError(f'{name}: only SET LOCAL app.tenant_id = literal is supported')
+        if tokens[0] in {b'BEGIN', b'START', b'COMMIT', b'END', b'ABORT', b'ROLLBACK',
+                         b'SAVEPOINT', b'RELEASE', b'PREPARE'}:
+            raise ValueError(f'{name}: internal transaction control is unsupported')
+        if b'BEGIN' in tokens or b'ATOMIC' in tokens:
+            raise ValueError(f'{name}: unquoted routine body is unsupported')
+    return parts[-1][0]
+
+
 def capture_sources(entries: Sequence[tuple[str, bytes]]) -> list[Migration]:
     """Validate and capture migrations from already-read (name, bytes) pairs without reopening disk."""
-    if not entries:
+    if isinstance(entries, (str, bytes, bytearray, memoryview, Mapping, MappingView, AbstractSet)):
+        raise ValueError('migration entries must be an ordered sequence')
+    try:
+        raw_entries = tuple(entries)
+    except TypeError:
+        raise ValueError('migration entries must be an ordered sequence') from None
+    if not raw_entries:
         raise ValueError('no migration files')
-    versions = []
-    for name, source in entries:
-        if not re.fullmatch(r'[0-9]{4}_[a-z0-9_]+\.sql', name):
+    clean_entries: list[tuple[str, bytes]] = []
+    versions: list[str] = []
+    for entry in raw_entries:
+        if isinstance(entry, (str, bytes, bytearray, memoryview, Mapping, MappingView, AbstractSet)):
+            raise ValueError('migration entry must be a (name, source) pair')
+        try:
+            pair = tuple(entry)
+        except TypeError:
+            raise ValueError('migration entry must be a (name, source) pair') from None
+        if len(pair) != 2:
+            raise ValueError('migration entry must be a (name, source) pair')
+        name, source = pair
+        if type(name) is not str or not _MIGRATION_NAME_RE.fullmatch(name):
             raise ValueError(f'unsupported migration filename: {shown(name)}')
         if type(source) is not bytes:
             raise ValueError(f'{shown(name)}: migration source must be bytes')
+        clean_entries.append((name, source))
         versions.append(name[:4])
     if len(set(versions)) != len(versions):
         raise ValueError('duplicate migration version')
-    if versions != [f'{i:04d}' for i in range(1, len(entries) + 1)]:
+    if versions != [f'{i:04d}' for i in range(1, len(clean_entries) + 1)]:
         raise ValueError('migration versions must be contiguous from 0001')
-    result = []
-    for (name, source), version in zip(entries, versions):
-        parts = list(statements(source))
-        if len(parts) < 3 or parts[0][2] != [b'BEGIN'] or parts[-1][2] != [b'COMMIT']:
-            raise ValueError(f'{name}: expected one BEGIN; ... COMMIT; envelope')
-        for _, _, tokens in parts[1:-1]:
-            # The complete historical corpus has precisely this top-level SET
-            # form (0001 and 0092). RESET/DISCARD could restore hostile defaults
-            # without spelling any of the parsing controls above.
-            tenant_local = [b'SET', b'LOCAL', b'APP', b'.', b'TENANT_ID', b'=', b'LITERAL']
-            if (tokens[0] in {b'RESET', b'DISCARD'} or
-                (tokens[0] == b'SET' and tokens != tenant_local)):
-                raise ValueError(f'{name}: only SET LOCAL app.tenant_id = literal is supported')
-            if tokens[0] in {b'BEGIN',b'START',b'COMMIT',b'END',b'ABORT',b'ROLLBACK',
-                             b'SAVEPOINT',b'RELEASE',b'PREPARE'}:
-                raise ValueError(f'{name}: internal transaction control is unsupported')
-            if b'BEGIN' in tokens or b'ATOMIC' in tokens:
-                raise ValueError(f'{name}: unquoted routine body is unsupported')
-        result.append(Migration(name, version, source, hashlib.sha256(source).hexdigest(), parts[-1][0]))
+    result: list[Migration] = []
+    for (name, source), version in zip(clean_entries, versions):
+        commit_start = _validate_migration_envelope(name, source)
+        result.append(Migration(name, version, source, hashlib.sha256(source).hexdigest(), commit_start))
     return result
 
 
@@ -343,11 +402,10 @@ _REQUIRED_BOOTSTRAP_FILES = (
 
 
 def _validate_bundle_files(bundle_files: Mapping[str, bytes]) -> dict[str, bytes]:
-    if not isinstance(bundle_files, Mapping):
-        raise ValueError('verified bundle files must be a mapping')
+    snapshot = _snapshot_bundle_files(bundle_files)
     validated: dict[str, bytes] = {}
     for rel in _REQUIRED_BOOTSTRAP_FILES:
-        body = bundle_files.get(rel)
+        body = snapshot.get(rel)
         if type(body) is not bytes:
             raise ValueError(f'verified bundle bytes missing for {rel}')
         validated[rel] = body
@@ -402,16 +460,66 @@ def _bootstrap():
     return bootstrap
 
 
-def script(migrations: list[Migration], *, bundle_files: Mapping[str, bytes] | None = None) -> bytes:
-    attached_files = migrations.bundle_files if isinstance(migrations, CapturedCorpus) else None
-    if attached_files is not None and bundle_files is not None:
-        if not isinstance(bundle_files, Mapping):
-            raise ValueError('verified bundle files must be a mapping')
-        if set(bundle_files) != set(attached_files) or any(
-            bundle_files[rel] != attached_files[rel] for rel in attached_files
+def _validate_migrations(migrations: Sequence[Migration]) -> tuple[Migration, ...]:
+    """Single-pass snapshot and full field/envelope validation of Migration items."""
+    if isinstance(migrations, (str, bytes, bytearray, memoryview, Mapping, MappingView, AbstractSet)):
+        raise ValueError('migrations must be an ordered sequence')
+    try:
+        snapped = tuple(migrations)
+    except TypeError:
+        raise ValueError('migrations must be an ordered sequence') from None
+    if not snapped:
+        raise ValueError('no migration files')
+    versions: list[str] = []
+    for m in snapped:
+        if type(m) is not Migration:
+            raise ValueError('migrations must contain Migration instances')
+        if type(m.name) is not str or not _MIGRATION_NAME_RE.fullmatch(m.name):
+            raise ValueError(f'unsupported migration filename: {shown(m.name)}')
+        if (
+            type(m.version) is not str
+            or not _MIGRATION_VERSION_RE.fullmatch(m.version)
+            or m.version != m.name[:4]
         ):
-            raise ValueError('conflicting verified bundle files')
-    verified_files = bundle_files if bundle_files is not None else attached_files
+            raise ValueError(f'{m.name}: invalid migration version')
+        if type(m.source) is not bytes:
+            raise ValueError(f'{m.name}: migration source must be bytes')
+        if type(m.sha) is not str or not _SHA256_RE.fullmatch(m.sha):
+            raise ValueError(f'{m.name}: invalid migration digest')
+        if hashlib.sha256(m.source).hexdigest() != m.sha:
+            raise ValueError(f'{m.name}: migration digest does not match source')
+        if type(m.commit_start) is not int:
+            raise ValueError(f'{m.name}: commit_start must be an int')
+        expected_commit_start = _validate_migration_envelope(m.name, m.source)
+        if m.commit_start != expected_commit_start:
+            raise ValueError(f'{m.name}: commit_start does not point to final COMMIT;')
+        versions.append(m.version)
+    if len(set(versions)) != len(versions):
+        raise ValueError('duplicate migration version')
+    if versions != [f'{i:04d}' for i in range(1, len(snapped) + 1)]:
+        raise ValueError('migration versions must be contiguous from 0001')
+    return snapped
+
+
+def script(migrations: Sequence[Migration], *, bundle_files: Mapping[str, bytes] | None = None) -> bytes:
+    if isinstance(migrations, CapturedCorpus) and type(migrations) is not CapturedCorpus:
+        raise ValueError('CapturedCorpus subclasses are not accepted')
+    attached_files = (
+        _snapshot_bundle_files(migrations.bundle_files)
+        if type(migrations) is CapturedCorpus
+        else None
+    )
+    snapped_migrations = _validate_migrations(migrations)
+    if attached_files is not None:
+        if bundle_files is not None:
+            supplied_files = _snapshot_bundle_files(bundle_files)
+            if supplied_files != attached_files:
+                raise ValueError('conflicting verified bundle files')
+        verified_files: dict[str, bytes] | None = attached_files
+    elif bundle_files is not None:
+        verified_files = _snapshot_bundle_files(bundle_files)
+    else:
+        verified_files = None
     if verified_files is not None:
         verified = _validate_bundle_files(verified_files)
         bridge_bytes = verified['db/bootstrap/pre0046_ri_always_v1.sql']
@@ -421,7 +529,7 @@ def script(migrations: list[Migration], *, bundle_files: Mapping[str, bytes] | N
         ).hexdigest()
         bootstrap = _load_verified_bootstrap(verified)
         captured = bootstrap.from_sources(
-            tuple(bootstrap.Source(m.name, m.version, m.source, m.sha) for m in migrations),
+            tuple(bootstrap.Source(m.name, m.version, m.source, m.sha) for m in snapped_migrations),
             ledger_mode='reconciled',
             bridge_source=bridge_bytes,
             expected_bridge_sha=bridge_sha,
@@ -436,10 +544,12 @@ def script(migrations: list[Migration], *, bundle_files: Mapping[str, bytes] | N
         if os.path.lexists(root / MANIFEST):
             raise ValueError('verified bundle files are required when a release manifest is present')
         bootstrap = _bootstrap()
-        captured = bootstrap.from_sources(tuple(bootstrap.Source(m.name, m.version, m.source, m.sha)
-                                                for m in migrations), ledger_mode='reconciled')
-    count = len(migrations)
-    rows = ',\n'.join(f"({i},'{m.version}','{m.sha}')" for i,m in enumerate(migrations,1))
+        captured = bootstrap.from_sources(
+            tuple(bootstrap.Source(m.name, m.version, m.source, m.sha) for m in snapped_migrations),
+            ledger_mode='reconciled',
+        )
+    count = len(snapped_migrations)
+    rows = ',\n'.join(f"({i},'{m.version}','{m.sha}')" for i, m in enumerate(snapped_migrations, 1))
     out = [f"""SET client_encoding = 'UTF8';
 SET standard_conforming_strings = on;
 SET backslash_quote = on;
@@ -475,7 +585,7 @@ DO $release$ DECLARE n int; BEGIN
 END $release$;
 SELECT applied AS release_applied FROM pg_temp.release_state \\gset
 """.encode()]
-    for i,m in enumerate(migrations,1):
+    for i, m in enumerate(snapped_migrations, 1):
         out.append(f"SELECT :release_applied < {i} AS release_pending \\gset\n\\if :release_pending\n".encode())
         if m.version == '0046' and captured.bridge is not None:
             bridge = captured.bridge
@@ -524,16 +634,35 @@ RELEASE_VERSION = r'[0-9A-Za-z][0-9A-Za-z._-]{0,63}'
 SHA256 = r'[0-9a-f]{64}'
 
 
-def shown(text: str) -> str:
+def _coerce_exact_str(value: object) -> str:
+    if type(value) is str:
+        return value
+    if isinstance(value, str):
+        return str.__str__(value)
+    try:
+        rendered = str(value)
+    except Exception:
+        name = type(value).__name__
+        return f'<{str.__str__(name) if isinstance(name, str) else "error"}>'
+    if type(rendered) is str:
+        return rendered
+    if isinstance(rendered, str):
+        return str.__str__(rendered)
+    name = type(value).__name__
+    return f'<{str.__str__(name) if isinstance(name, str) else "error"}>'
+
+
+def shown(text: object) -> str:
     """Text a bundle, a source tree or the environment chose, safe to print. Printable ASCII is printed as it is;
     anything else as bash's $'...' with C escapes and octal bytes (the escapes `ls -b` prints), so a name cannot
     move the cursor, erase a line or print a line of its own on the operator's terminal."""
-    if text.isascii() and text.isprintable():
-        return text
+    raw = _coerce_exact_str(text)
+    if raw.isascii() and raw.isprintable():
+        return raw
     escapes = {'\\': '\\\\', "'": "\\'", '\a': '\\a', '\b': '\\b', '\t': '\\t', '\n': '\\n',
                '\v': '\\v', '\f': '\\f', '\r': '\\r'}
     out = []
-    for ch in text:
+    for ch in raw:
         if ch in escapes:
             out.append(escapes[ch])
         elif ' ' <= ch <= '~':
@@ -542,6 +671,24 @@ def shown(text: str) -> str:
             out.extend(f'\\{b:03o}' for b in ch.encode('utf-8', 'surrogateescape' if '\udc80' <= ch <= '\udcff'
                                                        else 'surrogatepass'))
     return "$'" + ''.join(out) + "'"
+
+
+def format_exception(exc: BaseException) -> str:
+    """Safely render an exception through shown() even if __str__ raises or returns a str subclass."""
+    return shown(exc)
+
+
+def format_oserror(exc: OSError) -> str:
+    """Safely render an OSError via exc.strerror without leaking host paths or crashing on hostile strerror."""
+    try:
+        detail = exc.strerror
+    except Exception:
+        detail = None
+    if isinstance(detail, str):
+        raw = str.__str__(detail)
+        if raw:
+            return shown(raw)
+    return shown('I/O error')
 
 
 def manifest_bytes(version, files, migrations) -> bytes:
@@ -648,6 +795,8 @@ def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
         raise ValueError('a release bundle is present; name it in RELEASE_BUNDLE as <version>@<manifest sha256>')
     if not os.path.lexists(root / MANIFEST):
         raise ValueError('RELEASE_BUNDLE is set but no RELEASE_MANIFEST.json stands at the bundle root')
+    if type(named) is not str:
+        raise ValueError('RELEASE_BUNDLE must be <version>@<64 lowercase hex digits>')
     match = re.fullmatch(f'({RELEASE_VERSION})@({SHA256})', named)
     if not match:  # Nothing is read and nothing named is echoed before this passes.
         raise ValueError('RELEASE_BUNDLE must be <version>@<64 lowercase hex digits>')
@@ -681,7 +830,7 @@ def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
     try:
         captured = capture_sources(raw_migrations)
     except (ValueError, OSError, UnicodeError) as exc:
-        raise ValueError(shown(str(exc))) from None
+        raise ValueError(format_exception(exc)) from None
     listed = {m[0]: (m[1], m[2]) for m in obj['migrations']}
     read = {m.version: (m.name, m.sha) for m in captured}
     differ = [(word, sorted(names)) for word, names in (
@@ -697,7 +846,7 @@ def check_release(root: Path, named, migrations_dir: Path) -> CheckedRelease:
 
 # Standard libpq connection parameter -> PG* environment variable mapping so
 # psql connects via environment variables without exposing the DSN in argv.
-_DSN_PARAM_TO_ENV = {
+_DSN_PARAM_TO_ENV = MappingProxyType({
     'host': 'PGHOST',
     'hostaddr': 'PGHOSTADDR',
     'port': 'PGPORT',
@@ -730,7 +879,7 @@ _DSN_PARAM_TO_ENV = {
     'target_session_attrs': 'PGTARGETSESSIONATTRS',
     'load_balance_hosts': 'PGLOADBALANCEHOSTS',
     'sslnegotiation': 'PGSSLNEGOTIATION',
-}
+})
 
 # Strictly TLS-strengthening vs known weak ambient allowlists for fail-closed PG* scrubbing.
 _STRICT_AMBIENT_SSLMODES = frozenset({'require', 'verify-ca', 'verify-full'})
@@ -739,12 +888,14 @@ _VALID_SSLMODES = _STRICT_AMBIENT_SSLMODES | _WEAK_AMBIENT_SSLMODES
 _STRICT_AMBIENT_TLS_VERSIONS = frozenset({'TLSv1.2', 'TLSv1.3'})
 _WEAK_AMBIENT_TLS_VERSIONS = frozenset({'TLSv1', 'TLSv1.1'})
 _VALID_TLS_VERSIONS = _STRICT_AMBIENT_TLS_VERSIONS | _WEAK_AMBIENT_TLS_VERSIONS
-_TLS_VERSION_RANK = {'TLSv1': 0, 'TLSv1.1': 1, 'TLSv1.2': 2, 'TLSv1.3': 3}
+_TLS_VERSION_RANK = MappingProxyType({'TLSv1': 0, 'TLSv1.1': 1, 'TLSv1.2': 2, 'TLSv1.3': 3})
 _WEAK_AMBIENT_CHANNELBINDING = frozenset({'disable', 'prefer'})
 _VALID_CHANNELBINDING = frozenset({'require'}) | _WEAK_AMBIENT_CHANNELBINDING
 _KNOWN_REQUIREAUTH_METHODS = frozenset({'none', 'password', 'md5', 'scram-sha-256', 'gss', 'sspi', 'oauth'})
 _STRICT_AMBIENT_REQUIREAUTH = frozenset({'scram-sha-256', 'gss', 'sspi'})
 _NONEMPTY_PATH_PARAMS = frozenset({'passfile', 'sslcert', 'sslkey', 'sslcrl', 'sslcrldir'})
+_NONEMPTY_TEXT_PARAMS = frozenset({'user', 'gsslib', 'krbsrvname', 'requirepeer', 'options', 'service'})
+_VALID_CLIENT_ENCODINGS = frozenset({'UTF8', 'UTF-8', 'utf8', 'utf-8'})
 _VALID_SSLNEGOTIATION = frozenset({'postgres', 'direct'})
 _VALID_GSSENCMODE = frozenset({'disable', 'prefer', 'require'})
 _VALID_BINARY_FLAGS = frozenset({'0', '1'})
@@ -791,7 +942,13 @@ def _strict_unquote(raw: str) -> str:
 
 
 def _validate_single_port(port_str: str) -> None:
-    if not (1 <= len(port_str) <= 5) or not port_str.isascii() or not port_str.isdigit():
+    if (
+        type(port_str) is not str
+        or not (1 <= len(port_str) <= 5)
+        or port_str.startswith('0')
+        or not port_str.isascii()
+        or not port_str.isdigit()
+    ):
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
     if not (1 <= int(port_str) <= 65535):
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
@@ -855,26 +1012,29 @@ def _validate_hostaddr_entry(entry: str) -> None:
 
 
 def _validate_sslmode(value: str, *, source: str) -> None:
-    if value not in _VALID_SSLMODES:
+    if type(value) is not str or value not in _VALID_SSLMODES:
         raise ValueError(f'{source} has an unrecognized value')
 
 
 def _validate_sslrootcert(value: str, *, source: str) -> None:
+    if type(value) is not str:
+        raise ValueError(f'{source} has an invalid value')
     try:
         value.encode('utf-8', errors='strict')
     except UnicodeEncodeError:
         raise ValueError(f'{source} has invalid UTF-8 encoding') from None
-    if not value.strip() or _has_ascii_control(value):
+    stripped = value.strip()
+    if not stripped or value != stripped or _has_ascii_control(value):
         raise ValueError(f'{source} has an invalid value')
 
 
 def _validate_channel_binding(value: str, *, source: str) -> None:
-    if value not in _VALID_CHANNELBINDING:
+    if type(value) is not str or value not in _VALID_CHANNELBINDING:
         raise ValueError(f'{source} has an unrecognized value')
 
 
 def _validate_require_auth(value: str, *, source: str) -> list[str]:
-    if not value or any(ch.isspace() for ch in value) or _has_ascii_control(value):
+    if type(value) is not str or not value or any(ch.isspace() for ch in value) or _has_ascii_control(value):
         raise ValueError(f'{source} has an invalid value')
     tokens = value.split(',')
     seen_methods: set[str] = set()
@@ -900,21 +1060,24 @@ def _validate_require_auth(value: str, *, source: str) -> list[str]:
 
 
 def _validate_ssl_min_protocol_version(value: str, *, source: str) -> None:
-    if value not in _VALID_TLS_VERSIONS:
+    if type(value) is not str or value not in _VALID_TLS_VERSIONS:
         raise ValueError(f'{source} has an unrecognized value')
 
 
 def _validate_ssl_max_protocol_version(value: str, *, source: str) -> None:
-    if value not in _STRICT_AMBIENT_TLS_VERSIONS:
+    if type(value) is not str or value not in _STRICT_AMBIENT_TLS_VERSIONS:
         raise ValueError(f'{source} has an unrecognized or unsupported value')
 
 
 def _validate_nonempty_path(value: str, *, source: str) -> None:
+    if type(value) is not str:
+        raise ValueError(f'{source} has an invalid value')
     try:
         value.encode('utf-8', errors='strict')
     except UnicodeEncodeError:
         raise ValueError(f'{source} has invalid UTF-8 encoding') from None
-    if not value or not value.strip() or value != value.strip() or _has_ascii_control(value):
+    stripped = value.strip()
+    if not stripped or value != stripped or _has_ascii_control(value):
         raise ValueError(f'{source} has an invalid value')
 
 
@@ -922,13 +1085,21 @@ _MAX_CONNECT_TIMEOUT = (1 << 31) - 1
 
 
 def _validate_connect_timeout(value: str, *, source: str) -> None:
-    if not (1 <= len(value) <= 10) or not value.isascii() or not value.isdigit():
+    if (
+        type(value) is not str
+        or not (1 <= len(value) <= 10)
+        or (len(value) > 1 and value.startswith('0'))
+        or not value.isascii()
+        or not value.isdigit()
+    ):
         raise ValueError(f'{source} has an invalid value')
     if int(value) > _MAX_CONNECT_TIMEOUT:
         raise ValueError(f'{source} has an invalid value')
 
 
 def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str) -> None:
+    if type(key) is not str or type(value) is not str:
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid parameter')
     if key in seen_keys:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains a duplicate parameter')
     if key not in _DSN_PARAM_TO_ENV:
@@ -945,8 +1116,13 @@ def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str
         if not value:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid port')
     elif key == 'dbname':
-        if not value.strip():
+        stripped_db = value.strip()
+        if not stripped_db:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid dbname')
+    elif key in _NONEMPTY_TEXT_PARAMS:
+        stripped_text = value.strip()
+        if not stripped_text:
+            raise ValueError(f'SPINE_MIGRATE_DATABASE_URL {key} must not be empty')
     elif key == 'sslmode':
         _validate_sslmode(value, source='SPINE_MIGRATE_DATABASE_URL sslmode')
     elif key == 'sslrootcert':
@@ -977,6 +1153,12 @@ def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str
     elif key == 'sslcompression':
         if value not in _VALID_BINARY_FLAGS:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL sslcompression has an invalid value')
+    elif key == 'gssdelegation':
+        if value not in _VALID_BINARY_FLAGS:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL gssdelegation has an invalid value')
+    elif key == 'client_encoding':
+        if value not in _VALID_CLIENT_ENCODINGS:
+            raise ValueError('SPINE_MIGRATE_DATABASE_URL client_encoding must be UTF8')
     elif key == 'connect_timeout':
         _validate_connect_timeout(value, source='SPINE_MIGRATE_DATABASE_URL connect_timeout')
     elif key == 'target_session_attrs':
@@ -989,35 +1171,46 @@ def _set_param(params: dict[str, str], seen_keys: set[str], key: str, value: str
     params[key] = value
 
 
-def _snapshot_ambient_tls(environ: dict[str, str]) -> dict[str, str]:
+def _get_ambient_str(environ: Mapping[str, str], key: str) -> str | None:
+    val = environ.get(key, _MISSING)
+    if val is _MISSING:
+        return None
+    if type(val) is not str:
+        raise ValueError(f'ambient {key} must be a string')
+    return val if val else None
+
+
+def _snapshot_ambient_tls(environ: Mapping[str, str]) -> dict[str, str]:
     """Capture strictly TLS-strengthening ambient PG* settings; fail closed on malformed/unrecognized values."""
+    if not isinstance(environ, Mapping):
+        raise ValueError('environment must be a mapping')
     preserved: dict[str, str] = {}
 
-    sslmode = environ.get('PGSSLMODE')
-    if sslmode:
+    sslmode = _get_ambient_str(environ, 'PGSSLMODE')
+    if sslmode is not None:
         _validate_sslmode(sslmode, source='ambient PGSSLMODE')
         if sslmode in _STRICT_AMBIENT_SSLMODES:
             preserved['PGSSLMODE'] = sslmode
 
-    rootcert = environ.get('PGSSLROOTCERT')
-    if rootcert:
+    rootcert = _get_ambient_str(environ, 'PGSSLROOTCERT')
+    if rootcert is not None:
         _validate_sslrootcert(rootcert, source='ambient PGSSLROOTCERT')
         preserved['PGSSLROOTCERT'] = rootcert
 
-    channel_binding = environ.get('PGCHANNELBINDING')
-    if channel_binding:
+    channel_binding = _get_ambient_str(environ, 'PGCHANNELBINDING')
+    if channel_binding is not None:
         _validate_channel_binding(channel_binding, source='ambient PGCHANNELBINDING')
         if channel_binding == 'require':
             preserved['PGCHANNELBINDING'] = 'require'
 
-    require_auth = environ.get('PGREQUIREAUTH')
-    if require_auth:
+    require_auth = _get_ambient_str(environ, 'PGREQUIREAUTH')
+    if require_auth is not None:
         tokens = _validate_require_auth(require_auth, source='ambient PGREQUIREAUTH')
         if all(tok in _STRICT_AMBIENT_REQUIREAUTH for tok in tokens):
             preserved['PGREQUIREAUTH'] = require_auth
 
-    min_tls = environ.get('PGSSLMINPROTOCOLVERSION')
-    if min_tls:
+    min_tls = _get_ambient_str(environ, 'PGSSLMINPROTOCOLVERSION')
+    if min_tls is not None:
         _validate_ssl_min_protocol_version(min_tls, source='ambient PGSSLMINPROTOCOLVERSION')
         if min_tls in _STRICT_AMBIENT_TLS_VERSIONS:
             preserved['PGSSLMINPROTOCOLVERSION'] = min_tls
@@ -1033,7 +1226,10 @@ def dsn_env(dsn: str) -> dict[str, str]:
     unsupported parameters before psql starts. Error messages are static and
     never echo DSN substrings or secrets.
     """
-    if not isinstance(dsn, str) or not dsn or dsn != dsn.strip():
+    if type(dsn) is not str or not dsn:
+        raise ValueError('SPINE_MIGRATE_DATABASE_URL must be a non-empty DSN without surrounding whitespace')
+    stripped_dsn = dsn.strip()
+    if dsn != stripped_dsn:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL must be a non-empty DSN without surrounding whitespace')
     try:
         dsn.encode('utf-8', errors='strict')
@@ -1147,7 +1343,8 @@ def dsn_env(dsn: str) -> dict[str, str]:
                 _set_param(params, seen_keys, 'port', ','.join(ports))
         if raw_path:
             dbname = _strict_unquote(raw_path)
-            if not dbname.strip():
+            stripped_dbname = dbname.strip()
+            if not stripped_dbname:
                 raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid dbname')
             _set_param(params, seen_keys, 'dbname', dbname)
         if query:
@@ -1256,9 +1453,10 @@ def dsn_env(dsn: str) -> dict[str, str]:
 
     if not params:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL must include connection parameters')
-    if 'dbname' in params and not params['dbname'].strip():
+    dbname_stripped = params.get('dbname', '').strip()
+    if 'dbname' in params and not dbname_stripped:
         raise ValueError('SPINE_MIGRATE_DATABASE_URL contains an invalid dbname')
-    if not (params.get('host') or params.get('hostaddr') or params.get('dbname', '').strip()):
+    if not (params.get('host') or params.get('hostaddr') or dbname_stripped):
         raise ValueError('SPINE_MIGRATE_DATABASE_URL must specify a non-empty host or dbname')
     host_parts: list[str] = []
     if 'host' in params:
@@ -1296,19 +1494,26 @@ def prepare_pg_env(dsn: str, environ: Mapping[str, str]) -> dict[str, str]:
     min_ver = merged.get('PGSSLMINPROTOCOLVERSION')
     max_ver = merged.get('PGSSLMAXPROTOCOLVERSION')
     if min_ver and max_ver:
-        if min_ver not in _TLS_VERSION_RANK or max_ver not in _TLS_VERSION_RANK:
+        if (
+            type(min_ver) is not str
+            or type(max_ver) is not str
+            or min_ver not in _TLS_VERSION_RANK
+            or max_ver not in _TLS_VERSION_RANK
+        ):
             raise ValueError('SPINE_MIGRATE_DATABASE_URL TLS protocol version is invalid')
         if _TLS_VERSION_RANK[min_ver] > _TLS_VERSION_RANK[max_ver]:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL ssl_min_protocol_version exceeds ssl_max_protocol_version')
     if merged.get('PGSSLNEGOTIATION') == 'direct':
-        if merged.get('PGSSLMODE') not in _STRICT_AMBIENT_SSLMODES:
+        sslmode = merged.get('PGSSLMODE')
+        if type(sslmode) is not str or sslmode not in _STRICT_AMBIENT_SSLMODES:
             raise ValueError('SPINE_MIGRATE_DATABASE_URL sslnegotiation=direct requires a strict sslmode')
     merged['PGCLIENTENCODING'] = 'UTF8'
     return merged
 
 
 def main() -> int:
-    if os.environ.get('RUN_GATED_MIGRATE') != 'I-AM-THE-GATED-RELEASE-STEP':
+    gate = os.environ.get('RUN_GATED_MIGRATE')
+    if type(gate) is not str or gate != 'I-AM-THE-GATED-RELEASE-STEP':
         raise ValueError('explicit gated release word is required')
     dsn = os.environ.get('SPINE_MIGRATE_DATABASE_URL')
     if not dsn: raise ValueError('SPINE_MIGRATE_DATABASE_URL is required')
@@ -1353,8 +1558,8 @@ if __name__ == '__main__':
     try:
         raise SystemExit(main())
     except (ValueError, UnicodeError) as exc:
-        print(f'migrate: REFUSED: {shown(str(exc))}', file=sys.stderr)
+        print(f'migrate: REFUSED: {format_exception(exc)}', file=sys.stderr)
         raise SystemExit(1)
     except OSError as exc:
-        print(f'migrate: REFUSED: {shown(exc.strerror or "I/O error")}', file=sys.stderr)
+        print(f'migrate: REFUSED: {format_oserror(exc)}', file=sys.stderr)
         raise SystemExit(1)
