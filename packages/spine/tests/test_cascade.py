@@ -34,12 +34,14 @@ The uncertain cases, each named and none guessed silently:
 import pathlib
 import sys
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-from packages.spine.notify.cascade import plan_channels  # noqa: E402
+from packages.spine import ride_back  # noqa: E402
+from packages.spine.notify.cascade import (  # noqa: E402
+    _in_quiet_hours, _next_window_end, plan_channels)
 
 QUIET = {"start": "21:00", "end": "08:00"}
 WINDOW = 15
@@ -241,6 +243,220 @@ class Cascade(unittest.TestCase):
         p = plan(now=at_start)
         self.assertIsNotNone(p["sms"].deferred_until,
                              "21:00 local exactly was not held")
+
+
+class CascadeDst(unittest.TestCase):
+    """Quiet-hours evaluation across spring-forward gaps, fall-back repeats,
+    non-hour DST shifts, midnight transitions, empty windows, and ride_back."""
+
+    def test_spring_forward_releases_at_first_instant_at_or_after_end(self):
+        # 2027-03-14 in America/Los_Angeles: 01:59:59 PST -> 03:00:00 PDT.
+        quiet = {"start": "22:00", "end": "02:30"}
+        held_at = datetime(2027, 3, 14, 9, 55, tzinfo=timezone.utc)  # 01:55 PST
+        over_at = datetime(2027, 3, 14, 10, 0, tzinfo=timezone.utc)  # 03:00 PDT
+        late_at = datetime(2027, 3, 14, 10, 5, tzinfo=timezone.utc)  # 03:05 PDT
+
+        p = plan(now=held_at, quiet_hours=quiet)
+        self.assertEqual(p["sms"].deferred_until, over_at)
+        self.assertEqual(p["email"].deferred_until,
+                         over_at + timedelta(minutes=WINDOW))
+        self.assertIn("released 2027-03-14T03:00:00-07:00", p["sms"].reason)
+
+        for after in (over_at, late_at):
+            with self.subTest(after=after.isoformat()):
+                p_after = plan(now=after, quiet_hours=quiet)
+                self.assertIsNone(p_after["sms"].deferred_until)
+                self.assertEqual(p_after["email"].deferred_until,
+                                 after + timedelta(minutes=WINDOW))
+
+    def test_spring_forward_start_and_end_both_inside_gap_is_empty(self):
+        quiet = {"start": "02:10", "end": "02:50"}
+        for instant in (
+            datetime(2027, 3, 14, 9, 55, tzinfo=timezone.utc),   # 01:55 PST
+            datetime(2027, 3, 14, 10, 0, tzinfo=timezone.utc),   # 03:00 PDT
+            datetime(2027, 3, 14, 10, 5, tzinfo=timezone.utc),   # 03:05 PDT
+        ):
+            with self.subTest(instant=instant.isoformat()):
+                p = plan(now=instant, quiet_hours=quiet)
+                self.assertIsNone(p["sms"].deferred_until)
+        # On the following normal day, 02:30 PDT is held until 02:50 PDT.
+        normal = datetime(2027, 3, 15, 9, 30, tzinfo=timezone.utc)
+        p_norm = plan(now=normal, quiet_hours=quiet)
+        self.assertEqual(p_norm["sms"].deferred_until,
+                         datetime(2027, 3, 15, 9, 50, tzinfo=timezone.utc))
+
+    def test_spring_forward_start_in_gap_and_wraparound_in_gap(self):
+        # Start inside the skipped hour begins at 03:00 PDT.
+        quiet_day = {"start": "02:15", "end": "07:00"}
+        before_gap = datetime(2027, 3, 14, 9, 55, tzinfo=timezone.utc)  # 01:55 PST
+        at_gap = datetime(2027, 3, 14, 10, 0, tzinfo=timezone.utc)      # 03:00 PDT
+        self.assertIsNone(plan(now=before_gap, quiet_hours=quiet_day)["sms"].deferred_until)
+        self.assertEqual(plan(now=at_gap, quiet_hours=quiet_day)["sms"].deferred_until,
+                         datetime(2027, 3, 14, 14, 0, tzinfo=timezone.utc))
+
+        # Wrap-around whose start & end both fall in the skipped hour releases at 03:00 PDT.
+        quiet_wrap = {"start": "02:50", "end": "02:10"}
+        p_held = plan(now=before_gap, quiet_hours=quiet_wrap)
+        self.assertEqual(p_held["sms"].deferred_until, at_gap)
+        self.assertIn("released 2027-03-14T03:00:00-07:00", p_held["sms"].reason)
+        p_next = plan(now=at_gap, quiet_hours=quiet_wrap)
+        self.assertEqual(p_next["sms"].deferred_until,
+                         datetime(2027, 3, 15, 9, 10, tzinfo=timezone.utc))
+
+    def test_fall_back_start_in_repeated_hour_stays_quiet_in_second_pass(self):
+        # 2026-11-01 in America/Los_Angeles: 01:59:59 PDT -> 01:00:00 PST.
+        quiet = {"start": "01:30", "end": "08:00"}
+        release_utc = datetime(2026, 11, 1, 16, 0, tzinfo=timezone.utc)  # 08:00 PST
+
+        # 01:15 PDT (fold=0): before start -> send now.
+        before = datetime(2026, 11, 1, 8, 15, tzinfo=timezone.utc)
+        self.assertIsNone(plan(now=before, quiet_hours=quiet)["sms"].deferred_until)
+
+        # 01:30 PDT (fold=0), 01:45 PDT (fold=0), 01:15 PST (fold=1), 01:45 PST (fold=1): all held.
+        for instant in (
+            datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc),
+            datetime(2026, 11, 1, 8, 45, tzinfo=timezone.utc),
+            datetime(2026, 11, 1, 9, 15, tzinfo=timezone.utc),
+            datetime(2026, 11, 1, 9, 45, tzinfo=timezone.utc),
+        ):
+            with self.subTest(instant=instant.isoformat()):
+                p = plan(now=instant, quiet_hours=quiet)
+                self.assertEqual(p["sms"].deferred_until, release_utc)
+                self.assertIn("released 2026-11-01T08:00:00-08:00", p["sms"].reason)
+
+        # At 08:00 PST exact: window is over.
+        self.assertIsNone(plan(now=release_utc, quiet_hours=quiet)["sms"].deferred_until)
+
+    def test_fall_back_end_in_repeated_hour_ends_at_first_occurrence(self):
+        quiet = {"start": "22:00", "end": "01:30"}
+        end_pdt = datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc)  # 01:30 PDT (fold=0)
+
+        p_held = plan(now=datetime(2026, 11, 1, 8, 15, tzinfo=timezone.utc),  # 01:15 PDT
+                      quiet_hours=quiet)
+        self.assertEqual(p_held["sms"].deferred_until, end_pdt)
+        self.assertIn("released 2026-11-01T01:30:00-07:00", p_held["sms"].reason)
+
+        # 01:30 PDT, 01:45 PDT, 01:15 PST (fold=1), 01:45 PST (fold=1): already ended.
+        for instant in (
+            end_pdt,
+            datetime(2026, 11, 1, 8, 45, tzinfo=timezone.utc),
+            datetime(2026, 11, 1, 9, 15, tzinfo=timezone.utc),
+            datetime(2026, 11, 1, 9, 45, tzinfo=timezone.utc),
+        ):
+            with self.subTest(instant=instant.isoformat()):
+                self.assertIsNone(plan(now=instant, quiet_hours=quiet)["sms"].deferred_until)
+
+    def test_empty_window_start_equals_end_is_never_quiet(self):
+        tz = ZoneInfo(TZ)
+        quiet = {"start": "01:30", "end": "01:30"}
+        for instant in (
+            datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc),  # 01:30 PDT
+            datetime(2026, 11, 1, 9, 30, tzinfo=timezone.utc),  # 01:30 PST
+            datetime(2027, 3, 14, 10, 0, tzinfo=timezone.utc),  # 03:00 PDT
+        ):
+            with self.subTest(instant=instant.isoformat()):
+                self.assertIsNone(plan(now=instant, quiet_hours=quiet)["sms"].deferred_until)
+                self.assertFalse(_in_quiet_hours(instant.astimezone(tz), quiet))
+        # Outside quiet hours, _next_window_end still returns strictly future end.
+        at_first = datetime(2026, 11, 1, 1, 30, tzinfo=tz, fold=0)
+        self.assertEqual(_next_window_end(at_first, quiet),
+                         datetime(2026, 11, 2, 1, 30, tzinfo=tz))
+
+    def test_non_hour_and_midnight_dst_transitions(self):
+        # Australia/Lord_Howe (+30m DST):
+        # 2026-10-04: 01:59:59+10:30 -> 02:30:00+11:00
+        lh = "Australia/Lord_Howe"
+        lh_before = datetime(2026, 10, 4, 1, 55, tzinfo=ZoneInfo(lh))
+        lh_expected = datetime(2026, 10, 4, 2, 30, tzinfo=ZoneInfo(lh))
+        p_lh = plan(tenant_timezone=lh, now=lh_before,
+                    quiet_hours={"start": "22:00", "end": "02:15"})
+        self.assertEqual(p_lh["sms"].deferred_until.astimezone(timezone.utc),
+                         lh_expected.astimezone(timezone.utc))
+        self.assertIn("released 2026-10-04T02:30:00+11:00", p_lh["sms"].reason)
+
+        # 2026-04-05 fall-back: 01:59:59+11:00 -> 01:30:00+10:30
+        lh_fb_fold1 = datetime(2026, 4, 5, 1, 35, tzinfo=ZoneInfo(lh), fold=1)
+        p_lh_fb = plan(tenant_timezone=lh, now=lh_fb_fold1,
+                       quiet_hours={"start": "01:45", "end": "07:00"})
+        self.assertEqual(p_lh_fb["sms"].deferred_until.astimezone(timezone.utc),
+                         datetime(2026, 4, 5, 7, 0, tzinfo=ZoneInfo(lh)).astimezone(timezone.utc))
+
+        # Pacific/Chatham (+45m UTC offset, 1h DST):
+        # 2026-09-27: 02:44:59+12:45 -> 03:45:00+13:45
+        ch = "Pacific/Chatham"
+        ch_before = datetime(2026, 9, 27, 2, 40, tzinfo=ZoneInfo(ch))
+        ch_expected = datetime(2026, 9, 27, 3, 45, tzinfo=ZoneInfo(ch))
+        p_ch = plan(tenant_timezone=ch, now=ch_before,
+                    quiet_hours={"start": "22:00", "end": "03:15"})
+        self.assertEqual(p_ch["sms"].deferred_until.astimezone(timezone.utc),
+                         ch_expected.astimezone(timezone.utc))
+        self.assertIn("released 2026-09-27T03:45:00+13:45", p_ch["sms"].reason)
+
+        # 2026-04-05 fall-back: 03:44:59+13:45 -> 02:45:00+12:45
+        ch_fb_fold1 = datetime(2026, 4, 5, 3, 0, tzinfo=ZoneInfo(ch), fold=1)
+        p_ch_fb = plan(tenant_timezone=ch, now=ch_fb_fold1,
+                       quiet_hours={"start": "03:15", "end": "07:00"})
+        self.assertEqual(p_ch_fb["sms"].deferred_until.astimezone(timezone.utc),
+                         datetime(2026, 4, 5, 7, 0, tzinfo=ZoneInfo(ch)).astimezone(timezone.utc))
+
+        # America/Havana (midnight transitions):
+        # 2026-03-08: 2026-03-07 23:59:59-05:00 -> 2026-03-08 01:00:00-04:00
+        hv = "America/Havana"
+        hv_before = datetime(2026, 3, 7, 23, 55, tzinfo=ZoneInfo(hv))
+        hv_expected = datetime(2026, 3, 8, 1, 0, tzinfo=ZoneInfo(hv))
+        p_hv = plan(tenant_timezone=hv, now=hv_before,
+                    quiet_hours={"start": "22:00", "end": "00:30"})
+        self.assertEqual(p_hv["sms"].deferred_until.astimezone(timezone.utc),
+                         hv_expected.astimezone(timezone.utc))
+        self.assertIn("released 2026-03-08T01:00:00-04:00", p_hv["sms"].reason)
+
+        # 2027-11-07 fall-back: 00:59:59-04:00 -> 00:00:00-05:00
+        hv_fb_fold1 = datetime(2027, 11, 7, 0, 15, tzinfo=ZoneInfo(hv), fold=1)
+        p_hv_fb = plan(tenant_timezone=hv, now=hv_fb_fold1,
+                       quiet_hours={"start": "00:30", "end": "07:00"})
+        self.assertEqual(p_hv_fb["sms"].deferred_until.astimezone(timezone.utc),
+                         datetime(2027, 11, 7, 7, 0, tzinfo=ZoneInfo(hv)).astimezone(timezone.utc))
+        p_hv_over = plan(tenant_timezone=hv, now=hv_fb_fold1,
+                         quiet_hours={"start": "22:00", "end": "00:30"})
+        self.assertIsNone(p_hv_over["sms"].deferred_until)
+
+    def test_ride_back_helpers_and_naive_fallback(self):
+        # Spring forward: ride_back._quiet & _unsent_until honor 03:00 PDT release.
+        quiet_sf = {"start": "22:00", "end": "02:30"}
+        held_sf = datetime(2027, 3, 14, 9, 55, tzinfo=timezone.utc)
+        created = datetime(2027, 3, 14, 6, 0, tzinfo=timezone.utc)
+        self.assertTrue(ride_back._quiet(held_sf, TZ, quiet_sf))
+        self.assertEqual(
+            ride_back._unsent_until(created, held_sf, TZ, quiet_sf),
+            datetime(2027, 3, 14, 10, 0, tzinfo=timezone.utc)
+            + timedelta(seconds=ride_back.UNSENT_ASK_SECONDS),
+        )
+
+        # Fall back: second 01:15 stays quiet when window started at 01:30 PDT,
+        # and stays loud when overnight window ended at 01:30 PDT.
+        fb_second_0115 = datetime(2026, 11, 1, 9, 15, tzinfo=timezone.utc)
+        self.assertTrue(ride_back._quiet(
+            fb_second_0115, TZ, {"start": "01:30", "end": "07:00"}))
+        self.assertFalse(ride_back._quiet(
+            fb_second_0115, TZ, {"start": "22:00", "end": "01:30"}))
+        # Outside quiet hours, _next_window_end returns the next future end so
+        # ride_back._unsent_until's `- 1 day` lands on 2026-11-01 01:30 PDT.
+        self.assertEqual(
+            ride_back._unsent_until(
+                datetime(2026, 11, 1, 8, 0, tzinfo=timezone.utc),
+                fb_second_0115, TZ, {"start": "22:00", "end": "01:30"}
+            ).astimezone(timezone.utc),
+            datetime(2026, 11, 1, 8, 30, tzinfo=timezone.utc)
+            + timedelta(seconds=ride_back.UNSENT_ASK_SECONDS),
+        )
+
+        # Naive wall-time fallback preserved for direct callers.
+        self.assertTrue(_in_quiet_hours(datetime(2026, 8, 7, 21, 0), QUIET))
+        self.assertFalse(_in_quiet_hours(datetime(2026, 8, 7, 8, 0), QUIET))
+        self.assertEqual(_next_window_end(datetime(2026, 8, 7, 21, 0), QUIET),
+                         datetime(2026, 8, 8, 8, 0))
+        self.assertEqual(_next_window_end(datetime(2026, 8, 7, 8, 0), QUIET),
+                         datetime(2026, 8, 8, 8, 0))
 
 
 if __name__ == "__main__":
