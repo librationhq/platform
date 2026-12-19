@@ -1,0 +1,104 @@
+/* Preserve the two tracks and the 920px collapse. Let long references wrap. */
+.console .room { overflow-wrap: anywhere; }
+.console .kv { column-gap: 10px; flex-wrap: wrap; }
+
+/* DESIGN §§2.2–2.4 and 3.2. Native record and appeal choices. */
+.console [aria-label="Record requests"] label {
+  font-size: var(--fs-meta);
+  color: var(--ink-muted);
+}
+.console [aria-label="Record requests"] select,
+.console select[id^="appeal-outcome-"] {
+  display: block;
+  width: 100%;
+  max-width: 340px;
+  min-height: 44px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  font: var(--fs-note) / 1.5 var(--ui);
+  color: var(--ink);
+  background-color: var(--sunk);
+  border: 1px solid var(--ink-muted);
+  border-radius: var(--r-sm);
+  text-overflow: ellipsis;
+}
+
+@supports (field-sizing: content) {
+  .console [aria-label="Record requests"] select,
+  .console select[id^="appeal-outcome-"],
+  .console select.reasonin {
+    field-sizing: content;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* §2.4. An empty entry field must remain identifiable before focus. */
+.console .reasonin,
+.console .signin input,
+.console .ledger-cutoff input {
+  border-color: var(--ink-muted);
+}
+
+/* Keep both controls clear of the §7.5 ring, in either arrangement. */
+.console .confirmstep {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12em), max-content));
+  justify-content: start;
+  justify-items: start;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+}
+.console .confirmstep > small,
+.console .confirmstep > .wnote {
+  grid-column: 1 / -1;
+}
+/* §5.2 caps consequences even within the serious-event panel. */
+.console .sebox .actrow > .wnote {
+  max-width: 240px;
+}
+.console .confirmstep > button {
+  margin: 0;
+  max-width: 100%;
+  min-height: 44px;
+}
+
+/* Match the existing §5.1 act and lateral move in the other confirmations. */
+.console [aria-label="Record requests"] .confirmstep small {
+  font: 500 var(--fs-meta) / 1.6 var(--ui);
+  color: var(--ink-soft);
+}
+.console [aria-label="Record requests"] .confirmstep button {
+  border-radius: var(--r-md);
+}
+.console [aria-label="Record requests"] .confirmstep button:first-of-type {
+  background: var(--acc);
+  color: var(--on-acc);
+  border: none;
+  font: 600 var(--fs-entry) / 1.2 var(--ui);
+  padding: 13px 22px;
+  box-shadow: inset 0 1px 0 var(--acc-hi), var(--sh1);
+}
+.console [aria-label="Record requests"] .confirmstep button:last-of-type {
+  background: none;
+  color: var(--ink-soft);
+  border: 1px solid var(--hair-strong);
+  font: 500 var(--fs-meta) / 1.2 var(--ui);
+  padding: 10px 14px;
+}
+
+/* DESIGN §8, L223 and L227. Keep the same mobile sign and refusal weight. */
+@media (max-width: 480px) {
+  .console .confirmstep { padding: 6px; }
+  .console .esccard, .console .casenote { padding: 14px 15px; }
+  .console .esccard .signhold, .console .casenote .signhold { margin-top: 12px; }
+  .console .esccard .fill, .console .casenote .fill,
+  .console [aria-label="Record requests"] .confirmstep button:first-of-type {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: var(--fs-btn-m);
+  }
+}
