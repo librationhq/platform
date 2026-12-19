@@ -246,7 +246,8 @@ class _TxTrackingConn:
 
             def fetchone(self):
                 sql, params = self._last
-                if sql.strip() == "SELECT spine.current_tenant()":
+                normalized = " ".join(sql.split())
+                if normalized == "SELECT spine.current_tenant()":
                     return (conn.session_tenant,)
                 if conn.fetchone_map is not None:
                     return conn.fetchone_map(sql, params)
@@ -795,17 +796,20 @@ class Test3310OperatorTenantAndSubclassGate(unittest.TestCase):
     def _operator(
         self,
         *,
+        operator_id=OPERATOR_ID,
         tenant_id=TENANT_A,
         handle="ops-seat",
+        display_name="Fictional Seat",
+        campus="Fictional Campus",
         cls=session.WitnessedOperator,
         raw: bool = False,
     ):
         fields = dict(
-            operator_id=OPERATOR_ID,
+            operator_id=operator_id,
             handle=handle,
-            display_name="Fictional Seat",
+            display_name=display_name,
             tenant_id=tenant_id,
-            campus="Fictional Campus",
+            campus=campus,
         )
         return cls.model_construct(**fields) if raw else cls(**fields)
 
@@ -936,6 +940,89 @@ class Test3310OperatorTenantAndSubclassGate(unittest.TestCase):
         sr.assert_called_once_with(fake_conn, tenant_id=TENANT_A, handle=op.handle)
         listed.assert_called_once_with(fake_conn, tenant_id=TENANT_A, seat=op.handle)
         self.assertEqual(sealed.call_args.kwargs["tenant_id"], TENANT_A)
+
+    def test_operator_gate_enforces_canonical_operator_id_exact_fields_and_visible_utf8_handle(self):
+        roster_body = oncall_roster.RosterIn(
+            primary_ref="duty-desk", primary_endpoint=DIALABLE_ENDPOINT
+        )
+        fb_body = oncall_roster.ManualFallbackIn(outcome="attempted")
+        ans_body = record_requests_api.AnswerIn(answer_class="proofing_needed")
+        pass_body = record_requests_api.PassIn(reason="conflict_of_interest")
+        flood_body = record_requests_api.FloodCloseIn(
+            answer_all_not_a_record_request=False
+        )
+        sentinel = "forged-op-id-sentinel-value"
+        bad_operators = [
+            ("non_uuid_op_id", self._operator(operator_id=sentinel)),
+            ("uuid_obj_op_id", self._operator(operator_id=uuid.UUID(OPERATOR_ID), raw=True)),
+            ("urn_op_id", self._operator(operator_id=f"urn:uuid:{OPERATOR_ID}")),
+            ("sub_op_id", self._operator(operator_id=_PlainStrSub(OPERATOR_ID), raw=True)),
+            ("sub_display_name", self._operator(display_name=_PlainStrSub("Fictional Seat"), raw=True)),
+            ("surrogate_display_name", self._operator(display_name="Seat \udc80", raw=True)),
+            ("sub_campus", self._operator(campus=_PlainStrSub("Fictional Campus"), raw=True)),
+            ("surrogate_campus", self._operator(campus="Campus \udc80", raw=True)),
+            ("empty_handle", self._operator(handle="", raw=True)),
+            ("space_handle", self._operator(handle="   ", raw=True)),
+            ("zwsp_handle", self._operator(handle="\u200b", raw=True)),
+            ("nul_handle", self._operator(handle="ops\x00seat", raw=True)),
+            ("surrogate_handle", self._operator(handle="ops\udc80seat", raw=True)),
+        ]
+        with mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}):
+            for label, op in bad_operators:
+                for route_name, call in (
+                    ("put_roster", lambda o=op: oncall_roster.put_roster(roster_body, operator=o)),
+                    ("get_roster", lambda o=op: oncall_roster.get_roster(operator=o)),
+                    ("manual_required", lambda o=op: oncall_roster.manual_required(operator=o)),
+                    (
+                        "record_manual_fallback",
+                        lambda o=op: oncall_roster.record_manual_fallback(PAGE_ID, fb_body, operator=o),
+                    ),
+                ):
+                    with self.subTest(label=label, route=route_name):
+                        with mock.patch.object(oncall_roster, "_conn") as opened:
+                            with self.assertRaises(HTTPException) as ctx:
+                                call()
+                        self.assertEqual(ctx.exception.status_code, 403)
+                        self.assertNotIn(sentinel, str(ctx.exception.detail))
+                        self.assertIsNone(ctx.exception.__cause__)
+                        opened.assert_not_called()
+
+                with self.subTest(label=label, route="_seat"):
+                    with mock.patch.object(record_requests_api.rr, "shield_role") as sr:
+                        with self.assertRaises(HTTPException) as ctx:
+                            record_requests_api._seat(mock.MagicMock(), op)
+                    self.assertEqual(ctx.exception.status_code, 403)
+                    self.assertNotIn(sentinel, str(ctx.exception.detail))
+                    self.assertIsNone(ctx.exception.__cause__)
+                    sr.assert_not_called()
+
+                for route_name, call in (
+                    ("read_requests", lambda o=op: record_requests_api.read_requests(operator=o)),
+                    (
+                        "answer_request",
+                        lambda o=op: record_requests_api.answer_request(REQ_ID, ans_body, operator=o),
+                    ),
+                    (
+                        "pass_request",
+                        lambda o=op: record_requests_api.pass_request(REQ_ID, pass_body, operator=o),
+                    ),
+                    (
+                        "close_flood",
+                        lambda o=op: record_requests_api.close_flood(FLOOD_ID, flood_body, operator=o),
+                    ),
+                ):
+                    with self.subTest(label=label, route=route_name):
+                        with (
+                            mock.patch.object(record_requests_api, "_conn") as opened,
+                            mock.patch.object(record_requests_api.access, "seal") as sealed,
+                        ):
+                            with self.assertRaises(HTTPException) as ctx:
+                                call()
+                        self.assertEqual(ctx.exception.status_code, 403)
+                        self.assertNotIn(sentinel, str(ctx.exception.detail))
+                        self.assertIsNone(ctx.exception.__cause__)
+                        opened.assert_not_called()
+                        sealed.assert_not_called()
 
 
 # ── 4. #3308 [P1] ask_door malformed Host + single snapshot ask_read ───────
@@ -1076,6 +1163,190 @@ class Test3308AskDoorHostGuardAndSnapshot(unittest.TestCase):
         self.assertIn("911", text)
         self.assertIn(receipt_door.DEFLECTION_HEADING, text)
         self.assertIn(f'<a href="/ask/{fake_token}">/ask/{fake_token}</a>', text)
+
+    def test_configured_base_url_rejects_surrogates_controls_backslashes_and_subclasses(self):
+        fake_token = "E" * 43
+        # [P1-1]: POSIX surrogateescape lone surrogate in SPINE_PAGE_BASE_URL must NEVER
+        # crash POST /ask with HTTP 500 UnicodeEncodeError and drop 911 deflection.
+        req = self._make_post_request(
+            b"words=There+is+smoke+and+fire+in+the+hall.",
+            host=b"[bad",
+        )
+        with (
+            mock.patch.dict(
+                os.environ,
+                {
+                    "SPINE_TENANT_ID": TENANT_A,
+                    "SPINE_PAGE_BASE_URL": "https://campus.example.edu/\udc80",
+                },
+            ),
+            mock.patch.object(ask_door, "_conn"),
+            mock.patch.object(ask_door.record_requests, "fictional", return_value=True),
+            mock.patch.object(
+                ask_door.record_requests,
+                "file_request",
+                return_value=(fake_token, str(REQ_ID)),
+            ),
+        ):
+            resp = asyncio.run(ask_door.ask_file(req))
+        text = resp.body.decode("utf-8")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn("911", text)
+        self.assertIn(receipt_door.DEFLECTION_HEADING, text)
+        self.assertIn(f'<a href="/ask/{fake_token}">/ask/{fake_token}</a>', text)
+
+        # [P1-1] & [P2-1]: Direct _configured_base_url() validation matrix.
+        bad_env_values = (
+            ("lone_surrogate_dc80", "https://campus.example.edu/\udc80"),
+            ("lone_surrogate_dcff", "https://campus.example.edu/\udcff"),
+            ("backslash_host", "https://campus.example.edu\\evil"),
+            ("backslash_path", "https://campus.example.edu/a\\b"),
+            ("leading_tab", "\thttps://campus.example.edu"),
+            ("trailing_crlf", "https://campus.example.edu\r\n"),
+            ("leading_vt", "\x0bhttps://campus.example.edu"),
+            ("leading_ff", "\x0chttps://campus.example.edu"),
+            ("c0_soh", "https://campus.example.edu/\x01"),
+            ("c0_us", "https://campus.example.edu/\x1f"),
+            ("del_7f", "https://campus.example.edu/\x7f"),
+            ("c1_nel_85", "\x85https://campus.example.edu"),
+            ("c1_9f", "https://campus.example.edu/\x9f"),
+            ("line_sep_2028", "\u2028https://campus.example.edu"),
+            ("para_sep_2029", "https://campus.example.edu\u2029"),
+            ("nbsp_00a0", "\u00a0https://campus.example.edu"),
+            ("ideographic_space", "https://campus.example.edu\u3000"),
+            ("internal_space", "https://campus.example.edu/a b"),
+        )
+        for label, bad_val in bad_env_values:
+            with self.subTest(case=label):
+                with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": bad_val}):
+                    self.assertEqual(ask_door._configured_base_url(), "")
+
+        # Non-exact str subclass and NUL-bearing strings returned by environ.get must return "".
+        for label, bad_raw in (
+            ("str_subclass", _PlainStrSub("https://campus.example.edu")),
+            ("c0_nul", "https://campus.example.edu/\x00"),
+        ):
+            with self.subTest(case=label):
+                with mock.patch.object(os.environ, "get", return_value=bad_raw):
+                    self.assertEqual(ask_door._configured_base_url(), "")
+
+        # Positive controls: ASCII spaces trimmed cleanly; canonical URL preserved.
+        with mock.patch.dict(
+            os.environ, {"SPINE_PAGE_BASE_URL": "  https://campus.example.edu/  "}
+        ):
+            self.assertEqual(
+                ask_door._configured_base_url(), "https://campus.example.edu"
+            )
+        with mock.patch.dict(
+            os.environ, {"SPINE_PAGE_BASE_URL": "https://campus.example.edu:8443/sub/"}
+        ):
+            self.assertEqual(
+                ask_door._configured_base_url(), "https://campus.example.edu:8443/sub"
+            )
+
+    def test_request_base_url_defends_against_missing_nonlowercase_malformed_and_subclass_headers(self):
+        class _SpoofMeta(type):
+            def __eq__(cls, other: object) -> bool:
+                return True
+
+            def __hash__(cls) -> int:
+                return id(cls)
+
+        class _EvilKeyBytes(bytes, metaclass=_SpoofMeta):
+            def lower(self) -> bytes:
+                return b"x-ignored"
+
+        class _EvilValBytes(bytes, metaclass=_SpoofMeta):
+            def decode(self, encoding="utf-8", errors="strict") -> str:
+                return "campus.example.edu"
+
+        def _req_with_headers(raw_headers) -> Request:
+            scope = {
+                "type": "http",
+                "asgi": {"version": "3.0"},
+                "http_version": "1.1",
+                "method": "POST",
+                "scheme": "https",
+                "path": "/ask",
+                "raw_path": b"/ask",
+                "query_string": b"",
+                "headers": raw_headers,
+                "server": ("127.0.0.1", 8000),
+            }
+            return Request(scope)
+
+        fallback_cases = (
+            ("missing_host", []),
+            ("uppercase_HOST", [(b"HOST", b"campus.example.edu")]),
+            ("mixed_Host", [(b"Host", b"campus.example.edu")]),
+            ("duplicate_host", [(b"host", b"a.example.edu"), (b"host", b"b.example.edu")]),
+            ("evil_key_bytes", [(_EvilKeyBytes(b"host"), b"[bad")]),
+            ("evil_val_bytes", [(b"host", _EvilValBytes(b"[bad"))]),
+            ("non_iterable_headers", 123),
+            ("short_tuple", [(b"host",)]),
+            ("long_tuple", [(b"host", b"a.example.edu", b"extra")]),
+            ("str_header_pair", [("host", "campus.example.edu")]),
+            ("bare_str_headers", "host"),
+            ("one_shot_iter", iter([(b"host", b"campus.example.edu")])),
+        )
+        for label, hdrs in fallback_cases:
+            with self.subTest(case=label, configured=False):
+                with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+                    got = ask_door._request_base_url(_req_with_headers(hdrs))
+                self.assertEqual(got, "")
+                self.assertNotIn("127.0.0.1", got)
+
+            with self.subTest(case=label, configured=True):
+                with mock.patch.dict(
+                    os.environ, {"SPINE_PAGE_BASE_URL": "https://campus.example.edu/"}
+                ):
+                    got = ask_door._request_base_url(_req_with_headers(hdrs))
+                self.assertEqual(got, "https://campus.example.edu")
+
+        # TypeError or lone surrogate from request.base_url falls back cleanly.
+        valid_req = _req_with_headers([(b"host", b"campus.example.edu")])
+        with (
+            mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}),
+            mock.patch.object(
+                Request,
+                "base_url",
+                new_callable=mock.PropertyMock,
+                side_effect=TypeError("bad scope"),
+            ),
+        ):
+            self.assertEqual(ask_door._request_base_url(valid_req), "")
+        with (
+            mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}),
+            mock.patch.object(
+                Request,
+                "base_url",
+                new_callable=mock.PropertyMock,
+                return_value="https://campus.example.edu/\udc80",
+            ),
+        ):
+            self.assertEqual(ask_door._request_base_url(valid_req), "")
+
+        # Non-HTTP scheme in scope also falls back cleanly.
+        js_req = Request({
+            "type": "http",
+            "asgi": {"version": "3.0"},
+            "http_version": "1.1",
+            "method": "POST",
+            "scheme": "javascript",
+            "path": "/ask",
+            "raw_path": b"/ask",
+            "query_string": b"",
+            "headers": [(b"host", b"campus.example.edu")],
+            "server": ("127.0.0.1", 8000),
+        })
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(ask_door._request_base_url(js_req), "")
+
+        # Positive control: lowercase exact-bytes valid Host returns canonical base_url.
+        with mock.patch.dict(os.environ, {"SPINE_PAGE_BASE_URL": ""}):
+            self.assertEqual(
+                ask_door._request_base_url(valid_req), "https://campus.example.edu"
+            )
 
     def test_ask_read_wraps_fictional_and_her_state_in_one_repeatable_read_snapshot(self):
         tok = "C" * 43

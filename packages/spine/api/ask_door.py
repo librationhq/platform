@@ -394,11 +394,30 @@ _STRICT_HOST_HEADER_RE = re.compile(
 
 def _configured_base_url() -> str:
     """Canonical configured public base URL (`SPINE_PAGE_BASE_URL`), or `""`."""
-    raw = os.environ.get("SPINE_PAGE_BASE_URL", "").strip()
-    if not raw or any(ord(ch) <= 0x20 or ord(ch) == 0x7F for ch in raw):
+    raw = os.environ.get("SPINE_PAGE_BASE_URL")
+    if type(raw) is not str:
         return ""
     try:
-        parsed = urlsplit(raw)
+        raw.encode("utf-8")
+    except UnicodeEncodeError:
+        return ""
+    if "\\" in raw or any(
+        ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ch in ("\u2028", "\u2029")
+        for ch in raw
+    ):
+        return ""
+    lo, hi = 0, len(raw)
+    while lo < hi and raw[lo] == " ":
+        lo += 1
+    while hi > lo and raw[hi - 1] == " ":
+        hi -= 1
+    trimmed = raw[lo:hi]
+    if not trimmed or any(ch.isspace() for ch in trimmed):
+        return ""
+    if "?" in trimmed or "#" in trimmed:
+        return ""
+    try:
+        parsed = urlsplit(trimmed)
         port = parsed.port
     except ValueError:
         return ""
@@ -413,7 +432,7 @@ def _configured_base_url() -> str:
         or (port is not None and port < 1)
     ):
         return ""
-    return raw.rstrip("/")
+    return trimmed.rstrip("/")
 
 
 def _host_header_valid(host_value: str) -> bool:
@@ -443,23 +462,37 @@ def _request_base_url(request: Request) -> str:
     `ValueError` on malformed `Host` headers (#3308). Falls back to canonical
     `SPINE_PAGE_BASE_URL` when configured and valid, otherwise `""`."""
     scope = getattr(request, "scope", None)
-    raw_headers = scope.get("headers") if isinstance(scope, dict) else None
-    if raw_headers:
-        hosts = [
-            val.decode("latin-1")
-            for key, val in raw_headers
-            if isinstance(key, bytes)
-            and key.lower() == b"host"
-            and isinstance(val, bytes)
-        ]
-        if len(hosts) > 1 or (
-            len(hosts) == 1 and not _host_header_valid(hosts[0])
-        ):
-            return _configured_base_url()
-    try:
-        return str(request.base_url).rstrip("/")
-    except (ValueError, KeyError):
+    if type(scope) is not dict:
         return _configured_base_url()
+    raw_headers = scope.get("headers")
+    if type(raw_headers) is not list and type(raw_headers) is not tuple:
+        return _configured_base_url()
+    hosts: list[str] = []
+    for entry in raw_headers:
+        if type(entry) is not tuple or len(entry) != 2:
+            return _configured_base_url()
+        key, val = entry
+        if type(key) is not bytes or type(val) is not bytes:
+            return _configured_base_url()
+        if key.lower() == b"host":
+            if key != b"host":
+                return _configured_base_url()
+            hosts.append(val.decode("latin-1"))
+    if len(hosts) != 1 or not _host_header_valid(hosts[0]):
+        return _configured_base_url()
+    try:
+        base = str(request.base_url).rstrip("/")
+        if type(base) is not str:
+            return _configured_base_url()
+        base.encode("utf-8")
+    except (ValueError, KeyError, TypeError, UnicodeEncodeError):
+        return _configured_base_url()
+    if not base.startswith(("http://", "https://")) or any(
+        ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ch in ("\u2028", "\u2029")
+        for ch in base
+    ):
+        return _configured_base_url()
+    return base
 
 
 @router.post("/ask", response_class=HTMLResponse, include_in_schema=False)

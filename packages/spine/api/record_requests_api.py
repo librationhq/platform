@@ -33,7 +33,7 @@ from packages.spine import access, record_requests as rr
 from packages.spine.api import json_strict
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
-from packages.spine.reasons import require_canonical_uuid
+from packages.spine.reasons import has_visible_character, require_canonical_uuid
 
 router = APIRouter(prefix="/api/console/record-requests", tags=["console"])
 
@@ -77,23 +77,43 @@ def _require_campus_operator(operator: WitnessedOperator) -> str:
     """Verify exact `WitnessedOperator` bound to this campus's canonical
     `SPINE_TENANT_ID`, returning canonical `tenant_id` or raising HTTP 403
     before opening any database connection or seal (#3310)."""
+    if type(operator) is not WitnessedOperator:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    op_handle = operator.handle
+    op_display_name = operator.display_name
+    op_campus = operator.campus
+    op_tenant_raw = operator.tenant_id
+    op_id_raw = operator.operator_id
     if (
-        type(operator) is not WitnessedOperator
-        or type(operator.handle) is not str
-        or type(operator.operator_id) is not str
+        type(op_handle) is not str
+        or type(op_display_name) is not str
+        or type(op_campus) is not str
+        or type(op_tenant_raw) is not str
+        or type(op_id_raw) is not str
+        or "\x00" in op_handle
+        or not has_visible_character(op_handle)
     ):
         raise HTTPException(
             status_code=403,
             detail="this seat does not belong to this campus",
         )
     try:
+        op_handle.encode("utf-8")
+        op_display_name.encode("utf-8")
+        op_campus.encode("utf-8")
         configured = require_canonical_uuid(
             os.environ["SPINE_TENANT_ID"], field="SPINE_TENANT_ID"
         )
         op_tenant = require_canonical_uuid(
-            operator.tenant_id, field="operator.tenant_id"
+            op_tenant_raw, field="operator.tenant_id"
         )
-    except (KeyError, ValueError):
+        require_canonical_uuid(
+            op_id_raw, field="operator.operator_id"
+        )
+    except (KeyError, ValueError, UnicodeEncodeError):
         raise HTTPException(
             status_code=403,
             detail="this seat does not belong to this campus",
