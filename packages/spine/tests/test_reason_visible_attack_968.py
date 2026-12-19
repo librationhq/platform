@@ -150,15 +150,12 @@ class ThePredicateCallIsReadInItsOwnScope(unittest.TestCase):
 
 
 class OpenLimitsOfTheArmingRead(unittest.TestCase):
-    @unittest.expectedFailure
     def test_OPEN_a_hold_component_that_assigns_its_prop_is_not_certified(self):
         """OPEN (pre-existing: main certifies it the same way). Holds' hold
         component runs `ready ||= label !== ''` before rendering, so its
         button arms on any reason; the check maps the prop to the act's
         gated `ready` as if a parameter could not be assigned. Holds' own
         'a ZWSP is not a reason' test fails on this panel.
-        EXPECTED_FAILURE: #1192, the reason check refuses or resolves a hold component's prop that the component assigns.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_reason_visible.py
         """
         source = _edited("Holds.tsx", (
             "  const [holding, setHolding] = useState(false)\n"
@@ -169,15 +166,12 @@ class OpenLimitsOfTheArmingRead(unittest.TestCase):
         with self.assertRaises((AssertionError, ValueError)):
             _check("Holds.tsx", source)
 
-    @unittest.expectedFailure
     def test_OPEN_a_second_control_that_commits_without_the_gate_is_not_certified(self):
         """OPEN (pre-existing: main certifies it the same way, and named it a
         ceiling). Quarantine's act gains a second button, `disabled={sending}`,
         whose click runs the same commit. An act passes when any one control
         is gated, so the ungated one is never asked about. Rendered, it is
         armed on U+200B and posts it.
-        EXPECTED_FAILURE: #1193, the reason check requires every control that can commit an act to be armed only through the gate.
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_reason_visible.py
         """
         old = ('          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
                '        </button>\n')

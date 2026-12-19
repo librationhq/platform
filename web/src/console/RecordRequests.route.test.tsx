@@ -375,4 +375,13 @@ describe('the second route, for each of the four acts', () => {
     const note = document.getElementById((control.getAttribute('aria-describedby') as string).split(' ').pop() as string)
     expect(note?.textContent).toMatch(/except those you passed on/)
   })
+
+  it('Confirm disarms when the reason is cleared while the step is open', async () => {
+    const control = await open(ACTS[1])
+    fireEvent.click(control)
+    const confirm = within(step() as HTMLElement).getByRole('button', { name: /Confirm: / }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(false)
+    fireEvent.change(screen.getByLabelText('Reason to pass'), { target: { value: '' } })
+    expect(confirm.disabled).toBe(true)
+  })
 })
