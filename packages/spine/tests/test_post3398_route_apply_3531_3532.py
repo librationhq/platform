@@ -875,9 +875,9 @@ class Issue3532ExactCardStateAndEnumGuardsTest(unittest.TestCase):
             ("forged_overlay_field", CardState(base=Base.TRIAGED, overlay=object.__new__(Overlay))),
             ("forged_aud_field", CardState(base=Base.TRIAGED, audiences=(object.__new__(Aud),))),
             ("list_audiences", CardState(base=Base.TRIAGED, audiences=[Aud.UNSERVED])),  # type: ignore[arg-type]
-            ("forged_notice_state", CardState(base=Base.TRIAGED, notices=(NoticeObj(object.__new__(Notice), 0),))),
-            ("non_notice_obj", CardState(base=Base.TRIAGED, notices=((Notice.DRAFT, 0),))),  # type: ignore[arg-type]
-            ("bool_notice_aud", CardState(base=Base.TRIAGED, notices=(NoticeObj(Notice.DRAFT, True),))),  # type: ignore[arg-type]
+            ("forged_notice_state", CardState(base=Base.TRIAGED, audiences=(Aud.UNSERVED,), notices=(NoticeObj(object.__new__(Notice), 0),))),
+            ("non_notice_obj", CardState(base=Base.TRIAGED, audiences=(Aud.UNSERVED,), notices=((Notice.DRAFT, 0),))),  # type: ignore[arg-type]
+            ("bool_notice_aud", CardState(base=Base.TRIAGED, audiences=(Aud.UNSERVED,), notices=(NoticeObj(Notice.DRAFT, True),))),  # type: ignore[arg-type]
             ("forged_prior_terminal", CardState(base=Base.TRIAGED, prior_terminal=object.__new__(Base))),
             ("non_bool_stale_pending", CardState(base=Base.TRIAGED, stale_pending=1)),  # type: ignore[arg-type]
             ("hostile_repr", _HostileRepr()),
@@ -920,6 +920,173 @@ class Issue3532ExactCardStateAndEnumGuardsTest(unittest.TestCase):
             with self.subTest(before=type(bad_before).__name__):
                 with self.assertRaises(ValueError):
                     apply_mod._a_live_hold_would_refuse("early_not_campus", bad_before)
+
+    def test_a_live_hold_would_refuse_validates_action_name_before_card_can_hold_short_circuit(self):
+        unholdable_states = [
+            ("overlay_engaged", CardState(base=Base.TRIAGED, overlay=Overlay.ENGAGED)),
+            ("overlay_contact_attempted", CardState(base=Base.TRIAGED, overlay=Overlay.CONTACT_ATTEMPTED)),
+            ("overlay_handoff_confirmed", CardState(base=Base.TRIAGED, overlay=Overlay.HANDOFF_CONFIRMED)),
+            ("terminal_resolved", CardState(base=Base.RESOLVED, overlay=Overlay.NONE)),
+            ("terminal_closed_unverified", CardState(base=Base.CLOSED_UNVERIFIED, overlay=Overlay.NONE)),
+            ("terminal_closed_not_campus", CardState(base=Base.CLOSED_NOT_CAMPUS, overlay=Overlay.NONE)),
+            ("terminal_merged", CardState(base=Base.MERGED, overlay=Overlay.NONE)),
+        ]
+        bad_non_str_actions = [
+            ("str_subclass", _StrSubclass("early_not_campus")),
+            ("int", 123),
+            ("none", None),
+            ("hostile_repr", _HostileRepr()),
+        ]
+        for state_label, state in unholdable_states:
+            for act_label, bad_act in bad_non_str_actions:
+                with self.subTest(state=state_label, action=act_label):
+                    with self.assertRaises(ValueError):
+                        apply_mod._a_live_hold_would_refuse(bad_act, state)
+            with self.subTest(state=state_label, action="bogus_action"):
+                with self.assertRaises(KeyError):
+                    apply_mod._a_live_hold_would_refuse("bogus_action", state)
+
+        # Positive controls: lawful action names still work on holdable and unholdable cards
+        self.assertIs(
+            apply_mod._a_live_hold_would_refuse(
+                "early_not_campus", CardState(base=Base.TRIAGED, overlay=Overlay.NONE)
+            ),
+            True,
+        )
+        self.assertIs(
+            apply_mod._a_live_hold_would_refuse(
+                "early_not_campus", CardState(base=Base.TRIAGED, overlay=Overlay.ENGAGED)
+            ),
+            False,
+        )
+        self.assertIs(
+            apply_mod._a_live_hold_would_refuse(
+                "reopen_for_correction", CardState(base=Base.RESOLVED, overlay=Overlay.NONE)
+            ),
+            False,
+        )
+
+    def test_require_exact_card_state_rejects_forged_notice_obj_lengths_and_oob_negative_audience(self):
+        forged_empty = tuple.__new__(NoticeObj, ())
+        forged_short = tuple.__new__(NoticeObj, (Notice.DRAFT,))
+        forged_long = tuple.__new__(NoticeObj, (Notice.DRAFT, 0, "extra"))
+
+        bad_states = [
+            (
+                "forged_empty_notice",
+                CardState(base=Base.ACTIVE, audiences=(Aud.UNSERVED,), notices=(forged_empty,)),
+            ),
+            (
+                "forged_short_notice",
+                CardState(base=Base.ACTIVE, audiences=(Aud.UNSERVED,), notices=(forged_short,)),
+            ),
+            (
+                "forged_long_notice",
+                CardState(base=Base.ACTIVE, audiences=(Aud.UNSERVED,), notices=(forged_long,)),
+            ),
+            (
+                "oob_audience_99",
+                CardState(
+                    base=Base.ACTIVE,
+                    audiences=(Aud.UNSERVED,),
+                    notices=(NoticeObj(Notice.NOTICE_ACTIVE, 99),),
+                ),
+            ),
+            (
+                "oob_audience_exact_len",
+                CardState(
+                    base=Base.ACTIVE,
+                    audiences=(Aud.UNSERVED,),
+                    notices=(NoticeObj(Notice.NOTICE_ACTIVE, 1),),
+                ),
+            ),
+            (
+                "oob_audience_empty_audiences",
+                CardState(
+                    base=Base.ACTIVE,
+                    audiences=(),
+                    notices=(NoticeObj(Notice.NOTICE_ACTIVE, 0),),
+                ),
+            ),
+            (
+                "negative_audience_neg1",
+                CardState(
+                    base=Base.ACTIVE,
+                    audiences=(Aud.UNSERVED, Aud.UNSERVED),
+                    notices=(NoticeObj(Notice.NOTICE_ACTIVE, -1),),
+                ),
+            ),
+            (
+                "negative_audience_neg2",
+                CardState(
+                    base=Base.ACTIVE,
+                    audiences=(Aud.UNSERVED, Aud.UNSERVED),
+                    notices=(NoticeObj(Notice.NOTICE_ACTIVE, -2),),
+                ),
+            ),
+        ]
+        for label, bad_state in bad_states:
+            with self.subTest(entry="_require_exact_card_state", case=label):
+                with self.assertRaises(ValueError):
+                    apply_mod._require_exact_card_state(bad_state)
+            with self.subTest(entry="_guard_and_effect", case=label):
+                with self.assertRaises(ValueError) as ctx:
+                    apply_mod._guard_and_effect("notice_resolved_0", bad_state)
+                self.assertNotIsInstance(ctx.exception, apply_mod.ActionRefused)
+            with self.subTest(entry="_a_live_hold_would_refuse", case=label):
+                with self.assertRaises(ValueError):
+                    apply_mod._a_live_hold_would_refuse("early_not_campus", bad_state)
+
+        # Positive control: valid NoticeObj with in-bounds audience 0 resolves cleanly
+        valid_state = CardState(
+            base=Base.ACTIVE,
+            audiences=(Aud.UNSERVED, Aud.UNSERVED),
+            notices=(NoticeObj(Notice.NOTICE_ACTIVE, 0),),
+        )
+        after = apply_mod._guard_and_effect("notice_resolved_0", valid_state)
+        self.assertEqual(after.audiences, (Aud.SERVED, Aud.UNSERVED))
+        self.assertEqual(after.notices, (NoticeObj(Notice.NOTICE_RESOLVED, 0),))
+
+    def test_require_exact_card_state_expected_message_and_normalizes_hollow_card_state(self):
+        # _a_live_hold_would_refuse must say exact CardState (never contradictory "CardState or str, got str")
+        with self.assertRaises(ValueError) as hold_ctx:
+            apply_mod._a_live_hold_would_refuse("early_not_campus", "triaged")
+        self.assertEqual(str(hold_ctx.exception), "before must be exact CardState, got str")
+        self.assertNotIn("or str", str(hold_ctx.exception))
+
+        # _guard_and_effect accepts CardState or exact str and says so accurately
+        with self.assertRaises(ValueError) as guard_int_ctx:
+            apply_mod._guard_and_effect("routing_success", 123)
+        self.assertEqual(
+            str(guard_int_ctx.exception),
+            "before must be exact CardState or str, got int",
+        )
+        with self.assertRaises(ValueError) as guard_sub_ctx:
+            apply_mod._guard_and_effect("routing_success", _StrSubclass("triaged"))
+        self.assertEqual(
+            str(guard_sub_ctx.exception),
+            "before must be exact CardState or str, got _StrSubclass",
+        )
+
+        # Hollow object.__new__(CardState) (with or without extra forged attributes)
+        # is normalized into a fresh, clean CardState instance.
+        hollow = object.__new__(CardState)
+        normalized = apply_mod._require_exact_card_state(hollow)
+        self.assertIsNot(normalized, hollow)
+        self.assertIs(type(normalized), CardState)
+        self.assertEqual(normalized, CardState())
+
+        hollow_extra = object.__new__(CardState)
+        object.__setattr__(hollow_extra, "forged_extra", "poison")
+        normalized_extra = apply_mod._require_exact_card_state(hollow_extra)
+        self.assertIsNot(normalized_extra, hollow_extra)
+        self.assertIs(type(normalized_extra), CardState)
+        self.assertFalse(hasattr(normalized_extra, "forged_extra"))
+        self.assertEqual(normalized_extra, CardState())
+
+        after_hollow = apply_mod._guard_and_effect("u_pipeline_start", hollow_extra)
+        self.assertEqual(after_hollow.base, Base.UNDERSTANDING)
+        self.assertFalse(hasattr(after_hollow, "forged_extra"))
 
 
 class Issue3531And3532ForgedRuntimeObjectsDefenseTest(unittest.TestCase):
@@ -1276,6 +1443,122 @@ class Issue3641ConnHealthAndWritePreflightTest(unittest.TestCase):
             expect_base="triaged",
         )
         self.assertEqual(after.base, Base.ACTIVE)
+
+    def test_payload_before_the_try_propagates_conn_health_runtime_error_without_swallowing(self):
+        before = CardState(base=Base.TRIAGED)
+        for label, bad_conn in self._build_unhealthy_connections():
+            called: list[bool] = []
+
+            def _payload(state):
+                called.append(True)
+                return {"_actor": {"type": "human", "ref": "dean-rivera"}}
+
+            with self.subTest(conn=label):
+                with self.assertRaises(RuntimeError):
+                    apply_mod._payload_before_the_try(
+                        bad_conn, "early_not_campus", None, None, _payload, before
+                    )
+                self.assertEqual(called, [])
+
+        # Control: on a healthy conn, an exception raised inside payload(before) IS
+        # captured into early.error and re-raised by early.take() after savepoint rollback.
+        healthy = _TxTrackingConn(session_tenant=T1, card_state=before)
+
+        def _failing_payload(_state):
+            raise ValueError("checkpoint digest mismatch")
+
+        early = apply_mod._payload_before_the_try(
+            healthy, "early_not_campus", None, None, _failing_payload, before
+        )
+        self.assertIsNotNone(early)
+        self.assertEqual(healthy.tx_entries, 1)
+        self.assertEqual(healthy.tx_rollbacks, 1)
+        self.assertEqual(healthy.tx_commits, 0)
+        with self.assertRaisesRegex(ValueError, "checkpoint digest mismatch"):
+            early.take()
+
+    def test_commit_action_propagates_payload_before_the_try_conn_health_error_under_hold_refusal(self):
+        # Even when _an_alarm_waits() would return True (waiting alarm) or None (door busy),
+        # a connection-health failure at _payload_before_the_try MUST raise RuntimeError
+        # immediately rather than being swallowed into early.error and suppressed by ActionRefused.
+        degradations = [
+            (
+                "inerror",
+                lambda c: setattr(c.info, "transaction_status", TransactionStatus.INERROR),
+            ),
+            ("closed_true", lambda c: setattr(c, "closed", True)),
+            ("broken_true", lambda c: setattr(c, "broken", True)),
+            ("transaction_none", lambda c: setattr(c, "transaction", None)),
+        ]
+        for alarm_case, alarm_waits, door_locked in (
+            ("alarm_waits_true", True, False),
+            ("door_busy_none", False, True),
+        ):
+            for deg_label, degrade in degradations:
+                with self.subTest(alarm=alarm_case, degradation=deg_label):
+                    conn = _TxTrackingConn(
+                        session_tenant=T1,
+                        card_state=CardState(base=Base.TRIAGED),
+                        alarm_waits=alarm_waits,
+                        door_locked=door_locked,
+                    )
+                    payload_called: list[bool] = []
+
+                    def _payload(_state):
+                        payload_called.append(True)
+                        return {"_actor": {"type": "human", "ref": "dean-rivera"}}
+
+                    def _degrading_belt(_state):
+                        degrade(conn)
+                        return True
+
+                    with mock.patch.object(
+                        apply_mod,
+                        "_an_alarm_waits",
+                        return_value=(None if door_locked else True),
+                    ) as alarm_spy:
+                        with self.assertRaises(RuntimeError):
+                            apply_mod.commit_action(
+                                conn,
+                                T1,
+                                CARD_1,
+                                "early_not_campus",
+                                _payload,
+                                expect_base="triaged",
+                                belt=_degrading_belt,
+                            )
+                    self.assertEqual(payload_called, [])
+                    alarm_spy.assert_not_called()
+                    self.assertEqual(conn.cur.writes, [])
+
+        # Control: when conn remains healthy and payload(before) raises, a waiting alarm
+        # or busy door still raises ActionRefused (throwing away early.error per #842).
+        for alarm_case, alarm_waits, door_locked, expected_hold in (
+            ("alarm_waits_true", True, False, ("waiting_alarm",)),
+            ("door_busy_none", False, True, ("door_busy",)),
+        ):
+            with self.subTest(control=alarm_case):
+                conn = _TxTrackingConn(
+                    session_tenant=T1,
+                    card_state=CardState(base=Base.TRIAGED),
+                    alarm_waits=alarm_waits,
+                    door_locked=door_locked,
+                )
+
+                def _boom_payload(_state):
+                    raise RuntimeError("transient payload fault")
+
+                with self.assertRaises(apply_mod.ActionRefused) as ctx:
+                    apply_mod.commit_action(
+                        conn,
+                        T1,
+                        CARD_1,
+                        "early_not_campus",
+                        _boom_payload,
+                        expect_base="triaged",
+                    )
+                self.assertEqual(ctx.exception.holds, expected_hold)
+                self.assertEqual(conn.cur.writes, [])
 
 
 if __name__ == "__main__":

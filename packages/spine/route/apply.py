@@ -392,10 +392,12 @@ def _coerce_exact_base(base) -> Base:
         f"base must be exact Base or str, got {type(base).__name__}")
 
 
-def _require_exact_card_state(before) -> CardState:
+def _require_exact_card_state(
+    before, *, expected: str = "CardState"
+) -> CardState:
     if type(before) is not CardState:
         raise ValueError(
-            f"before must be exact CardState or str, got "
+            f"before must be exact {expected}, got "
             f"{type(before).__name__}")
     base = before.base
     resolve_ = before.resolve
@@ -419,11 +421,15 @@ def _require_exact_card_state(before) -> CardState:
         raise ValueError("before.audiences must be a tuple of Aud members")
     if type(notices) is not tuple:
         raise ValueError("before.notices must be a tuple of NoticeObj")
+    n_audiences = len(audiences)
     for notice in notices:
+        if type(notice) is not NoticeObj or len(notice) != 2:
+            raise ValueError(
+                "before.notices must contain valid NoticeObj entries")
         if (
-            type(notice) is not NoticeObj
-            or not any(notice.state is m for m in _NOTICE_MEMBERS)
+            not any(notice.state is m for m in _NOTICE_MEMBERS)
             or type(notice.audience) is not int
+            or not (0 <= notice.audience < n_audiences)
         ):
             raise ValueError(
                 "before.notices must contain valid NoticeObj entries")
@@ -434,7 +440,16 @@ def _require_exact_card_state(before) -> CardState:
             "before.prior_terminal must be a valid Base member or None")
     if type(stale_pending) is not bool:
         raise ValueError("before.stale_pending must be an exact bool")
-    return before
+    return CardState(
+        base=base,
+        resolve=resolve_,
+        protect=protect,
+        overlay=overlay,
+        audiences=audiences,
+        notices=notices,
+        prior_terminal=prior_terminal,
+        stale_pending=stale_pending,
+    )
 
 
 def card_can_hold(overlay, base) -> bool:
@@ -508,9 +523,17 @@ def _payload_before_the_try(conn, action_name, literal, rides, payload,
         return None   # raised again, at its own point, below
     if word is None:
         return None
+    _tx_status, _autocommit, tx_fn, _cursor_fn = _require_healthy_conn(
+        conn, action="commit_action"
+    )
+    if not callable(tx_fn):
+        raise RuntimeError(
+            "commit_action refused: connection.transaction is not callable "
+            f"({type(tx_fn).__name__})"
+        )
     early = _Early()
     try:
-        with _write_transaction(conn, action="commit_action"):
+        with tx_fn():
             early.value = payload(before)
     except Exception as exc:  # noqa: BLE001 - raised again where it was
         early.error = exc
@@ -521,11 +544,14 @@ def _a_live_hold_would_refuse(action_name, before) -> bool:
     """True when `action_name` is admitted on `before` as read and refused
     on the same card with its overlay `engaged` (and does not itself set a
     live overlay), on a card that can take `overlay_engage` now."""
-    before = _require_exact_card_state(before)
-    if not card_can_hold(before.overlay, before.base):
-        return False
+    if type(action_name) is not str:
+        raise ValueError(
+            f"action_name must be exact str, got {type(action_name).__name__}")
+    before = _require_exact_card_state(before, expected="CardState")
     act = _action(action_name, len(before.audiences) + 1,
                   len(before.notices) + 1)
+    if not card_can_hold(before.overlay, before.base):
+        return False
     if not act.guard(before):
         return False
     if act.guard(dataclasses.replace(before, overlay=Overlay.ENGAGED)):
@@ -561,7 +587,7 @@ def _guard_and_effect(action_name, before, belt=None):
     if type(before) is str:
         before = CardState(base=_coerce_exact_base(before))
     else:
-        before = _require_exact_card_state(before)
+        before = _require_exact_card_state(before, expected="CardState or str")
     act = _action(action_name, len(before.audiences) + 1,
                   len(before.notices) + 1)
     if act.guard(before) and (belt is None or belt(before)):
@@ -1201,8 +1227,8 @@ def _require_healthy_conn(conn, *, action: str):
     objects) on ``conn is None``, unhealthy ``closed``/``broken`` flags,
     non-bool ``autocommit``, explicit ``info=None`` / missing
     ``transaction_status``, non-identity ``TransactionStatus`` (or
-    ``INERROR``/``ACTIVE``/``UNKNOWN``), fake ``__module__ == "unittest.mock"``
-    objects, or non-callable ``cursor``."""
+    ``INERROR``/``ACTIVE``/``UNKNOWN``), spoofed mock-module objects,
+    or non-callable ``cursor``."""
     if conn is None:
         raise RuntimeError(f"{action} refused: connection is None")
     _check_conn_flag(

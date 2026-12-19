@@ -39,6 +39,7 @@ from datetime import datetime, timezone
 import json
 import pathlib
 import sys
+from types import SimpleNamespace
 import unittest
 from unittest import mock
 
@@ -49,6 +50,7 @@ from psycopg.conninfo import make_conninfo  # noqa: E402
 from psycopg.pq import TransactionStatus  # noqa: E402
 
 from packages.spine.route import apply as apply_mod  # noqa: E402
+from packages.spine.statespec.model import Base, CardState  # noqa: E402
 from packages.spine.tests import db_util  # noqa: E402
 
 
@@ -380,6 +382,135 @@ class Post3398RouteApply3531And3532PgTest(unittest.TestCase):
                 actor_ref="dean-rivera",
                 reason="manual desk placement",
             )
+
+    def test_3641_payload_before_the_try_and_commit_action_fail_closed_on_unhealthy_live_pg(self):
+        waiting_card_id = self._seed_card(base="triaged", waiting_alarm=True)
+        before = CardState(base=Base.TRIAGED)
+
+        def card_and_staging(cid: str):
+            with self.su_conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.tenant_id', %s, false)", (T1,))
+                base = cur.execute(
+                    "SELECT base FROM spine.cards WHERE tenant_id = %s AND card_id = %s",
+                    (T1, cid),
+                ).fetchone()[0]
+                staged = cur.execute(
+                    "SELECT count(*) FROM spine.event_staging "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (T1, cid),
+                ).fetchone()[0]
+                return base, staged
+
+        # 1. Direct _payload_before_the_try with unhealthy connections raises RuntimeError
+        #    immediately (never swallowed into _Early.error) and never calls payload(before).
+        inerror_app = _open_app_conn(T1, autocommit=False)
+        self.addCleanup(inerror_app.close)
+        try:
+            with inerror_app.cursor() as cur:
+                cur.execute("SELECT 1 / 0")
+        except psycopg.errors.DivisionByZero:
+            pass
+        self.assertEqual(inerror_app.info.transaction_status, TransactionStatus.INERROR)
+
+        closed_app = _open_app_conn(T1, autocommit=False)
+        closed_app.close()
+
+        healthy_for_stub = _open_app_conn(T1, autocommit=False)
+        self.addCleanup(healthy_for_stub.close)
+        missing_tx_conn = SimpleNamespace(
+            closed=healthy_for_stub.closed,
+            broken=healthy_for_stub.broken,
+            autocommit=healthy_for_stub.autocommit,
+            info=healthy_for_stub.info,
+            cursor=healthy_for_stub.cursor,
+        )
+
+        for label, bad_conn in (
+            ("conn_none", None),
+            ("closed_pg", closed_app),
+            ("inerror_pg", inerror_app),
+            ("missing_transaction", missing_tx_conn),
+        ):
+            payload_called: list[bool] = []
+
+            def _payload(_state):
+                payload_called.append(True)
+                return {"_actor": {"type": "human", "ref": "dean-rivera"}}
+
+            with self.subTest(direct=label):
+                with self.assertRaises(RuntimeError):
+                    apply_mod._payload_before_the_try(
+                        bad_conn, "early_not_campus", None, None, _payload, before
+                    )
+                self.assertEqual(payload_called, [])
+        inerror_app.rollback()
+
+        # 2. Through commit_action() when _an_alarm_waits() would return True (live waiting
+        #    alarm or patched True) or None (door busy), an INERROR or closed connection at
+        #    _payload_before_the_try propagates RuntimeError instead of being suppressed by
+        #    ActionRefused.
+        for alarm_label, alarm_mode in (
+            ("live_waiting_alarm", "LIVE"),
+            ("alarm_waits_true", True),
+            ("door_busy_none", None),
+        ):
+            for deg_label in ("inerror", "closed"):
+                with self.subTest(alarm=alarm_label, degradation=deg_label):
+                    app = _open_app_conn(T1, autocommit=False)
+                    self.addCleanup(app.close)
+                    payload_called: list[bool] = []
+
+                    def _payload(_state):
+                        payload_called.append(True)
+                        return {"_actor": {"type": "human", "ref": "dean-rivera"}}
+
+                    def _degrade_belt(_state):
+                        if deg_label == "inerror":
+                            try:
+                                with app.cursor() as bcur:
+                                    bcur.execute("SELECT 1 / 0")
+                            except psycopg.errors.DivisionByZero:
+                                pass
+                            self.assertEqual(
+                                app.info.transaction_status, TransactionStatus.INERROR
+                            )
+                        else:
+                            app.close()
+                        return True
+
+                    if alarm_mode == "LIVE":
+                        with self.assertRaises(RuntimeError):
+                            apply_mod.commit_action(
+                                app,
+                                T1,
+                                waiting_card_id,
+                                "early_not_campus",
+                                _payload,
+                                expect_base="triaged",
+                                belt=_degrade_belt,
+                            )
+                    else:
+                        with mock.patch.object(
+                            apply_mod, "_an_alarm_waits", return_value=alarm_mode
+                        ) as alarm_spy:
+                            with self.assertRaises(RuntimeError):
+                                apply_mod.commit_action(
+                                    app,
+                                    T1,
+                                    waiting_card_id,
+                                    "early_not_campus",
+                                    _payload,
+                                    expect_base="triaged",
+                                    belt=_degrade_belt,
+                                )
+                            alarm_spy.assert_not_called()
+
+                    self.assertEqual(payload_called, [])
+                    if deg_label == "inerror":
+                        self.assertEqual(
+                            app.info.transaction_status, TransactionStatus.IDLE
+                        )
+                    self.assertEqual(card_and_staging(waiting_card_id), ("triaged", 0))
 
 
 if __name__ == "__main__":
