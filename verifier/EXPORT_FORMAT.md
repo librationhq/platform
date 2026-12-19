@@ -410,8 +410,12 @@ JSON integer, or outside `[0, 2^64)` (JSON `true` and `false` still read as
 [<field>] <defect>`, and the next row is read. The line names the first
 defect in the order just given, with `<defect>` one of `not a JSON object`,
 `missing`, `null`, `not base64`, `not an integer`, `out of range`, and it
-omits `(checkpoint …)` when the row carries no id, or a falsy one (`""`,
-`0`). The verdict is then the
+omits `(checkpoint …)` when the row carries no id~~, or a falsy one (`""`,
+`0`)~~ — AMENDED 2026-12-14 (#2570), old words kept: any printable non-null
+`checkpoint_id`, including falsy JSON values (`0`, `""`, `false`, `[]`, `{}`,
+`0.0`), is printed via `shown(k)` (`repr(k)` unless a UUID's text) in both
+`malformed:` lines and checkpoint names so reversing `checkpoints[]` never
+renames a checkpoint to its array index. The verdict is then the
 any-verifies rule above, over the rows the verifier could read. A malformed
 row whose `root_hash` reads and equals a card's root cannot anchor that
 card, and it is also named under it: `unverified: … [timestamp]`, or

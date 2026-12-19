@@ -1116,12 +1116,14 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
                  else None)
             if defect:
                 malformed.append(f"row #{i}" + (f" (checkpoint {shown(k)})"
-                                                if k else "") + f" {defect}")
+                                                if k is not None else "")
+                                 + f" {defect}")
                 if defect.startswith(("[row]", "[root_hash]")):
                     continue
             c["root_hash"] = b64(c["root_hash"])
             c["_token"] = None if defect else b64(c["tsa1_ref"])
-            checkpoints.append((shown(k) if k else f"#{i}", c, defect))
+            checkpoints.append((shown(k) if k is not None else f"#{i}", c,
+                                defect))
         if malformed and len(malformed) == len(export["checkpoints"]):
             # not one row to verify: ONE verdict line, never a stack-trace
             # (the door's F-1) — the first three rows named, the rest counted
