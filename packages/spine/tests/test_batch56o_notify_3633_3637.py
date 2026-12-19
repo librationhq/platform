@@ -306,6 +306,7 @@ class _StubConn:
         self.responses = list(responses or [])
         self.on_tenant_query = on_tenant_query
         self.log: list[tuple[bool, str, object]] = []
+        self.cursors_opened = 0
         self.tx_started = 0
         self.tx_committed = 0
         self.tx_rolled_back = 0
@@ -318,6 +319,7 @@ class _StubConn:
         return SimpleNamespace(transaction_status=self._tx_status)
 
     def cursor(self):
+        self.cursors_opened += 1
         return _ConnCursor(self, closed=self._cursor_closed)
 
     @contextlib.contextmanager
@@ -722,19 +724,19 @@ class TestIssue3634ReassessHardening(unittest.TestCase):
     def test_3634_reassess_notice_validates_assessed_before_getitem_and_criteria_branch(self):
         snap_digest = b"\xaa" * 32
         bad_assessed_cases = (
-            ("HostileDict", _HostileDict(recipient_count=1, snapshot_id=SNAP_1)),
+            ("HostileDict", _HostileDict(recipient_count=1, snapshot_id=SNAP_1, audience=[])),
             ("None", None),
             ("list", []),
-            ("bool recipient_count", {"recipient_count": True, "snapshot_id": SNAP_1}),
-            ("negative recipient_count", {"recipient_count": -1, "snapshot_id": SNAP_1}),
-            ("int subclass recipient_count", {"recipient_count": _IntSub(0), "snapshot_id": SNAP_1}),
-            ("missing snapshot_id", {"recipient_count": 0}),
-            ("None snapshot_id", {"recipient_count": 0, "snapshot_id": None}),
-            ("empty snapshot_id", {"recipient_count": 0, "snapshot_id": ""}),
-            ("non-uuid snapshot_id", {"recipient_count": 0, "snapshot_id": "not-a-uuid"}),
-            ("urn snapshot_id", {"recipient_count": 0, "snapshot_id": f"urn:uuid:{SNAP_1}"}),
-            ("str subclass snapshot_id", {"recipient_count": 0, "snapshot_id": _StrSub(SNAP_1)}),
-            ("PII snapshot_id", {"recipient_count": 0, "snapshot_id": SECRET_PII}),
+            ("bool recipient_count", {"recipient_count": True, "snapshot_id": SNAP_1, "audience": []}),
+            ("negative recipient_count", {"recipient_count": -1, "snapshot_id": SNAP_1, "audience": []}),
+            ("int subclass recipient_count", {"recipient_count": _IntSub(0), "snapshot_id": SNAP_1, "audience": []}),
+            ("missing snapshot_id", {"recipient_count": 0, "audience": []}),
+            ("None snapshot_id", {"recipient_count": 0, "snapshot_id": None, "audience": []}),
+            ("empty snapshot_id", {"recipient_count": 0, "snapshot_id": "", "audience": []}),
+            ("non-uuid snapshot_id", {"recipient_count": 0, "snapshot_id": "not-a-uuid", "audience": []}),
+            ("urn snapshot_id", {"recipient_count": 0, "snapshot_id": f"urn:uuid:{SNAP_1}", "audience": []}),
+            ("str subclass snapshot_id", {"recipient_count": 0, "snapshot_id": _StrSub(SNAP_1), "audience": []}),
+            ("PII snapshot_id", {"recipient_count": 0, "snapshot_id": SECRET_PII, "audience": []}),
         )
         for cv in ("criteria/v2", "criteria/v1"):
             for label, bad_assessed in bad_assessed_cases:
@@ -767,7 +769,10 @@ class TestIssue3634ReassessHardening(unittest.TestCase):
                                 now=NOW,
                                 criteria_version=cv,
                             )
+                    self.assertIn("candidate audience", str(caught.exception))
                     self.assertNotIn(SECRET_PII, str(caught.exception))
+                    self.assertEqual(conn.tx_started, 0)
+                    self.assertEqual(conn.cursors_opened, 1)
                     self.assertFalse(
                         any("event_staging" in q or "UPDATE spine.notices" in q for _, q, _ in conn.log),
                         conn.log,
@@ -820,10 +825,89 @@ class TestIssue3634ReassessHardening(unittest.TestCase):
                             criteria_version="criteria/v2",
                         )
                 self.assertEqual(conn.tx_started, 0)
+                self.assertEqual(conn.cursors_opened, 1)
                 self.assertFalse(
                     any("event_staging" in q or "UPDATE spine.notices" in q for _, q, _ in conn.log),
                     conn.log,
                 )
+
+        # 1b. Post-_assess health check runs BEFORE assessed validation (RuntimeError wins over ValueError).
+        for label, mutate in mutations:
+            with self.subTest(branch="post_assess_before_validation", mutation=label):
+                conn = _StubConn(
+                    session_tenant=T_A,
+                    responses=[
+                        ("SELECT card_id, harm_correction, audience_idx", (CARD_1, False, 0)),
+                        (
+                            "SELECT n.state, n.approval_id",
+                            ("approved", APPROVAL_1, CARD_1, {"snapshot_id": SNAP_1}, snap_digest),
+                        ),
+                        (
+                            "SELECT criteria_version, recipient_count",
+                            ("criteria/v1", 0, [], CARD_1, False),
+                        ),
+                    ],
+                )
+
+                def _poison_assess_invalid(*_a, _c=conn, _m=mutate, **_k):
+                    _m(_c)
+                    return {"recipient_count": -1, "snapshot_id": SNAP_1, "audience": []}
+
+                with (
+                    mock.patch.object(reassess_mod, "snapshot_commitment", return_value=snap_digest),
+                    mock.patch.object(reassess_mod, "_assess", side_effect=_poison_assess_invalid),
+                ):
+                    with self.assertRaises(RuntimeError):
+                        reassess_mod.reassess_notice(
+                            conn,
+                            tenant_id=T_A,
+                            card_id=CARD_1,
+                            notice_id=NOTICE_1,
+                            entities=["space-1"],
+                            now=NOW,
+                            criteria_version="criteria/v2",
+                        )
+                self.assertEqual(conn.tx_started, 0)
+                self.assertEqual(conn.cursors_opened, 1)
+
+        # 1c. Same criteria_version: post-_assess health check blocks opening a second cursor.
+        for label, mutate in mutations:
+            with self.subTest(branch="post_assess_same_criteria_no_second_cursor", mutation=label):
+                conn = _StubConn(
+                    session_tenant=T_A,
+                    responses=[
+                        ("SELECT card_id, harm_correction, audience_idx", (CARD_1, False, 0)),
+                        (
+                            "SELECT n.state, n.approval_id",
+                            ("approved", APPROVAL_1, CARD_1, {"snapshot_id": SNAP_1}, snap_digest),
+                        ),
+                        (
+                            "SELECT criteria_version, recipient_count",
+                            ("criteria/v1", 0, [], CARD_1, False),
+                        ),
+                    ],
+                )
+
+                def _poison_assess_valid(*_a, _c=conn, _m=mutate, **_k):
+                    _m(_c)
+                    return {"recipient_count": 0, "snapshot_id": SNAP_1, "audience": []}
+
+                with (
+                    mock.patch.object(reassess_mod, "snapshot_commitment", return_value=snap_digest),
+                    mock.patch.object(reassess_mod, "_assess", side_effect=_poison_assess_valid),
+                ):
+                    with self.assertRaises(RuntimeError):
+                        reassess_mod.reassess_notice(
+                            conn,
+                            tenant_id=T_A,
+                            card_id=CARD_1,
+                            notice_id=NOTICE_1,
+                            entities=["space-1"],
+                            now=NOW,
+                            criteria_version="criteria/v1",
+                        )
+                self.assertEqual(conn.tx_started, 0)
+                self.assertEqual(conn.cursors_opened, 1)
 
         # 2. Same criteria_version: conn mutated after _approved_people fails BEFORE conn.transaction().
         for label, mutate in mutations:
