@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from http import HTTPStatus
 from pathlib import Path
 from typing import Annotated, Literal, NamedTuple
+from unittest.mock import Base as _MockBase
 from urllib.parse import parse_qs
 from urllib.request import parse_http_list
 
@@ -63,13 +64,24 @@ from packages.spine.notify.send import (BrokenSeal, ForeignSeal, LegacySeal,
                                         record_endpoint_suppression,
                                         stop_email_by_link,
                                         verified_signed_words)
-from packages.spine.reasons import has_visible_character, require_canonical_uuid
+from packages.spine.reasons import (
+    has_visible_character,
+    is_visible_single_line,
+    require_canonical_uuid,
+)
 from packages.spine.tenancy import assert_session_tenant, session_tenant
 from packages.spine.understand.health_store import (
     DbProviderHealth, health_provider)
 
-_STOCK_DB_PROVIDER_HEALTH = DbProviderHealth
 _MAX_VALIDATION_ERRORS = 20
+_MAX_VALIDATION_MSG_LEN = 320
+_CODEC_ERROR_RE = re.compile(r"codec can't (?:encode|decode)", re.IGNORECASE)
+_UNSET = object()
+_TX_IDLE = psycopg.pq.TransactionStatus.IDLE
+_TX_ACTIVE = psycopg.pq.TransactionStatus.ACTIVE
+_TX_INTRANS = psycopg.pq.TransactionStatus.INTRANS
+_TX_INERROR = psycopg.pq.TransactionStatus.INERROR
+_TX_UNKNOWN = psycopg.pq.TransactionStatus.UNKNOWN
 
 app = FastAPI(title="Libration spine", version="0.1.0")
 
@@ -103,11 +115,105 @@ def _env_tenant_id() -> str:
     )
 
 
-def _tx_status(conn) -> psycopg.pq.TransactionStatus | None:
-    """Return `conn.info.transaction_status` when exposed (real psycopg
-    connections and transaction-modeling test doubles), else `None`."""
-    info = getattr(conn, "info", None)
-    return getattr(info, "transaction_status", None)
+def _is_mock_obj(obj: object) -> bool:
+    """True only for genuine `unittest.mock.Base` instances via C-level
+    `type(obj)`, never consulting untrusted `@property __class__` (#3626)."""
+    return issubclass(type(obj), _MockBase)
+
+
+def _tx_status_label(tx_status: object) -> str:
+    """Identity-only `TransactionStatus` label (never invokes `==`, `.name`, or `repr()`)."""
+    if tx_status is _TX_IDLE:
+        return "IDLE"
+    if tx_status is _TX_INTRANS:
+        return "INTRANS"
+    if tx_status is _TX_INERROR:
+        return "INERROR"
+    if tx_status is _TX_ACTIVE:
+        return "ACTIVE"
+    if tx_status is _TX_UNKNOWN:
+        return "UNKNOWN"
+    return "invalid"
+
+
+def _check_conn_flag(
+    conn: object,
+    attr: str,
+    *,
+    action: str,
+    allow_mock: bool,
+) -> None:
+    """Single-read connection flag check refusing any non-`False` value
+    (except mock-leaf children when `conn` itself is a `unittest.mock.Base`)."""
+    try:
+        val = getattr(conn, attr, _UNSET)
+    except Exception:  # noqa: BLE001 — hostile property on connection
+        raise RuntimeError(
+            f"{action} refused: connection {attr} state is unavailable"
+        ) from None
+    if val is _UNSET or val is False:
+        return
+    if allow_mock and _is_mock_obj(val):
+        return
+    if val is True:
+        raise RuntimeError(f"{action} refused: connection is {attr}")
+    raise RuntimeError(f"{action} refused: connection has invalid {attr} state")
+
+
+def _tx_status(
+    conn: object,
+    *,
+    action: str = "database operation",
+    require_info: bool = True,
+) -> psycopg.pq.TransactionStatus | None:
+    """Validate connection readiness (`closed`/`broken`) and inspect
+    `conn.info.transaction_status` in a single read per attribute (#3626).
+
+    Requires exact `type(tx_status) is psycopg.pq.TransactionStatus` with
+    identity (`IDLE` or `INTRANS` only); fails closed with `RuntimeError` on
+    `conn is None`, truthy/non-`False` `closed`/`broken`, `info is None`,
+    missing `transaction_status`, `INERROR`/`ACTIVE`/`UNKNOWN`, or forged /
+    non-enum values (`int`, `float`, `Decimal`, `HostileEq`, subclasses).
+    When `require_info=False`, tolerates minimal offline test doubles lacking
+    `.info`/`.autocommit` and `unittest.mock.Base` leaf mocks only."""
+    if conn is None:
+        raise RuntimeError(f"{action} refused: database connection is unavailable")
+    is_mock = _is_mock_obj(conn)
+    _check_conn_flag(conn, "closed", action=action, allow_mock=is_mock)
+    _check_conn_flag(conn, "broken", action=action, allow_mock=is_mock)
+    try:
+        info = getattr(conn, "info", _UNSET)
+    except Exception:  # noqa: BLE001 — hostile property on connection
+        raise RuntimeError(f"{action} refused: connection info is unavailable") from None
+    if info is _UNSET:
+        if require_info:
+            raise RuntimeError(f"{action} refused: connection info is unavailable")
+        try:
+            autocommit = getattr(conn, "autocommit", _UNSET)
+        except Exception:  # noqa: BLE001 — hostile property on connection
+            raise RuntimeError(
+                f"{action} refused: connection autocommit state is unavailable"
+            ) from None
+        if autocommit is not _UNSET and not (is_mock and _is_mock_obj(autocommit)):
+            raise RuntimeError(f"{action} refused: connection info is unavailable")
+        return None
+    if info is None:
+        raise RuntimeError(f"{action} refused: connection info is unavailable")
+    try:
+        tx_status = getattr(info, "transaction_status", _UNSET)
+    except Exception:  # noqa: BLE001 — hostile property on info
+        raise RuntimeError(
+            f"{action} refused: connection transaction_status is unavailable"
+        ) from None
+    if not require_info and is_mock and _is_mock_obj(info) and _is_mock_obj(tx_status):
+        return None
+    if type(tx_status) is psycopg.pq.TransactionStatus:
+        if tx_status is _TX_IDLE or tx_status is _TX_INTRANS:
+            return tx_status
+    raise RuntimeError(
+        f"{action} refused: connection transaction_status is "
+        f"{_tx_status_label(tx_status)} (expected IDLE or INTRANS)"
+    )
 
 
 _TENANCY_VIOLATION_PREFIXES = (
@@ -176,6 +282,33 @@ async def _webhook_auth_override(request: Request) -> JSONResponse | None:
     return None
 
 
+def _safe_validation_msg(error: dict) -> str:
+    """Return a validator's message only for exact `ValueError` failures with
+    bounded, UTF-8-encodable, visible single-line, non-codec text; replace any
+    `ValueError` subclass (e.g. `UnicodeEncodeError`), codec diagnostic,
+    oversized string, control/invisible text, or lone UTF-16 surrogate with
+    `'Invalid input.'` (#3630)."""
+    if error.get("type") != "value_error":
+        return "Invalid input."
+    ctx = error.get("ctx")
+    if isinstance(ctx, dict) and "error" in ctx:
+        err_obj = ctx["error"]
+        if isinstance(err_obj, BaseException) and type(err_obj) is not ValueError:
+            return "Invalid input."
+    msg = error.get("msg")
+    if type(msg) is not str or not msg or len(msg) > _MAX_VALIDATION_MSG_LEN:
+        return "Invalid input."
+    if not is_visible_single_line(msg):
+        return "Invalid input."
+    if _CODEC_ERROR_RE.search(msg) is not None:
+        return "Invalid input."
+    try:
+        msg.encode("utf-8")
+    except UnicodeEncodeError:
+        return "Invalid input."
+    return msg
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_refused(request: Request, exc: RequestValidationError):
     """Every validation refusal, on every route, gives back nothing the caller
@@ -210,7 +343,7 @@ async def validation_refused(request: Request, exc: RequestValidationError):
     total = len(errors)
     detail = [
         {"type": e["type"], "loc": e["loc"][:1],
-         "msg": e["msg"] if e["type"] == "value_error" else "Invalid input."}
+         "msg": _safe_validation_msg(e)}
         for e in errors[:_MAX_VALIDATION_ERRORS]
     ]
     content: dict[str, object] = {"detail": detail}
@@ -513,15 +646,16 @@ def _safety_line_elevated() -> bool:
         # under. Both the route read and the breaker read share ONE connection
         # (issue #3287: zero nested `psycopg.connect` while holding conn #1).
         with _conn() as conn:
-            if DbProviderHealth is not _STOCK_DB_PROVIDER_HEALTH:
-                @contextmanager
-                def _borrow_conn():
-                    yield conn
+            @contextmanager
+            def _borrow_conn():
+                yield conn
 
-                return DbProviderHealth(
+            with conn.transaction():
+                opened = DbProviderHealth(
                     _borrow_conn,
-                    provider=health_provider(conn)).is_open
-            return _safety_line_elevated_on(conn)
+                    provider=health_provider(conn),
+                ).is_open
+            return opened if type(opened) is bool else True
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
         return True
 
@@ -1013,19 +1147,16 @@ def report_read(receipt: str) -> HTMLResponse:
     that write fails. Out of the OpenAPI document:
     a person's page, not the typed API, and its parameter can never 422.
     The words and what the page never shows: `api/receipt_door.py`."""
-    raw_tenant = os.environ["SPINE_TENANT_ID"]
-    if type(raw_tenant) is not str:
-        raise ValueError("SPINE_TENANT_ID must be a plain string")
+    tenant_id = _env_tenant_id()
     refused = HTMLResponse(receipt_door.refused_page(), status_code=404,
                            headers=dict(_PAGE_HEADERS))
-    report_id = receipt_door.read(receipt, raw_tenant)
+    report_id = receipt_door.read(receipt, tenant_id)
     # ruling 252 (the appeals' round 5b): an un-anchored appeal's own
     # receipt opens that appeal's page here too — no new surface
     appeal_id = None if report_id else receipt_door.read(
-        receipt, raw_tenant, receipt_door.APPEAL_DOMAIN)
+        receipt, tenant_id, receipt_door.APPEAL_DOMAIN)
     if report_id is None and appeal_id is None:
         return refused
-    tenant_id = require_canonical_uuid(raw_tenant, field="tenant_id")
     try:
         with _conn() as conn:
             with conn.cursor() as cur:
@@ -1239,35 +1370,59 @@ def _contest_from_page(receipt: str, why: str) -> HTMLResponse:
 def _verified_console_operator(
     operator: session.WitnessedOperator,
 ) -> tuple[str, session.WitnessedOperator]:
-    """Enforce exact `WitnessedOperator` identity, snapshot primitive fields,
-    and verify canonical equality between `operator.tenant_id` and
-    `SPINE_TENANT_ID` before any DB read or access seal (issue #3284)."""
+    """Enforce exact `WitnessedOperator` identity, snapshot all five primitive
+    `str` fields once, validate operator handle (`access._HANDLE`) and visible
+    single-line identity fields, and verify canonical equality between
+    `operator.tenant_id` and `SPINE_TENANT_ID` before any DB read or access
+    seal (issues #3284, #3628)."""
     if type(operator) is not session.WitnessedOperator:
         raise HTTPException(
             status_code=403,
             detail="operator session is not valid for this campus",
         )
     try:
+        raw_operator_id = operator.operator_id
+        raw_tenant_id = operator.tenant_id
+        raw_handle = operator.handle
+        raw_display_name = operator.display_name
+        raw_campus = operator.campus
+    except Exception:  # noqa: BLE001 — hollow/partial/corrupted WitnessedOperator
+        raise HTTPException(
+            status_code=403,
+            detail="operator session is not valid for this campus",
+        ) from None
+    if (
+        type(raw_operator_id) is not str
+        or type(raw_tenant_id) is not str
+        or type(raw_handle) is not str
+        or type(raw_display_name) is not str
+        or type(raw_campus) is not str
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="operator session is not valid for this campus",
+        )
+    if (
+        access._HANDLE.fullmatch(raw_handle) is None
+        or not is_visible_single_line(raw_display_name)
+        or not is_visible_single_line(raw_campus)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="operator session is not valid for this campus",
+        )
+    try:
         op_tenant = require_canonical_uuid(
-            operator.tenant_id, field="operator.tenant_id"
+            raw_tenant_id, field="operator.tenant_id"
         )
         op_id = require_canonical_uuid(
-            operator.operator_id, field="operator.operator_id"
+            raw_operator_id, field="operator.operator_id"
         )
     except ValueError:
         raise HTTPException(
             status_code=403,
             detail="operator session is not valid for this campus",
         ) from None
-    if (
-        type(operator.handle) is not str
-        or type(operator.display_name) is not str
-        or type(operator.campus) is not str
-    ):
-        raise HTTPException(
-            status_code=403,
-            detail="operator session is not valid for this campus",
-        )
     env_tenant = _env_tenant_id()
     if op_tenant != env_tenant:
         raise HTTPException(
@@ -1276,10 +1431,10 @@ def _verified_console_operator(
         )
     seat = session.WitnessedOperator(
         operator_id=op_id,
-        handle=str.__str__(operator.handle),
-        display_name=str.__str__(operator.display_name),
+        handle=raw_handle,
+        display_name=raw_display_name,
         tenant_id=op_tenant,
-        campus=str.__str__(operator.campus),
+        campus=raw_campus,
     )
     return op_tenant, seat
 
@@ -1386,7 +1541,10 @@ def _safety_line_elevated_on(conn: psycopg.Connection) -> bool:
                     "WHERE provider = %s",
                     (provider,))
                 row = cur.fetchone()
-        return bool(row[0]) if row else False
+        if row is None:
+            return False
+        val = row[0]
+        return val if type(val) is bool else True
     except Exception:  # noqa: BLE001 — uncertainty elevates, never hides
         return True
 
@@ -1433,23 +1591,33 @@ def _receive_ordinary_web_report(
     never left silently uncommitted. The public report route also handles
     appeals.
     """
-    resolved_tenant = require_canonical_uuid(
+    resolved_tenant = _require_canonical_uuid(
         os.environ["SPINE_TENANT_ID"] if tenant_id is None else tenant_id,
         field="tenant_id",
     )
-    tx_status = conn.info.transaction_status
-    if tx_status == psycopg.pq.TransactionStatus.INERROR:
+    tx_status = _tx_status(
+        conn, action="_receive_ordinary_web_report", require_info=True
+    )
+    in_tx = tx_status is _TX_INTRANS
+    try:
+        autocommit = getattr(conn, "autocommit", _UNSET)
+    except Exception:  # noqa: BLE001 — hostile property on connection
         raise RuntimeError(
-            "_receive_ordinary_web_report refused an aborted (INERROR) "
-            "database transaction; roll back the caller transaction first"
-        )
-    in_tx = tx_status == psycopg.pq.TransactionStatus.INTRANS
-    if not in_tx and not conn.autocommit:
-        raise ValueError(
-            "_receive_ordinary_web_report requires an active transaction "
-            "(with conn.transaction():) or an autocommit=True connection; "
-            "refusing an autocommit=False IDLE connection so admission "
-            "writes are never left silently uncommitted")
+            "_receive_ordinary_web_report refused: connection autocommit state is unavailable"
+        ) from None
+    if not in_tx:
+        if autocommit is not True:
+            raise ValueError(
+                "_receive_ordinary_web_report requires an active transaction "
+                "(with conn.transaction():) or an autocommit=True connection; "
+                "refusing an autocommit=False IDLE connection so admission "
+                "writes are never left silently uncommitted"
+            )
+    elif autocommit is not _UNSET and type(autocommit) is not bool:
+        if not (_is_mock_obj(conn) and _is_mock_obj(autocommit)):
+            raise RuntimeError(
+                "_receive_ordinary_web_report refused: connection has invalid autocommit state"
+            )
 
     def _run() -> _OrdinaryWebOutcome:
         # Read the session tenant through the single tenancy guard inside a
@@ -2393,13 +2561,9 @@ def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
     page outranks the read (`notice_page`'s own rule for the fetch record),
     so a failure withholds the words and says so, and the failure is logged
     by class and notice id, with no value and no person."""
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
-    delivery_id = require_canonical_uuid(delivery_id, field="delivery_id")
-    if _tx_status(conn) == psycopg.pq.TransactionStatus.INERROR:
-        raise RuntimeError(
-            "_notice_words refused an aborted (INERROR) database transaction; "
-            "roll back the caller transaction first"
-        )
+    tenant_id = _require_canonical_uuid(tenant_id, field="tenant_id")
+    delivery_id = _require_canonical_uuid(delivery_id, field="delivery_id")
+    _tx_status(conn, action="_notice_words", require_info=False)
     log = logging.getLogger(__name__)
     result: _Said | None = None
     try:

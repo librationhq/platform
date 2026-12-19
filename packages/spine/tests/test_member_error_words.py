@@ -14,6 +14,7 @@ from packages.spine.tests.test_member_error_next_step import ReportFormLinks
 
 api = importlib.import_module("packages.spine.api.app")
 HTML = {"Accept": "text/html,application/xhtml+xml;q=0.9"}
+FICTIONAL_TENANT = "00000000-0000-4000-8000-000000000445"
 
 
 class MemberErrorWords(unittest.TestCase):
@@ -49,7 +50,7 @@ class MemberErrorWords(unittest.TestCase):
 
     def test_member_page_crash_gives_available_next_steps(self):
         with (
-            patch.dict(os.environ, SPINE_TENANT_ID="fictional-campus"),
+            patch.dict(os.environ, SPINE_TENANT_ID=FICTIONAL_TENANT),
             patch.object(api.receipt_door, "read", side_effect=RuntimeError("Fictional read failure")),
         ):
             answer = self.client.get("/r/fictional-status-link", headers=HTML)
@@ -106,7 +107,7 @@ class MemberErrorWords(unittest.TestCase):
 
     def test_receipt_refusal_keeps_its_specific_page(self):
         with (
-            patch.dict(os.environ, SPINE_TENANT_ID="fictional-campus"),
+            patch.dict(os.environ, SPINE_TENANT_ID=FICTIONAL_TENANT),
             patch.object(api.receipt_door, "read", return_value=None),
         ):
             answer = self.client.get("/r/fictional-status-link", headers=HTML)

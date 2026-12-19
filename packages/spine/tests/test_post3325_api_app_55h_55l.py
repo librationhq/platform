@@ -15,7 +15,10 @@ import tempfile
 import unittest
 import uuid
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest import mock
+
+import psycopg
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse, Response
@@ -926,7 +929,9 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                 conn.__enter__.return_value = conn
                 conn.cursor.return_value = cur
                 conn.transaction.return_value = contextlib.nullcontext()
-                conn.info = None
+                conn.info = SimpleNamespace(
+                    transaction_status=psycopg.pq.TransactionStatus.IDLE
+                )
 
                 client = TestClient(api.app, base_url=BASE_URL, raise_server_exceptions=False)
                 self.addCleanup(client.close)
@@ -993,7 +998,9 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                 conn.__enter__.return_value = conn
                 conn.cursor.return_value = cur
                 conn.transaction.return_value = contextlib.nullcontext()
-                conn.info = None
+                conn.info = SimpleNamespace(
+                    transaction_status=psycopg.pq.TransactionStatus.IDLE
+                )
 
                 client = TestClient(api.app, base_url=BASE_URL, raise_server_exceptions=False)
                 self.addCleanup(client.close)
@@ -1064,7 +1071,9 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
             conn.__enter__.return_value = conn
             conn.cursor.return_value = cur
             conn.transaction.return_value = contextlib.nullcontext()
-            conn.info = None
+            conn.info = SimpleNamespace(
+                transaction_status=psycopg.pq.TransactionStatus.IDLE
+            )
             return conn
 
         client = TestClient(api.app, base_url=BASE_URL, raise_server_exceptions=False)
