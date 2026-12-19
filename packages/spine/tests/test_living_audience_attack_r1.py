@@ -162,7 +162,6 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
             f"FAIL:\n{text}")
         self.assertIn("the attempt that yielded left a seal", text)
 
-    @unittest.expectedFailure
     def test_c_W4_catches_a_ONCE_GUARD_READ_BEFORE_A_LOCK_TAKEN_NOWAIT(self):
         """OPEN, under a condition nobody has said we support: a record step
         that takes the card NOWAIT (the product waits up to its 250 ms lock
@@ -175,9 +174,6 @@ class AnExcuseNeverHidesADefectItCouldJudge(unittest.TestCase):
         head ends it "cannot judge". A pass of worker 1 whose reads run while
         worker 0 is held and whose lock is taken only after worker 0's pass
         has ended records twice with or without a wait, so W4 would FAIL it.
-        EXPECTED_FAILURE: #933, W4 gives a once-only guard read before the lock its FAIL even when the second worker never waits (a pass whose reads run while the first is held and whose lock follows the first's commit)
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_living_audience.py
-        EXPECTED_FAILURE_PATH: packages/spine/notify/locking.py
         """
         source = textwrap.dedent(inspect.getsource(living_audience._observe))
         moves = (

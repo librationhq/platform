@@ -464,13 +464,19 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
         is held again and worker 1 passes again at once: its reads before
         the lock run against worker 0's uncommitted record, its lock request
         is gated until worker 0 is held, and worker 0 is released only when
-        `pg_locks` shows that pass waiting behind it. Either way worker 1
-        read before worker 0 committed and goes on after it did, so a guard
-        read before the lock, a product with no locks at all, and an
-        ineffective guard each record twice. A worker whose last pass still
-        yielded passes once more after both have ended. The verdict needs a
-        pass of worker 1 that waited behind worker 0 and then went on; if
-        none did, the run is `CannotJudge` (the overlap did not happen)."""
+        `pg_locks` shows that pass waiting behind it. If that second pass
+        also yielded (a worker that never waits, e.g. `NOWAIT`, #933),
+        worker 0 is held once more until a third pass of worker 1 reaches its
+        lock (so its reads run against worker 0's uncommitted record), and
+        that third pass takes its lock only after worker 0's pass has ended:
+        a guard read before the lock still records twice and FAILs with or
+        without a wait. Either way worker 1 read before worker 0 committed
+        and goes on after it did, so a guard read before the lock, a product
+        with no locks at all, and an ineffective guard each record twice. A
+        worker whose last pass still yielded passes once more after both have
+        ended. The verdict needs a pass of worker 1 that waited behind worker
+        0 and then went on; if none did, the run is `CannotJudge` (the
+        overlap did not happen)."""
         from packages.spine.notify import living_audience
 
         card, notice = self._own_notice(self.PLACES["b"])
@@ -523,6 +529,9 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     bounded("recording-0", "ended-0")
                 elif who.pass_no == 2:  # contend while worker 0 is held
                     bounded("written-0", "ended-0")
+                elif who.pass_no == 3:  # reads ran while worker 0 was held;
+                    steps.mark("at-lock-1-3")  # lock after worker 0 commits
+                    bounded("ended-0")
             return real_lock(cur, **kwargs)
 
         def until_seen_waiting(pass_no):
@@ -558,6 +567,9 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                     "contender-done" not in steps.marked:
                 steps.mark("written-0")
                 until_seen_waiting(2)
+                if "ended-1-2" in steps.marked and \
+                        "contender-done" not in steps.marked:
+                    bounded("at-lock-1-3", "ended-1-3", "contender-done")
             return out
 
         def observe(worker, conn, pass_no=1):
@@ -575,6 +587,9 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
                 if [o for w, n, o in did if (w, n) == (1, 1)] == [
                         "LockNotAvailable"]:
                     out.append(observe(1, conn, 2))
+                if [o for w, n, o in did if (w, n) == (1, 2)] == [
+                        "LockNotAvailable"]:
+                    out.append(observe(1, conn, 3))
                 return out
             finally:
                 steps.mark("contender-done")
@@ -602,7 +617,7 @@ class LivingAudienceEdges(_Campus, unittest.TestCase):
             for worker in (0, 1):
                 mine = [o for w, _, o in did if w == worker]
                 if mine and mine[-1] == "LockNotAvailable":
-                    observe(worker, workers[worker], 3)
+                    observe(worker, workers[worker], 4)
         self.assertEqual(len(passed), 2,
                          f"the two workers never observed together: {results}")
         self.assertEqual(sorted({w for w, _, _ in did}), [0, 1],
