@@ -37,16 +37,15 @@ class EveryStepAnotherBreakThirdRun(Breaks, unittest.TestCase):
                 "contest gave",
     }
     SPREAD = {
-        # R2's break: a seat of another campus approved card A's notice
-        # before its approver, and what follows on card A cannot run as
-        # walked
-        "1.5 / 5.1": "R2's break: card A's notice was already approved",
-        "5.3": "R2's break, through 1.5: no first text to correct",
-        "3": "R2's break, through 1.5 and 1.6: her page never says the fix "
-             "held",
-        # 1.4's break: the step fails before the assignee acknowledges
+        # R2's break: console_api binds app.tenant_id from the witnessed
+        # operator (#3290/#3329), so a seat of another campus taken by
+        # _resolve_operator is stopped by RLS (404 != 401: R2 still fails,
+        # without approving card A's notice, so 1.5 / 5.1 and 5.3 stay clean).
+        # 1.4's break: the step fails before the assignee acknowledges, so
+        # 1.6 cannot attest the fix and 3 never sees "The fix held."
         "1.6": "1.4's break: card A's work was never acknowledged, so the "
                "fix cannot be attested",
+        "3": "1.4's break, through 1.6: her page never says the fix held",
         # 8's break: the worker's connection is left cut and never
         # reconnected, so every later beat fails
         "8b": "8's break: card D was never carried on, so it has no notice",
