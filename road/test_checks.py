@@ -794,14 +794,15 @@ class Decide(Tmp):
         self.assertEqual(p("pull_request", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
         self.assertEqual(p("merge_group", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
-        for mode in ("QUEUE", "NO-QUEUE"):  # the push to main runs the suite in BOTH modes: a mode line set
-            # without a queue must not leave the suite unrun
-            self.assertEqual(p("push", mode, self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False), mode)
-            self.assertEqual(p("push", mode, self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False), mode)
-        for flags in (self.F, self.NONE):  # so in neither mode is there a change that needs the suite and never gets it
-            for mode in decide.MODES:
-                ran = [e for e in ("pull_request", "merge_group", "push") if p(e, mode, flags)["suite"]]
-                self.assertEqual("push" in ran, flags["suite"], (mode, ran))
+        self.assertEqual(p("push", "QUEUE", self.F), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("push", "QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        self.assertEqual(p("push", "NO-QUEUE", self.F), dict(fast=True, suite=True, fixed=True, attack=False, approval=False))
+        self.assertEqual(p("push", "NO-QUEUE", self.NONE), dict(fast=True, suite=False, fixed=False, attack=False, approval=False))
+        for flags in (self.F, self.NONE):  # QUEUE runs the suite on the merge group; NO-QUEUE runs it on PR and push
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "QUEUE", flags)["suite"]],
+                             ["merge_group"] if flags["suite"] else [])
+            self.assertEqual([e for e in ("pull_request", "merge_group", "push") if p(e, "NO-QUEUE", flags)["suite"]],
+                             ["pull_request", "merge_group", "push"] if flags["suite"] else [])
         self.assertRaises(ValueError, p, "push", "queue", self.F)
         self.assertRaises(ValueError, p, "pull_request", "", self.F)
         self.assertRaises(ValueError, p, "workflow_dispatch", "QUEUE", self.F)
@@ -3947,13 +3948,44 @@ class Workflows(Tmp):
     def test_one_sparse_list_the_scripts_and_the_three_jobs_that_run_the_changes_code(self):
         listed = the_sparse_list()
         self.assertEqual(listed, ["/*"] + WALLS_OUT)
-        blocks = [block(step, "sparse-checkout") for step in steps(workflow("checks.yml"))]
+        all_steps = steps(workflow("checks.yml"))
+        checkouts = [step for step in all_steps if any("uses: actions/checkout@" in line for line in step)]
+        blocks = [block(step, "sparse-checkout") for step in all_steps]
         whole = [b for b in blocks if b and b[0] == "/*"]
         self.assertEqual(whole, [listed] * 3)
-        self.assertEqual(sum(1 for b in blocks if b), 5)  # includes the tier and fast jobs' narrow checkouts
-        for step in steps(workflow("checks.yml")):
-            if block(step, "sparse-checkout"):
-                self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+        self.assertEqual(sum(1 for b in blocks if b), 7)  # every checkout in checks.yml uses non-cone sparse-checkout
+        self.assertEqual(len(checkouts), 7)
+        for step in checkouts:
+            # No single-line cone-mode `sparse-checkout: <dir>` anywhere in checks.yml
+            for line in step:
+                self.assertIsNone(re.match(r"^\s*sparse-checkout:\s*(?!\|)\S", line), (step[0], line))
+            patterns = block(step, "sparse-checkout")
+            self.assertTrue(patterns, step[0])
+            self.assertIn("sparse-checkout-cone-mode: false", [line.strip() for line in step], step[0])
+            for exclusion in WALLS_OUT:
+                self.assertIn(exclusion, patterns, (step[0], exclusion))
+        named = {step[0].split("name:", 1)[-1].strip(): step for step in checkouts}
+        self.assertEqual(block(named["Its history, names only"], "sparse-checkout"), ["/road/"] + WALLS_OUT)
+        checks_job_checkouts = [step for step in steps("\n".join(jobs_of(workflow("checks.yml"))["checks"]))
+                                if any("uses: actions/checkout@" in line for line in step)]
+        self.assertEqual(len(checks_job_checkouts), 1)
+        self.assertEqual(block(checks_job_checkouts[0], "sparse-checkout"), ["/road/"] + WALLS_OUT)
+
+    def test_suite_job_uses_two_workers_and_unconditional_npm_ci_without_cache(self):
+        text = workflow("checks.yml")
+        self.assertNotIn("actions/cache", text)
+        self.assertIn("no cache.", text)
+        self.assertIn("two processes each", text)
+        suite_lines = jobs_of(text)["suite"]
+        self.assertIn("        group: [1, 2, 3, 4, 5, 6, 7, 8]", suite_lines)
+        suite_steps = {step[0].split("name:", 1)[-1].strip(): step for step in steps("\n".join(suite_lines))}
+        self.assertNotIn("Does this job need the console syntax toolchain?", suite_steps)
+        npm_step = suite_steps["Install the console syntax toolchain"]
+        self.assertFalse(any(line.strip().startswith("if:") for line in npm_step), npm_step)
+        self.assertEqual(run_of(npm_step), "npm ci")
+        run_step = suite_steps["One job of the suite"]
+        self.assertEqual(run_of(run_step), 'python3 road/suite.py run --tree . --job "$GROUP" --workers 2')
+        self.assertIn("Two processes in each job", "\n".join(suite_lines))
 
     def test_the_fast_job_checks_out_only_eligible_test_sources_at_its_exact_base(self):
         named = {step[0].split("name:", 1)[-1].strip(): step for step in steps(workflow("checks.yml"))}
