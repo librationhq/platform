@@ -131,7 +131,13 @@ def sign_hmac_sha256(secret: bytes, raw_body: bytes) -> str:
 
 def verify_hmac_sha256(secret: bytes, raw_body: bytes, header_value: str) -> bool:
     """Constant-time verification of `X-Libration-Signature: sha256=<hex>`."""
-    if not isinstance(header_value, str) or not header_value.isascii():
+    if (
+        type(secret) is not bytes
+        or type(raw_body) is not bytes
+        or type(header_value) is not str
+    ):
+        return False
+    if not header_value.isascii():
         return False
     if _SHA256_HEADER_RE.match(header_value) is None:
         return False
@@ -140,7 +146,7 @@ def verify_hmac_sha256(secret: bytes, raw_body: bytes, header_value: str) -> boo
 
 
 def _media_type(content_type: str | None) -> str:
-    if not content_type:
+    if type(content_type) is not str or not content_type:
         return ""
     return content_type.split(";", 1)[0].strip().lower()
 
@@ -165,7 +171,15 @@ def verify_twilio_signature(
       `base64(HMAC-SHA1(secret, url))`. A JSON request without a valid
       `bodySHA256` is always refused so the body cannot be tampered with.
     """
-    if not isinstance(signature, str) or not signature or not signature.isascii():
+    if (
+        type(secret) is not bytes
+        or type(url) is not str
+        or type(raw_body) is not bytes
+        or type(signature) is not str
+        or (content_type is not None and type(content_type) is not str)
+    ):
+        return False
+    if not signature or not signature.isascii():
         return False
     if len(signature) > 128:
         return False
@@ -183,12 +197,21 @@ def verify_twilio_signature(
         payload = url + "".join(
             k + v for k, v in sorted(pairs, key=lambda kv: kv[0])
         )
+        try:
+            payload_bytes = payload.encode("utf-8")
+        except UnicodeEncodeError:
+            return False
         expected = base64.b64encode(
-            hmac.new(secret, payload.encode("utf-8"), hashlib.sha1).digest()
+            hmac.new(secret, payload_bytes, hashlib.sha1).digest()
         )
         return hmac.compare_digest(expected, signature.encode("ascii"))
 
-    query_pairs = parse_qsl(urlsplit(url).query, keep_blank_values=True)
+    try:
+        url_bytes = url.encode("utf-8")
+        query = urlsplit(url).query
+    except (UnicodeEncodeError, ValueError):
+        return False
+    query_pairs = parse_qsl(query, keep_blank_values=True)
     body_hashes = [v for k, v in query_pairs if k == "bodySHA256"]
     if len(body_hashes) != 1:
         return False
@@ -199,7 +222,7 @@ def verify_twilio_signature(
     body_ok = hmac.compare_digest(actual_hash, claimed_hash.encode("ascii"))
 
     expected = base64.b64encode(
-        hmac.new(secret, url.encode("utf-8"), hashlib.sha1).digest()
+        hmac.new(secret, url_bytes, hashlib.sha1).digest()
     )
     sig_ok = hmac.compare_digest(expected, signature.encode("ascii"))
     return bool(body_ok and sig_ok)
@@ -208,22 +231,59 @@ def verify_twilio_signature(
 def _configured_sms_url_parts() -> SplitResult | None:
     """Validate `SPINE_SMS_WEBHOOK_URL` syntax without touching `request.url`,
     failing closed with HTTP 503 whenever the override is explicitly set to a
-    blank, invisible, or malformed URL (#3127)."""
+    blank, invisible, non-UTF-8, or malformed URL (#3127, #3434)."""
     if SMS_URL_ENV not in os.environ:
         return None
     configured = os.environ.get(SMS_URL_ENV)
     if configured is None or not has_visible_character(configured):
         raise _misconfigured_signature()
-    stripped = configured.strip()
-    if any(ch.isspace() or ord(ch) < 0x20 for ch in stripped):
+    if any(
+        ord(ch) < 0x20 or ord(ch) == 0x7F or ch in ("\u2028", "\u2029")
+        for ch in configured
+    ):
         raise _misconfigured_signature()
+    stripped = configured.strip(" ")
+    if any(ch.isspace() for ch in stripped):
+        raise _misconfigured_signature()
+    try:
+        stripped.encode("utf-8")
+    except UnicodeEncodeError:
+        raise _misconfigured_signature() from None
     try:
         parts = urlsplit(stripped)
         host = parts.hostname
-        _ = parts.port
+        port = parts.port
     except ValueError:
         raise _misconfigured_signature() from None
     if parts.scheme not in ("http", "https") or not parts.netloc or not host:
+        raise _misconfigured_signature()
+    hostport = parts.netloc.rpartition("@")[2]
+    if hostport.startswith("["):
+        close = hostport.find("]")
+        if close == -1:
+            raise _misconfigured_signature()
+        rest = hostport[close + 1:]
+        if rest:
+            if not rest.startswith(":"):
+                raise _misconfigured_signature()
+            raw_port: str | None = rest[1:]
+        else:
+            raw_port = None
+    elif ":" in hostport:
+        _, _, raw_port = hostport.partition(":")
+    else:
+        raw_port = None
+    if raw_port is not None:
+        if (
+            not raw_port
+            or not (raw_port.isascii() and raw_port.isdigit())
+            or raw_port.startswith("0")
+            or port is None
+            or not (1 <= port <= 65535)
+            or raw_port != str(port)
+        ):
+            raise _misconfigured_signature()
+    elif port is not None:
         raise _misconfigured_signature()
     return parts
 

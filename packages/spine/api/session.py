@@ -192,7 +192,6 @@ import hashlib
 import hmac
 import json
 import logging
-import math
 import os
 import secrets
 import time
@@ -351,10 +350,14 @@ def _b64e(raw: bytes) -> str:
 
 
 def _b64d(txt: str) -> bytes:
+    if type(txt) is not str:
+        raise ValueError("base64url input must be str")
     return base64.urlsafe_b64decode(txt + "=" * (-len(txt) % 4))
 
 
 def _sign(msg: str) -> str:
+    if type(msg) is not str:
+        raise ValueError("signed message must be str")
     return _b64e(hmac.new(_secret(), msg.encode("ascii"), hashlib.sha256).digest())
 
 
@@ -385,6 +388,8 @@ def _verify_token(token: str) -> dict | None:
     if len(parts) != 2:
         return None
     msg, sig = parts
+    if type(msg) is not str or type(sig) is not str:
+        return None
     # Starlette decodes HTTP Cookie headers as latin-1, so an attacker can put
     # non-ASCII bytes in `msg`; `_sign(msg)` encodes as ASCII and would raise
     # UnicodeEncodeError -> 500 instead of returning None -> flat 401.
@@ -398,18 +403,13 @@ def _verify_token(token: str) -> dict | None:
     if not oidc.ct_eq(sig, _sign(msg)):
         return None
     try:
-        payload = json.loads(_b64d(msg))
+        payload = oidc._loads_strict_json(_b64d(msg))
     except (ValueError, json.JSONDecodeError):
         return None
     if not isinstance(payload, dict):
         return None
     exp = payload.get("exp")
-    if (
-        not isinstance(exp, (int, float))
-        or isinstance(exp, bool)
-        or not math.isfinite(exp)
-        or exp < time.time()
-    ):
+    if not oidc._is_finite_number(exp) or exp < time.time():
         return None
     return payload
 
@@ -435,13 +435,12 @@ def _mint_flow(state: str, nonce: str, *, now: int | None = None) -> str:
 
 def _read_flow(raw: str | None) -> dict | None:
     """The signed flow, or None for anything not currently valid."""
-    if not raw:
+    if type(raw) is not str or not raw:
         return None
     payload = _verify_token(raw)
     if payload is None or payload.get("t") != "flow":
         return None
-    if not isinstance(payload.get("st"), str) or not isinstance(
-            payload.get("no"), str):
+    if type(payload.get("st")) is not str or type(payload.get("no")) is not str:
         return None
     return payload
 
@@ -702,7 +701,7 @@ def require_operator(
     That is the structural half of the invariant; `test_session.py` is the
     behavioural half (a body naming another operator is ignored).
     """
-    if not session:
+    if type(session) is not str or not session:
         raise _unwitnessed()
     payload = _verify_token(session)
     if payload is None:
@@ -1181,7 +1180,7 @@ def logout(
     written the error propagates (a bare 500 until the next slice): the
     cookie is not deleted and nothing says `signed_out`, because the session
     still works."""
-    payload = _verify_token(session) if session else None
+    payload = _verify_token(session) if type(session) is str and session else None
     session_id = None if payload is None else _session_id(payload)
     # The campus is read only for a session that verified: a cookieless
     # sign-out touches neither the environment nor the database.
