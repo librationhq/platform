@@ -105,13 +105,14 @@ class _CandidateSequence(_Opaque, Sequence):
 
 
 def _freeze(value):
-    if type(value) is dict:
+    cls = type(value)
+    if cls is dict:
         return _CandidateMap(value)
-    if type(value) in (list, tuple):
+    if cls is list or cls is tuple:
         return _CandidateSequence(value)
-    if type(value) in (str, int, bool, datetime, type(None)):
+    if cls is str or cls is int or cls is bool or cls is datetime or cls is type(None):
         return value
-    if type(value) in (_CandidateMap, _CandidateSequence):
+    if cls is _CandidateMap or cls is _CandidateSequence:
         return value  # slices retain already frozen nested values
     raise _Refusal("computation-unavailable")
 
@@ -122,11 +123,31 @@ def _uuid(value):
     return str(UUID(value))
 
 
+_ONE_DAY = timedelta(days=1)
+
+
 def _clock(value):
-    if (type(value) is not datetime or value.tzinfo is None
-            or value.utcoffset() is None):
+    if type(value) is not datetime or value.tzinfo is None:
         raise ValueError("clock unavailable")
-    return value.astimezone(timezone.utc)
+    offset = value.utcoffset()
+    if type(offset) is not timedelta or not (-_ONE_DAY < offset < _ONE_DAY):
+        raise ValueError("clock unavailable")
+    try:
+        return (
+            datetime(
+                value.year,
+                value.month,
+                value.day,
+                value.hour,
+                value.minute,
+                value.second,
+                value.microsecond,
+                tzinfo=timezone.utc,
+            )
+            - offset
+        )
+    except OverflowError:
+        raise ValueError("clock unavailable") from None
 
 
 def _inputs(values):
@@ -136,7 +157,7 @@ def _inputs(values):
             if field in ("tenant_id", "card_id", "notice_id"):
                 result[field] = _uuid(value)
             elif field == "seeds":
-                if type(value) not in (list, tuple):
+                if type(value) is not list and type(value) is not tuple:
                     raise ValueError()
                 if not value:
                     raise _Refusal("empty-seeds")
