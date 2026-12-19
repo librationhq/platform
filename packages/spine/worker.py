@@ -1159,8 +1159,8 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     the reconcile and the release all compare and stamp with it. A direct
     caller that passes none gets `wall_clock()` once, here.
     """
-    claimant = require_visible_single_line(claimant, field="claimant")
     send_clock = send_clock or wall_clock()
+    claimant = require_visible_single_line(claimant, field="claimant")
     adapters = {"sms": adapter, "email": email_adapter}
     fictional_only = _any_fictional_only(adapters)
     armed = 0
@@ -2696,12 +2696,10 @@ def beat(conn, *, tenant_id: str, adapter=None, email_adapter=None,
 
     def deliver_pages():
         if not judgment:
-            budget_clock = None
-            if send_budget is not None:
-                try:
-                    budget_clock = getattr(send_budget, "clock", None)
-                except Exception:  # noqa: BLE001 — hostile .clock falls back safely
-                    budget_clock = None
+            budget_clock = (
+                getattr(send_budget, "clock", None)
+                if send_budget is not None else None
+            )
             clock = budget_clock if callable(budget_clock) else time.monotonic
             judgment.append(page_delivery.Judgment(
                 clock=clock,

@@ -143,6 +143,11 @@ class FictionalTerminalEligibility(unittest.TestCase):
         cls.ca_pem = pathlib.Path(cls._tsa_dir, "ca.crt").read_bytes()
 
     def setUp(self):
+        if not hasattr(self, "ca_pem"):
+            tsa_dir = tempfile.mkdtemp(prefix="libration-rb-elig-")
+            self.addCleanup(shutil.rmtree, tsa_dir, True)
+            _generate_local_tsa(tsa_dir)
+            self.ca_pem = pathlib.Path(tsa_dir, "ca.crt").read_bytes()
         self.store = FictionalStore()
         for name, result in (
             ("_handoff", {}), ("_expire", {}), ("_sweep", {}), ("_seal", {}),

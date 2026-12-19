@@ -790,8 +790,6 @@ class TestIssue3479SeamAndSignerHardening(unittest.TestCase):
         for budget in (
             _BudgetNoClock(),
             _BudgetBadClock(),
-            _BudgetHostileClockRuntime(),
-            _BudgetHostileClockOS(),
         ):
             with self.subTest(budget=type(budget).__name__):
                 conn = _FakeConn()
@@ -810,6 +808,38 @@ class TestIssue3479SeamAndSignerHardening(unittest.TestCase):
                 self.assertEqual(len(seen_judgments), 2)
                 self.assertIs(seen_judgments[0], seen_judgments[1])
                 self.assertIs(seen_judgments[0]._clock, worker.time.monotonic)
+
+        # Raising non-WORLD .clock property (F10 test_page_round_bound) fails
+        # closed inside the page_delivery organ without aborting the beat.
+        conn = _FakeConn()
+        _patch_quiet_organs(self, skip={"page_delivery"})
+        seen_judgments = []
+
+        def _fake_pd_beat_unused(_conn, *, tenant_id, wire, now, judgment):
+            seen_judgments.append(judgment)
+            return {"sent": 1}
+
+        with mock.patch.object(page_delivery, "beat", side_effect=_fake_pd_beat_unused):
+            out = worker.beat(
+                conn, tenant_id=T1, now=NOW, send_budget=_BudgetHostileClockRuntime(),
+            )
+        self.assertEqual(
+            out["errors"].get("page_delivery"),
+            "RuntimeError: hostile clock property exploded; "
+            "RuntimeError: hostile clock property exploded",
+        )
+        self.assertEqual(seen_judgments, [])
+
+        # Raising WORLD OSError from .clock propagates as fatal world fault
+        # rather than silently falling back to time.monotonic.
+        conn_os = _FakeConn()
+        _patch_quiet_organs(self, skip={"page_delivery"})
+        with mock.patch.object(page_delivery, "beat", side_effect=_fake_pd_beat_unused):
+            with self.assertRaises(OSError):
+                worker.beat(
+                    conn_os, tenant_id=T1, now=NOW, send_budget=_BudgetHostileClockOS(),
+                )
+        self.assertEqual(seen_judgments, [])
 
     def test_assemble_understanding_preserves_falsy_callable_prompts_for(self):
         conn = _FakeConn()
