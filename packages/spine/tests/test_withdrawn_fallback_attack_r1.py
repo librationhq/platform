@@ -330,8 +330,8 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
         p = self.s1
         unsigned, listed = self._listed(self.s1_notice)
         self.assertEqual(unsigned, 401)
-        self.assertEqual(listed.get(p["abe"]), ("endpoint_suppressed", False))
-        self.assertEqual(listed.get(p["hugo"]), ("endpoint_suppressed", True))
+        self.assertEqual(listed.get(p["abe"]), ("outcome_unknown", False))
+        self.assertEqual(listed.get(p["hugo"]), ("outcome_unknown", True))
         self.assertEqual(listed.get(p["fay"]), ("channel_failed", False))
         self.assertEqual(self.s1_last["last_inch"]["refused"], 0)
 
@@ -350,14 +350,10 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
             self.assertTrue(self._resend_sealed(self.s2_notice, p[who]),
                             f"{who}'s resend carries no seal")
 
-    # ── the findings (#872): expected failures until it lands ─────────
+    # ── the findings (#872): cured ────────────────────────────────────
 
-    @unittest.expectedFailure
     def test_F1a_an_ORDINARY_person_whose_text_is_UNKNOWN_and_whose_email_the_end_withdrew(self):
-        """EXPECTED_FAILURE: #872, an ended notice's ambiguous leg closes under ruling 131's word for EVERY notice (today `_ENDED_UNKNOWN` and the ambiguous half of `_ENDED_STOPPED` read only an ended confession), so Amy is followed up as Abe, who has no email, already is; HR-2's control test_w15_an_ORDINARY_notices_lost_row_at_its_end_opens_nothing pins the opposite for an SMS-only send and changes with that cure
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-        EXPECTED_FAILURE_PATH: packages/spine/tests/test_confession_told_first.py
-        """
+        """#872: an ended notice's ambiguous leg closes under ruling 131's word for EVERY notice, so Amy is followed up as Abe, who has no email, is."""
         _, listed = self._listed(self.s1_notice)
         self.assertEqual(
             listed.get(self.s1["amy"]), ("outcome_unknown", False),
@@ -365,11 +361,8 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
             "withdrawn by the end: nobody is asked to reach her, while Abe, "
             "who had no email at all, is followed up")
 
-    @unittest.expectedFailure
     def test_F1b_a_HIGH_NEED_person_whose_text_is_UNKNOWN_and_whose_email_the_end_withdrew(self):
-        """EXPECTED_FAILURE: #872, an ended notice's ambiguous leg is a closed channel for EVERY notice, so a high-need person's earliest-lapse clock starts on it (today it starts only on an ended confession)
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-        """
+        """#872: an ended notice's ambiguous leg is a closed channel for EVERY notice, so a high-need person's earliest-lapse clock starts on it."""
         _, listed = self._listed(self.s1_notice)
         self.assertEqual(
             listed.get(self.s1["hana"]), ("outcome_unknown", True),
@@ -377,22 +370,16 @@ class UnknownFirstLegAtTheEnd(unittest.TestCase):
             "was withdrawn by the end: no task opens and the page lane pages "
             "nobody, while Hugo, who had no email, is followed up")
 
-    @unittest.expectedFailure
     def test_F2a_an_ORDINARY_person_whose_RESEND_the_end_withdrew(self):
-        """EXPECTED_FAILURE: #872, a leg withdrawn by an ordinary notice's end whose resend seal stands closes as outcome_unknown, as HR-2 closes it for a confession (the row is `endpoint_suppressed`, not `outcome_ambiguous`, so a cure keyed on the state alone misses it)
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-        """
+        """#872: a leg withdrawn by an ordinary notice's end whose resend seal stands closes as outcome_unknown."""
         _, listed = self._listed(self.s2_notice)
         self.assertEqual(
             listed.get(self.s2["ivy"]), ("outcome_unknown", False),
             "Ivy's first text may have reached her, its resend and her email "
             "were withdrawn by the end, and nobody is asked to reach her")
 
-    @unittest.expectedFailure
     def test_F2b_a_HIGH_NEED_person_whose_RESEND_the_end_withdrew(self):
-        """EXPECTED_FAILURE: #872, a leg withdrawn by any notice's end whose resend seal stands is a closed channel under ruling 131's word, so a high-need person's clock starts on it
-        EXPECTED_FAILURE_PATH: packages/spine/notify/restore_reach.py
-        """
+        """#872: a leg withdrawn by any notice's end whose resend seal stands is a closed channel under ruling 131's word, so a high-need person's clock starts on it."""
         _, listed = self._listed(self.s2_notice)
         self.assertEqual(
             listed.get(self.s2["hal"]), ("outcome_unknown", True),
