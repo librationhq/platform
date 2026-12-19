@@ -159,6 +159,14 @@ class Issue3454ReportContestEmailAndSmsKeywordTest(unittest.TestCase):
         self.client = TestClient(api.app, base_url=BASE_URL, raise_server_exceptions=False)
         self.addCleanup(self.client.close)
 
+    def _assert_page_headers(self, resp_headers):
+        for k, v in api._PAGE_HEADERS.items():
+            self.assertEqual(
+                resp_headers.get(k.lower()),
+                v,
+                f"missing/mismatched security header {k!r}: {dict(resp_headers)!r}",
+            )
+
     def test_report_contest_rejects_non_form_content_type(self):
         for label, headers in (
             ("text_plain", {"Content-Type": "text/plain"}),
@@ -166,6 +174,14 @@ class Issue3454ReportContestEmailAndSmsKeywordTest(unittest.TestCase):
             ("missing", {}),
             ("bad_charset", {"Content-Type": "application/x-www-form-urlencoded; charset=latin-1"}),
             ("dup_charset", {"Content-Type": "application/x-www-form-urlencoded; charset=utf-8; charset=utf-8"}),
+            ("comma_folded_extra_param", {"Content-Type": "application/x-www-form-urlencoded; foo=bar, text/plain"}),
+            ("empty_key_val_param", {"Content-Type": "application/x-www-form-urlencoded; ="}),
+            ("empty_semicolon_segments", {"Content-Type": "application/x-www-form-urlencoded;;;"}),
+            ("trailing_semicolon", {"Content-Type": "application/x-www-form-urlencoded;"}),
+            ("ows_around_equals", {"Content-Type": "application/x-www-form-urlencoded; charset = utf-8"}),
+            ("ows_after_equals", {"Content-Type": "application/x-www-form-urlencoded; charset= utf-8"}),
+            ("ows_before_equals", {"Content-Type": "application/x-www-form-urlencoded; charset =utf-8"}),
+            ("unknown_param", {"Content-Type": "application/x-www-form-urlencoded; foo=bar"}),
         ):
             with self.subTest(case=label):
                 with mock.patch.object(api, "_contest_from_page") as handler:
@@ -175,6 +191,7 @@ class Issue3454ReportContestEmailAndSmsKeywordTest(unittest.TestCase):
                         headers=headers,
                     )
                 self.assertEqual(resp.status_code, 415, resp.text)
+                self._assert_page_headers(resp.headers)
                 handler.assert_not_called()
 
     def test_report_contest_rejects_c0_and_del_control_chars_in_content_type(self):
@@ -217,6 +234,7 @@ class Issue3454ReportContestEmailAndSmsKeywordTest(unittest.TestCase):
                         headers={"Content-Type": "application/x-www-form-urlencoded"},
                     )
                 self.assertEqual(resp.status_code, 400, resp.text)
+                self._assert_page_headers(resp.headers)
                 handler.assert_not_called()
 
     def test_report_contest_rejects_duplicate_why_parameters(self):
@@ -233,6 +251,7 @@ class Issue3454ReportContestEmailAndSmsKeywordTest(unittest.TestCase):
                         headers={"Content-Type": "application/x-www-form-urlencoded"},
                     )
                 self.assertEqual(resp.status_code, 422, resp.text)
+                self._assert_page_headers(resp.headers)
                 handler.assert_not_called()
 
     def test_report_contest_accepts_valid_form_and_utf8_charset(self):
@@ -398,6 +417,123 @@ class Issue3455SubAppMountRootPathTest(unittest.TestCase):
             with self.subTest(scope=scope_extra):
                 req = Request({"type": "http", "method": "GET", "path": "/", "headers": [], **scope_extra})
                 self.assertEqual(api._app_root_path(req), expected)
+
+    def test_sub_app_mount_matching_route_and_api_mount_prefixes_do_not_strip_root_path(self):
+        with tempfile.TemporaryDirectory(prefix="spine-3455-r1-") as tmp:
+            dist = pathlib.Path(tmp)
+            (dist / "assets").mkdir()
+            (dist / "index.html").write_text(SHELL, encoding="utf-8")
+
+            # 1. Sub-app at /campus that defines a normal @sub.get("/campus") route:
+            # GET /campus/api/missing MUST stay flat JSON 404 (not strip /campus).
+            sub_with_same_route = FastAPI(
+                exception_handlers={
+                    StarletteHTTPException: api.browser_http_error,
+                    Exception: api.browser_server_error,
+                }
+            )
+
+            @sub_with_same_route.get("/campus")
+            def campus_route():
+                return {"ok": True}
+
+            outer_same = FastAPI()
+            outer_same.mount("/campus", sub_with_same_route)
+            with TestClient(outer_same, base_url=BASE_URL, raise_server_exceptions=False) as client:
+                resp = client.get("/campus/api/missing", headers=HTML_HDR)
+                self.assertEqual(resp.status_code, 404, resp.text)
+                self.assertTrue(
+                    resp.headers["content-type"].startswith("application/json"),
+                    resp.headers,
+                )
+                self.assertNotIn("tel:911", resp.text)
+
+            # 2. API-only sub-app (with /healthz, /docs, /redoc) mounted under
+            # prefixes matching those route names: GET <prefix>/no-such-page MUST
+            # serve the member 911 HTML 404 page, not flat JSON 404.
+            for mount_prefix in ("/healthz", "/docs", "/redoc", "/campus/healthz", "/campus/docs"):
+                with self.subTest(api_mount_prefix=mount_prefix):
+                    api_sub = FastAPI(
+                        exception_handlers={
+                            StarletteHTTPException: api.browser_http_error,
+                            Exception: api.browser_server_error,
+                        }
+                    )
+
+                    @api_sub.get("/healthz")
+                    def healthz():
+                        return {"ok": True}
+
+                    outer_api = FastAPI()
+                    outer_api.mount(mount_prefix, api_sub)
+                    with TestClient(
+                        outer_api, base_url=BASE_URL, raise_server_exceptions=False
+                    ) as client:
+                        resp = client.get(f"{mount_prefix}/no-such-page", headers=HTML_HDR)
+                        self.assertEqual(resp.status_code, 404, resp.text)
+                        self.assertTrue(
+                            resp.headers["content-type"].startswith("text/html"),
+                            resp.headers,
+                        )
+                        self.assertIn("<h1>That page does not exist</h1>", resp.text)
+                        self.assertIn('call <a href="tel:911">911</a>', resp.text)
+
+            # 3. Sub-app with Mount("/assets", StaticFiles) mounted at /campus/assets:
+            # /campus/assets/no-such-page -> member HTML 404; /campus/assets/assets/missing.js -> JSON 404.
+            sub_assets = FastAPI(
+                exception_handlers={
+                    StarletteHTTPException: api.browser_http_error,
+                    Exception: api.browser_server_error,
+                }
+            )
+            api.mount_console(sub_assets, dist)
+            outer_assets = FastAPI()
+            outer_assets.mount("/campus/assets", sub_assets)
+            with TestClient(outer_assets, base_url=BASE_URL, raise_server_exceptions=False) as client:
+                member_404 = client.post("/campus/assets/no-such-page", headers=HTML_HDR)
+                self.assertEqual(member_404.status_code, 404, member_404.text)
+                self.assertTrue(
+                    member_404.headers["content-type"].startswith("text/html"),
+                    member_404.headers,
+                )
+                self.assertIn("<h1>That page does not exist</h1>", member_404.text)
+                self.assertIn('call <a href="tel:911">911</a>', member_404.text)
+
+                asset_404 = client.get("/campus/assets/assets/missing.js", headers=HTML_HDR)
+                self.assertEqual(asset_404.status_code, 404, asset_404.text)
+                self.assertTrue(
+                    asset_404.headers["content-type"].startswith("application/json"),
+                    asset_404.headers,
+                )
+                self.assertNotIn("tel:911", asset_404.text)
+
+            # 4. Segment-boundary guard + nested /proxy + /campus mount.
+            sub_nested = FastAPI(
+                exception_handlers={
+                    StarletteHTTPException: api.browser_http_error,
+                    Exception: api.browser_server_error,
+                }
+            )
+            api.mount_console(sub_nested, dist)
+            mid = FastAPI()
+            mid.mount("/campus", sub_nested)
+            outer_proxy = FastAPI()
+            outer_proxy.mount("/proxy", mid)
+            with TestClient(outer_proxy, base_url=BASE_URL, raise_server_exceptions=False) as client:
+                api_miss = client.get("/proxy/campus/api/missing", headers=HTML_HDR)
+                self.assertEqual(api_miss.status_code, 404)
+                self.assertTrue(api_miss.headers["content-type"].startswith("application/json"))
+                self.assertNotIn("tel:911", api_miss.text)
+
+                asset_miss = client.get("/proxy/campus/assets/missing.js", headers=HTML_HDR)
+                self.assertEqual(asset_miss.status_code, 404)
+                self.assertTrue(asset_miss.headers["content-type"].startswith("application/json"))
+                self.assertNotIn("tel:911", asset_miss.text)
+
+                member_miss = client.post("/proxy/campus/no-such-page", headers=HTML_HDR)
+                self.assertEqual(member_miss.status_code, 404)
+                self.assertIn("<h1>That page does not exist</h1>", member_miss.text)
+                self.assertNotIn('href="/"', member_miss.text)
 
 
 class Issue3456HeadSpaAndErrorBodiesTest(unittest.TestCase):
@@ -881,6 +1017,97 @@ class Issue3484NoticePageUnverifiedApprovalTest(unittest.TestCase):
                 self.assertNotIn("Approved by", resp.text)
                 self.assertNotIn("chief-approver@example.edu", resp.text)
                 self.assertIn("carries no recorded approval", resp.text)
+
+    def test_notice_page_hides_approver_on_corrected_notice_with_invalid_seal(self):
+        future = datetime.now(timezone.utc) + timedelta(days=2)
+        approved_at = datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc)
+        correction_id = "00000000-0000-4000-8000-000000005599"
+
+        def _make_conn():
+            cur = mock.MagicMock()
+            cur.__enter__.return_value = cur
+            last_sql = [""]
+
+            def _exec(sql, params=None):
+                last_sql[0] = " ".join(str(sql).split()).lower()
+
+            def _fetchone():
+                if "select spine.current_tenant()" in last_sql[0]:
+                    return (TENANT_A,)
+                if "select synthetic from spine.tenants" in last_sql[0]:
+                    return (True,)
+                if "from spine.delivery_projections d" in last_sql[0] and "a.approver_ref" in last_sql[0]:
+                    return (
+                        DELIV_A,
+                        "safety-desk@example.edu",
+                        future,
+                        "notice_active",
+                        "chief-approver@example.edu",
+                        approved_at,
+                        CARD_A,
+                    )
+                return (
+                    NOTICE_A,
+                    False,
+                    {"rendered_body": "Fictional notice"},
+                    b"\x00" * 32,
+                    "rel-1",
+                    "tpl-1",
+                    {},
+                    "Fictional instruction",
+                    [correction_id],
+                )
+
+            cur.execute.side_effect = _exec
+            cur.fetchone.side_effect = _fetchone
+            conn = mock.MagicMock()
+            conn.__enter__.return_value = conn
+            conn.cursor.return_value = cur
+            conn.transaction.return_value = contextlib.nullcontext()
+            conn.info = None
+            return conn
+
+        client = TestClient(api.app, base_url=BASE_URL, raise_server_exceptions=False)
+        self.addCleanup(client.close)
+
+        for exc_cls, expected_cls in (
+            (BrokenSeal, "(seal)"),
+            (ForeignSeal, "(belt)"),
+            (LegacySeal, "(legacy)"),
+            (MalformedSeal, "(malformed)"),
+        ):
+            with self.subTest(corrected_seal_error=exc_cls.__name__):
+                with (
+                    mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
+                    mock.patch.object(api, "_conn", return_value=_make_conn()),
+                    mock.patch.object(api, "_record_fetch", return_value=False),
+                    mock.patch.object(api, "verified_signed_words", side_effect=exc_cls("fictional")),
+                    self.assertLogs("packages.spine.api.app", level="ERROR") as log_cm,
+                ):
+                    resp = client.get(f"/n/{TOKEN_A}")
+                self.assertTrue(
+                    any(f"were withheld {expected_cls}" in msg for msg in log_cm.output),
+                    log_cm.output,
+                )
+                self.assertEqual(resp.status_code, 200, resp.text)
+                body = html.unescape(resp.text)
+                self.assertIn(api.NOTICE_DRAFTS["corrected"], body)
+                self.assertNotIn("Approved by", body)
+                self.assertNotIn("chief-approver@example.edu", body)
+                self.assertIn("carries no recorded approval", body)
+
+        # Positive control: valid seal on corrected notice preserves approver attribution.
+        with (
+            mock.patch.dict(os.environ, {"SPINE_TENANT_ID": TENANT_A}),
+            mock.patch.object(api, "_conn", return_value=_make_conn()),
+            mock.patch.object(api, "_record_fetch", return_value=False),
+            mock.patch.object(api, "verified_signed_words", return_value="Fictional notice"),
+        ):
+            resp_ok = client.get(f"/n/{TOKEN_A}")
+        self.assertEqual(resp_ok.status_code, 200, resp_ok.text)
+        body_ok = html.unescape(resp_ok.text)
+        self.assertIn(api.NOTICE_DRAFTS["corrected"], body_ok)
+        self.assertIn("Approved by chief-approver@example.edu on ", body_ok)
 
 
 if __name__ == "__main__":

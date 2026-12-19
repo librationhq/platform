@@ -44,7 +44,7 @@ from pydantic import (BaseModel, ConfigDict, Field, ValidationError,
                       field_validator, model_serializer, model_validator)
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
-from starlette.routing import Match
+from starlette.routing import Match, Mount
 
 from packages.spine import access, appeal, ride_back
 from packages.spine import consent_commands
@@ -265,18 +265,24 @@ def _app_root_path(request: Request) -> str:
         cleaned = str.rstrip(root, "/")
         if cleaned:
             target = request.scope.get("app")
-            if target is not None and request.scope.get("route") is None:
+            endpoint = request.scope.get("endpoint")
+            if (
+                target is not None
+                and endpoint is not None
+                and request.scope.get("route") is None
+            ):
                 for route in getattr(target, "routes", ()):
-                    if getattr(route, "app", None) is None:
+                    if not isinstance(route, Mount) or route.app is not endpoint:
                         continue
                     mount_path = getattr(route, "path", None)
                     if type(mount_path) is str:
                         mount_clean = str.rstrip(mount_path, "/")
-                        if mount_clean and (
-                            cleaned == mount_clean
-                            or cleaned.endswith(mount_clean)
-                        ):
-                            return cleaned[: -len(mount_clean)]
+                        if mount_clean:
+                            if cleaned == mount_clean:
+                                return ""
+                            mount_suffix = "/" + str.lstrip(mount_clean, "/")
+                            if cleaned.endswith(mount_suffix):
+                                return cleaned[: -len(mount_suffix)]
             return cleaned
     app_root = request.scope.get("app_root_path")
     if type(app_root) is str:
@@ -1059,23 +1065,19 @@ def _is_form_urlencoded_utf8(headers) -> bool:
     media = str.strip(parts[0], " \t").lower()
     if media != "application/x-www-form-urlencoded":
         return False
-    seen_charset = False
-    for param in parts[1:]:
-        cleaned = str.strip(param, " \t")
-        if not cleaned:
-            continue
-        name, sep, val = cleaned.partition("=")
-        if not sep:
-            return False
-        key = str.strip(name, " \t").lower()
-        if key == "charset":
-            if seen_charset:
-                return False
-            seen_charset = True
-            norm = str.strip(val, " \t").lower()
-            if norm not in ("utf-8", '"utf-8"'):
-                return False
-    return True
+    if len(parts) == 1:
+        return True
+    if len(parts) != 2:
+        return False
+    param = str.strip(parts[1], " \t")
+    if not param:
+        return False
+    name, sep, val = param.partition("=")
+    if not sep:
+        return False
+    if name.lower() != "charset":
+        return False
+    return val.lower() in ("utf-8", '"utf-8"')
 
 
 @app.post("/r/{receipt}", response_class=HTMLResponse, include_in_schema=False)
@@ -1118,6 +1120,7 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
         raise HTTPException(
             status_code=415,
             detail="Content-Type must be application/x-www-form-urlencoded.",
+            headers=dict(_PAGE_HEADERS),
         )
     raw_body = await req.body()
     try:
@@ -1132,12 +1135,14 @@ async def report_contest(receipt: str, request: Request) -> HTMLResponse:
         raise HTTPException(
             status_code=400,
             detail="Invalid form encoding.",
+            headers=dict(_PAGE_HEADERS),
         ) from None
     why_values = fields.get("why")
     if why_values is not None and len(why_values) > 1:
         raise HTTPException(
             status_code=422,
             detail="Invalid report input.",
+            headers=dict(_PAGE_HEADERS),
         )
     why = why_values[0] if why_values else ""
     return await run_in_threadpool(_contest_from_page, receipt, why)
@@ -2277,8 +2282,10 @@ def notice_page(token: _CanonicalPageToken) -> HTMLResponse:
         # green while enforcing #3484 on PostgreSQL).
         if (
             (notice_state in LIVE_STATES or notice_state in SHOWN_WHEN_OVER)
-            and said.words is None
-            and said.withheld != "corrected"
+            and (
+                not said.seal_verified
+                or said.withheld not in (None, "corrected")
+            )
         ):
             approver_ref, approved_at = None, None
         counted = False
@@ -2324,13 +2331,16 @@ class _Said:
     `staging_id`s, for #537: a staged row has no event id until the fold,
     and the chain records no link back to it)."""
     __slots__ = ("words", "withheld", "fictional", "correction",
-                 "corrections")
+                 "corrections", "seal_verified")
 
     def __init__(self, words=None, withheld=None, fictional=False,
-                 correction=False, corrections=()):
+                 correction=False, corrections=(), seal_verified=None):
         self.words, self.withheld = words, withheld
         self.fictional, self.correction = fictional, correction
         self.corrections = tuple(corrections)
+        self.seal_verified = (
+            (words is not None) if seal_verified is None else bool(seal_verified)
+        )
 
 
 #: The read that decides what the page shows, by the delivery row already
@@ -2446,8 +2456,32 @@ def _notice_words(conn, tenant_id: str, delivery_id, notice_state,
                 (notice_id, correction, artifact, rendering_hash,
                  *own, corrections) = row
                 if corrections:
-                    result = _Said(withheld="corrected", fictional=fictional,
-                                   correction=correction, corrections=corrections)
+                    seal_verified = False
+                    if approved and artifact is not None:
+                        try:
+                            verified_signed_words(
+                                notice_id, artifact, rendering_hash, own
+                            )
+                            seal_verified = True
+                        except Exception as exc:  # noqa: BLE001 — the page outranks the read
+                            cls = next(
+                                (c for t, c in _WITHHELD_CLASS.items()
+                                 if isinstance(exc, t)),
+                                "read",
+                            )
+                            log.error(
+                                "notice page: the words of notice %s were "
+                                "withheld (%s)",
+                                notice_id or f"(of delivery {delivery_id})",
+                                cls,
+                            )
+                    result = _Said(
+                        withheld="corrected",
+                        fictional=fictional,
+                        correction=correction,
+                        corrections=corrections,
+                        seal_verified=seal_verified,
+                    )
                     return result
                 if not approved or artifact is None:
                     log.error("notice page: the words of notice %s were withheld "

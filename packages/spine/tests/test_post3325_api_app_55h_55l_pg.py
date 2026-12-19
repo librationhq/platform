@@ -408,6 +408,44 @@ class Post3325ApiApp55H55LLivePg(npc._Witness, unittest.TestCase):
             self.assertIn(f"Approved by {APPROVER} on ", body_corr)
             self.assertIn(CORRECTED_DRAFT, body_corr)
 
+        # G. Corrected notices whose seals fail (BrokenSeal/ForeignSeal/LegacySeal/MalformedSeal)
+        # MUST still verify the seal, log the exact refusal class, render CORRECTED_DRAFT,
+        # and NEVER display "Approved by ...".
+        with self.conn.cursor() as cur:
+            for c_id, n_id in (
+                (card_b, notice_broken),
+                (card_f, notice_f2),
+                (card_l, notice_legacy),
+                (card_m, notice_mal),
+            ):
+                cur.execute(
+                    "INSERT INTO spine.event_staging "
+                    "(tenant_id, card_id, literal, payload) "
+                    "VALUES (%s, %s, 'correction.issued', %s)",
+                    (T1, c_id, json.dumps({"corrects_notice_id": n_id})),
+                )
+
+        with mock.patch.object(app_mod, "_conn", self._spine_app_conn):
+            for label, tok, expected_cls in (
+                ("Corrected+BrokenSeal", tok_broken, "(seal)"),
+                ("Corrected+ForeignSeal", tok_foreign, "(belt)"),
+                ("Corrected+LegacySeal", tok_legacy, "(legacy)"),
+                ("Corrected+MalformedSeal", tok_mal, "(malformed)"),
+            ):
+                with self.subTest(case=label):
+                    with self.assertLogs(APP_LOG, level="ERROR") as log_cm:
+                        resp = self.client.get(f"/n/{tok}")
+                    self.assertTrue(
+                        any(f"were withheld {expected_cls}" in msg for msg in log_cm.output),
+                        f"{label}: expected {expected_cls} in {log_cm.output!r}",
+                    )
+                    self.assertEqual(resp.status_code, 200, resp.text)
+                    body = html.unescape(resp.text)
+                    self.assertIn(CORRECTED_DRAFT, body)
+                    self.assertNotIn("Approved by", body)
+                    self.assertNotIn(APPROVER, body)
+                    self.assertIn(NO_APPROVAL_LINE, body)
+
     def test_3457_bad_spine_tenant_id_fails_closed_500_against_live_pg(self):
         """#3457: empty/malformed/urn:uuid/padded SPINE_TENANT_ID fails closed
         HTTP 500 on POST /webhooks/email/events and anchored POST /api/reports."""
