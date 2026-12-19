@@ -233,10 +233,14 @@ def _tuples(values, length):
 
 
 def _thresholds(value, depth):
-    _require(type(value) is dict and set(value) == {"depth_bound", "doubt_expansion"})
+    t_value = type(value)
+    _require((t_value is dict or t_value is MappingProxyType)
+             and set(value) == {"depth_bound", "doubt_expansion"})
     _require(type(value["depth_bound"]) is int and value["depth_bound"] == depth)
     margin = value["doubt_expansion"]
-    _require(type(margin) is dict and set(margin) == {"doubt", "relations"}
+    t_margin = type(margin)
+    _require((t_margin is dict or t_margin is MappingProxyType)
+             and set(margin) == {"doubt", "relations"}
              and margin["doubt"] is False and margin["relations"] is None)
 
 

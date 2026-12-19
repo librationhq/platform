@@ -37,6 +37,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone as _tz
+from types import MappingProxyType
 
 _UTC = _tz.utc
 
@@ -44,9 +45,26 @@ from packages.spine.reasons import (
     has_visible_character,
     require_canonical_uuid,
 )
-from packages.spine.criteria.expand import expansion_rules
+from packages.spine.criteria.expand import _FrozenSequence, expansion_rules
 from packages.spine.workorder.contract import is_name_shaped
 from packages.spine.tenancy import assert_session_tenant
+
+
+def _thaw_threshold_value(value, _depth: int = 0):
+    """Copy read-only `MappingProxyType` / `_FrozenSequence` threshold views
+    into plain JSON-serializable `dict` / `list` containers without masking
+    deeper nesting or disallowed leaf types (`#3663`)."""
+    if _depth > 6:
+        return value
+    t = type(value)
+    if t is MappingProxyType or t is dict:
+        return {k: _thaw_threshold_value(v, _depth + 1)
+                for k, v in value.items()}
+    if t is _FrozenSequence or t is list:
+        return [_thaw_threshold_value(item, _depth + 1) for item in value]
+    if t is tuple:
+        return tuple(_thaw_threshold_value(item, _depth + 1) for item in value)
+    return value
 
 
 @dataclass(frozen=True)
@@ -493,7 +511,9 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         # here would silently seal an assessment with no bounds
         # recorded, which is the exact defect §5.6 names. Direct access
         # fails at the mistake instead of at the immutable row.
-        thresholds=dict(expansion.thresholds))
+        thresholds={
+            k: _thaw_threshold_value(v)
+            for k, v in dict(expansion.thresholds).items()})
 
 
 def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
@@ -868,7 +888,7 @@ def _assert_no_free_prose(where: str, value, depth: int = 0) -> None:
         for i, item in enumerate(value):
             _assert_no_free_prose(f"{where}[{i}]", item, depth + 1)
         return
-    if isinstance(value, dict):
+    if isinstance(value, dict) or type(value) is MappingProxyType:
         for key, item in value.items():
             _assert_no_free_prose(f"{where}.{key}", key, depth + 1)
             _assert_no_free_prose(f"{where}.{key}", item, depth + 1)
@@ -905,7 +925,7 @@ def _assert_lawful_threshold(name: str, value) -> None:
     # `ratified_value` is CLAIMING to be a declared absence, and a
     # half-declaration in an uncorrectable row is the ambiguity
     # `not_consumed()` exists to remove. Refused as what it is.
-    if (isinstance(value, dict)
+    if ((isinstance(value, dict) or type(value) is MappingProxyType)
             and {"consumed", "ratified_value", "why"} & set(value)
             and set(value) != {"consumed", "ratified_value", "why"}):
         raise ValueError(
@@ -913,7 +933,7 @@ def _assert_lawful_threshold(name: str, value) -> None:
             f"declaration's fields and not all of them; "
             f"a half-declaration cannot be read as "
             f"either a value or an absence, and this row is immutable")
-    if (isinstance(value, dict)
+    if ((isinstance(value, dict) or type(value) is MappingProxyType)
             and set(value) == {"consumed", "ratified_value", "why"}):
         # **A DECLARED ABSENCE MUST ACTUALLY DECLARE SOMETHING.** A door
         # sealed `why` as a nested list, sealed an "absence" claiming
@@ -1150,7 +1170,10 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # below is of the LAW's names, not of the implementation's — a new
     # threshold consumed by a step arrives here without an edit, while a
     # threshold the LAW names and nobody supplies is refused.
-    thresholds = dict(audience.thresholds)
+    thresholds = {
+        k: _thaw_threshold_value(v)
+        for k, v in dict(audience.thresholds).items()
+    }
     # **THE TYPED FIELD WINS, AND A CURE OF MINE HAD IT BACKWARDS.**
     # A door found the comment here promising "adds only what it alone
     # knows" while the code called `update()`, and I switched to
@@ -1181,7 +1204,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
             raise ValueError(
                 f"{key} was recorded by a step AND supplied by the "
                 f"caller; the seal will not choose between them")
-        thresholds[key] = value
+        thresholds[key] = _thaw_threshold_value(value)
 
     # **NOT `is None`.** A door's mutant defaulted the magnitude
     # absence to `{}` and this referee accepted it — an empty mapping
@@ -1238,7 +1261,8 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # seal would crash instead of handling a refusal. `assert_active_card`
     # was cured of exactly this shape.
     prose = sum(len(v.get(k, "")) for v in thresholds.values()
-                if isinstance(v, dict) and "ratified_value" in v
+                if (isinstance(v, dict) or type(v) is MappingProxyType)
+                and "ratified_value" in v
                 for k in ("ratified_value", "why")
                 if isinstance(v.get(k), str))
     # **AND THE THIRD LIMB, BECAUSE THE ROW BOUND DID NOT BOUND THE

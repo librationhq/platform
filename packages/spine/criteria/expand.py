@@ -27,15 +27,106 @@ that it is short — they are one object.
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
+from uuid import UUID
 
-from packages.spine.reasons import require_canonical_uuid
+from packages.spine.reasons import is_visible_single_line, require_canonical_uuid
 from packages.spine.tenancy import assert_session_tenant
 
 #: The marks that CONTINUE a traversal, and the direction each follows.
 #: Derived from the ratified vocabulary rather than chosen here: `fwd`
-#: follows src→dst, `rev` follows dst→src.
-_FOLLOW = {"fwd": "fwd", "rev": "rev"}
+#: follows src→dst, `rev` follows dst→src. Frozen as `MappingProxyType`
+#: so in-process mutation cannot compromise the `routing_never` firewall.
+_FOLLOW: Mapping[str, str] = MappingProxyType({"fwd": "fwd", "rev": "rev"})
+
+_MISSING = object()
+_EMPTY_THRESHOLDS: Mapping[str, object] = MappingProxyType({})
+
+
+class _FrozenSequence(tuple):
+    """C-level immutable sequence preserving `== [...]` list equality and
+    JSON array serialization while refusing every mutation (`#3663`)."""
+
+    __slots__ = ()
+
+    def __eq__(self, other: object) -> bool:
+        if type(other) is list:
+            return tuple.__eq__(self, tuple(other))
+        return tuple.__eq__(self, other)
+
+    def __ne__(self, other: object) -> bool:
+        res = self.__eq__(other)
+        if res is NotImplemented:
+            return NotImplemented
+        return not res
+
+    __hash__ = None  # type: ignore[assignment]
+
+
+def _assert_immutable_threshold_value(value: object, *, _depth: int = 0) -> None:
+    if _depth > 8:
+        raise ValueError("Expansion.thresholds nesting exceeds limit")
+    t = type(value)
+    if t is MappingProxyType:
+        for k, v in value.items():
+            if type(k) is not str:
+                raise ValueError("Expansion.thresholds keys must be exact str")
+            _assert_immutable_threshold_value(v, _depth=_depth + 1)
+        return
+    if t is _FrozenSequence or t is tuple or t is frozenset:
+        for item in value:
+            _assert_immutable_threshold_value(item, _depth=_depth + 1)
+        return
+    if value is None or t is bool or t is int or t is float or t is str:
+        return
+    raise ValueError(
+        "Expansion.thresholds must be an immutable MappingProxyType of "
+        "immutable threshold values"
+    )
+
+
+def _require_canonical_tenant_id(tenant_id: object) -> str:
+    """Validate `tenant_id` as an exact `str` or initialized exact `UUID`
+    without echoing raw caller values or invoking `__repr__`/`__str__`."""
+    t_tid = type(tenant_id)
+    if t_tid is UUID:
+        raw_int = getattr(tenant_id, "int", _MISSING)
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(
+                "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+        return str(UUID(int=raw_int))
+    if t_tid is not str or not (32 <= len(tenant_id) <= 38):
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(tenant_id, field="tenant_id")
+    except ValueError:
+        raise ValueError(
+            "tenant_id must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
+def _require_identifier(value: object, *, field: str) -> str:
+    """Validate an exact non-empty single-line visible `str` without NUL,
+    C0/DEL/C1 controls, line/paragraph separators, bidi overrides, lone UTF-16
+    surrogates, or leading/trailing ASCII/Unicode whitespace — never echoing
+    the raw value in errors (`#3663`)."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be an exact str")
+    if not is_visible_single_line(value):
+        raise ValueError(
+            f"{field} must be a non-empty single-line visible string "
+            "without control characters, bidi overrides, or lone surrogates"
+        )
+    if value[0].isspace() or value[-1].isspace():
+        raise ValueError(
+            f"{field} must not have leading or trailing whitespace"
+        )
+    return value
 
 #: `terminal` marks the five PERSON-ATTACHING edges — `member_of`,
 #: `occupies`, `uses_route`, `uses_service`, `declared_depends_on`.
@@ -167,7 +258,14 @@ class Expansion:
     #: audience with nothing in the sealed row to say why. **The step
     #: that consumes a threshold is the step that records it**, so the
     #: seal never has to enumerate what the steps knew.
-    thresholds: dict = field(default_factory=dict)
+    thresholds: Mapping = field(default=_EMPTY_THRESHOLDS)
+
+    def __post_init__(self) -> None:
+        if type(self.thresholds) is not MappingProxyType:
+            raise ValueError(
+                "Expansion.thresholds must be an immutable MappingProxyType"
+            )
+        _assert_immutable_threshold_value(self.thresholds)
 
     @property
     def nodes(self) -> tuple[str, ...]:
@@ -183,8 +281,9 @@ def expansion_rules(cur, ontology_release: str) -> dict[str, dict]:
     `high_need_on_blocks`, `adjacent_to` carries its `relations`, and a
     caller that saw only `expands` would apply half a law.
     """
-    if type(ontology_release) is not str:
-        raise ValueError("ontology_release must be an exact str")
+    ontology_release = _require_identifier(
+        ontology_release, field="ontology_release"
+    )
     cur.execute(
         "SELECT edge_type, expands, rule FROM graph.edge_expansion "
         "WHERE release_id = %s", (ontology_release,))
@@ -199,7 +298,7 @@ def expansion_rules(cur, ontology_release: str) -> dict[str, dict]:
                       if r.get("expands") not in _KNOWN_MARKS})
     if unknown:
         raise ValueError(
-            f"ratified edge types {unknown} carry a mark this engine "
+            "one or more ratified edge types carry a mark this engine "
             "does not know how to honour (or no mark at all). Skipping "
             "them would apply a ratified law to nothing and report a "
             "complete assessment — the narrowing §5.5 forbids in every "
@@ -288,7 +387,7 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
     # strictly before `assert_session_tenant` (#3386) so a `str` subclass
     # spoofing `__str__` can never bypass tenancy, and enforce tenancy
     # strictly before secondary checks.
-    tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
+    tenant_id = _require_canonical_tenant_id(tenant_id)
     assert_session_tenant(cur, tenant_id)
     if type(max_depth) is not int:
         raise ValueError("max_depth must be an exact int")
@@ -296,48 +395,62 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
         raise ValueError("a negative depth is not a bound")
     if type(doubt) is not bool:
         raise ValueError("doubt must be an exact bool")
-    if type(release_id) is not str:
-        raise ValueError("release_id must be an exact str")
-    if type(ontology_release) is not str:
-        raise ValueError("ontology_release must be an exact str")
+    release_id = _require_identifier(release_id, field="release_id")
+    ontology_release = _require_identifier(
+        ontology_release, field="ontology_release"
+    )
     seeds_type = type(seeds)
-    if not (seeds_type is list or seeds_type is tuple
-            or seeds_type is set or seeds_type is frozenset):
+    if seeds_type is list:
+        raw_seeds = tuple(list.__iter__(seeds))
+    elif seeds_type is tuple:
+        raw_seeds = tuple(tuple.__iter__(seeds))
+    elif seeds_type is set:
+        raw_seeds = tuple(set.__iter__(seeds))
+    elif seeds_type is frozenset:
+        raw_seeds = tuple(frozenset.__iter__(seeds))
+    else:
         raise ValueError(
             "seeds must be an exact list, tuple, set, or frozenset of str")
-    raw_seeds = tuple(seeds)
     if not raw_seeds:
         raise ValueError(
             "no affected entities were given. An empty assessment that "
             "returns cleanly is the same silent zero an empty rule set "
             "would be — §5.5's `no_impact_beyond_repair` is an explicit "
             "RECORDED determination, never a default")
-    if any(type(s) is not str for s in raw_seeds):
-        raise ValueError("every seed must be an exact str")
+    validated_seeds = tuple(
+        _require_identifier(s, field="every seed") for s in raw_seeds
+    )
     clean_seeds = (
-        tuple(sorted(raw_seeds))
+        tuple(sorted(validated_seeds))
         if (seeds_type is set or seeds_type is frozenset)
-        else raw_seeds
+        else validated_seeds
     )
     clean_doubt_relations: tuple[str, ...] | None
     if doubt_relations is None:
         clean_doubt_relations = None
     else:
         doubt_relations_type = type(doubt_relations)
-        if not (doubt_relations_type is tuple or doubt_relations_type is list
-                or doubt_relations_type is set
-                or doubt_relations_type is frozenset):
+        if doubt_relations_type is tuple:
+            raw_rels = tuple(tuple.__iter__(doubt_relations))
+        elif doubt_relations_type is list:
+            raw_rels = tuple(list.__iter__(doubt_relations))
+        elif doubt_relations_type is set:
+            raw_rels = tuple(set.__iter__(doubt_relations))
+        elif doubt_relations_type is frozenset:
+            raw_rels = tuple(frozenset.__iter__(doubt_relations))
+        else:
             raise ValueError(
                 "doubt_relations must be None or an exact tuple, list, set, "
                 "or frozenset of str")
-        clean_doubt_relations = tuple(doubt_relations)
-        if any(type(r) is not str for r in clean_doubt_relations):
-            raise ValueError("every doubt relation must be an exact str")
+        clean_doubt_relations = tuple(
+            _require_identifier(r, field="every doubt relation")
+            for r in raw_rels
+        )
     cur.execute("SELECT 1 FROM graph.releases WHERE release_id = %s "
                 "AND ontology_release = %s", (release_id, ontology_release))
     if cur.fetchone() is None:
         raise ValueError(
-            f"release {release_id!r} on ontology {ontology_release!r} is "
+            "the requested release on this ontology is "
             "not a graph release this tenant can see — expanding against "
             "it returns the seeds and looks like a complete assessment")
     rules = expansion_rules(cur, ontology_release)
@@ -355,11 +468,11 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
         unratified = sorted(set(clean_doubt_relations) - lawful)
         if unratified:
             raise ValueError(
-                f"doubt relations {unratified} are not in the ontology's "
-                f"ratified set {sorted(lawful)}")
+                "one or more doubt relations are not in the ontology's "
+                "ratified set")
     if not rules:
         raise ValueError(
-            f"ontology release {ontology_release!r} ratifies no edge "
+            "the requested ontology release ratifies no edge "
             "rules, so there is nothing lawful to traverse — expanding "
             "against an empty rule set would silently return the seeds "
             "and look like a complete assessment")
@@ -508,6 +621,38 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
                         nxt.append(step)
         frontier = nxt
 
+    frozen_relations = (
+        _FrozenSequence(sorted(set(clean_doubt_relations)))
+        if clean_doubt_relations is not None else None
+    )
+    frozen_thresholds = MappingProxyType({
+        "depth_bound": max_depth,
+        # The ceiling is BOTH halves: whether the margin was
+        # expanded at all, and which ratified relations it was
+        # narrowed to. `None` here means "every lawful relation",
+        # which is a materially wider audience than a named list —
+        # so the two cases must be distinguishable in the seal.
+        # **THIS IS NOT §5.6's "DOUBT-EXPANSION CEILING", AND A DOOR
+        # WAS RIGHT THAT FILING IT UNDER THAT NAME WAS WORSE THAN
+        # LEAVING IT OUT.** The ratified ceiling is GROUNDWORK §7d
+        # row 9 — *"Doubt-expansion ceiling (fraction of tenant
+        # population) — 10%"* — and §5.6 states it as *"any
+        # expansion whose resolved set exceeds a fraction of the
+        # tenant's population requires ratification before send."*
+        # Nothing in this engine measures an expansion against a
+        # population; step 2, which would, is unbuilt.
+        #
+        # What this key holds is the doubt SWITCH and the relation
+        # filter this traversal consumed — real bounds, worth
+        # sealing, and not that ceiling. Under the law's name they
+        # ALSO made the seal's referee dead code, because this dict
+        # is always non-empty: the one threshold that most needed
+        # to be refused as absent was the one silently satisfied.
+        "doubt_expansion": MappingProxyType({
+            "doubt": doubt,
+            "relations": frozen_relations,
+        }),
+    })
     return Expansion(
         reached=tuple(sorted(seen.values(), key=lambda r: (r.depth, r.node))),
         truncated_at_depth=truncated,
@@ -518,30 +663,4 @@ def expand(cur, *, tenant_id: str, release_id: str, ontology_release: str,
         unknown_seeds=unknown_seeds,
         release_id=release_id,
         ontology_release=ontology_release,
-        thresholds={
-            "depth_bound": max_depth,
-            # The ceiling is BOTH halves: whether the margin was
-            # expanded at all, and which ratified relations it was
-            # narrowed to. `None` here means "every lawful relation",
-            # which is a materially wider audience than a named list —
-            # so the two cases must be distinguishable in the seal.
-            # **THIS IS NOT §5.6's "DOUBT-EXPANSION CEILING", AND A DOOR
-            # WAS RIGHT THAT FILING IT UNDER THAT NAME WAS WORSE THAN
-            # LEAVING IT OUT.** The ratified ceiling is GROUNDWORK §7d
-            # row 9 — *"Doubt-expansion ceiling (fraction of tenant
-            # population) — 10%"* — and §5.6 states it as *"any
-            # expansion whose resolved set exceeds a fraction of the
-            # tenant's population requires ratification before send."*
-            # Nothing in this engine measures an expansion against a
-            # population; step 2, which would, is unbuilt.
-            #
-            # What this key holds is the doubt SWITCH and the relation
-            # filter this traversal consumed — real bounds, worth
-            # sealing, and not that ceiling. Under the law's name they
-            # ALSO made the seal's referee dead code, because this dict
-            # is always non-empty: the one threshold that most needed
-            # to be refused as absent was the one silently satisfied.
-            "doubt_expansion": {
-                "doubt": doubt,
-                "relations": (sorted(set(clean_doubt_relations))
-                              if clean_doubt_relations is not None else None)}})
+        thresholds=frozen_thresholds)
