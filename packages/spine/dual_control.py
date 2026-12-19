@@ -2089,6 +2089,10 @@ def _require_dual_control_with_executor(
             require_human=require_human_executor,
         )
         _lock_operator_roles_share(conn, tenant_id=tenant_id)
+        if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
+            with conn.cursor() as cur:
+                if roles.is_shield_seat(cur, tenant_id, actor_ref):
+                    raise roles.ShieldSeatRefused()
         if now_utc is None:
             with conn.cursor() as cur:
                 cur.execute("SELECT clock_timestamp()")
@@ -2106,10 +2110,6 @@ def _require_dual_control_with_executor(
             prelocked_operator_rows=locked_op_rows,
             prelocked_grantee_rows=prelocked_grantee_rows,
         )
-        if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
-            with conn.cursor() as cur:
-                if roles.is_shield_seat(cur, tenant_id, actor_ref):
-                    raise roles.ShieldSeatRefused()
     return record
 
 
@@ -2285,6 +2285,10 @@ def _consume_dual_control_in_tx(
         require_human=require_human_executor,
     )
     _lock_operator_roles_share(conn, tenant_id=tenant_id)
+    if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
+        with conn.cursor() as cur:
+            if roles.is_shield_seat(cur, tenant_id, actor_ref):
+                raise roles.ShieldSeatRefused()
     if now_utc is None:
         with conn.cursor() as cur:
             cur.execute("SELECT clock_timestamp()")
@@ -2302,10 +2306,6 @@ def _consume_dual_control_in_tx(
         prelocked_operator_rows=locked_op_rows,
         prelocked_grantee_rows=prelocked_grantee_rows,
     )
-    if actor_type == _HUMAN_ACTOR_TYPE and power_kind in _OPERATIONAL_SHIELD_BARRED_POWERS:
-        with conn.cursor() as cur:
-            if roles.is_shield_seat(cur, tenant_id, actor_ref):
-                raise roles.ShieldSeatRefused()
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
         cur.execute(
@@ -2460,6 +2460,8 @@ def _load_and_validate_consumed_over_cap_record(
     if record.countersigned_at is None or record.consumed_at is None:
         raise ValueError("dual-control consumed request is missing timestamps")
     if now_utc is not None:
+        if now_utc < record.created_at:
+            raise ValueError("dual-control verification timestamp precedes request creation")
         if now_utc < record.consumed_at or now_utc < record.countersigned_at:
             raise ValueError("dual-control verification timestamp precedes consumption")
         if now_utc >= record.expires_at:
@@ -2507,6 +2509,8 @@ def _verify_consumed_over_cap_send_body(
             cur.execute("SELECT clock_timestamp()")
             now_utc = validate_clock(cur.fetchone()[0])
         assert record.consumed_at is not None and record.countersigned_at is not None
+        if now_utc < record.created_at:
+            raise ValueError("dual-control verification timestamp precedes request creation")
         if now_utc < record.consumed_at or now_utc < record.countersigned_at:
             raise ValueError("dual-control verification timestamp precedes consumption")
         if now_utc >= record.expires_at:
@@ -2637,6 +2641,8 @@ def _verify_any_consumed_over_cap_send_in_tx(
             and rec.countersigned_at is not None
         )
         try:
+            if now_utc < rec.created_at:
+                raise ValueError("dual-control verification timestamp precedes request creation")
             if now_utc < rec.consumed_at or now_utc < rec.countersigned_at:
                 raise ValueError("dual-control verification timestamp precedes consumption")
             if now_utc >= rec.expires_at:

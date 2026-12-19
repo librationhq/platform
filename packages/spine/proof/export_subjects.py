@@ -34,6 +34,7 @@ from decimal import Decimal
 import hashlib
 import math
 import re
+from types import MappingProxyType
 from typing import Any
 import unicodedata
 from uuid import UUID
@@ -102,9 +103,29 @@ _PERSON_REF_KEYS: frozenset[str] = frozenset({
     "lifted_by",
     "routed_to",
     "contact_ref",
+    "affected_ref",
+    "harmed_ref",
     "owner_operator_id",
     "handle",
     "operator_id",
+})
+
+#: Genuine subject-identifying scalar keys that may substitute for a synthetic
+#: per-item token inside a person-collection list item (`#3378`). Shared staff,
+#: operator, or workflow metadata keys (`placed_by`, `owner_ref`, `operator_id`,
+#: `assignee`, `approver_ref`, `routed_to`, `resolved_by`, `handle`, `holder`,
+#: `seat_ref`, etc.) MUST NOT suppress per-item subject accounting.
+_ITEM_SUBJECT_REF_KEYS: frozenset[str] = frozenset({
+    "member_ref",
+    "recipient_ref",
+    "reporter_ref",
+    "subject_ref",
+    "person_ref",
+    "affected_ref",
+    "harmed_ref",
+    "implicated_ref",
+    "reached_ref",
+    "contact_ref",
 })
 
 #: Event-type-scoped scalar payload keys carrying a person reference only on
@@ -280,14 +301,202 @@ def _has_forbidden_char(text: str) -> bool:
     )
 
 
+def _is_exact_mapping(value: Any) -> bool:
+    """True strictly for exact `dict` or `MappingProxyType` via pointer
+    identity `is` (immune to metaclass `__eq__` spoofing)."""
+    t = type(value)
+    return t is dict or t is MappingProxyType
+
+
+def _is_exact_seq(value: Any) -> bool:
+    """True strictly for exact `list` or `tuple` via pointer identity `is`
+    (immune to metaclass `__eq__` spoofing)."""
+    t = type(value)
+    return t is list or t is tuple
+
+
 def _is_unsupported_container(value: Any) -> bool:
     """True for non-JSON Python iterables (`UserList`, `set`, `frozenset`,
-    `deque`, `bytes`, `bytearray`, generators, custom `Sequence`/`Set`
-    subclasses) that must fail closed rather than be silently skipped or
-    collapsed."""
+    `deque`, `bytes`, `bytearray`, `memoryview`, generators, custom
+    `Sequence`/`Set` subclasses) that must fail closed rather than be silently
+    skipped or collapsed."""
     return isinstance(value, Iterable) and not isinstance(
         value, (str, Mapping, list, tuple)
     )
+
+
+def _snapshot_payload(payload: Any) -> dict[str, Any] | tuple[Any, ...] | None:
+    """Materialize an event payload in ONE single pass into fresh exact `dict`
+    and `tuple` containers strictly before lineage, ceremony exclusion,
+    payload scanning, and lifecycle dedup (`#3377`).
+
+    Rejects non-exact container subclasses (`dict`/`list`/`tuple`/`Mapping`
+    subclasses and metaclass-spoofed types via strict pointer identity `is`),
+    unsupported iterables, duplicate-key lying proxies, cycles, excessive
+    depth (`MAX_DEPTH`), and exponential DAG expansion (`_MAX_SCAN_NODES`).
+    """
+    if payload is None:
+        return None
+    if not _is_exact_mapping(payload) and not _is_exact_seq(payload):
+        raise PermissionError(
+            "malformed exported event payload; refusing bulk export fail-closed"
+        )
+    root_holder: list[Any] = [None]
+    ancestors: set[int] = set()
+    visited_nodes = 0
+    # Frame shapes:
+    #   enter: (False, node, depth, parent_buf, slot)
+    #   exit:  (True, node_id, seq_buf_or_none, parent_buf, slot)
+    stack: list[tuple[Any, ...]] = [(False, payload, 0, root_holder, 0)]
+    while stack:
+        frame = stack.pop()
+        if frame[0]:
+            _, node_id, seq_buf, parent_buf, slot = frame
+            ancestors.discard(node_id)
+            if seq_buf is not None:
+                parent_buf[slot] = tuple(seq_buf)
+            continue
+        _, node, depth, parent_buf, slot = frame
+        if depth > MAX_DEPTH:
+            raise PermissionError(
+                "exported event payload exceeds maximum nesting depth; "
+                "refusing bulk export fail-closed"
+            )
+        node_id = id(node)
+        if node_id in ancestors:
+            raise PermissionError(
+                "exported event payload contains a reference cycle; "
+                "refusing bulk export fail-closed"
+            )
+        visited_nodes += 1
+        if visited_nodes > _MAX_SCAN_NODES:
+            raise PermissionError(
+                "exported event payload exceeds maximum scan size; "
+                "refusing bulk export fail-closed"
+            )
+        ancestors.add(node_id)
+        if _is_exact_mapping(node):
+            out_dict: dict[str, Any] = {}
+            parent_buf[slot] = out_dict
+            stack.append((True, node_id, None, parent_buf, slot))
+            child_frames: list[tuple[Any, ...]] = []
+            try:
+                for item_pair in node.items():
+                    visited_nodes += 1
+                    if visited_nodes > _MAX_SCAN_NODES:
+                        raise PermissionError(
+                            "exported event payload exceeds maximum scan size; "
+                            "refusing bulk export fail-closed"
+                        )
+                    if type(item_pair) is not tuple or len(item_pair) != 2:
+                        raise PermissionError(
+                            "malformed mapping entry in exported event payload; "
+                            "refusing bulk export fail-closed"
+                        )
+                    k, v = item_pair
+                    if type(k) is not str:
+                        raise PermissionError(
+                            "malformed key in exported event payload; "
+                            "refusing bulk export fail-closed"
+                        )
+                    if k in out_dict:
+                        raise PermissionError(
+                            "duplicate key in exported event payload mapping; "
+                            "refusing bulk export fail-closed"
+                        )
+                    if _is_exact_mapping(v) or _is_exact_seq(v):
+                        out_dict[k] = None
+                        child_frames.append((False, v, depth + 1, out_dict, k))
+                    elif isinstance(v, (Mapping, list, tuple)) or _is_unsupported_container(v):
+                        raise PermissionError(
+                            "malformed container in exported event payload; "
+                            "refusing bulk export fail-closed"
+                        )
+                    else:
+                        out_dict[k] = v
+            except PermissionError:
+                raise
+            except Exception as exc:
+                raise PermissionError(
+                    "malformed mapping in exported event payload; "
+                    "refusing bulk export fail-closed"
+                ) from exc
+            for cf in reversed(child_frames):
+                stack.append(cf)
+        elif _is_exact_seq(node):
+            visited_nodes += len(node)
+            if visited_nodes > _MAX_SCAN_NODES:
+                raise PermissionError(
+                    "exported event payload exceeds maximum scan size; "
+                    "refusing bulk export fail-closed"
+                )
+            try:
+                raw_seq = tuple(node)
+            except Exception as exc:
+                raise PermissionError(
+                    "malformed sequence in exported event payload; "
+                    "refusing bulk export fail-closed"
+                ) from exc
+            out_list: list[Any] = [None] * len(raw_seq)
+            stack.append((True, node_id, out_list, parent_buf, slot))
+            for idx in range(len(raw_seq) - 1, -1, -1):
+                el = raw_seq[idx]
+                if _is_exact_mapping(el) or _is_exact_seq(el):
+                    stack.append((False, el, depth + 1, out_list, idx))
+                elif isinstance(el, (Mapping, list, tuple)) or _is_unsupported_container(el):
+                    raise PermissionError(
+                        "malformed container in exported event payload; "
+                        "refusing bulk export fail-closed"
+                    )
+                else:
+                    out_list[idx] = el
+        else:
+            raise PermissionError(
+                "malformed container in exported event payload; "
+                "refusing bulk export fail-closed"
+            )
+    return root_holder[0]
+
+
+def _snapshot_event(event: Any) -> dict[str, Any]:
+    """Snapshot one exported event mapping and its nested payload in ONE pass
+    into plain exact `dict` / `tuple` containers (`#3377`)."""
+    if not _is_exact_mapping(event):
+        raise PermissionError(
+            "malformed exported event row; refusing bulk export fail-closed"
+        )
+    frozen_ev: dict[str, Any] = {}
+    seen_keys = 0
+    try:
+        for item_pair in event.items():
+            seen_keys += 1
+            if seen_keys > _MAX_SCAN_NODES:
+                raise PermissionError(
+                    "exported event row exceeds maximum scan size; "
+                    "refusing bulk export fail-closed"
+                )
+            if type(item_pair) is not tuple or len(item_pair) != 2:
+                raise PermissionError(
+                    "malformed exported event row; refusing bulk export fail-closed"
+                )
+            k, v = item_pair
+            if type(k) is not str:
+                raise PermissionError(
+                    "malformed key in exported event row; refusing bulk export fail-closed"
+                )
+            if k in frozen_ev:
+                raise PermissionError(
+                    "duplicate key in exported event row; refusing bulk export fail-closed"
+                )
+            frozen_ev[k] = v
+    except PermissionError:
+        raise
+    except Exception as exc:
+        raise PermissionError(
+            "malformed exported event row; refusing bulk export fail-closed"
+        ) from exc
+    frozen_ev["payload"] = _snapshot_payload(frozen_ev.get("payload"))
+    return frozen_ev
 
 
 def _add_person_ref(
@@ -300,9 +509,16 @@ def _add_person_ref(
         nfkc = unicodedata.normalize("NFKC", raw)
         if not _has_forbidden_char(nfkc) and _has_visible_non_forbidden_char(nfkc):
             clean = nfkc.strip()
-            if clean and clean.casefold() != "anonymous":
-                distinct_subjects.add(("ref", clean.casefold()))
-                return
+            if clean:
+                folded = unicodedata.normalize("NFKC", clean.casefold())
+                if (
+                    folded
+                    and not _has_forbidden_char(folded)
+                    and _has_visible_non_forbidden_char(folded)
+                    and folded != "anonymous"
+                ):
+                    distinct_subjects.add(("ref", folded))
+                    return
     distinct_subjects.add(fallback_token)
 
 
@@ -430,6 +646,7 @@ def _scan_event_payload(
     event_idx: int,
     distinct_subjects: set[tuple[str | int, ...]],
     event_literal: Any = None,
+    _already_frozen: bool = False,
 ) -> tuple[int, int]:
     """Iteratively extract distinct person references and declared subject
     counts from one event payload.
@@ -446,6 +663,8 @@ def _scan_event_payload(
         )
     if payload is None:
         return (0, 0)
+    if not _already_frozen:
+        payload = _snapshot_payload(payload)
     if not isinstance(payload, (Mapping, list, tuple)):
         raise PermissionError(
             "malformed exported event payload; refusing bulk export fail-closed"
@@ -525,7 +744,7 @@ def _scan_event_payload(
                         stack.append(
                             (el, depth + 1, "subjects", None, False, 0, False)
                         )
-                        has_person_ref = False
+                        has_subject_ref = False
                         for sub_k, sub_v in el.items():
                             if type(sub_k) is not str:
                                 raise PermissionError(
@@ -543,7 +762,8 @@ def _scan_event_payload(
                                         "event payload; refusing bulk export "
                                         "fail-closed"
                                     )
-                                has_person_ref = True
+                                if sub_k_cf in _ITEM_SUBJECT_REF_KEYS:
+                                    has_subject_ref = True
                             elif sub_k_cf in _SUBJECT_COUNT_KEYS or (
                                 is_record_request_door and sub_k_cf == "count"
                             ):
@@ -553,7 +773,7 @@ def _scan_event_payload(
                                         "event payload; refusing bulk export "
                                         "fail-closed"
                                     )
-                        if not has_person_ref:
+                        if not has_subject_ref:
                             distinct_subjects.add(
                                 (
                                     "anon",
@@ -647,9 +867,9 @@ def _scan_event_payload(
                         )
                     elif isinstance(item, Mapping):
                         stack.append(
-                            (item, depth + 1, None, person_key, False, 0, False)
+                            (item, depth + 1, person_key, None, False, 0, False)
                         )
-                        has_person_ref = False
+                        has_subject_ref = False
                         for sub_k, sub_v in item.items():
                             if type(sub_k) is not str:
                                 raise PermissionError(
@@ -667,7 +887,8 @@ def _scan_event_payload(
                                         "event payload; refusing bulk export "
                                         "fail-closed"
                                     )
-                                has_person_ref = True
+                                if sub_k_cf in _ITEM_SUBJECT_REF_KEYS:
+                                    has_subject_ref = True
                             elif sub_k_cf in _SUBJECT_COUNT_KEYS or (
                                 is_record_request_door and sub_k_cf == "count"
                             ):
@@ -677,7 +898,7 @@ def _scan_event_payload(
                                         "event payload; refusing bulk export "
                                         "fail-closed"
                                     )
-                        if not has_person_ref:
+                        if not has_subject_ref:
                             distinct_subjects.add(
                                 (
                                     "anon",
@@ -963,21 +1184,36 @@ def _build_snapshot_notice_lineage(
     triple from `read_snapshot_notice_links`."""
     snapshot_to_notices: dict[tuple[str, str], set[str]] = {}
     if snapshot_notice_links is not None:
+        links_type = type(snapshot_notice_links)
+        if (
+            links_type is not tuple
+            and links_type is not list
+            and links_type is not set
+            and links_type is not frozenset
+        ):
+            raise PermissionError(
+                "malformed snapshot_notice_links collection; "
+                "refusing bulk export fail-closed"
+            )
         for triple in snapshot_notice_links:
-            if not isinstance(triple, tuple) or len(triple) != 3:
-                continue
-            raw_card, raw_snap, raw_notice = triple
-            clean_card = _canonical_exact_str_uuid(raw_card, field="card_id")
-            clean_snap = _canonical_exact_str_uuid(raw_snap, field="snapshot_id")
-            clean_notice = _canonical_exact_str_uuid(raw_notice, field="notice_id")
-            if (
-                clean_card is not None
-                and clean_snap is not None
-                and clean_notice is not None
-            ):
-                snapshot_to_notices.setdefault((clean_card, clean_snap), set()).add(
-                    clean_notice
+            if type(triple) is not tuple or len(triple) != 3:
+                raise PermissionError(
+                    "malformed snapshot_notice_links entry; "
+                    "refusing bulk export fail-closed"
                 )
+            raw_card, raw_snap, raw_notice = triple
+            try:
+                clean_card = canonicalize_exact_uuid(raw_card, field="card_id")
+                clean_snap = canonicalize_exact_uuid(raw_snap, field="snapshot_id")
+                clean_notice = canonicalize_exact_uuid(raw_notice, field="notice_id")
+            except ValueError as exc:
+                raise PermissionError(
+                    "malformed snapshot_notice_links UUID; "
+                    "refusing bulk export fail-closed"
+                ) from exc
+            snapshot_to_notices.setdefault((clean_card, clean_snap), set()).add(
+                clean_notice
+            )
     for event in events:
         if not isinstance(event, Mapping):
             continue
@@ -1108,7 +1344,7 @@ def estimate_exported_subjects(
         lineage on `{impact.assessed, notice.dispatched, impact.reassessed}`
         for the same card.
     """
-    if isinstance(events, (str, bytes, bytearray, Mapping)):
+    if isinstance(events, (str, bytes, bytearray, memoryview, Mapping)):
         raise PermissionError(
             "malformed exported events collection; refusing bulk export fail-closed"
         )
@@ -1138,19 +1374,16 @@ def estimate_exported_subjects(
         )
     else:
         canon_exclude_target = None
+    frozen_events = tuple(_snapshot_event(event) for event in materialized_events)
     linked_notice_for_snapshot = _build_snapshot_notice_lineage(
-        materialized_events,
+        frozen_events,
         snapshot_notice_links=snapshot_notice_links,
     )
     distinct_subjects: set[tuple[str | int, ...]] = set()
     event_subject_sum = 0
     notice_max_by_key: dict[tuple[str, str], int] = {}
     excluded_ceremony_acts: set[str] = set()
-    for idx, event in enumerate(materialized_events):
-        if not isinstance(event, Mapping):
-            raise PermissionError(
-                "malformed exported event row; refusing bulk export fail-closed"
-            )
+    for idx, event in enumerate(frozen_events):
         ceremony_act = (
             _active_bulk_export_ceremony_act(
                 event,
@@ -1178,6 +1411,7 @@ def estimate_exported_subjects(
             event_idx=idx,
             distinct_subjects=distinct_subjects,
             event_literal=event.get("literal"),
+            _already_frozen=True,
         )
         event_subject_sum += nested_declared
         dedup_key = _notice_lifecycle_dedup_key(
@@ -1202,16 +1436,19 @@ def read_bulk_export_threshold(cur) -> int:
         "SELECT value FROM spine.send_policy WHERE policy_key = 'blast_radius_cap'"
     )
     row = cur.fetchone()
-    if (
-        not row
-        or not isinstance(row, (tuple, list))
-        or not isinstance(row[0], Mapping)
-    ):
+    row_type = type(row)
+    if (row_type is not tuple and row_type is not list) or len(row) != 1:
         raise PermissionError(
             "the blast_radius_cap policy row is missing or malformed — "
             "refusing bulk export fail-closed"
         )
-    cap = row[0].get("cap")
+    val = row[0]
+    if not _is_exact_mapping(val):
+        raise PermissionError(
+            "the blast_radius_cap policy row is missing or malformed — "
+            "refusing bulk export fail-closed"
+        )
+    cap = val.get("cap")
     if type(cap) is not int or cap < 0:
         raise PermissionError(
             "the blast_radius_cap policy value is malformed — "
@@ -1272,7 +1509,8 @@ def read_snapshot_subject_sum(
     row = cur.fetchone()
     if row is None:
         return 0
-    if not isinstance(row, (tuple, list)) or len(row) != 2:
+    row_type = type(row)
+    if (row_type is not tuple and row_type is not list) or len(row) != 2:
         raise PermissionError(
             "malformed impact_snapshots subject count; refusing bulk export fail-closed"
         )
@@ -1307,6 +1545,24 @@ def read_snapshot_notice_links(
     if card_id is not None:
         card_id = canonicalize_exact_uuid(card_id, field="card_id")
     assert_session_tenant(cur, tenant_id)
+    uuid_re = (
+        r"^(\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"
+        r"|\{[0-9a-fA-F]{32}\}"
+        r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+        r"|[0-9a-fA-F]{32})$"
+    )
+    notice_match_sql = (
+        "(n.notice_id::text = e.payload->>'notice_id' "
+        "OR (btrim(e.payload->>'notice_id', E' \\t\\r\\n') ~ '" + uuid_re + "' "
+        "AND replace(n.notice_id::text, '-', '') = "
+        "lower(translate(btrim(e.payload->>'notice_id', E' \\t\\r\\n'), '{}-', ''))))"
+    )
+    approval_match_sql = (
+        "(a.approval_id::text = e.payload->>'approval_id' "
+        "OR (btrim(e.payload->>'approval_id', E' \\t\\r\\n') ~ '" + uuid_re + "' "
+        "AND replace(a.approval_id::text, '-', '') = "
+        "lower(translate(btrim(e.payload->>'approval_id', E' \\t\\r\\n'), '{}-', ''))))"
+    )
     if card_id is None:
         cur.execute(
             "SELECT n.card_id::text, a.artifact->>'snapshot_id', n.notice_id::text "
@@ -1318,24 +1574,28 @@ def read_snapshot_notice_links(
             "WHERE n.tenant_id = %s "
             "  AND jsonb_typeof(a.artifact) = 'object' "
             "  AND a.artifact ? 'snapshot_id' "
+            "  AND jsonb_typeof(a.artifact->'snapshot_id') = 'string' "
             "UNION "
             "SELECT e.card_id::text, a.artifact->>'snapshot_id', n.notice_id::text "
             "FROM spine.events e "
             "JOIN spine.notices n "
             "  ON n.tenant_id = e.tenant_id "
             " AND n.card_id = e.card_id "
-            " AND n.notice_id::text = e.payload->>'notice_id' "
+            " AND " + notice_match_sql + " "
             "JOIN spine.approvals a "
             "  ON a.tenant_id = e.tenant_id "
             " AND a.card_id = e.card_id "
-            " AND a.approval_id::text = e.payload->>'approval_id' "
+            " AND " + approval_match_sql + " "
             "WHERE e.tenant_id = %s "
             "  AND e.literal = 'notice.approved' "
             "  AND jsonb_typeof(e.payload) = 'object' "
             "  AND e.payload ? 'approval_id' "
             "  AND e.payload ? 'notice_id' "
+            "  AND jsonb_typeof(e.payload->'notice_id') = 'string' "
+            "  AND jsonb_typeof(e.payload->'approval_id') = 'string' "
             "  AND jsonb_typeof(a.artifact) = 'object' "
-            "  AND a.artifact ? 'snapshot_id'",
+            "  AND a.artifact ? 'snapshot_id' "
+            "  AND jsonb_typeof(a.artifact->'snapshot_id') = 'string'",
             (tenant_id, tenant_id),
         )
     else:
@@ -1350,25 +1610,29 @@ def read_snapshot_notice_links(
             "  AND n.card_id = %s "
             "  AND jsonb_typeof(a.artifact) = 'object' "
             "  AND a.artifact ? 'snapshot_id' "
+            "  AND jsonb_typeof(a.artifact->'snapshot_id') = 'string' "
             "UNION "
             "SELECT e.card_id::text, a.artifact->>'snapshot_id', n.notice_id::text "
             "FROM spine.events e "
             "JOIN spine.notices n "
             "  ON n.tenant_id = e.tenant_id "
             " AND n.card_id = e.card_id "
-            " AND n.notice_id::text = e.payload->>'notice_id' "
+            " AND " + notice_match_sql + " "
             "JOIN spine.approvals a "
             "  ON a.tenant_id = e.tenant_id "
             " AND a.card_id = e.card_id "
-            " AND a.approval_id::text = e.payload->>'approval_id' "
+            " AND " + approval_match_sql + " "
             "WHERE e.tenant_id = %s "
             "  AND e.card_id = %s "
             "  AND e.literal = 'notice.approved' "
             "  AND jsonb_typeof(e.payload) = 'object' "
             "  AND e.payload ? 'approval_id' "
             "  AND e.payload ? 'notice_id' "
+            "  AND jsonb_typeof(e.payload->'notice_id') = 'string' "
+            "  AND jsonb_typeof(e.payload->'approval_id') = 'string' "
             "  AND jsonb_typeof(a.artifact) = 'object' "
-            "  AND a.artifact ? 'snapshot_id'",
+            "  AND a.artifact ? 'snapshot_id' "
+            "  AND jsonb_typeof(a.artifact->'snapshot_id') = 'string'",
             (tenant_id, card_id, tenant_id, card_id),
         )
     links: list[tuple[str, str, str]] = []
