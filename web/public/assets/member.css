@@ -1,154 +1,155 @@
-/* Halation. The two arcs are decoration. No status depends on the sky. */
+/* Lumen. A still horizon sits behind the reading and writing surfaces. */
 * { box-sizing: border-box }
 html {
-  --paper: #edf5fb;
   --ink: #102338;
-  --aside: #3a5168;
-  --key: #034766;
-  --line: #adbfce;
-  --trim: #506d84;
-  --safety: #83310b;
-  --tint: #fff1d8;
-  --pool: #dfedf6;
-  --field: #fcfeff;
-  --button: #04364e;
-  --rim: #075275;
+  --aside: #304361;
+  --key: #063d65;
+  --trim: #465f7e;
+  --safety: #732509;
+  --alert: #ffecd9;
+  --paper: #d9eafa;
+  --dawn: #f9fdff;
+  --sky: #4a82cb;
+  --violet: #b5b2ed;
+  --sun: #ffe5bc;
+  --sea: #346fa9;
+  --aqua: #6cf6fa;
+  --shade: #1d3b7638;
+  --leaf: #f8fcfff6;
+  --edge: #fdfefe;
+  --side: #ffffffcc;
+  --pool: #d9eafa;
+  --well: #ffffff;
+  --active: #d1effc;
+  --button: #142958;
+  --facet: #07567b;
+  --refract: #178da6;
   --button-ink: #fff;
-  --sheen: #ffffffde;
-  --shade: #1631503b;
-  --glass: #e1eff7;
-  --slab: #f7fbfffa;
-  --head: #f2f9fff5;
-  --rimline: #fff;
-  --rimside: #c7d9e5;
-  --sun: #f3fffb;
-  --halo: #70e7f0;
-  --dusk: #3baada;
-  --sky: #5587b9;
-  --blue: #142f67;
-  --edge: #80e0ff;
-  --sea: #9bdaf7;
-  --lip: #a6c9e8;
-  --well: #edf6fc;
-  --lift: #b4dcf2;
-  --lit: #fff;
+  --gleam: #ffebd6;
+  --vitreous: #fff9;
+  --head: "Iowan Old Style", Charter, Georgia, serif;
   --face: system-ui, -apple-system, "Segoe UI", sans-serif;
-  --height: clamp(18rem, 55vw, 30rem);
-  --radius: clamp(1.65rem, 5vw, 2.4rem);
+  --air: clamp(4.5rem, min(17vh, 14vw), 9rem);
+  --radius: clamp(1.55rem, 5vw, 2.5rem);
+  --pad: clamp(.91rem, 3.94vw, 2.5rem);
   color-scheme: light;
   color: var(--ink);
-  background: var(--paper);
+  background-color: var(--paper);
   font: 100%/1.48 var(--face);
   overflow-wrap: break-word;
   overflow-wrap: anywhere;
   scroll-padding-block: 1rem 20vh;
-  isolation: isolate;
   min-height: 100vh;
-  padding: calc(.29 * var(--height)) clamp(7px,2vw,1.5rem) 1.8rem;
+  position: relative;
+  isolation: isolate;
+  padding: var(--air) clamp(6px, 2vw, 1.5rem) 1.5rem;
 }
 @media (prefers-color-scheme: dark) {
   html {
     color-scheme: dark;
-    --paper: #060f1f;
     --ink: #f1f7ff;
-    --aside: #bfd2e5;
-    --key: #aaebff;
-    --line: #425c74;
-    --trim: #8daec8;
-    --safety: #ffd59a;
-    --tint: #341e18;
-    --pool: #112f48;
-    --field: #061628;
-    --button: #a3dcfa;
-    --rim: #d6f7ff;
-    --button-ink: #02253b;
-    --sheen: #c5eeff3b;
-    --shade: #0009;
-    --glass: #102d44;
-    --slab: #0b1a2cfb;
-    --head: #0c1d32f3;
-    --rimline: #abd9f7;
-    --rimside: #42576c;
-    --sun: #ffb659;
-    --halo: #ff6c38;
-    --dusk: #895278;
-    --sky: #234e83;
-    --blue: #041127;
-    --edge: #51bdff;
-    --sea: #1c4780;
-    --lip: #3c638c;
-    --well: #0f2136;
-    --lift: #173755;
-    --lit: #7fb7cf6e;
+    --aside: #cdddf3;
+    --key: #a4efff;
+    --trim: #aac5df;
+    --safety: #ffdaae;
+    --alert: #40252a;
+    --paper: #060d24;
+    --dawn: #152344;
+    --sky: #091532;
+    --violet: #664f94;
+    --sun: #ff885b;
+    --sea: #10336e;
+    --aqua: #46cfff;
+    --shade: #01031599;
+    --leaf: #0b1833f5;
+    --edge: #a7d6f4;
+    --side: #acc9f143;
+    --pool: #172c4c;
+    --well: #08152d;
+    --active: #153a54;
+    --button: #c1ddff;
+    --facet: #a3f2ff;
+    --refract: #fff5df;
+    --button-ink: #061837;
+    --gleam: #dbb9ff20;
+    --vitreous: #ebfaff1b;
   }
 }
 
-html::before {
+/* Two elliptical menisci refract the horizon behind a glass disc. */
+html::before, html::after {
   content: "";
-  position: absolute;
-  pointer-events: none;
-  inset: 0 0 auto;
   z-index: -1;
-  height: var(--height);
-  --shift: 0%;
-  --star: calc(63% + var(--shift)) 17.75%;
-  --upper: ellipse 71% 71% at calc(14% + var(--shift)) -33.6%;
-  --disc: ellipse 73% 70% at calc(92% + var(--shift)) 82%;
+  pointer-events: none;
+  position: absolute;
+}
+html::before {
+  --h: calc(.8 * var(--air));
+  --wave: ellipse 74vw calc(2.13 * var(--air)) at 14% calc(var(--air) * -1.15);
+  --billow: ellipse 95vw calc(var(--air) * 2.75) at 86% calc(3.49 * var(--air));
+  inset: 0 0 auto;
+  height: min(100%, max(40rem, 100vh));
   background-image:
-    linear-gradient(transparent 32%, var(--paper)),
-    radial-gradient(ellipse 35% 1.25px at var(--star),white,transparent),
-    radial-gradient(ellipse 1.2px 8% at var(--star),#fffc,transparent),
-    radial-gradient(circle at var(--star),white 1px,#fff5c0bd 5px,transparent clamp(16px,5vw,43px)),
-    radial-gradient(var(--upper),
-      transparent 85%,#ffffff12 calc(94.5% - 1.6px),var(--lit) 94.5%,transparent calc(94.5% + 1.6px),
-      transparent calc(97.5% - 1.6px),#ffe4bb9c 97.5%,transparent calc(97.5% + 1.6px),
-      transparent calc(100% - 5px),white 100%,transparent calc(100% + 1px)),
-    radial-gradient(var(--disc),
-      var(--sea) 48%,var(--blue) 75%,var(--lip) 83%,var(--blue) calc(83% + 3px),
-      var(--lip) 92%,var(--blue) calc(92% + 2px),var(--edge) calc(100% - 4px),
-      white 100%,transparent calc(100% + 1px)),
-    radial-gradient(var(--disc),
-      var(--sun) 100%,var(--halo) 105%,var(--dusk) 112%,var(--sky) 123%,transparent 147%);
+    linear-gradient(transparent 51%,var(--paper)),
+    radial-gradient(ellipse 31% 55% at 0 80%,var(--paper),transparent),
+    radial-gradient(ellipse 20% 4% at 68% calc(.77 * var(--air)),#fff6a97a,transparent),
+    radial-gradient(var(--wave),transparent 85%,#effcff2b 91%,#eaffff70 93%,transparent calc(93% + 2px),#ffffff12 96%,#fff9 99.8%,transparent calc(100% + 2px)),
+    radial-gradient(var(--billow),transparent 50%,var(--sea) 79%,var(--sky) 87%,var(--aqua) 92%,#efffff 92.6%,var(--sea) 93.5%,var(--aqua) 98%,white 100%,transparent calc(100% + 2px)),
+    radial-gradient(var(--billow),transparent 93%,var(--sun) 101%,transparent 121%),
+    radial-gradient(ellipse 65% calc(1.4 * var(--air)) at 92% var(--h),var(--sun) 9%,#ffab9b9c 35%,transparent 75%),
+    linear-gradient(var(--sky),var(--violet) var(--h),var(--sea) calc(var(--air) * 2),var(--paper));
+}
+html::after {
+  --diameter: min(36vw,calc(1.28 * var(--air)));
+  width: var(--diameter);
+  height: var(--diameter);
+  top: calc(.10 * var(--air));
+  right: 14%;
+  border-radius: 50%;
+  background-image:
+    radial-gradient(circle at 68% 53%,white 1%,#fffbc8b3 6%,transparent 30%),
+    radial-gradient(ellipse 78% 55% at 22% 95%,#77d8ff94 28%,#02528f5e 55%,transparent 66%),
+    radial-gradient(ellipse 38% 9% at 45% 10%,#ffffff80, transparent),
+    radial-gradient(circle at 50% 44%,transparent 47%,#ffa27066 58%,#fffadc 64%,#ffc67d66 69%,transparent 71%),
+    linear-gradient(35deg,#ffa9b242,#ffe9f42b 40%,#4288dc66 65%,#e6f4ff75);
+  box-shadow: inset -2px -2px 5px white, inset 4px 1px 10px #e2faffcc, 0 -1px 2px #ffefdbb3, 0 8px 23px #ffc590a1;
 }
 body {
-  margin: 0 auto;
-  padding: clamp(12px, 4vw, 2.5rem);
-  max-width: 42rem;
+  max-width: 43rem;
   position: relative;
-  border: 1px solid var(--rimside);
-  border-top-color: var(--rimline);
-  border-radius: var(--radius);
-  background: var(--paper);
+  margin: 0 auto;
+  padding: var(--pad);
+  background: var(--dawn);
   background:
-    radial-gradient(ellipse 52% 9rem at 78% -6rem,#ffd09285,transparent),
-    linear-gradient(var(--head),var(--slab) 11rem);
-  box-shadow:
-    inset 0 1px 1px var(--sheen), 0 0 0 1px var(--sheen),
-    0 2px 3px var(--shade), 0 25px 54px -16px var(--shade);
+    radial-gradient(ellipse 51% 12rem at 85% -7rem,var(--gleam), transparent),
+    radial-gradient(ellipse 51% 10em at 4% 108%,var(--vitreous),transparent),
+    linear-gradient(136deg,var(--leaf),var(--dawn) 70%,var(--leaf));
+  border-radius: var(--radius);
+  border: 1px solid var(--side);
+  border-top-color: var(--edge);
+  box-shadow: inset 1px 1px 2px var(--side), inset -1px -2px 4px var(--side),
+    0 2px 5px var(--shade), 0 26px 64px -15px var(--shade);
 }
-body::before, blockquote::before {
+body::before {
   content: "";
   pointer-events: none;
   position: absolute;
   inset: 0 var(--radius) auto;
-  height: .7rem;
-  background-image:
-    radial-gradient(ellipse 16% 1.3px at 68% 0,white,transparent),
-    radial-gradient(ellipse 22% 9px at 68% -3px,white,#ffc17b99 32%,transparent 98%);
+  height: 1rem;
+  background-image: radial-gradient(ellipse 27% 10px at 81% -4px,white,#ffc39899,transparent);
 }
-
 h1, legend, p, ul, blockquote, form, fieldset { margin: 0; padding: 0 }
 p, ul { margin-top: .76em; orphans: 3; widows: 3; text-wrap: pretty }
 h1, legend, body > p:first-child + p:nth-last-child(2) {
-  font: 510 clamp(1.75rem, 7vw, 2.5rem)/1.14 var(--face);
-  letter-spacing: -.014em;
+  font: 500 clamp(2.26rem,7vw,3.28rem)/1.055 var(--head);
+  letter-spacing: -.023em;
   text-wrap: balance;
   max-width: 100%;
 }
 legend {
-  font-size: clamp(1.36rem, 5vw, 1.8rem);
-  line-height: 1.24;
-  margin-bottom: .73em;
+  font-size: clamp(1.6rem,5vw,2.32rem);
+  line-height: 1.19;
+  margin-bottom: .82em;
 }
 body > p:first-child, body > h1:first-child ~ p:last-child, main > p:last-child {
   color: var(--safety);
@@ -156,15 +157,15 @@ body > p:first-child, body > h1:first-child ~ p:last-child, main > p:last-child 
   line-height: 1.38;
   font-weight: 625;
   text-wrap: balance;
-  border-top: 1px solid var(--line);
-  margin-top: 1rem;
-  padding-top: .88rem;
+  margin-top: 1.2rem;
 }
 body > p:first-child {
-  border: none;
-  border-bottom: 1px solid var(--line);
-  padding: 0 0 .84rem;
-  margin: 0 0 1.14rem;
+  padding: 0 0 1em;
+  margin: 0 0 1.12em;
+  background-image: linear-gradient(90deg,#ff9868,var(--side) 76%,transparent);
+  background-repeat: no-repeat;
+  background-size: 100% 1px;
+  background-position: left bottom;
 }
 body > p:first-child + p { margin-top: 0 }
 small {
@@ -173,34 +174,33 @@ small {
   font-size: .89rem;
   font-weight: 435;
   line-height: 1.35;
-  letter-spacing: .018em;
-  margin-top: .14rem;
+  letter-spacing: .021em;
+  margin-top: .16rem;
 }
-h1 + p:has(> small:only-child) { margin-top: .33rem }
+h1 + p:has(> small:only-child) { margin-top: .38rem }
 body > form + p:last-child { margin-top: .55rem }
 main > p:nth-last-child(2) {
   color: var(--aside);
   font-size: 1rem;
-  border-top: 1px solid var(--line);
-  margin-top: 1rem;
-  padding-top: .9rem;
+  border-top: 1px solid var(--trim);
+  margin-top: 1.1rem;
+  padding-top: .95rem;
 }
 main > p:has(strong), body > h1 + p + p:has(+ p + form > textarea#words) {
   color: var(--safety);
-  background-color: var(--tint);
-  border-inline-start: .18rem solid;
-  padding: .7em .9em;
+  background-color: var(--alert);
+  border-inline-start: .2rem solid;
+  border-radius: .2em .75em .75em .2em;
+  padding: .53em .66em;
   font-weight: 580;
 }
 main > p:nth-last-child(3), #contests, span#words, b { font-weight: 660 }
 body:has(input[type="hidden"]) > h1 + p + p { font-size: 1.15em; font-weight: 610; color: var(--safety) }
-body > h1 + p:not(:has(small)), body > ul + p, body > p:has(b) + p:not(:has(a)) { font-size: 1.045em }
 b { color: var(--key); letter-spacing: .055em; font-variant-numeric: tabular-nums }
-ul { padding-inline-start: 1.25em }
+ul { padding-inline-start: 1.2em }
 li p { margin-top: .48em }
 li::marker { color: var(--key) }
 
-/* Keep signed whitespace and contain the ink at the quotation boundary. */
 blockquote {
   position: relative;
   overflow: hidden;
@@ -210,10 +210,9 @@ blockquote {
   border-inline-start: .2rem solid var(--key);
   border-radius: .2em 1em 1em .2em;
   background-color: var(--pool);
-  background-image: linear-gradient(165deg,var(--lift),var(--pool) 9em);
-  box-shadow: inset 0 1px var(--rimline), inset 0 -1px var(--rimside);
+  background-image: linear-gradient(165deg,var(--active),var(--pool) 9em);
+  box-shadow: inset 0 1px var(--edge), inset 0 -1px var(--side);
 }
-blockquote::before { inset-inline: .86rem }
 blockquote p {
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -226,7 +225,18 @@ blockquote p {
 }
 
 form { margin-top: 1.18em }
-form:has(> textarea) { border-top: 1px solid var(--line); padding-top: .9rem }
+form:has(> textarea) {
+  background-color: var(--pool);
+  background-image: radial-gradient(ellipse 40% 5px at 70% 0,#fff8,transparent),
+    radial-gradient(ellipse 73% 7em at 90% 105%,var(--gleam),transparent),
+    linear-gradient(155deg,var(--vitreous),transparent 72%);
+  padding: 1.1em var(--pad);
+  margin-inline: calc(-1 * var(--pad));
+  border-radius: 1.12rem;
+  box-shadow: inset 0 1px 1px var(--side), inset 1px 0 1px var(--side), 0 -1px 1px var(--shade);
+}
+form:has(textarea:focus) { background-color: var(--active) }
+form:has(textarea:focus) label { color: var(--key) }
 label { display: block; font-weight: 630; font-size: 1.0625rem; line-height: 1.36; text-wrap: balance }
 form > small { display: inline-block; margin-top: .18rem; vertical-align: baseline }
 button + small { display: block; margin-top: .34rem }
@@ -234,7 +244,7 @@ fieldset {
   border: 0;
   min-width: 0;
   display: grid;
-  gap: .72rem;
+  gap: .76rem;
   grid-template-columns: minmax(0,1fr);
   grid-auto-rows: 1fr;
 }
@@ -249,18 +259,18 @@ button, textarea, a {
   scroll-margin-block: .7rem;
 }
 textarea {
-  margin: .63rem 0 .9rem;
+  margin: .7rem 0 .92rem;
   width: 100%;
   color: var(--ink);
-  background: var(--field);
+  background: var(--well);
   border: 1px solid var(--trim);
   padding: .72em;
-  border-radius: .9em;
+  border-radius: .68em;
   font-weight: 410;
   line-height: 1.5;
   resize: vertical;
   caret-color: var(--key);
-  box-shadow: inset 0 4px 14px -7px var(--shade), 0 0 0 4px var(--pool);
+  box-shadow: inset 0 4px 14px -7px var(--shade), 0 0 0 4px var(--side);
 }
 a {
   display: inline-block;
@@ -277,30 +287,37 @@ a[href^="/ask/"] {
   border-radius: .6em;
 }
 button {
-  border: 1px solid var(--rim);
+  border: 1px solid var(--button);
   color: var(--button-ink);
   background-color: var(--button);
-  background-image: linear-gradient(var(--rim),var(--button));
+  background-image:
+    radial-gradient(ellipse 30% 3px at 68% 100%,white,transparent),
+    radial-gradient(ellipse 65% .7em at 24% -.35em,#ffffff5c,transparent),
+    radial-gradient(ellipse 59% 56% at 90% 116%,var(--refract),transparent),
+    linear-gradient(154deg,var(--facet),var(--button) 73%);
   width: 100%;
-  padding: .72em 1.3em;
-  border-radius: 1rem;
+  padding: .76em 1.22em;
+  border-radius: .7em;
   font-weight: 625;
   cursor: pointer;
-  box-shadow: inset 0 1px 1px var(--sheen), 0 3px 6px -2px var(--shade);
+  box-shadow: inset 0 1px 1px var(--side),0 3px 5px -1px var(--shade);
 }
 fieldset button, button:only-child, input[type="hidden"] + button {
   color: var(--key);
   border-color: var(--trim);
-  background-color: var(--glass);
+  background-color: var(--pool);
   background-image:
-    radial-gradient(ellipse 64% 2.8rem at 20% -1.7rem,var(--lit),transparent),
-    linear-gradient(166deg,var(--well),var(--glass) 63%,var(--lift));
+    radial-gradient(ellipse 48% 3.3px at 50% 0,#fff,transparent),
+    radial-gradient(ellipse 65% 1.6em at 50% -1.4em,#fffb,transparent),
+    radial-gradient(ellipse 33% 5em at 105% 84%,var(--gleam),transparent),
+    linear-gradient(164deg,var(--vitreous),transparent 44%,var(--active));
 }
 @media (hover: hover) {
-  button:enabled:hover { box-shadow: inset 0 0 0 1px, 0 3px 6px -2px var(--shade) }
-  a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em }
+  button:enabled:hover { box-shadow: inset 0 0 0 1px, 0 4px 7px -1px var(--shade) }
+  a:hover { text-decoration-thickness: 2px }
   textarea:hover { border-color: var(--key) }
 }
+textarea:focus { border-color: var(--key) }
 a:focus, button:focus, textarea:focus { outline: 3px solid var(--key); outline-offset: 3px }
 button:enabled:active { box-shadow: inset 0 0 0 2px }
 a:active { text-decoration-thickness: 3px }
@@ -308,53 +325,75 @@ a:active { text-decoration-thickness: 3px }
 @media (min-width: 36rem) {
   body { font-size: 1.1rem }
   label { font-size: 1.125rem }
-  fieldset { grid-template-columns: repeat(3,minmax(0,1fr)) }
   button { width: auto }
-  fieldset button { padding-inline: .38em; width: 100% }
+  fieldset { grid-template-columns: repeat(3,minmax(0,1fr)) }
+  fieldset button { padding-inline: .48em; width: 100%; min-height: 4.12em }
 }
-@media (min-width: 68rem) {
-  html { --height: min(52vw, 73vh); padding-top: min(10vh,7rem) }
-  html::before { --shift: 15% }
-  html:has(textarea) { padding-top: min(6vh,4rem) }
-  body { padding-top: 1.75rem; margin-inline: max(4vw,44vw - 21rem) auto }
+@media screen and (min-width: 63rem) {
+  body:has(> form > textarea) {
+    max-width: 66rem;
+    display: grid;
+    grid-template-columns: 1.06fr 1fr;
+    grid-template-rows: repeat(7,max-content) 1fr max-content;
+    column-gap: 3.5rem;
+  }
+  body > * { min-width: 0; grid-column: 1 }
+  form:has(> textarea) {
+    margin: 0;
+    padding: 1.5rem;
+    background-color: var(--pool);
+    border-radius: 1.6rem;
+    grid-column: 2;
+    grid-row: 1 / 9;
+    align-self: start;
+  }
+  form:has(> textarea) + p:last-child {
+    grid-column: 2;
+    grid-row: 9;
+    padding-left: 1.5rem;
+  }
+  label { font: 500 2rem/1.14 var(--head); letter-spacing: -.02em }
+  textarea { min-height: 11.5em }
+  body:has(ul) textarea { min-height: 16em }
 }
-@media (max-width: 67.99rem) {
-  html:has(textarea) { --height: 10rem }
+@media (max-width: 62.99rem) {
+  html:has(textarea) { --air: 2.72rem }
   body:has(textarea) { padding-block: .875rem }
   body:has(textarea) > p:first-child { margin-bottom: .68rem; padding-bottom: .55rem }
-  body:has(textarea) > p:not(:first-child), ul { margin-top: .55rem }
-  form:has(> textarea) { margin-top: .8rem; padding-top: .69rem }
+  body:has(textarea) > p:not(:first-child), ul { margin-top: .5rem }
+  body:has(ul) { line-height: 1.42 }
+  body:has(ul) > form { padding-bottom: .52rem }
+  form:has(> textarea) { margin-top: .8rem; padding-block: .7rem }
   textarea { margin-block: .55rem .7rem; padding: .6em }
 }
 @media (max-width: 22rem) {
-  body { padding-inline: 10px }
-  h1 { font-size: 1.53rem }
+  html { --pad: 10px }
+  h1 { font-size: 1.82rem }
   form { margin-top: .71rem }
-  body > p:first-child { letter-spacing: -.012em }
 }
 @media (max-height: 42rem) {
-  html { --height: 9rem; padding-bottom: .75rem }
+  html { --air: 2.55rem; padding-bottom: .75rem }
   body { padding-block: .83rem; font-size: 1rem }
   p, ul { margin-top: .62em }
   form { margin-top: .88em }
   body > p:first-child { padding-bottom: .5rem; margin-bottom: .66rem }
-  form:has(> textarea) { padding-top: .6rem }
   textarea { padding: .5em }
   textarea[rows="5"] { height: 6.75em }
-  fieldset { gap: .6rem }
+  fieldset { gap: .66rem }
 }
 @media (max-height: 42rem) and (max-width: 36rem) {
-  html:has(textarea) { --height: 5.25rem }
-  body:has(textarea) { padding-block: .6rem; line-height: 1.4 }
-  body:has(textarea) > p:first-child { margin-bottom: .5rem; padding-bottom: .36rem }
-  body:has(textarea) > p:not(:first-child) { margin-top: .4em }
-  body > h1 + p:not(:has(small)), body > ul + p { font-size: 1rem }
-  form:has(> textarea) { padding-top: .46rem; margin-top: .49rem }
+  html:has(textarea) { --air: .985rem }
+  body:has(textarea) { padding-block: .54rem; line-height: 1.4 }
+  body:has(textarea) > p:first-child { margin-bottom: .36rem; padding-bottom: .29rem }
+  body:has(textarea) > p:not(:first-child) { margin-top: .36em }
+  body:has(textarea) > h1 + p + p:has(+ p + form > textarea#words) { padding: .31em .28em }
+  body:has(textarea) > h1 { font-size: 1.74rem }
+  form:has(> textarea) { padding-block: .42rem; margin-top: .44rem }
   textarea { margin-block: .45rem .57rem }
   textarea[rows="5"] { height: 5.7em }
 }
 @media (max-height: 36rem) and (max-width: 22rem) {
-  textarea[rows="3"] { height: 4.2em }
+  textarea[rows="3"] { height: 4.18em }
   button { padding-block: .65em }
   textarea[rows="5"] { height: 5.2em }
 }
@@ -366,11 +405,12 @@ a:active { text-decoration-thickness: 3px }
     --aside: CanvasText;
     --key: LinkText;
     --safety: CanvasText;
-    --tint: Canvas;
-    --line: CanvasText;
+    --alert: Canvas;
     --trim: CanvasText;
     --pool: Canvas;
-    --field: Canvas;
+    --well: Canvas;
+    --active: Canvas;
+    --air: 0rem;
     padding: 0;
     background: Canvas;
   }
@@ -379,11 +419,13 @@ a:active { text-decoration-thickness: 3px }
     background: Canvas;
     border: none;
     border-radius: 0;
-    padding: 1rem;
+    --pad: 1rem;
+    padding: var(--pad);
     box-shadow: none;
   }
-  html:has(textarea) { padding: 0 }
-  html::before, body::before, blockquote::before { content: none }
+  body > p:first-child { background: Canvas; border-bottom: 1px solid }
+  form:has(> textarea) { background: Canvas; box-shadow: none }
+  html::before, html::after, body::before { content: none }
   blockquote { background: Canvas; border-radius: 0; box-shadow: none }
   button, button:only-child, input[type="hidden"] + button, fieldset button {
     background: ButtonFace;
@@ -397,7 +439,7 @@ a:active { text-decoration-thickness: 3px }
 }
 @media print {
   html { color-scheme: light; scroll-padding: 0 }
-  body { font-variant-ligatures: none; padding: 0; max-width: none; font-size: 12pt }
+  body { --pad: 0rem; font-variant-ligatures: none; padding: 0; max-width: none; font-size: 12pt }
   h1, legend, label { break-after: avoid }
   textarea, button { break-inside: avoid }
   blockquote { position: static }
