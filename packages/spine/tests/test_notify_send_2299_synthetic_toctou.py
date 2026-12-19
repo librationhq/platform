@@ -281,6 +281,7 @@ class _SendLockStore:
         self.rowcount = 0
         self.autocommit = True
         self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+        self.connection = self
         self._tx_snapshot: dict | None = None
 
     def cursor(self):
@@ -327,6 +328,8 @@ class _SendLockStore:
             self.rows = [(T,)]
         elif sql == "SHOW transaction_isolation":
             self.rows = [("read committed",)]
+        elif sql.startswith("SELECT operator_id, handle, active FROM spine.operators"):
+            self.rows = []
         elif sql.startswith("SELECT synthetic FROM spine.tenants"):
             assert "FOR KEY SHARE" not in sql, (
                 "FOR KEY SHARE does not conflict with UPDATE spine.tenants SET "

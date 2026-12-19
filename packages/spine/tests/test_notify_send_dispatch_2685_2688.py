@@ -177,6 +177,7 @@ class _SendStore:
         self.rowcount = 0
         self.autocommit = True
         self.info = SimpleNamespace(transaction_status=TransactionStatus.IDLE)
+        self.connection = self
         self._tx_snapshot: dict | None = None
 
     def cursor(self):
@@ -217,6 +218,8 @@ class _SendStore:
             self.rows = [(T,)]
         elif sql == "SHOW transaction_isolation":
             self.rows = [("read committed",)]
+        elif sql.startswith("SELECT operator_id, handle, active FROM spine.operators"):
+            self.rows = []
         elif sql.startswith("SELECT pg_advisory_xact_lock"):
             if in_tx and self.notice_state == "approved":
                 self.mint_tx_locks.append("advisory_lock")

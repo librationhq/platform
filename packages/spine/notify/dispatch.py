@@ -136,18 +136,23 @@ authorizes a call it does not make.**
 """
 from __future__ import annotations
 
+from collections import UserString
+from collections.abc import Mapping
 import json
+import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Iterable
 
 import psycopg
 
 from packages.spine import dual_control as _dual_control
+from packages.spine import roles as _roles
 from packages.spine.notify.aggregate_cap import (
     AggregateCapExceeded,
     EpochStale,
     ThawGrant,
+    _OUTBOX_NOTICE_UUID,
     _SNAPSHOT_UUID,
     _canonical_uuid,
     _collect_members,
@@ -167,9 +172,171 @@ from packages.spine.notify.aggregate_cap import (
     stamp_aggregate_cap_hold,
     stamp_notice_thaw,
 )
-from packages.spine.notify.compose import artifact_hash
 from packages.spine.statespec.model import NOTICE_TERMINAL
 from packages.spine.tenancy import assert_session_tenant
+
+_PG_UUID_RE = re.compile(
+    r"(?:\{[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\}"
+    r"|\{[0-9a-fA-F]{32}\}"
+    r"|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+    r"|[0-9a-fA-F]{32})"
+)
+
+_MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
+
+
+def _canonical_pg_uuid(
+    value: object, *, field: str, allow_space_pad: bool = False
+) -> str:
+    """Validate a caller-supplied PostgreSQL UUID (`exact str` or `exact uuid.UUID`)
+    and return a fresh exact lowercase hyphenated RFC-4122 `str` without ever
+    invoking `repr()` or `str()` on untrusted inputs (#3244, #3248).
+
+    When `allow_space_pad=True`, leading/trailing ASCII space `' '` (`0x20`) is
+    stripped to preserve PostgreSQL `uuid_in` braced/space-padded parity on
+    `notice_id` (`test_braced_whitespace_uuid_parity_and_urn_uuid_refused`),
+    while tabs, newlines, control/non-ASCII whitespace, `urn:uuid:`, `uuid:`,
+    unbalanced braces, misplaced hyphens, and subclasses remain rejected."""
+    if type(value) is uuid.UUID:
+        try:
+            raw_int = value.int
+        except (AttributeError, TypeError, ValueError):
+            raise ValueError(f"{field} must be a valid UUID") from None
+        if type(raw_int) is not int or not (0 <= raw_int < (1 << 128)):
+            raise ValueError(f"{field} must be a valid UUID")
+        return str(uuid.UUID(int=raw_int))
+    if type(value) is not str:
+        raise ValueError(f"{field} must be a valid UUID")
+    candidate = value.strip(" ") if allow_space_pad else value
+    if _PG_UUID_RE.fullmatch(candidate) is None:
+        raise ValueError(f"{field} must be a valid UUID")
+    return str(uuid.UUID(candidate))
+
+
+def _validate_exact_utc_datetime(clock: object, *, label: str = "clock") -> datetime:
+    """Validate an exact timezone-aware `datetime` with a single `utcoffset()`
+    call, PG `±15:59` offset bounds, and fresh plain UTC `datetime`
+    materialization (#3246)."""
+    if type(clock) is not datetime or clock.tzinfo is None:
+        raise ValueError(f"{label} must be an exact timezone-aware datetime")
+    try:
+        offset = clock.utcoffset()
+    except (OverflowError, TypeError, ValueError):
+        raise ValueError(f"{label} must be an exact timezone-aware datetime") from None
+    if (
+        type(offset) is not timedelta
+        or offset < -_MAX_PG_TZ_OFFSET
+        or offset > _MAX_PG_TZ_OFFSET
+    ):
+        raise ValueError(f"{label} must carry a valid UTC offset within +-15:59")
+    try:
+        naive_utc = (
+            datetime(
+                clock.year,
+                clock.month,
+                clock.day,
+                clock.hour,
+                clock.minute,
+                clock.second,
+                clock.microsecond,
+            )
+            - offset
+        )
+    except OverflowError:
+        raise ValueError(f"{label} exceeds UTC datetime bounds") from None
+    return datetime(
+        naive_utc.year,
+        naive_utc.month,
+        naive_utc.day,
+        naive_utc.hour,
+        naive_utc.minute,
+        naive_utc.second,
+        naive_utc.microsecond,
+        tzinfo=timezone.utc,
+    )
+
+
+def _require_exact_bool_strict(value: object, *, label: str) -> bool:
+    """Require an exact `bool` without invoking `repr()` on untrusted values (#3246)."""
+    if type(value) is not bool:
+        raise ValueError(f"{label} must be an exact bool")
+    return value
+
+
+def _validate_routable_channels(channels: object) -> list[str]:
+    """Validate `routable_channels` without invoking `repr()` on untrusted elements."""
+    if isinstance(channels, (str, UserString, bytes, bytearray, memoryview, Mapping)):
+        raise ValueError(
+            "routable_channels must be an iterable of exact channel strings"
+        )
+    try:
+        iterator = iter(channels)  # type: ignore[arg-type]
+    except TypeError as exc:
+        raise ValueError(
+            "routable_channels must be an iterable of exact channel strings"
+        ) from exc
+    seen: list[str] = []
+    for item in iterator:
+        if type(item) is not str:
+            raise ValueError(
+                "routable_channels entries must be non-empty exact strings"
+            )
+        seen.append(item)
+    return sorted(_collect_members(seen, label="routable_channels"))
+
+
+def _assert_conn_isolation_attr(conn) -> None:
+    """Reject any non-None, non-READ-COMMITTED `conn.isolation_level` using exact
+    identity/type checks so spoofed `__eq__` or `int`/`str` subclasses cannot
+    bypass (#3245), matching `dual_control._assert_conn_isolation_attr`."""
+    conn_iso = getattr(conn, "isolation_level", None)
+    if (
+        conn_iso is None
+        or conn_iso is psycopg.IsolationLevel.READ_COMMITTED
+        or (type(conn_iso) is str and conn_iso.lower() == "read committed")
+    ):
+        return
+    raise ValueError(
+        "this fence requires READ COMMITTED and this connection has a "
+        "non-READ-COMMITTED isolation_level: at a snapshot isolation the "
+        "re-derivation would faithfully re-derive STALE rows, which is the "
+        "race §5.7 calls 'not a lock'"
+    )
+
+
+def _assert_tx_read_committed(cur) -> None:
+    """Verify inside an open transaction (or autocommit probe) that
+    `SHOW transaction_isolation` is exact `str` `'read committed'` (#3245)."""
+    cur.execute("SHOW transaction_isolation")
+    row = cur.fetchone()
+    level = row[0] if row else None
+    if type(level) is not str or level != "read committed":
+        raise ValueError(
+            "this fence requires READ COMMITTED and this connection is not "
+            "'read committed': at a snapshot isolation the re-derivation would "
+            "faithfully re-derive STALE rows, which is the race §5.7 "
+            "calls 'not a lock'"
+        )
+
+
+def _assert_in_read_committed_tx(cur) -> None:
+    """Assert at entry of `proceed_to_wire_in_tx()` that `cur` belongs to an
+    open transaction (`TransactionStatus.INTRANS` by exact identity, fail-closed
+    on missing `conn.info`) running at `READ COMMITTED` (#3245)."""
+    try:
+        conn = cur.connection
+        status = conn.info.transaction_status
+    except AttributeError as exc:
+        raise ValueError(
+            "proceed_to_wire_in_tx requires a cursor inside an open "
+            "READ COMMITTED transaction (TransactionStatus.INTRANS)"
+        ) from exc
+    if status is not psycopg.pq.TransactionStatus.INTRANS:
+        raise ValueError(
+            "proceed_to_wire_in_tx requires an open transaction "
+            "(TransactionStatus.INTRANS)"
+        )
+    _assert_tx_read_committed(cur)
 
 
 class _DualControlEpochStale(EpochStale):
@@ -263,12 +430,29 @@ def _assert_connection_contract(conn) -> None:
     # assert's own `SHOW` created). **That is protection by accident,
     # not by predicate**, and `current_epoch` is exported and called
     # directly. The union is what the property needed all along.
-    status = conn.info.transaction_status
-    if not conn.autocommit or status != psycopg.pq.TransactionStatus.IDLE:
+    try:
+        autocommit = conn.autocommit
+        status = conn.info.transaction_status
+    except AttributeError as exc:
+        raise ValueError(
+            "this fence needs an autocommit connection with no "
+            "transaction open (READ COMMITTED)"
+        ) from exc
+    if autocommit is not True or status is not psycopg.pq.TransactionStatus.IDLE:
+        ac_desc = (
+            repr(autocommit)
+            if type(autocommit) is bool
+            else type(autocommit).__name__
+        )
+        st_desc = (
+            repr(status)
+            if type(status) is psycopg.pq.TransactionStatus
+            else type(status).__name__
+        )
         raise ValueError(
             f"this fence needs an autocommit connection with no "
-            f"transaction open (autocommit={conn.autocommit}, "
-            f"status={status!r} — a CLOSED connection reports UNKNOWN, "
+            f"transaction open (autocommit={ac_desc}, "
+            f"status={st_desc} — a CLOSED connection reports UNKNOWN, "
             f"not INTRANS, so read the status before hunting a "
             f"transaction that may not exist): its "
             "fail-closed release has to be durable independently of the "
@@ -276,15 +460,9 @@ def _assert_connection_contract(conn) -> None:
             "it — leaving a claim no reaper will ever return. See the "
             "ATOMICITY note in this module's header for why that is a "
             "constraint and not an inconvenience")
+    _assert_conn_isolation_attr(conn)
     with conn.cursor() as cur:
-        cur.execute("SHOW transaction_isolation")
-        level = cur.fetchone()[0]
-    if level != "read committed":
-        raise ValueError(
-            f"this fence requires READ COMMITTED and this connection is "
-            f"{level!r}: at a snapshot isolation the re-derivation would "
-            f"faithfully re-derive STALE rows, which is the race §5.7 "
-            f"calls 'not a lock'")
+        _assert_tx_read_committed(cur)
 
 
 # `EpochStale` and `AggregateCapExceeded` live in `aggregate_cap.py` and are
@@ -311,7 +489,9 @@ def _require_fictional(cur, *, tenant_id: str, lock: bool = False) -> None:
     `FOR SHARE` (never `FOR KEY SHARE`, which does not conflict with
     `UPDATE spine.tenants SET synthetic = false`'s `FOR NO KEY UPDATE` lock)
     serializes against a concurrent synthetic -> live campus cutover (#2299)."""
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
+    lock = _require_exact_bool_strict(lock, label="lock")
     if lock:
         cur.execute("SELECT synthetic FROM spine.tenants "
                     "WHERE tenant_id = %s FOR SHARE", (tenant_id,))
@@ -352,19 +532,31 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
     this repo is `approval_tokens.revoked_at` — the approval row itself
     is INSERT-only, so the row alone could never move.
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     _assert_connection_contract(conn)
-    if dual_control_zone is not None:
-        raise ValueError(
-            "over_cap_send is campus-wide and does not accept dual_control_zone"
-        )
-    if dual_control_now is not None:
-        dual_control_now = _dual_control.validate_clock(dual_control_now)
-    try:
-        notice_id = canonical_notice_id(notice_id)
-    except ValueError as exc:
-        raise EpochStale(str(exc)) from None
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _pin_dual_control = _require_exact_bool_strict(
+            _pin_dual_control, label="_pin_dual_control"
+        )
+        if dual_control_zone is not None:
+            raise ValueError(
+                "over_cap_send is campus-wide and does not accept dual_control_zone"
+            )
+        if dual_control_now is not None:
+            dual_control_now = _validate_exact_utc_datetime(
+                dual_control_now, label="dual_control_now"
+            )
+        if window_clock is not None:
+            window_clock = _validate_exact_utc_datetime(
+                window_clock, label="window_clock"
+            )
+        try:
+            notice_id = _canonical_pg_uuid(
+                notice_id, field="notice_id", allow_space_pad=True
+            )
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
         cur.execute(
             # **THE EXPIRY IS READ WITH THE STATE, AND COMPARED AGAINST THE
             # DATABASE'S OWN `now()`** — one clock for a fact about time,
@@ -581,6 +773,8 @@ def current_epoch(conn, *, tenant_id: str, notice_id: str,
                     zone=None,
                     consume=False,
                 )
+            except _roles.ShieldSeatRefused:
+                raise
             except (ValueError, PermissionError) as exc:
                 raise _DualControlEpochStale(
                     f"over-cap send dual-control authorization refused "
@@ -698,30 +892,36 @@ def _is_notice_sendable_for_thaw(
     artifact,
     rendering_hash,
     own_content: tuple,
+    notice_id: str | None = None,
 ) -> bool:
     """Return True iff the notice's immutable signed words and snapshot pass
-    the exact sendability checks `send.check_sendable` enforces.
+    the exact sendability checks `send.check_sendable` / `send.verified_signed_words`
+    enforce.
 
-    Used only to avoid stamping a `thaw_at` cap reservation for an unsendable
-    notice whose drive will immediately refuse in `check_sendable` with zero
-    messages leaving the wire (#655). Does not raise: `release_deferred` still
+    Used only to avoid stamping a `thaw_at` cap reservation (or consuming a
+    fresh `over_cap_send` dual-control grant) for an unsendable notice whose
+    drive will immediately refuse in `check_sendable` with zero messages
+    leaving the wire (#655, #3247). Does not raise: `release_deferred` still
     runs `check_sendable` and records `words_refused`.
     """
-    if not isinstance(artifact, dict) or rendering_hash is None:
+    from packages.spine.notify import send as _send
+
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
+    if (
+        rendering_hash is None
+        or (type(own_content) is not tuple and type(own_content) is not list)
+        or len(own_content) != 4
+    ):
         return False
-    if not isinstance(rendering_hash, (bytes, bytearray, memoryview)):
-        return False
-    if artifact.get("rendered_body") is None:
-        return False
+    safe_notice_id = notice_id if type(notice_id) is str else ""
     try:
-        computed, sealed = artifact_hash(artifact), bytes(rendering_hash)
-    except (KeyError, TypeError, AttributeError, ValueError, UnicodeEncodeError):
-        return False
-    if computed != sealed:
-        return False
-    if [artifact.get(k) for k in ("template_release", "template_id",
-                                  "template_slots", "instruction")] \
-            != list(own_content):
+        _send.verified_signed_words(
+            safe_notice_id,
+            artifact,
+            rendering_hash,
+            own_content,
+        )
+    except (_send.Unsendable, RecursionError, TypeError):
         return False
     snap_id = artifact.get("snapshot_id")
     try:
@@ -745,7 +945,7 @@ def _is_notice_sendable_for_thaw(
             if type(entry) is not dict:
                 return False
             refs = entry.get("reason_refs", [])
-            if type(refs) not in (list, tuple):
+            if type(refs) is not list and type(refs) is not tuple:
                 return False
             for ref in refs:
                 if type(ref) is not str:
@@ -836,33 +1036,47 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
     # `(999,)`, not None. Without the assertion the cap leg does not
     # skip; it RUNS AGAINST THE WRONG CAMPUS'S COUNT, full and
     # valid-looking. The assertion is the only belt.
-    stamp_thaw = _require_exact_bool(stamp_thaw, label="stamp_thaw")
-    fictional_only = _require_exact_bool(fictional_only, label="fictional_only")
-    return_vetted = _require_exact_bool(return_vetted, label="return_vetted")
-    budget_available = _require_exact_bool(
-        budget_available, label="budget_available"
-    )
-    channels_list: list[str] | None = None
-    if routable_channels is not None:
-        channels_list = sorted(
-            _collect_members(routable_channels, label="routable_channels")
-        )
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     _assert_connection_contract(conn)
-    if dual_control_zone is not None:
-        raise ValueError(
-            "over_cap_send is campus-wide and does not accept dual_control_zone"
-        )
-    if dual_control_now is not None:
-        dual_control_now = _dual_control.validate_clock(dual_control_now)
-    try:
-        notice_id = canonical_notice_id(notice_id)
-    except ValueError as exc:
-        raise EpochStale(str(exc)) from None
     cap_refusal: EpochStale | None = None
     thaw_lease_id: str | None = None
     vetted_delivery_ids: frozenset[str] | None = None
     with conn.transaction(), conn.cursor() as cur:
+        _assert_tx_read_committed(cur)
         assert_session_tenant(cur, tenant_id)
+        stamp_thaw = _require_exact_bool_strict(stamp_thaw, label="stamp_thaw")
+        fictional_only = _require_exact_bool_strict(
+            fictional_only, label="fictional_only"
+        )
+        return_vetted = _require_exact_bool_strict(
+            return_vetted, label="return_vetted"
+        )
+        budget_available = _require_exact_bool_strict(
+            budget_available, label="budget_available"
+        )
+        channels_list: list[str] | None = None
+        if routable_channels is not None:
+            channels_list = _validate_routable_channels(routable_channels)
+        if dual_control_zone is not None:
+            raise ValueError(
+                "over_cap_send is campus-wide and does not accept dual_control_zone"
+            )
+        if dual_control_now is not None:
+            dual_control_now = _validate_exact_utc_datetime(
+                dual_control_now, label="dual_control_now"
+            )
+        if window_clock is not None:
+            window_clock = _validate_exact_utc_datetime(
+                window_clock, label="window_clock"
+            )
+        if due_clock is not None:
+            due_clock = _validate_exact_utc_datetime(due_clock, label="due_clock")
+        try:
+            notice_id = _canonical_pg_uuid(
+                notice_id, field="notice_id", allow_space_pad=True
+            )
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
         # Serialize hold-release/thaw aggregate-cap verification per tenant
         # (#655) so concurrent thaw workers (e.g. a quiet-hours backlog waking
         # up together) cannot burst past E9.2's rolling-window cap.
@@ -1050,23 +1264,75 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     "SELECT o.claimed_epoch->'policy_cap'->>'dual_control_request_id' "
                     "FROM spine.outbox o "
                     "WHERE o.tenant_id = %s "
-                    "  AND o.payload_ref->>'notice_id' = %s "
+                    "  AND o.side_effect_type = 'notice.dispatch' "
+                    f"  AND {_OUTBOX_NOTICE_UUID} = %s::uuid "
                     "  AND o.state IN ('executed', 'acknowledged') "
                     "  AND (o.claimed_epoch->'policy_cap' ? 'dual_control_request_id') "
                     "ORDER BY o.claimed_at DESC NULLS LAST, o.outbox_id DESC LIMIT 1",
-                    (tenant_id, str(notice_id)),
+                    (tenant_id, notice_id),
                 )
                 pinned_row = cur.fetchone()
                 if pinned_row and pinned_row[0]:
                     candidates = [pinned_row[0]]
             return (candidates, False, from_consumed_query)
 
+        should_stamp_memo: bool | None = None
+        notice_sendable_memo: bool | None = None
+        fresh_dc_consumed = False
+        needs_fictional_lock = False
+
+        def _eval_should_stamp(eff_now: datetime | None = None) -> bool:
+            nonlocal should_stamp_memo
+            if should_stamp_memo is not None:
+                return should_stamp_memo
+            val = stamp_thaw and budget_available
+            if val and channels_list is not None:
+                if not channels_list:
+                    val = False
+                else:
+                    eff_due = (
+                        due_clock
+                        if due_clock is not None
+                        else (
+                            eff_now
+                            if eff_now is not None
+                            else effective_window_clock(cur, window_clock)
+                        )
+                    )
+                    cur.execute(
+                        "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
+                        "WHERE tenant_id = %s AND notice_id = %s::uuid "
+                        "AND state = 'queued' "
+                        "AND (deferred_until IS NULL OR deferred_until <= %s) "
+                        "AND channel = ANY(%s))",
+                        (tenant_id, notice_id, eff_due, channels_list),
+                    )
+                    drow = cur.fetchone()
+                    val = bool(drow and drow[0])
+            should_stamp_memo = val
+            return val
+
+        def _eval_notice_sendable() -> bool:
+            nonlocal notice_sendable_memo
+            if notice_sendable_memo is None:
+                notice_sendable_memo = _is_notice_sendable_for_thaw(
+                    cur,
+                    tenant_id=tenant_id,
+                    artifact=artifact,
+                    rendering_hash=rendering_hash,
+                    own_content=own_content,
+                    notice_id=notice_id,
+                )
+            return notice_sendable_memo
+
         def _verify_or_consume_hold_dc(
             candidate_dc_ids: list[str],
             *,
             explicit: bool,
             from_consumed_query: bool,
+            eff_now: datetime | None = None,
         ) -> None:
+            nonlocal fresh_dc_consumed, needs_fictional_lock
             if not srow or srow[0] is None:
                 raise EpochStale(
                     f"notice {notice_id!r} lacks signed audience snapshot "
@@ -1123,12 +1389,12 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                             now=dual_control_now,
                         )
                     else:
-                        # Fresh countersigned hold-release grant: consume once
-                        # inside this transaction so it can never be replayed
-                        # indefinitely across holds, and rolls back if any
-                        # later guard refuses. Pass `now=dual_control_now`
-                        # directly so `clock_timestamp()` is evaluated AFTER
-                        # acquiring locks when `dual_control_now is None` (#3215).
+                        # #3247 + [P1-1]: Compute read-only consumption
+                        # preconditions BEFORE acquiring any DC row/operator/role
+                        # locks, then invoke EITHER `_consume_dual_control_in_tx`
+                        # ONCE directly (zero `FOR SHARE -> FOR UPDATE` upgrade,
+                        # zero duplicate `operators -> operator_roles` lock cycle)
+                        # OR read-only `_require_dual_control_in_tx` ONCE.
                         dc_target, dc_payload = (
                             _dual_control.build_over_cap_send_payload(
                                 notice_id=notice_id,
@@ -1137,29 +1403,47 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                                 zone=None,
                             )
                         )
-                        _dual_control._consume_dual_control_in_tx(
-                            conn,
-                            tenant_id=tenant_id,
-                            request_id=validated_dc_id,
-                            power_kind=_dual_control.POWER_OVER_CAP_SEND,
-                            target_ref=dc_target,
-                            action_payload=dc_payload,
-                            executed_by_ref="dispatch-hold",
-                            now=dual_control_now,
-                            zone=None,
+                        will_consume = (
+                            _eval_should_stamp(eff_now)
+                            and _eval_notice_sendable()
                         )
+                        if will_consume:
+                            _dual_control._consume_dual_control_in_tx(
+                                conn,
+                                tenant_id=tenant_id,
+                                request_id=validated_dc_id,
+                                power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                                target_ref=dc_target,
+                                action_payload=dc_payload,
+                                executed_by_ref="dispatch-hold",
+                                now=dual_control_now,
+                                zone=None,
+                            )
+                            fresh_dc_consumed = True
+                        else:
+                            _dual_control._require_dual_control_in_tx(
+                                conn,
+                                tenant_id=tenant_id,
+                                request_id=validated_dc_id,
+                                power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                                target_ref=dc_target,
+                                action_payload=dc_payload,
+                                now=dual_control_now,
+                                zone=None,
+                            )
+            except _roles.ShieldSeatRefused:
+                raise
             except (ValueError, PermissionError) as exc:
                 raise EpochStale(
                     f"notice {notice_id!r}: over-cap dual-control hold "
                     f"verification refused: {exc}"
                 ) from exc
-            # #2299: lock spine.tenants FOR SHARE inside this transaction
-            # OUTSIDE the ValueError catch above so a fictional-only worker
-            # racing a live cutover raises NotFictional and rolls back BOTH
-            # dual_control_requests ('consumed') and spine.event_staging.
-            if fictional_only:
-                _require_fictional(cur, tenant_id=tenant_id, lock=True)
+            needs_fictional_lock = True
 
+        if freeze_live:
+            raise EpochStale(
+                f"the {freeze_which} send FREEZE is live: a held send does not "
+                "outlive the kill switch")
         if not cand_two_human and single_over_cap:
             dc_candidates, dc_explicit, dc_from_consumed = (
                 _resolve_eff_hold_dc_candidates()
@@ -1176,10 +1460,6 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 from_consumed_query=dc_from_consumed,
             )
             over_cap_dc_verified = True
-        if freeze_live:
-            raise EpochStale(
-                f"the {freeze_which} send FREEZE is live: a held send does not "
-                "outlive the kill switch")
         agg_decision, effective_now = check_windowed_aggregate_cap(
             cur,
             tenant_id=tenant_id,
@@ -1203,6 +1483,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         dc_candidates,
                         explicit=dc_explicit,
                         from_consumed_query=dc_from_consumed,
+                        eff_now=effective_now,
                     )
                 except EpochStale as exc:
                     # Side-Kick R1 [P1-2]: still stamp #655 sticky
@@ -1223,6 +1504,13 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                         dual_control_authorized=True,
                     )
         if not agg_decision.allowed:
+            if fresh_dc_consumed:
+                # Roll back fresh DC consumption inside the tx rather than
+                # committing a consumed grant beside a refusal.
+                raise AggregateCapExceeded(
+                    agg_decision.reason or "rolling-window aggregate cap exceeded",
+                    decision=agg_decision,
+                )
             if should_stamp_aggregate_cap_hold(agg_decision):
                 stamp_aggregate_cap_hold(
                     cur,
@@ -1233,8 +1521,7 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     approval_id=str(approval_id) if approval_id else None,
                     expected_state="queued_hold",
                 )
-                if fictional_only:
-                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                needs_fictional_lock = True
             if dc_hold_exc is not None:
                 cap_refusal = dc_hold_exc
             else:
@@ -1249,34 +1536,13 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                 if (effective_two_human or cand_harm_correction)
                 else agg_decision.vetted_delivery_ids
             )
-            should_stamp = stamp_thaw and budget_available
-            if should_stamp and channels_list is not None:
-                if not channels_list:
-                    should_stamp = False
-                else:
-                    eff_due = (
-                        _require_aware_utc(due_clock, label="due_clock")
-                        if due_clock is not None
-                        else effective_now
-                    )
-                    cur.execute(
-                        "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections "
-                        "WHERE tenant_id = %s AND notice_id = %s::uuid "
-                        "AND state = 'queued' "
-                        "AND (deferred_until IS NULL OR deferred_until <= %s) "
-                        "AND channel = ANY(%s))",
-                        (tenant_id, notice_id, eff_due, channels_list),
-                    )
-                    drow = cur.fetchone()
-                    should_stamp = bool(drow and drow[0])
-            if (should_stamp and not effective_two_human and not cand_harm_correction
-                    and _is_notice_sendable_for_thaw(
-                        cur,
-                        tenant_id=tenant_id,
-                        artifact=artifact,
-                        rendering_hash=rendering_hash,
-                        own_content=own_content,
-                    )):
+            should_stamp = _eval_should_stamp(effective_now)
+            if (
+                should_stamp
+                and not effective_two_human
+                and not cand_harm_correction
+                and _eval_notice_sendable()
+            ):
                 thaw_lease_id = stamp_notice_thaw(
                     cur,
                     tenant_id=tenant_id,
@@ -1285,8 +1551,12 @@ def verify_hold_epoch(conn, *, tenant_id: str, notice_id: str,
                     window_seconds=window_seconds,
                     vetted_delivery_ids=vetted_delivery_ids,
                 )
-                if fictional_only:
-                    _require_fictional(cur, tenant_id=tenant_id, lock=True)
+                needs_fictional_lock = True
+        # #2299 + [P1-1]: acquire `spine.tenants FOR SHARE` strictly LAST in
+        # the transaction (after all DC locks and outbox writes) so a live
+        # cutover raises `NotFictional` and rolls back the whole transaction.
+        if fictional_only and needs_fictional_lock:
+            _require_fictional(cur, tenant_id=tenant_id, lock=True)
     if cap_refusal is not None:
         raise cap_refusal
     if return_vetted:
@@ -1302,14 +1572,26 @@ def renew_notice_thaw(conn, *, tenant_id: str, notice_id: str, lease_id: str,
                       fictional_only: bool = False) -> None:
     """Renew an active thaw lease mid-drive, or re-verify the rolling
     aggregate cap fail-closed if the lease lapsed (#655)."""
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     _assert_connection_contract(conn)
-    try:
-        notice_id = canonical_notice_id(notice_id)
-    except ValueError as exc:
-        raise EpochStale(str(exc)) from None
     cap_refusal: AggregateCapExceeded | None = None
     with conn.transaction(), conn.cursor() as cur:
+        _assert_tx_read_committed(cur)
         assert_session_tenant(cur, tenant_id)
+        fictional_only = _require_exact_bool_strict(
+            fictional_only, label="fictional_only"
+        )
+        if window_clock is not None:
+            window_clock = _validate_exact_utc_datetime(
+                window_clock, label="window_clock"
+            )
+        _validate_lease_id(lease_id, allow_none=False)
+        try:
+            notice_id = _canonical_pg_uuid(
+                notice_id, field="notice_id", allow_space_pad=True
+            )
+        except ValueError as exc:
+            raise EpochStale(str(exc)) from None
         lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         cap_refusal = renew_notice_thaw_cur(
             cur,
@@ -1337,20 +1619,19 @@ def clear_notice_thaw(conn, *, tenant_id: str, notice_id: str,
     `TransactionStatus.UNKNOWN` (the bounded `THAW_LEASE_SECONDS` lease
     expires automatically) so cleanup never masks an `OperationalError`.
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     if lease_id is None:
         return
-    _validate_lease_id(lease_id, allow_none=False)
-    if (getattr(conn, "closed", False)
+    if (getattr(conn, "closed", False) is True
             or getattr(getattr(conn, "info", None), "transaction_status", None)
-            == psycopg.pq.TransactionStatus.UNKNOWN):
+            is psycopg.pq.TransactionStatus.UNKNOWN):
         return
     _assert_connection_contract(conn)
-    try:
-        notice_id = canonical_notice_id(notice_id)
-    except ValueError:
-        return
     with conn.transaction(), conn.cursor() as cur:
+        _assert_tx_read_committed(cur)
         assert_session_tenant(cur, tenant_id)
+        _validate_lease_id(lease_id, allow_none=False)
+        notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
         lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         _clear_notice_thaw_cur(
             cur,
@@ -1448,8 +1729,19 @@ def _stamp_aggregate_cap_hold_on_epoch_stale(
     Never masks the original exception (except `NotFictional` when
     `fictional_only=True` races a live cutover, which rolls back the stamp).
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     with conn.transaction(), conn.cursor() as cur:
+        _assert_tx_read_committed(cur)
         assert_session_tenant(cur, tenant_id)
+        fictional_only = _require_exact_bool_strict(
+            fictional_only, label="fictional_only"
+        )
+        if window_clock is not None:
+            window_clock = _validate_exact_utc_datetime(
+                window_clock, label="window_clock"
+            )
+        notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
+        outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
         lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
         cur.execute(
             "SELECT state, approval_id, "
@@ -1524,15 +1816,36 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
     claimant + expiry + epoch together, so the pin is not optional here
     — the database refuses a claim without one.
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     _assert_connection_contract(conn)
-    if dual_control_zone is not None:
-        raise ValueError(
-            "over_cap_send is campus-wide and does not accept dual_control_zone"
-        )
-    if dual_control_now is not None:
-        dual_control_now = _dual_control.validate_clock(dual_control_now)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        fictional_only = _require_exact_bool_strict(
+            fictional_only, label="fictional_only"
+        )
+        if dual_control_zone is not None:
+            raise ValueError(
+                "over_cap_send is campus-wide and does not accept dual_control_zone"
+            )
+        if dual_control_now is not None:
+            dual_control_now = _validate_exact_utc_datetime(
+                dual_control_now, label="dual_control_now"
+            )
+        if window_clock is not None:
+            window_clock = _validate_exact_utc_datetime(
+                window_clock, label="window_clock"
+            )
+        outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+        if type(lease_seconds) is not int:
+            raise ValueError("lease_seconds must be an exact int")
+        _dual_control._resolve_executor_actor(
+            conn,
+            tenant_id=tenant_id,
+            executor=claimant,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            require_human=False,
+            lock_roles=False,
+        )
         cur.execute("SELECT payload_ref FROM spine.outbox WHERE "
                     "tenant_id = %s AND outbox_id = %s",
                     (tenant_id, outbox_id))
@@ -1560,6 +1873,7 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         recheck_allowed = False
         fresh_refusal: EpochStale | None = None
         with conn.transaction(), conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
             assert_session_tenant(cur, tenant_id)
             lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
             cur.execute(
@@ -1662,8 +1976,17 @@ def claim_for_send(conn, *, tenant_id: str, outbox_id: str, claimant: str,
         # in one transaction so a concurrent synthetic -> live cutover rolls back
         # the claim and leaves the outbox row `pending`.
         with conn.transaction(), conn.cursor() as cur:
+            _assert_tx_read_committed(cur)
             assert_session_tenant(cur, tenant_id)
             lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
+            _dual_control._resolve_executor_actor(
+                conn,
+                tenant_id=tenant_id,
+                executor=claimant,
+                power_kind=_dual_control.POWER_OVER_CAP_SEND,
+                require_human=False,
+                lock_roles=True,
+            )
             cur.execute(
                 "SELECT state, approval_id FROM spine.notices "
                 "WHERE tenant_id = %s AND notice_id = %s",
@@ -1788,6 +2111,12 @@ def _has_valid_unpinned_over_cap_grant_in_tx(
     the caller's active `READ COMMITTED` transaction (without consuming it)."""
     if dual_control_request_id is None:
         return False
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
+    notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
+    if dual_control_now is not None:
+        dual_control_now = _validate_exact_utc_datetime(
+            dual_control_now, label="dual_control_now"
+        )
     try:
         canon_dc_id = _dual_control.validate_request_id(dual_control_request_id)
     except ValueError:
@@ -1796,10 +2125,14 @@ def _has_valid_unpinned_over_cap_grant_in_tx(
         "SELECT s.recipient_count, a.rendering_hash "
         "FROM spine.notices n "
         "JOIN spine.approvals a "
-        "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+        "  ON a.tenant_id = n.tenant_id "
+        " AND a.card_id = n.card_id "
+        " AND a.approval_id = n.approval_id "
         "JOIN spine.impact_snapshots s "
         "  ON s.tenant_id = n.tenant_id "
-        " AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
+        " AND s.card_id = n.card_id "
+        " AND s.harm_correction = n.harm_correction "
+        f" AND s.snapshot_id = {_SNAPSHOT_UUID} "
         "WHERE n.tenant_id = %s AND n.notice_id = %s",
         (tenant_id, notice_id),
     )
@@ -1823,6 +2156,8 @@ def _has_valid_unpinned_over_cap_grant_in_tx(
             now=dual_control_now,
             zone=None,
         )
+    except _roles.ShieldSeatRefused:
+        raise
     except (ValueError, PermissionError):
         return False
     return True
@@ -1840,15 +2175,28 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     live claim ownership, and epoch equality (recording any durable Gate-6
     aggregate-cap hold and releasing on `EpochStale`), and returns
     `(notice_id, now_epoch)`."""
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     _assert_connection_contract(conn)
-    if dual_control_zone is not None:
-        raise ValueError(
-            "over_cap_send is campus-wide and does not accept dual_control_zone"
-        )
-    if dual_control_now is not None:
-        dual_control_now = _dual_control.validate_clock(dual_control_now)
     with conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        fictional_only = _require_exact_bool_strict(
+            fictional_only, label="fictional_only"
+        )
+        if dual_control_zone is not None:
+            raise ValueError(
+                "over_cap_send is campus-wide and does not accept dual_control_zone"
+            )
+        if dual_control_now is not None:
+            dual_control_now = _validate_exact_utc_datetime(
+                dual_control_now, label="dual_control_now"
+            )
+        if window_clock is not None:
+            window_clock = _validate_exact_utc_datetime(
+                window_clock, label="window_clock"
+            )
+        outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+        if type(claimant) is not str or not claimant:
+            raise ValueError("claimant must be a non-empty exact str")
         cur.execute("SELECT payload_ref, claimed_epoch, state, claimant "
                     "FROM spine.outbox WHERE tenant_id = %s AND "
                     "outbox_id = %s", (tenant_id, outbox_id))
@@ -1922,6 +2270,7 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
         fresh_refusal: EpochStale | None = None
         try:
             with conn.transaction(), conn.cursor() as cur:
+                _assert_tx_read_committed(cur)
                 assert_session_tenant(cur, tenant_id)
                 lock_tenant_aggregate_cap(cur, tenant_id=tenant_id)
                 cur.execute(
@@ -2002,7 +2351,7 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                                 or "rolling-window aggregate cap exceeded",
                                 decision=fresh_dec,
                             )
-        except (EpochStale, NotFictional):
+        except (EpochStale, NotFictional, _roles.ShieldSeatRefused, PermissionError):
             _release(conn, tenant_id, outbox_id, claimant)
             raise
         if fresh_refusal is not None:
@@ -2014,10 +2363,10 @@ def prepare_proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                     conn, tenant_id=tenant_id, notice_id=notice_id,
                     **epoch_kwargs
                 )
-            except EpochStale:
+            except (EpochStale, _roles.ShieldSeatRefused, PermissionError):
                 _release(conn, tenant_id, outbox_id, claimant)
                 raise
-    except EpochStale:
+    except (EpochStale, _roles.ShieldSeatRefused, PermissionError):
         _release(conn, tenant_id, outbox_id, claimant)
         raise
     if _canonical(now_epoch) != _canonical(pinned):
@@ -2048,9 +2397,28 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
     before raising. Raises `EpochStale` if the policy row is invalid or the
     fence does not match; the caller rolls back and calls `_release()` outside
     the transaction."""
-    if dual_control_now is not None:
-        dual_control_now = _dual_control.validate_clock(dual_control_now)
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
+    _assert_in_read_committed_tx(cur)
     assert_session_tenant(cur, tenant_id)
+    fictional_only = _require_exact_bool_strict(
+        fictional_only, label="fictional_only"
+    )
+    if dual_control_now is not None:
+        dual_control_now = _validate_exact_utc_datetime(
+            dual_control_now, label="dual_control_now"
+        )
+    if window_clock is not None:
+        window_clock = _validate_exact_utc_datetime(
+            window_clock, label="window_clock"
+        )
+    outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+    notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
+    if type(claimant) is not str or not claimant:
+        raise ValueError("claimant must be a non-empty exact str")
+    if pinned_approval_id is not None:
+        pinned_approval_id = _canonical_pg_uuid(
+            pinned_approval_id, field="pinned_approval_id"
+        )
     # Per-tenant serialization inside the DB transaction (#655):
     # two concurrent workers racing on two sibling notices cannot both
     # pass the rolling-window aggregate cap.
@@ -2136,10 +2504,14 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
             "SELECT s.recipient_count, a.rendering_hash "
             "FROM spine.notices n "
             "JOIN spine.approvals a "
-            "  ON a.tenant_id = n.tenant_id AND a.approval_id = n.approval_id "
+            "  ON a.tenant_id = n.tenant_id "
+            " AND a.card_id = n.card_id "
+            " AND a.approval_id = n.approval_id "
             "JOIN spine.impact_snapshots s "
             "  ON s.tenant_id = n.tenant_id "
-            " AND s.snapshot_id::text = a.artifact->>'snapshot_id' "
+            " AND s.card_id = n.card_id "
+            " AND s.harm_correction = n.harm_correction "
+            f" AND s.snapshot_id = {_SNAPSHOT_UUID} "
             "WHERE n.tenant_id = %s AND n.notice_id = %s",
             (tenant_id, notice_id),
         )
@@ -2170,11 +2542,28 @@ def proceed_to_wire_in_tx(cur, *, tenant_id: str, outbox_id: str,
                 now=dual_control_now,
                 zone=None,
             )
+        except _roles.ShieldSeatRefused:
+            raise
         except (ValueError, PermissionError) as exc:
             raise EpochStale(
                 f"over-cap dual-control consumption refused before wire: {exc}"
             ) from exc
         dc_by = consumed_dc.consumed_by_ref
+    else:
+        # #3247 (Side-Kick R1 [P1-2]): Enforce Ruling-140 shield-seat exclusion
+        # and active-operator status unconditionally at the wire even when
+        # `pinned_dc_id is None` (under-cap or two-human notices), strictly in
+        # acyclic lock order (`advisory_lock -> operators FOR SHARE ->
+        # LOCK TABLE operator_roles IN SHARE MODE -> outbox -> cards -> notices
+        # -> tenants`).
+        _dual_control._resolve_executor_actor(
+            cur.connection,
+            tenant_id=tenant_id,
+            executor=claimant,
+            power_kind=_dual_control.POWER_OVER_CAP_SEND,
+            require_human=False,
+            lock_roles=True,
+        )
 
     # **THE FIRST VERSION OF THIS "FENCE" DID NOT FENCE, AND ITS OWN
     # WITNESS CAUGHT IT.** It put the RECOMPUTED epoch in the WHERE
@@ -2447,12 +2836,34 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
     this repo, which is exactly why "zero provider calls" is trivially
     true here and must NOT be reported as AC-2's worker-race leg met.
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
+    _assert_connection_contract(conn)
+    with conn.cursor() as cur:
+        assert_session_tenant(cur, tenant_id)
+    fictional_only = _require_exact_bool_strict(
+        fictional_only, label="fictional_only"
+    )
+    if dual_control_zone is not None:
+        raise ValueError(
+            "over_cap_send is campus-wide and does not accept dual_control_zone"
+        )
+    if dual_control_now is not None:
+        dual_control_now = _validate_exact_utc_datetime(
+            dual_control_now, label="dual_control_now"
+        )
+    if window_clock is not None:
+        window_clock = _validate_exact_utc_datetime(
+            window_clock, label="window_clock"
+        )
+    outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+    if type(claimant) is not str or not claimant:
+        raise ValueError("claimant must be a non-empty exact str")
     notice_id, now_epoch = prepare_proceed_to_wire(
         conn, tenant_id=tenant_id, outbox_id=outbox_id, claimant=claimant,
         window_clock=window_clock, fictional_only=fictional_only,
         dual_control_request_id=dual_control_request_id,
         dual_control_now=dual_control_now,
-        dual_control_zone=dual_control_zone)
+        dual_control_zone=None)
     pinned_approval_id = (
         now_epoch.get("approval", {}).get("approval_id")
         if isinstance(now_epoch, dict)
@@ -2488,7 +2899,7 @@ def proceed_to_wire(conn, *, tenant_id: str, outbox_id: str,
                          if dual_control_request_id is not None else {})))
             if cap_refusal is None and fictional_only:
                 _require_fictional(cur, tenant_id=tenant_id, lock=True)
-    except (EpochStale, NotFictional):
+    except (EpochStale, NotFictional, _roles.ShieldSeatRefused, PermissionError):
         _release(conn, tenant_id, outbox_id, claimant)
         raise
     if cap_refusal is not None:
@@ -2504,6 +2915,10 @@ def _release(conn, tenant_id: str, outbox_id: str, claimant: str) -> None:
     rather than being dropped (which would lose a send) or left claimed
     (which would wait out a lease for nothing).
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
+    outbox_id = _canonical_pg_uuid(outbox_id, field="outbox_id")
+    if type(claimant) is not str or not claimant:
+        raise ValueError("claimant must be a non-empty exact str")
     with conn.cursor() as cur:
         cur.execute(
             "UPDATE spine.outbox SET state = 'pending', claimant = NULL, "
@@ -2548,7 +2963,11 @@ def verify_epoch_on_cursor(
          reads (`global_send_freeze`, `blast_radius_cap`,
          `fallback_cascade_window`, `quiet_hours`).
     """
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     assert_session_tenant(cur, tenant_id)
+    if now_utc is not None:
+        now_utc = _validate_exact_utc_datetime(now_utc, label="now_utc")
+    notice_id = _canonical_pg_uuid(notice_id, field="notice_id")
     cur.execute(
         "SELECT n.state, n.card_id, n.approval_id, n.urgency, "
         "       n.safety_adjacent, n.harm_correction, n.expiry, "
@@ -2822,6 +3241,7 @@ def evaluate_serious_event_posture(
         evaluate_notice_dispatch_posture,
     )
 
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     _assert_connection_contract(conn)
     return evaluate_notice_dispatch_posture(
         conn,
@@ -2851,6 +3271,7 @@ def prioritize_pending_dispatches(
         order_pending_outbox_items,
     )
 
+    tenant_id = _canonical_pg_uuid(tenant_id, field="tenant_id")
     _assert_connection_contract(conn)
     cap = (
         ORDINARY_MAX_PER_BEAT
