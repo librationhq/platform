@@ -672,20 +672,47 @@ class Contested(_Campus):
         # so omitted or blank human `_actor` quarantines while explicit
         # `system_job` worker seals still fold per P-5) and 6 mixed, so the
         # contested act kinds staged on her card move 33 -> 34 (38 + 6 - 5 - 3 - 2).
+        # RE-MEASURED 2026-12-16 (#3408): 39 refusing (`redirect.handoff_progress`
+        # from 0127 SQL seated in `HUMAN_ACT_LITERALS` so omitted or blank/ZWSP
+        # human `_actor` quarantines while explicit `system_job` worker seals
+        # fold faithfully per P-5) and 6 mixed, so contested act kinds staged
+        # on her card move 34 -> 35 (39 + 6 - 5 - 3 - 2).
         self.assertEqual(
             (len(HUMAN_ACT_LITERALS), len(census.MIXED_ACTOR_LITERALS),
              len(census._CARD_FREE_HUMAN_ACTS), len(MEMBER_ACT_LITERALS),
              len(READ_ACCESS_ACTS), len(kinds), len(ROW_ONLY_SEAT_ACTS)),
-            (38, 6, 5, 3, 2, 34, 2), "the census moved: count it again")
+            (39, 6, 5, 3, 2, 35, 2), "the census moved: count it again")
         self.assertEqual([t for t, _c, _m in ROW_ONLY_SEAT_ACTS],
                          ["spine.escalation_tasks", "spine.assignment_states"])
         self._on_call(OPS)
         for literal in kinds:
             with self.subTest(literal=literal):
                 mine = self._report(f"c10-{literal}")
-                self._stage_act(mine["card_id"], literal,
-                                census._HUMAN_ACT_PAYLOADS.get(literal, {}),
-                                {"type": "human", "ref": OPS})
+                if literal == "redirect.handoff_progress":
+                    # 0127's ENABLE ALWAYS `eh_staging_guard` refuses raw
+                    # uncaptured inserts; stage OPS's real human `owner_claimed`
+                    # transition through the console handoff claim route.
+                    episode_id = str(
+                        self._q(
+                            "INSERT INTO spine.emergency_handoffs "
+                            "(tenant_id, card_id) VALUES (%s, %s) "
+                            "RETURNING episode_id",
+                            T1, mine["card_id"],
+                        )[0][0]
+                    )
+                    self._sign_in(OPS)
+                    claimed = self.client.post(
+                        f"/api/console/emergency-handoffs/{episode_id}/claim",
+                        json={
+                            "request_id": str(uuid.uuid4()),
+                            "reason": "Fictional C10 owner claim.",
+                        },
+                    )
+                    self.assertEqual(claimed.status_code, 200, claimed.text)
+                else:
+                    self._stage_act(mine["card_id"], literal,
+                                    census._HUMAN_ACT_PAYLOADS.get(literal, {}),
+                                    {"type": "human", "ref": OPS})
                 contest = self._contest(mine)
                 self.assertEqual(self._row(contest["appeal_id"])[1], OKAFOR,
                                  f"a seat's {literal} on her card did not "

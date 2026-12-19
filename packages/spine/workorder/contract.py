@@ -293,7 +293,7 @@ DIVERGENT_STATUS = ("canceled", "merged", "reassigned")
 #: poll-to-track finds both moved. Their record wins WO fields; ours
 #: wins the card's tracks. Divergence outside this map seals
 #: `workorder.conflict_detected` and raises an operator task.
-CONFLICT_MATRIX = {
+CONFLICT_MATRIX = MappingProxyType({
     "status":   "theirs",
     "assignee": "theirs",
     "close":    "theirs",
@@ -301,7 +301,7 @@ CONFLICT_MATRIX = {
     "impact":       "card",
     "notification": "card",
     "verification": "card",
-}
+})
 
 
 class WorkOrderPort(Protocol):
@@ -530,10 +530,14 @@ def idempotency_key(tenant_id: str, card_id: str, generation: int = 0) -> str:
     (every retry of THIS create collapses at the vendor), unique across
     lifecycles (a re-draft after close is a NEW correlation, which is
     what a vendor must see)."""
-    if type(tenant_id) is not str:
-        raise ValueError("tenant_id must be exact str")
-    if type(card_id) is not str:
-        raise ValueError("card_id must be exact str")
+    if type(tenant_id) is not str or not _NAME.match(tenant_id) or ":" in tenant_id:
+        raise ValueError(
+            "tenant_id must be a non-empty name-shaped exact str without ':'"
+        )
+    if type(card_id) is not str or not _NAME.match(card_id) or ":" in card_id:
+        raise ValueError(
+            "card_id must be a non-empty name-shaped exact str without ':'"
+        )
     if type(generation) is not int or generation < 0:
         raise ValueError("generation must be a non-negative exact int")
     return f"{tenant_id}:{card_id}:{CONTRACT_VERSION}:g{generation}"
