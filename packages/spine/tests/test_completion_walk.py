@@ -1311,17 +1311,21 @@ class CompletionWalk(unittest.TestCase):
         self.assertEqual(dict(self.member.cookies), {})
 
     def test_01_the_screens_the_result_names_are_the_ones_on_main(self):
-        """What each screen CALLS, parsed from its code with its comments
-        removed (`walk_case.screen_calls`), never a substring of its text;
-        every call put to the running app's own route matching."""
+        """What each screen CALLS, verified through TypeScript's real AST under
+        a strict positive subset (`walk_case.screen_calls_many`), never a
+        substring of its text; every call put to the running app's own route
+        matching."""
         src = case.REPO / "web" / "src"
         self.assertTrue(src.is_dir(), f"{src} is not in this tree")
-        calls = {}
-        for path in src.rglob("*.ts*"):
-            if ".test." not in path.name and ".fixture." not in path.name:
-                calls[str(path.relative_to(case.REPO))] = {
-                    f"{m} {t}" for m, t in case.screen_calls(
-                        path.read_text(encoding="utf-8"))}
+        sources = {
+            str(path.relative_to(case.REPO)): path.read_text(encoding="utf-8")
+            for path in sorted(src.rglob("*.ts*"))
+            if ".test." not in path.name and ".fixture." not in path.name
+        }
+        calls = {
+            rel: {f"{m} {t}" for m, t in found}
+            for rel, found in case.screen_calls_many(sources).items()
+        }
         named = {e[2] for entries in SCREENS.values() for e in entries
                  if e[0] == "web"}
         # a screen the walk names calls no route the app does not have
