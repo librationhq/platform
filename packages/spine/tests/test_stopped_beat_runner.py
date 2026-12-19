@@ -397,3 +397,186 @@ class StoppedBeatRunner(unittest.TestCase):
         self.assertFalse(any("sends_frozen" in s for s in sqls), sqls)
         validated = posture.BeatAlarm.model_validate(alarm.model_dump())
         self.assertEqual(validated.delivery, "no_delivery_attempt")
+
+    def test_read_beat_alarm_autocommit_idle_uses_repeatable_read_snapshot(self):
+        """R3 B1: autocommit=True IDLE callers (console_api._conn()) enter
+        conn.transaction() + REPEATABLE READ, READ ONLY so concurrent delivery
+        and freeze flips never tear BeatAlarm."""
+        from types import SimpleNamespace
+        from packages.spine.console import posture
+
+        looked_at = datetime(2026, 11, 4, 0, 5, tzinfo=timezone.utc)
+        sent_at = datetime(2026, 11, 4, 0, 1, tzinfo=timezone.utc)
+        page_id = "cccccccc-0000-4000-8000-000000000099"
+        world = {"attempt": None, "frozen_campus": False}
+        snap = {}
+        executed = []
+        tx_entries = []
+
+        class _Tx:
+            def __enter__(self):
+                tx_entries.append(1)
+                return self
+
+            def __exit__(self, *_exc):
+                snap.clear()
+                return False
+
+        class _Cur:
+            def __init__(self):
+                self._row = None
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_exc):
+                return False
+
+            def execute(self, sql, params=None):
+                s = " ".join(str(sql).split())
+                executed.append(s)
+                if "REPEATABLE READ, READ ONLY" in s:
+                    snap.update(world)
+                    self._row = None
+                    return
+                view = snap if snap else world
+                if "observer_looked_at" in s:
+                    self._row = (looked_at,)
+                elif "FROM spine.pages" in s:
+                    self._row = (page_id, sent_at, None, None)
+                elif "spine.page_delivery_attempts" in s:
+                    self._row = view["attempt"]
+                    # Mutate live world after attempts read; RR snapshot must hide it.
+                    world["attempt"] = ("accepted", "r-okafor")
+                    world["frozen_campus"] = True
+                elif "spine.page_deliveries" in s:
+                    self._row = None
+                elif "spine.oncall_roster" in s and "spine.operators" in s:
+                    self._row = (1,)
+                elif "global_send_freeze" in s:
+                    self._row = (False, view["frozen_campus"])
+
+            def fetchone(self):
+                return self._row
+
+        conn = SimpleNamespace(
+            closed=False,
+            autocommit=True,
+            info=SimpleNamespace(transaction_status=psycopg.pq.TransactionStatus.IDLE),
+            transaction=lambda: _Tx(),
+            cursor=lambda: _Cur(),
+        )
+        with patch.object(posture, "assert_session_tenant"):
+            alarm = posture.read_beat_alarm(conn, tenant_id=FICTIONAL_TENANT)
+        self.assertEqual(len(tx_entries), 1)
+        self.assertIn("REPEATABLE READ, READ ONLY", executed[0])
+        self.assertEqual(alarm.delivery, "not_yet_delivered")
+        self.assertIsNone(alarm.hold_scope)
+
+    def test_read_beat_alarm_intrans_uses_single_atomic_cte_and_b2_eligibility(self):
+        """R3 B1+B2: INTRANS callers execute ONE atomic CTE without nesting a
+        transaction; both IDLE and INTRANS report manual_required and
+        #3159-ineligible roster seats honestly."""
+        from types import SimpleNamespace
+        from packages.spine.console import posture
+
+        looked_at = datetime(2026, 11, 4, 0, 5, tzinfo=timezone.utc)
+        sent_at = datetime(2026, 11, 4, 0, 1, tzinfo=timezone.utc)
+        page_id = "cccccccc-0000-4000-8000-000000000099"
+
+        cases = [
+            # (attempt_state, seat, phase, eligible, fg, fc, expected_delivery, expected_scope)
+            (None, None, "manual_required", False, False, False, "manual_required", None),
+            (None, None, None, False, False, False, "no_seat_set", None),
+            (None, None, None, True, False, True, "held_by_send_freeze", "campus"),
+            (None, None, None, True, False, False, "not_yet_delivered", None),
+            ("accepted", "r-okafor", None, True, False, False, "handed_to_wire", None),
+        ]
+        for st, seat, phase, elig, fg, fc, exp_deliv, exp_scope in cases:
+            executed = []
+            tx_called = []
+
+            class _Cur:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_exc):
+                    return False
+
+                def execute(self, sql, params=None):
+                    executed.append(" ".join(str(sql).split()))
+
+                def fetchone(self):
+                    return (looked_at, page_id, sent_at, None, None,
+                            st, seat, phase, elig, fg, fc)
+
+            conn = SimpleNamespace(
+                closed=False,
+                autocommit=False,
+                info=SimpleNamespace(transaction_status=psycopg.pq.TransactionStatus.INTRANS),
+                transaction=lambda: tx_called.append(1),
+                cursor=lambda: _Cur(),
+            )
+            with patch.object(posture, "assert_session_tenant"):
+                alarm = posture.read_beat_alarm(conn, tenant_id=FICTIONAL_TENANT)
+            self.assertEqual(tx_called, [])
+            self.assertEqual(len(executed), 1)
+            self.assertIn("spine.page_delivery_attempts", executed[0])
+            self.assertIn("spine.page_deliveries", executed[0])
+            self.assertIn("spine.operators", executed[0])
+            self.assertIn("global_send_freeze", executed[0])
+            self.assertEqual(alarm.delivery, exp_deliv)
+            self.assertEqual(alarm.hold_scope, exp_scope)
+            validated = posture.BeatAlarm.model_validate(alarm.model_dump())
+            self.assertEqual(validated.delivery, exp_deliv)
+
+        # IDLE path B2: manual_required suppresses not_yet_delivered; ineligible seat -> no_seat_set.
+        for phase, has_elig, exp_deliv in (
+            ("manual_required", False, "manual_required"),
+            (None, False, "no_seat_set"),
+        ):
+            class _IdleTx:
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_exc):
+                    return False
+
+            class _IdleCur:
+                def __init__(self):
+                    self._row = None
+
+                def __enter__(self):
+                    return self
+
+                def __exit__(self, *_exc):
+                    return False
+
+                def execute(self, sql, params=None):
+                    s = " ".join(str(sql).split())
+                    if "observer_looked_at" in s:
+                        self._row = (looked_at,)
+                    elif "FROM spine.pages" in s:
+                        self._row = (page_id, sent_at, None, None)
+                    elif "spine.page_delivery_attempts" in s:
+                        self._row = None
+                    elif "spine.page_deliveries" in s:
+                        self._row = (phase,) if phase else None
+                    elif "spine.oncall_roster" in s and "spine.operators" in s:
+                        self._row = (1,) if has_elig else None
+                    elif "global_send_freeze" in s:
+                        self._row = (False, False)
+
+                def fetchone(self):
+                    return self._row
+
+            conn = SimpleNamespace(
+                closed=False,
+                autocommit=False,
+                info=SimpleNamespace(transaction_status=psycopg.pq.TransactionStatus.IDLE),
+                transaction=lambda: _IdleTx(),
+                cursor=lambda: _IdleCur(),
+            )
+            with patch.object(posture, "assert_session_tenant"):
+                alarm = posture.read_beat_alarm(conn, tenant_id=FICTIONAL_TENANT)
+            self.assertEqual(alarm.delivery, exp_deliv)

@@ -2777,4 +2777,95 @@ describe('the stopped-beat alarm (0163) — a DRAFT sentence from the page row, 
     expect(screen.queryByText('Beat alarm')).toBeNull()
     expect(screen.getByText('Last beat')).toBeTruthy()
   })
+
+  it('says MANUAL FOLLOW-UP REQUIRED when automated SMS delivery was suppressed',
+     async () => {
+    await withAlarm(alarm({ delivery: 'manual_required', seat_ref: null }))
+    expect((await said('Beat alarm')).textContent).toBe(
+      'Stopped-beat page raised 4m ago; manual follow-up required; not yet acknowledged.',
+    )
+  })
+
+  it('ADMITS malformed truthy 200 payloads as could not read (never silent calm)',
+     async () => {
+    for (const badBody of [[], {}, 'ok', 42, { ...alarm(), page_id: 123 }]) {
+      cleanup()
+      vi.restoreAllMocks()
+      await withFailedAlarm(() => jsonResponse(badBody))
+      await admits()
+    }
+  })
+
+  it('re-reads /api/console/beat-alarm when Dispatch acknowledges a stopped_beat page',
+     async () => {
+    const pageId = 'cccccccc-0000-4000-8000-000000000021'
+    const raisedAt = new Date(Date.now() - 4 * 60000).toISOString()
+    const ackDeadline = new Date(Date.now() + 26 * 60000).toISOString()
+    let acked = false
+    let beatAlarmReads = 0
+    mockConsole({ posture })
+    const spy = vi.mocked(globalThis.fetch)
+    const base = spy.getMockImplementation()!
+    spy.mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input
+        : input instanceof URL ? input.href : input.url
+      const method = (init?.method || 'GET').toUpperCase()
+      if (url.includes('/beat-alarm')) {
+        beatAlarmReads += 1
+        return Promise.resolve(jsonResponse(alarm({
+          page_id: pageId,
+          raised_at: raisedAt,
+          delivery: 'handed_to_wire',
+          seat_ref: 'dean-rivera',
+          acknowledged_by: acked ? 'dean-rivera' : null,
+          acknowledged_at: acked ? new Date().toISOString() : null,
+        })))
+      }
+      if (url.includes(`/api/console/pages/${pageId}/acknowledge`) && method === 'POST') {
+        acked = true
+        return Promise.resolve(jsonResponse({
+          page_id: pageId,
+          acknowledged_by: 'dean-rivera',
+          acknowledged_at: new Date().toISOString(),
+        }))
+      }
+      if (url.includes('/api/console/dispatch')) {
+        return Promise.resolve(jsonResponse({
+          pages: acked ? [] : [{
+            page_id: pageId,
+            subject_kind: 'stopped_beat',
+            subject_id: 'eeeeeeee-0000-4000-8000-000000000021',
+            card_id: null,
+            contact_ref: 'dean-rivera',
+            channel: 'seam',
+            sent_at: raisedAt,
+            ack_deadline: ackDeadline,
+            stale_sealed_at: null,
+            phase: null,
+            escalated_at: null,
+            backup_deadline: null,
+            manual_required_at: null,
+            manual_recorded: false,
+            addressed_to_me: true,
+          }],
+          assignments: [],
+          follow_ups: [],
+        }))
+      }
+      return base(input, init)
+    })
+    await at('/console')
+    await waitFor(() => {
+      expect(screen.getByText('stopped_beat')).toBeTruthy()
+      expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
+        .toContain('not yet acknowledged.')
+    })
+    fireEvent.pointerDown(screen.getByRole('button', { name: /acknowledge/i }))
+    await waitFor(() => {
+      expect(acked).toBe(true)
+      expect(beatAlarmReads).toBeGreaterThanOrEqual(2)
+      expect(screen.getByText('Beat alarm').closest('.kv')!.querySelector('.v')!.textContent)
+        .toContain('acknowledged by dean-rivera.')
+    }, { timeout: 5000 })
+  }, 15000)
 })

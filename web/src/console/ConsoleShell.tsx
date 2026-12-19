@@ -533,6 +533,7 @@ type BeatAlarm = {
   raised_at: string | null
   delivery: string | null
   seat_ref: string | null
+  hold_scope?: string | null
   acknowledged_by: string | null
   acknowledged_at: string | null
   observer_looked_at: string | null
@@ -545,6 +546,7 @@ const ALARM_DELIVERY: Record<string, (seat: string | null) => string> = {
   unknown: (seat) => `delivery to seat ${seat} is unknown`,
   in_flight: (seat) => `being sent to seat ${seat}`,
   held_by_send_freeze: () => 'held by the send freeze',
+  manual_required: () => 'manual follow-up required',
   no_seat_set: () => 'not sent: no on-call seat is set',
   not_yet_delivered: () => 'not sent yet: no delivery pass has reached it, or no seam is set',
   no_delivery_attempt: () => 'no delivery attempt recorded',
@@ -565,33 +567,71 @@ function alarmSentence(a: BeatAlarm): string {
   return `Stopped-beat page raised ${since(a.raised_at)}; ${delivery}; ${ack}.`
 }
 
-/** A read that failed, was refused or answered a falsy body says so in the
+const BEAT_ALARM_KEYS = [
+  'page_id',
+  'raised_at',
+  'delivery',
+  'seat_ref',
+  'acknowledged_by',
+  'acknowledged_at',
+  'observer_looked_at',
+] as const
+
+function isNullableString(v: unknown): v is string | null {
+  return v === null || typeof v === 'string'
+}
+
+function isBeatAlarm(v: unknown): v is BeatAlarm {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false
+  const o = v as Record<string, unknown>
+  for (const k of BEAT_ALARM_KEYS) {
+    if (!Object.hasOwn(o, k) || !isNullableString(o[k])) return false
+  }
+  if (Object.hasOwn(o, 'hold_scope') && !isNullableString(o.hold_scope)) {
+    return false
+  }
+  return true
+}
+
+/** A read that failed, was refused or answered a malformed body says so in the
  *  `Sends` row's own form (DON'T 6): "no alarm row" must only ever mean the
- *  read answered and no page exists. Gated by `reading` + `useConsoleRead()`
- *  per ruling 213 (issue 534). */
-function BeatAlarmRows({ reading, refreshKey }: {
-  reading: boolean; refreshKey?: string
+ *  read answered with a valid BeatAlarm contract and no page exists. Gated by
+ *  `reading` + `useConsoleRead()` per ruling 213 (issue 534), and re-read on
+ *  freeze moves (`refreshKey`) and Dispatch acts (`useActed('dispatch')`). */
+function BeatAlarmRows({ reading, refreshKey, show = true }: {
+  reading: boolean; refreshKey?: string; show?: boolean
 }) {
   const [alarm, setAlarm] = useState<BeatAlarm | null>(null)
   const [unread, setUnread] = useState(false)
   const read = useConsoleRead()
+  const [dispatchActed] = useActed('dispatch')
   useEffect(() => {
-    if (!reading) return
+    if (!reading) {
+      setAlarm(null)
+      setUnread(false)
+      return
+    }
     let live = true
     read('/api/console/beat-alarm')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
       .then((a) => {
         if (!live) return
-        if (a) {
+        if (isBeatAlarm(a)) {
           setUnread(false)
-          setAlarm(a as BeatAlarm)
+          setAlarm(a)
         } else {
+          setAlarm(null)
           setUnread(true)
         }
       })
-      .catch(() => { if (live) setUnread(true) })
+      .catch(() => {
+        if (!live) return
+        setAlarm(null)
+        setUnread(true)
+      })
     return () => { live = false }
-  }, [reading, read, refreshKey])
+  }, [reading, read, refreshKey, dispatchActed])
+  if (!show) return null
   if (unread) {
     return (
       <div className="kv">
@@ -912,6 +952,7 @@ function ThisSeat(
   const [posture, setPosture] = useState<SendPosture | null>(null)
   const [unread, setUnread] = useState(false)
   const [readRefused, setReadRefused] = useState<string | null>(null)
+  const [freezeMoves, setFreezeMoves] = useState(0)
   const read = useConsoleRead()
   const [acted, markActed] = useActed('send-posture')
 
@@ -1017,7 +1058,6 @@ function ThisSeat(
             <span className="v warn">could not read</span>
           </div>
         )}
-        {unread && <BeatAlarmRows reading={reading} />}
 
         {posture && (
           <>
@@ -1096,10 +1136,15 @@ function ThisSeat(
                   )
                 : <span className="v">no heartbeat recorded</span>}
             </div>
-            <BeatAlarmRows
-              reading={reading}
-              refreshKey={`${posture.sends_open}:${posture.frozen_for_campus}:${posture.campus_episode || ''}:${posture.at || ''}`}
-            />
+          </>
+        )}
+        <BeatAlarmRows
+          reading={reading}
+          show={Boolean(posture || unread)}
+          refreshKey={String(freezeMoves)}
+        />
+        {posture && (
+          <>
             {/* THE ACT ON THE ROW ABOVE (R2, §5.8). It stands under the
                 readouts, because the `Sends` row is where §5.8 says the
                 switch is reached from — and the strip it flips is in the
@@ -1114,7 +1159,10 @@ function ThisSeat(
             <FreezeSwitch
               posture={posture}
               seat={seat}
-              onMoved={setPosture}
+              onMoved={(next) => {
+                setPosture(next)
+                setFreezeMoves((n) => n + 1)
+              }}
               onSettled={markActed}
             />
           </>

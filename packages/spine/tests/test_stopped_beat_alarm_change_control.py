@@ -62,6 +62,7 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         self.campus(tenant_id(20))
         conn = self.session()
         backup_endpoint = "+12025550172"
+        self.seed_operator(self.tenant, "alarm-backup")
         conn.execute("INSERT INTO spine.oncall_roster (tenant_id, revision, slot, seat_ref, "
                      "endpoint, set_by) VALUES (%s, 1, 'backup', 'alarm-backup', %s, 'fixture')",
                      (self.tenant, backup_endpoint))

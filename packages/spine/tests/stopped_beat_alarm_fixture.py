@@ -77,6 +77,22 @@ class AlarmFixture(ProcessFixture):
         super().setUp()
         self.env.update(SPINE_DATABASE_URL=ALARM_DSN, BEAT_WATCH_DSN=ALARM_DSN)
 
+    def seed_operator(self, tenant, handle, *, display_name=None, cur=None):
+        """Seed an active non-shield operator seat in `spine.operators`
+        (`#3159` `_operational_seat_eligible_sql`)."""
+        sql = (
+            "INSERT INTO spine.operators (tenant_id, handle, display_name, password_hash) "
+            "VALUES (%s, %s, %s, crypt(%s, gen_salt('bf'))) "
+            "ON CONFLICT (tenant_id, handle) DO NOTHING"
+        )
+        params = (tenant, handle, display_name or f"Seat {handle}", PW)
+        if cur is not None:
+            cur.execute(sql, params)
+        else:
+            with self.conn.cursor() as own:
+                own.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant,))
+                own.execute(sql, params)
+
     def campus(self, tenant, contact=True, roster=True):
         with self.conn.cursor() as cur:
             cur.execute("INSERT INTO spine.tenants (tenant_id, slug, display_name, synthetic) "
@@ -87,6 +103,7 @@ class AlarmFixture(ProcessFixture):
                 cur.execute("INSERT INTO spine.oncall_contacts (tenant_id, contact_ref) "
                             "VALUES (%s, %s) ON CONFLICT DO NOTHING", (tenant, ONCALL))
             if roster:
+                self.seed_operator(tenant, ONCALL, cur=cur)
                 cur.execute("INSERT INTO spine.oncall_roster (tenant_id, revision, slot, seat_ref, "
                             "endpoint, set_by) VALUES (%s, 1, 'primary', %s, %s, 'fixture')",
                             (tenant, ONCALL, EP))
