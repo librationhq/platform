@@ -165,7 +165,9 @@ class Batch53e1PostureHoldsPgTest(unittest.TestCase):
                     allowed_zones=["zone-north"],
                 ),
             )
-            self.assertEqual(p_mix.episodes, [])
+            # #3169 + #3463: allowed_zones stays free of reserved scopes while
+            # live legacy 'intake.damper' episode remains visible for stand-down.
+            self.assertEqual([ep.mode_id for ep in p_mix.episodes], [legacy_mode_id])
 
             # Campus-wide seat -> still sees legacy 'intake.damper' episode for stand-down.
             p_dean = read_serious_event_posture(
