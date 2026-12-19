@@ -123,7 +123,9 @@ class AccessRecords(unittest.TestCase):
             self.assertFalse(assets.app.follow_symlink)
 
             self.assertIs(type(shell), APIRoute)
-            self.assertEqual((shell.path, shell.methods), ("/{spa_path:path}", {"GET"}))
+            self.assertEqual(
+                (shell.path, shell.methods), ("/{spa_path:path}", {"GET", "HEAD"})
+            )
             self.assertFalse(shell.include_in_schema)
             self.assertEqual(shell.endpoint.__module__, api.__name__)
             self.assertEqual(shell.endpoint.__qualname__, "mount_console.<locals>.console_spa")
