@@ -136,6 +136,14 @@ class _StrSubclass(str):
     pass
 
 
+class _SpoofNonCallableMockLeaf:
+    """Adversarial leaf object spoofing `__class__ -> NonCallableMock` (`M01`)."""
+
+    @property
+    def __class__(self):
+        return mock.NonCallableMock
+
+
 class _SignedArtifactFixture:
     @staticmethod
     def build(rendered_body: str = "Fictional notice words for post-3640 witness."):
@@ -170,11 +178,13 @@ class _TxCursor:
 
     def execute(self, query, params=None):
         sql = " ".join(str(query).split())
+        info = getattr(self._conn, "info", None)
         if (
-            not self._conn.autocommit
-            and getattr(self._conn.info, "transaction_status", None) is TX_IDLE
+            getattr(self._conn, "autocommit", True) is False
+            and info is not None
+            and getattr(info, "transaction_status", None) is TX_IDLE
         ):
-            self._conn.info.transaction_status = TX_INTRANS
+            info.transaction_status = TX_INTRANS
         self._conn.executed.append((sql, params))
         if sql == "SELECT spine.current_tenant()":
             self._row = (self._conn.session_tenant,)
@@ -339,17 +349,50 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
                     self._call_notice_words(conn)
                 self.assertEqual(conn.executed, [])
 
-        # Single-read check (no hasattr + getattr TOCTOU)
-        class _CountingFlagConn(_TxConn):
-            def __init__(self):
+        # Single-read TOCTOU checks across ALL 5 connection attributes (`closed`,
+        # `broken`, `info`, `transaction_status`, `autocommit`).
+        class _CountingInfo:
+            def __init__(self, status=TX_IDLE, *, explode: bool = False):
+                self._status = status
+                self._explode = explode
+                self.tx_reads = 0
+
+            @property
+            def transaction_status(self):
+                self.tx_reads += 1
+                if self._explode:
+                    raise ZeroDivisionError("exploding transaction_status")
+                return self._status
+
+        class _CountingConn(_TxConn):
+            def __init__(
+                self,
+                *,
+                closed_val=False,
+                broken_val=False,
+                info_obj=None,
+                autocommit_val=True,
+                explode_attr: str | None = None,
+                omit_info: bool = False,
+            ):
                 super().__init__(autocommit=True, tx_status=TX_IDLE)
+                self._closed_val = closed_val
+                self._broken_val = broken_val
+                self._info_obj = info_obj
+                self._autocommit_val = autocommit_val
+                self._explode_attr = explode_attr
+                self._omit_info = omit_info
                 self.closed_reads = 0
                 self.broken_reads = 0
+                self.info_reads = 0
+                self.autocommit_reads = 0
 
             @property
             def closed(self):
                 self.closed_reads += 1
-                return True if self.closed_reads == 1 else False
+                if self._explode_attr == "closed":
+                    raise ZeroDivisionError("exploding closed")
+                return self._closed_val if self.closed_reads == 1 else False
 
             @closed.setter
             def closed(self, _v):
@@ -358,31 +401,147 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
             @property
             def broken(self):
                 self.broken_reads += 1
-                return False
+                if self._explode_attr == "broken":
+                    raise ZeroDivisionError("exploding broken")
+                return self._broken_val if self.broken_reads == 1 else False
 
             @broken.setter
             def broken(self, _v):
                 pass
 
-        counting = _CountingFlagConn()
-        with self.assertRaises(RuntimeError):
-            self._call_receive(counting)
-        self.assertEqual(counting.closed_reads, 1)
+            @property
+            def info(self):
+                self.info_reads += 1
+                if self._omit_info:
+                    raise AttributeError("no info")
+                if self._explode_attr == "info":
+                    raise ZeroDivisionError("exploding info")
+                return self._info_obj
 
-        # `@property __class__ -> MagicMock` must NOT bypass closed/broken/tx_status checks!
+            @info.setter
+            def info(self, _v):
+                pass
+
+            @property
+            def autocommit(self):
+                self.autocommit_reads += 1
+                if self._explode_attr == "autocommit":
+                    raise ZeroDivisionError("exploding autocommit")
+                return self._autocommit_val
+
+            @autocommit.setter
+            def autocommit(self, _v):
+                pass
+
+        # Single-read checks on closed, broken, info, transaction_status, autocommit
+        c_closed = _CountingConn(closed_val=True, info_obj=_CountingInfo(TX_IDLE))
+        with self.assertRaises(RuntimeError):
+            self._call_receive(c_closed)
+        self.assertEqual(c_closed.closed_reads, 1)
+
+        c_broken = _CountingConn(broken_val=True, info_obj=_CountingInfo(TX_IDLE))
+        with self.assertRaises(RuntimeError):
+            self._call_receive(c_broken)
+        self.assertEqual(c_broken.closed_reads, 1)
+        self.assertEqual(c_broken.broken_reads, 1)
+
+        c_info_none = _CountingConn(info_obj=None)
+        with self.assertRaises(RuntimeError):
+            self._call_receive(c_info_none)
+        self.assertEqual(c_info_none.info_reads, 1)
+
+        bad_tx_info = _CountingInfo(TX_ACTIVE)
+        c_tx = _CountingConn(info_obj=bad_tx_info)
+        with self.assertRaises(RuntimeError):
+            self._call_receive(c_tx)
+        self.assertEqual(c_tx.info_reads, 1)
+        self.assertEqual(bad_tx_info.tx_reads, 1)
+
+        ok_info = _CountingInfo(TX_IDLE)
+        c_ac = _CountingConn(info_obj=ok_info, autocommit_val=False)
+        with self.assertRaises(ValueError):
+            self._call_receive(c_ac)
+        self.assertEqual(c_ac.closed_reads, 1)
+        self.assertEqual(c_ac.broken_reads, 1)
+        self.assertEqual(c_ac.info_reads, 1)
+        self.assertEqual(ok_info.tx_reads, 1)
+        self.assertEqual(c_ac.autocommit_reads, 1)
+
+        # Exploding properties on info, transaction_status, and autocommit (M08/M11/M13/M18)
+        c_exp_info = _CountingConn(explode_attr="info")
+        with self.assertRaises(RuntimeError):
+            self._call_receive(c_exp_info)
+        with self.assertRaises(RuntimeError):
+            self._call_notice_words(c_exp_info)
+
+        c_exp_tx = _CountingConn(info_obj=_CountingInfo(explode=True))
+        with self.assertRaises(RuntimeError):
+            self._call_receive(c_exp_tx)
+        with self.assertRaises(RuntimeError):
+            self._call_notice_words(c_exp_tx)
+
+        c_exp_ac_no_info = _CountingConn(omit_info=True, explode_attr="autocommit")
+        with self.assertRaises(RuntimeError):
+            self._call_notice_words(c_exp_ac_no_info)
+
+        c_exp_ac_idle = _CountingConn(info_obj=_CountingInfo(TX_IDLE), explode_attr="autocommit")
+        with self.assertRaises(RuntimeError):
+            self._call_receive(c_exp_ac_idle)
+
+        # `@property __class__ -> NonCallableMock` spoofs must NEVER bypass `_is_mock_obj` (M01)!
         class _MockClassSpoof(_TxConn):
             @property
             def __class__(self):
-                return mock.MagicMock
+                return mock.NonCallableMock
 
-        spoof_closed = _MockClassSpoof(closed=True, autocommit=True, tx_status=TX_IDLE)
-        spoof_active = _MockClassSpoof(closed=False, autocommit=True, tx_status=TX_ACTIVE)
-        for label, bad_conn in (("spoof_closed", spoof_closed), ("spoof_active", spoof_active)):
+        spoof_cases = (
+            ("spoof_conn_closed_true", _MockClassSpoof(closed=True, autocommit=True, tx_status=TX_IDLE)),
+            ("spoof_conn_tx_active", _MockClassSpoof(closed=False, autocommit=True, tx_status=TX_ACTIVE)),
+            ("spoof_conn_mock_closed", _MockClassSpoof(closed=mock.MagicMock(), autocommit=True, tx_status=TX_IDLE)),
+            ("spoof_conn_mock_broken", _MockClassSpoof(broken=mock.MagicMock(), autocommit=True, tx_status=TX_IDLE)),
+            (
+                "spoof_conn_mock_info",
+                _MockClassSpoof(use_info_override=True, info_override=mock.MagicMock(), autocommit=True),
+            ),
+        )
+        for label, bad_conn in spoof_cases:
             with self.subTest(case=label):
                 with self.assertRaises(RuntimeError):
                     self._call_receive(bad_conn)
                 with self.assertRaises(RuntimeError):
                     self._call_notice_words(bad_conn)
+
+        # Genuine MagicMock with `@property __class__ -> NonCallableMock` spoofed leaves (M01)!
+        mm_spoof_closed = mock.MagicMock()
+        mm_spoof_closed.closed = _SpoofNonCallableMockLeaf()
+        mm_spoof_broken = mock.MagicMock()
+        mm_spoof_broken.broken = _SpoofNonCallableMockLeaf()
+        mm_spoof_info = mock.MagicMock()
+        mm_spoof_info.info = _SpoofNonCallableMockLeaf()
+        mm_spoof_tx = mock.MagicMock()
+        mm_spoof_tx.info.transaction_status = _SpoofNonCallableMockLeaf()
+        for label, bad_mm in (
+            ("mm_spoof_closed", mm_spoof_closed),
+            ("mm_spoof_broken", mm_spoof_broken),
+            ("mm_spoof_info", mm_spoof_info),
+            ("mm_spoof_tx", mm_spoof_tx),
+        ):
+            with self.subTest(case=label):
+                with self.assertRaises(RuntimeError):
+                    self._call_receive(bad_mm)
+                with self.assertRaises(RuntimeError):
+                    self._call_notice_words(bad_mm)
+
+        mm_spoof_ac_idle = mock.MagicMock()
+        mm_spoof_ac_idle.autocommit = _SpoofNonCallableMockLeaf()
+        with self.assertRaises(ValueError):
+            self._call_receive(mm_spoof_ac_idle)
+
+        mm_spoof_ac_intrans = mock.MagicMock()
+        mm_spoof_ac_intrans.info.transaction_status = TX_INTRANS
+        mm_spoof_ac_intrans.autocommit = _SpoofNonCallableMockLeaf()
+        with self.assertRaises(RuntimeError):
+            self._call_receive(mm_spoof_ac_intrans)
 
     def test_info_none_missing_and_non_exact_tx_status_refused_with_runtime_error(self):
         # conn is None
@@ -406,13 +565,21 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
                     self._call_notice_words(conn)
                 self.assertEqual(conn.executed, [])
 
-        # Missing .info attribute in _receive_ordinary_web_report -> RuntimeError (not AttributeError)
-        no_info_conn = _TxConn(include_info=False, autocommit=True)
+        # Missing .info attribute checks (M09 / M10)
+        no_info_no_ac = _TxConn(include_info=False, include_autocommit=False)
         with self.assertRaises(RuntimeError):
-            self._call_receive(no_info_conn)
-        self.assertEqual(no_info_conn.executed, [])
+            self._call_receive(no_info_no_ac)
+        self.assertEqual(no_info_no_ac.executed, [])
 
-        # Non-IDLE/INTRANS and non-exact TransactionStatus values (including IntEnum == spoofs)
+        for ac_val in (False, True):
+            with self.subTest(fn="notice_words", missing_info_with_autocommit=ac_val):
+                no_info_with_ac = _TxConn(include_info=False, autocommit=ac_val)
+                with self.assertRaises(RuntimeError):
+                    self._call_notice_words(no_info_with_ac)
+                self.assertEqual(no_info_with_ac.executed, [])
+
+        # Non-IDLE/INTRANS and non-exact TransactionStatus values (including IntEnum == spoofs
+        # and distinct `int.__new__(TransactionStatus, ...)` instances killing M17!)
         bad_statuses = (
             ("INERROR", TX_INERROR),
             ("ACTIVE", TX_ACTIVE),
@@ -427,6 +594,8 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
             ("hostile_eq_boom", _HostileEqBoom()),
             ("forged_int_enum_idle", _ForgedIntEnum.IDLE),
             ("forged_int_enum_intrans", _ForgedIntEnum.INTRANS),
+            ("forged_tx_new_0", int.__new__(psycopg.pq.TransactionStatus, 0)),
+            ("forged_tx_new_2", int.__new__(psycopg.pq.TransactionStatus, 2)),
             ("metaclass_spoof_tx", _SpoofTxStatus()),
         )
         for autocommit in (True, False):
@@ -445,13 +614,15 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
                     self.assertEqual(conn.executed, [])
                     self.assertEqual(conn.tx_entries, 0)
 
-        # MagicMock conn with explicit bad leaf attributes MUST be refused (leaf-only tolerance)
+        # MagicMock conn with explicit bad leaf attributes MUST be refused (leaf-only tolerance, M14)
         mm_closed = mock.MagicMock()
         mm_closed.closed = True
         mm_broken = mock.MagicMock()
         mm_broken.broken = 1
         mm_info_none = mock.MagicMock()
         mm_info_none.info = None
+        mm_nonmock_info_mock_tx = mock.MagicMock()
+        mm_nonmock_info_mock_tx.info = SimpleNamespace(transaction_status=mock.MagicMock())
         mm_active = mock.MagicMock()
         mm_active.info.transaction_status = TX_ACTIVE
         mm_int = mock.MagicMock()
@@ -460,6 +631,7 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
             ("mm_closed", mm_closed),
             ("mm_broken", mm_broken),
             ("mm_info_none", mm_info_none),
+            ("mm_nonmock_info_mock_tx", mm_nonmock_info_mock_tx),
             ("mm_active", mm_active),
             ("mm_int", mm_int),
         ):
@@ -468,6 +640,46 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
                     self._call_notice_words(bad_mm)
                 with self.assertRaises(RuntimeError):
                     self._call_receive(bad_mm)
+
+        # MagicMock with explicit IDLE + untouched mock autocommit, or explicit bad autocommit -> ValueError
+        mm_idle_mock_ac = mock.MagicMock()
+        mm_idle_mock_ac.info.transaction_status = TX_IDLE
+        mm_ac_false = mock.MagicMock()
+        mm_ac_false.autocommit = False
+        mm_ac_str = mock.MagicMock()
+        mm_ac_str.autocommit = "false"
+        mm_ac_int = mock.MagicMock()
+        mm_ac_int.autocommit = 1
+        for label, bad_mm in (
+            ("mm_idle_mock_ac", mm_idle_mock_ac),
+            ("mm_ac_false", mm_ac_false),
+            ("mm_ac_str", mm_ac_str),
+            ("mm_ac_int", mm_ac_int),
+        ):
+            with self.subTest(magic_mock_ac=label):
+                with self.assertRaises(ValueError):
+                    self._call_receive(bad_mm)
+
+        # HostileRepr / uninitialized UUID inputs fail closed with ValueError (M22/M23)
+        healthy = _TxConn(autocommit=True, tx_status=TX_IDLE)
+        uninit_uuid = object.__new__(uuid.UUID)
+        for label, bad_id in (("hostile_repr", _HostileRepr()), ("uninit_uuid", uninit_uuid)):
+            with self.subTest(bad_uuid=label):
+                with self.assertRaises(ValueError):
+                    api._receive_ordinary_web_report(
+                        healthy,
+                        tenant_id=bad_id,
+                        content_text="Fictional hallway light flickers.",
+                        reporter_ref=None,
+                        occurred_at=None,
+                    )
+                with self.assertRaises(ValueError):
+                    api._notice_words(healthy, bad_id, DELIVERY_A, "notice_active", True)
+                with self.assertRaises(ValueError):
+                    api._notice_words(healthy, TENANT_A, bad_id, "notice_active", True)
+                with self.assertRaises(ValueError):
+                    api._record_fetch(healthy, TENANT_A, DELIVERY_A, bad_id)
+        self.assertEqual(healthy.executed, [])
 
     def test_receive_ordinary_web_report_requires_exact_true_autocommit_when_idle(self):
         for label, bad_ac in (
@@ -491,11 +703,13 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
             self._call_receive(missing_ac)
         self.assertEqual(missing_ac.executed, [])
 
-        # Non-bool autocommit even under INTRANS fails closed with RuntimeError.
-        bad_ac_in_tx = _TxConn(autocommit="false", tx_status=TX_INTRANS)
-        with self.assertRaises(RuntimeError):
-            self._call_receive(bad_ac_in_tx)
-        self.assertEqual(bad_ac_in_tx.executed, [])
+        # Non-bool autocommit (including MagicMock on non-mock conn, M21) under INTRANS -> RuntimeError.
+        for label, bad_ac in (("str_false", "false"), ("int_1", 1), ("mock_on_non_mock", mock.MagicMock())):
+            with self.subTest(in_tx_bad_ac=label):
+                bad_ac_in_tx = _TxConn(autocommit=bad_ac, tx_status=TX_INTRANS)
+                with self.assertRaises(RuntimeError):
+                    self._call_receive(bad_ac_in_tx)
+                self.assertEqual(bad_ac_in_tx.executed, [])
 
     def test_positive_controls_idle_and_intrans_succeed_cleanly(self):
         art, digest = _SignedArtifactFixture.build()
@@ -530,6 +744,76 @@ class Issue3626ConnectionHealthAndTxStatusTest(unittest.TestCase):
                 self.assertEqual(said.words, art["rendered_body"])
                 self.assertIsNone(said.withheld)
                 self.assertEqual(conn.info.transaction_status, status)
+
+        # Positive control: minimal offline stub lacking .info/.autocommit succeeds in _notice_words (M10)
+        minimal_stub = _TxConn(
+            include_info=False,
+            include_autocommit=False,
+            handlers=[
+                ("FROM spine.tenants", (True,)),
+                (
+                    "FROM spine.delivery_projections",
+                    (
+                        NOTICE_A,
+                        False,
+                        art,
+                        digest,
+                        art["template_release"],
+                        art["template_id"],
+                        art["template_slots"],
+                        art["instruction"],
+                        [],
+                    ),
+                ),
+            ],
+        )
+        said_stub = self._call_notice_words(minimal_stub)
+        self.assertEqual(said_stub.words, art["rendered_body"])
+
+        # Positive control: untouched MagicMock() accepted in both _receive_ordinary_web_report
+        # (preserving test_ac5_collector.py) and _notice_words (preserving test_member_words_python.py)
+        mm_conn = mock.MagicMock()
+        mm_cur = mm_conn.cursor.return_value.__enter__.return_value
+        last_sql = [""]
+
+        def _mm_exec(sql, params=None):
+            last_sql[0] = " ".join(str(sql).split())
+
+        def _mm_fetchone():
+            if last_sql[0] == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if "SELECT c.overlay, t.synthetic" in last_sql[0]:
+                return ("none", True)
+            if "FROM spine.tenants" in last_sql[0]:
+                return (True,)
+            if "FROM spine.delivery_projections" in last_sql[0]:
+                return (
+                    NOTICE_A,
+                    False,
+                    art,
+                    digest,
+                    art["template_release"],
+                    art["template_id"],
+                    art["template_slots"],
+                    art["instruction"],
+                    [],
+                )
+            return None
+
+        mm_cur.execute.side_effect = _mm_exec
+        mm_cur.fetchone.side_effect = _mm_fetchone
+        with (
+            mock.patch.object(
+                api,
+                "submit_report",
+                return_value={"disposition": "admitted", "card_id": CARD_A, "report_id": REPORT_A},
+            ),
+            mock.patch.object(api, "_safety_line_elevated_on", return_value=False),
+        ):
+            mm_out = self._call_receive(mm_conn)
+        self.assertEqual(mm_out.response.disposition, "admitted")
+        mm_said = self._call_notice_words(mm_conn)
+        self.assertEqual(mm_said.words, art["rendered_body"])
 
         # Positive control for _receive_ordinary_web_report with autocommit=True IDLE
         conn_idle = _TxConn(
@@ -621,22 +905,72 @@ class Issue3628VerifiedConsoleOperatorTest(unittest.TestCase):
         )
         del deleted_handle.handle
 
-        corrupted_extra = session.WitnessedOperator(
+        corrupted_extra_deleted = session.WitnessedOperator(
             operator_id=OPERATOR_A,
             handle="ops-fictional",
             display_name="Fictional Ops",
             tenant_id=TENANT_A,
             campus="Meridian Ridge",
         )
-        corrupted_extra.__pydantic_extra__ = 123
-        del corrupted_extra.handle
+        corrupted_extra_deleted.__pydantic_extra__ = 123
+        del corrupted_extra_deleted.handle
+
+        # All 4 tampered `__pydantic_extra__` bypass repros (even with all 5 fields valid!)
+        tampered_extra_dict = session.WitnessedOperator(
+            operator_id=OPERATOR_A,
+            handle="ops-fictional",
+            display_name="Fictional Ops",
+            tenant_id=TENANT_A,
+            campus="Meridian Ridge",
+        )
+        tampered_extra_dict.__pydantic_extra__ = {"injected": True}
+
+        tampered_extra_int = session.WitnessedOperator(
+            operator_id=OPERATOR_A,
+            handle="ops-fictional",
+            display_name="Fictional Ops",
+            tenant_id=TENANT_A,
+            campus="Meridian Ridge",
+        )
+        tampered_extra_int.__pydantic_extra__ = 123
+
+        tampered_extra_empty = session.WitnessedOperator(
+            operator_id=OPERATOR_A,
+            handle="ops-fictional",
+            display_name="Fictional Ops",
+            tenant_id=TENANT_A,
+            campus="Meridian Ridge",
+        )
+        tampered_extra_empty.__pydantic_extra__ = {}
+
+        hollow_smuggled_all = object.__new__(session.WitnessedOperator)
+        hollow_smuggled_all.__pydantic_extra__ = {
+            "operator_id": OPERATOR_A,
+            "tenant_id": TENANT_A,
+            "handle": "ops-fictional",
+            "display_name": "Fictional Ops",
+            "campus": "Meridian Ridge",
+        }
+
+        partial_smuggled_handle = session.WitnessedOperator.model_construct(
+            operator_id=OPERATOR_A,
+            tenant_id=TENANT_A,
+            display_name="Fictional Ops",
+            campus="Meridian Ridge",
+        )
+        partial_smuggled_handle.__pydantic_extra__ = {"handle": "ops-fictional"}
 
         for label, bad_op in (
             ("hollow_object_new", hollow),
             ("partial_no_handle", partial_no_handle),
             ("partial_only_ids", partial_only_ids),
             ("deleted_handle", deleted_handle),
-            ("corrupted_pydantic_extra", corrupted_extra),
+            ("corrupted_pydantic_extra_deleted", corrupted_extra_deleted),
+            ("tampered_extra_dict", tampered_extra_dict),
+            ("tampered_extra_int", tampered_extra_int),
+            ("tampered_extra_empty", tampered_extra_empty),
+            ("hollow_smuggled_all", hollow_smuggled_all),
+            ("partial_smuggled_handle", partial_smuggled_handle),
         ):
             with self.subTest(case=label):
                 self._assert_403_no_db(bad_op, label=label)
@@ -723,6 +1057,28 @@ class Issue3628VerifiedConsoleOperatorTest(unittest.TestCase):
         # Mutating the input instance after verification must not mutate the returned seat.
         op.handle = "mutated-handle"
         self.assertEqual(seat.handle, "a" * 64)
+
+        # Mid-flight mutation during `_env_tenant_id()` must NOT affect the snapshotted seat (M29/M30).
+        op_live = session.WitnessedOperator(
+            operator_id=OPERATOR_A.upper(),
+            handle="ops-original",
+            display_name="Original Duty Lead",
+            tenant_id=TENANT_A.upper(),
+            campus="Original Meridian Campus",
+        )
+
+        def _mutating_env_tenant():
+            op_live.handle = "mutated-midflight"
+            op_live.display_name = "Mutated Midflight"
+            op_live.campus = "Mutated Campus"
+            return TENANT_A
+
+        with mock.patch.object(api, "_env_tenant_id", side_effect=_mutating_env_tenant):
+            tid_mf, seat_mf = api._verified_console_operator(op_live)
+        self.assertEqual(tid_mf, TENANT_A)
+        self.assertEqual(seat_mf.handle, "ops-original")
+        self.assertEqual(seat_mf.display_name, "Original Duty Lead")
+        self.assertEqual(seat_mf.campus, "Original Meridian Campus")
 
         # Route-census AST guard on packages/spine/api/app.py
         app_path = pathlib.Path(api.__file__)
@@ -859,11 +1215,22 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
         )
 
     def test_roster_endpoint_surrogate_and_nul_refused_422_without_codec_leak(self):
-        # Direct model check: lone surrogate raises plain ValueError, never UnicodeEncodeError.
+        # Direct model check: lone surrogate raises plain ValueError, never UnicodeEncodeError;
+        # non-str inputs (int, bytes, str subclass) raise plain ValueError, never TypeError (P2-2).
         with self.assertRaises(ValueError) as exc_cm:
             oncall_roster.RosterIn._endpoint("\ud800")
         self.assertIs(type(exc_cm.exception), ValueError)
         self.assertNotIn("codec can't encode", str(exc_cm.exception))
+
+        for label, non_str in (
+            ("int", 123),
+            ("bytes", b"+12015550100"),
+            ("str_subclass", _StrSubclass("+12015550100")),
+        ):
+            with self.subTest(direct_non_str=label):
+                with self.assertRaises(ValueError) as ns_cm:
+                    oncall_roster.RosterIn._endpoint(non_str)
+                self.assertIs(type(ns_cm.exception), ValueError)
 
         self._override_valid_operator()
         probes = (
@@ -958,6 +1325,55 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                 },
             ),
             (
+                "codec_decode_msg_without_ctx",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": "Value error, 'utf-8' codec can't decode byte 0xff in position 0: invalid start byte",
+                },
+            ),
+            (
+                "non_dict_ctx",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": "Value error, valid-looking message",
+                    "ctx": "not-a-dict",
+                },
+            ),
+            (
+                "msg_none",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": None,
+                },
+            ),
+            (
+                "msg_int",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": 123,
+                },
+            ),
+            (
+                "msg_str_subclass",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": _StrSubclass("Value error, ok"),
+                },
+            ),
+            (
+                "msg_321_boundary",
+                {
+                    "type": "value_error",
+                    "loc": ("body", "field"),
+                    "msg": "a" * 321,
+                },
+            ),
+            (
                 "bidi_override_msg",
                 {
                     "type": "value_error",
@@ -976,6 +1392,66 @@ class Issue3630ValidationRefusedAndSafetyLineTest(unittest.TestCase):
                     decoded,
                     {"detail": [{"type": "value_error", "loc": ["body"], "msg": "Invalid input."}]},
                 )
+
+        # Malformed / non-dict / hostile-type / surrogate-metadata error entries must NEVER 500 (P1-2)!
+        malformed_entries = (
+            ("raw_string", "raw string", {"type": "value_error", "loc": [], "msg": "Invalid input."}),
+            ("none_entry", None, {"type": "value_error", "loc": [], "msg": "Invalid input."}),
+            (
+                "missing_type",
+                {"loc": ("body",), "msg": "Value error, x"},
+                {"type": "value_error", "loc": ["body"], "msg": "Invalid input."},
+            ),
+            (
+                "missing_loc",
+                {"type": "value_error", "msg": "Value error, ok"},
+                {"type": "value_error", "loc": [], "msg": "Value error, ok"},
+            ),
+            (
+                "surrogate_in_type",
+                {"type": "bad\ud800type", "loc": ("body",), "msg": "Value error, ok"},
+                {"type": "value_error", "loc": ["body"], "msg": "Invalid input."},
+            ),
+            (
+                "surrogate_in_loc",
+                {"type": "missing", "loc": ("bad\ud800loc",), "msg": "Field required"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "non_seq_loc_int",
+                {"type": "missing", "loc": 123, "msg": "Field required"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "non_json_loc_bytes",
+                {"type": "missing", "loc": (b"\xff",), "msg": "Field required"},
+                {"type": "missing", "loc": [], "msg": "Invalid input."},
+            ),
+            (
+                "hostile_eq_in_type",
+                {"type": _HostileEqBoom(), "loc": ("body",), "msg": "Value error, ok"},
+                {"type": "value_error", "loc": ["body"], "msg": "Invalid input."},
+            ),
+        )
+        for label, bad_entry, expected in malformed_entries:
+            with self.subTest(malformed_entry=label):
+                exc = RequestValidationError([bad_entry])
+                resp = asyncio.run(api.validation_refused(req, exc))
+                self.assertEqual(resp.status_code, 422)
+                decoded = json.loads(resp.body.decode("utf-8"))
+                self.assertEqual(decoded, {"detail": [expected]})
+
+        # Exact length boundary: len == 320 kept verbatim (M35).
+        msg_320 = "a" * 320
+        exc_320 = RequestValidationError([
+            {"type": "value_error", "loc": ("body", "field"), "msg": msg_320}
+        ])
+        resp_320 = asyncio.run(api.validation_refused(req, exc_320))
+        self.assertEqual(resp_320.status_code, 422)
+        self.assertEqual(
+            json.loads(resp_320.body.decode("utf-8")),
+            {"detail": [{"type": "value_error", "loc": ["body"], "msg": msg_320}]},
+        )
 
         # Positive control: exact ValueError with clean bounded message passes through.
         clean_exc = RequestValidationError([

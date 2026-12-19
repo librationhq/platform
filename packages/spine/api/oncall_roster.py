@@ -129,6 +129,9 @@ class RosterIn(BaseModel):
     @classmethod
     def _endpoint(cls, v):
         if v is not None:
+            if type(v) is not str:
+                raise ValueError("an endpoint must be a fictional SMS number; "
+                                 + DIALABLE_HOWTO)
             storable_text(v)
             if not ALLOWED_PHONE.match(v.encode("utf-8")):
                 raise ValueError("an endpoint must be a fictional SMS number; "

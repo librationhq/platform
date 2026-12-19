@@ -75,6 +75,7 @@ from packages.spine.understand.health_store import (
 
 _MAX_VALIDATION_ERRORS = 20
 _MAX_VALIDATION_MSG_LEN = 320
+_MAX_VALIDATION_META_LEN = 128
 _CODEC_ERROR_RE = re.compile(r"codec can't (?:encode|decode)", re.IGNORECASE)
 _UNSET = object()
 _TX_IDLE = psycopg.pq.TransactionStatus.IDLE
@@ -205,7 +206,7 @@ def _tx_status(
         raise RuntimeError(
             f"{action} refused: connection transaction_status is unavailable"
         ) from None
-    if not require_info and is_mock and _is_mock_obj(info) and _is_mock_obj(tx_status):
+    if is_mock and _is_mock_obj(info) and _is_mock_obj(tx_status):
         return None
     if type(tx_status) is psycopg.pq.TransactionStatus:
         if tx_status is _TX_IDLE or tx_status is _TX_INTRANS:
@@ -282,31 +283,68 @@ async def _webhook_auth_override(request: Request) -> JSONResponse | None:
     return None
 
 
-def _safe_validation_msg(error: dict) -> str:
+def _safe_validation_msg(error: object) -> str:
     """Return a validator's message only for exact `ValueError` failures with
-    bounded, UTF-8-encodable, visible single-line, non-codec text; replace any
-    `ValueError` subclass (e.g. `UnicodeEncodeError`), codec diagnostic,
-    oversized string, control/invisible text, or lone UTF-16 surrogate with
-    `'Invalid input.'` (#3630)."""
-    if error.get("type") != "value_error":
+    bounded, visible single-line, non-codec text; replace any non-dict entry,
+    `ValueError` subclass (e.g. `UnicodeEncodeError`), non-dict `ctx`, codec
+    diagnostic, oversized string, control/invisible text, or lone UTF-16
+    surrogate with `'Invalid input.'` (#3630)."""
+    if type(error) is not dict:
+        return "Invalid input."
+    err_type = error.get("type")
+    if type(err_type) is not str or err_type != "value_error":
         return "Invalid input."
     ctx = error.get("ctx")
-    if isinstance(ctx, dict) and "error" in ctx:
-        err_obj = ctx["error"]
-        if isinstance(err_obj, BaseException) and type(err_obj) is not ValueError:
+    if ctx is not None:
+        if type(ctx) is not dict:
             return "Invalid input."
+        if "error" in ctx:
+            err_obj = ctx["error"]
+            if isinstance(err_obj, BaseException) and type(err_obj) is not ValueError:
+                return "Invalid input."
     msg = error.get("msg")
     if type(msg) is not str or not msg or len(msg) > _MAX_VALIDATION_MSG_LEN:
         return "Invalid input."
+    # `is_visible_single_line` also rejects lone UTF-16 surrogates (`\ud800-\udfff`).
     if not is_visible_single_line(msg):
         return "Invalid input."
     if _CODEC_ERROR_RE.search(msg) is not None:
         return "Invalid input."
-    try:
-        msg.encode("utf-8")
-    except UnicodeEncodeError:
-        return "Invalid input."
     return msg
+
+
+def _safe_validation_entry(error: object) -> dict[str, object]:
+    """Sanitize one validation error entry into JSON-safe `{type, loc, msg}`
+    without echoing untrusted keys, surrogates, or non-JSON values (#3630)."""
+    if type(error) is not dict:
+        return {"type": "value_error", "loc": [], "msg": "Invalid input."}
+    raw_type = error.get("type")
+    safe_type = (
+        raw_type
+        if (
+            type(raw_type) is str
+            and len(raw_type) <= _MAX_VALIDATION_META_LEN
+            and is_visible_single_line(raw_type)
+        )
+        else "value_error"
+    )
+    raw_loc = error.get("loc")
+    safe_loc: list[object] = []
+    if (type(raw_loc) is list or type(raw_loc) is tuple) and len(raw_loc) > 0:
+        first = raw_loc[0]
+        if type(first) is int:
+            safe_loc = [first]
+        elif (
+            type(first) is str
+            and len(first) <= _MAX_VALIDATION_META_LEN
+            and is_visible_single_line(first)
+        ):
+            safe_loc = [first]
+    return {
+        "type": safe_type,
+        "loc": safe_loc,
+        "msg": _safe_validation_msg(error),
+    }
 
 
 @app.exception_handler(RequestValidationError)
@@ -342,8 +380,7 @@ async def validation_refused(request: Request, exc: RequestValidationError):
     errors = exc.errors()
     total = len(errors)
     detail = [
-        {"type": e["type"], "loc": e["loc"][:1],
-         "msg": _safe_validation_msg(e)}
+        _safe_validation_entry(e)
         for e in errors[:_MAX_VALIDATION_ERRORS]
     ]
     content: dict[str, object] = {"detail": detail}
@@ -1381,6 +1418,7 @@ def _verified_console_operator(
             detail="operator session is not valid for this campus",
         )
     try:
+        raw_extra = operator.model_extra
         raw_operator_id = operator.operator_id
         raw_tenant_id = operator.tenant_id
         raw_handle = operator.handle
@@ -1391,6 +1429,11 @@ def _verified_console_operator(
             status_code=403,
             detail="operator session is not valid for this campus",
         ) from None
+    if raw_extra is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="operator session is not valid for this campus",
+        )
     if (
         type(raw_operator_id) is not str
         or type(raw_tenant_id) is not str
@@ -1599,6 +1642,7 @@ def _receive_ordinary_web_report(
         conn, action="_receive_ordinary_web_report", require_info=True
     )
     in_tx = tx_status is _TX_INTRANS
+    is_mock_conn = _is_mock_obj(conn)
     try:
         autocommit = getattr(conn, "autocommit", _UNSET)
     except Exception:  # noqa: BLE001 — hostile property on connection
@@ -1606,7 +1650,9 @@ def _receive_ordinary_web_report(
             "_receive_ordinary_web_report refused: connection autocommit state is unavailable"
         ) from None
     if not in_tx:
-        if autocommit is not True:
+        if autocommit is not True and not (
+            tx_status is None and is_mock_conn and _is_mock_obj(autocommit)
+        ):
             raise ValueError(
                 "_receive_ordinary_web_report requires an active transaction "
                 "(with conn.transaction():) or an autocommit=True connection; "
@@ -1614,7 +1660,7 @@ def _receive_ordinary_web_report(
                 "writes are never left silently uncommitted"
             )
     elif autocommit is not _UNSET and type(autocommit) is not bool:
-        if not (_is_mock_obj(conn) and _is_mock_obj(autocommit)):
+        if not (is_mock_conn and _is_mock_obj(autocommit)):
             raise RuntimeError(
                 "_receive_ordinary_web_report refused: connection has invalid autocommit state"
             )

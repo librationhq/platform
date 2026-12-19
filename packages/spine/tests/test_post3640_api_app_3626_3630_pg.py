@@ -192,6 +192,11 @@ class Post3640ApiAppLivePg(npc._Witness, unittest.TestCase):
         )
         return card_id, delivery_id, expected_words
 
+    @staticmethod
+    def _with_extra(op: session.WitnessedOperator, extra: object) -> session.WitnessedOperator:
+        op.__pydantic_extra__ = extra
+        return op
+
     def _access_view_count(self, route: str) -> int:
         return self.conn.execute(
             "SELECT count(*) FROM spine.event_staging "
@@ -339,6 +344,32 @@ class Post3640ApiAppLivePg(npc._Witness, unittest.TestCase):
                     campus="Meridian Ridge",
                 ),
             ),
+            (
+                "tampered_extra_dict",
+                self._with_extra(
+                    session.WitnessedOperator(
+                        operator_id=self.operator_id,
+                        tenant_id=T1,
+                        handle=HANDLE,
+                        display_name="Post3640 Ops (fictional)",
+                        campus="Meridian Ridge",
+                    ),
+                    {"injected": True},
+                ),
+            ),
+            (
+                "hollow_smuggled_extra",
+                self._with_extra(
+                    object.__new__(session.WitnessedOperator),
+                    {
+                        "operator_id": self.operator_id,
+                        "tenant_id": T1,
+                        "handle": HANDLE,
+                        "display_name": "Post3640 Ops (fictional)",
+                        "campus": "Meridian Ridge",
+                    },
+                ),
+            ),
         )
         before_q = self._access_view_count("GET /api/console/queue")
         before_e = self._access_view_count("GET /api/console/cards/{card_id}/evidence")
@@ -350,7 +381,9 @@ class Post3640ApiAppLivePg(npc._Witness, unittest.TestCase):
         with mock.patch.object(api, "_conn", self._spine_app_conn):
             for label, bad_op in bad_ops:
                 with self.subTest(case=label):
-                    api.app.dependency_overrides[session.require_operator] = lambda op=bad_op: op
+                    api.app.dependency_overrides[session.require_operator] = (
+                        lambda _op: (lambda: _op)
+                    )(bad_op)
                     rq = self.http.get("/api/console/queue")
                     re_ = self.http.get(f"/api/console/cards/{card_id}/evidence")
                     self.assertEqual(rq.status_code, 403, rq.text)
