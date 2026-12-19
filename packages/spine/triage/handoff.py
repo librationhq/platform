@@ -13,14 +13,17 @@ provider and no broad retry; every decision reads the database's clock.
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import logging
 import re
+import threading
 import time
+from types import MappingProxyType
 from uuid import UUID
+import weakref
 
 import psycopg
 
@@ -32,6 +35,7 @@ from packages.spine.reasons import has_visible_character, is_visible_single_line
 from packages.spine.roles import (SHIELD_SEAT_MESSAGE, SHIELD_SEATS,
                                   SHIELD_SEATS_CORRELATED, is_shield_seat)
 from packages.spine.tenancy import assert_session_tenant
+from packages.spine.triage.handoff_fake import GovernedHandoffFake
 from packages.spine.triage.release import UNRENDERED_MINUTES
 
 log = logging.getLogger(__name__)
@@ -40,7 +44,7 @@ SCHEMA = "emergency-handoff/v1"
 TEMPLATE_ID = "fictional_referral_v1"
 TEMPLATE = ("Fictional emergency handoff for card {card_id}; report {report_id}. "
             "Use the campus manual safety protocol.")
-SETTINGS = {
+SETTINGS = MappingProxyType({
     "first_deadline_seconds": 60, "next_contact_seconds": 60,
     "artifact_validity_seconds": 604800, "lease_seconds": 10,
     "permit_entry_seconds": 10, "callback_budget_ms": 1000,
@@ -48,9 +52,25 @@ SETTINGS = {
     "reservation_horizon_seconds": 70, "max_starts": 10,
     "batch_limit": 20, "lock_timeout_ms": 250,
     "statement_timeout_ms": 2000, "fake_busy_timeout_ms": 100,
-}
+})
 # This is a supported-version shape, NOT a second mutable policy store.
 # The operative values are read from the immutable database version row.
+_CANONICAL_HEX_RE = re.compile(r"(?:[0-9a-f]{2})+")
+
+
+def _canonical_hex_bytes(value) -> bytes | None:
+    if type(value) is not str or _CANONICAL_HEX_RE.fullmatch(value) is None:
+        return None
+    return bytes.fromhex(value)
+
+
+def _as_bytes(value) -> bytes | None:
+    t = type(value)
+    if t is bytes:
+        return value
+    if t is bytearray or t is memoryview:
+        return bytes(value)
+    return None
 
 
 class HandoffRefused(ValueError):
@@ -124,7 +144,9 @@ def parse_body(raw: bytes) -> dict:
 
 
 def _keys(body, names):
-    if type(body) is not dict or set(body) != set(names):
+    if (type(body) is not dict
+            or not all(type(k) is str for k in body)
+            or set(body) != set(names)):
         _fail("invalid_body", "Request fields do not match this act.", 422)
 
 
@@ -172,7 +194,7 @@ def artifact_body(body):
     result["replaces_artifact_id"] = None if previous is None else _uuid(previous)
     result["reason"] = _reason(body["reason"])
     result["owner_handle"] = _ref(body["owner_handle"])
-    if body["template_id"] != TEMPLATE_ID or type(body["template_id"]) is not str:
+    if type(body["template_id"]) is not str or body["template_id"] != TEMPLATE_ID:
         _fail("invalid_body", "Only the fictional reference template is supported.", 422)
     if type(body["mode"]) is not str or body["mode"] not in ("fake_auto", "human_relay"):
         _fail("invalid_body", "Unknown handoff mode.", 422)
@@ -201,14 +223,37 @@ def reason_body(body):
     return {"request_id": _uuid(body["request_id"]), "reason": _reason(body["reason"])}
 
 
+def _conn_closed_or_broken(conn) -> bool:
+    return getattr(conn, "closed", None) is not False or getattr(conn, "broken", False) is not False
+
+
+def _conn_unusable(conn) -> bool:
+    if _conn_closed_or_broken(conn):
+        return True
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    return tx_status is not psycopg.pq.TransactionStatus.IDLE
+
+
+def _check_read_committed(cur_or_conn):
+    row = cur_or_conn.execute("SHOW transaction_isolation").fetchone()
+    if not row or type(row[0]) is not str or row[0] != "read committed":
+        _fail("connection_contract", "This act requires READ COMMITTED.")
+
+
 def _connection(conn):
-    if (conn.closed or not conn.autocommit
-            or conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE):
+    closed = getattr(conn, "closed", None)
+    broken = getattr(conn, "broken", False)
+    autocommit = getattr(conn, "autocommit", None)
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if (closed is not False or broken is not False or autocommit is not True
+            or tx_status is not psycopg.pq.TransactionStatus.IDLE):
         _fail("connection_contract", "This act requires an idle autocommit connection.")
-    if getattr(conn, "isolation_level", None) not in (None, psycopg.IsolationLevel.READ_COMMITTED):
+    iso = getattr(conn, "isolation_level", None)
+    if iso is not None and iso is not psycopg.IsolationLevel.READ_COMMITTED:
         _fail("connection_contract", "This act requires READ COMMITTED.")
-    if conn.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
-        _fail("connection_contract", "This act requires READ COMMITTED.")
+    _check_read_committed(conn)
 
 
 def _entry_tenant(conn, tenant_id) -> str:
@@ -265,8 +310,7 @@ def _witnessed_operator(operator, tenant_id: str) -> tuple[str, str]:
 
 def _start(cur, tenant_id, operator=None, *, _actor_identity: tuple[str, str] | None = None):
     tenant_id = _uuid(tenant_id, allow_uuid=True)
-    if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
-        _fail("connection_contract", "This act requires READ COMMITTED.")
+    _check_read_committed(cur)
     assert_session_tenant(cur, tenant_id)
     cur.execute("SET LOCAL TIME ZONE 'UTC'")
     cur.execute("SET LOCAL lock_timeout = '250ms'")
@@ -325,7 +369,9 @@ def _actor(cur, operator, *, actor_id: str | None = None):
                 (actor_id,))
 
 
-def _row(cur, artifact_id, tenant_id):
+def _row(cur, artifact_id, tenant_id, *, check_fictional: bool = False):
+    if check_fictional:
+        _fictional(cur, tenant_id)
     cur.execute("SELECT to_jsonb(a) FROM spine.emergency_handoff_artifacts a "
                 "WHERE tenant_id=%s AND artifact_id=%s", (tenant_id, artifact_id))
     row = cur.fetchone()
@@ -373,9 +419,21 @@ def ratify_artifact(conn, *, tenant_id, operator, body):
                     "WHERE tenant_id=%s AND request_id=%s", (tenant_id, body["request_id"]))
         found = cur.fetchone()
         if found:
-            if bytes.fromhex(found[0]["request_canonical_hex"]) != canonical({**request, "graph_release_ref": found[0]["graph_release_ref"]}):
+            stored_row = found[0]
+            if (type(stored_row) is not dict
+                    or "request_canonical_hex" not in stored_row
+                    or "graph_release_ref" not in stored_row):
+                _fail("store_refused", "The stored artifact record is malformed.")
+            stored_hex = stored_row["request_canonical_hex"]
+            if _canonical_hex_bytes(stored_hex) is None:
+                _fail("store_refused", "The stored artifact request encoding is malformed.")
+            try:
+                expected_hex = canonical({**request, "graph_release_ref": stored_row["graph_release_ref"]}).hex()
+            except (HandoffRefused, ValueError):
+                _fail("store_refused", "The stored artifact record does not verify.")
+            if stored_hex != expected_hex:
                 _fail("request_conflict", "This request identifier already names another act.")
-            return 200, _wire(found[0])
+            return 200, _wire(stored_row)
         _actor(cur, None, actor_id=actor_id)
         cur.execute("INSERT INTO spine.emergency_handoff_artifacts "
                     "(tenant_id,request_id,request_snapshot) VALUES (%s,%s,%s) "
@@ -449,7 +507,9 @@ _RUNTIME_READ = (
     " SELECT (SELECT to_jsonb(r) FROM spine.emergency_handoff_revocations r"
     " WHERE r.tenant_id=a.tenant_id AND r.artifact_id=a.artifact_id),"
     " CASE WHEN EXISTS(SELECT 1 FROM spine.emergency_handoff_revocations r"
-    " WHERE r.tenant_id=a.tenant_id AND r.artifact_id=a.artifact_id) THEN 'artifact_revoked'"
+    " WHERE r.tenant_id=a.tenant_id AND r.artifact_id=a.artifact_id)"
+    " OR NOT EXISTS(SELECT 1 FROM spine.emergency_handoff_heads hd"
+    " WHERE hd.tenant_id=a.tenant_id AND hd.artifact_id=a.artifact_id) THEN 'artifact_revoked'"
     " WHEN a.expires_at<=m.moment THEN 'artifact_expired'"
     " WHEN NOT spine.eh_authority_actors(a,a.owner_operator_id)"
     " OR EXISTS(SELECT 1 FROM spine.operators o WHERE o.tenant_id=a.tenant_id"
@@ -472,18 +532,31 @@ def read_artifact(conn, *, tenant_id, artifact_id):
     tenant_id = _entry_tenant(conn, tenant_id)
     artifact_id = _uuid(artifact_id)
     with conn.transaction(), conn.cursor() as cur:
+        cur.execute("SET LOCAL transaction_isolation = 'repeatable read'")
+        cur.execute("SET LOCAL transaction_read_only = on")
         assert_session_tenant(cur, tenant_id)
-        row = _row(cur, artifact_id, tenant_id)
-        rev, reason = cur.execute(_RUNTIME_READ, (tenant_id, artifact_id)).fetchone()
+        row = _row(cur, artifact_id, tenant_id, check_fictional=True)
+        runtime_row = cur.execute(_RUNTIME_READ, (tenant_id, artifact_id)).fetchone()
+        if runtime_row is None:
+            _fail("not_found", "No handoff record is available.", 404)
+        rev, reason = runtime_row
         revoked = (None if not rev else {"by": rev["revoked_by"],
                    "reason": rev["reason"], "at": rev["revoked_at"],
                    "replacement_artifact_id": rev["replacement_artifact_id"]})
         proof_status = _proof_status(cur, tenant_id, row)
-        if reason is None and proof_status != "sealed":
-            reason = "artifact_proof_" + ("pending" if proof_status == "pending" else "refused")
-        elif reason == "artifact_proof_pending" and proof_status == "refused":
-            reason = "artifact_proof_refused"
-        return {**_wire(row), "contacts": row["artifact_snapshot"]["contacts"],
+        if reason == "artifact_proof_refused":
+            proof_status = "refused"
+        elif reason in (None, "artifact_proof_pending"):
+            if proof_status == "sealed":
+                reason = None
+            elif proof_status == "pending":
+                reason = "artifact_proof_pending"
+            else:
+                proof_status = "refused"
+                reason = "artifact_proof_refused"
+        snap = row.get("artifact_snapshot") if type(row) is dict else None
+        contacts = snap.get("contacts") if type(snap) is dict and type(snap.get("contacts")) is list else []
+        return {**_wire(row), "contacts": contacts,
                 "template_text": TEMPLATE, "slot_types": {"card_id": "uuid", "report_id": "uuid"},
                 "revocation": revoked, "effective_status": _EFFECTIVE.get(reason, reason),
                 "proof_status": proof_status, "runtime_reason": reason}
@@ -506,23 +579,76 @@ def _eh_time(dt: datetime) -> str:
         raise ValueError("timestamp overflows UTC range") from exc
 
 
-def _json_strict_equal(left, right) -> bool:
+def _json_strict_equal(left, right, depth: int = 0,
+                       _seen_left: set[int] | None = None,
+                       _seen_right: set[int] | None = None,
+                       _known_equal: set[tuple[int, int, int]] | None = None) -> bool:
     """Strict recursive JSON value + exact Python type equality so `1 != 1.0`,
-    `True != 1`, `False != 0`, and subclasses never match."""
-    if type(left) is not type(right):
+    `True != 1`, `False != 0`, and subclasses never match. Bounded to depth
+    <= 16, cycle-safe, and memoized by `(id(left), id(right), depth)` so
+    diamond DAGs stay linear."""
+    if depth > 16:
         return False
-    if left is None or type(left) is bool or type(left) is int or type(left) is str:
+    t_left = type(left)
+    if t_left is not type(right):
+        return False
+    if left is None or t_left is bool or t_left is int or t_left is str:
         return left == right
-    if type(left) is list:
-        return len(left) == len(right) and all(
-            _json_strict_equal(a, b) for a, b in zip(left, right)
-        )
-    if type(left) is dict:
-        if left.keys() != right.keys():
+    if t_left is list:
+        if len(left) != len(right):
             return False
-        return (all(type(k) is str for k in left)
-                and all(type(k) is str for k in right)
-                and all(_json_strict_equal(left[k], right[k]) for k in left))
+        if _seen_left is None:
+            _seen_left = set()
+            _seen_right = set()
+            _known_equal = set()
+        lid, rid = id(left), id(right)
+        if lid in _seen_left or rid in _seen_right:
+            return False
+        memo_key = (lid, rid, depth)
+        if memo_key in _known_equal:
+            return True
+        _seen_left.add(lid)
+        _seen_right.add(rid)
+        try:
+            equal = all(
+                _json_strict_equal(a, b, depth + 1, _seen_left, _seen_right, _known_equal)
+                for a, b in zip(left, right)
+            )
+        finally:
+            _seen_left.discard(lid)
+            _seen_right.discard(rid)
+        if equal:
+            _known_equal.add(memo_key)
+        return equal
+    if t_left is dict:
+        if (len(left) != len(right)
+                or not all(type(k) is str for k in left)
+                or not all(type(k) is str for k in right)
+                or left.keys() != right.keys()):
+            return False
+        if _seen_left is None:
+            _seen_left = set()
+            _seen_right = set()
+            _known_equal = set()
+        lid, rid = id(left), id(right)
+        if lid in _seen_left or rid in _seen_right:
+            return False
+        memo_key = (lid, rid, depth)
+        if memo_key in _known_equal:
+            return True
+        _seen_left.add(lid)
+        _seen_right.add(rid)
+        try:
+            equal = all(
+                _json_strict_equal(left[k], right[k], depth + 1, _seen_left, _seen_right, _known_equal)
+                for k in left
+            )
+        finally:
+            _seen_left.discard(lid)
+            _seen_right.discard(rid)
+        if equal:
+            _known_equal.add(memo_key)
+        return equal
     return False
 
 
@@ -671,38 +797,52 @@ def _proof_status(cur, tenant_id, row):
                 "AND literal='emergency_handoff.artifact_ratified' AND payload->>'artifact_id'=%s",
                 (tenant_id, aid))
     events = cur.fetchall()
+    if type(folded) is not bool:
+        return "refused"
     if not events:
-        return "pending" if not folded else "refused"
-    if len(events) != 1 or not folded:
+        return "pending" if folded is False else "refused"
+    if len(events) != 1 or folded is not True:
         return "refused"
     seq, card, typ, ref, payload, stored, previous, digest, recorded = events[0]
     sealed = {k: v for k, v in expected.items() if k != "_actor"}
     if (type(seq) is not int or seq < 1 or card is not None
             or type(typ) is not str or type(ref) is not str
             or (typ, ref) != ("human", row["ratified_by"])
-            or not _json_strict_equal(payload, sealed) or created_at > recorded):
+            or not _json_strict_equal(payload, sealed)):
+        return "refused"
+    try:
+        if created_at > recorded:
+            return "refused"
+    except TypeError:
         return "refused"
     envelope = {"tenant_id": tenant_id, "seq": seq, "card_id": None,
                 "literal": "emergency_handoff.artifact_ratified",
                 "actor": {"type": typ, "ref": ref}, "payload": payload}
     try:
         encoded = canonical(envelope)
-    except HandoffRefused:
+    except (HandoffRefused, ValueError):
         return "refused"
-    prior = bytes(previous) if previous is not None else b""
-    if bytes(stored) != encoded or bytes(digest) != hashlib.sha256(prior + encoded).digest():
+    if previous is None:
+        prior = b""
+    else:
+        prior = _as_bytes(previous)
+        if prior is None:
+            return "refused"
+    stored_b = _as_bytes(stored)
+    digest_b = _as_bytes(digest)
+    if stored_b is None or digest_b is None:
+        return "refused"
+    if stored_b != encoded or digest_b != hashlib.sha256(prior + encoded).digest():
         return "refused"
     if seq == 1:
         return "sealed" if not prior else "refused"
-    cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id=%s AND seq=%s", (tenant_id, seq-1))
+    cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id=%s AND seq=%s", (tenant_id, seq - 1))
     predecessor = cur.fetchone()
-    return "sealed" if predecessor and bytes(predecessor[0]) == prior else "refused"
+    pred_b = _as_bytes(predecessor[0]) if predecessor else None
+    return "sealed" if pred_b is not None and pred_b == prior else "refused"
 
 
-_MINT = object()
-
-
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True, weakref_slot=True)
 class HandoffAuthority:
     tenant_id: str
     artifact_id: str
@@ -712,11 +852,52 @@ class HandoffAuthority:
     mode: str
     contacts: tuple[tuple[str, str], ...]
     expires_at: datetime
-    _issued: object = field(repr=False, compare=False)
+
+    def __init_subclass__(cls, **kwargs):
+        _fail("store_refused", "HandoffAuthority cannot be subclassed.")
 
     def __post_init__(self):
-        if self._issued is not _MINT:
-            _fail("store_refused", "Load standing authority from its persisted record.")
+        _fail("store_refused", "Load standing authority from its persisted record.")
+
+    def __copy__(self):
+        _fail("store_refused", "HandoffAuthority cannot be copied.")
+
+    def __deepcopy__(self, memo):
+        _fail("store_refused", "HandoffAuthority cannot be copied.")
+
+    def __replace__(self, **changes):
+        _fail("store_refused", "HandoffAuthority cannot be replaced.")
+
+    def __reduce__(self):
+        _fail("store_refused", "HandoffAuthority cannot be serialized.")
+
+    def __reduce_ex__(self, protocol):
+        _fail("store_refused", "HandoffAuthority cannot be serialized.")
+
+
+_ISSUED_AUTHORITIES: dict[int, weakref.ref] = {}
+_ISSUED_LOCK = threading.Lock()
+
+
+def _register_authority(authority: HandoffAuthority) -> None:
+    aid = id(authority)
+
+    def _cleanup(dead_ref, _aid=aid):
+        with _ISSUED_LOCK:
+            if _ISSUED_AUTHORITIES.get(_aid) is dead_ref:
+                _ISSUED_AUTHORITIES.pop(_aid, None)
+
+    ref = weakref.ref(authority, _cleanup)
+    with _ISSUED_LOCK:
+        _ISSUED_AUTHORITIES[aid] = ref
+
+
+def _is_issued_authority(authority) -> bool:
+    if type(authority) is not HandoffAuthority:
+        return False
+    with _ISSUED_LOCK:
+        ref = _ISSUED_AUTHORITIES.get(id(authority))
+    return ref is not None and ref() is authority
 
 
 def load_authority(conn, *, tenant_id, artifact_id):
@@ -832,10 +1013,18 @@ def load_authority(conn, *, tenant_id, artifact_id):
         if proof_status != "sealed":
             _fail("artifact_proof_" + ("pending" if proof_status == "pending" else "refused"),
                   "The standing artifact has no usable sealed human approval proof.")
-        return HandoffAuthority(tenant_id, artifact_id, calculated, row["graph_release_ref"],
-                                row["owner_operator_id"], row["mode"],
-                                tuple((x["contact_ref"], x["endpoint"]) for x in snap["contacts"]),
-                                expires_at_dt, _MINT)
+        authority = object.__new__(HandoffAuthority)
+        object.__setattr__(authority, "tenant_id", tenant_id)
+        object.__setattr__(authority, "artifact_id", artifact_id)
+        object.__setattr__(authority, "artifact_sha256", calculated)
+        object.__setattr__(authority, "graph_release_ref", row["graph_release_ref"])
+        object.__setattr__(authority, "owner_operator_id", row["owner_operator_id"])
+        object.__setattr__(authority, "mode", row["mode"])
+        object.__setattr__(authority, "contacts",
+                           tuple((x["contact_ref"], x["endpoint"]) for x in snap["contacts"]))
+        object.__setattr__(authority, "expires_at", expires_at_dt)
+        _register_authority(authority)
+        return authority
 
 
 def _episode(cur, tenant_id, episode_id):
@@ -906,6 +1095,7 @@ def read_handoffs(conn, *, tenant_id, scope="open", limit=50, cursor=None):
             _fail("invalid_body", "Invalid handoff page cursor.", 422)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _fictional(cur, tenant_id)
         query = "SELECT episode_id,origin_at FROM spine.emergency_handoffs WHERE tenant_id=%s"
         params = [tenant_id]
         if scope == "open":
@@ -935,16 +1125,26 @@ def _sealed_row(cur, tenant_id, event):
                 "literal": literal, "actor": {"type": actor_type, "ref": actor_ref}, "payload": payload}
     try:
         encoded = canonical(envelope)
-    except HandoffRefused:
+    except (HandoffRefused, ValueError):
         return False
-    prior = bytes(previous) if previous is not None else b""
-    if bytes(stored) != encoded or bytes(digest) != hashlib.sha256(prior + encoded).digest():
+    if previous is None:
+        prior = b""
+    else:
+        prior = _as_bytes(previous)
+        if prior is None:
+            return False
+    stored_b = _as_bytes(stored)
+    digest_b = _as_bytes(digest)
+    if stored_b is None or digest_b is None:
+        return False
+    if stored_b != encoded or digest_b != hashlib.sha256(prior + encoded).digest():
         return False
     if seq == 1:
         return not prior
     row = cur.execute("SELECT row_hash FROM spine.events WHERE tenant_id=%s AND seq=%s",
                       (tenant_id, seq - 1)).fetchone()
-    return bool(row and bytes(row[0]) == prior)
+    pred_b = _as_bytes(row[0]) if row else None
+    return pred_b is not None and pred_b == prior
 
 
 def _source_stage(cur, tenant_id, card_id, stage):
@@ -957,32 +1157,43 @@ def _source_stage(cur, tenant_id, card_id, stage):
         return "source_incompatible", None
     semantic = {"surface": "member_web", "report_ref": report}
     actor = {"type": "system_job", "ref": "member_web_surface"}
-    if payload != {**semantic, "_actor": actor}:
+    if not _json_strict_equal(payload, {**semantic, "_actor": actor}):
         return "source_incompatible", None
     source = cur.execute("SELECT source_channel FROM spine.reports WHERE tenant_id=%s "
                          "AND card_id=%s AND report_id=%s", (tenant_id, card_id, report)).fetchone()
     if not source or source[0] != "member_web":
         return "source_incompatible", None
-    poisoned = cur.execute("SELECT 1 FROM spine.staging_quarantine WHERE tenant_id=%s "
-        "AND (staging_row->>'staging_id'=%s OR (staging_row->>'literal'='redirect.contact_attempted' "
-        "AND staging_row->'payload'->>'report_ref'=%s))", (tenant_id, str(sid), report)).fetchone()
+    poisoned = cur.execute(
+        "SELECT 1 FROM spine.staging_quarantine WHERE tenant_id=%s "
+        "AND (staging_row->>'staging_id'=%s "
+        "OR (staging_row->>'literal' IN ('redirect.contact_attempted','redirect.deflection_sealed') "
+        "AND staging_row->'payload'->>'report_ref'=%s))",
+        (tenant_id, str(sid), report),
+    ).fetchone()
     if poisoned:
         return "quarantined_predecessor", None
-    prior_stage = cur.execute("SELECT 1 FROM spine.event_staging WHERE tenant_id=%s AND card_id=%s "
-        "AND literal='redirect.deflection_sealed' AND staging_seq<%s AND payload=%s::jsonb",
-        (tenant_id, card_id, staging_seq, json.dumps({**semantic, "_actor": actor}))).fetchone()
+    prior_stage = cur.execute(
+        "SELECT 1 FROM spine.event_staging s WHERE s.tenant_id=%s AND s.card_id=%s "
+        "AND s.literal='redirect.deflection_sealed' AND s.staging_seq<%s AND s.payload=%s::jsonb "
+        "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+        "WHERE q.tenant_id=s.tenant_id AND q.staging_row->>'staging_id'=s.staging_id::text)",
+        (tenant_id, card_id, staging_seq, json.dumps({**semantic, "_actor": actor})),
+    ).fetchone()
     if not prior_stage:
         return "no_compatible_predecessor", None
     columns = "seq,card_id,literal,actor_type,actor_ref,payload,canonical_bytes,prev_hash,row_hash,recorded_at"
     events = cur.execute("SELECT " + columns + " FROM spine.events WHERE tenant_id=%s AND card_id=%s "
         "AND literal='redirect.contact_attempted' AND payload->>'surface'='member_web' "
         "AND payload->>'report_ref'=%s", (tenant_id, card_id, report)).fetchall()
-    if not events and not folded:
+    if type(folded) is not bool:
+        return "source_incompatible", None
+    if not events and folded is False:
         return "awaiting_fold", None
-    if len(events) != 1 or not folded:
+    if len(events) != 1 or folded is not True:
         return "ambiguous_predecessor", None
     event = events[0]
-    if (event[3:5] != ("system_job", "member_web_surface") or event[5] != semantic
+    if (event[3:5] != ("system_job", "member_web_surface")
+            or not _json_strict_equal(event[5], semantic)
             or created_at > event[9] or not _sealed_row(cur, tenant_id, event)):
         return "source_incompatible", None
     prior = cur.execute("SELECT " + columns + " FROM spine.events WHERE tenant_id=%s AND card_id=%s "
@@ -993,7 +1204,10 @@ def _source_stage(cur, tenant_id, card_id, stage):
         return "ambiguous_predecessor", None
     if not _sealed_row(cur, tenant_id, prior[0]):
         return "source_incompatible", None
-    return "eligible", {"tenant_id": tenant_id, "seq": event[0], "row_hash_sha256_hex": bytes(event[8]).hex()}
+    digest_b = _as_bytes(event[8])
+    if digest_b is None:
+        return "source_incompatible", None
+    return "eligible", {"tenant_id": tenant_id, "seq": event[0], "row_hash_sha256_hex": digest_b.hex()}
 
 
 def _source_read(cur, tenant_id, card_id):
@@ -1022,7 +1236,8 @@ def _source_read(cur, tenant_id, card_id):
         if len(stages) == 1:
             if ((status == "eligible" and total != 1)
                     or (status == "awaiting_fold" and total != 0)
-                    or (status == "eligible" and pinned is not None and pinned != predecessor)):
+                    or (status == "eligible" and pinned is not None
+                        and not _json_strict_equal(pinned, predecessor))):
                 return "ambiguous_predecessor", None
             return status, predecessor
         if status != "eligible":
@@ -1031,7 +1246,7 @@ def _source_read(cur, tenant_id, card_id):
         if report in reports:
             return "ambiguous_predecessor", None
         if first is None:
-            if pinned is None or pinned != predecessor:
+            if pinned is None or not _json_strict_equal(pinned, predecessor):
                 return "ambiguous_predecessor", None
             first = predecessor
         elif predecessor["seq"] <= previous_seq:
@@ -1048,6 +1263,7 @@ def read_card_handoff(conn, *, tenant_id, card_id):
     card_id = _uuid(card_id)
     with conn.transaction(), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        _fictional(cur, tenant_id)
         card = cur.execute("SELECT overlay FROM spine.cards WHERE tenant_id=%s AND card_id=%s",
                            (tenant_id, card_id)).fetchone()
         if not card:
@@ -1071,8 +1287,7 @@ def claim_handoff(conn, *, tenant_id, operator, episode_id, body):
     body = reason_body(body)
     actor_id, actor_handle = _witnessed_operator(operator, tenant_id)
     with conn.transaction(), conn.cursor() as cur:
-        if cur.execute("SHOW transaction_isolation").fetchone()[0] != "read committed":
-            _fail("connection_contract", "This act requires READ COMMITTED.")
+        _check_read_committed(cur)
         assert_session_tenant(cur, tenant_id)
         cur.execute("SET LOCAL lock_timeout='250ms'")
         cur.execute("SET LOCAL statement_timeout='2000ms'")
@@ -1440,6 +1655,13 @@ def _observe(cur, tenant_id, attempt_id, store, digest, seen) -> bool:
     return after is not None and after[0] > before[0]
 
 
+def _lookup(fake, *, tenant_id: str, attempt_id: str, request_sha256: str):
+    try:
+        return fake.lookup(tenant_id=tenant_id, attempt_id=attempt_id, request_sha256=request_sha256)
+    except RecursionError:
+        _fail("store_refused", "The handoff receipt store lookup exceeded recursion limits.")
+
+
 def _unless_idle(conn):
     """PR-125 R6 (door 4678 A3), first in both uncertain-ACK branches:
     psycopg opens a TOP-LEVEL transaction only on an IDLE connection. One
@@ -1448,8 +1670,15 @@ def _unless_idle(conn):
     beat, into SAVEPOINTs inside the uncommitted one. So nothing is opened
     on it: it is closed (the server rolls the open transaction back) and the
     caller leaves by the world path, as for a closed connection."""
-    if not conn.closed and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
-        conn.close()
+    closed = getattr(conn, "closed", None)
+    broken = getattr(conn, "broken", False)
+    info = getattr(conn, "info", None)
+    tx_status = getattr(info, "transaction_status", None) if info is not None else None
+    if closed is False and (broken is not False or tx_status is not psycopg.pq.TransactionStatus.IDLE):
+        try:
+            conn.close()
+        except Exception:  # noqa: BLE001 — never mask the prior error
+            log.warning("emergency_handoff: failed to close non-idle/broken connection")
 
 
 def _uncertain(conn, tenant_id, attempt_id, cause):
@@ -1594,7 +1823,7 @@ def _recover(conn, t, ep, attempt, fake, out):
                 cur.execute("UPDATE spine.emergency_handoff_attempts SET uncertainty_cause="
                             "'unresolved_claim_recovered' WHERE tenant_id=%s AND attempt_id=%s", (t, attempt))
             return None
-        seen = fake.lookup(tenant_id=t, attempt_id=attempt, request_sha256=digest)
+        seen = _lookup(fake, tenant_id=t, attempt_id=attempt, request_sha256=digest)
         appended = _observe(cur, t, attempt, store, digest, seen)
         if seen.status == "not_seen":
             # The settle target is the guard's: pending while no reason is
@@ -1649,7 +1878,7 @@ def _restore(conn, t, ep, fake, out):
             else:
                 if state != "pending" or str(store) != fake.store_uuid:
                     return None
-                seen = fake.lookup(tenant_id=t, attempt_id=str(attempt), request_sha256=digest)
+                seen = _lookup(fake, tenant_id=t, attempt_id=str(attempt), request_sha256=digest)
                 _observe(cur, t, str(attempt), store, digest, seen)
                 if seen.status != "not_seen":
                     return None  # U2a/U3/U7: the guard records what the seam said
@@ -1723,7 +1952,7 @@ def _intent(conn, t, ep, fake, claimant, out):
             intent = (str(attempt), generation, str(permit), str(artifact))
             body_done = True  # PR-90's body-end marker: only the COMMIT is left
     except psycopg.Error as exc:
-        if not body_done or (exc.sqlstate and not conn.closed):
+        if not body_done or (exc.sqlstate and not _conn_closed_or_broken(conn)):
             raise  # a certain rollback; the caller classifies the refusal
         # TC U8: B's COMMIT acknowledgment is uncertain. This invocation calls
         # nothing and looks nothing up; a committed claim is D's, after its
@@ -1731,7 +1960,7 @@ def _intent(conn, t, ep, fake, claimant, out):
         log.warning("emergency_handoff: intent ACK uncertain; attempt %s generation %s — no call made",
                     intent[0], intent[1])
         _unless_idle(conn)
-        if conn.closed:
+        if _conn_unusable(conn):
             raise psycopg.OperationalError(f"intent ACK uncertain for attempt {intent[0]}") from exc
         return None
     out["claimed"] += 1
@@ -1745,6 +1974,10 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
     same-id lookup, lock 3 (eh_validate_entry) and the one bounded call, with
     every lock held until outcome, proof and projection commit together."""
     authority = load_authority(conn, tenant_id=t, artifact_id=artifact)  # C.1: a refusal is no call
+    if (not _is_issued_authority(authority)
+            or authority.tenant_id != t
+            or authority.artifact_id != artifact):
+        _fail("store_refused", "Load standing authority from its persisted record.")
     outcome, body_done = None, False
     try:
         with conn.transaction(), conn.cursor() as cur:
@@ -1772,14 +2005,26 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
             if row is None:
                 return None  # the fence's re-read refuses first (door 4659 A9): zero calls
             request, digest, raw, store = row
-            index = request["contact_index"]
-            if ((request["artifact_id"], request["artifact_sha256"])
-                    != (authority.artifact_id, authority.artifact_sha256)
-                    or index >= len(authority.contacts)
-                    or (request["contact_ref"], request["endpoint"]) != authority.contacts[index]
-                    or hashlib.sha256(bytes.fromhex(raw)).hexdigest() != digest):
+            if (type(request) is not dict
+                    or not all(k in request for k in ("contact_index", "artifact_id",
+                                                      "artifact_sha256", "contact_ref", "endpoint"))
+                    or type(digest) is not str):
                 _fail("store_refused", "The prepared request does not bind its loaded authority.")
-            seen = fake.lookup(tenant_id=t, attempt_id=attempt, request_sha256=digest)
+            raw_bytes = _canonical_hex_bytes(raw)
+            if raw_bytes is None:
+                _fail("store_refused", "The prepared request does not bind its loaded authority.")
+            index = request["contact_index"]
+            if (type(index) is not int or index < 0 or index >= len(authority.contacts)
+                    or type(request["artifact_id"]) is not str
+                    or type(request["artifact_sha256"]) is not str
+                    or type(request["contact_ref"]) is not str
+                    or type(request["endpoint"]) is not str
+                    or (request["artifact_id"], request["artifact_sha256"])
+                    != (authority.artifact_id, authority.artifact_sha256)
+                    or (request["contact_ref"], request["endpoint"]) != authority.contacts[index]
+                    or hashlib.sha256(raw_bytes).hexdigest() != digest):
+                _fail("store_refused", "The prepared request does not bind its loaded authority.")
+            seen = _lookup(fake, tenant_id=t, attempt_id=attempt, request_sha256=digest)
             if seen.status != "not_seen":
                 # U7 (known history, no accept) or U2b/U3 (reconcile, P).
                 _observe(cur, t, attempt, store, digest, seen)
@@ -1787,14 +2032,19 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
             else:
                 # The not_seen used for entry is not appended; lock 3 returns
                 # entry_at = clock_timestamp(), the last statement before the call.
-                entry = cur.execute("SELECT spine.eh_validate_entry(%s,%s,%s,%s,%s::jsonb)",
-                                    (t, attempt, permit, claimant,
-                                     json.dumps(_seen(t, attempt, store, digest, "not_seen")))).fetchone()[0]
-                if entry.get("first_due_at_db") is None:
+                entry_row = cur.execute("SELECT spine.eh_validate_entry(%s,%s,%s,%s,%s::jsonb)",
+                                        (t, attempt, permit, claimant,
+                                         json.dumps(_seen(t, attempt, store, digest, "not_seen")))).fetchone()
+                entry = entry_row[0] if entry_row else None
+                if type(entry) is not dict or entry.get("first_due_at_db") is None:
                     _fail("store_refused", "The episode has no first due time to bind an entry to.")
+                try:
+                    entry_bytes = canonical(entry)
+                except (HandoffRefused, ValueError):
+                    _fail("store_refused", "The entry metadata does not verify.")
                 started = time.monotonic()
                 try:
-                    result = fake.accept(bytes.fromhex(raw), entry=canonical(entry))
+                    result = fake.accept(raw_bytes, entry=entry_bytes)
                 except Exception as exc:  # noqa: BLE001 — U1, whatever escaped the callback
                     raise _CallbackError(type(exc).__name__) from exc
                 # Contract §5: over 1 s is an over-budget observation, never a
@@ -1818,10 +2068,10 @@ def _enter(conn, t, ep, fake, claimant, attempt, generation, permit, artifact, o
         out["failures"].append({"episode_id": ep, "error": str(exc)})
         return None
     except psycopg.Error as exc:
-        if not body_done or (exc.sqlstate and not conn.closed):
+        if not body_done or (exc.sqlstate and not _conn_closed_or_broken(conn)):
             raise  # rolled back; after a call, D reconciles by lookup once the lease expires
         _unless_idle(conn)
-        if conn.closed:  # as U8: nothing is written; the world path reconnects
+        if _conn_unusable(conn):  # as U8: nothing is written; the world path reconnects
             raise psycopg.OperationalError(f"outcome ACK uncertain for attempt {attempt}") from exc
         # Decision A5 (TC U1): the fence's COMMIT ACK is uncertain on a live
         # connection. One new transaction asks the attempt guard: a refusal
@@ -1909,9 +2159,9 @@ def _isolated(conn, t, key, out, step, *, label="episode_id", classify=True):
     try:
         if step() == "regressed":
             _isolated(conn, t, key, out, lambda: _clock(conn, t, key, out), classify=False)
-    except (HandoffRefused, psycopg.Error) as exc:
+    except (HandoffRefused, psycopg.Error, RecursionError) as exc:
         refusal = exc.code if isinstance(exc, HandoffRefused) else None
-        if conn.closed or refusal == "not_fictional":
+        if _conn_unusable(conn) or refusal == "not_fictional":
             raise
         name = exc.diag.constraint_name if isinstance(exc, psycopg.Error) else None
         if isinstance(exc, psycopg.Error) and exc.sqlstate in _CONTENTION:
@@ -2017,6 +2267,12 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     if (type(claimant) is not str or not 1 <= len(claimant) <= 128
             or not is_visible_single_line(claimant)):
         _fail("invalid_body", "A visible single-line claimant is required.", 422)
+    if fake is not None and type(fake) is not GovernedHandoffFake:
+        _fail("store_refused", "A concrete governed handoff fake store is required.")
+    if out is not None and type(out) is not dict:
+        _fail("invalid_body", "Sweep output accumulator must be a dict.", 422)
+    if out is not None:
+        out.clear()
     # ponytail: the version-1 constant, not a read of the row — the row is
     # immutable and every transaction's _start refuses one that differs.
     n = SETTINGS["batch_limit"]
@@ -2025,7 +2281,10 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
         _fictional(cur, t)
         # this run's start on the database's clock: pass 1e moves only what
         # an earlier beat already saw waiting
-        began = cur.execute("SELECT clock_timestamp()").fetchone()[0]
+        began_row = cur.execute("SELECT clock_timestamp()").fetchone()
+        if not began_row:
+            _fail("connection_contract", "The database clock is unavailable.")
+        began = began_row[0]
     out = {} if out is None else out
     out.update({"discovered": 0, "bound": 0, "claimed": 0, "entered": 0, "accepted": 0, "refused": 0,
                 "unknown": 0, "recovered": 0, "restored": 0, "advanced": 0, "deadline_missed": 0,
