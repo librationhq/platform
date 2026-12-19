@@ -12,7 +12,7 @@ serializes cooperating release runners, not arbitrary owner/superuser SQL.
 from __future__ import annotations
 
 from collections.abc import Mapping, MappingView, Sequence, Set as AbstractSet
-from dataclasses import dataclass
+from dataclasses import FrozenInstanceError, dataclass
 import errno
 import hashlib
 import ipaddress
@@ -41,11 +41,27 @@ _MISSING = object()
 
 @dataclass(frozen=True)
 class Migration:
+    __slots__ = ('name', 'version', 'source', 'sha', 'commit_start')
     name: str
     version: str
     source: bytes
     sha: str
     commit_start: int
+
+    def __init__(self, name: str, version: str, source: bytes, sha: str, commit_start: int) -> None:
+        if (
+            getattr(self, 'name', _MISSING) is not _MISSING
+            or getattr(self, 'version', _MISSING) is not _MISSING
+            or getattr(self, 'source', _MISSING) is not _MISSING
+            or getattr(self, 'sha', _MISSING) is not _MISSING
+            or getattr(self, 'commit_start', _MISSING) is not _MISSING
+        ):
+            raise FrozenInstanceError('cannot reinitialize frozen Migration')
+        super().__setattr__('name', name)
+        super().__setattr__('version', version)
+        super().__setattr__('source', source)
+        super().__setattr__('sha', sha)
+        super().__setattr__('commit_start', commit_start)
 
 
 def statements(source: bytes):
@@ -149,8 +165,12 @@ def _snapshot_bundle_files(bundle_files: Mapping[str, bytes]) -> dict[str, bytes
     """Single-pass snapshot of bundle_files into a plain dict[str, bytes] with exact str/bytes types."""
     if not isinstance(bundle_files, Mapping):
         raise ValueError('verified bundle files must be a mapping')
+    try:
+        raw_items = tuple(bundle_files.items())
+    except (AttributeError, TypeError):
+        raise ValueError('verified bundle files must yield (str, bytes) pairs') from None
     snapshot: dict[str, bytes] = {}
-    for item in bundle_files.items():
+    for item in raw_items:
         if type(item) is not tuple or len(item) != 2:
             raise ValueError('verified bundle files must yield (str, bytes) pairs')
         rel, body = item
@@ -170,13 +190,18 @@ class CapturedCorpus(list):
     __slots__ = ('bundle_files',)
 
     def __init__(self, migrations: Sequence[Migration], bundle_files: Mapping[str, bytes]):
+        if type(self) is not CapturedCorpus or getattr(self, 'bundle_files', _MISSING) is not _MISSING:
+            raise TypeError('verified release corpus is immutable')
         if isinstance(migrations, CapturedCorpus) and type(migrations) is not CapturedCorpus:
             raise TypeError('CapturedCorpus cannot wrap a CapturedCorpus subclass')
         snapped = tuple(migrations)
         if not all(type(m) is Migration for m in snapped):
             raise TypeError('CapturedCorpus requires Migration items')
+        frozen_files = MappingProxyType(_snapshot_bundle_files(bundle_files))
+        if getattr(self, 'bundle_files', _MISSING) is not _MISSING:
+            raise TypeError('verified release corpus is immutable')
         super().__init__(snapped)
-        super().__setattr__('bundle_files', MappingProxyType(_snapshot_bundle_files(bundle_files)))
+        super().__setattr__('bundle_files', frozen_files)
 
     def _immutable(self, *args, **kwargs):
         raise TypeError('verified release corpus is immutable')
@@ -210,6 +235,9 @@ class CheckedRelease(tuple):
             raise TypeError('CheckedRelease requires str version and sha')
         if type(migrations) is not CapturedCorpus:
             raise TypeError('CheckedRelease requires a CapturedCorpus')
+        raw_files = getattr(migrations, 'bundle_files', _MISSING)
+        if type(raw_files) is not MappingProxyType:
+            raise TypeError('CheckedRelease requires an initialized CapturedCorpus')
         return super().__new__(cls, (version, sha, migrations))
 
     @property
@@ -470,45 +498,62 @@ def _validate_migrations(migrations: Sequence[Migration]) -> tuple[Migration, ..
         raise ValueError('migrations must be an ordered sequence') from None
     if not snapped:
         raise ValueError('no migration files')
+    validated: list[Migration] = []
     versions: list[str] = []
     for m in snapped:
         if type(m) is not Migration:
             raise ValueError('migrations must contain Migration instances')
-        if type(m.name) is not str or not _MIGRATION_NAME_RE.fullmatch(m.name):
-            raise ValueError(f'unsupported migration filename: {shown(m.name)}')
+        name = getattr(m, 'name', _MISSING)
+        version = getattr(m, 'version', _MISSING)
+        source = getattr(m, 'source', _MISSING)
+        sha = getattr(m, 'sha', _MISSING)
+        commit_start = getattr(m, 'commit_start', _MISSING)
         if (
-            type(m.version) is not str
-            or not _MIGRATION_VERSION_RE.fullmatch(m.version)
-            or m.version != m.name[:4]
+            name is _MISSING
+            or version is _MISSING
+            or source is _MISSING
+            or sha is _MISSING
+            or commit_start is _MISSING
         ):
-            raise ValueError(f'{m.name}: invalid migration version')
-        if type(m.source) is not bytes:
-            raise ValueError(f'{m.name}: migration source must be bytes')
-        if type(m.sha) is not str or not _SHA256_RE.fullmatch(m.sha):
-            raise ValueError(f'{m.name}: invalid migration digest')
-        if hashlib.sha256(m.source).hexdigest() != m.sha:
-            raise ValueError(f'{m.name}: migration digest does not match source')
-        if type(m.commit_start) is not int:
-            raise ValueError(f'{m.name}: commit_start must be an int')
-        expected_commit_start = _validate_migration_envelope(m.name, m.source)
-        if m.commit_start != expected_commit_start:
-            raise ValueError(f'{m.name}: commit_start does not point to final COMMIT;')
-        versions.append(m.version)
+            raise ValueError('migration instance is missing required fields')
+        if type(name) is not str or not _MIGRATION_NAME_RE.fullmatch(name):
+            raise ValueError(f'unsupported migration filename: {shown(name)}')
+        if (
+            type(version) is not str
+            or not _MIGRATION_VERSION_RE.fullmatch(version)
+            or version != name[:4]
+        ):
+            raise ValueError(f'{name}: invalid migration version')
+        if type(source) is not bytes:
+            raise ValueError(f'{name}: migration source must be bytes')
+        if type(sha) is not str or not _SHA256_RE.fullmatch(sha):
+            raise ValueError(f'{name}: invalid migration digest')
+        if hashlib.sha256(source).hexdigest() != sha:
+            raise ValueError(f'{name}: migration digest does not match source')
+        if type(commit_start) is not int:
+            raise ValueError(f'{name}: commit_start must be an int')
+        expected_commit_start = _validate_migration_envelope(name, source)
+        if commit_start != expected_commit_start:
+            raise ValueError(f'{name}: commit_start does not point to final COMMIT;')
+        validated.append(Migration(name, version, source, sha, commit_start))
+        versions.append(version)
     if len(set(versions)) != len(versions):
         raise ValueError('duplicate migration version')
-    if versions != [f'{i:04d}' for i in range(1, len(snapped) + 1)]:
+    if versions != [f'{i:04d}' for i in range(1, len(validated) + 1)]:
         raise ValueError('migration versions must be contiguous from 0001')
-    return snapped
+    return tuple(validated)
 
 
 def script(migrations: Sequence[Migration], *, bundle_files: Mapping[str, bytes] | None = None) -> bytes:
     if isinstance(migrations, CapturedCorpus) and type(migrations) is not CapturedCorpus:
         raise ValueError('CapturedCorpus subclasses are not accepted')
-    attached_files = (
-        _snapshot_bundle_files(migrations.bundle_files)
-        if type(migrations) is CapturedCorpus
-        else None
-    )
+    if type(migrations) is CapturedCorpus:
+        raw_attached = getattr(migrations, 'bundle_files', _MISSING)
+        if type(raw_attached) is not MappingProxyType:
+            raise ValueError('verified release corpus has invalid bundle files')
+        attached_files: dict[str, bytes] | None = _snapshot_bundle_files(raw_attached)
+    else:
+        attached_files = None
     snapped_migrations = _validate_migrations(migrations)
     if attached_files is not None:
         if bundle_files is not None:
@@ -642,14 +687,18 @@ def _coerce_exact_str(value: object) -> str:
     try:
         rendered = str(value)
     except Exception:
-        name = type(value).__name__
-        return f'<{str.__str__(name) if isinstance(name, str) else "error"}>'
+        try:
+            name = type(value).__name__
+        except Exception:
+            return '<error>'
+        if isinstance(name, str):
+            raw_name = str.__str__(name)
+            if raw_name:
+                return f'<{raw_name}>'
+        return '<error>'
     if type(rendered) is str:
         return rendered
-    if isinstance(rendered, str):
-        return str.__str__(rendered)
-    name = type(value).__name__
-    return f'<{str.__str__(name) if isinstance(name, str) else "error"}>'
+    return str.__str__(rendered)
 
 
 def shown(text: object) -> str:

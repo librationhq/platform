@@ -53,7 +53,7 @@ def _as_path(value: object, *, label: str) -> Path:
     elif isinstance(value, os.PathLike):
         try:
             raw = os.fspath(value)
-        except (TypeError, ValueError):
+        except Exception:
             raise ValueError(f'{label} must be a valid path') from None
         if type(raw) is not str:
             raise ValueError(f'{label} must be a valid path')

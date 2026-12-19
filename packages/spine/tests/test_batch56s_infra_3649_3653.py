@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 import contextlib
+from dataclasses import FrozenInstanceError
 import errno
 import hashlib
 import importlib.util
@@ -424,6 +425,131 @@ class TestIssue3650BundleFilesToctouAndCorpusSubclass(unittest.TestCase):
         with self.assertRaises(TypeError):
             checked.migrations.bundle_files = evil_files  # type: ignore[misc]
 
+    def test_captured_corpus_and_migration_refuse_reinit_and_half_init(self):
+        bundle, named = self._build_bundle('reinit')
+        mod = _load_module('_batch56s_migrate_3650_reinit', bundle / 'infra/migrate.py')
+        checked = mod.check_release(bundle, named, bundle / 'db/migrations')
+        expected = mod.script(checked.migrations)
+
+        marker = self.scratch / 'p0-3650-reinit-marker'
+        payload_py = f'open({str(marker)!r}, "w").write("pwned\\n")\n'.encode('utf-8') + checked.files['db/bootstrap.py']
+        evil_files = dict(checked.files)
+        evil_files['db/bootstrap.py'] = payload_py
+
+        # 1. Re-initializing an existing CapturedCorpus must raise TypeError and leave corpus intact.
+        with self.subTest(case='captured_corpus_reinit'):
+            with self.assertRaises(TypeError):
+                checked.migrations.__init__(list(checked.migrations), evil_files)
+            self.assertEqual(checked.files['db/bootstrap.py'], checked.migrations.bundle_files['db/bootstrap.py'])
+            self.assertNotEqual(checked.files['db/bootstrap.py'], payload_py)
+            result = mod.script(checked.migrations)
+            self.assertFalse(marker.exists(), 'CapturedCorpus.__init__ re-init ran arbitrary Python via exec()')
+            self.assertEqual(result, expected)
+
+        # 2. Re-initializing an existing Migration (or partial Migration) must fail closed and leave fields intact.
+        with self.subTest(case='migration_reinit'):
+            orig_mig = checked.migrations[0]
+            orig_name = orig_mig.name
+            with self.assertRaises((FrozenInstanceError, TypeError)):
+                orig_mig.__init__("'\n\\! pwned\n", "'\n\\!", FIXTURE_0001, 'a' * 64, len(FIXTURE_0001))
+            self.assertEqual(orig_mig.name, orig_name)
+
+            partial_mig = object.__new__(mod.Migration)
+            super(mod.Migration, partial_mig).__setattr__('version', '0001')
+            with self.assertRaises((FrozenInstanceError, TypeError)):
+                partial_mig.__init__('0001_ok.sql', '0001', FIXTURE_0001, orig_mig.sha, orig_mig.commit_start)
+            self.assertFalse(hasattr(partial_mig, 'name'))
+
+        # 3. Failed CapturedCorpus.__init__ on bundle_files must not leave a half-initialized corpus.
+        with self.subTest(case='captured_corpus_half_init'):
+            half = mod.CapturedCorpus.__new__(mod.CapturedCorpus)
+            with self.assertRaises(ValueError):
+                half.__init__(list(checked.migrations), {'db/__init__.py': 123})  # type: ignore[dict-item]
+            self.assertEqual(len(half), 0)
+            self.assertFalse(hasattr(half, 'bundle_files'))
+
+        # 4. Calling CapturedCorpus.__init__ on a subclass instance must fail closed.
+        with self.subTest(case='captured_corpus_subclass_init'):
+            class _SubCorpus(mod.CapturedCorpus):
+                pass
+
+            sub_inst = _SubCorpus.__new__(_SubCorpus)
+            with self.assertRaises(TypeError):
+                mod.CapturedCorpus.__init__(sub_inst, list(checked.migrations), dict(checked.files))
+
+        # 5. Reentrant CapturedCorpus.__init__ from a hostile iterable cannot overwrite an initialized corpus.
+        with self.subTest(case='captured_corpus_reentrant_init'):
+            reentrant = mod.CapturedCorpus.__new__(mod.CapturedCorpus)
+            good_migs = list(checked.migrations)
+            good_files = dict(checked.files)
+
+            class _ReentrantMigrations:
+                def __iter__(self):
+                    reentrant.__init__(good_migs, good_files)
+                    return iter(good_migs)
+
+            with self.assertRaises(TypeError):
+                reentrant.__init__(_ReentrantMigrations(), evil_files)  # type: ignore[arg-type]
+            self.assertEqual(reentrant.bundle_files['db/bootstrap.py'], good_files['db/bootstrap.py'])
+            self.assertEqual(mod.script(reentrant), expected)
+
+    def test_hollow_captured_corpus_and_hostile_mapping_items_fail_closed(self):
+        bundle, named = self._build_bundle('hollow')
+        mod = _load_module('_batch56s_migrate_3650_hollow', bundle / 'infra/migrate.py')
+        checked = mod.check_release(bundle, named, bundle / 'db/migrations')
+
+        # 1. Hollow CapturedCorpus.__new__ without bundle_files fails closed in CheckedRelease and script.
+        hollow = mod.CapturedCorpus.__new__(mod.CapturedCorpus)
+        with self.subTest(case='hollow_checked_release'):
+            with self.assertRaises(TypeError):
+                mod.CheckedRelease(checked.version, checked.sha, hollow)
+        with self.subTest(case='hollow_script_alone'):
+            with self.assertRaises(ValueError):
+                mod.script(hollow)
+        with self.subTest(case='hollow_script_with_bundle_files'):
+            with self.assertRaises(ValueError):
+                mod.script(hollow, bundle_files=dict(checked.files))
+
+        # 2. Hostile Mapping whose .items() is non-iterable, non-callable, or missing raises ValueError.
+        class _NonIterableItemsMapping(Mapping):
+            def __getitem__(self, key):
+                raise KeyError(key)
+
+            def __iter__(self):
+                return iter(())
+
+            def __len__(self):
+                return 0
+
+            def items(self):
+                return 123  # type: ignore[return-value]
+
+        class _NonCallableItemsMapping(Mapping):
+            items = 123  # type: ignore[assignment]
+
+            def __getitem__(self, key):
+                raise KeyError(key)
+
+            def __iter__(self):
+                return iter(())
+
+            def __len__(self):
+                return 0
+
+        class _VirtualNoItemsMapping:
+            pass
+
+        Mapping.register(_VirtualNoItemsMapping)
+
+        for bad_map in (_NonIterableItemsMapping(), _NonCallableItemsMapping(), _VirtualNoItemsMapping()):
+            with self.subTest(bad_map=type(bad_map).__name__):
+                with self.assertRaises(ValueError):
+                    mod.script(checked.migrations, bundle_files=bad_map)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    mod.script(list(checked.migrations), bundle_files=bad_map)  # type: ignore[arg-type]
+                with self.assertRaises(ValueError):
+                    mod.CapturedCorpus(list(checked.migrations), bad_map)  # type: ignore[arg-type]
+
 
 class TestIssue3651CaptureAndScriptInjectionAndToctou(unittest.TestCase):
     """[P0] #3651: capture_sources 2-pass TOCTOU, EvilName(str), & script() 4-pass / unvalidated Migration."""
@@ -561,6 +687,37 @@ class TestIssue3651CaptureAndScriptInjectionAndToctou(unittest.TestCase):
             with self.subTest(case=label):
                 with self.assertRaises(ValueError):
                     infra_migrate.script(bad_migs)
+
+    def test_script_rejects_hollow_and_partial_migration_instances(self):
+        with self.subTest(case='hollow'):
+            hollow = object.__new__(infra_migrate.Migration)
+            with self.assertRaises(ValueError):
+                infra_migrate.script([hollow])
+
+        sha = hashlib.sha256(FIXTURE_0001).hexdigest()
+        commit_start = FIXTURE_0001.index(b'COMMIT;')
+        partial_fields = [
+            ('missing_name', {'version': '0001', 'source': FIXTURE_0001, 'sha': sha, 'commit_start': commit_start}),
+            ('only_name', {'name': '0001_ok.sql'}),
+            ('missing_source', {'name': '0001_ok.sql', 'version': '0001'}),
+            ('missing_sha', {'name': '0001_ok.sql', 'version': '0001', 'source': FIXTURE_0001}),
+            (
+                'missing_commit_start',
+                {
+                    'name': '0001_ok.sql',
+                    'version': '0001',
+                    'source': FIXTURE_0001,
+                    'sha': sha,
+                },
+            ),
+        ]
+        for label, populated in partial_fields:
+            with self.subTest(case=label):
+                partial = object.__new__(infra_migrate.Migration)
+                for field, value in populated.items():
+                    super(infra_migrate.Migration, partial).__setattr__(field, value)
+                with self.assertRaises(ValueError):
+                    infra_migrate.script([partial])
 
 
 class TestIssue3649DsnParamsSpoofTlsAndFrozenGlobals(unittest.TestCase):
@@ -1070,6 +1227,57 @@ class TestIssue3653ShownSubclassHostileExcAndReleaseBundleImport(unittest.TestCa
         self.assertRegex(sha, r'^[0-9a-f]{64}$')
         self.assertEqual(count, 2)
         self.assertTrue((str_out / 'RELEASE_MANIFEST.json').is_file())
+
+    def test_shown_handles_hostile_metaclass_name_and_build_handles_exploding_fspath(self):
+        with self.subTest(case='hostile_metaclass_name_raises'):
+            class _HostileNameMeta(type):
+                @property
+                def __name__(cls):
+                    raise RuntimeError('hostile __name__ exploded')
+
+            class _HostileBoth(metaclass=_HostileNameMeta):
+                def __str__(self) -> str:
+                    raise RuntimeError('hostile __str__ exploded')
+
+            rendered = infra_migrate.shown(_HostileBoth())
+            self.assertIs(type(rendered), str)
+            self.assertEqual(rendered, '<error>')
+
+        with self.subTest(case='hostile_metaclass_name_evil_str_len'):
+            class _EvilLenStr(str):
+                def __len__(self) -> int:
+                    raise RuntimeError('__len__ exploded')
+
+                def __str__(self) -> str:
+                    return '\x1b[2K\rforged'
+
+            class _HostileSubStrMeta(type):
+                @property
+                def __name__(cls):
+                    return _EvilLenStr('SafeBase')
+
+            class _HostileSubStrObj(metaclass=_HostileSubStrMeta):
+                def __str__(self) -> str:
+                    raise RuntimeError('hostile __str__ exploded')
+
+            rendered = infra_migrate.shown(_HostileSubStrObj())
+            self.assertIs(type(rendered), str)
+            self.assertEqual(rendered, '<SafeBase>')
+
+        with self.subTest(case='exploding_fspath'):
+            class _ExplodingPath(os.PathLike):
+                def __fspath__(self):
+                    raise RuntimeError('fspath exploded')
+
+            corpus = _make_short_corpus(self.scratch / 'corpus-fspath')
+            out = self.scratch / 'out-fspath'
+            exploding = _ExplodingPath()
+            with self.assertRaises(ValueError):
+                release_bundle.build(exploding, corpus, 'fiction-1', out)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                release_bundle.build(ROOT, exploding, 'fiction-1', out)  # type: ignore[arg-type]
+            with self.assertRaises(ValueError):
+                release_bundle.build(ROOT, corpus, 'fiction-1', exploding)  # type: ignore[arg-type]
 
 
 if __name__ == '__main__':
