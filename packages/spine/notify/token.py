@@ -73,8 +73,13 @@ _MAX_INT_BITS = _MAX_INT_ABS.bit_length()
 
 
 def _is_unittest_mock(obj: object) -> bool:
-    """True only for `unittest.mock` stand-ins used by offline unit tests."""
-    return isinstance(obj, _NonCallableMock)
+    """True only for `unittest.mock` stand-ins used by offline unit tests.
+
+    Inspects C-level `type(obj)` rather than `isinstance(obj, _NonCallableMock)`
+    so a spoofed or exploding `@property def __class__` cannot bypass health
+    guards or leak arbitrary exceptions.
+    """
+    return issubclass(type(obj), _NonCallableMock)
 
 
 def _check_conn_flag(val: object, *, label: str) -> None:
@@ -113,6 +118,18 @@ def _inspect_conn_status(conn: object):
     _check_conn_flag(getattr(conn, "broken", False), label="broken")
     info = getattr(conn, "info", _UNSET)
     if info is _UNSET:
+        try:
+            autocommit = getattr(conn, "autocommit", _UNSET)
+        except Exception as exc:
+            raise RuntimeError(
+                "database connection autocommit flag could not be read; "
+                "refusing to operate without connection info"
+            ) from exc
+        if autocommit is not _UNSET and not _is_unittest_mock(autocommit):
+            raise RuntimeError(
+                "database connection carries autocommit without info; "
+                "refusing to operate on an unreadable connection state"
+            )
         return None
     if info is None:
         raise RuntimeError(
@@ -190,7 +207,13 @@ def _read_only_tx_if_idle(conn):
     nor `ValueError` leaks an uncommitted `INTRANS` transaction."""
     tx_status = _inspect_conn_status(conn)
     if _TX_IDLE is not None and tx_status is _TX_IDLE:
-        autocommit = getattr(conn, "autocommit", _UNSET)
+        try:
+            autocommit = getattr(conn, "autocommit", _UNSET)
+        except Exception as exc:
+            raise RuntimeError(
+                "database connection autocommit flag could not be read; "
+                "refusing to assume autocommit mode"
+            ) from exc
         if autocommit is _UNSET:
             raise RuntimeError(
                 "database connection is IDLE without an autocommit flag; "

@@ -321,6 +321,13 @@ def _end_notice(conn, *, tenant_id: str, notice_id: str, actor_ref: str,
     with conn.transaction():
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
+            if type(require_due) is not bool:
+                raise ValueError(
+                    "require_due must be an exact bool, got "
+                    f"{type(require_due).__name__!r}")
+            if not require_due and due_before is not None:
+                raise ValueError(
+                    "due_before may only be supplied when require_due is True")
             if type(act) is not str:
                 raise ValueError(
                     f"unknown notice ending act: {type(act).__name__!r}")
@@ -694,6 +701,14 @@ def expire_due_notices(conn, *, tenant_id: str, now=None,
     tenant_id = _require_canonical_uuid_safe(tenant_id, field="tenant_id")
     with _read_only_tx_if_idle(conn), conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
+        if errors is not None and type(errors) is not list:
+            raise ValueError(
+                "errors must be an exact list or None, got "
+                f"{type(errors).__name__!r}")
+        if activated is not None and type(activated) is not list:
+            raise ValueError(
+                "activated must be an exact list or None, got "
+                f"{type(activated).__name__!r}")
         canonical_now = (
             _require_aware_utc_clock(now, field="now")
             if now is not None

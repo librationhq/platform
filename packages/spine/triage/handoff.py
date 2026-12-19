@@ -13,11 +13,13 @@ provider and no broad retry; every decision reads the database's clock.
 from __future__ import annotations
 
 import base64
+import contextvars
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
 import logging
+from pathlib import Path
 import re
 import threading
 import time
@@ -524,8 +526,10 @@ _RUNTIME_READ = (
     " FROM spine.emergency_handoff_artifacts a, m WHERE a.tenant_id=%s AND a.artifact_id=%s")
 #: The three words the read gave before issue 1075 keep their place; every
 #: other reason is carried as the runtime's own code.
-_EFFECTIVE = {None: "valid", "artifact_revoked": "revoked",
-              "artifact_expired": "expired", "owner_unavailable": "owner_unavailable"}
+_EFFECTIVE = MappingProxyType({
+    None: "valid", "artifact_revoked": "revoked",
+    "artifact_expired": "expired", "owner_unavailable": "owner_unavailable",
+})
 
 
 def read_artifact(conn, *, tenant_id, artifact_id):
@@ -842,7 +846,7 @@ def _proof_status(cur, tenant_id, row):
     return "sealed" if pred_b is not None and pred_b == prior else "refused"
 
 
-@dataclass(frozen=True, slots=True, weakref_slot=True)
+@dataclass(frozen=True, slots=True, weakref_slot=True, init=False)
 class HandoffAuthority:
     tenant_id: str
     artifact_id: str
@@ -855,6 +859,9 @@ class HandoffAuthority:
 
     def __init_subclass__(cls, **kwargs):
         _fail("store_refused", "HandoffAuthority cannot be subclassed.")
+
+    def __init__(self, *args, **kwargs):
+        _fail("store_refused", "Load standing authority from its persisted record.")
 
     def __post_init__(self):
         _fail("store_refused", "Load standing authority from its persisted record.")
@@ -875,29 +882,57 @@ class HandoffAuthority:
         _fail("store_refused", "HandoffAuthority cannot be serialized.")
 
 
-_ISSUED_AUTHORITIES: dict[int, weakref.ref] = {}
+_ISSUED_AUTHORITIES: dict[int, tuple[weakref.ref, tuple]] = {}
 _ISSUED_LOCK = threading.Lock()
+_MISSING = object()
+_PATH_TYPE = type(Path())
+
+
+def _authority_snapshot(authority: HandoffAuthority) -> tuple:
+    return (
+        authority.tenant_id,
+        authority.artifact_id,
+        authority.artifact_sha256,
+        authority.graph_release_ref,
+        authority.owner_operator_id,
+        authority.mode,
+        authority.contacts,
+        authority.expires_at,
+    )
 
 
 def _register_authority(authority: HandoffAuthority) -> None:
     aid = id(authority)
+    snapshot = _authority_snapshot(authority)
 
     def _cleanup(dead_ref, _aid=aid):
         with _ISSUED_LOCK:
-            if _ISSUED_AUTHORITIES.get(_aid) is dead_ref:
+            entry = _ISSUED_AUTHORITIES.get(_aid)
+            if entry is not None and entry[0] is dead_ref:
                 _ISSUED_AUTHORITIES.pop(_aid, None)
 
     ref = weakref.ref(authority, _cleanup)
     with _ISSUED_LOCK:
-        _ISSUED_AUTHORITIES[aid] = ref
+        _ISSUED_AUTHORITIES[aid] = (ref, snapshot)
 
 
 def _is_issued_authority(authority) -> bool:
     if type(authority) is not HandoffAuthority:
         return False
     with _ISSUED_LOCK:
-        ref = _ISSUED_AUTHORITIES.get(id(authority))
-    return ref is not None and ref() is authority
+        entry = _ISSUED_AUTHORITIES.get(id(authority))
+    if entry is None:
+        return False
+    ref, snapshot = entry
+    if ref() is not authority:
+        return False
+    try:
+        current = _authority_snapshot(authority)
+    except AttributeError:
+        return False
+    if len(current) != len(snapshot):
+        return False
+    return all(cur is exp for cur, exp in zip(current, snapshot))
 
 
 def load_authority(conn, *, tenant_id, artifact_id):
@@ -1662,6 +1697,11 @@ def _lookup(fake, *, tenant_id: str, attempt_id: str, request_sha256: str):
         _fail("store_refused", "The handoff receipt store lookup exceeded recursion limits.")
 
 
+_CLOSE_ATTEMPTED: contextvars.ContextVar[set[int] | None] = contextvars.ContextVar(
+    "_handoff_close_attempted", default=None
+)
+
+
 def _unless_idle(conn):
     """PR-125 R6 (door 4678 A3), first in both uncertain-ACK branches:
     psycopg opens a TOP-LEVEL transaction only on an IDLE connection. One
@@ -1675,6 +1715,11 @@ def _unless_idle(conn):
     info = getattr(conn, "info", None)
     tx_status = getattr(info, "transaction_status", None) if info is not None else None
     if closed is False and (broken is not False or tx_status is not psycopg.pq.TransactionStatus.IDLE):
+        attempted = _CLOSE_ATTEMPTED.get()
+        if attempted is not None:
+            if id(conn) in attempted:
+                return
+            attempted.add(id(conn))
         try:
             conn.close()
         except Exception:  # noqa: BLE001 — never mask the prior error
@@ -2156,24 +2201,32 @@ def _isolated(conn, t, key, out, step, *, label="episode_id", classify=True):
     and a moved authority go to `_drift`; a clock regression to `_clock`;
     any other refusal is a failure `{episode_id, error: TypeName}`.
     `not_fictional` (Decision A4) and a closed connection escape to the organ."""
+    token = _CLOSE_ATTEMPTED.set(set()) if _CLOSE_ATTEMPTED.get() is None else None
     try:
-        if step() == "regressed":
-            _isolated(conn, t, key, out, lambda: _clock(conn, t, key, out), classify=False)
-    except (HandoffRefused, psycopg.Error, RecursionError) as exc:
-        refusal = exc.code if isinstance(exc, HandoffRefused) else None
-        if _conn_unusable(conn) or refusal == "not_fictional":
-            raise
-        name = exc.diag.constraint_name if isinstance(exc, psycopg.Error) else None
-        if isinstance(exc, psycopg.Error) and exc.sqlstate in _CONTENTION:
-            out["contention"] += 1
-        elif name == "eh_budget":
-            out["held"]["cap"] += 1  # Contract §6: overload queues visibly; nothing refunded
-        elif classify and name == "eh_clock_uncertain":
-            _isolated(conn, t, key, out, lambda: _clock(conn, t, key, out), classify=False)
-        elif classify and (name in ("eh_entry_authority", "eh_entry_claim") or refusal in _MOVED):
-            _isolated(conn, t, key, out, lambda: _drift(conn, t, key, out), classify=False)
-        else:
-            out["failures"].append({label: key, "error": type(exc).__name__})
+        try:
+            if step() == "regressed":
+                _isolated(conn, t, key, out, lambda: _clock(conn, t, key, out), classify=False)
+        except (HandoffRefused, psycopg.Error, RecursionError) as exc:
+            refusal = exc.code if isinstance(exc, HandoffRefused) else None
+            if _conn_unusable(conn):
+                _unless_idle(conn)
+                raise
+            if refusal == "not_fictional":
+                raise
+            name = exc.diag.constraint_name if isinstance(exc, psycopg.Error) else None
+            if isinstance(exc, psycopg.Error) and exc.sqlstate in _CONTENTION:
+                out["contention"] += 1
+            elif name == "eh_budget":
+                out["held"]["cap"] += 1  # Contract §6: overload queues visibly; nothing refunded
+            elif classify and name == "eh_clock_uncertain":
+                _isolated(conn, t, key, out, lambda: _clock(conn, t, key, out), classify=False)
+            elif classify and (name in ("eh_entry_authority", "eh_entry_claim") or refusal in _MOVED):
+                _isolated(conn, t, key, out, lambda: _drift(conn, t, key, out), classify=False)
+            else:
+                out["failures"].append({label: key, "error": type(exc).__name__})
+    finally:
+        if token is not None:
+            _CLOSE_ATTEMPTED.reset(token)
 
 
 def _nominate(conn, t, sql, params):
@@ -2181,6 +2234,25 @@ def _nominate(conn, t, sql, params):
     with conn.cursor() as cur:
         assert_session_tenant(cur, t)
         return [tuple(str(v) for v in row) for row in cur.execute(sql, params).fetchall()]
+
+
+def _validate_fake(fake) -> str:
+    if type(fake) is not GovernedHandoffFake:
+        _fail("store_refused", "A concrete governed handoff fake store is required.")
+    store_uuid = getattr(fake, "store_uuid", _MISSING)
+    path = getattr(fake, "path", _MISSING)
+    enrollment = getattr(fake, "enrollment", _MISSING)
+    if type(store_uuid) is not str:
+        _fail("store_refused", "A concrete governed handoff fake store is required.")
+    try:
+        canonical_store_uuid = str(UUID(store_uuid))
+    except (ValueError, AttributeError, TypeError, OverflowError):
+        _fail("store_refused", "A concrete governed handoff fake store is required.")
+    if canonical_store_uuid != store_uuid:
+        _fail("store_refused", "A concrete governed handoff fake store is required.")
+    if type(path) is not _PATH_TYPE or type(enrollment) is not _PATH_TYPE:
+        _fail("store_refused", "A concrete governed handoff fake store is required.")
+    return canonical_store_uuid
 
 
 def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
@@ -2267,8 +2339,7 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     if (type(claimant) is not str or not 1 <= len(claimant) <= 128
             or not is_visible_single_line(claimant)):
         _fail("invalid_body", "A visible single-line claimant is required.", 422)
-    if fake is not None and type(fake) is not GovernedHandoffFake:
-        _fail("store_refused", "A concrete governed handoff fake store is required.")
+    fake_store_uuid = _validate_fake(fake) if fake is not None else None
     if out is not None and type(out) is not dict:
         _fail("invalid_body", "Sweep output accumulator must be a dict.", 422)
     if out is not None:
@@ -2309,9 +2380,9 @@ def sweep(conn, *, tenant_id, fake, claimant, out=None) -> dict:
     for ep, attempt in _nominate(conn, t, _EXPIRED, (t, n)):
         _isolated(conn, t, ep, out, lambda: _recover(conn, t, ep, attempt, fake, out))
     if fake is not None:
-        for ep, attempt in _nominate(conn, t, _RECONCILE, (t, fake.store_uuid, n)):
+        for ep, attempt in _nominate(conn, t, _RECONCILE, (t, fake_store_uuid, n)):
             _isolated(conn, t, ep, out, lambda: _recover(conn, t, ep, attempt, fake, out))
-        for (ep,) in _nominate(conn, t, _RESTORABLE, (t, fake.store_uuid, n)):
+        for (ep,) in _nominate(conn, t, _RESTORABLE, (t, fake_store_uuid, n)):
             _isolated(conn, t, ep, out, lambda: _restore(conn, t, ep, fake, out))
     for (ep,) in _nominate(conn, t, _DUE, (t, n)):
         _isolated(conn, t, ep, out, lambda: _dispatch(conn, t, ep, fake, claimant, out))

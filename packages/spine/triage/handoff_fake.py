@@ -72,9 +72,10 @@ _RENDERED = re.compile(r"Fictional emergency handoff for card (" + _UUID +
     r"); report (" + _UUID + r")\. Use the campus manual safety protocol\.")
 _REF = re.compile(r"[!-~]{1,200}")
 _TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z")
-_TABLES = {"store", "receipts", "calls"}
-_TRIGGERS = {f"{table}_{act}_refused" for table in _TABLES
-             for act in ("update", "delete")}
+_TABLES = frozenset({"store", "receipts", "calls"})
+_TRIGGERS = frozenset(f"{table}_{act}_refused" for table in _TABLES
+                      for act in ("update", "delete"))
+_PATH_TYPE = type(Path())
 ENROLLMENT_SCHEMA = "emergency-handoff-enrollment/v1"
 _ENROLLMENT_KEYS = frozenset({"schema", "store_uuid", "path", "device", "inode"})
 _ENROLLMENT_BOUND = 1024   # bytes: no record larger is written or read
@@ -271,11 +272,15 @@ def initialize_fake_store(directory: Path, *, enrollment: Path,
             or directory.resolve() != directory or not directory.is_dir()
             or any(directory.iterdir())):
         raise ValueError("fresh empty absolute fixture directory required")
-    if (type(refused_contact_refs) not in (tuple, list)
-            or any(type(v) is not str or not _REF.fullmatch(v)
-                   for v in refused_contact_refs)
-            or len(set(refused_contact_refs)) != len(refused_contact_refs)):
+    if (type(refused_contact_refs) is not tuple
+            and type(refused_contact_refs) is not list):
         raise ValueError("unique fictional refusal references required")
+    refs = list(refused_contact_refs)
+    if (any(type(v) is not str or not _REF.fullmatch(v) for v in refs)
+            or len(set(refs)) != len(refs)):
+        raise ValueError("unique fictional refusal references required")
+    if len(_canonical(refs)) > 65536:
+        raise ValueError("refusal configuration exceeds the finite receipt protocol")
     enrollment = _enrollment_path(enrollment, directory)
     store_uuid = _new_store_uuid()
     path = directory / "handoff-receipts.sqlite3"
@@ -284,7 +289,7 @@ def initialize_fake_store(directory: Path, *, enrollment: Path,
     _enrollment_bytes(record)   # a record the fake would refuse: refused before anything exists
     descriptor = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
     try:
-        _create_schema(path, store_uuid, refused_contact_refs)
+        _create_schema(path, store_uuid, refs)
         held, named = os.fstat(descriptor), os.lstat(path)
         if (held.st_dev, held.st_ino) != (named.st_dev, named.st_ino):
             raise ValueError("fixture file replaced during setup")
@@ -328,15 +333,33 @@ def _create_schema(path, store_uuid, refused_contact_refs):
         conn.close()
 
 
+def _coerce_path(value, *, label: str) -> Path:
+    if type(value) is _PATH_TYPE:
+        return value
+    if type(value) is str:
+        return Path(value)
+    if isinstance(value, os.PathLike):
+        try:
+            raw = os.fspath(value)
+        except TypeError as exc:
+            raise ValueError(f"{label} path required") from exc
+        if type(raw) is str:
+            return Path(raw)
+    raise ValueError(f"{label} path required")
+
+
 class GovernedHandoffFake:
     """Only a specific preinitialized, enrolled fixture; no implicit creation
     or egress."""
     wire = "governed_handoff_fake"
 
     def __init__(self, path: Path, *, store_uuid: str, enrollment: Path):
-        self.path = Path(path)
+        resolved_path = _coerce_path(path, label="fixture")
+        _uuid(store_uuid)
+        resolved_enrollment = _coerce_path(enrollment, label="enrollment")
+        self.path = resolved_path
         self.store_uuid = store_uuid
-        self.enrollment = Path(enrollment)
+        self.enrollment = resolved_enrollment
 
     def send(self, *, endpoint: str, body: str, client_ref: str) -> str:
         raise SendRefused("This fictional handoff store cannot send ordinary SMS.")
@@ -365,7 +388,7 @@ class GovernedHandoffFake:
         # RecursionError: kept as a catch only; within the record's bound no
         # input reaches it on Python 3.12 or 3.14 (deep nesting is a decode
         # error there).
-        except (OSError, ValueError, RecursionError, UnicodeError, KeyError, TypeError):
+        except (OSError, ValueError, RecursionError, UnicodeError, KeyError, TypeError, AttributeError):
             _log.warning("fixture enrollment unavailable")
             raise ValueError("fixture enrollment unavailable") from None
 
@@ -482,7 +505,7 @@ class GovernedHandoffFake:
         try:
             conn, _ = self._connect()
             return self._existing(conn, tenant_id, attempt_id, request_sha256)
-        except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
+        except (OSError, sqlite3.Error, ValueError, TypeError, AttributeError, RecursionError):
             return Lookup("unavailable")
         finally:
             if conn is not None:
@@ -528,7 +551,7 @@ class GovernedHandoffFake:
                          (self.store_uuid, body["tenant_id"], body["attempt_id"], observation))
             conn.execute("COMMIT")
             return Lookup(receipt["outcome"], receipt, replay)
-        except (OSError, sqlite3.Error, ValueError, TypeError, RecursionError):
+        except (OSError, sqlite3.Error, ValueError, TypeError, AttributeError, RecursionError):
             # A failed commit acknowledgement does not assert that nothing was
             # accepted. Caller must reconcile the same identity through lookup.
             return Lookup("unavailable")
