@@ -104,7 +104,7 @@ class _FakeDB:
             "state": "queued",
             "outcome": None,
             "code_mac": None,
-            "stale": False,
+            "requested_at": datetime(2026, 12, 14, 12, 0, 0, tzinfo=timezone.utc),
         }
         self.row_order.append(sid)
         return sid
@@ -166,6 +166,10 @@ class _FakeCursor:
             self._result = [(None,)]
             return
 
+        if "SELECT clock_timestamp()" in sql:
+            self._result = [(datetime(2026, 12, 14, 12, 0, 0, tzinfo=timezone.utc),)]
+            return
+
         if "UPDATE spine.member_sign_ins SET state = 'done', outcome = %(o)s" in sql:
             # Batch _settle in lane()
             self.rowcount = 0
@@ -181,11 +185,11 @@ class _FakeCursor:
             return
 
         if "SELECT s.state, s.challenge_hash, s.handle_mac, s.contact_ids" in sql:
-            _stale_mins, tenant_id, sid = params
+            tenant_id, sid = params
             r = db.rows.get(sid)
             if r is not None and r["tenant_id"] == tenant_id:
                 self._result = [(r["state"], r["challenge_hash"], r["handle_mac"],
-                                 copy.deepcopy(r["contact_ids"]), r["stale"])]
+                                 copy.deepcopy(r["contact_ids"]), r["requested_at"])]
             return
 
         if "SELECT DISTINCT c.endpoint FROM spine.member_contacts" in sql:
@@ -204,7 +208,7 @@ class _FakeCursor:
             return
 
         if "count(*) FILTER" in sql and "spine.member_sign_ins" in sql:
-            _short_mins, _long_mins, tenant_id, mac = params
+            _at1, _short_mins, _at2, _long_mins, tenant_id, mac = params
             counted = sum(
                 1 for r in db.rows.values()
                 if r["tenant_id"] == tenant_id
@@ -217,7 +221,7 @@ class _FakeCursor:
         if "UPDATE spine.member_sign_ins SET state = 'sending'" in sql:
             if db.on_t1_update is not None:
                 db.on_t1_update()
-            code_mac, _mins, tenant_id, sid = params
+            code_mac, _sent_at, _exp_at, _mins, tenant_id, sid = params
             r = db.rows[sid]
             if r["tenant_id"] == tenant_id and r["state"] == "queued":
                 r["state"] = "sending"
