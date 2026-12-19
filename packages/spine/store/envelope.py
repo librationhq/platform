@@ -567,8 +567,14 @@ def content_commitment(salt: bytes, content_text: str) -> dict:
         raise ValueError("salt must be exact bytes")
     if type(content_text) is not str:
         raise ValueError("content_text must be exact str")
+    try:
+        encoded = content_text.encode("utf-8", errors="strict")
+    except UnicodeEncodeError:
+        raise ValueError(
+            "content_text must not contain lone UTF-16 surrogates"
+        ) from None
     return {"alg": "sha256-salted-v1",
-            "hex": hashlib.sha256(salt + content_text.encode()).hexdigest()}
+            "hex": hashlib.sha256(salt + encoded).hexdigest()}
 
 
 # Which domain content each data class covers — the shred must erase
