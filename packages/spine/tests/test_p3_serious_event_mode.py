@@ -48,6 +48,14 @@ CASCADE_MIN = 15
 CAMPUS_TZ = "America/New_York"
 
 
+def _tx_idle():
+    try:
+        from psycopg.pq import TransactionStatus
+        return TransactionStatus.IDLE
+    except ImportError:
+        return 0
+
+
 def _active_mode(
     *,
     tenant_id: str = T_A,
@@ -1219,6 +1227,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
             cur.execute.side_effect = _exec
             conn = mock.MagicMock()
+            conn.autocommit = True
+            conn.closed = False
+            conn.broken = False
+            conn.info.transaction_status = _tx_idle()
             conn.cursor.return_value = cur
             return conn
 
@@ -1282,7 +1294,8 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
         conn = mock.MagicMock()
         conn.autocommit = True
         conn.closed = False
-        conn.info.transaction_status = 0
+        conn.broken = False
+        conn.info.transaction_status = _tx_idle()
         conn.transaction.return_value.__enter__.return_value = None
         conn.cursor.return_value = cur
 
@@ -1418,6 +1431,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
         cur.execute.side_effect = _exec
         conn = mock.MagicMock()
+        conn.autocommit = True
+        conn.closed = False
+        conn.broken = False
+        conn.info.transaction_status = _tx_idle()
         conn.transaction.side_effect = _TxCtx
         conn.cursor.return_value = cur
 
@@ -1458,6 +1475,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
         cur.execute.side_effect = _exec_unauth
         conn = mock.MagicMock()
+        conn.autocommit = True
+        conn.closed = False
+        conn.broken = False
+        conn.info.transaction_status = _tx_idle()
         conn.transaction.return_value.__enter__.return_value = None
         conn.cursor.return_value = cur
 
@@ -1596,6 +1617,10 @@ class AuthorityAndStaticClockAuditTest(unittest.TestCase):
 
             c.execute.side_effect = _exec
             cn = mock.MagicMock()
+            cn.autocommit = True
+            cn.closed = False
+            cn.broken = False
+            cn.info.transaction_status = _tx_idle()
             cn.transaction.return_value.__enter__.return_value = None
             cn.cursor.return_value = c
             return cn
@@ -1920,7 +1945,8 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
         class _Conn:
             autocommit = True
             closed = False
-            info = type("_Info", (), {"transaction_status": 0})()
+            broken = False
+            info = type("_Info", (), {"transaction_status": _tx_idle()})()
 
             def transaction(self):
                 return _Tx()
@@ -2228,7 +2254,8 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
         class _Conn:
             autocommit = True
             closed = False
-            info = type("_Info", (), {"transaction_status": 0})()
+            broken = False
+            info = type("_Info", (), {"transaction_status": _tx_idle()})()
 
             def transaction(self):
                 return _Tx()
@@ -2474,7 +2501,8 @@ class Gate6WindowedAggregateCapCompositionTest(unittest.TestCase):
             class _Conn:
                 autocommit = True
                 closed = False
-                info = type("_Info", (), {"transaction_status": 0})()
+                broken = False
+                info = type("_Info", (), {"transaction_status": _tx_idle()})()
 
                 def transaction(self):
                     return _Tx()

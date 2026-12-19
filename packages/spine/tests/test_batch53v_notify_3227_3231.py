@@ -1411,36 +1411,47 @@ class Round1SideKickFindingsTest(unittest.TestCase):
     # ── [P1-4] D4a / D4b / D4c ──────────────────────────────────────────────
 
     def test_p1_4_exact_episode_and_schedule_item_types_required(self):
-        class _EpisodeSub(se.SeriousEventEpisode):
-            def is_live_at(self, now):
-                return True
+        # #3623: SeriousEventEpisode and NoticeScheduleItem refuse subclassing at class creation
+        with self.assertRaises(TypeError):
+            class _EpisodeSub(se.SeriousEventEpisode):
+                def is_live_at(self, now):
+                    return True
 
-        class _ItemSub(se.NoticeScheduleItem):
-            pass
+        with self.assertRaises(TypeError):
+            class _ItemSub(se.NoticeScheduleItem):
+                pass
 
         act = QUIET_NOW - timedelta(minutes=10)
-        ep_sub = _EpisodeSub(
+        ep_fake = SimpleNamespace(
             tenant_id=T_A,
             mode_id=MODE_1,
             activated_by="dean-rivera",
-            reason="Spoofed episode subclass",
+            reason="Spoofed episode lookalike",
             scope_zone=None,
             activated_at=act,
             ttl_minutes=60,
             expires_at=act + timedelta(minutes=60),
+            ended_at=None,
+            is_live_at=lambda now: True,
         )
-        item_sub = _ItemSub(
+        item_fake = SimpleNamespace(
             notice_id=NOTICE_1,
             created_at=act,
             urgency="routine",
+            safety_adjacent=False,
+            harm_correction=False,
+            notice_zone=None,
+            recipient_count=None,
+            claim_serious_event=False,
+            outbox_id=None,
         )
 
-        # D4a: is_mode_active_for_notice rejects SeriousEventEpisode subclass
+        # D4a: is_mode_active_for_notice rejects non-SeriousEventEpisode lookalike
         with self.assertRaises(se.SeriousEventError):
-            se.is_mode_active_for_notice(ep_sub, tenant_id=T_A, now=QUIET_NOW)
+            se.is_mode_active_for_notice(ep_fake, tenant_id=T_A, now=QUIET_NOW)
 
-        # D4b: _live_modes_ordered (via plan_channels_under_mode) rejects subclass both single and iterable
-        for bad_mode in (ep_sub, [ep_sub]):
+        # D4b: _live_modes_ordered (via plan_channels_under_mode) rejects lookalike both single and iterable
+        for bad_mode in (ep_fake, [ep_fake]):
             with self.subTest(bad_mode=type(bad_mode).__name__):
                 with self.assertRaises(se.SeriousEventError):
                     se.plan_channels_under_mode(
@@ -1455,10 +1466,10 @@ class Round1SideKickFindingsTest(unittest.TestCase):
                         tenant_id=T_A,
                     )
 
-        # D4c: schedule_pending_notices rejects NoticeScheduleItem subclass
+        # D4c: schedule_pending_notices rejects non-NoticeScheduleItem lookalike
         with self.assertRaises(se.SeriousEventError):
             se.schedule_pending_notices(
-                [item_sub],
+                [item_fake],
                 mode=_active_mode(),
                 tenant_id=T_A,
                 now=QUIET_NOW,
