@@ -49,11 +49,20 @@ class AppealClockDefault(fixture._Walks):
                 {"escalated": 1},
                 "only the appeal at its exact deadline should escalate",
             )
-            self.assertEqual(
-                self._clock(due_id),
-                [(cutoff, db_now, minutes, version)],
-                "the due clock should record the sweep instant and migrated policy",
+            [(after_sweep,)] = self._q("SELECT clock_timestamp()")
+            [(got_started, got_escalated, got_minutes, got_version)] = self._clock(
+                due_id,
             )
+            self.assertEqual(
+                (got_started, got_minutes, got_version),
+                (cutoff, minutes, version),
+                "the due clock should record the sweep start and migrated policy",
+            )
+            self.assertIsNotNone(got_escalated)
+            # #3472 samples live post-lock clock_timestamp() rather than stale
+            # transaction-start now(), so escalated_at falls in [db_now, after_sweep].
+            self.assertGreaterEqual(got_escalated, db_now)
+            self.assertLessEqual(got_escalated, after_sweep)
             [(_, waiting_escalated_at, _, _)] = self._clock(waiting_id)
             self.assertIsNone(
                 waiting_escalated_at, "an appeal with one microsecond left escalated",
