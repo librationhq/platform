@@ -694,6 +694,97 @@ class RepeatAlarmHolds(unittest.TestCase):
         self.assertEqual(len(self._opened(own)), 1)
         self.assertEqual(self._opened_on(report["card_id"]), 2)
 
+    def test_C7_new_emergency_waits_for_confirm_handoff_in_flight_and_births_card(self):  # noqa: E501
+        """C-7 (#690 + DD-009, Scenario 1). Her card holds a live sealed
+        overlay (`contact_attempted`). A seat's `confirm_handoff` holds its
+        row (`FOR NO KEY UPDATE`) with uncommitted `handoff_confirmed`. She
+        sends a different emergency (`same is None`): her contest waits on
+        `FOR SHARE` behind `confirm_handoff`, re-reads `held_now = False`
+        once it commits, and births her emergency on its own card instead of
+        dropping it onto a released card."""
+        from packages.spine.triage.release import confirm_handoff
+        report, tag = self._report()
+        first = self._contest(report["receipt"], _alarm(tag))
+        card = report["card_id"]
+        self._age(card)
+        attempted = self._seat(
+            f"/api/console/cards/{card}/contact-attempted",
+            {"reason": "Fictional: the seat called the fictional member."})
+        self.assertEqual(attempted.status_code, 200, attempted.text)
+        self.assertEqual(self._card(card)[0], "contact_attempted")
+        seat = psycopg.connect(db_util.DSN, autocommit=True)
+        self.addCleanup(seat.close)
+        seat.execute("SELECT set_config('app.tenant_id', %s, false)",
+                     (db_util.TENANT,))
+        her = _client()
+        self.addCleanup(her.close)
+        other_alarm = f"There is a fire in the fictional {tag} east annex."
+        self.assertTrue(tripwire_hit(other_alarm), "fixture: alarm missed wire")
+        with seat.transaction():
+            confirm_handoff(seat, tenant_id=db_util.TENANT, card_id=card,
+                            actor_ref=SEAT,
+                            reason="Fictional: reached the emergency line.")
+            th, bh = _run(lambda: self._contest(report["receipt"], other_alarm,
+                                                her))
+            waited = _waiting_or_done(self.conn, th)
+        again = _result(self, th, bh)
+        self.assertTrue(waited, "fixture: her new emergency did not wait for "
+                        "confirm_handoff")
+        self.assertTrue(again["emergency_redirect"])
+        self.assertNotEqual(again["appeal_id"], first["appeal_id"])
+        self.assertEqual(self._card(card)[0], "handoff_confirmed")
+        [(born,)] = self._rows(
+            "SELECT concerns->'emergency' FROM spine.appeals WHERE "
+            "tenant_id = %s AND appeal_id = %s",
+            db_util.TENANT, again["appeal_id"])
+        self.assertIsNotNone(born, "her new emergency during confirm_handoff "
+                             "was dropped with no emergency card born")
+        self.assertIn(self._card(born["card_id"])[0],
+                      ("engaged", "contact_attempted"))
+
+    def test_C8_alarm_released_while_same_words_runs_rechecks_held_now_and_births_card(self):  # noqa: E501
+        """C-8 (#690 + DD-009, Scenario 2). Her card is held (`engaged`) with
+        an open alarm appeal. Her repeat reads unlocked `held_now = True` and
+        pauses at `_same_words`; meanwhile her first appeal is answered and
+        her card's hold is released (`handoff_confirmed`). When `_same_words`
+        returns `None`, `open_appeal` re-checks `_HELD_NOW` under `FOR SHARE`,
+        sees `False`, and births her emergency on its own card."""
+        from packages.spine import appeal
+        report, tag = self._report()
+        alarm = _alarm(tag)
+        first = self._contest(report["receipt"], alarm)["appeal_id"]
+        card = report["card_id"]
+        self.assertEqual(self._card(card)[0], "engaged")
+        self._burst_live(report["report_id"], alarm)
+        pause = _Pause(appeal._same_words)
+        her, seat = _client(), _client()
+        self.addCleanup(her.close)
+        self.addCleanup(seat.close)
+        with mock.patch.object(appeal, "_same_words", pause):
+            tr, br = _run(lambda: self._contest(report["receipt"], alarm, her))
+            self.assertTrue(pause.entered.wait(BOUND),
+                            "fixture: never reached _same_words")
+            answered = self._seat(
+                f"/api/console/appeals/{first}/answer",
+                {"outcome": "covered",
+                 "reason": "The fictional notice was reviewed."},
+                seat, ONCALL)
+            self.assertEqual(answered.status_code, 200, answered.text)
+            self._release(card)
+            pause.go.set()
+            again = _result(self, tr, br)
+        self.assertTrue(again["emergency_redirect"])
+        self.assertNotEqual(again["appeal_id"], first)
+        self.assertEqual(self._card(card)[0], "handoff_confirmed")
+        [(born,)] = self._rows(
+            "SELECT concerns->'emergency' FROM spine.appeals WHERE "
+            "tenant_id = %s AND appeal_id = %s",
+            db_util.TENANT, again["appeal_id"])
+        self.assertIsNotNone(born, "her alarm after answer+release during "
+                             "_same_words was dropped with no emergency card")
+        self.assertIn(self._card(born["card_id"])[0],
+                      ("engaged", "contact_attempted"))
+
     # ── D: refusals and bounds ───────────────────────────────────────────
     def _counts(self, tenant):
         with psycopg.connect(db_util.DSN, autocommit=True) as conn:
