@@ -73,6 +73,7 @@ try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _PG_TX_IDLE = _PgTransactionStatus.IDLE
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
     _PG_TX_IDLE = None
 
 from packages.spine.criteria.people import assert_active_card
@@ -152,21 +153,24 @@ def _read_approved_baseline(cur, *, context, approval_id: str, snapshot_id: str,
 
 
 def _is_non_autocommit_idle(conn) -> bool:
-    """True iff `conn` is an open, IDLE connection with `autocommit=False`, so
-    bare read/preflight blocks wrap in a read-only `conn.transaction()` and
-    never leak dirty `INTRANS` (#3231, P1-5)."""
-    if getattr(conn, "closed", False) is True:
+    """True iff `conn` is an open, non-broken, strictly IDLE connection with
+    `autocommit=False`, so bare read/preflight blocks wrap in a read-only
+    `conn.transaction()` and never leak dirty `INTRANS` (#3231, P1-5, #3509)."""
+    closed = getattr(conn, "closed", False)
+    broken = getattr(conn, "broken", False)
+    if (type(closed) is not bool and type(closed) is not int) or bool(closed):
+        return False
+    if (type(broken) is not bool and type(broken) is not int) or bool(broken):
         return False
     if getattr(conn, "autocommit", None) is not False:
         return False
     info = getattr(conn, "info", None)
-    status = getattr(info, "transaction_status", None) if info is not None else None
-    if _PG_TX_IDLE is not None:
-        return type(status) is not bool and status == _PG_TX_IDLE
-    return (
-        (type(status) is not bool and status == 0)
-        or getattr(status, "name", None) == "IDLE"
-    )
+    if info is None:
+        return False
+    status = getattr(info, "transaction_status", None)
+    if _PgTransactionStatus is not None and _PG_TX_IDLE is not None:
+        return type(status) is _PgTransactionStatus and status is _PG_TX_IDLE
+    return type(status) is int and status == 0
 
 
 def observe_standing_notices(conn, *, tenant_id: str, now) -> dict:

@@ -974,7 +974,11 @@ class Issue3231ComposeAndLivingAudienceHardeningTest(unittest.TestCase):
                 urgency="routine",
                 harm_correction=False,
             )
-        self.assertEqual(sql_log, [], "INTRANS ordinary compose_notice must refuse before savepoint")
+        self.assertEqual(
+            [s for s, _ in sql_log],
+            ["SELECT spine.current_tenant()"],
+            "INTRANS ordinary compose_notice must verify session tenant then refuse before savepoint",
+        )
 
         # 3) INTRANS still allowed for harm_correction=True (confession.py outer tx)
         conn_hc, _ = self._make_compose_conn(initial_status=_tx_intrans())

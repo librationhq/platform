@@ -72,28 +72,53 @@ from datetime import datetime, timedelta, timezone
 try:
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _PG_TX_IDLE = _PgTransactionStatus.IDLE
+    _PG_TX_INTRANS = _PgTransactionStatus.INTRANS
 except ImportError:  # pragma: no cover — stdlib-only zero-DB test runs
+    _PgTransactionStatus = None
     _PG_TX_IDLE = None
+    _PG_TX_INTRANS = None
 
 _ONE_DAY = timedelta(days=1)
 
 
+def _conn_is_closed_or_broken(conn) -> bool:
+    """Fail closed when `conn.closed` or `conn.broken` is truthy or carries a
+    non-bool/non-int flag (#3509)."""
+    closed = getattr(conn, "closed", False)
+    broken = getattr(conn, "broken", False)
+    if (type(closed) is not bool and type(closed) is not int) or bool(closed):
+        return True
+    if (type(broken) is not bool and type(broken) is not int) or bool(broken):
+        return True
+    return False
+
+
+def _is_strict_idle(status: object) -> bool:
+    """Strict pointer-identity check for `TransactionStatus.IDLE` (#3509)."""
+    if _PgTransactionStatus is not None and _PG_TX_IDLE is not None:
+        return type(status) is _PgTransactionStatus and status is _PG_TX_IDLE
+    return type(status) is int and status == 0
+
+
+def _is_strict_intrans(status: object) -> bool:
+    """Strict pointer-identity check for `TransactionStatus.INTRANS` (#3509)."""
+    if _PgTransactionStatus is not None and _PG_TX_INTRANS is not None:
+        return type(status) is _PgTransactionStatus and status is _PG_TX_INTRANS
+    return type(status) is int and status == 2
+
+
 def _is_non_autocommit_idle(conn) -> bool:
-    """True iff `conn` is an open, IDLE connection with `autocommit=False`, so
-    read/preflight blocks wrap in a read-only `conn.transaction()` and never
-    leak dirty `INTRANS` (#3231, P1-5)."""
-    if getattr(conn, "closed", False) is True:
+    """True iff `conn` is an open, non-broken, strictly IDLE connection with
+    `autocommit=False`, so read/preflight blocks wrap in a read-only
+    `conn.transaction()` and never leak dirty `INTRANS` (#3231, P1-5, #3509)."""
+    if _conn_is_closed_or_broken(conn):
         return False
     if getattr(conn, "autocommit", None) is not False:
         return False
     info = getattr(conn, "info", None)
-    status = getattr(info, "transaction_status", None) if info is not None else None
-    if _PG_TX_IDLE is not None:
-        return type(status) is not bool and status == _PG_TX_IDLE
-    return (
-        (type(status) is not bool and status == 0)
-        or getattr(status, "name", None) == "IDLE"
-    )
+    if info is None:
+        return False
+    return _is_strict_idle(getattr(info, "transaction_status", None))
 
 
 def _require_aware_utc_expiry(expiry: object) -> datetime:
@@ -385,30 +410,31 @@ URGENCY_CLASSES = ("routine", "elevated", "urgent", "critical")
 URGENCY_FLOOR = ("urgent", "critical")
 
 
-def _require_idle_for_compose(conn) -> None:
-    """Enforce an IDLE connection before opening `compose_notice`'s transaction
-    on ordinary notices so `pg_try_advisory_xact_lock_shared('{tenant}:member_web')`
-    can never be acquired inside a nested savepoint that leaks on
-    `ROLLBACK TO SAVEPOINT` (#3231)."""
-    if getattr(conn, "closed", False) is True:
-        raise ValueError("compose_notice requires an open connection")
-    info = getattr(conn, "info", None)
-    status = getattr(info, "transaction_status", None) if info is not None else None
-    if status is None:
-        return
-    if _PG_TX_IDLE is not None:
-        is_idle = type(status) is not bool and status == _PG_TX_IDLE
-    else:
-        is_idle = (
-            (type(status) is not bool and status == 0)
-            or getattr(status, "name", None) == "IDLE"
+def _require_idle_status(info: object, status: object) -> None:
+    if info is None:
+        raise ValueError(
+            "compose_notice requires an IDLE connection with readable "
+            "transaction_status (got missing/None conn.info)"
         )
-    if not is_idle:
+    if not _is_strict_idle(status):
         raise ValueError(
             "compose_notice requires an IDLE connection (no active outer "
             "transaction / savepoint) so pg_try_advisory_xact_lock_shared "
             "cannot leak across ROLLBACK TO SAVEPOINT"
         )
+
+
+def _require_idle_for_compose(conn) -> None:
+    """Enforce an open, non-broken, strictly IDLE connection before opening
+    `compose_notice`'s transaction on ordinary notices so
+    `pg_try_advisory_xact_lock_shared('{tenant}:member_web')` can never be
+    acquired inside a nested savepoint that leaks on
+    `ROLLBACK TO SAVEPOINT` (#3231, #3509)."""
+    if _conn_is_closed_or_broken(conn):
+        raise ValueError("compose_notice requires an open connection")
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None) if info is not None else None
+    _require_idle_status(info, status)
 
 
 def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
@@ -465,17 +491,58 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
     to the possibility that this was urgent. That is a real default, not a
     silent one.
     """
-    if not harm_correction:
-        _require_idle_for_compose(conn)
+    if _conn_is_closed_or_broken(conn):
+        raise ValueError("compose_notice requires an open connection")
+    info = getattr(conn, "info", None)
+    status = getattr(info, "transaction_status", None) if info is not None else None
+    tenant_checked = False
+    if _is_strict_intrans(status):
+        # Verify session tenancy on the caller's already-open transaction
+        # WITHOUT entering `conn.transaction()` (zero nested savepoint), so
+        # wrong-tenant calls fail on tenancy before IDLE / bool checks and
+        # refused ordinary or non-bool calls never open a savepoint (#3509).
+        with conn.cursor() as cur:
+            assert_session_tenant(cur, tenant_id)
+        tenant_checked = True
+        if type(harm_correction) is not bool:
+            raise ValueError(
+                f"harm_correction must be a strict bool, got "
+                f"{type(harm_correction).__name__}"
+            )
+        if not harm_correction:
+            _require_idle_status(info, status)
+    elif not _is_strict_idle(status):
+        if type(harm_correction) is not bool:
+            raise ValueError(
+                f"harm_correction must be a strict bool, got "
+                f"{type(harm_correction).__name__}"
+            )
+        if not harm_correction:
+            _require_idle_status(info, status)
+        raise ValueError(
+            "compose_notice requires an IDLE or INTRANS connection "
+            f"(got {type(status).__name__})"
+        )
     with conn.transaction(), conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
+        if not tenant_checked:
+            assert_session_tenant(cur, tenant_id)
         tenant_id = require_canonical_uuid(tenant_id, field="tenant_id")
         cur.execute("SHOW transaction_isolation")
         iso_row = cur.fetchone()
-        if iso_row is not None and iso_row[0] != "read committed":
+        if (
+            (type(iso_row) is not tuple and type(iso_row) is not list)
+            or len(iso_row) < 1
+            or type(iso_row[0]) is not str
+            or iso_row[0] != "read committed"
+        ):
+            got_iso = (
+                type(iso_row).__name__
+                if (type(iso_row) is not tuple and type(iso_row) is not list)
+                else ("empty row" if len(iso_row) < 1 else type(iso_row[0]).__name__)
+            )
             raise ValueError(
                 "compose_notice requires READ COMMITTED isolation "
-                f"(got {iso_row[0]!r}) so concurrent distress overlays, "
+                f"(got {got_iso}) so concurrent distress overlays, "
                 "tripwire_lexicon reports, and waiting alarms cannot hide "
                 "behind a stale snapshot"
             )
@@ -492,7 +559,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
         if type(audience_idx) is not int or audience_idx < 0:
             raise ValueError(
                 f"audience_idx must be a non-negative exact int, got "
-                f"{type(audience_idx).__name__}: {audience_idx!r}"
+                f"{type(audience_idx).__name__}"
             )
         if urgency is not None and (
                 type(urgency) is not str or urgency not in URGENCY_CLASSES):
@@ -500,7 +567,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             # caller passing 'high' or 'p1' deserves the enum in the error,
             # and a constraint violation mid-draft says less than this does.
             raise ValueError(
-                f"urgency {urgency!r} is not one of canon U4's classes "
+                f"urgency ({type(urgency).__name__}) is not one of canon U4's classes "
                 f"{URGENCY_CLASSES} — a notice's class is a ratified "
                 "vocabulary, not free text")
         if harm_correction and urgency not in URGENCY_FLOOR:
@@ -508,7 +575,7 @@ def compose_notice(conn, *, tenant_id: str, card_id: str, audience_idx: int,
             # F2), for the same reason the class itself does: it is a fact
             # about the notice, decided where the notice is drafted.**
             raise ValueError(
-                f"urgency {urgency!r} is below the harm_correction safety "
+                f"urgency ({type(urgency).__name__}) is below the harm_correction safety "
                 f"FLOOR {URGENCY_FLOOR}: canon (ARCHITECTURE.md:636-641) has a "
                 f"correction of guidance that harmed a person urgency-classed "
                 f"at issuance WITH A SAFETY FLOOR, and this constructor is "
@@ -720,6 +787,11 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
         with conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
             canon_tid = require_canonical_uuid(tenant_id, field="tenant_id")
+            if type(require_recipients) is not bool:
+                raise ValueError(
+                    f"require_recipients must be a strict bool, got "
+                    f"{type(require_recipients).__name__}"
+                )
             # §5.6 names *"the approver's identity ref (a named human in the
             # tenant registry)"* FIRST.
             require_visible_single_line(
@@ -753,7 +825,11 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                         "operator_id and handle (each one line of plain text "
                         "without control or bidi-override characters), and nothing else")
                 items = tuple(authorized_by.items())
-                if len(items) != 2 or {k for k, _v in items} != {"operator_id", "handle"}:
+                if (
+                    len(items) != 2
+                    or not all(type(k) is str for k, _v in items)
+                    or {k for k, _v in items} != {"operator_id", "handle"}
+                ):
                     raise ValueError(
                         "authorized_by names the seat that authorized a confession "
                         "by exactly two non-blank fields, operator_id and handle "
@@ -824,11 +900,11 @@ def record_approval(conn, *, tenant_id: str, notice_id: str,
                     f"requires a prior approval to be cleared before a fresh "
                     f"signature can seal new words — reject or withdraw it, or "
                     f"clear the prior approval first; no approval is recorded")
-            if require_recipients and (rcount is None or rcount <= 0):
+            if require_recipients and (type(rcount) is not int or rcount <= 0):
                 raise ValueError(
                     f"card {cid!r}'s newest assessment in the "
                     f"{'harm_correction' if hc else 'ordinary'} "
-                    f"lineage has {rcount or 0} recipients: §5.2 has "
+                    f"lineage has {rcount if type(rcount) is int else 0} recipients: §5.2 has "
                     f"a console signature bind an audience of people, never a "
                     f"zero-recipient assessment — reject or withdraw notice "
                     f"{notice_id!r} instead")
