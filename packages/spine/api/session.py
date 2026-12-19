@@ -242,6 +242,29 @@ def _dsn() -> str:
     return os.environ["SPINE_DATABASE_URL"]
 
 
+def _require_exact_uuid_str(value: object, *, field: str) -> str:
+    """Require an exact primitive `str` PostgreSQL UUID and return canonical
+    lowercase hyphenated text. Rejects `uuid.UUID` (including uninitialized or
+    forged `object.__new__(uuid.UUID)`), subclasses, and non-`str` values
+    BEFORE calling `require_canonical_uuid` so hostile `__repr__` or `.int`
+    cannot raise or smuggle non-UUID strings into SQL (#3625, #3627)."""
+    if type(value) is not str:
+        raise ValueError(f"{field} must be a plain UUID string")
+    return require_canonical_uuid(value, field=field)
+
+
+def _optional_exact_uuid_str(value: object, *, field: str) -> str | None:
+    """Return canonical lowercase hyphenated UUID text when `value` is an exact
+    primitive `str` PostgreSQL UUID; otherwise `None` without calling `repr()`
+    or touching `uuid.UUID` attributes (#3625, #3627)."""
+    if type(value) is not str:
+        return None
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        return None
+
+
 def _env_tenant_id() -> str:
     """Read and canonicalize `SPINE_TENANT_ID` as an exact primitive `str`
     UUID before any SQL, GUC, or comparison (#3286)."""
@@ -605,36 +628,31 @@ def _resolve_operator(
     # A token minted for another campus is not this seat's. The console is
     # bound to one tenant (SPINE_TENANT_ID, the T0 house posture); a token whose
     # `tid` is not it never reaches the row read. Enforce exact primitive `str`
-    # and canonical UUID BEFORE comparison so a `str` subclass (`CrossTenantStr`)
-    # or `urn:uuid:` cannot bypass tenancy or trigger PG 22P02 (#3286).
-    if type(token_tenant) is not str:
+    # and canonical UUID on `token_tenant`, `operator_id`, and `session_id`
+    # strictly BEFORE `require_canonical_uuid`, comparison, or SQL so a
+    # `str`/`UUID` subclass, uninitialized/forged `object.__new__(uuid.UUID)`,
+    # hostile `__repr__`, or `urn:uuid:` returns None cleanly with zero SQL
+    # (#3286, #3625).
+    canonical_token_tenant = _optional_exact_uuid_str(
+        token_tenant, field="token_tenant"
+    )
+    if canonical_token_tenant is None:
         return None
-    try:
-        canonical_token_tenant = require_canonical_uuid(
-            token_tenant, field="token_tenant"
-        )
-    except ValueError:
-        return None
-    tenant_id = _env_tenant_id()
-    if canonical_token_tenant != tenant_id:
-        return None
-    # `op` is a signed claim, but a signed claim is not a well-formed one: an
-    # `op` that is not a canonical PG UUID (including `urn:uuid:` or a
-    # `str`/`UUID` subclass) must be refused BEFORE any DB connection opens.
-    try:
-        canonical_operator_id = require_canonical_uuid(
-            operator_id, field="operator_id"
-        )
-    except ValueError:
+    canonical_operator_id = _optional_exact_uuid_str(
+        operator_id, field="operator_id"
+    )
+    if canonical_operator_id is None:
         return None
     canonical_session_id: str | None = None
     if session_id is not None:
-        try:
-            canonical_session_id = require_canonical_uuid(
-                session_id, field="session_id"
-            )
-        except ValueError:
+        canonical_session_id = _optional_exact_uuid_str(
+            session_id, field="session_id"
+        )
+        if canonical_session_id is None:
             return None
+    tenant_id = _env_tenant_id()
+    if canonical_token_tenant != tenant_id:
+        return None
     with _conn() as conn, conn.cursor() as cur:
         # The tenancy discipline, honored even though this is a point lookup:
         # the guard's miss already fails closed, but an unset/mismatched GUC is
@@ -655,15 +673,12 @@ def _resolve_operator(
 
 
 def _session_id(payload: dict) -> str | None:
-    """The token's session id in its canonical form, or None when `sid` is
-    absent, not an exact `str`, or not a PostgreSQL-accepted UUID (#3286)."""
-    sid = payload.get("sid")
-    if type(sid) is not str:
+    """The token's session id in its canonical form, or None when `payload` is
+    not an exact `dict` or `sid` is absent, not an exact `str`, or not a
+    PostgreSQL-accepted UUID (#3286, #3625)."""
+    if type(payload) is not dict:
         return None
-    try:
-        return require_canonical_uuid(sid, field="sid")
-    except ValueError:
-        return None
+    return _optional_exact_uuid_str(payload.get("sid"), field="sid")
 
 
 def _session_is_open(session_id: str) -> bool:
@@ -673,7 +688,7 @@ def _session_is_open(session_id: str) -> bool:
     worker, or before a restart, refuses the token here. `require_operator`
     now folds this read into `_resolve_operator(..., session_id=...)` on a
     single connection (#3288); this helper remains for direct/mocked callers."""
-    canonical_sid = require_canonical_uuid(session_id, field="session_id")
+    canonical_sid = _require_exact_uuid_str(session_id, field="session_id")
     tenant_id = _env_tenant_id()
     with _conn() as conn, conn.cursor() as cur:
         assert_session_tenant(cur, tenant_id)
@@ -795,7 +810,7 @@ def _is_https(request: Request) -> bool:
     directly so non-UTF-8 `query_string` bytes never trigger `request.url`'s
     strict UTF-8 decode (#3211)."""
     scheme = request.scope.get("scheme")
-    return isinstance(scheme, str) and scheme.lower() == "https"
+    return type(scheme) is str and scheme.lower() == "https"
 
 
 def _revocable_prior_session(
@@ -806,8 +821,14 @@ def _revocable_prior_session(
 ) -> tuple[str, int | float] | None:
     """Return `(prior_sid, prior_exp)` if `prior_cookie` is a valid, unexpired
     session token for `tenant_id` with a `sid` distinct from `new_session_id`
-    (issue #3288); otherwise `None`."""
-    if not prior_cookie or type(prior_cookie) is not str:
+    (issue #3288, #3627); otherwise `None`."""
+    canonical_tenant = _require_exact_uuid_str(tenant_id, field="tenant_id")
+    canonical_new_sid = (
+        None
+        if new_session_id is None
+        else _require_exact_uuid_str(new_session_id, field="new_session_id")
+    )
+    if type(prior_cookie) is not str or not prior_cookie:
         return None
     payload = _verify_token(prior_cookie)
     if payload is None:
@@ -815,16 +836,10 @@ def _revocable_prior_session(
     prior_sid = _session_id(payload)
     if prior_sid is None:
         return None
-    raw_tid = payload.get("tid")
-    if type(raw_tid) is not str:
+    prior_tid = _optional_exact_uuid_str(payload.get("tid"), field="tid")
+    if prior_tid is None or prior_tid != canonical_tenant:
         return None
-    try:
-        prior_tid = require_canonical_uuid(raw_tid, field="tid")
-    except ValueError:
-        return None
-    if prior_tid != tenant_id:
-        return None
-    if new_session_id is not None and prior_sid == new_session_id:
+    if canonical_new_sid is not None and prior_sid == canonical_new_sid:
         return None
     return prior_sid, payload["exp"]
 
@@ -962,7 +977,7 @@ def _resolve_by_subject(subject: str) -> WitnessedOperator | None:
     does, by hand, to prove a seating. A person's seat arrives by a
     founder/institutional act or it does not exist.
     """
-    if not isinstance(subject, str) or not is_visible_single_line(subject):
+    if type(subject) is not str or not is_visible_single_line(subject):
         return None
     try:
         storable_text(subject)
@@ -1074,10 +1089,15 @@ def oidc_callback(
     if prov is None:
         raise (_oidc_misconfigured() if oidc.required() else _no_idp())
     payload = _read_flow(flow)
-    if payload is None or not state or not oidc.ct_eq(payload["st"], state):
+    if (
+        payload is None
+        or type(state) is not str
+        or not state
+        or not oidc.ct_eq(payload["st"], state)
+    ):
         _LOG.warning("an OIDC callback arrived with no matching flow cookie")
         raise _oidc_refused()
-    if not code:
+    if type(code) is not str or not code:
         # The provider refused, or the person cancelled (`?error=...`). Their
         # reason is theirs; ours is one flat refusal.
         _LOG.warning("an OIDC callback arrived without an authorization code")
@@ -1100,7 +1120,7 @@ def oidc_callback(
         raise _oidc_refused()
     subject_invalid = False
     try:
-        if not isinstance(subject, str) or not is_visible_single_line(subject):
+        if type(subject) is not str or not is_visible_single_line(subject):
             raise ValueError("invalid subject")
         storable_text(subject)
     except ValueError:
@@ -1113,9 +1133,39 @@ def oidc_callback(
         _LOG.warning("an authenticated identity holds no seat on this campus "
                      "— refused, and NOTHING was provisioned")
         raise _oidc_refused()
-    response = RedirectResponse(OIDC_LANDING, status_code=303)
-    op_tenant = require_canonical_uuid(operator.tenant_id, field="tenant_id")
-    new_token = mint_token(operator.operator_id, op_tenant)
+    if type(operator) is not WitnessedOperator:
+        _LOG.warning("an OIDC subject lookup returned a non-WitnessedOperator "
+                     "seat — refused")
+        raise _oidc_refused()
+    operator_invalid = False
+    op_id = ""
+    op_tenant = ""
+    try:
+        raw_op_id = operator.operator_id
+        raw_op_tenant = operator.tenant_id
+        raw_handle = operator.handle
+        raw_display_name = operator.display_name
+        raw_campus = operator.campus
+        op_id = _require_exact_uuid_str(raw_op_id, field="operator_id")
+        op_tenant = _require_exact_uuid_str(raw_op_tenant, field="tenant_id")
+        if (
+            type(raw_handle) is not str
+            or type(raw_display_name) is not str
+            or type(raw_campus) is not str
+        ):
+            operator_invalid = True
+    except (AttributeError, ValueError):
+        operator_invalid = True
+    if operator_invalid:
+        _LOG.warning("an OIDC subject lookup returned malformed operator fields "
+                     "— refused")
+        raise _oidc_refused() from None
+    env_tenant = _env_tenant_id()
+    if op_tenant != env_tenant:
+        _LOG.warning("an OIDC subject lookup returned a cross-tenant operator "
+                     "— refused")
+        raise _oidc_refused()
+    new_token = mint_token(op_id, op_tenant)
     new_payload = _verify_token(new_token)
     new_sid = None if new_payload is None else _session_id(new_payload)
     prior = _revocable_prior_session(
@@ -1128,16 +1178,24 @@ def oidc_callback(
         try:
             with _conn() as conn, conn.cursor() as cur:
                 assert_session_tenant(cur, op_tenant)
-                cur.execute(
-                    "INSERT INTO spine.operator_session_ends "
-                    "(session_id, tenant_id, valid_until) "
-                    "VALUES (%s, %s, to_timestamp(%s)) "
-                    "ON CONFLICT (tenant_id, session_id) DO NOTHING",
-                    (prior_sid, op_tenant, prior_exp))
+                try:
+                    cur.execute(
+                        "INSERT INTO spine.operator_session_ends "
+                        "(session_id, tenant_id, valid_until) "
+                        "VALUES (%s, %s, to_timestamp(%s)) "
+                        "ON CONFLICT (tenant_id, session_id) DO NOTHING",
+                        (prior_sid, op_tenant, prior_exp))
+                except Exception as exc:  # noqa: BLE001 — log class only, never break sign-in
+                    _LOG.warning(
+                        "session: prior session revocation failed on oidc callback (%s)",
+                        type(exc).__name__)
+        except ValueError:
+            raise
         except Exception as exc:  # noqa: BLE001 — log class only, never break sign-in
             _LOG.warning(
                 "session: prior session revocation failed on oidc callback (%s)",
                 type(exc).__name__)
+    response = RedirectResponse(OIDC_LANDING, status_code=303)
     _set_session_cookie(request, response, operator, op_tenant, token=new_token)
     response.delete_cookie(OIDC_FLOW_COOKIE, path="/api/console/session/oidc")
     return response
@@ -1185,13 +1243,11 @@ def logout(
     # The campus is read only for a session that verified: a cookieless
     # sign-out touches neither the environment nor the database.
     tenant_id = None if session_id is None else _env_tenant_id()
-    raw_tid = None if payload is None else payload.get("tid")
-    token_tid: str | None = None
-    if session_id is not None and type(raw_tid) is str:
-        try:
-            token_tid = require_canonical_uuid(raw_tid, field="tid")
-        except ValueError:
-            token_tid = None
+    token_tid = (
+        None
+        if session_id is None
+        else _optional_exact_uuid_str(payload.get("tid"), field="tid")
+    )
     if session_id is not None and token_tid == tenant_id:
         with _conn() as conn, conn.cursor() as cur:
             assert_session_tenant(cur, tenant_id)
