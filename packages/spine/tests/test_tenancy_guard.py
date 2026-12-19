@@ -113,6 +113,18 @@ EXEMPT = {
     # loud BY ACCIDENT, not by design. Docketed.
     "packages/spine/store/fold.py":
         "loud by accident (unpacking None), not by design; docketed",
+    # Widened sweep (issue #2286) surfaced two pre-existing aggregate
+    # `fetchone()` readers outside #2286's single-concern scope:
+    # `ratify.py` executes `SELECT base FROM spine.cards ... FOR UPDATE`
+    # first and raises ValueError on None under FORCE RLS (BYPASSRLS guard
+    # is a measured residual outside #2286).
+    "packages/spine/triage/ratify.py":
+        "FOR UPDATE card lookup raises ValueError on RLS miss; BYPASSRLS residual outside #2286",
+    # `workorder/store.py` runs `count(*)`/`min(...)` via `fetchone()` in
+    # `compose_packet` and `draft_work_order` without calling the guard;
+    # measured residual outside #2286, docket separately.
+    "packages/spine/workorder/store.py":
+        "aggregate fetchone() without assert_session_tenant; measured residual outside #2286",
 }
 
 #: The tenant-scoped filter, keyed on the QUERY shape not a fixed spelling:
@@ -141,10 +153,26 @@ def _reads_tenant_scoped_set(src: str) -> bool:
     sql = [n.value for n in ast.walk(tree)
            if isinstance(n, ast.Constant)
            and isinstance(n.value, str) and n.value not in docs]
-    fetchall = any(
-        isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
-        and n.func.attr == "fetchall" for n in ast.walk(tree))
-    return fetchall and any(_TENANT_FILTER.search(q) for q in sql)
+    fetches = {
+        n.func.attr for n in ast.walk(tree)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+        and n.func.attr in ("fetchall", "fetchmany", "fetchone")}
+    if ("fetchall" in fetches or "fetchmany" in fetches) and any(
+            _TENANT_FILTER.search(q) for q in sql):
+        return True
+    return ("fetchone" in fetches
+            and any(_TENANT_FILTER.search(q) and _AGGREGATE_FN.search(q)
+                    for q in sql))
+
+
+#: Aggregate SQL functions whose `fetchone()` result collapses an RLS-emptied
+#: tenant-scoped table into a silent zero/NULL/empty row (e.g.
+#: `SELECT coalesce(sum(...), 0) FROM spine.ai_runs WHERE a.tenant_id = %s`
+#: in `understand/spend.py`, issue #2286).
+_AGGREGATE_FN = re.compile(
+    r"\b(?:sum|count|avg|min|max|array_agg|json_agg|jsonb_agg|"
+    r"string_agg|bool_or|bool_and)\s*\(",
+    re.IGNORECASE)
 
 
 #: ── TOOTH TWO (Movement 3, 2026-08-27): the census, MECHANIZED ──────────
@@ -755,6 +783,59 @@ class CensusDetectionTest(unittest.TestCase):
             _reads_tenant_scoped_set(prose),
             "the literal lived only in the docstring and the query filters "
             "nothing — a query-only scan must not be fooled by prose")
+
+    def test_a_fetchone_aggregate_with_tenant_filter_is_a_subject(self):
+        """Issue #2286: `SELECT coalesce(sum(...), 0) FROM spine.ai_runs`
+        reads via `fetchone()`, never `fetchall()`, yet an RLS-emptied
+        table collapses silently to `0.0`. The widened detector catches
+        `fetchone()` aggregate readers so they cannot slip past the sweep."""
+        agg = ('def read_spend(cur, tenant_id):\n'
+               '    cur.execute("SELECT coalesce(sum(tokens_in), 0) "\n'
+               '                "FROM spine.ai_runs a WHERE a.tenant_id = %s",\n'
+               '                (tenant_id,))\n'
+               '    return cur.fetchone()[0]\n')
+        self.assertNotIn("fetchall", agg)
+        self.assertTrue(
+            _reads_tenant_scoped_set(agg),
+            "a fetchone() aggregate reader on a tenant-scoped table must be "
+            "audited by the tenancy guard sweep")
+
+    def test_a_fetchmany_reader_with_tenant_filter_is_a_subject(self):
+        """`fetchmany()` computes a multi-row set just like `fetchall()` and
+        must be audited identically."""
+        batch = ('def read_batch(cur, tenant_id):\n'
+                 '    cur.execute("SELECT card_id FROM spine.cards "\n'
+                 '                "WHERE tenant_id = %s", (tenant_id,))\n'
+                 '    return cur.fetchmany(50)\n')
+        self.assertTrue(
+            _reads_tenant_scoped_set(batch),
+            "a fetchmany() reader with a tenant filter must be audited")
+
+    def test_a_fetchone_single_row_lookup_without_aggregate_is_NOT_a_subject(self):
+        """A plain single-row lookup (`SELECT base FROM spine.cards WHERE ...`)
+        returns `None` on miss rather than a silent aggregate zero and stays
+        out of the set-computing sweep."""
+        lookup = ('def read_one(cur, tenant_id, card_id):\n'
+                  '    cur.execute("SELECT base FROM spine.cards "\n'
+                  '                "WHERE tenant_id = %s AND card_id = %s",\n'
+                  '                (tenant_id, card_id))\n'
+                  '    return cur.fetchone()\n')
+        self.assertFalse(
+            _reads_tenant_scoped_set(lookup),
+            "a non-aggregate single-row fetchone() lookup must not be "
+            "flagged as a set/aggregate reader")
+
+    def test_an_aggregate_in_a_docstring_alone_with_fetchone_is_NOT_a_subject(self):
+        """Prose mentioning an aggregate + tenant_id must not trigger the
+        `fetchone()` aggregate branch when the actual SQL is a plain lookup."""
+        prose_agg = ('def read_one(cur, card_id):\n'
+                     '    """Previously SELECT sum(x) WHERE tenant_id = %s."""\n'
+                     '    cur.execute("SELECT base FROM spine.cards WHERE card_id = %s",\n'
+                     '                (card_id,))\n'
+                     '    return cur.fetchone()\n')
+        self.assertFalse(
+            _reads_tenant_scoped_set(prose_agg),
+            "aggregate prose inside a docstring must not fool the AST scan")
 
 
 if __name__ == "__main__":
