@@ -512,9 +512,12 @@ class Issue3213ArmApprovedCanonicalAndSnapshotTest(unittest.TestCase):
         self.assertIn("::uuid END) = n.notice_id", sql)
 
         # Must enforce mutable + correction_event_id + immutable snapshot harm_correction guard
+        # (#3480: fail closed on non-joining snapshot_id and non-object JSONB artifact)
         self.assertIn("NOT n.harm_correction", sql)
         self.assertIn("n.correction_event_id IS NULL", sql)
-        self.assertIn("NOT COALESCE(s.harm_correction, FALSE)", sql)
+        self.assertIn("jsonb_typeof(ap.artifact) = 'object'", sql)
+        self.assertIn("NOT (ap.artifact ? 'snapshot_id') AND s.snapshot_id IS NULL", sql)
+        self.assertIn("s.snapshot_id IS NOT NULL AND NOT s.harm_correction", sql)
 
         # Must inner-JOIN spine.approvals (never LEFT JOIN, which would invert
         # polarity on hybrid ride_back or cross-card approvals!) and LEFT JOIN

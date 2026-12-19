@@ -713,19 +713,16 @@ class WorkerSealTrustedCaTests(unittest.TestCase):
         conn = _StubConn(T_2344, _initial_chain(T_2344))
         self._patch_worker_boundaries(conn)
 
-        out = worker.beat(
-            conn,
-            tenant_id=T_2344,
-            sign=self.sign_a_pinned,
-            trusted_ca_pem=b"",
-            now=DOMAIN_TIME,
-        )
-
-        self.assertIn("chain", out["errors"], out)
-        self.assertIn(
-            "requires trusted_ca_pem or sign.pin",
-            out["errors"]["chain"],
-        )
+        # #3476: beat() rejects empty trusted_ca_pem at entry before any organ or DB write.
+        with self.assertRaises(ValueError) as ctx:
+            worker.beat(
+                conn,
+                tenant_id=T_2344,
+                sign=self.sign_a_pinned,
+                trusted_ca_pem=b"",
+                now=DOMAIN_TIME,
+            )
+        self.assertIn("trusted_ca_pem", str(ctx.exception))
         self.assertEqual(conn.card_merkle, [])
         self.assertEqual(conn.checkpoints, [])
         self.assertEqual(self._tenant_checkpoints(conn), [])

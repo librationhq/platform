@@ -21,7 +21,9 @@ from __future__ import annotations
 
 import json
 import pathlib
+import shutil
 import sys
+import tempfile
 import unittest
 from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
@@ -35,6 +37,7 @@ from packages.spine import protect, ride_back, worker  # noqa: E402
 from packages.spine.console.holds import CardHolds, read_holds  # noqa: E402
 from packages.spine.notify import confession as confession_mod  # noqa: E402
 from packages.spine.notify.correction import RETURN_HOLDS  # noqa: E402
+from packages.spine.tests.local_tsa import _generate_local_tsa  # noqa: E402
 from packages.spine.triage import ratify as ratify_mod  # noqa: E402
 
 TENANT = "00000000-0000-4000-8000-000000002849"
@@ -211,8 +214,17 @@ class TerminalHarmCorrectionGateTest(unittest.TestCase):
                 store,
                 tenant_id=TENANT,
                 sign=lambda v: v,
-                trusted_ca_pem=b"fictional test authority",
+                trusted_ca_pem=self._ca_pem(),
             )
+
+    @classmethod
+    def _ca_pem(cls) -> bytes:
+        if not hasattr(cls, "_cached_ca_pem"):
+            tsa_dir = tempfile.mkdtemp(prefix="libration-2849-")
+            cls.addClassCleanup(shutil.rmtree, tsa_dir, True)
+            _generate_local_tsa(tsa_dir)
+            cls._cached_ca_pem = pathlib.Path(tsa_dir, "ca.crt").read_bytes()
+        return cls._cached_ca_pem
 
     def test_path_a_active_verified_card_held_on_sealed_staged_quarantined_and_unreadable_corrections(self):
         cases = [
