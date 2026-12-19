@@ -276,9 +276,12 @@ function ChainHead({ chain, exportBelow = true }: { chain: ChainCondition; expor
       {/* THE ALARM REGISTER, and the only place this console spends it.
           §7.3: a refusal is not breakage and never takes alarm; §2.3: alarm
           is "truth-of-breakage ONLY". DON'T 5 — the count never stands
-          alone: the first break is named in its own words. */}
+          alone: the first break is named in its own words.
+          Rendered with role="alert" directly (never nested inside another
+          assertive live region, and never mounted empty on clean reads so
+          shell-level alert queries see only live alerts). */}
       {broken && (
-        <div className="breakage">
+        <div className="breakage" role="alert">
           <b>The chain does not verify.</b>{' '}
           {chain.first_break}
           {' — the record cannot prove itself here.'}
@@ -402,9 +405,19 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
           aria-invalid={inputError ? true : undefined}
           aria-describedby={inputError ? `${helpId} ${errorId}` : helpId}
           onChange={(event) => { setDraft(event.target.value); setInputError(null) }} />
-        <p id={helpId} className="who">Use a full ISO date and time with Z or a numeric offset,
-          such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.</p>
-        {inputError && <p id={errorId} className="who" role="status">{inputError}</p>}
+        <div>
+          <p id={helpId} className="who">Use a full ISO date and time with Z or a numeric offset,
+            such as 2026-01-15T14:30:00+05:30. Matching includes the cutoff.</p>
+          <p
+            id={errorId}
+            className={inputError ? 'who' : undefined}
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {inputError}
+          </p>
+        </div>
         <div className="ledger-cutoff-controls">
           <button className="quiet" type="submit">Apply cutoff</button>
           <button className="quiet" type="button" onClick={() => {
@@ -412,15 +425,26 @@ function LedgerView({ cardId, seat }: { cardId: string; seat: Seat | null }) {
           }}>Return to current ledger</button>
         </div>
       </form>
-      {refused && (
-        // A QUIET MARK AND A REASON — never alarm. A read that was refused
-        // is the system behaving (§7.3); the alarm register belongs to the
-        // chain having broken, which is a different fact entirely.
-        <div className="who">
-          <b>✕ no ledger</b>
-          {` — ${refused}`}
-        </div>
-      )}
+      {/* A QUIET MARK AND A REASON — never alarm. A read that was refused
+          is the system behaving (§7.3); the alarm register belongs to the
+          chain having broken, which is a different fact entirely.
+          Kept mounted with constant role="status" and polite live semantics
+          once settled so refused reads announce reliably without tearing
+          down the accessibility object; `.who` attaches only while a refusal
+          is shown. */}
+      <div
+        className={refused ? 'who' : undefined}
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      >
+        {refused && (
+          <>
+            <b>✕ no ledger</b>
+            {` — ${refused}`}
+          </>
+        )}
+      </div>
 
       {led && (
         <>
