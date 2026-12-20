@@ -857,46 +857,52 @@ def _emergency_card_uuid_sql(alias: str = "a") -> str:
 def _elevated_for_appeal_sql(alias: str = "a") -> str:
     """True when either `a.card_id` or its UUID-validated `#1063` born
     emergency card carries a report with `shield_level <> 'default'` (#3727)."""
+    if not (alias.isascii() and alias.isidentifier()):
+        raise ValueError(f"invalid SQL alias: {alias!r}")
     em = _emergency_card_uuid_sql(alias)
     return (
-        f"EXISTS (SELECT 1 FROM spine.reports _er "
-        f"  WHERE _er.tenant_id = {alias}.tenant_id "
-        f"  AND _er.card_id IN ({alias}.card_id, {em}) "
-        f"  AND _er.shield_level <> 'default')"
-    )
+        "EXISTS (SELECT 1 FROM spine.reports _er "
+        "  WHERE _er.tenant_id = __A__.tenant_id "
+        "  AND _er.card_id IN (__A__.card_id, __EM__) "
+        "  AND _er.shield_level <> 'default')"
+    ).replace("__A__", alias).replace("__EM__", em)
 
 
 def _combined_implicated_refs_sql(alias: str = "a") -> str:
     """Union `implicated_refs` across BOTH `a.card_id` and its UUID-validated
     `#1063` born emergency card, preserving any NULL/blank elements so Python
     detects corruption fail-closed (#3724, #3727)."""
+    if not (alias.isascii() and alias.isidentifier()):
+        raise ValueError(f"invalid SQL alias: {alias!r}")
     em = _emergency_card_uuid_sql(alias)
     return (
         "(SELECT array_agg(_ir.ref) FROM ("
         "  SELECT unnest(_ec.implicated_refs) AS ref "
         "  FROM spine.cards _ec "
-        f"  WHERE _ec.tenant_id = {alias}.tenant_id "
-        f"  AND _ec.card_id IN ({alias}.card_id, {em}) "
+        "  WHERE _ec.tenant_id = __A__.tenant_id "
+        "  AND _ec.card_id IN (__A__.card_id, __EM__) "
         "  AND _ec.implicated_refs IS NOT NULL"
         ") _ir)"
-    )
+    ).replace("__A__", alias).replace("__EM__", em)
 
 
 def _has_pre_routing_elevated_sql(alias: str = "a") -> str:
     """True when ANY elevated card among `{a.card_id, emergency_card_id}` still
     has NULL or empty `implicated_refs` (#3727)."""
+    if not (alias.isascii() and alias.isidentifier()):
+        raise ValueError(f"invalid SQL alias: {alias!r}")
     em = _emergency_card_uuid_sql(alias)
     return (
         "EXISTS (SELECT 1 FROM spine.cards _ec2 "
-        f"  WHERE _ec2.tenant_id = {alias}.tenant_id "
-        f"  AND _ec2.card_id IN ({alias}.card_id, {em}) "
+        "  WHERE _ec2.tenant_id = __A__.tenant_id "
+        "  AND _ec2.card_id IN (__A__.card_id, __EM__) "
         "  AND (_ec2.implicated_refs IS NULL "
         "       OR cardinality(_ec2.implicated_refs) = 0) "
         "  AND EXISTS (SELECT 1 FROM spine.reports _er2 "
-        f"    WHERE _er2.tenant_id = {alias}.tenant_id "
+        "    WHERE _er2.tenant_id = __A__.tenant_id "
         "    AND _er2.card_id = _ec2.card_id "
         "    AND _er2.shield_level <> 'default'))"
-    )
+    ).replace("__A__", alias).replace("__EM__", em)
 
 
 def _safe_canonical_uuid(value: object) -> str | None:
