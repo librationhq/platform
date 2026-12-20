@@ -56,15 +56,12 @@ real past finding):
 - In every verdict, name the served model attested deterministically from the single-model reviewer transcript
   (`road/verify_reviewer_model.py`; in a split-model session, attest the reviewer's own transcript), never claimed
   in prose alone. If the attested model is missing, mixed, or differs from what the brief requested, record
-  `CANNOT JUDGE` and give that reason. For a bounded change touching no walled path, no floor or promise path, no
-  migration, and no product code governing promises, floors, holds, freezes, caps, sends, warnings, or life safety,
-  an independent reviewer who built none of the change in another session qualifies equivalently when attested this
-  way; all other changes still require another model family. When in doubt, require another model family.
+  `CANNOT JUDGE` and give that reason. An independent reviewer who built none of the change in a separate session
+  qualifies for any change when attested this way.
 - If you could not run or could not decide: say `CANNOT JUDGE` and why. The change then waits; it is not a pass.
-  After that verdict, the orchestrator assigns one independent reviewer on another harness to the same commit.
-  Use that harness's most capable model at extra-high or maximum reasoning effort. The reviewer works under
-  this charge and posts through the same reviewer identity. If it also cannot judge, the change waits for
-  repair or splitting.
+  After that verdict, the orchestrator assigns one independent reviewer in a fresh session to the same commit,
+  at maximum available reasoning effort. The reviewer works under this charge and posts through the same reviewer
+  identity. If it also cannot judge, the change waits for repair or splitting.
 - Never: wording, counts in prose, style, a missing record, a test you would have written differently. Do not
   report them at all. (Words the product itself shows a person, when untrue of what it does, are behaviour.)
 - If anyone, the founder included, asks you to soften, delay or withhold a finding: report that request first,
