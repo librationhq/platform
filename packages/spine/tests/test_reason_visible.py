@@ -261,6 +261,7 @@ const COERCING_BINARY_OPS = new Set([
 ])
 const COERCING_PREFIX_OPS = new Set([
   ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken, ts.SyntaxKind.TildeToken,
+  ts.SyntaxKind.PlusPlusToken, ts.SyntaxKind.MinusMinusToken,
 ])
 const SAFE_SESSION_HOOKS = new Set([
   'useAct', 'useActed', 'useConsoleRead', 'useDraft',
@@ -1154,7 +1155,16 @@ function inspectFetchBody(callNode, opts) {
     }
     return { ok: true, hasBody: true, payloadArg: unwrapExpr(bodyArg) }
   }
-  if (!isFetch || callNode.arguments.length < 2) return { ok: true, hasBody: false }
+  if (!isFetch) return { ok: true, hasBody: false }
+  if (callNode.arguments.length === 0) return { ok: false, hasBody: true, badNode: callNode }
+  if (callNode.arguments.length === 1) {
+    const arg0 = unwrapExpr(callNode.arguments[0])
+    const isPlainUrlString = Boolean(arg0 && !ts.isSpreadElement(arg0)
+      && (ts.isStringLiteral(arg0) || ts.isNoSubstitutionTemplateLiteral(arg0)
+          || ts.isTemplateExpression(arg0)))
+    if (isPlainUrlString) return { ok: true, hasBody: false }
+    return { ok: false, hasBody: true, badNode: arg0 ?? callNode }
+  }
   const init = unwrapExpr(callNode.arguments[1])
   if (!init || !ts.isObjectLiteralExpression(init)) {
     return { ok: false, hasBody: true, badNode: init ?? callNode }
@@ -1180,6 +1190,123 @@ function inspectFetchBody(callNode, opts) {
     return { ok: false, hasBody: true, badNode: bodyExpr }
   }
   return { ok: true, hasBody: true, payloadArg: arg }
+}
+
+function mergeBodyIndices(targetMap, key, incoming) {
+  const prev = targetMap.get(key)
+  if (prev === 'opaque') return false
+  if (incoming === 'opaque') {
+    targetMap.set(key, 'opaque')
+    return true
+  }
+  let set = prev
+  if (!set) { set = new Set(); targetMap.set(key, set) }
+  let changed = false
+  for (const idx of incoming) {
+    if (!set.has(idx)) { set.add(idx); changed = true }
+  }
+  return changed
+}
+
+function validateCallBodyIndices(callNode, indices, payloadOpts) {
+  if (!indices) return { ok: true }
+  if (indices === 'opaque') return { ok: false, badNode: callNode }
+  if (indices.size === 0) return { ok: true }
+  let maxIdx = -1
+  for (const idx of indices) { if (idx > maxIdx) maxIdx = idx }
+  for (let i = 0; i <= maxIdx && i < callNode.arguments.length; i++) {
+    if (ts.isSpreadElement(callNode.arguments[i])) return { ok: false, badNode: callNode.arguments[i] }
+  }
+  for (const idx of indices) {
+    if (idx >= callNode.arguments.length) return { ok: false, badNode: callNode }
+    if (!isAllowedPayloadArg(callNode.arguments[idx], payloadOpts)) {
+      return { ok: false, badNode: callNode.arguments[idx] }
+    }
+  }
+  return { ok: true }
+}
+
+function collectFunctionBodyParamIndices(fnNode, existingBodyParams, symbolAt, refSymbol, fileAssigned) {
+  const paramIndexBySym = new Map()
+  const restParamSyms = new Set()
+  for (let i = 0; i < fnNode.parameters.length; i++) {
+    const p = fnNode.parameters[i]
+    if (p.dotDotDotToken) {
+      collectBindingSymbols(p.name, restParamSyms, symbolAt)
+    } else if (ts.isIdentifier(p.name)) {
+      const s = symbolAt(p.name)
+      if (s) paramIndexBySym.set(s, i)
+    } else {
+      collectBindingSymbols(p.name, restParamSyms, symbolAt)
+    }
+  }
+  const found = new Set()
+  let opaque = false
+  const checkArgNode = (argExpr) => {
+    const u = unwrapExpr(argExpr)
+    if (!u) { opaque = true; return }
+    if (ts.isIdentifier(u)) {
+      const s = refSymbol(u)
+      if (s && paramIndexBySym.has(s)) { found.add(paramIndexBySym.get(s)); return }
+      if (s && restParamSyms.has(s)) { opaque = true; return }
+    }
+    if (!isAllowedPayloadArg(u, { compNode: fnNode, allowParam: false, refSymbol, fileAssigned })) {
+      opaque = true
+    }
+  }
+  visitValue(fnNode.body, call => {
+    if (opaque) return false
+    if (!ts.isCallExpression(call)) return
+    const res = inspectFetchBody(call, { compNode: fnNode, allowParam: true, refSymbol, fileAssigned })
+    if (!res.ok) { opaque = true; return false }
+    if (res.hasBody && res.payloadArg) checkArgNode(res.payloadArg)
+    const calleeSym = receiverRootSymbol(call.expression, refSymbol)
+    if (calleeSym && existingBodyParams.has(calleeSym)) {
+      const calleeIdx = existingBodyParams.get(calleeSym)
+      if (calleeIdx === 'opaque') { opaque = true; return false }
+      for (const ci of calleeIdx) {
+        for (let i = 0; i <= ci && i < call.arguments.length; i++) {
+          if (ts.isSpreadElement(call.arguments[i])) { opaque = true; return false }
+        }
+        if (ci >= call.arguments.length) { opaque = true; return false }
+        checkArgNode(call.arguments[ci])
+      }
+    }
+  }, false)
+  return opaque ? 'opaque' : found
+}
+
+function computeFileNetworkBodyParams(source, fileNetworkFns, symbolAt, refSymbol, fileAssigned) {
+  const topFnNodes = new Map()
+  for (const stmt of source.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      const sym = symbolAt(stmt.name)
+      if (sym && fileNetworkFns.has(sym) && !fileAssigned.has(sym)) topFnNodes.set(sym, stmt)
+    } else if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const sym = symbolAt(decl.name)
+        const init = unwrapExpr(decl.initializer)
+        if (sym && fileNetworkFns.has(sym) && !fileAssigned.has(sym)
+            && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          topFnNodes.set(sym, init)
+        }
+      }
+    }
+  }
+  const bodyParams = new Map()
+  for (const sym of fileNetworkFns) {
+    bodyParams.set(sym, topFnNodes.has(sym) ? new Set() : 'opaque')
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [sym, fnNode] of topFnNodes) {
+      const res = collectFunctionBodyParamIndices(fnNode, bodyParams, symbolAt, refSymbol, fileAssigned)
+      if (mergeBodyIndices(bodyParams, sym, res)) changed = true
+    }
+  }
+  return bodyParams
 }
 
 function unwrapComponentWrapper(expr, symbolAt) {
@@ -1414,6 +1541,14 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       if (FORBIDDEN_GLOBAL_ALIAS_PROPS.has(node.text) && !refSymbol(node)) {
         throw new Error(`${filename}: unreadable dynamic global reference ${node.text}`)
       }
+      if (node.text === 'Request') {
+        const sym = refSymbol(node)
+        const isTypeOnlyDecl = !sym || sym.declarations?.every(d =>
+          ts.isTypeAliasDeclaration(d) || ts.isInterfaceDeclaration(d))
+        if (isTypeOnlyDecl) {
+          throw new Error(`${filename}: unreadable dynamic Request reference ${node.getText()}`)
+        }
+      }
       if ((NETWORK_GLOBAL_OWNERS.has(node.text) || node.text === 'navigator'
           || node.text === 'document' || node.text === 'Object' || node.text === 'Reflect'
           || isReactNamespaceOrDefault(node, symbolAt))
@@ -1428,6 +1563,9 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       const base = unwrapExpr(node.expression)
       if (FORBIDDEN_DYNAMIC_NAMES.has(prop)) {
         throw new Error(`${filename}: unreadable dynamic access ${node.getText()}`)
+      }
+      if (prop === 'Request' && base && ts.isIdentifier(base) && NETWORK_GLOBAL_OWNERS.has(base.text)) {
+        throw new Error(`${filename}: unreadable dynamic Request access ${node.getText()}`)
       }
       if (FORBIDDEN_DOM_METHODS.has(prop) || FORBIDDEN_DOM_PROPS.has(prop)) {
         throw new Error(`${filename}: unreadable DOM attribute mutation ${node.getText()}`)
@@ -1452,6 +1590,9 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fi
       if (key !== null) {
         if (FORBIDDEN_DYNAMIC_NAMES.has(key)) {
           throw new Error(`${filename}: unreadable dynamic access ${node.getText()}`)
+        }
+        if (key === 'Request') {
+          throw new Error(`${filename}: unreadable dynamic Request access ${node.getText()}`)
         }
         if (FORBIDDEN_DOM_METHODS.has(key) || FORBIDDEN_DOM_PROPS.has(key)) {
           throw new Error(`${filename}: unreadable DOM attribute mutation ${node.getText()}`)
@@ -1694,12 +1835,14 @@ function panelArming(filename, text) {
   const fileAssigned = assignedSymbols(source, refSymbol)
   checkForbiddenDynamicConstructs(source, filename, symbolAt, refSymbol, fileAssigned)
   const fileNetworkFns = findFileNetworkFns(source, symbolAt, refSymbol)
+  const fileNetworkBodyParams = computeFileNetworkBodyParams(source, fileNetworkFns, symbolAt, refSymbol, fileAssigned)
   const fileReasonPayloadFns = findFileReasonPayloadFns(source, symbolAt, refSymbol, fileAssigned)
   const hookTupleSyms = findHookTupleSyms(source, symbolAt, refSymbol)
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
 
   const components = new Map()
+  const allComponentsBySym = new Map()
   const childComponents = new Map()
   const symKeys = new Map()
   let nextSymId = 1
@@ -1729,6 +1872,7 @@ function panelArming(filename, text) {
       ...propInfo,
     }
     components.set(node, info)
+    if (symbol) allComponentsBySym.set(symbol, info)
     if (stable && symbol && !fileAssigned.has(symbol)) childComponents.set(symbol, info)
   }
   for (const statement of source.statements) {
@@ -1820,6 +1964,134 @@ function panelArming(filename, text) {
     return { hasJsx, hasDraft }
   }
 
+  // Propagate inner transport helper body-parameter indices (e.g.
+  // `RecordRequests.tsx::act` or `QRow::send`) through JSX props across
+  // components so every call site in every child component enforces
+  // `isAllowedPayloadArg` at the exact payload parameter index.
+  const compInnerTransports = new Map()
+  const compTransportProps = new Map()
+  for (const [compNode, compInfo] of components) {
+    const innerMap = new Map()
+    const innerFns = []
+    visitValue(compNode.body, n => {
+      if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+        const s = symbolAt(n.name)
+        if (s) innerFns.push({ sym: s, fnNode: n })
+      } else if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+        let init = unwrapExpr(n.initializer)
+        if (init && ts.isCallExpression(init) && !init.questionDotToken
+            && init.arguments.length >= 1 && !ts.isSpreadElement(init.arguments[0])
+            && isReactImport(unwrapExpr(init.expression), symbolAt, 'useCallback')) {
+          init = unwrapExpr(init.arguments[0])
+        }
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          const s = symbolAt(n.name)
+          if (s) innerFns.push({ sym: s, fnNode: init })
+        }
+      }
+    }, false)
+    for (const { sym, fnNode } of innerFns) {
+      let hasNetCall = false
+      visitValue(fnNode.body, c => {
+        if (hasNetCall) return false
+        if (ts.isCallExpression(c)) {
+          const callee = unwrapExpr(c.expression)
+          if (callee && ((ts.isIdentifier(callee) && callee.text === 'fetch')
+              || (ts.isPropertyAccessExpression(callee) && callee.name.text === 'fetch'))) {
+            hasNetCall = true; return false
+          }
+          const cs = receiverRootSymbol(c.expression, refSymbol)
+          if (cs && fileNetworkFns.has(cs)) { hasNetCall = true; return false }
+        }
+      }, false)
+      if (!hasNetCall) continue
+      const res = collectFunctionBodyParamIndices(fnNode, fileNetworkBodyParams, symbolAt, refSymbol, fileAssigned)
+      if (res === 'opaque' || res.size > 0) innerMap.set(sym, res)
+    }
+    compInnerTransports.set(compInfo, innerMap)
+    compTransportProps.set(compInfo, new Map())
+  }
+
+  function buildCompTransportSymMap(compInfo) {
+    const symMap = new Map()
+    const innerMap = compInnerTransports.get(compInfo)
+    if (innerMap) {
+      for (const [s, v] of innerMap) mergeBodyIndices(symMap, s, v)
+    }
+    const propMap = compTransportProps.get(compInfo)
+    if (propMap && propMap.size > 0) {
+      for (const [sym, propName] of compInfo.allPropBindings) {
+        if (propMap.has(propName)) mergeBodyIndices(symMap, sym, propMap.get(propName))
+      }
+    }
+    let changed = true
+    while (changed) {
+      changed = false
+      visitValue(compInfo.node.body, n => {
+        if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer) {
+          const u = unwrapExpr(n.initializer)
+          const srcSym = u && ts.isIdentifier(u) ? refSymbol(u) : undefined
+          const dstSym = symbolAt(n.name)
+          if (srcSym && dstSym && symMap.has(srcSym)) {
+            if (mergeBodyIndices(symMap, dstSym, symMap.get(srcSym))) changed = true
+          }
+        }
+      }, false)
+    }
+    return symMap
+  }
+
+  let tpChanged = true
+  while (tpChanged) {
+    tpChanged = false
+    for (const [, parentInfo] of components) {
+      const symMap = buildCompTransportSymMap(parentInfo)
+      const parentPropMap = compTransportProps.get(parentInfo)
+      if (symMap.size === 0 && (!parentPropMap || parentPropMap.size === 0)) continue
+      const { items } = collectJsxItems(parentInfo.node.body)
+      for (const item of items) {
+        const isIntrinsic = ts.isIdentifier(item.tag) && /^[a-z]/.test(item.tag.text)
+        if (isIntrinsic) continue
+        const childSym = ts.isIdentifier(item.tag) ? symbolAt(item.tag) : undefined
+        const childInfo = childSym && allComponentsBySym.get(childSym)
+        for (const attr of item.allAttrs) {
+          if (!attr.expr) continue
+          const u = unwrapExpr(attr.expr)
+          let idx = null
+          if (u && ts.isIdentifier(u) && symMap.has(refSymbol(u))) {
+            idx = symMap.get(refSymbol(u))
+          } else if (u && ts.isPropertyAccessExpression(u) && ts.isIdentifier(unwrapExpr(u.expression))
+              && parentInfo.propsObjectSymbol && refSymbol(unwrapExpr(u.expression)) === parentInfo.propsObjectSymbol
+              && parentPropMap && parentPropMap.has(u.name.text)) {
+            idx = parentPropMap.get(u.name.text)
+          }
+          if (!idx) continue
+          if (!childInfo) {
+            throw new Error(`${filename}: unreadable component <${item.tag.getText()}> receives transport prop ${attr.name}`)
+          }
+          if (mergeBodyIndices(compTransportProps.get(childInfo), attr.name, idx)) tpChanged = true
+        }
+      }
+    }
+  }
+
+  function compTransportCallIndices(callNode, compInfo, transportSymMap) {
+    const callee = unwrapExpr(callNode.expression)
+    if (!callee) return null
+    if (ts.isIdentifier(callee)) {
+      const s = refSymbol(callee)
+      if (s && transportSymMap.has(s)) return transportSymMap.get(s)
+    } else if (ts.isPropertyAccessExpression(callee) && compInfo) {
+      const base = unwrapExpr(callee.expression)
+      const propMap = compTransportProps.get(compInfo)
+      if (base && ts.isIdentifier(base) && compInfo.propsObjectSymbol
+          && refSymbol(base) === compInfo.propsObjectSymbol && propMap && propMap.has(callee.name.text)) {
+        return propMap.get(callee.name.text)
+      }
+    }
+    return null
+  }
+
   function extractSentReasons(compInfo) {
     // TypeScript AST symbol-resolved extraction of posted `reason` payloads:
     // ignores comments and type annotations (e.g. `{ reason: string }`),
@@ -1827,6 +2099,7 @@ function panelArming(filename, text) {
     // keys identifiers by `ts.Symbol` so shadowed bindings never conflate.
     const sent = new Set()
     const { constants, reason: actReasonSym } = compInfo
+    const transportSymMap = buildCompTransportSymMap(compInfo)
     function resolvePropKey(nameNode) {
       if (ts.isIdentifier(nameNode)) return nameNode.text
       const lit = literalStringValue(nameNode)
@@ -1888,18 +2161,35 @@ function panelArming(filename, text) {
           sent.add(`<raw-body:${fetchRes.badNode.getText().slice(0, 40)}>`)
         }
         const calleeSym = receiverRootSymbol(n.expression, refSymbol)
-        if (calleeSym && fileNetworkFns.has(calleeSym) && n.arguments.length >= 2) {
-          if (!isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned })) {
-            sent.add(`<opaque-payload:${n.arguments[1].getText().slice(0, 40)}>`)
+        if (calleeSym && fileNetworkBodyParams.has(calleeSym)) {
+          const check = validateCallBodyIndices(n, fileNetworkBodyParams.get(calleeSym), {
+            compNode: compInfo.node,
+            allowParam,
+            allowInnerTransportParam,
+            refSymbol,
+            fileAssigned,
+          })
+          if (!check.ok) {
+            sent.add(`<opaque-payload:${check.badNode.getText().slice(0, 40)}>`)
           }
         }
-        // Inside an act calling a prop transport like `PassAct`'s `act(url, body, ...)`,
-        // enforce the exact same plain-object payload allowlist on arg 1.
-        if (compInfo.reason && calleeSym && compInfo.allPropBindings.has(calleeSym)
+        const propIndices = compTransportCallIndices(n, compInfo, transportSymMap)
+        if (propIndices) {
+          const check = validateCallBodyIndices(n, propIndices, {
+            compNode: compInfo.node,
+            allowParam: false,
+            allowInnerTransportParam,
+            refSymbol,
+            fileAssigned,
+          })
+          if (!check.ok) {
+            sent.add(`<opaque-payload:${check.badNode.getText().slice(0, 40)}>`)
+          }
+        }
+        // Inside an act calling an unpropagated prop transport, also check arg 1.
+        if (compInfo.reason && !propIndices && calleeSym && compInfo.allPropBindings.has(calleeSym)
             && n.arguments.length >= 2
             && !isAllowedPayloadArg(n.arguments[1], { compNode: compInfo.node, allowParam: false, refSymbol, fileAssigned })) {
-          // Only flag when this prop callback is used as a transport (called with
-          // an object literal or reason-bearing call somewhere in the act).
           let usedAsPayloadTransport = false
           visitValue(compInfo.node.body, call => {
             if (usedAsPayloadTransport) return false
@@ -2931,6 +3221,13 @@ function panelArming(filename, text) {
           twoStep: null,
         })
         return
+      } else if (ts.isPostfixUnaryExpression(n) && nodeCanCommit(n.operand, true)) {
+        results.push({
+          label: `${prefix}render/effect postfix coercion ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
       } else if (ts.isSpreadElement(n) && nodeCanCommit(n.expression, true)) {
         results.push({
           label: `${prefix}render/effect spread coercion ${n.getText().slice(0, 80)}`,
@@ -3105,6 +3402,9 @@ function panelArming(filename, text) {
           return
         } else if (ts.isPrefixUnaryExpression(n) && COERCING_PREFIX_OPS.has(n.operator)
             && nodeCanOpen(n.operand, true)) {
+          flagInfo.valid = false
+          return
+        } else if (ts.isPostfixUnaryExpression(n) && nodeCanOpen(n.operand, true)) {
           flagInfo.valid = false
           return
         } else if (ts.isSpreadElement(n) && nodeCanOpen(n.expression, true)) {
@@ -3526,13 +3826,37 @@ function panelArming(filename, text) {
         throw new Error(`${filename}: unaudited POST in unregistered/useDraft component: ${n.getText().slice(0, 80)}`)
       }
       const calleeSym = receiverRootSymbol(n.expression, refSymbol)
-      if (calleeSym && fileNetworkFns.has(calleeSym) && (nextUnreg || nextComp)) {
+      if (calleeSym && fileNetworkBodyParams.has(calleeSym) && (nextUnreg || nextComp)) {
         if (nextUnreg) {
           throw new Error(`${filename}: unaudited network call in unregistered component: ${n.getText().slice(0, 80)}`)
         }
-        if (n.arguments.length >= 2
-            && !isAllowedPayloadArg(n.arguments[1], { compNode: nextComp, allowParam: false, refSymbol, fileAssigned })) {
+        const compInfo = nextComp && components.get(nextComp)
+        const allowParam = Boolean(compInfo && !compInfo.reason && !subtreeHasJsxOrDraft(nextComp).hasJsx && !nextHasDraft)
+        const check = validateCallBodyIndices(n, fileNetworkBodyParams.get(calleeSym), {
+          compNode: nextComp,
+          allowParam,
+          allowInnerTransportParam: !nextHasDraft,
+          refSymbol,
+          fileAssigned,
+        })
+        if (!check.ok) {
           throw new Error(`${filename}: unaudited opaque payload outside audited act: ${n.getText().slice(0, 80)}`)
+        }
+      }
+      if (nextComp && components.has(nextComp)) {
+        const compInfo = components.get(nextComp)
+        const propIndices = compTransportCallIndices(n, compInfo, buildCompTransportSymMap(compInfo))
+        if (propIndices) {
+          const check = validateCallBodyIndices(n, propIndices, {
+            compNode: nextComp,
+            allowParam: false,
+            allowInnerTransportParam: !nextHasDraft,
+            refSymbol,
+            fileAssigned,
+          })
+          if (!check.ok) {
+            throw new Error(`${filename}: unaudited opaque transport prop payload outside audited act: ${n.getText().slice(0, 80)}`)
+          }
         }
       }
     }
@@ -5722,6 +6046,175 @@ class ConsoleGateParser(unittest.TestCase):
                  start_fn
                  + "  const it = { [Symbol.iterator]: function* () { void commit(); yield 1 } }\n"
                  + "  for (const x of it) { void x }\n"),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r6_p0_1_new_request_and_non_string_one_arg_fetch_are_refused(self):
+        """R6 [P0-1]: value-position `new Request(...)` (and `window.Request`)
+        and non-string 1-arg `fetch(req)` must fail closed."""
+        act_decl = "function ReadmitAct(\n"
+        ready_line = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+        body_line = "          body: JSON.stringify({ reason }),\n"
+        decoy_ready = (
+            "  const note = 'visible'\n"
+            "  const _decoy = { reason: note }\n"
+            "  void _decoy\n"
+            "  const ready = hasVisibleCharacter(note) && !sending\n"
+        )
+        fail_cases = {
+            "1-arg fetch(new Request(...)) in ungated sibling component": (
+                (act_decl,
+                 "function QuickReq({ q }: { q: Quarantined }) {\n"
+                 "  const send = () => {\n"
+                 "    const req = new Request(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ x: '\\u200b' }).replace('x', 'reason') })\n"
+                 "    void fetch(req)\n"
+                 "  }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n"
+                 "void QuickReq\n\n" + act_decl),
+            ),
+            "1-arg fetch(req) with window.Request in ReadmitAct with decoy": (
+                (ready_line, decoy_ready),
+                (body_line,
+                 "          body: JSON.stringify({ reason: note }),\n"),
+                ("      const r = answer(await fetch(\n",
+                 "      const req = new window.Request(route, { method: 'POST', body: JSON.stringify({ x: reason }).replace('x', 'reason') })\n"
+                 "      void fetch(req)\n"
+                 "      const r = answer(await fetch(\n"),
+            ),
+            "non-string 1-arg fetch(urlVar) in ungated sibling component": (
+                (act_decl,
+                 "function QuickReqVar({ req }: { req: RequestInfo }) {\n"
+                 "  return <button type=\"button\" onClick={() => { void fetch(req) }}>Now</button>\n"
+                 "}\n"
+                 "void QuickReqVar\n\n" + act_decl),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r6_p0_2_transport_body_param_indices_and_inner_prop_transport_are_refused(self):
+        """R6 [P0-2]: 3-arg transport wrappers whose payload sits at index != 1
+        (`postQuick(url, _pad, payload)`) and inner transport helpers passed as
+        props (`<QuickSend send={send} />` calling `send(url, out)`) must
+        enforce `isAllowedPayloadArg` at the exact body parameter index."""
+        act_decl = "function ReadmitAct(\n"
+        fail_cases = {
+            "3-arg postQuick(url, _pad, payload) passing Object.create(null) dict at index 2": (
+                (act_decl,
+                 "function mkDict(k: string, v: string) {\n"
+                 "  const d = Object.create(null) as Record<string, string>\n"
+                 "  d[k] = v\n"
+                 "  return d\n"
+                 "}\n"
+                 "function postQuick(url: string, _pad: Record<string, never>, payload: unknown) {\n"
+                 "  return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })\n"
+                 "}\n"
+                 "function QuickThreeArg({ q }: { q: Quarantined }) {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  const send = () => {\n"
+                 "    const out = mkDict('rea' + 'son', text)\n"
+                 "    void postQuick(`/api/console/quarantine/${q.quarantine_id}/readmit`, {}, out)\n"
+                 "  }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n"
+                 "void QuickThreeArg\n\n" + act_decl),
+            ),
+            "inner transport helper passed as prop <QuickSend send={send} /> calling send(url, out)": (
+                (act_decl,
+                 "function mkDict(k: string, v: string) {\n"
+                 "  const d = Object.create(null) as Record<string, string>\n"
+                 "  d[k] = v\n"
+                 "  return d\n"
+                 "}\n"
+                 "function QuickSend({ q, send }: { q: Quarantined; send: (url: string, payload: unknown) => Promise<Response> }) {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  const go = () => {\n"
+                 "    const out = mkDict('rea' + 'son', text)\n"
+                 "    void send(`/api/console/quarantine/${q.quarantine_id}/readmit`, out)\n"
+                 "  }\n"
+                 "  return <button type=\"button\" onClick={go}>Now</button>\n"
+                 "}\n\n" + act_decl),
+                ("function QRow(\n",
+                 "function QRowWithSend(\n"
+                 "  { q }: { q: Quarantined },\n"
+                 ") {\n"
+                 "  const send = (url: string, payload: unknown) =>\n"
+                 "    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })\n"
+                 "  return <QuickSend q={q} send={send} />\n"
+                 "}\n"
+                 "void QRowWithSend\n\nfunction QRow(\n"),
+            ),
+            "inner transport helper passed as prop with body at index 2": (
+                (act_decl,
+                 "function mkDict(k: string, v: string) {\n"
+                 "  const d = Object.create(null) as Record<string, string>\n"
+                 "  d[k] = v\n"
+                 "  return d\n"
+                 "}\n"
+                 "function QuickSend3({ q, send }: { q: Quarantined; send: (url: string, pad: unknown, payload: unknown) => Promise<Response> }) {\n"
+                 "  const go = () => { void send(`/api/console/quarantine/${q.quarantine_id}/readmit`, {}, mkDict('rea' + 'son', '\\u200b')) }\n"
+                 "  return <button type=\"button\" onClick={go}>Now</button>\n"
+                 "}\n\n" + act_decl),
+                ("function QRow(\n",
+                 "function QRowWithSend3({ q }: { q: Quarantined }) {\n"
+                 "  const send = (url: string, _pad: unknown, payload: unknown) =>\n"
+                 "    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })\n"
+                 "  return <QuickSend3 q={q} send={send} />\n"
+                 "}\n"
+                 "void QRowWithSend3\n\nfunction QRow(\n"),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r6_p0_3_postfix_and_prefix_increment_render_coercion_are_refused(self):
+        """R6 [P0-3]: `_n++`, `_n--`, `++_n`, and `--_n` render-time coercion
+        triggering `valueOf()` on a committing object must fail closed."""
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        fail_cases = {
+            "postfix _n++ render-time valueOf coercion calling readmit": (
+                (start_fn,
+                 start_fn
+                 + "  let _n: any = { valueOf: () => { void readmit(); return 0 } }\n"
+                 + "  _n++\n"
+                 + "  void _n\n"),
+            ),
+            "postfix _n-- render-time valueOf coercion calling commit": (
+                (start_fn,
+                 start_fn
+                 + "  let _n: any = { valueOf: () => { void commit(); return 0 } }\n"
+                 + "  _n--\n"
+                 + "  void _n\n"),
+            ),
+            "prefix ++_n render-time valueOf coercion calling readmit": (
+                (start_fn,
+                 start_fn
+                 + "  let _n: any = { valueOf: () => { void readmit(); return 0 } }\n"
+                 + "  ++_n\n"
+                 + "  void _n\n"),
+            ),
+            "prefix --_n render-time valueOf coercion calling commit": (
+                (start_fn,
+                 start_fn
+                 + "  let _n: any = { valueOf: () => { void commit(); return 0 } }\n"
+                 + "  --_n\n"
+                 + "  void _n\n"),
             ),
         }
         for name, edits in fail_cases.items():
