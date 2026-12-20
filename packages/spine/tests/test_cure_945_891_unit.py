@@ -422,7 +422,7 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         rel_sql, rel_params = rel_queries[0]
         self.assertEqual(rel_params, (T1, NOW))
         self.assertIn("COALESCE(d.deferred_until, d.created_at)", rel_sql)
-        self.assertIn("n.harm_correction DESC", rel_sql)
+        self.assertIn("COALESCE(n.harm_correction, false) DESC", rel_sql)
         self.assertIn("spine.declared_dependencies", rel_sql)
         self.assertNotIn("NULLS FIRST", rel_sql)
 
@@ -1338,7 +1338,7 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
             self.assertEqual(len(rel_queries), 1, tier)
             rel_sql, rel_params = rel_queries[0]
             self.assertEqual(rel_params, (T1, NOW))
-            self.assertIn("n.safety_adjacent DESC", rel_sql)
+            self.assertIn("COALESCE(n.safety_adjacent, false) DESC", rel_sql)
             self.assertIn("WHEN 'critical' THEN 0", rel_sql)
             self.assertIn("WHEN 'urgent' THEN 1", rel_sql)
             self.assertIn("bool_or(dd.dep_id IS NOT NULL) DESC", rel_sql)
@@ -1460,6 +1460,166 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
             f"Pass-1 release_deferred ran before _resume_stranded: {order}",
         )
         self.assertEqual(report.get("resumed"), {"resumed": 1, "refused": 0})
+
+    def test_p0_3vl_no_bare_nullable_urgency_in_order_by_and_p2_hardenings(self) -> None:
+        """[Brutal Attacker R3 P0-1 + P2-1/2/3]
+        1. Zero bare `n.urgency IN (` in any ORDER BY or WHERE clause of
+           `_pending_items`, `release_deferred`, or `_resume_stranded` — every
+           clause MUST use `COALESCE(n.urgency, '') IN ('critical', 'urgent')`
+           and `COALESCE(n.safety_adjacent, false)` so PostgreSQL 3VL `DESC`
+           (`NULLS FIRST`) can NEVER rank an unclassified/orphan notice ahead
+           of `critical + safety_adjacent` evacuations.
+        2. [P2-1] SIGTERM firing after an earlier row queued into
+           `over_budget_stamp_ids` skips the post-loop batch `UPDATE detail`.
+        3. [P2-2] `_run_resume_pass` preserves Tier-1 committed `resumed`
+           counts when Tier 2 raises.
+        4. [P2-3] `_partition_pending_tiers` matches `outbox_id`
+           case-insensitively (`lower()`)."""
+        # (1) Audit every emitted SQL statement across _pending_items,
+        # release_deferred (all 5 tiers), and _resume_stranded (all 5 tiers).
+        sqls: list[tuple[str, str]] = []
+        c_pend = _SqlConn()
+        worker._pending_items(c_pend, tenant_id=T1)
+        sqls.extend(("worker._pending_items", s) for s, _p in c_pend.executed if "ORDER BY" in s)
+
+        for tier in (None, "harm_correction", "life_safety", "priority", "ordinary"):
+            c_rel = _SqlConn()
+            kw = {"priority_tier": tier} if tier is not None else {}
+            send_mod.release_deferred(
+                c_rel, tenant_id=T1, adapter=SimpleNamespace(wire="fake"),
+                send_clock=NOW, **kw,
+            )
+            sqls.extend((f"release_deferred({tier})", s) for s, _p in c_rel.executed if "ORDER BY" in s)
+
+            c_res = _SqlConn()
+            worker._resume_stranded(
+                c_res, tenant_id=T1, adapter=SimpleNamespace(wire="fake"),
+                send_clock=NOW, **kw,
+            )
+            sqls.extend((f"_resume_stranded({tier})", s) for s, _p in c_res.executed if "ORDER BY" in s)
+
+        self.assertEqual(len(sqls), 11, f"expected 11 ORDER BY queries, got {len(sqls)}")
+        for label, sql in sqls:
+            self.assertNotIn(
+                "n.urgency IN (", sql,
+                f"{label} still has bare nullable `n.urgency IN (` (PG 3VL NULLS FIRST hazard): {sql}",
+            )
+            self.assertIn("COALESCE(n.urgency, '') IN ('critical', 'urgent')", sql, label)
+            self.assertIn("COALESCE(n.safety_adjacent, false)", sql, label)
+
+        # Simulate PG 3VL DESC (`NULLS FIRST`) evaluation of the expression to
+        # witness why COALESCE prevents NULL > TRUE inversion.
+        def _pg_3vl_desc_key(hc, sa, urg, *, coalesced: bool):
+            def _pg_or(a, b):
+                if a is True or b is True:
+                    return True
+                if a is False and b is False:
+                    return False
+                return None
+
+            urg_in = (urg in ("critical", "urgent")) if (coalesced or urg is not None) else None
+            sa_val = bool(sa) if coalesced else sa
+            hc_val = bool(hc) if coalesced else hc
+            ls_val = _pg_or(sa_val, urg_in)
+            # In PostgreSQL `ORDER BY bool_expr DESC`, NULLS FIRST: None < True < False
+            rank = lambda v: 0 if v is None else (1 if v is True else 2)  # noqa: E731
+            return (rank(hc_val), rank(ls_val), rank(sa_val))
+
+        unclassified = (False, False, None)
+        evacuation = (False, True, "critical")
+        # Without COALESCE, PG 3VL sorts unclassified AHEAD of evacuation!
+        self.assertLess(
+            _pg_3vl_desc_key(*unclassified, coalesced=False),
+            _pg_3vl_desc_key(*evacuation, coalesced=False),
+        )
+        # With COALESCE, evacuation strictly beats unclassified!
+        self.assertLess(
+            _pg_3vl_desc_key(*evacuation, coalesced=True),
+            _pg_3vl_desc_key(*unclassified, coalesced=True),
+        )
+
+        # (2) [P2-1] SIGTERM firing mid-loop suppresses post-loop batch UPDATE.
+        clock = _ManualClock(1000.0)
+        stop_calls = [0]
+
+        def flip_on_third() -> bool:
+            stop_calls[0] += 1
+            return stop_calls[0] >= 4
+
+        budget_p2 = SendBudget(SEND_BUDGET_SECONDS, clock=clock, stop=flip_on_third)
+        clock.t += SEND_BUDGET_SECONDS  # time spent on row 1, stop fires on row 2
+        rows_p2 = [
+            (DELIV_1, "r1", "+14155550161", "tok-1", "sms", NOW, None),
+            (DELIV_2, "r2", "+14155550162", "tok-2", "sms", NOW, None),
+        ]
+        conn_p2 = _SqlConn(
+            lambda sql, _p: list(rows_p2) if "FROM spine.delivery_projections" in sql else []
+        )
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod, "_signed_head",
+                return_value=("Fictional alert.", "routine", False, False, ()),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(
+                send_mod, "_consent_why",
+                return_value={(r[1], "sms"): (r[2], None) for r in rows_p2},
+            ),
+        ):
+            send_mod._drive_queued(
+                conn_p2, tenant_id=T1, card_id=CARD_1, notice_id=NOTICE_OLD,
+                adapters={"sms": SimpleNamespace(wire="fake")},
+                send_clock=NOW, budget=budget_p2,
+            )
+        self.assertTrue(budget_p2.stopped())
+        self.assertFalse(
+            any(sql.startswith("UPDATE spine.delivery_projections SET detail =") for sql, _p in conn_p2.executed),
+            "post-loop batch UPDATE must not run once SIGTERM fired",
+        )
+
+        # (3) [P2-2] `_run_resume_pass` preserves Tier-1 committed counts if Tier 2 raises.
+        def fake_resume_err(_conn, *, priority_tier=None, **_kw):
+            if priority_tier == "harm_correction":
+                return {"resumed": 2, "refused": 0}
+            if priority_tier == "life_safety":
+                raise RuntimeError("tier2 transient")
+            return {}
+
+        se_hc = SimpleNamespace(
+            mode_applied=False,
+            scheduled=(
+                SimpleNamespace(
+                    outbox_id=OUTBOX_HC.upper(), notice_id=NOTICE_HC_NEW,
+                    harm_correction=True, safety_adjacent=True, urgency="urgent",
+                ),
+            ),
+            deferred_ordinary=(),
+            suppressed_duplicates=(),
+        )
+        # (4) [P2-3] Uppercase outbox_id in se_batch.scheduled matches lowercase pending_ids.
+        t1, t2, t3 = worker._partition_pending_tiers(se_hc, [OUTBOX_HC.lower()])
+        self.assertEqual((t1, t2, t3), ([OUTBOX_HC.lower()], [], []))
+
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=1),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_hc),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_HC.lower()]),
+            mock.patch.object(worker, "_resume_stranded", side_effect=fake_resume_err),
+            mock.patch.object(worker, "release_deferred", return_value=[]),
+            mock.patch.object(worker, "run_send", return_value={"notice_id": NOTICE_HC_NEW, "accepted": 1}),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            rep = worker._dispatch(
+                _SqlConn(), tenant_id=T1, adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945", send_clock=NOW,
+                budget=SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock()),
+            )
+        self.assertEqual(rep["resumed"].get("resumed"), 2, rep["resumed"])
+        self.assertIn("RuntimeError: tier2 transient", rep["resumed"].get("error", ""))
 
 
 class TestCure891MixedDeployReconcile(unittest.TestCase):

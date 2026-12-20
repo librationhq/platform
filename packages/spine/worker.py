@@ -1135,7 +1135,7 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
             "AND o.state = 'pending' AND o.side_effect_type = 'notice.dispatch' "
             "ORDER BY COALESCE(n.harm_correction, false) DESC, "
             "  (COALESCE(n.safety_adjacent, false) "
-            "   OR n.urgency IN ('critical', 'urgent')) DESC, "
+            "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
             "  COALESCE(n.safety_adjacent, false) DESC, "
             "  CASE n.urgency WHEN 'critical' THEN 0 "
             "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
@@ -1171,7 +1171,7 @@ def _partition_pending_tiers(
         notices ordered by `urgency (elevated=0, routine=1, other=2) ASC`,
         FIFO tiebreak."""
     by_oid = {
-        getattr(it, "outbox_id"): it
+        str(getattr(it, "outbox_id")).lower(): it
         for it in (getattr(se_batch, "scheduled", ()) or ())
         if getattr(it, "outbox_id", None) is not None
     }
@@ -1179,7 +1179,7 @@ def _partition_pending_tiers(
     tier2: list[tuple[int, int, int, str]] = []
     tier3: list[tuple[int, int, str]] = []
     for idx, oid in enumerate(pending_ids):
-        it = by_oid.get(oid)
+        it = by_oid.get(str(oid).lower())
         if it is None:
             tier3.append((2, idx, oid))
             continue
@@ -1387,7 +1387,7 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         except Exception as exc:  # noqa: BLE001 — the resume, never the release
             if _is_fatal_world(conn, exc):
                 raise
-            resumed = {"error": f"{type(exc).__name__}: {exc}"}
+            resumed["error"] = f"{type(exc).__name__}: {exc}"
             return False
         if isinstance(got, dict) and any(got.values()):
             if "error" not in resumed:
@@ -1722,9 +1722,10 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
                 "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
                 "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY n.harm_correction DESC, "
-                "  (n.safety_adjacent OR n.urgency IN ('critical', 'urgent')) DESC, "
-                "  n.safety_adjacent DESC, "
+                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                "  (COALESCE(n.safety_adjacent, false) "
+                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                "  COALESCE(n.safety_adjacent, false) DESC, "
                 "  CASE n.urgency WHEN 'critical' THEN 0 "
                 "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                 "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
@@ -1734,13 +1735,14 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 "SELECT n.notice_id FROM spine.notices n "
                 "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
                 "AND NOT COALESCE(n.harm_correction, false) "
-                "AND (n.safety_adjacent IS TRUE OR n.urgency IN ('critical', 'urgent')) "
+                "AND (n.safety_adjacent IS TRUE OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
                 "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
                 "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
                 "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY n.harm_correction DESC, "
-                "  (n.safety_adjacent OR n.urgency IN ('critical', 'urgent')) DESC, "
-                "  n.safety_adjacent DESC, "
+                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                "  (COALESCE(n.safety_adjacent, false) "
+                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                "  COALESCE(n.safety_adjacent, false) DESC, "
                 "  CASE n.urgency WHEN 'critical' THEN 0 "
                 "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                 "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
@@ -1750,13 +1752,14 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 "SELECT n.notice_id FROM spine.notices n "
                 "WHERE n.tenant_id = %s AND n.state = 'dispatching' "
                 "AND (n.harm_correction IS TRUE OR n.safety_adjacent IS TRUE "
-                "     OR n.urgency IN ('critical', 'urgent')) "
+                "     OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) "
                 "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
                 "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
                 "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY n.harm_correction DESC, "
-                "  (n.safety_adjacent OR n.urgency IN ('critical', 'urgent')) DESC, "
-                "  n.safety_adjacent DESC, "
+                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                "  (COALESCE(n.safety_adjacent, false) "
+                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                "  COALESCE(n.safety_adjacent, false) DESC, "
                 "  CASE n.urgency WHEN 'critical' THEN 0 "
                 "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                 "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
@@ -1771,9 +1774,10 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
                 "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
                 "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY n.harm_correction DESC, "
-                "  (n.safety_adjacent OR n.urgency IN ('critical', 'urgent')) DESC, "
-                "  n.safety_adjacent DESC, "
+                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                "  (COALESCE(n.safety_adjacent, false) "
+                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                "  COALESCE(n.safety_adjacent, false) DESC, "
                 "  CASE n.urgency WHEN 'critical' THEN 0 "
                 "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                 "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
@@ -1785,9 +1789,10 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
                 "AND NOT EXISTS (SELECT 1 FROM spine.delivery_projections d "
                 "  WHERE d.tenant_id = n.tenant_id AND d.notice_id = n.notice_id "
                 "  AND d.updated_at >= %s - make_interval(secs => %s)) "
-                "ORDER BY n.harm_correction DESC, "
-                "  (n.safety_adjacent OR n.urgency IN ('critical', 'urgent')) DESC, "
-                "  n.safety_adjacent DESC, "
+                "ORDER BY COALESCE(n.harm_correction, false) DESC, "
+                "  (COALESCE(n.safety_adjacent, false) "
+                "   OR COALESCE(n.urgency, '') IN ('critical', 'urgent')) DESC, "
+                "  COALESCE(n.safety_adjacent, false) DESC, "
                 "  CASE n.urgency WHEN 'critical' THEN 0 "
                 "    WHEN 'urgent' THEN 1 WHEN 'elevated' THEN 2 "
                 "    WHEN 'routine' THEN 3 ELSE 4 END ASC, n.notice_id",
