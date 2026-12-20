@@ -219,8 +219,14 @@ const FORBIDDEN_DOM_QUERY_METHODS = new Set([
 ])
 const FORBIDDEN_DOCUMENT_QUERY_METHODS = new Set(['querySelector', 'querySelectorAll'])
 const FORBIDDEN_DOCUMENT_SUBPROPS = new Set(['documentElement', 'forms', 'all', 'links'])
+const FORBIDDEN_DOM_TRAVERSAL_PROPS = new Set([
+  'firstElementChild', 'lastElementChild', 'children', 'childNodes',
+  'parentElement', 'parentNode', 'nextElementSibling', 'previousElementSibling',
+  'firstChild', 'lastChild', 'nextSibling', 'previousSibling',
+  'closest', 'elements',
+])
 const FORBIDDEN_META_METHODS = new Set([
-  'defineProperty', 'defineProperties', 'assign',
+  'defineProperty', 'defineProperties', 'assign', 'fromEntries',
   'getOwnPropertyDescriptor', 'getOwnPropertyDescriptors',
   'setPrototypeOf', 'getPrototypeOf',
   'constructor', '__proto__', 'prototype',
@@ -719,25 +725,69 @@ function parameterProps(component, names, assigned, fileAssigned, symbolAt) {
   return { stableProps, allPropBindings, propsObjectSymbol, restPropsSymbol }
 }
 
-function reasonBinding(node) {
-  // Find the reason-state tuple (with or without setter) or indexed `[0]` read
-  // before validating its initializer, so read-only `useDraft` or asserted
-  // initializers never hide an act from the census.
+function findHookTupleSyms(source, symbolAt, refSymbol) {
+  const syms = new Set()
+  let changed = true
+  while (changed) {
+    changed = false
+    visitValue(source, node => {
+      if (!ts.isVariableDeclaration(node) || !ts.isIdentifier(node.name) || !node.initializer) return
+      const init = unwrapExpr(node.initializer)
+      const isPair = isReasonHook(init)
+        || (init && ts.isIdentifier(init) && syms.has(refSymbol(init)))
+      if (isPair) {
+        const sym = symbolAt(node.name)
+        if (sym && !syms.has(sym)) { syms.add(sym); changed = true }
+      }
+    }, false)
+  }
+  return syms
+}
+
+function isReasonHookOrPair(expr, hookTupleSyms, refSymbol) {
+  if (isReasonHook(expr)) return true
+  const u = unwrapExpr(expr)
+  return Boolean(u && ts.isIdentifier(u) && hookTupleSyms.has(refSymbol(u)))
+}
+
+function reasonBinding(node, hookTupleSyms, refSymbol) {
+  // Find any reason-state binding from `useDraft`/`useState` — array tuple
+  // (with any setter name or read-only), object `{ 0: reason }`, indexed `[0]`,
+  // `.at(0)`, or two-step `const pair = useDraft(...); const reason = pair[0]`
+  // — while still validating `[reason, set*]` initializers before checking
+  // `isReasonHook` so asserted/custom hooks never hide an act from the census.
   if (!ts.isVariableDeclaration(node)) return
   if (ts.isArrayBindingPattern(node.name)) {
     const [reason, setter] = node.name.elements
     if (reason && ts.isBindingElement(reason) && ts.isIdentifier(reason.name) && reason.name.text === 'reason') {
       if (setter && ts.isBindingElement(setter) && ts.isIdentifier(setter.name) && /^set\w+$/.test(setter.name.text)) {
-        return { binding: reason.name, hookExpr: node.initializer }
+        return { binding: reason.name, hookExpr: node.initializer, viaPair: false }
       }
-      if (node.name.elements.length === 1 && isReasonHook(node.initializer)) {
-        return { binding: reason.name, hookExpr: node.initializer }
+      if (isReasonHookOrPair(node.initializer, hookTupleSyms, refSymbol)) {
+        return { binding: reason.name, hookExpr: node.initializer, viaPair: !isReasonHook(node.initializer) }
+      }
+    }
+  } else if (ts.isObjectBindingPattern(node.name) && isReasonHookOrPair(node.initializer, hookTupleSyms, refSymbol)) {
+    for (const el of node.name.elements) {
+      if (!ts.isBindingElement(el) || !ts.isIdentifier(el.name) || el.name.text !== 'reason') continue
+      const prop = el.propertyName
+      if (prop && ((ts.isNumericLiteral(prop) && prop.text === '0')
+          || literalStringValue(prop) === '0')) {
+        return { binding: el.name, hookExpr: node.initializer, viaPair: !isReasonHook(node.initializer) }
       }
     }
   } else if (ts.isIdentifier(node.name) && node.name.text === 'reason' && node.initializer) {
     const init = unwrapExpr(node.initializer)
-    if (init && ts.isElementAccessExpression(init) && isReasonHook(init.expression)) {
-      return { binding: node.name, hookExpr: init.expression }
+    if (init && ts.isElementAccessExpression(init)
+        && isReasonHookOrPair(init.expression, hookTupleSyms, refSymbol)) {
+      return { binding: node.name, hookExpr: init.expression, viaPair: !isReasonHook(init.expression) }
+    }
+    if (init && ts.isCallExpression(init) && !init.questionDotToken) {
+      const callee = unwrapExpr(init.expression)
+      if (callee && ts.isPropertyAccessExpression(callee) && callee.name.text === 'at'
+          && isReasonHookOrPair(callee.expression, hookTupleSyms, refSymbol)) {
+        return { binding: node.name, hookExpr: callee.expression, viaPair: !isReasonHook(callee.expression) }
+      }
     }
   }
 }
@@ -745,6 +795,10 @@ function reasonBinding(node) {
 function hasReasonJsonString(node) {
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
     return /"reason"\s*:/.test(node.text)
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const lit = literalStringValue(node)
+    if (lit !== null && /"reason"\s*:/.test(lit)) return true
   }
   if (ts.isTemplateExpression(node)) {
     if (/"reason"\s*:/.test(node.head.text)) return true
@@ -985,7 +1039,192 @@ function hasDisabledWriteTarget(target) {
   return false
 }
 
-function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol) {
+function findFileReasonPayloadFns(source, symbolAt, refSymbol) {
+  // Track non-JSX top-level helpers (functions/classes/objects) that construct
+  // a `reason` payload or an unresolvable computed-key object literal so
+  // calling `mkPayload(text)` from a sibling component or act never hides the
+  // posted reason key from `extractSentReasons`.
+  const topSources = new Map()
+  const addSource = (sym, node) => {
+    if (!sym || !node) return
+    let hasJsx = false
+    visitValue(node, n => {
+      if (hasJsx) return false
+      if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) {
+        hasJsx = true; return false
+      }
+    }, false)
+    if (hasJsx) return
+    let list = topSources.get(sym)
+    if (!list) { list = []; topSources.set(sym, list) }
+    list.push(node)
+  }
+  for (const stmt of source.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name) {
+      addSource(symbolAt(stmt.name), stmt)
+    } else if (ts.isClassDeclaration(stmt) && stmt.name) {
+      addSource(symbolAt(stmt.name), stmt)
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        const bound = new Set()
+        collectBindingSymbols(decl.name, bound, symbolAt)
+        for (const sym of bound) {
+          if (!topSources.has(sym)) topSources.set(sym, [])
+          if (decl.initializer) addSource(sym, decl.initializer)
+        }
+      }
+    }
+  }
+  visitValue(source, node => {
+    if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+      const targets = new Set()
+      collectWriteTargets(node.left, targets, refSymbol, true)
+      for (const sym of targets) {
+        if (topSources.has(sym)) addSource(sym, node.right)
+      }
+    } else if (ts.isCallExpression(node)) {
+      const callee = unwrapExpr(node.expression)
+      if (callee && (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+        const recvSym = receiverRootSymbol(callee.expression, refSymbol)
+        if (recvSym && topSources.has(recvSym)) {
+          for (const arg of node.arguments) addSource(recvSym, arg)
+        }
+      }
+    }
+  })
+  const payloadFns = new Set()
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [sym, nodes] of topSources) {
+      if (payloadFns.has(sym)) continue
+      let reaches = false
+      for (const root of nodes) {
+        if (reaches) break
+        visitValue(root, node => {
+          if (reaches) return false
+          if (hasReasonProperty(node) || hasReasonJsonString(node)) { reaches = true; return false }
+          if (ts.isObjectLiteralExpression(node) && !isOnAssignmentLhs(node)) {
+            for (const prop of node.properties) {
+              if (prop.name && ts.isComputedPropertyName(prop.name)
+                  && literalStringValue(prop.name) === null) {
+                reaches = true; return false
+              }
+            }
+          }
+          if (ts.isIdentifier(node) && isValueReadIdentifier(node)) {
+            const s = refSymbol(node)
+            if (s && payloadFns.has(s)) { reaches = true; return false }
+          }
+        }, false)
+      }
+      if (reaches) { payloadFns.add(sym); changed = true }
+    }
+  }
+  return payloadFns
+}
+
+function isNullProtoCreateCall(expr, refSymbol) {
+  expr = unwrapExpr(expr)
+  if (!expr || !ts.isCallExpression(expr) || expr.questionDotToken || expr.arguments.length !== 1) return false
+  if (unwrapExpr(expr.arguments[0])?.kind !== ts.SyntaxKind.NullKeyword) return false
+  const callee = unwrapExpr(expr.expression)
+  return Boolean(callee && ts.isPropertyAccessExpression(callee) && callee.name.text === 'create'
+    && ts.isIdentifier(callee.expression) && callee.expression.text === 'Object'
+    && !refSymbol(callee.expression))
+}
+
+function findFreshNullDictFactoryFns(source, symbolAt, refSymbol, fileAssigned) {
+  // Top-level functions whose EVERY return expression is a fresh
+  // `Object.create(null)` dictionary (e.g. `Appeals.tsx`'s `emptyNotices`,
+  // `cloneNotices`, `parseNotices`), never a caller parameter or DOM element.
+  const candidates = []
+  for (const stmt of source.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      const sym = symbolAt(stmt.name)
+      if (sym && !fileAssigned.has(sym)) candidates.push({ sym, fn: stmt })
+    } else if (ts.isVariableStatement(stmt) && (stmt.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const sym = symbolAt(decl.name)
+        const init = unwrapExpr(decl.initializer)
+        if (sym && !fileAssigned.has(sym) && init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) && init.body) {
+          candidates.push({ sym, fn: init })
+        }
+      }
+    }
+  }
+  const factories = new Set()
+  const isFreshExpr = (expr, localFreshSyms) => {
+    expr = unwrapExpr(expr)
+    if (!expr) return false
+    if (isNullProtoCreateCall(expr, refSymbol)) return true
+    if (ts.isCallExpression(expr) && !expr.questionDotToken) {
+      const callee = unwrapExpr(expr.expression)
+      if (callee && ts.isIdentifier(callee) && factories.has(refSymbol(callee))) return true
+    }
+    if (localFreshSyms && ts.isIdentifier(expr)) {
+      return localFreshSyms.has(refSymbol(expr))
+    }
+    return false
+  }
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const { sym, fn } of candidates) {
+      if (factories.has(sym)) continue
+      const localFresh = new Set()
+      if (ts.isBlock(fn.body)) {
+        visitValue(fn.body, n => {
+          if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return false
+          if (ts.isVariableStatement(n) && (n.declarationList.flags & ts.NodeFlags.Const)) {
+            for (const d of n.declarationList.declarations) {
+              if (!ts.isIdentifier(d.name) || !d.initializer) continue
+              const s = symbolAt(d.name)
+              if (s && s.declarations?.length === 1 && !fileAssigned.has(s) && isFreshExpr(d.initializer, localFresh)) {
+                localFresh.add(s)
+              }
+            }
+          }
+        }, false)
+        let sawReturn = false
+        let allFresh = true
+        visitValue(fn.body, n => {
+          if (!allFresh) return false
+          if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return false
+          if (ts.isReturnStatement(n)) {
+            sawReturn = true
+            if (!n.expression || !isFreshExpr(n.expression, localFresh)) allFresh = false
+          }
+        }, false)
+        if (sawReturn && allFresh) { factories.add(sym); changed = true }
+      } else if (isFreshExpr(fn.body, null)) {
+        factories.add(sym); changed = true
+      }
+    }
+  }
+  return factories
+}
+
+function isFreshNullDictVar(expr, freshFactories, refSymbol, fileAssigned) {
+  expr = unwrapExpr(expr)
+  if (!expr || !ts.isIdentifier(expr)) return false
+  const sym = refSymbol(expr)
+  if (!sym || fileAssigned.has(sym) || sym.declarations?.length !== 1) return false
+  const decl = sym.declarations[0]
+  if (!ts.isVariableDeclaration(decl) || !decl.initializer) return false
+  if (!ts.isVariableDeclarationList(decl.parent) || !(decl.parent.flags & ts.NodeFlags.Const)) return false
+  const init = unwrapExpr(decl.initializer)
+  if (isNullProtoCreateCall(init, refSymbol)) return true
+  if (init && ts.isCallExpression(init) && !init.questionDotToken) {
+    const callee = unwrapExpr(init.expression)
+    if (callee && ts.isIdentifier(callee) && freshFactories.has(refSymbol(callee))) return true
+  }
+  return false
+}
+
+function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol, fileAssigned) {
+  const freshDictFactories = findFreshNullDictFactoryFns(root, symbolAt, refSymbol, fileAssigned)
   visitValue(root, node => {
     if (ts.isImportSpecifier(node) && !node.isTypeOnly) {
       const orig = (node.propertyName ?? node.name).text
@@ -1076,12 +1315,7 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol) {
       const lhs = unwrapExpr(node.left)
       if (lhs && ts.isElementAccessExpression(lhs)
           && literalStringValue(lhs.argumentExpression) === null) {
-        const rhs = unwrapExpr(node.right)
-        const baseSym = receiverRootSymbol(lhs.expression, refSymbol)
-        const writesToParam = Boolean(baseSym?.declarations?.some(d => ts.isParameter(d)))
-        const writesBoolean = Boolean(rhs && (rhs.kind === ts.SyntaxKind.FalseKeyword
-          || rhs.kind === ts.SyntaxKind.TrueKeyword))
-        if (isCurrentRefExpression(lhs.expression) || writesToParam || writesBoolean) {
+        if (!isFreshNullDictVar(lhs.expression, freshDictFactories, refSymbol, fileAssigned)) {
           throw new Error(`${filename}: unreadable dynamic bracket write ${node.getText()}`)
         }
       }
@@ -1091,15 +1325,43 @@ function checkForbiddenDynamicConstructs(root, filename, symbolAt, refSymbol) {
   })
 }
 
-function checkForbiddenComponentConstructs(component, filename) {
+function checkForbiddenComponentConstructs(component, filename, refSymbol, propsObjectSymbol) {
+  function isReactPropsChildrenRead(node, name) {
+    if (name !== 'children' || !propsObjectSymbol) return false
+    if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) {
+      const base = unwrapExpr(node.expression)
+      return Boolean(base && ts.isIdentifier(base) && refSymbol(base) === propsObjectSymbol)
+    }
+    if (ts.isBindingElement(node) && node.parent && ts.isObjectBindingPattern(node.parent)
+        && node.parent.parent && ts.isVariableDeclaration(node.parent.parent)
+        && node.parent.parent.initializer) {
+      const init = unwrapExpr(node.parent.parent.initializer)
+      return Boolean(init && ts.isIdentifier(init) && refSymbol(init) === propsObjectSymbol)
+    }
+    return false
+  }
   visitValue(component.body, node => {
-    if (ts.isPropertyAccessExpression(node) && FORBIDDEN_DOCUMENT_QUERY_METHODS.has(node.name.text)) {
-      throw new Error(`${filename}: unreadable DOM query ${node.getText()} in acting component`)
+    if (ts.isPropertyAccessExpression(node)
+        && (FORBIDDEN_DOCUMENT_QUERY_METHODS.has(node.name.text)
+            || (FORBIDDEN_DOM_TRAVERSAL_PROPS.has(node.name.text)
+                && !isReactPropsChildrenRead(node, node.name.text)))) {
+      throw new Error(`${filename}: unreadable DOM query/traversal ${node.getText()} in acting component`)
     }
     if (ts.isElementAccessExpression(node)) {
       const key = literalStringValue(node.argumentExpression)
-      if (key !== null && FORBIDDEN_DOCUMENT_QUERY_METHODS.has(key)) {
-        throw new Error(`${filename}: unreadable DOM query ${node.getText()} in acting component`)
+      if (key !== null && (FORBIDDEN_DOCUMENT_QUERY_METHODS.has(key)
+          || (FORBIDDEN_DOM_TRAVERSAL_PROPS.has(key)
+              && !isReactPropsChildrenRead(node, key)))) {
+        throw new Error(`${filename}: unreadable DOM query/traversal ${node.getText()} in acting component`)
+      }
+    }
+    if (ts.isBindingElement(node)) {
+      const prop = node.propertyName ?? node.name
+      const name = ts.isIdentifier(prop) ? prop.text : literalStringValue(prop)
+      if (name && (FORBIDDEN_DOCUMENT_QUERY_METHODS.has(name)
+          || (FORBIDDEN_DOM_TRAVERSAL_PROPS.has(name)
+              && !isReactPropsChildrenRead(node, name)))) {
+        throw new Error(`${filename}: unreadable DOM traversal destructuring ${name} in acting component`)
       }
     }
     if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
@@ -1170,6 +1432,7 @@ function collectJsxItems(body) {
       if (ts.isFunctionDeclaration(node) && inJsxContext) {
         jsxIifesAndDecls.push(node)
       }
+      for (const p of node.parameters) walk(p, [], inJsxContext)
       if (node.body) walk(node.body, [], inJsxContext)
       return
     }
@@ -1260,9 +1523,11 @@ function panelArming(filename, text) {
   }).getTypeChecker()
   const symbolAt = node => checker.getSymbolAtLocation(node)
   const refSymbol = makeRefSymbol(checker)
-  checkForbiddenDynamicConstructs(source, filename, symbolAt, refSymbol)
   const fileAssigned = assignedSymbols(source, refSymbol)
+  checkForbiddenDynamicConstructs(source, filename, symbolAt, refSymbol, fileAssigned)
   const fileNetworkFns = findFileNetworkFns(source, symbolAt, refSymbol)
+  const fileReasonPayloadFns = findFileReasonPayloadFns(source, symbolAt, refSymbol)
+  const hookTupleSyms = findHookTupleSyms(source, symbolAt, refSymbol)
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
 
@@ -1317,14 +1582,14 @@ function panelArming(filename, text) {
     }
   }
   visit(source, node => {
-    const found = reasonBinding(node)
+    const found = reasonBinding(node, hookTupleSyms, refSymbol)
     if (!found) return
-    const { binding, hookExpr } = found
+    const { binding, hookExpr, viaPair } = found
     let owner = binding.parent
     while (owner && !ts.isFunctionLike(owner)) owner = owner.parent
     const act = components.get(owner)
     const { line } = source.getLineAndCharacterOfPosition(binding.getStart())
-    if (!isReasonHook(hookExpr)) {
+    if (!viaPair && !isReasonHook(hookExpr)) {
       throw new Error(`${filename}:${line + 1}: unreadable reason hook initializer`)
     }
     const symbol = symbolAt(binding)
@@ -1410,13 +1675,33 @@ function panelArming(filename, text) {
           if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === 'reason') {
             const sym = refSymbol(prop.name)
             sent.add(sym ? symKey(sym, actReasonSym) : '<unresolved:reason>')
-          } else if (ts.isPropertyAssignment(prop) && resolvePropKey(prop.name) === 'reason') {
-            recordReasonExpr(prop.initializer)
+          } else if (ts.isPropertyAssignment(prop)) {
+            const key = resolvePropKey(prop.name)
+            if (key === 'reason') {
+              recordReasonExpr(prop.initializer)
+            } else if (key === null) {
+              sent.add(`<computed-key:${prop.name.getText().slice(0, 30)}>`)
+            }
+          } else if (ts.isMethodDeclaration(prop) || ts.isGetAccessorDeclaration(prop)) {
+            const key = prop.name ? resolvePropKey(prop.name) : null
+            if (key === 'reason' || key === null) {
+              sent.add(`<accessor-reason:${prop.name?.getText().slice(0, 30) ?? ''}>`)
+            }
           }
+        }
+      } else if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const sym = refSymbol(n)
+        if (sym && fileReasonPayloadFns.has(sym)) {
+          sent.add(`<helper-payload:${n.text}>`)
         }
       } else if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
         if (/"reason"\s*:/.test(n.text)) {
           sent.add(`<json-literal:${n.text.slice(0, 40)}>`)
+        }
+      } else if (ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const lit = literalStringValue(n)
+        if (lit !== null && /"reason"\s*:/.test(lit)) {
+          sent.add(`<json-concat:${lit.slice(0, 40)}>`)
         }
       } else if (ts.isTemplateExpression(n)) {
         const checkSegment = (text, nextExpr) => {
@@ -1445,7 +1730,7 @@ function panelArming(filename, text) {
     const { node, names, assigned, constants, fns, stableProps, allPropBindings,
             propsObjectSymbol, restPropsSymbol } = compInfo
     const bodyStatements = ts.isBlock(node.body) ? node.body.statements : []
-    checkForbiddenComponentConstructs(node, filename)
+    checkForbiddenComponentConstructs(node, filename, refSymbol, propsObjectSymbol)
 
     // Scope for evaluating condition trees in this component.
     const evalScope = {
@@ -2123,6 +2408,23 @@ function panelArming(filename, text) {
       if (!isProvableArrayExpr(callee.expression)) return false
       const cb = unwrapExpr(expr.arguments[0])
       if (!cb || !(ts.isArrowFunction(cb) || ts.isFunctionExpression(cb)) || !cb.body) return false
+      for (const p of cb.parameters) {
+        if (nodeCanCommit(p, false)) return false
+        let hasParamExec = false
+        visitValue(p, sub => {
+          if (hasParamExec) return false
+          if ((ts.isParameter(sub) || ts.isBindingElement(sub)) && sub.initializer) {
+            visitValue(sub.initializer, inner => {
+              if (hasParamExec) return false
+              if (ts.isCallExpression(inner) || ts.isNewExpression(inner)
+                  || ts.isTaggedTemplateExpression(inner)) {
+                hasParamExec = true; return false
+              }
+            }, false)
+          }
+        }, false)
+        if (hasParamExec) return false
+      }
       let returnsOnlyJsx = true
       if (ts.isBlock(cb.body)) {
         function checkReturns(n) {
@@ -2336,9 +2638,10 @@ function panelArming(filename, text) {
         }
         if (isSafeJsxMapCall(n)) {
           // Verify receiver has no render-time commit call and verify the
-          // `.map()` callback body itself executes no render-time commit call.
+          // `.map()` callback parameters and body execute no render-time commit call.
           checkTopLevelRenderCommits(callee.expression)
           const cb = unwrapExpr(n.arguments[0])
+          for (const p of cb.parameters) checkTopLevelRenderCommits(p)
           if (ts.isBlock(cb.body)) {
             for (const s of cb.body.statements) checkTopLevelRenderCommits(s)
           } else {
@@ -4671,6 +4974,197 @@ class ConsoleGateParser(unittest.TestCase):
             "callback ref on non-committing div inside acting component": (
                 ('      <div className="actrow">\n',
                  '      <div className="actrow" ref={(el) => { void el }}>\n'),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r4_p0_1_sibling_usedraft_variants_are_refused(self):
+        """R4 [P0-1]: sibling components using `const [text] = useDraft(...)`,
+        `const [reason, update] = useDraft(...)` (non-`set*` 2nd tuple slot),
+        `const { 0: reason } = useDraft(...)`, or two-step
+        `const pair = useDraft(...); const reason = pair[0]` combined with
+        `Object.fromEntries` or dynamic computed keys must never evade
+        `reasonBinding` / `isAct`."""
+        act_decl = "function ReadmitAct(\n"
+        fail_cases = {
+            "sibling [text] = useDraft + Object.fromEntries": (
+                (act_decl,
+                 "function QuickReadmit({ q }: { q: Quarantined }) {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  const send = () => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify(Object.fromEntries([['reason', text]])) }) }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n\n" + act_decl),
+            ),
+            "sibling [text] = useDraft + let k computed key": (
+                (act_decl,
+                 "function QuickReadmit({ q }: { q: Quarantined }) {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  let k = 'reason'\n"
+                 "  const send = () => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ [k]: text }) }) }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n\n" + act_decl),
+            ),
+            "sibling [reason, update] = useDraft (non-set* setter) + computed key": (
+                (act_decl,
+                 "function QuickReadmit({ q }: { q: Quarantined }) {\n"
+                 "  const [reason, update] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  void update\n"
+                 "  let k = 'reason'\n"
+                 "  const send = () => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ [k]: reason }) }) }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n\n" + act_decl),
+            ),
+            "sibling two-step pair = useDraft; reason = pair[0] + computed key": (
+                (act_decl,
+                 "function QuickReadmit({ q }: { q: Quarantined }) {\n"
+                 "  const pair = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  const reason = pair[0]\n"
+                 "  let k = 'reason'\n"
+                 "  const send = () => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ [k]: reason }) }) }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n\n" + act_decl),
+            ),
+            "sibling { 0: reason } = useDraft + computed key": (
+                (act_decl,
+                 "function QuickReadmit({ q }: { q: Quarantined }) {\n"
+                 "  const { 0: reason } = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  let k = 'reason'\n"
+                 "  const send = () => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify({ [k]: reason }) }) }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n\n" + act_decl),
+            ),
+            "sibling [text] = useDraft + module-scope helper computed key": (
+                (act_decl,
+                 "function mkPayload(v: string) { let k = 'reason'; return { [k]: v } }\n"
+                 "function QuickReadmit({ q }: { q: Quarantined }) {\n"
+                 "  const [text] = useDraft(`readmit:${q.quarantine_id}`)\n"
+                 "  const send = () => { void fetch(`/api/console/quarantine/${q.quarantine_id}/readmit`, "
+                 "{ method: 'POST', body: JSON.stringify(mkPayload(text)) }) }\n"
+                 "  return <button type=\"button\" onClick={send}>Now</button>\n"
+                 "}\n\n" + act_decl),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r4_p0_2_map_callback_parameter_default_commit_is_refused(self):
+        """R4 [P0-2]: `.map()` callback parameter defaults executing `commit()`
+        synchronously during render must fail closed."""
+        btn_end = '          <span className="holdring" data-safety-motion aria-hidden="true" />\n        </button>\n'
+        fail_cases = {
+            "array literal .map() with parameter default calling commit()": (
+                (btn_end,
+                 btn_end + '        {([undefined]).map((_x = (void commit(), 0)) => <span key="k" />)}\n'),
+            ),
+            "array literal .map() with destructured parameter default calling commit()": (
+                (btn_end,
+                 btn_end + '        {([{} as { a?: number }]).map(({ a: _a = (void commit(), 0) }) => <span key="k" />)}\n'),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r4_p0_3_param_aliased_helper_bracket_write_and_dom_traversal_are_refused(self):
+        """R4 [P0-3]: parameter-aliased dynamic bracket writes (`const t = el;
+        const off = Boolean(0); t[key] = off`) and DOM tree-traversal
+        properties (`firstElementChild`, `children`, `parentElement`, etc.)
+        inside acting components must fail closed."""
+        act_decl = "function ReadmitAct(\n"
+        fail_cases = {
+            "param-aliased helper bracket write + firstElementChild": (
+                (act_decl,
+                 "function unlockBtn(el: Element | null, key: string) {\n"
+                 "  const t = el as any\n"
+                 "  const off = Boolean(0)\n"
+                 "  if (t) t[key] = off\n"
+                 "}\n\n" + act_decl),
+                ('      <div className="actrow">\n',
+                 '      <div className="actrow" onPointerEnter={(ev) => unlockBtn(ev.currentTarget.firstElementChild, "disabled")}>\n'),
+            ),
+            "param-aliased helper bracket write alone (no traversal prop)": (
+                (act_decl,
+                 "function unlockBtn(el: Element | null, key: string) {\n"
+                 "  const t = el as any\n"
+                 "  const off = Boolean(0)\n"
+                 "  if (t) t[key] = off\n"
+                 "}\n"
+                 "void unlockBtn\n\n" + act_decl),
+            ),
+            "DOM traversal firstElementChild in acting component": (
+                ('      <div className="actrow">\n',
+                 '      <div className="actrow" onMouseEnter={(ev) => { void ev.currentTarget.firstElementChild }}>\n'),
+            ),
+            "DOM traversal children in acting component": (
+                ('      <div className="actrow">\n',
+                 '      <div className="actrow" onMouseEnter={(ev) => { void ev.currentTarget.children[0] }}>\n'),
+            ),
+            "DOM traversal parentElement in acting component": (
+                ('      <div className="actrow">\n',
+                 '      <div className="actrow" onMouseEnter={(ev) => { void ev.currentTarget.parentElement }}>\n'),
+            ),
+        }
+        for name, edits in fail_cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_r4_p0_4_decoy_reason_with_computed_key_or_fromentries_is_refused(self):
+        """R4 [P0-4]: decoy `{ reason: note }` paired with `Object.fromEntries`
+        or an unresolvable computed property key (`let k = 'reason'; { [k]:
+        reason }`) must never certify."""
+        act_decl = "function ReadmitAct(\n"
+        ready_line = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+        body_line = "          body: JSON.stringify({ reason }),\n"
+        fail_cases = {
+            "decoy { reason: note } + Object.fromEntries([['reason', reason]])": (
+                (ready_line,
+                 "  const note = 'visible'\n"
+                 "  const _decoy = { reason: note }\n"
+                 "  void _decoy\n"
+                 "  const ready = hasVisibleCharacter(note) && !sending\n"),
+                (body_line,
+                 "          body: JSON.stringify(Object.fromEntries([['reason', reason]])),\n"),
+            ),
+            "decoy { reason: note } + let k = 'reason'; { [k]: reason }": (
+                (ready_line,
+                 "  const note = 'visible'\n"
+                 "  const _decoy = { reason: note }\n"
+                 "  void _decoy\n"
+                 "  const ready = hasVisibleCharacter(note) && !sending\n"),
+                (body_line,
+                 "          body: JSON.stringify((() => { let k = 'reason'; return { [k]: reason } })()),\n"),
+            ),
+            "decoy { reason: note } + const k = ['rea','son'].join(''); { [k]: reason }": (
+                (ready_line,
+                 "  const note = 'visible'\n"
+                 "  const _decoy = { reason: note }\n"
+                 "  void _decoy\n"
+                 "  const ready = hasVisibleCharacter(note) && !sending\n"),
+                (body_line,
+                 "          body: JSON.stringify((() => { const k = ['rea', 'son'].join(''); return { [k]: reason } })()),\n"),
+            ),
+            "decoy { reason: note } + module-scope helper with computed key": (
+                (act_decl,
+                 "function mkPayload(r: string) { let k = 'reason'; return { [k]: r } }\n\n" + act_decl),
+                (ready_line,
+                 "  const note = 'visible'\n"
+                 "  const _decoy = { reason: note }\n"
+                 "  void _decoy\n"
+                 "  const ready = hasVisibleCharacter(note) && !sending\n"),
+                (body_line,
+                 "          body: JSON.stringify(mkPayload(reason)),\n"),
             ),
         }
         for name, edits in fail_cases.items():
