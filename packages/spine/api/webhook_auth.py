@@ -292,6 +292,19 @@ def _sms_signed_url(
     request: Request,
     configured_parts: SplitResult | None = None,
 ) -> str:
+    try:
+        raw_scope = request.scope
+    except (AttributeError, TypeError, ValueError):
+        raise _invalid_signature() from None
+    if type(raw_scope) is not dict or not all(type(k) is str for k in raw_scope):
+        raise _invalid_signature()
+    raw_qs = raw_scope.get("query_string", b"")
+    if raw_qs is None:
+        raw_qs = b""
+    if type(raw_qs) is not bytes:
+        raise _invalid_signature()
+    query = raw_qs.decode("latin-1")
+
     parts = (
         configured_parts
         if configured_parts is not None
@@ -299,16 +312,20 @@ def _sms_signed_url(
     )
     if parts is not None:
         try:
-            query = request.url.query or parts.query
+            req_query = request.url.query
         except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
             raise _invalid_signature() from None
-        return urlunsplit((parts.scheme, parts.netloc, parts.path, query, ""))
+        if req_query != query:
+            raise _invalid_signature()
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, query or parts.query, ""))
     try:
         req_parts = urlsplit(str(request.url))
     except (UnicodeDecodeError, ValueError, TypeError, AttributeError, KeyError):
         raise _invalid_signature() from None
+    if req_parts.query != query:
+        raise _invalid_signature()
     return urlunsplit(
-        (req_parts.scheme, req_parts.netloc, req_parts.path, req_parts.query, "")
+        (req_parts.scheme, req_parts.netloc, req_parts.path, query, "")
     )
 
 

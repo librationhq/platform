@@ -2015,6 +2015,76 @@ class WebhookAuthHeaderHardening3658Tests(unittest.TestCase):
         asyncio.run(wrapped(sub_scope, _rec, _send))
         self.assertNotIn("route", sub_scope)
 
+    def test_3658_3659_split_query_bytes_and_bytearray_refused(self):
+        class _SplitQueryBytes(bytes):
+            def __new__(cls, raw: bytes, decoded: str):
+                obj = super().__new__(cls, raw)
+                obj._decoded = decoded
+                return obj
+
+            def decode(self, *args, **kwargs):
+                return self._decoded
+
+        sms_body = b'{"from":"+12015550101","body":"YES"}'
+        base_url = "https://example.edu/webhooks/sms/inbound"
+        full_url, valid_tw_sig = _twilio_json_url_and_sig(
+            SMS_SECRET.encode("utf-8"), base_url, sms_body
+        )
+        valid_qs_str = full_url.split("?", 1)[1]
+        sms_valid_sig = webhook_auth.sign_hmac_sha256(
+            SMS_SECRET.encode("utf-8"), sms_body
+        )
+
+        split_qs = _SplitQueryBytes(b"evil=no_body_hash", valid_qs_str)
+        ba_qs = bytearray(valid_qs_str.encode("ascii"))
+
+        with mock.patch.dict(
+            os.environ,
+            {
+                "SPINE_SMS_WEBHOOK_SECRET": SMS_SECRET,
+                "SPINE_SMS_WEBHOOK_URL": base_url,
+            },
+            clear=False,
+        ):
+            for label, bad_qs in (("split_query_bytes", split_qs), ("bytearray_qs", ba_qs)):
+                with self.subTest(direct_webhook_auth=label):
+                    scope = _make_scope(
+                        "POST",
+                        "/webhooks/sms/inbound",
+                        query_string=bad_qs,
+                        headers=[
+                            (b"Host", b"example.edu"),
+                            (b"Content-Type", b"application/json"),
+                            (b"X-Libration-Signature", sms_valid_sig),
+                            (b"X-Twilio-Signature", valid_tw_sig.encode("ascii")),
+                        ],
+                    )
+                    with self.assertRaises(HTTPException) as ctx:
+                        asyncio.run(
+                            webhook_auth.verify_sms_webhook(
+                                _make_request_with_body(scope, sms_body)
+                            )
+                        )
+                    self.assertEqual(ctx.exception.status_code, 403)
+
+                with self.subTest(body_limit_middleware=label):
+                    app_qs = FastAPI()
+
+                    @app_qs.post("/webhooks/sms/inbound")
+                    async def _sms():
+                        return {"ok": True}
+
+                    app_qs.add_middleware(
+                        body_limit.RequestBodyLimitMiddleware,
+                        default_max_bytes=1024,
+                    )
+                    statuses, _hdrs, _raw, _calls = _run_asgi_messages(
+                        app_qs,
+                        _make_scope("POST", "/webhooks/sms/inbound", query_string=bad_qs),
+                        [{"type": "http.request", "body": sms_body, "more_body": False}],
+                    )
+                    self.assertEqual(statuses, [400])
+
 
 if __name__ == "__main__":
     unittest.main()

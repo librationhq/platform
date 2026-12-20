@@ -461,6 +461,13 @@ class RequestBodyLimitMiddleware:
 
         head_only = _exact_str(snap_scope.get("method")).upper() == "HEAD"
 
+        if "query_string" in snap_scope and snap_scope["query_string"] is not None:
+            if type(snap_scope["query_string"]) is not bytes:
+                await _send_json_error(
+                    send, 400, INVALID_REQUEST_BODY_DETAIL, head_only=head_only,
+                )
+                return
+
         canon_headers, hdr_err = _canonicalize_headers(snap_scope.get("headers"))
         if hdr_err is not None:
             status_code, detail = hdr_err
@@ -571,6 +578,7 @@ class RequestBodyLimitMiddleware:
                     "path_params",
                     "router",
                     "app_root_path",
+                    "state",
                 ):
                     if _meta_key in snap_scope:
                         scope[_meta_key] = snap_scope[_meta_key]
