@@ -1021,8 +1021,12 @@ def _one(conn, tenant_id: str, key: bytes, adapter, tried: list, moved: list) ->
                 (code_mac(key, tenant_id, challenge, code), at, at, CODE_MINUTES, tenant_id, sign_in_id),
             )
             rc = cur.rowcount
-            if type(rc) is not int or rc != 1:
+            if type(rc) is not int:
+                raise RuntimeError("member_sign_in._one received invalid sending rowcount")
+            if rc == 0:
                 return "contended"
+            if rc != 1:
+                raise RuntimeError("member_sign_in._one received unexpected sending rowcount")
         moved.append(sign_in_id)
         try:
             wire_open.send()

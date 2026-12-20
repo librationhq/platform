@@ -289,11 +289,16 @@ class _FakeCursor:
             self._rows = [(n, n)]
             return
         if q.startswith("UPDATE spine.member_sign_ins SET state = 'sending'"):
-            if db.sending_rowcount_override is not ms._MISSING:
-                self.rowcount = db.sending_rowcount_override
-                return
             cmac, _sent_at, _exp_at, _mins, t, sid = params
             r = db.rows[sid]
+            if db.sending_rowcount_override is not ms._MISSING:
+                override = db.sending_rowcount_override
+                if not (type(override) is int and override == 0):
+                    if r["tenant_id"] == t and r["state"] == "queued":
+                        r["state"] = "sending"
+                        r["code_mac"] = cmac
+                self.rowcount = override
+                return
             if r["tenant_id"] == t and r["state"] == "queued":
                 r["state"] = "sending"
                 r["code_mac"] = cmac
@@ -350,13 +355,31 @@ class Wave56wIssue3684Tests(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def test_3684_one_returns_contended_without_moved_or_send_when_sending_rowcount_not_exact_one(self):
+    def test_3684_one_contends_on_zero_and_rolls_back_on_invalid_sending_rowcount(self):
+        # 1) Exact rowcount == 0 -> clean "contended" without appending to moved or sending
+        db_zero = _FakeDB(sending_rowcount_override=0)
+        sid_zero = db_zero.add_queued(1)
+        adapter_zero = _ConfigurableAdapter()
+        tried_zero: list[str] = []
+        moved_zero: list[str] = []
+        outcome = ms._one(db_zero, T1, SECRET.encode("utf-8"), adapter_zero, tried_zero, moved_zero)
+        self.assertEqual(outcome, "contended")
+        self.assertEqual(moved_zero, [])
+        self.assertEqual(adapter_zero.send_calls, [])
+        self.assertEqual(adapter_zero.close_calls, 1)
+        self.assertEqual(tried_zero, [sid_zero])
+        self.assertEqual(db_zero.rows[sid_zero]["state"], "queued")
+        self.assertIsNone(db_zero.rows[sid_zero]["code_mac"])
+
+        # 2) Any non-zero / non-exact-int invalid rowcount MUST raise RuntimeError inside
+        #    `with tx_fn():` so T1 rolls back `state='sending'` back to `'queued'` instead
+        #    of committing a stranded `'sending'` row!
         for label, bad_rc in (
-            ("zero", 0),
             ("pep249_minus_one", -1),
             ("two", 2),
             ("none", None),
             ("bool_true", True),
+            ("bool_false", False),
             ("int_subclass_one", _EvilIntSub(1)),
             ("float_one", 1.0),
             ("str_one", "1"),
@@ -367,12 +390,14 @@ class Wave56wIssue3684Tests(unittest.TestCase):
                 adapter = _ConfigurableAdapter()
                 tried: list[str] = []
                 moved: list[str] = []
-                outcome = ms._one(db, T1, SECRET.encode("utf-8"), adapter, tried, moved)
-                self.assertEqual(outcome, "contended")
+                with self.assertRaises(RuntimeError):
+                    ms._one(db, T1, SECRET.encode("utf-8"), adapter, tried, moved)
                 self.assertEqual(moved, [])
                 self.assertEqual(adapter.send_calls, [])
                 self.assertEqual(adapter.close_calls, 1)
                 self.assertEqual(tried, [sid])
+                self.assertEqual(db.rows[sid]["state"], "queued")
+                self.assertIsNone(db.rows[sid]["code_mac"])
 
     def test_3684_unexpected_send_exceptions_settle_ambiguous_and_scrub_contact_ids(self):
         unexpected_errors = (
