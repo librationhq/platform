@@ -1,8 +1,6 @@
-"""Zero-DB unit tests for `_diagnose_hung_worker` in `test_stopped_beat_alarm.py`."""
+"""Zero-DB unit tests for `diagnose_hung_worker` in `worker_sigterm_diag.py`."""
 from __future__ import annotations
 
-import ast
-import importlib.util
 import pathlib
 import signal
 import subprocess
@@ -10,33 +8,9 @@ import sys
 import tempfile
 import unittest
 
-TARGET_FILE = pathlib.Path(__file__).resolve().parent / "test_stopped_beat_alarm.py"
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[3]))
 
-
-def _load_helper():
-    if importlib.util.find_spec("psycopg") is not None:
-        from packages.spine.tests import test_stopped_beat_alarm as mod
-        return mod._diagnose_hung_worker
-
-    # Python 3.12 stdlib-only environments lack psycopg; compile the exact helper
-    # constant and function AST nodes verbatim from test_stopped_beat_alarm.py.
-    source = TARGET_FILE.read_text(encoding="utf-8")
-    tree = ast.parse(source, filename=str(TARGET_FILE))
-    selected = []
-    for node in tree.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(t, ast.Name) and t.id == "_PROC_STATUS_KEYS" for t in node.targets
-        ):
-            selected.append(node)
-        elif isinstance(node, ast.FunctionDef) and node.name == "_diagnose_hung_worker":
-            selected.append(node)
-    mod_ast = ast.Module(body=selected, type_ignores=[])
-    ns = {"pathlib": pathlib, "signal": signal, "subprocess": subprocess}
-    exec(compile(mod_ast, str(TARGET_FILE), "exec"), ns)
-    return ns["_diagnose_hung_worker"]
-
-
-diagnose_hung_worker = _load_helper()
+from packages.spine.tests.worker_sigterm_diag import diagnose_hung_worker  # noqa: E402
 
 
 class _FakeCursor:
