@@ -1650,19 +1650,18 @@ class Races(_Campus):
         self.assertEqual(self._row(aid)[:2], ("routed", OKAFOR))
         self._refused(self._take(OPS, aid), 403, "contested", OKAFOR, False)
 
-    @unittest.expectedFailure
+    # (issue #813, Founder Ruling B4: ~~@unittest.expectedFailure~~ and the
+    # mark's two lines below removed: `open_appeal` seals `contested_at_open`
+    # on `appeal.opened`, so `ops-lead` stays contested even if `resolved_at`
+    # is later dated after her contest opened)
     def test_L6_a_clock_answer_dated_ahead_whose_moment_has_passed_frees_its_seat(self):  # noqa: E501
-        """THE RESIDUAL of round three's D2 for the acts recorded on a row
-        alone, stated as a test. A row-only act carries only its moment, and
-        no sequence of the record's own. ops-lead answers her card's clock
-        before she contests; the row's moment, written by a clock that ran
-        ahead, falls after her contest opened, and by the time ops-lead
-        acts the clock has passed it (FIXTURE: the row re-dated just after
-        her contest). Neither its moment nor anything else in the record
-        says it came first, so ops-lead is not read as contested and takes
-        her contest over.
-        EXPECTED_FAILURE: #813, a seat's act recorded on a row alone (the clock answered on her card) is read as before her contest when it was, whatever moment a clock that ran ahead gave it
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """Cured under Founder Ruling B4 (`#813`). A row-only act carries only
+        its moment, and no sequence of the record's own. ops-lead answers her
+        card's clock before she contests; `open_appeal` sees ops-lead contested
+        and seals `contested_at_open` on `appeal.opened`. Even if the row's
+        moment, written by a clock that ran ahead, falls after her contest
+        opened and the clock has since passed it (FIXTURE: the row re-dated
+        just after her contest), ops-lead stays contested and is refused.
         """
         from packages.spine import escalation
         self._on_call(OPS)
@@ -1907,23 +1906,21 @@ class Orders(_Campus):
             campus, card, campus, aid, tenant=campus)
         self.assertEqual(chain_before, before, "the chain's order")
 
-    @unittest.expectedFailure
+    # (issue #813, Founder Ruling B4: ~~@unittest.expectedFailure~~ and the
+    # mark's three lines below removed: once `appeal.opened` is folded in
+    # `spine.events`, `_contested_sql` reads event order from `spine.events`
+    # (`e.seq < o.seq`) so the reading agrees with the sealed chain)
     def test_O2_an_act_dated_before_her_contest_sealed_after_a_fold_that_sealed_her_contest(self):  # noqa: E501
-        """THE ORDER OUTSIDE THE TABLE, stated as a test. The fold seals
-        each batch in `created_at, staging_seq`, the reading's order; but it
-        seals only what is committed, so an act dated before her contest
-        that commits after a fold has already sealed her contest's opening
-        is sealed AFTER it. Here, on the campus one human deep: the act's
-        transaction begins before her contest, her contest is routed to the
-        one seat (the act unseen), the worker's fold seals her contest, then
-        the act commits. The recorded moment puts the act first, so the
-        seat is contested and refused, and nobody can answer her; the chain
-        a stranger reads puts the act after her contest. The chain keeps no
-        link to the staged row (0131 names `events.staging_id` as a later
-        unit), so the reading cannot follow the chain without a migration.
-        EXPECTED_FAILURE: #813, the order the reading counts and the chain's sealed order agree for an act dated before her contest that commits after a fold has sealed her contest's opening
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
-        EXPECTED_FAILURE_PATH: packages/spine/store/fold.py
+        """Cured under Founder Ruling B4 (`#813`). The fold seals each batch in
+        `created_at, staging_seq`, but it seals only what is committed, so an
+        act dated before her contest that commits after a fold has already
+        sealed her contest's opening is sealed AFTER it. Here, on the campus
+        one human deep: the act's transaction begins before her contest, her
+        contest is routed to the one seat (the act unseen), the worker's fold
+        seals her contest, then the act commits and a second fold seals it
+        after her contest. Because `_contested_sql` follows `spine.events`
+        (`e.seq < o.seq`) once `appeal.opened` is sealed, the reading and the
+        sealed chain agree.
         """
         self.addCleanup(os.environ.__setitem__, "SPINE_TENANT_ID", T1)
         os.environ["SPINE_TENANT_ID"] = SOLO

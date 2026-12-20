@@ -536,10 +536,40 @@ ROW_ONLY_SEAT_ACTS = (
 #: Her appeal's own place in the record's sequence: the `staging_seq` of its
 #: `appeal.opened` (round three's D2), as SQL over `%(t)s` and an SQL
 #: expression for the appeal's id as text. Read by 0140's index.
+_OPENED_SEQ_PREFIX = (
+    "(SELECT min(o.staging_seq) FROM spine.event_staging o "
+    "WHERE o.tenant_id = %(t)s AND o.literal = 'appeal.opened' "
+    "AND o.payload->>'appeal_id' = "
+)
+
+
 def _opened_seq_sql(appeal: str) -> str:
-    return ("(SELECT min(o.staging_seq) FROM spine.event_staging o "
-            "WHERE o.tenant_id = %(t)s AND o.literal = 'appeal.opened' "
-            f"AND o.payload->>'appeal_id' = {appeal})")
+    return _OPENED_SEQ_PREFIX + f"{appeal})"
+
+
+def _opened_chain_seq_sql(appeal: str) -> str:
+    """Her appeal's sealed sequence in `spine.events` once folded (issue #813,
+    `test_O2`), read via 0140's `appeal_opened_events_by_id` index; NULL while
+    her `appeal.opened` has not yet been folded."""
+    return (
+        "(SELECT min(oe.seq) FROM spine.events oe "
+        "WHERE oe.tenant_id = %(t)s AND oe.literal = 'appeal.opened' "
+        "AND oe.payload->>'appeal_id' = "
+        + appeal + ")"
+    )
+
+
+def _appeal_expr_from_seq(seq: str) -> str | None:
+    """Extract the appeal-id SQL expression from `_opened_seq_sql(...)` so
+    3-argument callers (`paging.py`) automatically inherit #813's opening
+    snapshot and sealed-chain order without extra bind parameters."""
+    if (isinstance(seq, str)
+            and seq.startswith(_OPENED_SEQ_PREFIX)
+            and seq.endswith(")")):
+        inner = seq[len(_OPENED_SEQ_PREFIX):-1]
+        if inner:
+            return inner
+    return None
 
 
 #: At routing her appeal is not staged yet. Every act the routing read can
@@ -580,11 +610,12 @@ def _before_her_sql(moment: str, row_seq: str, since: str, seq: str) -> str:
             f"ELSE ({moment}, {row_seq}) < ({since}, {seq}) END)")
 
 
-def _contested_sql(card: str, since: str, seq: str) -> str:
+def _contested_sql(card: str, since: str, seq: str,
+                   appeal: str | None = None) -> str:
     """THE SEATS SHE CONTESTS ON ONE CARD, as SQL over `%(t)s` and
-    `%(non_contested)s` (issue #651): `card`, `since` and `seq` are SQL expressions
-    (a parameter, or a column of an outer row). A ref is contested when,
-    before her appeal opened, it is the named human of an act on the
+    `%(non_contested)s` (issue #651, #813): `card`, `since` and `seq` are SQL
+    expressions (a parameter, or a column of an outer row). A ref is contested
+    when, before her appeal opened, it is the named human of an act on the
     card that is staged, folded and sealed or not yet folded (a folded stage
     the fold quarantined was never sealed and does not count), or it is
     named as assignee on any of the card's assignments by the assignment's
@@ -599,30 +630,22 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
     its transaction's start, or for a take-over or an answer its moment under
     the appeal's lock).
 
-    (Round two's D4: ~~"a chain row with no staged copy (older than 0131) is
-    read by its fold's moment"~~. The chain is not read: its one product
-    writer is `store/fold.py::fold_staging`, which seals a staged row and
-    keeps it (it flips `folded`, never deletes), and since 0131 no staged
-    row is rewritten, deleted or truncated (for the app role and the owner
-    alike; `spine_app` holds no DELETE, 0116), so every chain row has its
-    staged copy, with the same card, literal and actor and an earlier
-    moment, and this reading reads it there. The only other ways to a
-    chain row are 0131's named ceilings: a superuser, the owner's DISABLE
-    TRIGGER, and `spine_app`'s direct INSERT into the chain, which is a
-    forgery, not a seat's act, and which ruling 262 closes before the first
-    real campus. No campus database holds rows from before 0131: nothing is
-    deployed, and every database applies the corpus from 0001.)
-
-    "BEFORE HER APPEAL OPENED" IS WHAT THE SEALED RECORD SHOWS (round
-    four's E1 and E2, `_before_her_sql`): a staged act's recorded moment,
-    then its sequence only to break a tie, the fold's own order; the
-    sequence alone only for a moment still ahead of the database's clock.
-    (Round three's D2: ~~"read both ways, and either counts"~~.) An act
-    recorded on a row alone has only its moment: earlier than `since`
-    counts, and a moment ahead of the database's clock when read counts as
-    before her appeal too (no sequence exists to place it); a moment ahead
-    that the clock has since passed is the limit the unit states (its L6,
-    #813).
+    (2026-12-20, issue #813, Founder Ruling B4: two cures over the three
+    standing `#813` witnesses, in one statement with zero migrations:
+      1. OPENING SNAPSHOT (`test_K13`, `test_L6`): `open_appeal` snapshots
+         already-contested seats on an anchored card at opening time and seals
+         `contested_at_open` on `appeal.opened` (read via 0140's
+         `appeal_opened_staging_by_id` index). A seat already contested when
+         her contest opened never becomes un-contested after a clock-ahead
+         0143 timestamp passes (`test_K13`) or a row-only `resolved_at` is
+         dated after open (`test_L6`).
+      2. SEALED CHAIN ORDER (`test_O2`): once `appeal.opened` is sealed in
+         `spine.events` (`_opened_chain_seq_sql` via 0140's
+         `appeal_opened_events_by_id` index is NOT NULL), event precedence is
+         read directly from `spine.events` (`e.seq < o_chain_seq`) while the
+         staged `spine.event_staging` branches gate on `o_chain_seq IS NULL`,
+         so an act committed after a fold already sealed her contest's opening
+         agrees with the chain a stranger reads (`x.seq < o.seq`).)
 
     READ IN ONE STATEMENT:
     under READ COMMITTED a fold that commits between two reads would show an
@@ -630,11 +653,46 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
     has the same reason). ponytail: no index reads the chain or the stage by
     card (0002); a campus with very many acts per tenant scans them, and the
     index is a migration of its own if that is ever measured to matter."""
+    if appeal is None:
+        appeal = _appeal_expr_from_seq(seq)
+    chain_seq = _opened_chain_seq_sql(appeal) if appeal is not None else None
+    unfolded_guard = (
+        f"AND ({chain_seq}) IS NULL " if chain_seq is not None else ""
+    )
+    sealed_branches = ""
+    if chain_seq is not None:
+        sealed_branches = (
+            "UNION SELECT e.actor_ref FROM spine.events e "
+            "WHERE e.tenant_id = %(t)s AND e.card_id = " + card + " "
+            "AND e.seq < " + chain_seq + " "
+            "AND e.actor_type = 'human' "
+            "AND e.literal <> ALL(" + _NON_CONTESTED_ACTS_SQL + ") "
+            "UNION SELECT e.payload->>'assignee' FROM spine.events e "
+            "WHERE e.tenant_id = %(t)s AND e.card_id = " + card + " "
+            "AND e.literal = 'assign.assigned' "
+            "AND e.seq < " + chain_seq + " "
+        )
+    open_snapshot_branch = ""
+    if appeal is not None:
+        open_snapshot_branch = (
+            "UNION SELECT _cao.handle FROM spine.event_staging o "
+            "CROSS JOIN LATERAL jsonb_array_elements_text("
+            "  CASE WHEN jsonb_typeof(o.payload->'contested_at_open') = 'array' "
+            "       THEN o.payload->'contested_at_open' "
+            "       ELSE '[]'::jsonb END) AS _cao(handle) "
+            "WHERE o.tenant_id = %(t)s AND o.card_id = " + card + " "
+            "AND o.literal = 'appeal.opened' "
+            "AND o.payload->>'appeal_id' = " + appeal + " "
+            "AND NOT EXISTS (SELECT 1 FROM spine.staging_quarantine q "
+            "  WHERE q.tenant_id = %(t)s "
+            "  AND q.staging_row->>'staging_id' = o.staging_id::text) "
+        )
     return (
         "SELECT s.payload->'_actor'->>'ref' AS handle "
         "FROM spine.event_staging s WHERE s.tenant_id = %(t)s "
         f"AND s.card_id = {card} "
-        "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
+        + unfolded_guard
+        + "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
         + " "
         "AND s.payload->'_actor'->>'type' = 'human' "
         "AND s.literal <> ALL(" + _NON_CONTESTED_ACTS_SQL + ") "
@@ -643,13 +701,16 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
         "  AND q.staging_row->>'staging_id' = s.staging_id::text) "
         "UNION SELECT s.payload->>'assignee' FROM spine.event_staging s "
         f"WHERE s.tenant_id = %(t)s AND s.card_id = {card} "
-        "AND s.literal = 'assign.assigned' "
+        + unfolded_guard
+        + "AND s.literal = 'assign.assigned' "
         "AND " + _before_her_sql("s.created_at", "s.staging_seq", since, seq)
         + " "
+        + sealed_branches
+        + open_snapshot_branch
         # round two's D4 and D1's class: a mirrored row's three named seats,
         # each by its own moment (0049: an assigned row carries assigned_at;
         # 0122: an acknowledgment carries its time with its name)
-        "UNION SELECT v.ref FROM spine.assignment_states x "
+        + "UNION SELECT v.ref FROM spine.assignment_states x "
         "CROSS JOIN LATERAL (VALUES (x.assignee_ref, x.assigned_at), "
         "  (x.assigned_by, x.assigned_at), "
         "  (x.acknowledged_by, x.acknowledged_at)) v(ref, at) "
@@ -665,6 +726,21 @@ def _contested_sql(card: str, since: str, seq: str) -> str:
         f"WHERE r.tenant_id = %(t)s AND r.card_id = {card} "
         "AND r.resolved_by IS NOT NULL "
         f"AND (r.resolved_at < {since} OR r.resolved_at > clock_timestamp())")
+
+
+def _contested_at_open(cur, tenant_id, card_id) -> list[str]:
+    """Snapshot the distinct sorted handles already contested on `card_id` at
+    the moment an anchored appeal opens (issue #813: `test_K13`, `test_L6`)."""
+    cur.execute(
+        "SELECT DISTINCT k.handle FROM ("
+        + _contested_sql("%(c)s", "now()", _BEFORE_ANY_SEQ)
+        + ") k WHERE k.handle IS NOT NULL ORDER BY k.handle",
+        {"t": tenant_id, "c": card_id,
+         "non_contested": list(_NON_CONTESTED_ACTS)})
+    return [
+        row[0] for row in cur.fetchall()
+        if row and type(row[0]) is str and row[0]
+    ]
 
 
 def _acted_after_appeal_sql(card: str, since: str, seq: str,
@@ -1743,6 +1819,7 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))",
                     (f"{tenant_id}:appeal",))
         can_engage = held_now = False
+        card_row = None
         shield_dir_locked = False
         if report_id is not None:
             # #3725: canonical lock order `operators -> operator_roles ->
@@ -1755,13 +1832,18 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             _lock_shield_directory(cur, tenant_id)
             shield_dir_locked = True
             if hit:
-                # 2026-11-22, #669: whether her card can take `overlay_engage`
-                # NOW, read under the card's row lock (`route/apply.py`'s FOR NO
-                # KEY UPDATE, which the reopen, the close and the release take
-                # too), and held to the commit.
+                # 2026-11-22, #669 & 2026-12-20, #690: whether her card can
+                # take `overlay_engage` NOW, locking her card's row ONLY where
+                # `overlay = 'none'` (the only state where `_CAN_ENGAGE` can
+                # still change; no product write ever returns a non-`none`
+                # overlay to `none`). When `overlay <> 'none'`, PostgreSQL
+                # filters the tuple before `LockRows`, taking zero row lock so
+                # a `FOR UPDATE` holder on an already-held card (the handoff
+                # sweep) never stalls her repeat alarm or the campus web door.
                 cur.execute(
                     f"SELECT {_CAN_ENGAGE}, {_HELD_NOW} FROM spine.cards "
-                    "WHERE tenant_id = %s AND card_id = %s FOR NO KEY UPDATE",
+                    "WHERE tenant_id = %s AND card_id = %s "
+                    "AND overlay = 'none' FOR NO KEY UPDATE",
                     (tenant_id, card_id))
                 card_row = cur.fetchone()
                 if card_row is not None:
@@ -1870,6 +1952,19 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
         else:
             concerns = {"report_id": str(report_id), "description": words}
             sealed = {"kind": "report", "report_id": str(report_id)}
+            if hit and card_row is None:
+                # #690: the `overlay = 'none'` lock skipped an already-non-none
+                # card; read whether a live hold (`engaged`/`contact_attempted`)
+                # or a released hold (`handoff_confirmed`) stands before
+                # deciding DD-009 `_born_emergency`. Unlocked to preserve the
+                # canonical lock order (`cards -> reports` already locked).
+                cur.execute(
+                    "SELECT " + _HELD_NOW + " FROM spine.cards "
+                    "WHERE tenant_id = %s AND card_id = %s",
+                    (tenant_id, card_id))
+                held_row = cur.fetchone()
+                if held_row is not None:
+                    held_now = bool(held_row[0])
             if hit and not can_engage and not held_now:
                 # issue 1063: her card cannot be held and no hold is live
                 # on it, so her emergency is born as an emergency report's
@@ -1913,6 +2008,13 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
             emergency_card_id=emergency["card_id"] if emergency else None,
             _shield_dir_locked=shield_dir_locked,
         )
+        # issue #813: snapshot seats already contested on her report's card at
+        # opening so neither a clock-ahead moment passing (`test_K13`) nor a
+        # re-dated row-only act (`test_L6`) can later un-contest them.
+        contested_at_open = (
+            _contested_at_open(cur, tenant_id, card_id)
+            if report_id is not None else []
+        )
         # (2026-11-30, issue 1063: its id is chosen before the insert only
         # where her emergency card, born first, names it)
         cur.execute(
@@ -1937,7 +2039,10 @@ def open_appeal(conn, *, tenant_id: str, by: str | None, words: str,
                 # (door 5064's A8; door F5's law for a report)
                 **({"provenance": provenance} if provenance else {}),
                 # issue 1063: the emergency card her contest was born on
-                **({"emergency": emergency} if emergency else {})},
+                **({"emergency": emergency} if emergency else {}),
+                # issue #813: seats already contested at opening time
+                **({"contested_at_open": contested_at_open}
+                   if contested_at_open else {})},
                {"type": "human", "ref": by})
         if held_by:
             _stage(cur, tenant_id, card_id, "appeal.routed",

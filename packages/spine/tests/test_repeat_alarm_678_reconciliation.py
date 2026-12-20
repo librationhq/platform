@@ -3,8 +3,8 @@
 
 Verifies without a live PostgreSQL instance:
   1. The `#678` expected-failure mark and `@unittest.expectedFailure` decorator
-     are removed from `test_repeat_alarm_holds_attack.py`, while `#690` remains
-     the module's sole standing mark.
+     are removed from `test_repeat_alarm_holds_attack.py`, and `#690` has since
+     been cured too so zero standing marks remain in that module.
   2. `appeal.open_appeal` routes a new true alarm on a released non-terminal
      card (`handoff_confirmed` -> `can_engage=False, held_now=False`) through
      DD-009's `_born_emergency`, never mutating `spine.cards.overlay` on the
@@ -150,10 +150,9 @@ class RepeatAlarm678ReconciliationTest(unittest.TestCase):
             f"#678 still referenced in standing marks: {marks}")
         self.assertEqual(
             list(marks),
-            ["packages.spine.tests.test_repeat_alarm_holds_attack."
-             "RepeatAlarmHoldsAttack."
-             "test_OPEN_her_alarm_on_a_held_card_and_the_campus_door_never_wait_on_its_row_lock"],
-            "only #690 should remain marked in test_repeat_alarm_holds_attack.py")
+            [],
+            "no standing marks should remain in test_repeat_alarm_holds_attack.py "
+            "(both #678 and #690 are lifted)")
 
         tree = ast.parse(source, filename=rel)
         cls = next(n for n in tree.body

@@ -837,25 +837,22 @@ class RoundThree(base._Campus):
                             "another campus's open transaction refused her "
                             f"holder: {r.text}")
 
-    @unittest.expectedFailure
+    # (issue #813, Founder Ruling B4: ~~@unittest.expectedFailure~~ and the
+    # mark's two lines below removed: `open_appeal` snapshots already-contested
+    # seats on `appeal.opened`, so `dean-rivera` stays contested after the
+    # clock passes the 0143-dragged moment)
     def test_K13_a_staged_moment_ahead_that_the_clock_then_passes_frees_the_seat_that_answered_her_first_contest(self):  # noqa: E501
-        """OPEN (under a condition nobody has said we support: a staged
-        moment ahead of the database's clock, as a clock that ran ahead
-        leaves; beyond the declared L6, which names only the acts recorded
-        on a row alone). One row of her first contest is staged twenty
-        seconds ahead. dean-rivera takes that contest over and answers it;
-        both acts are dragged to that moment (`_stage_under_the_lock`, the
-        keeper of 0143), and staged before her second contest; the worker's
-        fold seals only what is due (#482, slice W), so his acts wait. Her
-        second contest is opened while the moment is still ahead, so the
-        sequence places dean-rivera's acts before it and routing skips it
-        (nobody holds it: the other two seats acted on her card). Then the
-        clock passes the moment and the fold seals his acts AFTER her second
-        contest, the order of their moment, which the reading follows too;
-        and dean-rivera, the seat that answered her first contest, takes her
-        second over and answers it.
-        EXPECTED_FAILURE: #813, the seat that answered her first contest neither holds nor answers her second once the clock has passed a moment ahead that dated its acts
-        EXPECTED_FAILURE_PATH: packages/spine/appeal.py
+        """Cured under Founder Ruling B4 (`#813`). One row of her first contest
+        is staged twenty seconds ahead. dean-rivera takes that contest over and
+        answers it; both acts are dragged to that moment
+        (`_stage_under_the_lock`, the keeper of 0143), and staged before her
+        second contest; the worker's fold seals only what is due (#482, slice
+        W), so his acts wait. Her second contest is opened while the moment is
+        still ahead, so routing skips dean-rivera and `open_appeal` seals
+        `contested_at_open` on `appeal.opened`. Once the clock passes the
+        moment and the fold seals his acts AFTER her second contest,
+        dean-rivera remains contested and can neither take over nor answer her
+        second contest.
         """
         self._on_call(OPS)
         mine = self._report("k13-passed")
