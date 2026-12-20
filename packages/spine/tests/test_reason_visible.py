@@ -183,9 +183,179 @@ _READ_ARMING_EXPRESSIONS = r"""
 const fs = require('node:fs')
 const ts = require('./node_modules/typescript')
 
+const DISABLEABLE_TAGS = new Set(['button', 'input', 'select', 'textarea'])
+const DIRECT_NETWORK_CALLEES = new Set(['fetch', 'XMLHttpRequest', 'axios'])
+const NETWORK_GLOBAL_OWNERS = new Set(['window', 'globalThis', 'self'])
+const AXIOS_METHODS = new Set(['request', 'get', 'delete', 'head', 'options', 'post', 'put', 'patch'])
+const SAFE_RENDER_HOOKS = ['useRef', 'useCallback']
+const TIMER_SCHEDULERS = new Set(['setTimeout', 'setInterval', 'requestAnimationFrame'])
+
+function isTimerScheduleCall(node, refSymbol) {
+  node = unwrapExpr(node)
+  if (!node || !ts.isCallExpression(node)) return false
+  const callee = unwrapExpr(node.expression)
+  if (!callee) return false
+  if (ts.isIdentifier(callee) && TIMER_SCHEDULERS.has(callee.text) && !refSymbol(callee)) return true
+  if (ts.isPropertyAccessExpression(callee) && TIMER_SCHEDULERS.has(callee.name.text)
+      && ts.isIdentifier(callee.expression) && NETWORK_GLOBAL_OWNERS.has(callee.expression.text)
+      && !refSymbol(callee.expression)) return true
+  return false
+}
+
 function visit(node, read) {
   read(node)
   ts.forEachChild(node, child => visit(child, read))
+}
+
+function isTypeOnlyNode(node) {
+  return ts.isTypeNode(node) || ts.isTypeAliasDeclaration(node)
+    || ts.isInterfaceDeclaration(node) || ts.isTypeParameterDeclaration(node)
+}
+
+function visitValue(node, read, stopAtJsx = false) {
+  if (!node || isTypeOnlyNode(node)) return
+  if (stopAtJsx && (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node))) return
+  if (read(node) === false) return
+  ts.forEachChild(node, child => visitValue(child, read, stopAtJsx))
+}
+
+function unwrapExpr(node) {
+  while (node && (ts.isParenthesizedExpression(node) || ts.isAsExpression(node)
+      || ts.isNonNullExpression(node) || ts.isSatisfiesExpression(node)
+      || ts.isTypeAssertionExpression(node))) {
+    node = node.expression
+  }
+  return node
+}
+
+function isAssignmentOperator(kind) {
+  return kind >= ts.SyntaxKind.FirstAssignment && kind <= ts.SyntaxKind.LastAssignment
+}
+
+function makeRefSymbol(checker) {
+  return function refSymbol(node) {
+    if (!node) return undefined
+    if (ts.isIdentifier(node) && node.parent && ts.isShorthandPropertyAssignment(node.parent)
+        && node.parent.name === node) {
+      return checker.getShorthandAssignmentValueSymbol(node.parent) ?? checker.getSymbolAtLocation(node)
+    }
+    return checker.getSymbolAtLocation(node)
+  }
+}
+
+function isValueReadIdentifier(id) {
+  const parent = id.parent
+  if (!parent) return false
+  if (ts.isPropertyAccessExpression(parent) && parent.name === id) return false
+  if (ts.isPropertyAssignment(parent) && parent.name === id) return false
+  if (ts.isShorthandPropertyAssignment(parent) && parent.name === id) return true
+  if ((ts.isMethodDeclaration(parent) || ts.isGetAccessorDeclaration(parent)
+      || ts.isSetAccessorDeclaration(parent) || ts.isPropertyDeclaration(parent)
+      || ts.isPropertySignature(parent) || ts.isMethodSignature(parent)) && parent.name === id) return false
+  if (ts.isJsxAttribute(parent) && parent.name === id) return false
+  if ((ts.isJsxOpeningElement(parent) || ts.isJsxSelfClosingElement(parent)
+      || ts.isJsxClosingElement(parent)) && parent.tagName === id) {
+    return !/^[a-z]/.test(id.text)
+  }
+  if ((ts.isVariableDeclaration(parent) || ts.isFunctionDeclaration(parent)
+      || ts.isFunctionExpression(parent) || ts.isClassDeclaration(parent)
+      || ts.isClassExpression(parent) || ts.isParameter(parent)
+      || ts.isEnumDeclaration(parent) || ts.isEnumMember(parent)
+      || ts.isModuleDeclaration(parent) || ts.isImportClause(parent)
+      || ts.isNamespaceImport(parent) || ts.isImportEqualsDeclaration(parent))
+      && parent.name === id) return false
+  if (ts.isImportSpecifier(parent) && (parent.name === id || parent.propertyName === id)) return false
+  if (ts.isBindingElement(parent) && (parent.name === id || parent.propertyName === id)) return false
+  if ((ts.isLabeledStatement(parent) || ts.isBreakStatement(parent) || ts.isContinueStatement(parent))
+      && parent.label === id) return false
+  return true
+}
+
+function collectBindingSymbols(nameNode, out, symbolAt) {
+  if (!nameNode) return
+  if (ts.isIdentifier(nameNode)) {
+    const sym = symbolAt(nameNode)
+    if (sym) out.add(sym)
+  } else if (ts.isObjectBindingPattern(nameNode) || ts.isArrayBindingPattern(nameNode)) {
+    for (const el of nameNode.elements) {
+      if (ts.isBindingElement(el)) collectBindingSymbols(el.name, out, symbolAt)
+    }
+  }
+}
+
+function collectWriteTargets(target, out, refSymbol, includeMemberRoots = false) {
+  target = unwrapExpr(target)
+  if (!target) return
+  if (ts.isIdentifier(target)) {
+    const sym = refSymbol(target)
+    if (sym) out.add(sym)
+  } else if (ts.isObjectLiteralExpression(target)) {
+    for (const prop of target.properties) {
+      if (ts.isShorthandPropertyAssignment(prop)) {
+        const sym = refSymbol(prop.name)
+        if (sym) out.add(sym)
+      } else if (ts.isPropertyAssignment(prop)) {
+        collectWriteTargets(prop.initializer, out, refSymbol, includeMemberRoots)
+      } else if (ts.isSpreadAssignment(prop)) {
+        collectWriteTargets(prop.expression, out, refSymbol, includeMemberRoots)
+      }
+    }
+  } else if (ts.isArrayLiteralExpression(target)) {
+    for (const elem of target.elements) {
+      if (ts.isOmittedExpression(elem)) continue
+      if (ts.isSpreadElement(elem)) collectWriteTargets(elem.expression, out, refSymbol, includeMemberRoots)
+      else collectWriteTargets(elem, out, refSymbol, includeMemberRoots)
+    }
+  } else if (ts.isBinaryExpression(target) && target.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    collectWriteTargets(target.left, out, refSymbol, includeMemberRoots)
+  } else if (includeMemberRoots && (ts.isPropertyAccessExpression(target) || ts.isElementAccessExpression(target))) {
+    let base = unwrapExpr(target.expression)
+    while (base && (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base))) {
+      base = unwrapExpr(base.expression)
+    }
+    if (base && ts.isIdentifier(base)) {
+      const sym = refSymbol(base)
+      if (sym) out.add(sym)
+    }
+  }
+}
+
+function assignedSymbols(root, refSymbol) {
+  const assigned = new Set()
+  visitValue(root, node => {
+    if (ts.isBinaryExpression(node) && isAssignmentOperator(node.operatorToken.kind)) {
+      collectWriteTargets(node.left, assigned, refSymbol)
+    } else if ((ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node))
+        && (node.operator === ts.SyntaxKind.PlusPlusToken || node.operator === ts.SyntaxKind.MinusMinusToken)) {
+      collectWriteTargets(node.operand, assigned, refSymbol)
+    } else if ((ts.isForInStatement(node) || ts.isForOfStatement(node))
+        && !ts.isVariableDeclarationList(node.initializer)) {
+      collectWriteTargets(node.initializer, assigned, refSymbol)
+    }
+  })
+  return assigned
+}
+
+function isOnAssignmentLhs(node) {
+  let cur = node
+  while (cur && cur.parent) {
+    const parent = cur.parent
+    if (ts.isBinaryExpression(parent) && isAssignmentOperator(parent.operatorToken.kind) && parent.left === cur) {
+      return true
+    }
+    if ((ts.isForInStatement(parent) || ts.isForOfStatement(parent)) && parent.initializer === cur) {
+      return true
+    }
+    if (ts.isParenthesizedExpression(parent) || ts.isObjectLiteralExpression(parent)
+        || ts.isArrayLiteralExpression(parent) || ts.isPropertyAssignment(parent)
+        || ts.isShorthandPropertyAssignment(parent) || ts.isSpreadAssignment(parent)
+        || ts.isSpreadElement(parent)) {
+      cur = parent
+      continue
+    }
+    break
+  }
+  return false
 }
 
 function localNames(component) {
@@ -205,20 +375,53 @@ function localNames(component) {
   return names
 }
 
-function localConstants(component, names) {
-  // Direct declarations only. Another declaration of the same name
-  // anywhere in the component makes this spelling ambiguous.
+function localConstants(component, names, assigned, symbolAt) {
+  // Direct const declarations only. Another declaration of the same name or
+  // any assignment anywhere in the component makes this binding non-constant.
   const constants = new Map()
   for (const statement of component.body.statements) {
     if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) continue
     for (const declaration of statement.declarationList.declarations) {
       if (ts.isIdentifier(declaration.name) && names.get(declaration.name.text) === 1
           && declaration.initializer) {
-        constants.set(declaration.name.text, declaration.initializer)
+        const sym = symbolAt(declaration.name)
+        if (sym && !assigned.has(sym)) constants.set(sym, declaration.initializer)
       }
     }
   }
   return constants
+}
+
+function localFunctions(component, names, assigned, symbolAt) {
+  // Direct local function declarations and stable const arrow/function bindings
+  // inside a component body, used to trace handler runtime guards.
+  const fns = new Map()
+  for (const statement of component.body.statements) {
+    if (ts.isFunctionDeclaration(statement) && statement.name && statement.body) {
+      const sym = symbolAt(statement.name)
+      if (sym && names.get(statement.name.text) === 1 && !assigned.has(sym)) {
+        fns.set(sym, statement)
+      }
+    } else if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const)) {
+      for (const decl of statement.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        if (names.get(decl.name.text) !== 1) continue
+        const sym = symbolAt(decl.name)
+        if (!sym || assigned.has(sym)) continue
+        let init = unwrapExpr(decl.initializer)
+        if (ts.isCallExpression(init) && !init.questionDotToken && init.arguments.length >= 1) {
+          const callee = unwrapExpr(init.expression)
+          if (callee && isReactImport(callee, symbolAt, 'useCallback')) {
+            init = unwrapExpr(init.arguments[0])
+          }
+        }
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+          fns.set(sym, init)
+        }
+      }
+    }
+  }
+  return fns
 }
 
 function predicateName(node) {
@@ -235,14 +438,22 @@ function namedImport(node, symbolAt, module, name) {
     && clause.parent.moduleSpecifier.text === module
 }
 
-function reactMemo(node, symbolAt) {
-  if (namedImport(node, symbolAt, 'react', 'memo')) return true
-  if (!ts.isPropertyAccessExpression(node) || node.name.text !== 'memo') return false
+function isReactImport(node, symbolAt, name) {
+  if (namedImport(node, symbolAt, 'react', name)) return true
+  if (!ts.isPropertyAccessExpression(node) || node.name.text !== name) return false
   const declarations = symbolAt(node.expression)?.declarations
   if (declarations?.length !== 1) return false
   const declaration = declarations[0]
   const clause = ts.isNamespaceImport(declaration) ? declaration.parent : declaration
   return ts.isImportClause(clause) && !clause.isTypeOnly && clause.parent.moduleSpecifier.text === 'react'
+}
+
+function reactMemo(node, symbolAt) {
+  return isReactImport(node, symbolAt, 'memo')
+}
+
+function isSafeRenderHook(callee, symbolAt) {
+  return Boolean(callee && SAFE_RENDER_HOOKS.some(h => isReactImport(callee, symbolAt, h)))
 }
 
 function mentionsPredicate(node, predicate) {
@@ -279,59 +490,43 @@ function condition(node, scope) {
   return ['atom', node.getText(), null]
 }
 
-function localCondition(expression, constants, argument, predicate) {
-  const scope = {
-    name(node) {
-      const value = constants.get(node.text)
-      // A const can only read an earlier initialized const. This also stops
-      // cycles without mistaking a recursive declaration for a visible gate.
-      if (value && value.end < node.getStart()) return condition(value, scope)
-    },
-    argument,
-    predicate,
-  }
-  return condition(expression, scope)
-}
-
-function jsxControls(component) {
-  const controls = []
-  function collect(node) {
-    if (ts.isFunctionLike(node)) return
-    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && ts.isIdentifier(node.tagName)) {
-      const attributes = new Map()
-      for (const attr of node.attributes.properties) {
-        if (ts.isJsxSpreadAttribute(attr)) {
-          attributes.clear() // a spread may override an earlier prop
-        } else if (ts.isIdentifier(attr.name)) {
-          const value = attr.initializer
-          attributes.set(attr.name.text, value && ts.isJsxExpression(value) ? value.expression : undefined)
-        }
-      }
-      controls.push({ tag: node.tagName, attributes })
-    }
-    ts.forEachChild(node, collect)
-  }
-  collect(component.body)
-  return controls
-}
-
-function disabledControls(controls) {
-  return controls.filter(control => /^[a-z]/.test(control.tag.text) && control.attributes.get('disabled'))
-}
-
-function parameterProps(component, names, symbolAt) {
-  const props = new Map()
+function parameterProps(component, names, assigned, symbolAt) {
+  const stableProps = new Map()
+  const allPropBindings = new Map()
+  let propsObjectSymbol = null
+  let restPropsSymbol = null
   const parameter = component.parameters[0]
-  if (!parameter || !ts.isObjectBindingPattern(parameter.name)) return props
+  if (!parameter) return { stableProps, allPropBindings, propsObjectSymbol, restPropsSymbol }
+  if (ts.isIdentifier(parameter.name)) {
+    propsObjectSymbol = symbolAt(parameter.name) ?? null
+    return { stableProps, allPropBindings, propsObjectSymbol, restPropsSymbol }
+  }
+  if (!ts.isObjectBindingPattern(parameter.name)) {
+    return { stableProps, allPropBindings, propsObjectSymbol, restPropsSymbol }
+  }
   for (const field of parameter.name.elements) {
+    if (field.dotDotDotToken) {
+      if (ts.isIdentifier(field.name)) restPropsSymbol = symbolAt(field.name) ?? null
+      continue
+    }
     const property = field.propertyName ?? field.name
-    if (!field.dotDotDotToken && ts.isIdentifier(property) && ts.isIdentifier(field.name)
+    const propName = ts.isIdentifier(property) ? property.text
+      : (ts.isStringLiteral(property) || ts.isNoSubstitutionTemplateLiteral(property)) ? property.text
+      : null
+    if (propName !== null) {
+      const bound = new Set()
+      collectBindingSymbols(field.name, bound, symbolAt)
+      for (const sym of bound) allPropBindings.set(sym, propName)
+    }
+    // Only a non-defaulted, single-declaration, never-reassigned destructured
+    // prop is guaranteed equal to the caller's passed prop expression.
+    if (!field.initializer && ts.isIdentifier(property) && ts.isIdentifier(field.name)
         && names.get(field.name.text) === 1) {
       const symbol = symbolAt(field.name)
-      if (symbol) props.set(symbol, property.text)
+      if (symbol && !assigned.has(symbol)) stableProps.set(symbol, property.text)
     }
   }
-  return props
+  return { stableProps, allPropBindings, propsObjectSymbol, restPropsSymbol }
 }
 
 function reasonBinding(node) {
@@ -355,6 +550,286 @@ function isReasonHook(value) {
     && ts.isIdentifier(value.expression) && ['useState', 'useDraft'].includes(value.expression.text)
 }
 
+function isDirectNetworkCall(node) {
+  if (ts.isNewExpression(node)) {
+    const expr = unwrapExpr(node.expression)
+    if (ts.isIdentifier(expr) && expr.text === 'XMLHttpRequest') return true
+    if (ts.isPropertyAccessExpression(expr) && expr.name.text === 'XMLHttpRequest'
+        && ts.isIdentifier(expr.expression) && NETWORK_GLOBAL_OWNERS.has(expr.expression.text)) return true
+    if (ts.isElementAccessExpression(expr) && ts.isIdentifier(expr.expression)
+        && NETWORK_GLOBAL_OWNERS.has(expr.expression.text)) {
+      const arg = unwrapExpr(expr.argumentExpression)
+      if (arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
+          && arg.text === 'XMLHttpRequest') return true
+    }
+    return false
+  }
+  if (!ts.isCallExpression(node)) return false
+  const expr = unwrapExpr(node.expression)
+  if (!expr) return false
+  if (ts.isIdentifier(expr) && DIRECT_NETWORK_CALLEES.has(expr.text)) return true
+  if (ts.isPropertyAccessExpression(expr)) {
+    const prop = expr.name.text
+    const base = unwrapExpr(expr.expression)
+    if (prop === 'fetch' && base && ts.isIdentifier(base) && NETWORK_GLOBAL_OWNERS.has(base.text)) return true
+    if (prop === 'sendBeacon') return true
+    if (base && ts.isIdentifier(base) && base.text === 'axios' && AXIOS_METHODS.has(prop)) return true
+  }
+  if (ts.isElementAccessExpression(expr)) {
+    const arg = unwrapExpr(expr.argumentExpression)
+    const prop = arg && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) ? arg.text : null
+    const base = unwrapExpr(expr.expression)
+    if (prop === 'fetch' && base && ts.isIdentifier(base) && NETWORK_GLOBAL_OWNERS.has(base.text)) return true
+    if (prop === 'sendBeacon') return true
+    if (base && ts.isIdentifier(base) && base.text === 'axios' && prop && AXIOS_METHODS.has(prop)) return true
+  }
+  return false
+}
+
+function isJsonStringifyCall(node, refSymbol) {
+  if (!ts.isCallExpression(node)) return false
+  const expr = unwrapExpr(node.expression)
+  return Boolean(expr && ts.isPropertyAccessExpression(expr) && expr.name.text === 'stringify'
+    && ts.isIdentifier(expr.expression) && expr.expression.text === 'JSON'
+    && !refSymbol(expr.expression))
+}
+
+function hasReasonProperty(objLit) {
+  if (!ts.isObjectLiteralExpression(objLit) || isOnAssignmentLhs(objLit)) return false
+  for (const prop of objLit.properties) {
+    if (ts.isShorthandPropertyAssignment(prop) && prop.name.text === 'reason') return true
+    if (ts.isPropertyAssignment(prop)) {
+      if (ts.isIdentifier(prop.name) && prop.name.text === 'reason') return true
+      if ((ts.isStringLiteral(prop.name) || ts.isNoSubstitutionTemplateLiteral(prop.name))
+          && prop.name.text === 'reason') return true
+      if (ts.isComputedPropertyName(prop.name)) {
+        const inner = unwrapExpr(prop.name.expression)
+        if (inner && (ts.isStringLiteral(inner) || ts.isNoSubstitutionTemplateLiteral(inner))
+            && inner.text === 'reason') return true
+      }
+    }
+  }
+  return false
+}
+
+function findFileNetworkFns(source, symbolAt, refSymbol) {
+  const topFns = new Map()
+  for (const stmt of source.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      const sym = symbolAt(stmt.name)
+      if (sym) topFns.set(sym, stmt.body)
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const decl of stmt.declarationList.declarations) {
+        if (!ts.isIdentifier(decl.name) || !decl.initializer) continue
+        const init = unwrapExpr(decl.initializer)
+        if (init && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+          const sym = symbolAt(decl.name)
+          if (sym) topFns.set(sym, init.body)
+        }
+      }
+    }
+  }
+  const networkFns = new Set()
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const [sym, body] of topFns) {
+      if (networkFns.has(sym)) continue
+      let reaches = false
+      visitValue(body, node => {
+        if (reaches) return false
+        if (isDirectNetworkCall(node)) { reaches = true; return false }
+        if (ts.isIdentifier(node) && isValueReadIdentifier(node)) {
+          const s = refSymbol(node)
+          if (s && networkFns.has(s)) { reaches = true; return false }
+        }
+      })
+      if (reaches) {
+        networkFns.add(sym)
+        changed = true
+      }
+    }
+  }
+  return networkFns
+}
+
+function alwaysExits(stmt) {
+  if (!stmt) return false
+  if (ts.isReturnStatement(stmt) || ts.isThrowStatement(stmt)) return true
+  if (ts.isBlock(stmt)) {
+    return stmt.statements.some(s => alwaysExits(s))
+  }
+  if (ts.isIfStatement(stmt)) {
+    return Boolean(stmt.elseStatement) && alwaysExits(stmt.thenStatement) && alwaysExits(stmt.elseStatement)
+  }
+  return false
+}
+
+function isFalseBooleanUseState(decl, names, assigned, symbolAt) {
+  if (!ts.isVariableDeclaration(decl) || !ts.isArrayBindingPattern(decl.name) || !decl.initializer) return null
+  const [flagEl, setterEl] = decl.name.elements
+  if (!flagEl || !ts.isBindingElement(flagEl) || !ts.isIdentifier(flagEl.name)) return null
+  if (!setterEl || !ts.isBindingElement(setterEl) || !ts.isIdentifier(setterEl.name)) return null
+  if (names.get(flagEl.name.text) !== 1 || names.get(setterEl.name.text) !== 1) return null
+  const flagSym = symbolAt(flagEl.name)
+  const setterSym = symbolAt(setterEl.name)
+  if (!flagSym || !setterSym || assigned.has(flagSym) || assigned.has(setterSym)) return null
+  const init = unwrapExpr(decl.initializer)
+  if (!init || !ts.isCallExpression(init) || init.questionDotToken || init.arguments.length !== 1) return null
+  const callee = unwrapExpr(init.expression)
+  if (!callee || !isReactImport(callee, symbolAt, 'useState')) return null
+  const arg = unwrapExpr(init.arguments[0])
+  if (!arg || arg.kind !== ts.SyntaxKind.FalseKeyword) return null
+  return { flagSym, setterSym, flagName: flagEl.name.text }
+}
+
+function checkForbiddenDynamicConstructs(component, filename) {
+  visitValue(component.body, node => {
+    if (ts.isCallExpression(node)) {
+      const callee = unwrapExpr(node.expression)
+      if (callee && ts.isIdentifier(callee) && ['eval', 'createElement', 'cloneElement'].includes(callee.text)) {
+        throw new Error(`${filename}: unreadable dynamic call ${callee.text}() in component`)
+      }
+      if (callee && ts.isPropertyAccessExpression(callee)
+          && ['createElement', 'cloneElement'].includes(callee.name.text)) {
+        throw new Error(`${filename}: unreadable dynamic call ${callee.getText()}() in component`)
+      }
+    } else if (ts.isNewExpression(node)) {
+      const callee = unwrapExpr(node.expression)
+      if (callee && ts.isIdentifier(callee) && callee.text === 'Function') {
+        throw new Error(`${filename}: unreadable dynamic Function() constructor in component`)
+      }
+    }
+  })
+}
+
+function collectJsxItems(body) {
+  // Walk all JSX elements inside `body` (including inside nested helpers and
+  // `.map(...)` callbacks), recording enclosing positive/negative render
+  // conditions. Named nested helper functions start with clean guards so an
+  // unrelated outer guard never shields a helper component.
+  const items = []
+  const nonJsxExprs = []
+
+  function walkBlock(statements, guards, inJsxContext) {
+    const seqGuards = [...guards]
+    for (const stmt of statements) {
+      walk(stmt, seqGuards, inJsxContext)
+      if (ts.isIfStatement(stmt) && !stmt.elseStatement && alwaysExits(stmt.thenStatement)) {
+        seqGuards.push({ expr: stmt.expression, negated: true })
+      }
+    }
+  }
+
+  function walk(node, guards, inJsxContext) {
+    if (!node || isTypeOnlyNode(node)) return
+    if (ts.isBlock(node)) {
+      walkBlock(node.statements, guards, inJsxContext)
+      return
+    }
+    if (ts.isIfStatement(node)) {
+      walk(node.expression, guards, inJsxContext)
+      walk(node.thenStatement, [...guards, { expr: node.expression, negated: false }], inJsxContext)
+      if (node.elseStatement) {
+        walk(node.elseStatement, [...guards, { expr: node.expression, negated: true }], inJsxContext)
+      }
+      return
+    }
+    if (ts.isConditionalExpression(node)) {
+      walk(node.condition, guards, inJsxContext)
+      walk(node.whenTrue, [...guards, { expr: node.condition, negated: false }], inJsxContext)
+      walk(node.whenFalse, [...guards, { expr: node.condition, negated: true }], inJsxContext)
+      return
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+      walk(node.left, guards, inJsxContext)
+      walk(node.right, [...guards, { expr: node.left, negated: false }], inJsxContext)
+      return
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      walk(node.left, guards, inJsxContext)
+      walk(node.right, [...guards, { expr: node.left, negated: true }], inJsxContext)
+      return
+    }
+    if (ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node)) {
+      // Keep enclosing render guards only for inline callbacks inside JSX
+      // (such as `{ready && items.map(() => <button ... />)}`); reset them
+      // for standalone function declarations / variable-bound helpers.
+      const nextGuards = inJsxContext ? guards : []
+      if (node.body) walk(node.body, nextGuards, inJsxContext)
+      return
+    }
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const opening = ts.isJsxElement(node) ? node.openingElement : node
+      const safeProps = new Map()
+      const allAttrs = []
+      const spreads = []
+      let safeDisabled = undefined
+      for (const attr of opening.attributes.properties) {
+        if (ts.isJsxSpreadAttribute(attr)) {
+          safeProps.clear()
+          safeDisabled = undefined
+          spreads.push(attr.expression)
+        } else if (ts.isIdentifier(attr.name)) {
+          const attrName = attr.name.text
+          const expr = attr.initializer && ts.isJsxExpression(attr.initializer)
+            ? attr.initializer.expression : undefined
+          safeProps.set(attrName, expr)
+          if (attrName === 'disabled') safeDisabled = expr
+          allAttrs.push({ name: attrName, expr, initializer: attr.initializer })
+        }
+      }
+      const childExprs = []
+      if (ts.isJsxElement(node)) {
+        for (const ch of node.children) {
+          if (ts.isJsxExpression(ch) && ch.expression) childExprs.push(ch.expression)
+        }
+      }
+      items.push({
+        node,
+        opening,
+        tag: opening.tagName,
+        safeProps,
+        safeDisabled,
+        allAttrs,
+        spreads,
+        childExprs,
+        guards: [...guards],
+      })
+      for (const attr of allAttrs) {
+        if (attr.expr) walk(attr.expr, guards, true)
+      }
+      for (const sp of spreads) walk(sp, guards, true)
+      if (ts.isJsxElement(node)) {
+        for (const ch of node.children) {
+          if (ts.isJsxExpression(ch) && ch.expression) {
+            nonJsxExprs.push({ expr: ch.expression, guards: [...guards], parentTag: opening.tagName })
+            walk(ch.expression, guards, true)
+          } else {
+            walk(ch, guards, true)
+          }
+        }
+      }
+      return
+    }
+    if (ts.isJsxFragment(node)) {
+      for (const ch of node.children) {
+        if (ts.isJsxExpression(ch) && ch.expression) {
+          nonJsxExprs.push({ expr: ch.expression, guards: [...guards], parentTag: null })
+          walk(ch.expression, guards, true)
+        } else {
+          walk(ch, guards, true)
+        }
+      }
+      return
+    }
+    ts.forEachChild(node, child => walk(child, guards, inJsxContext))
+  }
+
+  walk(body, [], false)
+  return { items, nonJsxExprs }
+}
+
 function panelArming(filename, text) {
   const source = ts.createSourceFile(filename, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
   const [diagnostic] = source.parseDiagnostics
@@ -370,23 +845,37 @@ function panelArming(filename, text) {
     getSourceFile: name => name === filename ? source : undefined,
   }).getTypeChecker()
   const symbolAt = node => checker.getSymbolAtLocation(node)
+  const refSymbol = makeRefSymbol(checker)
+  const fileAssigned = assignedSymbols(source, refSymbol)
+  const fileNetworkFns = findFileNetworkFns(source, symbolAt, refSymbol)
   const predicate = node => ts.isIdentifier(node)
     && namedImport(node, symbolAt, './reason', 'hasVisibleCharacter')
+
   const components = new Map()
   const childComponents = new Map()
-  function component(name, node, stable = true) {
+  function registerComponent(name, node, stable = true) {
     if (!node.body || !ts.isBlock(node.body)) return
     const names = localNames(node)
-    const controls = jsxControls(node)
-    const info = { name: name?.text ?? '<default function>', names, controls,
-                   disabled: disabledControls(controls), props: parameterProps(node, names, symbolAt) }
-    components.set(node, info)
+    const assigned = assignedSymbols(node, refSymbol)
+    const propInfo = parameterProps(node, names, assigned, symbolAt)
+    const constants = localConstants(node, names, assigned, symbolAt)
+    const fns = localFunctions(node, names, assigned, symbolAt)
     const symbol = name && symbolAt(name)
-    if (stable && symbol) childComponents.set(symbol, info)
+    const info = {
+      name: name?.text ?? '<default function>',
+      node,
+      names,
+      assigned,
+      constants,
+      fns,
+      ...propInfo,
+    }
+    components.set(node, info)
+    if (stable && symbol && !fileAssigned.has(symbol)) childComponents.set(symbol, info)
   }
   for (const statement of source.statements) {
     if (ts.isFunctionDeclaration(statement)) {
-      component(statement.name, statement)
+      registerComponent(statement.name, statement)
     } else if (ts.isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
         if (!ts.isIdentifier(declaration.name) || !declaration.initializer) continue
@@ -396,7 +885,7 @@ function panelArming(filename, text) {
           value = value.arguments[0]
         }
         if (ts.isArrowFunction(value) || ts.isFunctionExpression(value)) {
-          component(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
+          registerComponent(declaration.name, value, !!(statement.declarationList.flags & ts.NodeFlags.Const))
         }
       }
     }
@@ -418,43 +907,615 @@ function panelArming(filename, text) {
     act.reason = symbol
   })
 
-  const acts = []
-  for (const [node, { reason, name, names, controls, disabled }] of components) {
-    if (!reason) continue
-    const constants = localConstants(node, names)
-    const argument = value => {
-      if (!value || !ts.isIdentifier(value)) return null
-      const symbol = symbolAt(value)
-      if (!symbol) return null
-      // Keep the existing sent-property check, but a read of the typed
-      // reason must resolve to its state binding in this act.
-      const subject = value.text === 'reason' ? reason
-        : checker.resolveName(value.text, node.body, ts.SymbolFlags.Value, false)
-      return symbol === subject ? value.text : null
-    }
-    const local = expression => localCondition(expression, constants, argument, predicate)
-    const edges = disabled.map(({ attributes }) => {
-      const expression = attributes.get('disabled')
-      return [expression.getText(), ['!', local(expression)]]
+  function isDeclaredInside(sym, compNode) {
+    const decls = sym?.declarations
+    if (!decls || decls.length === 0) return false
+    return decls.every(d => d.getStart() >= compNode.getStart() && d.end <= compNode.end)
+  }
+
+  function hasDirectNetworkSinkIn(compInfo) {
+    let found = false
+    visitValue(compInfo.node.body, n => {
+      if (found) return false
+      if (isDirectNetworkCall(n)) { found = true; return false }
+      if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const s = refSymbol(n)
+        if (s && fileNetworkFns.has(s)) { found = true; return false }
+      }
     })
-    for (const { tag, attributes } of controls) {
-      const child = childComponents.get(symbolAt(tag))
-      if (!child) continue
-      const propValue = read => attributes.get(child.props.get(symbolAt(read)))
-      for (const control of child.disabled) {
-        const expression = control.attributes.get('disabled')
-        const tree = condition(expression, {
-          name(read) {
-            const value = propValue(read)
-            if (value) return local(value)
-          },
-          argument: read => argument(propValue(read)),
-          predicate,
+    return found
+  }
+
+  function analyzeComponent(compInfo, ctx) {
+    const { node, names, assigned, constants, fns, stableProps, allPropBindings,
+            propsObjectSymbol, restPropsSymbol } = compInfo
+    checkForbiddenDynamicConstructs(node, filename)
+
+    // Scope for evaluating condition trees in this component.
+    const evalScope = {
+      name(read) {
+        const sym = refSymbol(read)
+        if (!sym) return
+        if (!ctx.isRoot && stableProps.has(sym)) {
+          const propName = stableProps.get(sym)
+          const passed = ctx.safeProps.get(propName)
+          if (passed) return ctx.parentEvalCondition(passed)
+          return
+        }
+        const value = constants.get(sym)
+        if (value && value.end < read.getStart()) return condition(value, evalScope)
+      },
+      argument(read) {
+        if (!read || !ts.isIdentifier(read)) return null
+        const sym = refSymbol(read)
+        if (!sym) return null
+        if (!ctx.isRoot) {
+          if (!stableProps.has(sym)) return null
+          const propName = stableProps.get(sym)
+          return ctx.parentEvalArgument(ctx.safeProps.get(propName))
+        }
+        if (assigned.has(sym)) return null
+        const subject = read.text === 'reason' ? compInfo.reason
+          : checker.resolveName(read.text, node.body, ts.SymbolFlags.Value, false)
+        return sym === subject ? read.text : null
+      },
+      predicate,
+    }
+    const evalCondition = expr => condition(expr, evalScope)
+    const evalArgument = expr => evalScope.argument(expr)
+
+    // 1. Identify direct commit sinks and propagate committing symbols to
+    //    fixed point within this component.
+    const directSinks = new Set()
+    const reasonPayloads = new Set()
+    const propParamSyms = new Set(allPropBindings.keys())
+    if (propsObjectSymbol) propParamSyms.add(propsObjectSymbol)
+    if (restPropsSymbol) propParamSyms.add(restPropsSymbol)
+
+    visitValue(node.body, n => {
+      if (isDirectNetworkCall(n)) {
+        directSinks.add(n)
+      } else if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+        const sym = refSymbol(n)
+        if (sym && fileNetworkFns.has(sym)) directSinks.add(n)
+      }
+      if (ctx.isRoot && hasReasonProperty(n)) {
+        directSinks.add(n)
+      }
+    })
+
+    // Track variables holding `{ reason }` payloads (e.g. `const payload = { reason }`)
+    // and non-serializer calls receiving a reason payload or prop-callback calls receiving `reason`.
+    if (ctx.isRoot) {
+      let pChanged = true
+      while (pChanged) {
+        pChanged = false
+        visitValue(node.body, n => {
+          if (ts.isVariableDeclaration(n) && n.initializer) {
+            let hasPayload = false
+            visitValue(n.initializer, sub => {
+              if (hasPayload) return false
+              if (hasReasonProperty(sub)) { hasPayload = true; return false }
+              if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+                const s = refSymbol(sub)
+                if (s && reasonPayloads.has(s)) { hasPayload = true; return false }
+              }
+            }, true)
+            if (hasPayload) {
+              const bound = new Set()
+              collectBindingSymbols(n.name, bound, symbolAt)
+              for (const s of bound) {
+                if (!reasonPayloads.has(s)) { reasonPayloads.add(s); pChanged = true }
+              }
+            }
+          }
         })
-        edges.push([`${tag.text} disabled={${expression.getText()}}`, ['!', tree]])
+      }
+      visitValue(node.body, n => {
+        if (!ts.isCallExpression(n) || isJsonStringifyCall(n, refSymbol)) return
+        const callee = unwrapExpr(n.expression)
+        let isPropCall = false
+        if (callee && ts.isIdentifier(callee)) {
+          const s = refSymbol(callee)
+          if (s && propParamSyms.has(s)) isPropCall = true
+        } else if (callee && (ts.isPropertyAccessExpression(callee) || ts.isElementAccessExpression(callee))) {
+          let base = unwrapExpr(callee.expression)
+          while (base && (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base))) {
+            base = unwrapExpr(base.expression)
+          }
+          if (base && ts.isIdentifier(base) && propParamSyms.has(refSymbol(base))) isPropCall = true
+        }
+        for (const arg of n.arguments) {
+          let carriesPayload = false
+          let carriesReason = false
+          visitValue(arg, sub => {
+            if (hasReasonProperty(sub)) carriesPayload = true
+            if (ts.isIdentifier(sub) && isValueReadIdentifier(sub)) {
+              const s = refSymbol(sub)
+              if (s && reasonPayloads.has(s)) carriesPayload = true
+              if (s && s === compInfo.reason) carriesReason = true
+            }
+          }, true)
+          if (carriesPayload || (isPropCall && carriesReason)) {
+            directSinks.add(n)
+          }
+        }
+      })
+    }
+
+    const committingSymbols = new Set()
+    if (!ctx.isRoot) {
+      for (const [sym, propName] of allPropBindings) {
+        if (ctx.committingPropNames.has(propName) || ctx.hasCommittingSpread) {
+          committingSymbols.add(sym)
+        }
+      }
+      if (propsObjectSymbol && (ctx.committingPropNames.size > 0 || ctx.hasCommittingSpread)) {
+        committingSymbols.add(propsObjectSymbol)
+      }
+      if (restPropsSymbol) {
+        const destructuredNames = new Set(allPropBindings.values())
+        const restHasCommit = ctx.hasCommittingSpread
+          || [...ctx.committingPropNames].some(p => !destructuredNames.has(p))
+        if (restHasCommit) committingSymbols.add(restPropsSymbol)
       }
     }
-    acts.push([name, node.body.getText(), edges])
+
+    function nodeCanCommit(root, stopAtJsx = true) {
+      let found = false
+      visitValue(root, n => {
+        if (found) return false
+        if (directSinks.has(n)) { found = true; return false }
+        if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+          const sym = refSymbol(n)
+          if (sym && committingSymbols.has(sym)) { found = true; return false }
+        }
+      }, stopAtJsx)
+      return found
+    }
+
+    const escapedCommits = []
+    let changed = true
+    while (changed) {
+      changed = false
+      visitValue(node.body, n => {
+        if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+          const sym = symbolAt(n.name)
+          if (sym && !committingSymbols.has(sym) && nodeCanCommit(n.body, true)) {
+            committingSymbols.add(sym)
+            changed = true
+          }
+        } else if (ts.isVariableDeclaration(n) && n.initializer) {
+          // A component-body variable holding ONLY a `{ reason }` payload (with
+          // no committing function inside its properties) is tracked via
+          // `reasonPayloads`; a timer handle returned by `setTimeout(...)` is
+          // a handle for `clearTimeout`, not a callable commit function.
+          const init = unwrapExpr(n.initializer)
+          const isPlainReasonPayloadOnly = ctx.isRoot && init && hasReasonProperty(init)
+            && !init.properties.some(p => {
+              if (ts.isPropertyAssignment(p)) return nodeCanCommit(p.initializer, true)
+              if (ts.isSpreadAssignment(p)) return nodeCanCommit(p.expression, true)
+              if (ts.isShorthandPropertyAssignment(p)) {
+                const s = refSymbol(p.name)
+                return Boolean(s && committingSymbols.has(s))
+              }
+              return nodeCanCommit(p, true)
+            })
+          if (!isPlainReasonPayloadOnly && !isTimerScheduleCall(n.initializer, refSymbol)
+              && nodeCanCommit(n.initializer, true)) {
+            const bound = new Set()
+            collectBindingSymbols(n.name, bound, symbolAt)
+            for (const sym of bound) {
+              if (!committingSymbols.has(sym)) {
+                committingSymbols.add(sym)
+                changed = true
+              }
+            }
+          }
+        } else if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)) {
+          if (!isTimerScheduleCall(n.right, refSymbol) && nodeCanCommit(n.right, true)) {
+            const targets = new Set()
+            collectWriteTargets(n.left, targets, refSymbol, true)
+            for (const sym of targets) {
+              if (!isDeclaredInside(sym, node)) {
+                escapedCommits.push(n.getText())
+              } else if (!committingSymbols.has(sym)) {
+                committingSymbols.add(sym)
+                changed = true
+              }
+            }
+          }
+        }
+      })
+    }
+
+    const results = []
+    const prefix = ctx.prefix ? `${ctx.prefix} -> ` : ''
+
+    for (const escaped of escapedCommits) {
+      results.push({
+        label: `${prefix}escaped commit assignment ${escaped}`,
+        staticGates: [['atom', '<escaped commit>', null]],
+        twoStep: null,
+      })
+    }
+
+    // 2. Check for render-time / effect-time commit calls outside event
+    //    handlers (catches `useEffect(() => commit())`, `addEventListener`,
+    //    `useMemo(() => commit())`, top-level `setTimeout(commit, 0)`, etc.).
+    function checkTopLevelRenderCommits(n) {
+      if (!n || isTypeOnlyNode(n)) return
+      if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return
+      if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) return
+      if (ts.isCallExpression(n)) {
+        const callee = unwrapExpr(n.expression)
+        if (isSafeRenderHook(callee, symbolAt)) {
+          // `useRef(onCommit)` and `useCallback(fn, deps)` store without
+          // executing; still check that no immediate call runs in their args.
+          for (const arg of n.arguments) checkTopLevelRenderCommits(arg)
+          return
+        }
+        if (nodeCanCommit(n, true)) {
+          results.push({
+            label: `${prefix}render/effect call ${n.getText().slice(0, 80)}`,
+            staticGates: [['atom', '<uncontrolled commit call>', null]],
+            twoStep: null,
+          })
+          return
+        }
+      } else if (ts.isNewExpression(n) && nodeCanCommit(n, true)) {
+        results.push({
+          label: `${prefix}render/effect new ${n.getText().slice(0, 80)}`,
+          staticGates: [['atom', '<uncontrolled commit call>', null]],
+          twoStep: null,
+        })
+        return
+      }
+      ts.forEachChild(n, checkTopLevelRenderCommits)
+    }
+    for (const stmt of node.body.statements) checkTopLevelRenderCommits(stmt)
+
+    // 3. Collect all JSX elements and non-JSX child expressions in this component.
+    const { items, nonJsxExprs } = collectJsxItems(node.body)
+
+    for (const { expr, parentTag } of nonJsxExprs) {
+      const isCustomParent = parentTag && !(ts.isIdentifier(parentTag) && /^[a-z]/.test(parentTag.text))
+      if (!isCustomParent && nodeCanCommit(expr, true)) {
+        results.push({
+          label: `${prefix}JSX expression {${expr.getText().slice(0, 60)}}`,
+          staticGates: [['atom', '<unreadable JSX commit expression>', null]],
+          twoStep: null,
+        })
+      }
+    }
+
+    // 4. Identify boolean `useState(false)` flags that may gate a two-step
+    //    confirmation flow (e.g., issue #961 Confirm step).
+    const stateFlags = new Map()
+    for (const stmt of node.body.statements) {
+      if (!ts.isVariableStatement(stmt) || !(stmt.declarationList.flags & ts.NodeFlags.Const)) continue
+      for (const decl of stmt.declarationList.declarations) {
+        const info = isFalseBooleanUseState(decl, names, assigned, symbolAt)
+        if (info) stateFlags.set(info.flagSym, { ...info, valid: true, openerSyms: new Set() })
+      }
+    }
+
+    function staticGatesForItem(item, skipFlagSyms = null, allowEmpty = false) {
+      const gates = [...ctx.callerStaticGates]
+      for (const g of item.guards) {
+        const inner = unwrapExpr(g.expr)
+        if (skipFlagSyms && !g.negated && inner && ts.isIdentifier(inner)) {
+          const sym = refSymbol(inner)
+          if (sym && skipFlagSyms.has(sym)) continue
+        }
+        const tree = evalCondition(g.expr)
+        gates.push(g.negated ? ['!', tree] : tree)
+      }
+      const isIntrinsic = ts.isIdentifier(item.tag) && /^[a-z]/.test(item.tag.text)
+      if (isIntrinsic && DISABLEABLE_TAGS.has(item.tag.text) && item.safeDisabled) {
+        gates.push(['!', evalCondition(item.safeDisabled)])
+      }
+      return gates.length || allowEmpty ? gates : [['atom', '<no gate>', null]]
+    }
+
+    // Validate each `useState(false)` flag: `setFlag` must never escape and
+    // every non-`false` write must be triggered only through JSX controls.
+    for (const flagInfo of stateFlags.values()) {
+      const { setterSym } = flagInfo
+      const directOpenNodes = new Set()
+      visitValue(node.body, n => {
+        if (!flagInfo.valid) return false
+        if (ts.isIdentifier(n) && isValueReadIdentifier(n) && refSymbol(n) === setterSym) {
+          const parent = n.parent
+          if (ts.isCallExpression(parent) && parent.expression === n && !parent.questionDotToken) {
+            if (parent.arguments.length === 1 && unwrapExpr(parent.arguments[0])?.kind === ts.SyntaxKind.FalseKeyword) {
+              return // closing (`setFlag(false)`) is always safe
+            }
+            directOpenNodes.add(parent)
+          } else {
+            // `setFlag` aliased, passed out, or used non-directly -> disqualify.
+            flagInfo.valid = false
+            return false
+          }
+        }
+      })
+      if (!flagInfo.valid) continue
+
+      const openerSyms = flagInfo.openerSyms
+      function nodeCanOpen(root, stopAtJsx = true) {
+        let found = false
+        visitValue(root, n => {
+          if (found) return false
+          if (directOpenNodes.has(n)) { found = true; return false }
+          if (ts.isIdentifier(n) && isValueReadIdentifier(n)) {
+            const sym = refSymbol(n)
+            if (sym && openerSyms.has(sym)) { found = true; return false }
+          }
+        }, stopAtJsx)
+        return found
+      }
+      let oChanged = true
+      while (oChanged) {
+        oChanged = false
+        visitValue(node.body, n => {
+          if (ts.isFunctionDeclaration(n) && n.name && n.body) {
+            const sym = symbolAt(n.name)
+            if (sym && !openerSyms.has(sym) && nodeCanOpen(n.body, true)) {
+              openerSyms.add(sym); oChanged = true
+            }
+          } else if (ts.isVariableDeclaration(n) && n.initializer && nodeCanOpen(n.initializer, true)) {
+            const bound = new Set()
+            collectBindingSymbols(n.name, bound, symbolAt)
+            for (const sym of bound) {
+              if (!openerSyms.has(sym)) { openerSyms.add(sym); oChanged = true }
+            }
+          } else if (ts.isBinaryExpression(n) && isAssignmentOperator(n.operatorToken.kind)
+              && nodeCanOpen(n.right, true)) {
+            const targets = new Set()
+            collectWriteTargets(n.left, targets, refSymbol, true)
+            for (const sym of targets) {
+              if (!isDeclaredInside(sym, node)) flagInfo.valid = false
+              else if (!openerSyms.has(sym)) { openerSyms.add(sym); oChanged = true }
+            }
+          }
+        })
+      }
+      // Disqualify if any render/effect top-level call can open the flag.
+      function checkTopLevelOpen(n) {
+        if (!n || !flagInfo.valid || isTypeOnlyNode(n)) return
+        if (ts.isFunctionDeclaration(n) || ts.isFunctionExpression(n) || ts.isArrowFunction(n)) return
+        if (ts.isJsxElement(n) || ts.isJsxSelfClosingElement(n) || ts.isJsxFragment(n)) return
+        if (ts.isCallExpression(n)) {
+          const callee = unwrapExpr(n.expression)
+          if (isSafeRenderHook(callee, symbolAt)) {
+            for (const arg of n.arguments) checkTopLevelOpen(arg)
+            return
+          }
+          if (nodeCanOpen(n, true)) { flagInfo.valid = false; return }
+        }
+        ts.forEachChild(n, checkTopLevelOpen)
+      }
+      for (const stmt of node.body.statements) checkTopLevelOpen(stmt)
+      if (!flagInfo.valid) continue
+
+      const openerControls = []
+      for (const item of items) {
+        const isIntrinsic = ts.isIdentifier(item.tag) && /^[a-z]/.test(item.tag.text)
+        const opensHere = item.allAttrs.some(a => a.expr && nodeCanOpen(a.expr, true))
+          || item.spreads.some(s => nodeCanOpen(s, true))
+          || (!isIntrinsic && item.childExprs.some(c => nodeCanOpen(c, true)))
+        if (!opensHere) continue
+        if (!isIntrinsic) {
+          flagInfo.valid = false
+          break
+        }
+        openerControls.push(item)
+      }
+      if (!flagInfo.valid || openerControls.length === 0) {
+        flagInfo.valid = false
+        continue
+      }
+      flagInfo.openerStaticGateLists = openerControls.map(ctrl => staticGatesForItem(ctrl))
+    }
+
+    // 5. Extract runtime early-return / branch guards on a committing handler.
+    function handlerGuardTrees(expr, seenFns = new Set()) {
+      expr = unwrapExpr(expr)
+      if (!expr) return null
+      if (ts.isVoidExpression(expr) || ts.isAwaitExpression(expr)) {
+        return handlerGuardTrees(expr.expression, seenFns)
+      }
+      if (ts.isIdentifier(expr)) {
+        const sym = refSymbol(expr)
+        const fn = sym && fns.get(sym)
+        if (!fn || seenFns.has(sym)) return null
+        const nextSeen = new Set(seenFns)
+        nextSeen.add(sym)
+        return functionBodyGuardTrees(fn.body, nextSeen)
+      }
+      if (ts.isArrowFunction(expr) || ts.isFunctionExpression(expr)) {
+        return functionBodyGuardTrees(expr.body, seenFns)
+      }
+      return null
+    }
+
+    function functionBodyGuardTrees(body, seenFns) {
+      if (!body) return null
+      if (!ts.isBlock(body)) {
+        let e = unwrapExpr(body)
+        while (e && (ts.isVoidExpression(e) || ts.isAwaitExpression(e))) e = unwrapExpr(e.expression)
+        if (e && ts.isCallExpression(e) && !e.questionDotToken && e.arguments.every(a => !nodeCanCommit(a, true))) {
+          return handlerGuardTrees(e.expression, seenFns)
+        }
+        return null
+      }
+      const guards = []
+      const stmts = body.statements
+      for (let i = 0; i < stmts.length; i++) {
+        const s = stmts[i]
+        if (ts.isIfStatement(s) && !s.elseStatement && alwaysExits(s.thenStatement)
+            && !nodeCanCommit(s.expression, true) && !nodeCanCommit(s.thenStatement, true)) {
+          guards.push(['!', evalCondition(s.expression)])
+          continue
+        }
+        if (!nodeCanCommit(s, true)) continue
+        if (guards.length > 0) return guards
+        const restCommit = stmts.slice(i + 1).some(r => nodeCanCommit(r, true))
+        if (restCommit) return null
+        if (ts.isExpressionStatement(s)) {
+          let e = unwrapExpr(s.expression)
+          while (e && (ts.isVoidExpression(e) || ts.isAwaitExpression(e))) e = unwrapExpr(e.expression)
+          if (e && ts.isCallExpression(e) && !e.questionDotToken
+              && e.arguments.every(a => !nodeCanCommit(a, true))) {
+            return handlerGuardTrees(e.expression, seenFns)
+          }
+        }
+        if (ts.isIfStatement(s) && !s.elseStatement && !nodeCanCommit(s.expression, true)) {
+          return [evalCondition(s.expression)]
+        }
+        return null
+      }
+      return null
+    }
+
+    // 6. Inspect every JSX element in this component.
+    for (const item of items) {
+      const tagText = item.tag.getText()
+      const isIntrinsic = ts.isIdentifier(item.tag) && /^[a-z]/.test(item.tag.text)
+
+      if (isIntrinsic) {
+        const eventCommitAttrs = []
+        const nonEventCommitAttrs = []
+        for (const attr of item.allAttrs) {
+          if (!attr.expr || !nodeCanCommit(attr.expr, true)) continue
+          if (/^on[A-Z]/.test(attr.name) || attr.name === 'action' || attr.name === 'formAction') {
+            eventCommitAttrs.push(attr)
+          } else {
+            nonEventCommitAttrs.push(attr)
+          }
+        }
+        const committingSpreads = item.spreads.filter(s => nodeCanCommit(s, true))
+        const unknownSpreads = item.spreads.filter(s => {
+          const u = unwrapExpr(s)
+          return !(u && ts.isObjectLiteralExpression(u) && !nodeCanCommit(u, true))
+        })
+
+        // Non-event attributes (such as callback `ref={() => commit()}`) run on
+        // mount/render regardless of `disabled`, so fail closed unconditionally.
+        for (const attr of nonEventCommitAttrs) {
+          results.push({
+            label: `${prefix}<${tagText} ${attr.name}={...}>`,
+            staticGates: [['atom', `<uncontrolled ${attr.name}>`, null]],
+            twoStep: null,
+          })
+        }
+
+        if (eventCommitAttrs.length === 0 && committingSpreads.length === 0 && unknownSpreads.length === 0) {
+          continue
+        }
+
+        const staticGates = staticGatesForItem(item)
+        const disabledDesc = item.safeDisabled ? ` disabled={${item.safeDisabled.getText()}}` : ' (no disabled)'
+        const handlersDesc = eventCommitAttrs.map(a => a.name).join(',')
+          || (committingSpreads.length ? '...spread' : '...unknown-spread')
+
+        // Check if this control is guarded by a valid two-step confirm flag
+        // (both statically gated opener(s) AND runtime handler guard on every
+        // committing handler).
+        let twoStep = null
+        if (committingSpreads.length === 0 && unknownSpreads.length === 0 && eventCommitAttrs.length > 0) {
+          const enclosingFlags = []
+          for (const g of item.guards) {
+            if (g.negated) continue
+            const inner = unwrapExpr(g.expr)
+            if (inner && ts.isIdentifier(inner)) {
+              const info = stateFlags.get(refSymbol(inner))
+              if (info && info.valid) enclosingFlags.push(info)
+            }
+          }
+          if (enclosingFlags.length > 0) {
+            const perHandlerGuards = eventCommitAttrs.map(a => handlerGuardTrees(a.expr))
+            if (perHandlerGuards.every(g => g && g.length > 0)) {
+              twoStep = enclosingFlags.map(info => [
+                ...info.openerStaticGateLists,
+                ...perHandlerGuards,
+              ])
+            }
+          }
+        }
+
+        results.push({
+          label: `${prefix}<${tagText}${disabledDesc} ${handlersDesc}>`,
+          staticGates: staticGates.length ? staticGates : [['atom', '<no gate>', null]],
+          twoStep,
+        })
+      } else {
+        // Custom component tag (`<HoldToSign ...>`, `<Sneaky ...>`, etc.).
+        const committingPropNames = new Set()
+        for (const attr of item.allAttrs) {
+          if (attr.expr && nodeCanCommit(attr.expr, true)) committingPropNames.add(attr.name)
+        }
+        if (item.childExprs.some(c => nodeCanCommit(c, true))) {
+          committingPropNames.add('children')
+        }
+        const hasCommittingSpread = item.spreads.some(s => {
+          const u = unwrapExpr(s)
+          return nodeCanCommit(s, true) || !(u && ts.isObjectLiteralExpression(u))
+        })
+
+        const childSym = ts.isIdentifier(item.tag) ? symbolAt(item.tag) : undefined
+        const child = childSym && childComponents.get(childSym)
+        const childCommitsSelf = child ? hasDirectNetworkSinkIn(child) : false
+
+        if (committingPropNames.size === 0 && !hasCommittingSpread && !childCommitsSelf) continue
+
+        if (!child) {
+          const propsDesc = [...committingPropNames].join(',') || '...spread'
+          results.push({
+            label: `${prefix}<${tagText} ${propsDesc}> (unreadable component)`,
+            staticGates: [['atom', `<unreadable component ${tagText}>`, null]],
+            twoStep: null,
+          })
+          continue
+        }
+        if (ctx.visited.has(child)) {
+          throw new Error(`${filename}: recursive component <${tagText}> receives a committing callback`)
+        }
+        const nextVisited = new Set(ctx.visited)
+        nextVisited.add(child)
+        const childControls = analyzeComponent(child, {
+          isRoot: false,
+          committingPropNames,
+          hasCommittingSpread,
+          safeProps: item.safeProps,
+          parentEvalCondition: evalCondition,
+          parentEvalArgument: evalArgument,
+          callerStaticGates: staticGatesForItem(item, null, true),
+          prefix: `${prefix}${tagText}`,
+          visited: nextVisited,
+        })
+        results.push(...childControls)
+      }
+    }
+
+    return results
+  }
+
+  const acts = []
+  for (const [node, compInfo] of components) {
+    if (!compInfo.reason) continue
+    const controls = analyzeComponent(compInfo, {
+      isRoot: true,
+      committingPropNames: new Set(),
+      hasCommittingSpread: false,
+      safeProps: new Map(),
+      parentEvalCondition: null,
+      parentEvalArgument: null,
+      callerStaticGates: [],
+      prefix: '',
+      visited: new Set([compInfo]),
+    })
+    acts.push([compInfo.name, node.body.getText(), controls])
   }
   return acts
 }
@@ -522,6 +1583,44 @@ def ungated(tree, reason: str) -> list[str]:
             bad.append(" && ".join(("" if positive else "!") + atom
                                    for positive, atom, _ in conj))
     return bad
+
+
+def _conjunctive_gates_pass(trees, reason: str) -> tuple[bool, list[str]]:
+    """Every `unreadable` predicate use still raises ValueError; otherwise a
+    conjunction of gates is gated on `reason` iff at least one factor has no
+    ungated disjuncts (by distributivity of DNF)."""
+    if not trees:
+        return False, ["<no gate>"]
+    best_bad: list[str] = []
+    passed = False
+    for tree in trees:
+        bad = ungated(tree, reason)
+        if not bad:
+            passed = True
+        elif not best_bad:
+            best_bad = bad
+    return passed, ([] if passed else (best_bad or ["<no gate>"]))
+
+
+def _control_ungated(control: dict, reason: str) -> list[str]:
+    """Return ungated disjuncts for `control`, or [] if every path through
+    `control` is armed only through the visible-character gate on `reason`."""
+    static_ok, static_bad = _conjunctive_gates_pass(control["staticGates"], reason)
+    if static_ok:
+        return []
+    two_step = control.get("twoStep")
+    if two_step:
+        for proof_clauses in two_step:
+            if not proof_clauses:
+                continue
+            all_ok = True
+            for gate_list in proof_clauses:
+                ok, _bad = _conjunctive_gates_pass(gate_list, reason)
+                if not ok:
+                    all_ok = False
+            if all_ok:
+                return []
+    return static_bad or ["<no gate>"]
 
 
 #: **WHAT THE ACT PUTS ON THE WIRE AS ITS `reason`.** An object-literal
@@ -644,21 +1743,19 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "shared predicate, or do not ask")
 
     def test_every_control_that_ARMS_an_act_routes_through_the_gate(self):
-        """Each reason-collecting act needs a control gated on its posted reason.
+        """Every control that can commit a reason-collecting act must be gated.
 
-        TypeScript reads the conditions that arm HTML controls, including
-        the disabled state passed through a same-file hold component. For
-        each candidate edge, every disjunct must contain the direct positive
-        predicate call. The payload scan still supplies the referenced reason.
-        The check requires one gated control per reason. Finding every
-        control that commits, and tracking assignments to hold props, remain
-        open (#968 review).
+        TypeScript reads every control (including `<form>`, custom components,
+        and same-file hold components) that can invoke an act's commit path,
+        refuses reassigned or defaulted hold props (#1192), and requires EVERY
+        committing control — not merely at least one — to be armed only when
+        every posted reason satisfies `hasVisibleCharacter(...)` (#1193).
         """
         sources = {panel: _panel_source(panel) for panel in acting_panels()}
         parsed = read_panel_arming(sources)
         for panel in sources:
             acts = 0
-            for name, body, edges in parsed[panel]:
+            for name, body, controls in parsed[panel]:
                 acts += 1
                 sent = sent_reasons(body)
                 with self.subTest(panel=panel, act=name):
@@ -671,40 +1768,40 @@ class ConsoleGateIsShared(unittest.TestCase):
                         "sends one in a shape this tooth cannot read — and "
                         "it will not certify a gate whose subject it cannot "
                         "name")
-                    passes = {r: [expr for expr, tree in edges if not ungated(tree, r)]
-                              for r in sorted(sent)}
-                    # **`all`, NOT `any` — THE reason, not A reason.**
-                    # ~~`any(passes.values())`~~ RETIRED 2026-08-30, driven
-                    # by a door. With `any`, a block naming two reasons
-                    # passed on whichever one happened to be gated: a decoy
-                    # `const decoy = { reason: note }` with the gate on
-                    # `note`, while the wire carried `{ reason }`, graded
-                    # GREEN. The existential turned a named false-RED
-                    # ceiling into a FALSE GREEN on this arc's headline
-                    # defect. Every reason this act puts on the wire must be
-                    # gated, because this tooth cannot say which one the
-                    # fetch takes — `_SENT_REASON` names that ceiling — and
-                    # a guard that cannot tell them apart must require all
-                    # of them, never pick the flattering one.
                     self.assertTrue(
-                        all(passes.values()),
+                        controls,
+                        f"{panel}::{name} posts {sorted(sent)} as its reason "
+                        "and is NOT gated: this guard found no committing "
+                        "control in the act at all, so it will not certify "
+                        "an act whose commit trigger it cannot read")
+                    # **`all` over EVERY reason AND EVERY committing control.**
+                    # Every reason this act puts on the wire must be gated on
+                    # EVERY control that can commit the act — never picking
+                    # one flattering reason or one flattering control while a
+                    # second control commits without the gate (#1193).
+                    failures = []
+                    for r in sorted(sent):
+                        for ctrl in controls:
+                            bad = _control_ungated(ctrl, r)
+                            if bad:
+                                failures.append(
+                                    f"reason {r!r} on {ctrl['label']!r} "
+                                    f"— ungated: {bad}")
+                    self.assertEqual(
+                        failures, [],
                         f"{panel}::{name} posts {sorted(sent)} as its "
-                        "reason and at least one of those is NOT gated: "
-                        "ungated reasons "
-                        f"{sorted(r for r, v in passes.items() if not v)}. "
-                        "Nothing that arms a control in this act is armed "
-                        "only when that reason is visible. Arming "
-                        "conditions seen: "
-                        + (" | ".join(
-                            f"{expr!r} — ungated: {ungated(tree, sorted(sent)[0])}"
-                            for expr, tree in edges) or "(none at all)")
-                        + ". The server refuses a reason with no visible "
-                        "character. A predicate applied to some OTHER "
+                        "reason and at least one committing control is NOT "
+                        "gated: " + " | ".join(failures)
+                        + ". Every control that can commit this act must arm "
+                        "only when every posted reason is visible (and no "
+                        "hold component prop or gate binding may be "
+                        "reassigned). The server refuses a reason with no "
+                        "visible character. A predicate applied to some OTHER "
                         "binding, or sitting beside an unguarded `||`, or "
-                        "reachable only down one arm of a ternary, is not a "
-                        "gate — it is a control that arms where the server "
-                        "refuses, which is the drift this whole module "
-                        "exists for")
+                        "reachable only down one arm of a ternary, or bypassed "
+                        "by a second control, is not a gate — it is a control "
+                        "that arms where the server refuses, which is the "
+                        "drift this whole module exists for")
             # Require evidence from each panel in the acting-panel census.
             with self.subTest(panel=panel):
                 self.assertTrue(
@@ -742,6 +1839,17 @@ class ConsoleGateParser(unittest.TestCase):
             source = source.replace(old, new)
         with patch(f"{__name__}._panel_source",
                    side_effect=lambda name: source if name == panel else read_panel(name)):
+            self.run_arming_check()
+
+    def check_single_panel_edits(self, panel, *edits):
+        """Drive the same arming check scoped to `panel` for large mutation
+        matrices so each subtest parses only the mutated panel."""
+        source = _panel_source(panel)
+        for old, new in edits:
+            self.assertEqual(source.count(old), 1)
+            source = source.replace(old, new)
+        with (patch(f"{__name__}.acting_panels", return_value=[panel]),
+              patch(f"{__name__}._panel_source", return_value=source)):
             self.run_arming_check()
 
     def run_arming_check(self):
@@ -845,6 +1953,312 @@ class ConsoleGateParser(unittest.TestCase):
         self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={reason}")))
         with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
             self.check_edits("Holds.tsx", *edits, (prop, prop.replace("ready={ready}", "reason={label}")))
+
+    def test_hold_prop_reassignment_in_all_forms_is_refused(self):
+        """Regression suite for #1192: any assignment, compound assignment,
+        destructuring write, loop target, nested-scope write, or default value
+        on a hold component's prop refuses certification."""
+        anchor = (
+            "  const [holding, setHolding] = useState(false)\n"
+            "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+        )
+        mutations = {
+            "direct =": "  ready = true\n",
+            "logical ||=": "  ready ||= label !== ''\n",
+            "logical &&=": "  ready &&= label !== ''\n",
+            "nullish ??=": "  ready ??= true\n",
+            "shorthand destructuring": "  ;({ ready } = { ready: label !== '' })\n",
+            "aliased destructuring": "  ;({ ok: ready } = { ok: true })\n",
+            "array destructuring": "  ;[ready] = [true]\n",
+            "for-of loop target": "  for (ready of [true]) {}\n",
+            "conditional block": "  if (label !== '') { ready = true }\n",
+            "nested IIFE closure": "  ;(() => { ready = true })()\n",
+            "nested helper arrow": "  const arm = () => { ready = true }; arm()\n",
+        }
+        for name, stmt in mutations.items():
+            with self.subTest(name):
+                with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                    self.check_single_panel_edits("Holds.tsx", (anchor, stmt + anchor))
+
+        with self.subTest("default prop value ready = true"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("  { ready, label, small, weightId, onCommit, children }:\n",
+                     "  { ready = true, label, small, weightId, onCommit, children }:\n"),
+                )
+
+        with self.subTest("inline JSX assignment in disabled"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("        disabled={!ready}\n        aria-describedby={weightId}",
+                     "        disabled={!(ready ||= label !== '')}\n        aria-describedby={weightId}"),
+                )
+
+        with self.subTest("reassigned reason prop inside HoldToSign"):
+            prop = "      <HoldToSign\n        ready={ready}\n        label={label}"
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("  { ready, label, small, weightId, onCommit, children }:\n"
+                     "  { ready: boolean; label: string; small: string; weightId: string\n",
+                     "  { reason, label, small, weightId, onCommit, children }:\n"
+                     "  { reason: string; label: string; small: string; weightId: string\n"),
+                    (anchor, "  reason ||= label\n" + anchor),
+                    ("    if (!ready || timer.current !== null) return\n",
+                     "    if (!hasVisibleCharacter(reason) || timer.current !== null) return\n"),
+                    ("        disabled={!ready}\n        aria-describedby={weightId}",
+                     "        disabled={!hasVisibleCharacter(reason)}\n        aria-describedby={weightId}"),
+                    ("  const ready = hasVisibleCharacter(reason) && !sending\n", ""),
+                    (prop, prop.replace("ready={ready}", "reason={reason}")),
+                )
+
+    def test_non_destructured_props_mutation_and_reassigned_bindings_are_refused(self):
+        """Regression suite for #1192: `props.ready = true`, `props['ready'] = true`,
+        derived mutable `let` gates, and reassigned `reason` bindings in the act."""
+        hold_head = (
+            "function HoldToSign(\n"
+            "  { ready, label, small, weightId, onCommit, children }:\n"
+            "  { ready: boolean; label: string; small: string; weightId: string\n"
+            "    onCommit: () => void; children: React.ReactNode },\n"
+            ") {\n"
+        )
+        for name, mutate in (
+            ("props.ready = true", "  props.ready = true\n"),
+            ("props['ready'] = true", "  props['ready'] = true\n"),
+        ):
+            with self.subTest(name):
+                with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                    self.check_single_panel_edits(
+                        "Holds.tsx",
+                        (hold_head,
+                         "function HoldToSign(\n"
+                         "  props: { ready: boolean; label: string; small: string; weightId: string\n"
+                         "    onCommit: () => void; children: React.ReactNode },\n"
+                         ") {\n" + mutate
+                         + "  const { label, small, weightId, onCommit, children } = props\n"),
+                        ("    if (!ready || timer.current !== null) return\n",
+                         "    if (!props.ready || timer.current !== null) return\n"),
+                        ("        disabled={!ready}\n        aria-describedby={weightId}",
+                         "        disabled={!props.ready}\n        aria-describedby={weightId}"),
+                    )
+
+        with self.subTest("derived mutable let gate inside HoldToSign"):
+            anchor = (
+                "  const [holding, setHolding] = useState(false)\n"
+                "  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)\n"
+            )
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    (anchor, "  let armed = ready\n  armed ||= label !== ''\n" + anchor),
+                    ("        disabled={!ready}\n        aria-describedby={weightId}",
+                     "        disabled={!armed}\n        aria-describedby={weightId}"),
+                )
+
+        with self.subTest("reassigned reason state binding in act"):
+            draft = "  const [reason, setReason] = useDraft(`readmit:${q.quarantine_id}`)\n"
+            gate = "  const ready = hasVisibleCharacter(reason) && !sending\n"
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    (draft, draft.replace("const [reason", "let [reason")),
+                    (gate,
+                     "  const orig = reason\n"
+                     "  reason = 'visible'\n"
+                     + gate
+                     + "  reason = orig\n"),
+                )
+
+    def test_second_control_committing_without_gate_is_refused(self):
+        """Regression suite for #1193: every control, event handler, form,
+        wrapper, ref, or effect that can commit an act must be gated."""
+        btn_end = (
+            '          <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+            '        </button>\n'
+        )
+        start_fn = (
+            "  function start() {\n"
+            "    if (!ready || timer.current !== null) return\n"
+            "    setHolding(true)\n"
+            "    timer.current = setTimeout(commit, HOLD_MS)\n"
+            "  }\n"
+        )
+        cases = {
+            "button disabled={sending} onClick={commit}": (
+                (btn_end, btn_end + '        <button type="button" disabled={sending} onClick={commit}>Now</button>\n'),
+            ),
+            "button no disabled onClick={commit}": (
+                (btn_end, btn_end + '        <button type="button" onClick={commit}>Now</button>\n'),
+            ),
+            "button onClick={() => commit()}": (
+                (btn_end, btn_end + '        <button type="button" onClick={() => { void commit() }}>Now</button>\n'),
+            ),
+            "button onClick={readmit} directly": (
+                (btn_end, btn_end + '        <button type="button" onClick={() => { void readmit() }}>Now</button>\n'),
+            ),
+            "button onPointerDown={commit}": (
+                (btn_end, btn_end + '        <button type="button" onPointerDown={commit}>Now</button>\n'),
+            ),
+            "button onKeyDown={() => commit()}": (
+                (btn_end, btn_end + '        <button type="button" onKeyDown={() => { void commit() }}>Now</button>\n'),
+            ),
+            "button onKeyUp={() => commit()}": (
+                (btn_end, btn_end + '        <button type="button" onKeyUp={() => { void commit() }}>Now</button>\n'),
+            ),
+            "non-disableable div with disabled={!ready} onClick={commit}": (
+                (btn_end, btn_end + '        <div role="button" disabled={!ready} onClick={commit}>Now</div>\n'),
+            ),
+            "form onSubmit invoking commit": (
+                (btn_end, btn_end + '        <form onSubmit={(e) => { e.preventDefault(); void commit() }}><button type="submit" disabled={!ready}>Go</button></form>\n'),
+            ),
+            "input type=submit onClick={commit}": (
+                (btn_end, btn_end + '        <input type="submit" value="Now" onClick={commit} />\n'),
+            ),
+            "local helper function calling readmit": (
+                (start_fn, start_fn + "  function bypass() { void readmit() }\n"),
+                (btn_end, btn_end + '        <button type="button" onClick={bypass}>Now</button>\n'),
+            ),
+            "ref-indirected commit callback": (
+                (start_fn, start_fn + "  const runRef = useRef(commit)\n  runRef.current = commit\n"),
+                (btn_end, btn_end + '        <button type="button" onClick={() => { void runRef.current() }}>Now</button>\n'),
+            ),
+            "shorthand object box containing commit": (
+                (start_fn, start_fn + "  const box = { commit }\n"),
+                (btn_end, btn_end + '        <button type="button" onClick={box.commit}>Now</button>\n'),
+            ),
+            "mixed reason payload and commit object box": (
+                (start_fn, start_fn + "  const box = { reason, go: commit }\n"),
+                (btn_end, btn_end + '        <button type="button" onClick={box.go}>Now</button>\n'),
+            ),
+            "bracket-access window['fetch'] directly": (
+                (btn_end, btn_end + '        <button type="button" onClick={() => { void window["fetch"](route, { method: "POST", body: JSON.stringify({ reason }) }) }}>Now</button>\n'),
+            ),
+            "second button hidden inside inline map": (
+                (btn_end, btn_end + '        {[1].map((i) => <button key={i} type="button" onClick={commit}>Now</button>)}\n'),
+            ),
+            "useEffect committing on state toggle": (
+                (start_fn, start_fn + "  const [go, setGo] = useState(false)\n  useEffect(() => { if (go) void commit() }, [go])\n"),
+                (btn_end, btn_end + '        <button type="button" onClick={() => setGo(true)}>Now</button>\n'),
+            ),
+            "shadowed useCallback invoking commit during render": (
+                (start_fn, start_fn + "  const fake = () => { const useCallback = (fn: () => void) => { fn(); return fn }; useCallback(commit) }\n  fake()\n"),
+            ),
+            "callback ref attaching click listener": (
+                (btn_end, btn_end + '        <button type="button" disabled={!ready} ref={(el) => { el?.addEventListener("click", commit) }}>Ref</button>\n'),
+            ),
+            "JSX spread overriding disabled": (
+                ("          disabled={!ready}\n", "          disabled={!ready}\n          {...{ disabled: false }}\n"),
+            ),
+        }
+        for name, edits in cases.items():
+            with self.subTest(name):
+                with self.assertRaises((AssertionError, ValueError)):
+                    self.check_single_panel_edits("Quarantine.tsx", *edits)
+
+    def test_second_hold_or_custom_component_without_gate_is_refused(self):
+        """Regression suite for #1193 on component boundaries: second ungated
+        `<HoldToSign>`, ungated button inside `HoldToSign`, custom wrapper
+        component, and unstable/unreadable component receiving `onCommit`."""
+        hold_close = "      </HoldToSign>\n"
+        with self.subTest("second HoldToSign with ready={true}"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    (hold_close, hold_close
+                     + '      <HoldToSign ready={true} label={label} small={small} weightId={id} onCommit={commit}><span /></HoldToSign>\n'),
+                )
+
+        with self.subTest("second HoldToSign with ready={!sending}"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    (hold_close, hold_close
+                     + '      <HoldToSign ready={!sending} label={label} small={small} weightId={id} onCommit={commit}><span /></HoldToSign>\n'),
+                )
+
+        with self.subTest("second HoldToSign that IS gated on ready passes"):
+            self.check_single_panel_edits(
+                "Holds.tsx",
+                (hold_close, hold_close
+                 + '      <HoldToSign ready={ready} label={label} small={small} weightId={id} onCommit={commit}><span /></HoldToSign>\n'),
+            )
+
+        with self.subTest("second ungated button inside HoldToSign itself"):
+            hold_btn_end = (
+                '        <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+                '      </button>\n'
+            )
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    (hold_btn_end, hold_btn_end
+                     + '      <button type="button" onClick={onCommit}>Skip hold</button>\n'),
+                )
+
+        with self.subTest("custom same-file component passed onCommit={commit}"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("function ReleaseAct(\n",
+                     "function QuickCommit({ onCommit }: { onCommit: () => void }) {\n"
+                     "  return <button type=\"button\" onClick={onCommit}>Go</button>\n"
+                     "}\n\nfunction ReleaseAct(\n"),
+                    (hold_close, hold_close + "      <QuickCommit onCommit={commit} />\n"),
+                )
+
+        with self.subTest("unstable let component passed onCommit={commit}"):
+            with self.assertRaisesRegex(AssertionError, "ReleaseAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Holds.tsx",
+                    ("function ReleaseAct(\n",
+                     "let QuickCommit = ({ onCommit }: { onCommit: () => void }) => {\n"
+                     "  return <button type=\"button\" onClick={onCommit}>Go</button>\n"
+                     "}\n\nfunction ReleaseAct(\n"),
+                    (hold_close, hold_close + "      <QuickCommit onCommit={commit} />\n"),
+                )
+
+    def test_confirm_step_and_disabled_gate_weakening_are_refused(self):
+        """Regression suite for #1193 on two-step confirm controls and
+        handler-only guards: `RecordRequests.tsx`'s Confirm step fails if its
+        runtime guard or initial-false state or opener gate is weakened, and
+        weakening `disabled={!ready}` to `disabled={sending}` on an always-
+        mounted button is still refused even when `start()` checks `ready`."""
+        with self.subTest("removing confirm() ready guard in RecordRequests"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    ("    if (!ready || inFlight.current) return\n",
+                     "    if (inFlight.current) return\n"),
+                )
+
+        with self.subTest("initializing confirming to true in RecordRequests"):
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    ("  const [confirming, setConfirming] = useState(false)\n",
+                     "  const [confirming, setConfirming] = useState(true)\n"),
+                )
+
+        with self.subTest("adding ungated opener button for confirm step in RecordRequests"):
+            hold_end = (
+                '      <span className="holdring" data-safety-motion aria-hidden="true" />\n'
+                '    </button>\n'
+            )
+            with self.assertRaisesRegex(AssertionError, "PassAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "RecordRequests.tsx",
+                    (hold_end, hold_end + '    <button type="button" onClick={openStep}>Open</button>\n'),
+                )
+
+        with self.subTest("weakening disabled={!ready} to disabled={sending} on Quarantine"):
+            with self.assertRaisesRegex(AssertionError, "ReadmitAct.*is NOT gated"):
+                self.check_single_panel_edits(
+                    "Quarantine.tsx",
+                    ("          disabled={!ready}\n",
+                     "          disabled={sending}\n"),
+                )
 
 
 class Acts(unittest.TestCase):
