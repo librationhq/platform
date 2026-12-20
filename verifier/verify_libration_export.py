@@ -218,7 +218,9 @@ def shown(k):
         return repr(k)
     try:
         name = tk.__name__
-    except Exception:
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except BaseException:
         name = None
     safe = (
         name

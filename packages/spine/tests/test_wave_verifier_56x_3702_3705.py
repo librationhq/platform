@@ -864,5 +864,241 @@ class TestIssue3705SurrogatePathsDynamicIntLimitGuardedTypeName(_Wave56XBase):
                 self.assertNotIn("\n", err_st)
 
 
+class TestWave56XBoundaryKillers(_Wave56XBase):
+    """Groups A-G boundary & edge-case killers across both verifiers."""
+
+    def test_group_a_shown_base_exception_and_name_length_and_non_ascii(self):
+        """Group A: P2-1 BaseException subclass (while propagating KeyboardInterrupt/
+        SystemExit), exact 64 vs 65 ASCII identifier length, and non-ASCII identifier."""
+        class CustomBaseBoom(BaseException):
+            pass
+
+        class BaseBoomMeta(type):
+            @property
+            def __name__(cls):
+                raise CustomBaseBoom("hostile BaseException")
+
+        class BaseBoomObj(metaclass=BaseBoomMeta):
+            pass
+
+        class SysExitMeta(type):
+            @property
+            def __name__(cls):
+                raise SystemExit(7)
+
+        class SysExitObj(metaclass=SysExitMeta):
+            pass
+
+        name64 = "A" * 64
+        name65 = "A" * 65
+        non_ascii_ident = "caf\u00e9"
+        self.assertTrue(non_ascii_ident.isidentifier())
+
+        class Len64Meta(type):
+            @property
+            def __name__(cls):
+                return name64
+
+        class Len64Obj(metaclass=Len64Meta):
+            pass
+
+        class Len65Meta(type):
+            @property
+            def __name__(cls):
+                return name65
+
+        class Len65Obj(metaclass=Len65Meta):
+            pass
+
+        class NonAsciiMeta(type):
+            @property
+            def __name__(cls):
+                return non_ascii_ident
+
+        class NonAsciiObj(metaclass=NonAsciiMeta):
+            pass
+
+        # P2-1: custom BaseException caught cleanly -> "<object>"
+        self.assertEqual(in_tree._shown(BaseBoomObj()), "<object>")
+        self.assertEqual(standalone.shown(BaseBoomObj()), "<object>")
+        # SystemExit must still propagate
+        with self.assertRaises(SystemExit):
+            in_tree._shown(SysExitObj())
+        with self.assertRaises(SystemExit):
+            standalone.shown(SysExitObj())
+        # 64-char ASCII identifier accepted; 65-char and non-ASCII rejected
+        self.assertEqual(in_tree._shown(Len64Obj()), f"<{name64}>")
+        self.assertEqual(standalone.shown(Len64Obj()), f"<{name64}>")
+        self.assertEqual(in_tree._shown(Len65Obj()), "<object>")
+        self.assertEqual(standalone.shown(Len65Obj()), "<object>")
+        self.assertEqual(in_tree._shown(NonAsciiObj()), "<object>")
+        self.assertEqual(standalone.shown(NonAsciiObj()), "<object>")
+
+    def test_group_b_int_str_defect_limit_zero_exact_14000_bit_boundary(self):
+        """Group B: limit=0 admits (1<<14000)-1 (14000 bits) and refuses 1<<14000 (14001 bits)."""
+        orig = sys.get_int_max_str_digits()
+        try:
+            sys.set_int_max_str_digits(0)
+            at_cap = (1 << 14_000) - 1
+            over_cap = 1 << 14_000
+            self.assertEqual(at_cap.bit_length(), 14_000)
+            self.assertEqual(over_cap.bit_length(), 14_001)
+            for mod in (in_tree, standalone):
+                self.assertIsNone(mod._int_str_defect(at_cap))
+                self.assertIsNone(mod._int_str_defect(-at_cap))
+                self.assertIsNotNone(mod._int_str_defect(over_cap))
+                self.assertIsNotNone(mod._int_str_defect(-over_cap))
+        finally:
+            sys.set_int_max_str_digits(orig)
+
+    def test_group_c_str_json_bytes_exact_escaping_and_cap_boundary(self):
+        """Group C: _str_json_bytes matches json.dumps for quotes/backslashes/
+        control/non-ASCII chars and exact MAX_BYTES boundaries."""
+        samples = (
+            "",
+            'a"b\\c""\\\\',
+            "\x01",
+            '\x01"\\\n\t\r\x1f',
+            "\u00e9",
+            "\U0001f600\U0001f601",
+            "x" * 70_000 + "\x01" + "y" * 100,
+        )
+        for s in samples:
+            expected = len(json.dumps(s, ensure_ascii=True))
+            self.assertEqual(in_tree._str_json_bytes(s), expected)
+            self.assertEqual(standalone._str_json_bytes(s), expected)
+
+        cap = in_tree.MAX_BYTES
+        self.assertEqual(cap, standalone.MAX_BYTES)
+        exact_ascii = "a" * (cap - 2)
+        over_ascii = "a" * (cap - 1)
+        over_quotes = '"' * (cap // 2)  # 2 + cap bytes -> cap + 2 > cap
+        for mod in (in_tree, standalone):
+            self.assertEqual(mod._str_json_bytes(exact_ascii), cap)
+            self.assertGreater(mod._str_json_bytes(over_ascii), cap)
+            self.assertGreater(mod._str_json_bytes(over_quotes), cap)
+
+    def test_group_d_flat_bytes_and_int_dag_bombs(self):
+        """Group D: flat shared bytes list and int DAG bombs refused fast in both verifiers."""
+        flat_bytes = [b"x" * 50_000] * 1000  # 50 MB, 1001 nodes
+        big_int = 10**4000 - 1               # 4000 digits (~4000 bytes), valid int
+        int_dag: object = big_int
+        for _ in range(14):                  # 2**14 * 4000 = 65.5 MB, 32767 nodes
+            int_dag = [int_dag, int_dag]
+
+        for label, bomb, allow_b in (
+            ("flat_bytes_50mb", flat_bytes, True),
+            ("int_dag_65mb", int_dag, False),
+        ):
+            for mod_name, mod in (("in_tree", in_tree), ("standalone", standalone)):
+                with self.subTest(bomb=label, mod=mod_name):
+                    t0 = time.monotonic()
+                    mat, err = mod._materialize_exact(bomb, allow_bytes=allow_b)
+                    dt_ms = (time.monotonic() - t0) * 1000.0
+                    self.assertIsNone(mat)
+                    self.assertIsNotNone(err)
+                    self.assertIn("bytes", err)
+                    self.assertLess(dt_ms, 100.0)
+
+    def test_group_e_top_level_scalar_str_and_bytes_cap(self):
+        """Group E: top-level str and bytes scalars obey exact MAX_BYTES cap."""
+        cap = in_tree.MAX_BYTES
+        str_ok = "a" * (cap - 2)
+        str_over = "a" * (cap - 1)
+        bytes_ok = b"z" * cap
+        bytes_over = b"z" * (cap + 1)
+        for mod_name, mod in (("in_tree", in_tree), ("standalone", standalone)):
+            with self.subTest(mod=mod_name):
+                m1, e1 = mod._materialize_exact(str_ok)
+                self.assertEqual(m1, str_ok)
+                self.assertIsNone(e1)
+                m2, e2 = mod._materialize_exact(str_over)
+                self.assertIsNone(m2)
+                self.assertIn("bytes", e2)
+
+                m3, e3 = mod._materialize_exact(bytes_ok, allow_bytes=True)
+                self.assertEqual(m3, bytes_ok)
+                self.assertIsNone(e3)
+                m4, e4 = mod._materialize_exact(bytes_over, allow_bytes=True)
+                self.assertIsNone(m4)
+                self.assertIn("bytes", e4)
+
+    def test_group_f_tuple_dag_comma_boundaries_and_hostile_class_prop_key(self):
+        """Group F: tuple DAG bomb, exact comma byte boundaries, and dict key
+        with @property __class__ (spoofing str or raising) rejected cleanly."""
+        cap = in_tree.MAX_BYTES
+        tup_dag: object = "A" * 50_000
+        for _ in range(10):
+            tup_dag = (tup_dag, tup_dag)  # 51.2 MB
+
+        # Exact list comma boundary: ["<n1>","<n2>"] -> 2 + 1 + (n1+2) + (n2+2) = n1+n2+7
+        half = (cap - 7) // 2
+        rem = cap - 7 - half
+        list_at_cap = ["a" * half, "b" * rem]
+        list_over_cap = ["a" * half, "b" * (rem + 1)]
+
+        # Exact dict boundary: {"k":"<n>"} -> 2 + 3 + 1 + (n+2) = n + 8
+        dict_at_cap = {"k": "a" * (cap - 8)}
+        dict_over_cap = {"k": "a" * (cap - 7)}
+
+        # Hostile dict keys with @property __class__
+        class FakeStrClassKey:
+            @property
+            def __class__(self):
+                return str
+
+        class BoomClassKey:
+            @property
+            def __class__(self):
+                raise RuntimeError("boom __class__")
+
+        for mod_name, mod in (("in_tree", in_tree), ("standalone", standalone)):
+            with self.subTest(mod=mod_name):
+                t0 = time.monotonic()
+                mt, et = mod._materialize_exact(tup_dag)
+                self.assertIsNone(mt)
+                self.assertIn("bytes", et)
+                self.assertLess((time.monotonic() - t0) * 1000.0, 100.0)
+
+                ml_ok, el_ok = mod._materialize_exact(list_at_cap)
+                self.assertIsNotNone(ml_ok)
+                self.assertIsNone(el_ok)
+                ml_bad, el_bad = mod._materialize_exact(list_over_cap)
+                self.assertIsNone(ml_bad)
+                self.assertIn("bytes", el_bad)
+
+                md_ok, ed_ok = mod._materialize_exact(dict_at_cap)
+                self.assertIsNotNone(md_ok)
+                self.assertIsNone(ed_ok)
+                md_bad, ed_bad = mod._materialize_exact(dict_over_cap)
+                self.assertIsNone(md_bad)
+                self.assertIn("bytes", ed_bad)
+
+                for bad_key in (FakeStrClassKey(), BoomClassKey()):
+                    mk, ek = mod._materialize_exact({bad_key: "v"})
+                    self.assertIsNone(mk)
+                    self.assertIsNotNone(ek)
+
+    def test_group_g_standalone_signed_imprint_surrogate_and_cli_ca_edge_cases(self):
+        """Group G: signed_imprint() rejects surrogate openssl/tp; CLI main()
+        handles ENAMETOOLONG --ca and empty --ca cleanly with exit 2."""
+        self.assertEqual(standalone.signed_imprint("\ud800", "/tmp/x"), (False, ""))
+        self.assertEqual(standalone.signed_imprint(self.openssl, "\ud800"), (False, ""))
+
+        honest = self._honest_bundle()
+        honest_path = self._next_path()
+        _write_json_bundle(honest, honest_path)
+
+        too_long_ca = "/tmp/" + ("a" * 10_000)
+        for label, bad_ca in (("enametoolong", too_long_ca), ("empty_ca", "")):
+            with self.subTest(ca=label):
+                rc, out = _run_standalone_main([
+                    honest_path, "--ca", bad_ca, "--openssl", self.openssl,
+                ])
+                self.assertEqual(rc, 2, out)
+                self.assertTrue(out.startswith("UNUSABLE:"), out)
+                self.assertEqual(len(out.splitlines()), 1, out)
+
+
 if __name__ == "__main__":
     unittest.main()
