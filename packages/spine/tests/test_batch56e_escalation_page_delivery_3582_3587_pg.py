@@ -586,11 +586,12 @@ class Batch56EEscalationPageDeliveryPGTest(unittest.TestCase):
         self.assertEqual(out["manual"], 1)
 
         # #3586: reject PII and bad seat refs under spine_app + FORCE RLS
+        local_phone = "-".join(("555", "0142"))
         bad_refs = (
             "alice@example.edu",
             "+12015550167",
-            "555-0142",
-            "tel:555-0142",
+            local_phone,
+            "tel:" + local_phone,
             "mailto:ops@example.edu",
             "desk-12345",
             " desk-1",

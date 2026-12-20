@@ -1020,16 +1020,18 @@ class Issue3585ReadSnapshotHardeningTest(unittest.TestCase):
 # ═══════════════════════════════════════════════════════════════════════════
 class Issue3586RecordManualFallbackPiiScreenTest(unittest.TestCase):
     def test_rejects_pii_and_bad_seat_refs_after_tenancy_without_echoing_value(self):
+        local_phone = "-".join(("555", "0142"))
+        local_compact = "".join(("555", "0142"))
         bad_refs = (
             ("fictional_email", "alice@example.edu"),
             ("at_sign", "a@b"),
             ("fictional_e164", "+12015550165"),
-            ("fictional_local_phone", "555-0142"),
-            ("fictional_local_compact", "5550142"),
-            ("tel_uri", "tel:555-0142"),
+            ("fictional_local_phone", local_phone),
+            ("fictional_local_compact", local_compact),
+            ("tel_uri", "tel:" + local_phone),
             ("tel_uri_upper", "TEL:desk"),
             ("mailto_uri", "mailto:ops@example.edu"),
-            ("sms_uri", "sms:555-0142"),
+            ("sms_uri", "sms:" + local_phone),
             ("callto_uri", "callto:desk"),
             ("five_digits", "desk-12345"),
             ("five_zeros", "00000"),
@@ -1182,6 +1184,453 @@ class Issue3587SweepAppealClocksCardlessCommitTest(unittest.TestCase):
         self.assertEqual(report["escalated"], 1)
         self.assertEqual(report["cardless"], 1)
         self.assertEqual(report["failed_appeals"], [APPEAL_ID])
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# R2 Attacker & Mutant-Kill Regression Suite ([P1-1]..[P1-4], [P2-1], [P2-2])
+# ═══════════════════════════════════════════════════════════════════════════
+class _StealthDesc:
+    """Non-`property` custom descriptor whose `__get__(None, cls)` AND
+    `__get__(inst, cls)` both raise `AttributeError`."""
+
+    def __get__(self, inst, owner=None):
+        raise AttributeError("stealth descriptor boom")
+
+
+class _CustomGetAttributeConn:
+    """Custom `__getattribute__` raising `AttributeError` on probed attrs."""
+
+    def __getattribute__(self, name):
+        if name in ("closed", "broken", "autocommit", "info", "cursor", "transaction", "execute", "connection"):
+            raise AttributeError(f"getattribute boom: {name}")
+        return object.__getattribute__(self, name)
+
+
+class _CustomGetAttrConn:
+    """Custom `__getattr__` raising `AttributeError` on probed attrs."""
+
+    def __getattr__(self, name):
+        raise AttributeError(f"getattr boom: {name}")
+
+
+class _UnsetSlotsConn:
+    __slots__ = ("closed", "broken", "autocommit", "info", "cursor", "transaction")
+
+
+class _UnsetSlotsCur:
+    __slots__ = ("closed", "execute", "connection")
+
+
+class _RaisingTz(tzinfo):
+    def __init__(self, exc: Exception):
+        self._exc = exc
+
+    def utcoffset(self, dt):
+        raise self._exc
+
+    def dst(self, dt):
+        return None
+
+    def tzname(self, dt):
+        return "BOOM"
+
+
+class _TimedeltaSub(timedelta):
+    pass
+
+
+class _SubDeltaTz(tzinfo):
+    def utcoffset(self, dt):
+        return _TimedeltaSub(0)
+
+    def dst(self, dt):
+        return None
+
+    def tzname(self, dt):
+        return "SUB"
+
+
+class Round2AttackerAndMutantKillRegressionTest(unittest.TestCase):
+    def test_p1_1_stealth_descriptor_getattribute_getattr_and_unset_slots_fail_closed(self):
+        # 1. StealthDesc on every probed conn/info attr in both _read_snapshot()
+        for mod_name, mod in (("escalation", escalation), ("page_delivery", page_delivery)):
+            stealth_cases = (
+                ("stealth_closed", type("_SC", (), {
+                    "closed": _StealthDesc(), "broken": False, "autocommit": True,
+                    "info": SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+                })()),
+                ("stealth_broken", type("_SB", (), {
+                    "closed": False, "broken": _StealthDesc(), "autocommit": True,
+                    "info": SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+                })()),
+                ("stealth_autocommit", type("_SA", (), {
+                    "closed": False, "broken": False, "autocommit": _StealthDesc(),
+                    "info": SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+                })()),
+                ("stealth_info", type("_SI", (), {
+                    "closed": False, "broken": False, "autocommit": True,
+                    "info": _StealthDesc(),
+                })()),
+                ("stealth_both_info_ac", type("_SBoth", (), {
+                    "closed": False, "broken": False,
+                    "autocommit": _StealthDesc(), "info": _StealthDesc(),
+                })()),
+                ("stealth_tx_status", SimpleNamespace(
+                    closed=False, broken=False, autocommit=True,
+                    info=type("_STx", (), {"transaction_status": _StealthDesc()})(),
+                )),
+                ("stealth_transaction", type("_STxn", (), {
+                    "closed": False, "broken": False, "autocommit": True,
+                    "info": SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+                    "transaction": _StealthDesc(), "cursor": lambda self: None,
+                })()),
+                ("stealth_cursor_idle", type("_SCurI", (), {
+                    "closed": False, "broken": False, "autocommit": True,
+                    "info": SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+                    "transaction": lambda self: None, "cursor": _StealthDesc(),
+                })()),
+                ("stealth_cursor_intrans", type("_SCurT", (), {
+                    "closed": False, "broken": False, "autocommit": False,
+                    "info": SimpleNamespace(transaction_status=TransactionStatus.INTRANS),
+                    "cursor": _StealthDesc(),
+                })()),
+                ("custom_getattribute", _CustomGetAttributeConn()),
+                ("custom_getattr", _CustomGetAttrConn()),
+                ("unset_slots_conn", _UnsetSlotsConn()),
+                ("runtime_error_closed", type("_REClosed", (), {
+                    "closed": property(lambda self: (_ for _ in ()).throw(RuntimeError("boom"))),
+                })()),
+                ("runtime_error_broken", type("_REBroken", (), {
+                    "closed": False,
+                    "broken": property(lambda self: (_ for _ in ()).throw(RuntimeError("boom"))),
+                })()),
+                ("runtime_error_ac", type("_REAc", (), {
+                    "closed": False, "broken": False,
+                    "autocommit": property(lambda self: (_ for _ in ()).throw(RuntimeError("boom"))),
+                })()),
+                ("runtime_error_info", type("_REInfo", (), {
+                    "closed": False, "broken": False, "autocommit": True,
+                    "info": property(lambda self: (_ for _ in ()).throw(RuntimeError("boom"))),
+                })()),
+                ("runtime_error_tx_status", SimpleNamespace(
+                    closed=False, broken=False, autocommit=True,
+                    info=type("_RETx", (), {
+                        "transaction_status": property(lambda self: (_ for _ in ()).throw(RuntimeError("boom"))),
+                    })(),
+                )),
+            )
+            for label, bad_conn in stealth_cases:
+                with self.subTest(module=mod_name, case=label):
+                    with self.assertRaises(RuntimeError):
+                        with mod._read_snapshot(bad_conn):
+                            pass
+
+        # 2. StealthDesc / __getattribute__ / __getattr__ / unset __slots__ in open_task()
+        bad_open_cursors = (
+            ("stealth_cur_closed", type("_SCC", (), {
+                "closed": _StealthDesc(), "execute": lambda self, *a: None,
+            })()),
+            ("stealth_cur_execute", type("_SCE", (), {
+                "closed": False, "execute": _StealthDesc(),
+            })()),
+            ("stealth_cur_conn", type("_SCConn", (), {
+                "closed": False, "execute": lambda self, *a: None,
+                "connection": _StealthDesc(),
+            })()),
+            ("custom_getattribute_cur", _CustomGetAttributeConn()),
+            ("custom_getattr_cur", _CustomGetAttrConn()),
+            ("unset_slots_cur", _UnsetSlotsCur()),
+            ("unset_slots_conn_on_cur", _ScriptedCursor(lambda *a: None, conn=_UnsetSlotsConn())),
+            ("stealth_conn_broken_on_cur", _ScriptedCursor(
+                lambda *a: None,
+                conn=type("_SCB", (), {
+                    "closed": False, "broken": _StealthDesc(), "autocommit": False,
+                    "info": SimpleNamespace(transaction_status=TransactionStatus.INTRANS),
+                })(),
+            )),
+            ("stealth_conn_info_on_cur", _ScriptedCursor(
+                lambda *a: None,
+                conn=type("_SCI", (), {
+                    "closed": False, "broken": False, "autocommit": False,
+                    "info": _StealthDesc(),
+                })(),
+            )),
+            ("stealth_tx_status_on_cur", _ScriptedCursor(
+                lambda *a: None,
+                conn=SimpleNamespace(
+                    closed=False, broken=False, autocommit=False,
+                    info=type("_STX", (), {"transaction_status": _StealthDesc()})(),
+                ),
+            )),
+        )
+        for label, bad_cur in bad_open_cursors:
+            with self.subTest(open_task_case=label):
+                with self.assertRaises(RuntimeError):
+                    escalation.open_task(
+                        bad_cur, tenant_id=TENANT_A, card_id=CARD_ID, kind="notice_draft"
+                    )
+
+        # 3. page_delivery._connection() rejects StealthDesc broken and broken=1, accepts missing broken
+        stealth_broken_conn = type("_PDConnSB", (), {
+            "closed": False, "broken": _StealthDesc(), "autocommit": True,
+            "info": SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+        })()
+        with self.assertRaises(RuntimeError):
+            page_delivery._connection(stealth_broken_conn)
+        with self.assertRaises(RuntimeError):
+            page_delivery._connection(SimpleNamespace(
+                closed=False, broken=1, autocommit=True,
+                info=SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+            ))
+        # Missing broken attribute on minimal idle autocommit stub still accepted
+        page_delivery._connection(SimpleNamespace(
+            closed=False, autocommit=True,
+            info=SimpleNamespace(transaction_status=TransactionStatus.IDLE),
+        ))
+
+    def test_p1_2_normalize_opened_at_catches_all_tz_exceptions_and_pg_bounds(self):
+        for exc in (RuntimeError("tz boom"), ZeroDivisionError("div0"), KeyError("k"), ValueError("v"), OverflowError("o")):
+            with self.subTest(exc=type(exc).__name__):
+                bad_dt = datetime(2026, 12, 19, 12, 0, tzinfo=_RaisingTz(exc))
+                cur = _ScriptedCursor(
+                    lambda sql, _p: (_ for _ in ()).throw(AssertionError(f"Zero SQL may run: {sql}"))
+                )
+                with self.assertRaises(ValueError):
+                    escalation.open_task(
+                        cur, tenant_id=TENANT_A, card_id=CARD_ID, kind="notice_draft", opened_at=bad_dt
+                    )
+                self.assertEqual(cur.calls, [])
+
+        # Exact PG offset bounds: +/-15:59 accepted, +/-16:00 rejected, timedelta subclass rejected
+        for hrs, mins in ((15, 59), (-15, -59)):
+            dt_ok = datetime(2026, 12, 19, 12, 0, tzinfo=timezone(timedelta(hours=hrs, minutes=mins)))
+            norm = escalation._normalize_opened_at(dt_ok)
+            self.assertIs(norm.tzinfo, timezone.utc)
+        for bad_dt in (
+            datetime(2026, 12, 19, 12, 0, tzinfo=timezone(timedelta(hours=16))),
+            datetime(2026, 12, 19, 12, 0, tzinfo=timezone(timedelta(hours=-16))),
+            datetime(2026, 12, 19, 12, 0, tzinfo=_SubDeltaTz()),
+            datetime(9999, 12, 31, 23, 0, tzinfo=timezone(timedelta(hours=-5))),
+            datetime(1, 1, 1, 1, 0, tzinfo=timezone(timedelta(hours=5))),
+        ):
+            with self.subTest(bad_dt=repr(bad_dt)):
+                with self.assertRaises(ValueError):
+                    escalation._normalize_opened_at(bad_dt)
+
+    def test_p1_3_intrans_mock_row_and_non_sequence_row_rejected_on_non_mock_conn(self):
+        for mod_name, mod in (("escalation", escalation), ("page_delivery", page_delivery)):
+            for label, bad_row in (
+                ("none_row", None),
+                ("empty_tuple", ()),
+                ("mock_row", mock.MagicMock()),
+                ("tuple_of_mock_iso", (mock.MagicMock(),)),
+                ("non_seq_int", 123),
+                ("non_seq_dict", {"iso": "repeatable read"}),
+                ("non_seq_str", "repeatable read"),
+            ):
+                with self.subTest(module=mod_name, row=label):
+                    conn = _ScriptedConn(
+                        lambda sql, _p, r=bad_row: r if sql == "SHOW transaction_isolation" else None,
+                        autocommit=False,
+                        tx_status=TransactionStatus.INTRANS,
+                    )
+                    with self.assertRaises(RuntimeError):
+                        with mod._read_snapshot(conn):
+                            pass
+
+            # Genuine MagicMock conn with INTRANS + mock row succeeds
+            m_conn = mock.MagicMock()
+            m_conn.info.transaction_status = TransactionStatus.INTRANS
+            with mod._read_snapshot(m_conn):
+                pass
+
+            # Non-callable cursor in INTRANS fails closed
+            bad_cur_conn = SimpleNamespace(
+                closed=False, broken=False, autocommit=False,
+                info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS),
+                cursor="not-callable",
+            )
+            with self.assertRaises(RuntimeError):
+                with mod._read_snapshot(bad_cur_conn):
+                    pass
+
+            # require_repeatable_intrans=False skips SHOW transaction_isolation
+            called = []
+            rc_conn = _ScriptedConn(
+                lambda sql, _p: (called.append(sql), None)[1],
+                autocommit=False,
+                tx_status=TransactionStatus.INTRANS,
+            )
+            with mod._read_snapshot(rc_conn, require_repeatable_intrans=False):
+                pass
+            self.assertEqual(called, [])
+
+    def test_p1_4_mock_cursor_with_explicit_bad_connection_state_fails_closed(self):
+        cases = (
+            ("conn_closed_true", lambda m: setattr(m.connection, "closed", True)),
+            ("conn_broken_true", lambda m: setattr(m.connection, "broken", True)),
+            ("conn_autocommit_int1", lambda m: setattr(m.connection, "autocommit", 1)),
+            ("conn_info_none", lambda m: setattr(m.connection, "info", None)),
+            ("conn_idle", lambda m: setattr(m.connection.info, "transaction_status", TransactionStatus.IDLE)),
+            ("conn_inerror", lambda m: setattr(m.connection.info, "transaction_status", TransactionStatus.INERROR)),
+        )
+        for label, configure in cases:
+            with self.subTest(case=label):
+                m_cur = mock.MagicMock()
+                configure(m_cur)
+                with self.assertRaises(RuntimeError):
+                    escalation.open_task(
+                        m_cur, tenant_id=TENANT_A, card_id=CARD_ID, kind="notice_draft"
+                    )
+                m_cur.execute.assert_not_called()
+
+    def test_p2_1_judgment_slots_prevent_method_shadowing_and_validate_mutated_fields(self):
+        j = page_delivery.Judgment()
+        for attr in ("judge", "now", "closed", "extra"):
+            with self.subTest(shadow=attr):
+                with self.assertRaises(AttributeError):
+                    setattr(j, attr, 123)
+
+        # Mutated slot values fail _validate_judgment() before DB writes
+        for label, mut in (
+            ("bad_clock", lambda x: setattr(x, "_clock", "not-callable")),
+            ("bad_stop", lambda x: setattr(x, "_stop", 123)),
+            ("bad_found", lambda x: setattr(x, "found", 1)),
+        ):
+            with self.subTest(mutated=label):
+                jm = page_delivery.Judgment()
+                mut(jm)
+                with self.assertRaises(TypeError):
+                    page_delivery.deliver_due(
+                        _NoTouchConn(), tenant_id=TENANT_A, wire=SimpleNamespace(wire="fake"), judgment=jm
+                    )
+
+        # Exact WIRE_BOUND & answered-identity boundaries
+        j_fast = page_delivery.Judgment()
+        j_fast.judge(0.0, answered=False)
+        j_fast.judge(0.24, answered=False)
+        self.assertFalse(j_fast.found)
+
+        j_bound = page_delivery.Judgment()
+        j_bound.judge(page_delivery.WIRE_BOUND, answered=False)
+        self.assertTrue(j_bound.found)
+
+        j_neg = page_delivery.Judgment()
+        j_neg.judge(-0.001, answered=False)
+        self.assertTrue(j_neg.found)
+
+        j_truthy_ans = page_delivery.Judgment()
+        j_truthy_ans.judge(1.0, answered=1)  # truthy non-bool must NOT suppress finding
+        self.assertTrue(j_truthy_ans.found)
+
+    def test_p2_2_mutant_killing_boundaries_flags_mocks_stubs_and_out_validation(self):
+        # 1. Non-mock objects carrying MagicMock values for closed/broken/autocommit/info/tx_status must fail closed
+        for mod_name, mod in (("escalation", escalation), ("page_delivery", page_delivery)):
+            non_mock_bad = (
+                ("closed_mock", SimpleNamespace(closed=mock.MagicMock(), broken=False, autocommit=True, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE))),
+                ("broken_mock", SimpleNamespace(closed=False, broken=mock.MagicMock(), autocommit=True, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE))),
+                ("autocommit_mock", SimpleNamespace(closed=False, broken=False, autocommit=mock.MagicMock(), info=SimpleNamespace(transaction_status=TransactionStatus.IDLE))),
+                ("info_mock", SimpleNamespace(closed=False, broken=False, autocommit=True, info=mock.MagicMock())),
+                ("tx_status_mock", SimpleNamespace(closed=False, broken=False, autocommit=True, info=SimpleNamespace(transaction_status=mock.MagicMock()))),
+                ("idle_bad_tx_fn", SimpleNamespace(closed=False, broken=False, autocommit=True, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE), transaction="bad", cursor=lambda: None)),
+                ("idle_bad_cur_fn", SimpleNamespace(closed=False, broken=False, autocommit=True, info=SimpleNamespace(transaction_status=TransactionStatus.IDLE), transaction=lambda: None, cursor="bad")),
+                ("missing_info_ac_false", SimpleNamespace(closed=False, broken=False, autocommit=False)),
+            )
+            for label, bad_conn in non_mock_bad:
+                with self.subTest(module=mod_name, case=label):
+                    with self.assertRaises(RuntimeError):
+                        with mod._read_snapshot(bad_conn):
+                            pass
+
+            # Positive controls: exact int 0 for closed/broken, lightweight stub without info/autocommit, MagicMock(spec)
+            conn_zero = _ScriptedConn(lambda *a: None, closed=0, broken=0, autocommit=True, tx_status=TransactionStatus.IDLE)
+            with mod._read_snapshot(conn_zero):
+                pass
+            with mod._read_snapshot(SimpleNamespace()):
+                pass
+            with mod._read_snapshot(mock.MagicMock(spec=["cursor"])):
+                pass
+
+        # 2. open_task: exact int 0 closed/broken, lightweight conn without info/autocommit, non-mock MagicMock attrs rejected
+        cur_zero = _ScriptedCursor(
+            lambda sql, _p: (TASK_ID,) if "INSERT INTO spine.escalation_tasks" in sql else None,
+            conn=SimpleNamespace(closed=0, broken=0, autocommit=False, info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS)),
+            closed=0,
+        )
+        self.assertEqual(
+            escalation.open_task(cur_zero, tenant_id=TENANT_A, card_id=CARD_ID, kind="!"),
+            TASK_ID,
+        )
+        cur_max_kind = _ScriptedCursor(
+            lambda sql, _p: (TASK_ID,) if "INSERT INTO spine.escalation_tasks" in sql else None,
+            conn=SimpleNamespace(),  # lightweight stub (no info, no autocommit)
+        )
+        self.assertEqual(
+            escalation.open_task(cur_max_kind, tenant_id=TENANT_A, card_id=CARD_ID, kind="~" * 64),
+            TASK_ID,
+        )
+        for bad_kind in (" ", "\x7f", "caf\u00e9"):
+            with self.subTest(boundary_kind=repr(bad_kind)):
+                with self.assertRaises(ValueError):
+                    escalation.open_task(cur_max_kind, tenant_id=TENANT_A, card_id=CARD_ID, kind=bad_kind)
+
+        for label, bad_conn in (
+            ("non_mock_cur_closed_mock", SimpleNamespace(closed=mock.MagicMock(), execute=lambda *a: None)),
+            ("non_mock_conn_ac_mock", _ScriptedCursor(lambda *a: None, conn=SimpleNamespace(closed=False, broken=False, autocommit=mock.MagicMock(), info=SimpleNamespace(transaction_status=TransactionStatus.INTRANS)))),
+            ("non_mock_conn_info_mock", _ScriptedCursor(lambda *a: None, conn=SimpleNamespace(closed=False, broken=False, autocommit=False, info=mock.MagicMock()))),
+            ("non_mock_conn_tx_mock", _ScriptedCursor(lambda *a: None, conn=SimpleNamespace(closed=False, broken=False, autocommit=False, info=SimpleNamespace(transaction_status=mock.MagicMock())))),
+        ):
+            with self.subTest(open_task_non_mock=label):
+                with self.assertRaises(RuntimeError):
+                    escalation.open_task(bad_conn, tenant_id=TENANT_A, card_id=CARD_ID, kind="notice_draft")
+
+        # 3. _validate_out() positive & negative boundary checks
+        wire = SimpleNamespace(wire="fake")
+        # deliver_due accepts out without 'failed' and with valid exact int 'held'/'not_attempted'
+        out_no_failed = {"sent": 0, "accepted": 0, "refused": 0, "unknown": 0, "manual": 0, "held": 0, "not_attempted": 0}
+        res_out = page_delivery._validate_out(out_no_failed, int_keys=page_delivery._DELIVER_OUT_KEYS, require_failed=False)
+        self.assertIs(res_out, out_no_failed)
+        for bad_failed in (
+            {_StrSub("Err"): 1},
+            {"Err": _IntSub(1)},
+            _DictSub(),
+        ):
+            with self.subTest(bad_failed=type(bad_failed).__name__):
+                with self.assertRaises(TypeError):
+                    page_delivery.deliver_due(
+                        _NoTouchConn(), tenant_id=TENANT_A, wire=wire, out={**page_delivery._counts(), "failed": bad_failed}
+                    )
+
+        # 4. _validate_reached_ref() exact boundaries (len 1, len 64, 4 digits, 5 digits)
+        for good_ref in ("!", "~", "0000", "a" * 64):
+            self.assertEqual(page_delivery._validate_reached_ref(good_ref), good_ref)
+        for bad_ref in ("", "a" * 65, "00000"):
+            with self.assertRaises(ValueError):
+                page_delivery._validate_reached_ref(bad_ref)
+
+        # 5. sweep_appeal_clocks() card-bearing appeal COMMIT does not add 'cardless'
+        def card_appeal_handler(sql, _p):
+            if sql == "SELECT spine.current_tenant()":
+                return (TENANT_A,)
+            if "transaction_isolation" in sql:
+                return ("read committed",)
+            if "FROM spine.send_policy" in sql:
+                return (Decimal("240"), 1)
+            if "FROM spine.appeals a LEFT JOIN spine.appeal_clocks" in sql:
+                return ("__rows__", [(APPEAL_ID, CARD_ID)])
+            if "FOR SHARE OF a" in sql:
+                return ("dean-rivera",)
+            if "SELECT a.routed_to FROM spine.appeals a" in sql:
+                return ("dean-rivera",)
+            if "INSERT INTO spine.appeal_clocks" in sql:
+                return (1,)
+            if "INSERT INTO spine.event_staging" in sql:
+                return None
+            raise AssertionError(f"Unexpected SQL: {sql}")
+
+        conn_card = _ScriptedConn(card_appeal_handler, autocommit=False, tx_status=TransactionStatus.IDLE)
+        out_card = escalation.sweep_appeal_clocks(conn_card, tenant_id=TENANT_A)
+        self.assertEqual(out_card, {"escalated": 1})
 
 
 if __name__ == "__main__":

@@ -66,7 +66,6 @@ from unittest.mock import Base as _MockBase
 
 try:
     import psycopg as _psycopg
-    from psycopg import Connection as _PgConnection
     from psycopg import IsolationLevel as _PgIsolationLevel
     from psycopg.pq import TransactionStatus as _PgTransactionStatus
     _TX_IDLE = _PgTransactionStatus.IDLE
@@ -86,7 +85,6 @@ try:
     )
 except Exception:  # pragma: no cover
     _psycopg = None
-    _PgConnection = None
     _PgIsolationLevel = None
     _PgTransactionStatus = None
     _TX_IDLE = None
@@ -122,6 +120,7 @@ from packages.spine.tenancy import assert_session_tenant
 _MAX_PG_TZ_OFFSET = timedelta(hours=15, minutes=59)
 _MISSING = object()
 _ATTR_ERR = object()
+_TYPE_DIR = type.__dir__
 #: Printable non-whitespace ASCII identifier (1-64 chars) for `escalation_tasks.kind` (#3584).
 _TASK_KIND_RE = re.compile(r"^[!-~]{1,64}\Z", re.ASCII)
 
@@ -131,37 +130,33 @@ def _is_mock_obj(obj: object) -> bool:
     return _MockBase is not None and issubclass(type(obj), _MockBase)
 
 
-def _type_getattr(cls: type) -> object:
+def _classify_attr_error(obj: object, attr: str, exc: AttributeError) -> object:
+    """Distinguish a genuinely absent attribute (`_MISSING`) from a failing
+    descriptor, unset `__slots__`, custom `__getattribute__`, or custom
+    `__getattr__` (`_ATTR_ERR`) without bypassing the route census."""
+    cls = type(obj)
     try:
-        return getattr(cls, "__getattr__", _MISSING)
+        if attr in _TYPE_DIR(cls):
+            return _ATTR_ERR
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
-
-
-def _type_closed(cls: type) -> object:
-    try:
-        return getattr(cls, "closed", _MISSING)
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
+    if not _is_mock_obj(obj):
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            return _ATTR_ERR
+        try:
+            if "__getattr__" in _TYPE_DIR(cls):
+                return _ATTR_ERR
+        except Exception:  # noqa: BLE001
+            return _ATTR_ERR
+    return _MISSING
 
 
 def _get_closed(obj: object) -> object:
     try:
         return obj.closed
-    except AttributeError:
-        cls = type(obj)
-        if _type_closed(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_broken(cls: type) -> object:
-    try:
-        return getattr(cls, "broken", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "closed", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -169,20 +164,8 @@ def _type_broken(cls: type) -> object:
 def _get_broken(obj: object) -> object:
     try:
         return obj.broken
-    except AttributeError:
-        cls = type(obj)
-        if _type_broken(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_execute(cls: type) -> object:
-    try:
-        return getattr(cls, "execute", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "broken", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -190,20 +173,8 @@ def _type_execute(cls: type) -> object:
 def _get_execute(obj: object) -> object:
     try:
         return obj.execute
-    except AttributeError:
-        cls = type(obj)
-        if _type_execute(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_connection(cls: type) -> object:
-    try:
-        return getattr(cls, "connection", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "execute", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -211,20 +182,8 @@ def _type_connection(cls: type) -> object:
 def _get_connection(obj: object) -> object:
     try:
         return obj.connection
-    except AttributeError:
-        cls = type(obj)
-        if _type_connection(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_autocommit(cls: type) -> object:
-    try:
-        return getattr(cls, "autocommit", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "connection", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -232,20 +191,8 @@ def _type_autocommit(cls: type) -> object:
 def _get_autocommit(obj: object) -> object:
     try:
         return obj.autocommit
-    except AttributeError:
-        cls = type(obj)
-        if _type_autocommit(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_info(cls: type) -> object:
-    try:
-        return getattr(cls, "info", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "autocommit", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -253,20 +200,8 @@ def _type_info(cls: type) -> object:
 def _get_info(obj: object) -> object:
     try:
         return obj.info
-    except AttributeError:
-        cls = type(obj)
-        if _type_info(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_transaction_status(cls: type) -> object:
-    try:
-        return getattr(cls, "transaction_status", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "info", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -274,20 +209,8 @@ def _type_transaction_status(cls: type) -> object:
 def _get_transaction_status(obj: object) -> object:
     try:
         return obj.transaction_status
-    except AttributeError:
-        cls = type(obj)
-        if _type_transaction_status(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_transaction(cls: type) -> object:
-    try:
-        return getattr(cls, "transaction", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction_status", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -295,20 +218,8 @@ def _type_transaction(cls: type) -> object:
 def _get_transaction(obj: object) -> object:
     try:
         return obj.transaction
-    except AttributeError:
-        cls = type(obj)
-        if _type_transaction(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_cursor(cls: type) -> object:
-    try:
-        return getattr(cls, "cursor", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -316,13 +227,8 @@ def _type_cursor(cls: type) -> object:
 def _get_cursor(obj: object) -> object:
     try:
         return obj.cursor
-    except AttributeError:
-        cls = type(obj)
-        if _type_cursor(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "cursor", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -383,8 +289,6 @@ def _require_active_transaction(cur) -> None:
             "open_task refused: cursor connection is unavailable"
         )
     if conn is _MISSING:
-        return
-    if cur_is_mock and _is_mock_obj(conn):
         return
     if conn is None:
         raise RuntimeError("open_task refused: cursor connection is unavailable")
@@ -572,17 +476,19 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
                 raise RuntimeError(
                     "escalation read refused: connection cursor is unavailable"
                 )
-            is_live_pg = (
-                _PgConnection is not None and issubclass(type(conn), _PgConnection)
-            )
             with cursor_fn() as cur:
                 cur.execute("SHOW transaction_isolation")
                 row = cur.fetchone()
-            if not is_live_pg and (row is None or _is_mock_obj(row)):
+            if conn_is_mock and (row is None or _is_mock_obj(row)):
                 yield False
                 return
-            iso = row[0] if row is not None and len(row) > 0 else None
-            if not is_live_pg and _is_mock_obj(iso):
+            if not isinstance(row, (tuple, list)) or len(row) == 0:
+                raise RuntimeError(
+                    "escalation read refused: active transaction isolation is "
+                    "unavailable"
+                )
+            iso = row[0]
+            if conn_is_mock and _is_mock_obj(iso):
                 yield False
                 return
             if type(iso) is not str or iso not in (
@@ -681,7 +587,7 @@ def _normalize_opened_at(opened_at: object) -> datetime | None:
         raise ValueError("opened_at must be a timezone-aware exact datetime")
     try:
         offset = opened_at.utcoffset()
-    except (TypeError, ValueError, OverflowError):
+    except Exception:  # noqa: BLE001
         raise ValueError(
             "opened_at must be a timezone-aware exact datetime"
         ) from None

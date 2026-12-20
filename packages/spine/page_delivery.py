@@ -176,6 +176,7 @@ _TX_STATUS_NAMES: tuple[tuple[object, str], ...] = (
 
 _MISSING = object()
 _ATTR_ERR = object()
+_TYPE_DIR = type.__dir__
 _SEAT_REF_RE = re.compile(r"^[!-~]{1,64}\Z", re.ASCII)
 _SEAT_REF_MAX_DIGITS = 4
 _ESCALATE_OUT_KEYS = ("escalated", "manual")
@@ -189,37 +190,33 @@ def _is_mock_obj(obj: object) -> bool:
     return _MockBase is not None and issubclass(type(obj), _MockBase)
 
 
-def _type_getattr(cls: type) -> object:
+def _classify_attr_error(obj: object, attr: str, exc: AttributeError) -> object:
+    """Distinguish a genuinely absent attribute (`_MISSING`) from a failing
+    descriptor, unset `__slots__`, custom `__getattribute__`, or custom
+    `__getattr__` (`_ATTR_ERR`) without bypassing the route census."""
+    cls = type(obj)
     try:
-        return getattr(cls, "__getattr__", _MISSING)
+        if attr in _TYPE_DIR(cls):
+            return _ATTR_ERR
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
-
-
-def _type_closed(cls: type) -> object:
-    try:
-        return getattr(cls, "closed", _MISSING)
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
+    if not _is_mock_obj(obj):
+        tb = exc.__traceback__
+        if tb is not None and tb.tb_next is not None:
+            return _ATTR_ERR
+        try:
+            if "__getattr__" in _TYPE_DIR(cls):
+                return _ATTR_ERR
+        except Exception:  # noqa: BLE001
+            return _ATTR_ERR
+    return _MISSING
 
 
 def _get_closed(obj: object) -> object:
     try:
         return obj.closed
-    except AttributeError:
-        cls = type(obj)
-        if _type_closed(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_broken(cls: type) -> object:
-    try:
-        return getattr(cls, "broken", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "closed", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -227,20 +224,8 @@ def _type_broken(cls: type) -> object:
 def _get_broken(obj: object) -> object:
     try:
         return obj.broken
-    except AttributeError:
-        cls = type(obj)
-        if _type_broken(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_autocommit(cls: type) -> object:
-    try:
-        return getattr(cls, "autocommit", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "broken", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -248,20 +233,8 @@ def _type_autocommit(cls: type) -> object:
 def _get_autocommit(obj: object) -> object:
     try:
         return obj.autocommit
-    except AttributeError:
-        cls = type(obj)
-        if _type_autocommit(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_info(cls: type) -> object:
-    try:
-        return getattr(cls, "info", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "autocommit", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -269,20 +242,8 @@ def _type_info(cls: type) -> object:
 def _get_info(obj: object) -> object:
     try:
         return obj.info
-    except AttributeError:
-        cls = type(obj)
-        if _type_info(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_transaction_status(cls: type) -> object:
-    try:
-        return getattr(cls, "transaction_status", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "info", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -290,20 +251,8 @@ def _type_transaction_status(cls: type) -> object:
 def _get_transaction_status(obj: object) -> object:
     try:
         return obj.transaction_status
-    except AttributeError:
-        cls = type(obj)
-        if _type_transaction_status(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_transaction(cls: type) -> object:
-    try:
-        return getattr(cls, "transaction", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction_status", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -311,20 +260,8 @@ def _type_transaction(cls: type) -> object:
 def _get_transaction(obj: object) -> object:
     try:
         return obj.transaction
-    except AttributeError:
-        cls = type(obj)
-        if _type_transaction(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
-    except Exception:  # noqa: BLE001
-        return _ATTR_ERR
-
-
-def _type_cursor(cls: type) -> object:
-    try:
-        return getattr(cls, "cursor", _MISSING)
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "transaction", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -332,13 +269,8 @@ def _type_cursor(cls: type) -> object:
 def _get_cursor(obj: object) -> object:
     try:
         return obj.cursor
-    except AttributeError:
-        cls = type(obj)
-        if _type_cursor(cls) is not _MISSING:
-            return _ATTR_ERR
-        if not _is_mock_obj(obj) and _type_getattr(cls) is not _MISSING:
-            return _ATTR_ERR
-        return _MISSING
+    except AttributeError as exc:
+        return _classify_attr_error(obj, "cursor", exc)
     except Exception:  # noqa: BLE001
         return _ATTR_ERR
 
@@ -485,15 +417,19 @@ def _read_snapshot(conn, *, require_repeatable_intrans: bool = True):
                 raise RuntimeError(
                     "page delivery read refused: connection cursor is unavailable"
                 )
-            is_live_pg = issubclass(type(conn), psycopg.Connection)
             with cursor_fn() as cur:
                 cur.execute("SHOW transaction_isolation")
                 row = cur.fetchone()
-            if not is_live_pg and (row is None or _is_mock_obj(row)):
+            if conn_is_mock and (row is None or _is_mock_obj(row)):
                 yield
                 return
-            iso = row[0] if row is not None and len(row) > 0 else None
-            if not is_live_pg and _is_mock_obj(iso):
+            if not isinstance(row, (tuple, list)) or len(row) == 0:
+                raise RuntimeError(
+                    "page delivery read refused: active transaction isolation is "
+                    "unavailable"
+                )
+            iso = row[0]
+            if conn_is_mock and _is_mock_obj(iso):
                 yield
                 return
             if type(iso) is not str or iso not in (
@@ -618,6 +554,8 @@ class Judgment:
     default; `worker.beat` hands in its send budget's clock); `stop` is the
     worker's stop flag, or None. Kept by nothing past the beat."""
 
+    __slots__ = ("_clock", "_stop", "found")
+
     def __init__(self, *, clock=time.monotonic, stop=None):
         if not callable(clock):
             raise TypeError(
@@ -669,7 +607,10 @@ def _validate_judgment(judgment) -> Judgment:
     found = getattr(judgment, "found", _MISSING)
     if (not callable(clock)
             or (stop is not None and not callable(stop))
-            or type(found) is not bool):
+            or type(found) is not bool
+            or not callable(getattr(judgment, "closed", None))
+            or not callable(getattr(judgment, "now", None))
+            or not callable(getattr(judgment, "judge", None))):
         raise TypeError("judgment is not an initialized Judgment instance")
     return judgment
 

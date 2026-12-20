@@ -810,6 +810,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
                 def handler(sql, _p):
                     if sql == "SELECT spine.current_tenant()":
                         return (TENANT_A,)
+                    if sql == "SHOW transaction_isolation":
+                        return ("repeatable read",)
                     if "SELECT EXISTS" in sql:
                         return (False,)
                     return ("__rows__", [])
@@ -876,6 +878,8 @@ class Issue3291TransactionHygieneTest(unittest.TestCase):
         def stale_handler(sql, _p):
             if sql == "SELECT spine.current_tenant()":
                 return (TENANT_A,)
+            if sql == "SHOW transaction_isolation":
+                return ("repeatable read",)
             if "FROM spine.send_policy" in sql:
                 return ({"urgent_minutes": 30, "routine_minutes": 240, "minutes": 240},)
             if "FROM spine.notices n JOIN spine.cards c" in sql:
