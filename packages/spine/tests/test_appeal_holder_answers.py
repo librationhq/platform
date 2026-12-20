@@ -1651,17 +1651,18 @@ class Races(_Campus):
         self._refused(self._take(OPS, aid), 403, "contested", OKAFOR, False)
 
     # (issue #813, Founder Ruling B4: ~~@unittest.expectedFailure~~ and the
-    # mark's two lines below removed: `open_appeal` seals `contested_at_open`
-    # on `appeal.opened`, so `ops-lead` stays contested even if `resolved_at`
-    # is later dated after her contest opened)
+    # mark's two lines below removed: `open_appeal` seals
+    # `contested_row_acts_at_open` on `appeal.opened`, so `ops-lead` stays
+    # contested even if `resolved_at` is later dated after her contest opened)
     def test_L6_a_clock_answer_dated_ahead_whose_moment_has_passed_frees_its_seat(self):  # noqa: E501
         """Cured under Founder Ruling B4 (`#813`). A row-only act carries only
         its moment, and no sequence of the record's own. ops-lead answers her
         card's clock before she contests; `open_appeal` sees ops-lead contested
-        and seals `contested_at_open` on `appeal.opened`. Even if the row's
-        moment, written by a clock that ran ahead, falls after her contest
-        opened and the clock has since passed it (FIXTURE: the row re-dated
-        just after her contest), ops-lead stays contested and is refused.
+        and seals `contested_row_acts_at_open` on `appeal.opened`. Even if the
+        row's moment, written by a clock that ran ahead, falls after her
+        contest opened and the clock has since passed it (FIXTURE: the row
+        re-dated just after her contest), ops-lead stays contested and is
+        refused.
         """
         from packages.spine import escalation
         self._on_call(OPS)

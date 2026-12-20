@@ -51,12 +51,18 @@ FIXED_PROVENANCE = {
 class _FakeCursor:
     """Minimal cursor capturing writes and answering `appeal.open_appeal` reads."""
 
-    def __init__(self, conn, *, can_engage: bool, held_now: bool):
+    def __init__(self, conn, *, can_engage: bool, held_now: bool,
+                 overlay: str | None = None):
         self.connection = conn
         self._can_engage = can_engage
         self._held_now = held_now
+        self._overlay = (
+            overlay if overlay is not None
+            else ("none" if can_engage else ("engaged" if held_now else "handoff_confirmed"))
+        )
         self._last = None
         self._all = []
+        self.executed = []
         self.card_updates = []
         self.appeals_inserted = []
         self.staged = []
@@ -68,6 +74,7 @@ class _FakeCursor:
         return False
 
     def execute(self, sql, params=None):
+        self.executed.append(sql)
         self._last = None
         self._all = []
         if "spine.current_tenant()" in sql:
@@ -81,9 +88,14 @@ class _FakeCursor:
         elif "FROM spine.reports r" in sql and "r.verification_tier" in sql:
             self._last = (ORIG_CARD, "unverified")
         elif "FROM spine.cards" in sql and "FOR NO KEY UPDATE" in sql:
-            self._last = (self._can_engage, self._held_now)
+            if "overlay = 'none'" in sql and self._overlay != "none":
+                self._last = None
+            else:
+                self._last = (self._can_engage, self._held_now)
         elif "FROM spine.cards" in sql and "FOR KEY SHARE" in sql:
             self._last = (1,)
+        elif "FROM spine.cards" in sql and "FOR SHARE" in sql:
+            self._last = (self._held_now,)
         elif "FROM spine.reports" in sql and "FOR SHARE" in sql:
             self._last = (1,)
             self._all = [(1,)]
@@ -91,8 +103,8 @@ class _FakeCursor:
             self._last = (False, None)
         elif sql.startswith("UPDATE spine.cards SET overlay = 'engaged'"):
             self.card_updates.append((sql, params))
-        elif sql.startswith("WITH contested AS"):
-            self._last = (ONCALL_SEAT,)
+        elif "contested AS (" in sql:
+            self._last = (ONCALL_SEAT, [], [])
         elif sql.startswith("INSERT INTO spine.appeals"):
             chosen_id = params[0] or FALLBACK_APPEAL
             self.appeals_inserted.append({
@@ -120,8 +132,11 @@ class _FakeCursor:
 
 
 class _FakeConn:
-    def __init__(self, *, can_engage: bool, held_now: bool):
-        self.cur = _FakeCursor(self, can_engage=can_engage, held_now=held_now)
+    def __init__(self, *, can_engage: bool, held_now: bool,
+                 overlay: str | None = None):
+        self.cur = _FakeCursor(
+            self, can_engage=can_engage, held_now=held_now, overlay=overlay,
+        )
 
     @contextlib.contextmanager
     def transaction(self):
@@ -183,6 +198,18 @@ class RepeatAlarm678ReconciliationTest(unittest.TestCase):
 
         self.assertEqual(conn.cur.card_updates, [],
                          "released card must not be mutated in place under DD-009")
+        # P2-4 / P1-1: released (`handoff_confirmed`) card missed `overlay = 'none'
+        # FOR NO KEY UPDATE` and took `FOR SHARE` on `spine.cards` strictly BEFORE
+        # `spine.reports FOR SHARE` (serializing against `confirm_handoff`).
+        card_share_i = next(
+            i for i, q in enumerate(conn.cur.executed)
+            if "FROM spine.cards" in q and "FOR SHARE" in q
+        )
+        rep_share_i = next(
+            i for i, q in enumerate(conn.cur.executed)
+            if "FROM spine.reports" in q and "FOR SHARE" in q
+        )
+        self.assertLess(card_share_i, rep_share_i, conn.cur.executed)
         self.assertEqual(len(born_calls), 1,
                          "new alarm on released card must call _born_emergency once")
         self.assertEqual(born_calls[0][0], TENANT)
@@ -234,6 +261,15 @@ class RepeatAlarm678ReconciliationTest(unittest.TestCase):
         self.assertEqual(len(live_conn.cur.card_updates), 1)
         self.assertIn(appeal._CAN_ENGAGE, live_conn.cur.card_updates[0][0])
         self.assertIsNone(out_live["emergency"])
+        live_card_share_i = next(
+            i for i, q in enumerate(live_conn.cur.executed)
+            if "FROM spine.cards" in q and "FOR SHARE" in q
+        )
+        live_rep_share_i = next(
+            i for i, q in enumerate(live_conn.cur.executed)
+            if "FROM spine.reports" in q and "FOR SHARE" in q
+        )
+        self.assertLess(live_card_share_i, live_rep_share_i, live_conn.cur.executed)
 
     def test_overlay_predicates_and_0127_single_card_uniqueness_align(self):
         self.assertIn("overlay = 'none'", appeal._CAN_ENGAGE)

@@ -838,9 +838,10 @@ class RoundThree(base._Campus):
                             f"holder: {r.text}")
 
     # (issue #813, Founder Ruling B4: ~~@unittest.expectedFailure~~ and the
-    # mark's two lines below removed: `open_appeal` snapshots already-contested
-    # seats on `appeal.opened`, so `dean-rivera` stays contested after the
-    # clock passes the 0143-dragged moment)
+    # mark's two lines below removed: `open_appeal` snapshots clock-ahead
+    # staged acts by `staging_id` on `appeal.opened` and joins them back
+    # through `staging_quarantine`, so `dean-rivera` stays contested after
+    # the clock passes the 0143-dragged moment)
     def test_K13_a_staged_moment_ahead_that_the_clock_then_passes_frees_the_seat_that_answered_her_first_contest(self):  # noqa: E501
         """Cured under Founder Ruling B4 (`#813`). One row of her first contest
         is staged twenty seconds ahead. dean-rivera takes that contest over and
@@ -849,10 +850,10 @@ class RoundThree(base._Campus):
         second contest; the worker's fold seals only what is due (#482, slice
         W), so his acts wait. Her second contest is opened while the moment is
         still ahead, so routing skips dean-rivera and `open_appeal` seals
-        `contested_at_open` on `appeal.opened`. Once the clock passes the
-        moment and the fold seals his acts AFTER her second contest,
-        dean-rivera remains contested and can neither take over nor answer her
-        second contest.
+        `contested_clock_ahead_staging_ids` on `appeal.opened` (joined back
+        through `staging_quarantine`). Once the clock passes the moment and
+        the fold seals his acts AFTER her second contest, dean-rivera remains
+        contested and can neither take over nor answer her second contest.
         """
         self._on_call(OPS)
         mine = self._report("k13-passed")
