@@ -83,6 +83,12 @@ def _thaw_threshold_value(value, _depth: int = 0):
     return value
 
 
+def _thaw_thresholds_mapping(value) -> dict:
+    if type(value) is MappingProxyType or isinstance(value, dict):
+        return _thaw_threshold_value(value)
+    raise ValueError("thresholds must be a dict or MappingProxyType")
+
+
 @dataclass(frozen=True)
 class Recipient:
     """A person the assessment reaches, and the whole reason why.
@@ -527,14 +533,7 @@ def resolve_people(cur, *, tenant_id: str, card_id: str, expansion,
         # here would silently seal an assessment with no bounds
         # recorded, which is the exact defect §5.6 names. Direct access
         # fails at the mistake instead of at the immutable row.
-        thresholds=(
-            _thaw_threshold_value(expansion.thresholds)
-            if (type(expansion.thresholds) is MappingProxyType
-                or isinstance(expansion.thresholds, dict))
-            else {
-                k: _thaw_threshold_value(v, 1)
-                for k, v in dict(expansion.thresholds).items()
-            }))
+        thresholds=_thaw_thresholds_mapping(expansion.thresholds))
 
 
 def union_declared_dependencies(cur, *, tenant_id: str, card_id: str,
@@ -1191,15 +1190,7 @@ def seal_assessment(conn, *, audience: Audience, criteria_version: str,
     # below is of the LAW's names, not of the implementation's — a new
     # threshold consumed by a step arrives here without an edit, while a
     # threshold the LAW names and nobody supplies is refused.
-    thresholds = (
-        _thaw_threshold_value(audience.thresholds)
-        if (type(audience.thresholds) is MappingProxyType
-            or isinstance(audience.thresholds, dict))
-        else {
-            k: _thaw_threshold_value(v, 1)
-            for k, v in dict(audience.thresholds).items()
-        }
-    )
+    thresholds = _thaw_thresholds_mapping(audience.thresholds)
     # **THE TYPED FIELD WINS, AND A CURE OF MINE HAD IT BACKWARDS.**
     # A door found the comment here promising "adds only what it alone
     # knows" while the code called `update()`, and I switched to

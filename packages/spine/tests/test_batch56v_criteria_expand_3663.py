@@ -40,7 +40,7 @@ import json
 import pathlib
 import re
 import sys
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
 import unittest
 import uuid
 
@@ -146,6 +146,8 @@ _BAD_IDENTIFIERS = (
     ("leading_braille_blank", "\u2800valid-id"),
     ("trailing_hangul_filler", "valid-id\u3164"),
     ("embedded_lrm", "valid\u200eid"),
+    ("embedded_nbsp", "valid\u00a0id"),
+    ("embedded_ideographic_space", "valid\u3000id"),
 )
 
 
@@ -932,30 +934,53 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
                 },
             )
 
-        # NonDictMap inside MappingProxyType in Audience.thresholds raises ValueError.
-        nondict_aud = people_mod.Audience(
-            recipients=deduped.recipients,
-            people=deduped.people,
-            freshness_threshold_seconds=deduped.freshness_threshold_seconds,
-            tenant_id=TENANT_A,
-            card_id=CARD_A,
-            release_id=RELEASE,
-            ontology_release=ONTOLOGY,
-            rules_applied=exp.rules_applied,
-            thresholds=MappingProxyType(
-                _NonDictMapNoCopy({"depth_bound": 2})
-            ),  # type: ignore[arg-type]
+        # NonDictMap / CopySelfDict inside MappingProxyType and bare NonDictMap
+        # in Audience.thresholds / Expansion.thresholds raise ValueError.
+        bad_people_thresholds = (
+            ("proxy_nondict_no_copy", MappingProxyType(_NonDictMapNoCopy({"depth_bound": 2}))),
+            ("proxy_copy_self_dict", MappingProxyType(_CopySelfDict({"depth_bound": 2}))),
+            ("bare_nondict_no_copy", _NonDictMapNoCopy({"depth_bound": 2})),
         )
-        with self.assertRaises(ValueError):
-            people_mod.seal_assessment(
-                conn,
-                audience=nondict_aud,
-                criteria_version="criteria/v1",
-                registry_thresholds={
-                    "magnitude_seeds": people_mod.NO_MAGNITUDE_SEEDS,
-                    "doubt_expansion_ceiling": people_mod.NO_DOUBT_EXPANSION_CEILING,
-                },
-            )
+        for label, bad_t in bad_people_thresholds:
+            with self.subTest(bad_people_thresholds=label):
+                bad_aud = people_mod.Audience(
+                    recipients=deduped.recipients,
+                    people=deduped.people,
+                    freshness_threshold_seconds=deduped.freshness_threshold_seconds,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_A,
+                    release_id=RELEASE,
+                    ontology_release=ONTOLOGY,
+                    rules_applied=exp.rules_applied,
+                    thresholds=bad_t,  # type: ignore[arg-type]
+                )
+                with self.assertRaises(ValueError):
+                    people_mod.seal_assessment(
+                        conn,
+                        audience=bad_aud,
+                        criteria_version="criteria/v1",
+                        registry_thresholds={
+                            "magnitude_seeds": people_mod.NO_MAGNITUDE_SEEDS,
+                            "doubt_expansion_ceiling": people_mod.NO_DOUBT_EXPANSION_CEILING,
+                        },
+                    )
+
+        bad_exp = SimpleNamespace(
+            reached=exp.reached,
+            thresholds=_NonDictMapNoCopy({"depth_bound": 2}),
+        )
+        with conn.cursor() as cur:
+            with self.assertRaises(ValueError):
+                people_mod.resolve_people(
+                    cur,
+                    tenant_id=TENANT_A,
+                    card_id=CARD_A,
+                    expansion=bad_exp,
+                    window_start=NOW - timedelta(days=1),
+                    window_end=NOW + timedelta(days=1),
+                    now=NOW,
+                    freshness_threshold=timedelta(days=2),
+                )
 
         with self.assertRaises(ValueError) as bad_nest:
             deep: object = 1
@@ -1048,6 +1073,17 @@ class CriteriaExpand3663OfflineTests(unittest.TestCase):
                         "depth_bound": 2,
                         "doubt_expansion": MappingProxyType(
                             _NonDictMapNoCopy({"doubt": False, "relations": None})
+                        ),
+                    }
+                ),
+            ),
+            (
+                "copy_self_inner",
+                MappingProxyType(
+                    {
+                        "depth_bound": 2,
+                        "doubt_expansion": MappingProxyType(
+                            _CopySelfDict({"doubt": False, "relations": None})
                         ),
                     }
                 ),

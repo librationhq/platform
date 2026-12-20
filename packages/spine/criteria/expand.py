@@ -44,9 +44,6 @@ _FOLLOW: Mapping[str, str] = MappingProxyType({"fwd": "fwd", "rev": "rev"})
 
 _MISSING = object()
 _EMPTY_THRESHOLDS: Mapping[str, object] = MappingProxyType({})
-_FORBIDDEN_IDENTIFIER_CATEGORIES: frozenset[str] = frozenset({
-    "Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp",
-})
 _INVISIBLE_IDENTIFIER_CHARS: frozenset[str] = frozenset({
     "\U00013441", "\U00013442",
     "\U00016fe4", "\U0001bc9d", "\U0001d159",
@@ -185,11 +182,7 @@ def _require_identifier(value: object, *, field: str) -> str:
     has_base_visible = False
     for ch in value:
         cat = unicodedata.category(ch)
-        if (
-            not ch.isprintable()
-            or ch in _INVISIBLE_IDENTIFIER_CHARS
-            or cat in _FORBIDDEN_IDENTIFIER_CATEGORIES
-        ):
+        if not ch.isprintable() or ch in _INVISIBLE_IDENTIFIER_CHARS:
             raise ValueError(
                 f"{field} must not hold invisible, format, or control "
                 "characters"
@@ -340,7 +333,6 @@ class Expansion(metaclass=_ExpansionMeta):
             raise ValueError(
                 "Expansion.thresholds must be an immutable MappingProxyType"
             )
-        _clone_immutable_threshold_value(self.thresholds)
         if "depth_bound" in self.thresholds:
             db = self.thresholds["depth_bound"]
             if type(db) is not int or db < 0:
