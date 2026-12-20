@@ -30,9 +30,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict
 
 from packages.spine import access, record_requests as rr
-from packages.spine.api import json_strict
+from packages.spine.api import json_strict, session
 from packages.spine.api.session import (
     WitnessedOperator, _conn, require_operator)
+from packages.spine.pii import non_fictional_pii
+from packages.spine.reasons import is_visible_single_line, require_canonical_uuid
 
 router = APIRouter(prefix="/api/console/record-requests", tags=["console"])
 
@@ -72,9 +74,111 @@ class FloodCloseIn(BaseModel):
     answer_all_not_a_record_request: bool
 
 
-def _seat(conn, operator: WitnessedOperator) -> str:
-    role = rr.shield_role(conn, tenant_id=operator.tenant_id,
-                          handle=operator.handle)
+def _require_campus_operator(
+    operator: WitnessedOperator,
+) -> tuple[str, WitnessedOperator]:
+    """Verify exact `WitnessedOperator` bound to this campus's canonical
+    `SPINE_TENANT_ID`, returning `(canonical_tenant_id, clean_operator)` or
+    raising HTTP 403 before opening any database connection or seal (#3310)."""
+    if type(operator) is not session.WitnessedOperator:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    try:
+        if (
+            operator.model_extra is not None
+            or operator.__pydantic_private__ is not None
+            or operator.__private_attributes__
+            is not session.WitnessedOperator.__private_attributes__
+        ):
+            raise HTTPException(
+                status_code=403,
+                detail="this seat does not belong to this campus",
+            )
+        op_id_raw = operator.operator_id
+        op_tenant_raw = operator.tenant_id
+        op_handle = operator.handle
+        op_display_name = operator.display_name
+        op_campus = operator.campus
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        ) from None
+    raw_env = os.environ.get("SPINE_TENANT_ID")
+    if (
+        type(raw_env) is not str
+        or type(op_id_raw) is not str
+        or type(op_tenant_raw) is not str
+        or type(op_handle) is not str
+        or type(op_display_name) is not str
+        or type(op_campus) is not str
+        or access._HANDLE.fullmatch(op_handle) is None
+        or "email" in non_fictional_pii(op_handle)
+        or not is_visible_single_line(op_handle)
+        or not is_visible_single_line(op_display_name)
+        or not is_visible_single_line(op_campus)
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    try:
+        configured = require_canonical_uuid(
+            raw_env, field="SPINE_TENANT_ID"
+        )
+        op_tenant = require_canonical_uuid(
+            op_tenant_raw, field="operator.tenant_id"
+        )
+        op_id = require_canonical_uuid(
+            op_id_raw, field="operator.operator_id"
+        )
+    except (KeyError, ValueError):
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        ) from None
+    if op_tenant != configured:
+        raise HTTPException(
+            status_code=403,
+            detail="this seat does not belong to this campus",
+        )
+    clean_operator = session.WitnessedOperator(
+        operator_id=op_id,
+        handle=op_handle,
+        display_name=op_display_name,
+        tenant_id=op_tenant,
+        campus=op_campus,
+    )
+    return op_tenant, clean_operator
+
+
+def _seat(conn, operator: WitnessedOperator, *,
+          tenant_id: str | None = None) -> str:
+    canonical_tenant, clean_operator = _require_campus_operator(operator)
+    if tenant_id is not None:
+        if type(tenant_id) is not str:
+            raise HTTPException(
+                status_code=403,
+                detail="this seat does not belong to this campus",
+            )
+        try:
+            expected = require_canonical_uuid(tenant_id, field="tenant_id")
+        except ValueError:
+            raise HTTPException(
+                status_code=403,
+                detail="this seat does not belong to this campus",
+            ) from None
+        if expected != canonical_tenant:
+            raise HTTPException(
+                status_code=403,
+                detail="this seat does not belong to this campus",
+            )
+    role = rr.shield_role(conn, tenant_id=canonical_tenant,
+                          handle=clean_operator.handle)
     if role is None:
         raise HTTPException(403, detail=NOT_A_SHIELD_SEAT)
     return role
@@ -86,15 +190,15 @@ def _refused(exc: rr.Refused) -> HTTPException:
 
 @router.get("")
 def read_requests(operator: WitnessedOperator = Depends(require_operator)):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
-        _seat(conn, operator)
+        _seat(conn, clean_operator, tenant_id=tenant_id)
         out = rr.list_requests(conn, tenant_id=tenant_id,
-                               seat=operator.handle)
+                               seat=clean_operator.handle)
         served = {**out, "reference_is": REFERENCE_IS}
         with conn.cursor() as cur:
             access.seal(cur, "GET /api/console/record-requests",
-                        tenant_id=tenant_id, seat=operator, served=served)
+                        tenant_id=tenant_id, seat=clean_operator, served=served)
     return served
 
 
@@ -105,18 +209,18 @@ def answer_request(
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
-        _seat(conn, operator)
+        _seat(conn, clean_operator, tenant_id=tenant_id)
         try:
             rr.answer(conn, tenant_id=tenant_id, request_id=str(request_id),
-                      seat=operator.handle, answer_class=body.answer_class)
+                      seat=clean_operator.handle, answer_class=body.answer_class)
         except rr.NotFound:
             raise HTTPException(404, detail=FLAT_MISS) from None
         except rr.Refused as exc:
             raise _refused(exc) from None
     return {"request_id": str(request_id), "answer_class": body.answer_class,
-            "answered_by": operator.handle}
+            "answered_by": clean_operator.handle}
 
 
 @router.post("/{request_id}/pass")
@@ -126,20 +230,20 @@ def pass_request(
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
-        if _seat(conn, operator) != "shield_officer":
+        if _seat(conn, clean_operator, tenant_id=tenant_id) != "shield_officer":
             raise _refused(rr.Refused("officer_only"))
         try:
             rr.pass_to_backup(conn, tenant_id=tenant_id,
                               request_id=str(request_id),
-                              seat=operator.handle, reason=body.reason)
+                              seat=clean_operator.handle, reason=body.reason)
         except rr.NotFound:
             raise HTTPException(404, detail=FLAT_MISS) from None
         except rr.Refused as exc:
             raise _refused(exc) from None
     return {"request_id": str(request_id), "passed_to": "shield_backup",
-            "passed_by": operator.handle, "reason": body.reason}
+            "passed_by": clean_operator.handle, "reason": body.reason}
 
 
 @router.post("/floods/{flood_id}/end")
@@ -149,17 +253,17 @@ def close_flood(
     operator: WitnessedOperator = Depends(require_operator),
     _strict_json: None = Depends(json_strict.require_strict_json),
 ):
-    tenant_id = os.environ["SPINE_TENANT_ID"]
+    tenant_id, clean_operator = _require_campus_operator(operator)
     with _conn() as conn:
-        _seat(conn, operator)
+        _seat(conn, clean_operator, tenant_id=tenant_id)
         try:
             n = rr.close_flood(
                 conn, tenant_id=tenant_id, flood_id=str(flood_id),
-                seat=operator.handle,
+                seat=clean_operator.handle,
                 answer_all=body.answer_all_not_a_record_request)
         except rr.NotFound:
             raise HTTPException(404, detail=FLAT_MISS) from None
         except rr.Refused as exc:
             raise _refused(exc) from None
     return {"flood_id": str(flood_id), "answered": n,
-            "closed_by": operator.handle}
+            "closed_by": clean_operator.handle}
