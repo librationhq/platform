@@ -871,6 +871,13 @@ class Anchor3693HardeningTest(unittest.TestCase):
         # Unhashable list subclass succeeds cleanly without uncaught TypeError.
         self.assertEqual(anchor.tenant_root(_UnhashableList(hs)), expected)
 
+        # While _UnhashableAbstractSet is alive in AbstractSet.__subclasses__(),
+        # a legitimate ordered generator MUST still succeed in tenant_root()
+        # without _code_belongs_to_unordered_abc() crashing on unhashable cls.
+        live_unhashable_sub = _UnhashableAbstractSet
+        self.assertEqual(anchor.tenant_root((h for h in hs)), expected)
+        self.assertIsNotNone(live_unhashable_sub)
+
         # Unhashable / exploding-hash unordered containers and set iterators fail closed.
         for label, bad in (
             ("unhashable_set", _UnhashableSet(hs)),
@@ -882,7 +889,8 @@ class Anchor3693HardeningTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     anchor.tenant_root(bad)
 
-        # Exploding @property __dict__ on custom Iterator fails closed.
+        # Exploding @property __dict__ on custom Iterator fails closed (including
+        # a __slots__ iterator wrapping an ordered list_iterator; kills D_ANC_8).
         class _ExplodingDictIter:
             def __init__(self, items):
                 object.__setattr__(self, "_backing", iter(items))
@@ -897,10 +905,31 @@ class Anchor3693HardeningTest(unittest.TestCase):
             def __next__(self):
                 return next(object.__getattribute__(self, "_backing"))
 
+        class _SlottedExplodingDictOrderedIter:
+            __slots__ = ("_it",)
+
+            def __init__(self, items):
+                self._it = iter(items)
+
+            @property
+            def __dict__(self):
+                raise RuntimeError("slotted exploding __dict__")
+
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                return next(self._it)
+
         bad_dict_iter = _ExplodingDictIter(backing_set)
         self.assertTrue(anchor._has_unordered_source(bad_dict_iter))
         with self.assertRaises(ValueError):
             anchor.tenant_root(bad_dict_iter)
+
+        slotted_bad_dict = _SlottedExplodingDictOrderedIter(hs)
+        self.assertTrue(anchor._has_unordered_source(slotted_bad_dict))
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(slotted_bad_dict)
 
         # 9-deep map(..., iter(set)) exceeds max_depth=8 and fails closed.
         deep_set_it: object = iter(backing_set)
@@ -909,6 +938,15 @@ class Anchor3693HardeningTest(unittest.TestCase):
         self.assertTrue(anchor._has_unordered_source(deep_set_it))
         with self.assertRaises(ValueError):
             anchor.tenant_root(deep_set_it)
+
+        # Generator at depth == 8 == max_depth (8 map layers wrapping genexpr
+        # over a set) fails closed (kills D_ANC_6).
+        deep_gen_it: object = (h for h in backing_set)
+        for _ in range(8):
+            deep_gen_it = map(lambda x: x, deep_gen_it)
+        self.assertTrue(anchor._has_unordered_source(deep_gen_it))
+        with self.assertRaises(ValueError):
+            anchor.tenant_root(deep_gen_it)
 
         # 260-dummy-attr iterator wrapping iter(set) exceeds max_nodes=256 and fails closed.
         class _CrowdedSetIter:
