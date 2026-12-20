@@ -181,7 +181,7 @@ function trailOf(link: Element) {
 // reading order to where she was (the next one on, else the last one before).
 function sameCall(doc: Document, last: LastCall) {
   const links = [...doc.querySelectorAll<HTMLElement>('a[href^="tel:"]')]
-    .filter(link => link.getAttribute('href') === last.href)
+    .filter(link => link.getAttribute('href') === last.href && !link.closest('[data-urgent-announcement]'))
   const scoped = last.scope ? links.find(link => callScope(link) === last.scope) : undefined
   if (scoped) return scoped
   const kept = last.trail.findIndex(step => step.el.isConnected)
@@ -301,7 +301,8 @@ export function ReportPage() {
   useEffect(() => {
     const noted = (event: FocusEvent) => {
       const target = event.target instanceof Element ? event.target : null
-      const link = target ? target.closest('a[href^="tel:"]') : null
+      const rawLink = target ? target.closest('a[href^="tel:"]') : null
+      const link = rawLink && !rawLink.closest('[data-urgent-announcement]') ? rawLink : null
       lastCall.current = link
         ? { el: link, href: link.getAttribute('href') ?? '', scope: callScope(link), trail: trailOf(link) } : null
       lastWarningControl.current = !link && target ? warningControlOf(target) : null
@@ -643,6 +644,7 @@ export function ReportPage() {
   useEffect(() => {
     if (!hasDeferredUrgent) return
     const timer = setTimeout(() => {
+      disarmConsequentialPresses()
       revealDeferredUrgentGuidance()
     }, DEFER_URGENT_MAX_MS)
     return () => { clearTimeout(timer) }
@@ -1096,7 +1098,9 @@ function Deflection({
         protectedElRef.current = active
         protectUrgentFocus(active)
       } else {
-        setFocusKeptAway(true)
+        if (!secondary && !preAnnounced) {
+          setFocusKeptAway(true)
+        }
         if (active instanceof HTMLElement && active.closest('.safety-line, a[href^="tel:"]') !== null) {
           protectedElRef.current = active
           protectUrgentFocus(active)

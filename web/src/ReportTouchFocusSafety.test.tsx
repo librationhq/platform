@@ -2954,3 +2954,392 @@ describe('R3 Side-Kick & Chromium #563 regressions (all 10 items)', () => {
     }
   })
 })
+
+describe('R4 Attacker regressions (2 P0, 3 P1, 1 P2): all 6 findings', () => {
+  it('[R4 P0-1] VoiceOver VO+Space on tel:911 within 450ms of stale settledTouch (unmounted downAction, upAction:null, disarmed) is never cancelled', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional smoke in east wing.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    // Hold Send report -> keyboard submit -> urgent reply unmounts Send report -> stale touch lifts over <p>.
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 90, clientY: 280 })
+    sendBtn.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }))
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    await act(async () => {
+      held[0].resolve(
+        response({
+          disposition: 'queued',
+          card_id: null,
+          report_id: null,
+          receipt: null,
+          render_token: null,
+          emergency_redirect: true,
+        }),
+      )
+    })
+
+    const main = screen.getByRole('main')
+    const paragraph = main.querySelector<HTMLParagraphElement>('p')!
+    dispatchPointerEvent(paragraph, 'pointerup', { pointerId: 2, pointerType: 'touch', clientX: 90, clientY: 280 })
+    const staleTe = new Event('touchend', { bubbles: true, cancelable: true })
+    paragraph.dispatchEvent(staleTe)
+    expect(staleTe.defaultPrevented).toBe(true)
+
+    // VoiceOver focuses urgent tel:911 (NO keydown) and triggers VO+Space (detail:0, non-zero center coords, pointerType:'').
+    const urgent911 = within(main).getAllByRole('link', { name: '911' })[0]
+    urgent911.focus()
+    let dialedFocused = false
+    urgent911.addEventListener(
+      'click',
+      (e) => {
+        dialedFocused = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(urgent911, { detail: 0, clientX: 90, clientY: 280, pointerType: '' })
+    expect(dialedFocused).toBe(true)
+
+    // Also verify unfocused VO+Space cursor activation on standing 911 at distinct coords while stale touch is still in 450ms window.
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', {
+      name: '911',
+    })
+    ;(document.activeElement as HTMLElement | null)?.blur?.()
+    let dialedStanding = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialedStanding = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 0, clientX: 110, clientY: 22, pointerType: '' })
+    expect(dialedStanding).toBe(true)
+  })
+
+  it('[R4 P0-2] VoiceOver VO+Space on tel:911 while another finger rests on unmounted Send report or shifted <p> in activeTouches is never cancelled', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    fireEvent.change(field, { target: { value: 'Fictional smoke in east wing.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    // Case A: finger rests on Send report (stays in activeTouches) -> urgent reply unmounts Send report!
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 3, pointerType: 'touch', clientX: 90, clientY: 280 })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    await act(async () => {
+      held[0].resolve(
+        response({
+          disposition: 'queued',
+          card_id: null,
+          report_id: null,
+          receipt: null,
+          render_token: null,
+          emergency_redirect: true,
+        }),
+      )
+    })
+
+    const main = screen.getByRole('main')
+    const urgent911 = within(main).getAllByRole('link', { name: '911' })[0]
+    urgent911.focus()
+    let dialedWithUnmountedActive = false
+    urgent911.addEventListener(
+      'click',
+      (e) => {
+        dialedWithUnmountedActive = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(urgent911, { detail: 0, clientX: 120, clientY: 110, pointerType: '' })
+    expect(dialedWithUnmountedActive).toBe(true)
+
+    // Case B: finger rests on <p>, then viewport resizes (marking activeTouch shifted=true).
+    const paragraph = main.querySelector<HTMLParagraphElement>('p')!
+    dispatchPointerEvent(paragraph, 'pointerdown', { pointerId: 4, pointerType: 'touch', clientX: 90, clientY: 280 })
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 360 })
+    window.dispatchEvent(new Event('resize'))
+
+    const standing911 = within(document.querySelector<HTMLElement>('header .safety-line')!).getByRole('link', {
+      name: '911',
+    })
+    standing911.focus()
+    let dialedWithShiftedActive = false
+    standing911.addEventListener(
+      'click',
+      (e) => {
+        dialedWithShiftedActive = !e.defaultPrevented
+        e.preventDefault()
+      },
+      { once: true },
+    )
+    dispatchClick(standing911, { detail: 0, clientX: 110, clientY: 22, pointerType: '' })
+    expect(dialedWithShiftedActive).toBe(true)
+  })
+
+  it('[R4 P1-1] delayed compat mousedown on <p> after VoiceOver moves focus onto tel:911 (no keydown) prevents mousedown without yanking focus back to urgentHeading', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional gas odor.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 2, pointerType: 'touch', clientX: 90, clientY: 280 })
+    sendBtn.focus()
+    await act(async () => {
+      dispatchClick(sendBtn, { detail: 0, clientX: 0, clientY: 0, pointerType: '' })
+    })
+    await act(async () => {
+      held[0].resolve(
+        response({
+          disposition: 'queued',
+          card_id: null,
+          report_id: null,
+          receipt: null,
+          render_token: null,
+          emergency_redirect: true,
+        }),
+      )
+    })
+
+    const main = screen.getByRole('main')
+    const urgentHeading = within(main).getByRole('heading', { level: 1, name: warningHeading })
+    const urgent911 = within(urgentHeading).getByRole('link', { name: '911' })
+    const paragraph = main.querySelector<HTMLParagraphElement>('p')!
+    expect(document.activeElement).toBe(urgentHeading)
+
+    // Stale touch lifts over <p>.
+    dispatchPointerEvent(paragraph, 'pointerup', { pointerId: 2, pointerType: 'touch', clientX: 90, clientY: 280 })
+
+    // VoiceOver moves focus directly onto tel:911 WITHOUT emitting keydown!
+    urgent911.focus()
+    expect(document.activeElement).toBe(urgent911)
+
+    // Delayed compat mousedown -> mouseup -> click arrives on <p>.
+    let md!: MouseEvent
+    await act(async () => {
+      md = dispatchCompatMouseDownWithBrowserFocusBehavior(paragraph, { clientX: 90, clientY: 280 })
+      paragraph.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true, button: 0, clientX: 90, clientY: 280 }))
+      dispatchClick(paragraph, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+      await Promise.resolve()
+    })
+
+    expect(md.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(urgent911)
+  })
+
+  it('[R4 P1-2] sameCall never focuses the visually-hidden 1px tabIndex=-1 tel:911 inside [data-urgent-announcement] when queued banner unmounts', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url.endsWith('/deflection-rendered')) return response({ sealed: true, already_sealed: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    // Report A + in-flight appeal A.
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional ramp report.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await act(async () => { held[0].resolve(response(receiptPayload(A))) })
+    fireEvent.change(screen.getByLabelText(appealLabel), { target: { value: 'Someone is hurt at the ramp.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+
+    // Report B resolves as queued (renders a tel:911 link in #report-status).
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional corridor light.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await act(async () => {
+      held[2].resolve(
+        response({
+          disposition: 'queued',
+          card_id: null,
+          report_id: null,
+          receipt: null,
+          render_token: null,
+          emergency_redirect: false,
+        }),
+      )
+    })
+
+    // Hold pointer on h1 so appeal A's urgent reply populates [data-urgent-announcement] with hidden tel:911!
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Report a campus issue' })
+    dispatchPointerEvent(h1, 'pointerdown', { pointerId: 9, pointerType: 'mouse', clientX: 30, clientY: 30 })
+    await act(async () => {
+      held[1].resolve(
+        response({ disposition: 'appealed', report_id: REPORT_ID[A], words: null, emergency_redirect: true }),
+      )
+    })
+    const hiddenAnnouncement = document.querySelector<HTMLElement>('[data-urgent-announcement]')!
+    const hidden911 = hiddenAnnouncement.querySelector<HTMLAnchorElement>('a[href="tel:911"]')!
+    expect(hidden911).not.toBeNull()
+
+    // Focus B's queued tel:911 link, then submit a new report via keyboard/form submit so B's banner unmounts and sameCall runs!
+    const status911 = within(document.getElementById('report-status')!).getByRole('link', { name: '911' })
+    status911.focus()
+    expect(document.activeElement).toBe(status911)
+
+    await act(async () => {
+      fireEvent.submit(document.querySelector('form')!)
+      await Promise.resolve()
+    })
+
+    expect(document.activeElement).not.toBe(hidden911)
+    expect(document.activeElement?.closest('[data-urgent-announcement]')).toBeNull()
+    expect(document.activeElement?.getAttribute('href')).toBe('tel:911')
+  })
+
+  it('[R4 P1-3] 3000ms fail-open deferral timeout disarms still-held Send report touch before shifting layout above form', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url.endsWith('/deflection-rendered')) return response({ sealed: true, already_sealed: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional ramp report.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await act(async () => { held[0].resolve(response(receiptPayload(A))) })
+    fireEvent.change(screen.getByLabelText(appealLabel), { target: { value: 'Someone is hurt at the ramp.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional sink report.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await act(async () => { held[2].resolve(response(receiptPayload(B))) })
+    expect(posts).toHaveLength(3)
+
+    // Keep focus in textarea with edited draft, and hold Send report via touch.
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Fictional new draft while held.' } })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 35, pointerType: 'touch', clientX: 90, clientY: 280 })
+      await act(async () => {
+        held[1].resolve(
+          response({ disposition: 'appealed', report_id: REPORT_ID[A], words: null, emergency_redirect: true }),
+        )
+      })
+      expect(screen.queryByRole('region', { name: warningHeading })).toBeNull()
+
+      // 3000ms fail-open timeout mounts secondary Deflection above <form> while focus stays in <textarea>.
+      await act(async () => {
+        vi.advanceTimersByTime(3000)
+        await Promise.resolve()
+        await Promise.resolve()
+      })
+      expect(screen.getByRole('region', { name: warningHeading })).toBeTruthy()
+      expect(document.activeElement).toBe(field)
+
+      // Lifting the still-held Send report touch after layout shifted MUST NOT submit!
+      dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 35, pointerType: 'touch', clientX: 90, clientY: 280 })
+      const accidentalClick = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+      expect(accidentalClick.defaultPrevented).toBe(true)
+      expect(posts).toHaveLength(3)
+
+      // A fresh deliberate press on Send report submits immediately.
+      dispatchPointerEvent(sendBtn, 'pointerdown', { pointerId: 36, pointerType: 'touch', clientX: 90, clientY: 280 })
+      dispatchPointerEvent(sendBtn, 'pointerup', { pointerId: 36, pointerType: 'touch', clientX: 90, clientY: 280 })
+      await act(async () => {
+        dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 280, pointerType: '' })
+      })
+      expect(posts).toHaveLength(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('[R4 P2-1] secondary Deflection (preAnnounced=false) keeps stable heading children on mount without double-announcing via span swap', async () => {
+    const held: ReturnType<typeof deferred>[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url.endsWith('/deflection-rendered')) return response({ sealed: true, already_sealed: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        const reply = deferred()
+        held.push(reply)
+        return reply.promise
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), { target: { value: 'Fictional ramp report.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send report' }))
+    await act(async () => { held[0].resolve(response(receiptPayload(A))) })
+    fireEvent.change(screen.getByLabelText(appealLabel), { target: { value: 'Someone is hurt at the ramp.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Say this is wrong' }))
+
+    // Keep focus in textarea (busy, no pointer held) -> secondary Deflection mounts with preAnnounced=false.
+    const field = screen.getByLabelText<HTMLTextAreaElement>(reportLabel)
+    field.focus()
+    fireEvent.change(field, { target: { value: 'Fictional draft in progress.' } })
+
+    await act(async () => {
+      held[1].resolve(
+        response({ disposition: 'appealed', report_id: REPORT_ID[A], words: null, emergency_redirect: true }),
+      )
+    })
+
+    const warning = screen.getByRole('region', { name: warningHeading })
+    const h2 = within(warning).getByRole('heading', { level: 2, name: warningHeading })
+    expect(h2.getAttribute('aria-live')).toBe('assertive')
+    // Must NOT have swapped children into an extra <span> on Render 2 (which would double-announce in AT).
+    expect(h2.querySelector('span')).toBeNull()
+  })
+})
