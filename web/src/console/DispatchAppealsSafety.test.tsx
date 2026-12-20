@@ -1872,4 +1872,241 @@ describe('Appeals.tsx (issues 3671, 563, 3731) — outcome-switch geometry stabi
     const postAcceptRow = screen.getByRole('article')
     expect(within(postAcceptRow).queryByLabelText(/Retention policy reference/i)).toBeNull()
   })
+
+  it('[R5 P1-1a] clears confirmPointerBlockedRef and confirmPointerDownRef when a blocked Confirm press drags off and releases outside so later bare AT click submits', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Drag-off blocked check.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+
+    // Blocked press during 450ms settle -> user drags off Confirm and releases on document.body (no click on Confirm!)
+    await act(async () => { await vi.advanceTimersByTimeAsync(100) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 215, clientY: 739 })
+    act(() => {
+      const up = new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 10, clientY: 10 })
+      Object.defineProperty(up, 'pointerId', { value: 1 })
+      Object.defineProperty(up, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(up, 'isPrimary', { value: true })
+      document.body.dispatchEvent(up)
+    })
+
+    // 10s later: deliberate bare zero-coord AT click on Confirm MUST NOT be swallowed!
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000) })
+    fireEvent.click(confirmBtn)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(posts).toHaveLength(1)
+  })
+
+  it('[R5 P1-1b] clears confirmPointerDownRef when an unblocked Confirm press drags off and releases outside so resize + deliberate focus + bare AT click submits', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Drag-off unblocked check.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+
+    // Wait past 450ms settle -> unblocked press on Confirm (far from openTapPoint) -> drags off and releases outside
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'mouse', isPrimary: true, clientX: 300, clientY: 739 })
+    act(() => {
+      const up = new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 10, clientY: 10 })
+      Object.defineProperty(up, 'pointerId', { value: 1 })
+      Object.defineProperty(up, 'pointerType', { value: 'mouse' })
+      Object.defineProperty(up, 'isPrimary', { value: true })
+      document.body.dispatchEvent(up)
+    })
+
+    // Viewport resize arms reflowStaleAimRef; deliberate focus onto Confirm MUST clear reflowStaleAimRef (requires confirmPointerDownRef === false!)
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    confirmBtn.focus()
+    fireEvent.click(confirmBtn)
+    await act(async () => {
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(posts).toHaveLength(1)
+  })
+
+  it('[R5 P1-2a] ignores secondary touch pointermove (>24px) so Finger 2 cannot disarm openTapPointRef for primary Finger 1', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Secondary move openTapPoint.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Secondary touch Finger 2 moves far away (>24px) -> MUST NOT clear openTapPointRef!
+    act(() => {
+      const mv = new MouseEvent('pointermove', { bubbles: true, clientX: 400, clientY: 100 })
+      Object.defineProperty(mv, 'pointerId', { value: 2 })
+      Object.defineProperty(mv, 'pointerType', { value: 'touch' })
+      Object.defineProperty(mv, 'isPrimary', { value: false })
+      window.dispatchEvent(mv)
+    })
+
+    // Primary Finger 1 tapping same spot (215, 739) MUST STILL be blocked!
+    const pd = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 215, clientY: 739 })
+    Object.defineProperty(pd, 'pointerId', { value: 1 })
+    Object.defineProperty(pd, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pd, 'isPrimary', { value: true })
+    act(() => { confirmBtn.dispatchEvent(pd) })
+    expect(pd.defaultPrevented).toBe(true)
+    fireEvent.click(confirmBtn, { clientX: 215, clientY: 739 })
+    expect(posts).toHaveLength(0)
+  })
+
+  it('[R5 P1-2b] ignores secondary touch pointermove (>8px) after resize so Finger 2 cannot disarm reflowStaleAimRef for primary Finger 1', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Secondary move reflow.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+
+    // Resize arms reflowStaleAimRef
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Secondary touch Finger 2 moves >8px -> MUST NOT clear reflowStaleAimRef!
+    act(() => {
+      const mv = new MouseEvent('pointermove', { bubbles: true, clientX: 260, clientY: 700 })
+      Object.defineProperty(mv, 'pointerId', { value: 2 })
+      Object.defineProperty(mv, 'pointerType', { value: 'touch' })
+      Object.defineProperty(mv, 'isPrimary', { value: false })
+      window.dispatchEvent(mv)
+    })
+
+    // Primary Finger 1 tapping (300, 739) without primary re-aim MUST STILL be blocked by reflowStaleAimRef!
+    const pd = new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0, clientX: 300, clientY: 739 })
+    Object.defineProperty(pd, 'pointerId', { value: 1 })
+    Object.defineProperty(pd, 'pointerType', { value: 'touch' })
+    Object.defineProperty(pd, 'isPrimary', { value: true })
+    act(() => { confirmBtn.dispatchEvent(pd) })
+    expect(pd.defaultPrevented).toBe(true)
+    fireEvent.click(confirmBtn, { clientX: 300, clientY: 739 })
+    expect(posts).toHaveLength(0)
+  })
+
+  it('[R5 P1-2c] ignores secondary touch pointerCancel on Confirm while primary Finger 1 is blocked so Finger 1 trailing click stays blocked', async () => {
+    const posts: Array<{ url: string; body: unknown }> = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)) })
+        return json({ appeal_id: APPEAL_1, outcome: 'covered', answered_by: SEAT.handle })
+      }
+      return json({ appeals: [anchoredAppeal()] })
+    })
+
+    render(
+      <MemoryHost>
+        <Appeals seat={SEAT} now={() => NOW.getTime()} />
+      </MemoryHost>,
+    )
+    const row = await screen.findByRole('article')
+    fireEvent.change(within(row).getByRole('combobox'), { target: { value: 'covered' } })
+    fireEvent.change(within(row).getByLabelText(/Why this answer/i), { target: { value: 'Secondary cancel Confirm.' } })
+    const holdBtn = within(row).getByRole('button', { name: /Hold to record this answer/ })
+
+    vi.useFakeTimers({ now: NOW })
+    fireEvent.click(holdBtn, { clientX: 215, clientY: 739 })
+    const step = screen.getByRole('group', { name: /Confirm:/ })
+    const confirmBtn = within(step).getByRole('button', { name: /Confirm:/ }) as HTMLButtonElement
+    await act(async () => { await vi.advanceTimersByTimeAsync(600) })
+
+    // Primary Finger 1 blocked on Confirm (same spot 215, 739 -> arms confirmPointerBlockedRef = true)
+    fireEvent.pointerDown(confirmBtn, { button: 0, pointerId: 1, pointerType: 'touch', isPrimary: true, clientX: 215, clientY: 739 })
+
+    // Secondary Finger 2 fires pointercancel on Confirm (and pointerup outside) -> MUST NOT wipe primary Finger 1's blocked state!
+    fireEvent.pointerCancel(confirmBtn, { pointerId: 2, pointerType: 'touch', isPrimary: false })
+    act(() => {
+      const up2 = new MouseEvent('pointerup', { bubbles: true, button: 0, clientX: 10, clientY: 10 })
+      Object.defineProperty(up2, 'pointerId', { value: 2 })
+      Object.defineProperty(up2, 'pointerType', { value: 'touch' })
+      Object.defineProperty(up2, 'isPrimary', { value: false })
+      document.body.dispatchEvent(up2)
+    })
+
+    // Primary Finger 1's trailing click (even at zero-coord or after openTapPointRef was consumed) MUST STILL be blocked!
+    fireEvent.click(confirmBtn)
+    expect(posts).toHaveLength(0)
+  })
 })

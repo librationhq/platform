@@ -405,6 +405,7 @@ function HoldToSign({
   const confirmReadyAtRef = useRef(0)
   const confirmPointerDownRef = useRef(false)
   const confirmPointerBlockedRef = useRef(false)
+  const confirmPointerIdRef = useRef<number | null>(null)
   readyRef.current = ready
   sendingRef.current = sending
   onCommitRef.current = onCommit
@@ -412,6 +413,7 @@ function HoldToSign({
   settleSignalRef.current = settleSignal
   const control = useRef<HTMLButtonElement | null>(null)
   const stepRef = useRef<HTMLDivElement | null>(null)
+  const confirmBtnRef = useRef<HTMLButtonElement | null>(null)
   const cancelBtnRef = useRef<HTMLButtonElement | null>(null)
 
   if (lastSettleSignal.current !== settleSignal) {
@@ -605,6 +607,26 @@ function HoldToSign({
       }
     }
   }, [settleSignal, abortHold])
+  const clearConfirmPointerState = useCallback(() => {
+    confirmPointerDownRef.current = false
+    confirmPointerBlockedRef.current = false
+    confirmPointerIdRef.current = null
+  }, [])
+
+  const matchesConfirmPointer = useCallback((ev: {
+    pointerId?: number
+    isPrimary?: boolean
+    isTrusted?: boolean
+    pointerType?: string
+    nativeEvent?: { isTrusted?: boolean }
+  }) => {
+    if (isSecondaryPointer(ev)) return false
+    if (confirmPointerIdRef.current !== null && typeof ev.pointerId === 'number') {
+      return ev.pointerId === confirmPointerIdRef.current
+    }
+    return true
+  }, [])
+
   useEffect(() => {
     if (!confirming) return
     stepRef.current?.focus()
@@ -624,7 +646,7 @@ function HoldToSign({
       }
     }
     const onPointerMove = (ev: PointerEvent) => {
-      if (!hasPointCoords(ev)) return
+      if (isSecondaryPointer(ev) || !hasPointCoords(ev)) return
       const pt: ScreenPoint = { x: ev.clientX, y: ev.clientY }
       lastAimPointRef.current = pt
       if (openTapPointRef.current && !isNearPoint(pt, openTapPointRef.current, SAME_POINT_RADIUS_PX)) {
@@ -639,9 +661,42 @@ function HoldToSign({
         }
       }
     }
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
+      if (!matchesConfirmPointer(ev)) return
+      const target = ev.target as Node | null
+      if (!target || !confirmBtnRef.current?.contains(target)) {
+        clearConfirmPointerState()
+      }
+    }
+    const onWindowPointerCancel = (ev: PointerEvent) => {
+      if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
+      if (!matchesConfirmPointer(ev)) return
+      clearConfirmPointerState()
+    }
+    const onWindowMouseUp = (ev: MouseEvent) => {
+      if (ev.button !== 0) return
+      if (!confirmPointerDownRef.current && !confirmPointerBlockedRef.current) return
+      if (confirmPointerIdRef.current !== null) return
+      const target = ev.target as Node | null
+      if (!target || !confirmBtnRef.current?.contains(target)) {
+        clearConfirmPointerState()
+      }
+    }
+    const onWindowBlur = () => {
+      clearConfirmPointerState()
+    }
+    const onVisibilityChange = () => {
+      if (document.hidden) clearConfirmPointerState()
+    }
     window.addEventListener('scroll', onScroll, { capture: true, passive: true })
     window.addEventListener('resize', armReflow, { passive: true })
     window.addEventListener('pointermove', onPointerMove, { passive: true })
+    window.addEventListener('pointerup', onWindowPointerUp, true)
+    window.addEventListener('pointercancel', onWindowPointerCancel, true)
+    window.addEventListener('mouseup', onWindowMouseUp, true)
+    window.addEventListener('blur', onWindowBlur)
+    document.addEventListener('visibilitychange', onVisibilityChange)
     const vv = window.visualViewport
     vv?.addEventListener('scroll', onScroll, { passive: true })
     vv?.addEventListener('resize', armReflow, { passive: true })
@@ -668,11 +723,16 @@ function HoldToSign({
       window.removeEventListener('scroll', onScroll, { capture: true })
       window.removeEventListener('resize', armReflow)
       window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onWindowPointerUp, true)
+      window.removeEventListener('pointercancel', onWindowPointerCancel, true)
+      window.removeEventListener('mouseup', onWindowMouseUp, true)
+      window.removeEventListener('blur', onWindowBlur)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
       vv?.removeEventListener('scroll', onScroll)
       vv?.removeEventListener('resize', armReflow)
       ro?.disconnect()
     }
-  }, [confirming])
+  }, [confirming, clearConfirmPointerState, matchesConfirmPointer])
   useEffect(() => {
     if (!returnFocusRef.current || confirming || sending) return
     returnFocusRef.current = false
@@ -739,8 +799,7 @@ function HoldToSign({
     lastAimPointRef.current = openPoint
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
-    confirmPointerDownRef.current = false
-    confirmPointerBlockedRef.current = false
+    clearConfirmPointerState()
     staleConfirmRef.current = false
     stepDraftKeyRef.current = draftKeyRef.current
     stepSettleSignalRef.current = settleSignalRef.current
@@ -753,8 +812,7 @@ function HoldToSign({
     openTapPointRef.current = null
     reflowStaleAimRef.current = false
     reflowAnchorPointRef.current = null
-    confirmPointerDownRef.current = false
-    confirmPointerBlockedRef.current = false
+    clearConfirmPointerState()
     if (dismissed) {
       control.current?.focus()
     }
@@ -909,8 +967,7 @@ function HoldToSign({
           ref={stepRef}
           className="confirmstep"
           onKeyDown={(ev) => {
-            confirmPointerDownRef.current = false
-            confirmPointerBlockedRef.current = false
+            clearConfirmPointerState()
             if (ev.key === 'Escape') {
               ev.preventDefault()
               if (!sendingRef.current && !inFlightRef.current) close(true)
@@ -926,6 +983,7 @@ function HoldToSign({
           {records && <p className="wnote">{records}</p>}
           <button
             type="button"
+            ref={confirmBtnRef}
             className="fill"
             id={confirmId}
             aria-labelledby={`${named.name} ${confirmId}`}
@@ -934,6 +992,7 @@ function HoldToSign({
             onPointerDown={(ev) => {
               if (ev.button !== 0 || isSecondaryPointer(ev)) return
               confirmPointerDownRef.current = true
+              confirmPointerIdRef.current = typeof ev.pointerId === 'number' ? ev.pointerId : null
               if (shouldBlockConfirmPointer(ev)) {
                 ev.preventDefault()
                 confirmPointerBlockedRef.current = true
@@ -950,9 +1009,9 @@ function HoldToSign({
                 consumeBlockedConfirmPointer()
               }
             }}
-            onPointerCancel={() => {
-              confirmPointerDownRef.current = false
-              confirmPointerBlockedRef.current = false
+            onPointerCancel={(ev) => {
+              if (!matchesConfirmPointer(ev)) return
+              clearConfirmPointerState()
             }}
             onFocus={() => {
               if (confirmPointerDownRef.current || confirmPointerBlockedRef.current) return
@@ -964,8 +1023,7 @@ function HoldToSign({
             onClick={(ev) => {
               const hadPointerDown = confirmPointerDownRef.current
               const wasBlocked = confirmPointerBlockedRef.current
-              confirmPointerDownRef.current = false
-              confirmPointerBlockedRef.current = false
+              clearConfirmPointerState()
               if (wasBlocked) return
               const isPointerClick = hadPointerDown || hasPointCoords(ev)
               if (isPointerClick && shouldBlockConfirmPointer(ev)) {
