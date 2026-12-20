@@ -126,6 +126,16 @@ def _unquote_tap_scalar(raw):
     return match.group(1) if match.group(1) is not None else match.group(2)
 
 
+def _split_lines_strict(text):
+    """Split strictly on LF (stripping a single trailing CR on CRLF); never split on bare CR or U+2028/U+2029."""
+    if not text:
+        return []
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    return [line[:-1] if line.endswith("\r") else line for line in lines]
+
+
 def _classify_tap_category(failure_type, code, name):
     if failure_type == "testTimeoutFailure":
         return "test_timeout"
@@ -136,7 +146,7 @@ def _classify_tap_category(failure_type, code, name):
     if failure_type == "testCodeFailure":
         if code == "ERR_ASSERTION" and name in (None, "AssertionError"):
             return "assertion_failure"
-        if code == "ERR_TEST_FAILURE" and name != "AssertionError":
+        if code is not None and code != "ERR_ASSERTION" and name != "AssertionError":
             return "runtime_error"
         return "unclassified"
     if failure_type in ("uncaughtException", "unhandledRejection"):
@@ -148,7 +158,7 @@ def _parse_profile_tap(stdout):
     """Parse complete Node TAP v13 stdout strictly; return None on partial or malformed streams."""
     if not isinstance(stdout, str):
         return None
-    lines = stdout.splitlines()
+    lines = _split_lines_strict(stdout)
     if not lines or lines[0] != "TAP version 13":
         return None
 
@@ -462,10 +472,12 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
         timed_out = False
         result = None
         try:
+            # Capture raw bytes (no universal newlines) so bare CR inside Node TAP
+            # block scalars cannot split lines before strict LF parsing.
             result = subprocess.run(
                 [self._node, "--test", "--test-reporter=tap", "src/a11y.profile.test.mjs"],
                 cwd=fixtures.WEB,
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
+                capture_output=True, timeout=120,
             )
         except subprocess.TimeoutExpired:
             timed_out = True
@@ -475,7 +487,9 @@ class BrowserLaunchDiagnostics(unittest.TestCase):
             return
         if result.returncode == 0:
             return
-        for case_id, category in _classify_profile_tap_failure(result.stdout, result.returncode):
+        raw_stdout = result.stdout
+        stdout = raw_stdout.decode("utf-8", errors="replace") if isinstance(raw_stdout, (bytes, bytearray)) else raw_stdout
+        for case_id, category in _classify_profile_tap_failure(stdout, result.returncode):
             with self.subTest(case=case_id, category=category):
                 self.fail(f"a11y.profile.test.mjs failed: {case_id} ({category})")
 
@@ -734,8 +748,8 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
         completed = subprocess.CompletedProcess(
             ["node", "--test", "--test-reporter=tap", "src/a11y.profile.test.mjs"],
             1,
-            stdout=tap,
-            stderr=secret_tokens[2],
+            stdout=tap.encode("utf-8"),
+            stderr=secret_tokens[2].encode("utf-8"),
         )
 
         # 1. Verify BrowserLaunchDiagnostics.test_chromium_profile_cleanup directly under unittest runner.
@@ -781,8 +795,8 @@ class ProfileFailureDiagnosticClassification(unittest.TestCase):
                 "import subprocess\n"
                 "from unittest import mock\n"
                 "from packages.spine.tests import test_accessibility_browser_launch as mod\n"
-                f"TAP = {tap!r}\n"
-                f"STDERR = {secret_tokens[2]!r}\n"
+                f"TAP = {tap.encode('utf-8')!r}\n"
+                f"STDERR = {secret_tokens[2].encode('utf-8')!r}\n"
                 "class BoundaryProbe(mod.BrowserLaunchDiagnostics):\n"
                 "    @classmethod\n"
                 "    def setUpClass(cls):\n"
