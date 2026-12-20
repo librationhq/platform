@@ -39,6 +39,8 @@ type FallbackFocus = {
 
 const INTERACTIVE_SELECTOR =
   'a[href], button, input[type="submit"], input[type="button"], [role="button"], [role="link"]'
+// Mobile browsers can synthesize compatibility mouse/click events 15-350ms after touchend.
+const TOUCH_COMPAT_MS = 450
 
 let installed = false
 let activePress: PressRecord | null = null
@@ -52,6 +54,7 @@ let startupScrollY = 0
 let startupWidth = 0
 let startupHeight = 0
 let fallbackWasReplaced = false
+let preLoadPressPossible = true
 let pendingFallbackFocus: FallbackFocus | null = null
 
 const holdListeners = new Set<(held: boolean) => void>()
@@ -141,6 +144,7 @@ function beginPress(target: EventTarget | null, fromTouch: boolean) {
   settledPress = null
   orphanUp = null
   awaitingTouchClick = false
+  if (!servedFallbackMain()) preLoadPressPossible = false
   activePress = {
     downAction: describeAction(target),
     fromTouch,
@@ -204,7 +208,13 @@ function shouldCancelPressClick(press: PressRecord, event: MouseEvent): boolean 
     return false
   }
 
-  if (press.shifted || scrollMoved || viewportMoved) {
+  const rectMoved =
+    down.rect.width > 0 &&
+    clickAction.rect.width > 0 &&
+    (Math.abs(clickAction.rect.top - down.rect.top) > 4 ||
+      Math.abs(clickAction.rect.left - down.rect.left) > 4)
+
+  if (press.shifted || scrollMoved || viewportMoved || rectMoved) {
     if (pointOutsideRect(event.clientX, event.clientY, clickAction.rect)) {
       return true
     }
@@ -221,7 +231,7 @@ function onPointerDown(event: PointerEvent) {
 }
 
 function onTouchStart(event: TouchEvent) {
-  if (activePress && (!activePress.downAction || activePress.downAction.element.isConnected)) {
+  if (activePress) {
     activePress.fromTouch = true
     return
   }
@@ -230,35 +240,50 @@ function onTouchStart(event: TouchEvent) {
 
 function onMouseDown(event: MouseEvent) {
   if (event.button !== 0) return
-  if (awaitingTouchClick) return
-  if (activePress && (!activePress.downAction || activePress.downAction.element.isConnected)) return
+  if (awaitingTouchClick || activePress) return
   beginPress(event.target, false)
 }
 
-function onPressUp(isMouseUp: boolean) {
+function scheduleSettledRelease(delayMs: number) {
+  clearReleaseTimer()
+  releaseTimer = setTimeout(() => {
+    clearSettled()
+  }, delayMs)
+}
+
+function onPressUp(isMouseUp: boolean, isTouch: boolean) {
   if (isMouseUp && awaitingTouchClick) return
   if (activePress) {
     settledPress = activePress
     activePress = null
-    if (settledPress.fromTouch) awaitingTouchClick = true
-    clearReleaseTimer()
-    releaseTimer = setTimeout(() => {
-      clearSettled()
-    }, 0)
+    const touchGesture = settledPress.fromTouch || isTouch
+    if (touchGesture) awaitingTouchClick = true
+    scheduleSettledRelease(touchGesture ? TOUCH_COMPAT_MS : 0)
     return
   }
-  if (settledPress) return
+  if (settledPress) {
+    if (isTouch && !awaitingTouchClick) {
+      awaitingTouchClick = true
+      scheduleSettledRelease(TOUCH_COMPAT_MS)
+    }
+    return
+  }
+  if (orphanUp) {
+    if (isTouch && !awaitingTouchClick) {
+      awaitingTouchClick = true
+      scheduleSettledRelease(TOUCH_COMPAT_MS)
+    }
+    return
+  }
+  if (!preLoadPressPossible) return
 
   orphanUp = {
     scrollChanged: scrollChangedSinceStartup(),
     viewportChanged: viewportChangedSinceStartup(),
     rootReplaced: fallbackWasReplaced,
   }
-  clearReleaseTimer()
-  releaseTimer = setTimeout(() => {
-    orphanUp = null
-    releaseTimer = null
-  }, 0)
+  if (isTouch) awaitingTouchClick = true
+  scheduleSettledRelease(isTouch ? TOUCH_COMPAT_MS : 0)
 }
 
 function onPressCancel() {
@@ -271,6 +296,7 @@ function onPressCancel() {
 }
 
 function onKeyDown(event: KeyboardEvent) {
+  if (!servedFallbackMain()) preLoadPressPossible = false
   if (event.key === 'Enter' || event.key === ' ') {
     clearSettled()
   }
@@ -280,6 +306,7 @@ function onResize() {
   if (activePress) activePress.shifted = true
   if (settledPress) settledPress.shifted = true
   if (servedFallbackMain()) {
+    preLoadPressPossible = true
     startupWidth = window.innerWidth
     startupHeight = window.innerHeight
   }
@@ -289,6 +316,7 @@ function onScroll() {
   if (activePress) activePress.shifted = true
   if (settledPress) settledPress.shifted = true
   if (servedFallbackMain()) {
+    preLoadPressPossible = true
     startupScrollX = window.scrollX
     startupScrollY = window.scrollY
   }
@@ -298,6 +326,7 @@ function onFocusIn(event: FocusEvent) {
   const target = event.target instanceof Element ? event.target : null
   const fallback = servedFallbackMain()
   if (target && fallback && fallback.contains(target)) {
+    preLoadPressPossible = true
     pendingFallbackFocus = { el: target, href: target.getAttribute('href') }
   } else if (target && target !== document.body) {
     pendingFallbackFocus = null
@@ -326,6 +355,7 @@ function onClickCapture(event: MouseEvent) {
   if (orphanUp) {
     const orphan = orphanUp
     orphanUp = null
+    awaitingTouchClick = false
     clearReleaseTimer()
     if (!clickAction) return
     if (inStandingHeader && !orphan.scrollChanged && !orphan.viewportChanged) {
@@ -353,8 +383,8 @@ function onClickCapture(event: MouseEvent) {
   }
 
   // Real pointer click (detail > 0) with no preceding down event observed by JS:
-  // occurs only when the press began before module execution.
-  if (event.detail > 0 && clickAction) {
+  // only possible from a pre-load press while preLoadPressPossible is still true.
+  if (preLoadPressPossible && event.detail > 0 && clickAction) {
     const scrollMoved = scrollChangedSinceStartup()
     const viewportMoved = viewportChangedSinceStartup()
     if (inStandingHeader && !scrollMoved && !viewportMoved) return
@@ -368,6 +398,7 @@ export function captureStartupFallbackSnapshot() {
   if (typeof window === 'undefined' || typeof document === 'undefined') return
   const fallback = servedFallbackMain()
   if (!fallback) return
+  preLoadPressPossible = true
   startupScrollX = window.scrollX
   startupScrollY = window.scrollY
   startupWidth = window.innerWidth
@@ -392,11 +423,21 @@ export function ensureInputSafety() {
   window.addEventListener('pointerdown', onPointerDown, true)
   window.addEventListener('touchstart', onTouchStart, true)
   window.addEventListener('mousedown', onMouseDown, true)
-  window.addEventListener('pointerup', () => onPressUp(false), true)
-  window.addEventListener('touchend', () => onPressUp(false), true)
-  window.addEventListener('mouseup', () => onPressUp(true), true)
+  window.addEventListener(
+    'pointerup',
+    (event) => onPressUp(false, event.pointerType === 'touch' || event.pointerType === 'pen'),
+    true,
+  )
+  window.addEventListener('touchend', () => onPressUp(false, true), true)
+  window.addEventListener('mouseup', () => onPressUp(true, false), true)
   window.addEventListener('pointercancel', onPressCancel, true)
   window.addEventListener('touchcancel', onPressCancel, true)
+  window.addEventListener('blur', onPressCancel)
+  window.addEventListener('dragstart', onPressCancel, true)
+  window.addEventListener('contextmenu', onPressCancel, true)
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') onPressCancel()
+  })
   window.addEventListener('keydown', onKeyDown, true)
   window.addEventListener('resize', onResize, true)
   window.addEventListener('scroll', onScroll, true)

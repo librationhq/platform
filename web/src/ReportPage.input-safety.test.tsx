@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { RouterProvider, createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { admitted, at, deferred, norm, response, staticDocument } from './FrontDoor.fixture'
+import { captureStartupFallbackSnapshot, isPointerPressHeld } from './inputSafety'
 import { router } from './router'
 import { StandingHelpEnhancement } from './SafetyLine'
 
@@ -873,5 +874,265 @@ describe('Requirement 4: edited drafts visually and accessibly distinguished fro
     expect(prior.querySelector('.banner.banner--prior')).not.toBeNull()
     expect(within(prior).getByRole('link', { name: '555-0100 (demo)' }).getAttribute('href')).toBe('tel:555-0100')
     expect(within(prior).getByRole('link', { name: '911' }).getAttribute('href')).toBe('tel:911')
+  })
+})
+
+describe('Attacker R1 regressions: inputSafety edge cases (P0-1..P2-6)', () => {
+  it('[P0-1] orphan pre-load mobile touch release cannot bypass guard via compat mousedown/mouseup/click', async () => {
+    const restore = staticDocument()
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      captureStartupFallbackSnapshot()
+      const rootEl = document.getElementById('root')!
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+      fireEvent.change(screen.getByLabelText(reportLabel), {
+        target: { value: 'The fictional hall bench is broken.' },
+      })
+
+      const sendBtn = screen.getByRole('button', { name: 'Send report' })
+      // Pre-load touch ends after mount, then mobile browser synthesizes compat mouse events on Send report.
+      fireEvent.pointerUp(sendBtn, { pointerType: 'touch', clientX: 90, clientY: 200 })
+      fireEvent.touchEnd(sendBtn)
+      fireEvent.mouseDown(sendBtn, { clientX: 90, clientY: 200 })
+      fireEvent.mouseUp(sendBtn, { clientX: 90, clientY: 200 })
+      const compatClick = dispatchClick(sendBtn, { detail: 1, clientX: 90, clientY: 200 })
+
+      expect(compatClick.defaultPrevented).toBe(true)
+      expect(posts).toEqual([])
+      view.unmount()
+    } finally {
+      restore()
+    }
+  })
+
+  it('[P0-2] async 20ms mobile touch compat click after layout shift is still cancelled (never races setTimeout 0)', async () => {
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), {
+      target: { value: 'The fictional elevator door sticks.' },
+    })
+    const guidance = screen.getByRole('region', { name: 'If someone may be in danger' })
+    const helpLink = within(guidance).getByRole('link', { name: 'Is this an emergency?' })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+
+    fireEvent.pointerDown(helpLink, { pointerType: 'touch', clientX: 100, clientY: 160 })
+    fireEvent.touchStart(helpLink)
+    setViewport(360, 640)
+    fireEvent.pointerUp(sendBtn, { pointerType: 'touch', clientX: 100, clientY: 160 })
+    fireEvent.touchEnd(sendBtn)
+
+    // Real mobile browsers often synthesize compat mouse/click 15-300ms after touchend.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    fireEvent.mouseDown(sendBtn, { clientX: 100, clientY: 160 })
+    fireEvent.mouseUp(sendBtn, { clientX: 100, clientY: 160 })
+    const delayedCompatClick = dispatchClick(sendBtn, { detail: 1, clientX: 100, clientY: 160 })
+
+    expect(delayedCompatClick.defaultPrevented).toBe(true)
+    expect(posts).toEqual([])
+  })
+
+  it('[P0-3] post-mount deliberate tel:911 click after 10ms gap (or assistive detail:1 click) is NEVER cancelled by startup fallback flag', async () => {
+    const restore = staticDocument()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return response({ elevate_safety_line: true })
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      captureStartupFallbackSnapshot()
+      const rootEl = document.getElementById('root')!
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+
+      const guidance = screen.getByRole('region', { name: 'If someone may be in danger' })
+      const tel911 = within(guidance).getByRole('link', { name: '911' })
+
+      // 1) Deliberate post-mount touch with 10ms gap between pointerup and click(detail: 1)
+      let dialedAfterGap = false
+      tel911.addEventListener('click', (e) => { dialedAfterGap = !e.defaultPrevented; e.preventDefault() }, { once: true })
+      fireEvent.pointerDown(tel911, { pointerType: 'touch', clientX: 80, clientY: 140 })
+      fireEvent.pointerUp(tel911, { pointerType: 'touch', clientX: 80, clientY: 140 })
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      dispatchClick(tel911, { detail: 1, clientX: 80, clientY: 140 })
+      expect(dialedAfterGap).toBe(true)
+
+      // 2) Subsequent post-mount assistive pointer click (detail: 1, no prior down) on tel:911
+      let dialedAssistive = false
+      tel911.addEventListener('click', (e) => { dialedAssistive = !e.defaultPrevented; e.preventDefault() }, { once: true })
+      dispatchClick(tel911, { detail: 1, clientX: 80, clientY: 140 })
+      expect(dialedAssistive).toBe(true)
+
+      view.unmount()
+    } finally {
+      restore()
+    }
+  })
+
+  it('[P1-4] cancels click when DOM-only layout shift moves target 160px away without scroll or resize', async () => {
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    fireEvent.change(screen.getByLabelText(reportLabel), {
+      target: { value: 'The fictional courtyard lamp is dark.' },
+    })
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    let top = 200
+    vi.spyOn(sendBtn, 'getBoundingClientRect').mockImplementation(() => ({
+      top,
+      left: 20,
+      width: 140,
+      height: 40,
+      right: 160,
+      bottom: top + 40,
+      x: 20,
+      y: top,
+      toJSON: () => ({}),
+    }))
+
+    fireEvent.pointerDown(sendBtn, { pointerType: 'touch', clientX: 60, clientY: 220 })
+    // Pure DOM insertion pushes button down 160px with NO window scroll and NO window resize
+    top = 360
+    fireEvent.pointerUp(sendBtn, { pointerType: 'touch', clientX: 60, clientY: 220 })
+    const shiftedClick = dispatchClick(sendBtn, { detail: 1, clientX: 60, clientY: 220 })
+
+    expect(shiftedClick.defaultPrevented).toBe(true)
+    expect(posts).toEqual([])
+  })
+
+  it('[P1-5] window blur, dragstart, contextmenu, and hidden visibilitychange clear activePress and release hold', async () => {
+    const posture = deferred()
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/api/intake/safety-posture') return posture.promise
+      return new Response(null, { status: 404 })
+    })
+
+    await at('/')
+    const guidance = screen.getByRole('region', { name: 'If someone may be in danger' })
+    const helpLink = within(guidance).getByRole('link', { name: 'Is this an emergency?' })
+
+    fireEvent.pointerDown(helpLink, { pointerType: 'mouse', button: 0, clientX: 80, clientY: 140 })
+    expect(isPointerPressHeld()).toBe(true)
+    await act(async () => { posture.resolve(response({ elevate_safety_line: false })) })
+    expect(screen.queryByRole('region', { name: 'If someone may be in danger' })).not.toBeNull()
+
+    // Window blur clears activePress and lets deferred posture collapse complete
+    await act(async () => { window.dispatchEvent(new Event('blur')) })
+    expect(isPointerPressHeld()).toBe(false)
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'If someone may be in danger' })).toBeNull(),
+    )
+
+    // Verify dragstart, contextmenu, and visibilitychange(hidden) also clear activePress
+    const sendBtn = screen.getByRole('button', { name: 'Send report' })
+    for (const trigger of [
+      () => window.dispatchEvent(new Event('dragstart')),
+      () => window.dispatchEvent(new Event('contextmenu')),
+      () => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' })
+        document.dispatchEvent(new Event('visibilitychange'))
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' })
+      },
+    ]) {
+      fireEvent.pointerDown(sendBtn, { pointerType: 'mouse', button: 0 })
+      expect(isPointerPressHeld()).toBe(true)
+      trigger()
+      expect(isPointerPressHeld()).toBe(false)
+    }
+  })
+
+  it('[P2-6] keeps original activePress when fallback element disconnects mid-press before touchstart/mousedown', async () => {
+    const restore = staticDocument()
+    const posts: unknown[] = []
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      if (url === '/api/intake/safety-posture') return response({ elevate_safety_line: false })
+      if (url === '/api/reports' && init?.method === 'POST') {
+        posts.push(JSON.parse(String(init.body)))
+        return response(receiptPayload(A))
+      }
+      return new Response(null, { status: 404 })
+    })
+
+    try {
+      captureStartupFallbackSnapshot()
+      const rootEl = document.getElementById('root')!
+      const fallbackFacilities = rootEl.querySelector<HTMLAnchorElement>('a[href="tel:555-0100"]')!
+      fireEvent.pointerDown(fallbackFacilities, { pointerType: 'mouse', button: 0, clientX: 100, clientY: 200 })
+
+      // Fallback disconnects as React mounts
+      router.update({ history: createMemoryHistory({ initialEntries: ['/'] }) })
+      await router.load()
+      const view = render(
+        <>
+          <StandingHelpEnhancement router={router} />
+          <RouterProvider router={router} />
+        </>,
+        { container: rootEl },
+      )
+      await waitFor(() => expect(rootEl.querySelector('textarea')).not.toBeNull())
+      expect(fallbackFacilities.isConnected).toBe(false)
+
+      fireEvent.change(screen.getByLabelText(reportLabel), {
+        target: { value: 'The fictional bike rack is damaged.' },
+      })
+      const sendBtn = screen.getByRole('button', { name: 'Send report' })
+      // Same physical gesture's mousedown/touchstart arriving after fallback disconnected MUST NOT overwrite activePress
+      fireEvent.mouseDown(sendBtn, { button: 0, clientX: 100, clientY: 200 })
+      fireEvent.pointerUp(sendBtn, { pointerType: 'mouse', clientX: 100, clientY: 200 })
+      fireEvent.mouseUp(sendBtn, { clientX: 100, clientY: 200 })
+      const strayClick = dispatchClick(sendBtn, { detail: 1, clientX: 100, clientY: 200 })
+
+      expect(strayClick.defaultPrevented).toBe(true)
+      expect(posts).toEqual([])
+      view.unmount()
+    } finally {
+      restore()
+    }
   })
 })
