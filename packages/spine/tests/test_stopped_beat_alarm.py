@@ -53,6 +53,7 @@ import json
 import os
 import pathlib
 import signal
+import subprocess
 import sys
 import time
 import unittest
@@ -68,6 +69,107 @@ from packages.spine.tests import db_util  # noqa: E402
 from packages.spine.tests.stopped_beat_alarm_fixture import (  # noqa: E402
     DB_DOWN_STATUS, EP, FakeWire, ONCALL, STOPPED_OVER_A_MARK, StoppedBeatAlarmEndToEndFixture,
     StoppedBeatAlarmFixture, UNAVAILABLE_LOCAL_DSN, WIRE, WORKER, tenant_id)
+
+
+_PROC_STATUS_KEYS = frozenset({
+    "State",
+    "Threads",
+    "SigQ",
+    "SigPnd",
+    "ShdPnd",
+    "SigBlk",
+    "SigIgn",
+    "SigCgt",
+    "voluntary_ctxt_switches",
+    "nonvoluntary_ctxt_switches",
+})
+
+
+def _diagnose_hung_worker(proc, conn, *, timeout_seconds, proc_root=pathlib.Path("/proc")):
+    """Collect kernel signal/wait state, pg_stat_activity, and bounded stdio
+    tails for a hung fictional-test worker subprocess, then SIGKILL and reap it.
+    Only invoked after wait(timeout=...) raises TimeoutExpired."""
+    pid = getattr(proc, "pid", None)
+    status_lines = []
+    wchan_text = "unavailable"
+    if type(pid) is int and pid > 0:
+        pdir = pathlib.Path(proc_root) / str(pid)
+        try:
+            with open(pdir / "status", "r", encoding="utf-8", errors="replace") as f:
+                raw_status = f.read(16384)
+            for line in raw_status.splitlines():
+                key = line.split(":", 1)[0].strip()
+                if key in _PROC_STATUS_KEYS:
+                    status_lines.append(line.strip())
+        except OSError:
+            pass
+        try:
+            with open(pdir / "wchan", "r", encoding="utf-8", errors="replace") as f:
+                raw_wchan = f.read(256).strip()
+            wchan_text = raw_wchan.replace("\r", " ").replace("\n", " ") or "empty"
+        except OSError:
+            pass
+
+    pg_lines = []
+    if conn is None:
+        pg_lines.append("unavailable (no connection)")
+    else:
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT pid, state, wait_event_type, wait_event, "
+                    "age(clock_timestamp(), state_change)::text, left(query, 160) "
+                    "FROM pg_stat_activity "
+                    "WHERE datname = current_database() "
+                    "ORDER BY pid LIMIT 32"
+                )
+                rows = cur.fetchall()
+            if not rows:
+                pg_lines.append("none")
+            else:
+                for row in rows:
+                    r_pid, r_state, r_wet, r_we, r_age, r_query = row
+                    q_clean = str(r_query if r_query is not None else "").replace("\r", " ").replace("\n", " ")[:160]
+                    pg_lines.append(f"pid={r_pid} state={r_state} wait={r_wet}/{r_we} age={r_age} query={q_clean}")
+        except Exception as exc:  # noqa: BLE001 — never mask the worker timeout
+            pg_lines.append(f"unavailable ({type(exc).__name__})")
+
+    try:
+        if proc.poll() is None:
+            proc.send_signal(signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+
+    def _tail_text(value):
+        if value is None:
+            return ""
+        if isinstance(value, bytes):
+            text = value[-2000:].decode("utf-8", errors="replace")
+        else:
+            text = str(value)[-2000:]
+        return text.replace("\r\n", "\n").replace("\r", "\\r").replace("\x00", "\\x00")
+
+    try:
+        out, err = proc.communicate(timeout=5)
+        out_tail = _tail_text(out)
+        err_tail = _tail_text(err)
+    except subprocess.TimeoutExpired:
+        out_tail = "<communicate timed out after 5s>"
+        err_tail = "<communicate timed out after 5s>"
+    except (OSError, ValueError) as exc:
+        out_tail = f"<communicate failed: {type(exc).__name__}>"
+        err_tail = ""
+
+    status_block = "\n  ".join(status_lines) if status_lines else "unavailable"
+    pg_block = "\n  ".join(pg_lines)
+    return (
+        f"timeout_seconds={timeout_seconds} pid={pid} returncode_after_kill={proc.poll()}\n"
+        f"proc_status:\n  {status_block}\n"
+        f"proc_wchan: {wchan_text}\n"
+        f"pg_stat_activity:\n  {pg_block}\n"
+        f"stdout_tail (last 2000 chars, len={len(out_tail)}):\n{out_tail}\n"
+        f"stderr_tail (last 2000 chars, len={len(err_tail)}):\n{err_tail}"
+    )
 
 
 class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
@@ -164,7 +266,13 @@ class StoppedBeatAlarm(StoppedBeatAlarmFixture, unittest.TestCase):
         worker = self.spawn(WORKER, "--interval", 1)
         self.assertTrue(self.wait(lambda: self.last_beat() is not None, 40), "the worker never beat")
         worker.send_signal(signal.SIGTERM)
-        worker.wait(timeout=30)
+        try:
+            worker.wait(timeout=30)
+        except subprocess.TimeoutExpired as exc:
+            raise self.failureException(
+                "worker did not exit within 30s of SIGTERM\n"
+                + _diagnose_hung_worker(worker, self.conn, timeout_seconds=30)
+            ) from exc
         self.assertIsNotNone(worker.poll(), "the worker is still alive")
         receiver = self.receiver(seconds=25)
         watcher = self.watch(10)
