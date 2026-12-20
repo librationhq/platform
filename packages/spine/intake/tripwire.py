@@ -5,6 +5,8 @@
 # continues — the cheap direction. The lexicon is one input, not the whole
 # floor (SEC-4): the surface's affirmative control is pass 2's leg, and the
 # lexicon grows from missed-emergency eval cases as an adversarial corpus.
+from __future__ import annotations
+
 import re
 from types import MappingProxyType
 import unicodedata
@@ -1217,6 +1219,8 @@ _SHY_CORE_USCORE_RUN = re.compile(r"_+")
 _MAX_SHY_DP_PARTS = 64
 _MAX_SHY_DP_STEPS = 16_384
 _MAX_SHY_MIXED_SCANS = 1024
+_SHY_CHUNK_BUDGET = 128
+_SHY_CHUNK_DP_STEPS = 4096
 _SHY_CHUNK_STEP = 1024
 _SHY_CHUNK_OVERLAP = 256
 _SHY_MAX_TOKEN_SLICE_PARTS = 16
@@ -1228,11 +1232,12 @@ def _collapse_shy_parts(
     part_lo: int | None = None,
     part_hi: int | None = None,
 ) -> tuple[list[str], int | None, int | None]:
-    """Collapse runs of >= 3 consecutive identical single-letter ASCII
-    soft-hyphen-separated parts (or >= 2 such parts following a part ending
-    in that same ASCII letter, e.g. `w` + `a\\u00ad`*65) into a part ending
-    in `c * 3` so stretch collapsing preserves both `c` and `cc` readings
-    without blowing `_MAX_SHY_DP_PARTS` or single-split limits (#3720)."""
+    """Collapse runs of >= 3 consecutive soft-hyphen-separated parts composed
+    solely of the same ASCII lowercase letter `c` (or >= 2 such parts following
+    a part ending in `c`, e.g. `w` + `a\\u00ad`*65 or `he\\u00adki\\u00ad` +
+    `l\\u00adll\\u00ad`*33) into a part ending in `c * 3` so stretch collapsing
+    preserves both `c` and `cc` readings without blowing `_MAX_SHY_DP_PARTS` or
+    single-split limits (#3720)."""
     n = len(parts)
     if n < 3:
         return parts, part_lo, part_hi
@@ -1242,24 +1247,30 @@ def _collapse_shy_parts(
     i = 0
     while i < n:
         p = parts[i]
-        if len(p) == 1 and "a" <= p <= "z":
-            j = i + 1
-            while j < n and parts[j] == p:
-                j += 1
-            run_len = j - i
-            prev_same = bool(out) and out[-1].endswith(p)
-            if run_len >= 3 or (prev_same and run_len >= 2):
-                if prev_same:
-                    out[-1] = out[-1].rstrip(p) + (p * 3)
-                else:
-                    out.append(p * 3)
-                target_idx = len(out) - 1
-                if part_lo is not None and i <= part_lo < j:
-                    new_lo = target_idx
-                if part_hi is not None and i <= part_hi < j:
-                    new_hi = target_idx
-                i = j
-                continue
+        if p:
+            c = p[0]
+            if "a" <= c <= "z" and (len(p) == 1 or not p.strip(c)):
+                j = i + 1
+                while j < n:
+                    pj = parts[j]
+                    if pj and pj[0] == c and (len(pj) == 1 or not pj.strip(c)):
+                        j += 1
+                    else:
+                        break
+                run_len = j - i
+                prev_same = bool(out) and out[-1].endswith(c)
+                if run_len >= 3 or (prev_same and run_len >= 2):
+                    if prev_same:
+                        out[-1] = out[-1].rstrip(c) + (c * 3)
+                    else:
+                        out.append(c * 3)
+                    target_idx = len(out) - 1
+                    if part_lo is not None and i <= part_lo < j:
+                        new_lo = target_idx
+                    if part_hi is not None and i <= part_hi < j:
+                        new_hi = target_idx
+                    i = j
+                    continue
         target_idx = len(out)
         out.append(p)
         if part_lo is not None and i == part_lo:
@@ -1292,8 +1303,11 @@ def _collapse_shy_letter_runs(text: str) -> str:
 def _normalize_shy_core_key(core: str) -> str:
     if "\u00ad\u00ad" in core:
         core = _SHY_RUN.sub("\u00ad", core)
-    if _LEXICON_STRETCH_RUN.search(core) is not None:
-        core = _LEXICON_STRETCH_RUN.sub(r"\1\1\1", core)
+    if core.isascii():
+        if _LEXICON_ASCII_ANY_RUN.search(core) is not None:
+            core = _LEXICON_ASCII_ANY_RUN.sub(r"\1", core)
+    elif _LEXICON_ANY_RUN.search(core) is not None:
+        core = _LEXICON_ANY_RUN.sub(r"\1", core)
     if "  " in core or "\t" in core or "\n" in core or "\r" in core:
         core = _SHY_CORE_WS_RUN.sub(" ", core)
     if "--" in core:
@@ -1452,11 +1466,14 @@ def _segment_shy_text_bounded(
     is_word,
     focus_lo: int | None = None,
     focus_hi: int | None = None,
+    *,
+    focus_only: bool = False,
 ) -> str:
-    """Segment soft-hyphenated tokens in `text`; if a token exceeds
-    `_MAX_SHY_DP_PARTS` and a focus span is supplied, segment only the bounded
-    part slice around the focus span so glued junk prefixes cannot blind a
-    real emergency (#3720)."""
+    """Segment soft-hyphenated tokens in `text`; if a token exceeds the part
+    limit and a focus span is supplied, segment only the bounded part slice
+    around the focus span so glued junk prefixes cannot blind a real emergency
+    (#3720). When `focus_only=True`, skip DP on unrelated filler tokens."""
+    slice_limit = (2 * _SHY_MAX_TOKEN_SLICE_PARTS) if focus_only else _MAX_SHY_DP_PARTS
     out: list[str] = []
     last = 0
     for m in _SHY_TOKEN.finditer(text):
@@ -1473,15 +1490,19 @@ def _segment_shy_text_bounded(
         )
         part_lo: int | None = None
         part_hi: int | None = None
-        if len(parts) > _MAX_SHY_DP_PARTS and in_focus:
+        if len(parts) > slice_limit and in_focus:
             rel_lo = max(0, focus_lo - m.start())
             rel_hi = min(len(tok), max(rel_lo + 1, focus_hi - m.start()))
             part_lo = tok.count("\u00ad", 0, rel_lo)
             part_hi = tok.count("\u00ad", 0, rel_hi - 1)
         if len(parts) >= 3:
             parts, part_lo, part_hi = _collapse_shy_parts(parts, part_lo, part_hi)
-        if (
-            len(parts) > _MAX_SHY_DP_PARTS
+        if focus_only and not in_focus and (
+            len(parts) > _SHY_MAX_TOKEN_SLICE_PARTS or is_word("".join(parts))
+        ):
+            out.append("".join(parts))
+        elif (
+            len(parts) > slice_limit
             and part_lo is not None
             and part_hi is not None
         ):
@@ -1504,8 +1525,6 @@ def _segment_shy_text_bounded(
 def _mixed_shy_window_batch(
     raw_win: str,
     *,
-    budget: list[int],
-    dp_budget: list[int],
     is_word=_is_lexicon_shy_word,
     skel_re: re.Pattern = _LEXICON_SPACELESS_SKEL_RE,
     cue_compact_re: re.Pattern | None = None,
@@ -1514,9 +1533,9 @@ def _mixed_shy_window_batch(
 ) -> str | None:
     """Build ONE bounded `" ; "`-delimited batch string of mixed intra+inter-word
     soft-hyphen candidates for `raw_win` using spaceless-skeleton prefiltering
-    before charging `budget` or `dp_budget` so junk prefixes never starve a
-    later emergency and 1 MiB soft-hyphen floods stay strictly bounded (#3720)."""
-    if budget[0] <= 0 or "\u00ad" not in raw_win:
+    and per-chunk budgets so junk prefixes never starve a later emergency and
+    1 MiB soft-hyphen floods stay strictly bounded (#3720)."""
+    if "\u00ad" not in raw_win:
         return None
     norm_win = _SHY_RUN.sub("\u00ad", raw_win) if "\u00ad\u00ad" in raw_win else raw_win
     compact_all = _compact_shy(norm_win, translate_dashes=normalize_lexicon)
@@ -1527,10 +1546,10 @@ def _mixed_shy_window_batch(
             return None
     parts: list[str] = []
     seen: set[str] = set()
-    seen_cores: set[tuple[str, str, str]] = set()
+    seen_cores: set[tuple[str, str, str, int]] = set()
     radius = _LEXICON_WINDOW_RADIUS
 
-    def _emit(raw_cand: str) -> None:
+    def _emit(raw_cand: str, budget: list[int]) -> None:
         if budget[0] <= 0:
             return
         cand = (
@@ -1545,8 +1564,8 @@ def _mixed_shy_window_batch(
 
     wn = len(norm_win)
     for chunk_start, chunk in _iter_shy_chunks(norm_win):
-        if budget[0] <= 0:
-            break
+        budget = [_SHY_CHUNK_BUDGET]
+        dp_budget = [_SHY_CHUNK_DP_STEPS]
         if chunk is not norm_win:
             chunk_compact = _compact_shy(chunk, translate_dashes=normalize_lexicon)
             if skel_re.search(chunk_compact) is None:
@@ -1585,7 +1604,24 @@ def _mixed_shy_window_batch(
             lead_space = " " if (span_lo > 0 and chunk[span_lo - 1] == "\u00ad") else ""
             trail_space = " " if (span_hi < cn and chunk[span_hi] == "\u00ad") else ""
             core = _collapse_shy_letter_runs(chunk[span_lo:span_hi])
-            core_key = (lead_space, _normalize_shy_core_key(core), trail_space)
+            if core.isascii():
+                repeat_class = (
+                    2
+                    if _LEXICON_ASCII_STRETCH_RUN.search(core) is not None
+                    else (1 if _LEXICON_ASCII_ANY_RUN.search(core) is not None else 0)
+                )
+            else:
+                repeat_class = (
+                    2
+                    if _LEXICON_STRETCH_RUN.search(core) is not None
+                    else (1 if _LEXICON_ANY_RUN.search(core) is not None else 0)
+                )
+            core_key = (
+                lead_space,
+                _normalize_shy_core_key(core),
+                trail_space,
+                repeat_class,
+            )
             if core_key in seen_cores:
                 continue
             seen_cores.add(core_key)
@@ -1598,9 +1634,12 @@ def _mixed_shy_window_batch(
             right = trail_space + chunk[right_start:ctx_hi].replace("\u00ad", "")
             if "\u00ad" in core:
                 if dp_budget[0] > 0:
-                    _emit(left + _segment_shy_text_bounded(core, dp_budget, is_word) + right)
+                    _emit(
+                        left + _segment_shy_text_bounded(core, dp_budget, is_word) + right,
+                        budget,
+                    )
                 if lead_space or trail_space:
-                    _emit(left + core.replace("\u00ad", "") + right)
+                    _emit(left + core.replace("\u00ad", "") + right, budget)
                 pos = core.find("\u00ad")
                 splits = 0
                 while pos != -1 and splits < _SHY_MAX_SINGLE_SPLITS and budget[0] > 0:
@@ -1609,12 +1648,13 @@ def _mixed_shy_window_batch(
                         + core[:pos].replace("\u00ad", "")
                         + " "
                         + core[pos + 1:].replace("\u00ad", "")
-                        + right
+                        + right,
+                        budget,
                     )
                     splits += 1
                     pos = core.find("\u00ad", pos + 1)
             else:
-                _emit(left + core + right)
+                _emit(left + core + right, budget)
     if not parts:
         return None
     return " ; ".join(parts)
@@ -1640,16 +1680,12 @@ def _lexicon_match_folded(
         return True
     if has_shy:
         windows = shy_windows if shy_windows is not None else _shy_windows(folded)
-        mixed_budget = [_MAX_SHY_MIXED_SCANS]
-        dp_budget = [_MAX_SHY_DP_STEPS]
         for raw_win in windows:
             hy_dashed = raw_win.replace("\u00ad", "-")
             if not hy_dashed.isascii():
                 hy_dashed = hy_dashed.translate(_LEXICON_DASHES)
             hy_win = _normalize_separators(hy_dashed)
-            mixed = _mixed_shy_window_batch(
-                raw_win, budget=mixed_budget, dp_budget=dp_budget
-            )
+            mixed = _mixed_shy_window_batch(raw_win)
             if mixed is not None:
                 hy_win = hy_win + " ; " + mixed
             if matcher.search(hy_win) is not None:
@@ -1665,7 +1701,60 @@ def _threat_hit_in(text: str, lang_filter: str | None) -> bool:
     return any(lang == lang_filter for _c, _a, lang in _threats_from_dropped(text))
 
 
-def _shy_threat_right_boundary_ok(chunk: str, span_hi: int, cn: int) -> bool:
+def _shy_enclitic_tail_end(
+    chunk: str,
+    compact: str,
+    starts: list[int],
+    ends: list[int],
+    cm_end: int,
+    chunk_start: int,
+    norm_win: str,
+    wn: int,
+) -> tuple[str, int] | None:
+    """Match 1 or 2 Spanish enclitics on `compact` starting at `cm_end`
+    without crossing any non-U+00AD separator (` `, `-`, `_`, whitespace), then
+    validate the right word boundary (or >= 3-char trailing stretch run) on
+    `norm_win` (#3720)."""
+    c_len = len(compact)
+    if cm_end >= c_len:
+        return None
+    tail_end_c = cm_end
+    prev_end = ends[cm_end - 1]
+    limit = min(c_len, cm_end + 6)
+    while tail_end_c < limit:
+        nxt_start = starts[tail_end_c]
+        if nxt_start != prev_end and chunk[prev_end:nxt_start] != "\u00ad":
+            break
+        prev_end = ends[tail_end_c]
+        tail_end_c += 1
+    if tail_end_c == cm_end:
+        return None
+    em = _RULE_SHY_ENCLITIC_TAIL_RE.match(compact, cm_end, tail_end_c)
+    if em is None:
+        return None
+    abs_e_end = chunk_start + ends[em.end() - 1]
+    if abs_e_end >= wn or not _is_word_char(norm_win[abs_e_end]):
+        return em.group(), abs_e_end
+    if (
+        abs_e_end + 2 < wn
+        and norm_win[abs_e_end] == norm_win[abs_e_end + 1] == norm_win[abs_e_end + 2]
+    ):
+        return em.group(), abs_e_end
+    return None
+
+
+def _shy_threat_right_boundary_ok(
+    chunk: str,
+    span_hi: int,
+    cn: int,
+    *,
+    compact: str | None = None,
+    cm_end: int | None = None,
+    chunk_start: int = 0,
+    starts: list[int] | None = None,
+    ends: list[int] | None = None,
+    src_chunk: str | None = None,
+) -> bool:
     if span_hi >= cn or not _is_word_char(chunk[span_hi]):
         return True
     if (
@@ -1673,6 +1762,17 @@ def _shy_threat_right_boundary_ok(chunk: str, span_hi: int, cn: int) -> bool:
         and chunk[span_hi] == chunk[span_hi + 1] == chunk[span_hi + 2]
     ):
         return True
+    if compact is not None and cm_end is not None and ends is not None:
+        c_src = src_chunk if src_chunk is not None else chunk
+        c_starts = starts
+        if c_starts is None:
+            _c, c_starts, _e = _compact_shy_with_map(c_src, translate_dashes=False)
+        return (
+            _shy_enclitic_tail_end(
+                c_src, compact, c_starts, ends, cm_end, chunk_start, chunk, cn
+            )
+            is not None
+        )
     em = _RULE_SHY_ENCLITIC_TAIL_RE.match(chunk, span_hi)
     if em is not None:
         e_end = em.end()
@@ -1749,6 +1849,80 @@ def _threat_ctx_key(ctx: str) -> str | None:
     return " ".join(parts)
 
 
+def _is_cue_word_form(word: str, cue_words: frozenset[str]) -> bool:
+    if not word or not ("a" <= word[0] <= "z"):
+        return False
+    if word in cue_words:
+        return True
+    if _LEXICON_ASCII_STRETCH_RUN.search(word) is not None:
+        return _LEXICON_ASCII_STRETCH_RUN.sub(r"\1", word) in cue_words
+    return False
+
+
+def _ctx_has_threat_cue(
+    ctx: str,
+    focus_lo: int,
+    focus_hi: int,
+    cue_words: frozenset[str],
+    es_tail: str | None = None,
+) -> bool:
+    """Require a real word-bounded (or U+00AD-bounded) cue token in `ctx`
+    before charging `_threats_with_shy` budget, rejecting interior substrings
+    such as `he` in `the` and `te` in `mate` at zero budget cost (#3720)."""
+    if es_tail is not None and any(
+        es_tail.startswith(p) or (es_tail.startswith("se") and es_tail[2:] == p)
+        for p in _RULE_SHY_ES_CUE_PRONOUNS
+    ):
+        return True
+    for m in _SHY_WORD_TOKEN.finditer(ctx):
+        tok = m.group()
+        if "\u00ad" not in tok:
+            if _is_cue_word_form(tok, cue_words):
+                return True
+            continue
+        flat = tok.replace("\u00ad", "")
+        if _is_cue_word_form(flat, cue_words):
+            return True
+        in_focus = m.start() < focus_hi and m.end() > focus_lo
+        parts = tok.split("\u00ad")
+        if in_focus:
+            part_lo: int | None = None
+            part_hi: int | None = None
+            if len(parts) > _MAX_SHY_DP_PARTS:
+                rel_lo = max(0, focus_lo - m.start())
+                rel_hi = min(len(tok), max(rel_lo + 1, focus_hi - m.start()))
+                part_lo = tok.count("\u00ad", 0, rel_lo)
+                part_hi = tok.count("\u00ad", 0, rel_hi - 1)
+            if len(parts) >= 3:
+                parts, part_lo, part_hi = _collapse_shy_parts(parts, part_lo, part_hi)
+            if len(parts) > _MAX_SHY_DP_PARTS and part_lo is not None and part_hi is not None:
+                parts = parts[
+                    max(0, part_lo - _SHY_MAX_TOKEN_SLICE_PARTS)
+                    : min(len(parts), part_hi + 1 + _SHY_MAX_TOKEN_SLICE_PARTS)
+                ]
+            pn = len(parts)
+            for i in range(pn):
+                acc = ""
+                for j in range(i, pn):
+                    acc += parts[j]
+                    if _is_cue_word_form(acc, cue_words):
+                        return True
+                    if len(acc) > 16:
+                        break
+        elif len(parts) <= _SHY_MAX_TOKEN_SLICE_PARTS:
+            for part in parts:
+                if _is_cue_word_form(part, cue_words):
+                    return True
+            acc = ""
+            for part in parts:
+                acc += part
+                if _is_cue_word_form(acc, cue_words):
+                    return True
+                if len(acc) > 16:
+                    break
+    return False
+
+
 def _threats_with_shy(
     folded: str,
     *,
@@ -1758,22 +1932,20 @@ def _threats_with_shy(
     """Check soft-hyphen split and mixed intra+inter-word candidates against
     `_threats_from_dropped` when U+00AD is present (e.g. `he\\u00adkilled\\u00adme`,
     `he\\u00adki\\u00adllllzzz\\u00adme`), prefiltering chunks by threat-act
-    skeleton and sender/passive cue so noise prefixes never blind a later
-    threat and 1 MiB floods stay strictly bounded (#3720)."""
+    skeleton and word-bounded sender/passive cue with per-chunk budgets so
+    noise prefixes never blind a later threat and 1 MiB floods stay strictly
+    bounded (#3720)."""
     windows = shy_windows if shy_windows is not None else _shy_windows(folded)
     act_re = _RULE_SHY_ES_ACT_SKEL_RE if lang_filter == "es" else _RULE_SHY_ACT_SKEL_RE
     cue_compact_re = (
         _RULE_SHY_ES_CUE_COMPACT_RE if lang_filter == "es" else _RULE_SHY_CUE_COMPACT_RE
     )
     cue_word_re = None if lang_filter == "es" else _RULE_SHY_CUE_WORD_RE
-    scan_budget = [_MAX_SHY_MIXED_SCANS]
-    dp_budget = [_MAX_SHY_DP_STEPS]
+    cue_words = _RULE_SHY_ES_CUE_WORDS if lang_filter == "es" else _RULE_SHY_CUE_WORDS
     radius = _LEXICON_WINDOW_RADIUS
     seen_cands: set[str] = set()
     seen_dp_ctx: set[str] = set()
     for raw_win in windows:
-        if scan_budget[0] <= 0:
-            break
         norm_win = _SHY_RUN.sub("\u00ad", raw_win) if "\u00ad\u00ad" in raw_win else raw_win
         compact_all = _compact_shy(norm_win, translate_dashes=False)
         if act_re.search(compact_all) is None:
@@ -1783,8 +1955,8 @@ def _threats_with_shy(
                 continue
         wn = len(norm_win)
         for chunk_start, chunk in _iter_shy_chunks(norm_win):
-            if scan_budget[0] <= 0:
-                break
+            scan_budget = [_SHY_CHUNK_BUDGET]
+            dp_budget = [_SHY_CHUNK_DP_STEPS]
             if chunk is not norm_win:
                 chunk_compact = _compact_shy(chunk, translate_dashes=False)
                 if act_re.search(chunk_compact) is None:
@@ -1805,14 +1977,42 @@ def _threats_with_shy(
                 abs_lo = chunk_start + span_lo
                 abs_hi = chunk_start + span_hi
                 if abs_lo > 0 and _is_word_char(norm_win[abs_lo - 1]):
-                    continue
-                if not _shy_threat_right_boundary_ok(norm_win, abs_hi, wn):
-                    continue
+                    # A collapsed leading letter run may span a separator
+                    # (e.g. `va\u00ada\u00adagarrar` collapsing `a\u00ada\u00ada`
+                    # to one `a`); advance to the post-separator start if any.
+                    first_end = chunk_start + ends[cm.start()]
+                    lead_ch = norm_win[abs_lo]
+                    sep_pos = -1
+                    for p_idx in range(abs_lo + 1, first_end):
+                        if norm_win[p_idx] == lead_ch and not _is_word_char(
+                            norm_win[p_idx - 1]
+                        ):
+                            sep_pos = p_idx
+                            break
+                    if sep_pos == -1:
+                        continue
+                    abs_lo = sep_pos
+                    span_lo = sep_pos - chunk_start
+                es_tail: str | None = None
+                if abs_hi < wn and _is_word_char(norm_win[abs_hi]) and not (
+                    abs_hi + 2 < wn
+                    and norm_win[abs_hi] == norm_win[abs_hi + 1] == norm_win[abs_hi + 2]
+                ):
+                    tail_res = _shy_enclitic_tail_end(
+                        chunk, compact, starts, ends, cm.end(), chunk_start, norm_win, wn
+                    )
+                    if tail_res is None:
+                        continue
+                    es_tail = tail_res[0]
                 ctx_lo, ctx_hi = _safe_slice_bounds(
                     chunk, max(0, span_lo - radius), min(cn, span_hi + radius)
                 )
                 ctx = chunk[ctx_lo:ctx_hi]
                 if "\u00ad" not in ctx:
+                    continue
+                focus_lo = span_lo - ctx_lo
+                focus_hi = span_hi - ctx_lo
+                if not _ctx_has_threat_cue(ctx, focus_lo, focus_hi, cue_words, es_tail):
                     continue
                 ctx_key = _threat_ctx_key(ctx)
                 if ctx_key is not None:
@@ -1826,8 +2026,9 @@ def _threats_with_shy(
                             ctx,
                             dp_budget,
                             _is_threat_shy_word,
-                            focus_lo=span_lo - ctx_lo,
-                            focus_hi=span_hi - ctx_lo,
+                            focus_lo=focus_lo,
+                            focus_hi=focus_hi,
+                            focus_only=True,
                         )
                     )
                 for cand in cands:
@@ -2422,7 +2623,9 @@ def _build_threat_shy_tables():
     }
     es_act_skels = {
         _LEXICON_ANY_RUN.sub(r"\1", f)
-        for v in _THREAT_ES_NAMES
+        for v in dict.fromkeys(
+            list(_THREAT_ES_NAMES) + [h for _n, h, _w in _THREAT_PHRASES_ES]
+        )
         for f in _forms_es(v)
     } | es_need_skels
 
@@ -2463,15 +2666,27 @@ def _build_threat_shy_tables():
     )
     enclitic_alt = "|".join(sorted(_THREAT_ENCLITICS_ES, key=len, reverse=True))
     shy_words = frozenset(en_words | es_words)
+    es_cue_pronouns = frozenset(set(_THREAT_SENDER_ES) | set(_THREAT_FORWARDED_ES))
+    es_cue_words = frozenset(
+        es_cue_pronouns | {_fold(h.split()[-1]) for h in _THREAT_PASSIVE_HEADS_ES}
+    )
+    en_cue_words = frozenset(
+        set(_THREAT_SENDER_EN)
+        | set(_THREAT_FORWARDED_EN)
+        | set(_THREAT_PASSIVE_SUBJECTS_EN)
+    )
     return (
         shy_words,
         shy_words | _THREAT_STOP["en"] | _THREAT_STOP["es"],
-        re.compile(r"(?:%s)(?:\u00ad?(?:%s))?" % (enclitic_alt, enclitic_alt)),
+        re.compile(r"(?:%s){2}|(?:%s)" % (enclitic_alt, enclitic_alt)),
         re.compile(_trie_alternation(sorted(en_act_skels | es_act_skels))),
         re.compile(_trie_alternation(sorted(es_act_skels))),
         re.compile(_trie_alternation(sorted(set(en_cue_compact) | set(es_cue_compact)))),
         re.compile(_trie_alternation(es_cue_compact)),
         re.compile(r"\b(?:" + "|".join(re.escape(w) for w in en_cue_single) + r")\b"),
+        en_cue_words | es_cue_words,
+        es_cue_words,
+        es_cue_pronouns,
     )
 
 
@@ -2484,6 +2699,9 @@ def _build_threat_shy_tables():
     _RULE_SHY_CUE_COMPACT_RE,
     _RULE_SHY_ES_CUE_COMPACT_RE,
     _RULE_SHY_CUE_WORD_RE,
+    _RULE_SHY_CUE_WORDS,
+    _RULE_SHY_ES_CUE_WORDS,
+    _RULE_SHY_ES_CUE_PRONOUNS,
 ) = _build_threat_shy_tables()
 
 

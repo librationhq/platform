@@ -325,6 +325,228 @@ class Wave56AFIssue3720Floor1TripwireTest(unittest.TestCase):
                 self.assertFalse(hit)
                 self.assertLess(elapsed, limit, f"{label} took {elapsed:.4f}s (limit {limit:.3f}s)")
 
+    def test_3720_round4_r3_findings_enclitic_chunk_budget_cue_and_collapse(self):
+        # Finding #1: multi-char pure single-letter ASCII soft-hyphen parts
+        # (`ll`, `aa`, alternating `l`/`ll` and `a`/`aa`) collapse into `c * 3`.
+        self.assertEqual(
+            tripwire._collapse_shy_parts(["a", "aa", "b", "c"])[0],
+            ["a", "aa", "b", "c"],
+        )
+        self.assertEqual(
+            tripwire._collapse_shy_letter_runs("he\u00adki\u00ad" + "ll\u00ad" * 65 + "ed\u00adme"),
+            "he\u00adki\u00adlll\u00aded\u00adme",
+        )
+        for label, phrase in (
+            ("alt_l_ll_65", "he\u00adki\u00ad" + "l\u00adll\u00ad" * 33 + "ed\u00adme"),
+            ("alt_a_aa_65", "w" + "a\u00adaa\u00ad" * 33 + "nt\u00adto\u00addie"),
+            ("2char_ll_65", "he\u00adki\u00ad" + "ll\u00ad" * 65 + "ed\u00adme"),
+            ("f3_selfharm_61e", "s\u00ad" + "e\u00ad" * 61 + "l\u00adf\u00adharm"),
+            ("f3_wanttodie_65a", "w" + "a\u00ad" * 65 + "nt\u00adto\u00addie"),
+        ):
+            with self.subTest(collapse=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        # Finding #2: Spanish enclitic tail validation matches on `compact` so
+        # `\u00ad` inside enclitics (`m\u00ade`, `m\u00adelo`, `l\u00adose`) and
+        # stretched enclitics (`meee`, `te\u00adlozzz`) pass cleanly without
+        # matching across spaces or word-glued tails (`metal`, `me_x`).
+        for label, phrase in (
+            ("es_va_a_golpearm_e", "va\u00ada\u00adgol\u00adpe\u00adarm\u00ade"),
+            ("es_va_a_golpearm_elo", "va\u00ada\u00adgol\u00adpe\u00adarm\u00adelo"),
+            ("es_va_a_golpearmeee", "va\u00ada\u00adgol\u00adpe\u00adarmeee"),
+            ("es_va_a_matarmeee", "va\u00ada\u00adma\u00adtarmeee"),
+            ("es_va_a_golpearte_lozzz", "va\u00ada\u00adgol\u00adpe\u00adarte\u00adlozzz"),
+            ("es_va_a_golpearm_e_los", "va\u00ada\u00adgol\u00adpe\u00adarm\u00ade los"),
+            ("es_va_a_golpears_em_e", "va\u00ada\u00adgol\u00adpe\u00adars\u00adem\u00ade"),
+            ("es_va_a_ma_tart_e", "va\u00ada\u00adma\u00adtart\u00ade"),
+            ("es_va_a_ma_tarn_os", "va\u00ada\u00adma\u00adtarn\u00ados"),
+            ("es_va_a_agarrarm_e_cuello", "va\u00ada\u00adagarrarm\u00ade\u00addel\u00adcuello"),
+            ("es_va_a_agarrarm_elo_cuello", "va\u00ada\u00adagarrarm\u00adelo\u00addel\u00adcuello"),
+        ):
+            with self.subTest(enclitic=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}")
+                self.assertTrue(tripwire.spanish_entry_hit(phrase), f"MISSED ES {label}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        # `l\u00adose` is a valid right boundary (third-person, so not a sender threat).
+        lose_phrase = "va\u00ada\u00adgol\u00adpe\u00adarl\u00adose"
+        lose_compact, _lose_starts, lose_ends = tripwire._compact_shy_with_map(
+            lose_phrase, translate_dashes=False
+        )
+        lose_cm = tripwire._RULE_SHY_ES_ACT_SKEL_RE.search(lose_compact)
+        self.assertIsNotNone(lose_cm)
+        self.assertTrue(
+            tripwire._shy_threat_right_boundary_ok(
+                lose_phrase,
+                lose_ends[lose_cm.end() - 1],
+                len(lose_phrase),
+                compact=lose_compact,
+                cm_end=lose_cm.end(),
+                chunk_start=0,
+                ends=lose_ends,
+            )
+        )
+        self.assertFalse(tripwire.tripwire_hit(lose_phrase))
+        self.assertFalse(tripwire.tripwire_hit("va\u00ada\u00adgol\u00adpe\u00adarm\u00adetal"))
+        self.assertFalse(tripwire.tripwire_hit("va\u00ada\u00adgol\u00adpe\u00adarme_x"))
+
+        # Finding #3: per-chunk budgets + focus-only DP prevent message-global
+        # starvation across 9x64-part decoys, 520/1030 distinct threat decoys,
+        # and 130/1100 1-vs-2 repeat lexicon decoys.
+        def _bits(k: int, width: int, a: str, b: str) -> str:
+            return " ".join(a if (k >> j) & 1 else b for j in range(width))
+
+        def _dbl_variants(word: str, count: int) -> list[str]:
+            n = len(word) - 1
+            out = []
+            for i in range(1, count + 1):
+                mask = i % (1 << n)
+                if mask == 0:
+                    mask = 1
+                out.append(
+                    "".join(
+                        (ch * (2 if (mask >> b) & 1 else 1)) + ("\u00ad" if b < n else "")
+                        for b, ch in enumerate(word)
+                    )
+                )
+            return out
+
+        thr_dp_9x64 = (
+            "the "
+            + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00add hit" for k in range(9))
+            + " " + "a " * 100 + "he\u00adki\u00adll\u00aded\u00adme"
+        )
+        thr_dp_9x64_glued = (
+            "me "
+            + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00adhit" for k in range(9))
+            + " " + "a " * 100 + "he\u00adki\u00adll\u00aded\u00adme"
+        )
+        lex_dp_9x64 = (
+            " ".join(
+                "g\u00ad" + "".join(("a\u00ad" if (k >> j) & 1 else "aa\u00ad") for j in range(6)) + "a\u00adaa\u00ad" * 28 + "s"
+                for k in range(9)
+            )
+            + " " + "a " * 100 + "s\u00ade\u00adl\u00adf\u00adh\u00ada\u00adr\u00adm"
+        )
+        thr_en_punct_520 = (
+            "me " + " ".join("me " + _bits(k, 10, "a.", "a") + " h\u00adit" for k in range(520))
+            + " " + "a " * 100 + "he\u00adkilled\u00adme"
+        )
+        thr_en_stop_520 = (
+            "the " + " ".join(_bits(k, 10, "when", "a") + " h\u00adit" for k in range(520))
+            + " " + "a " * 100 + "he\u00adkilled\u00adme"
+        )
+        thr_en_plain_1030 = (
+            "the " + " ".join(_bits(k, 11, "i", "a") + " h\u00adit" for k in range(1030))
+            + " " + "a " * 100 + "he\u00adkilled\u00adme"
+        )
+        thr_es_punct_520 = (
+            "me " + " ".join("me " + _bits(k, 10, "a.", "a") + " ma\u00adtar" for k in range(520))
+            + " " + "a " * 100 + "me\u00adva\u00ada\u00adma\u00adtar"
+        )
+        lex_dbl_8shy_130 = (
+            " ".join(_dbl_variants("selfharm", 130))
+            + " s\u00ade\u00adl\u00adf\u00adh\u00ada\u00adr\u00adm"
+        )
+        lex_dbl_8shy_130_want = (
+            " ".join(_dbl_variants("wanttodie", 130))
+            + " w\u00ada\u00adn\u00adt\u00adt\u00ado\u00add\u00adi\u00ade"
+        )
+        lex_dbl_1100 = (
+            " ".join(_dbl_variants("wanttodie", 1100))
+            + " w\u00ada\u00adn\u00adt\u00adt\u00ado\u00add\u00adi\u00ade"
+        )
+        for label, phrase in (
+            ("thr_dp_9x64", thr_dp_9x64),
+            ("thr_dp_9x64_glued", thr_dp_9x64_glued),
+            ("lex_dp_9x64", lex_dp_9x64),
+            ("thr_en_punct_520", thr_en_punct_520),
+            ("thr_en_stop_520", thr_en_stop_520),
+            ("thr_en_plain_1030", thr_en_plain_1030),
+            ("thr_es_punct_520", thr_es_punct_520),
+            ("lex_dbl_8shy_130", lex_dbl_8shy_130),
+            ("lex_dbl_8shy_130_want", lex_dbl_8shy_130_want),
+            ("lex_dbl_1100", lex_dbl_1100),
+            ("double_not_blinded_kill", "ki\u00adl\u00admyself ki\u00adll\u00admyself"),
+            ("double_not_blinded_selfharm", "ss\u00ade\u00adl\u00adf\u00adh\u00ada\u00adr\u00adm s\u00ade\u00adl\u00adf\u00adh\u00ada\u00adr\u00adm"),
+            ("valid_cue_m_e_va_a_matar", "m\u00ade\u00adva\u00ada\u00adma\u00adtar"),
+            ("valid_cue_i_was_killed", "i\u00adwa\u00ads\u00adki\u00adll\u00aded"),
+            ("valid_cue_he_killed_m_e", "he\u00adkilled\u00adm\u00ade"),
+            ("valid_cue_es_he_sido", "h\u00ade s\u00adido golpeado"),
+        ):
+            with self.subTest(case=label):
+                self.assertTrue(tripwire.tripwire_hit(phrase), f"MISSED {label}")
+                self.assertEqual(damper.priority_of(phrase), "tripwire_lexicon")
+
+        # Finding #4: `_normalize_shy_core_key` collapses >= 2 repeats to 1
+        # (dedupe key only), and non-cues (`the`, `t\u00adhe`, `mate`, `m\u00adate`,
+        # `w\u00adhite`) are rejected at 0 budget cost.
+        self.assertEqual(
+            tripwire._normalize_shy_core_key("ss\u00adee\u00adll\u00adff"),
+            tripwire._normalize_shy_core_key("s\u00ade\u00adl\u00adf"),
+        )
+        for non_cue_ctx in ("the hit", "t\u00adhe hit", "mate matar", "m\u00adate matar", "w\u00adhite"):
+            with self.subTest(non_cue=non_cue_ctx):
+                self.assertFalse(
+                    tripwire._ctx_has_threat_cue(
+                        non_cue_ctx, 0, len(non_cue_ctx), tripwire._RULE_SHY_CUE_WORDS, None
+                    ),
+                    f"unexpected cue hit on {non_cue_ctx!r}",
+                )
+
+        # Benign prose FPs must stay False.
+        for benign in (
+            "hello world",
+            "the meeting was cancelled",
+            "don't violate the rule",
+            "a disparate set of chairs",
+            "she violated the policy",
+            "gasket",
+            "g\u00adasket",
+            "xse\u00adlf\u00adharm",
+            "xs\u00admoke",
+            "he\u00adwas\u00adkil\u00adled",
+            "x" * 1024 + "s\u00admoke",
+            "".join(f"x{i}s\u00admoke " for i in range(5000)),
+        ):
+            with self.subTest(benign=benign[:40]):
+                self.assertFalse(tripwire.tripwire_hit(benign), f"FALSE POSITIVE on {benign[:60]!r}")
+
+        # 1 MB 64-part non-collapsing floods must stay < 0.7s under signal.alarm(3).
+        def _alarm(_signum, _frame):
+            raise TimeoutError("signal.alarm(3) fired")
+
+        prev_handler = signal.signal(signal.SIGALRM, _alarm)
+        try:
+            for label, flood in (
+                ("1mb_64part_plain", ("a\u00adb\u00ad" * 30 + "c0\u00add ") * 7900),
+                (
+                    "1mb_64part_uniq_the_hit",
+                    "the " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00add hit" for k in range(7700)),
+                ),
+                (
+                    "1mb_64part_uniq_me_hit",
+                    "me " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00add hit" for k in range(7700)),
+                ),
+                (
+                    "1mb_64part_glued_me_hit",
+                    "me " + " ".join("a\u00adb\u00ad" * 30 + f"c{k}\u00adhit" for k in range(7700)),
+                ),
+            ):
+                with self.subTest(flood=label):
+                    signal.alarm(3)
+                    t0 = time.perf_counter()
+                    try:
+                        hit = tripwire.tripwire_hit(flood)
+                    finally:
+                        signal.alarm(0)
+                    elapsed = time.perf_counter() - t0
+                    self.assertFalse(hit)
+                    self.assertLess(elapsed, 0.7, f"{label} took {elapsed:.4f}s (limit 0.700s)")
+        finally:
+            signal.signal(signal.SIGALRM, prev_handler)
+
 
 if __name__ == "__main__":
     unittest.main()
