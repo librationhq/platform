@@ -1249,11 +1249,11 @@ def _collapse_shy_parts(
         p = parts[i]
         if p:
             c = p[0]
-            if "a" <= c <= "z" and (len(p) == 1 or not p.strip(c)):
+            if "a" <= c <= "z" and (len(p) == 1 or p == c * len(p)):
                 j = i + 1
                 while j < n:
                     pj = parts[j]
-                    if pj and pj[0] == c and (len(pj) == 1 or not pj.strip(c)):
+                    if pj and pj[0] == c and (len(pj) == 1 or pj == c * len(pj)):
                         j += 1
                     else:
                         break
