@@ -1424,6 +1424,60 @@ def _compact_shy_with_map(
     return "".join(chars), starts, ends
 
 
+def _snap_collapsed_left(norm_win: str, abs_lo: int, first_end: int) -> int | None:
+    if abs_lo == 0 or not _is_word_char(norm_win[abs_lo - 1]):
+        return abs_lo
+    lead_ch = norm_win[abs_lo]
+    for p_idx in range(abs_lo + 1, first_end):
+        if norm_win[p_idx] == lead_ch and not _is_word_char(norm_win[p_idx - 1]):
+            return p_idx
+    return None
+
+
+def _snap_collapsed_right(norm_win: str, last_start: int, abs_hi: int, wn: int) -> int | None:
+    if abs_hi >= wn or not _is_word_char(norm_win[abs_hi]):
+        return abs_hi
+    tail_ch = norm_win[last_start]
+    for p_idx in range(abs_hi - 1, last_start, -1):
+        if norm_win[p_idx - 1] == tail_ch and not _is_word_char(norm_win[p_idx]):
+            return p_idx
+    return None
+
+
+def _snap_match_right(
+    pattern: re.Pattern,
+    compact: str,
+    cm_start: int,
+    cm_end: int,
+    starts: list[int],
+    ends: list[int],
+    chunk_start: int,
+    norm_win: str,
+    wn: int,
+) -> tuple[int, int] | None:
+    """Return `(cm_end, abs_hi)` snapped to a right word boundary (or inside a
+    collapsed boundary-letter run), shrinking greedy `pattern` matches that
+    overshot a separator (e.g. `matar rapido` matching `matara`)."""
+    abs_hi = chunk_start + ends[cm_end - 1]
+    snapped_hi = _snap_collapsed_right(
+        norm_win, chunk_start + starts[cm_end - 1], abs_hi, wn
+    )
+    if snapped_hi is not None:
+        return cm_end, snapped_hi
+    for end_k in range(cm_end - 1, cm_start, -1):
+        k_hi = chunk_start + ends[end_k - 1]
+        sk = _snap_collapsed_right(
+            norm_win, chunk_start + starts[end_k - 1], k_hi, wn
+        )
+        if (
+            sk is not None
+            and (sk != k_hi or k_hi >= wn or norm_win[k_hi] != "\u00ad")
+            and pattern.fullmatch(compact, cm_start, end_k) is not None
+        ):
+            return end_k, sk
+    return None
+
+
 def _safe_slice_bounds(text: str, lo: int, hi: int) -> tuple[int, int]:
     """Expand `(lo, hi)` away from word interiors so slicing never creates a
     synthetic `\\b` boundary (bounded to 64 chars per edge, #3720)."""
@@ -1605,18 +1659,25 @@ def _mixed_shy_window_batch(
             span_hi = ends[cm.end() - 1]
             abs_lo = chunk_start + span_lo
             abs_hi = chunk_start + span_hi
-            if abs_lo > 0 and _is_word_char(norm_win[abs_lo - 1]):
+            snapped_lo = _snap_collapsed_left(
+                norm_win, abs_lo, chunk_start + ends[cm.start()]
+            )
+            if snapped_lo is None:
                 continue
-            if (
-                abs_hi < wn
-                and _is_word_char(norm_win[abs_hi])
-                and cm.group() in _LEXICON_EXACT_ONLY_SKELS
-                and not (
+            abs_lo = snapped_lo
+            span_lo = abs_lo - chunk_start
+            if abs_hi < wn and _is_word_char(norm_win[abs_hi]):
+                snapped = _snap_match_right(
+                    skel_re, compact, cm.start(), cm.end(), starts, ends, chunk_start, norm_win, wn
+                )
+                if snapped is not None:
+                    _end_k, abs_hi = snapped
+                    span_hi = abs_hi - chunk_start
+                elif cm.group() in _LEXICON_EXACT_ONLY_SKELS and not (
                     abs_hi + 2 < wn
                     and norm_win[abs_hi] == norm_win[abs_hi + 1] == norm_win[abs_hi + 2]
-                )
-            ):
-                continue
+                ):
+                    continue
             if "\u00ad" not in chunk[max(0, span_lo - 1) : min(cn, span_hi + 1)]:
                 continue
             lead_space = " " if (span_lo > 0 and chunk[span_lo - 1] == "\u00ad") else ""
@@ -1743,16 +1804,23 @@ def _shy_enclitic_tail_end(
         nxt_start = starts[tail_end_c]
         if nxt_start != prev_end and chunk[prev_end:nxt_start] != "\u00ad":
             break
-        prev_end = ends[tail_end_c]
+        nxt_end = ends[tail_end_c]
+        prev_end = nxt_end
         tail_end_c += 1
+        ch0 = chunk[nxt_start]
+        if any(c != ch0 and c != "\u00ad" for c in chunk[nxt_start:nxt_end]):
+            break
     if tail_end_c == cm_end:
         return None
     em = _RULE_SHY_ENCLITIC_TAIL_RE.match(compact, cm_end, tail_end_c)
     if em is None:
         return None
     abs_e_end = chunk_start + ends[em.end() - 1]
-    if abs_e_end >= wn or not _is_word_char(norm_win[abs_e_end]):
-        return em.group(), abs_e_end
+    snapped_e = _snap_collapsed_right(
+        norm_win, chunk_start + starts[em.end() - 1], abs_e_end, wn
+    )
+    if snapped_e is not None:
+        return em.group(), snapped_e
     if (
         abs_e_end + 2 < wn
         and norm_win[abs_e_end] == norm_win[abs_e_end + 1] == norm_win[abs_e_end + 2]
@@ -2047,34 +2115,38 @@ def _threats_with_shy(
                 span_hi = ends[cm.end() - 1]
                 abs_lo = chunk_start + span_lo
                 abs_hi = chunk_start + span_hi
-                if abs_lo > 0 and _is_word_char(norm_win[abs_lo - 1]):
-                    # A collapsed leading letter run may span a separator
-                    # (e.g. `va\u00ada\u00adagarrar` collapsing `a\u00ada\u00ada`
-                    # to one `a`); advance to the post-separator start if any.
-                    first_end = chunk_start + ends[cm.start()]
-                    lead_ch = norm_win[abs_lo]
-                    sep_pos = -1
-                    for p_idx in range(abs_lo + 1, first_end):
-                        if norm_win[p_idx] == lead_ch and not _is_word_char(
-                            norm_win[p_idx - 1]
-                        ):
-                            sep_pos = p_idx
-                            break
-                    if sep_pos == -1:
-                        continue
-                    abs_lo = sep_pos
-                    span_lo = sep_pos - chunk_start
+                snapped_lo = _snap_collapsed_left(
+                    norm_win, abs_lo, chunk_start + ends[cm.start()]
+                )
+                if snapped_lo is None:
+                    continue
+                abs_lo = snapped_lo
+                span_lo = abs_lo - chunk_start
+                cm_end = cm.end()
                 es_tail: str | None = None
-                if abs_hi < wn and _is_word_char(norm_win[abs_hi]) and not (
-                    abs_hi + 2 < wn
-                    and norm_win[abs_hi] == norm_win[abs_hi + 1] == norm_win[abs_hi + 2]
-                ):
-                    tail_res = _shy_enclitic_tail_end(
-                        chunk, compact, starts, ends, cm.end(), chunk_start, norm_win, wn
+                if abs_hi < wn and _is_word_char(norm_win[abs_hi]):
+                    snapped = _snap_match_right(
+                        act_re, compact, cm.start(), cm_end, starts, ends, chunk_start, norm_win, wn
                     )
-                    if tail_res is None:
-                        continue
-                    es_tail = tail_res[0]
+                    if snapped is not None:
+                        cm_end, abs_hi = snapped
+                        span_hi = abs_hi - chunk_start
+                    elif not (
+                        abs_hi + 2 < wn
+                        and norm_win[abs_hi] == norm_win[abs_hi + 1] == norm_win[abs_hi + 2]
+                    ):
+                        tail_res = _shy_enclitic_tail_end(
+                            chunk, compact, starts, ends, cm_end, chunk_start, norm_win, wn
+                        )
+                        if tail_res is None:
+                            continue
+                        es_tail = tail_res[0]
+                if es_tail is None and abs_hi < wn and norm_win[abs_hi] == "\u00ad":
+                    tail_res = _shy_enclitic_tail_end(
+                        chunk, compact, starts, ends, cm_end, chunk_start, norm_win, wn
+                    )
+                    if tail_res is not None:
+                        es_tail = tail_res[0]
                 ctx_lo, ctx_hi = _safe_slice_bounds(
                     chunk, max(0, span_lo - radius), min(cn, span_hi + radius)
                 )
