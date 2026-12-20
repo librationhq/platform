@@ -1,5 +1,5 @@
 import {
-  Fragment, useCallback, useEffect, useRef, useState, type ReactNode,
+  Fragment, useCallback, useContext, useEffect, useRef, useState, type ReactNode,
 } from 'react'
 
 import './console-tokens.css'
@@ -786,6 +786,13 @@ async function throwSwitchRefusal(
  *  offered only the lift and an open one only the throw. 0083 refuses a write
  *  that moves nothing, and a face that offered one would be inviting a
  *  refusal. */
+function freezeRefusalKey(posture: SendPosture): string {
+  const r = !posture.frozen_for_campus
+    ? '/api/console/send-posture/freeze'
+    : '/api/console/send-posture/freeze/lift'
+  return `${r}:${posture.campus_episode || 'none'}`
+}
+
 function FreezeSwitch(
   { posture, seat, onMoved, onSettled }:
   { posture: SendPosture; seat: WhoAmI | null
@@ -831,7 +838,21 @@ function FreezeSwitch(
   const [sending, once] = useInFlight(route)
   const [reviewing, onceReview] = useInFlight(reviewRoute)
   const [holding, setHolding] = useState(false)
-  const [refused, setRefused] = useRefusal('send-posture:freeze')
+  const drafts = useContext(Drafts)
+  // Keyed on direction + campus episode (D2-R2-3) so an ordinary refusal on
+  // ep1 never leaks onto a later ep3, while a refusal that moves the rail to
+  // a newer posture (stale lift / 409 body.posture) binds to that target key.
+  const [refused, setCurrentRefused] = useRefusal(freezeRefusalKey(posture))
+  const setRefused = useCallback(
+    (message: string | null, authAtEpoch?: number, target?: SendPosture | null) => {
+      if (target && drafts) {
+        drafts.setRefusal(freezeRefusalKey(target), message, authAtEpoch)
+      } else {
+        setCurrentRefused(message, authAtEpoch)
+      }
+    },
+    [drafts, setCurrentRefused],
+  )
   const [replacing, setReplacing] = useState(() => Boolean(replacement))
   const episodeRef = useRef(posture.campus_episode)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -871,6 +892,7 @@ function FreezeSwitch(
     payload: Record<string, unknown>,
     wrap: (r: Response) => Response,
     onResponse?: (r: Response) => void,
+    onMovedPosture?: (next: SendPosture) => void,
   ): Promise<SendPosture> {
     const r = wrap(await fetch(
       url,
@@ -887,8 +909,10 @@ function FreezeSwitch(
     if (!r.ok) {
       const body = await r.json().catch(() => null)
       if (r.status === 409 && body && body.posture) {
+        const moved = body.posture as SendPosture
+        if (onMovedPosture) onMovedPosture(moved)
         if (mounted.current) {
-          onMoved(body.posture as SendPosture)
+          onMoved(moved)
           setUncovered(false)
         } else if (onSettled) {
           onSettled()
@@ -902,6 +926,7 @@ function FreezeSwitch(
   async function throwSwitch() {
     setRefused(null)
     let res: Response | null = null
+    let movedTo: SendPosture | null = null
     try {
       if (!throwing) {
         // Issue 1180 (lift half): before sending a lift, re-read posture so a
@@ -922,9 +947,9 @@ function FreezeSwitch(
               onSettled()
             }
             if (fresh.sends_open) {
-              setRefused('Sends are already open; nothing to lift.')
+              setRefused('Sends are already open; nothing to lift.', undefined, fresh)
             } else {
-              setRefused('This campus freeze is already lifted; nothing to lift.')
+              setRefused('This campus freeze is already lifted; nothing to lift.', undefined, fresh)
             }
             return
           }
@@ -946,9 +971,11 @@ function FreezeSwitch(
             if (fresh.thrown_by && fresh.reason) {
               setRefused(
                 `Another freeze now stands; sending stays stopped. ${fresh.thrown_by}: ${fresh.reason}`,
+                undefined,
+                fresh,
               )
             } else {
-              setRefused('Another freeze now stands; sending stays stopped.')
+              setRefused('Another freeze now stands; sending stays stopped.', undefined, fresh)
             }
             return
           }
@@ -963,7 +990,13 @@ function FreezeSwitch(
       // the act must have done. If this mount unmounted while the act was in
       // flight across a route change, signal seat memory so the live rail
       // re-reads `/send-posture`.
-      const next = await postFreeze(route, payload, answer, (r) => { res = r })
+      const next = await postFreeze(
+        route,
+        payload,
+        answer,
+        (r) => { res = r },
+        (moved) => { movedTo = moved },
+      )
       if (mounted.current) {
         onMoved(next)
         setUncovered(false)
@@ -971,19 +1004,21 @@ function FreezeSwitch(
         onSettled()
       }
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(res))
+      setRefused((err as Error).message, authEpochOf(res), movedTo)
     }
   }
 
   async function confirmReason() {
     setRefused(null)
     let res: Response | null = null
+    let movedTo: SendPosture | null = null
     try {
       const next = await postFreeze(
         reviewRoute,
         { freeze_episode: posture.campus_episode, decision: 'confirmed' },
         reviewAnswer,
         (r) => { res = r },
+        (moved) => { movedTo = moved },
       )
       if (mounted.current) {
         onMoved(next)
@@ -991,13 +1026,14 @@ function FreezeSwitch(
         onSettled()
       }
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(res))
+      setRefused((err as Error).message, authEpochOf(res), movedTo)
     }
   }
 
   async function replaceReason() {
     setRefused(null)
     let res: Response | null = null
+    let movedTo: SendPosture | null = null
     try {
       const next = await postFreeze(
         reviewRoute,
@@ -1008,6 +1044,7 @@ function FreezeSwitch(
         },
         reviewAnswer,
         (r) => { res = r },
+        (moved) => { movedTo = moved },
       )
       if (mounted.current) {
         onMoved(next)
@@ -1016,7 +1053,7 @@ function FreezeSwitch(
         onSettled()
       }
     } catch (err) {
-      setRefused((err as Error).message, authEpochOf(res))
+      setRefused((err as Error).message, authEpochOf(res), movedTo)
     }
   }
 
