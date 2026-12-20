@@ -1255,26 +1255,33 @@ class Issue3224VerificationOrderingAndWalkFactsTest(unittest.TestCase):
         # (1) SQL must require jsonb_typeof(payload->'reached') = 'array' (not bare payload ? 'reached')
         cur = _ScriptedCursor(
             [
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
                 (
                     lambda sql, _p: "FROM spine.event_staging" in sql,
                     [(["bldg-aspen"], ["unknown-place"], "graph/v0")],
-                )
+                ),
             ]
         )
         facts = verification.walk_facts(cur, T1, CARD_1)
         self.assertEqual(facts, verification.WalkFacts(["bldg-aspen"], ["unknown-place"], "graph/v0"))
-        sql = cur.executed[0][0]
+        sql = next(q for q, _ in cur.executed if "FROM spine.event_staging" in q)
         self.assertIn("jsonb_typeof(payload->'reached') = 'array'", sql)
         self.assertNotIn("payload ? 'reached'", sql)
 
         # (2) Defensive Python guard: reached=None or non-list -> None; unknown_entities non-list -> []
         cur_null = _ScriptedCursor(
-            [(lambda sql, _p: "FROM spine.event_staging" in sql, [(None, None, "graph/v0")])]
+            [
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+                (lambda sql, _p: "FROM spine.event_staging" in sql, [(None, None, "graph/v0")]),
+            ]
         )
         self.assertIsNone(verification.walk_facts(cur_null, T1, CARD_1))
 
         cur_bad_unk = _ScriptedCursor(
-            [(lambda sql, _p: "FROM spine.event_staging" in sql, [(["bldg-aspen"], 42, "graph/v0")])]
+            [
+                (lambda sql, _p: "spine.current_tenant()" in sql, [(T1,)]),
+                (lambda sql, _p: "FROM spine.event_staging" in sql, [(["bldg-aspen"], 42, "graph/v0")]),
+            ]
         )
         facts_unk = verification.walk_facts(cur_bad_unk, T1, CARD_1)
         self.assertEqual(facts_unk, verification.WalkFacts(["bldg-aspen"], [], "graph/v0"))

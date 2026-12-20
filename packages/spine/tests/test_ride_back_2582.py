@@ -369,23 +369,23 @@ class RideBack2582OfflineTest(unittest.TestCase):
         self.assertIn("spine.reports", ride_back._LIVE_TOKEN)
 
         cur = mock.MagicMock()
-        cur.fetchone.return_value = (True, True, True, False, False, True)
+        cur.fetchone.side_effect = [(TENANT,), (True, True, True, False, False, True)]
         self.assertEqual(
             ride_back.receivable(cur, TENANT, ASK_ID),
             (False, "approval_card_mismatch"),
         )
-        sql_sent = cur.execute.call_args[0][0]
+        sql_sent = cur.execute.call_args_list[-1][0][0]
         self.assertIn("spine.approvals", sql_sent)
         self.assertIn("ap.card_id = a.card_id", sql_sent)
         self.assertIn("ar.card_id = a.card_id", sql_sent)
 
-        cur.fetchone.return_value = (True, True, True, False, True, False)
+        cur.fetchone.side_effect = [(TENANT,), (True, True, True, False, True, False)]
         self.assertEqual(
             ride_back.receivable(cur, TENANT, ASK_ID),
             (False, "report_card_mismatch"),
         )
 
-        cur.fetchone.return_value = (True, True, True, False, True, True)
+        cur.fetchone.side_effect = [(TENANT,), (True, True, True, False, True, True)]
         self.assertEqual(ride_back.receivable(cur, TENANT, ASK_ID), (True, None))
 
     def test_withdraw_pass_4a_refuses_approved_cross_card_asks(self):
@@ -474,14 +474,15 @@ class RideBack2582OfflineTest(unittest.TestCase):
     def test_page_renders_escaped_canonical_db_token_and_refuses_corrupt_db_token(self):
         conn = mock.MagicMock()
         cur = conn.cursor.return_value.__enter__.return_value
+        digest = ride_back._hash(ride_back.SMS.replace("{place}", PLACE))
         with (
             mock.patch.object(ride_back, "assert_session_tenant"),
             mock.patch.object(ride_back, "receivable", return_value=(True, None)),
             mock.patch.object(ride_back, "_place_of", return_value=PLACE),
         ):
-            # 1. DB returns canonical 4-tuple with TOKEN_DB != caller TOKEN_A:
+            # 1. DB returns canonical 5-tuple with TOKEN_DB != caller TOKEN_A:
             #    HTML must render TOKEN_DB (from DB's a.page_token::text), never caller TOKEN_A.
-            cur.fetchone.return_value = (ASK_ID, CARD_A, "access.entrance", TOKEN_DB)
+            cur.fetchone.return_value = (ASK_ID, CARD_A, "access.entrance", TOKEN_DB, digest)
             html_out = ride_back.page(conn, tenant_id=TENANT, token=TOKEN_A)
             self.assertIsNotNone(html_out)
             for word in ("yes", "no", "unsure"):
@@ -497,7 +498,7 @@ class RideBack2582OfflineTest(unittest.TestCase):
             ):
                 with self.subTest(bad_db=bad_db):
                     cur.fetchone.return_value = (
-                        ASK_ID, CARD_A, "access.entrance", bad_db
+                        ASK_ID, CARD_A, "access.entrance", bad_db, digest
                     )
                     self.assertIsNone(
                         ride_back.page(conn, tenant_id=TENANT, token=TOKEN_A)
@@ -699,7 +700,7 @@ class RideBack2582PgTest(unittest.TestCase):
                     "dean-rivera",
                     "fictional 2582 approval",
                     ride_back._hash(text),
-                    json.dumps({"fixture": "2582"}),
+                    json.dumps({"ride_back": {"fixture": "2582"}}),
                 ),
             )
             return cur.fetchone()[0]

@@ -219,6 +219,35 @@ class WalkFacts(NamedTuple):
     graph_release: Any
 
 
+def _canonical_uuid(value: object, *, field: str = "id") -> str:
+    """Validate an exact ``uuid.UUID`` (with valid 128-bit ``int``) or exact
+    ``str`` UUID input and return canonical lowercase hyphenated RFC-4122 text
+    without reflecting raw untrusted input or invoking ``__repr__``."""
+    t = type(value)
+    if t is uuid.UUID:
+        try:
+            v_int = value.int
+        except AttributeError:
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            ) from None
+        if type(v_int) is not int or not (0 <= v_int < (1 << 128)):
+            raise ValueError(
+                f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+            )
+        return str(uuid.UUID(int=v_int))
+    if t is not str:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        )
+    try:
+        return require_canonical_uuid(value, field=field)
+    except ValueError:
+        raise ValueError(
+            f"{field} must be a valid UUID (hyphenated, 32-hex, or braced)"
+        ) from None
+
+
 def walk_facts(cur, tenant_id: str, card_id: str) -> WalkFacts | None:
     """The card's newest WALK seal's three facts, from ONE row, or None.
 
@@ -233,6 +262,9 @@ def walk_facts(cur, tenant_id: str, card_id: str) -> WalkFacts | None:
     and the owner stay in the sealed record (apply.py, W6-3). The work
     order's packet (`workorder/store.py::compose_packet`) and the
     reporter's place (`ride_back._place_of`) both read this."""
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT payload->'reached', payload->'unknown_entities', "
         "payload->'graph_release' FROM spine.event_staging "
@@ -283,6 +315,9 @@ def _read_leaf_and_class(cur, tenant_id: str, card_id: str, *,
     # through a fresh ratification, the newest — door 4611 A4),
     # read from staging (arc 3b's reasoning — the fold never
     # removes a staged row).
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(
         "SELECT payload->>'issue_class' FROM spine.event_staging "
         "WHERE tenant_id = %s AND card_id = %s AND literal = ANY(%s) "
@@ -421,11 +456,14 @@ def _sealed_route_source(cur, tenant_id: str, card_id: str, route) -> tuple:
 
 def stage_class_selection(cur, tenant_id: str, card_id: str, payload: dict):
     """Stage the selection after the card's prior work, even in an older transaction."""
+    tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
+    assert_session_tenant(cur, tenant_id)
+    card_id = _canonical_uuid(card_id, field="card_id")
     cur.execute(
         "INSERT INTO spine.event_staging "
         "(tenant_id, card_id, literal, payload, created_at) VALUES "
         "(%s, %s, 'verification.class_selected', %s, "
-        " GREATEST(now(), (SELECT max(created_at) FROM spine.event_staging "
+        " GREATEST(clock_timestamp(), (SELECT max(created_at) FROM spine.event_staging "
         "                 WHERE tenant_id = %s AND card_id = %s AND %s))) "
         "RETURNING staging_id, created_at",
         (tenant_id, card_id, json.dumps(payload), tenant_id, card_id,
@@ -438,17 +476,7 @@ def _canonical_card_id(value: object) -> str:
     """Validate an exact ``uuid.UUID`` or ``str`` card identifier and return
     canonical lowercase hyphenated RFC-4122 text without reflecting raw
     untrusted input."""
-    if type(value) is uuid.UUID:
-        return str(value)
-    if type(value) is not str:
-        raise ValueError(
-            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)")
-    try:
-        return require_canonical_uuid(value, field="card_id")
-    except ValueError:
-        raise ValueError(
-            "card_id must be a valid UUID (hyphenated, 32-hex, or braced)"
-        ) from None
+    return _canonical_uuid(value, field="card_id")
 
 
 def attest_verification(conn, *, tenant_id: str, card_id: str,
@@ -468,11 +496,10 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
     (`unknown`); a weakening with no override reason, or an override
     reason where the map's class is already the floor.
     """
+    canonical_tenant_id = _canonical_uuid(tenant_id, field="tenant_id")
     with conn.transaction():
         with conn.cursor() as cur:
-            assert_session_tenant(cur, tenant_id)
-            canonical_tenant_id = require_canonical_uuid(
-                tenant_id, field="tenant_id")
+            assert_session_tenant(cur, canonical_tenant_id)
             if type(actor_ref) is not str or not has_visible_character(actor_ref):
                 raise ValueError(
                     "an attestation is a HUMAN act and carries the human's name — "
@@ -559,6 +586,18 @@ def attest_verification(conn, *, tenant_id: str, card_id: str,
             # which, under this act's card lock. Imported here, at call
             # time, because `ride_back` reads `leaf_and_class` above.
             if mapped == RIDE_BACK_CLASS:
+                # #3301: canonical lock order `operators FOR SHARE ->
+                # operator_roles SHARE -> cards FOR UPDATE -> reports ORDER BY
+                # report_id FOR SHARE` (aligned with `notify/send.py::run_send`
+                # post-#3252 and `ride_back.approve()`) strictly before
+                # `ride_back.attestation_refusal()` reads `spine.reports`.
+                cur.execute(
+                    "SELECT report_id FROM spine.reports WHERE "
+                    "tenant_id = %s AND card_id = %s "
+                    "ORDER BY report_id FOR SHARE",
+                    (canonical_tenant_id, canonical_card_id),
+                )
+                cur.fetchall()
                 from packages.spine import ride_back
                 held = ride_back.attestation_refusal(
                     cur, canonical_tenant_id, canonical_card_id)
