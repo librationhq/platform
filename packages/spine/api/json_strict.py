@@ -69,6 +69,8 @@ def _parse_finite_float(token: str) -> float:
 
 def _check_json_depth(text: str, max_depth: int = MAX_JSON_DEPTH) -> None:
     """Reject JSON nested deeper than `max_depth` in one string-aware O(N) pass."""
+    if type(text) is not str:
+        raise ValueError("JSON input must be exact str")
     depth = 0
     in_string = False
     escaped = False
@@ -94,10 +96,13 @@ def _check_json_depth(text: str, max_depth: int = MAX_JSON_DEPTH) -> None:
 def loads_strict_json(raw: bytes | bytearray | str) -> object:
     """Decode one strict RFC-8259 UTF-8 JSON value, refusing duplicate keys,
     non-finite constants/floats, and excessive nesting depth."""
-    if isinstance(raw, (bytes, bytearray)):
-        text = raw.decode("utf-8")
-    else:
+    raw_type = type(raw)
+    if raw_type is bytes or raw_type is bytearray:
+        text = bytes(raw).decode("utf-8")
+    elif raw_type is str:
         text = raw
+    else:
+        raise ValueError("JSON input must be exact bytes, bytearray, or str")
     _check_json_depth(text)
     try:
         return json.loads(
