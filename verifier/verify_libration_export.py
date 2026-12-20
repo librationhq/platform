@@ -176,6 +176,7 @@ UNKNOWN_VERSION = (
 _NONE_TYPE = type(None)
 _EXACT_PATH_TYPE = type(Path("."))
 MAX_NODES = 1_000_000
+MAX_BYTES = 32 * 1024 * 1024
 
 
 def b64(s):
@@ -215,8 +216,16 @@ def shown(k):
         return "<int>" if _int_str_defect(k) is not None else repr(k)
     if tk is bool or tk is _NONE_TYPE or tk is float:
         return repr(k)
-    name = tk.__name__
-    safe = name if type(name) is str and name.isascii() and name.isidentifier() else "object"
+    try:
+        name = tk.__name__
+    except Exception:
+        name = None
+    safe = (
+        name
+        if (type(name) is str and 0 < len(name) <= 64
+            and name.isascii() and name.isidentifier())
+        else "object"
+    )
     return f"<{safe}>"
 
 
@@ -245,8 +254,15 @@ TOO_DEEP = f"UNUSABLE: {_TOO_DEEP_MSG}"
 _TOO_LARGE_MSG = (
     f"the bundle cannot be read (it expands to more than {MAX_NODES} values)"
 )
+_TOO_LARGE_BYTES_MSG = (
+    f"the bundle cannot be read (it expands to more than {MAX_BYTES} bytes)"
+)
 _NON_EXACT_VALUE = (
     "the bundle cannot be read (TypeError: non-exact value type in export)"
+)
+_NON_STRING_KEY_ERR = (
+    "the bundle cannot be read "
+    "(TypeError: export string dict key required)"
 )
 _INT_STR_LIMIT_ERR = (
     "the bundle cannot be read "
@@ -271,12 +287,23 @@ def _is_exact_container(t):
 
 
 def _int_str_defect(v):
-    """Reject exact integers that exceed Python's int-to-str digit limit."""
-    if v.bit_length() > 14_000:
-        try:
-            str(v)
-        except ValueError:
-            return _INT_STR_LIMIT_ERR
+    """Reject exact integers that exceed Python's int-to-str digit limit
+    (queried dynamically via `sys.get_int_max_str_digits()`), or exceed a
+    14,000-bit safety cap when the interpreter limit is disabled (`0`)."""
+    bits = v.bit_length()
+    limit = sys.get_int_max_str_digits()
+    if limit == 0:
+        return _INT_STR_LIMIT_ERR if bits > 14_000 else None
+    low = (limit * 3321928) // 1_000_000
+    if bits <= low:
+        return None
+    high = (limit * 3321929 + 999_999) // 1_000_000 + 1
+    if bits >= high:
+        return _INT_STR_LIMIT_ERR
+    try:
+        str(v)
+    except ValueError:
+        return _INT_STR_LIMIT_ERR
     return None
 
 
@@ -285,6 +312,44 @@ def _float_defect(v):
     if v != v or v == float("inf") or v == float("-inf"):
         return _NON_FINITE_FLOAT_ERR
     return None
+
+
+def _str_json_bytes(s):
+    """Exact UTF-8 byte length of `json.dumps(s, ensure_ascii=True)`,
+    bounded early above `MAX_BYTES` without allocating oversized buffers."""
+    n = len(s)
+    if n + 2 > MAX_BYTES:
+        return MAX_BYTES + 1
+    if s.isascii() and s.isprintable():
+        return n + 2 + s.count('"') + s.count("\\")
+    total = 2
+    chunk = 65536
+    for i in range(0, n, chunk):
+        total += len(json.dumps(s[i:i + chunk], ensure_ascii=True)) - 2
+        if total > MAX_BYTES:
+            return total
+    return total
+
+
+def _scalar_json_bytes(x, tx, str_cache):
+    """Serialized JSON byte cost of an already-validated exact scalar."""
+    if tx is str:
+        sid = id(x)
+        cached = str_cache.get(sid)
+        if cached is None:
+            cached = _str_json_bytes(x)
+            str_cache[sid] = cached
+        return cached
+    if tx is bytes:
+        return len(x)
+    if tx is int:
+        bits = x.bit_length()
+        return 1 + (bits * 30103) // 100000 + (1 if x < 0 else 0)
+    if tx is bool:
+        return 4 if x else 5
+    if tx is _NONE_TYPE:
+        return 4
+    return len(repr(x))
 
 
 def _reject_json_constant(c):
@@ -304,10 +369,11 @@ def _materialize_exact(value, allow_bytes=True):
     """Iteratively validate that every container and scalar reachable from
     `value` has an exact built-in type (`dict`/`list`/`tuple`/`str`/`bytes`/
     `int`/`float`/`bool`/`None` — never a subclass, custom object, or
-    metaclass spoof), is acyclic, nests at most `MAX_DEPTH` containers deep,
-    expands to at most `MAX_NODES` values, carries only finite floats, and
-    carries no integer exceeding Python's int-to-str limit, returning a fresh
-    exact-type copy in O(V+E) time with zero recursion.
+    metaclass spoof), every dict key is an exact valid `str`, the graph is
+    acyclic, nests at most `MAX_DEPTH` containers deep, expands to at most
+    `MAX_NODES` values and `MAX_BYTES` serialized bytes, carries only finite
+    floats, and carries no integer exceeding Python's int-to-str limit,
+    returning a fresh exact-type copy in O(V+E) time with zero recursion.
 
     Returns `(materialized, None)` on success, or `(None, detail)` on refusal.
     Never invokes any subclass or metaclass dunder."""
@@ -321,6 +387,12 @@ def _materialize_exact(value, allow_bytes=True):
             flt_err = _float_defect(value)
             if flt_err is not None:
                 return None, flt_err
+        elif tv is str:
+            if _str_json_bytes(value) > MAX_BYTES:
+                return None, _TOO_LARGE_BYTES_MSG
+        elif tv is bytes:
+            if len(value) > MAX_BYTES:
+                return None, _TOO_LARGE_BYTES_MSG
         return value, None
     if not _is_exact_container(tv):
         return None, _NON_EXACT_VALUE
@@ -328,7 +400,10 @@ def _materialize_exact(value, allow_bytes=True):
     active = set()
     height = {}
     nodes = {}
+    byte_size = {}
     memo = {}
+    str_cache = {}
+    unique_bytes = 0
     while stack:
         v, depth, exiting = stack.pop()
         vid = id(v)
@@ -337,69 +412,90 @@ def _materialize_exact(value, allow_bytes=True):
             active.remove(vid)
             max_child = 0
             total_nodes = 1
+            total_bytes = 2
             if tv is dict:
                 out_d = {}
+                first = True
                 for k, val in v.items():
-                    if _is_exact_container(type(k)):
-                        kid = id(k)
-                        ch = height[kid]
-                        if ch > max_child:
-                            max_child = ch
-                        total_nodes += nodes[kid]
-                        mk = memo[kid]
-                    else:
-                        total_nodes += 1
-                        mk = k
+                    total_nodes += 1
+                    total_bytes += (0 if first else 1) + _scalar_json_bytes(k, str, str_cache) + 1
+                    first = False
                     if total_nodes > MAX_NODES:
                         return None, _TOO_LARGE_MSG
-                    if _is_exact_container(type(val)):
+                    if total_bytes > MAX_BYTES:
+                        return None, _TOO_LARGE_BYTES_MSG
+                    tval = type(val)
+                    if _is_exact_container(tval):
                         valid = id(val)
                         ch = height[valid]
                         if ch > max_child:
                             max_child = ch
                         total_nodes += nodes[valid]
+                        total_bytes += byte_size[valid]
                         mval = memo[valid]
                     else:
                         total_nodes += 1
+                        total_bytes += _scalar_json_bytes(val, tval, str_cache)
                         mval = val
                     if total_nodes > MAX_NODES:
                         return None, _TOO_LARGE_MSG
-                    out_d[mk] = mval
+                    if total_bytes > MAX_BYTES:
+                        return None, _TOO_LARGE_BYTES_MSG
+                    out_d[k] = mval
                 memo[vid] = out_d
             elif tv is list:
                 out_l = []
+                first = True
                 for item in v:
-                    if _is_exact_container(type(item)):
+                    if not first:
+                        total_bytes += 1
+                    first = False
+                    ti = type(item)
+                    if _is_exact_container(ti):
                         iid = id(item)
                         ch = height[iid]
                         if ch > max_child:
                             max_child = ch
                         total_nodes += nodes[iid]
+                        total_bytes += byte_size[iid]
                         out_l.append(memo[iid])
                     else:
                         total_nodes += 1
+                        total_bytes += _scalar_json_bytes(item, ti, str_cache)
                         out_l.append(item)
                     if total_nodes > MAX_NODES:
                         return None, _TOO_LARGE_MSG
+                    if total_bytes > MAX_BYTES:
+                        return None, _TOO_LARGE_BYTES_MSG
                 memo[vid] = out_l
             else:
                 out_t = []
+                first = True
                 for item in v:
-                    if _is_exact_container(type(item)):
+                    if not first:
+                        total_bytes += 1
+                    first = False
+                    ti = type(item)
+                    if _is_exact_container(ti):
                         iid = id(item)
                         ch = height[iid]
                         if ch > max_child:
                             max_child = ch
                         total_nodes += nodes[iid]
+                        total_bytes += byte_size[iid]
                         out_t.append(memo[iid])
                     else:
                         total_nodes += 1
+                        total_bytes += _scalar_json_bytes(item, ti, str_cache)
                         out_t.append(item)
                     if total_nodes > MAX_NODES:
                         return None, _TOO_LARGE_MSG
+                    if total_bytes > MAX_BYTES:
+                        return None, _TOO_LARGE_BYTES_MSG
                 memo[vid] = tuple(out_t)
             height[vid] = 1 + max_child
             nodes[vid] = total_nodes
+            byte_size[vid] = total_bytes
             continue
         if depth > MAX_DEPTH or vid in active:
             return None, _TOO_DEEP_MSG
@@ -409,34 +505,39 @@ def _materialize_exact(value, allow_bytes=True):
             continue
         active.add(vid)
         stack.append((v, depth, True))
+        unique_bytes += 2
+        if unique_bytes > MAX_BYTES:
+            return None, _TOO_LARGE_BYTES_MSG
         if tv is dict:
             for k, val in v.items():
-                tk = type(k)
-                if _is_exact_container(tk):
-                    stack.append((k, depth + 1, False))
-                elif not _is_exact_scalar(tk, allow_bytes=allow_bytes):
-                    return None, _NON_EXACT_VALUE
-                elif tk is int:
-                    int_err = _int_str_defect(k)
-                    if int_err is not None:
-                        return None, int_err
-                elif tk is float:
-                    flt_err = _float_defect(k)
-                    if flt_err is not None:
-                        return None, flt_err
+                if type(k) is not str:
+                    return None, _NON_STRING_KEY_ERR
+                k_defect = string_defect(k)
+                if k_defect is not None:
+                    return None, (
+                        "the bundle cannot be read "
+                        f"(ValueError: export string {k_defect})"
+                    )
+                unique_bytes += _scalar_json_bytes(k, str, str_cache) + 1
+                if unique_bytes > MAX_BYTES:
+                    return None, _TOO_LARGE_BYTES_MSG
                 tval = type(val)
                 if _is_exact_container(tval):
                     stack.append((val, depth + 1, False))
                 elif not _is_exact_scalar(tval, allow_bytes=allow_bytes):
                     return None, _NON_EXACT_VALUE
-                elif tval is int:
-                    int_err = _int_str_defect(val)
-                    if int_err is not None:
-                        return None, int_err
-                elif tval is float:
-                    flt_err = _float_defect(val)
-                    if flt_err is not None:
-                        return None, flt_err
+                else:
+                    if tval is int:
+                        int_err = _int_str_defect(val)
+                        if int_err is not None:
+                            return None, int_err
+                    elif tval is float:
+                        flt_err = _float_defect(val)
+                        if flt_err is not None:
+                            return None, flt_err
+                    unique_bytes += _scalar_json_bytes(val, tval, str_cache)
+                    if unique_bytes > MAX_BYTES:
+                        return None, _TOO_LARGE_BYTES_MSG
         else:
             for item in v:
                 ti = type(item)
@@ -444,14 +545,18 @@ def _materialize_exact(value, allow_bytes=True):
                     stack.append((item, depth + 1, False))
                 elif not _is_exact_scalar(ti, allow_bytes=allow_bytes):
                     return None, _NON_EXACT_VALUE
-                elif ti is int:
-                    int_err = _int_str_defect(item)
-                    if int_err is not None:
-                        return None, int_err
-                elif ti is float:
-                    flt_err = _float_defect(item)
-                    if flt_err is not None:
-                        return None, flt_err
+                else:
+                    if ti is int:
+                        int_err = _int_str_defect(item)
+                        if int_err is not None:
+                            return None, int_err
+                    elif ti is float:
+                        flt_err = _float_defect(item)
+                        if flt_err is not None:
+                            return None, flt_err
+                    unique_bytes += _scalar_json_bytes(item, ti, str_cache)
+                    if unique_bytes > MAX_BYTES:
+                        return None, _TOO_LARGE_BYTES_MSG
     return memo[id(value)], None
 
 
@@ -744,7 +849,11 @@ def signed_imprint(openssl, tp):
     the FIRST `Message data:` (only the version and policy OID lines
     precede it) and the dump lines right after it: indent + 4 hex digits +
     " - ". Token-chosen text (TSA name, extensions) prints later."""
-    r = subprocess.run([openssl, "ts", "-reply", "-in", str(tp),
+    openssl_s = _exact_path_str(openssl)
+    tp_s = _exact_path_str(tp)
+    if openssl_s is None or tp_s is None:
+        return False, ""
+    r = subprocess.run([openssl_s, "ts", "-reply", "-in", tp_s,
                         "-token_out", "-text"],
                        capture_output=True, text=True, timeout=TIMEOUT)
     head, _, rest = r.stdout.partition("\nMessage data:\n")
@@ -765,6 +874,10 @@ def _exact_path_str(val):
     else:
         return None
     if not s or "\x00" in s:
+        return None
+    try:
+        s.encode("utf-8")
+    except UnicodeEncodeError:
         return None
     return s
 
@@ -1202,6 +1315,9 @@ def verify_export(path, ca_paths, openssl, log, expected_head=None):
         if got_prev != b"" and len(got_prev) != 32:
             return False, (f"RED [chain]: event seq {seq!r} — prev_hash "
                            "must be 32 bytes")
+        if idx == 0 and got_prev == b"" and t_seq is int and seq != 1:
+            return False, (f"RED [chain]: event seq {seq!r} — genesis event "
+                           "with empty prev_hash must have seq 1")
         if got_prev != prev:
             if not (v2 and "tenant_path" in e):
                 return False, (f"RED [chain]: event seq {seq!r} — "
@@ -1486,8 +1602,10 @@ def main():
             print("UNUSABLE: --head must be SEQ:ROWHASH_HEX")
             return 2
         expected_head = {"seq": head_seq, "row_hash": bytes.fromhex(rh_hex)}
-    openssl = args.openssl if args.openssl is not None else shutil.which("openssl")
-    if not openssl or "\x00" in openssl:
+    openssl = _exact_path_str(
+        args.openssl if args.openssl is not None else shutil.which("openssl")
+    )
+    if openssl is None:
         print("UNUSABLE: no openssl binary found (pass --openssl)")
         return 2
     # asked ONCE, before anything is read (P-2d, door 4506 A4): LibreSSL's
@@ -1511,13 +1629,27 @@ def main():
         print(f"UNUSABLE: this verifier requires OpenSSL 3.x (found {found}); "
               "name one with --openssl PATH")
         return 2
+    safe_cas = []
     for ca in args.ca:
-        if "\x00" in ca or not Path(ca).is_file():
-            safe_ca = ca if ca.isprintable() else ascii(ca)
+        ca_s = _exact_path_str(ca)
+        try:
+            ca_ok = ca_s is not None and Path(ca_s).is_file()
+        except OSError:
+            ca_ok = False
+        if not ca_ok:
+            safe_ca = (
+                ca if (ca_s is not None and ca.isprintable()) else ascii(ca)
+            )
             print(f"UNUSABLE: CA bundle not found: {safe_ca}")
             return 2
+        safe_cas.append(ca_s)
+    bundle_s = _exact_path_str(args.bundle)
+    if bundle_s is None:
+        print("UNUSABLE: the bundle cannot be read "
+              "(TypeError: path must be exact str or Path)")
+        return 2
     log = print if args.explain else (lambda *a, **k: None)
-    ok, line = verify_export(args.bundle, args.ca, openssl, log, expected_head)
+    ok, line = verify_export(bundle_s, safe_cas, openssl, log, expected_head)
     print(line)
     if ok is None:
         return 2
