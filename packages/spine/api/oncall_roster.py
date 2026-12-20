@@ -62,7 +62,7 @@ from pydantic import BaseModel, ConfigDict, field_validator, model_validator
 
 from packages.spine.api.console_api import _FLAT_MISS_PAGE
 from packages.spine.api.session import (
-    WitnessedOperator, _conn, require_operator)
+    WitnessedOperator, _conn, require_operator, storable_text)
 from packages.spine.page_delivery import (
     ManualFallbackRefused, record_manual_fallback as record)
 from packages.spine.notify.twilio_shape import is_dialable_fictional_number
@@ -125,12 +125,17 @@ class RosterIn(BaseModel):
                              "may hold at most four digits")
         return v
 
-    @field_validator("primary_endpoint", "backup_endpoint")
+    @field_validator("primary_endpoint", "backup_endpoint", mode="before")
     @classmethod
     def _endpoint(cls, v):
-        if v is not None and not ALLOWED_PHONE.match(v.encode()):
-            raise ValueError("an endpoint must be a fictional SMS number; "
-                             + DIALABLE_HOWTO)
+        if v is not None:
+            if type(v) is not str:
+                raise ValueError("an endpoint must be a fictional SMS number; "
+                                 + DIALABLE_HOWTO)
+            storable_text(v)
+            if not ALLOWED_PHONE.match(v.encode("utf-8")):
+                raise ValueError("an endpoint must be a fictional SMS number; "
+                                 + DIALABLE_HOWTO)
         return v
 
     @model_validator(mode="after")
