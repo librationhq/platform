@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import signal
 import socket
 import sqlite3
 import time
@@ -76,24 +77,36 @@ def serve(args):
         sock.bind(str(path))
         bound = True
         sock.listen(4)
-        deadline = time.monotonic() + args.budget
-        while time.monotonic() < deadline:
-            if args.finish_file is not None and args.finish_file.exists():
-                break
-            sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
-            try:
-                client, _ = sock.accept()
-            except TimeoutError:
-                continue
-            _serve_client(client, conn, args, min(deadline, time.monotonic() + 1))
-        # Drain any connections already queued in the listening socket before exit.
-        sock.setblocking(False)
-        while True:
-            try:
-                client, _ = sock.accept()
-            except BlockingIOError:
-                break
-            _serve_client(client, conn, args, time.monotonic() + 1)
+        stop = False
+
+        def _stop(*_args):
+            nonlocal stop
+            stop = True
+
+        prev_int = signal.signal(signal.SIGINT, _stop)
+        prev_term = signal.signal(signal.SIGTERM, _stop)
+        try:
+            deadline = time.monotonic() + args.budget
+            while not stop and time.monotonic() < deadline:
+                if args.finish_file is not None and args.finish_file.exists():
+                    break
+                sock.settimeout(min(0.2, max(0.001, deadline - time.monotonic())))
+                try:
+                    client, _ = sock.accept()
+                except (TimeoutError, InterruptedError):
+                    continue
+                _serve_client(client, conn, args, min(deadline, time.monotonic() + 1))
+            # Drain any connections already queued in the listening socket before exit.
+            sock.setblocking(False)
+            while True:
+                try:
+                    client, _ = sock.accept()
+                except BlockingIOError:
+                    break
+                _serve_client(client, conn, args, time.monotonic() + 1)
+        finally:
+            signal.signal(signal.SIGINT, prev_int)
+            signal.signal(signal.SIGTERM, prev_term)
     finally:
         if sock:
             sock.close()
