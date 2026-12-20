@@ -261,14 +261,21 @@ function HoldToSign(
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const readyRef = useRef(ready)
   const onCommitRef = useRef(onCommit)
+  const draftKeyRef = useRef(draftKey)
+  const settleSignalRef = useRef(settleSignal)
+  const startedDraftKeyRef = useRef<string | undefined>(draftKey)
+  const startedSettleSignalRef = useRef(settleSignal)
   const lastDraft = useRef(draftKey)
   const lastSettleSignal = useRef(settleSignal)
+  const lastEffectSettle = useRef(settleSignal)
   const cancelDrainUntil = useRef(0)
   const settleUntil = useRef(0)
   const pointerHold = useRef(false)
   const activePointerId = useRef<number | null>(null)
   readyRef.current = ready
   onCommitRef.current = onCommit
+  draftKeyRef.current = draftKey
+  settleSignalRef.current = settleSignal
 
   if (lastSettleSignal.current !== settleSignal) {
     lastSettleSignal.current = settleSignal
@@ -285,13 +292,13 @@ function HoldToSign(
     setHolding(false)
   }, [])
 
-  const isOtherPointer = useCallback((ev: { pointerId?: number }) => (
-    timer.current !== null
-    && pointerHold.current
-    && activePointerId.current !== null
-    && typeof ev.pointerId === 'number'
-    && ev.pointerId !== activePointerId.current
-  ), [])
+  const ignorePointerEvent = useCallback((ev: { pointerId?: number }) => {
+    if (timer.current === null) return false
+    if (!pointerHold.current) return true
+    return typeof ev.pointerId === 'number'
+      && activePointerId.current !== null
+      && ev.pointerId !== activePointerId.current
+  }, [])
 
   const abortHold = useCallback(() => {
     const wasHolding = timer.current !== null
@@ -303,20 +310,30 @@ function HoldToSign(
 
   useEffect(() => stop, [stop])
   useEffect(() => {
-    if (!ready) stop()
-  }, [ready, stop])
+    if (!ready) abortHold()
+  }, [ready, abortHold])
   useEffect(() => {
     if (lastDraft.current !== draftKey) {
       lastDraft.current = draftKey
-      stop()
+      abortHold()
     }
-  }, [draftKey, stop])
+  }, [draftKey, abortHold])
   useEffect(() => {
-    if (settleSignal > 0) stop()
-  }, [settleSignal, stop])
+    if (lastEffectSettle.current !== settleSignal) {
+      lastEffectSettle.current = settleSignal
+      if (settleSignal > 0) abortHold()
+    }
+  }, [settleSignal, abortHold])
 
   const commit = () => {
     stop()
+    if (
+      draftKeyRef.current !== startedDraftKeyRef.current
+      || settleSignalRef.current !== startedSettleSignalRef.current
+    ) {
+      cancelDrainUntil.current = Date.now() + CANCEL_DRAIN_MS
+      return
+    }
     if (!readyRef.current) return
     onCommitRef.current()
   }
@@ -327,6 +344,8 @@ function HoldToSign(
     if (source === 'pointer' && now < settleUntil.current) return
     pointerHold.current = source === 'pointer'
     activePointerId.current = source === 'pointer' ? pointerId : null
+    startedDraftKeyRef.current = draftKeyRef.current
+    startedSettleSignalRef.current = settleSignalRef.current
     setHolding(true)
     timer.current = setTimeout(commit, HOLD_MS)
   }
@@ -348,9 +367,9 @@ function HoldToSign(
           if (ev.button !== 0 || ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey || isSecondaryPointer(ev)) return
           start('pointer', typeof ev.pointerId === 'number' ? ev.pointerId : null)
         }}
-        onPointerUp={(ev) => { if (!isOtherPointer(ev)) abortHold() }}
-        onPointerLeave={(ev) => { if (!isOtherPointer(ev)) abortHold() }}
-        onPointerCancel={(ev) => { if (!isOtherPointer(ev)) abortHold() }}
+        onPointerUp={(ev) => { if (!ignorePointerEvent(ev)) abortHold() }}
+        onPointerLeave={(ev) => { if (!ignorePointerEvent(ev)) abortHold() }}
+        onPointerCancel={(ev) => { if (!ignorePointerEvent(ev)) abortHold() }}
         onContextMenu={abortHold}
         onKeyDown={(ev) => {
           if (ev.key === 'Enter') {
@@ -527,23 +546,25 @@ type ManualOutcome = '' | 'attempted' | 'reached' | 'unreachable'
  *  or claims that a wire receipt reached a person. The server derives actor
  *  from the session and refuses a second record or an answered page. */
 function ManualFallbackAct(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, keptReachedSlots, onActed }:
+  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; onActed: () => void },
 ) {
   // the outcome is kept with the reference; once Reached is selected, the
   // reference slot stays mounted (disabled & cleared) across subsequent
-  // outcome switches — including intermediate empty selections — so the Hold
-  // button never collapses upward onto the reference input's coordinates
-  // (issue 3671), resetting only after an accepted submit clears the form.
+  // outcome switches — including intermediate empty selections and refreshes —
+  // so the Hold button never collapses upward onto the reference input's
+  // coordinates (issue 3671), resetting only after an accepted submit clears
+  // the form.
   const [chosen, setOutcome] = useDraft(`manual-outcome:${p.page_id}`)
   const outcome = chosen as ManualOutcome
   const [reachedRef, setReachedRef] = useDraft(`manual:${p.page_id}`)
-  const answer = useAct(setOutcome, setReachedRef)
+  const [reachedSlotDraft, setReachedSlotDraft] = useDraft(`manual-slot:${p.page_id}`)
+  const answer = useAct(setOutcome, setReachedRef, setReachedSlotDraft)
   const url = `/api/console/pages/${p.page_id}/manual-fallback`
   // in flight is the seat's, not this mount's (issue 941, slice 0)
   const [sending, once] = useInFlight(url)
   const [refused, setRefused] = useRefusal(url)
-  const [keepReachedSlot, setKeepReachedSlot] = useState(() => outcome === 'reached')
+  const keepReachedSlot = reachedSlotDraft === '1' || keptReachedSlots.has(p.page_id)
   const [settleSignal, setSettleSignal] = useState(0)
   const prevOutcomeRef = useRef<ManualOutcome>(outcome)
   const prevSendingRef = useRef(sending)
@@ -558,12 +579,14 @@ function ManualFallbackAct(
   const effectiveSettleSignal = settleSignal + crossMountSettleRef.current
   useEffect(() => {
     if (outcome === 'reached') {
-      setKeepReachedSlot(true)
+      keptReachedSlots.add(p.page_id)
+      if (reachedSlotDraft !== '1') setReachedSlotDraft('1')
     } else if (outcome === '' && (sending || prevSendingRef.current)) {
-      setKeepReachedSlot(false)
+      keptReachedSlots.delete(p.page_id)
+      if (reachedSlotDraft !== '') setReachedSlotDraft('')
     }
     prevSendingRef.current = sending
-  }, [outcome, sending])
+  }, [outcome, sending, p.page_id, keptReachedSlots, reachedSlotDraft, setReachedSlotDraft])
   const showReachedSlot = outcome === 'reached' || keepReachedSlot
   const ready = outcome !== '' && !sending &&
     (outcome !== 'reached' || /^[!-~]{1,64}$/.test(reachedRef))
@@ -578,7 +601,8 @@ function ManualFallbackAct(
         ? { outcome, reached_ref: reachedRef }
         : { outcome }
       await post(url, body, 'the manual-path record was refused', answer)
-      setKeepReachedSlot(false)
+      keptReachedSlots.delete(p.page_id)
+      if (reachedSlotDraft !== '') setReachedSlotDraft('')
       onActed()
     } catch (err) {
       const msg = visibleOrFallback(err instanceof Error ? err.message : '', 'the manual-path record was refused')
@@ -617,7 +641,8 @@ function ManualFallbackAct(
               setRefused(null)
               const willKeepReached = keepReachedSlot || prev === 'reached' || next === 'reached'
               if (willKeepReached) {
-                setKeepReachedSlot(true)
+                keptReachedSlots.add(p.page_id)
+                if (reachedSlotDraft !== '1') setReachedSlotDraft('1')
               }
               if (
                 (prev !== '' && next !== prev)
@@ -1045,8 +1070,8 @@ function AssignAct(
  *  nothing broke, an answer is owed). Loud is gated on the record's mark,
  *  never on a client clock. */
 function PageRow(
-  { p, seat, onActed }:
-  { p: DispatchPage; seat: Seat | null; onActed: () => void },
+  { p, seat, keptReachedSlots, onActed }:
+  { p: DispatchPage; seat: Seat | null; keptReachedSlots: Set<string>; onActed: () => void },
 ) {
   const stale = p.stale_sealed_at !== null
   return (
@@ -1074,7 +1099,7 @@ function PageRow(
       </div>
       <AckPageAct p={p} seat={seat} onActed={onActed} />
       {typeof p.manual_required_at === 'string' &&
-        <ManualFallbackAct p={p} seat={seat} onActed={onActed} />}
+        <ManualFallbackAct p={p} seat={seat} keptReachedSlots={keptReachedSlots} onActed={onActed} />}
     </div>
   )
 }
@@ -1170,6 +1195,13 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
   const read = useConsoleRead()
   const [data, setData] = useState<OpenDispatch | null>(null)
   const [refused, setRefused] = useState<string | null>(null)
+  const keptReachedSlotsRef = useRef<Set<string>>(new Set())
+  const seatHandle = seat ? seat.handle : null
+  const prevSeatRef = useRef<string | null>(seatHandle)
+  if (prevSeatRef.current !== seatHandle) {
+    prevSeatRef.current = seatHandle
+    keptReachedSlotsRef.current.clear()
+  }
   // A RE-READ AFTER EVERY ACT, not a local state patch (the siblings'
   // precedent): what the surface then shows is the RECORD's answer to what
   // still waits, read back from the wire.
@@ -1271,7 +1303,7 @@ export function Dispatch({ seat = null }: { seat?: Seat | null } = {}) {
               + ' unanswered · a named answer is owed'}
           </div>
           {data.pages.map((p) => (
-            <PageRow key={p.page_id} p={p} seat={seat} onActed={onActed} />
+            <PageRow key={p.page_id} p={p} seat={seat} keptReachedSlots={keptReachedSlotsRef.current} onActed={onActed} />
           ))}
         </div>
       )}
