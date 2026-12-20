@@ -54,7 +54,13 @@ T1 = "00000000-0000-4000-8000-000000945001"
 CARD_1 = "00000000-0000-4000-8000-000000945c01"
 NOTICE_OLD = "00000000-0000-4000-8000-000000945a01"
 NOTICE_NEW = "00000000-0000-4000-8000-000000945a02"
+NOTICE_HC_OLD = "00000000-0000-4000-8000-000000945a03"
+NOTICE_HC_NEW = "00000000-0000-4000-8000-000000945a04"
+NOTICE_CRIT = "00000000-0000-4000-8000-000000945a05"
 OUTBOX_NEW = "00000000-0000-4000-8000-000000945b01"
+OUTBOX_HC = "00000000-0000-4000-8000-000000945b02"
+OUTBOX_CRIT = "00000000-0000-4000-8000-000000945b03"
+OUTBOX_ORD = "00000000-0000-4000-8000-000000945b04"
 DELIV_1 = "00000000-0000-4000-8000-000000945d01"
 DELIV_2 = "00000000-0000-4000-8000-000000945d02"
 DELIV_3 = "00000000-0000-4000-8000-000000945d03"
@@ -134,6 +140,10 @@ class _SqlConn:
         self.executed: list[tuple[str, object]] = []
         self.closed = False
         self.broken = False
+        self.tx_depth = 0
+        self.tx_begins = 0
+        self.tx_commits = 0
+        self.tx_rollbacks = 0
 
     def cursor(self):
         conn = self
@@ -175,7 +185,25 @@ class _SqlConn:
         return _Cur()
 
     def transaction(self):
-        return nullcontext(self)
+        conn = self
+
+        class _Tx:
+            def __enter__(self):
+                if conn.tx_depth == 0:
+                    conn.tx_begins += 1
+                conn.tx_depth += 1
+                return self
+
+            def __exit__(self, exc_type, _exc, _tb):
+                conn.tx_depth -= 1
+                if conn.tx_depth == 0:
+                    if exc_type is None:
+                        conn.tx_commits += 1
+                    else:
+                        conn.tx_rollbacks += 1
+                return False
+
+        return _Tx()
 
 
 class TestCure945WorkerDispatchAndSend(unittest.TestCase):
@@ -199,6 +227,8 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
             return {"notice_id": NOTICE_NEW, "accepted": 1, "over_budget": 2}
 
         def handler(sql, params):
+            if "FROM spine.delivery_projections d" in sql and "bool_or" in sql:
+                return [(False, True)]
             if "SELECT EXISTS" in sql and "spine.delivery_projections" in sql:
                 return [(True,)]
             return []
@@ -237,11 +267,14 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
         calls: list[str] = []
 
-        def fake_release(_conn, **_kw):
+        def fake_release(_conn, *, exclude_notice_ids=None, **_kw):
             calls.append("release")
-            return [{"notice_id": NOTICE_OLD, "accepted": 1}]
+            nid = NOTICE_NEW if exclude_notice_ids else NOTICE_OLD
+            return [{"notice_id": nid, "accepted": 1}]
 
         def handler(sql, params):
+            if "FROM spine.delivery_projections d" in sql and "bool_or" in sql:
+                return [(False, True)]
             if "SELECT EXISTS" in sql and "spine.delivery_projections" in sql:
                 return [(True,)]
             return []
@@ -276,6 +309,8 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
         budget = SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock())
 
         def handler(sql, params):
+            if "FROM spine.delivery_projections d" in sql and "bool_or" in sql:
+                return [(False, True)]
             if "SELECT EXISTS" in sql and "spine.delivery_projections" in sql:
                 return [(True,)]
             return []
@@ -517,6 +552,538 @@ class TestCure945WorkerDispatchAndSend(unittest.TestCase):
                 )
         self.assertEqual(moves, [])
 
+    def test_p0_1a_harm_correction_confession_not_starved_by_routine_queued_tail(self) -> None:
+        """[P0-1] Strict priority tiers under budget:
+        1. Older due queued harm_correction rows
+        2. Pending harm_correction outbox items
+        3. Remaining older due queued rows (excluding step 1 & step 2 notices)
+        4. Remaining ordinary pending outbox items
+        """
+        clock = _ManualClock()
+        budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
+        order: list[str] = []
+
+        def fake_release(_conn, *, harm_correction_only=False, exclude_notice_ids=None, **_kw):
+            if harm_correction_only:
+                order.append("release:hc")
+                return [{"notice_id": NOTICE_HC_OLD, "accepted": 1}]
+            order.append(f"release:rest:excl={sorted(exclude_notice_ids or ())}")
+            return [{"notice_id": NOTICE_OLD, "accepted": 1}]
+
+        def fake_run_send(_conn, *, outbox_id, **_kw):
+            order.append(f"run_send:{outbox_id}")
+            nid = NOTICE_HC_NEW if outbox_id == OUTBOX_HC else NOTICE_NEW
+            return {"notice_id": nid, "accepted": 1}
+
+        def handler(sql, _params):
+            if "FROM spine.delivery_projections d" in sql and "bool_or" in sql:
+                return [(True, True)]
+            return []
+
+        se_batch = SimpleNamespace(
+            mode_applied=False,
+            scheduled=(
+                SimpleNamespace(
+                    outbox_id=OUTBOX_HC, notice_id=NOTICE_HC_NEW,
+                    harm_correction=True, safety_adjacent=True, urgency="urgent",
+                ),
+                SimpleNamespace(
+                    outbox_id=OUTBOX_ORD, notice_id=NOTICE_NEW,
+                    harm_correction=False, safety_adjacent=False, urgency="routine",
+                ),
+            ),
+            deferred_ordinary=(),
+            suppressed_duplicates=(),
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=2),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_HC, OUTBOX_ORD]),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_release),
+            mock.patch.object(worker, "run_send", side_effect=fake_run_send),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            report = worker._dispatch(
+                _SqlConn(handler),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=budget,
+            )
+
+        self.assertEqual(
+            order,
+            [
+                "release:hc",
+                f"run_send:{OUTBOX_HC}",
+                f"release:rest:excl={sorted([NOTICE_HC_NEW, NOTICE_HC_OLD])}",
+                f"run_send:{OUTBOX_ORD}",
+            ],
+        )
+        self.assertEqual(len(report["released"]), 2)
+        self.assertEqual(len(report["dispatched"]), 2)
+
+    def test_p0_1b_serious_event_mode_critical_pending_not_starved_by_routine_queued_tail(self) -> None:
+        """[P0-1] Under active Serious-Event Mode (`se_batch.mode_applied=True`),
+        in-scope serious-event priority items run ahead of older routine queued tails,
+        while ordinary scheduled items remain behind older queued tails."""
+        clock = _ManualClock()
+        budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
+        order: list[str] = []
+
+        def fake_release(_conn, *, harm_correction_only=False, exclude_notice_ids=None, **_kw):
+            if harm_correction_only:
+                order.append("release:hc")
+                return []
+            order.append(f"release:rest:excl={sorted(exclude_notice_ids or ())}")
+            return [{"notice_id": NOTICE_OLD, "accepted": 1}]
+
+        def fake_run_send(_conn, *, outbox_id, **_kw):
+            order.append(f"run_send:{outbox_id}")
+            nid = NOTICE_CRIT if outbox_id == OUTBOX_CRIT else NOTICE_NEW
+            return {"notice_id": nid, "accepted": 1}
+
+        def handler(sql, _params):
+            if "FROM spine.delivery_projections d" in sql and "bool_or" in sql:
+                return [(False, True)]
+            return []
+
+        se_batch = SimpleNamespace(
+            mode_applied=True,
+            serious_event_mode_id="00000000-0000-4000-8000-000000945f01",
+            scheduled=(
+                SimpleNamespace(
+                    outbox_id=OUTBOX_CRIT, notice_id=NOTICE_CRIT,
+                    harm_correction=False, safety_adjacent=True, urgency="critical",
+                ),
+                SimpleNamespace(
+                    outbox_id=OUTBOX_ORD, notice_id=NOTICE_NEW,
+                    harm_correction=False, safety_adjacent=False, urgency="routine",
+                ),
+            ),
+            deferred_ordinary=(),
+            suppressed_duplicates=(),
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=2),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_CRIT, OUTBOX_ORD]),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_release),
+            mock.patch.object(worker, "run_send", side_effect=fake_run_send),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", return_value={}),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            worker._dispatch(
+                _SqlConn(handler),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=budget,
+            )
+
+        self.assertEqual(
+            order,
+            [
+                "release:hc",
+                f"run_send:{OUTBOX_CRIT}",
+                f"release:rest:excl={[NOTICE_CRIT]}",
+                f"run_send:{OUTBOX_ORD}",
+            ],
+        )
+
+    def test_p0_2_fresh_b14_ambiguity_resend_not_killed_under_spent_budget(self) -> None:
+        """[P0-2] A B-14 resend re-queued at T0 + 15m has created_at = T0
+        (past 10m) but updated_at = T0 + 15m (attempt_count = 1 > 0). Under a
+        spent beat budget, `_drive_queued` MUST measure from `budget_due_since`
+        (`GREATEST(COALESCE(deferred_until, created_at), updated_at)`) so the
+        fresh resend stays queued (`over_budget`) instead of being immediately
+        failed without trying the healthy wire."""
+        t0 = NOW - timedelta(minutes=15)
+        clock = _ManualClock(1000.0)
+        budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
+        clock.t += SEND_BUDGET_SECONDS
+        rows = [
+            (DELIV_1, "resent-person", "+14155550131", "tok-r1", "sms", t0, NOW),
+        ]
+        consent = {("resent-person", "sms"): ("+14155550131", None)}
+        conn = _SqlConn(
+            lambda sql, _p: list(rows) if "FROM spine.delivery_projections" in sql else []
+        )
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod,
+                "_signed_head",
+                return_value=("Fictional alert.", "urgent", False, False, ()),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_consent_why", return_value=consent),
+            mock.patch.object(send_mod, "_turn_is_open"),
+            mock.patch.object(send_mod, "_move") as m_move,
+        ):
+            counts = send_mod._drive_queued(
+                conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                notice_id=NOTICE_OLD,
+                adapters={"sms": SimpleNamespace(wire="fake")},
+                send_clock=NOW,
+                budget=budget,
+            )
+
+        m_move.assert_not_called()
+        self.assertEqual(counts["failed"], 0)
+        self.assertEqual(counts.get("over_budget"), 1)
+        dp_sqls = [sql for sql, _p in conn.executed if "FROM spine.delivery_projections" in sql]
+        self.assertEqual(len(dp_sqls), 1)
+        self.assertIn("CASE WHEN attempt_count > 0", dp_sqls[0])
+        self.assertIn("GREATEST(COALESCE(deferred_until, created_at), updated_at)", dp_sqls[0])
+
+        moves: list[tuple[str, str, str]] = []
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod,
+                "_signed_head",
+                return_value=("Fictional alert.", "urgent", False, False, ()),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_consent_why", return_value=consent),
+            mock.patch.object(send_mod, "_turn_is_open"),
+            mock.patch.object(
+                send_mod,
+                "_move",
+                side_effect=lambda _c, *, delivery_id, expect, to, **_kw: moves.append(
+                    (delivery_id, expect, to)
+                ),
+            ),
+        ):
+            counts_late = send_mod._drive_queued(
+                _SqlConn(lambda sql, _p: list(rows) if "FROM spine.delivery_projections" in sql else []),
+                tenant_id=T1,
+                card_id=CARD_1,
+                notice_id=NOTICE_OLD,
+                adapters={"sms": SimpleNamespace(wire="fake")},
+                send_clock=NOW + send_mod.NOT_ATTEMPTED_BOUND,
+                budget=budget,
+            )
+        self.assertEqual(counts_late["failed"], 1)
+        self.assertEqual(moves, [(DELIV_1, "queued", "sending"), (DELIV_1, "sending", "failed")])
+
+    def test_p1_1_pass2_release_only_targets_resent_notices_no_duplicate_seals_or_entries(self) -> None:
+        """[P1-1] Pass 2 after `reconcile_ambiguous` ONLY drives notices newly
+        resent (skipping already epoch-refused notices), never duplicating
+        `delivery.release_refused` seals or `report['released']` entries."""
+        clock = _ManualClock()
+        budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
+        release_calls: list[dict] = []
+
+        def fake_release(_conn, *, only_notice_ids=None, exclude_notice_ids=None, **_kw):
+            release_calls.append({
+                "only": sorted(only_notice_ids) if only_notice_ids is not None else None,
+                "exclude": sorted(exclude_notice_ids) if exclude_notice_ids is not None else None,
+            })
+            if only_notice_ids is None:
+                return [
+                    {"notice_id": NOTICE_OLD, "epoch_refused": "stale"},
+                    {"notice_id": NOTICE_HC_OLD, "accepted": 1},
+                ]
+            return [{"notice_id": nid, "accepted": 1} for nid in sorted(only_notice_ids)]
+
+        def fake_reconcile(_conn, *, resent_notice_ids=None, **_kw):
+            if resent_notice_ids is not None:
+                resent_notice_ids.add(NOTICE_NEW)
+                resent_notice_ids.add(NOTICE_OLD)
+            return {"resent": 2}
+
+        def handler(sql, _params):
+            if "FROM spine.delivery_projections d" in sql and "bool_or" in sql:
+                return [(False, True)]
+            return []
+
+        se_batch = SimpleNamespace(
+            mode_applied=False, scheduled=(), deferred_ordinary=(), suppressed_duplicates=()
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=0),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+            mock.patch.object(worker, "_pending_items", return_value=[]),
+            mock.patch.object(worker, "release_deferred", side_effect=fake_release),
+            mock.patch.object(worker, "_resume_stranded", return_value={}),
+            mock.patch.object(worker, "mark_ambiguous", return_value=0),
+            mock.patch.object(worker, "reconcile_ambiguous", side_effect=fake_reconcile),
+            mock.patch.object(worker, "check_sendable"),
+            mock.patch.object(worker.ride_back, "send_due", return_value={}),
+        ):
+            report = worker._dispatch(
+                _SqlConn(handler),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=budget,
+            )
+
+        self.assertEqual(len(release_calls), 2)
+        self.assertEqual(release_calls[1]["only"], [NOTICE_NEW])
+        released_ids = [e["notice_id"] for e in report["released"]]
+        self.assertEqual(released_ids, [NOTICE_OLD, NOTICE_HC_OLD, NOTICE_NEW])
+        self.assertEqual(len(released_ids), len(set(released_ids)))
+
+        due_rows = [
+            (NOTICE_OLD, CARD_1, NOW),
+            (NOTICE_NEW, CARD_1, NOW),
+        ]
+        driven: list[str] = []
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(send_mod, "verify_hold_epoch", return_value=None),
+            mock.patch.object(send_mod, "check_sendable"),
+            mock.patch.object(
+                send_mod,
+                "_drive_queued",
+                side_effect=lambda _c, *, notice_id, **_kw: (
+                    driven.append(notice_id),
+                    {"accepted": 1},
+                )[1],
+            ),
+        ):
+            out = send_mod.release_deferred(
+                _SqlConn(lambda sql, _p: list(due_rows) if "FROM spine.delivery_projections d" in sql else []),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                send_clock=NOW,
+                only_notice_ids={NOTICE_NEW},
+            )
+        self.assertEqual(driven, [NOTICE_NEW])
+        self.assertEqual([e["notice_id"] for e in out], [NOTICE_NEW])
+
+    def test_p1_2_budget_past_bound_fail_is_single_atomic_transaction(self) -> None:
+        """[P1-2] Failing an aged budget-passed row (`queued -> sending -> failed`)
+        MUST execute BOTH moves inside ONE outer `conn.transaction()` so `sending`
+        is never externally visible to concurrent `mark_ambiguous`."""
+        clock = _ManualClock(1000.0)
+        budget = SendBudget(SEND_BUDGET_SECONDS, clock=clock)
+        clock.t += SEND_BUDGET_SECONDS
+        rows = [
+            (DELIV_1, "aged-person", "+14155550111", "tok-1", "sms", NOW - send_mod.NOT_ATTEMPTED_BOUND),
+        ]
+        consent = {("aged-person", "sms"): ("+14155550111", None)}
+        conn = _SqlConn(
+            lambda sql, _p: list(rows) if "FROM spine.delivery_projections" in sql else []
+        )
+        depths: list[tuple[str, str, int]] = []
+
+        def fake_move(c, *, expect, to, **_kw):
+            depths.append((expect, to, c.tx_depth))
+            with c.transaction():
+                pass
+
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod,
+                "_signed_head",
+                return_value=("Fictional alert.", "urgent", False, False, ()),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_consent_why", return_value=consent),
+            mock.patch.object(send_mod, "_turn_is_open"),
+            mock.patch.object(send_mod, "_move", side_effect=fake_move),
+        ):
+            counts = send_mod._drive_queued(
+                conn,
+                tenant_id=T1,
+                card_id=CARD_1,
+                notice_id=NOTICE_OLD,
+                adapters={"sms": SimpleNamespace(wire="fake")},
+                send_clock=NOW,
+                budget=budget,
+            )
+
+        self.assertEqual(counts["failed"], 1)
+        self.assertEqual(depths, [("queued", "sending", 1), ("sending", "failed", 1)])
+        self.assertEqual(conn.tx_begins, 1)
+        self.assertEqual(conn.tx_commits, 1)
+        self.assertEqual(conn.tx_rollbacks, 0)
+
+        # If the 2nd `_move` raises inside the single tx, the outer tx rolls
+        # back cleanly (no committed `sending` row).
+        conn_err = _SqlConn(
+            lambda sql, _p: list(rows) if "FROM spine.delivery_projections" in sql else []
+        )
+
+        def fail_second_move(c, *, expect, to, **_kw):
+            with c.transaction():
+                if to == "failed":
+                    raise RuntimeError("simulated mid-tx failure")
+
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod,
+                "_signed_head",
+                return_value=("Fictional alert.", "urgent", False, False, ()),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(send_mod, "_consent_why", return_value=consent),
+            mock.patch.object(send_mod, "_turn_is_open"),
+            mock.patch.object(send_mod, "_move", side_effect=fail_second_move),
+        ):
+            with self.assertRaises(RuntimeError):
+                send_mod._drive_queued(
+                    conn_err,
+                    tenant_id=T1,
+                    card_id=CARD_1,
+                    notice_id=NOTICE_OLD,
+                    adapters={"sms": SimpleNamespace(wire="fake")},
+                    send_clock=NOW,
+                    budget=budget,
+                )
+        self.assertEqual(conn_err.tx_begins, 1)
+        self.assertEqual(conn_err.tx_commits, 0)
+        self.assertEqual(conn_err.tx_rollbacks, 1)
+
+    def test_p1_3_sigterm_stops_subsequent_notices_consent_withhold_and_post_dispatch_steps(self) -> None:
+        """[P1-3] SIGTERM (`budget.stopped()`) mid-fan-out must stop:
+        (a) subsequent notices in `release_deferred` (before `verify_hold_epoch`),
+        (b) consent-withhold writes in `_drive_queued`,
+        (c) post-dispatch organs (`_resume_stranded`, `mark_ambiguous`,
+            `reconcile_ambiguous`, Pass 2 `release_deferred`, `ride_back.send_due`)."""
+        stop_flag = [False]
+        budget_a = SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock(), stop=lambda: stop_flag[0])
+        due_rows = [(NOTICE_OLD, CARD_1, NOW), (NOTICE_NEW, CARD_1, NOW)]
+        verified: list[str] = []
+
+        def fake_verify(_conn, *, notice_id, **_kw):
+            verified.append(notice_id)
+            return None
+
+        def fake_drive(_conn, *, notice_id, **_kw):
+            stop_flag[0] = True
+            return {"accepted": 1}
+
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(send_mod, "verify_hold_epoch", side_effect=fake_verify),
+            mock.patch.object(send_mod, "check_sendable"),
+            mock.patch.object(send_mod, "_drive_queued", side_effect=fake_drive),
+        ):
+            out = send_mod.release_deferred(
+                _SqlConn(lambda sql, _p: list(due_rows) if "FROM spine.delivery_projections d" in sql else []),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                send_clock=NOW,
+                budget=budget_a,
+            )
+        self.assertEqual(verified, [NOTICE_OLD], "Notice 2 must not enter verify_hold_epoch after SIGTERM")
+        self.assertEqual([e["notice_id"] for e in out], [NOTICE_OLD])
+
+        stop_flag_b = [True]
+        budget_b = SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock(), stop=lambda: stop_flag_b[0])
+        rows_b = [
+            (DELIV_1, "opted-out-person", "+14155550141", "tok-w1", "sms", NOW),
+        ]
+        conn_b = _SqlConn(
+            lambda sql, _p: list(rows_b) if "FROM spine.delivery_projections" in sql else []
+        )
+        with (
+            mock.patch.object(send_mod, "_enclosure"),
+            mock.patch.object(
+                send_mod,
+                "_signed_head",
+                return_value=("Fictional alert.", "routine", False, False, ()),
+            ),
+            mock.patch.object(send_mod, "_signed_audience", return_value=((), (), ())),
+            mock.patch.object(
+                send_mod,
+                "_consent_why",
+                return_value={("opted-out-person", "sms"): ("+14155550141", "opted_out")},
+            ),
+        ):
+            counts_b = send_mod._drive_queued(
+                conn_b,
+                tenant_id=T1,
+                card_id=CARD_1,
+                notice_id=NOTICE_OLD,
+                adapters={"sms": SimpleNamespace(wire="fake")},
+                send_clock=NOW,
+                budget=budget_b,
+            )
+        self.assertEqual(counts_b["withheld"], 0)
+        self.assertEqual(counts_b.get("over_budget"), 1)
+        self.assertFalse(
+            any("endpoint_suppressed" in sql for sql, _p in conn_b.executed),
+            "SIGTERM must not write endpoint_suppressed consent-withhold rows",
+        )
+
+        stop_flag_c = [False]
+        budget_c = SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock(), stop=lambda: stop_flag_c[0])
+        release_after_stop: list[bool] = []
+
+        def track_release(_conn, **_kw):
+            release_after_stop.append(stop_flag_c[0])
+            return []
+
+        def stop_during_send(_conn, **_kw):
+            stop_flag_c[0] = True
+            return {"notice_id": NOTICE_NEW, "accepted": 1}
+
+        se_batch = SimpleNamespace(
+            mode_applied=False, scheduled=(), deferred_ordinary=(), suppressed_duplicates=()
+        )
+        with (
+            mock.patch.object(worker, "_enclosure"),
+            mock.patch.object(worker, "_arm_approved", return_value=1),
+            mock.patch.object(worker, "prioritize_pending_dispatches", return_value=se_batch),
+            mock.patch.object(worker, "_pending_items", return_value=[OUTBOX_NEW]),
+            mock.patch.object(worker, "run_send", side_effect=stop_during_send),
+            mock.patch.object(worker, "_resume_stranded") as m_res,
+            mock.patch.object(worker, "mark_ambiguous") as m_amb,
+            mock.patch.object(worker, "reconcile_ambiguous") as m_rec,
+            mock.patch.object(worker, "release_deferred", side_effect=track_release),
+            mock.patch.object(worker.ride_back, "send_due") as m_rb,
+        ):
+            worker._dispatch(
+                _SqlConn(),
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                claimant="worker-945",
+                send_clock=NOW,
+                budget=budget_c,
+            )
+        m_res.assert_not_called()
+        m_amb.assert_not_called()
+        m_rec.assert_not_called()
+        self.assertEqual(release_after_stop, [False], "release_deferred must not run after SIGTERM")
+        m_rb.assert_not_called()
+
+    def test_p2_2_send_budget_stopped_latches_without_double_invoking_stop(self) -> None:
+        """[P2-2] Once `stop()` fires, `SendBudget.stopped()` latches True so
+        `spent()` + `stopped()` never double-invoke the `stop` callable."""
+        calls = 0
+
+        def stop_once() -> bool:
+            nonlocal calls
+            calls += 1
+            return True
+
+        budget = SendBudget(SEND_BUDGET_SECONDS, clock=_ManualClock(), stop=stop_once)
+        self.assertTrue(budget.spent())
+        self.assertTrue(budget.stopped())
+        self.assertTrue(budget.spent())
+        self.assertEqual(calls, 1)
+
 
 class TestCure891MixedDeployReconcile(unittest.TestCase):
     """Fail-first unit witnesses for #891."""
@@ -647,6 +1214,32 @@ class TestCure891MixedDeployReconcile(unittest.TestCase):
         self.assertEqual(out["refused"], 1, out)
         self.assertEqual(out["refused_other"], 0, out)
         m_resend.assert_called_once()
+
+    def test_p2_1_mixed_deploy_reconcile_edge_refusal_only_applies_to_sms(self) -> None:
+        """[P2-1] Only SMS moved between 0130 and 0144; an email edge refusal
+        must remain `refused_other` + ERROR log and never fall through to resend."""
+        conn = _SqlConn(
+            lambda sql, _p: [(DELIV_1, CARD_1, NOTICE_OLD, "email", NOW - send_mod.RECONCILIATION_WINDOW, 1)]
+            if "FROM spine.delivery_projections d" in sql
+            else []
+        )
+        email_wire = SimpleNamespace(wire="fake", lookup=lambda *, client_ref: f"EM-list-{client_ref[:8]}")
+        with (
+            mock.patch.object(send_mod, "_move", side_effect=_edge_refusal(DELIV_1, "dispatched")),
+            mock.patch.object(send_mod, "_resend_on_ambiguity") as m_resend,
+            self.assertLogs("packages.spine.notify.send", level="ERROR") as logged,
+        ):
+            out = send_mod.reconcile_ambiguous(
+                conn,
+                tenant_id=T1,
+                adapter=SimpleNamespace(wire="fake"),
+                email_adapter=email_wire,
+                now=NOW,
+            )
+        self.assertEqual(out["refused_other"], 1, out)
+        self.assertEqual(out["resent"], 0, out)
+        m_resend.assert_not_called()
+        self.assertTrue(any(DELIV_1 in m for m in logged.output))
 
 
 class TestStaticGuardsFor945And891(unittest.TestCase):

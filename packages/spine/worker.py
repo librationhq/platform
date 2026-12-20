@@ -1138,21 +1138,71 @@ def _pending_items(conn, *, tenant_id: str) -> list[str]:
         return [str(o) for (o,) in cur.fetchall()]
 
 
-def _has_due_queued(conn, *, tenant_id: str, send_clock: datetime) -> bool:
-    """True iff this tenant already carries at least one due `queued` row on a
-    live (`dispatching`/`notice_active`) notice at `send_clock` (#945)."""
-    with conn.cursor() as cur:
-        assert_session_tenant(cur, tenant_id)
-        cur.execute(
-            "SELECT EXISTS (SELECT 1 FROM spine.delivery_projections d "
-            "JOIN spine.notices n ON n.tenant_id = d.tenant_id "
-            "  AND n.notice_id = d.notice_id "
-            "WHERE d.tenant_id = %s AND d.state = 'queued' "
-            "  AND (d.deferred_until IS NULL OR d.deferred_until <= %s) "
-            "  AND n.state IN ('dispatching', 'notice_active'))",
-            (tenant_id, send_clock))
-        row = cur.fetchone()
-        return row is not None and row[0] is True
+def _budget_stopped(budget) -> bool:
+    """True iff `budget` carries a stop signal that has fired (SIGTERM, F9)."""
+    if budget is None:
+        return False
+    stopped_fn = getattr(budget, "stopped", None)
+    return callable(stopped_fn) and bool(stopped_fn())
+
+
+def _split_priority_pending(
+    se_batch, pending_ids: list[str],
+) -> tuple[list[str], list[str]]:
+    """Split `pending_ids` into `(priority_ids, ordinary_ids)` preserving exact
+    relative order (#945 [P0-1]):
+      - `harm_correction = True` pending items are ALWAYS priority (Ruling 202),
+      - when `se_batch.mode_applied` is True, serious-event lane items
+        (`safety_adjacent` or `urgency in ('urgent', 'critical')`) from
+        `se_batch.scheduled` are also priority, while ordinary items stay behind
+        older due `queued` rows."""
+    mode_applied = getattr(se_batch, "mode_applied", False) is True
+    priority_set: set[str] = set()
+    for it in (getattr(se_batch, "scheduled", ()) or ()):
+        oid = getattr(it, "outbox_id", None)
+        if oid is None:
+            continue
+        if getattr(it, "harm_correction", False) is True:
+            priority_set.add(oid)
+        elif mode_applied and (
+            getattr(it, "safety_adjacent", False) is True
+            or getattr(it, "urgency", None) in ("urgent", "critical")
+        ):
+            priority_set.add(oid)
+    if not priority_set:
+        return [], list(pending_ids)
+    priority_ids = [oid for oid in pending_ids if oid in priority_set]
+    ordinary_ids = [oid for oid in pending_ids if oid not in priority_set]
+    return priority_ids, ordinary_ids
+
+
+def _merge_released_entries(released: list, additions: list) -> None:
+    """Merge Pass-2 release entries into `released` without duplicating any
+    `notice_id` in `report['released']` (#945 [P1-1])."""
+    by_notice = {
+        entry["notice_id"].lower(): entry
+        for entry in released
+        if isinstance(entry, dict) and isinstance(entry.get("notice_id"), str)
+    }
+    for entry in additions:
+        nid = (
+            entry["notice_id"].lower()
+            if isinstance(entry, dict) and isinstance(entry.get("notice_id"), str)
+            else None
+        )
+        existing = by_notice.get(nid) if nid is not None else None
+        if existing is None:
+            released.append(entry)
+            if nid is not None:
+                by_notice[nid] = entry
+            continue
+        for k, v in entry.items():
+            if k == "notice_id":
+                continue
+            if type(v) is int and type(existing.get(k, 0)) is int:
+                existing[k] = existing.get(k, 0) + v
+            elif k not in existing:
+                existing[k] = v
 
 
 def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
@@ -1268,51 +1318,125 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
         ]
     # #945: when the beat runs under a per-beat send budget and older due
     # `queued` rows are already waiting (e.g. a prior beat's over-budget tail
-    # or a lifted hold), release those older rows FIRST — prioritized by
-    # harm_correction, high-need, and oldest due — so a continuous stream of
-    # newly approved notices can never starve an older notice's tail.
+    # or a lifted hold), drive strict priority tiers so older routine tails
+    # neither get starved by ordinary new approvals nor starve brand-new
+    # `harm_correction` confessions (Ruling 202) or active serious-event-mode
+    # critical dispatches:
+    #   1. Due `queued` rows on `harm_correction = true` notices (oldest-due)
+    #   2. Pending `harm_correction = true` outbox items and (when
+    #      `se_batch.mode_applied`) serious-event priority items
+    #   3. Remaining due `queued` rows (excluding Tier 1 & Tier 2 notices)
+    #   4. Remaining ordinary `pending_ids`
+    pass1_notice_ids: set[str] = set()
+
+    def _record_release_entries(entries: list) -> None:
+        for entry in entries:
+            if isinstance(entry, dict) and isinstance(entry.get("notice_id"), str):
+                pass1_notice_ids.add(entry["notice_id"].lower())
+                if "words_refused" in entry:
+                    unsendable.setdefault(
+                        entry["notice_id"], entry["words_refused"]
+                    )
+                elif "epoch_refused" in entry:
+                    epoch_refused.add(entry["notice_id"])
+        _merge_released_entries(released, entries)
+
+    def _drive_pending_batch(batch_ids: list[str]) -> tuple[bool, set[str]]:
+        nonlocal over_budget
+        driven_nids: set[str] = set()
+        for outbox_id in batch_ids:
+            # THE BUDGET (#502): an item not begun once the beat's budget is
+            # spent stays `pending`, and the next beat's fence re-validates it.
+            if budget is not None and budget.spent():
+                over_budget += 1
+                continue
+            try:
+                out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
+                               claimant=claimant, adapter=adapter,
+                               email_adapter=email_adapter,
+                               send_clock=send_clock, budget=budget)
+            except NotFictional:
+                return True, driven_nids
+            except EpochStale as exc:
+                # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
+                # lost claim. It is a refusal to send, never an ending: the
+                # item is back on `pending` and the next beat re-validates it.
+                refused.append({"outbox_id": outbox_id, "refused": str(exc)})
+                continue
+            except Exception as exc:  # noqa: BLE001 — one item, never the beat
+                if _is_fatal_world(conn, exc):
+                    raise
+                refused.append({"outbox_id": outbox_id,
+                                "error": f"{type(exc).__name__}: {exc}"})
+                continue
+            dispatched.append(out)
+            if isinstance(out, dict) and isinstance(out.get("notice_id"), str):
+                driven_nids.add(out["notice_id"].lower())
+        return False, driven_nids
+
     released_early = False
-    if budget is not None and _has_due_queued(conn, tenant_id=tenant_id,
-                                              send_clock=send_clock):
-        try:
-            released = release_deferred(conn, tenant_id=tenant_id,
-                                        adapter=adapter,
-                                        email_adapter=email_adapter,
-                                        send_clock=send_clock, budget=budget)
-        except NotFictional:
+    if budget is not None:
+        priority_pending_ids, ordinary_pending_ids = _split_priority_pending(
+            se_batch, pending_ids
+        )
+        if priority_pending_ids:
+            # Tier 1: due `queued` rows on `harm_correction = true` notices first.
+            if not _budget_stopped(budget):
+                try:
+                    hc_released = release_deferred(
+                        conn, tenant_id=tenant_id, adapter=adapter,
+                        email_adapter=email_adapter, send_clock=send_clock,
+                        budget=budget, harm_correction_only=True,
+                    )
+                except NotFictional:
+                    return _enclosure_stop()
+                _record_release_entries(hc_released)
+            # Tier 2: pending `harm_correction` & active serious-event-mode items.
+            cutover, tier2_nids = _drive_pending_batch(priority_pending_ids)
+            if cutover:
+                return _enclosure_stop()
+            # Tier 3: remaining due `queued` rows (skipping Tier 1 & Tier 2 notices).
+            if not _budget_stopped(budget):
+                excl = pass1_notice_ids | tier2_nids
+                try:
+                    rest_released = release_deferred(
+                        conn, tenant_id=tenant_id, adapter=adapter,
+                        email_adapter=email_adapter, send_clock=send_clock,
+                        budget=budget,
+                        **({"exclude_notice_ids": excl} if excl else {}),
+                    )
+                except NotFictional:
+                    return _enclosure_stop()
+                _record_release_entries(rest_released)
+                released_early = True
+            # Tier 4: remaining ordinary pending outbox items.
+            if ordinary_pending_ids:
+                cutover, _ = _drive_pending_batch(ordinary_pending_ids)
+                if cutover:
+                    return _enclosure_stop()
+        else:
+            # No pending `harm_correction` / SE-mode priority items: a single
+            # `release_deferred` pass already orders `harm_correction DESC,
+            # high_need DESC, due_since ASC` ahead of ordinary new approvals.
+            if not _budget_stopped(budget):
+                try:
+                    early_released = release_deferred(
+                        conn, tenant_id=tenant_id, adapter=adapter,
+                        email_adapter=email_adapter, send_clock=send_clock,
+                        budget=budget,
+                    )
+                except NotFictional:
+                    return _enclosure_stop()
+                _record_release_entries(early_released)
+                released_early = True
+            if ordinary_pending_ids:
+                cutover, _ = _drive_pending_batch(ordinary_pending_ids)
+                if cutover:
+                    return _enclosure_stop()
+    else:
+        cutover, _ = _drive_pending_batch(pending_ids)
+        if cutover:
             return _enclosure_stop()
-        for entry in released:
-            if "words_refused" in entry:
-                unsendable.setdefault(entry["notice_id"], entry["words_refused"])
-            elif "epoch_refused" in entry:
-                epoch_refused.add(entry["notice_id"])
-        released_early = True
-    for outbox_id in pending_ids:
-        # THE BUDGET (#502): an item not begun once the beat's budget is
-        # spent stays `pending`, and the next beat's fence re-validates it.
-        if budget is not None and budget.spent():
-            over_budget += 1
-            continue
-        try:
-            out = run_send(conn, tenant_id=tenant_id, outbox_id=outbox_id,
-                           claimant=claimant, adapter=adapter,
-                           email_adapter=email_adapter,
-                           send_clock=send_clock, budget=budget)
-        except NotFictional:
-            return _enclosure_stop()
-        except EpochStale as exc:
-            # THE FENCE REFUSED — a freeze, a revocation, a lowered cap, a
-            # lost claim. It is a refusal to send, never an ending: the
-            # item is back on `pending` and the next beat re-validates it.
-            refused.append({"outbox_id": outbox_id, "refused": str(exc)})
-            continue
-        except Exception as exc:  # noqa: BLE001 — one item, never the beat
-            if _is_fatal_world(conn, exc):
-                raise
-            refused.append({"outbox_id": outbox_id,
-                            "error": f"{type(exc).__name__}: {exc}"})
-            continue
-        dispatched.append(out)
     # THE STRANDED (AC-10 round 2, item 3: door 5074's A1, fork 2 settled by
     # the hand on PS-5's PROVISIONAL 60 s, `SEND_UNKNOWN_SECONDS`). A worker
     # that died mid-fan-out left a notice `dispatching` (crash schedules
@@ -1322,46 +1446,59 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # otherwise make every swept notice look busy for a minute — THEN the
     # rows stranded `sending` past it are called unknown. Each in its own
     # catch: neither may stop the reconcile or the release below.
-    try:
-        resumed = _resume_stranded(conn, tenant_id=tenant_id,
-                                   adapter=adapter,
-                                   email_adapter=email_adapter,
+    # #945 [P1-3] (F9): once SIGTERM fires (`_budget_stopped(budget)`), skip
+    # remaining post-dispatch steps so the stopping worker moves no further row.
+    if not _budget_stopped(budget):
+        try:
+            resumed = _resume_stranded(conn, tenant_id=tenant_id,
+                                       adapter=adapter,
+                                       email_adapter=email_adapter,
+                                       send_clock=send_clock,
+                                       unsendable=unsendable,
+                                       epoch_refused=epoch_refused,
+                                       budget=budget)
+        except NotFictional:
+            return _enclosure_stop()
+        except Exception as exc:  # noqa: BLE001 — the resume, never the release
+            if _is_fatal_world(conn, exc):
+                raise
+            resumed = {"error": f"{type(exc).__name__}: {exc}"}
+    if not _budget_stopped(budget):
+        try:
+            swept = mark_ambiguous(conn, tenant_id=tenant_id,
+                                   older_than_seconds=SEND_UNKNOWN_SECONDS,
                                    send_clock=send_clock,
-                                   unsendable=unsendable,
-                                   epoch_refused=epoch_refused,
-                                   budget=budget)
-    except NotFictional:
-        return _enclosure_stop()
-    except Exception as exc:  # noqa: BLE001 — the resume, never the release
-        if _is_fatal_world(conn, exc):
-            raise
-        resumed = {"error": f"{type(exc).__name__}: {exc}"}
-    try:
-        swept = mark_ambiguous(conn, tenant_id=tenant_id,
-                               older_than_seconds=SEND_UNKNOWN_SECONDS,
-                               send_clock=send_clock,
-                               fictional_only=fictional_only)
-    except NotFictional:
-        return _enclosure_stop()
-    except Exception as exc:  # noqa: BLE001 — the sweep, never the release
-        if _is_fatal_world(conn, exc):
-            raise
-        swept = f"{type(exc).__name__}: {exc}"
+                                   fictional_only=fictional_only)
+        except NotFictional:
+            return _enclosure_stop()
+        except Exception as exc:  # noqa: BLE001 — the sweep, never the release
+            if _is_fatal_world(conn, exc):
+                raise
+            swept = f"{type(exc).__name__}: {exc}"
     # THE AMBIGUOUS ROWS (AC-10; §5.6/B-14), BEFORE THE RELEASE, so a row
     # the window sends back to `queued` is driven by the release below on
     # this same beat. In its own catch, like the asks: a reconcile that
     # raises must not stop the held rows' release.
-    try:
-        reconciled = reconcile_ambiguous(conn, tenant_id=tenant_id,
-                                         adapter=adapter,
-                                         email_adapter=email_adapter,
-                                         now=send_clock)
-    except NotFictional:
-        return _enclosure_stop()
-    except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
-        if _is_fatal_world(conn, exc):
-            raise
-        reconciled = {"error": f"{type(exc).__name__}: {exc}"}
+    resent_notice_ids: set[str] = set()
+    if not _budget_stopped(budget):
+        try:
+            if released_early:
+                reconciled = reconcile_ambiguous(
+                    conn, tenant_id=tenant_id, adapter=adapter,
+                    email_adapter=email_adapter, now=send_clock,
+                    resent_notice_ids=resent_notice_ids,
+                )
+            else:
+                reconciled = reconcile_ambiguous(
+                    conn, tenant_id=tenant_id, adapter=adapter,
+                    email_adapter=email_adapter, now=send_clock,
+                )
+        except NotFictional:
+            return _enclosure_stop()
+        except Exception as exc:  # noqa: BLE001 — the reconcile, never the release
+            if _is_fatal_world(conn, exc):
+                raise
+            reconciled = {"error": f"{type(exc).__name__}: {exc}"}
     # THE HELD ROWS. `release_deferred` re-verifies the epoch per notice
     # across the hold (Q-33) and refuses LOUDLY-IN-ITS-RETURN, so its own
     # per-notice isolation is the one that matters and this call needs no
@@ -1369,28 +1506,60 @@ def _dispatch(conn, *, tenant_id: str, adapter, claimant: str,
     # In this worker it is also the only door to a CASCADING notice's
     # email leg: `run_send` mints it held behind SMS, and this drives it
     # once due.
-    if not released_early or (isinstance(reconciled, dict)
-                              and reconciled.get("resent")):
-        try:
-            more_released = release_deferred(conn, tenant_id=tenant_id,
-                                             adapter=adapter,
-                                             email_adapter=email_adapter,
-                                             send_clock=send_clock,
-                                             budget=budget)
-        except NotFictional:
-            return _enclosure_stop()
-        released = (released + more_released) if released_early else more_released
+    if not _budget_stopped(budget):
+        if not released_early:
+            try:
+                released = release_deferred(conn, tenant_id=tenant_id,
+                                            adapter=adapter,
+                                            email_adapter=email_adapter,
+                                            send_clock=send_clock,
+                                            budget=budget)
+            except NotFictional:
+                return _enclosure_stop()
+        elif (isinstance(reconciled, dict) and reconciled.get("resent")
+              and not (budget is not None and budget.spent())):
+            # #945 [P1-1]: Pass 2 ONLY drives notices newly resent by
+            # `reconcile_ambiguous` (never re-visiting Pass-1 epoch-refused or
+            # unsendable notices, preventing duplicate `delivery.release_refused`
+            # seals and duplicate `report["released"]` entries).
+            skip_refused = {nid.lower() for nid in (epoch_refused | set(unsendable))}
+            if resent_notice_ids:
+                targets = resent_notice_ids - skip_refused
+                if targets:
+                    try:
+                        more_released = release_deferred(
+                            conn, tenant_id=tenant_id, adapter=adapter,
+                            email_adapter=email_adapter, send_clock=send_clock,
+                            budget=budget, only_notice_ids=targets,
+                        )
+                    except NotFictional:
+                        return _enclosure_stop()
+                    _record_release_entries(more_released)
+            else:
+                try:
+                    more_released = release_deferred(
+                        conn, tenant_id=tenant_id, adapter=adapter,
+                        email_adapter=email_adapter, send_clock=send_clock,
+                        budget=budget,
+                        **({"exclude_notice_ids": pass1_notice_ids}
+                           if pass1_notice_ids else {}),
+                    )
+                except NotFictional:
+                    return _enclosure_stop()
+                _record_release_entries(more_released)
     # THE RIDE-BACK ASK'S SEND (2026-09-30; plan v3 §1.5c), after the
     # notices and in its own catch: at most `RATIFIED_PER_BEAT` approved
     # asks, each isolated, reported under `ride_back` only when non-zero.
-    try:
-        asks = ride_back.send_due(conn, tenant_id=tenant_id, adapter=adapter,
-                                  claimant=claimant, limit=RATIFIED_PER_BEAT,
-                                  budget=budget)
-    except Exception as exc:  # noqa: BLE001 — the asks, never the notices
-        if _is_fatal_world(conn, exc):
-            raise
-        asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
+    asks: dict = {}
+    if not _budget_stopped(budget):
+        try:
+            asks = ride_back.send_due(conn, tenant_id=tenant_id,
+                                      adapter=adapter, claimant=claimant,
+                                      limit=RATIFIED_PER_BEAT, budget=budget)
+        except Exception as exc:  # noqa: BLE001 — the asks, never the notices
+            if _is_fatal_world(conn, exc):
+                raise
+            asks = {"errors": [{"code": "send", "error": type(exc).__name__}]}
     report = {"armed": armed, "dispatched": dispatched, "refused": refused,
               "released": released, **({"ride_back": asks} if asks else {}),
               **({"over_budget": over_budget} if over_budget else {}),
@@ -1473,6 +1642,8 @@ def _resume_stranded(conn, *, tenant_id: str, adapter,
         {"sms": adapter, "email": email_adapter})
     out = {"resumed": 0, "refused": 0}
     for notice_id in stranded:
+        if _budget_stopped(budget):
+            break
         # #873: THE RELEASE'S ORDER — the epoch first, then the words. An
         # epoch refusal counts `refused` and writes nothing, as it did inside
         # `resume_send`; a notice whose words waiting never cures is recorded
