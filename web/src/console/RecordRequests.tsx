@@ -88,6 +88,15 @@ function readEventPoint(ev: { clientX?: number; clientY?: number }): Point | nul
   return null
 }
 
+function readRectCenter(el: HTMLElement | null): Point | null {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return null
+  const rect = el.getBoundingClientRect()
+  if (rect.width > 0 || rect.height > 0) {
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+  }
+  return null
+}
+
 function isWithinRadius(a: Point | null, b: Point | null, radiusPx: number): boolean {
   if (!a || !b) return false
   return Math.hypot(a.x - b.x, a.y - b.y) <= radiusPx
@@ -270,15 +279,22 @@ function HoldToSign(
   const openTapPointRef = useRef<Point | null>(null)
   const confirmReadyAtRef = useRef(0)
   const lastAimPointRef = useRef<Point | null>(null)
+  const cancelFocusCenterRef = useRef<Point | null>(null)
   const reflowStaleAimRef = useRef(false)
   const reflowAimPointRef = useRef<Point | null>(null)
   const confirmPointerDownInProgressRef = useRef(false)
-  const confirmPointerActRef = useRef<{ at: number; point: Point | null; blocked: boolean } | null>(null)
+  const confirmPointerActRef = useRef<{
+    at: number
+    point: Point | null
+    blocked: boolean
+    pointerId: number | null
+  } | null>(null)
 
   const resetConfirmGuards = useCallback(() => {
     openTapPointRef.current = null
     confirmReadyAtRef.current = 0
     lastAimPointRef.current = null
+    cancelFocusCenterRef.current = null
     reflowStaleAimRef.current = false
     reflowAimPointRef.current = null
     confirmPointerDownInProgressRef.current = false
@@ -437,34 +453,53 @@ function HoldToSign(
   useEffect(() => {
     if (typeof window === 'undefined') return
     const onWinPointerUp = (ev: PointerEvent) => {
-      confirmPointerDownInProgressRef.current = false
-      if (!(ev.target instanceof Node && confirmBtnRef.current?.contains(ev.target))) {
-        confirmPointerActRef.current = null
+      const act = confirmPointerActRef.current
+      const matchesConfirm = act !== null
+        ? matchesTrackedPointer(act.pointerId, ev, false)
+        : !isNonPrimaryPointer(ev)
+      if (matchesConfirm) {
+        confirmPointerDownInProgressRef.current = false
+        if (!(ev.target instanceof Node && confirmBtnRef.current?.contains(ev.target))) {
+          confirmPointerActRef.current = null
+        }
       }
       if (handleActivePointerHoldEnd(ev, false)) return
       handleCompletedPointerEnd(ev, false)
       handleBlockedPointerEnd(ev, false)
     }
     const onWinPointerCancel = (ev: PointerEvent) => {
-      confirmPointerDownInProgressRef.current = false
-      confirmPointerActRef.current = null
+      const act = confirmPointerActRef.current
+      const matchesConfirm = act !== null
+        ? matchesTrackedPointer(act.pointerId, ev, true)
+        : !isSecondaryPointer(ev)
+      if (matchesConfirm) {
+        confirmPointerDownInProgressRef.current = false
+        confirmPointerActRef.current = null
+      }
       if (handleActivePointerHoldEnd(ev, true)) return
       handleCompletedPointerEnd(ev, true)
       handleBlockedPointerEnd(ev, true)
     }
-    const onWinMouseUp = () => {
+    const onWinMouseUp = (ev: MouseEvent) => {
+      if (typeof ev.button === 'number' && ev.button !== 0) return
       confirmPointerDownInProgressRef.current = false
     }
-    const onWinBlur = () => {
+    const clearWindowInterruption = () => {
       confirmPointerDownInProgressRef.current = false
       confirmPointerActRef.current = null
       if (timer.current !== null) cancelHold(true)
+      completedPointerPendingRelease.current = false
+      activePointerId.current = null
+      suppressSingleClickUntil.current = 0
+      blockedPointerActive.current = false
+      blockedPointerId.current = null
+    }
+    const onWinBlur = () => {
+      clearWindowInterruption()
     }
     const onVisibilityChange = () => {
       if (typeof document !== 'undefined' && document.hidden) {
-        confirmPointerDownInProgressRef.current = false
-        confirmPointerActRef.current = null
-        if (timer.current !== null) cancelHold(true)
+        clearWindowInterruption()
       }
     }
     window.addEventListener('pointerup', onWinPointerUp, { capture: true })
@@ -531,8 +566,17 @@ function HoldToSign(
       const cancelFocused = cancelBtnRef.current !== null
         && document.activeElement === cancelBtnRef.current
       if (isResize || cancelFocused) {
+        const wasStale = reflowStaleAimRef.current
         reflowStaleAimRef.current = true
-        reflowAimPointRef.current = lastAimPointRef.current
+        if (lastAimPointRef.current) {
+          reflowAimPointRef.current = lastAimPointRef.current
+        } else if (!wasStale && cancelFocused) {
+          reflowAimPointRef.current = cancelFocusCenterRef.current
+            || readRectCenter(cancelBtnRef.current)
+        }
+        if (cancelFocused) {
+          cancelFocusCenterRef.current = readRectCenter(cancelBtnRef.current)
+        }
       }
     }
     const onScroll = () => onViewportShift(false)
@@ -553,7 +597,7 @@ function HoldToSign(
             reflowAimPointRef.current = null
           }
         } else if (ev.pointerType !== 'touch') {
-          reflowStaleAimRef.current = false
+          reflowAimPointRef.current = pt
         }
       }
     }
@@ -722,8 +766,9 @@ function HoldToSign(
     const blocked = now < confirmReadyAtRef.current
       || isWithinRadius(point, openTapPointRef.current, SAME_POINT_RADIUS_PX)
       || reflowStaleAimRef.current
+    const pointerId = !fromMouse && typeof ev.pointerId === 'number' ? ev.pointerId : null
     confirmPointerDownInProgressRef.current = true
-    confirmPointerActRef.current = { at: now, point, blocked }
+    confirmPointerActRef.current = { at: now, point, blocked, pointerId }
     if (blocked) ev.preventDefault()
   }
 
@@ -901,7 +946,11 @@ function HoldToSign(
           void confirm()
         }}>
         {CONFIRM(label)}</button>{' '}
-      <button type="button" ref={cancelBtnRef} onClick={() => { close(true) }}>{CANCEL}</button>
+      <button type="button" ref={cancelBtnRef}
+        onFocus={() => {
+          cancelFocusCenterRef.current = readRectCenter(cancelBtnRef.current)
+        }}
+        onClick={() => { close(true) }}>{CANCEL}</button>
     </div>}
   </div>
 }
