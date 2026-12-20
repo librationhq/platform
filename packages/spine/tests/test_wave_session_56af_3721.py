@@ -82,6 +82,16 @@ class _SpoofStr(str, metaclass=_SpoofEqMeta):
     pass
 
 
+class _EvilStr(str):
+    """`str` subclass whose methods raise if `isinstance(..., str)` lets it past."""
+
+    def __contains__(self, _item: object) -> bool:
+        raise RuntimeError("EvilStr.__contains__ must never run")
+
+    def encode(self, *_args, **_kwargs) -> bytes:
+        raise RuntimeError("EvilStr.encode must never run")
+
+
 class _CrossTenantStr(str):
     def __new__(cls, actual: str, *, claimed: str):
         obj = super().__new__(cls, actual)
@@ -447,6 +457,67 @@ class RequireOperatorHardeningTests(unittest.TestCase):
         self.assertEqual(op.operator_id, OPERATOR_ID)
         self.assertEqual(op.tenant_id, TENANT_A)
 
+    def test_stock_path_validates_db_row_seat_fields_and_operator_id(self):
+        """Stock path (`_resolve_operator` and `_session_is_open` unpatched)
+        must still run `_validate_witnessed_operator` on the DB-resolved seat."""
+        self.assertIs(session._resolve_operator, session._STOCK_RESOLVE_OPERATOR)
+        self.assertIs(session._session_is_open, session._STOCK_SESSION_IS_OPEN)
+        tok = session.mint_token(OPERATOR_ID, TENANT_A, now=FIXED_NOW)
+
+        malformed_rows = (
+            ("newline_display_name", (OPERATOR_ID, "ops-fictional", "Fictional\nOps", "Meridian Ridge")),
+            ("bidi_campus", (OPERATOR_ID, "ops-fictional", "Fictional Ops", "Meridian\u202eRidge")),
+            ("nul_handle", (OPERATOR_ID, "ops\x00evil", "Fictional Ops", "Meridian Ridge")),
+            ("blank_display_name", (OPERATOR_ID, "ops-fictional", "   ", "Meridian Ridge")),
+            ("non_uuid_operator_id", ("not-a-uuid", "ops-fictional", "Fictional Ops", "Meridian Ridge")),
+            ("urn_operator_id", (f"urn:uuid:{OPERATOR_ID}", "ops-fictional", "Fictional Ops", "Meridian Ridge")),
+        )
+        with mock.patch.object(session.time, "time", return_value=FIXED_NOW):
+            for label, row in malformed_rows:
+                stub = _StubConn(
+                    session_tenant=TENANT_A,
+                    handlers=[("FROM spine.operators o", row)],
+                )
+
+                @contextlib.contextmanager
+                def _fake_conn(s=stub):
+                    yield s
+
+                with self.subTest(stock_row=label):
+                    with mock.patch.object(session, "_conn", _fake_conn):
+                        with self.assertRaises(HTTPException) as ctx:
+                            session.require_operator(session=tok)
+                        self.assertEqual(ctx.exception.status_code, 401)
+                        self.assertEqual(ctx.exception.detail, session._unwitnessed().detail)
+
+                        resp = self.client.get(
+                            "/api/console/session/whoami",
+                            headers={"cookie": f"{session.SESSION_COOKIE}={tok}"},
+                        )
+                        self.assertEqual(resp.status_code, 401, f"{label}: {resp.text}")
+                        self.assertEqual(resp.json()["detail"], session._unwitnessed().detail)
+
+            # Positive control on stock path: valid DB row succeeds in 1 connection.
+            ok_stub = _StubConn(
+                session_tenant=TENANT_A,
+                handlers=[
+                    (
+                        "FROM spine.operators o",
+                        (OPERATOR_ID, "ops-fictional", "Fictional Ops", "Meridian Ridge"),
+                    )
+                ],
+            )
+
+            @contextlib.contextmanager
+            def _ok_conn():
+                yield ok_stub
+
+            with mock.patch.object(session, "_conn", _ok_conn):
+                got = session.require_operator(session=tok)
+            self.assertIs(type(got), session.WitnessedOperator)
+            self.assertEqual(got.operator_id, OPERATOR_ID)
+            self.assertEqual(got.tenant_id, TENANT_A)
+
 
 # ── 2. oidc_callback() transient DB outage vs genuine tenancy failure ────────
 
@@ -677,6 +748,7 @@ class TokenMintAndVerifyHygieneTests(unittest.TestCase):
             ("uuid_obj", uuid.UUID(OPERATOR_ID)),
             ("hostile_repr", _HostileRepr()),
             ("spoof_str_sub", _SpoofStr(OPERATOR_ID)),
+            ("evil_str_sub_methods", _EvilStr(OPERATOR_ID)),
             ("cross_tenant_str", _CrossTenantStr(TENANT_B, claimed=TENANT_A)),
             ("empty_str", ""),
             ("spaces_only", "   "),
@@ -723,10 +795,12 @@ class TokenMintAndVerifyHygieneTests(unittest.TestCase):
             ("neg_float", -0.25),
             ("int_max_str_digits_dos", 10**5000),
             ("huge_float", 1e308),
+            ("exact_max_plus_one", session._MAX_TOKEN_EPOCH_SECONDS + 1),
             ("over_year_9999", 253_402_300_800),
             ("str_num", "1780000000"),
             ("hostile_repr", _HostileRepr()),
         ]
+        self.assertEqual(session._MAX_TOKEN_EPOCH_SECONDS, 253_402_257_599)
         for label, bad_now in bad_nows:
             with self.subTest(fn="mint_token", case=label):
                 with self.assertRaises(ValueError):
@@ -735,13 +809,37 @@ class TokenMintAndVerifyHygieneTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     session._mint_flow("fictional-state", "fictional-nonce", now=bad_now)
 
-        # Positive controls: `now=0`, exact `int`, exact finite `float`, `None`.
-        for good_now in (0, 0.0, FIXED_NOW, float(FIXED_NOW) + 0.75, None):
+        # Positive controls: `now=0`, exact `int`, exact finite `float`, exact max bound, `None`.
+        for good_now in (
+            0,
+            0.0,
+            FIXED_NOW,
+            float(FIXED_NOW) + 0.75,
+            session._MAX_TOKEN_EPOCH_SECONDS,
+            None,
+        ):
             with self.subTest(good_now=good_now):
                 tok = session.mint_token(OPERATOR_ID, TENANT_A, now=good_now)
                 flow = session._mint_flow("fictional-state", "fictional-nonce", now=good_now)
                 self.assertIn(".", tok)
                 self.assertIn(".", flow)
+
+        # Exact upper bound round-trips with `exp == 253_402_300_799`.
+        max_tok = session.mint_token(
+            OPERATOR_ID, TENANT_A, now=session._MAX_TOKEN_EPOCH_SECONDS
+        )
+        max_flow = session._mint_flow(
+            "fictional-state", "fictional-nonce", now=session._MAX_TOKEN_EPOCH_SECONDS
+        )
+        with mock.patch.object(session.time, "time", return_value=FIXED_NOW):
+            tok_payload = session._verify_token(max_tok)
+            flow_payload = session._read_flow(max_flow)
+        self.assertEqual(tok_payload["iat"], 253_402_257_599)
+        self.assertEqual(tok_payload["exp"], 253_402_300_799)
+        self.assertEqual(
+            flow_payload["exp"],
+            253_402_257_599 + session.OIDC_FLOW_TTL_SECONDS,
+        )
 
     def test_mint_token_and_mint_flow_pass_allow_nan_false_to_json_dumps(self):
         tree = ast.parse(

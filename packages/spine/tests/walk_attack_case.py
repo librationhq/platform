@@ -1108,9 +1108,6 @@ def _beat_beside_a_reader_connection(conn, **kwargs):
     return _beat(conn, **kwargs)
 
 
-_resolve_operator = session._resolve_operator
-
-
 def _a_seat_of_another_campus_taken(
     cookie: str | None = Cookie(default=None, alias=session.SESSION_COOKIE),
 ):
