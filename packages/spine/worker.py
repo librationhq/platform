@@ -3707,10 +3707,17 @@ def assemble_understanding(conn, *, model=None, prompts_for=None,
             "model must be (model_id, model_version) — both non-empty "
             "strings; they are sealed into `spine.ai_runs`, which cannot be "
             f"repaired, and {type(model).__name__} is not that")
-    snap_model = (
-        require_visible_single_line(raw_model_id, field="model[0]"),
-        require_visible_single_line(raw_model_version, field="model[1]"),
-    )
+    try:
+        snap_model = (
+            require_visible_single_line(raw_model_id, field="model[0]"),
+            require_visible_single_line(raw_model_version, field="model[1]"),
+        )
+    except ValueError as exc:
+        raise ValueError(
+            "model must be (model_id, model_version) — both non-empty "
+            "visible single-line strings; they are sealed into "
+            f"`spine.ai_runs`, which cannot be repaired ({exc})"
+        ) from None
     return Understanding(
         call=build_call(
             provider=provider, model=snap_model[0],

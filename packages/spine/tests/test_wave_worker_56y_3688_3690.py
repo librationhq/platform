@@ -1156,6 +1156,20 @@ class _CustomOffsetTz(tzinfo):
         return "CUST"
 
 
+class _SubDt24h(datetime):
+    """Datetime subclass returning an exact +24h/-24h offset directly from
+    `utcoffset()`, bypassing CPython's `tzinfo` range guard (kills M36)."""
+
+    _OFFSET = timedelta(hours=24)
+
+    def utcoffset(self):
+        return self._OFFSET
+
+
+class _SubDtNeg24h(_SubDt24h):
+    _OFFSET = -timedelta(hours=24)
+
+
 class _HostileFieldDatetime(datetime):
     """Datetime subclass overriding calendar/tzinfo properties to explode if read via attribute lookup (P1-4)."""
 
@@ -1368,12 +1382,21 @@ class TestAttackerR1CuresAndMutantKillers(unittest.TestCase):
         with self.assertRaises(ValueError):
             worker._validate_aware_clock(dt_td_sub, field="send_clock")
 
-        # M38: exact +24h and -24h boundary offsets rejected
+        # M36/M38: exact +24h and -24h boundary offsets rejected (both via tzinfo and datetime subclass)
         for boundary in (timedelta(days=1), timedelta(days=-1)):
             with self.subTest(boundary=boundary):
                 dt_edge = datetime(2026, 12, 20, 12, 0, tzinfo=_CustomOffsetTz(boundary))
                 with self.assertRaises(ValueError):
                     worker._validate_aware_clock(dt_edge, field="send_clock")
+        for sub_cls in (_SubDt24h, _SubDtNeg24h):
+            with self.subTest(sub_dt=sub_cls.__name__):
+                sub_dt = sub_cls(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
+                with self.assertRaises(ValueError):
+                    worker._validate_aware_clock(sub_dt, field="send_clock")
+                with self.assertRaises(ValueError):
+                    worker.beat(_MinimalConn(), tenant_id=T1, send_clock=sub_dt, now=NOW)
+                with self.assertRaises(ValueError):
+                    worker.beat(_MinimalConn(), tenant_id=T1, now=sub_dt)
 
     def test_p2_1_and_m45_m48_m51_dispatch_single_read_and_case_variants(self):
         # P2-1: outbox_id read ONCE per item in suppressed_duplicates and deferred_ordinary
@@ -1588,6 +1611,27 @@ class TestAttackerR1CuresAndMutantKillers(unittest.TestCase):
         self.assertIs(conn.info.transaction_status, TransactionStatus.IDLE)
         self.assertEqual(len(conn.tx_entries), 1)
         self.assertTrue(any("SET TRANSACTION READ ONLY" in sql for sql, _ in conn.sqls), conn.sqls)
+
+    def test_r3_assemble_understanding_malformed_model_preserves_pinned_substring(self):
+        """Matches `test_living_loop.py:2268` pin: every bad model shape raises
+        `ValueError` carrying `(model_id, model_version)`."""
+        conn = _MinimalConn()
+        for bad in ("ab", ("only-one",), ("model", ""), ("", "v1"), ("   ", "v1"), ["model", "v1"], _FlipModelTuple()):
+            with self.subTest(model=type(bad).__name__ if isinstance(bad, _FlipModelTuple) else bad):
+                with (
+                    mock.patch.dict(os.environ, {
+                        "ANTHROPIC_API_KEY": "sk-fictional-test-key",
+                        "SPINE_DATABASE_URL": FAKE_PG_URL,
+                    }),
+                    mock.patch.object(worker, "_taxonomy_release_in_force", return_value="tax/v1"),
+                    mock.patch.object(worker, "build_call") as build_mock,
+                ):
+                    with self.assertRaises(ValueError) as ctx:
+                        worker.assemble_understanding(
+                            conn, model=bad, window_at=lambda _n: "business_hours",
+                        )
+                    self.assertIn("(model_id, model_version)", str(ctx.exception))
+                    build_mock.assert_not_called()
 
 
 if __name__ == "__main__":
