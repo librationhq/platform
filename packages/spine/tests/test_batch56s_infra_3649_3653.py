@@ -58,9 +58,12 @@ def _load_module(name: str, path: Path):
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     sys.modules[name] = mod
+    prev_bytecode = sys.dont_write_bytecode
+    sys.dont_write_bytecode = True
     try:
         spec.loader.exec_module(mod)
     finally:
+        sys.dont_write_bytecode = prev_bytecode
         sys.modules.pop(name, None)
     return mod
 
@@ -1196,6 +1199,22 @@ class TestIssue3653ShownSubclassHostileExcAndReleaseBundleImport(unittest.TestCa
         )
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         self.assertEqual(res.stdout.strip(), 'OK')
+
+        # Loading a bundled migrate.py while sys.dont_write_bytecode is False
+        # must leave zero __pycache__ inside the bundle and restore the flag.
+        corpus = _make_short_corpus(self.scratch / 'corpus-pyc-check')
+        out = self.scratch / 'bundle-pyc-check'
+        sha, _ = release_bundle.build(ROOT, corpus, 'fiction-pyc', out)
+        saved_flag = sys.dont_write_bytecode
+        sys.dont_write_bytecode = False
+        try:
+            loaded = _load_module('_batch56s_pyc_check_migrate', out / 'infra/migrate.py')
+            self.assertIs(sys.dont_write_bytecode, False)
+            self.assertFalse((out / 'infra/__pycache__').exists())
+            checked = loaded.check_release(out, f'fiction-pyc@{sha}', out / 'db/migrations')
+            self.assertEqual(checked.version, 'fiction-pyc')
+        finally:
+            sys.dont_write_bytecode = saved_flag
 
     def test_release_bundle_build_validates_version_and_path_args(self):
         corpus = _make_short_corpus(self.scratch / 'corpus')
