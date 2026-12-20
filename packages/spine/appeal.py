@@ -1331,9 +1331,9 @@ def _route(
     non-shield seat, and returns None on corrupted `implicated_refs`."""
     from packages.spine.roles import CAMPUS_WIDE_SEATS, SHIELD_SEATS
     elevated, implicated_refs = False, None
-    route_cards = [
-        c for c in (card_id, emergency_card_id) if c is not None
-    ]
+    route_cards = sorted(
+        {str(c) for c in (card_id, emergency_card_id) if c is not None}
+    )
     if route_cards:
         cur.execute(
             "SELECT EXISTS (SELECT 1 FROM spine.reports r "
@@ -2416,14 +2416,14 @@ def _hold_cards(cur, tenant_id, cards) -> None:
         cur.execute(
             "SELECT 1 FROM spine.cards WHERE tenant_id = %s "
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id FOR SHARE",
-            (tenant_id, sorted(cards)))
+            (tenant_id, sorted({str(c) for c in cards})))
         # #3193: canonical lock order `cards -> reports -> appeals` so
         # concurrent retro-elevation on `spine.reports` serializes before
         # `answer_appeal` / `take_over_appeal` evaluates `shield_level`.
         cur.execute(
             "SELECT 1 FROM spine.reports WHERE tenant_id = %s "
             "AND card_id = ANY(%s::uuid[]) ORDER BY card_id, report_id FOR SHARE",
-            (tenant_id, sorted(cards)))
+            (tenant_id, sorted({str(c) for c in cards})))
     except psycopg.errors.LockNotAvailable:
         raise CardBusy("card_busy", CARD_HELD) from None
     cur.execute("SELECT set_config('lock_timeout', %s, true)", (prior,))
@@ -2593,7 +2593,8 @@ def _fetch_emergency_card_id(cur, tenant_id: str, appeal_id: str) -> str | None:
 def _fetch_has_pre_routing(
     cur, tenant_id: str, card_ids: list[str]
 ) -> bool:
-    if not card_ids:
+    norm_cards = sorted({str(c) for c in card_ids if c is not None})
+    if not norm_cards:
         return False
     cur.execute(
         "SELECT EXISTS (SELECT 1 FROM spine.cards _ec2 "
@@ -2603,7 +2604,7 @@ def _fetch_has_pre_routing(
         "  AND EXISTS (SELECT 1 FROM spine.reports _er2 "
         "    WHERE _er2.tenant_id = %s AND _er2.card_id = _ec2.card_id "
         "    AND _er2.shield_level <> 'default'))",
-        (tenant_id, card_ids, tenant_id),
+        (tenant_id, norm_cards, tenant_id),
     )
     row = cur.fetchone()
     return bool(row and row[0])

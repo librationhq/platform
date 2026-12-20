@@ -366,8 +366,39 @@ class Issue3727EmergencyCardElevationAcrossAll9QueriesTest(unittest.TestCase):
             conn_route.cur, TENANT, CARD_ID, anchored=True, emergency_card_id=EM_CARD_ID
         )
         self.assertEqual(got, "shield-backup")
-        route_sql = next(q for q, _ in conn_route.calls if "shield_level <> 'default'" in q)
+        route_sql, route_params = next(
+            (q, p) for q, p in conn_route.calls if "shield_level <> 'default'" in q
+        )
         self.assertIn("ANY(", route_sql)
+        # Regression: mixed uuid.UUID + str (as returned by PG18 card_id +
+        # emergency["card_id"]) must normalize to homogeneous types so psycopg3
+        # never raises DataError: cannot dump lists of mixed types.
+        conn_mixed = _FakeConn(
+            lambda sql, _p: (False, None)
+            if "shield_level <> 'default'" in sql
+            else None
+        )
+        appeal._route(
+            conn_mixed.cur,
+            TENANT,
+            uuid.UUID(CARD_ID),
+            anchored=True,
+            emergency_card_id=EM_CARD_ID,
+        )
+        mixed_sql, mixed_params = next(
+            (q, p) for q, p in conn_mixed.calls if "shield_level <> 'default'" in q
+        )
+        self.assertEqual(len({type(x) for x in mixed_params["cards"]}), 1)
+        PostgresQuery(Transformer()).convert(mixed_sql, mixed_params)
+        # Same homogeneity check on _hold_cards with mixed UUID + str.
+        conn_hc = _FakeConn(
+            lambda sql, _p: ("0",) if "current_setting" in sql else None
+        )
+        appeal._hold_cards(conn_hc.cur, TENANT, [uuid.UUID(CARD_ID), EM_CARD_ID])
+        for hc_sql, hc_params in conn_hc.calls:
+            if "ANY(" in hc_sql:
+                self.assertEqual(len({type(x) for x in hc_params[1]}), 1)
+                PostgresQuery(Transformer()).convert(hc_sql, hc_params)
 
         # 2. _same_words
         conn_sw = _FakeConn(lambda _s, _p: ("__rows__", []))

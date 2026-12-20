@@ -43,6 +43,8 @@ def _app_conn(tenant_id: str, *, autocommit: bool = True):
     conn = psycopg.connect(dsn, autocommit=autocommit)
     with conn.cursor() as cur:
         cur.execute("SELECT set_config('app.tenant_id', %s, false)", (tenant_id,))
+    if not autocommit:
+        conn.commit()
     return conn
 
 
@@ -123,6 +125,7 @@ class WaveAppeal56AGPgTest(unittest.TestCase):
                 verification_tier="unverified",
                 content_text="Fictional 56AG report at example.edu.",
                 provenance={"source": "member_web", "chain": "direct"},
+                intake_priority="normal",
             )
             with conn.cursor() as cur:
                 if shield_level != "default":
